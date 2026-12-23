@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_06
 STEP: 06.5
-COMMIT SHA: b7b5cf2 (working tree, not committed by the implementer)
+COMMIT SHA: pending-orchestrator (first round committed as b7b5cf2; rework R1 is in the working tree, not committed by the implementer)
 BRANCH/PR: claude/project-thread-gezt1z
 STATUS: COMPLETE (pending orchestrator verification + review)
 TIME OF REPORT (UTC): 2026-12-23
@@ -27,8 +27,11 @@ MOCK_UI_BINDING §11.
 | 44 | `37_44_…?page=44` | `#/integration/reconciliation` | findings, decisions, control totals, sign-off, new reconciliation (gated) |
 
 Global cases covered by the UI:
-- **WH-01**: the banner shows FRESH / STALE / UNKNOWN, the threshold basis (TECHNICAL_DEFAULT is visible) and the
-  SAME_AS_OF flag. FRESH is tested with real data; STALE / UNKNOWN / SAME_AS_OF use a rewritten real response.
+- **WH-01** (GLOBAL_ACCEPTANCE_CASES: "snapshot imports twice → single accounted snapshot"): that invariant is a
+  backend rule and its evidence is in 06.3 / 06.4 (backend tests), not in this step. The UI only **displays** the
+  snapshot banner of the accounted snapshot: FRESH / STALE / UNKNOWN, the threshold basis (TECHNICAL_DEFAULT is
+  visible) and the SAME_AS_OF flag. FRESH is tested with real data; STALE / UNKNOWN / SAME_AS_OF use a rewritten real
+  response. (Corrected in rework R1, REV-0654.)
 - **WH-03**: a quality hold is applied in the UI. Release / reject are WITHHELD and shown disabled with the reason.
 - **WH-04**: the GAP ETA is never shown as a receipt, and closing a GAP is refused with 409 (DEC-098).
 - **WH-05**: raw cells are a real call that is refused with 409 (DEC-101).
@@ -164,3 +167,78 @@ strip, where chips 18 / 19 / 20 are now links instead of disabled buttons. No ea
 
 ## 7. Rollback
 Revert the 06.5 commit. It touches the frontend, `scripts/e2e.sh` and reports only.
+
+## 8. Rework R1 (REVIEW.md: REV-0651..0654)
+Status: COMPLETE in the working tree (not committed by the implementer; commit_sha "pending-orchestrator").
+
+**REV-0651 [P1] — no first-page-only reads**
+- New hooks in `lib/queries06.ts`: `useAllPages` (follows `next_cursor` with `fetchAllOptions`; refuses past the cap
+  with TooManyPages, then the figure is «—»), `useAllCount` and `usePaging` (cursor stack per filter set).
+- New `P6Pager` in `pages/phase06Shared.tsx` (project `Pager` + «صفحه N · ردیف‌های بیشتری هست»); it renders nothing
+  when there is one page only.
+- Tables now cursor-paged with `P6Pager`: page 49 lots, counts, remnants and the lot ledger; page 19 GAP list; page 24
+  lot table; page 43 batches, staging rows and snapshots.
+- Whole-list reads (all pages): page 24 KPIs (lot counts per status, holds); page 19 KPIs; page 18 separation picker,
+  hold KPI (per material × status), GAP and reservation figures; page 44 reconciliation list, findings and the snapshot
+  picker of the new-reconciliation dialog; page 43 profiles (list and KPI); page 49 count Lot picker.
+- A KPI whose whole-list read fails shows «—» (never a first-page figure).
+- Page 43 «آخرین فایل» / «مورد خطای نمونه» read the newest 20 batches on purpose and now say so
+  («ردیف خطادار در ۲۰ دسته اخیر»).
+- A lot opened from a QA alert that is not on the visible page is read by id (`GET /warehouse/lots/{id}`).
+- Left as is: page 18 lot scan reads `lot_no` exact-match with page_size 5 (a lookup, not a list); page 20 reads one
+  run by id; page 43 raw cells stay gated (DEC-101).
+
+**REV-0652 [P2]** — page 18 visual panel: `MaterialPicker` in the panel head names the shown BOM line (role +
+material code, or short id when the role cannot read materials). With several lines it is a select; the diagram
+(free / green / GAP) follows the choice, and its aria-label names the role.
+
+**REV-0653 [P3]** — page 24 KPI labels match what is counted: «کالا قرنطینه · Hold فعال» (active holds), «قبول‌شده
+امروز» = holds released since 00:00 Asia/Tehran (note says so), «کالا در انتظار بازرسی» = lots in QUARANTINE over all
+pages.
+
+**REV-0654 [P3]** — §1 WH-01 corrected: the single-accounted-snapshot invariant is backend evidence (06.3 / 06.4); the
+UI only displays the banner.
+
+**Regression tests** — new `src/phase06.paging.test.tsx` (6 tests; fetch stubbed at the HTTP boundary with a fake
+cursor server, synthetic rows):
+- page 24: KPIs count 130 quarantined lots and 70 active holds over 2 option pages, 20 released today (all on page 2);
+  the lot table pages to the last lot; a failed holds read shows «—»;
+- page 19: 70 GAPs → the pager reaches page 2 (20 rows), KPIs count all 70;
+- page 49: the count Lot picker lists all 130 lots;
+- REV-0652: the picker names the line; choosing a line changes the shown material; one line → named, no select.
+- The 3 REV-0651 tests were also run against the b7b5cf2 pages and fail there (3 failed / 3 passed), so they catch the
+  old behaviour.
+
+**Verification (rework R1; logs redacted)**
+| Command | Outcome | Log |
+|---|---|---|
+| `npm run lint` | PASS | `logs/rework1_lint.log` |
+| `npm run typecheck` | PASS | `logs/rework1_typecheck.log` |
+| `npx vitest run`: 16 files, 192 passed (new paging file: 6) | PASS | `logs/rework1_vitest.log` |
+| `npm run build` | PASS | `logs/rework1_build.log` |
+| `python3 e2e/fidelity/tools/p06_fit_css.py --check` | PASS | `logs/rework1_fit_css_check.log` |
+| `E2E_DB=aleekhan_p6e2e E2E_STEP=phase-06/step-5 E2E_SCREENSHOT_OVERWRITE=1 E2E_SPECS="e2e/phase06.spec.ts" npm run e2e`: 11 passed + backend-down 1 passed | PASS | `logs/rework1_e2e.log`, `screenshots/` (rewritten) |
+| `E2E_DB=aleekhan_p6fidall FIDELITY_ENFORCE=1 FIDELITY_OUT=../reports/phase-06/step-5/fidelity npm run fidelity`: 30 pages × 4 widths ≥ 95 | PASS | `logs/rework1_fidelity.log`, `fidelity/BASELINE.md` |
+
+A first enforced fidelity run of the rework failed on page 18 at 390 (93.6: the picker as its own line pushed the
+tasks panel out of place). The picker moved into the visual panel head (`Visual` got an optional `aside`); the second
+full run (above) passes. Weights, threshold and tolerances are unchanged.
+
+**Fidelity after rework (min; R0 = first round)**
+| Page | 1440 | 1180 | 768 | 390 | min | R0 min |
+|---|---|---|---|---|---|---|
+| 18 | 96.3 | 95.4 | 95.4 | 95.3 | 95.3 | 95.3 |
+| 19 | 96.1 | 95.8 | 95.6 | 95.2 | 95.2 | 95.1 |
+| 20 | 95.5 | 95.5 | 95.2 | 95.4 | 95.2 | 95.2 |
+| 24 | 95.9 | 95.4 | 95.8 | 95.1 | 95.1 | 95.1 |
+| 43 | 97.7 | 98.3 | 95.4 | 96.3 | 95.4 | 95.4 |
+| 44 | 96.8 | 97.5 | 97.6 | 97.5 | 96.8 | 96.7 |
+| 49 | 97.6 | 95.4 | 96.0 | 95.6 | 95.4 | 95.3 |
+
+Earlier pages: all ≥ 95; every min within ±0.1 of R0 (lowest: 16 95.0 = R0, 05 95.1, 13 95.3). Throw-away DBs were
+dropped by the scripts (none left).
+
+**Files changed in R1**: `frontend/src/lib/queries06.ts`, `frontend/src/pages/{MaterialQaPage,GapPage,StockPage,
+SeparationPage,ReconciliationPage,ImportsPage,phase06Shared,engTemplate}.tsx`, `frontend/src/styles/phase06.css`,
+new `frontend/src/phase06.paging.test.tsx`; reports (this file, REPORT.json, logs `rework1_*`, screenshots,
+fidelity).

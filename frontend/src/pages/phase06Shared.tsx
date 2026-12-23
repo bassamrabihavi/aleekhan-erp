@@ -11,7 +11,8 @@ import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toneLabel } from "../lib/labels";
 import { BASIS, DECISION_FA, FRESHNESS, gateText, shortId, SNAPSHOT_FLAG } from "../lib/labels06";
-import { materialOf, useMaterials, useSnapshotBanner } from "../lib/queries06";
+import { materialOf, useMaterials, useSnapshotBanner, type Paged } from "../lib/queries06";
+import { Pager } from "./SecurityPage";
 
 /** The banner itself (pure; used by the pages and the unit tests). */
 export function FreshnessBanner({ banner, compact = false }: { banner: SnapshotBanner; compact?: boolean }) {
@@ -145,5 +146,17 @@ export function ProductionChips({ active }: { active: "24" }) {
         ),
       )}
     </nav>
+  );
+}
+
+/** «صفحه قبل / بعد» under a cursor-paged table (REV-0651); nothing when the list fits one page. */
+export function P6Pager({ paging, next, label }: { paging: Paged; next: string | null | undefined; label?: string }) {
+  if (paging.depth === 0 && !next) return null;
+  return (
+    <div className="p6pager" role="group" aria-label={label ? `صفحه‌بندی ${label}` : "صفحه‌بندی جدول"} data-testid="p6-pager">
+      {label ? <span className="p6pager__label">{label}</span> : null}
+      <span className="p6pager__at">صفحه {toFaDigits(paging.depth + 1)}{next ? " · ردیف‌های بیشتری هست" : ""}</span>
+      <Pager depth={paging.depth} next={next ?? null} onNext={paging.next} onPrev={paging.prev} />
+    </div>
   );
 }

@@ -20,7 +20,9 @@ import { StatusChip } from "../components/StatusChip";
 import { toFaDigits } from "../lib/format";
 import { toneLabel } from "../lib/labels";
 import { decSum } from "../lib/labels05";
-import { LINE_STATE, LOT_STATUS, positive, qty, ROLE_FA, SEP_STATUS } from "../lib/labels06";
+import { LINE_STATE, LOT_STATUS, positive, qty, ROLE_FA, SEP_STATUS, shortId } from "../lib/labels06";
+import { fetchAllOptions } from "../lib/paging";
+import { materialOf, useAllPages, useMaterials } from "../lib/queries06";
 import { navigate } from "../lib/router";
 import { useAction } from "../lib/useAction";
 import { Cards, Denied, Gate, InfoButtons, Kpis, Process, SearchField, Shell, StatusFilter, TablePanel, Tasks, Visual } from "./engTemplate";
@@ -41,10 +43,8 @@ function SeparationView({ separationId }: { separationId: string | null }) {
   const [status, setStatus] = useState("");
   const [term, setTerm] = useState("");
   const [dialog, setDialog] = useState<"new" | "cancel" | { gap: SeparationLine } | null>(null);
-  const list = useQuery({
-    queryKey: [...K6.separations, "list", status],
-    queryFn: async ({ signal }) => (await get6("/warehouse/separations", g6.separationPage, { status: status || undefined, page_size: 50 }, signal)).data,
-  });
+  // REV-0651: the separation picker, the GAPs / reservations of the serial and the hold count read every page
+  const list = useAllPages([...K6.separations, "list"], "/warehouse/separations", g6.separationPage, { status: status || undefined });
   const selId = separationId ?? list.data?.items[0]?.separation_id ?? null;
   const one = useQuery({
     queryKey: [...K6.separations, "one", selId],
@@ -62,27 +62,21 @@ function SeparationView({ separationId }: { separationId: string | null }) {
     enabled: !!s && can(PERM6.stockRead),
     queryFn: async ({ signal }) => {
       const mats = new Set(lines.map((l) => l.material_id));
-      const out = await Promise.all(["QUARANTINE", "ON_HOLD"].map(async (q) => (await get6("/warehouse/lots", g6.lotPage, { quality_status: q, page_size: 100 }, signal)).data.items));
-      return out.flat().filter((l) => mats.has(l.material_id)).length;
+      const reads = [...mats].flatMap((m) => ["QUARANTINE", "ON_HOLD"].map(async (q) => (await fetchAllOptions(async (p) => (await get6("/warehouse/lots", g6.lotPage, { quality_status: q, material_id: m, ...p }, signal)).data, 20)).items.length));
+      return (await Promise.all(reads)).reduce((a, b) => a + b, 0);
     },
   });
-  const first = lines[0] ?? null;
+  // REV-0652: the visual panel shows the material the user picks (default: the first BOM line) and names it
+  const [pickedLine, setPickedLine] = useState<string | null>(null);
+  const first = lines.find((l) => l.separation_line_id === pickedLine) ?? lines[0] ?? null;
   const avail = useQuery({
     queryKey: [...K6.separations, "avail", first?.material_id],
     enabled: !!first && can(PERM6.stockRead),
     queryFn: async ({ signal }) => (await get6("/warehouse/availability", g6.availability, { material_id: first?.material_id }, signal)).data,
   });
-  const gaps = useQuery({
-    queryKey: [...K6.separations, "gaps", s?.serial_id],
-    enabled: !!s && can(PERM6.gapRead),
-    queryFn: async ({ signal }) => (await get6("/warehouse/gaps", g6.gapPage, { serial_id: s?.serial_id, page_size: 50 }, signal)).data,
-  });
+  const gaps = useAllPages([...K6.separations, "gaps"], "/warehouse/gaps", g6.gapPage, { serial_id: s?.serial_id }, !!s && can(PERM6.gapRead));
   const resIds = lines.flatMap((l) => l.reservation_ids);
-  const res = useQuery({
-    queryKey: [...K6.separations, "res", s?.serial_id, resIds.length],
-    enabled: !!s && resIds.length > 0,
-    queryFn: async ({ signal }) => (await get6("/warehouse/reservations", g6.reservationPage, { serial_id: s?.serial_id, page_size: 100 }, signal)).data,
-  });
+  const res = useAllPages([...K6.separations, "res", resIds.length], "/warehouse/reservations", g6.reservationPage, { serial_id: s?.serial_id }, !!s && resIds.length > 0);
   const lotIds = [...new Set((res.data?.items ?? []).map((r) => r.material_lot_id))];
   const lotQs = useQueries({ queries: lotIds.map((id) => ({ queryKey: [...K6.stock, "lot", id], queryFn: async ({ signal }: { signal: AbortSignal }) => (await get6(`/warehouse/lots/${id}`, g6.lot, undefined, signal)).data })) });
   const gradeOf = (l: SeparationLine) => {
@@ -128,7 +122,7 @@ function SeparationView({ separationId }: { separationId: string | null }) {
           <IconKpi icon="clipboard" label="اقلام BOM" value={s ? toFaDigits(lines.length) : "—"} note="ردیف‌های BOM آزادشده" testId="kpi-sep-lines" />
           <IconKpi icon="check" label="رزرو کامل" value={s ? toFaDigits(full) : "—"} note="ردیف با رزرو یا تحویل کامل" tone="good" testId="kpi-sep-full" />
           <IconKpi icon="alert" label="کسری‌ها" value={s ? toFaDigits(short) : "—"} note="ردیف با مقدار پوشش‌نشده" tone={short > 0 ? "critical" : undefined} testId="kpi-sep-short" />
-          <IconKpi icon="quality" label="Hold کیفی" value={!s ? "—" : !can(PERM6.stockRead) ? "—" : holds.isPending ? "…" : toFaDigits(holds.data ?? 0)} note="Lot قرنطینه یا Hold همین مواد" tone="warn" testId="kpi-sep-hold" />
+          <IconKpi icon="quality" label="Hold کیفی" value={!s ? "—" : !can(PERM6.stockRead) ? "—" : holds.isPending ? "…" : holds.isSuccess ? toFaDigits(holds.data) : "—"} note="Lot قرنطینه یا Hold همین مواد" tone="warn" testId="kpi-sep-hold" />
         </Kpis>
       }
       filters={
@@ -166,9 +160,9 @@ function SeparationView({ separationId }: { separationId: string | null }) {
         />
       }
       visual={
-        <Visual title="نمای موجودی ماده منتخب" id="p18-vis">
+        <Visual title="نمای موجودی ماده منتخب" id="p18-vis" aside={<MaterialPicker lines={lines} value={first?.separation_line_id ?? null} onChange={setPickedLine} />}>
           <SnapshotFreshness compact />
-          <ul className="p6flow" aria-label="انبار آزاد، انبار سبز و GAP" data-testid="sep-diagram">
+          <ul className="p6flow" aria-label={first ? `انبار آزاد، انبار سبز و GAP ماده ${ROLE_FA[first.material_role] ?? first.material_role}` : "انبار آزاد، انبار سبز و GAP"} data-testid="sep-diagram">
             <li className="p6flow__box"><span>انبار آزاد</span><strong>{!first ? "—" : !can(PERM6.stockRead) ? "—" : avail.isError ? "نامشخص" : qty(freeSum ?? (avail.isPending ? null : "0"), first.uom)}</strong><small>قابل استفاده (DEC-015 موقت)</small></li>
             <li className="p6flow__box"><span>انبار سبز</span><strong>{!first ? "—" : qty(resSum ?? (avail.isPending ? null : "0"), first.uom)}</strong><small>رزرو شده</small></li>
             <li className="p6flow__box p6flow__box--gap"><span>GAP</span><strong>{!first ? "—" : qty(gapOpen ?? (gaps.isPending ? null : "0"), first.uom)}</strong><small>کسری باز</small></li>
@@ -313,5 +307,24 @@ function LotScan() {
         {term === "" ? null : q.isPending ? "…" : hit ? <>{hit.lot_no}: <StatusChip {...toneLabel(LOT_STATUS, hit.quality_status)} /> {hit.grade_text ?? "بدون گرید"}</> : "Lot پیدا نشد."}
       </span>
     </form>
+  );
+}
+
+/** REV-0652: which BOM line the visual panel describes (its role and material), selectable when there are several. */
+export function MaterialPicker({ lines, value, onChange }: { lines: readonly SeparationLine[]; value: string | null; onChange: (id: string) => void }) {
+  const mats = useMaterials();
+  const cur = lines.find((l) => l.separation_line_id === value) ?? null;
+  if (!cur) return null;
+  const name = (l: SeparationLine) => `${ROLE_FA[l.material_role] ?? l.material_role} · ${materialOf(mats.data?.items, l.material_id)?.code ?? shortId(l.material_id)}`;
+  if (lines.length < 2) {
+    return <p className="p6pick" data-testid="sep-material">ماده منتخب: <strong>{ROLE_FA[cur.material_role] ?? cur.material_role}</strong> <MaterialRef id={cur.material_id} /></p>;
+  }
+  return (
+    <label className="p6pick" data-testid="sep-material">
+      <span>ماده منتخب:</span>
+      <select className="input input--narrow" value={cur.separation_line_id} onChange={(e) => { onChange(e.target.value); }} data-testid="sep-material-select">
+        {lines.map((l) => <option key={l.separation_line_id} value={l.separation_line_id}>{name(l)}</option>)}
+      </select>
+    </label>
   );
 }

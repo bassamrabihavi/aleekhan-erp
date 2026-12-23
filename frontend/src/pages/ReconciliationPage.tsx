@@ -18,6 +18,7 @@ import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toneLabel } from "../lib/labels";
 import { countOf, FINDING_STATUS, positive, qty, RECON_STATUS, RESOLUTION, scalarText, shortId, SNAPSHOT_STATUS } from "../lib/labels06";
+import { useAllPages } from "../lib/queries06";
 import { navigate } from "../lib/router";
 import { useAction } from "../lib/useAction";
 import { Section, ToggleBar } from "./phase05Shared";
@@ -54,21 +55,16 @@ function ReconWorkspace({ reconId }: { reconId: string | null }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [deciding, setDeciding] = useState<Finding | null>(null);
   const [creating, setCreating] = useState(false);
-  const list = useQuery({
-    queryKey: [...K6.recon, "list"],
-    queryFn: async ({ signal }) => (await get6("/integration/reconciliations", g6.reconPage, { page_size: 20 }, signal)).data,
-  });
+  // REV-0651: the reconciliation picker and the findings read every page (sign-off needs every finding decided; the
+  // toggles filter the whole list), refused past the cap, never cut
+  const list = useAllPages([...K6.recon, "list"], "/integration/reconciliations", g6.reconPage);
   const selId = reconId ?? list.data?.items[0]?.reconciliation_id ?? null;
   const one = useQuery({
     queryKey: [...K6.recon, "one", selId],
     enabled: !!selId,
     queryFn: ({ signal }) => get6(`/integration/reconciliations/${selId ?? ""}`, g6.recon, undefined, signal),
   });
-  const findings = useQuery({
-    queryKey: [...K6.recon, "findings", selId],
-    enabled: !!selId,
-    queryFn: async ({ signal }) => (await get6(`/integration/reconciliations/${selId ?? ""}/findings`, g6.findingPage, { page_size: 100 }, signal)).data,
-  });
+  const findings = useAllPages([...K6.recon, "findings", selId], `/integration/reconciliations/${selId ?? ""}/findings`, g6.findingPage, {}, !!selId);
   const r: Reconciliation | null = one.data?.data ?? null;
   const version = one.data?.version ?? r?.row_version ?? null;
   const all = findings.data?.items ?? [];
@@ -232,10 +228,7 @@ function DecideDialog({ finding, onClose }: { finding: Finding; onClose: () => v
 
 function CreateDialog({ onClose }: { onClose: () => void }) {
   const action = useAction();
-  const snaps = useQuery({
-    queryKey: [...K6.snapshots, "list"],
-    queryFn: async ({ signal }) => (await get6("/warehouse/source-snapshots", g6.snapshotPage, { page_size: 20 }, signal)).data,
-  });
+  const snaps = useAllPages([...K6.snapshots, "list"], "/warehouse/source-snapshots", g6.snapshotPage);
   const [sid, setSid] = useState("");
   return (
     <Dialog title="تطبیق جدید" onClose={onClose} testId="recon-new-dialog">

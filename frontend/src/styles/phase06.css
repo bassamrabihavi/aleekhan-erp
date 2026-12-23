@@ -574,3 +574,46 @@
     height: auto;
   }
 }
+/* cursor pager under a PHASE_06 table (REV-0651) */
+.p6pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-block-start: 8px;
+  font-size: var(--font-size-xs);
+}
+.p6pager__label {
+  font-weight: var(--font-weight-bold);
+}
+.p6pager .pager {
+  margin: 0;
+}
+/* page 18: the material the visual panel describes (REV-0652) */
+.p6pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: var(--font-size-xs);
+}
+.p6pick .input {
+  min-height: 30px;
+  padding-block: 2px;
+}
+/* in the visual panel head beside the title: one line at every width (no extra height for the panel) */
+.p3panel__head .p6pick {
+  margin: 0;
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 60%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.p3panel__head .p6pick .input {
+  min-height: 26px;
+  max-width: 11rem;
+  padding-block: 0;
+  text-overflow: ellipsis;
+}

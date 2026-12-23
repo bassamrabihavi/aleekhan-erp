@@ -21,10 +21,10 @@ import { formatJalaliDate } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { COUNT_KIND, countOf, COUNT_STATUS, FRESHNESS, LEDGER_KIND, LOCATION_KIND, LOT_KIND, LOT_STATUS, qty } from "../lib/labels06";
 import { fetchAllOptions } from "../lib/paging";
-import { locationCode, materialOf, useLocations, useMaterials, useSnapshotBanner } from "../lib/queries06";
+import { locationCode, materialOf, useAllPages, useLocations, useMaterials, usePaging, useSnapshotBanner } from "../lib/queries06";
 import { useAction } from "../lib/useAction";
 import { Section, ToggleBar } from "./phase05Shared";
-import { MaterialRef, P6Tabs, SnapshotFreshness, WithheldAction } from "./phase06Shared";
+import { MaterialRef, P6Pager, P6Tabs, SnapshotFreshness, WithheldAction } from "./phase06Shared";
 
 type Filter = "all" | "released" | "hold" | "expiry";
 const FILTERS: { id: Filter; label: string }[] = [
@@ -70,17 +70,21 @@ function StockWorkspace() {
   const quarantine = useCount("/warehouse/lots", { quality_status: "QUARANTINE" }, true);
   const openCounts = useCount("/warehouse/cycle-counts", { status: "OPEN" }, true);
   const status = filter === "released" ? "RELEASED" : filter === "hold" ? "ON_HOLD" : undefined;
+  // REV-0651: every table is cursor-paged (P6Pager); the KPIs count whole lists (useCount: all pages)
+  const lotPaging = usePaging({ filter });
+  const countPaging = usePaging("counts");
+  const remPaging = usePaging("remnants");
   const lots = useQuery({
-    queryKey: [...K6.stock, "lots", filter],
-    queryFn: async ({ signal }) => (await get6("/warehouse/lots", g6.lotPage, { quality_status: status, page_size: 50 }, signal)).data,
+    queryKey: [...K6.stock, "lots", filter, lotPaging.cursor],
+    queryFn: async ({ signal }) => (await get6("/warehouse/lots", g6.lotPage, { quality_status: status, cursor: lotPaging.cursor, page_size: 50 }, signal)).data,
   });
   const counts = useQuery({
-    queryKey: [...K6.stock, "counts"],
-    queryFn: async ({ signal }) => (await get6("/warehouse/cycle-counts", g6.countPage, { page_size: 20 }, signal)).data,
+    queryKey: [...K6.stock, "counts", countPaging.cursor],
+    queryFn: async ({ signal }) => (await get6("/warehouse/cycle-counts", g6.countPage, { cursor: countPaging.cursor, page_size: 20 }, signal)).data,
   });
   const remnants = useQuery({
-    queryKey: [...K6.stock, "remnants"],
-    queryFn: async ({ signal }) => (await get6("/warehouse/lots", g6.lotPage, { lot_kind: "REMNANT", page_size: 20 }, signal)).data,
+    queryKey: [...K6.stock, "remnants", remPaging.cursor],
+    queryFn: async ({ signal }) => (await get6("/warehouse/lots", g6.lotPage, { lot_kind: "REMNANT", cursor: remPaging.cursor, page_size: 20 }, signal)).data,
   });
   const locs = useLocations();
   const mats = useMaterials();
@@ -164,6 +168,7 @@ function StockWorkspace() {
               </TableWrap>
             )}
           </DataView>
+          <P6Pager paging={lotPaging} next={lots.data?.page.next_cursor} />
           <p className="alert6" role="note">موجودی آزاد فقط از Lot «مجاز» منهای رزرو است (DEC-015، موقت)؛ Lot قرنطینه یا Hold هرگز آزاد نیست و موجودی A برای سفارش A+ تخصیص نمی‌یابد (DEC-096 تصویب نشده).</p>
         </Section>
         <Section fid="counts" title="شمارش، بازگشت و Remnant چرم" titleId="p49-counts" testId="counts-panel">
@@ -195,6 +200,8 @@ function StockWorkspace() {
               </TableWrap>
             )}
           </DataView>
+          <P6Pager paging={countPaging} next={counts.data?.page.next_cursor} label="شمارش‌ها" />
+          <P6Pager paging={remPaging} next={remnants.data?.page.next_cursor} label="Remnantها" />
           <div className="actions6">
             <WithheldAction label="ثبت بازگشت مواد" perm={PERM6.issuePost} testId="return-withheld" />
           </div>
@@ -225,9 +232,10 @@ function LotDialog({ lot, onClose }: { lot: MaterialLot; onClose: () => void }) 
   const { can } = useAuth();
   const locs = useLocations();
   const [move, setMove] = useState(false);
+  const ledgerPaging = usePaging(lot.material_lot_id);
   const ledger = useQuery({
-    queryKey: [...K6.stock, "ledger", lot.material_lot_id],
-    queryFn: async ({ signal }) => (await get6(`/warehouse/lots/${lot.material_lot_id}/ledger`, g6.entryPage, { page_size: 20 }, signal)).data,
+    queryKey: [...K6.stock, "ledger", lot.material_lot_id, ledgerPaging.cursor],
+    queryFn: async ({ signal }) => (await get6(`/warehouse/lots/${lot.material_lot_id}/ledger`, g6.entryPage, { cursor: ledgerPaging.cursor, page_size: 20 }, signal)).data,
   });
   const avail = useQuery({
     queryKey: [...K6.stock, "availability", lot.material_id],
@@ -273,6 +281,7 @@ function LotDialog({ lot, onClose }: { lot: MaterialLot; onClose: () => void }) 
           </TableWrap>
         )}
       </DataView>
+      <P6Pager paging={ledgerPaging} next={ledger.data?.page.next_cursor} label="دفتر موجودی" />
       <div className="form__actions">
         {can(PERM6.stockMove) && lot.balances.length > 0 ? <button type="button" className="btn btn--outline" onClick={() => { setMove(true); }} data-testid="lot-move">جابه‌جایی</button> : null}
         <button type="button" className="btn btn--secondary" onClick={onClose}>بستن</button>
@@ -422,10 +431,8 @@ function LocationCode({ id }: { id: string }) {
 function CountLineForm({ c, version }: { c: CycleCount; version: number | null }) {
   const act = useAction();
   const locs = useLocations();
-  const lots = useQuery({
-    queryKey: [...K6.stock, "count-lots", c.scope_location_id],
-    queryFn: async ({ signal }) => (await get6("/warehouse/lots", g6.lotPage, { location_id: c.scope_location_id ?? undefined, page_size: 100 }, signal)).data,
-  });
+  // the Lot picker reads every page of the scope (REV-0651: a Lot past the first page must be countable)
+  const lots = useAllPages([...K6.stock, "count-lots"], "/warehouse/lots", g6.lotPage, { location_id: c.scope_location_id ?? undefined });
   const [lotId, setLotId] = useState("");
   const [loc, setLoc] = useState(c.scope_location_id ?? "");
   const [q, setQ] = useState("");
