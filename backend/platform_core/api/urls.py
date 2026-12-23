@@ -4,7 +4,8 @@ documents, parameters). PHASE_02 / 02.4: ``api/phase02/urls.py`` (identity, comm
 ``api/phase03/urls.py`` (engineering, supply, toolroom). PHASE_04 / 04.4: ``api/phase04/urls.py``
 (materials, BOM, OPC, time study / standards, production sheets). PHASE_05 / 05.4: ``api/phase05/urls.py``.
 PHASE_06 / 06.4: ``api/phase06/urls.py`` (warehouse, Rahkaran snapshot import, reconciliation, QA holds,
-GAP)."""
+GAP). PHASE_07 / 07.4: ``api/phase07/urls.py`` (production, work ahead: its contract is still the planned file
+``docs/api/planned/phase-07.yaml``)."""
 
 from __future__ import annotations
 
@@ -39,4 +40,5 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("", include("platform_core.api.phase04.urls")),
     path("", include("platform_core.api.phase05.urls")),
     path("", include("platform_core.api.phase06.urls")),
+    path("", include("platform_core.api.phase07.urls")),
 ]

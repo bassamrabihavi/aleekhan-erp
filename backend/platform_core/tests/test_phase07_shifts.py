@@ -221,15 +221,15 @@ def test_the_list_of_reasons(hall: Hall) -> None:
     with pytest.raises(AccessDenied):
         lists.propose_reason_code(hall.p.operator, **given)
     with refuses(R7.STATE_NOT_ALLOWED):
-        lists.retire_reason_code(hall.p.sup, row.pk, expected_version=row.row_version)
+        lists.retire_reason_code(hall.p.sup, row.pk, reason=WHY, expected_version=row.row_version)
     with pytest.raises(NotFound):
-        lists.retire_reason_code(hall.p.sup, uid(), expected_version=1)
+        lists.retire_reason_code(hall.p.sup, uid(), reason=WHY, expected_version=1)
     assert rows() == before
     old = f7.reason("PAUSE")
     old.refresh_from_db()
     with pytest.raises(VersionConflict):
-        lists.retire_reason_code(hall.p.pm, old.pk, expected_version=99)
-    gone = lists.retire_reason_code(hall.p.pm, old.pk, expected_version=old.row_version)
+        lists.retire_reason_code(hall.p.pm, old.pk, reason=WHY, expected_version=99)
+    gone = lists.retire_reason_code(hall.p.pm, old.pk, reason=WHY, expected_version=old.row_version)
     assert gone.status == "RETIRED" and sent("production.reason_code.retired") == 1
 
 
@@ -302,4 +302,4 @@ def test_what_the_employer_has_not_decided(hall: Hall) -> None:
                 answers.add("WAITS")
         assert "DENIED" in answers, command
         held += "WAITS" in answers
-    assert held >= 8 and rows() == before
+    assert held >= 5 and rows() == before

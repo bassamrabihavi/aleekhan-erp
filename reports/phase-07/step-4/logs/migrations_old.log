@@ -1,0 +1,1 @@
+$ pytest -q --reuse-db phase02_migration_0029 phase03_migrations phase04_migrations phase05_migrations phase06_migrations

@@ -35,6 +35,7 @@ IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
         "DEC-115": frozenset({"a"}),  # scrap with replacement only after approval by another person
         "DEC-116": frozenset({"a"}),  # no skill record stops the start, no committed plan warns
         "DEC-117": frozenset({"a"}),  # undo; who and until when is checked by the service
+        "DEC-119": frozenset({"a"}),  # the supervisor records a stop, another person approves reasons
         "DEC-018": frozenset({"a", "b"}),  # (a) nothing offline, (b) limited offline work
     }
 )
@@ -54,7 +55,9 @@ class Policy:
 
 NOTHING_DECIDED: Final = Policy()
 APPROVED: Final = Policy(  # by the employer, 2026-12-22 and 2026-12-23
-    MappingProxyType(dict.fromkeys(("DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117", "DEC-018"), "a"))
+    MappingProxyType(
+        dict.fromkeys(("DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117", "DEC-119", "DEC-018"), "a")
+    )
 )
 IN_FORCE: Final = Policy(MappingProxyType({**APPROVED.options}))  # nothing is PROVISIONAL now
 RECOMMENDED: Final = Policy(MappingProxyType({**IN_FORCE.options}))  # nothing is only recommended now

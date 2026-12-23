@@ -16,6 +16,8 @@ engine in the message.
    they judge the end of the transaction, as the engine judges the end of an action.
 4. Route: rows change only while ``route_frozen`` is false; freezing checks the whole route against the pinned OPC.
 5. Composite foreign keys keep order, batch, operation, unit, submission and rework order together.
+6. The serial guard of 0020 gets one more step, ALLOCATED -> IN_PRODUCTION, and only when work on the serial has been
+   started; the reverse puts the text of 0020 back.
 
 Frozen data: this file must not import application code (only the frozen helpers of migration 0040).
 """
@@ -27,6 +29,7 @@ from typing import Any
 from django.db import migrations
 
 _p04 = import_module("platform_core.migrations.0040_phase04_db_guards")
+_p02 = import_module("platform_core.migrations.0020_phase02_db_guards")
 
 APPEND_ONLY = (
     "production_work_order_separate_pair",
@@ -2506,6 +2509,26 @@ def rename_backward(apps: Any, schema_editor: Any) -> None:
                 cur.execute(f"ALTER INDEX public.{_p04._q(idxname)} RENAME TO {_p04._q(old)}")
 
 
+def _serial_guard() -> tuple[str, str]:
+    """(new, old) text of ``identity_serial_guard``: every rule of 0020 word for word, one more allowed step."""
+    found = re.search(r"CREATE (FUNCTION identity_serial_guard\(\).*?\n\$fn\$;)", _p02.GUARDS_SQL, re.DOTALL)
+    if found is None:
+        raise RuntimeError("identity_serial_guard is not in 0020")
+    old = "CREATE OR REPLACE " + found[1]
+    step = "NOT (OLD.status = 'ALLOCATED' AND NEW.status = 'CANCELLED')"
+    if old.count(step) != 1:
+        raise RuntimeError("the lifecycle step of identity_serial_guard has changed")
+    started = """NOT (OLD.status = 'ALLOCATED' AND NEW.status = 'IN_PRODUCTION' AND EXISTS (
+            SELECT 1 FROM public.production_work_batch w
+              JOIN public.production_batch_operation o ON o.work_batch_id = w.id
+              JOIN public.production_activity a ON a.batch_operation_id = o.id
+             WHERE w.serial_id = NEW.id))"""
+    return old.replace(step, f"{step}\n        AND {started}"), old
+
+
+SERIAL_FWD, SERIAL_REV = _serial_guard()
+
+
 class Migration(migrations.Migration):
     dependencies = [
         ("platform_core", "0700_phase07_schema"),
@@ -2516,6 +2539,7 @@ class Migration(migrations.Migration):
             migrations.RunSQL(sql=sql, reverse_sql=_reverse(sql))
             for sql in (FIGURES_SQL, GUARDS_SQL, FLOWS_SQL, SHOP_FLOOR_SQL)
         ),
+        migrations.RunSQL(sql=SERIAL_FWD, reverse_sql=SERIAL_REV),
         migrations.RunSQL(sql=GENERIC_FWD, reverse_sql=GENERIC_REV),
         migrations.RunSQL(sql=COMPOSITE_FWD, reverse_sql=COMPOSITE_REV),
         migrations.RunSQL(sql=PERSON_TIME_FWD, reverse_sql=PERSON_TIME_REV),

@@ -121,7 +121,7 @@ PROPOSED and are not asked here.
   supervisors, approved by the production manager. (b) Operators record line stops too. (c) Free text only.
 - **Consequences.** (c) no analysis; (b) one stop may be recorded several times.
 - **Recommendation «فقط پیشنهاد»:** (a). **Safe as PROVISIONAL:** yes for the way; the list itself no (F-3).
-- **Blocks:** `startProductionDowntime`, `approveReasonCode`.
+- **APPROVED (a)**, 2026-12-23 10:34 UTC. Built in 07.4; the list stays empty until the factory gives it (F-3).
 
 ## 9. DEC-120 (P1) — personal figures and presence
 - **Question.** Who sees the figures of one person, and how long are they kept?
@@ -211,7 +211,7 @@ PROPOSED and are not asked here.
 | DEC-118 | P0 | APPROVED (a) | — | handover |
 | DEC-018 | P1 | offline APPROVED (a); labels, devices, limits: 07.4 | none for the open parts | WIP-04 |
 | DEC-122 | P1 | 07.4 | (a) | material trace |
-| DEC-119 | P1 | 07.4 | (a), list empty | — |
+| DEC-119 | P1 | APPROVED (a) | — (list empty) | — |
 | DEC-120 | P1 | 07.5 | (b) only | privacy |
 | DEC-121 | P1 | 07.5 | (a) | page 48 |
 | DEC-123 | P1 | pilot | (a) | — |

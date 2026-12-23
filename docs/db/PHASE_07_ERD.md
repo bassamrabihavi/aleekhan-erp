@@ -10,6 +10,7 @@ Source: `backend/platform_core/production/models.py` and the four migrations. Sp
 |---|---|---|
 | `0700_phase07_schema` | 43 tables, CHECK, UNIQUE, indexes | drops the tables |
 | `0701_phase07_db_guards` | trigger functions `phase07_*`, triggers, composite foreign keys, conventional names | drops them; names go back |
+| `0701` and the serial guard of 0020 | `identity_serial_guard` keeps every rule and gets one more step: ALLOCATED → IN_PRODUCTION, only when an activity exists on a batch of the serial | the exact text of 0020 comes back |
 | `0702_phase07_rollback_guard` | seeds nothing | **refused** (`PHASE07_ROLLBACK_REFUSED`) while any of the 43 tables has a row |
 | `0703_phase07_matrix_v70` | matrix v7.0 (DEC-112): 44 permissions, 35 of them granted, eleven roles to 7.0 | removes them; roles back to their version |
 

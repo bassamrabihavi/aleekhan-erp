@@ -64,7 +64,7 @@ matrix, real screens.
 | Material → `production_material_receipt`, `…_batch`, `production_material_consumption`, `production_material_return_request` | Warehouse alone posts stock | mirrors one ISSUE entry, no stock effect | DEC-122 |
 | Handover between lines → `production_batch_transfer` | receiver confirms (21_28 QA 21) | usable quantity = receiver's count | — |
 | Shift → `production_shift_instance`, `…_target_revision`, `…_presence`, `production_shift_handover` | one shift 07:50–17:30, Sun–Thu, three breaks, 520 min (employer) | window from the APPROVED calendar, never typed | DEC-118, DEC-120 |
-| Stops → `production_downtime`, `production_reason_code` | machine stops exist: `maintenance_downtime` (PHASE_05) | line / station / activity stops only; reference to the machine stop | DEC-119 |
+| Stops → `production_downtime`, `production_reason_code` | machine stops exist: `maintenance_downtime` (PHASE_05) | line / station / activity stops only; reference to the machine stop | — (DEC-119 (a) APPROVED) |
 | Station, device, offline event → `production_station`, `production_terminal_device`, `production_offline_event` | personal operator accounts, internal network (DEC-052) | nothing seeded | DEC-018 |
 | Maintenance order, instrument, calibration → `maintenance_order`, `maintenance_spare_part_need`, `maintenance_instrument`, `maintenance_calibration_record` | C-157, C-158 | needs and dates only, no stock or purchase | DEC-124 |
 | SWU credit | value not fixed (DEC-012 (b)); DEC-113 (a) APPROVED: only first-pass good work earns | not in the contract | the SWU number |
@@ -122,7 +122,7 @@ operator accounts), DEC-082 (release pins BOM and OPC), DEC-095 (c); the shift f
 | ~~DEC-116~~ start conditions: APPROVED (a), 2026-12-22 | P0 | nothing more: no skill record stops, no committed plan warns | — |
 | ~~DEC-117~~ undo: APPROVED (a), 2026-12-23 | P0 | nothing more: operator, then supervisor, then production manager (7.3.2) | — |
 | ~~DEC-118~~ handover: APPROVED (a), 2026-12-23 | P0 | nothing more: the supervisor of the next working day accepts or disputes (section 8) | — |
-| DEC-119 stops | P1 | `startProductionDowntime`, `approveReasonCode` | machine stops (PHASE_05) |
+| ~~DEC-119~~ stops: APPROVED (a), 2026-12-23 | P1 | nothing more: the supervisor records, the production manager approves reasons | machine stops (PHASE_05) |
 | DEC-120 personal data | P1 | `getOperatorPerformance`, `recordShiftPresence` | recording work |
 | DEC-121 hall board | P1 | `getPublicLineBoard` | `getLineBoard` |
 | DEC-122 material | P1 | `acceptIssuedMaterial`, `recordMaterialConsumption` | — |
@@ -699,7 +699,7 @@ BOUND = operation exists in this contract or is served today; LATER = other phas
 | 23 | tool | PHASE_03 tool of the operation with its readiness; not ready = start refused (`TOOL_NOT_READY`) |
 | 28 | people present | blocked DEC-120 |
 | 28 | operator table, targets | blocked DEC-120; both targets shown, no SWU until its number is given |
-| 28 | stops outside control | BOUND after DEC-119 |
+| 28 | stops outside control | BOUND; DEC-119 (a); empty until the factory enters its reasons |
 | 28 | handover | BOUND `submitShiftHandover` …; DEC-118 (a) |
 | 28 | register line issue | BOUND: stop (`startProductionDowntime`) or task (`createTask`) |
 | 48 | state, percent, alerts, time | blocked DEC-121; percent also by the open SWU number |
@@ -713,9 +713,19 @@ Operator terminal: large touch targets, one action per step, Persian digits show
 
 `docs/api/planned/phase-07.yaml`: valid OpenAPI 3.1; all operations `planned`, step 07.4, session required,
 `Idempotency-Key` on every mutation, `If-Match` on every action on an existing record, no DELETE. 6 operations blocked by
-DEC-018, 11 wait for open proposals (DEC-119 … DEC-124), 90 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
+DEC-018, 12 wait for open proposals (DEC-120 … DEC-124), 90 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
 are exact copies of the shared contract (listed in the file, dropped at the merge); the test proves equality and that
 nothing else collides.
+
+**Served since 07.4 (work ahead):** every operation except the 6 about material, marked `x-aleekhan-served: work-ahead` in
+the file; `openapi-draft.yaml` and its version are unchanged. As in PHASE_05 and PHASE_06, an operation whose rule is undecided is
+routed and answers 409 `RULE_NOT_APPROVED` with `decision_id` (DEC-018, 120, 121, 123, 124);
+`syncOfflineEvents` answers 409 `OFFLINE_NOT_ALLOWED`. An operation without an engine (material) is not routed. No answer carries an SWU figure:
+`standard_state` is always NOT_DECIDED and the earned minutes are null. Bundles are served without labels and
+devices: the active bundles of a batch hold no more than its planned units. Changed against the first draft of the
+contract: `rework_no` is gone (no column stores such a number), the pinned ids of an order are null before its release,
+and `truncated` says when the line board or the own work is cut. The start blockers of the lists are those of a real start,
+except skill, machine and station, which depend on who starts and where.
 
 | Catalogue name | Canonical operation |
 |---|---|
@@ -762,15 +772,17 @@ Naming follows `engine/events.py`: dotted lower case. No quantity, person name o
 | `production.replacement.approved` | — | request id, serial_id | Warehouse, Planning |
 | `production.material.accepted` / `.disputed`, `production.material_return.requested` | — | receipt or request id, stock_ledger_entry_id | Warehouse |
 | `production.shift.handed_over` | — | shift_instance_id, handover_id, status code, same_person | notifications |
-| `production.downtime.started` / `.resolved` | ResourceDowntimeRecorded (machine part exists as `maintenance.downtime.*`) | production_downtime_id, line_id | Planning |
+| `production.downtime.started` / `.resolved` / `.cancelled` | ResourceDowntimeRecorded (machine part exists as `maintenance.downtime.*`) | production_downtime_id, line_id | Planning |
 | `production.offline_conflict.raised` | — | offline_conflict_id, line_id | supervisor task |
 
 Built in 07.3 part B and in the catalogue (`docs/integration/EVENT_CATALOGUE.md` is the exact list): the rows above except
-`.cancelled` of an order, material, downtime and offline, whose commands wait for DEC-123, DEC-122, DEC-119 and DEC-018. Added for
+`.cancelled` of an order, material and offline, whose commands wait for DEC-123, DEC-122 and DEC-018. Added for
 the other commands: `work_order.created/.held/.resumed/.closed`, `batch.created/.line_assigned/.route_decided`,
 `line_split.requested/.withdrawn`, `activity.started/.paused/.resumed/.closed`, `rework.planned`,
 `replacement.requested/.rejected/.cancelled`, `transfer.proposed/.received/.withdrawn`,
 `shift.opened/.target_revised/.handover_submitted`, `reason_code.proposed/.retired`, `station.created/.updated`.
+Added in 07.4: `downtime.started/.resolved/.cancelled`, `reason_code.approved`,
+`bundle.created/.voided` and, by the owner of the serial, `identity.serial.in_production`.
 
 Consumed: `warehouse.stock_transaction.issued` / `.returned`, `maintenance.downtime.*`, package release, and Quality's
 `quality.disposition.recorded` (QualityDispositionRecorded; for notification only, the effect comes through the
@@ -906,7 +918,9 @@ receivable_quantity(caller, work_batch_id)      read: what may still be received
   combine with it. Units spoiled in packing after the release stay unreceived; PHASE_09 settles them as a discrepancy.
 - Quantity and unit are the output unit of the order (whole pieces or pairs).
 
-**Serial status.** Production owns only ALLOCATED → IN_PRODUCTION (first start). PHASE_09 owns PARTIALLY_DELIVERED,
+**Serial status.** Production owns only ALLOCATED → IN_PRODUCTION (first start). Built in 07.4: the start service makes
+it (`product_identity/serials.mark_in_production`), and 0701 adds exactly this step to the serial guard of 0020 - it is accepted
+only when an activity exists on a batch of the serial. PHASE_09 owns PARTIALLY_DELIVERED,
 DELIVERED and CLOSED. A PARTIALLY_DELIVERED serial does **not** stop production postings: the rest of the order is still
 being made, and Production never sets the status back to IN_PRODUCTION.
 

@@ -1,0 +1,6 @@
+$ pytest -q --reuse-db integration_events schema phase06_matrix api_contract api_contract_planned api_bola engine_errors engine_outbox engine_rules_state outbox_event
+........................................................................ [ 49%]
+........................................................................ [ 98%]
+..                                                                       [100%]
+146 passed in 177.27s (0:02:57)
+exit 0

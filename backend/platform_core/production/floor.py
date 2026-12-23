@@ -24,6 +24,7 @@ from platform_core.engine.errors import FieldError, NotFound
 from platform_core.engine.uow import UnitOfWork
 from platform_core.engineering.opc_models import OpcOperation
 from platform_core.maintenance.models import Machine
+from platform_core.product_identity.serials import mark_in_production
 from platform_core.workforce.models import MemberStatus, WorkforceMember
 
 from .batches import batch_event, find_operation
@@ -188,6 +189,8 @@ def _start(
     idempotency_key: str,
     request_id: uuid.UUID | None,
 ) -> ProductionActivity:
+    # somebody who could not start it for anyone learns nothing about it (the exact scope follows)
+    authorize(caller, RECORD, line_scope(op.line_id, [caller.user_id]))
     most = OpcOperation.objects.values_list("max_persons", flat=True).get(pk=op.opc_operation_id)
     if rework is not None:
         most = max(most, 1)
@@ -234,6 +237,7 @@ def _start(
         s.save_states()
         if first:
             batch_event(uow, batch, "start", "started")
+            mark_in_production(uow, batch.serial_id)
         _event(uow, activity, "start", "started", warnings=activity.warnings)
         return activity
 

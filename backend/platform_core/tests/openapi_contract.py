@@ -31,20 +31,37 @@ def spec() -> dict[str, Any]:
     return doc
 
 
-def _resolve(node: dict[str, Any]) -> dict[str, Any]:
+# 07.4 (work ahead): PHASE_07 is served while its contract is still a planned file of its own. Paths marked
+# ``x-aleekhan-served: work-ahead`` there are routed; all others keep the rules of ``openapi-draft.yaml``.
+PLANNED07_PATH = REPO_ROOT / "docs" / "api" / "planned" / "phase-07.yaml"
+
+
+@functools.cache
+def spec07() -> dict[str, Any]:
+    with PLANNED07_PATH.open(encoding="utf-8") as fh:
+        doc: dict[str, Any] = yaml.safe_load(fh)
+    return doc
+
+
+def work_ahead_paths() -> set[str]:
+    return {p for p, item in spec07()["paths"].items() if item.get("x-aleekhan-served") == "work-ahead"}
+
+
+def _resolve(node: dict[str, Any], doc: dict[str, Any] | None = None) -> dict[str, Any]:
     while "$ref" in node:
         ref = node["$ref"]
         assert ref.startswith("#/"), ref
-        target: Any = spec()
+        target: Any = doc or spec()
         for part in ref[2:].split("/"):
             target = target[part]
         node = target
     return node
 
 
-def validator(schema: dict[str, Any]) -> OAS31Validator:
+def validator(schema: dict[str, Any], doc: dict[str, Any] | None = None) -> OAS31Validator:
     # format checking on (uuid, date-time, uri): a malformed X-Request-ID or timestamp fails the contract
-    return OAS31Validator({**schema, "components": spec()["components"]}, format_checker=oas31_format_checker)
+    components = (doc or spec())["components"]
+    return OAS31Validator({**schema, "components": components}, format_checker=oas31_format_checker)
 
 
 # 0.5.0-draft (01.1): path items marked ``x-aleekhan-status: planned`` are contract drafts for a later step
@@ -83,13 +100,13 @@ def operation(path: str, method: str) -> dict[str, Any]:
     return op
 
 
-def validate_response(path: str, method: str, response: Any) -> None:
-    """``response`` is a Django test-client response for ``BASE_PATH + path``."""
-    op = operation(path, method)
+def validate_response(path: str, method: str, response: Any, doc: dict[str, Any] | None = None) -> None:
+    """``response`` is a Django test-client response for ``BASE_PATH + path``; ``doc``: another contract."""
+    op = (doc or spec())["paths"][path][method.lower()]
     status = str(response.status_code)
     if response.status_code == 204:  # 01.4: no content (logout, password change)
         assert status in op["responses"], f"{method} {path}: undeclared 204"
-        assert "content" not in _resolve(op["responses"][status])
+        assert "content" not in _resolve(op["responses"][status], doc)
         assert not response.content
         validator({"type": "string", "format": "uuid"}).validate(response.get("X-Request-ID"))
         return
@@ -105,24 +122,24 @@ def validate_response(path: str, method: str, response: Any) -> None:
     if declared is None:
         assert response.status_code in GENERIC_PROBLEM_STATUSES, f"{method} {path}: undeclared {status}"
         assert content_type == "application/problem+json", content_type
-        validator({"$ref": "#/components/schemas/Problem"}).validate(body)
+        validator({"$ref": "#/components/schemas/Problem"}, doc).validate(body)
         return
-    declared = _resolve(declared)
+    declared = _resolve(declared, doc)
     content = declared.get("content", {})
     assert content_type in content, f"{method} {path} {status}: {content_type} not in {list(content)}"
     if content_type == "application/octet-stream":  # 01.4 download: bytes, not JSON
         return
-    validator(content[content_type]["schema"]).validate(body)
+    validator(content[content_type]["schema"], doc).validate(body)
     for name, header in declared.get("headers", {}).items():
         value = response.get(name)
         if value is None:
             continue
-        schema = dict(_resolve(header)["schema"])
+        schema = dict(_resolve(header, doc)["schema"])
         if schema.get("type") == "integer":
             assert value.isdigit(), (name, value)
-            validator(schema).validate(int(value))
+            validator(schema, doc).validate(int(value))
         else:
-            validator(schema).validate(value)
+            validator(schema, doc).validate(value)
     if content_type == "application/problem+json":
         assert body is not None
         assert body["request_id"] == response["X-Request-ID"] or response.get("Idempotent-Replayed")

@@ -554,6 +554,13 @@ _SPECS: tuple[EventSpec, ...] = (
         _ID_STATUS,
     ),
     _spec(
+        "identity.serial.in_production",
+        PID,
+        "identity.serial",
+        "production began on the serial (07.4, first start)",
+        _ID_STATUS,
+    ),
+    _spec(
         "identity.serial.snapshot_added",
         PID,
         "identity.serial",
@@ -1596,10 +1603,20 @@ _FLOOR: Mapping[str, tuple[str, Mapping[str, F], tuple[str, ...]]] = {
         {"shift_instance_id": U, "line_id": U},
         ("opened", "target_revised"),
     ),
+    "production.downtime": (
+        "stop of a line or station",
+        {"production_downtime_id": U, "line_id": U},
+        ("started", "resolved", "cancelled"),
+    ),
     "production.reason_code": (
         "reason in the list of the factory",
         {"reason_code_id": U, "kind": CODE},
-        ("proposed", "retired"),
+        ("proposed", "approved", "retired"),
+    ),
+    "production.bundle": (
+        "units of a batch that move together",
+        {"bundle_id": U, "work_batch_id": U},
+        ("created", "voided"),
     ),
     "production.station": ("station of a line", {"station_id": U, "line_id": U}, ("created", "updated")),
 }

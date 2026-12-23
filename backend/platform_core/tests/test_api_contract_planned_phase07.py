@@ -35,7 +35,7 @@ INPUTS = oc.REPO_ROOT / "docs" / "discovery" / "PHASE_07_DECISION_INPUTS.md"
 STEP = "07.4"
 PREFIXES = ("/production/", "/maintenance/")
 PERMISSION = re.compile(r"^(production|maintenance)\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
-PROPOSAL = re.compile(r"^DEC-1(1[2-9]|2[0-4])$")  # N7-k = DEC-(111+k)
+PROPOSAL = re.compile(r"^DEC-12[0-4]$")  # N7-k = DEC-(111+k)
 MUTATING = {"post", "put", "patch", "delete"}
 REQUIRED_BLOCKS = {
     "issueBundleLabel": {"DEC-018"},
@@ -49,14 +49,16 @@ REQUIRED_PENDING = {
     "cancelWorkOrder": {"DEC-123"},
     "getOperatorPerformance": {"DEC-120"},
     "recordShiftPresence": {"DEC-120"},
-    "startProductionDowntime": {"DEC-119"},
-    "approveReasonCode": {"DEC-119"},
     "getPublicLineBoard": {"DEC-121"},
     "acceptIssuedMaterial": {"DEC-122"},
     "recordMaterialConsumption": {"DEC-122"},
     "openMaintenanceOrder": {"DEC-124"},
     "registerMeasuringInstrument": {"DEC-124"},
     "recordCalibration": {"DEC-124"},
+    # 07.4: nobody can open a maintenance order, so these wait with it
+    "addSparePartNeed": {"DEC-124"},
+    "completeMaintenanceOrder": {"DEC-124"},
+    "cancelMaintenanceOrder": {"DEC-124"},
 }
 MFA_PERMISSIONS = {
     "production.line_split.approve",
@@ -334,7 +336,7 @@ def _decided() -> dict[str, str]:
 
 def test_decided_proposals_are_no_longer_pending() -> None:
     decided = _decided()
-    approved = {f"DEC-{n}" for n in range(112, 119)}
+    approved = {f"DEC-{n}" for n in range(112, 120)}
     for item in approved:
         assert "APPROVED" in decided[item] and "(a)" in decided[item], item
     assert not approved & {p for v in REQUIRED_PENDING.values() for p in v}
@@ -348,6 +350,7 @@ def test_decided_proposals_are_no_longer_pending() -> None:
         "DEC-115": ("recordScrap", "requestReplacement", "approveReplacement", "completeReworkOrder"),
         "DEC-117": ("reverseProductionEntry",),
         "DEC-118": ("submitShiftHandover", "acceptShiftHandover", "disputeShiftHandover"),
+        "DEC-119": ("startProductionDowntime", "approveReasonCode"),
     }
     for item, op_ids in said.items():
         for op_id in op_ids:

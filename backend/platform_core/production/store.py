@@ -541,7 +541,8 @@ class Store:
                     line_id=self.info.lines.get(o, None if before is None else before.line_id),
                     station_id=None if before is None else before.station_id,
                     created_by_id=self.by_id,
-                    **{**values[o], "route_position": 5000 + at, "state": "OPEN"},
+                    # state and decision belong together and are set below, when the steps are known
+                    **{**values[o], "route_position": 5000 + at, "state": "OPEN", "route_decision": None},
                 )
                 self._place[rows[o].pk] = (i, o)
         for shift in (10_000, 0):  # the positions are unique, so they move in two steps

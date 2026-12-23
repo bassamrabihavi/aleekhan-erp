@@ -252,6 +252,25 @@ def test_a_route_with_alternatives_needs_the_choice() -> None:
     assert plant.book.batches[0].route.m == {plant.ops[n].pk: 1 for n in ("cut", "press", "gate")}
 
 
+def test_an_optional_operation_is_skipped_at_once_and_stays_so_after_a_split() -> None:
+    plant = Plant(LINE).running()
+    skip = {"opc_operation_id": plant.ops["polish"].pk, "decision": "SKIP", "reason": WHY}
+    batch = plant.new_batch(4, route_decisions=[skip])
+    new = batches.split_batch(
+        plant.sup,
+        batch.pk,
+        qty=1,
+        completed_operation_ids=[],
+        reason=WHY,
+        expected_version=batch.row_version,
+        idempotency_key=key(),
+    )
+    for b in (batch, new):
+        op = plant.op("polish", b)
+        assert (op.state, op.route_decision, op.route_decision_reason) == ("SKIPPED", "SKIP", WHY)
+        assert plant.ops["polish"].pk not in plant.book.batches[0].route.m
+
+
 def test_an_optional_operation_is_skipped(running: Plant) -> None:
     op, cut = running.op("polish"), running.op("cut")
     skip = partial(batches.decide_route, decision="SKIP", reason=WHY)

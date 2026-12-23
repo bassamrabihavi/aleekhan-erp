@@ -136,6 +136,8 @@ def test_every_routed_phase05_path_and_method_is_an_implemented_contract_operati
         path = _template(route).removeprefix("api/v1")
         if not path.startswith(("/planning/", "/resources/", "/maintenance/")):
             continue
+        if path in oc.work_ahead_paths():  # PHASE_07 (07.4) has its own contract and its own parity test
+            continue
         for method in ("get", "post", "put", "patch", "delete"):
             if hasattr(view, method):
                 routed.add((path, method))
