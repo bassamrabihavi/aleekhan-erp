@@ -1,0 +1,66 @@
+{
+  "phase": "PHASE_06",
+  "step": "06.6",
+  "status": "COMPLETE",
+  "commit_sha": "53b24f7",
+  "scope": [
+    "warehouse input consumer (PHASE_02/04/05 events) -> warehouse staging signals + input-need conflict queue; never changes a separation, reservation, GAP case, requirement run or another module",
+    "idempotency (inbox + UNIQUE), retries/backoff, dead letter + compensation (INPUT_UNKNOWN + INPUT_DELIVERY_FAILED need, never auto-repair)",
+    "Rahkaran import retries/backoff/give-up record + snapshot conflicts and reconciliation findings surfaced as the queue; Rahkaran read-only, no gate opened",
+    "input freshness read model + input-need API (contract 0.18.0-draft)",
+    "REV-0655 lots held/has_expiry/sort server-side",
+    "PHASE_08 thread: warehouse.reads.lot_quality_status; import-profile revision decision guard (0059)"
+  ],
+  "changes": [
+    "backend/platform_core/warehouse/{integration,integration_models,reads}.py (new), models.py",
+    "backend/platform_core/integration/{dispatcher,phase06_import}.py, engine/events.py",
+    "backend/platform_core/api/phase06/integration_views.py (new), urls.py, bodies.py, import_views.py, stock_views.py, api/views.py",
+    "backend/platform_core/migrations/0058_phase06_integration.py, 0059_phase06_profile_revision_decision_guard.py (new)",
+    "backend/platform_core/tests: test_phase06_integration.py, test_phase06_reads.py (new); test_phase06_schema/migrations/matrix/engine_services, test_api_phase03/04/05/06_contract, test_phase03/04/05_migrations, test_phase03_integration_jobs, golden event catalogue",
+    "frontend/src/pages/stockFilters.ts (new), StockPage.tsx, phase06.paging.test.tsx",
+    "docs/api/openapi-draft.yaml, docs/api/API_RUNTIME.md, docs/integration/{README,EVENT_CATALOGUE}.md"
+  ],
+  "migrations": [
+    "0058_phase06_integration (warehouse_input_signal, warehouse_input_need; reversible, reverse refused while rows exist)",
+    "0059_phase06_profile_revision_decision_guard (trigger + function only; reversible)"
+  ],
+  "decisions": [
+    "no gate opened; DEC-016 accounting still 409 RULE_NOT_APPROVED",
+    "GAP cancel on order/serial cancel not automated (DEC-098 / N6-5 open): an input need is raised instead",
+    "input needs are never auto-repaired (PHASE_06.md 06.6 compensation)",
+    "proposed: Planning consumer of PHASE_06 reservation/GAP/separation events (C-246); PHASE_07 consumer of issue/return",
+    "lot_quality_status permission qa.material_hold.read (matrix v6.0 unchanged)"
+  ],
+  "test_evidence": [
+    {"command": "ruff check . && ruff format --check .", "outcome": "PASS", "log_path": "reports/phase-06/step-6/logs/ruff_check.log"},
+    {"command": "cd backend && mypy . (strict, 501 files)", "outcome": "PASS", "log_path": "reports/phase-06/step-6/logs/mypy.log"},
+    {"command": "ALEEKHAN_ENV=test manage.py makemigrations --check --dry-run", "outcome": "PASS", "log_path": "reports/phase-06/step-6/logs/makemigrations_check.log"},
+    {"command": "python -m openapi_spec_validator docs/api/openapi-draft.yaml", "outcome": "PASS", "log_path": "reports/phase-06/step-6/logs/openapi_validate.log"},
+    {"command": "related run r1 (test_066_rel, --create-db): 1285 passed, 1 failed (catalogue coverage test, fixed)", "outcome": "FAIL", "log_path": "reports/phase-06/step-6/logs/pytest_related_r1.log"},
+    {"command": "rerun fixed (--reuse-db): catalogue test + integration + phase06 migrations + api phase06 contract: 142 passed", "outcome": "PASS", "log_path": "reports/phase-06/step-6/logs/pytest_rerun_fixed.log"},
+    {"command": "related run r2 (test_066_r2, --create-db) incl. PHASE_08 additions: 1290 passed, 0 failed", "outcome": "PASS", "log_path": "reports/phase-06/step-6/logs/pytest_related_r2.log"},
+    {"command": "npm run lint && npm run typecheck", "outcome": "PASS", "log_path": "reports/phase-06/step-6/logs/frontend_lint_typecheck.log"},
+    {"command": "npx vitest run: 16 files, 194 passed", "outcome": "PASS", "log_path": "reports/phase-06/step-6/logs/vitest_all.log"},
+    {"command": "E2E_DB=aleekhan_p66fid FIDELITY_PAGES=49 FIDELITY_ENFORCE=1 npm run fidelity: page 49 97.6/95.4/96.0/95.6", "outcome": "PASS", "log_path": "reports/phase-06/step-6/logs/fidelity_page49.log"}
+  ],
+  "security_evidence": [
+    "consumer writes only warehouse tables; other modules unchanged (tests)",
+    "input-need resolve: warehouse.reservation.confirm + reason + If-Match + Idempotency-Key; 403 without",
+    "freshness / needs read: warehouse.stock.read; 403 without",
+    "lot_quality_status: qa.material_hold.read checked before lookup (no id oracle)",
+    "DB guards: append-only signals; no-delete/terminal/immutable/lifecycle on needs; decision-only trigger on profile revisions",
+    "Rahkaran read-only; no gate opened"
+  ],
+  "risks": [
+    "HTTP give-up failure record rolls back with the 503 request transaction (engine path keeps it)",
+    "Rahkaran conflict items not auto-closed on snapshot supersede/reject",
+    "no UI for freshness / input needs; job_status block deferred to 06.7",
+    "package-supersede different-BOM branch tested via monkeypatched current_bom"
+  ],
+  "evidence_paths": [
+    "reports/phase-06/step-6/logs/",
+    "reports/phase-06/step-6/fidelity/"
+  ],
+  "review_request": "PASS",
+  "rollback": "migrate platform_core 0057_phase06_count_entry_mark (0058 refused while rows exist), revert the 06.6 commit"
+}

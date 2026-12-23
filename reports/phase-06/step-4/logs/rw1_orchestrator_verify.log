@@ -1,0 +1,1 @@
+# orchestrator re-verification rework 1 (cloud-vm): ruff 493 PASS; mypy 493 PASS; pytest --create-db api_phase06_contract/flows + engine races/services: 177 passed. Also fixed (PHASE_08 thread finding): LotGradeRequest grade_text max 32 -> 64 (= GRADE_MAX, body + contract); ERD lot/hold state names.

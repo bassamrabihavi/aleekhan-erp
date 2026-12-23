@@ -657,6 +657,15 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   of the group ends at exactly its counted quantity; other opening counts are refused while a counted material
   still holds unlotted stock. Posting results carry `entry_count` / `lot_count` (lists capped at 200); ledger
   entries carry `source_snapshot_id`.
+  - REV-0641 (migration `0057_phase06_count_entry_mark`): the replacement is refused 409
+    `STATE_TRANSITION_NOT_ALLOWED` / `COUNT_STALE` (nothing written; count again) when any ledger entry of a group
+    material was recorded after the count was submitted (`warehouse_cycle_count.scope_entry_mark` = the group's
+    entry count at submit, append-only ledger). Every ledger posting takes the per-material stock lock
+    (`w6common.lock_materials`, advisory, 256 stripes) that the submit and the replacement take for the group.
+  - Engineering choices PENDING the employer (not part of the (c) approval): waves by material group only;
+    unlotted lots start in QUARANTINE (DEC-099 (a)); the group count is the truth for every lot of the group
+    (received lots corrected, uncounted (lot, place) pairs set to 0); the unlotted opening runs once for the whole
+    system (a material left out enters only by a physical count).
 - Five permissions of matrix v6.0 are WITHHELD (granted to nobody by 0054): `warehouse.receipt.post`,
   `warehouse.issue.post`, `warehouse.opening.post`, `qa.material_hold.release`, `supply.requirement.run`. Their
   operations answer 403 to every role until a later matrix version grants them.
@@ -668,3 +677,15 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   seeded permissions and holders = matrix v6.0, Idempotency-Key / If-Match per write, unknown record 404, role x
   operation grid), `test_api_phase06_flows.py` (DB-backed flows); successor of
   `test_api_contract_planned_phase06.py`.
+
+## 25. PHASE_06 / 06.6 integration (contract 0.18.0-draft)
+- 4 operations added (PHASE_06 total 85, 67 routed): `getWarehouseInputFreshness` (`GET
+  /warehouse/input-freshness`, `warehouse.stock.read`, `Cache-Control: no-store`, no ETag), `listWarehouseInputNeeds`
+  / `getWarehouseInputNeed` (`warehouse.stock.read`, filters status / reason / target_type / serial_id, ETag =
+  `row_version`), `resolveWarehouseInputNeed` (`POST /warehouse/input-needs/{id}/resolve`,
+  `warehouse.reservation.confirm`, If-Match + Idempotency-Key, body outcome RESOLVED / DISMISSED + reason; a closed
+  need -> 409 `STATE_NOT_ALLOWED`). No new permission (matrix v6.0 unchanged).
+- `createImportBatch` may answer 503 `DEPENDENCY_UNAVAILABLE` after the transient retries are used up.
+- `listMaterialLots` (REV-0655): `held=true|false` (ON_HOLD and QUARANTINE), `has_expiry=true|false`, `sort=newest|expiry`
+  (expiry ascending, lots without expiry last) — server-side, so the filter and the order hold across pages.
+- `CONTRACT_VERSION` = `0.18.0-draft`. Tests: `test_api_phase06_contract.py`, `test_phase06_integration.py`.

@@ -1106,7 +1106,14 @@ def test_every_catalogued_phase06_event_is_asserted_in_this_file() -> None:
         )
     ]
     assert len(phase06) >= 50
-    missing = [e for e in phase06 if f'emitted("{e}"' not in src]
+    # 06.6: the input-need events are asserted by the integration tests (outbox row + payload there)
+    integ = (Path(__file__).parent / "test_phase06_integration.py").read_text(encoding="utf-8")
+    missing = [
+        e
+        for e in phase06
+        if f'emitted("{e}"' not in src
+        and not (e.startswith("warehouse.input_need.") and f'event_type="{e}"' in integ)
+    ]
     assert missing == [], missing
 
 
@@ -1688,3 +1695,125 @@ def test_dec095c_db_keeps_the_unlotted_lot_shape_and_the_two_openings_apart(
         transaction.atomic(),
     ):
         f6.post("COUNT_ADJUSTMENT_IN", unl, "1", p.who.user, to_location=x["root"], cycle_count=c)
+
+
+# ------------------------------------------------------------ REV-0641: a wave never overwrites later stock
+def _wave_after_world(p: People) -> dict[str, Any]:
+    """The unlotted opening of m1 (10, QUARANTINE), a released lot ``lt`` (5 at a) of which a serial got 1
+    (reserved 2, issued 1), a released lot ``lt2`` (2 at a), and an APPROVED group count of m1 (submitted
+    after all of that): lt 4 + lt2 2 at a, a new roll 3 at b."""
+    x = _unlotted_world(p)
+    m1 = x["m1"]
+    _unlotted(p, x)
+    a, b = w.bin_(), w.bin_()
+    lt, _l, _e = released_lot(p, "5", loc=a, mat=m1)
+    lt2, _l, e2 = released_lot(p, "2", loc=a, mat=m1)
+    ser = w.released_demand(p.po, [(m1, "1")], quantity=2)  # needs 2
+    sep = separations.create_separation(p.po.caller, serial_id=ser.pk)
+    separations.reserve_separation(
+        p.who.caller, sep.pk,
+        picks=[{"separation_line_id": SeparationLine.objects.get(separation=sep).pk, "lot_id": lt.pk,
+                "location_id": a.pk, "qty": "2"}],
+    )  # fmt: skip
+    r = MaterialReservation.objects.get(separation=sep, lot=lt)
+    separations.issue_separation(p.who.caller, sep.pk, items=[{"reservation_id": r.pk, "qty": "1"}])
+    c = _group_count(p, [m1], [(m1, a, lt, "4"), (m1, a, lt2, "2"), (m1, b, None, "3")])
+    assert c.scope_entry_mark == StockLedgerEntry.objects.filter(material=m1).count()
+    return {**x, "a": a, "b": b, "lt": lt, "lt2": lt2, "e2": e2, "ser": ser, "sep": sep, "r": r, "c": c}
+
+
+_AFTER_COUNT: dict[str, Callable[[People, dict[str, Any]], Any]] = {
+    "receipt": lambda p, x: receive(p, x["m1"], "3", x["a"]),
+    "issue": lambda p, x: separations.issue_separation(
+        p.who.caller, x["sep"].pk, items=[{"reservation_id": x["r"].pk, "qty": "1"}]
+    ),
+    "return": lambda p, x: postings.post_return(
+        p.who.caller,
+        lot_id=x["lt"].pk,
+        serial_id=x["ser"].pk,
+        qty_="0.5",
+        uom=x["lt"].uom_id,
+        to_location_id=x["a"].pk,
+        as_remnant=False,
+        reason="برگشت ساختگی",
+    ),
+    "move": lambda p, x: postings.move_stock(
+        p.who.caller,
+        lot_id=x["lt2"].pk,
+        qty_="1",
+        uom=x["lt2"].uom_id,
+        from_location_id=x["a"].pk,
+        to_location_id=x["b"].pk,
+        reason="جابه‌جایی ساختگی",
+    ),
+    "reversal": lambda p, x: postings.reverse_entry(p.who.caller, x["e2"].pk, reason="اصلاح ساختگی"),
+}
+
+
+@pytest.mark.parametrize("movement", sorted(_AFTER_COUNT))
+def test_rev0641_a_movement_after_the_count_makes_the_wave_stale_writing_nothing(
+    p: People, gates_open: None, movement: str
+) -> None:
+    """REV-0641: a receipt, issue, return, move or reversal of a group material recorded after the count was
+    submitted -> COUNT_STALE, nothing written, the later movement stays (count again)."""
+    x = _wave_after_world(p)
+    _AFTER_COUNT[movement](p, x)
+    stock_after = sorted(
+        (str(b.lot_id), str(b.location_id), b.on_hand_qty, b.reserved_qty)
+        for b in LotBalance.objects.filter(lot__material=x["m1"])
+    )
+    before = counts()
+    refused(
+        lambda: postings.post_opening_balance(
+            p.whm2.caller, method="PHYSICAL_COUNT", reason="جایگزینی ساختگی", cycle_count_id=x["c"].pk,
+            idempotency_key=uuid.uuid4(),
+        ),
+        R6.COUNT_STALE,
+    )  # fmt: skip
+    assert counts() == before
+    assert not StockLedgerEntry.objects.filter(cycle_count=x["c"]).exists()
+    assert stock_after == sorted(
+        (str(b.lot_id), str(b.location_id), b.on_hand_qty, b.reserved_qty)
+        for b in LotBalance.objects.filter(lot__material=x["m1"])
+    )
+
+
+def test_rev0641_without_a_later_movement_the_same_wave_replaces_the_group(
+    p: People, gates_open: None
+) -> None:
+    """Control for the test above: the same world without a movement after the count posts (the stale
+    refusal comes from the later movement only)."""
+    x = _wave_after_world(p)
+    res = postings.post_opening_balance(
+        p.whm2.caller, method="PHYSICAL_COUNT", reason="جایگزینی ساختگی", cycle_count_id=x["c"].pk,
+        idempotency_key=uuid.uuid4(),
+    )  # fmt: skip
+    assert res.entries and all(e.cycle_count_id == x["c"].pk for e in res.entries)
+    assert _material_total(x["m1"]) == D(9)  # 4 + 2 + 3, the unlotted 10 closed out
+    assert bal(x["lt"], x["a"]) == (D(4), D(1))  # the open reservation part stays covered
+
+
+def test_rev0641_a_receipt_after_the_replacement_stays(p: People, gates_open: None) -> None:
+    """The reviewer's probe in the right order: unlotted 10, a group count of 9, the replacement, then a
+    receipt of 3 -> 12 (a later arrival is posted on top of the counted stock)."""
+    x = _unlotted_world(p)
+    m1 = x["m1"]
+    _unlotted(p, x)
+    a = w.bin_()
+    c = _group_count(p, [m1], [(m1, a, None, "9")])
+    postings.post_opening_balance(
+        p.whm2.caller, method="PHYSICAL_COUNT", reason="جایگزینی ساختگی", cycle_count_id=c.pk
+    )
+    receive(p, m1, "3", a)
+    assert _material_total(m1) == D(12)
+    # and the reviewer's probe order (receipt between count and replacement) is refused, nothing lost
+    c2 = _group_count(p, [m1], [(m1, a, None, "5")])
+    receive(p, m1, "2", a)
+    before = counts()
+    refused(
+        lambda: postings.post_opening_balance(
+            p.whm2.caller, method="PHYSICAL_COUNT", reason="موج ساختگی", cycle_count_id=c2.pk
+        ),
+        R6.COUNT_STALE,
+    )
+    assert counts() == before and _material_total(m1) == D(14)

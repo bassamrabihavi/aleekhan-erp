@@ -22,9 +22,10 @@ import { pageResult, renderMarkdown, scoreWidth, type PageResult, type PageSpec,
 import { capturePlan, clampToView, gridFor, structureSimilarity, type CapturePlan } from "./structure";
 import { login, SYN_PW_P2, type Person, type Session } from "../phase02-helpers";
 import { worldPy, type World5 } from "../phase05-seed";
+import { world6Py, type World6 } from "../phase06-seed";
 
 test.describe.configure({ mode: "serial" });
-test.setTimeout(900_000);
+test.setTimeout(1_800_000); // 06.5: 30 pages x 4 widths take ~20 min (23 pages fitted 15 min); a run-time limit, not a scoring parameter
 
 const RUN = Date.now().toString(36).slice(-5);
 const specPath = (page: string) => path.join(SPEC_DIR, `page-${page}.json`);
@@ -202,7 +203,11 @@ sheet4, _ = production_sheets.issue_production_sheet(ecaller(po4), serial4.pk, f
 # ---- PHASE_05 (05.5): pages 3 / 30 / 31 / 32 / 51 - the synthetic planning world of e2e/phase05-seed.ts with a committed
 # schedule (TENTATIVE commitments), a DRAFT program version, a solved WHAT_IF transfer scenario and machine downtimes.
 ${worldPy(RUN, { commit: true, programNo: "7" })}
-print("FIDSEED:" + json.dumps({"p5": world5, "person": {"username": u.username, "secret": b32, "user_id": str(u.pk)},
+# ---- PHASE_06 (06.5): pages 18 / 19 / 20 / 24 / 43 / 44 / 49 - the synthetic warehouse world of e2e/phase06-seed.ts
+# (a separation of the first serial, lots / hold / GAPs / count, an import profile and a synthetic workbook import;
+# the DEC-016 snapshot accounting and reconciliation are opened in the SEED process only, never on the server).
+${world6Py(RUN)}
+print("FIDSEED:" + json.dumps({"p5": world5, "p6": world6, "person": {"username": u.username, "secret": b32, "user_id": str(u.pk)},
       "product_id": str(prod.pk), "style_id": str(sty.pk), "serial_id": str(serial_id), "order_id": str(o.pk),
       "dxf_artifact_id": str(art.pk), "die_id": str(d9.pk), "fabrication_request_id": str(fr.pk),
       "cliche_id": str(c12.pk), "skiving_plan_id": str(plan.pk), "technical_package_id": str(pkg.pk),
@@ -212,6 +217,7 @@ print("FIDSEED:" + json.dumps({"p5": world5, "person": {"username": u.username, 
 interface FidSeed {
   person: Person;
   p5: World5;
+  p6: World6;
   product_id: string;
   style_id: string;
   serial_id: string;
@@ -556,6 +562,8 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
     production_sheet_id: sd.production_sheet_id,
     program_id: sd.p5.program_id,
     scenario_id: sd.p5.what_if_scenario_id,
+    separation_id: sd.p6.separation_id,
+    gap_case_id: sd.p6.gap_ids[1] ?? "",
   };
   const shots = path.join(OUT_DIR, "shots");
   fs.mkdirSync(shots, { recursive: true });
@@ -563,7 +571,7 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   const helper = await browser.newPage();
   await helper.setContent("<!doctype html><html><body></body></html>");
   const only = (process.env.FIDELITY_PAGES ?? "").split(",").filter(Boolean);
-  const pages = ["01", "02", "04", "29", "33", "07", "08", "09", "10", "11", "12", "13", "14", "17", "05", "06", "15", "16", "03", "30", "31", "32", "51"].filter((p) => only.length === 0 || only.includes(p));
+  const pages = ["01", "02", "04", "29", "33", "07", "08", "09", "10", "11", "12", "13", "14", "17", "05", "06", "15", "16", "03", "30", "31", "32", "51", "49", "18", "19", "20", "24", "43", "44"].filter((p) => only.length === 0 || only.includes(p));
   for (const page of pages) {
     const spec = readSpec(page);
     const route = spec.route.replace(/\{(\w+)\}/g, (_m, k: string) => vars[k] ?? `{${k}}`);
@@ -597,6 +605,6 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   );
   fs.writeFileSync(path.join(OUT_DIR, "BASELINE.md"), renderMarkdown(results, meta), "utf8");
   for (const r of results) expect(r.widths).toHaveLength(WIDTHS.length);
-  if (only.length === 0) expect(results).toHaveLength(23); // the gate run scores every page
+  if (only.length === 0) expect(results).toHaveLength(30); // the gate run scores every page
   if (process.env.FIDELITY_ENFORCE === "1") for (const r of results) expect(r.min, `page ${r.page}`).toBeGreaterThanOrEqual(THRESHOLD);
 });

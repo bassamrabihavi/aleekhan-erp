@@ -820,6 +820,59 @@ def test_import_profile_revision_maker_checker_one_approved_and_current_is_appro
     ImportProfile.objects.filter(pk=prof.pk).update(current_revision=r1, status="ACTIVE")
 
 
+def test_import_profile_revision_decision_changes_only_the_decision() -> None:
+    """0059 (06.6): an UPDATE that approves / rejects a revision and rewrites its content in the same
+    statement is refused; approving with a decision reason and editing a PROPOSED revision stay allowed."""
+    maker, checker = user(), user()
+    batch, _r = f.rahkaran_batch()
+    prof = ImportProfile.objects.create(
+        code=f"syn_profile_{f._n()}", name_fa=f"پروفایل ساختگی {f.SYN}", source_id=batch.source_id,
+        target="RAHKARAN_STOCK_SNAPSHOT", created_by=maker,
+    )  # fmt: skip
+
+    def rev(no: int) -> ImportProfileRevision:
+        return ImportProfileRevision.objects.create(
+            profile=prof, revision_no=no, sheet_name="SyntheticSheet", header_row=1,
+            header_mappings=[{"source_header": "SYN-H1", "target_field": "item_code"}],
+            change_reason="synthetic mapping", proposed_by=maker, created_by=maker,
+        )  # fmt: skip
+
+    r1, r2 = rev(1), rev(2)
+    sneaky: list[dict[str, Any]] = [
+        {"header_row": 2},
+        {"sheet_name": "OtherSheet"},
+        {"header_mappings": [{"source_header": "SYN-H9", "target_field": "item_code"}]},
+        {"unit_declarations": [{"source_label": "SYN-U", "uom": "PCS"}]},
+        {"change_reason": "rewritten by the approver"},
+    ]
+    for change in sneaky:
+        with refused("ck_integration_import_profile_revision_decision_only"):
+            ImportProfileRevision.objects.filter(pk=r1.pk).update(
+                status="APPROVED", decided_by=checker, decided_at=Now(), **change
+            )
+    with refused("ck_integration_import_profile_revision_decision_only"):
+        ImportProfileRevision.objects.filter(pk=r2.pk).update(
+            status="REJECTED",
+            decided_by=checker,
+            decided_at=Now(),
+            decision_reason="synthetic no",
+            header_row=3,
+        )
+    ImportProfileRevision.objects.filter(pk=r2.pk).update(header_row=4)  # PROPOSED: content may still change
+    ImportProfileRevision.objects.filter(pk=r1.pk).update(
+        status="APPROVED", decided_by=checker, decided_at=Now(), decision_reason="synthetic ok"
+    )
+    r1.refresh_from_db()
+    assert (r1.status, r1.header_row, r1.sheet_name, r1.decision_reason) == (
+        "APPROVED",
+        1,
+        "SyntheticSheet",
+        "synthetic ok",
+    )
+    with refused("ck_integration_import_profile_revision_decision_only"):
+        ImportProfileRevision.objects.filter(pk=r1.pk).update(status="RETIRED", header_row=5)
+
+
 def test_reconciliation_on_accounted_snapshot_signed_off_by_other_without_open_findings() -> None:
     uploader, manager, officer = user(), user(), user()
     batch, _row = f.rahkaran_batch(uploader, status="VALIDATED")

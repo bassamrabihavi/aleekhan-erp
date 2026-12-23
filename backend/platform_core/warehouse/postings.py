@@ -84,6 +84,7 @@ from .w6common import (
     edge6,
     idempotency_lock,
     lock,
+    lock_materials,
     not_same,
     optional_text,
     reason6,
@@ -370,7 +371,11 @@ def _post(
     event: str,
     kind_code: str,
 ) -> list[StockLedgerEntry]:
-    """Pre-check every entry on ``book`` (in order), insert it (trigger re-checks), one transaction event."""
+    """Pre-check every entry on ``book`` (in order), insert it (trigger re-checks), one transaction event.
+    Every ledger entry is written here: the per-material stock lock of its materials is taken first
+    (``lock_materials``, REV-0641), so a DEC-095 (c) wave of the same material waits for it, or it for the
+    wave."""
+    lock_materials(r["material_id"] for r in rows)
     out: list[StockLedgerEntry] = []
     for raw in rows:
         r = dict(raw)
@@ -821,7 +826,10 @@ def post_return(
     ser = uuid6(serial_id, field="serial_id")
     try:
         with unit_of_work(caller.context(request_id)) as uow:
-            lt = lock(MaterialLot, uuid6(lot_id, field="lot_id"))
+            lid = uuid6(lot_id, field="lot_id")
+            # REV-0641: material lock before the lot lock (one order); an unknown lot is a 404 below
+            lock_materials(MaterialLot.objects.filter(pk=lid).values_list("material_id", flat=True))
+            lt = lock(MaterialLot, lid)
             if lt.lot_kind == LotKind.REMNANT:
                 refuse(R6.INVALID, field="lot_id", detail="return against the issued (parent) lot")
             _same_unit(uom, lt.uom_id)
@@ -925,6 +933,7 @@ def reverse_entry(
     try:
         with unit_of_work(caller.context(request_id)) as uow:
             guard_replay("reversal", idempotency_key, ("REVERSAL",), reversal_doc(eid, why))
+            lock_materials([orig.material_id])  # REV-0641: material lock before the lot lock (one order)
             lock(MaterialLot, orig.lot_id)  # REV-0611: same lot lock as the GAP allocation guard
             if StockLedgerEntry.objects.filter(reverses_entry_id=eid).exists():
                 refuse(R6.ENTRY_ALREADY_REVERSED, field="entry_id")
@@ -1134,10 +1143,25 @@ def _system_qty(ln: CycleCountLine) -> Decimal:
     return qs.aggregate(s=Sum("on_hand_qty"))["s"] or ZERO
 
 
+def _is_group_wave(c: CycleCount) -> bool:
+    """DEC-095 (c): an OPENING count naming its material group and no single place."""
+    return c.kind == CycleCountKind.OPENING and bool(c.scope_material_ids) and c.scope_location_id is None
+
+
+def _group(c: CycleCount) -> list[uuid.UUID]:
+    return sorted({uuid.UUID(str(m)) for m in c.scope_material_ids}, key=str)
+
+
+def _group_entry_mark(group: Sequence[uuid.UUID]) -> int:
+    """The number of ledger entries of ``group`` (append-only ledger: it only grows, with every posting)."""
+    return StockLedgerEntry.objects.filter(material_id__in=list(group)).count()
+
+
 def submit_count(
     caller: Caller, count_id: Any, *, expected_version: int, request_id: uuid.UUID | None = None
 ) -> CycleCount:
-    """Freezes the system figure of every line (expected / variance) and submits."""
+    """Freezes the system figure of every line (expected / variance) and submits. A material-group OPENING
+    count (DEC-095 (c) wave) also stores its group's ledger entry mark (``scope_entry_mark``, REV-0641)."""
     authorize(caller, COUNT_MANAGE)
     with unit_of_work(caller.context(request_id)) as uow:
         c = lock(CycleCount, uuid6(count_id, field="count_id"))
@@ -1146,6 +1170,11 @@ def submit_count(
         lines = list(CycleCountLine.objects.select_for_update().filter(cycle_count=c))
         if not lines:
             refuse(R6.COUNT_EMPTY, field="lines")
+        mark = None
+        if _is_group_wave(c):  # REV-0641: the wave's snapshot point, under the group's stock lock
+            group = _group(c)
+            lock_materials(group)
+            mark = _group_entry_mark(group)
         for ln in lines:
             exp = _system_qty(ln)
             CycleCountLine.objects.filter(pk=ln.pk).update(
@@ -1154,6 +1183,7 @@ def submit_count(
         CycleCount.objects.filter(pk=c.pk).update(
             status=CycleCountStatus.SUBMITTED,
             submitted_at=Now(),
+            scope_entry_mark=mark,
             updated_by_id=caller.user_id,
             updated_at=Now(),
         )
@@ -1329,12 +1359,16 @@ def post_opening_balance(
     * ``PHYSICAL_COUNT`` - the counted quantity of an APPROVED OPENING count, posted by a person other than
       the count's approver, once per count. A count naming its material group (``scope_material_ids``) and no
       single place replaces the group (:func:`_replace_group`): its unlotted lot is closed out and every lot
-      of the group ends at its counted quantity. Any other opening count posts only lots registered by it
+      of the group ends at its counted quantity - only while nothing moved in the group since the count was
+      submitted (``COUNT_STALE``, REV-0641). Any other opening count posts only lots registered by it
       (``OPENING_BALANCE_EXISTS`` for a lot with earlier entries) and is refused while a counted material
       still has unlotted stock (it must be replaced as a group).
 
     Gated by DEC-015 (PROVISIONAL) and DEC-095 (APPROVED, registry line open); accounting the snapshot stays
-    behind DEC-016."""
+    behind DEC-016. Engineering choices PENDING the employer (REPORT 06.4 section 8, not part of the DEC-095
+    (c) approval): waves by material group only; unlotted lots start in QUARANTINE (DEC-099 (a)); the group
+    count is the truth for every lot of the group (REV-0642); the unlotted opening runs once for the whole
+    system, so a material left out of it enters only by a physical count (REV-0643)."""
     authorize(caller, OPENING_POST)
     gates.require_operation("postOpeningBalance")
     if method not in ("PHYSICAL_COUNT", "SNAPSHOT_UNLOTTED"):
@@ -1372,7 +1406,10 @@ def _post_unlotted_opening(
     <= 0 or earlier ledger entries is excluded as a whole and named in the audit record). The lots start in
     QUARANTINE with an INCOMING_QUARANTINE hold like every opening lot (DEC-099 (a)); they sit at a
     WAREHOUSE-level location (no place inside the warehouse) and never serve a graded line. Posted by a
-    person other than the snapshot's accountant; once for the system (``OPENING_BALANCE_EXISTS``)."""
+    person other than the snapshot's accountant; once for the system (``OPENING_BALANCE_EXISTS``) - an
+    engineering choice PENDING the employer (REV-0643): a material left out (unusable line, other unit, zero
+    total, earlier entries) or created later never gets an unlotted opening and enters only by a physical
+    count (the alternative, per material while it has no ledger entry, needs its own rule)."""
     with unit_of_work(caller.context(request_id)) as uow:
         snap_id = uuid6(source_snapshot_id, field="source_snapshot_id") if source_snapshot_id else None
         loc_id = uuid6(location_id, field="location_id") if location_id is not None else None
@@ -1510,7 +1547,7 @@ def _post_physical_opening(
         lines = list(CycleCountLine.objects.filter(cycle_count=c).order_by("id"))
         if any(ln.lot_id is None for ln in lines if ln.counted_qty > 0):
             refuse(R6.INVALID, field="cycle_count_id", detail="every opening line names its lot")
-        if c.scope_material_ids and c.scope_location_id is None:
+        if _is_group_wave(c):
             rows = _replace_group(c, lines, why)
         else:
             rows = _count_only_rows(c, lines, why)
@@ -1570,14 +1607,34 @@ def _count_only_rows(c: CycleCount, lines: Sequence[CycleCountLine], why: str) -
 
 
 def _replace_group(c: CycleCount, lines: Sequence[CycleCountLine], why: str) -> list[dict[str, Any]]:
-    """DEC-095 (c) wave: the count of a material group (no single place) is the group's whole stock. The
-    group's materials are locked (a second replacement of the same group waits and then sees this one), the
-    current balances of every lot of the group are read under row locks, and ``pure.replacement_plan`` makes
-    every (lot, location) end at its counted quantity: lots registered by the count open, other lots move by
-    their difference, the UNLOTTED lot is closed out (COUNT_ADJUSTMENT_OUT, never deleted). Reserved stock is
-    never uncovered (RESERVED_STOCK_NOT_FREE). A receipt posted after the count stays (a later arrival)."""
-    group = sorted({uuid.UUID(str(m)) for m in c.scope_material_ids}, key=str)
-    list(MaterialItem.objects.select_for_update().filter(pk__in=group).order_by("pk"))
+    """DEC-095 (c) wave: the count of a material group (no single place) is the group's whole stock **as it
+    was when the count was submitted**.
+
+    * The per-material stock lock of the whole group is taken first (``lock_materials``); every ledger
+      posting takes the same lock (``_post``), so a receipt / issue / return / move / reversal of a group
+      material in flight finishes first and is seen by the statements below (READ COMMITTED), and a later
+      one waits for this replacement and stays (it is posted on top of the counted stock).
+    * ``COUNT_STALE`` (nothing written) when any ledger entry of a group material was recorded after the
+      count was submitted: the group's entry count differs from ``scope_entry_mark`` (REV-0641; the same rule
+      the normal count approval applies line by line). Count again. A count without a mark (submitted
+      before 0057) is stale as well.
+    * Then the current balances of every lot of the group are read under row locks and
+      ``pure.replacement_plan`` makes every (lot, location) end at its counted quantity: lots registered by
+      the count open, other lots of the group move by their difference, the UNLOTTED lot is closed out
+      (COUNT_ADJUSTMENT_OUT, never deleted). Reserved stock is never uncovered (RESERVED_STOCK_NOT_FREE).
+
+    Engineering choice PENDING the employer (REV-0642, not part of the DEC-095 (c) approval): the group count
+    is the truth for every lot of the group - an already-received lot is corrected to its counted quantity
+    and every (lot, place) of the group that was not counted ends at 0 (COUNT_ADJUSTMENT_OUT with the count
+    id; reversible by the count's entries)."""
+    group = _group(c)
+    lock_materials(group)
+    if c.scope_entry_mark is None or _group_entry_mark(group) != c.scope_entry_mark:
+        refuse(
+            R6.COUNT_STALE,
+            field="cycle_count_id",
+            detail="stock of the material group moved after the count was submitted; count again",
+        )
     balances = list(
         LotBalance.objects.select_for_update()
         .filter(lot__material_id__in=group)

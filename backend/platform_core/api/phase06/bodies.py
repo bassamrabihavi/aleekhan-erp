@@ -158,7 +158,7 @@ PHASE06_BODIES: Final[dict[str, dict[str, F]]] = {
         "disposition": F("str", required=True, choices=("RELEASE", "REJECT_LOT")),
         "note": REASON,
     },
-    "LotGradeRequest": {"grade_text": F("str", required=True, min_len=1, max_len=32), "note": NOTE},
+    "LotGradeRequest": {"grade_text": F("str", required=True, min_len=1, max_len=64), "note": NOTE},
     # ---------------------------------------------------------------------------- separation / GAP (18 / 19)
     "SeparationCreateRequest": {"serial_id": F("uuid", required=True), "note": NOTE},
     "SeparationReserveRequest": {"separation_line_ids": UUIDS, "note": NOTE},
@@ -174,6 +174,11 @@ PHASE06_BODIES: Final[dict[str, dict[str, F]]] = {
         "qty": QTY_REQ,
         "uom": UOM_REQ,
         "note": NOTE,
+    },
+    # ---------------------------------------------------------------------------- 06.6 input needs
+    "WarehouseInputNeedResolveRequest": {
+        "outcome": F("str", required=True, choices=("RESOLVED", "DISMISSED")),
+        "note": REASON,
     },
 }
 
