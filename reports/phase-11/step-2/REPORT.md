@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_11 (NOT formally started; preparatory work)
 STEP: 11.2
-COMMIT SHA: PENDING_COMMIT_SHA (follow-ups REV-1131 / REV-1132 on top of 812c701)
+COMMIT SHA: 9824794 (follow-ups REV-1131 / REV-1132 on top of 812c701)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: COMPLETE = the preparatory schema is written and tested. No step status, PASS or Gate is claimed.
 TIME OF REPORT (UTC): 2026-12-22
