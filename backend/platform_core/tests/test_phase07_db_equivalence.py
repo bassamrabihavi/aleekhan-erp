@@ -183,7 +183,14 @@ def settle_and_close(p: Player, m: Mirror) -> None:
         p.finish()
         p.receive_all()
     m.compare(p.book)
-    status.close_order(p.book, m.state, open_material_returns=False)
+    short = status.short_qty(p.book)
+    TOTAL["closed short after a wrong receipt"] += bool(status.lost_after_receipt(p.book))
+    if short:
+        with pytest.raises(AleekhanError):
+            status.close_order(p.book, m.state, open_material_returns=False)
+        with pytest.raises(DatabaseError, match="short_reason"), transaction.atomic():
+            m.close("")
+    status.close_order(p.book, m.state, open_material_returns=False, short_reason="synthetic")
     m.attempt(p.book)
     assert m.state == status.OrderState.CLOSED
     in_force = [x.id for x in p.book.receipts.values() if x.reversal is None]
@@ -212,6 +219,7 @@ def test_the_runs_meant_something() -> None:
         "ck_production_work_batch_settled_qty",
     } <= set(TOTAL), TOTAL
     assert TOTAL["settled"] >= 20, TOTAL
+    assert TOTAL["closed short after a wrong receipt"] >= 5, TOTAL
 
 
 def test_the_move_check_is_the_table_of_the_engine() -> None:

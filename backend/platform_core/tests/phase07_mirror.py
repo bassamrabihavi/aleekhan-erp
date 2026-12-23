@@ -319,6 +319,14 @@ class Mirror:
         WorkOrder.objects.filter(pk=self.order.pk).update(**change)
         self.state = new
 
+    def close(self, reason: str) -> None:
+        """The stored order closed with this reason, judged at once."""
+        WorkOrder.objects.filter(pk=self.order.pk).update(
+            status="CLOSED", closed_by=self.people["syn-b"], closed_at=Now(), close_reason=reason
+        )
+        with connection.cursor() as cur:
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+
     # ---------------------------------------------------------------------------------------- comparing
     def compare(self, book: OrderBook) -> None:
         stock = {
@@ -348,6 +356,9 @@ class Mirror:
                     [self.batches[b.id].pk] * 3,
                 )
                 assert cur.fetchone() == (b.finished, b.attainable, book.net_received(b.id)), b.id
+        with connection.cursor() as cur:
+            cur.execute("SELECT phase07_lost_after_receipt(%s)", [self.order.pk])
+            assert cur.fetchone() == (status.lost_after_receipt(book),), "DEC-146"
         saved = {w.pk: w for w in ReworkOrder.objects.filter(pk__in=[w.pk for w in self.reworks])}
         for w in book.reworks:
             mine = saved[self.reworks[w.id].pk]

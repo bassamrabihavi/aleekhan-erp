@@ -1,0 +1,6 @@
+$ pytest -q -m 'not django_db' platform_core/tests/test_api_phase06_contract.py
+............                                                             [100%]
+12 passed, 104 deselected in 3.01s
+All checks passed!
+559 files already formatted
+Success: no issues found in 1 source file

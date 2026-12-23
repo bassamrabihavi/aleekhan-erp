@@ -177,10 +177,10 @@ def test_nothing_is_decided_by_default_and_unbuilt_options_are_refused() -> None
         "DEC-018"
     )
     assert dict(APPROVED.options) == dict.fromkeys(
-        ("DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117"), "a"
+        ("DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117", "DEC-018"), "a"
     )
     assert dict(IN_FORCE.options) == dict(APPROVED.options)  # nothing is PROVISIONAL now
-    assert "DEC-018" not in IN_FORCE.options  # still open
+    assert dict(RECOMMENDED.options) == dict(IN_FORCE.options)  # REV-0983: equal to the register
     g = Floor(CHAIN, policy=APPROVED)
     g.undo(g.out("cut", 2))  # DEC-117 (a): the engine reverses; who and until when is checked by the service
     for item, reason in GATE_REASON.items():  # every gate tells which decision is missing
@@ -918,7 +918,10 @@ def test_units_of_a_reversed_receipt_are_settled() -> None:
     assert status.batch_state(book, f.b) == BatchState.QC_RELEASED
     f.receive("r6", sub, d, 6)
     assert book.receivable(f.b) == 0 and status.batch_state(book, f.b) == BatchState.FG_RECEIVED
-    status.close_order(book, OrderState.IN_PROGRESS, open_material_returns=False)
+    end = partial(status.close_order, book, OrderState.IN_PROGRESS, open_material_returns=False)
+    refused(end, R7.REQUIRED)  # the 4 were never delivered (DEC-146); the 5 in rework still can be
+    assert status.short_qty(book) == 4
+    end(short_reason="syn")
     # the settled 5 go on in their own batch, also on the CLOSED order
     s = book.complete_rework(0, returned=5, key="rw")
     sub2 = book.submissions[s or -1]
@@ -932,6 +935,52 @@ def test_units_of_a_reversed_receipt_are_settled() -> None:
     assert book.closed and status.batch_state(book, again) == BatchState.SCRAPPED
     assert status.batch_state(book, sub2.batch) == BatchState.FG_RECEIVED
     check_ledger(book)
+
+
+def test_dec_146_goods_of_a_wrong_receipt_that_became_scrap_are_short() -> None:
+    """REV-0981: 100 released, receipts 60 and 40, the 40 reversed and settled."""
+    for outcome, short in ((Outcome.SCRAP, 40), (Outcome.REWORK, 0)):
+        f, _, _ = wrong_receipt()
+        b = settle(f, 40, outcome=outcome)
+        end = partial(status.close_order, f.book, OrderState.COMPLETED, open_material_returns=False)
+        assert status.short_qty(f.book) == status.lost_after_receipt(f.book) == short
+        assert status.batch_state(f.book, f.b) == BatchState.FG_RECEIVED
+        assert (f.batch.attainable, f.batch.finished) == (100, 100)
+        if outcome == Outcome.REWORK:
+            f.book.complete_rework(0, scrapped=3, key="lost")  # what rework loses is lost as well
+            assert status.short_qty(f.book) == 3
+        for reason in ("", "  "):
+            refused(partial(end, short_reason=reason), R7.REQUIRED)
+        again = partial(f.book.request_replacement, [f.book.entries[-1].id], 1, requested_by="a", key="q")
+        refused(again, R7.RETURN_BATCH_NOT_ALLOWED)  # making them again was not part of the question
+        end(short_reason="syn")
+        assert f.book.closed and f.book.batches[b].planned == 40
+
+
+def test_dec_146_counts_only_goods_that_were_never_received() -> None:
+    f, _, _ = finished_order(5)
+    book = f.book
+    for i, kind in enumerate((SourceKind.CUSTOMER_RETURN, SourceKind.STORE_BLOCKED)):
+        settle(f, 1, f"s{i}", source_kind=kind, receipt=None, outcome=Outcome.SCRAP)
+    assert status.short_qty(book) == 0  # they were delivered, or received into the store
+    back = settle(f, 2, "c", source_kind=SourceKind.CUSTOMER_RETURN, receipt=None)
+    new = book.complete_rework(0, returned=2, key="rw")
+    assert new is not None
+    d = f.decide(new, (Outcome.RELEASED, 2))
+    book.receive("r2", back, new, d, "syn-release", 2)
+    book.reverse_receipt("r2", "y2", "syn")
+    settle(f, 2, "x", receipt="r2", source_batch=back, outcome=Outcome.SCRAP)
+    assert status.short_qty(book) == 0  # goods a customer had already received once
+    # over two wrong receipts in a row it still is the first delivery
+    f, _, _ = wrong_receipt()
+    book, one = f.book, settle(f, 4)
+    new = book.complete_rework(0, returned=4, key="rw")
+    assert new is not None
+    d = f.decide(new, (Outcome.RELEASED, 4))
+    book.receive("r4", one, new, d, "syn-release", 4)
+    book.reverse_receipt("r4", "y4", "syn")
+    settle(f, 3, "z", receipt="r4", source_batch=one, outcome=Outcome.SCRAP)
+    assert status.short_qty(book) == 3
 
 
 def test_all_units_can_be_received_again_first_or_settled_first() -> None:
@@ -1277,6 +1326,9 @@ def event(seq: int, kind: str = "OUTPUT", activity: str = "act", **more: Any) ->
     return offline.OfflineEvent(seq=seq, kind=kind, activity=activity, **{**base, **more})
 
 
+OFFLINE_ON = Policy({**APPROVED.options, "DEC-018": "b"})  # NOT approved: the code stays, switched off
+
+
 def sync(*events: offline.OfflineEvent, **more: Any) -> tuple[offline.SyncResult, list[Any]]:
     done: list[Any] = []
 
@@ -1287,7 +1339,7 @@ def sync(*events: offline.OfflineEvent, **more: Any) -> tuple[offline.SyncResult
 
     running = offline.Activity(offline.ActivityState.RUNNING, "op", NOW - minutes(90), NOW - minutes(90))
     given: dict[str, Any] = {
-        "policy": RECOMMENDED,
+        "policy": OFFLINE_ON,
         "limits": LIMITS,
         "seen": offline.Seen({}, 0, ()),
         "activities": {"act": running, "act2": running},
@@ -1387,7 +1439,7 @@ def test_rev_0934_offline_scrap_in_a_section_says_where_the_unit_stood() -> None
 
 def test_offline_work_is_a_decision() -> None:
     refused(lambda: sync(event(1), policy=NOTHING_DECIDED), R7.OFFLINE_RULE_NOT_APPROVED)
-    refused(lambda: sync(event(1), policy=Policy({"DEC-018": "a"})), R7.OFFLINE_NOT_ALLOWED)
+    refused(lambda: sync(event(1), policy=APPROVED), R7.OFFLINE_NOT_ALLOWED)  # (a), APPROVED
 
 
 # -------------------------------------------------------------------------------- calibration, locks

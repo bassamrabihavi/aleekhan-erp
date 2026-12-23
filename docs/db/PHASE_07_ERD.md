@@ -116,6 +116,7 @@ Errors: SQLSTATE 23514 for a broken rule, 23001 for a change of history. Text: `
 | no output on closed work; no batch cancelled under open work | `..._ledger_activity_open`, `..._cancelled_idle` |
 | an applied offline quantity has one posting of its own; the resolver is not the author (INV-14) | `..._offline_event_posted`, `..._offline_posting_*`, `..._offline_conflict_*` |
 | decisions not above the submitted units; reversed once and whole (INV-09, 18) | `production_qc_disposition_*` |
+| an order that is short closes with a reason, also when goods of a reversed receipt ended as scrap (DEC-146; `phase07_lost_after_receipt`) | `ck_production_work_order_short_reason` |
 | receipts and settled units not above the finished and released ones; sent-back units (INV-16, 17) | `production_fg_receipt_*`, `..._work_batch_sent_back`, `..._returned` |
 | settled units: a reversed receipt of the source batch, not above it, its release in force and not received again | `..._work_batch_source_receipt`, `..._work_batch_settled_*` |
 | scrap on a branch names the place on the others | `..._ledger_withdrawn` |
@@ -138,6 +139,10 @@ one. It has its own approval (DEC-115).
 **Work and line.** A start or resume needs an operation with a line; a station, if given, stands on that line. An operation without a line
 is refused, not filled in: `assignBatchLine` is a separate, audited command. This also holds for returned goods, which are not
 counted for P07-INV-07.
+
+**The line of a used operation (REV-0992).** While an operation holds units its line is never cleared and changes only to a line that an
+APPROVED line split of the order names for this operation. Otherwise the place of finished work would be lost and the next batch
+could take another line without approval. An operation without a line may still get one.
 
 **Closed work.** An entry may name a CLOSED activity only as a REVERSAL, or in a posting marked `captured_offline` (made before the end, came
 in later, or decided from the queue). A service that posts and closes in one transaction posts first.

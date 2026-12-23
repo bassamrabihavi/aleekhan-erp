@@ -317,6 +317,12 @@ class Batch:
         used = ceil_div(self.intake(s) * self.route.m[p], self.route.m[s])
         return self.out(p) - self.withdrawn[edge] - used
 
+    def complete_sets(self, edges: Collection[Edge]) -> int:
+        """Output units for which everything that passes ``edges`` was made, used ones included: the scarcest
+        part limits. For a handover ``edges`` are the steps that lead from other lines to the new one."""
+        r = self.route
+        return min((self.out(p) - self.withdrawn[(p, s)]) // r.m[p] for p, s in edges)
+
     @property
     def finished(self) -> int:
         return min(self.out(self.route.final), self.out(self.route.last))

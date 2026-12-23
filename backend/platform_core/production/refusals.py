@@ -4,7 +4,8 @@ Same style as PHASE_06 (``warehouse/refusals.py``): the top-level ``code`` is on
 codes of ``engine/errors.py`` (no new one), the precise reason is the machine code in ``errors[].code``, and
 every reason belongs to exactly one top-level code (golden ``tests/golden/phase07_refusals.golden.json``).
 The reasons of ``docs/api/planned/phase-07.yaml`` keep their name and code; :data:`ENGINE_ONLY` holds the
-generic ones that the contract does not list (as in earlier phases) and the rule gates.
+generic ones that the contract does not list (as in earlier phases), those of calls between modules, and the
+rule gates.
 
 Rule gates (409 ``RULE_NOT_APPROVED``) carry their decision in ``decision_id`` (:data:`GATE_REASON`).
 ``detail`` texts are generic: never a person, a customer, a serial or a number of a source.
@@ -131,6 +132,17 @@ class R7(StrEnum):
     OFFLINE_OUT_OF_ORDER = "OFFLINE_OUT_OF_ORDER"
     # an earlier event of the same activity waits in the queue
     OFFLINE_EARLIER_CONFLICT = "OFFLINE_EARLIER_CONFLICT"
+    # added by 07.3 part B (services)
+    # a start needs the line of the operation (REV-0963)
+    OPERATION_HAS_NO_LINE = "OPERATION_HAS_NO_LINE"
+    # the station stands on another line than the operation
+    STATION_ON_OTHER_LINE = "STATION_ON_OTHER_LINE"
+    # the code of a reason or a station is taken
+    CODE_ALREADY_USED = "CODE_ALREADY_USED"
+    # a read of another phase that is not connected here (``ports``): refused, never assumed
+    INTERFACE_NOT_CONNECTED = "INTERFACE_NOT_CONNECTED"
+    # returned goods sent to scrap cannot be taken back: the caller confirms it explicitly
+    SCRAP_NOT_CONFIRMED = "SCRAP_NOT_CONFIRMED"
     # --- maker-checker (403 SELF_APPROVAL_FORBIDDEN)
     APPROVER_IS_REQUESTER = "APPROVER_IS_REQUESTER"
     RECEIVER_IS_SENDER = "RECEIVER_IS_SENDER"
@@ -146,6 +158,11 @@ class R7(StrEnum):
     REVERSAL_RULE_NOT_APPROVED = "REVERSAL_RULE_NOT_APPROVED"  # DEC-117 undo
     CANCEL_RULE_NOT_APPROVED = "CANCEL_RULE_NOT_APPROVED"  # DEC-123 cancelling a released order
     OFFLINE_RULE_NOT_APPROVED = "OFFLINE_RULE_NOT_APPROVED"  # DEC-018 offline work
+    STOP_RULE_NOT_APPROVED = "STOP_RULE_NOT_APPROVED"  # DEC-119 stops and their reasons
+    PERSONAL_DATA_RULE_NOT_APPROVED = "PERSONAL_DATA_RULE_NOT_APPROVED"  # DEC-120 presence, performance
+    BOARD_RULE_NOT_APPROVED = "BOARD_RULE_NOT_APPROVED"  # DEC-121 public board
+    MATERIAL_RULE_NOT_APPROVED = "MATERIAL_RULE_NOT_APPROVED"  # DEC-122 material on the floor
+    MAINTENANCE_RULE_NOT_APPROVED = "MAINTENANCE_RULE_NOT_APPROVED"  # DEC-124 maintenance orders
     # --- idempotency (422 IDEMPOTENCY_KEY_REUSED)
     IDEMPOTENCY_PAYLOAD_MISMATCH = "IDEMPOTENCY_PAYLOAD_MISMATCH"
 
@@ -159,6 +176,11 @@ GATE_REASON: Final[Mapping[str, R7]] = MappingProxyType(
         "DEC-117": R7.REVERSAL_RULE_NOT_APPROVED,
         "DEC-123": R7.CANCEL_RULE_NOT_APPROVED,
         "DEC-018": R7.OFFLINE_RULE_NOT_APPROVED,
+        "DEC-119": R7.STOP_RULE_NOT_APPROVED,
+        "DEC-120": R7.PERSONAL_DATA_RULE_NOT_APPROVED,
+        "DEC-121": R7.BOARD_RULE_NOT_APPROVED,
+        "DEC-122": R7.MATERIAL_RULE_NOT_APPROVED,
+        "DEC-124": R7.MAINTENANCE_RULE_NOT_APPROVED,
     }
 )
 REASON_DECISION: Final[Mapping[R7, str]] = MappingProxyType({r: d for d, r in GATE_REASON.items()})
@@ -187,6 +209,8 @@ ENGINE_ONLY: Final = frozenset(
         R7.INVALID,
         R7.STATE_NOT_ALLOWED,
         R7.IDEMPOTENCY_PAYLOAD_MISMATCH,
+        R7.INTERFACE_NOT_CONNECTED,  # calls between modules, no HTTP operation
+        R7.SCRAP_NOT_CONFIRMED,
         *GATE_REASON.values(),
     }
 )

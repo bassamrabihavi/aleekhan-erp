@@ -128,7 +128,7 @@ operator accounts), DEC-082 (release pins BOM and OPC), DEC-095 (c); the shift f
 | DEC-122 material | P1 | `acceptIssuedMaterial`, `recordMaterialConsumption` | — |
 | DEC-123 cancelling | P1 | `cancelWorkOrder` | hold / resume |
 | DEC-124 maintenance | P2 | `openMaintenanceOrder`, `registerMeasuringInstrument`, `recordCalibration` | — |
-| DEC-018 offline, QR, device (offline part asked 2026-12-23 06:36 UTC, default (a) nothing offline; labels, devices, limits asked apart) | P1 | `registerTerminalDevice`, `revokeTerminalDevice`, `issueBundleLabel`, `lookUpBundleLabel`, `syncOfflineEvents`, `resolveOfflineConflict` | online terminal |
+| DEC-018 labels, devices, limits. Its offline part is APPROVED (a), 2026-12-23 06:40 UTC: for now nothing is recorded while the hall network is down | P1 | `registerTerminalDevice`, `revokeTerminalDevice`, `issueBundleLabel`, `lookUpBundleLabel`, `syncOfflineEvents`, `resolveOfflineConflict` | online terminal |
 
 ## 5. Reuse of PHASE_02 – 06
 
@@ -402,8 +402,8 @@ The **service** checks this; engine and database know neither the person's right
 operation needs the units, nobody reverses the entry (`REVERSAL_BREAKS_NEXT_OPERATION`); its own entry is reversed first
 (confirmed reading, 2026-12-23).
 
-**Open point for 07.4, not built: which shift does an entry belong to?** A ledger entry has no link to a shift, and it is not
-decided what applies when no shift was opened. *Proposed, strictest reading first:*
+**Built in 07.3 part B with the strictest reading, open for the employer: which shift does an entry belong to?** A ledger entry has no link to a shift, and it is not
+decided what applies when no shift was opened. *In force until he answers:*
 1. The shift of an entry is the shift instance of the operation's line whose planned window holds `occurred_at`.
 2. Operator and supervisor correct only while that instance is OPEN. HANDOVER_PENDING counts as closed: its figures are already
    frozen in the handover.
@@ -465,7 +465,7 @@ Settled in 07.3: the queue reasons are `OFFLINE_LIMITS_NOT_SET`, `OFFLINE_TIME_I
 before the start or before the last change of the activity), `OFFLINE_ACTIVITY_CHANGED`, `OFFLINE_OUT_OF_ORDER` (an older
 device number arrives after a newer one), `OFFLINE_EARLIER_CONFLICT`, or the reason of the online rule. An event of
 another person is REJECTED (`OFFLINE_ACTOR_MISMATCH`). An open conflict holds the activity also in later syncs. A gap in
-the numbers alone stops nothing. With option (a) of DEC-018 a sync is refused (`OFFLINE_NOT_ALLOWED`). The posting key of
+the numbers alone stops nothing. **DEC-018, offline part (a), is APPROVED (2026-12-23): a sync is refused (`OFFLINE_NOT_ALLOWED`);** the rules of this section are built, tested and switched off. The posting key of
 an offline posting is its `device_event_id`. An offline scrap may carry `passed_operation_ids` (7.2.1); the terminal asks as
 online, and the list is part of the content that the id fixes. Without it, where the place is not clear, the event goes
 to the queue (`UNIT_POSITION_UNCLEAR`) (REV-0934).
@@ -544,8 +544,8 @@ Not proven here: concurrency, the DB triggers, transfers between lines.
   - SCRAPPED ends the batch and does not block completion of the order. Its planned quantity is **not** freed for a new
     batch (P07-INV-04), otherwise the approval of DEC-115 could be bypassed. An approved replacement brings it back to
     WORK_IN_PROGRESS until the order is CLOSED.
-  - `short_qty` of the order = quantity − attainable of all STANDARD batches; Planning and Commercial see it, nothing
-    is hidden.
+  - `short_qty` of the order = quantity − attainable of all STANDARD batches + units of a wrong, reversed receipt that
+    ended as scrap (DEC-146 (a), section 15); Planning and Commercial see it, nothing is hidden.
   - QC_RELEASED → FG_RECEIVED when received + settled = finished = attainable (settled: section 15); back when a receipt is reversed or a replacement is
     approved. Example: 10 released, packing spoils 1 and it is not replaced: 9 finished, 9 received, FG_RECEIVED, order
     short by 1. With a replacement: 11 released in total, 10 finished, never more than 10 received.
@@ -562,7 +562,12 @@ Not proven here: concurrency, the DB triggers, transfers between lines.
   the disposition that opened it, before any work on it.
 - **Line split:** REQUESTED → APPROVED | REJECTED | WITHDRAWN (`withdrawLineSplit`, by the requester).
   **Replacement:** REQUESTED → APPROVED | REJECTED; APPROVED → CANCELLED while unused.
-- **Transfer:** PROPOSED → ACCEPTED | DISPUTED | WITHDRAWN. **Material receipt:** PENDING → ACCEPTED | DISPUTED.
+- **Transfer:** PROPOSED → ACCEPTED | DISPUTED | WITHDRAWN. Built in 07.3 part B: `qty` counts complete sets, that is the
+  smallest number over all steps from the sending to the receiving line, less what was handed over before
+  (`COMPLETE_SETS_EXCEEDED`). The same count accepts, another one is a dispute and hands nothing over. The receiving line takes
+  in at most what it accepted, of each sending line (`TRANSFER_NOT_RECEIVED`); batches split or merged later share that count.
+  This is a rule of the services, not of the database.
+- **Material receipt:** PENDING → ACCEPTED | DISPUTED.
 - **Shift:** OPEN → HANDOVER_PENDING → CLOSED. **Handover:** SUBMITTED → ACCEPTED | DISPUTED. A dispute closes the shift
   too; differences are corrected by ledger entries. A handover does not stop running activities, it lists them.
   **DEC-118 (a), APPROVED 2026-12-23 06:31 UTC:** the supervisor closes the day (open pieces, running work, stops, note). The
@@ -593,8 +598,9 @@ material_lot_id=None)` of PHASE_08: CLEAR lets the start through, ON_HOLD and UN
 own ledger (QC_HELD) stop it too.
 
 An operation without a line is not started, nor at a station of another line (P07-INV-07, REV-0963): `assignBatchLine` comes
-first, and the line stays while work is running or paused. The database refuses both; the service of 07.3 part B needs a reason
-code for them.
+first, and the line stays while work is running or paused. Once an operation has units its line changes only to a line of
+an approved line split and is never cleared (REV-0992). The database refuses all of it; the services answer
+`OPERATION_HAS_NO_LINE`, `STATION_ON_OTHER_LINE` and `PARALLEL_LINE_NEEDS_SPLIT_APPROVAL`.
 
 DEC-116 (a), APPROVED by the employer on 2026-12-22: no skill record at all stops (`SKILL_NOT_APPROVED`), no committed plan
 only warns (`PLAN_NOT_COMMITTED`). Every fact that cannot be read stops the start with the reason of its row; an
@@ -689,7 +695,7 @@ BOUND = operation exists in this contract or is served today; LATER = other phas
 | 23 | current serial, remaining, start / output / stop / scrap | BOUND `getMyTerminalWork`, activity operations; scrap DEC-115 (a) |
 | 23 | target of this shift | BOUND `reviseShiftTarget`, person-minutes (DEC-113 (a)); no SWU |
 | 23 | receipt number after posting | BOUND `LedgerPostingResult` |
-| 23 | connection state, waiting items | blocked DEC-018; without it the page says "not saved" when the connection is lost |
+| 23 | connection state, waiting items | DEC-018 offline part (a) APPROVED: the page says "not saved" when the connection is lost; no waiting items |
 | 23 | tool | PHASE_03 tool of the operation with its readiness; not ready = start refused (`TOOL_NOT_READY`) |
 | 28 | people present | blocked DEC-120 |
 | 28 | operator table, targets | blocked DEC-120; both targets shown, no SWU until its number is given |
@@ -707,7 +713,7 @@ Operator terminal: large touch targets, one action per step, Persian digits show
 
 `docs/api/planned/phase-07.yaml`: valid OpenAPI 3.1; all operations `planned`, step 07.4, session required,
 `Idempotency-Key` on every mutation, `If-Match` on every action on an existing record, no DELETE. 6 operations blocked by
-DEC-018, 11 wait for open proposals (DEC-119 … DEC-124), 87 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
+DEC-018, 11 wait for open proposals (DEC-119 … DEC-124), 90 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
 are exact copies of the shared contract (listed in the file, dropped at the merge); the test proves equality and that
 nothing else collides.
 
@@ -758,6 +764,13 @@ Naming follows `engine/events.py`: dotted lower case. No quantity, person name o
 | `production.shift.handed_over` | — | shift_instance_id, handover_id, status code, same_person | notifications |
 | `production.downtime.started` / `.resolved` | ResourceDowntimeRecorded (machine part exists as `maintenance.downtime.*`) | production_downtime_id, line_id | Planning |
 | `production.offline_conflict.raised` | — | offline_conflict_id, line_id | supervisor task |
+
+Built in 07.3 part B and in the catalogue (`docs/integration/EVENT_CATALOGUE.md` is the exact list): the rows above except
+`.cancelled` of an order, material, downtime and offline, whose commands wait for DEC-123, DEC-122, DEC-119 and DEC-018. Added for
+the other commands: `work_order.created/.held/.resumed/.closed`, `batch.created/.line_assigned/.route_decided`,
+`line_split.requested/.withdrawn`, `activity.started/.paused/.resumed/.closed`, `rework.planned`,
+`replacement.requested/.rejected/.cancelled`, `transfer.proposed/.received/.withdrawn`,
+`shift.opened/.target_revised/.handover_submitted`, `reason_code.proposed/.retired`, `station.created/.updated`.
 
 Consumed: `warehouse.stock_transaction.issued` / `.returned`, `maintenance.downtime.*`, package release, and Quality's
 `quality.disposition.recorded` (QualityDispositionRecorded; for notification only, the effect comes through the
@@ -851,6 +864,12 @@ net of reversals, so a unit released twice is credited once.
 (`production.batch.read`), `open_downtimes(caller, *, line_id)` (`production.downtime.read`; machine stops through the
 existing maintenance read). No personal field in any of them. Personal performance is not offered to PHASE_11.
 
+**Ports (07.3 part B).** Production reads the other phases through `production/ports.py`: Quality (`qc_release`,
+`quality_hold_state`), finished goods (`customer_return`), material (`material_accepted`, `lots`, `open_returns`). Nothing is
+connected yet: a receipt, a customer return and closing an order are refused (`INTERFACE_NOT_CONNECTED`,
+`WORK_ORDER_NOT_SETTLED`), and no work starts. The writing calls check that the caller may read the batch
+(`production.batch.read`); the right to decide or to receive is checked by the phase that calls.
+
 **Planning.** Reads progress from events and a read service; production never changes a schedule.
 
 **Finished goods (PHASE_09).** Receipts are booked synchronously. PHASE_09 calls, inside its own transaction:
@@ -903,9 +922,12 @@ source_receipt_id: PHASE_09's receipt id; required for RECEIPT_REVERSED, refused
 outcome: REWORK | SCRAP
 ```
 
+One more argument since 07.3 part B, `scrap_confirmed=False`: settled scrap cannot be taken back, so SCRAP without
+`scrap_confirmed=True` is refused (`SCRAP_NOT_CONFIRMED`). PHASE_08 passes it after asking the person.
+
 - Each call opens one batch of kind RETURNED_GOODS with a link to the source batch. It takes serial, package, BOM and OPC
   pins from the source. No work order is opened, so "one live work order per serial" is untouched; the original order is
-  neither reopened nor counted (P07-INV-03, 04, completion, `short_qty`).
+  neither reopened nor counted (P07-INV-03, 04, completion; `short_qty` with the one exception of DEC-146 below).
 - The batch has a single operation, the final gate, which is also its last one. There are no predecessors and rule 7.2
   holds with ceiling = qty. Units enter by RETURN_IN: into REWORK with a rework order of origin RETURNED_GOODS, or into
   SCRAP (batch SCRAPPED, no submission). The repeated operations, new packing included, are named with `planRework`; the
@@ -925,7 +947,7 @@ outcome: REWORK | SCRAP
 - `idempotency_key` is stored for ever as `opening_key`: one source may need several calls, so its id alone cannot
   recognise a repetition, and the general key record lives 24 h only.
 
-**Settled units of a reversed receipt (`RECEIPT_REVERSED`; confirmed by PHASE_08 and PHASE_09, 2026-12-23).** A wrong
+**Settled units of a reversed receipt (`RECEIPT_REVERSED`; confirmed by PHASE_08 and PHASE_09, thread message of 2026-12-23).** A wrong
 receipt is reversed, the goods go through quarantine, recount and QC. Good ones are received again under the old release.
 Those Quality sends to rework or scrap leave it here, because `reverse_quality_disposition` stays whole and is refused
 while other units of the release are received.
@@ -941,13 +963,16 @@ while other units of the release are received.
 - FG_RECEIVED and closing count settled units as dealt with. The reversal took a CLOSED order back to COMPLETED; it can
   close again when the rest is received or settled. On a CLOSED order a settlement is possible only from a
   RETURNED_GOODS source batch: a STANDARD batch has nothing receivable there.
-- `attainable` and `short_qty` do not change, as for STORE_BLOCKED: settled scrap is no shortage in the figures of the
-  order and is not replaced. **Open point:** an order can therefore close as complete although settled scrap was never
-  delivered. `fg_settled_qty` of the batch makes it visible; whether it should count as short is not decided.
+- **DEC-146 (a), APPROVED 2026-12-23 08:14 UTC (REV-0981, REV-0991).** These goods were never delivered. What ends as scrap
+  there, at once or after rework, counts in `short_qty`, and the order closes only with a reason (`REQUIRED`). Units still in
+  rework count as possible. `attainable` of the source batch does not change. Goods of a CUSTOMER_RETURN or STORE_BLOCKED
+  source do not count, nor a wrong receipt of such a batch: they had been received before. Making the lost pieces again was not
+  part of the question: a replacement stays refused (`RETURN_BATCH_NOT_ALLOWED`). **Open:** an order that closed while such
+  units were still in rework stays CLOSED if they are scrapped later; the figure is right, but nobody was asked for a reason.
 - One disposition id of Quality may name several reversed receipts; there is no limit to one.
 - **Good part.** It is received again by a second receipt with a new release record (`qc_release_id`) of Quality. That record
   must carry the `disposition_id` of the original RELEASED disposition and the original `qc_submission_id`, otherwise
-  `apply_fg_receipt` answers `QC_RELEASE_UNKNOWN`. *Asked of PHASE_08, not confirmed yet.* Settling first or receiving first
+  `apply_fg_receipt` answers `QC_RELEASE_UNKNOWN`. *Confirmed by PHASE_08 (thread message, 2026-12-23).* Settling first or receiving first
   gives the same final figures.
 - **Grade wrong, count right** (`GRADE_ERROR`, agreed): the receipt is not reversed. The goods were received, so the return is a
   STORE_BLOCKED source with PHASE_08's disposition id.

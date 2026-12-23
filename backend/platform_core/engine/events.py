@@ -1554,7 +1554,163 @@ _PHASE06: tuple[EventSpec, ...] = (
 )
 
 
-CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05, *_PHASE06))
+# ------------------------------------------------------------------------------------------------ PHASE_07
+# production services (07.3 part B, work ahead). S1: ids and codes only - no quantity, person, serial
+# number or reason text. Discovery PHASE_07 section 12.
+PR: Final = "platform_core.production"
+_RCP = {"receipt_id": U, "work_batch_id": U, "transaction_id": U}
+# resource -> (what it is, payload, its events)
+_FLOOR: Mapping[str, tuple[str, Mapping[str, F], tuple[str, ...]]] = {
+    "production.work_order": (
+        "work order of one serial",
+        {"work_order_id": U, "serial_id": U},
+        ("created", "released", "held", "resumed", "closed"),
+    ),
+    "production.batch": (
+        "work batch of a work order",
+        {"work_batch_id": U, "serial_id": U},
+        ("created", "started", "line_assigned", "route_decided"),
+    ),
+    "production.line_split": (
+        "request to run operations of one order on several lines",
+        {"line_split_request_id": U, "work_order_id": U, "status": CODE},
+        ("requested", "decided", "withdrawn"),
+    ),
+    "production.activity": (
+        "work of people on one operation of a batch",
+        {"activity_id": U, "batch_operation_id": U},
+        ("started", "paused", "resumed", "closed"),
+    ),
+    "production.replacement": (
+        "request to make scrapped units again",
+        {"replacement_request_id": U, "serial_id": U},
+        ("requested", "approved", "rejected", "cancelled"),
+    ),
+    "production.transfer": (
+        "handover of a batch between lines",
+        {"batch_transfer_id": U, "work_batch_id": U, "status": CODE},
+        ("proposed", "received", "withdrawn"),
+    ),
+    "production.shift": (
+        "shift of a line",
+        {"shift_instance_id": U, "line_id": U},
+        ("opened", "target_revised"),
+    ),
+    "production.reason_code": (
+        "reason in the list of the factory",
+        {"reason_code_id": U, "kind": CODE},
+        ("proposed", "retired"),
+    ),
+    "production.station": ("station of a line", {"station_id": U, "line_id": U}, ("created", "updated")),
+}
+
+_PHASE07: tuple[EventSpec, ...] = (
+    _spec(
+        "production.qc_submission.disposed",
+        PR,
+        "production.qc_submission",
+        "a disposition of Quality was booked on the units of a submission",
+        {"qc_submission_id": U, "work_batch_id": U, "disposition_id": U, "transaction_id": U},
+    ),
+    _spec(
+        "production.quantity_ledger.reversed",
+        PR,
+        "production.quantity_ledger",
+        "ledger entries were taken back by a new posting (QuantityLedgerReversed)",
+        {"transaction_id": U, "reversed_transaction_id": U, "work_batch_id": U},
+    ),
+    _spec(
+        "production.rework.opened",
+        PR,
+        "production.rework",
+        "units were sent to rework at a station or by Quality",
+        {"rework_order_id": U, "qc_submission_id": F("uuid", nullable=True)},
+    ),
+    _spec(
+        "production.returned_goods.opened",
+        PR,
+        "production.returned_goods",
+        "goods that came back opened a batch of their own (rework or scrap)",
+        {
+            "work_batch_id": U,
+            "source_work_batch_id": U,
+            "source_kind": CODE,
+            "source_id": U,
+            "rework_order_id": F("uuid", nullable=True),
+        },
+    ),
+    *(
+        _spec(
+            f"production.fg_receipt.{v}",
+            PR,
+            "production.fg_receipt",
+            f"receipt of finished goods {v} in Production (the receipt itself belongs to PHASE_09)",
+            _RCP,
+        )
+        for v in ("booked", "reversed")
+    ),
+    *(
+        _spec(f"{resource}.{v}", PR, resource, f"{what}: {v.replace('_', ' ')}", fields)
+        for resource, (what, fields, verbs) in _FLOOR.items()
+        for v in verbs
+    ),
+    _spec(
+        "production.batch.split",
+        PR,
+        "production.batch",
+        "units of a batch went into a new batch",
+        {"source_work_batch_id": U, "target_work_batch_id": U, "line_split_request_id": _NU},
+    ),
+    _spec(
+        "production.batch.merged",
+        PR,
+        "production.batch",
+        "a batch went into another one (one event per source)",
+        {"source_work_batch_id": U, "target_work_batch_id": U},
+    ),
+    _spec(
+        "production.operation.output_recorded",
+        PR,
+        "production.operation",
+        "good units of an operation were counted (OperationAccepted, ProductionOperationCompleted)",
+        {"transaction_id": U, "batch_operation_id": U, "work_batch_id": U},
+    ),
+    _spec(
+        "production.scrap.recorded",
+        PR,
+        "production.scrap",
+        "units of an operation were scrapped (ProductionScrapRecorded)",
+        {"transaction_id": U, "batch_operation_id": U, "reason_code_id": U},
+    ),
+    *(
+        _spec(
+            f"production.rework.{v}",
+            PR,
+            "production.rework",
+            f"rework of units: {v}",
+            {"rework_order_id": U, "qc_submission_id": _NU},
+        )
+        for v in ("planned", "completed")
+    ),
+    _spec(
+        "production.qc_submission.submitted",
+        PR,
+        "production.qc_submission",
+        "units were given to Quality (ProductionQcSubmitted)",
+        {"qc_submission_id": U, "work_batch_id": U, "submission_no": N},
+    ),
+    *(
+        _spec(
+            f"production.shift.{v}",
+            PR,
+            "production.shift",
+            f"end of a shift: {v.replace('_', ' ')}",
+            {"shift_instance_id": U, "handover_id": U, "status": CODE, "same_person": F("bool")},
+        )
+        for v in ("handover_submitted", "handed_over")
+    ),
+)
+CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05, *_PHASE06, *_PHASE07))
 
 
 def _synthetic_allowed(event_type: str) -> bool:

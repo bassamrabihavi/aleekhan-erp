@@ -735,6 +735,27 @@ def test_a_line_takes_no_more_than_its_share() -> None:
     refused("P07-INV-07", lambda: s.m.sync(s.book))
 
 
+def test_an_operation_with_units_keeps_its_line() -> None:
+    """REV-0992: clearing it would let the next batch take another line without approval."""
+    s = Shop(4, 2, 2)
+    a, b, c = s.m.line, f5.line(), f5.line()
+    s.make("cut")
+    refused("used_line", move(s, 0, None))
+    refused("used_line", move(s, 0, b))
+    refused("used_line", lambda: (move(s, 0, None)(), move(s, 1, b)()))
+    move(s, 0, b, "close")()  # nothing was made there yet; batch 1 leaves it as well
+    move(s, 1, None, "close")()
+    check_now()
+    split_request(s, {a: 2, b: 2})
+    refused("used_line", move(s, 0, None))
+    refused("used_line", move(s, 0, c))  # not a line of the approved split
+    move(s, 0, b)()
+    check_now()
+    s.book.reverse_entry(0, key="undo")
+    s.save()
+    move(s, 0, None)()  # the only unit was taken back
+
+
 def test_replaced_scrap_is_not_counted_against_the_share() -> None:
     s = Shop(4, 2, 2)
     b = f5.line()

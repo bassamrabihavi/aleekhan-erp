@@ -201,7 +201,7 @@ Not repeated: the other switched-off rules, PHASE_03 to 05 migration tests (the 
 yet; the posting of a decided conflict carries `captured_offline`; post first, then close the activity.
 
 ## 14. Settled units of a reversed receipt (`RECEIPT_REVERSED`)
-Commit: dd86c8f. Design proposed to PHASE_08 and PHASE_09, not confirmed. Rules: discovery section 15. Engine: step 3, section 17.
+Commit: dd86c8f. Confirmed by PHASE_08 and PHASE_09 by thread message, 2026-12-23 (after this commit). Rules: discovery section 15. Engine: step 3, section 17.
 
 | Part | Change |
 |---|---|
@@ -242,7 +242,7 @@ Commit: 48d022b.
 - `0703`: `production.ledger.reverse` is granted (operator OWN, supervisor and production manager SCOPE): 35 granted, 9 withheld.
 - Tables, guards and engine rules are unchanged. A second receipt with a new `qc_release_id` under the same disposition and submission was already
   accepted; `test_a_new_release_record_of_the_same_disposition_is_received` shows it, with the rework settled before and after it.
-- PHASE_08 and PHASE_09 confirmed RECEIPT_REVERSED (section 14) on 2026-12-23.
+- PHASE_08 and PHASE_09 confirmed RECEIPT_REVERSED (section 14) by thread message on 2026-12-23.
 
 | Check | Result | Log |
 |---|---|---|
@@ -269,3 +269,19 @@ Commit: b892fc9.
 | ruff, format, mypy (525 files), makemigrations, check | pass | `91_dec118_static.log` |
 
 Not repeated: other PHASE_07 tests, round trip of all migrations, roles check.
+
+## 17. REV-0992 and DEC-146 in the guards
+Commit: not committed yet. Only `0701` changed; no table, column, constraint or grant. **`production_qc_submission` and `production_fg_receipt` are
+unchanged.**
+- **REV-0992.** An operation with units keeps its line, except to a line of an APPROVED line split that names the operation
+  (`ck_production_batch_operation_used_line`, `PARALLEL_LINE_NEEDS_SPLIT_APPROVAL`). Clearing it is refused.
+- **DEC-146 (a).** New function `phase07_lost_after_receipt`; `phase07_check_order` asks for the reason when it is above 0. The equivalence test
+  compares the function with the engine and closing without a reason in both.
+
+| Check | Result | Log |
+|---|---|---|
+| guards, flows, schema | 69 passed | `100_dec146_guards_schema.log` |
+| equivalence with the engine | 85 passed | `100_dec146_equivalence.log` |
+| races | 13 passed | `100_dec146_races.log` |
+| PHASE_07 migrations, empty and filled | 2 passed | `100_dec146_migrations.log` |
+| round trip of all migrations | OK, schema diff empty (46 793 lines) | `100_dec146_roundtrip.log`, `roundtrip/` |

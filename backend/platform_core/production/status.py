@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Collection, Hashable
 from enum import StrEnum
 
-from .book import Batch, BatchKind, Bucket, OrderBook, RequestState
+from .book import Batch, BatchKind, Bucket, OrderBook, RequestState, SourceKind
 from .policy import Policy
 from .refusals import R7, refuse
 from .route import OpId
@@ -72,9 +72,23 @@ def _standard(book: OrderBook) -> list[Batch]:
     return [b for b in book.batches if b.kind == BatchKind.STANDARD and b.merged_into is None]
 
 
+def lost_after_receipt(book: OrderBook) -> int:
+    """Units whose receipt was wrong and reversed and that ended as scrap (DEC-146 (a)): they were never
+    delivered. Units still in rework there count as possible. The settlement must lead back to a STANDARD
+    batch over reversed receipts only: goods of a customer return or of blocked stock *were* received."""
+
+    def never_delivered(b: Batch) -> bool:
+        while b.source_kind == SourceKind.RECEIPT_REVERSED and b.source_batch is not None:
+            b = book.batches[b.source_batch]
+        return b.kind == BatchKind.STANDARD
+
+    settled = (b for b in book.batches if b.source_kind == SourceKind.RECEIPT_REVERSED)
+    return sum(b.planned - b.attainable for b in settled if never_delivered(b))
+
+
 def short_qty(book: OrderBook) -> int:
     """What the order can no longer deliver; quantity without a batch counts as short until it has one."""
-    return book.quantity - sum(b.attainable for b in _standard(book))
+    return book.quantity - sum(b.attainable for b in _standard(book)) + lost_after_receipt(book)
 
 
 def is_complete(book: OrderBook) -> bool:
@@ -101,7 +115,7 @@ def close_order(
     book: OrderBook, stored: OrderState, *, open_material_returns: bool, short_reason: str = ""
 ) -> None:
     """``closeWorkOrder``: complete, every finished unit received or settled, nothing
-    open; a shortage needs a reason."""
+    open; a shortage needs a reason, also one of goods lost after a wrong receipt (DEC-146 (a))."""
     if order_state(book, stored) != OrderState.COMPLETED:
         refuse(R7.WORK_ORDER_NOT_SETTLED, field="status")
     if open_material_returns or any(book.receivable(b.id) for b in _standard(book)):

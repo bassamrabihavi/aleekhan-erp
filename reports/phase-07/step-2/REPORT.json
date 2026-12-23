@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_07",
   "step": "07.2",
-  "commit_sha": "48d022b",
+  "commit_sha": "not committed yet",
   "status": "PARTIAL",
   "scope": [
     "WORK AHEAD: PHASE_07 is not formally started; PHASE_06 is not accepted",
@@ -20,7 +20,8 @@
     "DECISIONS: DEC-113, DEC-114, DEC-115 APPROVED (a) in policy.py, 0703, contract, discovery, decision inputs and packet",
     "SETTLEMENT (section 14, dd86c8f): RECEIPT_REVERSED and source_receipt_id in models, 0700, 0701; factories, mirror, equivalence, guards, races, ERD",
     "DEC-117 (section 15, 48d022b): 0703 grants production.ledger.reverse; tests",
-    "DEC-118 (section 16, not committed yet): 0701 guard on the receiver of a handover; no grant changed; tests, ERD"
+    "DEC-118 (section 16, not committed yet): 0701 guard on the receiver of a handover; no grant changed; tests, ERD",
+    "REV-0992 and DEC-146 (section 17, not committed yet): 0701 only; no change to production_qc_submission and production_fg_receipt"
   ],
   "migrations": [
     "0700_phase07_schema (temporary number)",
@@ -292,6 +293,31 @@
       "command": "DEC-118: ruff, format, mypy, makemigrations, check",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-2/logs/91_dec118_static.log"
+    },
+    {
+      "command": "section 17: guards, flows, schema (69 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/100_dec146_guards_schema.log"
+    },
+    {
+      "command": "section 17: equivalence (85 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/100_dec146_equivalence.log"
+    },
+    {
+      "command": "section 17: races (13 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/100_dec146_races.log"
+    },
+    {
+      "command": "section 17: PHASE_07 migrations (2 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/100_dec146_migrations.log"
+    },
+    {
+      "command": "section 17: round trip of all migrations",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/100_dec146_roundtrip.log"
     }
   ],
   "security_evidence": [
@@ -302,8 +328,8 @@
     "Secret scan"
   ],
   "decisions": [
-    "DEC-112, DEC-113, DEC-114, DEC-115, DEC-116, DEC-117, DEC-118 APPROVED (a)",
-    "Open: the SWU number (no SWU figure is shown), DEC-018, DEC-119 to DEC-124"
+    "DEC-112, DEC-113, DEC-114, DEC-115, DEC-116, DEC-117, DEC-118 APPROVED (a); DEC-146 (a); offline part of DEC-018 (a)",
+    "Open: the SWU number (no SWU figure is shown), DEC-018 labels, devices and limits, DEC-119 to DEC-124"
   ],
   "risks": [
     "Order quantity against the serial, multiplier against the BOM and derived statuses are not checked by the database",
@@ -311,8 +337,7 @@
     "Migration tests of early phases are slower with 43 more tables",
     "Postings of one work order run one after another: about 200 to 320 per second, fsync=off",
     "The database does not check that the confirmed separate pairs are complete; the engine does, called by the service",
-    "Commands without a posting must lock the work order first (ERD section 4)",
-    "PHASE_08 must confirm that the new release record names the original disposition and submission; short_qty does not show settled scrap"
+    "Commands without a posting must lock the work order first (ERD section 4)"
   ],
   "evidence_paths": [
     "reports/phase-07/step-2/REPORT.md",

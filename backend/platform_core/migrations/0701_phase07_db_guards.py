@@ -725,6 +725,20 @@ BEGIN
 END;
 $fn$;
 
+-- DEC-146 (a): units of a wrong receipt, reversed, that ended as scrap were never delivered, so the order is short of
+-- them. Only over reversed receipts back to a STANDARD batch: goods a customer or the store sent back were received.
+CREATE FUNCTION phase07_lost_after_receipt(p_order uuid) RETURNS bigint
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    WITH RECURSIVE lost AS (
+        SELECT w.id, w.planned_qty FROM public.production_work_batch w
+          JOIN public.production_work_batch s ON s.id = w.source_work_batch_id AND s.batch_kind = 'STANDARD'
+         WHERE w.work_order_id = p_order AND w.source_kind = 'RECEIPT_REVERSED'
+        UNION ALL
+        SELECT w.id, w.planned_qty FROM lost
+          JOIN public.production_work_batch w ON w.source_work_batch_id = lost.id AND w.source_kind = 'RECEIPT_REVERSED')
+    SELECT COALESCE(sum(planned_qty - public.phase07_attainable(id)), 0)::bigint FROM lost
+$fn$;
+
 -- the batch that holds the units now
 CREATE FUNCTION phase07_holder(p_batch uuid) RETURNS uuid
 LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
@@ -862,7 +876,7 @@ BEGIN
         PERFORM public.phase07_refuse('ck_production_work_order_settled', 'WORK_ORDER_NOT_SETTLED',
             'quantity without a batch, or a replacement waits for a decision');
     END IF;
-    IF total < o.quantity AND length(btrim(o.close_reason)) < 3 THEN
+    IF total - public.phase07_lost_after_receipt(p_order) < o.quantity AND length(btrim(o.close_reason)) < 3 THEN
         PERFORM public.phase07_refuse('ck_production_work_order_short_reason', 'REQUIRED', 'the order is short');
     END IF;
 END;
@@ -1301,6 +1315,18 @@ BEGIN
         IF EXISTS (SELECT 1 FROM public.production_activity WHERE batch_operation_id = NEW.id AND state <> 'CLOSED') THEN
             PERFORM public.phase07_refuse('ck_production_batch_operation_open_work', 'BATCH_HAS_OPEN_WORK',
                 'the line and the route stay while work is running or paused');
+        END IF;
+        -- REV-0992: where finished work was done is not lost, and a freed line does not bypass P07-INV-07
+        IF OLD.line_id IS NOT NULL AND NEW.line_id IS DISTINCT FROM OLD.line_id
+           AND EXISTS (SELECT 1 FROM public.production_wip_balance WHERE batch_operation_id = NEW.id AND qty <> 0)
+           AND NOT EXISTS (
+               SELECT 1 FROM public.production_line_split_request r
+                 JOIN public.production_line_split_request_operation x ON x.line_split_request_id = r.id
+                 JOIN public.production_line_split_request_share s ON s.line_split_request_id = r.id
+                WHERE r.work_order_id = b.work_order_id AND r.status = 'APPROVED'
+                  AND x.opc_operation_id = NEW.opc_operation_id AND s.line_id = NEW.line_id) THEN
+            PERFORM public.phase07_refuse('ck_production_batch_operation_used_line', 'PARALLEL_LINE_NEEDS_SPLIT_APPROVAL',
+                'REV-0992, the line of an operation with units changes only under an approved line split');
         END IF;
     END IF;
     RETURN NEW;

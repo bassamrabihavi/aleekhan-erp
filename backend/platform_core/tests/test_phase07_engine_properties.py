@@ -136,6 +136,17 @@ def play_order(seed: int, steps: int = 110) -> Player:
 EDGES = set(machines.EDGES["production_work_batch"])
 
 
+def scrapped_after_a_wrong_receipt(book: OrderBook) -> int:
+    """Counted from the ledger alone; batches of a source come after it, so one pass follows the chain."""
+    never = {b.id for b in book.batches if b.kind == book_mod.BatchKind.STANDARD}
+    total = 0
+    for b in book.batches:
+        if b.source_kind == book_mod.SourceKind.RECEIPT_REVERSED and b.source_batch in never:
+            never.add(b.id)
+            total += sum(n for (_, bucket), n in b.stock.items() if bucket == book_mod.Bucket.SCRAP)
+    return total
+
+
 def settle(p: Player) -> None:
     p.finish()
     check_ledger(p.book)
@@ -143,7 +154,13 @@ def settle(p: Player) -> None:
     assert sum(b.finished for b in standard) == p.book.quantity, "the plan is reachable"
     p.receive_all()
     check_ledger(p.book)
-    status.close_order(p.book, status.OrderState.IN_PROGRESS, open_material_returns=False)
+    lost = scrapped_after_a_wrong_receipt(p.book)
+    if lost:  # DEC-146 (a): these goods were never delivered, so closing needs a reason
+        with pytest.raises(AleekhanError, match="short"):
+            status.close_order(p.book, status.OrderState.IN_PROGRESS, open_material_returns=False)
+    why = "synthetic" if lost else ""
+    status.close_order(p.book, status.OrderState.IN_PROGRESS, open_material_returns=False, short_reason=why)
+    assert status.short_qty(p.book) == lost
     assert status.order_state(p.book, status.OrderState.COMPLETED) == status.OrderState.CLOSED
 
 

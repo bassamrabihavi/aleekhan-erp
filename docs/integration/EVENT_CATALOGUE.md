@@ -318,6 +318,50 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `platform.workflow.approval.withdrawn` | 1 | `platform_core.workflow` | `platform.approval_request` | `id`:uuid, `status`:code, `resource_type`:name, `resource_id`:ref | approval request withdrawn (DEC-032) |
 | `platform.workflow.instance.changed` | 1 | `platform_core.workflow` | `platform.workflow_instance` | `id`:uuid, `status`:code | workflow instance started/advanced/finished |
 | `platform.workflow.task.changed` | 1 | `platform_core.workflow` | `platform.work_task` | `id`:uuid, `status`:code, `verb`:key | work task state changed (verb = transition) |
+| `production.activity.closed` | 1 | `platform_core.production` | `production.activity` | `activity_id`:uuid, `batch_operation_id`:uuid | work of people on one operation of a batch: closed |
+| `production.activity.paused` | 1 | `platform_core.production` | `production.activity` | `activity_id`:uuid, `batch_operation_id`:uuid | work of people on one operation of a batch: paused |
+| `production.activity.resumed` | 1 | `platform_core.production` | `production.activity` | `activity_id`:uuid, `batch_operation_id`:uuid | work of people on one operation of a batch: resumed |
+| `production.activity.started` | 1 | `platform_core.production` | `production.activity` | `activity_id`:uuid, `batch_operation_id`:uuid | work of people on one operation of a batch: started |
+| `production.batch.created` | 1 | `platform_core.production` | `production.batch` | `work_batch_id`:uuid, `serial_id`:uuid | work batch of a work order: created |
+| `production.batch.line_assigned` | 1 | `platform_core.production` | `production.batch` | `work_batch_id`:uuid, `serial_id`:uuid | work batch of a work order: line assigned |
+| `production.batch.merged` | 1 | `platform_core.production` | `production.batch` | `source_work_batch_id`:uuid, `target_work_batch_id`:uuid | a batch went into another one (one event per source) |
+| `production.batch.route_decided` | 1 | `platform_core.production` | `production.batch` | `work_batch_id`:uuid, `serial_id`:uuid | work batch of a work order: route decided |
+| `production.batch.split` | 1 | `platform_core.production` | `production.batch` | `source_work_batch_id`:uuid, `target_work_batch_id`:uuid, `line_split_request_id`:uuid? | units of a batch went into a new batch |
+| `production.batch.started` | 1 | `platform_core.production` | `production.batch` | `work_batch_id`:uuid, `serial_id`:uuid | work batch of a work order: started |
+| `production.fg_receipt.booked` | 1 | `platform_core.production` | `production.fg_receipt` | `receipt_id`:uuid, `work_batch_id`:uuid, `transaction_id`:uuid | receipt of finished goods booked in Production (the receipt itself belongs to PHASE_09) |
+| `production.fg_receipt.reversed` | 1 | `platform_core.production` | `production.fg_receipt` | `receipt_id`:uuid, `work_batch_id`:uuid, `transaction_id`:uuid | receipt of finished goods reversed in Production (the receipt itself belongs to PHASE_09) |
+| `production.line_split.decided` | 1 | `platform_core.production` | `production.line_split` | `line_split_request_id`:uuid, `work_order_id`:uuid, `status`:code | request to run operations of one order on several lines: decided |
+| `production.line_split.requested` | 1 | `platform_core.production` | `production.line_split` | `line_split_request_id`:uuid, `work_order_id`:uuid, `status`:code | request to run operations of one order on several lines: requested |
+| `production.line_split.withdrawn` | 1 | `platform_core.production` | `production.line_split` | `line_split_request_id`:uuid, `work_order_id`:uuid, `status`:code | request to run operations of one order on several lines: withdrawn |
+| `production.operation.output_recorded` | 1 | `platform_core.production` | `production.operation` | `transaction_id`:uuid, `batch_operation_id`:uuid, `work_batch_id`:uuid | good units of an operation were counted (OperationAccepted, ProductionOperationCompleted) |
+| `production.qc_submission.disposed` | 1 | `platform_core.production` | `production.qc_submission` | `qc_submission_id`:uuid, `work_batch_id`:uuid, `disposition_id`:uuid, `transaction_id`:uuid | a disposition of Quality was booked on the units of a submission |
+| `production.qc_submission.submitted` | 1 | `platform_core.production` | `production.qc_submission` | `qc_submission_id`:uuid, `work_batch_id`:uuid, `submission_no`:count | units were given to Quality (ProductionQcSubmitted) |
+| `production.quantity_ledger.reversed` | 1 | `platform_core.production` | `production.quantity_ledger` | `transaction_id`:uuid, `reversed_transaction_id`:uuid, `work_batch_id`:uuid | ledger entries were taken back by a new posting (QuantityLedgerReversed) |
+| `production.reason_code.proposed` | 1 | `platform_core.production` | `production.reason_code` | `reason_code_id`:uuid, `kind`:code | reason in the list of the factory: proposed |
+| `production.reason_code.retired` | 1 | `platform_core.production` | `production.reason_code` | `reason_code_id`:uuid, `kind`:code | reason in the list of the factory: retired |
+| `production.replacement.approved` | 1 | `platform_core.production` | `production.replacement` | `replacement_request_id`:uuid, `serial_id`:uuid | request to make scrapped units again: approved |
+| `production.replacement.cancelled` | 1 | `platform_core.production` | `production.replacement` | `replacement_request_id`:uuid, `serial_id`:uuid | request to make scrapped units again: cancelled |
+| `production.replacement.rejected` | 1 | `platform_core.production` | `production.replacement` | `replacement_request_id`:uuid, `serial_id`:uuid | request to make scrapped units again: rejected |
+| `production.replacement.requested` | 1 | `platform_core.production` | `production.replacement` | `replacement_request_id`:uuid, `serial_id`:uuid | request to make scrapped units again: requested |
+| `production.returned_goods.opened` | 1 | `platform_core.production` | `production.returned_goods` | `work_batch_id`:uuid, `source_work_batch_id`:uuid, `source_kind`:code, `source_id`:uuid, `rework_order_id`:uuid? | goods that came back opened a batch of their own (rework or scrap) |
+| `production.rework.completed` | 1 | `platform_core.production` | `production.rework` | `rework_order_id`:uuid, `qc_submission_id`:uuid? | rework of units: completed |
+| `production.rework.opened` | 1 | `platform_core.production` | `production.rework` | `rework_order_id`:uuid, `qc_submission_id`:uuid? | units were sent to rework at a station or by Quality |
+| `production.rework.planned` | 1 | `platform_core.production` | `production.rework` | `rework_order_id`:uuid, `qc_submission_id`:uuid? | rework of units: planned |
+| `production.scrap.recorded` | 1 | `platform_core.production` | `production.scrap` | `transaction_id`:uuid, `batch_operation_id`:uuid, `reason_code_id`:uuid | units of an operation were scrapped (ProductionScrapRecorded) |
+| `production.shift.handed_over` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `handover_id`:uuid, `status`:code, `same_person`:bool | end of a shift: handed over |
+| `production.shift.handover_submitted` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `handover_id`:uuid, `status`:code, `same_person`:bool | end of a shift: handover submitted |
+| `production.shift.opened` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: opened |
+| `production.shift.target_revised` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: target revised |
+| `production.station.created` | 1 | `platform_core.production` | `production.station` | `station_id`:uuid, `line_id`:uuid | station of a line: created |
+| `production.station.updated` | 1 | `platform_core.production` | `production.station` | `station_id`:uuid, `line_id`:uuid | station of a line: updated |
+| `production.transfer.proposed` | 1 | `platform_core.production` | `production.transfer` | `batch_transfer_id`:uuid, `work_batch_id`:uuid, `status`:code | handover of a batch between lines: proposed |
+| `production.transfer.received` | 1 | `platform_core.production` | `production.transfer` | `batch_transfer_id`:uuid, `work_batch_id`:uuid, `status`:code | handover of a batch between lines: received |
+| `production.transfer.withdrawn` | 1 | `platform_core.production` | `production.transfer` | `batch_transfer_id`:uuid, `work_batch_id`:uuid, `status`:code | handover of a batch between lines: withdrawn |
+| `production.work_order.closed` | 1 | `platform_core.production` | `production.work_order` | `work_order_id`:uuid, `serial_id`:uuid | work order of one serial: closed |
+| `production.work_order.created` | 1 | `platform_core.production` | `production.work_order` | `work_order_id`:uuid, `serial_id`:uuid | work order of one serial: created |
+| `production.work_order.held` | 1 | `platform_core.production` | `production.work_order` | `work_order_id`:uuid, `serial_id`:uuid | work order of one serial: held |
+| `production.work_order.released` | 1 | `platform_core.production` | `production.work_order` | `work_order_id`:uuid, `serial_id`:uuid | work order of one serial: released |
+| `production.work_order.resumed` | 1 | `platform_core.production` | `production.work_order` | `work_order_id`:uuid, `serial_id`:uuid | work order of one serial: resumed |
 | `qa.material_hold.applied` | 1 | `platform_core.warehouse` | `qa.material_hold` | `id`:uuid, `lot_id`:uuid, `kind`:code, `status`:code | QA hold applied (four-eyes on release) |
 | `qa.material_hold.lot_rejected` | 1 | `platform_core.warehouse` | `qa.material_hold` | `id`:uuid, `lot_id`:uuid, `kind`:code, `status`:code | QA hold lot_rejected (four-eyes on release) |
 | `qa.material_hold.released` | 1 | `platform_core.warehouse` | `qa.material_hold` | `id`:uuid, `lot_id`:uuid, `kind`:code, `status`:code | QA hold released (four-eyes on release) |
@@ -386,6 +430,6 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `workforce.skill.rejected` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity rejected (approver != proposer, DEC-086 (a)) |
 | `workforce.skill.revoked` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity revoked (approver != proposer, DEC-086 (a)) |
 
-358 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
+406 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
 table + reviewed commit; a payload change that is not additive-compatible needs a new version with an upcaster from
 the previous one (consumers keep accepting N-1 for one release).

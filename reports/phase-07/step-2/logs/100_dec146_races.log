@@ -1,0 +1,4 @@
+$ pytest -q --reuse-db platform_core/tests/test_phase07_db_races.py
+.............                                                            [100%]
+13 passed in 15.04s
+exit 0

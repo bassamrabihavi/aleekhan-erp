@@ -1,11 +1,11 @@
 {
   "phase": "PHASE_07",
   "step": "07.3",
-  "commit_sha": "48d022b",
+  "commit_sha": "not committed yet",
   "status": "PARTIAL",
   "scope": [
     "WORK AHEAD: PHASE_07 is not formally started; PHASE_06 is not accepted",
-    "Part A only: pure domain rules, no database, service, API or UI",
+    "Part A: pure domain rules. Part B (section 20): Python services without HTTP and without material",
     "WIP-01..WIP-04, engine half; REV-0915, REV-0916 (lock order), REV-0918, REV-0920",
     "Rework 1: ebb2820. Rework 2: 0abc11f. Integration: 5267ec3. Rework 3 (REV-0951..0953): 7f4bf3c, merge 30a2d6f. Section 16: not committed yet"
   ],
@@ -21,7 +21,8 @@
     "INTEGRATION 2: DEC-113, DEC-114, DEC-115 APPROVED (a) in policy, contract, discovery and decision documents; no counting rule changed",
     "SETTLEMENT (section 17, dd86c8f): settled units of a reversed receipt in book.py, status.py, locks.py; tests, contract, discovery",
     "DEC-117 (section 18, 48d022b): policy, contract (reversal_rule, fg_settled_qty, source_receipt_id), discovery, decision documents, tests",
-    "DEC-118 (section 19, not committed yet): contract (handover_rule), discovery, decision documents, contract test"
+    "DEC-118 (section 19, not committed yet): contract (handover_rule), discovery, decision documents, contract test",
+    "PART B (section 20, not committed yet): NEW services store, ports, p7common, interfaces, reads, orders, batches, facts, shiftread, floor, approvals, transfers, shifts, lists, waiting; events; DEC-146 in status.py; tests"
   ],
   "migrations": [],
   "test_evidence": [
@@ -98,27 +99,91 @@
       "command": "section 19: planned contract (34 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-3/logs/90_dec118_contract.log"
+    },
+    {
+      "command": "section 20: services: orders, floor (47 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/100_services_orders_floor.log"
+    },
+    {
+      "command": "section 20: services: approvals, transfers, shifts, lists, store (45 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/100_services_approvals_shifts.log"
+    },
+    {
+      "command": "section 20: walk and services against engine (7 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/100_services_walk.log"
+    },
+    {
+      "command": "section 20: cross-phase services and races (45 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/100_services_interfaces_races.log"
+    },
+    {
+      "command": "section 20: engine and planned contract (465 passed, 4 failed; the property test closed short orders without a reason)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-07/step-3/logs/101_engine_contract.log"
+    },
+    {
+      "command": "section 20: property tests after correction (19 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/102_engine_properties_rerun.log"
+    },
+    {
+      "command": "section 20: approvals after a last change (11 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/102_approvals_rerun.log"
+    },
+    {
+      "command": "section 20: registries (135 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/101_registries.log"
+    },
+    {
+      "command": "section 20: matrix, roles, route parity (4540 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/101_matrix_roles.log"
+    },
+    {
+      "command": "section 20: backend without database (1199 passed, 6 skipped, 1 failed: registry pin)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-07/step-3/logs/103_backend_no_db.log"
+    },
+    {
+      "command": "section 20: the failed file again (12 passed), ruff, format",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/104_backend_no_db_rerun_failed.log"
+    },
+    {
+      "command": "section 20: ruff, format, mypy, check, makemigrations, secret scan",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/103_static.log"
     }
   ],
   "security_evidence": [
     "No personal data; no credit, money or grade figure",
     "Maker-checker on replacements in the engine (APPROVER_IS_REQUESTER)",
     "Offline events of another person or a revoked device are rejected",
-    "Secret scan"
+    "Secret scan",
+    "Every command: permission, record scope (another line is 404), maker-checker, audit and outbox; covered in the service tests"
   ],
   "decisions": [
     "Explicit Policy input; nothing decided by default",
     "DEC-112 APPROVED (a), employer, 2026-12-22",
     "DEC-116 APPROVED (a), employer, 2026-12-22; (b) and (c) not built",
     "DEC-113, DEC-114, DEC-115, DEC-117, DEC-118 APPROVED (a), employer, 2026-12-23",
-    "Open: the SWU number (no SWU figure is shown), DEC-018"
+    "DEC-146 (a) and the offline part of DEC-018 (a) APPROVED, employer, 2026-12-23",
+    "Open: the SWU number (no SWU figure is shown), DEC-018 labels, devices and limits, DEC-119 to DEC-124"
   ],
   "risks": [
     "The release check may refuse real routes with unclear operations without a part or several ends; to be counted on real packages",
     "Inside a section the join can record units that are not ready; a count cannot see it",
     "A false confirmation of separate pieces gives a count that is too high; the confirming person is recorded",
     "attainable can be too high while the branches of a section worked on different units; finished never is",
-    "PHASE_08 must confirm that the new release record names the original disposition and submission; short_qty does not show settled scrap"
+    "No other phase is connected: no real work starts, no receipt is booked and no order closes until the ports are",
+    "Scrap of STORE_BLOCKED goods does not make an order short (question to the employer)",
+    "The limit of a line to what it accepted is a rule of the services only"
   ],
   "evidence_paths": [
     "reports/phase-07/step-3/REPORT.md",
