@@ -1,4 +1,79 @@
-VERDICT: REWORK
+VERDICT: PASS
+PHASE/STEP: PHASE_07 / 07.2 part A (Database, no warehouse links; work ahead, phase NOT started) COMMIT: 2c492b5 (rework d8c1c8e, dd86c8f, 48d022b)
+REVIEW ROUND: R2. REVIEWER: aleekhan-reviewer (independent, no code edited), machine cloud-vm, PostgreSQL 16, no ALEEKHAN_PRIVATE_DIR, 2026-12-23
+SCOPE: work-ahead part A only. This is no Gate and no acceptance of PHASE_07; the engine (07.3) and part B are not judged.
+
+REV-0961 to REV-0971 are closed. No P0 or P1 is open. One P2 needs an employer decision before the Gate; two P3 are for the record.
+
+## Earlier issues, tried again with direct writes
+| Issue | Result at 2c492b5 |
+|---|---|
+| REV-0961 P1 | closed: B+C approved while A runs is refused; A+B with B+C does not add up; the approved pair passes; two sessions that together exceed a share: the second is refused |
+| REV-0962 | closed: shares 999 + 999 on an order of 4 refused; a batch above the share of its line refused |
+| REV-0963 | closed: station of another line refused, start without a line refused, line fixed while work is open |
+| REV-0964 | closed: APPLIED output without posting, with an empty posting, and two events on one posting refused; conflict decided by its author or without posting refused; a proper event passes. Payload against posting is the service's duty (ERD section 6) |
+| REV-0965 | closed: overlap and time after the end refused; back-to-back stretches pass |
+| REV-0966 | closed: cancel under running work and output on closed work refused, also with two sessions |
+| REV-0967 | closed: lone SPLIT_OUT and lone SPLIT_IN refused after `SET CONSTRAINTS ALL IMMEDIATE` |
+| REV-0968, 0970, 0971 | closed: ERD sections 4, 7 and 1 |
+| REV-0969 | closed: with 300 000 events an insert took 0.6 to 1.9 ms (before 25 to 45 ms) |
+
+## New parts
+- **RECEIPT_REVERSED:** refused were more units than the reversed receipt had, a receipt of another order, clearing or changing the source, reversing the release (also while a settlement is running), and settling on a closed order. Settle, receive the rest and close work.
+- **Separate pairs:** stored only once, smaller id first, both operations of the pinned OPC, by the releasing person, in the release. Reversed, equal, repeated, foreign, late, and by another person: all refused. A pair on an order that stays DRAFT: refused.
+- **Matrix 0703:** `production.ledger.reverse` granted to operator (OWN), supervisor and production manager (SCOPE), as DEC-117 (a) says; `production.shift_target.manage` by DEC-113 (a). 35 granted, 9 withheld. The time limits of DEC-117 are the service's duty.
+
+## Re-run by the reviewer (own copy of 2c492b5, own databases, all dropped)
+| Command | Result |
+|---|---|
+| `test_phase07_guards.py` `_guards_flows.py` | 59 passed |
+| `test_phase07_db_races.py` `_schema.py` `_matrix.py` `test_schema.py` | 32 passed |
+| `test_phase07_db_equivalence.py` (default seeds) | 85 passed |
+| PHASE_07 and PHASE_06 migrations, `test_phase06_matrix.py` | 16 passed |
+| PHASE_01 to 05 `_schema`, `test_phase03_step7_privacy`, `test_api_phase02_integration_access` | 226 passed |
+| PHASE_03, 04, 05 migrations | 19 passed (28 minutes) |
+| `ops/db/roles_check.sh` | passed=341 failed=0 |
+| `backend/scripts/db_roundtrip.sh` | ROUNDTRIP OK, schema difference empty |
+| `ruff check` / `ruff format --check` / `mypy` / `makemigrations --check` | passed / 525 formatted / 525 files, no issues / no changes |
+| Own probes: 41 direct attempts, 5 two-session runs | as above |
+| Runtime role with the grants of the repo: split approval, release with a pair, settle, receive, split, merge, offline output, person-time | all work; update or delete of pairs, offline events and batches denied |
+
+Load, OUTPUT as the runtime role, 8 operations, `fsync=off`, shared machine: 1 session 2.5 ms; 8 sessions on 40 orders 1 288 per second; 8 sessions on one order 385 per second. No loss against round 1.
+
+**Were the skipped re-runs justified?** For the roles check: not quite as written. "No table, grant or role changed" holds for section 14, but section 15 changed seeded grants. For PHASE_01 to 05 the reason is sound for the tables, less so for tests that compare role rights. I ran both; nothing failed, so nothing is owed.
+
+## Existing files of other phases
+Compared with the PHASE_06 head: every changed assertion only moves the newest migration or the role versions to 7.0, and still compares exact values. No test was removed, skipped or loosened. `roles_check.sh` keeps all PHASE_05 checks and moves the four new `maintenance_*` tables to its own section; `db_roundtrip.sh` gained a step back to 0057; `grants.sql` only revokes more.
+
+## CHECKS
+- R01 ✔ tables, guards, rights and tests only (`git diff --stat 5267ec3 HEAD -- backend ops`).
+- R02 ✔ DEC-112 to 117 APPROVED (a), register `PHASE_07_WORKAHEAD_DECISIONS.md`; nothing about the factory seeded. One undecided question: REV-0991.
+- R03 ✔ up, down, up with an identical schema; every foreign key has a full index (`test_phase07_schema.py`).
+- R04 ✔ attempts and races above. Audit and outbox are written by the services (07.3 part B).
+- R05 n/a engine is 07.3. R06 n/a no API. R07 n/a no UI. R10 n/a no import.
+- R08 ✔ matrix equals discovery section 9; runtime role above; S3 tables named in ERD section 7.
+- R09 ✔ guards write only `production_*`.
+- R11 ✔ rollback refused with data; load above.
+- R12 ✔ results repeated above match the report. No full CI by DEC-083.
+- R13 ✔ ERD follows the code; stale lines: REV-0993.
+- R14 n/a left to the employer at Gate time.
+
+## ISSUES
+- REV-0991 [P2] 0701_phase07_db_guards.py `phase07_check_order`; docs/discovery/PHASE_07_DISCOVERY.md section 15, "Open point" — an order can close as complete without a reason although goods never reached the customer. Repro: order of 6, 3 received, receipt of the other 3 reversed, those 3 settled as SCRAP; CLOSED without `close_reason` is ACCEPTED. The discovery says openly that this is undecided, but it stands in no decision register or question for the employer. Expected fix: ask it as a decision before the Gate and mark the present behaviour PROVISIONAL. If settled scrap counts as short, the closing guard asks for the reason. Regression test required: yes, for the decided answer.
+- REV-0992 [P3] 0701 `phase07_operation_guard` — the line of an operation that already has units can be cleared or changed once no work is open. After "cut" was done on line A, clearing it let the next batch take line B without approval. The activity keeps a line only through its optional station, so where the finished work was done can be lost. The planned API requires a line, so clearing needs direct SQL; changing does not. Expected fix: store the line on the activity at its start, or refuse clearing a used operation, or list it in ERD section 6. Regression test required: if enforced.
+- REV-0993 [P3] docs — discovery section 4 still lists DEC-118 as asked, though it is APPROVED (a). Report section 14 and discovery section 15 say in one place that PHASE_08 / 09 confirmed RECEIPT_REVERSED and in another "not confirmed yet"; the repository holds no evidence of the confirmation. Expected fix: one wording, with the source. Regression test required: none.
+
+## Not checked
+The engine and its tests; the lists of switched-off rules; further equivalence seeds; the 4 502 role and route tests; PHASE_06 engine; full CI; renumbering (tried in round 1); load of split, merge and closing; behaviour under REPEATABLE READ.
+
+EMPLOYER ATTENTION:
+- یک تصمیم لازم است (پیش از Gate): اگر کالایی به انبار رسید، بعد رسیدش برگشت خورد و کنترل کیفیت آن را ضایعات اعلام کرد، آیا سفارش «کسری» حساب شود و برای بستن آن دلیل بخواهیم؟ الان سفارش بدون دلیل، کامل بسته می‌شود. پیشنهاد: کسری حساب شود و دلیل ثبت شود.
+- این بخش هنوز صفحه‌ای برای آزمایش شما ندارد.
+
+---
+# Round 1 (kept as written; only the word before its verdict changed)
+
+Round 1 verdict: REWORK
 PHASE/STEP: PHASE_07 / 07.2 part A (Database, no warehouse links; work ahead, phase NOT started) COMMIT: 3b38bf9 + 5267ec3 (HEAD)
 REVIEW ROUND: R1. REVIEWER: aleekhan-reviewer (independent, no code edited), machine cloud-vm, PostgreSQL 16, no ALEEKHAN_PRIVATE_DIR, 2026-12-23
 SCOPE: counting rules of `route.py` / `book.py` are left to the 07.3 reviewer. Part B (tables with warehouse links) is not judged.

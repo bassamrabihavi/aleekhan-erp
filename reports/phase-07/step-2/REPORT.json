@@ -18,8 +18,9 @@
     "INTEGRATION (5267ec3): engine 0abc11f merged in 2bfe7d2; production_work_order_kit and the kit rule of the route in 0700/0701; guard and equivalence tests",
     "REWORK 1 (568c0c6 and not committed yet): REV-0961 to 0971; production_work_order_separate_pair instead of production_work_order_kit; 0700, 0701, 0703 edited in place; start in a COMPLETED order allowed",
     "DECISIONS: DEC-113, DEC-114, DEC-115 APPROVED (a) in policy.py, 0703, contract, discovery, decision inputs and packet",
-    "SETTLEMENT (section 14, not committed yet): RECEIPT_REVERSED and source_receipt_id in models, 0700, 0701; factories, mirror, equivalence, guards, races, ERD",
-    "DEC-117 (section 15, not committed yet): 0703 grants production.ledger.reverse; tests"
+    "SETTLEMENT (section 14, dd86c8f): RECEIPT_REVERSED and source_receipt_id in models, 0700, 0701; factories, mirror, equivalence, guards, races, ERD",
+    "DEC-117 (section 15, 48d022b): 0703 grants production.ledger.reverse; tests",
+    "DEC-118 (section 16, not committed yet): 0701 guard on the receiver of a handover; no grant changed; tests, ERD"
   ],
   "migrations": [
     "0700_phase07_schema (temporary number)",
@@ -276,6 +277,21 @@
       "command": "DEC-117: ruff, format, mypy, makemigrations, check",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-2/logs/81_dec117_static.log"
+    },
+    {
+      "command": "DEC-118: guards, schema (46 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/90_dec118_guards_schema.log"
+    },
+    {
+      "command": "DEC-118: matrix, PHASE_07 migrations (8 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/90_dec118_matrix_migrations.log"
+    },
+    {
+      "command": "DEC-118: ruff, format, mypy, makemigrations, check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/91_dec118_static.log"
     }
   ],
   "security_evidence": [
@@ -286,8 +302,8 @@
     "Secret scan"
   ],
   "decisions": [
-    "DEC-112, DEC-113, DEC-114, DEC-115, DEC-116, DEC-117 APPROVED (a)",
-    "Open: the SWU number (no SWU figure is shown), DEC-018, DEC-118 to DEC-124"
+    "DEC-112, DEC-113, DEC-114, DEC-115, DEC-116, DEC-117, DEC-118 APPROVED (a)",
+    "Open: the SWU number (no SWU figure is shown), DEC-018, DEC-119 to DEC-124"
   ],
   "risks": [
     "Order quantity against the serial, multiplier against the BOM and derived statuses are not checked by the database",

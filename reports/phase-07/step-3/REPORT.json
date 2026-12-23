@@ -19,8 +19,9 @@
     "INTEGRATION: confirmed kits at release (refusals, route, book), DEC-114 PROVISIONAL (policy), contract releaseWorkOrder / getWorkOrderRouteCheck, discovery, tests",
     "REWORK 3: NEW production/separate.py; separate pieces confirmed instead of kits (route, book, refusals), PART_WITHOUT_OPERATION only warns, refusal texts, contract, discovery, tests",
     "INTEGRATION 2: DEC-113, DEC-114, DEC-115 APPROVED (a) in policy, contract, discovery and decision documents; no counting rule changed",
-    "SETTLEMENT (section 17, not committed yet): settled units of a reversed receipt in book.py, status.py, locks.py; tests, contract, discovery",
-    "DEC-117 (section 18, not committed yet): policy, contract (reversal_rule, fg_settled_qty, source_receipt_id), discovery, decision documents, tests"
+    "SETTLEMENT (section 17, dd86c8f): settled units of a reversed receipt in book.py, status.py, locks.py; tests, contract, discovery",
+    "DEC-117 (section 18, 48d022b): policy, contract (reversal_rule, fg_settled_qty, source_receipt_id), discovery, decision documents, tests",
+    "DEC-118 (section 19, not committed yet): contract (handover_rule), discovery, decision documents, contract test"
   ],
   "migrations": [],
   "test_evidence": [
@@ -92,6 +93,11 @@
       "command": "section 18: engine and planned contract (465 passed), static contract (119 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-3/logs/80_dec117_engine_contract.log"
+    },
+    {
+      "command": "section 19: planned contract (34 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/90_dec118_contract.log"
     }
   ],
   "security_evidence": [
@@ -104,7 +110,7 @@
     "Explicit Policy input; nothing decided by default",
     "DEC-112 APPROVED (a), employer, 2026-12-22",
     "DEC-116 APPROVED (a), employer, 2026-12-22; (b) and (c) not built",
-    "DEC-113, DEC-114, DEC-115, DEC-117 APPROVED (a), employer, 2026-12-23",
+    "DEC-113, DEC-114, DEC-115, DEC-117, DEC-118 APPROVED (a), employer, 2026-12-23",
     "Open: the SWU number (no SWU figure is shown), DEC-018"
   ],
   "risks": [

@@ -2238,6 +2238,26 @@ CREATE CONSTRAINT TRIGGER trg_production_shift_instance_z_handover AFTER INSERT 
 CREATE CONSTRAINT TRIGGER trg_production_shift_handover_z_shift AFTER INSERT OR UPDATE ON public.production_shift_handover
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION phase07_handover_deferred('shift_instance_id');
 
+-- DEC-118 (a): the supervisor of the next working day decides, that is of the next shift opened on this line
+CREATE FUNCTION phase07_handover_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    receiver uuid;
+BEGIN
+    SELECT n.supervisor_id INTO receiver
+      FROM public.production_shift_instance s
+      JOIN public.production_shift_instance n ON n.line_id = s.line_id AND n.planned_start_at > s.planned_start_at
+     WHERE s.id = NEW.shift_instance_id ORDER BY n.planned_start_at LIMIT 1;
+    IF receiver IS NULL OR NEW.received_by_id IS DISTINCT FROM receiver THEN
+        PERFORM public.phase07_refuse('ck_production_shift_handover_receiver', 'STATE_NOT_ALLOWED',
+            'the supervisor of the next shift of the line accepts or disputes');
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_production_shift_handover_receiver BEFORE UPDATE ON public.production_shift_handover
+    FOR EACH ROW WHEN (OLD.status = 'SUBMITTED' AND NEW.status <> 'SUBMITTED') EXECUTE FUNCTION phase07_handover_guard();
+
 CREATE FUNCTION phase07_handover_line_deferred() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 BEGIN

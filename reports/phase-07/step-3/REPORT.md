@@ -246,7 +246,7 @@ Database tests were not run here. Measured once: a synthetic route of 283 operat
 - Engine and planned contract: 451 passed; backend without a database: 1 182 passed, 6 skipped (`reports/phase-07/step-2/logs/64_rw1_*.log`).
 
 ## 17. Settled units of a reversed receipt (`RECEIPT_REVERSED`)
-Commit: 48d022b. Design proposed to PHASE_08 and PHASE_09, not confirmed.
+Commit: dd86c8f. Design proposed to PHASE_08 and PHASE_09, not confirmed.
 - **Gap.** Receipts 60 and 40, the 40 wrong and reversed. Units Quality then sends to rework or scrap had no way out: the disposition cannot
   be reversed while the 60 are received. Reversal of a whole disposition stays as it was.
 - **Engine.** `open_returned_goods(..., source_receipt=)` with the new source kind. `settled` and `dealt_with` (received + settled) stand in
@@ -276,3 +276,14 @@ Commit: 48d022b.
 | Check | Result | Log |
 |---|---|---|
 | engine and planned contract; static contract | 465 passed; 119 passed | `80_dec117_engine_contract.log` |
+
+## 19. DEC-118 (a) in the contract and the documents
+Commit: not committed yet. No engine change.
+- The three handover operations no longer wait (11 pending operations left). `handover_rule` describes who closes, who decides and the marker.
+- Event `production.shift.handed_over` also carries `same_person`, so that the production manager can be told.
+- Discovery 7.3.2: open point for 07.4 with a proposed rule, not built: which shift an entry belongs to, and what applies when none was opened.
+- DEC-018: the offline part was asked 2026-12-23 06:36 UTC, default (a).
+
+| Check | Result | Log |
+|---|---|---|
+| planned contract | 34 passed | `90_dec118_contract.log` |

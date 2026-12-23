@@ -15,6 +15,8 @@ THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = re
   therefore ``production.shift_target.manage``, ``production.line_split.*`` and ``production.replacement.request`` are granted.
   DEC-117 (N7-6, correcting a wrong entry) is APPROVED (a) since 2026-12-23 06:06 UTC, therefore ``production.ledger.reverse``
   is granted; until when each holder may use it is checked by the service.
+  DEC-118 (N7-7, handover) is APPROVED (a) since 2026-12-23 06:31 UTC; it withheld nothing: ``production.shift.manage`` was
+  granted before because ``openShift`` did not wait for it.
   ``production.performance.read`` still waits for DEC-120.
 
 Reverse: removes grants and permissions and puts each role back to its earlier version. No role is new, so nobody can lose

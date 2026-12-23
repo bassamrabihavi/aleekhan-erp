@@ -119,6 +119,7 @@ Errors: SQLSTATE 23514 for a broken rule, 23001 for a change of history. Text: `
 | receipts and settled units not above the finished and released ones; sent-back units (INV-16, 17) | `production_fg_receipt_*`, `..._work_batch_sent_back`, `..._returned` |
 | settled units: a reversed receipt of the source batch, not above it, its release in force and not received again | `..._work_batch_source_receipt`, `..._work_batch_settled_*` |
 | scrap on a branch names the place on the others | `..._ledger_withdrawn` |
+| one handover per line and shift; decided by the supervisor of the next shift of the line; same person only with the marker | `uq_..._shift_handover_one`, `..._shift_handover_receiver`, `..._shift_handover_same_person` |
 | pins, lifecycles (`machines.EDGES`), closed and cancelled orders | `*_frozen`, `*_lifecycle`, `*_order_open` |
 
 **Separate pairs** (`production_work_order_separate_pair`): "from these two operations on, the two sides never work on the same physical

@@ -3459,12 +3459,10 @@ paths:
       operationId: submitShiftHandover
       summary: Freeze the open state and hand the shift over
       description: 'Requires permission `production.shift.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource. PENDING DECISION DEC-118: 409 RULE_NOT_APPROVED until
-        the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-118 (a) APPROVED
+        (handover_rule). The supervisor closes the day - open pieces, running work
+        and stops are frozen by the server, the note is his. If-Match = the row version (ETag) of the resource.'
       x-aleekhan-permission: production.shift.manage
-      x-aleekhan-pending-proposal:
-      - DEC-118
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3555,12 +3553,10 @@ paths:
       operationId: acceptShiftHandover
       summary: Accept the handover
       description: 'Requires permission `production.shift.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource. PENDING DECISION DEC-118: 409 RULE_NOT_APPROVED until
-        the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-118 (a) APPROVED
+        (handover_rule). Only the supervisor of the next working day accepts
+        (403 for others). If he is the one who gave it, the server marks same_person. If-Match = the row version (ETag) of the resource.'
       x-aleekhan-permission: production.shift.manage
-      x-aleekhan-pending-proposal:
-      - DEC-118
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3614,12 +3610,10 @@ paths:
       operationId: disputeShiftHandover
       summary: Dispute with own counts
       description: 'Requires permission `production.shift.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource. PENDING DECISION DEC-118: 409 RULE_NOT_APPROVED until
-        the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-118 (a) APPROVED
+        (handover_rule). Only the supervisor of the next working day disputes
+        (403 for others), with his own counts. If he is the one who gave it, the server marks same_person. If-Match = the row version (ETag) of the resource.'
       x-aleekhan-permission: production.shift.manage
-      x-aleekhan-pending-proposal:
-      - DEC-118
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -8313,7 +8307,8 @@ components:
       type: object
       additionalProperties: false
       description: Frozen snapshot, never edited. A dispute adds the counted figures; differences are corrected by ledger
-        entries, not here.
+        entries, not here. same_person = the receiver is the one who gave it; set by the server at the decision, for the
+        production manager (DEC-118 (a)).
       required:
       - handover_id
       - shift_instance_id
@@ -9391,12 +9386,6 @@ x-aleekhan-conventions:
       - DEC-122
       recordShiftPresence:
       - DEC-120
-      submitShiftHandover:
-      - DEC-118
-      acceptShiftHandover:
-      - DEC-118
-      disputeShiftHandover:
-      - DEC-118
       getOperatorPerformance:
       - DEC-120
       startProductionDowntime:
@@ -9428,6 +9417,11 @@ x-aleekhan-conventions:
       (supervisor) is outside the record scope: 404. For every holder the quantities must still hold - next operation used
       the units: REVERSAL_BREAKS_NEXT_OPERATION, its entry is reversed first; received or settled goods: GOODS_ALREADY_RECEIVED;
       replaced scrap: SCRAP_USED_BY_REPLACEMENT; reversed before: ALREADY_REVERSED; closed order: WORK_ORDER_CLOSED.'
+    handover_rule: 'DEC-118 (a) APPROVED, 2026-12-23. The supervisor closes the day of his line - open pieces, running work,
+      stops and a note, one handover per line and shift. The supervisor of the next working day, that is of the next shift
+      opened on the line, accepts or disputes it, nobody else; both close the shift. A handover that waits does not
+      stop the opening of that next shift, which names him. If giver and receiver are the same person the server sets
+      same_person and the production manager sees it (production.shift.read). It is never entered by a caller.'
     replacement_rule: allowance(o) = approved(o) + the largest of ceil(allowance(s) x units_per_output(o) / units_per_output(s))
       + approved_withdrawn(o, s) over the operations s that directly follow o; computed backwards from the cumulative
       totals of the batch, also after a merge; approved(o) <= scrap(o) at all times. A scrap entry may be used by several

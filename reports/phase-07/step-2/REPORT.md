@@ -201,7 +201,7 @@ Not repeated: the other switched-off rules, PHASE_03 to 05 migration tests (the 
 yet; the posting of a decided conflict carries `captured_offline`; post first, then close the activity.
 
 ## 14. Settled units of a reversed receipt (`RECEIPT_REVERSED`)
-Commit: 48d022b. Design proposed to PHASE_08 and PHASE_09, not confirmed. Rules: discovery section 15. Engine: step 3, section 17.
+Commit: dd86c8f. Design proposed to PHASE_08 and PHASE_09, not confirmed. Rules: discovery section 15. Engine: step 3, section 17.
 
 | Part | Change |
 |---|---|
@@ -251,3 +251,21 @@ Commit: 48d022b.
 | ruff, format, mypy (525 files), makemigrations, check | pass | `81_dec117_static.log` |
 
 Not repeated: equivalence and races (engine rules and guards unchanged), round trip of all migrations and roles check (only seeded rows changed).
+
+## 16. DEC-118 (a): shift handover
+Commit: not committed yet.
+- **Matrix: no grant changed.** DEC-118 withheld nothing: `production.shift.manage` was granted before, because `openShift` did not wait. Still 35
+  granted, 9 withheld; the migration text and a test say so.
+- **Already in the database:** one handover per line and shift; `same_person` exactly when giver and receiver are one person; snapshot frozen;
+  decided once, which closes the shift.
+- **Gap, closed:** anybody could be entered as receiver. New guard `ck_production_shift_handover_receiver` (in `0701`): the receiver is the supervisor of
+  the next shift opened on the same line. Without such a shift there is no decision yet.
+- **Left to the service:** who submits. The matrix also allows the production manager.
+
+| Check | Result | Log |
+|---|---|---|
+| guards, schema | 46 passed | `90_dec118_guards_schema.log` |
+| matrix, PHASE_07 migrations | 8 passed | `90_dec118_matrix_migrations.log` |
+| ruff, format, mypy (525 files), makemigrations, check | pass | `91_dec118_static.log` |
+
+Not repeated: other PHASE_07 tests, round trip of all migrations, roles check.

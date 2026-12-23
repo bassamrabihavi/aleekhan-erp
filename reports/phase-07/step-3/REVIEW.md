@@ -1,4 +1,57 @@
-VERDICT: REWORK
+# Round 4
+
+VERDICT: PASS
+PHASE/STEP: PHASE_07 / 07.3 part A — pure production engine (WORK AHEAD, phase not formally started)    COMMIT: 2c492b5
+REVIEWER: aleekhan-reviewer (independent, read-only on code), round 4, 2026-12-23, cloud-vm (no PostgreSQL used, ALEEKHAN_PRIVATE_DIR not set). Guards and migrations (07.2) are not reviewed here.
+MEANING: the rules without a database are good enough to build part B on. This does not pass step 07.3, does not start PHASE_07, closes no acceptance case and opens no Gate. No P0/P1 is open. One P2 (REV-0981) must be settled before `closeWorkOrder` is built; two P3 are text.
+
+CHECKS:
+- R01 ✔ `git diff --stat 5267ec3 HEAD`: in `production/` only the engine files and `models.py` (07.2); tests, PHASE_07 documents, planned contract.
+- R02 ✔ policy.py `APPROVED` = DEC-113 to 117 (a), as in PHASE_07_WORKAHEAD_DECISIONS.md. DEC-018 is not in force. The effect of settled scrap on the shortage is named as undecided: REV-0981.
+- R03 n/a here (07.2).
+- R04 ✔ (engine half) no unit counted too high after honest confirmation; received + settled never above what exists: see below.
+- R05 ✔ Unit, property and random tests re-run; own oracles agree. No golden test with factory figures (none approved).
+- R06 ✔ (contract) planned contract test passes; who may undo and until when is left to the service and said so (discovery 7.3.2).
+- R07 n/a No UI.
+- R08 ✔ secret_scan findings=0; synthetic data only.
+- R09 ✔ The engine files import no Django and write nothing.
+- R10 n/a. R11 n/a.
+- R12 ✔ Re-run: ruff check and format pass (827 files); mypy 525 files, no issue; engine + planned contract 465 passed, as reported; backend without DB 1 196 passed, 6 skipped (the newest stored log says 1 182, from before the last two commits).
+- R13 ✔ Discovery and contract follow the engine. Stale lines: REV-0982.
+- R14 n/a Left to the employer at Gate time.
+
+ROUND 3 ISSUES:
+- REV-0951 closed. The question is now the fact the count uses. Routes 50, 51 and 52 are asked and the honest answer is "not true", so they are not released; common cutting (54) is confirmed and right. Two starts are asked as well.
+- REV-0952 closed. The eight routes are accepted and right in 60 of 60 runs each; 03 and 29 are right instead of too low.
+- REV-0953 closed (discovery 7.2.1 and the contract say when `attainable` can be too high).
+
+OWN EVIDENCE (own scripts, not in the repository):
+1. **Is every separation asked?** About 39 500 random routes of three kinds (separate pieces; a ready-made part out of the kit; a ready-made part taken by several starts), with optional steps, up to 16 skip combinations each. 30 223 were accepted. Every pair of parallel operations was either one unit in a section or inside a confirmed line; every operation on several pieces had its `PIECES` line; no line could be left out; no batch was refused after a complete confirmation.
+2. **Is the count right after an honest answer?** The answer comes from the physical objects, not from the engine. 2 903 plays of random routes with random optional steps, 6 runs each, with loss, finishing and replacement: **0 too high**, 0 plans missed after replacement, 2 too low with a warning. 32 routes were not released because a pair was not true.
+3. **All my named routes** (48): none too high unless an untrue pair is confirmed (50, 51, 52). Refused: 04 and 07 (BOM that the system does not allow), 23, 26, 35 (text says what to write), 55 (my own route has two ends). 16 and 17 too low, with a warning.
+4. **Settled units.** Own model in which every finished piece has a place (free, store, quarantine, gone). 20 000 random orders with receipts, reversals, settlement to rework or scrap, second receipts, taking a release back, and the same again on the reworked batches. `net_received` and `receivable` equalled the pieces after every step; no settlement above what exists was accepted (145 067 tries refused); no honest settlement was refused (40 961); no release was taken back while its goods were in the store.
+
+ISSUES:
+- REV-0981 [P2] backend/platform_core/production/status.py `short_qty`, `close_order` — settled **scrap** is no shortage. — repro: 100 released, receipts 60 and 40, the 40 reversed and settled as SCRAP. The order closes again with 60 received, `short_qty` 0 and **no reason asked**; the batch is FG_RECEIVED; a replacement is refused (`RETURN_BATCH_NOT_ALLOWED`). The docstring says short = "what the order can no longer deliver", and discovery 8 says nothing is hidden from Planning and Commercial. Unlike STORE_BLOCKED, these goods were never validly received. Not P1: nothing is counted too high, `fg_settled_qty` shows it, and the report names it as open. — expected fix: put it to the employer with a recommendation (count settled scrap as short and ask for a reason at closing; whether it may be made again is a second question); until then at least ask for the reason. — regression test required: this example, with rework instead of scrap as the counter-example.
+- REV-0982 [P3] docs/discovery/PHASE_07_DISCOVERY.md (l. 96, 124, 588, 680, 693), docs/api/planned/phase-07.yaml, PHASE_07_DECISION_INPUTS.md, REPORT.md 18 — DEC-118 is still "asked" or "open", although the register has it APPROVED (a) since 06:31 UTC and the title of commit 48d022b says so. — expected fix: with the next commit. — regression test: the contract test that compares with the register should catch it.
+- REV-0983 [P3] policy.py `RECOMMENDED` (DEC-018 = "b") — PHASE_07_DECISION_INPUTS.md recommends (b) only as direction, with (a) for the start of the pilot, and the register says the default after 2 hours is (a). — expected fix: when (a) comes into force, set it in `IN_FORCE` and let the offline tests choose (b) explicitly. The docstring of `WorkOrderSeparatePair` also describes only `PARALLEL`, not `PIECES`. — regression test: none.
+
+FOR PART B:
+- The screen must show the full sentence of each line, with both sides and the exceptions; a bare pair of ids cannot be answered honestly.
+- A wrong settlement cannot be undone (`RETURN_IN` is not reversible). Ask for confirmation before SCRAP.
+- `create_batch` has no key of its own. Before the pilot, count the refused packages and the lines per package over all released ones.
+
+NOT CHECKED: database guards, migrations, races and the equivalence test (07.2, other review); the campaign at scale 12; settlement together with split, merge or offline replay; the speed of the route check; any real factory package.
+
+EMPLOYER ATTENTION:
+- این بخش هنوز صفحه‌ای برای تست شما ندارد و فاز ۷ رسما شروع نشده است.
+- یک سؤال بعدا از شما پرسیده می‌شود: اگر کالایی به اشتباه رسید انبار خورده باشد و بعد کنترل کیفیت آن را ضایعات اعلام کند، آیا سفارش باید «کسری» نشان دهد؟ پیشنهاد: بله، و بستن سفارش با ذکر دلیل باشد.
+
+---
+
+# Round 3 (5267ec3) and earlier history
+
+ROUND 3 VERDICT: REWORK
 PHASE/STEP: PHASE_07 / 07.3 part A — pure production engine (WORK AHEAD, phase not formally started)    COMMIT: 5267ec3 (engine rework 2 = 0abc11f; kit confirmation = 5267ec3)
 REVIEWER: aleekhan-reviewer (independent, read-only on code), round 3, 2026-12-23, cloud-vm (no PostgreSQL used, ALEEKHAN_PRIVATE_DIR not set). The database part (07.2) is not reviewed here.
 MEANING: REV-0941 to 0945 are closed and the counting rule is right when the pieces that leave a kit are separate pieces. One P1 is left: the person is asked the wrong question. "Nothing is cut or joined here" can be true and the count is still too high. The repair is small: the question, not the counting rule. After it, the rule "every cut part has an operation of its own" can become a warning.

@@ -1,7 +1,7 @@
 # PHASE_07 / 07.1 — Decision inputs (DRAFT): DEC-018 and proposals DEC-112 … DEC-124 (N7-1 … N7-13)
 
 Written 2026-12-22 on `cloud-vm` (no private files). **PHASE_07 is not formally started**; DEC-112 to
-DEC-117 are decided: APPROVED (a) by the employer (sections 1 to 6). The SWU number itself stays open (section 2).
+DEC-118 are decided: APPROVED (a) by the employer (sections 1 to 7). The SWU number itself stays open (section 2).
 Recommendations are «فقط پیشنهاد». Ids are reserved: N7-k = DEC-(111+k). The orchestrator asks the
 employer one question at a time (`PHASE_07_DECISION_PACKET_DRAFT.md`). Conflict numbers: `PHASE_07_DISCOVERY.md`
 section 3. "Safe as PROVISIONAL" = may be applied after 2 h without an answer (DEC-068) because it is reversible and
@@ -105,15 +105,14 @@ PROPOSED and are not asked here.
 - **Recommendation «فقط پیشنهاد»:** (a). **Blocks:** nothing any more. The service checks who and until when (discovery 7.3.2).
 
 ## 7. DEC-118 (P0) — handover with one shift a day
-- **Status.** OPEN, asked 2026-12-23 06:30 UTC.
+- **Status.** APPROVED (a) by the employer, 2026-12-23 06:31 UTC.
 - **Question.** To whom is the shift handed over?
 - **Facts.** One shift 07:50–17:30, Sunday to Thursday. Page 28 and the Gate require a handover.
 - **Options.** (a) End-of-day closing by the supervisor (open pieces, running work, stops, notes); the supervisor of the
   next working day accepts or disputes. If it is the same person this is marked and the production manager sees it.
   (b) No handover, only a daily report. (c) The production manager accepts every day.
 - **Consequences.** (b) fails the Gate; (c) daily work for one person and no count on the floor.
-- **Recommendation «فقط پیشنهاد»:** (a). **Safe as PROVISIONAL:** yes.
-- **Blocks:** `submitShiftHandover`, `acceptShiftHandover`, `disputeShiftHandover`.
+- **Recommendation «فقط پیشنهاد»:** (a). **Blocks:** nothing any more.
 
 ## 8. DEC-119 (P1) — line stops
 - **Question.** Who records a stop, which reasons exist, and which are outside the operator's control?
@@ -179,6 +178,8 @@ PROPOSED and are not asked here.
 - **Blocks:** `openMaintenanceOrder`, `registerMeasuringInstrument`, `recordCalibration`.
 
 ## 14. DEC-018 (P1, registered, OPEN) — offline work, labels and devices
+- **Status.** OPEN. The offline part was asked 2026-12-23 06:36 UTC, default (a) nothing offline. Labels, devices and limits
+  are asked apart.
 - **Question.** What may an operator record without a connection, on which device, and are QR labels used?
 - **Facts.** Register: production + IT. WIP-04 demands safe replay. DEC-052: personal accounts, internal network only,
   unknown address = outside; station sign-in with card / PIN (O-C) was left to this decision. Wi-Fi coverage and devices
@@ -207,7 +208,7 @@ PROPOSED and are not asked here.
 | DEC-114 | P0 | APPROVED (a) | — | WIP-02 |
 | DEC-113 | P0 | APPROVED (a); the SWU number before any SWU is shown | no number | WIP-03 |
 | DEC-117 | P0 | APPROVED (a) | — | undo |
-| DEC-118 | P0 | 07.3 | (a) | handover |
+| DEC-118 | P0 | APPROVED (a) | — | handover |
 | DEC-018 | P1 | 07.4 | (a); (b) as direction | WIP-04 |
 | DEC-122 | P1 | 07.4 | (a) | material trace |
 | DEC-119 | P1 | 07.4 | (a), list empty | — |

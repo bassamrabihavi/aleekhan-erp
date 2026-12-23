@@ -47,9 +47,6 @@ REQUIRED_BLOCKS = {
 }
 REQUIRED_PENDING = {
     "cancelWorkOrder": {"DEC-123"},
-    "submitShiftHandover": {"DEC-118"},
-    "acceptShiftHandover": {"DEC-118"},
-    "disputeShiftHandover": {"DEC-118"},
     "getOperatorPerformance": {"DEC-120"},
     "recordShiftPresence": {"DEC-120"},
     "startProductionDowntime": {"DEC-119"},
@@ -337,7 +334,7 @@ def _decided() -> dict[str, str]:
 
 def test_decided_proposals_are_no_longer_pending() -> None:
     decided = _decided()
-    approved = {f"DEC-{n}" for n in range(112, 118)}
+    approved = {f"DEC-{n}" for n in range(112, 119)}
     for item in approved:
         assert "APPROVED" in decided[item] and "(a)" in decided[item], item
     assert not approved & {p for v in REQUIRED_PENDING.values() for p in v}
@@ -350,6 +347,7 @@ def test_decided_proposals_are_no_longer_pending() -> None:
         "DEC-114": ("requestLineSplit", "approveLineSplit"),
         "DEC-115": ("recordScrap", "requestReplacement", "approveReplacement", "completeReworkOrder"),
         "DEC-117": ("reverseProductionEntry",),
+        "DEC-118": ("submitShiftHandover", "acceptShiftHandover", "disputeShiftHandover"),
     }
     for item, op_ids in said.items():
         for op_id in op_ids:
@@ -545,6 +543,19 @@ def test_a_wrong_entry_is_corrected_as_decided() -> None:
         assert reason in rule and f"`{reason}`" in section and reason in _conv()["refusal_reasons"], reason
     body = op["requestBody"]["content"]["application/json"]["schema"]
     assert body["$ref"].endswith("/ReasonRequest") and op["requestBody"]["required"]
+
+
+def test_the_day_is_handed_to_the_next_supervisor() -> None:
+    """DEC-118 (a), APPROVED 2026-12-23."""
+    rule = _conv()["handover_rule"]
+    for said in ("DEC-118 (a) APPROVED", "next working day", "same_person", "production manager"):
+        assert said in rule, said
+    assert "same_person" in _schema("ShiftHandover")["required"]
+    assert "same_person" in _schema("ShiftHandover")["description"]
+    for op_id in ("submitShiftHandover", "acceptShiftHandover", "disputeShiftHandover"):
+        assert _by_id()[op_id]["x-aleekhan-permission"] == "production.shift.manage"
+        body = _properties(_reachable(_by_id()[op_id]["requestBody"]))
+        assert not body & {"same_person", "given_by", "received_by"}, op_id  # the server sets them
 
 
 def test_units_of_a_reversed_receipt_are_settled() -> None:

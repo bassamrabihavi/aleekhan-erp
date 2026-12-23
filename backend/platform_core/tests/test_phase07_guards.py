@@ -985,12 +985,16 @@ def test_a_handover_between_lines_is_counted_by_the_receiver() -> None:
     refused("terminal|not allowed", change(t, status="ACCEPTED"))
 
 
+class Rollback(Exception):
+    """Accepted by the database, then taken back by the test."""
+
+
 def test_a_shift_closes_with_the_decision_on_its_handover() -> None:
     s = Shop()
     rev = f5.approved_calendar_revision(user(), user())
     from platform_core.resources.models import CalendarShift
 
-    data = {
+    data: dict[str, Any] = {
         "line": f5.line(),
         "business_date": f7.T0.date(),
         "calendar_revision": rev,
@@ -1043,9 +1047,40 @@ def test_a_shift_closes_with_the_decision_on_its_handover() -> None:
     change(line, counted_qty=2)()
     refused("already set", change(line, counted_qty=1))
     end = {"status": "DISPUTED", "decided_at": Now()}
+    receiver = user()
+    refused("handover_receiver", change(h, received_by=receiver, **end))  # no next shift yet
+
+    def later(days: int, supervisor: Any, **over: Any) -> m.ShiftInstance:
+        move = timedelta(days=days)
+        return m.ShiftInstance.objects.create(
+            **{
+                **data,
+                "business_date": data["business_date"] + move,
+                "planned_start_at": data["planned_start_at"] + move,
+                "planned_end_at": data["planned_end_at"] + move,
+                "supervisor": supervisor,
+                **over,
+            }
+        )
+
+    later(1, user(), line=f5.line())  # another line does not count
+    after_next = later(4, user())
+    following = later(3, receiver)  # over the weekend; a handover that waits does not stop it
+    check_now()
+    for wrong in (user(), shift.supervisor, after_next.supervisor):
+        refused("handover_receiver", change(h, received_by=wrong, **end))
+    refused("shift_state", change(h, received_by=receiver, **end))
+    refused("same_person", change(h, received_by=receiver, same_person=True, **end))
+    # one person on both sides: allowed, and only with the marker
+    change(following, supervisor=giver)()
     refused("same_person", change(h, received_by=giver, **end))
-    refused("shift_state", change(h, received_by=user(), **end))
-    change(h, received_by=user(), **end)()
+    with pytest.raises(Rollback), transaction.atomic():
+        change(h, received_by=giver, same_person=True, **{**end, "status": "ACCEPTED"})()
+        change(shift, status="CLOSED")()
+        check_now()
+        raise Rollback
+    change(following, supervisor=receiver)()
+    change(h, received_by=receiver, **end)()
     change(shift, status="CLOSED")()
     check_now()
     refused("open_only", change(present, present=False))

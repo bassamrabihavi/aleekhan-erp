@@ -93,7 +93,7 @@ cost (10); AI actions (11); import of old progress records (12).
 | P07-C-15 | DEC-012 is APPROVED as (b), but its text settles no rework credit; it moves the scale **and** the rework / setup policy before phase 7 | `control/decisions/DEC-084_PHASE05_PACKET.md` l.109–118 | RESOLVED for the credit, DEC-113 (a) APPROVED: rework and setup earn nothing. OPEN: the SWU number. Pages 22, 23, 28 and 48 show SWU in every mockup; until the number is given they show «در انتظار تصمیم» |
 | P07-C-16 | No time standard is published (DEC-011 method sheet unsigned), so percent of target cannot be computed | DEC-011; TC/03 | PROPOSED: `NO_APPROVED_STANDARD`, minutes null, never 0 |
 | P07-C-17 | A schedule can be committed only with published standards; requiring a committed schedule would stop production | PHASE_05 commit rule | RESOLVED by DEC-116 (a): warning, not a block |
-| P07-C-18 | Shift handover presumes a next shift; the factory has one shift a day | employer fact; page 28 | OPEN → DEC-118 |
+| P07-C-18 | Shift handover presumes a next shift; the factory has one shift a day | employer fact; page 28 | RESOLVED: DEC-118 (a), handed to the supervisor of the next working day |
 | P07-C-19 | Page 48 needs a screen without a person; accounts exist only for people, an operator session ends after 8 h idle / 12 h at most | `AccountKind`; DEC-052 | OPEN → DEC-121 |
 | P07-C-20 | ROLES gives the operator "P station quantity", the supervisor only "R WIP" | ROLES l. Production Operator, Line Supervisor | RESOLVED by DEC-112 (a): supervisor may record for his own line, always under his own name |
 | P07-C-21 | "Rate of match at delivery" and "operator time overlap" look like judgements of people | pages 21, 28 | PROPOSED: overlap is a flag for review, no score |
@@ -121,14 +121,14 @@ operator accounts), DEC-082 (release pins BOM and OPC), DEC-095 (c); the shift f
 | ~~DEC-115~~ scrap, replacement: APPROVED (a), 2026-12-23 | P0 | nothing more | output, returned rework |
 | ~~DEC-116~~ start conditions: APPROVED (a), 2026-12-22 | P0 | nothing more: no skill record stops, no committed plan warns | — |
 | ~~DEC-117~~ undo: APPROVED (a), 2026-12-23 | P0 | nothing more: operator, then supervisor, then production manager (7.3.2) | — |
-| DEC-118 handover (asked 2026-12-23 06:30 UTC) | P0 | `submitShiftHandover`, `acceptShiftHandover`, `disputeShiftHandover` | shift opening |
+| ~~DEC-118~~ handover: APPROVED (a), 2026-12-23 | P0 | nothing more: the supervisor of the next working day accepts or disputes (section 8) | — |
 | DEC-119 stops | P1 | `startProductionDowntime`, `approveReasonCode` | machine stops (PHASE_05) |
 | DEC-120 personal data | P1 | `getOperatorPerformance`, `recordShiftPresence` | recording work |
 | DEC-121 hall board | P1 | `getPublicLineBoard` | `getLineBoard` |
 | DEC-122 material | P1 | `acceptIssuedMaterial`, `recordMaterialConsumption` | — |
 | DEC-123 cancelling | P1 | `cancelWorkOrder` | hold / resume |
 | DEC-124 maintenance | P2 | `openMaintenanceOrder`, `registerMeasuringInstrument`, `recordCalibration` | — |
-| DEC-018 offline, QR, device | P1 | `registerTerminalDevice`, `revokeTerminalDevice`, `issueBundleLabel`, `lookUpBundleLabel`, `syncOfflineEvents`, `resolveOfflineConflict` | online terminal |
+| DEC-018 offline, QR, device (offline part asked 2026-12-23 06:36 UTC, default (a) nothing offline; labels, devices, limits asked apart) | P1 | `registerTerminalDevice`, `revokeTerminalDevice`, `issueBundleLabel`, `lookUpBundleLabel`, `syncOfflineEvents`, `resolveOfflineConflict` | online terminal |
 
 ## 5. Reuse of PHASE_02 – 06
 
@@ -399,7 +399,19 @@ is refused by the ceiling rule. Nothing of a MERGED batch is reversed or cancell
 
 The **service** checks this; engine and database know neither the person's right nor the shift. A holder whose time is over gets
 `REVERSAL_WINDOW_CLOSED`; an entry outside the record scope answers 404. The table above holds for all three: when the next
-operation needs the units, nobody reverses the entry (`REVERSAL_BREAKS_NEXT_OPERATION`); its own entry is reversed first.
+operation needs the units, nobody reverses the entry (`REVERSAL_BREAKS_NEXT_OPERATION`); its own entry is reversed first
+(confirmed reading, 2026-12-23).
+
+**Open point for 07.4, not built: which shift does an entry belong to?** A ledger entry has no link to a shift, and it is not
+decided what applies when no shift was opened. *Proposed, strictest reading first:*
+1. The shift of an entry is the shift instance of the operation's line whose planned window holds `occurred_at`.
+2. Operator and supervisor correct only while that instance is OPEN. HANDOVER_PENDING counts as closed: its figures are already
+   frozen in the handover.
+3. No such instance (none opened, work outside the window, operation without a line): treated as closed, only the production
+   manager.
+
+Looser, if the employer wants it: the supervisor also corrects in HANDOVER_PENDING, or while no shift was opened that day.
+Storing the shift instance on the posting would make 1 a fact instead of a derivation; that is a schema change.
 
 An undo or scrap that would push the finished quantity (8) below what the store has received or what is **settled** (15)
 answers `GOODS_ALREADY_RECEIVED`.
@@ -553,6 +565,11 @@ Not proven here: concurrency, the DB triggers, transfers between lines.
 - **Transfer:** PROPOSED → ACCEPTED | DISPUTED | WITHDRAWN. **Material receipt:** PENDING → ACCEPTED | DISPUTED.
 - **Shift:** OPEN → HANDOVER_PENDING → CLOSED. **Handover:** SUBMITTED → ACCEPTED | DISPUTED. A dispute closes the shift
   too; differences are corrected by ledger entries. A handover does not stop running activities, it lists them.
+  **DEC-118 (a), APPROVED 2026-12-23 06:31 UTC:** the supervisor closes the day (open pieces, running work, stops, note). The
+  supervisor of the next working day accepts or disputes: the one named by the next shift opened on the line. So a waiting
+  handover does not stop the opening of that shift, and nothing is accepted before it is open. If giver and receiver are one
+  person, `same_person` is set and the production manager sees it. The database holds: one handover per line and shift, the
+  receiver, the marker. The service checks who submits (section 9: supervisor of the line, or production manager).
 - **Stop:** OPEN → RESOLVED | CANCELLED. **Reason code:** PROPOSED → ACTIVE → RETIRED.
 - **Offline conflict:** OPEN → APPLIED | DISCARDED. **Maintenance order:** OPEN → DONE | CANCELLED.
 
@@ -585,7 +602,7 @@ unreadable skill record counts as not valid, an unreadable plan as none. A
 hold that arrives during work stops new starts, resuming, handover and submission; pieces already made may still be
 recorded and the activity closed, because they are facts.
 
-Unknown, not assumed: end-of-day handling of work left running overnight (DEC-118), overtime outside the calendar (F-7).
+Unknown, not assumed: end-of-day handling of work left running overnight (DEC-118 (a) only lists it in the handover), overtime outside the calendar (F-7).
 
 ### 8.2 Calibration state (REV-0920)
 Of the records up to today the latest **day** counts. PASS and FAIL on that day: FAILED, because the records carry no
@@ -677,7 +694,7 @@ BOUND = operation exists in this contract or is served today; LATER = other phas
 | 28 | people present | blocked DEC-120 |
 | 28 | operator table, targets | blocked DEC-120; both targets shown, no SWU until its number is given |
 | 28 | stops outside control | BOUND after DEC-119 |
-| 28 | handover | BOUND `submitShiftHandover` …; blocked DEC-118 |
+| 28 | handover | BOUND `submitShiftHandover` …; DEC-118 (a) |
 | 28 | register line issue | BOUND: stop (`startProductionDowntime`) or task (`createTask`) |
 | 48 | state, percent, alerts, time | blocked DEC-121; percent also by the open SWU number |
 | 48 | full screen | browser only |
@@ -690,7 +707,7 @@ Operator terminal: large touch targets, one action per step, Persian digits show
 
 `docs/api/planned/phase-07.yaml`: valid OpenAPI 3.1; all operations `planned`, step 07.4, session required,
 `Idempotency-Key` on every mutation, `If-Match` on every action on an existing record, no DELETE. 6 operations blocked by
-DEC-018, 14 wait for open proposals (DEC-118 … DEC-124), 87 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
+DEC-018, 11 wait for open proposals (DEC-119 … DEC-124), 87 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
 are exact copies of the shared contract (listed in the file, dropped at the merge); the test proves equality and that
 nothing else collides.
 
@@ -738,7 +755,7 @@ Naming follows `engine/events.py`: dotted lower case. No quantity, person name o
 | `production.rework.opened` / `.completed` | — | rework_order_id, qc_submission_id | Quality |
 | `production.replacement.approved` | — | request id, serial_id | Warehouse, Planning |
 | `production.material.accepted` / `.disputed`, `production.material_return.requested` | — | receipt or request id, stock_ledger_entry_id | Warehouse |
-| `production.shift.handed_over` | — | shift_instance_id, handover_id, status code | notifications |
+| `production.shift.handed_over` | — | shift_instance_id, handover_id, status code, same_person | notifications |
 | `production.downtime.started` / `.resolved` | ResourceDowntimeRecorded (machine part exists as `maintenance.downtime.*`) | production_downtime_id, line_id | Planning |
 | `production.offline_conflict.raised` | — | offline_conflict_id, line_id | supervisor task |
 

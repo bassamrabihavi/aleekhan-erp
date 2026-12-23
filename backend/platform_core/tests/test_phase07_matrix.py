@@ -33,7 +33,7 @@ SHORT = {
     "IT": ("it_ops",),
 }
 # APPROVED (a) by the employer (control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md, 2026-12-22 and 2026-12-23)
-DECIDED = {"DEC-112", "DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117"}
+DECIDED = {"DEC-112", "DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117", "DEC-118"}
 
 
 def _section_9() -> dict[str, tuple[str, str, set[str]]]:
@@ -126,6 +126,12 @@ def test_the_database_has_these_rights_and_no_other() -> None:
         ("line_supervisor", "SCOPE"),
         ("production_manager", "SCOPE"),
     }
+    handover = {(a, r) for a, r, *_ in grants if a.startswith("production.shift.")}  # DEC-118 (a)
+    assert {r for a, r in handover if a == "production.shift.manage"} == {
+        "line_supervisor",
+        "production_manager",
+    }
+    assert ("production.shift.read", "production_manager") in handover  # he sees the marker
     changed = Role.objects.filter(matrix_version="7.0")
     assert {r.code for r in changed} == set(V70.PREVIOUS_VERSIONS)
     assert Role.objects.get(code="owner_admin").matrix_version == "6.0"
