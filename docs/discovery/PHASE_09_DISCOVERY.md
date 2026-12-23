@@ -93,7 +93,9 @@ origin (REFUSED / AFTER_ACCEPTANCE), reason, received at; no customer name or co
 the return id (INV-09-10). PHASE_08 reports the employer's grade order A+, A, B, C (17:30 UTC); it holds the ranks,
 PHASE_09 only calls its function. Agreed at 17:10 UTC: PHASE_08 refuses to withdraw or correct a
 release once goods were received under it (a wrong receipt is reversed first) or partly dispatched (the rest goes on
-hold). The release unit must equal the order line's unit, else refused.
+hold). The release unit must equal the order line's unit, else refused. PHASE_08 reports (2026-12-23) that grade criteria
+are kept per customer: products of a customer without a registered standard get no grade and no release, so PHASE_09 has
+nothing to receive for them.
 
 | From | Needed | Reason |
 |---|---|---|
