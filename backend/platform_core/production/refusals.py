@@ -139,7 +139,7 @@ class R7(StrEnum):
     # --- access (403 ACCESS_DENIED)
     OFFLINE_ACTOR_MISMATCH = "OFFLINE_ACTOR_MISMATCH"
     # --- rule gates (409 RULE_NOT_APPROVED; one decision per reason)
-    CREDIT_RULE_NOT_APPROVED = "CREDIT_RULE_NOT_APPROVED"  # DEC-113 SWU scale and rework / setup credit
+    CREDIT_RULE_NOT_APPROVED = "CREDIT_RULE_NOT_APPROVED"  # DEC-113 credit for rework and setup
     LINE_SPLIT_RULE_NOT_APPROVED = "LINE_SPLIT_RULE_NOT_APPROVED"  # DEC-114 one order on two lines
     SCRAP_RULE_NOT_APPROVED = "SCRAP_RULE_NOT_APPROVED"  # DEC-115 scrap and replacement
     START_RULE_NOT_APPROVED = "START_RULE_NOT_APPROVED"  # DEC-116 not in the policy

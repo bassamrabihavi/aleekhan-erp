@@ -9,7 +9,8 @@ Nothing here is routed. The tests pin what step 07.4 may not weaken, and that th
   every action on an existing resource; no DELETE;
 * blocked operations name registered decisions that are not APPROVED; pending ones name an N7 proposal;
 * Gate rules: piece quantities are integers (WIP-01), production writes no quality result, the public board
-  and the terminal show no personal data, no salary / price / cost field, no SWU field while DEC-113 is open.
+  and the terminal show no personal data, no salary / price / cost field, no SWU field (its
+  number is not given).
 """
 
 from __future__ import annotations
@@ -50,8 +51,7 @@ REQUIRED_PENDING = {
     "submitShiftHandover": {"DEC-118"},
     "acceptShiftHandover": {"DEC-118"},
     "disputeShiftHandover": {"DEC-118"},
-    "reviseShiftTarget": {"DEC-113"},
-    "getOperatorPerformance": {"DEC-113", "DEC-120"},
+    "getOperatorPerformance": {"DEC-120"},
     "recordShiftPresence": {"DEC-120"},
     "startProductionDowntime": {"DEC-119"},
     "approveReasonCode": {"DEC-119"},
@@ -338,25 +338,24 @@ def _decided() -> dict[str, str]:
 
 def test_decided_proposals_are_no_longer_pending() -> None:
     decided = _decided()
-    for item in ("DEC-112", "DEC-116"):
+    approved = {f"DEC-{n}" for n in range(112, 117)}
+    for item in approved:
         assert "APPROVED" in decided[item] and "(a)" in decided[item], item
-    assert not {"DEC-112", "DEC-114", "DEC-115", "DEC-116"} & {
-        p for v in REQUIRED_PENDING.values() for p in v
-    }
+    assert not approved & {p for v in REQUIRED_PENDING.values() for p in v}
     assert _conv()["permission_matrix"].startswith("APPROVED v7.0")
     for op_id in ("releaseWorkOrder", "startOperation", "startReworkActivity"):
         text = " ".join(_by_id()[op_id]["description"].split())
         assert "DEC-116 (a) APPROVED" in text and "RULE_NOT_APPROVED" not in text, op_id
-    # in force by DEC-068, reversible, and said so: not the same as approved
-    provisional = {
+    said = {
+        "DEC-113": ("reviseShiftTarget",),
         "DEC-114": ("requestLineSplit", "approveLineSplit"),
         "DEC-115": ("recordScrap", "requestReplacement", "approveReplacement", "completeReworkOrder"),
     }
-    for item, op_ids in provisional.items():
-        assert re.search("PROVISIONAL|APPROVED", decided[item]) and "(a)" in decided[item], item
+    for item, op_ids in said.items():
         for op_id in op_ids:
             text = " ".join(_by_id()[op_id]["description"].split())
-            assert f"{item} (a)" in text and "PROVISIONAL" in text and "409 RULE" not in text, op_id
+            assert re.search(rf"{item} \(a\),? APPROVED", text), op_id
+            assert "PROVISIONAL" not in text and "409 RULE" not in text, op_id
 
 
 def test_a_release_carries_the_confirmed_separate_pairs() -> None:
@@ -432,8 +431,8 @@ def test_tool_and_quality_hold_are_fixed_start_blockers() -> None:
         assert "start_blocker_rule" in _by_id()[op_id]["description"], op_id
 
 
-def test_no_earned_figure_is_readable_without_a_state_while_dec_113_is_open() -> None:
-    """REV-0904: earned minutes are a credit; nobody approved a credit policy yet."""
+def test_no_earned_figure_is_readable_without_a_state_while_the_swu_number_is_open() -> None:
+    """REV-0904: earned minutes are a credit. DEC-113 (a) settles who earns, not the number."""
     assert "NOT_DECIDED" in _schema("StandardState")["enum"]
     assert "DEC-113" in _schema("StandardState")["description"]
     earned = set()

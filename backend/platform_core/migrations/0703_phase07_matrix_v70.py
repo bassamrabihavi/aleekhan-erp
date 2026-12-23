@@ -10,10 +10,10 @@ THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = re
 * ``own`` cells of the operator are grant mode OWN; all others SCOPE (the own line is the record scope of 07.4).
 * BA permissions are maker != checker with fresh MFA; ``production.terminal_device.manage`` needs MFA only.
 * ``WITHHELD``: permissions whose every planned operation waits for an undecided item exist without a grant. A
-  granted permission may still have waiting operations: the service refuses those (``RULE_NOT_APPROVED``). DEC-115 (N7-4,
-  replacement of scrap) and DEC-114 (N7-3, two lines) are PROVISIONAL (a) since 2026-12-23, therefore
-  ``production.replacement.request`` and the ``production.line_split.*`` rights are granted; another answer of the
-  employer is a new matrix version.
+  granted permission may still have waiting operations: the service refuses those (``RULE_NOT_APPROVED``). DEC-113 (N7-2,
+  credit), DEC-114 (N7-3, two lines) and DEC-115 (N7-4, replacement of scrap) are APPROVED (a) since 2026-12-23 04:32 UTC,
+  therefore ``production.shift_target.manage``, ``production.line_split.*`` and ``production.replacement.request`` are granted.
+  ``production.performance.read`` still waits for DEC-120.
 
 Reverse: removes grants and permissions and puts each role back to its earlier version. No role is new, so nobody can lose
 a role by it. Frozen data: this file must not import application code.
@@ -170,8 +170,7 @@ WITHHELD: dict[str, tuple[str, ...]] = {
     "production.label.issue": ("DEC-018",),
     "production.ledger.reverse": ("DEC-117",),
     "production.material.consume": ("DEC-122",),
-    "production.shift_target.manage": ("DEC-113",),
-    "production.performance.read": ("DEC-113", "DEC-120"),
+    "production.performance.read": ("DEC-120",),
     "production.reason_code.approve": ("DEC-119",),
     "production.terminal_device.manage": ("DEC-018",),
     "production.offline_conflict.resolve": ("DEC-018",),

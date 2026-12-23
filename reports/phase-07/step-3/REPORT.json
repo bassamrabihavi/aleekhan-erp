@@ -1,13 +1,13 @@
 {
   "phase": "PHASE_07",
   "step": "07.3",
-  "commit_sha": "PENDING",
+  "commit_sha": "7f4bf3c",
   "status": "PARTIAL",
   "scope": [
     "WORK AHEAD: PHASE_07 is not formally started; PHASE_06 is not accepted",
     "Part A only: pure domain rules, no database, service, API or UI",
     "WIP-01..WIP-04, engine half; REV-0915, REV-0916 (lock order), REV-0918, REV-0920",
-    "Rework 1: ebb2820. Rework 2: 0abc11f. Integration: 5267ec3. Rework 3 (REV-0951..0953): not committed yet"
+    "Rework 1: ebb2820. Rework 2: 0abc11f. Integration: 5267ec3. Rework 3 (REV-0951..0953): 7f4bf3c, merge 30a2d6f. Section 16: not committed yet"
   ],
   "changes": [
     "NEW backend/platform_core/production/ (refusals, policy, route, book, status, start, offline, calibration, locks, machines)",
@@ -17,7 +17,8 @@
     "REWORK 1: route.py (unit of operations without a part, skips at release), book.py (route choice), offline.py (passed_operation_ids), policy.py and start.py (N7-5 (a) APPROVED), tests, discovery, decision inputs, packet, planned contract",
     "REWORK 2: route.py (one-unit rule, warnings), policy.py and refusals.py (DEC ids), new tests/phase07_shop.py and test_phase07_engine_routes.py, valid BOMs in all fixtures, discovery, decision inputs, packet, planned contract and its test",
     "INTEGRATION: confirmed kits at release (refusals, route, book), DEC-114 PROVISIONAL (policy), contract releaseWorkOrder / getWorkOrderRouteCheck, discovery, tests",
-    "REWORK 3: NEW production/separate.py; separate pieces confirmed instead of kits (route, book, refusals), PART_WITHOUT_OPERATION only warns, refusal texts, contract, discovery, tests"
+    "REWORK 3: NEW production/separate.py; separate pieces confirmed instead of kits (route, book, refusals), PART_WITHOUT_OPERATION only warns, refusal texts, contract, discovery, tests",
+    "INTEGRATION 2: DEC-113, DEC-114, DEC-115 APPROVED (a) in policy, contract, discovery and decision documents; no counting rule changed"
   ],
   "migrations": [],
   "test_evidence": [
@@ -69,6 +70,16 @@
     {
       "command": "UI, services, golden tests with factory figures (not part of A / no fixture); database tests: report 07.2",
       "outcome": "SKIPPED"
+    },
+    {
+      "command": "section 16: engine and planned contract (451 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/64_rw1_engine_contract.log"
+    },
+    {
+      "command": "section 16: mypy (525 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/60_rw1_static.log"
     }
   ],
   "security_evidence": [
@@ -81,9 +92,8 @@
     "Explicit Policy input; nothing decided by default",
     "DEC-112 APPROVED (a), employer, 2026-12-22",
     "DEC-116 APPROVED (a), employer, 2026-12-22; (b) and (c) not built",
-    "DEC-115 PROVISIONAL (a) since 2026-12-23 00:33 UTC (DEC-068), reversible",
-    "DEC-114 PROVISIONAL (a) since 2026-12-23 02:38 UTC (DEC-068), reversible",
-    "Open: DEC-113, DEC-117, DEC-018"
+    "DEC-113, DEC-114, DEC-115 APPROVED (a), employer, 2026-12-23",
+    "Open: the SWU number (no SWU figure is shown), DEC-117, DEC-018"
   ],
   "risks": [
     "The release check may refuse real routes with unclear operations without a part or several ends; to be counted on real packages",

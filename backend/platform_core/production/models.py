@@ -753,7 +753,7 @@ def _decision(stem: str, undecided: list[str], decided: list[str]) -> list[Check
 
 
 class LineSplitRequest(AuditColumns):
-    """DEC-114 (a), PROVISIONAL: another person approves (planning manager, MFA). Without an APPROVED one no
+    """DEC-114 (a), APPROVED: another person approves (planning manager, MFA). Without an APPROVED one no
     operation of an order runs on two lines (P07-INV-07). The shares are planned quantities per line, together
     not above the order; replaced scrap is not counted against them."""
 
@@ -1386,7 +1386,7 @@ class TargetSource(StrEnum):
 
 
 class ShiftTargetRevision(models.Model):
-    """Target in person-minutes; append-only. DEC-113 is open: no service writes it yet."""
+    """Target in person-minutes; append-only. Never SWU: that number is not given (DEC-113)."""
 
     id = _pk()
     shift_instance = _fk("platform_core.ShiftInstance")

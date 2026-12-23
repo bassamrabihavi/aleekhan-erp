@@ -2071,7 +2071,7 @@ BEGIN
         PERFORM public.phase07_refuse('ck_production_activity_order_running', 'WORK_ORDER_ON_HOLD', 'no new start');
     ELSIF st = 'CLOSED' AND b.batch_kind = 'STANDARD' THEN
         PERFORM public.phase07_refuse('ck_production_activity_order_running', 'WORK_ORDER_CLOSED', 'REV-0918');
-    ELSIF st NOT IN ('RELEASED', 'IN_PROGRESS') AND b.batch_kind = 'STANDARD' THEN
+    ELSIF st NOT IN ('RELEASED', 'IN_PROGRESS', 'COMPLETED') AND b.batch_kind = 'STANDARD' THEN
         PERFORM public.phase07_refuse('ck_production_activity_order_running', 'STATE_NOT_ALLOWED', 'the order does not run');
     END IF;
     IF b.status IN ('MERGED', 'CANCELLED') OR place.op_state = 'SKIPPED' OR NOT b.route_frozen THEN

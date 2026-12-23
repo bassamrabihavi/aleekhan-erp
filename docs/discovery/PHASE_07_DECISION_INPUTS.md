@@ -1,7 +1,7 @@
 # PHASE_07 / 07.1 — Decision inputs (DRAFT): DEC-018 and proposals DEC-112 … DEC-124 (N7-1 … N7-13)
 
-Written 2026-12-22 on `cloud-vm` (no private files). **PHASE_07 is not formally started**; only DEC-112 and DEC-116
-are decided: APPROVED (a) by the employer (sections 1 and 5). DEC-114 (a) and DEC-115 (a) are PROVISIONAL (sections 3 and 4).
+Written 2026-12-22 on `cloud-vm` (no private files). **PHASE_07 is not formally started**; DEC-112 to
+DEC-116 are decided: APPROVED (a) by the employer (sections 1 to 5). The SWU number itself stays open (section 2).
 Recommendations are «فقط پیشنهاد». Ids are reserved: N7-k = DEC-(111+k). The orchestrator asks the
 employer one question at a time (`PHASE_07_DECISION_PACKET_DRAFT.md`). Conflict numbers: `PHASE_07_DISCOVERY.md`
 section 3. "Safe as PROVISIONAL" = may be applied after 2 h without an answer (DEC-068) because it is reversible and
@@ -24,7 +24,8 @@ PROPOSED and are not asked here.
 - **Blocks:** nothing any more; the rights are seeded in 07.4.
 
 ## 2. DEC-113 (P0) — SWU scale and credit for rework and setup (open remainder of DEC-012)
-- **Status.** OPEN, asked 2026-12-23 02:39 UTC.
+- **Status.** APPROVED (a) by the employer, 2026-12-23 04:32 UTC. **Still open: the SWU number**; no SWU figure is shown until he
+  gives it.
 - **Question.** What is one SWU, does rework or setup earn any, and how is work of two people shared?
 - **Facts.** DEC-012 is APPROVED as (b): the value is not fixed, 60 person-minutes stays a proposal, and scale plus
   rework / setup policy were moved before phase 7 (`DEC-084_PHASE05_PACKET.md` l.109–118). The packet settles no rework
@@ -34,16 +35,17 @@ PROPOSED and are not asked here.
   it is: only first-pass good units earn, rework and setup earn nothing and their minutes are shown separately, two
   people share by their minutes, and pieces made again for scrapped ones earn nothing beyond the planned quantity. (b) As (a), but setup earns its own approved standard. (c) Rework earns SWU for the
   person who did not cause the fault.
-- **To settle with it.** Does a unit that needed rework before it was good for the first time count once? Until then the
-  engine does not count it: 8 good at once and 2 after rework are 8 (discovery 7.4, REV-0936).
+- **Settled with it.** A unit that needed rework never counts, only first-pass good work earns: 8 good at once and 2 after
+  rework are 8 (discovery 7.4, REV-0936).
 - **Consequences.** (a) pages 22, 23, 28, 48 show "waiting" instead of a percent; history can be credited later because
   facts are complete. (c) needs a cause per fault and invites disputes; double credit risk.
 - **Recommendation «فقط پیشنهاد»:** (a).
 - **Safe as PROVISIONAL:** yes for "no SWU shown, rework earns nothing". **Not defaultable:** the number itself.
-- **Blocks:** `reviseShiftTarget`, `getOperatorPerformance`; the percent on page 48.
+- **Blocks:** every SWU and earned figure, until the number is given; the percent on page 48. `getOperatorPerformance` waits for
+  DEC-120. `reviseShiftTarget` (person-minutes) is free.
 
 ## 3. DEC-114 (P0) — one order on two lines at the same time
-- **Status.** PROVISIONAL (a) since 2026-12-23 02:38 UTC (DEC-068: asked 00:33, no answer in 2 h). Not APPROVED.
+- **Status.** APPROVED (a) by the employer, 2026-12-23 04:32 UTC.
 - **Question.** Who allows it?
 - **Facts.** WIP-02 demands permission and trace. DOMAIN gives approval of a line split to Planning. DEC-092
   (PROVISIONAL (a)) moved the subject to phase 7.
@@ -52,10 +54,10 @@ PROPOSED and are not asked here.
 - **Consequences.** (a) the plan and the floor stay together; needs the planning manager to be reachable. (b) faster,
   planning learns afterwards. (c) fails the Gate.
 - **Recommendation «فقط پیشنهاد»:** (a). **Safe as PROVISIONAL:** yes.
-- **Blocks:** `requestLineSplit`, `approveLineSplit`.
+- **Blocks:** nothing any more.
 
 ## 4. DEC-115 (P0) — scrap, making pieces again, cutting extra
-- **Status.** PROVISIONAL (a) since 2026-12-23 00:33 UTC (DEC-068: asked 2026-12-22 20:29, no answer in 2 h). Not APPROVED.
+- **Status.** APPROVED (a) by the employer, 2026-12-23 04:32 UTC.
 - **Question.** Who may record scrap, who allows new pieces for scrapped ones, and is cutting extra on purpose allowed?
 - **Facts.** WIP-01 refuses more output than input. PHASE_06 reserves at most the BOM need of a serial, so extra leather
   has no path yet (P07-C-12). The BOM has a separate cut quantity per part (P07-C-02). The factory's practice is unknown.
@@ -65,7 +67,7 @@ PROPOSED and are not asked here.
   (c) A fixed extra-cut percentage.
 - **Consequences.** (a) each replacement waits for a person; (b) and (c) need a number only the employer can give.
 - **Recommendation «فقط پیشنهاد»:** (a), change to (b) when the number is known.
-- **Safe as PROVISIONAL:** (a) yes; numbers no. **Blocks:** `recordScrap`, `requestReplacement`, `approveReplacement`.
+- **Safe as PROVISIONAL:** (a) yes; numbers no. **Blocks:** nothing any more.
 
 ## 5. DEC-116 (P0) — what must be ready before work starts
 - **Status.** APPROVED (a) by the employer, 2026-12-22 19:58 (`control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md`). (b) and
@@ -93,6 +95,7 @@ PROPOSED and are not asked here.
 - **Blocks:** nothing any more. The skills of the pilot line must be recorded before day one.
 
 ## 6. DEC-117 (P0) — correcting a wrong entry
+- **Status.** OPEN, asked 2026-12-23 05:35 UTC.
 - **Question.** Who may undo, and until when?
 - **Facts.** Gate: undo is audited. A wrong entry stays visible; a counter-entry corrects it.
 - **Options.** (a) Operator: own entry, while the shift is open and the next operation has not used the pieces; after
@@ -199,9 +202,9 @@ PROPOSED and are not asked here.
 |---|---|---|---|---|
 | DEC-112 | P0 | APPROVED (a) | — | matrix |
 | DEC-116 (skill record, committed plan) | P0 | APPROVED (a) | — | WIP-01, TC10 |
-| DEC-115 | P0 | PROVISIONAL (a); APPROVED before the Gate | (a) | WIP-01 |
-| DEC-114 | P0 | PROVISIONAL (a); APPROVED before the Gate | (a) | WIP-02 |
-| DEC-113 | P0 | 07.3 | "no SWU, no rework credit" | WIP-03 |
+| DEC-115 | P0 | APPROVED (a) | — | WIP-01 |
+| DEC-114 | P0 | APPROVED (a) | — | WIP-02 |
+| DEC-113 | P0 | APPROVED (a); the SWU number before any SWU is shown | no number | WIP-03 |
 | DEC-117 | P0 | 07.3 | (a) | undo |
 | DEC-118 | P0 | 07.3 | (a) | handover |
 | DEC-018 | P1 | 07.4 | (a); (b) as direction | WIP-04 |

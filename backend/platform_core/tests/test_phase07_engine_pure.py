@@ -176,9 +176,9 @@ def test_nothing_is_decided_by_default_and_unbuilt_options_are_refused() -> None
     assert refused(lambda: NOTHING_DECIDED.require("DEC-018"), R7.OFFLINE_RULE_NOT_APPROVED).decision_id == (
         "DEC-018"
     )
-    assert "DEC-113" not in RECOMMENDED.options  # no credit figure exists
-    assert dict(APPROVED.options) == {"DEC-116": "a"}
-    assert dict(IN_FORCE.options) == {"DEC-116": "a", "DEC-114": "a", "DEC-115": "a"}  # 114, 115 PROVISIONAL
+    assert dict(APPROVED.options) == dict.fromkeys(("DEC-113", "DEC-114", "DEC-115", "DEC-116"), "a")
+    assert dict(IN_FORCE.options) == dict(APPROVED.options)  # nothing is PROVISIONAL now
+    assert not {"DEC-117", "DEC-018"} & set(IN_FORCE.options)  # still open
     for item, reason in GATE_REASON.items():  # every gate tells which decision is missing
         assert refused(partial(NOTHING_DECIDED.require, item), reason).decision_id == item
 

@@ -29,6 +29,7 @@ from platform_core.production.route import (
     OpFacts,
     RouteFacts,
     build_route,
+    check_release,
 )
 
 from .phase07_mirror import Mirror, check_now
@@ -69,7 +70,7 @@ class Shop:
     """An engine book and its rows, side by side."""
 
     def __init__(self, quantity: int = 6, *batches: int) -> None:
-        self.book = OrderBook(quantity, RECOMMENDED, f7.statement(LINE))
+        self.book = OrderBook(quantity, RECOMMENDED, check_release(LINE, uom="PIECE").pairs)
         for n in batches or (quantity,):
             self.book.create_batch(n, LINE)
         self.m = Mirror(self.book, LINE)
@@ -851,6 +852,8 @@ def test_work_starts_only_on_a_running_order() -> None:
     change(a, state="CLOSED", closed_at=Now())()  # running work may end during a hold
     refused("terminal|not allowed", change(a, state="RUNNING"))
     change(s.order, status="RELEASED")()
+    change(s.order, status="COMPLETED")()  # a surplus part may still need rework
+    start(s)
     refused("activity_rework", lambda: start(s, pass_kind="REWORK"))
 
 

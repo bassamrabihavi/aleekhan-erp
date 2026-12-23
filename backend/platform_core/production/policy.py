@@ -6,9 +6,8 @@ Decision ids: DEC-112 to DEC-124 are the PHASE_07 proposals N7-1 to N7-13
 the engine.
 
 * :data:`APPROVED`: decided by the employer.
-* :data:`IN_FORCE`: with DEC-115 (a) and DEC-114 (a), PROVISIONAL since 2026-12-23 00:33 and 02:38 UTC
-  (DEC-068: no answer in 2 hours).
-  A later answer of the employer replaces it.
+* :data:`IN_FORCE`: with the options that are PROVISIONAL by DEC-068. None at the moment: DEC-113, DEC-114 and
+  DEC-115 were APPROVED (a) on 2026-12-23 04:32 UTC.
 * :data:`RECOMMENDED`: with the options that are only *recommended*. **Not** an approval; for tests and
   simulations.
 
@@ -27,6 +26,9 @@ from .refusals import GATE_REASON, refuse
 # options with an implementation; every other option is refused like an open decision
 IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
     {
+        # only first-pass good units earn (``creditable_first_pass``). A quantity: the SWU number is not
+        # given, so there is no SWU figure anywhere
+        "DEC-113": frozenset({"a"}),
         "DEC-114": frozenset({"a"}),  # approved line split, given to the engine as a flag
         "DEC-115": frozenset({"a"}),  # scrap with replacement only after approval by another person
         "DEC-116": frozenset({"a"}),  # no skill record stops the start, no committed plan warns
@@ -49,10 +51,10 @@ class Policy:
 
 
 NOTHING_DECIDED: Final = Policy()
-APPROVED: Final = Policy(MappingProxyType({"DEC-116": "a"}))  # by the employer, 2026-12-22
-IN_FORCE: Final = Policy(
-    MappingProxyType({**APPROVED.options, "DEC-114": "a", "DEC-115": "a"})
-)  # DEC-114 and DEC-115 PROVISIONAL
+APPROVED: Final = Policy(  # by the employer, 2026-12-22 and 2026-12-23
+    MappingProxyType({"DEC-113": "a", "DEC-114": "a", "DEC-115": "a", "DEC-116": "a"})
+)
+IN_FORCE: Final = Policy(MappingProxyType({**APPROVED.options}))  # nothing is PROVISIONAL now
 RECOMMENDED: Final = Policy(
     MappingProxyType({**IN_FORCE.options, "DEC-117": "a", "DEC-018": "b"})
 )  # DEC-117 and DEC-018 recommended only, NOT approved

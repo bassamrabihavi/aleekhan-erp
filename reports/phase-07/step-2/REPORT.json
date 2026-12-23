@@ -1,12 +1,13 @@
 {
   "phase": "PHASE_07",
   "step": "07.2",
-  "commit_sha": "3b38bf9",
+  "commit_sha": "568c0c6",
   "status": "PARTIAL",
   "scope": [
     "WORK AHEAD: PHASE_07 is not formally started; PHASE_06 is not accepted",
     "Part A only: production schema, guards and matrix v7.0, without warehouse links",
-    "No service, API or UI"
+    "No service, API or UI",
+    "Commits: 3b38bf9 (part A), 5267ec3 (section 12, reviewed: REWORK), 568c0c6 (rework 1, unfinished), section 13: not committed yet"
   ],
   "changes": [
     "NEW backend/platform_core/production/models.py (43 tables)",
@@ -14,7 +15,9 @@
     "NEW docs/db/PHASE_07_ERD.md",
     "CHANGED (additive) platform_core/models.py, ruff.toml, engine/events.py, event_catalogue.golden.json, devtools/engine_fixtures.py, 13 earlier test files, scripts/db_roundtrip.sh, ops/db/grants.sql, ops/db/roles_check.sh",
     "Engine unchanged; the database work found no engine error",
-    "INTEGRATION (not committed yet): engine 0abc11f merged in 2bfe7d2; production_work_order_kit and the kit rule of the route in 0700/0701; guard and equivalence tests"
+    "INTEGRATION (5267ec3): engine 0abc11f merged in 2bfe7d2; production_work_order_kit and the kit rule of the route in 0700/0701; guard and equivalence tests",
+    "REWORK 1 (568c0c6 and not committed yet): REV-0961 to 0971; production_work_order_separate_pair instead of production_work_order_kit; 0700, 0701, 0703 edited in place; start in a COMPLETED order allowed",
+    "DECISIONS: DEC-113, DEC-114, DEC-115 APPROVED (a) in policy.py, 0703, contract, discovery, decision inputs and packet"
   ],
   "migrations": [
     "0700_phase07_schema (temporary number)",
@@ -136,28 +139,96 @@
       "command": "integration: ruff, format, mypy, makemigrations, check",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-2/logs/50_integration_static.log"
+    },
+    {
+      "command": "rework 1: guards (52 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/60_rw1_guards.log"
+    },
+    {
+      "command": "rework 1: races, schema, matrix, table list, events (47 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/60_rw1_races_schema_matrix.log"
+    },
+    {
+      "command": "rework 1: equivalence (65 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/60_rw1_equivalence_0.log"
+    },
+    {
+      "command": "rework 1: equivalence, further seeds (185 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/60_rw1_equivalence_1000.log"
+    },
+    {
+      "command": "rework 1: PHASE_07 and PHASE_06 migrations, PHASE_06 matrix (16 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/60_rw1_migrations.log"
+    },
+    {
+      "command": "rework 1: 16 rules switched off, all noticed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/61_rw1_rules_switched_off.log"
+    },
+    {
+      "command": "rework 1: load, fsync=off",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/62_rw1_load.log"
+    },
+    {
+      "command": "rework 1: PHASE_01 to 05 schema, roles, privacy (4771 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/63_rw1_phase01_05.log"
+    },
+    {
+      "command": "rework 1: engine and planned contract (451 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/64_rw1_engine_contract.log"
+    },
+    {
+      "command": "rework 1: static contract (117 passed), backend without a database (1182 passed, 6 skipped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/64_rw1_no_db.log"
+    },
+    {
+      "command": "rework 1: ruff, format, mypy, makemigrations, check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/60_rw1_static.log"
+    },
+    {
+      "command": "rework 1: roles check (341 passed, 0 failed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/65_rw1_roles_check.log"
+    },
+    {
+      "command": "rework 1: db_roundtrip.sh (ROUNDTRIP OK)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/66_rw1_db_roundtrip.log"
+    },
+    {
+      "command": "rework 1: secret scan",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-2/logs/67_rw1_secret_scan.log"
     }
   ],
   "security_evidence": [
     "DELETE, and UPDATE on append-only tables, revoked from the runtime user (roles check)",
     "Trigger functions with a fixed search_path",
-    "Matrix v7.0: 44 permissions, 11 withheld, no user assigned, owner_admin gets none",
+    "Matrix v7.0: 44 permissions, 10 withheld, no user assigned, owner_admin gets none",
     "No personal or factory data; nothing seeded; label codes only as hash; no device secret",
     "Secret scan"
   ],
   "decisions": [
-    "DEC-112 (N7-1) APPROVED (a)",
-    "DEC-116 (N7-5) APPROVED (a)",
-    "DEC-115 (N7-4) PROVISIONAL (a): production.replacement.request is granted",
-    "Open: DEC-018, DEC-113, DEC-117, DEC-119 to DEC-124",
-    "DEC-114 PROVISIONAL (a) since 2026-12-23 02:38 UTC (DEC-068)"
+    "DEC-112, DEC-113, DEC-114, DEC-115, DEC-116 APPROVED (a)",
+    "Open: the SWU number (no SWU figure is shown), DEC-018, DEC-117 to DEC-124"
   ],
   "risks": [
     "Order quantity against the serial, multiplier against the BOM and derived statuses are not checked by the database",
     "Services must keep the write order of the ERD, section 4",
     "Migration tests of early phases are slower with 43 more tables",
-    "Postings of one work order run one after another; not measured under load",
-    "The database does not check that every derived kit was confirmed; the service must"
+    "Postings of one work order run one after another: about 200 to 320 per second, fsync=off",
+    "The database does not check that the confirmed separate pairs are complete; the engine does, called by the service",
+    "Commands without a posting must lock the work order first (ERD section 4)"
   ],
   "evidence_paths": [
     "reports/phase-07/step-2/REPORT.md",

@@ -1,4 +1,0 @@
-$ pytest -q --reuse-db platform_core/tests/test_phase07_db_equivalence.py
-................................................................         [100%]
-64 passed in 40.86s
-exit 0

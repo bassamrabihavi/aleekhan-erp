@@ -938,8 +938,8 @@ paths:
       operationId: requestLineSplit
       summary: Request to run the same operation of a serial on parallel lines (WIP-02)
       description: 'Requires permission `production.line_split.request` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-114 (a) PROVISIONAL
-        since 2026-12-23 (DEC-068 default): a later answer of the employer replaces it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-114 (a) APPROVED,
+        2026-12-23.'
       x-aleekhan-permission: production.line_split.request
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -992,8 +992,8 @@ paths:
       summary: Approve and execute the line split
       description: 'Requires permission `production.line_split.approve` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). Approver is never
-        the requester (SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource. DEC-114 (a) PROVISIONAL
-        since 2026-12-23 (DEC-068 default): a later answer of the employer replaces it.'
+        the requester (SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource. DEC-114 (a) APPROVED,
+        2026-12-23.'
       x-aleekhan-permission: production.line_split.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -1818,8 +1818,8 @@ paths:
       operationId: recordScrap
       summary: Record scrap with a reason
       description: 'Requires permission `production.activity.record` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-115 (a) PROVISIONAL
-        since 2026-12-23 (DEC-068 default): a later answer of the employer replaces it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-115 (a) APPROVED,
+        2026-12-23.'
       x-aleekhan-permission: production.activity.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2366,7 +2366,7 @@ paths:
       summary: Return or scrap reworked units (no new output, WIP-03)
       description: Requires permission `production.rework.manage` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). A scrapped_qty above 0 follows DEC-115
-        (a), PROVISIONAL since 2026-12-23, as recordScrap does. If-Match = the row version (ETag) of
+        (a), APPROVED 2026-12-23, as recordScrap does. If-Match = the row version (ETag) of
         the resource.
       x-aleekhan-permission: production.rework.manage
       parameters:
@@ -2455,8 +2455,8 @@ paths:
       operationId: requestReplacement
       summary: Ask to make scrapped units again (page 21 extra material)
       description: 'Requires permission `production.replacement.request` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-115 (a) PROVISIONAL
-        since 2026-12-23 (DEC-068 default): a later answer of the employer replaces it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-115 (a) APPROVED,
+        2026-12-23.'
       x-aleekhan-permission: production.replacement.request
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2509,8 +2509,8 @@ paths:
       summary: Approve the replacement quantity
       description: 'Requires permission `production.replacement.approve` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). Approver is never
-        the requester. If-Match = the row version (ETag) of the resource. DEC-115 (a) PROVISIONAL
-        since 2026-12-23 (DEC-068 default): a later answer of the employer replaces it.'
+        the requester. If-Match = the row version (ETag) of the resource. DEC-115 (a) APPROVED,
+        2026-12-23.'
       x-aleekhan-permission: production.replacement.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -3349,11 +3349,9 @@ paths:
       operationId: reviseShiftTarget
       summary: Add a target revision (the first one stays)
       description: 'Requires permission `production.shift_target.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
-        DEC-113: 409 RULE_NOT_APPROVED until the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). Person-minutes, never SWU:
+        that number is not given (DEC-113 (a) APPROVED, 2026-12-23).'
       x-aleekhan-permission: production.shift_target.manage
-      x-aleekhan-pending-proposal:
-      - DEC-113
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3676,10 +3674,9 @@ paths:
       summary: Per person and operation (S3; page 28)
       description: 'Requires permission `production.performance.read` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
-        DEC-113, DEC-120: 409 RULE_NOT_APPROVED until the employer decides it.'
+        DEC-120: 409 RULE_NOT_APPROVED until the employer decides it.'
       x-aleekhan-permission: production.performance.read
       x-aleekhan-pending-proposal:
-      - DEC-113
       - DEC-120
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -8634,8 +8631,9 @@ components:
       - NO_APPROVED_STANDARD
       - NOT_DECIDED
       description: 'NO_APPROVED_STANDARD: no PUBLISHED time standard; minutes are null, never 0 and never a draft value
-        (TIME-01). NOT_DECIDED: the credit policy DEC-113 is open; earned minutes are null even where a standard is PUBLISHED.
-        The server answers NOT_DECIDED for every earned figure until DEC-113 is decided.'
+        (TIME-01). NOT_DECIDED: the SWU number is not given yet. DEC-113 (a), APPROVED, settles who earns (only first-pass
+        good work; rework and setup earn nothing, their time is shown apart) and that no earned figure is shown before the number
+        is given: the server answers NOT_DECIDED and null for each of them, even where a standard is PUBLISHED.'
     StartOperationRequest:
       type: object
       additionalProperties: false
@@ -9378,8 +9376,6 @@ x-aleekhan-conventions:
       - DEC-122
       recordMaterialConsumption:
       - DEC-122
-      reviseShiftTarget:
-      - DEC-113
       recordShiftPresence:
       - DEC-120
       submitShiftHandover:
@@ -9389,7 +9385,6 @@ x-aleekhan-conventions:
       disputeShiftHandover:
       - DEC-118
       getOperatorPerformance:
-      - DEC-113
       - DEC-120
       startProductionDowntime:
       - DEC-119
@@ -9464,7 +9459,8 @@ x-aleekhan-conventions:
       them.
     privacy_rule: Per-person figures are S3, one row per person and operation; the public board has no personal field. No
       salary, price or cost field anywhere.
-    swu_rule: 'No SWU field: scale and credit policy are open (DEC-012 option (b) moved them to PHASE_07; proposal DEC-113).'
+    swu_rule: 'No SWU field: the number is not given (open from DEC-012 option (b)). Credit policy DEC-113 (a) APPROVED - only
+      first-pass good work earns, rework and setup earn nothing and their time is shown apart.'
     refusal_reasons:
       OUTPUT_EXCEEDS_INPUT: STATE_TRANSITION_NOT_ALLOWED
       BATCH_QTY_EXCEEDS_ORDER: STATE_TRANSITION_NOT_ALLOWED

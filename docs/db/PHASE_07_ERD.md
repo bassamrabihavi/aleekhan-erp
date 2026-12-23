@@ -11,12 +11,16 @@ Source: `backend/platform_core/production/models.py` and the four migrations. Sp
 | `0700_phase07_schema` | 43 tables, CHECK, UNIQUE, indexes | drops the tables |
 | `0701_phase07_db_guards` | trigger functions `phase07_*`, triggers, composite foreign keys, conventional names | drops them; names go back |
 | `0702_phase07_rollback_guard` | seeds nothing | **refused** (`PHASE07_ROLLBACK_REFUSED`) while any of the 43 tables has a row |
-| `0703_phase07_matrix_v70` | matrix v7.0 (DEC-112): 44 permissions, 33 of them granted, eleven roles to 7.0 | removes them; roles back to their version |
+| `0703_phase07_matrix_v70` | matrix v7.0 (DEC-112): 44 permissions, 34 of them granted, eleven roles to 7.0 | removes them; roles back to their version |
 
 **The numbers are temporary.** To renumber: rename the four files, change the one dependency name in each, the first
 dependency (now `0057`), `SCHEMA_MIGRATION_HEAD` in `engine/events.py`, the head in `event_catalogue.golden.json`, `BEFORE` in
 `devtools/phase07_factories.py` and the `0057` step in `backend/scripts/db_roundtrip.sh`. Tests find the files by the part of the
 name after the number.
+
+**Databases that already applied 0700 to 0703** (REV-0971). Until the release these files are edited in place, and renumbering changes
+applied names. Such a database is recreated, or taken back to 0057 *with the old files* before the new ones are used. Today only
+scratch and test databases have them; none holds data to keep.
 
 ## 2. Diagram (main lines)
 
@@ -24,7 +28,7 @@ name after the number.
 erDiagram
     identity_serial ||--o{ production_work_order : "one live order per serial"
     engineering_technical_package ||--o{ production_work_order : "pinned at release, with BOM and OPC"
-    production_work_order ||--o{ production_work_order_kit : "operations confirmed as kits"
+    production_work_order ||--o{ production_work_order_separate_pair : "never the same piece"
     production_work_order ||--o{ production_posting : "every quantity change"
     production_work_order ||--o{ production_work_batch : ""
     production_work_batch ||--o{ production_batch_operation : "frozen copy of the route"
@@ -55,7 +59,7 @@ erDiagram
 
 | Group | Tables | Change after insert |
 |---|---|---|
-| Order | `production_work_order`, `production_work_order_kit` | pins, quantity, serial fixed after DRAFT; status along its lifecycle. Kits: none |
+| Order | `production_work_order`, `production_work_order_separate_pair` | pins, quantity, serial fixed after DRAFT; status along its lifecycle. Pairs: none |
 | Ledger | `production_posting`, `production_quantity_ledger`, `..._withdrawal` | none |
 | Balance | `production_wip_balance` | by the ledger trigger only |
 | Batch | `production_work_batch`, `production_batch_operation`, `production_batch_route_edge`, `production_batch_link` (none) | route rows only while `route_frozen` is false, used operations keep their multiplier |
@@ -83,7 +87,11 @@ One database transaction, in this order: `production_posting` (locks the work or
 disposition lines - replacement requests - receipts - statuses. An order that is CLOSED is reopened before its batches change.
 
 - A posting takes entries only in the transaction that made it (`xact_id`), and its key counts once.
-- The row triggers lock the batch after the order. Two postings of one order therefore never wait for each other in a circle.
+- **Lock order** (`production/locks.py`): the work orders, then all batches, each by ascending id. An INSERT follows it by itself: the
+  posting locks the order, the ledger trigger the batch behind it. An **UPDATE does not**: PostgreSQL holds the updated row before any
+  trigger runs. A command without a posting (route decision, line, status of a batch, cancelling) must therefore lock the order
+  first, then the batch, then update. Otherwise it can end in `deadlock detected` against a posting; no data is damaged (REV-0968).
+- The link of a split or merge comes before its entries or after them; conservation is judged at the link and again behind the last entry.
 - Batch and order rules are **deferred constraint triggers**: they judge the end of the transaction, as the engine
   judges the end of an action. A test must use `SET CONSTRAINTS ALL IMMEDIATE`, or commit.
 - Units opened for one returned-goods source are added up across work orders under an advisory lock of the source.
@@ -98,16 +106,39 @@ Errors: SQLSTATE 23514 for a broken rule, 23001 for a change of history. Text: `
 | no negative balance; no output without input, per route step (P07-INV-02, WIP-01) | `..._wip_balance_qty_nonneg`, `..._ledger_edge` |
 | output not above plan, minus loss, plus approved replacement (INV-03, 15) | `..._ledger_ceiling`, `..._operation_replaced` |
 | batches not above the order (INV-04) | `..._work_batch_order_quantity` |
-| split and merge keep every unit (INV-06) | `production_batch_link_*` |
-| one operation, one line without an approved split (INV-07) | `..._operation_one_line`, `..._link_line_split_approved` |
+| split and merge keep every unit (INV-06), judged at the link and behind the last entry | `production_batch_link_*` |
+| one operation, one line without an approved split (INV-07) | `..._operation_one_line`, `..._line_split_request_quantity`, `..._link_line_split_approved` |
+| work stands on the line of its operation; the line stays while work is open | `..._activity_line`, `..._operation_open_work` |
+| person-time once per person and activity, inside the activity | `ex_..._participant_time`, `..._activity_time_inside` |
+| no output on closed work; no batch cancelled under open work | `..._ledger_activity_open`, `..._cancelled_idle` |
+| an applied offline quantity has one posting of its own; the resolver is not the author (INV-14) | `..._offline_event_posted`, `..._offline_posting_*`, `..._offline_conflict_*` |
 | decisions not above the submitted units; reversed once and whole (INV-09, 18) | `production_qc_disposition_*` |
 | receipts not above the released units; sent-back units (INV-16, 17) | `production_fg_receipt_*`, `..._work_batch_sent_back`, `..._returned` |
 | scrap on a branch names the place on the others | `..._ledger_withdrawn` |
 | pins, lifecycles (`machines.EDGES`), closed and cancelled orders | `*_frozen`, `*_lifecycle`, `*_order_open` |
 
-**Confirmed kits** (`production_work_order_kit`) are written while the order is DRAFT, in the transaction that releases it, by
-the person who releases it (`..._kit_open_only`, `..._kit_content`): operations of the pinned OPC that name no part and are no
-quality gate. A route step into more pieces than before needs a confirmed kit in front of it (`..._operation_route`).
+**Separate pairs** (`production_work_order_separate_pair`): "from these two operations on, the two sides never work on the same physical
+piece". Written while the order is DRAFT, in the transaction that releases it, by the person who releases it; once per pair, the smaller
+id first. The database asks only that both operations belong to the pinned OPC. It does **not** ask that they are parallel: a `PIECES`
+line names an operation and a later one, possibly a gate, where its pieces come together. Whether the pairs are complete is checked by the
+engine (`check_release_confirmed`, `require_separate_pieces`), called by the release service and by every batch.
+
+**Two lines (P07-INV-07).** Counted per operation: the live STANDARD batches (not MERGED or CANCELLED, finished ones included) with their
+line. One line needs nothing. With more, **one** APPROVED request must name the operation and hold every line, and what is planned on
+a line is at most its share. Two approvals do not add up. The shares together are not above the order. Checked at the end of the
+transaction, when a line, a planned quantity (split, merge) or a skipped operation changes.
+*Replaced scrap does not count against a share:* the share is the planned quantity, and a replaced unit takes the place of a scrapped
+one. It has its own approval (DEC-115).
+
+**Work and line.** A start or resume needs an operation with a line; a station, if given, stands on that line. An operation without a line
+is refused, not filled in: `assignBatchLine` is a separate, audited command. This also holds for returned goods, which are not
+counted for P07-INV-07.
+
+**Closed work.** An entry may name a CLOSED activity only as a REVERSAL, or in a posting marked `captured_offline` (made before the end, came
+in later, or decided from the queue). A service that posts and closes in one transaction posts first.
+
+**Offline.** APPLIED output or scrap names a posting of the same transaction, marked `captured_offline`, that holds the quantity of this
+activity; a posting serves one event or one conflict. PAUSE, RESUME and CLOSE name none.
 
 **Unit and section of an operation are inputs.** `units_per_output`, `section_fork`, `section_branch` and the route steps are stored
 per batch as the engine gives them. The database checks their form and that the steps agree with the pinned OPC, not how
@@ -116,11 +147,23 @@ they follow from the BOM. A corrected derivation needs no schema change.
 ## 6. Not checked by the database (the service must)
 
 Order quantity against the serial and order line; multiplier against the BOM; a section that the route should have
-but does not state; whether every kit the engine derives was confirmed (only steps into several pieces are checked); whether a batch or order status is the one its quantities give (only the lifecycle and closing are checked);
-bundle quantities against the batch; a serial cancelled before release; `recorded_by` of an entry against its posting;
+but does not state; whether the confirmed separate pairs are complete; whether a batch or order status is the one its quantities give (only the lifecycle and closing are checked);
+bundle quantities against the batch; the quantity in the payload of an offline event against its posting; overlap of one person in two
+activities (`overlap_flag`, a flag for review and never a refusal, P07-C-21); output on PAUSED work; lock order of commands without a posting; a serial cancelled before release; `recorded_by` of an entry against its posting;
 rights, line scope and separation of duties beyond the CHECKs "not the same person".
 
-## 7. Part B (needs accepted PHASE_06)
+## 7. Personal data (S3)
+
+| Table | Columns | Who may read (07.4) |
+|---|---|---|
+| `production_activity_participant` | `member_id`, `from_at`, `to_at` | operator his own, supervisor his own line, production manager: the holders of `production.activity.read`, who are also those of `production.performance.read`. Nobody else, no totals per person |
+| `production_shift_presence` | `member_id`, `present` | the same people; no operation before DEC-120 |
+
+These are the raw data behind `production.performance.read` (S3, not granted while DEC-120 is open). 07.4 must treat both tables as
+S3 at field level, although `production.activity.read` itself carries no mark. DEC-120 settles the figures per person and the retention;
+its answer may narrow this table. **The read-only database role sees both tables**: it is for technical staff, not for reports about people.
+
+## 8. Part B (needs accepted PHASE_06)
 
 `production_material_receipt` (with its batches), `production_material_consumption`, `production_material_return_request`, their
 lifecycle, reason kind `MATERIAL_WASTE` in use, and "no open material return" in the closing check.

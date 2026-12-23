@@ -12,7 +12,7 @@ from __future__ import annotations
 import pkgutil
 import secrets
 import uuid
-from collections.abc import Hashable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from importlib import import_module
 from typing import Any
@@ -43,9 +43,6 @@ from .phase01_factories import SYN, user
 
 T0 = datetime(2026, 1, 5, 8, 0, tzinfo=UTC)  # synthetic clock, never a factory date
 APP = "platform_core"
-# SWITCH, the one place: what the engine wants confirmed at the release. The engine of this branch still asks
-# for "kits", which the database no longer stores; with ``production.separate`` merged this becomes "pairs".
-STATEMENT = "kits"
 BEFORE = "0057_phase06_count_entry_mark"  # the migration PHASE_07 builds on
 
 
@@ -120,11 +117,6 @@ def draft_order(quantity: int = 10, **over: Any) -> tuple[WorkOrder, TechnicalPa
     return WorkOrder.objects.create(**data), pkg, ser
 
 
-def statement(facts: RouteFacts) -> tuple[Any, ...]:
-    """What the releasing person has to confirm for this route, as the engine takes it."""
-    return tuple(getattr(check_release(facts, uom="PIECE"), STATEMENT))
-
-
 def release(
     order: WorkOrder,
     pkg: TechnicalPackage,
@@ -168,7 +160,7 @@ def opc_of(pkg: TechnicalPackage, facts: RouteFacts) -> dict[Any, OpcOperation]:
 def released_order(facts: RouteFacts, quantity: int = 10) -> tuple[WorkOrder, dict[Any, OpcOperation]]:
     order, pkg, _ = draft_order(quantity)
     ops = opc_of(pkg, facts)
-    pairs: tuple[tuple[Hashable, Hashable], ...] = statement(facts) if STATEMENT == "pairs" else ()
+    pairs = check_release(facts, uom="PIECE").pairs
     return release(order, pkg, pairs=[(ops[a], ops[b]) for a, b in pairs]), ops
 
 

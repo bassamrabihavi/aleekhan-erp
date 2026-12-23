@@ -515,8 +515,8 @@ class OrderBook:
         faulty, at most what the order plans. A unit that went through rework never counts, although its first
         arrival in GOOD may come after the rework: 8 good at once and 2 after rework are 8. Units moved by
         split or merge, sent back, or made again beyond the plan add nothing. When in doubt it is lower, never
-        higher. This careful reading is part of DEC-113 (OPEN): the decision may add the reworked units
-        once. A quantity only; there is no credit figure here."""
+        higher. DEC-113 (a), APPROVED: only first-pass good work earns.
+        A quantity only; there is no credit figure here, the SWU number is not given."""
         total = planned = 0
         for b in self.batches:
             if b.kind == BatchKind.STANDARD and op in b.route.m:

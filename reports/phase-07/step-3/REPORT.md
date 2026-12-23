@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_07
 STEP: 07.3 part A (rules without a database)
-COMMIT SHA: 2c03b17 (part A), ebb2820 (Rework 1, reviewed: REWORK); 0abc11f (Rework 2), 5267ec3 (section 14, reviewed: REWORK); Rework 3 (section 15): not committed yet
+COMMIT SHA: 2c03b17 (part A), ebb2820 (Rework 1, reviewed: REWORK); 0abc11f (Rework 2), 5267ec3 (section 14, reviewed: REWORK); 7f4bf3c (Rework 3, section 15, merge 30a2d6f); section 16: not committed yet
 BRANCH/PR: claude/project-thread-w4pp16 (based on ba99835)
 STATUS: PARTIAL — WORK AHEAD, phase NOT formally started, PHASE_06 not accepted; part B (tables, services) not begun
 TIME OF REPORT (UTC): 2026-12-23
@@ -235,3 +235,12 @@ The same generator is now in the repository (`random_process`), with a third kin
 | mypy (525 files) | **5 errors**, all in `phase07_factories.py`, `test_phase07_guards.py`, `test_phase07_db_equivalence.py`: they still use the kit interface and are changed by the database part | `mypy.txt` |
 
 Database tests were not run here. Measured once: a synthetic route of 283 operations with 20 branches gives 200 lines in 2.0 s.
+
+## 16. Integration with the database part and three decisions
+- The database part uses the new interface; the 5 mypy errors of section 15 are gone (525 files clean).
+- DEC-113, DEC-114 and DEC-115 are APPROVED (a), 2026-12-23. `policy.APPROVED` holds them; nothing is PROVISIONAL now. Text and markers in the
+  contract, the discovery and the decision documents follow. No counting rule changed.
+- DEC-113 (a) confirms the careful reading of `creditable_first_pass`: only first-pass good work earns. It returns a quantity. The SWU
+  number is open, so every earned figure stays `NOT_DECIDED`. `reviseShiftTarget` (person-minutes) no longer waits: 15 pending operations.
+- The equivalence test against the database found no engine error; it found one in a guard (step 2, section 13).
+- Engine and planned contract: 451 passed; backend without a database: 1 182 passed, 6 skipped (`reports/phase-07/step-2/logs/64_rw1_*.log`).

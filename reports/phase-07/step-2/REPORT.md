@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_07
 STEP: 07.2 part A (tables without warehouse links)
-COMMIT SHA: 3b38bf9 (section 12, integration: not committed yet)
+COMMIT SHA: 3b38bf9 (part A), 5267ec3 (section 12, reviewed: REWORK), 568c0c6 (rework 1, unfinished), section 13: not committed yet
 BRANCH/PR: claude/project-thread-w4pp16
 STATUS: PARTIAL - WORK AHEAD, phase NOT formally started, PHASE_06 not accepted; part B not begun
 TIME OF REPORT (UTC): 2026-12-23
@@ -97,7 +97,7 @@ matrix version. Cancelling a released order is not in the lifecycle while DEC-12
 - The services must keep the write order of ERD section 4 and stay in one transaction, otherwise correct work is refused.
 - Every migration test that goes back to an early phase now also removes and restores PHASE_07; the PHASE_03 / 04 group took 39 minutes
   next to other runs. No measurement from before this step exists for comparison.
-- Every posting locks its work order; postings of one order run one after another. Not measured under load.
+- Every posting locks its work order; postings of one order run one after another. Load: section 13.
 
 ## 9. Rollback
 `migrate platform_core 0057` on a database without production rows, then revert the files.
@@ -109,6 +109,9 @@ check, final migration numbers, ERD text into `ERD.md`.
 
 ## 11. Review request
 PASS of part A as work ahead. Check first: the deferred rules in 0701, the mirror that writes engine actions, and section 5.
+
+> Sections 1 to 12 are the state before the review. Kits, 33 granted permissions and PROVISIONAL decisions there are replaced by
+> section 13.
 
 ## 12. Integration with engine Rework 2 (0abc11f, merge 2bfe7d2)
 - **Unchanged tables passed:** units, sections and route steps stay inputs. No difference between engine and database was found.
@@ -135,3 +138,64 @@ PASS of part A as work ahead. Check first: the deferred rules in 0701, the mirro
 | ruff, format, mypy, makemigrations, check | pass | `50_integration_static.log` |
 
 Other tests of older phases were not repeated: their tables and code did not change.
+
+## 13. Rework 1 (REV-0961 to 0971) and engine Rework 3 (7f4bf3c, merge 30a2d6f)
+| Issue | What was done | Regression test |
+|---|---|---|
+| REV-0961 | all live lines of an operation must stand in **one** approved request that names it; judged at the end of the transaction | B+C approved while A runs; A+B and B+C do not add up; the approved pair passes; two sessions |
+| REV-0962 | shares together at most the order; planned quantity on a line at most its share, also after a split or merge. Replaced scrap does not count (reason in the ERD) | `test_a_line_takes_no_more_than_its_share`, `test_replaced_scrap_...` |
+| REV-0963 | a start needs an operation with a line and a station of that line; the line stays while work is running or paused. **An operation without a line is refused**, not filled in | `test_work_stands_on_the_line_of_its_operation`, race with a moving line |
+| REV-0964 | APPLIED output or scrap has its own posting with that quantity; one posting, one event or conflict; the resolver is not the author | `test_an_applied_quantity_has_its_own_posting` |
+| REV-0965 | exclusion constraint per person and activity; no time after the end. Two activities: only the flag | `test_person_time_is_counted_once` |
+| REV-0966 | refused, not listed: cancelling under open work; output on closed work (except reversal and offline) | two tests |
+| REV-0967 | the rules of a link run again behind the last split or merge entry | `test_a_split_stays_whole_...` |
+| REV-0968 | ERD section 4 follows `locks.py`: an UPDATE holds its row before the trigger, so such a command locks the order first | with the 07.4 services |
+| REV-0969 | index (`device`, `device_seq`). **It was not enough:** PostgreSQL still read the whole table (generic plan). The guard now asks for `max(device_seq)`; index on open conflicts added | index test ignores partial indexes; load below |
+| REV-0970 | ERD section 7: both tables S3, who may read | - |
+| REV-0971 | ERD section 1: recreate, or go back to 0057 with the old files; today only scratch databases | - |
+
+**Pairs instead of kits.** `production_work_order_separate_pair` replaces `production_work_order_kit` (still 43 tables). Checked: both operations
+of the pinned OPC, smaller id first, confirmed with the release by who releases, append-only. Not checked: that they are parallel
+(a `PIECES` line is not). The guard "a step into more pieces needs a kit" is gone; the engine checks completeness.
+
+**Found by the equivalence test (seed 1065, now fixed in the list):** the guard refused a start in a COMPLETED order, but the engine
+accepts rework of a surplus part there. The guard was wrong since 3b38bf9 and is corrected.
+
+**Decisions.** DEC-113, 114 and 115 are APPROVED (a). `production.shift_target.manage` is therefore granted: 34 granted, 10 withheld.
+`production.performance.read` still waits for DEC-120. The SWU number is open: every earned figure stays `NOT_DECIDED` and null.
+
+**Load.** `pgbench`, one OUTPUT per transaction as the runtime role, 30 operations unless stated, 4 shared CPUs, **`fsync=off`** (a real disk adds
+its commit time). The machine was busy in both runs, so small differences mean nothing; this is capacity, no target is known.
+
+| Case | Reviewer (before) | Now |
+|---|---|---|
+| no triggers | 0.6 ms, 1 770 per s | 0.8 ms, 1 243 per s |
+| 1 session, 8 operations | 3.4 ms, 295 | 3.4 ms, 291 |
+| 1 session, 30 operations | 3.5 ms, 287 | 4.2 ms, 239 |
+| 8 sessions, 40 orders | 6.5 ms, 1 237 | 9.2 ms, 868 |
+| 8 sessions, one order | 25 ms, 320 | 38.8 ms, 206 |
+| 40 sessions, one order | 157 ms, 254 | 206.2 ms, 194 |
+| 1 session, order with over 9 000 entries | 3.1 ms, 324 | 3.4 ms, 292 |
+| offline event, 300 000 before | 25 to 45 ms | **0.2 ms**, 4 166 per s (index alone 30.9 ms; as reviewed 34.0 ms) |
+
+| Check | Result | Log |
+|---|---|---|
+| guards | 52 passed | `60_rw1_guards.log` |
+| races, schema, matrix, table list, events | 47 passed | `60_rw1_races_schema_matrix.log` |
+| equivalence: 1 323 steps equal, 913 refused by both | 65 passed | `60_rw1_equivalence_0.log` |
+| equivalence, further seeds: 3 885 and 2 783 | 185 passed | `60_rw1_equivalence_1000.log` |
+| PHASE_07 and PHASE_06 migrations, PHASE_06 matrix | 16 passed | `60_rw1_migrations.log` |
+| the 16 new or changed rules switched off one at a time | all noticed | `61_rw1_rules_switched_off.log` |
+| engine and planned contract | 451 passed | `64_rw1_engine_contract.log` |
+| static contract; backend without a database | 117 passed; 1 182 passed, 6 skipped | `64_rw1_no_db.log` |
+| PHASE_01 to 05 schema, roles, privacy | 4 771 passed | `63_rw1_phase01_05.log` |
+| ruff, format, mypy (525 files), makemigrations, check | pass | `60_rw1_static.log` |
+| roles check | 341 passed, 0 failed | `65_rw1_roles_check.log` |
+| round trip of all migrations | ROUNDTRIP OK, schema difference empty | `66_rw1_db_roundtrip.log` |
+| secret scan | 0 findings | `67_rw1_secret_scan.log` |
+
+Not repeated: the other switched-off rules, PHASE_03 to 05 migration tests (the round trip covers the way down), PHASE_06 engine, full CI
+(DEC-083). Load was measured before the switch to the new engine; after it only the COMPLETED rule of the start guard changed.
+
+**For the services (07.3 part B, 07.4):** a reason code for "operation has no line" and "station on another line" does not exist in the engine
+yet; the posting of a decided conflict carries `captured_offline`; post first, then close the activity.

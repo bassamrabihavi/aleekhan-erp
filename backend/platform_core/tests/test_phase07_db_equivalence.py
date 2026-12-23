@@ -33,7 +33,8 @@ pytestmark = pytest.mark.django_db
 STEPS = 70
 SCALE = int(os.environ.get("PHASE07_PROPERTY_SCALE", "1"))
 FIRST = int(os.environ.get("PHASE07_FIRST_SEED", "0"))  # to run several parts at the same time
-SEEDS = range(FIRST, FIRST + 40 * SCALE)
+# 1065: rework of a surplus part in a COMPLETED order; the first guard refused what the engine accepts
+SEEDS = [*range(FIRST, FIRST + 40 * SCALE), 1065]
 FLOORS = range(FIRST, FIRST + 20 * SCALE)
 TOTAL: Counter[str] = Counter()
 
@@ -69,19 +70,14 @@ def floor_route(r: random.Random) -> Any:
     """A route written about a random process (``phase07_shop``) that an honest person can release: parts,
     assemblies and unnamed operations as an engineer mixes them, with sections of the new unit rule."""
     while True:
-        floor: Any = random_floor(r)
+        floor = random_floor(r)
         assert bom_is_valid(floor)
         try:
-            asked = f7.statement(floor.facts)
+            found = check_release(floor.facts, uom="PIECE")
         except AleekhanError:
             continue
-        if f7.STATEMENT == "pairs":
-            found: Any = check_release(floor.facts, uom="PIECE")
-            honest = set(asked) == set(floor.true_pairs(found.separate))
-        else:
-            honest = set(asked) <= set(floor.material_steps)
-        if honest and len(floor.ops) <= 12:
-            return SimpleNamespace(facts=floor.facts, **{f7.STATEMENT: asked})
+        if set(found.pairs) == set(floor.true_pairs(found.separate)) and len(floor.ops) <= 12:
+            return SimpleNamespace(facts=floor.facts, pairs=found.pairs)
 
 
 @pytest.mark.parametrize("seed", SEEDS)

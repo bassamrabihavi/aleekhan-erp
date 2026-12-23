@@ -1,0 +1,17 @@
+$ pytest -q -m 'not django_db' test_api_contract*.py test_api_phase0*_contract.py
+........................................................................ [ 61%]
+.............................................                            [100%]
+117 passed, 1111 deselected in 21.56s
+$ pytest -q -m 'not django_db and not perf'
+........................................................................ [ 72%]
+........................................................................ [ 78%]
+........................................................................ [ 84%]
+........................................................................ [ 90%]
+........................................................................ [ 96%]
+....................................                                     [100%]
+=========================== short test summary info ============================
+SKIPPED [1] platform_core/tests/test_phase01_documents_engine.py:276: clamd not configured/reachable (ALEEKHAN_CLAMD_HOST); real-scanner contract test skipped
+SKIPPED [1] platform_core/tests/test_phase02_golden_harness.py:323: ALEEKHAN_GOLDEN_FILE is not set: the real Planning golden file exists only on the work machine (R-38)
+SKIPPED [3] platform_core/tests/test_phase03_golden_harness.py:73: ALEEKHAN_PRIVATE_DIR is not set: the PHASE_03 golden harness runs only where the private sources are
+SKIPPED [1] platform_core/tests/test_phase04_gate_b_golden.py:39: Gate (b) BOM/DXF golden needs the private PRD279 / BOM-0279 samples: ALEEKHAN_PRIVATE_DIR is not set on this machine (DEC-028; never faked)
+1182 passed, 6 skipped, 7300 deselected in 166.17s (0:02:46)
