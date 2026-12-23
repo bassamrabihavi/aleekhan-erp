@@ -23,11 +23,15 @@ import { capturePlan, clampToView, gridFor, structureSimilarity, type CapturePla
 import { login, SYN_PW_P2, type Person, type Session } from "../phase02-helpers";
 import { worldPy, type World5 } from "../phase05-seed";
 import { world6Py, type World6 } from "../phase06-seed";
+import { fidelity9Py, seedPermissions9 } from "../phase09-seed";
 
 test.describe.configure({ mode: "serial" });
-test.setTimeout(1_800_000); // 06.5: 30 pages x 4 widths take ~20 min (23 pages fitted 15 min); a run-time limit, not a scoring parameter
+test.setTimeout(1_800_000); // 06.5: 31 pages x 4 widths take ~20 min (23 pages fitted 15 min); a run-time limit, not a scoring parameter
 
 const RUN = Date.now().toString(36).slice(-5);
+const ONLY = (process.env.FIDELITY_PAGES ?? "").split(",").filter(Boolean);
+// page 27 needs the TEST-ONLY dispatch permissions, which exist only on a database named test_* (phase09-seed.ts)
+const WITH_27 = ONLY.length === 0 || ONLY.includes("27");
 const specPath = (page: string) => path.join(SPEC_DIR, `page-${page}.json`);
 const sha256 = (file: string) => createHash("sha256").update(fs.readFileSync(path.join(REPO, file))).digest("hex");
 
@@ -207,6 +211,8 @@ ${worldPy(RUN, { commit: true, programNo: "7" })}
 # (a separation of the first serial, lots / hold / GAPs / count, an import profile and a synthetic workbook import;
 # the DEC-016 snapshot accounting and reconciliation are opened in the SEED process only, never on the server).
 ${world6Py(RUN)}
+# ---- PHASE_09 (09.5 part A): page 27 - three shipments of e2e/phase09-seed.ts
+${WITH_27 ? fidelity9Py : ""}
 print("FIDSEED:" + json.dumps({"p5": world5, "p6": world6, "person": {"username": u.username, "secret": b32, "user_id": str(u.pk)},
       "product_id": str(prod.pk), "style_id": str(sty.pk), "serial_id": str(serial_id), "order_id": str(o.pk),
       "dxf_artifact_id": str(art.pk), "die_id": str(d9.pk), "fabrication_request_id": str(fr.pk),
@@ -540,6 +546,7 @@ test("@fidelity mockup specs: extracted (FIDELITY_EXTRACT=1) or verified against
 });
 
 test("@fidelity built pages: score per page per width, baseline + side-by-side screenshots", async ({ browser }) => {
+  if (WITH_27) seedPermissions9();
   const sd = seed();
   const s = await login(browser, sd.person);
   // REV-0481: score the settled layout. The shell animates its content padding (230 ms) when the width class changes
@@ -570,8 +577,8 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   const results: PageResult[] = [];
   const helper = await browser.newPage();
   await helper.setContent("<!doctype html><html><body></body></html>");
-  const only = (process.env.FIDELITY_PAGES ?? "").split(",").filter(Boolean);
-  const pages = ["01", "02", "04", "29", "33", "07", "08", "09", "10", "11", "12", "13", "14", "17", "05", "06", "15", "16", "03", "30", "31", "32", "51", "49", "18", "19", "20", "24", "43", "44"].filter((p) => only.length === 0 || only.includes(p));
+  const only = ONLY;
+  const pages = ["01", "02", "04", "29", "33", "07", "08", "09", "10", "11", "12", "13", "14", "17", "05", "06", "15", "16", "03", "30", "31", "32", "51", "49", "18", "19", "20", "24", "27", "43", "44"].filter((p) => only.length === 0 || only.includes(p));
   for (const page of pages) {
     const spec = readSpec(page);
     const route = spec.route.replace(/\{(\w+)\}/g, (_m, k: string) => vars[k] ?? `{${k}}`);
@@ -605,6 +612,6 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   );
   fs.writeFileSync(path.join(OUT_DIR, "BASELINE.md"), renderMarkdown(results, meta), "utf8");
   for (const r of results) expect(r.widths).toHaveLength(WIDTHS.length);
-  if (only.length === 0) expect(results).toHaveLength(30); // the gate run scores every page
+  if (only.length === 0) expect(results).toHaveLength(31); // the gate run scores every page
   if (process.env.FIDELITY_ENFORCE === "1") for (const r of results) expect(r.min, `page ${r.page}`).toBeGreaterThanOrEqual(THRESHOLD);
 });

@@ -228,3 +228,33 @@ Part B connects `production/ports.py` `FinishedGoodsPort` with `ReceiptRights(re
 - `closeReturn` calls `apply_fg_receipt` only for a return of origin RECEIPT_ENTRY_ERROR. Then the person needs `fg.receipt.post` as well as
   `dispatch.return.receive`; the warehouse officer is planned for both. Check it before anything is written and answer 403.
 - PHASE_07 changed 0700, 0701 and 0703: recreate the test databases after the merge.
+
+## 21. The UI of 09.5 part A (page 27)
+- Route `/dispatch/shipments` (and `/dispatch/shipments/{id}`): `pages/DispatchPage.tsx`, `pages/dispatchDialogs.tsx`, `api/phase09.ts`,
+  `lib/queries09.ts`, `lib/labels09.ts`, `styles/phase09.css`. Page 26 is part B; the finished-goods locations are a panel below page 27.
+- Idempotency: `useCommand9` keeps the key only while the outcome is unknown (no answer, 5xx, unreadable answer, `IDEMPOTENCY_IN_PROGRESS`) and drops it after
+  every stored answer, a refusal and a 412 included. The key belongs to method, path and content and outlives the dialog, but not the page.
+- What the API names in `not_available` or `not_checked` is listed by name with the reason. The page never says that a shipment may go.
+- The page needs `dispatch.shipment.read`. The locations panel needs `fg.stock.read`; every action needs its own permission and is otherwise disabled with a reason.
+- Tests: `src/phase09.test.tsx`, `e2e/phase09-reasons.vitest.ts` (texts against the backend source), `e2e/phase09.spec.ts` (real backend).
+
+## 22. What part B must change in the UI
+1. `api/phase09.ts` requires `not_available`. Give the fields their types and remove that check in the same change as §16.1, or page 27 reports a contract error.
+2. Replace the disabled parts by real ones: four KPIs, the steps «تأیید موجودی», «تحویل فروش», «ارسال», «تأیید مشتری», the five later actions of the dialog, the
+   event history. Then remove their texts from `LATER9` and add the states to `REACHABLE_STATES`.
+3. Page 26: turn on chip 26 in `ProductionChips` and move the locations panel there.
+4. With the permission seed, the first test of `e2e/phase09.spec.ts` (nobody has access) and `seedPermissions9` go; `seedPermissions9` fails on purpose then.
+
+## 23. Texts for the shared registers (09.5)
+- `docs/discovery/MOCK_UI_BINDING.md`, page 27: "part A bound (work-ahead): list, plan, sales issue, match, back to draft, cancel, eligibility, locations. KPIs,
+  picking, departure, customer receipt, return, closeout: «در دست ساخت». «صدور فاکتور» and «افزودن نمونه» are not built."
+- `CHANGELOG.md`: "09.5 UI, part A (work-ahead): page 27 up to «حواله تطبیق شد». Closed for everybody until the PHASE_09 permissions are seeded."
+
+## 24. Strict readings and open points of 09.5 part A
+1. The grade of a shipment line is shown as «معلوم نیست», also when the order has a grade: the real grade comes with the picking.
+2. The search field looks in the loaded page of the list only and says so; the API has no text search. State, serial and customer are filtered by the server.
+3. The own sales issue stays selectable in the match dialog, with a warning. The server refuses it (`APPROVER_IS_MAKER`).
+4. `planned_date` can be changed but not cleared, because the API cannot clear it. The form says so.
+5. Customer names need `identity.customer.read`. The warehouse officer of the planned roles does not have it and sees a short id. To decide with the matrix.
+6. After an answer was lost, planning exactly the same lines again repeats the first plan (same key) and does not make a second one.
+7. Still open with the employer (§14.1): the same number with other content. The page says what happens today: nothing is written, the first one stays.

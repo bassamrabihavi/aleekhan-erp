@@ -9,8 +9,10 @@ import { FIELD_ERROR_LABELS } from "../lib/labels";
 import { REASON_LABELS } from "../lib/labels02";
 import { REASON4 } from "../lib/labels04";
 import { DECISION_FA, REASON6 } from "../lib/labels06";
+import { REASON9 } from "../lib/labels09";
 
-export function ActionError({ error }: { error: unknown }) {
+/** `reasons`: texts of the calling page that replace the shared text of the same reason code. */
+export function ActionError({ error, reasons = {} }: { error: unknown; reasons?: Readonly<Record<string, string>> }) {
   if (!error) return null;
   const e = error instanceof ApiError ? error : new ApiError({ kind: "network", status: null });
   if (e.code === "RULE_NOT_APPROVED") {
@@ -19,7 +21,7 @@ export function ActionError({ error }: { error: unknown }) {
         <strong>این قاعده هنوز تصویب نشده است{e.decisionId ? ` (${e.decisionId})` : ""}.</strong>{" "}
         {e.decisionId && DECISION_FA[e.decisionId] ? <span data-testid="rule-blocked-topic">موضوع تصمیم: {DECISION_FA[e.decisionId]}. </span> : null}
         <span>اقدام تا تصمیم کارفرما مسدود است؛ سامانه آن را حدس نمی‌زند.</span>
-        <FieldList e={e} />
+        <FieldList e={e} reasons={reasons} />
         <RequestRef e={e} />
       </div>
     );
@@ -28,7 +30,7 @@ export function ActionError({ error }: { error: unknown }) {
   return (
     <div className="notice notice--error" role="alert" data-testid="action-error">
       <strong>{e.messageFa}</strong>
-      <FieldList e={e} />
+      <FieldList e={e} reasons={reasons} />
       <RequestRef e={e} />
     </div>
   );
@@ -55,14 +57,14 @@ function VersionConflict({ e }: { e: ApiError }) {
   );
 }
 
-function FieldList({ e }: { e: ApiError }) {
+function FieldList({ e, reasons }: { e: ApiError; reasons: Readonly<Record<string, string>> }) {
   if (e.fieldErrors.length === 0) return null;
   return (
     <ul className="notice__list">
       {e.fieldErrors.map((f) => (
         <li key={`${f.field}:${f.code}`}>
           <code dir="ltr">{f.field || "—"}</code>:{" "}
-          {FIELD_ERROR_LABELS[f.code] ?? REASON_LABELS[f.code] ?? REASON4[f.code] ?? REASON6[f.code] ?? <code dir="ltr">{f.code}</code>}
+          {reasons[f.code] ?? FIELD_ERROR_LABELS[f.code] ?? REASON_LABELS[f.code] ?? REASON4[f.code] ?? REASON6[f.code] ?? REASON9[f.code] ?? <code dir="ltr">{f.code}</code>}
         </li>
       ))}
     </ul>

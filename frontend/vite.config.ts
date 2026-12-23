@@ -24,7 +24,7 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
-    include: ["src/**/*.test.{ts,tsx}", "e2e/fidelity/**/*.vitest.ts"],
+    include: ["src/**/*.test.{ts,tsx}", "e2e/**/*.vitest.ts"],
     restoreMocks: true,
   },
 });

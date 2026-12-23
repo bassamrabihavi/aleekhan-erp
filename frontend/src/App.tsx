@@ -34,6 +34,7 @@ import { MaterialQaPage } from "./pages/MaterialQaPage";
 import { ReconciliationPage } from "./pages/ReconciliationPage";
 import { RequirementsPage } from "./pages/RequirementsPage";
 import { SeparationPage } from "./pages/SeparationPage";
+import { DispatchPage } from "./pages/DispatchPage";
 import { StockPage } from "./pages/StockPage";
 import { useRoute } from "./lib/router";
 
@@ -82,6 +83,7 @@ const TITLES: Record<string, string> = {
   "/integration": "یکپارچگی داده راهکاران",
   "/integration/imports": "ورود اطلاعات راهکاران",
   "/integration/reconciliation": "مغایرت و تطبیق",
+  "/dispatch": "ارسال، حواله و تحویل مشتری",
 };
 
 /** PHASE_05 pages under /planning, /resources and /maintenance. */
@@ -167,6 +169,8 @@ function Page({ route }: { route: string }) {
     case "/qa":
     case "/integration":
       return <Phase06Route route={route} />;
+    case "/dispatch":
+      return <DispatchPage shipmentId={idAfter(route, "/dispatch/shipments")} />;
     case "/":
       return <HomePage />;
     default:
