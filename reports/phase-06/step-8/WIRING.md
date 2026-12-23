@@ -173,3 +173,116 @@ and rerun. The CI in /tmp/wt068 may have been affected by the same outage.
    this choice.
 6. The owner is now a business approver of the opening balance through the DEC-056 exception (section-14 OA cell, as
    briefed). It is listed for the employer's attention under DEC-003.
+
+## 7. UI wiring (follow-up, frontend + section 6 points 1, 3, 4)
+Implementer, cloud-vm, working tree on top of 90c3aa3, **not committed**. `control/` and `handoff/` not touched.
+
+### One gating table (`frontend/src/api/phase06.ts`)
+- `DECISIONS6` mirrors `warehouse/gates.py` DECISION_STATE and the reviewed registry:
+  - APPROVED: DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-097 (a);
+  - OPEN: DEC-017, DEC-096, DEC-098, DEC-101, DEC-106.
+- `OPERATION_GATES6` is a copy of `OPERATION_GATES`.
+- `GATED6` (still closed) and `DECIDED6` (approved) are **derived** from those two tables. `gateOpen(op)` is new.
+- `WITHHELD6` follows the matrix v6.1 0060 STILL_WITHHELD:
+  - receipt.post and requirement.run: DEC-017;
+  - qa.material_hold.release: DEC-143, PHASE_08 quality manager.
+
+  Each entry has a Persian reason. `withheldReason()` builds the disabled-action text (now "ماتریس v6.1").
+- `labels06.DECISION_FA`: DEC-015 no longer says "موقت"; DEC-143 was added.
+- `phase06Shared`:
+  - `WithheldAction` reads `WITHHELD6`.
+  - The snapshot banner has a new behaviour. When the server still lists an APPROVED decision, which is DEC-016 because the
+    allowed age is owed, it shows "DEC-016 مصوب است؛ عدد سن مجاز … پیش‌فرض فنی" instead of "در انتظار تصمیم". Open
+    decisions keep "در انتظار تصمیم".
+
+### Pages
+- **49 Stock**:
+  - **Return**: a real `POST /warehouse/returns` dialog for holders of `warehouse.issue.post`. Other roles see it disabled
+    with the role reason (`return-disabled`), not WITHHELD.
+  - **Opening balance**: a new dialog (`POST /warehouse/opening-balances`, MFA) with PHYSICAL_COUNT or SNAPSHOT_UNLOTTED,
+    for holders of `warehouse.opening.post` only.
+  - The count approval was already a real call. The DEC-015 texts were updated.
+- **18 Separation**:
+  - **Issue**: a real `POST …/issue` dialog (If-Match) against the separation's active reservations.
+  - When the issue is not possible, it is disabled with the reason (`sep-issue-disabled`). The reason is either the role,
+    or that no active reservation exists because reserving is closed by DEC-017 / DEC-096.
+  - The reserve gate note no longer names DEC-097.
+- **24 QA**: release / reject stay WITHHELD. The reason and texts now name DEC-143 and the PHASE_08 quality manager, not
+  DEC-015.
+- **43 Imports**: the snapshot accounting note is gone (derived from the table) and the help text was updated. Raw cells
+  keep DEC-101.
+- **44 Reconciliation**: the create dialog has no gate note, and the empty-state hint is derived from the table. Sign-off
+  was already a real call.
+- **19 / 20**: unchanged. They use `GATED6`, whose values for them are identical.
+
+### Backend point 1 and fidelity point 4
+- `backend/platform_core/integration/imports.py`: a new reviewed-code registry `_OWNED_ELSEWHERE`
+  (`rahkaran_excel` → accountSourceSnapshot).
+  - Generic `apply_batch` / `supersede_batch` / `compensate_batch` of such a batch now raise `StateTransitionNotAllowed`
+    (409, nothing written) after the rule gate. Before, they ended in `EngineContractError`.
+  - Other sources are unchanged.
+  - `test_phase02_planning_import.test_other_sources_stay_rule_not_approved` now asserts the 409 for apply, supersede and
+    compensate. Compensate uses a synthetic batch forced to APPLIED in the test only.
+- `frontend/e2e/fidelity/score.ts`: `baselineHeading()` writes "PHASE_02/03/04/05/06 pages (N pages)". It uses a new
+  constant, `MEASURED_PHASES`. `score.vitest.ts` was updated.
+
+### Tests added or changed
+- `src/phase06.gating.test.ts` (9 tests, node environment), new:
+  - It reads `docs/api/openapi-draft.yaml` and pins `GATED6` / `DECIDED6` against every operation's
+    `x-aleekhan-blocked-by` / `x-aleekhan-decided-by` and the `implemented_phase06` blocked / decided / provisional
+    maps.
+  - It pins `WITHHELD6` against the v6.1 permissions text.
+  - It scans the PHASE_06 page sources so that no APPROVED decision is called "موقت / تصویب‌نشده / بسته است".
+  - Mutation check, run by hand: flipping DEC-016 to OPEN failed 5 tests, and a planted "DEC-097، تصویب‌نشده" failed the
+    scan.
+  - The one documented exception is startRequirementRun. The contract marker lists DEC-017 only, while gates.py adds
+    DEC-106. The UI follows the backend.
+- `src/phase06.wiring.test.tsx` (6 tests), new:
+  - return and opening bodies, Idempotency-Key, and the role-disabled reasons;
+  - the issue body with If-Match, and its disabled reasons.
+- `src/phase06.test.tsx`: +2 tests (banner with an approved decision; opened gates render no note).
+- `src/test/node-fs.d.ts`: a minimal `readFileSync` declaration. The browser program does not load @types/node.
+- `e2e/phase06.spec.ts`: the MFA step-up retry (`answerStepUp`) is kept.
+  - STOCK-01:
+    - The return is a real call by the manager. The server refuses it as a business rule (RETURN_EXCEEDS_ISSUE), with no
+      RULE_NOT_APPROVED.
+    - The unlotted opening is a real call by the second manager after MFA. The server refuses it as a business rule,
+      because the only matched material already holds stock. The assertion accepts COUNT_EMPTY /
+      STATE_TRANSITION_NOT_ALLOWED / OPENING_BALANCE_EXISTS and no rule-blocked.
+  - SEP-01: issue disabled with the no-reservation reason (DEC-017), reserve 409 DEC-017 / DEC-096.
+  - QA-01: DEC-143, "v6.1 … WITHHELD".
+  - REC-01: a new reconciliation is **created** (real call, navigates, findings shown), then the seeded one is signed off.
+  - New SNAP-01: a STAGED export is accounted by a manager who is not its uploader (MFA) and becomes current. It is staged
+    by the new `stageSnapshot6` helper.
+  - Viewer: return, opening and issue states.
+- `e2e/phase06-seed.ts`: `_seed_only_gates` was removed, because the seed now runs on the real registry. The header
+  comments in the seed, helpers and fidelity.spec were updated.
+
+### Verification (cloud-vm; PostgreSQL 127.0.0.1:5432; Node 24.22.3; PLAYWRIGHT_BROWSERS_PATH=/tmp/pwb)
+| Check | Result | Log |
+|---|---|---|
+| `npm run lint` (eslint, max-warnings 0) | exit 0 | `logs/uiwiring_lint.log` |
+| `npm run typecheck` (app + node configs) | exit 0 | `logs/uiwiring_typecheck.log` |
+| `npx vitest run` | 18 files, 211 tests passed | `logs/uiwiring_vitest.log` |
+| E2E `E2E_SPECS=e2e/phase06.spec.ts bash scripts/e2e.sh` | 12 passed (real backend) + 1 passed (backend-down) | `logs/uiwiring_e2e_phase06.log` |
+| Fidelity `FIDELITY_ENFORCE=1 FIDELITY_PAGES=18,19,20,24,43,44,49` (weights / threshold unchanged) | 2 passed; every page ≥ 95% at 1440/1180/768/390 (min: 49 95.4, 18 95.1, 19 95.3, 20 95.2, 24 95.1, 43 95.4, 44 96.7) | `logs/uiwiring_fidelity_p06.log`, `logs/uiwiring_fidelity_baseline.log` (BASELINE.md copy; output dir was /tmp) |
+| pytest `test_phase02_planning_import.py` + `test_integration_imports.py` (`--create-db`, DB `test_uiw_b`) | 70 passed | `logs/uiwiring_pytest_imports.log` |
+| ruff check / format --check / mypy (changed backend files) | pass | `logs/uiwiring_ruff_backend.log` |
+
+Fidelity covered only the 7 PHASE_06 pages. The shared code touched by this work (phase06Shared, labels06, api/phase06)
+is used only by those pages. ActionError is shared, but it only imports `DECISION_FA`, whose text changed for DEC-015
+and gained DEC-143. That text is shown only on a 409 refusal.
+
+### Open points
+1. Reversal (`reverseEntry`) has an open gate, but no API route, so the UI has nothing to wire.
+2. Issue cannot be exercised end to end, because no reservation can exist while DEC-017 / DEC-096 are open. It is covered
+   by the vitest stub test only.
+3. Opening and return in E2E end in a business refusal, not a success: the seed has no issued serial and no material
+   without stock. A successful opening would need a seed change, for example a material without receipts in the
+   snapshot. That seed change is a proposal.
+4. Contract `startRequirementRun` `x-aleekhan-blocked-by` lists only DEC-017, while gates.py also needs DEC-106. This is a
+   proposed contract fix.
+5. The snapshot accounting button does not pre-check uploader = accounter on the client. The server refuses
+   APPROVER_IS_MAKER, which is shown inline.
+6. REASON6 `COUNT_EMPTY` reads "شمارش ردیف ندارد", which is misleading for the opening refusal ("no material can open").
+   Proposal: a separate reason code or text.
