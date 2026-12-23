@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_11 (NOT formally started; preparatory work)
 STEP: 11.5 UI, pages 36, 42, 45 and 47
-COMMIT SHA: part A dc909ca (base 85bff40; WIP ea65dde); part B and rework 5f153b9 (WIP 0885fc9); second rework (section 16) PENDING_COMMIT_SHA
+COMMIT SHA: part A dc909ca (base 85bff40; WIP ea65dde); part B and rework 5f153b9 (WIP 0885fc9); second rework (section 16) f0c1a8c
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: both parts are written and tested. No step status, PASS or Gate is claimed.
 TIME OF REPORT (UTC): 2026-12-23
@@ -225,7 +225,7 @@ All 34 pages reach 95 % at every size. No older page is below it.
 
 Questions: DEC-135 (one person or two, for rules, layouts and fields), DEC-134 (permissions), DEC-138 (notes), DEC-140 (provider).
 
-## 16. Second rework: REV-1181 to REV-1184 (PENDING_COMMIT_SHA)
+## 16. Second rework: REV-1181 to REV-1184 (f0c1a8c)
 
 | Issue | What changed |
 |---|---|
