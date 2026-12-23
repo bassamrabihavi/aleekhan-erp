@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_08",
   "step": "08.3",
-  "commit_sha": "PENDING",
+  "commit_sha": "bf895c9",
   "status": "PARTIAL",
   "scope": [
     "WORK-AHEAD: PHASE_08 not formally started; 08.2 review findings REV-1220..1226 fixed in the same working tree",
