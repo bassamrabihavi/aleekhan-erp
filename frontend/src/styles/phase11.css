@@ -1,4 +1,4 @@
-/* PHASE_11 (11.5) pages 36 / 47: toolbar beside the filters, row controls, progress rail, measured parts, the formula
+/* PHASE_11 (11.5) pages 36 / 42 / 45 / 47: toolbar beside the filters, row controls, progress rail, measured parts, the formula
    editor and the rule dossier. Brand tokens only. */
 .p11fit {
   container-type: inline-size;
@@ -148,4 +148,140 @@
     min-width: 12ch;
     white-space: normal;
   }
+}
+/* under a list with a height limit */
+.cuthint11 {
+  margin: 3px 0 0;
+  color: var(--color-ink);
+  font-size: 11px;
+  line-height: 15px;
+}
+/* ---------------------------------------------------------------- pages 42 and 45 */
+.fields11 {
+  overflow: auto;
+}
+.fields11 .bullet,
+.tools11 .bullet {
+  padding: 6px 10px;
+}
+.fields11 .bullet p,
+.tools11 .bullet p {
+  margin: 0;
+}
+.fields11 .bullet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fields11 .bullet > div {
+  min-width: 0;
+}
+.fields11 .rowactions11 {
+  flex-wrap: nowrap;
+}
+.addrow11 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-start: 10px;
+}
+.preview11 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px 10px;
+  overflow: auto;
+}
+.preview11 .field {
+  margin: 0;
+}
+.problems11 {
+  margin-block: 6px;
+  color: var(--color-danger);
+  font-size: var(--font-size-xs);
+}
+.actions11 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block-start: 10px;
+}
+.p11fit td.wrap11,
+.p11fit td.table__empty {
+  white-space: normal;
+}
+.callout11 {
+  margin-block-end: 10px;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+}
+.callout11 p {
+  margin: 4px 0 8px;
+  font-size: var(--font-size-xs);
+  line-height: 1.8;
+}
+.callout11 .formgrid {
+  margin-block-end: 10px;
+}
+.chat11 {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.chat11__item {
+  padding: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+.chat11__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.answer11,
+.confirm11 {
+  margin-block-start: 8px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-info-tint);
+}
+.confirm11 {
+  background: var(--color-warning-tint);
+}
+.confirm11 blockquote {
+  margin: 6px 0;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.flags11 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-weight: var(--font-weight-bold);
+}
+.trace11 {
+  margin-block-start: 8px;
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}
+.toollist11 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-xs);
 }

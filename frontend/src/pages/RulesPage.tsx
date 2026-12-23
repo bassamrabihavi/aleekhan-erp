@@ -23,7 +23,7 @@ import { navigate } from "../lib/router";
 import { expressionText } from "../lib/ruleExpression";
 import { useAction } from "../lib/useAction";
 import { Section, ToggleBar } from "./phase05Shared";
-import { Action11, P11Tabs } from "./phase11Shared";
+import { Action11, CutHint, P11Tabs } from "./phase11Shared";
 import { RuleDossier, SimulationResult } from "./RuleDossier";
 import { NewRuleDialog, RevisionDialog } from "./RuleEditor";
 
@@ -114,6 +114,7 @@ function Workspace({ ruleId }: { ruleId: string | null }) {
           </div>
           <DataView query={rules} loading="در حال دریافت قوانین…" errorTitle="فهرست قوانین دریافت نشد">
             {() => (
+              <>
               <TableWrap>
                 <table className="table table--plain" data-testid="rules-table">
                   <caption className="sr-only">قوانین خانواده {RULE_GROUP[group]}</caption>
@@ -137,6 +138,8 @@ function Workspace({ ruleId }: { ruleId: string | null }) {
                   </tbody>
                 </table>
               </TableWrap>
+              <CutHint what="قاعده" />
+              </>
             )}
           </DataView>
           <QuickSimulation rules={all.filter((r) => r.origin === "REGISTRY")} />
@@ -187,6 +190,7 @@ function MasterData() {
           </tbody>
         </table>
       </TableWrap>
+      <CutHint />
       <p className="alert6" role="note">کد ۱۴رقمی محصول و کد ۱۴رقمی تیغه مستقل‌اند و با دو قاعده جدا صادر می‌شوند؛ هیچ‌کدام از روی دیگری ساخته نمی‌شود.</p>
     </Section>
   );

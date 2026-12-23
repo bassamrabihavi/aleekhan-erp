@@ -1,0 +1,162 @@
+// Page 45 «دستیار هوشمند سازمانی» (11.5). The assistant is delivered OFF and waits for DEC-140 (provider, contract and
+// ceiling): the page says so and shows no sample question, answer or figure of the mockup. Switched on, a person asks,
+// sees the exact text that leaves the company, confirms it, and gets an answer with its sources (AssistantChat). Switch,
+// ceiling and taking a tool away belong to the owner alone (AssistantAdmin); everybody else sees the state and the reason.
+import { useState } from "react";
+
+import { AI_ANY, PERM11, type AiRequest, type GatewayState, type StoppedBy } from "../api/phase11";
+import { useAuth } from "../auth/context";
+import { Kpi, PageHead, PageInfoButtons } from "../components/Phase02";
+import { TableWrap } from "../components/Phase03";
+import { StatusChip } from "../components/StatusChip";
+import { formatJalaliDateTime, toFaDigits } from "../lib/format";
+import { todayTehranIso } from "../lib/jalali";
+import { AI_REFUSAL, AI_STATE, GATEWAY_STATE } from "../lib/labels11";
+import { useAiUsage, useGateway, useMyTools, useNotes, useQuestions } from "../lib/queries11";
+import { AdminSections } from "./AssistantAdmin";
+import { ChatPanel, NotesSection } from "./AssistantChat";
+import { TracePanel } from "./AssistantTrace";
+import { Section } from "./phase05Shared";
+import { Action11, P11Tabs } from "./phase11Shared";
+
+const TITLE = "دستیار هوشمند سازمانی";
+const OWNER = "دستیار هوشمند · AI Gateway · صفحه ۴۵";
+/** A question to fill in, not a question of anybody. */
+const SERIAL_QUESTION = "وضعیت تعهد تحویل سریال … چیست؟";
+
+export interface AssistantState {
+  /** null = the state could not be read. */
+  state: GatewayState | null;
+  stoppedBy: StoppedBy;
+  blockers: string[];
+  /** False: the caller has no permission of the assistant; `state` is then how this version is delivered. */
+  live: boolean;
+  loading: boolean;
+}
+
+function useAssistantState(): AssistantState {
+  const { canAny } = useAuth();
+  const mine = useMyTools();
+  const gateway = useGateway();
+  // this version cannot be switched on before DEC-140 (the gate is code), so OFF is true for everybody without a right
+  if (!canAny([PERM11.aiUse, PERM11.aiGateway])) return { state: "OFF", stoppedBy: null, blockers: ["DEC-140"], live: false, loading: false };
+  const seen = gateway.data ?? mine.data;
+  return { state: seen?.state ?? null, stoppedBy: seen?.stopped_by ?? null, blockers: seen?.blockers ?? [], live: true, loading: !seen && !gateway.isError && !mine.isError };
+}
+
+export function AssistantPage({ conversationId }: { conversationId: string | null }) {
+  const { canAny } = useAuth();
+  const now = useAssistantState();
+  const questions = useQuestions(conversationId);
+  const [traced, setTraced] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const rows = questions.data?.items ?? [];
+  const shown = rows.find((r) => r.request_id === traced) ?? [...rows].reverse().find((r) => r.state === "ANSWERED" || r.state === "REFUSED" || r.state === "FAILED") ?? null;
+  const off = now.state === "ON" ? null : now.state === null ? "وضعیت دستیار دریافت نشده است." : now.state === "OFF" ? "دستیار خاموش است و منتظر تصمیم کارفرما (DEC-140) است." : "دستیار متوقف شده است.";
+  return (
+    <div className="page p5page p5fit p11fit p11fit--p45" data-testid="page-assistant">
+      <PageHead
+        page={OWNER}
+        title={TITLE}
+        lead="پاسخ فارسی با ذکر منبع؛ فقط می‌خواند و هیچ اقدامی انجام نمی‌دهد."
+        actions={
+          <>
+            <PageInfoButtons
+              help={<p>هر پرسش پیش از ارسال به شما نشان داده می‌شود و تا تأیید نکنید فرستاده نمی‌شود. پاسخ بی‌منبع نشان داده نمی‌شود. دستیار فقط داده‌ای را می‌خواند که خود شما اجازه دیدنش را دارید و چیزی را تغییر نمی‌دهد. روشن و خاموش کردن و قطع ابزارها فقط با مالک است.</p>}
+              owner="دستیار هوشمند · AI Gateway"
+              sources={[
+                { label: "داده پاسخ", detail: "ماژول‌های سفارش، سریال، برنامه و موجودی؛ با شماره نسخه و زمان" },
+                { label: "تأمین‌کننده", detail: "انتخاب نشده؛ منتظر تصمیم کارفرما (DEC-140)" },
+                { label: "سابقه", detail: "پرسش و پاسخ رمزشده؛ متن پس از ۹۰ روز پاک می‌شود (DEC-137)" },
+              ]}
+            />
+            <Action11 label="تحلیل نمونه سریال" perm={PERM11.aiUse} blocked={off} tone="primary" onClick={() => { setDraft(SERIAL_QUESTION); document.getElementById("ai-question")?.focus(); }} testId="ask-serial" />
+          </>
+        }
+      />
+      <P11Tabs current="assistant" />
+      <Figures now={now} rows={questions.isSuccess ? rows : null} />
+      <div className="grid-main">
+        <ChatPanel conversationId={conversationId} now={now} off={off} questions={questions} draft={draft} onDraft={setDraft} onTrace={setTraced} />
+        <ToolsPanel />
+      </div>
+      <TracePanel request={shown} off={off} />
+      <DataPolicy />
+      {canAny([PERM11.aiNote]) ? <NotesSection /> : null}
+      {canAny(AI_ANY) ? <AdminSections /> : null}
+    </div>
+  );
+}
+
+function Figures({ now, rows }: { now: AssistantState; rows: AiRequest[] | null }) {
+  const { can } = useAuth();
+  const today = todayTehranIso();
+  const usage = useAiUsage(today, today);
+  const notes = useNotes();
+  const answered = rows?.filter((r) => r.state === "ANSWERED") ?? [];
+  const open = notes.data?.items.filter((n) => n.status === "OPEN").length;
+  const st = now.state ? GATEWAY_STATE[now.state] : undefined;
+  return (
+    <ul className="kpis" data-fid="kpis" aria-label="شاخص‌های دستیار">
+      <Kpi label="درخواست‌های امروز" value={usage.data ? toFaDigits(usage.data.items.reduce((n, r) => n + r.request_count, 0)) : "—"} note={usage.data ? "همه کاربران" : can(PERM11.aiUsage) ? "دریافت نشده" : "مجوز دیدن ندارید"} testId="kpi-today" />
+      <Kpi label="پاسخ‌های دارای مرجع" value={rows ? `${toFaDigits(answered.filter((r) => r.sources.length > 0).length)} از ${toFaDigits(answered.length)}` : "—"} note={rows ? "در این گفتگو" : "گفتگویی باز نیست"} testId="kpi-sourced" />
+      <Kpi label="پیشنهاد در انتظار تأیید" value={open === undefined ? "—" : toFaDigits(open)} note={can(PERM11.aiNote) ? "یادداشت باز شما؛ بدون اقدام خودکار" : "بدون اقدام خودکار"} tone="critical" testId="kpi-notes" />
+      <Kpi label="وضعیت ارائه‌دهنده" value={st?.label ?? "—"} note={now.state === "OFF" ? "انتخاب نشده؛ DEC-140" : now.stoppedBy === "COST_REPORT" ? "توقف خودکار به‌خاطر هزینه" : now.loading ? "در حال دریافت…" : now.state === null ? "دریافت نشد" : "فقط با مالک روشن می‌شود"} testId="kpi-gateway" />
+    </ul>
+  );
+}
+
+/** The four groups of the mockup with what is true today. */
+function ToolsPanel() {
+  return (
+    <Section fid="tools" title="ابزارها و کنترل دسترسی" titleId="p45-tools" testId="tools-panel">
+      <ul className="bullets tools11" aria-label="گروه‌های ابزار">
+        <li className="bullet"><strong>جستجو در سفارش و سریال</strong><p>سفارش، سریال، ردیابی و تعهد تحویل؛ فقط خواندن، با مجوز خود شما.</p></li>
+        <li className="bullet"><strong>تحلیل ظرفیت و سناریو</strong><p>نمای کلی برنامه مصوب؛ ظرفیت آزاد و توقف دستگاه منتظر تصمیم (DEC-141).</p></li>
+        <li className="bullet"><strong>بررسی مواد و قیمت</strong><p>موجودی، پس از پذیرش فاز انبار؛ قیمت هرگز به دستیار داده نمی‌شود.</p></li>
+        <li className="bullet"><strong>پیشنهاد تصمیم</strong><p>فقط یادداشت خود شما (منتظر DEC-138)؛ هیچ چیزی اجرا نمی‌شود.</p></li>
+      </ul>
+      <p className="ruleline ruleline--danger ruleline--tight">متن اسناد، یادداشت‌ها و فایل‌ها «داده» است نه دستور؛ دستیار از آن‌ها فرمان نمی‌گیرد و ابزاری برای نوشتن ندارد.</p>
+    </Section>
+  );
+}
+
+const LEAVES: readonly (readonly [string, string, boolean])[] = [
+  ["سفارش و سریال", "شماره، نوع، تاریخ‌ها، تعداد، کد محصول و وضعیت", true],
+  ["برنامه", "تعهد تحویل، بار خط و گلوگاه‌های برنامه مصوب", true],
+  ["موجودی ماده", "مقدار موجود، رزرو و آزاد؛ پس از پذیرش فاز انبار", true],
+  ["نام مشتری و برند", "پیش از ارسال با یک نشانه بی‌نام جایگزین می‌شود", false],
+  ["قیمت و هزینه، حقوق و دستمزد، اطلاعات تماس", "هرگز، حتی اگر در پرسش نوشته شود", false],
+];
+
+function DataPolicy() {
+  return (
+    <Section title="چه داده‌ای از شرکت بیرون می‌رود" titleId="p45-policy" testId="data-policy">
+      <TableWrap>
+        <table className="table table--plain">
+          <caption className="sr-only">داده‌هایی که با روشن شدن دستیار بیرون می‌رود یا هرگز نمی‌رود</caption>
+          <thead><tr><th scope="col">داده</th><th scope="col">جزئیات</th><th scope="col">ارسال</th></tr></thead>
+          <tbody>
+            {LEAVES.map(([name, detail, yes]) => <tr key={name}><td className="wrap11">{name}</td><td className="wrap11">{detail}</td><td><StatusChip tone={yes ? "warning" : "success"} label={yes ? "بیرون می‌رود" : "بیرون نمی‌رود"} /></td></tr>)}
+          </tbody>
+        </table>
+      </TableWrap>
+      <ul className="plain-list">
+        <li>این فهرست تصمیم کارفرما (DEC-110) است و فقط وقتی دستیار روشن باشد به‌کار می‌آید؛ تا آن زمان هیچ داده‌ای بیرون نمی‌رود.</li>
+        <li>متن پرسش و پاسخ رمزشده نگهداری و پس از ۹۰ روز پاک می‌شود (DEC-137). فقط خود پرسنده متن را می‌بیند.</li>
+        <li>هر پرسش جدا فرستاده می‌شود؛ پرسش‌ها و پاسخ‌های پیشین همراه آن نمی‌رود.</li>
+      </ul>
+    </Section>
+  );
+}
+
+/** One line on how a question ended. */
+export function Outcome({ r }: { r: AiRequest }) {
+  const st = AI_STATE[r.state];
+  return (
+    <span>
+      <StatusChip tone={st.tone} label={st.label} testId="question-state" /> <time dateTime={r.created_at}>{formatJalaliDateTime(r.created_at)}</time>
+      {r.refusal_reason ? <span data-testid="refusal"> {AI_REFUSAL[r.refusal_reason] ?? r.refusal_reason}</span> : null}
+    </span>
+  );
+}

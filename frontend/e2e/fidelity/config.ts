@@ -707,7 +707,7 @@ export const MOCKUPS_P06: MockupDef[] = [
 MOCKUPS.push(...MOCKUPS_P06);
 
 // ------------------------------------------------------------------------------------------------ PHASE_11 (11.5)
-// Part A: page 36 (29_36 catalogue) and page 47 (45_52 catalogue). Same shell and helpers as pages 29-33 and 49. Not
+// Page 36 (29_36 catalogue), 42 (37_44) and 45 / 47 (45_52 catalogue). Same shell and helpers as pages 29-33 and 49. Not
 // regions: demo job / event / subsystem / rule rows and the demo numbers (nothing measures a percentage, C-14 / P11-C-14).
 export const MOCKUPS_P11: MockupDef[] = [
   {
@@ -748,6 +748,45 @@ export const MOCKUPS_P11: MockupDef[] = [
       { id: "rules", label_fa: "فهرست قوانین نسخه‌دار", kind: "table", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(1)", children: [".panelhead h2", ".togglebar button", "th", ".parttitle", "label.field > span"] },
       { id: "master-data", label_fa: "داده‌های پایه و صحت کدها", kind: "table", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(2)", children: [".panelhead h2", "th"] },
       { id: "config-gate", label_fa: "گیت تغییر پیکربندی", kind: "panel", frame: "content", selector: "#dashboard > section.panel", children: [".panelhead h2", ".bullet strong"] },
+    ],
+  },
+  {
+    page: "42",
+    title_fa: "مدیریت پارامترها و چیدمان صفحه‌ها",
+    route: "/parameters",
+    ready_testid: "layout-fields",
+    html: `${P37_44}/index.html`,
+    query: "?page=42",
+    files: [...P37_44_FILES, ...pv6(P37_44, "42")],
+    content_selector: "main.content",
+    excluded: [...P6_EXCLUDED, "the three demo fields of the designer and of the preview form with their keys and options (the real fields of the chosen form stand there)"],
+    regions: [
+      ...SHELL_29_36,
+      ...INTRO_29_36,
+      { id: "designer", label_fa: "طراح فیلد و Zone نمایشی", kind: "panel", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(1)", children: [".panelhead h2", "label.field > span"], data_rows: true },
+      { id: "preview", label_fa: "پیش‌نمایش فرم و قواعد انتشار", kind: "side-panel", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(2)", children: [".panelhead h2", ".step"] },
+      { id: "config-control", label_fa: "کنترل پیکربندی و دسترسی", kind: "table", frame: "content", selector: "#dashboard > section.panel", children: [".panelhead h2", "th"] },
+    ],
+  },
+  {
+    page: "45",
+    title_fa: "دستیار هوشمند سازمانی",
+    route: "/assistant",
+    ready_testid: "assistant-state",
+    html: `${P45_52}/index.html`,
+    query: "?page=45",
+    files: [...P45_52_FILES, ...pv6(P45_52, "45")],
+    content_selector: "main.content",
+    excluded: [
+      ...P6_EXCLUDED,
+      "the sample conversation and its question (as delivered the assistant is OFF, DEC-140: its place says so), the demo answers of the trace table and the demo percentages",
+    ],
+    regions: [
+      ...SHELL_29_36,
+      ...INTRO_29_36,
+      { id: "chat", label_fa: "گفتگوی هوشمند درباره سفارش‌ها و کارخانه", kind: "panel", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(1)", children: [".panelhead h2", "label.field > span"] },
+      { id: "tools", label_fa: "ابزارها و کنترل دسترسی", kind: "side-panel", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(2)", children: [".panelhead h2", ".bullet strong"] },
+      { id: "trace", label_fa: "ثبت پاسخ و ردیابی محاسبه", kind: "table", frame: "content", selector: "#dashboard > section.panel", children: [".panelhead h2", "th"] },
     ],
   },
 ];

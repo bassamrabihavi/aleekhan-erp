@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan PHASE_11 API (preparatory, not merged into the main contract)
-  version: 0.7.0-unmerged
+  version: 0.8.0-unmerged
   description: ENGINE BUILT, NOT MERGED. The operations of this file are implemented (11.4) and routed, but the
     file is not part of openapi-draft.yaml and of its CONTRACT_VERSION. PHASE_11 is not formally started (depends
     on PHASE_06, in progress, and PHASE_07, not started); no step status, PASS or Gate is claimed. Permissions marked
@@ -1572,6 +1572,43 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /admin/form-layouts/{layout_id}/fields:
+    x-aleekhan-merged-into-main-contract: false
+    parameters:
+    - $ref: '#/components/parameters/LayoutId'
+    get:
+      tags:
+      - form-layout
+      operationId: listFormLayoutFields
+      summary: Fields a layout of this form may name
+      x-aleekhan-permission: platform.config.layout.read
+      description: 'Requires permission `platform.config.layout.read` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403). The fields of the module in their order, then the published dynamic fields of the
+        form. Definitions only, no value of any record.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LayoutFieldChoicePage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /admin/form-layouts/{layout_id}/revisions:
     x-aleekhan-merged-into-main-contract: false
     parameters:
@@ -2737,7 +2774,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AiToolList'
+                $ref: '#/components/schemas/AiMyTools'
         '400':
           $ref: '#/components/responses/ValidationFailed'
         '401':
@@ -4202,6 +4239,7 @@ components:
       - golden_case_count
       - golden_passed
       - created_by
+      - author_ids
       - approved_by
       - published_by
       - published_at
@@ -4251,6 +4289,12 @@ components:
         created_by:
           type: string
           format: uuid
+        author_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Everybody who wrote on it. An author may not approve or reject it.
         approved_by:
           type:
           - string
@@ -4810,6 +4854,74 @@ components:
           - READ_ONLY
           - EDITABLE
           description: May only narrow what the owning module permission allows.
+    LayoutFieldChoice:
+      type: object
+      additionalProperties: false
+      required:
+      - field_key
+      - source
+      - label_fa
+      - datatype
+      - allowed_values
+      - reference_scope
+      - editable
+      - mandatory
+      properties:
+        field_key:
+          $ref: '#/components/schemas/SystemKey'
+        source:
+          type: string
+          enum:
+          - MODULE
+          - DYNAMIC
+          description: 'MODULE: the owning module keeps the field, its control and its options.'
+        label_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
+        datatype:
+          type: string
+          enum:
+          - STRING
+          - INTEGER
+          - DECIMAL
+          - BOOLEAN
+          - DATE
+          - ENUM
+          - REFERENCE
+        allowed_values:
+          type:
+          - array
+          - 'null'
+          maxItems: 200
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+        reference_scope:
+          oneOf:
+          - $ref: '#/components/schemas/EntityScope'
+          - type: 'null'
+        editable:
+          type: boolean
+          description: False means the module never lets this field be changed in the form.
+        mandatory:
+          type: boolean
+          description: The module demands the field, so every layout must show it as EDITABLE.
+    LayoutFieldChoicePage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/LayoutFieldChoice'
+        page:
+          $ref: '#/components/schemas/PageMeta'
     FormLayoutRevision:
       type: object
       additionalProperties: false
@@ -4822,6 +4934,7 @@ components:
       - status
       - restored_from_revision_id
       - created_by
+      - author_ids
       - approved_by
       - reason
       - row_version
@@ -4852,6 +4965,12 @@ components:
         created_by:
           type: string
           format: uuid
+        author_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Everybody who wrote on it. An author may not approve or reject it.
         approved_by:
           type:
           - string
@@ -5196,6 +5315,7 @@ components:
       - status
       - allowed_values
       - reference_scope
+      - author_ids
       - row_version
       properties:
         field_key:
@@ -5231,6 +5351,12 @@ components:
           - $ref: '#/components/schemas/EntityScope'
           - type: 'null'
           description: 'REFERENCE only: the form whose records may be named.'
+        author_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Everybody who wrote on it. An author may not publish it.
         row_version:
           type: integer
           minimum: 1
@@ -5377,6 +5503,41 @@ components:
       required:
       - items
       properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/AiTool'
+    AiMyTools:
+      type: object
+      additionalProperties: false
+      required:
+      - state
+      - stopped_by
+      - blockers
+      - items
+      properties:
+        state:
+          type: string
+          enum:
+          - 'OFF'
+          - 'ON'
+          - SUSPENDED
+        stopped_by:
+          description: 'COST_REPORT: the program stopped the assistant by itself; null unless SUSPENDED.'
+          oneOf:
+          - type: string
+            enum:
+            - PERSON
+            - COST_REPORT
+          - type: 'null'
+        blockers:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            pattern: ^DEC-[0-9]{3}$
+          description: Open decisions the assistant waits for.
         items:
           type: array
           maxItems: 50

@@ -1,0 +1,241 @@
+// PHASE_11 / 11.5: pages 42 (parameters and form layouts) and 45 (assistant). fetch is stubbed at the HTTP boundary only;
+// every value is SYNTHETIC; the "answers" below are invented texts of the stub, no provider exists.
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
+
+import type { FieldChoice, LayoutField } from "./api/phase11";
+import { added, inZone, moved, replaced, startingFields, without } from "./lib/layoutDraft";
+import { LATER, ME, NOW, ok, open, OTHER, page, prob, stub, type Route } from "./test/phase11Stub";
+
+const LAY = "f1000000-0000-4000-8000-000000000001";
+const LREV = "f2000000-0000-4000-8000-000000000001";
+const TALK = "a1000000-0000-4000-8000-000000000001";
+const ASKED = "a2000000-0000-4000-8000-000000000001";
+const entry = (field_key: string, display_order: number, over: Partial<LayoutField> = {}): LayoutField => ({ field_key, zone_key: "order_spec", display_order, required: false, required_if: null, access: "EDITABLE", ...over });
+const choice = (field_key: string, label_fa: string, over: Partial<FieldChoice> = {}): FieldChoice => ({ field_key, source: "MODULE", label_fa, datatype: "STRING", allowed_values: null, reference_scope: null, editable: true, mandatory: false, ...over });
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn(); // jsdom has no layout
+  document.cookie = "csrftoken=syn-csrf-token; path=/";
+});
+
+describe("edits of a layout draft", () => {
+  const all = [entry("a", 1), entry("b", 2), entry("c", 1, { zone_key: "more_info" })];
+  const keys = (f: LayoutField[], zone = "order_spec") => inZone(f, zone).map((x) => `${x.field_key}${String(x.display_order)}`);
+  it("moves inside one zone and stops at its edges", () => {
+    expect(keys(moved(all, "b", -1))).toEqual(["b1", "a2"]);
+    expect(keys(moved(all, "a", -1))).toEqual(["a1", "b2"]);
+    expect(keys(moved(all, "c", 1), "more_info")).toEqual(["c1"]);
+  });
+  it("another zone: to its end, both zones numbered again; removal closes the gap", () => {
+    const next = replaced(all, { ...entry("a", 1), zone_key: "more_info" });
+    expect(keys(next)).toEqual(["b1"]);
+    expect(keys(next, "more_info")).toEqual(["c1", "a2"]);
+    expect(keys(without(all, "a"))).toEqual(["b1"]);
+  });
+  it("a new field takes the limits of its module; the first draft has the module fields only", () => {
+    const ro = choice("d", "د", { editable: false });
+    expect(added(all, ro, "order_spec").at(-1)).toMatchObject({ field_key: "d", display_order: 3, access: "READ_ONLY", required: false });
+    const start = startingFields([choice("a", "الف", { mandatory: true }), choice("x", "پویا", { source: "DYNAMIC" })], "order_spec");
+    expect(start).toEqual([entry("a", 1, { required: true })]);
+  });
+});
+
+const CONFIG = ["platform.config.parameter.read", "platform.config.field.read", "platform.config.field.define", "platform.config.field.publish", "platform.config.layout.read", "platform.config.layout.draft", "platform.config.layout.approve", "platform.config.layout.publish"];
+const layoutRev = (over: Record<string, unknown> = {}) => ({ revision_id: LREV, layout_id: LAY, revision_no: 1, fields: [entry("syn_one", 1), entry("syn_two", 2, { required: true })], effective_from: LATER, status: "DRAFT", restored_from_revision_id: null, created_by: OTHER, author_ids: [OTHER], approved_by: null, reason: "دلیل ساختگی", row_version: 7, ...over });
+const FIELD = { field_key: "syn_one", entity_scope: "order", label_fa: "فیلد ساختگی یک", datatype: "ENUM", security_class: "S1", help_fa: null, status: "DRAFT", row_version: 3 };
+function config(rev: Record<string, unknown>, more: Record<string, Route> = {}): Record<string, Route> {
+  const base = `/admin/form-layouts/${LAY}`;
+  return {
+    "GET /admin/parameters": () => page([]),
+    "GET /admin/dynamic-fields": () => page([FIELD]),
+    "GET /admin/dynamic-fields/syn_one/options": () => ok({ field_key: "syn_one", datatype: "ENUM", allowed_values: ["الف", "ب"], reference_scope: null, status: "DRAFT", author_ids: [ME], row_version: 3 }),
+    "GET /admin/form-layouts": () => page([{ layout_id: LAY, entity_scope: "order", label_fa: "فرم ساختگی", published_revision_id: null, row_version: 2 }]),
+    [`GET ${base}/revisions`]: () => page([rev]),
+    [`GET ${base}/fields`]: () => page([choice("syn_one", "فیلد ساختگی یک", { source: "DYNAMIC" }), choice("syn_two", "فیلد ساختگی دو")]),
+    [`GET ${base}/revisions/${LREV}/diff`]: () => ok({ revision_id: LREV, base_revision_id: null, changes: [] }),
+    [`POST ${base}/revisions/${LREV}/preview`]: () => ok({ revision_id: LREV, fields: (rev.fields as LayoutField[]).map((f) => ({ ...f, required_now: f.required })), problems: [] }),
+    ...more,
+  };
+}
+
+describe("page 42: form layouts and fields", () => {
+  it("a moved field is saved as a whole list with If-Match; nothing is sent before", async () => {
+    const path = `/admin/form-layouts/${LAY}/revisions/${LREV}`;
+    const calls = stub(CONFIG, config(layoutRev(), { [`PATCH ${path}`]: () => ok(layoutRev({ row_version: 8 })) }));
+    open("#/parameters");
+    await userEvent.click(await screen.findByTestId("field-down-syn_one"));
+    expect(screen.getByTestId("move-status")).toHaveTextContent("در جای ۲");
+    expect(screen.getByTestId("layout-submit-disabled")).toHaveAttribute("title", expect.stringContaining("نخست ذخیره کنید"));
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+    await userEvent.click(screen.getByTestId("layout-save"));
+    await userEvent.type(screen.getByTestId("rule-reason"), "ترتیب ساختگی");
+    await userEvent.click(screen.getByTestId("layout-save-submit"));
+    await waitFor(() => { expect(calls.find((c) => c.method === "PATCH")).toBeDefined(); });
+    const sent = calls.find((c) => c.method === "PATCH");
+    expect(sent?.body).toEqual({ reason: "ترتیب ساختگی", fields: [entry("syn_one", 2), entry("syn_two", 1, { required: true })] });
+    expect(sent?.headers.get("If-Match")).toBe('"7"');
+    expect(sent?.headers.get("Idempotency-Key")).toBeTruthy();
+  });
+
+  it("whoever wrote on the revision neither approves nor publishes it, the owner included (DEC-136)", async () => {
+    stub(CONFIG, config(layoutRev({ status: "IN_REVIEW", author_ids: [OTHER, ME] })), "owner_admin");
+    const one = open("#/parameters");
+    expect(await screen.findByTestId("layout-approve-disabled")).toBeDisabled();
+    expect(screen.getByTestId("layout-author-note")).toHaveTextContent("DEC-136");
+    one.unmount();
+    stub(CONFIG, config(layoutRev({ status: "APPROVED", author_ids: [ME] })), "owner_admin");
+    const two = open("#/parameters");
+    expect(await screen.findByTestId("layout-publish-disabled")).toBeDisabled();
+    two.unmount();
+    stub(CONFIG, config(layoutRev({ status: "APPROVED" })));
+    open("#/parameters");
+    expect(await screen.findByTestId("layout-publish")).toBeEnabled();
+    expect(screen.getByTestId("layout-rollback-disabled")).toHaveAttribute("title", expect.stringContaining("نسخه منتشرشده پیشین"));
+  });
+
+  it("the author of a field sees why he cannot publish it", async () => {
+    stub(CONFIG, config(layoutRev()));
+    open("#/parameters");
+    await userEvent.click(await screen.findByTestId("field-open-syn_one"));
+    expect(await screen.findByTestId("field-author-note")).toHaveTextContent("نفر دوم");
+    expect(screen.getByTestId("field-publish-disabled")).toBeDisabled();
+  });
+
+  it("problems of the server are named; trial values go to the preview only when asked", async () => {
+    const path = `/admin/form-layouts/${LAY}/revisions/${LREV}/preview`;
+    const calls = stub(CONFIG, config(layoutRev(), { [`POST ${path}`]: () => ok({ revision_id: LREV, fields: [{ ...entry("syn_one", 1), required_now: false }], problems: [{ field_key: "syn_two", code: "FIELD_NOT_EDITABLE" }] }) }));
+    open("#/parameters");
+    expect(await screen.findByTestId("layout-problems")).toHaveTextContent("فیلد ساختگی دو");
+    await userEvent.type(screen.getByTestId("trial-syn_one"), "آزمایشی");
+    expect(calls.filter((c) => c.path === path)).toHaveLength(1);
+    await userEvent.click(screen.getByTestId("preview-run"));
+    await waitFor(() => { expect(calls.filter((c) => c.path === path).at(-1)?.body).toEqual({ values: [{ field_key: "syn_one", value: "آزمایشی" }] }); });
+  });
+
+  it("without the layout permission: the reason, no request, and the parameter list still works", async () => {
+    const calls = stub(["platform.config.parameter.read"], { "GET /admin/parameters": () => page([]) });
+    open("#/parameters");
+    expect(await screen.findByTestId("layout-forbidden")).toHaveTextContent("DEC-134");
+    expect(screen.getByTestId("field-new-disabled")).toBeDisabled();
+    expect(await screen.findByText("پارامتری تعریف نشده است.")).toBeInTheDocument();
+    expect(calls.some((c) => /form-layouts|dynamic-fields/.test(c.path))).toBe(false);
+  });
+});
+
+const ASK = ["ai.assistant.use", "ai.proposal.create"];
+const ADMIN = ["ai.gateway.read", "ai.gateway.enable", "ai.gateway.disable", "ai.tool_policy.read", "ai.tool_policy.revoke", "ai.usage.read", "ai.budget.set"];
+const question = (over: Record<string, unknown> = {}) => ({ request_id: ASKED, conversation_id: TALK, question: "پرسش ساختگی", outbound_question: "پرسش ساختگی درباره CUSTOMER_1", references: [], flagged_items: [], state: "NEEDS_CONFIRMATION", answer_text: null, answer_withheld: false, sources: [], refusal_reason: null, created_at: NOW, finished_at: null, error_code: null, row_version: 4, ...over });
+function assistant(state: string, rows: unknown[] = [], more: Record<string, Route> = {}): Record<string, Route> {
+  const stopped_by = state === "SUSPENDED" ? "COST_REPORT" : null;
+  const blockers = state === "OFF" ? ["DEC-140"] : [];
+  return {
+    "GET /ai/tools": () => ok({ state, stopped_by, blockers, items: [{ tool_key: "order_lookup", label_fa: "مشاهده سفارش", effect: "READ", available: true, unavailable_reason: null }] }),
+    "GET /ai/conversations": () => page([{ conversation_id: TALK, title: "گفتگوی ساختگی", status: "ACTIVE", created_at: NOW, row_version: 1 }]),
+    [`GET /ai/conversations/${TALK}/requests`]: () => page(rows),
+    [`GET /ai/requests/${ASKED}/trace`]: () => ok({ request_id: ASKED, provider_key: "syn_provider", model_ref: "syn", policy_version: "syn-1", refusal_reason: null, tool_calls: [{ call_no: 1, tool_key: "order_lookup", outcome: "RETURNED", permission_checked: "commercial.order.read", record_count: 1, fields_sent: ["order_no"], pseudonym_count: 1, fields_withheld: 2, started_at: NOW, duration_ms: 5 }] }),
+    "GET /ai/action-proposals": () => page([]),
+    "GET /admin/ai/gateway": () => ok({ state, provider_kind: "NONE", provider_key: null, provider_health: "UNKNOWN", blockers, budget_state: "NOT_SET", stopped_by, text_retention_days: null, row_version: 5 }),
+    "GET /admin/ai/budget": () => ok({ period: null, month_calendar: null, ceiling_amount: null, currency: null, input_price: null, output_price: null, tariff_unit_tokens: null, spent_amount: null, reserved_amount: null, state: "NOT_SET", set_at: null, row_version: 0 }),
+    "GET /admin/ai/usage": () => page([]),
+    "GET /admin/ai/tools": () => ok({ items: [] }),
+    "GET /admin/ai/tool-permissions": () => page([{ tool_permission_id: LREV, tool_key: "order_lookup", role_code: "syn_role", max_security_class: "S1", status: "ACTIVE", proposed_by: OTHER, decided_by: ME, reason: "ساختگی", row_version: 2 }]),
+    ...more,
+  };
+}
+
+describe("page 45: assistant", () => {
+  it("OFF: says it waits for DEC-140, offers no question and shows no sample", async () => {
+    const calls = stub(ASK, assistant("OFF"));
+    open("#/assistant");
+    const st = await screen.findByTestId("assistant-state");
+    await waitFor(() => { expect(screen.getByTestId("assistant-state")).toHaveTextContent("خاموش است"); });
+    expect(screen.getByTestId("assistant-state")).toHaveTextContent("DEC-140");
+    expect(st).toBeDefined();
+    expect(screen.queryByTestId("ai-question")).not.toBeInTheDocument();
+    expect(screen.getByTestId("ask-disabled")).toBeDisabled();
+    expect(screen.queryByTestId("question")).not.toBeInTheDocument();
+    expect(screen.getByTestId("no-sources")).toHaveTextContent("پاسخی نیست که ردیابی شود");
+    expect(screen.getByTestId("data-policy")).toHaveTextContent("هرگز، حتی اگر در پرسش نوشته شود");
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("without any permission of the assistant: the same true text and no request", async () => {
+    const calls = stub([], {});
+    open("#/assistant");
+    expect(await screen.findByTestId("assistant-state")).toHaveTextContent("DEC-140");
+    expect(calls.some((c) => c.path.includes("/ai/"))).toBe(false);
+  });
+
+  it("a state that could not be read stays unknown and blocks the question", async () => {
+    stub(ASK, assistant("ON", [], { "GET /ai/tools": () => prob("INTERNAL_ERROR", 500) }));
+    open("#/assistant");
+    await waitFor(() => { expect(screen.getByTestId("assistant-state")).toHaveTextContent("وضعیت دستیار دریافت نشد"); }, { timeout: 10_000 });
+    expect(screen.getByTestId("ask-disabled")).toBeDisabled();
+  }, 15_000);
+
+  it("ON: a new conversation has a title without the question; the exact outbound text is confirmed with If-Match", async () => {
+    let rows: unknown[] = [];
+    const calls = stub(ASK, {
+      ...assistant("ON"),
+      [`GET /ai/conversations/${TALK}/requests`]: () => page(rows),
+      "POST /ai/conversations": () => ok({ conversation_id: TALK, status: "ACTIVE", row_version: 1 }, 201),
+      [`POST /ai/conversations/${TALK}/requests`]: () => { rows = [question({ flagged_items: [{ kind: "WORD", text: "آلفا" }] })]; return ok({ request_id: ASKED, state: "NEEDS_CONFIRMATION", row_version: 4 }, 201); },
+      [`POST /ai/requests/${ASKED}/confirm-send`]: () => { rows = [question({ state: "QUEUED", row_version: 5 })]; return ok({ request_id: ASKED, state: "QUEUED", row_version: 5 }); },
+    });
+    open("#/assistant");
+    fireEvent.change(await screen.findByTestId("ai-question"), { target: { value: "پرسش ساختگی" } });
+    await userEvent.click(screen.getByTestId("ask"));
+    expect(await screen.findByTestId("outbound-text")).toHaveTextContent("CUSTOMER_1");
+    expect(screen.getByTestId("flagged")).toHaveTextContent("آلفا");
+    const title = calls.find((c) => c.method === "POST" && c.path === "/ai/conversations")?.body as { title: string };
+    expect(title.title).toMatch(/^پرسش روز \d{4}\/\d\d\/\d\d ساعت \d\d:\d\d$/);
+    expect(calls.some((c) => c.path.endsWith("/confirm-send"))).toBe(false); // never by itself
+    await userEvent.click(screen.getByTestId("question-confirm"));
+    await waitFor(() => { expect(calls.find((c) => c.path.endsWith("/confirm-send"))?.headers.get("If-Match")).toBe('"4"'); });
+    expect(await screen.findByTestId("question-state")).toBeInTheDocument();
+  });
+
+  it("an answer comes with its sources and trace; a withheld one shows neither text nor source", async () => {
+    const source = { source_no: 1, tool_key: "order_lookup", entity_type: "commercial.order", entity_id: LAY, revision: "3", as_of: NOW, stale: true };
+    stub(ASK, assistant("ON", [question({ state: "ANSWERED", answer_text: "پاسخ ساختگی [1]", sources: [source] })]));
+    const one = open(`#/assistant/${TALK}`);
+    expect(await screen.findByTestId("answer-text")).toHaveTextContent("پاسخ ساختگی");
+    expect(screen.getByTestId("source-row")).toHaveTextContent("نیازمند تازه‌سازی");
+    expect(await screen.findByTestId("trace-calls")).toHaveTextContent("۱ نام با نشانه جایگزین شد");
+    expect(screen.getByTestId("kpi-sourced")).toHaveTextContent("۱ از ۱");
+    one.unmount();
+    stub(ASK, assistant("ON", [question({ state: "ANSWERED", answer_withheld: true })]));
+    open(`#/assistant/${TALK}`);
+    expect(await screen.findByTestId("answer")).toHaveTextContent("مجوز دیدن داده این پاسخ را دیگر ندارید");
+    expect(screen.queryByTestId("answer-text")).not.toBeInTheDocument();
+  });
+
+  it("a note waits for DEC-138: a state, not an error", async () => {
+    const path = `/ai/requests/${ASKED}/action-proposals`;
+    stub(ASK, assistant("ON", [question({ state: "ANSWERED", answer_text: "پاسخ ساختگی" })], { [`POST ${path}`]: () => prob("RULE_NOT_APPROVED", 409, "DEC-138") }));
+    open(`#/assistant/${TALK}`);
+    await userEvent.click(await screen.findByTestId("note-new"));
+    const dialog = screen.getByTestId("note-dialog");
+    await userEvent.type(within(dialog).getByTestId("note-text"), "یادداشت");
+    await userEvent.click(within(dialog).getByTestId("note-submit"));
+    expect(await within(dialog).findByTestId("rule-blocked")).toHaveTextContent("DEC-138");
+    expect(within(dialog).queryByTestId("action-error")).not.toBeInTheDocument();
+  });
+
+  it("cost stop: the reason for everybody; only the owner can start again or take a tool away", async () => {
+    stub([...ASK, ...ADMIN], assistant("SUSPENDED"), "it_ops");
+    const it = open("#/assistant");
+    await waitFor(() => { expect(screen.getByTestId("assistant-state")).toHaveTextContent("سامانه خودش آن را متوقف کرد"); });
+    expect(await screen.findByTestId("stop-reason")).toHaveTextContent("توقف خودکار");
+    for (const id of ["gateway-enable-disabled", "gateway-disable-disabled", "budget-edit-disabled", "tool-revoke-disabled"]) expect(await screen.findByTestId(id)).toHaveAttribute("title", expect.stringContaining("فقط مالک"));
+    it.unmount();
+    stub(ADMIN, assistant("SUSPENDED"), "owner_admin");
+    open("#/assistant");
+    expect(await screen.findByTestId("gateway-enable")).toBeEnabled();
+    expect(await screen.findByTestId("tool-revoke")).toBeEnabled();
+    await userEvent.click(await screen.findByTestId("budget-edit"));
+    for (const id of ["budget-ceiling", "budget-currency", "budget-input", "budget-output", "budget-unit"]) expect(screen.getByTestId(id)).toHaveValue(""); // nothing suggested
+  });
+});

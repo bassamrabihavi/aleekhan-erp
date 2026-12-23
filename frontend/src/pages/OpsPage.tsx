@@ -24,7 +24,7 @@ import { OPS_REFRESH_MS, useHealth, useIntegrity, useJobDefinitions } from "../l
 import { useAction } from "../lib/useAction";
 import { DeadLettersPanel, EventsPanel, OpsKpis, QueuesPanel, RecoveryPanel, SubsystemsPanel } from "./OpsRuntime";
 import { Section, ToggleBar } from "./phase05Shared";
-import { Action11, P11Tabs, WaitingNote } from "./phase11Shared";
+import { Action11, CutHint, P11Tabs, WaitingNote } from "./phase11Shared";
 import { Pager } from "./SecurityPage";
 
 function duration(j: Job): string {
@@ -39,6 +39,7 @@ const HEAD = { page: "مدیریت سیستم · ادمین · صفحه ۳۶", t
 
 export function OpsPage() {
   const { can, canAny } = useAuth();
+  const [test, setTest] = useState<Test>({ state: "idle" });
   if (!canAny([PERM11.healthRead, PERM11.jobRead, PERM11.integrityRead])) {
     return (
       <div className="page" data-testid="page-ops">
@@ -63,11 +64,12 @@ export function OpsPage() {
                 { label: "امنیت و ممیزی", detail: "ورودهای ناموفق، کاربران قفل‌شده و زنجیره ممیزی" },
               ]}
             />
-            <SelfTest />
+            <SelfTest test={test} onTest={setTest} />
           </>
         }
       />
       <P11Tabs current="ops" />
+      <SelfTestResult test={test} />
       <OpsKpis />
       <div className="grid-main">
         <JobsPanel />
@@ -86,25 +88,43 @@ export function OpsPage() {
   );
 }
 
+type Test = { state: "idle" } | { state: "busy" } | { state: "done"; at: number; failed: number; all: number };
+
 /** Measures again now: the same read-only checks of the server, nothing is started or changed. */
-function SelfTest() {
+function SelfTest({ test, onTest }: { test: Test; onTest: (t: Test) => void }) {
   const qc = useQueryClient();
-  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+  const busy = test.state === "busy";
   return (
-    <>
-      <Action11
-        label={state === "busy" ? "در حال بررسی…" : "اجرای خودآزمایی"}
-        perm={PERM11.healthRead}
-        blocked={state === "busy" ? "بررسی در حال انجام است." : null}
-        tone="primary"
-        onClick={() => {
-          setState("busy");
-          void qc.invalidateQueries({ queryKey: QK.ops }).then(() => { setState("done"); });
-        }}
-        testId="self-test"
-      />
-      <span className="sr-only" role="status" data-testid="self-test-status">{state === "done" ? "اندازه‌گیری تازه انجام شد." : ""}</span>
-    </>
+    <Action11
+      label={busy ? "در حال بررسی…" : "اجرای خودآزمایی"}
+      perm={PERM11.healthRead}
+      blocked={busy ? "بررسی در حال انجام است." : null}
+      tone="primary"
+      onClick={() => {
+        onTest({ state: "busy" });
+        // refetching never rejects: the state of each read says whether it brought a new answer
+        void qc.refetchQueries({ queryKey: QK.ops, type: "active" }).then(() => {
+          const reads = qc.getQueryCache().findAll({ queryKey: QK.ops, type: "active" }).filter((x) => !x.isDisabled());
+          onTest({ state: "done", at: Date.now(), failed: reads.filter((x) => x.state.status !== "success").length, all: reads.length });
+        });
+      }}
+      testId="self-test"
+    />
+  );
+}
+
+function SelfTestResult({ test }: { test: Test }) {
+  if (test.state !== "done") return <p className="sr-only" role="status" data-testid="self-test-status">{test.state === "busy" ? "در حال اندازه‌گیری…" : ""}</p>;
+  const at = formatJalaliDateTime(new Date(test.at).toISOString());
+  const none = test.failed === test.all;
+  return (
+    <p className={test.failed === 0 ? "notice notice--info" : none ? "notice notice--error" : "notice notice--warning"} role="status" data-testid="self-test-status">
+      {test.failed === 0
+        ? `همه بخش‌های این صفحه دوباره خوانده شد (${at}).`
+        : none
+          ? "اندازه‌گیری انجام نشد: هیچ بخشی خوانده نشد. عددهای صفحه قدیمی است."
+          : `اندازه‌گیری کامل نشد: ${toFaDigits(test.failed)} از ${toFaDigits(test.all)} بخش خوانده نشد. بخش‌های خوانده‌نشده خطا یا نشان «قدیمی» دارند.`}
+    </p>
   );
 }
 
@@ -350,6 +370,7 @@ function JobsPanel() {
                     </tbody>
                   </table>
                 </TableWrap>
+                <CutHint what="پردازش" />
                 {cursor.depth > 0 || d.page.next_cursor ? <Pager depth={cursor.depth} next={d.page.next_cursor} onNext={cursor.next} onPrev={cursor.prev} /> : null}
               </>
             )}

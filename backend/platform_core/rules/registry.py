@@ -116,6 +116,7 @@ def revision_view(rev: RuleRevision) -> dict[str, Any]:
         "golden_case_count": total,
         "golden_passed": total > 0 and not failed,
         "created_by": str(rev.created_by_id),
+        "author_ids": sorted(rev.author_ids),
         "approved_by": str(approved) if approved else None,
         "published_by": str(rev.published_by_id) if rev.published_by_id else None,
         "published_at": iso(rev.published_at),

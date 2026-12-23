@@ -6,6 +6,7 @@ import { BootErrorScreen, LoginScreen, MfaEnrolmentScreen, MfaScreen, PasswordCh
 import { AppShell } from "./components/AppShell";
 import { PageErrorBoundary } from "./components/ErrorBoundary";
 import { LoadingState } from "./components/States";
+import { AssistantPage } from "./pages/AssistantPage";
 import { ChangesPage } from "./pages/ChangesPage";
 import { CodeRulesPage } from "./pages/CodeRulesPage";
 import { CustomersPage } from "./pages/CustomersPage";
@@ -50,7 +51,8 @@ const TITLES: Record<string, string> = {
   "/documents": "اسناد",
   "/org": "درخت سازمانی",
   "/security": "امنیت و کاربران",
-  "/parameters": "پارامترها",
+  "/parameters": "پارامترها و چیدمان صفحه‌ها",
+  "/assistant": "دستیار هوشمند سازمانی",
   "/ops": "سلامت سامانه و Job",
   "/rules": "داده‌های پایه و موتور قوانین",
   "/me/sessions": "جلسه‌های من",
@@ -144,6 +146,8 @@ function Page({ route }: { route: string }) {
       return <SecurityPage />;
     case "/parameters":
       return <ParametersPage />;
+    case "/assistant":
+      return <AssistantPage conversationId={idAfter(route, "/assistant")} />;
     case "/ops":
       return <OpsPage />;
     case "/rules":

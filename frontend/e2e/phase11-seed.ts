@@ -26,7 +26,7 @@ for _a11, _mfa11 in _cp11().items():
 def role11(actions):
     r = _R11.objects.create(code=f"syn_{_sec11.token_hex(5)}", name_fa="نقش ساختگی آزمون", kind="BUSINESS", status="DRAFT")
     for a in actions:
-        _RP11.objects.create(role=r, permission_id=a, grant_mode="SCOPE", max_sensitivity="" if a.startswith(("platform.ops.", "platform.audit.")) else "S2")
+        _RP11.objects.create(role=r, permission_id=a, grant_mode="SCOPE", max_sensitivity="" if a.startswith(("platform.ops.", "platform.audit.", "platform.config.")) else "S2")
     _R11.objects.filter(pk=r.pk).update(status="ACTIVE", matrix_version="1.0")
     return r.code
 `;
@@ -87,7 +87,41 @@ world11 = {"rule_ids": {k: str(v.pk) for k, v in rules11.items()}, "rule_keys": 
 `;
 }
 
+/** Python that builds the form layout of page 42; needs `author11` / `checker11` and `world11Py` (f11). Defines `layout11`. */
+export function layout11Py(run: string): string {
+  return `
+def _field11(slug, label, datatype, **over):
+    return f11.dynamic_field(field_key=f"syn_{slug}_${run}", label_fa=f"{label} (ساختگی)", entity_scope="order", datatype=datatype, author=author11, **over)
+_fields11 = [
+    _field11("collection", "کالکشن نمونه", "ENUM", allowed_values=["گزینه یک", "گزینه دو"]),
+    _field11("packing", "بسته‌بندی نمونه", "ENUM", allowed_values=["گزینه یک", "گزینه دو"]),
+    _field11("note", "یادداشت نمونه", "STRING"),
+]
+_entries11 = [f11.entry(f.field_key, i + 1, zone_key="order_spec", required=i == 1) for i, f in enumerate(_fields11)]
+# the fields the module of the order demands
+_entries11 += [f11.entry(k, i + 1, zone_key="more_info", required=True) for i, k in enumerate(("customer_id", "order_type", "order_date"))]
+_lay11 = f11.layout("order")
+_first11 = f11.layout_draft(_lay11, _entries11[1:], created_by=author11)
+f11.submit(_first11)
+f11.approve(_first11, checker11)
+f11.publish(_first11, checker11)
+f11.layout_draft(_lay11, _entries11, created_by=author11)
+# a DRAFT without the category the style module demands: the page must say so
+f11.layout_draft(f11.layout("style"), [f11.entry("name_fa", 1, zone_key="product_spec", required=True)], created_by=author11)
+layout11 = {"layout_id": str(_lay11.pk), "fields": [f.field_key for f in _fields11]}
+`;
+}
+
 export const READ11 = ["platform.rule.read", "platform.ops.health.read", "platform.ops.job.read", "platform.ops.dead_letter.read", "platform.audit.integrity.read"];
 export const AUTHOR11 = ["platform.rule.read", "platform.rule.draft", "platform.rule.simulate"];
 export const CHECKER11 = ["platform.rule.read", "platform.rule.approve", "platform.rule.publish", "platform.rule.simulate"];
 export const OPS11 = [...READ11.slice(1), "platform.ops.job.cancel", "platform.ops.job.retry", "platform.ops.dead_letter.replay", "platform.ops.dead_letter.discard"];
+// page 42: the forms also need the read permission of their module (preview and effective layout)
+export const CONFIG11 = ["platform.config.parameter.read", "platform.config.field.read", "platform.config.layout.read", "commercial.order.read", "identity.customer.read"];
+// the preview shows a person only what he may see and change on the real form
+export const DESIGNER11 = [...CONFIG11, "platform.config.field_value.read", "platform.config.field_value.update", "commercial.order.manage", "identity.customer.manage", "identity.product.read", "platform.config.field.define", "platform.config.layout.draft"];
+export const APPROVER11 = [...DESIGNER11, "platform.config.field.publish", "platform.config.layout.approve", "platform.config.layout.publish"];
+// page 45
+export const ASK11 = ["ai.assistant.use", "ai.proposal.create", "commercial.order.read", "identity.serial.read"];
+export const AI_READ11 = ["ai.gateway.read", "ai.tool_policy.read", "ai.usage.read", "ai.audit.read"];
+export const AI_ADMIN11 = [...AI_READ11, "ai.gateway.enable", "ai.gateway.disable", "ai.budget.set", "ai.tool_policy.propose", "ai.tool_policy.approve", "ai.tool_policy.revoke"];

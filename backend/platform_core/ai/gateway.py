@@ -85,6 +85,12 @@ def _view(g: AiGateway) -> dict[str, Any]:
     }
 
 
+def user_status() -> dict[str, Any]:
+    """What every user of the assistant is told: on or off, and why. No provider, budget or person."""
+    seen = _view(AiGateway.objects.get())
+    return {k: seen[k] for k in ("state", "stopped_by", "blockers")}
+
+
 def _stopped_by(g: AiGateway) -> str | None:
     if g.state != GatewayState.SUSPENDED:
         return None

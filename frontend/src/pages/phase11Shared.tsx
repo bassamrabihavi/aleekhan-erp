@@ -1,12 +1,14 @@
 // Shared presentation of the PHASE_11 pages (11.5): the page strip, the note of an open decision and an action that is
-// shown in every case - enabled for a holder of its permission, otherwise disabled with the reason. Used by pages 36
-// and 47 (part A); meant for pages 42 and 45 (part B) too.
-import type { ReactNode } from "react";
+// shown in every case - enabled for a holder of its permission, otherwise disabled with the reason. Used by pages 36,
+// 42, 45 and 47.
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useAuth } from "../auth/context";
 import { DisabledAction } from "../components/Phase02";
+import { toFaDigits } from "../lib/format";
 import { DECISION_FA11 } from "../lib/labels11";
-import { PERM11 } from "../api/phase11";
+import { rowsInView } from "../lib/rowsInView";
+import { AI_ANY, OWNER_ROLE, PERM11 } from "../api/phase11";
 
 /** «منتظر تصمیم کارفرما» next to an action that the server refuses until the decision is made. Not an error. */
 export function WaitingNote({ decision, children, testId = "waiting-note" }: { decision: string; children?: ReactNode; testId?: string }) {
@@ -30,15 +32,52 @@ export function Action11({ label, perm, blocked, onClick, testId, tone = "outlin
   );
 }
 
+/** An action of the owner alone (switch of the assistant, budget, taking a tool away). Everybody else sees it disabled. */
+export function OwnerAction({ blocked, ...rest }: Parameters<typeof Action11>[0]) {
+  const { rolesFor } = useAuth();
+  const owner = rolesFor(rest.perm).has(OWNER_ROLE);
+  if (owner) return <Action11 {...rest} blocked={blocked} />;
+  return <DisabledAction label={rest.label} reason="فقط مالک سامانه این کار را انجام می‌دهد؛ مجوز به‌تنهایی کافی نیست." primary={rest.tone === "primary"} testId={`${rest.testId}-disabled`} />;
+}
+
+/** Placed right after a list with a height limit: says how many rows are in view, so a cut list never looks complete. */
+export function CutHint({ what = "ردیف" }: { what?: string }) {
+  const me = useRef<HTMLParagraphElement>(null);
+  const [cut, setCut] = useState<{ seen: number; all: number } | null>(null);
+  useEffect(() => {
+    const box = me.current?.previousElementSibling;
+    if (!(box instanceof HTMLElement)) return;
+    const look = () => {
+      const now = rowsInView(box);
+      setCut((old) => (old?.seen === now?.seen && old?.all === now?.all ? old : now));
+    };
+    look();
+    box.addEventListener("scroll", look, { passive: true });
+    const size = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(look);
+    size?.observe(box);
+    if (box.firstElementChild) size?.observe(box.firstElementChild);
+    return () => {
+      box.removeEventListener("scroll", look);
+      size?.disconnect();
+    };
+  });
+  return (
+    <p ref={me} className="cuthint11" data-testid="cut-hint" hidden={cut === null}>
+      {cut ? `${toFaDigits(cut.seen)} از ${toFaDigits(cut.all)} ${what} در دید است؛ بقیه با اسکرول همین فهرست.` : ""}
+    </p>
+  );
+}
+
 const TABS: readonly (readonly [string, string, string, readonly string[]])[] = [
   ["ops", "#/ops", "سلامت و پردازش‌ها (۳۶)", [PERM11.healthRead, PERM11.jobRead, PERM11.integrityRead]],
-  ["parameters", "#/parameters", "پارامترها (۴۲)", ["platform.config.parameter.read"]],
+  ["parameters", "#/parameters", "پارامترها و چیدمان (۴۲)", [PERM11.parameterRead, PERM11.layoutRead, PERM11.fieldRead]],
+  ["assistant", "#/assistant", "دستیار هوشمند (۴۵)", AI_ANY],
   ["security", "#/security", "کاربران و امنیت (۴۶)", ["platform.identity.user.read", "platform.identity.role.read", "platform.identity.assignment.read"]],
   ["rules", "#/rules", "داده‌های پایه و قوانین (۴۷)", [PERM11.ruleRead]],
 ];
 
 /** Sub-navigation between the platform pages (the catalogue's page strip, built as real links). */
-export function P11Tabs({ current }: { current: "ops" | "rules" }) {
+export function P11Tabs({ current }: { current: "ops" | "rules" | "parameters" | "assistant" }) {
   const { canAny } = useAuth();
   return (
     <nav className="pagetabs" aria-label="صفحه‌های مدیریت سامانه" data-testid="p11-tabs">

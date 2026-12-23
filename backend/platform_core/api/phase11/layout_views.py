@@ -28,6 +28,7 @@ from .common import (
     CostlyView,
     Phase11View,
     body11,
+    key_page,
     page_of,
     plain,
     rows_of,
@@ -115,6 +116,15 @@ class FormLayoutView(Phase11View):
 
     def get(self, request: Request, layout_id: uuid.UUID) -> Response:
         return versioned(layouts.get_layout(self.caller(), layout_id))
+
+
+class FormLayoutFieldsView(Phase11View):
+    required_action = layouts.READ
+
+    def get(self, request: Request, layout_id: uuid.UUID) -> Response:
+        return key_page(
+            request, lambda after, n: layouts.field_page(self.caller(), layout_id, after=after, limit=n)
+        )
 
 
 class FormLayoutRevisionsView(Phase11View):

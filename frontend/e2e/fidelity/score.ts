@@ -443,8 +443,8 @@ export function pageResult(spec: PageSpec, widths: WidthResult[]): PageResult {
 // -------------------------------------------------------------------------------------------- report
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 
-/** The phases whose pages the harness measures (config.ts sections PHASE_02 … PHASE_06). */
-export const MEASURED_PHASES = ["02", "03", "04", "05", "06"] as const;
+/** The phases whose pages the harness measures (config.ts sections PHASE_02 … PHASE_06, PHASE_11). */
+export const MEASURED_PHASES = ["02", "03", "04", "05", "06", "11"] as const;
 
 /** First line of BASELINE.md: the measured phases and the number of pages in this run (a FIDELITY_PAGES subset says
  * so by its count). */

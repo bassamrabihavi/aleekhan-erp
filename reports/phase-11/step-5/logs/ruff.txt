@@ -1,4 +1,4 @@
 $ cd /home/user/aleekhan-erp/backend && ruff check . && ruff format --check .
 All checks passed!
-587 files already formatted
+590 files already formatted
 exit 0

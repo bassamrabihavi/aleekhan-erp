@@ -110,8 +110,8 @@ function RevisionDetail({ rule, rev, rows }: { rule: Rule; rev: RuleRevision; ro
   const submit = useAction();
   const decide = useAction();
   const path = `/admin/rules/${rule.rule_id}/revisions/${rev.revision_id}`;
-  const mine = me?.user.user_id === rev.created_by;
-  const own = mine ? "شما نویسنده این نسخه هستید؛ نفر دوم یا مالک باید تصمیم بگیرد (DEC-111)." : null;
+  const mine = me !== null && rev.author_ids.includes(me.user.user_id); // creator, editors and the submitter
+  const own = mine ? "شما در نوشتن این نسخه نقش داشته‌اید؛ نفر دوم یا مالک باید تصمیم بگیرد (DEC-111)." : null;
   const who = (id: string | null) => (id === null ? "—" : id === me?.user.user_id ? "شما" : <ShortId id={id} />);
   const source = rows.find((r) => r.revision_id === rev.restored_from_revision_id);
   const decision = dialog === "edit" ? null : dialog;

@@ -48,8 +48,15 @@ def options_view(f: DynamicFieldDefinition) -> dict[str, Any]:
         "status": f.status,
         "allowed_values": None if f.allowed_values is None else list(f.allowed_values),
         "reference_scope": f.reference_scope or None,
+        "author_ids": sorted(authors(f)),
         "row_version": f.row_version,
     }
+
+
+def authors(f: DynamicFieldDefinition) -> set[str]:
+    """Who may not publish the field. A PHASE_01 draft has no list: creator and last editor count."""
+    last = {str(f.updated_by_id)} if f.status == "DRAFT" and f.updated_by_id else set()
+    return {str(f.created_by_id), *f.author_ids} | last
 
 
 def field_options(caller: Caller, field_key: str) -> dict[str, Any]:
@@ -156,8 +163,7 @@ def publish_field(
         f = _locked(field_key, expected_version)
         if f.status != "DRAFT":
             refuse(R11.STATE_NOT_ALLOWED, field="status", detail=f"{f.status} -> PUBLISHED is not allowed")
-        # drafts of PHASE_01 have no author list yet: creator and last editor count as well
-        if caller.user_id in (f.created_by_id, f.updated_by_id) or str(caller.user_id) in f.author_ids:
+        if str(caller.user_id) in authors(f):
             refuse(R11.PUBLISHER_IS_AUTHOR, detail="an author of the field never publishes it")
         own = form(f.entity_scope)
         if f.security_class == "S3":

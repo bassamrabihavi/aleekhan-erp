@@ -54,6 +54,7 @@ urlpatterns: list[URLPattern] = [
     path(f"{FIELD}/retire", L.RetireDynamicFieldView.as_view()),
     path("admin/form-layouts", L.FormLayoutsView.as_view()),
     path(LAYOUT, L.FormLayoutView.as_view()),
+    path(f"{LAYOUT}/fields", L.FormLayoutFieldsView.as_view()),
     path(f"{LAYOUT}/rollback", L.RollbackFormLayoutView.as_view()),
     path(f"{LAYOUT}/revisions", L.FormLayoutRevisionsView.as_view()),
     path(LAYOUT_REV, L.FormLayoutRevisionView.as_view()),

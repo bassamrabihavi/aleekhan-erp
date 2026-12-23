@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { opsGuards, read } from "../api/phase01";
-import { g11, get11, K11, PERM11, send11, type DeadLetter } from "../api/phase11";
+import { g11, get11, K11, PERM11, send11, type DeadLetter, type SubsystemState } from "../api/phase11";
 import { useAuth } from "../auth/context";
 import { DataView, ForbiddenState } from "../components/DataView";
 import { ReasonDialog, ShortId } from "../components/Form";
@@ -19,12 +19,14 @@ import { nowUtc, QK, useCursor } from "../lib/queries";
 import { OPS_REFRESH_MS, useHealth, useIntegrity, useJobDefinitions, useSubsystems } from "../lib/queries11";
 import { useAction } from "../lib/useAction";
 import { Section } from "./phase05Shared";
-import { Action11, WaitingNote } from "./phase11Shared";
+import { Action11, CutHint, WaitingNote } from "./phase11Shared";
 import { Pager } from "./SecurityPage";
 
 // the measurement of all parts is a costly read of the server (30 per minute and person): once a minute is enough
 const SUBSYSTEM_REFRESH_MS = 60_000;
 const HISTORY_DAYS = 7;
+/** The list has a height limit: what needs attention comes first. */
+const URGENCY: readonly SubsystemState[] = ["DOWN", "DEGRADED", "UNKNOWN", "UP"];
 
 export function OpsKpis() {
   const { can } = useAuth();
@@ -35,13 +37,24 @@ export function OpsKpis() {
   const down = items?.filter((x) => x.state === "DOWN").length ?? 0;
   const none = can(PERM11.healthRead) ? "دریافت نشده" : "مجوز دیدن ندارید";
   const late = h?.integration;
+  // the last refresh failed: the figures stay, but every card and a line below say that they are old
+  const oldHealth = health.isError && h !== undefined;
+  const oldParts = parts.isError && items !== undefined;
+  const note = (old: boolean, text: string) => (old ? `قدیمی — ${text}` : text);
   return (
+    <>
     <ul className="kpis" data-fid="kpis" aria-label="شاخص‌های سلامت">
-      <Kpi label="سلامت کلی سامانه" value={items ? `${toFaDigits(items.filter((x) => x.state === "UP").length)} از ${toFaDigits(items.length)}` : "—"} note={items ? "بخش سالم" : none} tone={down > 0 ? "critical" : undefined} testId="kpi-health" />
-      <Kpi label="پردازش‌های در حال اجرا" value={h ? toFaDigits(h.jobs.running) : "—"} note={h ? `${toFaDigits(h.jobs.queued)} در صف` : none} testId="kpi-running" />
-      <Kpi label="صف رویدادهای عقب‌افتاده" value={h ? toFaDigits(h.outbox.pending + h.outbox.failed) : "—"} note={late ? (late.stale ? "تحویل عقب افتاده است" : late.lag_seconds === null ? "همه تحویل شده" : "زیر آستانه تأخیر") : h ? "منتظر تحویل" : none} tone={late?.stale ? "critical" : undefined} testId="kpi-events" />
-      <Kpi label="اخطارهای امنیتی" value={h?.security ? toFaDigits(h.security.failed_logins_24h) : "—"} note={h?.security ? `ورود ناموفق ۲۴ ساعت؛ ${toFaDigits(h.security.locked_users)} کاربر قفل` : none} tone={h?.security && h.security.failed_logins_24h + h.security.locked_users > 0 ? "critical" : undefined} testId="kpi-security" />
+      <Kpi label="سلامت کلی سامانه" value={items ? `${toFaDigits(items.filter((x) => x.state === "UP").length)} از ${toFaDigits(items.length)}` : "—"} note={note(oldParts, items ? "بخش سالم" : none)} tone={down > 0 ? "critical" : undefined} testId="kpi-health" />
+      <Kpi label="پردازش‌های در حال اجرا" value={h ? toFaDigits(h.jobs.running) : "—"} note={note(oldHealth, h ? `${toFaDigits(h.jobs.queued)} در صف` : none)} testId="kpi-running" />
+      <Kpi label="صف رویدادهای عقب‌افتاده" value={h ? toFaDigits(h.outbox.pending + h.outbox.failed) : "—"} note={note(oldHealth, late ? (late.stale ? "تحویل عقب افتاده است" : late.lag_seconds === null ? "همه تحویل شده" : "زیر آستانه تأخیر") : h ? "منتظر تحویل" : none)} tone={late?.stale ? "critical" : undefined} testId="kpi-events" />
+      <Kpi label="اخطارهای امنیتی" value={h?.security ? toFaDigits(h.security.failed_logins_24h) : "—"} note={note(oldHealth, h?.security ? `ورود ناموفق ۲۴ ساعت؛ ${toFaDigits(h.security.locked_users)} کاربر قفل` : none)} tone={h?.security && h.security.failed_logins_24h + h.security.locked_users > 0 ? "critical" : undefined} testId="kpi-security" />
     </ul>
+    {oldHealth || oldParts ? (
+      <p className="stale" role="status" data-testid="kpis-stale">
+        عددهای بالا قدیمی است (آخرین دریافت {formatJalaliDateTime(new Date(Math.min(oldHealth ? health.dataUpdatedAt : Infinity, oldParts ? parts.dataUpdatedAt : Infinity)).toISOString())})؛ تازه‌سازی ناموفق بود.
+      </p>
+    ) : null}
+    </>
   );
 }
 
@@ -53,10 +66,11 @@ export function SubsystemsPanel() {
       {can(PERM11.healthRead) ? (
         <DataView query={q} loading="در حال اندازه‌گیری زیرسامانه‌ها…" errorTitle="وضعیت زیرسامانه‌ها دریافت نشد">
           {(d) => (
-            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be reachable by keyboard
+            <>
+            {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be reachable by keyboard */}
             <div className="parts11" role="region" aria-label="فهرست زیرسامانه‌ها" tabIndex={0}>
               <ul>
-                {d.items.map((x) => {
+                {[...d.items].sort((a, b) => URGENCY.indexOf(a.state) - URGENCY.indexOf(b.state)).map((x) => {
                   const st = toneLabel(SUBSYSTEM_STATE, x.state);
                   return (
                     <li key={x.subsystem_key} data-testid={`part-${x.subsystem_key}`} title={x.last_success_at ? `آخرین موفقیت: ${formatJalaliDateTime(x.last_success_at)}` : "موفقیتی ثبت نشده است"}>
@@ -67,6 +81,8 @@ export function SubsystemsPanel() {
                 })}
               </ul>
             </div>
+            <CutHint what="بخش" />
+            </>
           )}
         </DataView>
       ) : (
@@ -142,6 +158,7 @@ export function EventsPanel() {
           </tbody>
         </table>
       </TableWrap>
+      <CutHint what="رخداد" />
       {missing ? <p className="notice notice--warning" role="status" data-testid="events-partial">بخشی از رخدادها دریافت نشد؛ این فهرست کامل نیست.</p> : null}
       <WaitingNote decision="DEC-142" testId="history-note">تا آن زمان تاریخچه سلامت ذخیره نمی‌شود.</WaitingNote>
     </Section>

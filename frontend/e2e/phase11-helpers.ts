@@ -9,7 +9,7 @@ import { expect, type Page } from "@playwright/test";
 
 import { SCREENSHOT_DIR, VIEWPORTS } from "./env";
 import { SYN_PW_P2, type Person } from "./phase02-helpers";
-import { AUTHOR11, CHECKER11, OPS11, READ11, roles11Py, world11Py, type World11 } from "./phase11-seed";
+import { AI_ADMIN11, APPROVER11, ASK11, AUTHOR11, CHECKER11, DESIGNER11, layout11Py, OPS11, READ11, roles11Py, world11Py, type World11 } from "./phase11-seed";
 
 /** person -> [permissions of an invented role, existing role] */
 const PEOPLE = {
@@ -19,6 +19,13 @@ const PEOPLE = {
   ops: [OPS11, "it_ops"],
   viewer: [READ11, ""],
   denied: [[], "commercial_officer"],
+  // page 42: the author of a layout and a second person who also holds the author's rights (only DEC-136 separates them)
+  designer: [DESIGNER11, ""],
+  approver: [APPROVER11, ""],
+  // page 45: one who asks, the owner (the seed adds the keys to owner_admin) and IT holding the switch keys without that role
+  asker: [ASK11, ""],
+  owner: [[], "owner_admin"],
+  it: [AI_ADMIN11, "it_ops"],
 } as const;
 export type Who11 = keyof typeof PEOPLE;
 
@@ -26,6 +33,9 @@ export interface Seed11 {
   people: Record<Who11, Person>;
   run: string;
   w11: World11;
+  layout: { layout_id: string; fields: string[] };
+  order_no: string;
+  asker_role: string;
 }
 
 const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../backend");
@@ -34,15 +44,27 @@ const SEED = (run: string) => `
 import base64, json, time
 from urllib.parse import parse_qs, urlparse
 from platform_core.identity import mfa, totp
+from platform_core.identity.models import Role
 from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools.engine_fixtures import caller, give_role, person
 SYN = "(محیط آزمایشی — داده ساختگی)"
 f2.ensure_phase02_catalogue()
 ${roles11Py}
-people, users = {}, {}
+from django.db import connection, transaction
+from platform_core.identity.models import RolePermission
+# TEST-ONLY: the owner's keys of page 45 on the existing owner role (its guard trigger protects the approved matrix)
+with transaction.atomic(), connection.cursor() as cur:
+    cur.execute("ALTER TABLE platform_role_permission DISABLE TRIGGER trg_role_permission_guard")
+    for a in json.loads('${JSON.stringify(AI_ADMIN11)}'):
+        RolePermission.objects.get_or_create(role=Role.objects.get(code="owner_admin"), permission_id=a, defaults={"grant_mode": "SCOPE", "max_sensitivity": ""})
+    cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+    cur.execute("ALTER TABLE platform_role_permission ENABLE TRIGGER trg_role_permission_guard")
+people, users, invented = {}, {}, {}
 for key, (actions, role) in json.loads('${JSON.stringify(PEOPLE)}').items():
     u = person(username=f"syn.e2e11.{key}.${run}", display_name=f"{key} ساختگی {SYN}", password="${SYN_PW_P2}")
-    for r in ([role11(actions)] if actions else []) + ([role] if role else []):
+    if actions:
+        invented[key] = role11(actions)
+    for r in ([invented[key]] if actions else []) + ([role] if role else []):
         give_role(u, r)
     c = caller(u)
     b32 = parse_qs(urlparse(mfa.start_enrolment(c).provisioning_uri).query)["secret"][0]
@@ -60,7 +82,17 @@ for key, (actions, role) in json.loads('${JSON.stringify(PEOPLE)}').items():
     people[key] = {"username": u.username, "secret": b32, "user_id": str(u.pk)}
 author11, checker11 = users["author"], users["checker"]
 ${world11Py(run)}
-print("P11SEED:" + json.dumps({"people": people, "run": "${run}", "w11": world11}))
+author11, checker11 = users["designer"], users["approver"]
+${layout11Py(run)}
+# page 45: one confirmed order to ask about
+cust = f2.customer(display_name_fa=f"مشتری ساختگی {SYN}")
+_t, _c, _p, sty, rev = f2.styled()
+o = f2.order(cust, users["designer"], requested_due_date=_dt11.date(2030, 3, 1))
+f2.line(o, sty, rev, requested_due_date=_dt11.date(2030, 3, 1))
+type(o).objects.filter(pk=o.pk).update(status="VALIDATED")
+f2.confirm_order(o.pk, users["approver"])
+o.refresh_from_db()
+print("P11SEED:" + json.dumps({"people": people, "run": "${run}", "w11": world11, "layout": layout11, "order_no": o.order_no, "asker_role": invented["asker"]}))
 `;
 
 /** Seeds the synthetic PHASE_11 people, rules, job runs and dead letter (stdout: synthetic values only). */

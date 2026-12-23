@@ -23,7 +23,7 @@ const KEY = /^[a-z][a-z0-9_]{2,63}$/;
 const DECISION = /^DEC-[0-9]{3}$/;
 const PICK = 50;
 
-function Submit({ label, pending, disabled, onClose, testId }: { label: string; pending: boolean; disabled: boolean; onClose: () => void; testId: string }) {
+export function Submit({ label, pending, disabled, onClose, testId }: { label: string; pending: boolean; disabled: boolean; onClose: () => void; testId: string }) {
   return (
     <div className="form__actions">
       <button type="submit" className="btn btn--primary" disabled={pending || disabled} data-testid={testId}>{pending ? "در حال ارسال…" : label}</button>
@@ -32,7 +32,7 @@ function Submit({ label, pending, disabled, onClose, testId }: { label: string; 
   );
 }
 
-function ReasonField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function ReasonField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <Field label="دلیل (در ممیزی ثبت می‌شود)">
       {(id) => <textarea id={id} className="input" rows={2} required maxLength={500} value={value} onChange={(e) => { onChange(e.target.value); }} data-testid="rule-reason" />}
@@ -80,7 +80,7 @@ export function NewRuleDialog({ onClose, onDone }: { onClose: () => void; onDone
 }
 
 // --------------------------------------------------------------------------------------------------- formula
-function ExpressionEditor({ value, onChange, inputs, path, label }: { value: Expression; onChange: (e: Expression) => void; inputs: readonly RuleInput[]; path: string; label: string }) {
+export function ExpressionEditor({ value, onChange, inputs, path, label, names }: { value: Expression; onChange: (e: Expression) => void; inputs: readonly RuleInput[]; path: string; label: string; names?: ReadonlyMap<string, string> | undefined }) {
   const def = OPS[value.op];
   const args = value.args ?? [];
   const setArg = (i: number, a: Expression) => { onChange({ ...value, args: args.map((x, k) => (k === i ? a : x)) }); };
@@ -107,7 +107,7 @@ function ExpressionEditor({ value, onChange, inputs, path, label }: { value: Exp
             {(id) => (
               <select id={id} className="input" value={value.variable ?? ""} onChange={(e) => { onChange({ ...value, variable: e.target.value }); }} data-testid={`expr-variable-${path}`}>
                 <option value="">— انتخاب —</option>
-                {inputs.map((x) => <option key={x.key} value={x.key}>{x.key}</option>)}
+                {inputs.map((x) => <option key={x.key} value={x.key}>{names?.get(x.key) ?? x.key}</option>)}
               </select>
             )}
           </Field>
@@ -116,7 +116,7 @@ function ExpressionEditor({ value, onChange, inputs, path, label }: { value: Exp
       {args.map((a, i) => (
         // the position is the identity of an argument
         <div key={i} className="expr11__arg">
-          <ExpressionEditor value={a} onChange={(x) => { setArg(i, x); }} inputs={inputs} path={`${path}.${String(i)}`} label={part(i)} />
+          <ExpressionEditor value={a} onChange={(x) => { setArg(i, x); }} inputs={inputs} path={`${path}.${String(i)}`} label={part(i)} names={names} />
           {def && args.length > def.min ? (
             <button type="button" className="linkbtn" onClick={() => { onChange({ ...value, args: args.filter((_, k) => k !== i) }); }}>حذف {part(i)}</button>
           ) : null}

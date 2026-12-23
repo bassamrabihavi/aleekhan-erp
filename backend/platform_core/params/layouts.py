@@ -98,6 +98,7 @@ def revision_view(rev: FormLayoutRevision) -> dict[str, Any]:
         "status": rev.status,
         "restored_from_revision_id": str(rev.restored_from_id) if rev.restored_from_id else None,
         "created_by": str(rev.created_by_id),
+        "author_ids": sorted(rev.author_ids),
         "approved_by": str(approved) if approved else None,
         "reason": rev.reason,
         "row_version": rev.row_version,
@@ -135,6 +136,34 @@ def _layout(layout_id: uuid.UUID) -> FormLayout:
     if lay is None:
         raise NotFound()
     return lay
+
+
+def field_page(
+    caller: Caller, layout_id: uuid.UUID, *, after: tuple[str, str] | None = None, limit: int = 25
+) -> tuple[list[dict[str, Any]], tuple[str, str] | None]:
+    """What a designer may put on this form: the fields of the module in their order, then the published
+    dynamic fields. Definitions only, no value of any record."""
+    authorize(caller, READ)
+    own = form(_layout(layout_id).entity_scope)
+    dynamic = _dynamic(own.scope)
+    keys = [("0", f"{i:03d}") for i in range(len(own.fields))]  # the module fields keep their order
+    names = list(own.fields)
+    keys += [("1", k) for k in sorted(dynamic) if k not in own.fields]
+    keys = [k for k in keys if after is None or k > after]
+    rows = []
+    for source, k in keys[:limit]:
+        key = names[int(k)] if source == "0" else k
+        field = own.fields.get(key)
+        rows.append(
+            {
+                "field_key": key,
+                "source": "MODULE" if field else "DYNAMIC",
+                **_described(own, dynamic, key),
+                "editable": field.editable if field else True,
+                "mandatory": field.mandatory if field else False,
+            }
+        )
+    return rows, keys[limit - 1] if len(keys) > limit else None
 
 
 def revision_rows(caller: Caller, layout_id: uuid.UUID) -> models.QuerySet[FormLayoutRevision]:

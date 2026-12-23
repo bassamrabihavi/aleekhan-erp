@@ -139,7 +139,8 @@ class MyToolsView(AssistantView):
     required_action = USE
 
     def get(self, request: Request) -> Response:
-        return plain({"items": tool_policy.my_tools(self.caller())})
+        items = tool_policy.my_tools(self.caller())  # checks the permission first
+        return plain({**gateway.user_status(), "items": items})
 
 
 # ------------------------------------------------------------------------------------------ notes

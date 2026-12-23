@@ -1,4 +1,4 @@
-$ E2E_SPECS="e2e/phase01.spec.ts" npm run e2e   (WebServer request lines removed)
+$ E2E_SPECS="e2e/phase01.spec.ts" npm --prefix frontend run e2e
 
 > aleekhan-frontend@0.0.0 e2e
 > bash scripts/e2e.sh
@@ -7,7 +7,7 @@ $ E2E_SPECS="e2e/phase01.spec.ts" npm run e2e   (WebServer request lines removed
 PGHOST=127.0.0.1 PGPORT=5433 PGPASSWORD set: no (value never printed)
 PG_BIN set: no | E2E_DB=test_p11ui | E2E_PYTHON: python
 E2E_BROWSER_CHANNEL=(unset: bundled chromium)
-E2E_SCREENSHOT_DIR set: yes | E2E_HTML_REPORT set: no | E2E_OUTPUT_DIR set: no
+E2E_SCREENSHOT_DIR set: no | E2E_HTML_REPORT set: no | E2E_OUTPUT_DIR set: no
 playwright: 1.64.1
 node: v24.24.0 (linux/x64)
 browser channel: (bundled chromium)
@@ -20,28 +20,91 @@ NOTICE:  database "test_p11ui" does not exist, skipping
 Operations to perform:
   Apply all migrations: platform_core
 Running migrations:
-== playwright: real backend (build commit ea65dde86935) specs: e2e/phase01.spec.ts
+  Applying platform_core.0001_initial... OK
+  Applying platform_core.0002_db_triggers... OK
+  Applying platform_core.0003_seed_schema_meta... OK
+  Applying platform_core.0004_integration... OK
+  Applying platform_core.0005_integration_triggers... OK
+  Applying platform_core.0006_seed_integration_sources... OK
+  Applying platform_core.0007_phase01_platform_schema... OK
+  Applying platform_core.0008_phase01_db_guards... OK
+  Applying platform_core.0009_phase01_constraint_names... OK
+  Applying platform_core.0010_seed_phase01_catalogue... OK
+  Applying platform_core.0011_phase01_engine... OK
+  Applying platform_core.0012_phase01_engine_rework... OK
+  Applying platform_core.0013_dec055_bootstrap_self_approval... OK
+  Applying platform_core.0014_dec056_owner_approval_rights... OK
+  Applying platform_core.0015_dec056_matrix_v12... OK
+  Applying platform_core.0016_outbox_provenance_and_order... OK
+  Applying platform_core.0017_dec056_matrix_v13... OK
+  Applying platform_core.0018_outbox_discard_and_orphan_job... OK
+  Applying platform_core.0019_phase02_identity_commercial_schema... OK
+  Applying platform_core.0020_phase02_db_guards... OK
+  Applying platform_core.0021_phase02_seed_catalogue... OK
+  Applying platform_core.0022_dec057_matrix_v20... OK
+  Applying platform_core.0023_phase02_engine... OK
+  Applying platform_core.0024_dec057_dec059_matrix_v21... OK
+  Applying platform_core.0025_phase02_api_numbers... OK
+  Applying platform_core.0026_phase02_planning_catalogue_source... OK
+  Applying platform_core.0027_dec057_matrix_v22... OK
+  Applying platform_core.0028_phase02_golden_summary... OK
+  Applying platform_core.0029_dec059_cr_open_expiry... OK
+  Applying platform_core.0030_phase03_engineering_schema... OK
+  Applying platform_core.0031_phase03_db_guards... OK
+  Applying platform_core.0032_phase03_seed_sources... OK
+  Applying platform_core.0033_dec062_matrix_v30... OK
+  Applying platform_core.0034_phase03_engine_numbers... OK
+  Applying platform_core.0035_dec008_die_code_reissue... OK
+  Applying platform_core.0036_dec062_engineering_read_rights... OK
+  Applying platform_core.0037_phase03_integration... OK
+  Applying platform_core.0038_dec073_dxf_run_retry... OK
+  Applying platform_core.0039_phase04_schema... OK
+  Applying platform_core.0040_phase04_db_guards... OK
+  Applying platform_core.0041_phase04_seed_catalogue... OK
+  Applying platform_core.0042_dec074_matrix_v40... OK
+  Applying platform_core.0043_phase04_engine_guards... OK
+  Applying platform_core.0044_package_release_pins... OK
+  Applying platform_core.0045_phase04_integration... OK
+  Applying platform_core.0046_phase05_schema... OK
+  Applying platform_core.0047_phase05_db_guards... OK
+  Applying platform_core.0048_phase05_seed_catalogue... OK
+  Applying platform_core.0049_dec084_matrix_v50... OK
+  Applying platform_core.0050_phase05_integration... OK
+  Applying platform_core.0051_phase06_schema... OK
+  Applying platform_core.0052_phase06_db_guards... OK
+  Applying platform_core.0053_phase06_rollback_guard... OK
+  Applying platform_core.0054_dec094_matrix_v60... OK
+  Applying platform_core.0055_phase06_snapshot_same_as_of... OK
+  Applying platform_core.0056_phase06_unlotted_opening... OK
+  Applying platform_core.0057_phase06_count_entry_mark... OK
+  Applying platform_core.0058_phase06_integration... OK
+  Applying platform_core.0059_phase06_profile_revision_decision_guard... OK
+  Applying platform_core.0060_dec015_matrix_v61... OK
+  Applying platform_core.1101_phase11_schema... OK
+  Applying platform_core.1102_phase11_db_guards... OK
+  Applying platform_core.1103_phase11_seed_rollback_guard... OK
+== playwright: real backend (build commit 343d862eab93) specs: e2e/phase01.spec.ts
 
 Running 10 tests using 1 worker
 
-  ✓   1 [chromium] › e2e/phase01.spec.ts:47:1 › login page: Farsi RTL, synthetic-data banner, generic error, four sizes (2.2s)
-  ✓   2 [chromium] › e2e/phase01.spec.ts:64:1 › owner first login: one-time password -> forced change -> TOTP enrolment -> 10 recovery codes (3.9s)
-  ✓   3 [chromium] › e2e/phase01.spec.ts:90:1 › org tree: create units / unit-head position / holder (step-up MFA), keyboard tree (10.6s)
-  ✓   4 [chromium] › e2e/phase01.spec.ts:162:1 › page 46: create users (one-time password shown once), grant roles, pending second approval (12.9s)
+  ✓   1 [chromium] › e2e/phase01.spec.ts:47:1 › login page: Farsi RTL, synthetic-data banner, generic error, four sizes (2.4s)
+  ✓   2 [chromium] › e2e/phase01.spec.ts:64:1 › owner first login: one-time password -> forced change -> TOTP enrolment -> 10 recovery codes (4.3s)
+  ✓   3 [chromium] › e2e/phase01.spec.ts:90:1 › org tree: create units / unit-head position / holder (step-up MFA), keyboard tree (10.8s)
+  ✓   4 [chromium] › e2e/phase01.spec.ts:162:1 › page 46: create users (one-time password shown once), grant roles, pending second approval (13.0s)
   ✓   5 [chromium] › e2e/phase01.spec.ts:239:1 › page 39: own request is not decided normally; DEC-055 bootstrap approval with reason (4.1s)
-  ✓   6 [chromium] › e2e/phase01.spec.ts:263:1 › page 42: OWNER_POLICY value published by the owner in one step (6.7s)
-  ✓   7 [chromium] › e2e/phase01.spec.ts:285:1 › page 36: health counters, audit integrity, protected job not cancellable, safe cancel with reason (6.4s)
-  ✓   8 [chromium] › e2e/phase01.spec.ts:310:1 › document controller: first login, role-sensitive nav, server-side 403, upload into quarantine (5.8s)
-  ✓   9 [chromium] › e2e/phase01.spec.ts:382:1 › page 39 + 40: the owner opens, downloads and decides a document revision submitted by another person (DEC-056 v1.2/v1.3, REV-0128) (7.5s)
-  ✓  10 [chromium] › e2e/phase01.spec.ts:438:1 › logout ends the owner's session (221ms)
+  ✓   6 [chromium] › e2e/phase01.spec.ts:263:1 › page 42: OWNER_POLICY value published by the owner in one step (8.0s)
+  ✓   7 [chromium] › e2e/phase01.spec.ts:285:1 › page 36: health counters, audit integrity, protected job not cancellable, safe cancel with reason (7.1s)
+  ✓   8 [chromium] › e2e/phase01.spec.ts:310:1 › document controller: first login, role-sensitive nav, server-side 403, upload into quarantine (6.2s)
+  ✓   9 [chromium] › e2e/phase01.spec.ts:382:1 › page 39 + 40: the owner opens, downloads and decides a document revision submitted by another person (DEC-056 v1.2/v1.3, REV-0128) (8.2s)
+  ✓  10 [chromium] › e2e/phase01.spec.ts:438:1 › logout ends the owner's session (427ms)
 
-  10 passed (1.1m)
+  10 passed (1.2m)
 == playwright: backend stopped (E2E_MODE=backend-down)
 
 Running 1 test using 1 worker
 
   ✓  1 [chromium] › e2e/system-status.spec.ts:247:3 › system status page - backend stopped › real failure: Django is not running, the page shows the network error state @backend-down (1.1s)
 
-  1 passed (3.0s)
+  1 passed (3.1s)
 == results: real-backend rc=0, backend-down rc=0
 == drop throw-away database test_p11ui

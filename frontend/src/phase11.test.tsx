@@ -1,73 +1,24 @@
-// PHASE_11 / 11.5 part A: pages 47 (rules) and 36 (system health). fetch is stubbed at the HTTP boundary only; every
+// PHASE_11 / 11.5: pages 47 (rules) and 36 (system health). fetch is stubbed at the HTTP boundary only; every
 // value is SYNTHETIC (invented rules, numbers and the invented decision DEC-999).
-import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
-import { App } from "./App";
+import { rowsInView } from "./lib/rowsInView";
 import { emptyLiteral, expressionText, isComplete, withOp } from "./lib/ruleExpression";
-import { createQueryClient } from "./queryClient";
+import { LATER, ME, NOW, ok, open, OTHER, page, prob, stub, type Route } from "./test/phase11Stub";
 
-const RID = "11111111-2222-4333-8444-555555555555";
-const ME = "aaaaaaaa-0000-4000-8000-000000000001";
-const OTHER = "aaaaaaaa-0000-4000-8000-000000000002";
 const RULE = "b1000000-0000-4000-8000-000000000001";
 const MODULE = "b1000000-0000-4000-8000-000000000002";
 const REV = "c1000000-0000-4000-8000-000000000001";
 const OLD = "c1000000-0000-4000-8000-000000000002";
-const NOW = "2026-11-06T08:00:00Z";
-const LATER = "2030-01-01T20:30:00Z";
-
-interface Call { method: string; path: string; headers: Headers; body: unknown }
-type Route = () => Response;
-
-function ok(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "X-Request-ID": RID } });
-}
-function prob(code: string, status: number, decision_id?: string, reason?: string): Response {
-  const errors = reason ? [{ field: "", code: reason, message_fa: "پیام ساختگی" }] : undefined;
-  return new Response(JSON.stringify({ type: "about:blank", title: code, status, code, message_fa: `پیام ساختگی ${code}`, request_id: RID, ...(decision_id ? { decision_id } : {}), ...(errors ? { errors } : {}) }), {
-    status,
-    headers: { "Content-Type": "application/problem+json", "X-Request-ID": RID },
-  });
-}
-const page = (items: unknown[]) => ok({ items, page: { page_size: 100, next_cursor: null } });
-
-function stub(actions: string[], routes: Record<string, Route>): Call[] {
-  const calls: Call[] = [];
-  const all: Record<string, Route> = {
-    "GET /version": () => ok({ api_version: "v1", contract_version: "0.0.0-draft", build_commit: "abcdef1234567", environment: "dev" }),
-    "GET /auth/session": () => ok({ session_handle: RID, state: "ACTIVE", user_id: ME, created_at: NOW, last_seen_at: NOW, expires_at: LATER, mfa_verified_at: NOW, network_zone: "INTERNAL", is_current: true }),
-    "GET /me": () => ok({ user: { user_id: ME, username: "syn.me", display_name: "کاربر ساختگی", status: "ACTIVE", account_kind: "PERSON", network_policy: "ANY_WITH_MFA_OUTSIDE", mfa_enrolled: true, mfa_required: true, created_at: NOW, created_by: null, row_version: 1 }, roles: [], positions: [] }),
-    "GET /me/permissions": () => ok({ user_id: ME, computed_at: NOW, grants: actions.map((action) => ({ action, scope: { kind: "GLOBAL" }, via_role: "syn_role" })) }),
-    ...routes,
-  };
-  vi.stubGlobal(
-    "fetch",
-    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      const path = (url.split("?")[0] ?? url).replace("/api/v1", "");
-      const method = init?.method ?? "GET";
-      calls.push({ method, path, headers: new Headers(init?.headers), body: typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : undefined });
-      const r = all[`${method} ${path}`];
-      return r ? Promise.resolve(r()) : Promise.reject(new TypeError(`unrouted ${method} ${path}`));
-    }),
-  );
-  return calls;
-}
-
-function open(hash: string) {
-  window.location.hash = hash;
-  return render(<QueryClientProvider client={createQueryClient()}><App /></QueryClientProvider>);
-}
 
 const rule = (over: Record<string, unknown> = {}) => ({ rule_id: RULE, rule_key: "syn_rule_one", group: "PLANNING", label_fa: "قاعده ساختگی یک", owner_module: "platform", decision_id: "DEC-999", origin: "REGISTRY", owner_reference: null, current_revision_id: null, in_review_count: 0, row_version: 4, ...over });
 const moduleRule = rule({ rule_id: MODULE, rule_key: "syn_module_rule", label_fa: "قاعده ماژول ساختگی", owner_module: "planning", origin: "MODULE", decision_id: null, in_review_count: null });
 const revision = (over: Record<string, unknown> = {}) => ({
   revision_id: REV, rule_id: RULE, revision_no: 2, status: "DRAFT", scope: { level: "FACTORY", entity_id: null }, inputs: [{ key: "syn_input", value_type: "DECIMAL", uom: null }],
   expression: { op: "ADD", args: [{ op: "VARIABLE", variable: "syn_input" }, { op: "LITERAL", literal: "1" }] }, result_type: "DECIMAL", result_uom: null, effective_from: LATER, reason: "دلیل ساختگی",
-  created_by: OTHER, approved_by: null, published_by: null, restored_from_revision_id: null, golden_case_count: 2, golden_passed: false, row_version: 7, ...over,
+  created_by: OTHER, author_ids: [OTHER], approved_by: null, published_by: null, restored_from_revision_id: null, golden_case_count: 2, golden_passed: false, row_version: 7, ...over,
 });
 const CASES = [
   { case_no: 1, inputs: { syn_input: "1" }, expected: "2", source_ref: "نمونه ساختگی", passed: true },
@@ -121,7 +72,7 @@ describe("page 47: rules and master data", () => {
   });
 
   it("the author cannot approve his own revision; a second person sends reason, If-Match and a key", async () => {
-    stub(RULE_ALL, dossier(revision({ status: "IN_REVIEW", created_by: ME })));
+    stub(RULE_ALL, dossier(revision({ status: "IN_REVIEW", created_by: ME, author_ids: [ME] })));
     const mine = open(`#/rules/${RULE}`);
     expect(await screen.findByTestId("revision-approve-disabled")).toBeDisabled();
     expect(screen.getByTestId("author-note")).toHaveTextContent("DEC-111");
@@ -137,6 +88,13 @@ describe("page 47: rules and master data", () => {
     expect(sent?.body).toEqual({ reason: "بررسی ساختگی" });
     expect(sent?.headers.get("If-Match")).toBe('"7"');
     expect(sent?.headers.get("Idempotency-Key")).toBeTruthy();
+  });
+
+  it("somebody who only edited the revision of another person is an author too (REV-1173)", async () => {
+    stub(RULE_ALL, dossier(revision({ status: "IN_REVIEW", created_by: OTHER, author_ids: [OTHER, ME] })));
+    open(`#/rules/${RULE}`);
+    expect(await screen.findByTestId("revision-approve-disabled")).toBeDisabled();
+    expect(screen.getByTestId("author-note")).toHaveTextContent("نفر دوم");
   });
 
   it("publication of a rule whose decision is not approved: waiting for the employer, not an error", async () => {
@@ -243,6 +201,33 @@ describe("page 36: health and jobs (11.5)", () => {
     expect(await screen.findAllByTestId("event-row")).toHaveLength(2); // the failed run and the failed logins
   });
 
+  it("the self-test tells a full, a partial and a failed measurement apart (REV-1171)", async () => {
+    const down = new Set<string>();
+    const routes = Object.fromEntries(Object.entries(world()).map(([k, r]) => [k, () => (down.has(k) || down.has("all") ? prob("UNAVAILABLE", 503) : r())]));
+    stub(OPS, routes);
+    open("#/ops");
+    await screen.findByTestId("part-database");
+    const test = async (text: string) => {
+      await userEvent.click(await screen.findByTestId("self-test"));
+      await waitFor(() => { expect(screen.getByTestId("self-test-status")).toHaveTextContent(text); }, { timeout: 15_000 });
+    };
+    await test("دوباره خوانده شد");
+    down.add("GET /admin/queues");
+    await test("اندازه‌گیری کامل نشد: ۱ از");
+    expect(screen.queryByTestId("kpis-stale")).not.toBeInTheDocument();
+    down.add("all");
+    await test("اندازه‌گیری انجام نشد");
+    expect(screen.getByTestId("kpis-stale")).toBeInTheDocument(); // the old figures stay and are marked
+  }, 60_000);
+
+  it("parts that need attention come first (REV-1172)", async () => {
+    stub(OPS, world());
+    open("#/ops");
+    await screen.findByTestId("part-database");
+    const order = [...screen.getByTestId("subsystems-panel").querySelectorAll("li[data-testid^=part-]")].map((x) => x.getAttribute("data-testid"));
+    expect(order).toEqual(["part-outbox", "part-ai_gateway", "part-database"]);
+  });
+
   it("force stop cannot be used on any run and says why (DEC-024)", async () => {
     stub(OPS, world());
     open("#/ops");
@@ -278,6 +263,23 @@ describe("page 36: health and jobs (11.5)", () => {
     expect(await screen.findByTestId("dead-forbidden")).toHaveTextContent("DEC-134");
     expect(await screen.findByTestId("job-retry-disabled")).toBeDisabled();
     expect(calls.some((c) => c.path === "/admin/dead-letters")).toBe(false);
+  });
+});
+
+describe("rows of a list with a height limit (REV-1172)", () => {
+  const box = (heights: { client: number; scroll: number }, rows: number) => {
+    const el = document.createElement("div");
+    el.innerHTML = "<li></li>".repeat(rows);
+    Object.defineProperty(el, "clientHeight", { value: heights.client });
+    Object.defineProperty(el, "scrollHeight", { value: heights.scroll });
+    const at = (top: number, bottom: number) => () => ({ top, bottom }) as DOMRect;
+    el.getBoundingClientRect = at(0, heights.client);
+    [...el.children].forEach((c, i) => { c.getBoundingClientRect = at(i * 40, i * 40 + 40); });
+    return el;
+  };
+  it("counts only the rows that are fully in view, and says nothing when all are", () => {
+    expect(rowsInView(box({ client: 100, scroll: 200 }, 5))).toEqual({ seen: 2, all: 5 });
+    expect(rowsInView(box({ client: 200, scroll: 200 }, 5))).toBeNull();
   });
 });
 

@@ -17,6 +17,7 @@ import json
 import logging
 import uuid
 from datetime import timedelta
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -25,7 +26,7 @@ from django.core.cache import cache
 from django.db import connection
 from django.test import Client, override_settings
 
-from platform_core.ai import runner
+from platform_core.ai import gateway, runner
 from platform_core.ai.models import AiRequest
 from platform_core.ai.provider import use_test_provider
 from platform_core.authz import policy
@@ -42,6 +43,7 @@ from platform_core.jobs import service as jobs
 from platform_core.jobs.models import JobRun
 from platform_core.models import AuditEvent, IdempotencyRecord, OutboxEvent
 from platform_core.params import layouts
+from platform_core.params.form_fields import FORMS
 from platform_core.rules.models import RuleDefinition, RuleSimulation
 
 from . import openapi_contract as oc
@@ -373,6 +375,47 @@ def test_a_layout_over_http(p: w.People) -> None:
     assert len(ok(get(c, top), top, "get")["items"]) == 1
 
 
+def test_a_designer_reads_the_fields_a_form_may_name(p: w.People) -> None:
+    c, d = cl(p.author), f.dynamic_field()
+    f.dynamic_field(published=False)  # a draft is no choice yet
+    f.dynamic_field(entity_scope="order")
+    lay = f.layout("customer")
+    tpl = "/admin/form-layouts/{layout_id}/fields"
+    path = f"/admin/form-layouts/{lay.pk}/fields"
+    rows, cursor = [], None
+    for _ in range(9):
+        q = {"page_size": "2", **({"cursor": cursor} if cursor else {})}
+        page = ok(get(c, path, q), tpl, "get")
+        rows += page["items"]
+        cursor = page["page"]["next_cursor"]
+        if cursor is None:
+            break
+    assert [r["field_key"] for r in rows] == [*FORMS["customer"].fields, d.field_key]
+    by_key = {r["field_key"]: r for r in rows}
+    assert by_key["customer_no"]["editable"] is False and by_key["display_name_fa"]["mandatory"] is True
+    assert by_key[d.field_key]["source"] == "DYNAMIC" and by_key[d.field_key]["label_fa"] == d.label_fa
+    refused(get(c, f"/admin/form-layouts/{uuid.uuid4()}/fields"), tpl, "get", 404, "NOT_FOUND")
+    refused(get(cl(holder("it_ops")), path), tpl, "get", 403, "ACCESS_DENIED")
+
+
+def test_everybody_who_wrote_on_a_revision_is_named_as_author(p: w.People) -> None:
+    """REV-1173: a second editor is an author too, so the page can say why he may not decide."""
+    a, o = cl(p.author), cl(p.owner)
+    rule = ok(post(a, RULES, rule_body(), **idem()), RULES, status=201)
+    revs = f"/admin/rules/{rule['rule_id']}/revisions"
+    rev = ok(post(a, revs, draft_body(), **idem()), REVS, status=201)
+    assert rev["author_ids"] == [str(p.author.pk)]
+    path = f"{revs}/{rev['revision_id']}"
+    two = ok(
+        patch(o, path, {"reason": "second", "result_uom": None}, **if_match(rev["row_version"])), REV, "patch"
+    )
+    assert set(two["author_ids"]) == {str(p.author.pk), str(p.owner.pk)}
+    d = f.dynamic_field(published=False, datatype="ENUM")
+    w.grant(w.AUTHOR, "platform.config.field.read")
+    got = get(a, f"/admin/dynamic-fields/{d.field_key}/options")
+    assert ok(got, "/admin/dynamic-fields/{field_key}/options", "get")["author_ids"] == [str(d.created_by_id)]
+
+
 def test_values_of_a_record_of_somebody_else_do_not_exist(p: w.People) -> None:
     """BOLA: the right to dynamic values does not open a record of a module the caller may not read."""
     d = f.dynamic_field()
@@ -635,6 +678,20 @@ def test_a_note_of_another_person_does_not_exist(aw: AiWorld) -> None:
     [shown] = ok(get(c, NOTES), NOTES, "get")["items"]
     assert (shown["status"], shown["row_version"]) == ("OPEN", made["row_version"])
     ok(post(c, mine, WHY, **if_match(made["row_version"])), tpl)
+
+
+def test_every_user_of_the_assistant_sees_its_state(aw: AiWorld) -> None:
+    """Without ``ai.gateway.read``: off, on or stopped by the program, and why. Nothing about the provider."""
+    c, top = cl(aw.plain), "/ai/tools"
+    seen = ok(get(c, top), top, "get")
+    assert (seen["state"], seen["stopped_by"]) == ("OFF", None)
+    with running(aw, say("x")):
+        assert ok(get(c, top), top, "get")["state"] == "ON"
+        gateway.suspend_for_cost(uuid.uuid4(), reported=None, bound=Decimal(1))
+    seen = ok(get(c, top), top, "get")
+    assert (seen["state"], seen["stopped_by"]) == ("SUSPENDED", "COST_REPORT")
+    assert set(seen) == {"state", "stopped_by", "blockers", "items"}
+    refused(get(cl(holder("it_ops")), top), top, "get", 403, "ACCESS_DENIED")
 
 
 def test_an_answer_is_withheld_when_the_right_ends(aw: AiWorld) -> None:

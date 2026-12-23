@@ -2,7 +2,7 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 
 import { opsGuards, read } from "../api/phase01";
-import { g11, get11, K11, PERM11, type Rule } from "../api/phase11";
+import { g11, get11, K11, PERM11, type AiRequest, type FieldChoice, type LayoutRevision, type Page, type Rule } from "../api/phase11";
 import { useAuth } from "../auth/context";
 import { fetchAllOptions } from "./paging";
 import { QK } from "./queries";
@@ -81,5 +81,116 @@ export function useIntegrity() {
     queryKey: [...QK.ops, "integrity"],
     enabled: can(PERM11.integrityRead),
     queryFn: async ({ signal }) => (await read("/audits/integrity", opsGuards.integrity, undefined, signal)).data,
+  });
+}
+
+// ------------------------------------------------------------------------------------ fields and layouts (42)
+/** The layouts that exist: at most one per form (five forms). */
+export function useLayouts() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K11.config, "layouts"],
+    enabled: can(PERM11.layoutRead),
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get11("/admin/form-layouts", g11.layoutPage, p, signal)).data, 5),
+  });
+}
+
+const layoutRevisionsQuery = (layoutId: string) => ({
+  queryKey: [...K11.config, "revisions", layoutId],
+  queryFn: async ({ signal }: { signal: AbortSignal }) => (await get11(`/admin/form-layouts/${layoutId}/revisions`, g11.layoutRevisionPage, { page_size: REVISION_ROWS }, signal)).data,
+});
+
+/** Newest revisions of one layout. */
+export function useLayoutRevisions(layoutId: string | null) {
+  return useQuery({ ...layoutRevisionsQuery(layoutId ?? "none"), enabled: layoutId !== null });
+}
+
+/** Newest revisions of every layout (KPI cards); null until all are read. */
+export function useAllLayoutRevisions(ids: readonly string[]): LayoutRevision[] | null {
+  const all = useQueries({ queries: ids.map((id) => layoutRevisionsQuery(id)) });
+  return all.every((q) => q.isSuccess) ? all.flatMap((q) => q.data.items) : null;
+}
+
+/** Fields the layout of a form may name, by key. */
+export function useFieldChoices(layoutId: string | null) {
+  return useQuery({
+    queryKey: [...K11.config, "choices", layoutId],
+    enabled: layoutId !== null,
+    queryFn: async ({ signal }): Promise<Map<string, FieldChoice>> => {
+      const all = await fetchAllOptions(async (p) => (await get11(`/admin/form-layouts/${layoutId ?? ""}/fields`, g11.choicePage, p, signal)).data, 20);
+      return new Map(all.items.map((c) => [c.field_key, c]));
+    },
+  });
+}
+
+export function useDynamicFields() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K11.config, "fields"],
+    enabled: can(PERM11.fieldRead),
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get11("/admin/dynamic-fields", g11.fieldPage, p, signal)).data, 20),
+  });
+}
+
+// --------------------------------------------------------------------------------------------- assistant (45)
+const POLL_ANSWER_MS = 3000;
+
+/** State of the assistant and the tools of this person (needs ai.assistant.use). */
+export function useMyTools() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K11.ai, "my-tools"],
+    enabled: can(PERM11.aiUse),
+    refetchInterval: 60_000,
+    queryFn: async ({ signal }) => (await get11("/ai/tools", g11.myTools, undefined, signal)).data,
+  });
+}
+
+export function useGateway() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K11.ai, "gateway"],
+    enabled: can(PERM11.aiGateway),
+    refetchInterval: 60_000,
+    queryFn: async ({ signal }) => (await get11("/admin/ai/gateway", g11.gateway, undefined, signal)).data,
+  });
+}
+
+export function useConversations() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K11.ai, "conversations"],
+    enabled: can(PERM11.aiUse),
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get11("/ai/conversations", g11.conversationPage, p, signal)).data, 10),
+  });
+}
+
+/** Questions of one conversation, oldest first; read again while one of them waits for its answer. */
+export function useQuestions(conversationId: string | null) {
+  const { can } = useAuth();
+  return useQuery<Page<AiRequest>>({
+    queryKey: [...K11.ai, "questions", conversationId],
+    enabled: conversationId !== null && can(PERM11.aiUse),
+    refetchInterval: (q) => (q.state.data?.items.some((r) => r.state === "QUEUED" || r.state === "RUNNING") ? POLL_ANSWER_MS : false),
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get11(`/ai/conversations/${conversationId ?? ""}/requests`, g11.questionPage, p, signal)).data, 10),
+  });
+}
+
+export function useNotes() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K11.ai, "notes"],
+    enabled: can(PERM11.aiNote),
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get11("/ai/action-proposals", g11.notePage, p, signal)).data, 10),
+  });
+}
+
+/** Use per day (Tehran), newest first. */
+export function useAiUsage(from: string, to: string) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K11.ai, "usage", from, to],
+    enabled: can(PERM11.aiUsage),
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get11("/admin/ai/usage", g11.usagePage, { ...p, day_from: from, day_to: to }, signal)).data, 10),
   });
 }

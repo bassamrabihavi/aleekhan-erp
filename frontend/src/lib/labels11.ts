@@ -1,5 +1,5 @@
 // Persian labels of the PHASE_11 pages (11.5). Machine values stay in the API; an unknown code is shown as the code.
-import type { RuleGroup, ScopeLevel, ValueType } from "../api/phase11";
+import type { AiRequestState, FieldAccess, FieldType, RuleGroup, ScopeLevel, ValueType } from "../api/phase11";
 import { toFaDigits } from "./format";
 import type { ToneLabel } from "./labels";
 
@@ -11,6 +11,7 @@ export const DECISION_FA11: Readonly<Record<string, string>> = {
   "DEC-138": "پیشنهادهای دستیار",
   "DEC-139": "اجرای دوباره پردازش و رسیدگی به رویداد شکست‌خورده از وب",
   "DEC-140": "تأمین‌کننده، قرارداد و سقف هزینه دستیار",
+  "DEC-141": "داده‌های بیشتر برای دستیار (ظرفیت، توقف، کسری مواد و تولید)",
   "DEC-142": "مدت نگهداری تاریخچه سلامت",
   "DEC-144": "اولویت دو دامنه هم‌زمان یک قاعده",
 };
@@ -42,6 +43,28 @@ export const REASON11: Readonly<Record<string, string>> = {
   PUBLISHER_IS_AUTHOR: "نویسنده نسخه نمی‌تواند آن را منتشر کند (DEC-111).",
   RULE_DECISION_NOT_APPROVED: "تصمیمی که این قاعده به آن تکیه دارد هنوز در فهرست تصمیم‌های تصویب‌شده سامانه نیست.",
   RULE_NOT_IN_FORCE: "نسخه جاری وجود ندارد.",
+  LAYOUT_FIELD_NOT_PUBLISHED: "این فیلد منتشر نشده یا بازنشسته شده است.",
+  LAYOUT_ACCESS_WIDENED: "ماژول اجازه ویرایش این فیلد را نمی‌دهد؛ چیدمان فقط می‌تواند محدودتر کند.",
+  LAYOUT_REQUIRED_HIDDEN: "فیلد اجباری باید قابل ویرایش باشد؛ وگرنه کسی نمی‌تواند آن را پر کند.",
+  LAYOUT_MANDATORY_MISSING: "ماژول این فیلد را لازم دارد؛ باید در چیدمان و قابل ویرایش باشد.",
+  LAYOUT_CONDITION_INVALID: "شرط اجباری بودن باید نتیجه بله یا خیر بدهد و فقط از فیلدهای دیگر همین چیدمان استفاده کند.",
+  LAYOUT_EFFECTIVE_IN_PAST: "تاریخ اثر باید در آینده باشد.",
+  FORM_NOT_SUPPORTED: "فقط پنج فرم مشتری، محصول، استایل، سفارش و سریال تنظیم می‌شود.",
+  FIELD_KEY_IS_BUILTIN: "ماژول فیلدی با همین کلید دارد.",
+  FIELD_OPTIONS_INVALID: "فهرست گزینه‌ها یا فرم مرجع کامل نیست.",
+  FIELD_CLASS_NOT_ALLOWED: "داده شخصی و حقوقی (S3) در فیلد فرم نمی‌آید.",
+  FIELD_NOT_EDITABLE: "این فیلد در این فرم برای شما نیست.",
+  FIELD_VALUE_INVALID: "مقدار با نوع فیلد جور نیست.",
+  FIELD_REQUIRED: "این فیلد لازم است.",
+  FIELD_MANDATORY_IN_USE: "چیدمان جاری این فیلد را اجباری کرده است؛ نخست چیدمان تازه منتشر شود.",
+  RECORD_NOT_EDITABLE: "این رکورد در وضعیت فعلی ویرایش نمی‌شود.",
+  AI_PROVIDER_UNKNOWN: "این تأمین‌کننده در فهرست بررسی‌شده سامانه نیست.",
+  AI_GATEWAY_OFF: "دستیار خاموش است.",
+  AI_GATEWAY_SUSPENDED: "دستیار متوقف شده است.",
+  AI_BUDGET_NOT_SET: "نخست مالک سقف هزینه را تعیین می‌کند.",
+  AI_BUDGET_REACHED: "سقف هزینه این دوره پر شده است.",
+  AI_QUOTA_EXCEEDED: "پرسش‌های باز یا پرسش‌های این ساعت به حد مجاز رسیده است.",
+  AI_DATA_NOT_APPROVED: "کارفرما فرستادن این داده به دستیار را هنوز نپذیرفته است.",
   GOVERNANCE_NOT_OPEN: "کارفرما هنوز درباره این اقدام تصمیم نگرفته است.",
   PROPOSAL_NOT_DECIDED: "کارفرما هنوز درباره این اقدام تصمیم نگرفته است.",
 };
@@ -101,6 +124,74 @@ export function changedPart(path: string): string {
   const head = /^[a-z_]+/.exec(path)?.[0] ?? path;
   return FIELD_FA[head] ?? head;
 }
+
+// ------------------------------------------------------------------------------------- fields and layouts (42)
+/** The only five forms whose layout can be changed (DEC-136). */
+export const FORM_SCOPE: Readonly<Record<string, string>> = { order: "سفارش", serial: "سریال", style: "استایل", product: "محصول", customer: "مشتری" };
+/** Names of the places of a form. The API stores the key only; another key is shown as it is. */
+export const ZONE: Readonly<Record<string, string>> = { order_spec: "مشخصات سفارش", product_spec: "مشخصات محصول", customer_spec: "مشخصات مشتری", more_info: "اطلاعات تکمیلی" };
+export const HOME_ZONE: Readonly<Record<string, string>> = { order: "order_spec", serial: "order_spec", style: "product_spec", product: "product_spec", customer: "customer_spec" };
+export const FIELD_TYPE: Readonly<Record<FieldType, string>> = { STRING: "متن", INTEGER: "عدد صحیح", DECIMAL: "عدد اعشاری", BOOLEAN: "بله / خیر", DATE: "تاریخ", ENUM: "انتخابی", REFERENCE: "ارجاع به رکورد" };
+export const FIELD_ACCESS: Readonly<Record<FieldAccess, string>> = { EDITABLE: "قابل ویرایش", READ_ONLY: "فقط خواندنی", HIDDEN: "مخفی" };
+export const FIELD_STATUS: Record<string, ToneLabel> = {
+  DRAFT: { label: "پیش‌نویس", tone: "neutral" },
+  PUBLISHED: { label: "منتشرشده", tone: "success" },
+  RETIRED: { label: "بازنشسته", tone: "neutral" },
+};
+export const SECURITY_CLASS: Readonly<Record<string, string>> = { S0: "S0 · عمومی", S1: "S1 · داخلی", S2: "S2 · محرمانه", S3: "S3 · شخصی و حقوقی" };
+
+// --------------------------------------------------------------------------------------------- assistant (45)
+export const GATEWAY_STATE: Record<string, ToneLabel> = {
+  OFF: { label: "خاموش", tone: "neutral" },
+  ON: { label: "روشن", tone: "success" },
+  SUSPENDED: { label: "متوقف‌شده", tone: "danger" },
+};
+export const AI_STATE: Record<AiRequestState, ToneLabel> = {
+  NEEDS_CONFIRMATION: { label: "منتظر تأیید شما", tone: "warning" },
+  QUEUED: { label: "در صف", tone: "info" },
+  RUNNING: { label: "در حال پاسخ", tone: "info" },
+  ANSWERED: { label: "پاسخ داده شد", tone: "success" },
+  REFUSED: { label: "رد شد", tone: "danger" },
+  FAILED: { label: "ناموفق", tone: "danger" },
+  CANCELLED: { label: "لغو شد", tone: "neutral" },
+};
+export const AI_REFUSAL: Readonly<Record<string, string>> = {
+  PROVIDER_DISABLED: "دستیار روشن نیست یا متوقف شده است.",
+  TOOL_DENIED: "پاسخ به ابزاری نیاز داشت که مجوز آن را ندارید یا وجود ندارد.",
+  DATA_CLASS_EXCLUDED: "پرسش درباره حقوق، قیمت، اطلاعات تماس یا داده دیگری است که هرگز به دستیار داده نمی‌شود.",
+  INJECTION_SUSPECTED: "متن شبیه دستور به دستیار بود؛ متن‌ها فقط داده‌اند.",
+  NO_SOURCE: "برای پاسخ منبعی در سامانه پیدا نشد؛ پاسخ بی‌منبع نشان داده نمی‌شود.",
+  OUTPUT_BLOCKED: "پاسخ از کنترل خروجی رد نشد و نشان داده نمی‌شود.",
+  QUOTA_EXCEEDED: "تعداد پرسش‌ها به حد مجاز رسیده است.",
+  BUDGET_REACHED: "سقف هزینه تعیین نشده یا پر شده است.",
+  PERSONAL_DATA_IN_QUESTION: "پرسش اطلاعات شخصی داشت؛ ذخیره و ارسال نشد.",
+  WRITE_NOT_SUPPORTED: "دستیار چیزی را تغییر نمی‌دهد؛ تغییر را در صفحه خودش انجام دهید.",
+};
+export const AI_ERROR: Readonly<Record<string, string>> = {
+  PROVIDER_UNREACHABLE: "تأمین‌کننده در دسترس نبود.",
+  PROVIDER_TIMEOUT: "تأمین‌کننده در زمان مجاز پاسخ نداد.",
+  PROVIDER_FAILED: "تأمین‌کننده خطا داد.",
+  COST_REPORT_ABOVE_BOUND: "هزینه گزارش‌شده بیش از حد ممکن بود؛ دستیار خودش متوقف شد.",
+};
+export const TOOL_CLOSED: Readonly<Record<string, string>> = {
+  AI_DATA_NOT_APPROVED: "منتظر تصمیم کارفرما (DEC-141)",
+  PHASE_06_GATE: "پس از پذیرش فاز ۶ (انبار)",
+  GOVERNANCE_NOT_OPEN: "منتظر تصمیم کارفرما",
+  PERMISSION_MISSING: "مجوز این داده را ندارید",
+  TOOL_NOT_GRANTED: "برای نقش شما فعال نشده",
+};
+export const TOOL_STATUS: Record<string, ToneLabel> = {
+  PROPOSED: { label: "منتظر تأیید", tone: "warning" },
+  ACTIVE: { label: "فعال", tone: "success" },
+  REJECTED: { label: "ردشده", tone: "danger" },
+  REVOKED: { label: "قطع‌شده", tone: "neutral" },
+};
+export const TOOL_OUTCOME: Readonly<Record<string, string>> = { RETURNED: "داده برگشت", DENIED: "رد شد", INVALID_ARGUMENTS: "ورودی نادرست", FAILED: "ناموفق", TIMEOUT: "زمان تمام شد" };
+export const BUDGET_STATE: Record<string, ToneLabel> = {
+  NOT_SET: { label: "تعیین نشده", tone: "warning" },
+  WITHIN: { label: "زیر سقف", tone: "success" },
+  REACHED: { label: "سقف پر شده", tone: "danger" },
+};
 
 // ---------------------------------------------------------------------------------------------- operations (36)
 export const SUBSYSTEM_STATE: Record<string, ToneLabel> = {
