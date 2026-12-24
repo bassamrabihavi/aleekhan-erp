@@ -587,3 +587,5 @@ Not covered (no default was ever applied, still OPEN): DEC-014 FastTrack limit a
 - 2026-12-24 11:33 UTC: DEC-124 extension APPROVED (PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhA5a2Hhn7MsxGmCvfnfXZVD): a calibration may be recorded without its certificate, with a visible «بدون گواهی» warning on the instrument.
 - 2026-12-24: PHASE_07 page mockups 21, 22, 23, 28, 48, 51 (DEC-061) covered by the employer's general approval of 08:23 UTC.
 - 2026-12-24 11:33 UTC: DEC-134 partial (PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhBfQrDUoUaZLD4oKy74tSh6): a new form layout is approved by the settings approver or the owner, never by its own author. DEC-134 stays OPEN for its remaining rows.
+- 2026-12-24 11:33 UTC: DEC-153 APPROVED by the employer (PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhPaprLPRL7MEYWtdfCQmfLv): a critical defect makes an NCR compulsory; until the case is opened no decision about those goods can be recorded.
+- 2026-12-24 14:44 UTC: DEC-144 (N11-12) PROVISIONAL (DEC-068 default; card asked 12:44 UTC, unanswered): option (a), the more specific scope wins (style before product, line, unit, factory). Reversible; a later employer answer wins.
