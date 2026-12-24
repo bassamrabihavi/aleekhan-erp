@@ -29,7 +29,7 @@
 | DEC-098 | P0 | چرخه عمر و بستن پرونده GAP (WH-04) — N6-5 | کارفرما | PROVISIONAL |
 | DEC-099 | P1 | قرنطینه مواد ورودی و آزادسازی QA — N6-6 | کارفرما | OPEN |
 | DEC-100 | P1 | بارگذاری فایل از مرورگر و پروفایل‌های ورود — N6-7 | کارفرما | OPEN |
-| DEC-101 | P0 | نگهداری سلول‌ها و فرمول‌های خام اکسل (WH-05) — N6-8 | کارفرما | OPEN |
+| DEC-101 | P0 | نگهداری سلول‌ها و فرمول‌های خام اکسل (WH-05) — N6-8 | کارفرما | PROVISIONAL |
 | DEC-102 | P1 | بستن اختلاف‌ها: اصلاح شمارش، امضای تطبیق، درخواست اصلاح در ERP — N6-9 | کارفرما | OPEN |
 | DEC-103 | P1 | محرمانگی قیمت و مالیات (بدون قیمت در فاز ۶) — N6-10 | کارفرما | OPEN |
 | DEC-104 | P1 | ثبت تأمین‌کننده و پیگیری خرید — N6-11 | کارفرما | OPEN |
@@ -126,6 +126,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-24T00:56:00+00:00` decision id=DEC-101 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread 22:51 UTC 2026-12-23, unanswered 2h; option (a); reversible
 - `2026-12-24T00:25:01+00:00` decision id=DEC-135 status=PROVISIONAL by=DEC-068 default note=PHASE_11 card 21:54 UTC 2026-12-23 unanswered 2h: two people, the second never an author of what is restored/retired
 - `2026-12-23T23:18:23+00:00` decision id=DEC-123 status=PROVISIONAL by=DEC-068 default note=PHASE_07 22:56 UTC (a): an order in production is only put on hold, not cancelled
 - `2026-12-23T23:18:23+00:00` decision id=DEC-121 status=PROVISIONAL by=DEC-068 default note=PHASE_07 20:55 UTC (a); separate display account part stays OPEN (conflicts with DEC-052)
@@ -140,4 +141,3 @@ flowchart LR
 - `2026-12-23T11:41:34+00:00` decision id=DEC-016 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 11:30 UTC 2026-12-23 option (c): warehouse manager accepts each export after checking totals; same-date files flagged; missing items only counted; age limit = technical default 24h (labelled)
 - `2026-12-23T11:28:29+00:00` step phase=PHASE_06 step=06.8 state=IN_PROGRESS
 - `2026-12-23T11:28:29+00:00` step phase=PHASE_06 step=06.7 state=PASS
-- `2026-12-23T11:28:29+00:00` decision id=DEC-119 status=APPROVED by=Bassam (employer) note=PHASE_07 card 10:34:20 UTC (a); reason list still open
