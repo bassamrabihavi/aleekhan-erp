@@ -168,6 +168,7 @@ IMMUTABLE = {
         "graded_release_record_id",
         "serial_id",
         "counted_quantity",
+        "shipped_quantities",
         "uom_code",
         "reason",
         "received_at",
@@ -1180,6 +1181,19 @@ BEGIN
          WHERE receipt_id = NEW.receipt_id AND qc_release_id = named[1] AND reversal_id IS NOT NULL AND qty >= NEW.counted_quantity)) THEN
         RAISE EXCEPTION 'ck_quality_return_reinspection_receipt: the receipt of the only named record is taken back, and covers the counted pieces' USING ERRCODE = 'check_violation';
     END IF;
+    -- what was shipped under each record, fixed by PHASE_09 with the request; a record that is not listed shipped nothing
+    IF NEW.shipped_quantities IS NOT NULL THEN
+        IF jsonb_typeof(NEW.shipped_quantities) <> 'object' THEN
+            RAISE EXCEPTION 'ck_quality_return_reinspection_shipped: a list of release records with their shipped quantity' USING ERRCODE = 'check_violation';
+        END IF;
+        IF EXISTS (SELECT 1 FROM jsonb_each_text(NEW.shipped_quantities) e LEFT JOIN public.quality_release_record r ON r.id = ANY (named) AND r.id::text = e.key
+                    WHERE CASE WHEN r.id IS NOT NULL AND e.value ~ '^[1-9][0-9]{0,8}$' THEN e.value::int > r.quantity ELSE true END) THEN
+            RAISE EXCEPTION 'ck_quality_return_reinspection_shipped: whole pieces under a record of the notice, at most those of the record' USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.counted_quantity > (SELECT coalesce(sum(e.value::int), 0) FROM jsonb_each_text(NEW.shipped_quantities) e) THEN
+            RAISE EXCEPTION 'ck_quality_return_reinspection_shipped_sum: more is counted than was shipped' USING ERRCODE = 'check_violation';
+        END IF;
+    END IF;
     IF NEW.counted_quantity > (SELECT sum(public.phase08_returnable(x, NEW.origin, NEW.notice_id, NULL)) FROM unnest(named) x) THEN
         RAISE EXCEPTION 'ck_quality_return_reinspection_counted: more is counted than can come back under the named records' USING ERRCODE = 'check_violation';
     END IF;
@@ -1220,7 +1234,7 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     d record;
 BEGIN
-    SELECT x.id, x.decided_at, x.inspection_id, x.ncr_id, q.serial_id, q.notice_id, q.origin, q.created_at AS counted_at INTO d FROM public.quality_return_disposition x
+    SELECT x.id, x.decided_at, x.inspection_id, x.ncr_id, q.serial_id, q.notice_id, q.origin, q.shipped_quantities, q.created_at AS counted_at INTO d FROM public.quality_return_disposition x
       JOIN public.quality_return_reinspection q ON q.id = x.return_reinspection_id WHERE x.id = NEW.return_disposition_id;
     IF d.decided_at IS DISTINCT FROM transaction_timestamp() THEN
         RAISE EXCEPTION 'ck_quality_return_disposition_part_whole: a decision is written whole, in one transaction' USING ERRCODE = 'restrict_violation';
@@ -1238,6 +1252,12 @@ BEGIN
     -- a piece leaves a record once: it comes back under another record or not at all
     IF NEW.quantity > public.phase08_returnable(NEW.original_release_record_id, d.origin, d.notice_id, d.counted_at) THEN
         RAISE EXCEPTION 'ck_quality_return_disposition_part_of_record: a record gets back at most what was received or shipped under it and is not gone already' USING ERRCODE = 'check_violation';
+    END IF;
+    IF d.shipped_quantities IS NOT NULL AND NEW.quantity + (
+        SELECT coalesce(sum(quantity), 0) FROM public.quality_return_disposition_part
+         WHERE return_disposition_id = d.id AND original_release_record_id = NEW.original_release_record_id)
+        > coalesce((d.shipped_quantities ->> NEW.original_release_record_id::text)::int, 0) THEN
+        RAISE EXCEPTION 'ck_quality_return_disposition_part_shipped: a record gets back at most what was shipped under it' USING ERRCODE = 'check_violation';
     END IF;
     IF NEW.grade_id IS NOT NULL AND NEW.quantity + (
         SELECT coalesce(sum(quantity), 0) FROM public.quality_return_disposition_part WHERE return_disposition_id = d.id AND grade_id = NEW.grade_id) > (

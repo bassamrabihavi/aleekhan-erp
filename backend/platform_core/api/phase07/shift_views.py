@@ -1,20 +1,25 @@
 """Shifts, stops, reasons, stations, devices, boards and the PHASE_07 part of maintenance (PHASE_07 / 07.4,
 pages 21 - 23, 27, 28, 50, 51). Presence and personal figures follow DEC-120 (c), the public board
-DEC-121 (a), PROVISIONAL. Maintenance orders and instruments belong to the maintenance officer, DEC-124 (a);
+DEC-121 (a). Maintenance orders and instruments belong to the maintenance officer, DEC-124 (a);
 devices and their limits wait for DEC-018."""
 
 from __future__ import annotations
 
+import hashlib
 import uuid
 from decimal import Decimal
 from typing import Any
 
+from rest_framework.parsers import MultiPartParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from platform_core.authz.policy import scope_q
+from platform_core.authz.policy import Caller, scope_q
 from platform_core.engine.context import db_now
-from platform_core.engine.errors import NotFound
+from platform_core.engine.errors import FieldError, NotFound, PayloadTooLarge, ValidationFailed
+from platform_core.engine.idempotency import StoredResponse
+from platform_core.engine.uow import UnitOfWork
+from platform_core.params.values import effective_int
 from platform_core.planning.calendar_windows import local_day
 from platform_core.production import boards, downtimes, lists, maintenance, performance, shifts
 from platform_core.production import models as m
@@ -24,12 +29,25 @@ from platform_core.production.figures import one_moment
 from platform_core.production.refusals import R7, refuse
 from platform_core.resources.models import LineInstance
 
+from ..permissions import SessionOperation
 from ..phase01.common import NO_STORE, body_of, etag_response, query_choice, utc, utc_req
 from ..phase02.common import scoped
-from ..phase03.common import http_key, paginate_batch
+from ..phase03.common import audit_noop, http_key, paginate_batch, stored
 from ..phase05.common import NEWEST, line_filter
 from . import serializers as S
-from .common import Phase07View, by_ids, command, of_batch, on_line, one, optional_date, undecided, write
+from .common import (
+    Phase07View,
+    by_ids,
+    command,
+    dated,
+    of_batch,
+    on_line,
+    one,
+    optional_date,
+    require_sender,
+    undecided,
+    write,
+)
 
 BATCH_READ = "production.batch.read"
 SHIFT_READ = "production.shift.read"
@@ -416,11 +434,14 @@ class TerminalWorkView(Phase07View):
 
 class CommandOutcomeView(Phase07View):
     """What became of an own write whose answer was lost; its key stands in ``Idempotency-Key`` as in the
-    write itself. A key that is not recorded is closed by the question (REV-1071)."""
+    write itself. A key that is not recorded is closed by the question (REV-1071). Open to everybody who may
+    send a write of PHASE_07 (:func:`require_sender`); it answers for the caller's own keys only."""
 
-    required_action = S.ACTIVITY_READ
+    permission_classes = [SessionOperation]  # an own request; the permission is one of several, asked below
+    required_action = "production.activity.record"  # the one the contract names
 
     def post(self, request: Request) -> Response:
+        require_sender(self)
         state = close_command(self.caller(), http_key(self), request_id=self.rid())
         return Response({"state": state.value, "as_of": utc_req(db_now())}, headers=NO_STORE)
 
@@ -458,10 +479,10 @@ class CuttingBoardView(Phase07View):
 
 
 class PublicBoardView(Phase07View):
-    """DEC-121 (a), PROVISIONAL. The account of the hall screen is not built: it needs an account without a
-    person, which DEC-052 excludes today."""
+    """DEC-121 (a). The one page of the hall screen, whose account reaches nothing else (``session_auth``)."""
 
     required_action = "production.public_board.read"
+    allow_display = True
 
     def get(self, request: Request) -> Response:
         lines = LineInstance.objects.filter(line_filter(self, "org_unit_id"), status="ACTIVE")
@@ -498,7 +519,7 @@ class MaintenanceOrdersView(Phase07View):
         qs = by_ids(request, qs, {"machine_id": "machine_id"})
         if status := query_choice(request, "status", m.MaintenanceOrderState):
             qs = qs.filter(status=status)
-        return paginate_batch(request, self, qs, S.maintenance_orders, ordering=NEWEST)
+        return dated(paginate_batch(request, self, qs, S.maintenance_orders, ordering=NEWEST), db_now())
 
     def post(self, request: Request) -> Response:
         return command(
@@ -569,14 +590,15 @@ class InstrumentsView(Phase07View):
     write_action = maintenance.INSTRUMENTS
 
     def get(self, request: Request) -> Response:
-        qs, today = scoped(self, m.MeasuringInstrument.objects.all()), local_day(db_now())
+        qs, now = scoped(self, m.MeasuringInstrument.objects.all()), db_now()
+        today = local_day(now)
         if state := query_choice(request, "calibration_state", CalibrationState):
             qs = qs.filter(pk__in=S.in_calibration_state(qs, state, today))
 
         def many(rows: Any) -> list[S.Row]:
             return S.instruments(rows, today)
 
-        return paginate_batch(request, self, qs, many, ordering=NEWEST)
+        return dated(paginate_batch(request, self, qs, many, ordering=NEWEST), now)
 
     def post(self, request: Request) -> Response:
         return command(
@@ -590,7 +612,7 @@ class InstrumentsView(Phase07View):
 
 
 class CalibrationsView(Phase07View):
-    """The history behind the state of an instrument; a missing certificate is null."""
+    """The history behind the state of an instrument; a missing certificate is null and has a state."""
 
     required_action = INSTRUMENT_READ
     write_action = maintenance.INSTRUMENTS
@@ -598,7 +620,8 @@ class CalibrationsView(Phase07View):
     def get(self, request: Request, instrument_id: uuid.UUID) -> Response:
         tool = one(scoped(self, m.MeasuringInstrument.objects.all()), instrument_id)
         qs = m.CalibrationRecord.objects.filter(instrument=tool)
-        return paginate_batch(request, self, qs, S.calibrations, ordering=("-calibrated_on", "-id"))
+        page = paginate_batch(request, self, qs, S.calibrations, ordering=("-calibrated_on", "-id"))
+        return dated(page, db_now())
 
     def post(self, request: Request, instrument_id: uuid.UUID) -> Response:
         return command(
@@ -610,3 +633,58 @@ class CalibrationsView(Phase07View):
             body="CalibrationRecordRequest",
             keyed=True,
         )
+
+
+class CalibrationCertificateView(Phase07View):
+    """One file for one calibration (N7-13b), ``multipart/form-data`` with ``file`` only. The answer is the
+    calibration, never the document: this right opens no other document and does not read this one."""
+
+    required_action = maintenance.INSTRUMENTS
+    parser_classes = [MultiPartParser]
+
+    def post(self, request: Request, instrument_id: uuid.UUID, calibration_record_id: uuid.UUID) -> Response:
+        tool = one(scoped(self, m.MeasuringInstrument.objects.all()), instrument_id)
+        one(m.CalibrationRecord.objects.filter(instrument=tool), calibration_record_id)  # before any byte
+        form: Any = request.data
+        unknown = sorted((set(form.keys()) | set(request.FILES.keys())) - {"file"})
+        if unknown:
+            raise ValidationFailed(errors=[FieldError(str(k)[:64], "UNKNOWN_FIELD") for k in unknown])
+        upload = request.FILES.get("file")
+        if upload is None:
+            raise ValidationFailed(errors=[FieldError("file", "REQUIRED")])
+        if upload.size is None or upload.size > effective_int("document_upload_max_bytes"):
+            raise PayloadTooLarge("the file exceeds document_upload_max_bytes (DEC-053)")
+        data, name = upload.read(), str(upload.name or "upload")
+        key = str(http_key(self))
+
+        def run(caller: Caller, rid: uuid.UUID, uow: UnitOfWork) -> StoredResponse:
+            row = maintenance.attach_certificate(
+                caller,
+                instrument_id,
+                calibration_record_id,
+                filename=name,
+                data=data,
+                idempotency_key=key,
+                request_id=rid,
+            )
+            audit_noop(
+                uow,
+                action="production.attach_certificate.no_change",
+                resource_type="production.command",
+                resource_id=str(row.pk),
+            )
+            return stored(202, S.calibrations([row])[0])
+
+        hashed = {"filename": name, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+        return write(self, run, file=hashed)
+
+
+class MaintenanceUnitsView(Phase07View):
+    """What the form of a spare part need offers: code and name of the units in use, under the right that
+    records the need. ``material.master.read`` stays closed to the officer."""
+
+    required_action = maintenance.ORDERS
+
+    def get(self, request: Request) -> Response:
+        rows = maintenance.units_in_use(self.caller())
+        return Response({"items": [{"code": c, "label_fa": n} for c, n in rows]}, headers=NO_STORE)

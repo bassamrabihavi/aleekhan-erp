@@ -65,10 +65,24 @@ def test_two_decisions_and_a_release_on_the_hold_page(w: World) -> None:
     lt, h, i = waiting(w)
     # kept first: the hold itself did not change, but its inspection now says no
     assert race(lambda: decide(w, i, h, "KEEP_ON_HOLD"), lambda: release(w, h)) == R6.LOT_INSPECTION_REQUIRED
-    lt, h, i = waiting(w)
-    assert race(lambda: release(w, h), lambda: decide(w, i, h, "KEEP_ON_HOLD")) != ""
-    i.refresh_from_db()
-    assert (i.disposition, i.decided_by) == ("RELEASE", w.a2.user)
+    lt.refresh_from_db()
+    assert lt.quality_status == "QUARANTINE"
+
+
+def test_a_rejection_on_the_hold_page_and_a_new_inspection(w: World) -> None:
+    """REV-1350: whoever comes second sees what the first one did."""
+
+    def held() -> tuple[Any, QualityHold]:
+        with transaction.atomic():
+            lt, h = lf.quarantined()
+            lf.material_standard(lt.material)
+        return lt, h
+
+    lt, h = held()
+    begin = lambda: w.call(lots.start_incoming_inspection, w.m, material_lot_id=lt.pk)  # noqa: E731
+    assert race(begin, lambda: release(w, h, "REJECT_LOT")) == R6.LOT_INSPECTION_REQUIRED
+    lt, h = held()
+    assert race(lambda: release(w, h, "REJECT_LOT"), begin) == R8.LOT_HOLD_NOT_ACTIVE
 
 
 def test_a_new_hold_and_the_decision(w: World) -> None:

@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { expectNoAxeViolations } from "./phase01-helpers";
 import { login, type Session } from "./phase02-helpers";
-import { go7, seedPhase07, shots7, status, writes, type Seed7, type Who7 } from "./phase07-helpers";
+import { go7, python7, seedPhase07, shots7, status, writes, type Seed7, type Who7 } from "./phase07-helpers";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(240_000);
@@ -144,12 +144,10 @@ test("today's handover: the answer is lost, the retry has the same key; after it
   await expect(p.getByTestId("oversight")).toContainText("منتظر تأیید تحویل");
   await expect(p.getByTestId("handover-open")).toBeDisabled();
   await p.unroute("**/handover");
-  // DEC-117 (a): from here on the production manager corrects; the server says so
+  // DEC-117 (a): from here on the production manager corrects; the page says so at every entry
   await p.getByTestId("fix-open").click();
-  await p.getByTestId("fix-option").first().check();
-  await p.getByTestId("fix-reason").fill("دلیل ساختگی آزمون");
-  await p.getByTestId("step-go").click();
-  await expect(p.getByTestId("fix-dialog").getByRole("alert")).toContainText("اصلاح");
+  await expect(p.getByTestId("fix-who").first()).toHaveText("اصلاح: فقط مدیر تولید");
+  await expect(p.getByTestId("fix-option").first()).toBeDisabled();
   await expect(p.getByTestId("not-saved")).toHaveCount(0);
   await p.keyboard.press("Escape");
 });
@@ -184,6 +182,29 @@ test("management reads the figures and changes nothing; an operator does not get
   await expect(o.getByTestId("supervisor-page")).toContainText("دسترسی");
   await expect(o.getByTestId("people-table")).toHaveCount(0);
   expect(await status(o, `/production/shifts/${seed.w7.shift_id}`)).toBe(403);
+});
+
+test("nobody handed yesterday over: the page says who corrects its entries, and the late handover still goes through", async ({ browser }) => {
+  const p = await who("sup2", browser);
+  await go7(p, URL28, "supervisor-page");
+  const day = await p.evaluate(async (l) => (await (await fetch(`/api/v1/production/shift-plan?line_id=${l}`)).json()) as { business_date: string; shifts: { shift_id: string }[] }, seed.w7.other_line_id);
+  // opened by the real service and moved back a day (this throw-away database only)
+  python7(`
+import datetime as dt
+from platform_core.devtools.engine_fixtures import caller
+from platform_core.identity.models import User
+from platform_core.production import shifts
+from platform_core.tests.phase07_floor import days_ago
+days_ago(shifts.open_shift(caller(User.objects.get(pk="${seed.people.sup2.user_id}")), line_id="${seed.w7.other_line_id}", business_date=dt.date.fromisoformat("${day.business_date}"), shift_id="${day.shifts[0]?.shift_id ?? ""}"))
+`);
+  await go7(p, URL28, "supervisor-page");
+  await expect(p.getByTestId("alerts")).toContainText("ثبت‌های آن روز را فقط مدیر تولید اصلاح می‌کند");
+  await p.getByTestId("handover-open").click();
+  await expect(p.getByTestId("handover-dialog")).toContainText("هنوز می‌شود آن را تحویل داد");
+  await shots7(p, "28-late-handover");
+  await p.getByTestId("step-go").click();
+  await saved(p, "شیفت تحویل داده شد");
+  await expect(p.getByTestId("alerts")).not.toContainText("هنوز تحویل داده نشده");
 });
 
 test("no network and [simulated failure] error state", async ({ browser }) => {

@@ -134,7 +134,7 @@ def receive(p: People, mat: MaterialItem, q: str, loc: WarehouseLocation, **line
 
 def release_lot(p: People, lt: MaterialLot) -> None:
     h = QualityHold.objects.get(lot=lt, status="ACTIVE")
-    lf.inspected(lt)  # DEC-151
+    lf.cleared(lt)  # DEC-151
     holds.release_quality_hold(
         p.qm.caller, h.pk, disposition="RELEASE", note="آزادسازی ساختگی", expected_version=h.row_version
     )
@@ -618,7 +618,7 @@ def test_reservation_refuses_held_ineligible_lots_and_holds_suspend_reservations
         ),
         R6.RESERVATION_SUSPENDED,
     )
-    lf.inspected(lt)  # DEC-151: the lot came through the quarantine
+    lf.cleared(lt)  # DEC-151: the lot came through the quarantine
     holds.release_quality_hold(
         p.qm.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
     )
@@ -1618,7 +1618,7 @@ def test_dec095c_unlotted_lot_never_serves_a_graded_line(p: People, gates_open: 
         ),
         R6.LOT_INSPECTION_REQUIRED,
     )
-    lf.inspected(lt)
+    lf.cleared(lt)
     holds.release_quality_hold(
         p.qm.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
     )
@@ -1745,7 +1745,7 @@ def test_dec095c_replacement_never_uncovers_reserved_unlotted_stock(p: People, g
     m1, root = x["m1"], x["root"]
     (unl,) = _unlotted(p, x).lots
     h = QualityHold.objects.get(lot=unl)
-    lf.inspected(unl)  # DEC-151
+    lf.cleared(unl)  # DEC-151
     holds.release_quality_hold(
         p.qm.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
     )

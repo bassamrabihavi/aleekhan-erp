@@ -1971,7 +1971,7 @@ paths:
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match carries
         the version of the batch operation. DEC-117 (a) APPROVED (reversal_rule): the operator corrects his own entry while
         the shift is open and the next operation has not used the pieces, then the supervisor of the line, after the shift
-        is closed the production manager; always with a reason. A holder whose time is over gets REVERSAL_WINDOW_CLOSED;
+        is closed, or after the end of its day when nobody handed it over, only the production manager; always with a reason. A holder whose time is over gets REVERSAL_WINDOW_CLOSED;
         for everyone REVERSAL_BREAKS_NEXT_OPERATION when the next operation needs the units. QC_* entries are never
         reversed here; an entry that carries a disposition answers QUALITY_ENTRY_NOT_REVERSIBLE and is taken back only by
         Quality (reverse_quality_disposition). SPLIT_*, MERGE_*, RETURN_IN and REVERSAL entries answer ENTRY_NOT_REVERSIBLE;
@@ -4756,12 +4756,38 @@ paths:
       - production-terminal
       operationId: closeCommand
       summary: Drop an own write whose answer was lost, or learn that it is recorded
-      description: 'Requires permission `production.activity.read` (deny by default; docs/discovery/PHASE_07_DISCOVERY.md section 9,
-        DEC-112 (a) APPROVED). No body: the Idempotency-Key is the key of the write itself. In one transaction either the
+      description: 'Requires one of the permissions in x-aleekhan-permission-any-of, that is of any write of this part (deny by
+        default; docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). It opens nothing else. No body: the Idempotency-Key is the key of the write itself. In one transaction either the
         write is RECORDED, or its key is closed (NOT_RECORDED) and a request that arrives later with it books nothing and
         is refused with COMMAND_CANCELLED. Asking again gives the same answer. Only for a key the caller sent himself; the
-        key of another person is an unknown one. A closed key is kept for 24 hours, the key of a quantity for ever.'
-      x-aleekhan-permission: production.activity.read
+        key of another person is an unknown one. A closed key is kept for 24 hours, the key of a quantity and of a maintenance record for ever.'
+      x-aleekhan-permission: production.activity.record
+      x-aleekhan-permission-any-of:
+      - maintenance.instrument.manage
+      - maintenance.order.manage
+      - production.activity.record
+      - production.batch.manage
+      - production.downtime.record
+      - production.label.issue
+      - production.ledger.reverse
+      - production.line_split.approve
+      - production.line_split.request
+      - production.offline_conflict.resolve
+      - production.order.cancel
+      - production.order.manage
+      - production.order.release
+      - production.qc.submit
+      - production.reason_code.approve
+      - production.reason_code.manage
+      - production.replacement.approve
+      - production.replacement.request
+      - production.rework.manage
+      - production.shift.manage
+      - production.shift_target.manage
+      - production.station.manage
+      - production.terminal_device.manage
+      - production.transfer.propose
+      - production.transfer.receive
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4799,11 +4825,12 @@ paths:
       operationId: getPublicLineBoard
       summary: Hall board without personal data (page 48)
       description: 'Requires permission `production.public_board.read` (deny by default). Matrix v7.0 grants it to production_manager
-        and, for his own lines, to line_supervisor (docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-121 (a)
-        PROVISIONAL (DEC-068 default), not approved. Every ACTIVE line the caller may see, by code. The percent waits for the
-        SWU number (NOT_DECIDED). The display account of the hall screen does not exist yet.'
+        and, for his own lines, to line_supervisor (docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED), and to the role
+        hall_display, held only by the account of the hall screen (account kind DISPLAY). DEC-121 (a) APPROVED, 2026-12-24. Every ACTIVE line the caller may see, by code. The percent waits for the
+        SWU number (NOT_DECIDED). The account of the hall screen reaches this operation and those of its own session, nothing
+        else, and only from the internal network.'
       x-aleekhan-permission: production.public_board.read
-      x-aleekhan-provisional-by:
+      x-aleekhan-decided-by:
       - DEC-121
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -5270,7 +5297,8 @@ paths:
       description: 'Requires permission `maintenance.instrument.manage` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-124 (a) APPROVED:
         the maintenance officer; Quality reads. The day is not ahead of time. The system knows no interval. Append-only: a wrong
-        record is followed by another one. A missing certificate is accepted and shown as null. The key is permanent.'
+        record is followed by another one. A missing certificate is accepted (N7-13b, 2026-12-24) and shown as certificate_state
+        NONE; it comes later with attachCalibrationCertificate. The key is permanent.'
       x-aleekhan-permission: maintenance.instrument.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -5307,6 +5335,97 @@ paths:
           $ref: '#/components/responses/IdempotencyKeyReused'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /maintenance/instruments/{instrument_id}/calibrations/{calibration_record_id}/certificates:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    parameters:
+    - $ref: '#/components/parameters/InstrumentId'
+    - $ref: '#/components/parameters/CalibrationRecordId'
+    post:
+      tags:
+      - maintenance-work
+      operationId: attachCalibrationCertificate
+      summary: Bring the certificate of a calibration later
+      description: 'Requires permission `maintenance.instrument.manage` (deny by default; docs/discovery/PHASE_07_DISCOVERY.md
+        section 9, DEC-112 (a) APPROVED). N7-13b, employer 2026-12-24. The file passes the document pipeline (SEC-03, DEC-053: type, size, quarantine,
+        virus scan) and becomes a new document of this calibration. The answer is the calibration: certificate_state is CHECKING
+        until the scan has passed. The right opens no document, not even this one. One certificate per calibration
+        (STATE_NOT_ALLOWED); another one only after the scan rejected the first. The key is permanent.'
+      x-aleekhan-permission: maintenance.instrument.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CalibrationCertificateForm'
+      responses:
+        '202':
+          description: Accepted into quarantine
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalibrationRecord'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /maintenance/units:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    get:
+      tags:
+      - maintenance-work
+      operationId: listMaintenanceUnits
+      summary: Units a spare part need can be counted in
+      description: Requires permission `maintenance.order.manage` (deny by default; docs/discovery/PHASE_07_DISCOVERY.md section
+        9, DEC-112 (a) APPROVED). Code and name of the ACTIVE units, for the form of addSparePartNeed; the material master stays closed.
+      x-aleekhan-permission: maintenance.order.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceUnitList'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
 components:
@@ -5389,6 +5508,13 @@ components:
       description: ETag of the version being modified (optimistic concurrency). Missing -> 428, stale -> 412.
       schema:
         type: string
+    CalibrationRecordId:
+      name: calibration_record_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     InstrumentId:
       name: instrument_id
       in: path
@@ -5624,6 +5750,15 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    PayloadTooLarge:
+      description: PAYLOAD_TOO_LARGE
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/X-Request-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     PreconditionRequired:
       description: If-Match or Idempotency-Key missing
       headers:
@@ -5640,6 +5775,15 @@ components:
           $ref: '#/components/headers/X-Request-ID'
         Retry-After:
           $ref: '#/components/headers/Retry-After'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UnsupportedMediaType:
+      description: FILE_TYPE_NOT_ALLOWED (allowlist + magic bytes + no macros, DEC-053 APPROVED)
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/X-Request-ID'
       content:
         application/problem+json:
           schema:
@@ -6071,6 +6215,16 @@ components:
             $ref: '#/components/schemas/Bundle'
         page:
           $ref: '#/components/schemas/PageMeta'
+    CalibrationCertificateForm:
+      type: object
+      additionalProperties: false
+      required:
+      - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: One file of an allowed type (DEC-053).
     CalibrationRecord:
       type: object
       additionalProperties: false
@@ -6080,6 +6234,7 @@ components:
       - calibrated_on
       - valid_until
       - certificate_document_revision_id
+      - certificate_state
       - result
       - recorded_by
       properties:
@@ -6102,6 +6257,9 @@ components:
           - string
           - 'null'
           format: uuid
+          description: Only when certificate_state is ATTACHED.
+        certificate_state:
+          $ref: '#/components/schemas/CertificateState'
         result:
           type: string
           enum:
@@ -6116,6 +6274,7 @@ components:
       required:
       - items
       - page
+      - as_of
       properties:
         items:
           type: array
@@ -6124,6 +6283,8 @@ components:
             $ref: '#/components/schemas/CalibrationRecord'
         page:
           $ref: '#/components/schemas/PageMeta'
+        as_of:
+          $ref: '#/components/schemas/UtcTimestamp'
     CalibrationRecordRequest:
       type: object
       additionalProperties: false
@@ -6153,6 +6314,23 @@ components:
           enum:
           - PASS
           - FAIL
+    CorrectedBy:
+      type: string
+      enum:
+      - LINE
+      - PRODUCTION_MANAGER
+      description: 'Whose turn a correction is now (reversal_rule). LINE: the operator his own entry, the supervisor those of his
+        line. PRODUCTION_MANAGER: only he, after the handover, after the end of the day of the shift, or without an opened
+        shift. It says nothing about whether the entry can still be reversed at all.'
+    CertificateState:
+      type: string
+      enum:
+      - NONE
+      - CHECKING
+      - REJECTED
+      - ATTACHED
+      description: 'NONE: recorded without a certificate. CHECKING: the file waits for the virus scan. REJECTED: the scan refused
+        it, another file may come. Only ATTACHED is a certificate; the other three keep the warning.'
     CalibrationState:
       type: string
       enum:
@@ -6777,7 +6955,10 @@ components:
       - status
       - spare_parts
       - opened_by
+      - opened_at
       - closed_at
+      - result_note
+      - cancellation_reason
       - row_version
       properties:
         maintenance_order_id:
@@ -6821,10 +7002,24 @@ components:
         opened_by:
           type: string
           format: uuid
+        opened_at:
+          $ref: '#/components/schemas/UtcTimestamp'
         closed_at:
           oneOf:
           - $ref: '#/components/schemas/UtcTimestamp'
           - type: 'null'
+        result_note:
+          description: What was done, written at the end; null unless DONE.
+          type:
+          - string
+          - 'null'
+          maxLength: 1000
+        cancellation_reason:
+          description: Null unless CANCELLED.
+          type:
+          - string
+          - 'null'
+          maxLength: 1000
         row_version:
           type: integer
           minimum: 1
@@ -6880,6 +7075,7 @@ components:
       required:
       - items
       - page
+      - as_of
       properties:
         items:
           type: array
@@ -6888,6 +7084,8 @@ components:
             $ref: '#/components/schemas/MaintenanceOrder'
         page:
           $ref: '#/components/schemas/PageMeta'
+        as_of:
+          $ref: '#/components/schemas/UtcTimestamp'
     MaterialReturnRequestCreate:
       type: object
       additionalProperties: false
@@ -6958,6 +7156,29 @@ components:
             $ref: '#/components/schemas/MaterialReturnRequestRecord'
         page:
           $ref: '#/components/schemas/PageMeta'
+    MaintenanceUnit:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - label_fa
+      properties:
+        code:
+          $ref: '#/components/schemas/UomCode'
+        label_fa:
+          type: string
+          maxLength: 60
+    MaintenanceUnitList:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/MaintenanceUnit'
     MeasuringInstrument:
       type: object
       additionalProperties: false
@@ -6969,6 +7190,7 @@ components:
       - title_fa
       - calibration_valid_until
       - calibration_state
+      - certificate_state
       - status
       - row_version
       properties:
@@ -6988,6 +7210,11 @@ components:
           format: date
         calibration_state:
           $ref: '#/components/schemas/CalibrationState'
+        certificate_state:
+          description: Of the latest calibration, null when there is none. It warns and changes nothing in calibration_state.
+          oneOf:
+          - $ref: '#/components/schemas/CertificateState'
+          - type: 'null'
         status:
           type: string
           enum:
@@ -7002,6 +7229,7 @@ components:
       required:
       - items
       - page
+      - as_of
       properties:
         items:
           type: array
@@ -7010,6 +7238,8 @@ components:
             $ref: '#/components/schemas/MeasuringInstrument'
         page:
           $ref: '#/components/schemas/PageMeta'
+        as_of:
+          $ref: '#/components/schemas/UtcTimestamp'
     MergeBatchesRequest:
       type: object
       additionalProperties: false
@@ -7361,6 +7591,7 @@ components:
       - earned_standard_person_min
       - standard_state
       - excluded_stop_min
+      - undecided_stop_min
       properties:
         member_id:
           type: string
@@ -7393,6 +7624,9 @@ components:
         standard_state:
           $ref: '#/components/schemas/StandardState'
         excluded_stop_min:
+          $ref: '#/components/schemas/DecimalText'
+        undecided_stop_min:
+          description: Stops whose reason has no answer yet to outside_operator_control. Neither excluded nor held against him.
           $ref: '#/components/schemas/DecimalText'
     PageMeta:
       type: object
@@ -7724,6 +7958,7 @@ components:
       - outside_shift
       - captured_offline
       - recorded_by
+      - corrected_by
       properties:
         entry_id:
           type: string
@@ -7800,6 +8035,8 @@ components:
           - string
           - 'null'
           format: uuid
+        corrected_by:
+          $ref: '#/components/schemas/CorrectedBy'
     ProductionLedgerEntryPage:
       type: object
       additionalProperties: false
@@ -8223,7 +8460,8 @@ components:
     ReasonCode:
       type: object
       additionalProperties: false
-      description: Entered by the factory; nothing is seeded.
+      description: 'Entered by the factory. Seeded: only the six reasons of a line stop the employer decided on 2026-12-24 (F-3, DEC-119);
+        they carry decision_id, no person, and outside_operator_control null: not decided yet.'
       required:
       - reason_code_id
       - kind
@@ -8233,6 +8471,7 @@ components:
       - needs_machine
       - status
       - proposed_by
+      - decision_id
       - row_version
       properties:
         reason_code_id:
@@ -8248,7 +8487,10 @@ components:
           type: string
           maxLength: 200
         outside_operator_control:
-          type: boolean
+          type:
+          - boolean
+          - 'null'
+          description: 'null: nobody has decided it yet; to be shown as open, never as no.'
         needs_machine:
           type: boolean
         status:
@@ -8258,8 +8500,16 @@ components:
           - ACTIVE
           - RETIRED
         proposed_by:
-          type: string
+          type:
+          - string
+          - 'null'
           format: uuid
+          description: null exactly when the reason comes from a decision of the employer.
+        decision_id:
+          type:
+          - string
+          - 'null'
+          pattern: ^DEC-[0-9]{3}$
         row_version:
           type: integer
           minimum: 1
@@ -8870,6 +9120,8 @@ components:
       - targets
       - handover_id
       - receiver_user_id
+      - corrected_by
+      - line_corrects_until
       - row_version
       properties:
         shift_instance_id:
@@ -8913,6 +9165,13 @@ components:
           - string
           - 'null'
           format: uuid
+        corrected_by:
+          $ref: '#/components/schemas/CorrectedBy'
+        line_corrects_until:
+          description: End of the calendar day of the shift (Asia/Tehran), or of the shift itself when it runs past midnight. From
+            this moment on corrected_by is PRODUCTION_MANAGER also when nobody handed the shift over.
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
         row_version:
           type: integer
           minimum: 1
@@ -9445,6 +9704,8 @@ components:
       - planned_start_at
       - planned_end_at
       - status
+      - corrected_by
+      - line_corrects_until
       properties:
         shift_instance_id:
           type: string
@@ -9462,6 +9723,13 @@ components:
           - OPEN
           - HANDOVER_PENDING
           - CLOSED
+        corrected_by:
+          $ref: '#/components/schemas/CorrectedBy'
+        line_corrects_until:
+          description: End of the calendar day of the shift (Asia/Tehran), or of the shift itself when it runs past midnight. From
+            this moment on corrected_by is PRODUCTION_MANAGER also when nobody handed the shift over.
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
     TerminalWork:
       type: object
       additionalProperties: false
@@ -10024,8 +10292,10 @@ x-aleekhan-conventions:
     - Conflict
     - IdempotencyKeyReused
     - NotFound
+    - PayloadTooLarge
     - PreconditionRequired
     - RateLimited
+    - UnsupportedMediaType
     - ValidationFailed
     - VersionConflict
     schemas:
@@ -10065,6 +10335,7 @@ x-aleekhan-conventions:
     - batches
     - bundles
     - calibrations
+    - certificates
     - consumptions
     - labels
     - line-split-requests
@@ -10112,7 +10383,9 @@ x-aleekhan-conventions:
       - DEC-113
     reversal_rule: 'DEC-117 (a) APPROVED, 2026-12-23. (1) The operator reverses his own entry while the shift is open
       and the next operation has not used the pieces. (2) Then the supervisor of the line. (3) After the shift is closed the
-      production manager. Always with a reason. The service checks who and until when; the engine and the database do not know
+      production manager. A shift nobody handed over (APPROVED, 2026-12-24 14:07:36 UTC) - with the end of its calendar day
+      (Asia/Tehran) only the production manager, the late handover stays possible; a shift that runs past midnight keeps (1) and
+      (2) until its end. corrected_by says whose turn it is. Always with a reason. The service checks who and until when; the engine and the database do not know
       it. A holder whose time is over: REVERSAL_WINDOW_CLOSED. An entry of another person (operator) or another line
       (supervisor) is outside the record scope: 404. For every holder the quantities must still hold - next operation used
       the units: REVERSAL_BREAKS_NEXT_OPERATION, its entry is reversed first; received or settled goods: GOODS_ALREADY_RECEIVED;
@@ -10191,7 +10464,7 @@ x-aleekhan-conventions:
     performance_rule: 'DEC-120 (c) APPROVED, 2026-12-23. Figures of one person are seen by the person, the supervisor of the line, the
       production manager and management; no ranking, no export, no link to pay. Counts and minutes belong to the
       shift whose planned window holds them, on the line of the operation; a reversed entry does not count. excluded_stop_min - his work
-      during stops whose reason is outside the control of the operator. Every minute counts once per row, also when two
+      during stops whose reason is outside the control of the operator; undecided_stop_min - the same where that is not decided yet. Every minute counts once per row, also when two
       works of the same person and operation overlap; the minutes of a machine come
       from Maintenance. How long the figures are kept is NOT decided and nothing is deleted.'
     privacy_rule: Per-person figures are S3, one row per person and operation; the public board has no personal field. No

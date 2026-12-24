@@ -193,6 +193,16 @@ def test_blocked_goods_with_a_critical_code(w: World, plant: Plant) -> None:
         assert q.QualityBlockedGoodsDisposition.objects.get().ncr_id == case
 
 
+def closed(case: Any) -> None:
+    """The whole way of a case, to its end."""
+    f8.investigate(f8.contain(case))
+    act = f8.action(case)
+    f8.approve_plan(case)
+    act.refresh_from_db()
+    f8.check(f8.complete(act))
+    f8.close(f8.verify(case))
+
+
 # ============================================================================ material lots
 def bad_lot(w: World, lot: LotAndHold) -> QualityLotInspection:
     i = start(w, lot[0])
@@ -222,27 +232,20 @@ def test_a_case_may_be_named_without_a_critical_defect(w: World, lot: LotAndHold
     assert i.ncr_id == case.pk and status(lt) == "RELEASED"
 
 
-def test_the_hold_page_takes_the_only_open_case(w: World, lot: LotAndHold) -> None:
+def test_the_hold_page_rejects_only_with_an_open_case(w: World, lot: LotAndHold) -> None:
+    """After the decision to keep the lot, which named the case; it is closed in the meantime."""
     lt, h = lot
-    i = bad_lot(w, lot)
-    refused6(lambda: release(w.a, h, "REJECT_LOT"), R6.LOT_INSPECTION_REQUIRED, "NCR_REQUIRED")
-    case = lf.case(lt)
-    lf.case(lt)
-    refused6(lambda: release(w.a, h, "REJECT_LOT"), R6.LOT_INSPECTION_REQUIRED, "NCR_NOT_NAMED")
+    i, case = bad_lot(w, lot), lf.case(lt)
+    refused6(lambda: release(w.a, h, "REJECT_LOT"), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_WAITS")
     decide_lot(w, i, h, "KEEP_ON_HOLD", ncr_id=case.pk)
-    release(w.a, h, "REJECT_LOT")  # decided before, with a case
+    closed(case)
+    refused6(lambda: release(w.a, h, "REJECT_LOT"), R6.LOT_INSPECTION_REQUIRED, "DEC-153")
+    lf.case(lt)
+    release(w.a, h, "REJECT_LOT")
     assert status(lt) == "REJECTED"
 
 
-def test_the_hold_page_records_the_case(w: World, lot: LotAndHold) -> None:
-    lt, h = lot
-    i, case = bad_lot(w, lot), lf.case(lt)
-    release(w.a, h, "REJECT_LOT")
-    i.refresh_from_db()
-    assert (i.status, i.disposition, i.ncr_id, status(lt)) == ("DECIDED", "REJECT_LOT", case.pk, "REJECTED")
-
-
-def test_the_hold_page_releases_a_replaced_entry_only_with_a_case(w: World, lot: LotAndHold) -> None:
+def test_a_finding_that_was_answered_asks_for_no_case_later(w: World, lot: LotAndHold) -> None:
     lt, h = lot
     i = start(w, lt)
     measure(w, i)
@@ -250,12 +253,10 @@ def test_the_hold_page_releases_a_replaced_entry_only_with_a_case(w: World, lot:
     w.call(lots.record_lot_defect, w.m, i, defect_id=f8.defect().pk, quantity="1",
            supersedes_lot_defect_id=wrong.related["lot_defect_id"])  # fmt: skip
     submit_lot(w, i)
-    refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "NCR_REQUIRED")
+    refused(lambda: decide_lot(w, i, h), R8.NCR_REQUIRED, at="ncr_id")
     case = lf.case(lt)
-    release(w.a, h)
-    i.refresh_from_db()
+    decide_lot(w, i, h, ncr_id=case.pk)
     assert (i.disposition, i.ncr_id, status(lt)) == ("RELEASE", case.pk, "RELEASED")
-    # the finding is answered: a later hold for another reason needs no case
     again = wh.apply_quality_hold(holder("qa_inspector").caller, lot_id=lt.pk, reason=NOTE)
     clean = inspect(w, lt, w.o)
     decide_lot(w, clean, again)
@@ -273,7 +274,6 @@ def test_direct_writes_of_a_lot_need_the_case(lot: LotAndHold) -> None:
     lf.measure(i)
     lf.submit(i)
     by, rule = user(), "ck_quality_lot_inspection_case"
-    no("ck_warehouse_quality_hold_case", lambda: lf.lift(h, by, "LOT_REJECTED"))
     no(rule, lambda: lf.decide(i, h, by, "KEEP_ON_HOLD"))
     no(rule, lambda: lf.decide(i, h, by, "KEEP_ON_HOLD", ncr=f8.ncr()))
     of = QualityLotInspection.objects.filter(pk=i.pk)
@@ -327,12 +327,7 @@ def test_a_closed_case_covers_nothing(w: World, plant: Plant, lot: LotAndHold) -
     assert covers(mine.pk, plant.g.serial.pk) and covers(other.pk, None, lot[0].pk)
     assert not covers(mine.pk, uuid.uuid4()) and not covers(None, plant.g.serial.pk)
     assert not covers(other.pk, plant.g.serial.pk)
-    f8.investigate(f8.contain(mine))
-    act = f8.action(mine)
-    f8.approve_plan(mine)
-    act.refresh_from_db()
-    f8.check(f8.complete(act))
-    f8.close(f8.verify(mine))
+    closed(mine)
     assert not covers(mine.pk, plant.g.serial.pk)
     refused(lambda: goods.case_opened(mine.pk, "ncr_id", serial_id=plant.g.serial.pk), R8.NCR_REQUIRED)
     _sub, i = found(plant)

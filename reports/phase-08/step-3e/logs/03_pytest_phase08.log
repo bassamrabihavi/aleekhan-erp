@@ -1,0 +1,11 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no $(ls platform_core/tests/test_phase08*.py | grep -v 'migrations\|races\|conservation') $(ls platform_core/tests/test_api_phase08*.py platform_core/tests/test_api_contract*phase08*.py) platform_core/tests/test_schema.py platform_core/tests/test_integration_events.py
+tree: 8a51c8e5 + merge of b1c741d4 + step 3e, uncommitted; database test_imp3
+........................................................................ [ 14%]
+........................................................................ [ 29%]
+........................................................................ [ 44%]
+........................................................................ [ 59%]
+........................................................................ [ 74%]
+........................................................................ [ 89%]
+...................................................                      [100%]
+483 passed in 643.82s (0:10:43)
+EXIT 0

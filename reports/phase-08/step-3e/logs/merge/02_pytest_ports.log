@@ -1,0 +1,6 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_product_engine.py platform_core/tests/test_phase08_product_engine_returns.py platform_core/tests/test_phase08_product_engine_review.py platform_core/tests/test_phase08_product_engine_review2.py platform_core/tests/test_phase08_product_engine_races.py platform_core/tests/test_phase07_interfaces.py platform_core/tests/test_phase07_held.py
+tree: 8a51c8e5 + merge of b1c741d4, uncommitted; database test_imp1
+........................................................................ [ 51%]
+.....................................................................    [100%]
+141 passed in 339.74s (0:05:39)
+EXIT 0

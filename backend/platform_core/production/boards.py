@@ -25,8 +25,9 @@ from .models import (
     WorkBatch,
 )
 from .p7common import policy_in_force
+from .policy import CorrectedBy
 from .preview import start_blockers
-from .shiftread import shift_of
+from .shiftread import shift_of, turn_of
 
 MAX_ROWS: Final = 500
 MAX_WORK: Final = 100
@@ -125,10 +126,10 @@ class PublicShift:
 
 
 def public_board(lines: Sequence[LineInstance], now: dt.datetime) -> tuple[list[PublicLine], PublicShift]:
-    """DEC-121 (a), PROVISIONAL. A stop naming only the line itself stops it; that of a station, an activity
-    or a machine of a running line is an alert. The second value: the running shift; its times are given only
-    if they too are the same everywhere. The percent waits for the SWU number and is not computed, not even
-    hidden."""
+    """DEC-121 (a), APPROVED 2026-12-24. A stop naming only the line itself stops it; that of a station, an
+    activity or a machine of a running line is an alert. The second value: the running shift; its times are
+    given only if they too are the same everywhere. The percent waits for the SWU number and is not computed,
+    not even hidden."""
     policy_in_force().require("DEC-121")
     ids = [x.pk for x in lines]
     running = ShiftInstance.objects.filter(line_id__in=ids, planned_start_at__lte=now, planned_end_at__gt=now)
@@ -263,6 +264,7 @@ class OwnDay:
     shift: ShiftInstance | None = None
     entries: tuple[OwnEntry, ...] = ()
     truncated: bool = False
+    corrected_by: CorrectedBy = CorrectedBy.PRODUCTION_MANAGER
 
 
 def my_day(caller: Caller, now: dt.datetime) -> OwnDay:
@@ -291,4 +293,4 @@ def my_day(caller: Caller, now: dt.datetime) -> OwnDay:
         )
     )
     shown = tuple(OwnEntry(e, e.pk in back) for e in found[:MAX_ENTRIES])
-    return OwnDay(member.home_line, shift, shown, len(found) > MAX_ENTRIES)
+    return OwnDay(member.home_line, shift, shown, len(found) > MAX_ENTRIES, turn_of(shift, now))

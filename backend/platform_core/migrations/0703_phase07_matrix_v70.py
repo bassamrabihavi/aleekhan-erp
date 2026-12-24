@@ -5,7 +5,9 @@ section 9, cell by cell. A later answer is a new matrix version, never an edit.
 
 THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = rename + ``dependencies``.
 
-* No new role, no user assigned (DEC-003). ``owner_admin`` gets nothing: section 9 gives him no cell, so the guard
+* One new role, ``hall_display`` (DEC-121, employer 2026-12-24 08:28:33 UTC): the account of the hall screen holds it and
+  nothing else, and it holds ``production.public_board.read`` and nothing else (guards in ``phase07_db_guards``). No user
+  assigned (DEC-003). ``owner_admin`` gets nothing: section 9 gives him no cell, so the guard
   functions stay as 0060 left them, 0061 did not touch them (32 pairs).
 * Built on v6.2 (0061, DEC-017 (b), DEC-098 (a)): this file only adds grants of its own permissions, so every grant of v6.1 and v6.2
   stays. The reverse puts the two warehouse roles back on 6.2.
@@ -25,8 +27,9 @@ THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = re
   DEC-124 (N7-13, repair orders and calibration) is APPROVED (a) since 2026-12-24 04:36 UTC, therefore
   ``maintenance.order.manage`` and ``maintenance.instrument.manage`` are granted, to ``maintenance_officer`` only.
 
-Reverse: removes grants and permissions and puts each role back to its earlier version. No role is new, so nobody can lose
-a role by it. Frozen data: this file must not import application code.
+Reverse: removes grants, permissions and the new role and puts each other role back to its earlier version. Refused
+(``PHASE07_MATRIX_ROLLBACK_REFUSED``) while an account of a hall screen exists or anybody ever held the role: an account
+is never deleted, and its kind is unknown to the schema before 0700. Frozen data: this file must not import application code.
 """
 
 from typing import Any
@@ -35,6 +38,7 @@ from django.db import migrations
 
 MATRIX_VERSION = "7.0"
 DECISION = "DEC-112"
+DISPLAY_DECISION = "DEC-121"
 
 OPT = "operator_terminal"
 LSUP = "line_supervisor"
@@ -47,6 +51,7 @@ WHM = "warehouse_manager"
 QA = "qa_inspector"
 MV = "management_viewer"
 IT = "it_ops"
+DSP = "hall_display"  # new
 WH = (WHO, WHM)
 OWN = "OWN"
 SCOPE = "SCOPE"
@@ -64,7 +69,8 @@ PREVIOUS_VERSIONS: dict[str, str] = {
     MV: "6.0",
     IT: "1.0",
 }
-ROLES: dict[str, str] = {}  # none is new
+ROLES: dict[str, str] = {DSP: "نمایشگر تابلوی سالن"}  # TECHNICAL: a device, never a business approval
+SEED = "MIGRATION_SEED"
 
 _BA = (True, True, True)
 _MFA = (True, False, False)
@@ -158,7 +164,7 @@ MATRIX: dict[str, tuple[str, ...]] = {
     "production.terminal_device.manage": (IT,),
     "production.offline_conflict.read": (OPT, LSUP, PM),
     "production.offline_conflict.resolve": (LSUP, PM),
-    "production.public_board.read": (PM, LSUP),  # DEC-121 (a), PROVISIONAL; no display account yet
+    "production.public_board.read": (DSP, PM, LSUP),  # DEC-121 (a)
     "maintenance.order.read": (MNT, PM, LSUP),
     "maintenance.order.manage": (MNT,),
     "maintenance.instrument.read": (MNT, QA, PM),
@@ -218,6 +224,21 @@ def seed(apps: Any, schema_editor: Any) -> None:
             matrix_version=MATRIX_VERSION,
             decision_id=DECISION,
         )
+    for code, name in ROLES.items():
+        new = role.objects.using(db).create(
+            code=code,
+            name_fa=name,
+            kind="TECHNICAL",
+            status="DRAFT",
+            decision_id=DISPLAY_DECISION,
+            provenance=SEED,
+        )
+        for action, codes in GRANTS.items():
+            if code in codes:
+                role_permission.objects.using(db).create(
+                    role=new, permission_id=action, grant_mode=SCOPE, max_sensitivity=""
+                )
+        role.objects.using(db).filter(pk=new.pk).update(status="ACTIVE", matrix_version=MATRIX_VERSION)
     roles = {r.code: r for r in role.objects.using(db).filter(code__in=list(PREVIOUS_VERSIONS))}
     if len(roles) != len(PREVIOUS_VERSIONS):  # earlier catalogue not seeded (keeps the migration total)
         return
@@ -225,6 +246,8 @@ def seed(apps: Any, schema_editor: Any) -> None:
     schema_editor.execute("ALTER TABLE platform_role_permission DISABLE TRIGGER trg_role_permission_guard")
     for action, codes in GRANTS.items():
         for code in codes:
+            if code in ROLES:
+                continue
             role_permission.objects.using(db).create(
                 role=roles[code],
                 permission_id=action,
@@ -236,7 +259,24 @@ def seed(apps: Any, schema_editor: Any) -> None:
     _set_versions(apps, schema_editor, dict.fromkeys(PREVIOUS_VERSIONS, MATRIX_VERSION))
 
 
+def refuse_while_a_screen_exists(schema_editor: Any) -> None:
+    with schema_editor.connection.cursor() as cur:
+        cur.execute(
+            "SELECT (SELECT count(*) FROM platform_user WHERE account_kind = 'DISPLAY'), "
+            "(SELECT count(*) FROM platform_role_assignment a JOIN platform_role r ON r.id = a.role_id "
+            "WHERE r.code = ANY(%s))",
+            [list(ROLES)],
+        )
+        accounts, assigned = cur.fetchone()
+    if accounts or assigned:
+        raise RuntimeError(
+            f"PHASE07_MATRIX_ROLLBACK_REFUSED: {accounts} account(s) of a hall screen and {assigned} assignment(s) of "
+            "its role exist (an account is disabled, never deleted)"
+        )
+
+
 def unseed(apps: Any, schema_editor: Any) -> None:
+    refuse_while_a_screen_exists(schema_editor)
     schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
     schema_editor.execute("ALTER TABLE platform_role_permission DISABLE TRIGGER trg_role_permission_guard")
     schema_editor.execute(
@@ -244,6 +284,9 @@ def unseed(apps: Any, schema_editor: Any) -> None:
     )
     schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
     schema_editor.execute("ALTER TABLE platform_role_permission ENABLE TRIGGER trg_role_permission_guard")
+    schema_editor.execute(
+        "DELETE FROM platform_role WHERE code = ANY(%s) AND provenance = %s", [list(ROLES), SEED]
+    )
     _set_versions(apps, schema_editor, PREVIOUS_VERSIONS)
     schema_editor.execute("DELETE FROM platform_permission WHERE action = ANY(%s)", [list(PERMISSIONS)])
 

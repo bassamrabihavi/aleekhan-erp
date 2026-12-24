@@ -7201,6 +7201,14 @@ components:
           - 'null'
           format: uuid
           description: The open case (NCR) of this lot. Compulsory after a critical defect (compulsory_case_rule); 409 NCR_REQUIRED without it.
+        without_standard_reason:
+          type:
+          - string
+          - 'null'
+          minLength: 3
+          maxLength: 500
+          description: Why the lot is released without an approved standard of its material (DEC-156, PROVISIONAL). Compulsory for
+            RELEASE of an inspection without a standard, refused otherwise (material_without_standard_rule).
         actual_grade_text:
           type:
           - string
@@ -7681,6 +7689,7 @@ components:
       - serial_id
       - original_release_record_ids
       - counted_quantity
+      - shipped_quantities
       - origin
       - reason
       - received_at
@@ -7731,6 +7740,28 @@ components:
             format: uuid
         counted_quantity:
           $ref: '#/components/schemas/QuantityByUnit'
+        shipped_quantities:
+          type:
+          - array
+          - 'null'
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - release_record_id
+            - quantity
+            properties:
+              release_record_id:
+                type: string
+                format: uuid
+              quantity:
+                type: integer
+                minimum: 1
+          description: What was shipped under each original release record, fixed by PHASE_09 with the request; null exactly for the
+            origins RECEIPT_ENTRY_ERROR and GRADE_ERROR. A record that is not listed shipped nothing. decideReturnDisposition gives no record
+            more pieces back (409 RETURN_QUANTITY_EXCEEDED).
         origin:
           $ref: '#/components/schemas/ReturnOrigin'
         reason:
@@ -7772,6 +7803,8 @@ components:
           properties:
             shipment_line_id:
               type: 'null'
+            shipped_quantities:
+              type: 'null'
             receipt_id:
               type: string
             graded_release_record_id:
@@ -7787,6 +7820,8 @@ components:
         then:
           properties:
             shipment_line_id:
+              type: 'null'
+            shipped_quantities:
               type: 'null'
             receipt_id:
               type: 'null'
@@ -7807,6 +7842,8 @@ components:
           properties:
             shipment_line_id:
               type: string
+            shipped_quantities:
+              type: array
             receipt_id:
               type: 'null'
             graded_release_record_id:
@@ -10239,6 +10276,8 @@ x-aleekhan-conventions:
     - quality.spec.manage
     - quality.spec.read
     - quality.summary.read
+    permission_without_operation: 'quality.blocked_goods.hand_over (proposed, not granted): Production asks it of whoever carries out
+      a decision on goods that were in the store: the officer who posts them out, and the quality manager for a return he decides.'
     mfa_permissions:
     - quality.capa.verify_effectiveness
     - quality.defect.approve
@@ -10331,15 +10370,25 @@ x-aleekhan-conventions:
     provisional_operations: {}
     incoming_inspection_rule: 'DEC-151, APPROVED by the employer (card, 2026-12-24 08:13 UTC), option (a): no material lot
       leaves the quarantine without a recorded inspection. The database keeps it for every writer; releaseQualityHold of PHASE_06
-      answers LOT_INSPECTION_REQUIRED and names DEC-151. Inspector and decider are different people (DEC-143); a critical
-      defect holds the lot (DEC-149). The criteria are those of the one factory standard of the material. INTERIM, not decided
-      by the employer: no release without an approved standard, a value for every characteristic and none outside its limits; an inspection
+      answers LOT_INSPECTION_REQUIRED and names the rule that is missing. While an inspection of the lot is open, releaseQualityHold
+      refuses RELEASE and REJECT_LOT and names the id of that inspection: only decideIncomingInspection decides on it. One exception:
+      another person may reject a lot that became empty while its inspection is a draft; the draft is cancelled after it. Inspector and
+      decider are different people (DEC-143); a critical defect holds the lot (DEC-149). The criteria are those of the one factory standard
+      of the material. INTERIM, not decided by the employer: a value for every characteristic and none outside its limits; an inspection
       covers only the holds that were ACTIVE and the quantity that lay in the lot when it was submitted; the inspected quantity
-      is recorded as decimal text in the unit of the lot, without a sample size (DEC-145 speaks of products only). Groups of materials may be
+      is recorded as decimal text in the unit of the lot, without a sample size (DEC-145 speaks of products only); no defect is larger than
+      the lot; who worked on the newest inspection of a lot does not reject it. Groups of materials may be
       exempted later: there is no list and no switch. Built as services in tables of their own (quality_lot_inspection and three
       more); recordInspectionMeasurement, recordInspectionDefect, attachInspectionEvidence, submitInspection and cancelInspection
       serve both kinds, the id tells which. The answer of these operations for a lot (decimal quantity, disposition, no serial, no
       required grade) is settled when they are routed.'
+    material_without_standard_rule: 'DEC-156, PROVISIONAL option (b) by the 2-hour rule DEC-068, not answered by the employer: a
+      material without an approved standard may be released after a recorded inspection with a written result. submitInspection of
+      such a lot needs written_result (3 to 2000 characters), decideIncomingInspection needs without_standard_reason for RELEASE;
+      both are refused when the inspection has a standard. The lot is marked "without standard" until an approved standard of its material is in
+      force; the mark is derived and never stored (quality.services.lots.without_standard). A remnant has the mark of its parent. Every other
+      rule of the inspection holds. INTERIM: when a standard came into force after the start of the inspection, the lot is inspected
+      again by it (INSPECTION_OUTDATED).'
     approver_access: Approving a permit needs its row version and the consent file of the customer. So both approving
       roles (quality manager, commercial manager) also hold quality.deviation.read and read and download of documents
       up to the level of that file; the matrix 8.0 gives both. Whoever requests the permit attaches the file and needs
@@ -10626,9 +10675,9 @@ x-aleekhan-conventions:
       a case (NCR) compulsory. Until one is opened, no decision on those goods is recorded (409 NCR_REQUIRED). The decision names an
       open case of the same serial or the same lot; opened is enough. Every line of decideQcDisposition names it, also after a
       later inspection of the same pieces; decideReturnDisposition, decideBlockedGoods and decideIncomingInspection name it once. A critical
-      defect code that only a line, a part or a blocked decision names counts as well. releaseQualityHold of PHASE_06 cannot name a case:
-      it takes the only open case of the lot and refuses with LOT_INSPECTION_REQUIRED (NCR_REQUIRED or NCR_NOT_NAMED in the detail)
-      without one or with several. INTERIM, not decided by the employer: an entry that its inspector replaced needs a case as well.'
+      defect code that only a line, a part or a blocked decision names counts as well. releaseQualityHold of PHASE_06 cannot name a case
+      and decides on no inspection; it rejects such a lot after a decision to keep it, while a case of the lot is open
+      (otherwise LOT_INSPECTION_REQUIRED, NCR_REQUIRED in the detail). INTERIM, not decided by the employer: an entry that its inspector replaced needs a case as well.'
     decided_questions:
       DEC-019-Q2: 'APPROVED by the employer (card, 2026-12-22 17:30 UTC): product grades A+ > A > B > C; materials get a separate
         list whose content is still open.'

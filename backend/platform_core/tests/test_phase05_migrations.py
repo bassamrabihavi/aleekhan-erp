@@ -103,7 +103,7 @@ def test_0046_0049_reverse_to_0045_and_forward_restore_the_same_schema_and_catal
                 ),
             )
             for code, kind, status, version in catalogue_before_p08["roles"]
-            if code not in V50.ROLES and code not in V60.ROLES
+            if code not in V50.ROLES and code not in V60.ROLES and code not in V70.ROLES
         ]
         assert after["sources"] == catalogue_before["sources"]
     finally:
@@ -166,7 +166,7 @@ def without_v60(catalogue: dict[str, list[tuple[Any, ...]]]) -> dict[str, list[t
         "roles": [
             (code, kind, status, V60.PREVIOUS_VERSIONS.get(code, V70.PREVIOUS_VERSIONS.get(code, version)))
             for code, kind, status, version in catalogue["roles"]
-            if code not in V60.ROLES
+            if code not in V60.ROLES and code not in V70.ROLES
         ],
     }
 

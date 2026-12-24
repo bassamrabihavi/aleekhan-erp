@@ -1,4 +1,5 @@
-"""Calendar-effective working windows (pure; INV-05-08, TC12, DEC-013 (a) / DEC-034 (a) PROVISIONAL).
+"""Calendar-effective working windows (pure; INV-05-08, TC12, DEC-013 (a) / DEC-034 (a) APPROVED;
+overtime is not counted until its rule is given).
 
 A calendar revision is data typed in by the factory (nothing seeded): shifts in local wall time (Asia/Tehran),
 breaks with "counts as work" yes / no / not decided, a week pattern (ISO weekday -> shifts), an optional crew

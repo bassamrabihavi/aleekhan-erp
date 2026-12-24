@@ -1,0 +1,37 @@
+# command: .venv/bin/python -I /tmp/p068_final/openapi_count.py docs/api/openapi-draft.yaml
+# cwd: ~/aleekhan-erp
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T12:52:18Z
+# ---- output
+implemented_phase06.planned_operations entries: 18
+file: docs/api/openapi-draft.yaml
+info.version: 0.20.0-draft
+all paths: 471
+PHASE_06 tags: ['integration-import', 'integration-reconciliation', 'material-quality', 'supply-material', 'warehouse-gap', 'warehouse-reservation', 'warehouse-snapshot', 'warehouse-stock']
+PHASE_06 operations: 87 on 74 paths
+implemented (not in planned_operations): 69
+kept PLANNED (in planned_operations): 18
+implemented operations with x-aleekhan-blocked-by: 0
+planned operationIds:
+   announceSupplyDelivery POST /supply/supply-orders/{supply_order_id}/delivery-notice
+   approvePurchaseRequisition POST /supply/purchase-requisitions/{purchase_requisition_id}/approve
+   cancelPurchaseRequisition POST /supply/purchase-requisitions/{purchase_requisition_id}/cancel
+   cancelSupplyOrder POST /supply/supply-orders/{supply_order_id}/cancel
+   createPurchaseRequisition POST /supply/purchase-requisitions
+   createSupplier POST /supply/suppliers
+   createSupplyOrder POST /supply/supply-orders
+   getPurchaseRequisition GET /supply/purchase-requisitions/{purchase_requisition_id}
+   getSupplyOrder GET /supply/supply-orders/{supply_order_id}
+   listPurchaseRequisitions GET /supply/purchase-requisitions
+   listRequirementRuns GET /supply/requirement-runs
+   listSuppliers GET /supply/suppliers
+   listSupplyOrders GET /supply/supply-orders
+   recordSupplierEta POST /supply/supply-orders/{supply_order_id}/eta-revisions
+   requestErpAdjustment POST /integration/reconciliation-findings/{reconciliation_finding_id}/request-erp-adjustment
+   startRequirementRun POST /supply/requirement-runs
+   updateWarehouseLocation PATCH /warehouse/locations/{warehouse_location_id}
+   validateImportBatch POST /integration/import-batches/{import_batch_id}/validate
+blocked operationIds:
+# exit code: 0
+# finished (UTC): 2026-12-24T12:52:21Z

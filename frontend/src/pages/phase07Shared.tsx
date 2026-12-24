@@ -90,8 +90,8 @@ export function OfflineStrip() {
 
 /** An action without a final answer: not confirmed, send the same one again (one key), or drop it after the server has
  * said what it holds (lib/useIntent). A refusal of the server is an ordinary error message. */
-export function SaveState({ intent }: { intent: Intent }) {
-  if (!intent.unsaved) return intent.error ? <ActionError error={intent.error} /> : null;
+export function SaveState({ intent, fields }: { intent: Intent; fields?: Readonly<Record<string, string>> | undefined }) {
+  if (!intent.unsaved) return intent.error ? <ActionError error={intent.error} fields={fields} /> : null;
   const busy = intent.pending || intent.checking;
   const status = intent.error instanceof ApiError ? intent.error.status : null;
   return (
@@ -347,15 +347,15 @@ export function FactLines({ rows }: { rows: { label: string; value: ReactNode; t
 
 /** The frame of one action: content, the answer of the server, one large button. While an answer is missing only
  * «ارسال دوباره» and «رها کردن» are offered, so nobody types the same number twice. */
-export function StepDialog({ title, onClose, intent, testId, submit, onSubmit, disabled = false, changed: news = null, children }: { title: string; onClose: () => void; intent: Intent; testId: string; submit: string; onSubmit: () => Promise<boolean>; disabled?: boolean; changed?: Changed | null; children: ReactNode }) {
+export function StepDialog({ title, onClose, intent, testId, submit, onSubmit, disabled = false, changed: news = null, fields, goTestId = "step-go", children }: { title: string; onClose: () => void; intent: Intent; testId: string; submit: string; onSubmit: () => Promise<boolean>; disabled?: boolean; changed?: Changed | null; fields?: Readonly<Record<string, string>>; goTestId?: string; children: ReactNode }) {
   const changed = others(intent, news);
   return (
     <Dialog title={title} onClose={onClose} testId={testId}>
       <form className="form p7step" onSubmit={(e) => { e.preventDefault(); if (!changed) void onSubmit(); }}>
         {intent.unsaved ? null : children}
-        <Answer intent={intent} changed={changed} />
+        <Answer intent={intent} changed={changed} fields={fields} />
         <div className="form__actions">
-          {intent.unsaved || changed ? null : <button type="submit" className="btn btn--primary p7step__go" disabled={disabled || intent.pending} data-testid="step-go">{intent.pending ? "در حال ارسال…" : submit}</button>}
+          {intent.unsaved || changed ? null : <button type="submit" className="btn btn--primary p7step__go" disabled={disabled || intent.pending} data-testid={goTestId}>{intent.pending ? "در حال ارسال…" : submit}</button>}
           {changed ? <LookButton changed={changed} intent={intent} /> : null}
           <button type="button" className="btn btn--secondary p7step__go" onClick={onClose} disabled={intent.pending}>بستن</button>
         </div>
@@ -365,9 +365,9 @@ export function StepDialog({ title, onClose, intent, testId, submit, onSubmit, d
 }
 
 /** The answer of the server under a dialog; a 412 becomes the list of what changed. */
-export function Answer({ intent, changed }: { intent: Intent; changed: Changed | null }) {
+export function Answer({ intent, changed, fields }: { intent: Intent; changed: Changed | null; fields?: Readonly<Record<string, string>> | undefined }) {
   const conflict = intent.error instanceof ApiError && intent.error.code === "VERSION_CONFLICT";
-  if (!changed) return <SaveState intent={intent} />;
+  if (!changed) return <SaveState intent={intent} fields={fields} />;
   return <ChangedBox changed={changed} refused={conflict} />;
 }
 export function LookButton({ changed, intent }: { changed: Changed; intent: Intent }) {

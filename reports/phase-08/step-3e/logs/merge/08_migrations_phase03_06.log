@@ -1,0 +1,21 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no --durations=15 platform_core/tests/test_phase0[3456]_migrations.py
+tree: 8a51c8e5 + merge of b1c741d4, uncommitted; database test_imp1
+............................                                             [100%]
+============================= slowest 15 durations =============================
+278.86s call     platform_core/tests/test_phase03_migrations.py::test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly
+258.32s call     platform_core/tests/test_phase03_migrations.py::test_0036_adds_exactly_four_read_grants_and_reverses_cleanly
+244.30s call     platform_core/tests/test_phase04_migrations.py::test_0045_reverse_is_refused_while_a_column_map_exists
+237.82s call     platform_core/tests/test_phase04_migrations.py::test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema
+234.03s call     platform_core/tests/test_phase03_migrations.py::test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix
+229.28s call     platform_core/tests/test_phase04_migrations.py::test_0045_reverse_to_0044_and_forward_restore_the_same_schema_and_sources
+226.51s call     platform_core/tests/test_phase04_migrations.py::test_0045_reverse_is_refused_while_a_dry_run_job_run_exists
+225.88s call     platform_core/tests/test_phase03_migrations.py::test_0035_reissue_columns_guard_and_reverse
+213.45s call     platform_core/tests/test_phase03_migrations.py::test_0034_widens_the_counter_kinds_and_reverses_cleanly
+207.79s call     platform_core/tests/test_phase05_migrations.py::test_0046_0049_reverse_to_0045_and_forward_restore_the_same_schema_and_catalogue
+205.00s call     platform_core/tests/test_phase04_migrations.py::test_0042_0043_reverse_to_0041_and_forward_restore_the_same_schema_and_matrix
+204.25s call     platform_core/tests/test_phase04_migrations.py::test_0044_backfills_the_pins_of_a_package_released_before_it_from_its_release_event
+198.51s call     platform_core/tests/test_phase04_migrations.py::test_reverse_is_refused_while_phase04_rows_exist_and_the_database_stays_at_the_head
+193.99s call     platform_core/tests/test_phase04_migrations.py::test_0042_reverse_is_refused_while_a_user_holds_a_v40_role
+181.55s call     platform_core/tests/test_phase05_migrations.py::test_reverse_is_refused_while_phase05_rows_exist_and_the_database_stays_at_the_head
+28 passed in 5415.90s (1:30:15)
+EXIT 0

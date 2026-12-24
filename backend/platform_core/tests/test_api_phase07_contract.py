@@ -19,6 +19,7 @@ import pytest
 from platform_core.api import permissions
 from platform_core.api.phase01.common import BODIES
 from platform_core.api.phase07.bodies import PHASE07_BODIES
+from platform_core.api.phase07.common import write_permissions
 from platform_core.devtools import phase07_factories as f7
 from platform_core.identity.models import RolePermission
 
@@ -28,6 +29,7 @@ from .phase01_api import body, code, session_client, superuser, with_roles
 from .test_api_phase02_contract import _check_field
 
 MUTATING = {"post", "patch"}
+ANY_OF = "x-aleekhan-permission-any-of"
 NESTED = {"SeparatePiecePair", "BatchRouteDecision", "LineSplitShare", "ShiftPresenceEntry", "HandoverCount",
           "OfflineEvent"}  # fmt: skip
 NOT_SERVED = {
@@ -93,13 +95,23 @@ def test_what_is_served() -> None:
     for path, method, op in OPS:
         view = routed[path]
         methods.setdefault(path, set()).add(method)
-        assert set(view.permission_classes) == {permissions.ScopedPermission}
+        asked = permissions.SessionOperation if ANY_OF in op else permissions.ScopedPermission
+        assert set(view.permission_classes) == {asked}, op["operationId"]
         action = view.write_action if method in MUTATING and view.write_action else view.required_action
         assert action == op["x-aleekhan-permission"], op["operationId"]
         assert method == "get" or view.idempotent is True
     for path, wanted in methods.items():
         have = {x for x in ("get", "post", "put", "patch", "delete") if hasattr(routed[path], x)}
         assert have == wanted, path
+
+
+def test_who_may_send_a_write_may_close_it() -> None:
+    """``closeCommand`` is open to the holders of every write of this part, and to nobody else."""
+    writes = {op["x-aleekhan-permission"] for _p, _m, op in WRITES if ANY_OF not in op}
+    (closing,) = (op for _p, _m, op in OPS if ANY_OF in op)
+    assert closing["operationId"] == "closeCommand"
+    assert closing[ANY_OF] == sorted(writes) == list(write_permissions())
+    assert closing["x-aleekhan-permission"] in writes
 
 
 def test_request_body_specs_equal_the_request_schemas(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -210,7 +222,7 @@ def test_role_grid_of_matrix_v7(role: str) -> None:
     for path, method, op in OPS:
         r = _probe(c, path, method)
         name = op["operationId"]
-        if op["x-aleekhan-permission"] in held:
+        if held & set(op.get(ANY_OF, [op["x-aleekhan-permission"]])):
             assert r.status_code != 403 and r.status_code < 500, (name, r.status_code, r.content)
         else:
             assert (r.status_code, code(r)) == (403, "ACCESS_DENIED"), (name, r.status_code)

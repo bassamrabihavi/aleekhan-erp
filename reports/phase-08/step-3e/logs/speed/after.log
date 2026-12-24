@@ -1,0 +1,92 @@
+== 0806_phase08_product_quality_rollback_guard: 7.0 s
+     6.3  render_multiple StateApps 
+     6.2  reload_model ProjectState 
+     3.6  unapply Migration 0807_phase08_incoming_inspection
+     2.7  mutate_state Migration 0807_phase08_incoming_inspection
+     0.1  clone ProjectState 
+     0.0  mutate_state Migration 0700_phase07_schema
+     0.0  mutate_state Migration 0056_phase06_unlotted_opening
+     0.0  mutate_state Migration 0030_phase03_engineering_schema
+     0.0  mutate_state Migration 0039_phase04_schema
+     0.0  mutate_state Migration 0046_phase05_schema
+     0.0  mutate_state Migration 0051_phase06_schema
+     0.0  mutate_state Migration 0019_phase02_identity_commercial_schema
+     0.0  mutate_state Migration 0029_dec059_cr_open_expiry
+     0.0  mutate_state Migration 0007_phase01_platform_schema
+     0.0  mutate_state Migration 0804_phase08_product_quality
+     0.0  mutate_state Migration 0011_phase01_engine
+     0.0  mutate_state Migration 0800_phase08_quality_core
+     0.0  mutate_state Migration 0018_outbox_discard_and_orphan_job
+     0.0  mutate_state Migration 0012_phase01_engine_rework
+     0.0  mutate_state Migration 0004_integration
+     0.0  mutate_state Migration 0001_initial
+     0.0  mutate_state Migration 0058_phase06_integration
+== 0803_phase08_matrix_v80: 26.1 s
+    25.3  reload_model ProjectState 
+    24.3  render_multiple StateApps 
+    13.7  unapply Migration 0804_phase08_product_quality
+    11.9  mutate_state Migration 0804_phase08_product_quality
+     0.3  clone ProjectState 
+     0.1  unapply Migration 0805_phase08_product_quality_guards
+     0.0  unapply Migration 0806_phase08_product_quality_rollback_guard
+     0.0  mutate_state Migration 0805_phase08_product_quality_guards
+     0.0  mutate_state Migration 0806_phase08_product_quality_rollback_guard
+     0.0  mutate_state Migration 0700_phase07_schema
+     0.0  mutate_state Migration 0056_phase06_unlotted_opening
+     0.0  mutate_state Migration 0039_phase04_schema
+     0.0  mutate_state Migration 0007_phase01_platform_schema
+     0.0  mutate_state Migration 0046_phase05_schema
+     0.0  mutate_state Migration 0030_phase03_engineering_schema
+     0.0  mutate_state Migration 0051_phase06_schema
+     0.0  mutate_state Migration 0800_phase08_quality_core
+     0.0  mutate_state Migration 0019_phase02_identity_commercial_schema
+     0.0  mutate_state Migration 0029_dec059_cr_open_expiry
+     0.0  mutate_state Migration 0011_phase01_engine
+     0.0  mutate_state Migration 0012_phase01_engine_rework
+     0.0  mutate_state Migration 0018_outbox_discard_and_orphan_job
+== 0703_phase07_matrix_v70: 18.4 s
+    17.8  reload_model ProjectState 
+    17.4  render_multiple StateApps 
+     9.7  mutate_state Migration 0800_phase08_quality_core
+     8.3  unapply Migration 0800_phase08_quality_core
+     0.2  clone ProjectState 
+     0.1  unapply Migration 0801_phase08_quality_core_guards
+     0.0  unapply Migration 0803_phase08_matrix_v80
+     0.0  unapply Migration 0802_phase08_rollback_guard
+     0.0  mutate_state Migration 0801_phase08_quality_core_guards
+     0.0  mutate_state Migration 0802_phase08_rollback_guard
+     0.0  mutate_state Migration 0700_phase07_schema
+     0.0  mutate_state Migration 0803_phase08_matrix_v80
+     0.0  mutate_state Migration 0056_phase06_unlotted_opening
+     0.0  mutate_state Migration 0046_phase05_schema
+     0.0  mutate_state Migration 0019_phase02_identity_commercial_schema
+     0.0  mutate_state Migration 0051_phase06_schema
+     0.0  mutate_state Migration 0030_phase03_engineering_schema
+     0.0  mutate_state Migration 0007_phase01_platform_schema
+     0.0  mutate_state Migration 0039_phase04_schema
+     0.0  mutate_state Migration 0029_dec059_cr_open_expiry
+     0.0  mutate_state Migration 0011_phase01_engine
+     0.0  mutate_state Migration 0012_phase01_engine_rework
+== 0061_dec017_matrix_v62: 44.7 s
+    43.7  reload_model ProjectState 
+    42.2  render_multiple StateApps 
+    23.5  unapply Migration 0700_phase07_schema
+    20.6  mutate_state Migration 0700_phase07_schema
+     0.4  clone ProjectState 
+     0.1  unapply Migration 0701_phase07_db_guards
+     0.0  unapply Migration 0702_phase07_rollback_guard
+     0.0  unapply Migration 0703_phase07_matrix_v70
+     0.0  mutate_state Migration 0701_phase07_db_guards
+     0.0  mutate_state Migration 0703_phase07_matrix_v70
+     0.0  mutate_state Migration 0702_phase07_rollback_guard
+     0.0  mutate_state Migration 0056_phase06_unlotted_opening
+     0.0  mutate_state Migration 0030_phase03_engineering_schema
+     0.0  mutate_state Migration 0039_phase04_schema
+     0.0  mutate_state Migration 0051_phase06_schema
+     0.0  mutate_state Migration 0007_phase01_platform_schema
+     0.0  mutate_state Migration 0046_phase05_schema
+     0.0  mutate_state Migration 0029_dec059_cr_open_expiry
+     0.0  mutate_state Migration 0019_phase02_identity_commercial_schema
+     0.0  mutate_state Migration 0011_phase01_engine
+     0.0  mutate_state Migration 0018_outbox_discard_and_orphan_job
+     0.0  mutate_state Migration 0012_phase01_engine_rework

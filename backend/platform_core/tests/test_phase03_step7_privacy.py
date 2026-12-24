@@ -80,7 +80,7 @@ def expected_matrix_versions() -> dict[str, str]:
     # 0042 (04.3, DEC-074 (a) APPROVED) moved the PHASE_04 re-used roles on to 4.0 and added two roles
     out.update(dict.fromkeys(_V40.PREVIOUS_VERSIONS, _V40.MATRIX_VERSION))
     out.update(dict.fromkeys(_V40.ROLES, _V40.MATRIX_VERSION))
-    # 0049 (05.2, DEC-084 (a) PROVISIONAL) moved the PHASE_05 re-used roles on to 5.0 (its new roles are not
+    # 0049 (05.2, DEC-084 (a) APPROVED) moved the PHASE_05 re-used roles on to 5.0 (its new roles are not
     # PHASE_03 / 04 roles and are checked by the PHASE_05 schema tests)
     v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
     out.update(dict.fromkeys(v50.PREVIOUS_VERSIONS, v50.MATRIX_VERSION))
@@ -148,9 +148,11 @@ def test_migrated_grants_equal_the_seed_constants() -> None:
     v50_roles = set(import_module("platform_core.migrations.0049_dec084_matrix_v50").ROLES)
     # and the five PHASE_06 roles of 0054 (matrix v6.0, DEC-094)
     v60_roles = set(import_module("platform_core.migrations.0054_dec094_matrix_v60").ROLES)
-    assert set(Role.objects.values_list("code", flat=True)) == set(ROLES) | set(
-        _V40.ROLES
-    ) | v50_roles | v60_roles | set(V80.ROLES)
+    later = set(V80.ROLES) | {"hall_display"}  # DEC-143, DEC-121
+    assert (
+        set(Role.objects.values_list("code", flat=True))
+        == set(ROLES) | set(_V40.ROLES) | v50_roles | v60_roles | later
+    )
     assert not RolePermission.objects.filter(
         role__code__in=list(_V40.ROLES), permission__action__in=PHASE03_ACTIONS
     ).exists()

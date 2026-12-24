@@ -1,5 +1,5 @@
 """Programs, program versions, forecast lines, forecast consumption and demand buckets (PHASE_05 / 05.3;
-STATE_TRANSITIONS 8.1; PLAN-01; INV-05-01, -12, -13; DEC-089 (a) / DEC-090 (a) PROVISIONAL; 29_36 QA 30).
+STATE_TRANSITIONS 8.1; PLAN-01; INV-05-01, -12, -13; DEC-089 (a) / DEC-090 (a) APPROVED; 29_36 QA 30).
 
 * Programs (DEC-090 (a)): explicit start / end dates (Jalali labels in the UI), kinds SEASON / MONTH / WEEK /
   CAMPAIGN, a child inside its parent (DB); no period generator.

@@ -210,6 +210,7 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `integration.reconciliation.signed_off` | 1 | `platform_core.integration` | `integration.reconciliation` | `id`:uuid, `source_snapshot_id`:uuid, `status`:code | reconciliation signed_off |
 | `integration.reconciliation_finding.decided` | 1 | `platform_core.integration` | `integration.reconciliation_finding` | `id`:uuid, `reconciliation_id`:uuid, `status`:code | reconciliation finding decided (never adjusts stock) |
 | `maintenance.calibration.recorded` | 1 | `platform_core.maintenance` | `maintenance.calibration` | `calibration_record_id`:uuid, `instrument_id`:uuid, `result`:code | calibration of a measuring instrument: recorded |
+| `maintenance.calibration_certificate.attached` | 1 | `platform_core.maintenance` | `maintenance.calibration_certificate` | `calibration_certificate_id`:uuid, `calibration_record_id`:uuid, `instrument_id`:uuid | certificate that came after its calibration; it counts once the virus scan passed: attached |
 | `maintenance.downtime.cancelled` | 1 | `platform_core.maintenance` | `maintenance.downtime` | `id`:uuid, `machine_id`:uuid, `kind`:code, `status`:code | machine downtime cancelled (MachineUnavailable / MachineReleasedToProduction for planning repair) |
 | `maintenance.downtime.changed` | 1 | `platform_core.maintenance` | `maintenance.downtime` | `id`:uuid, `machine_id`:uuid, `kind`:code, `status`:code | machine downtime changed (MachineUnavailable / MachineReleasedToProduction for planning repair) |
 | `maintenance.downtime.recorded` | 1 | `platform_core.maintenance` | `maintenance.downtime` | `id`:uuid, `machine_id`:uuid, `kind`:code, `status`:code | machine downtime recorded (MachineUnavailable / MachineReleasedToProduction for planning repair) |
@@ -445,6 +446,6 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `workforce.skill.rejected` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity rejected (approver != proposer, DEC-086 (a)) |
 | `workforce.skill.revoked` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity revoked (approver != proposer, DEC-086 (a)) |
 
-421 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
+422 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
 table + reviewed commit; a payload change that is not additive-compatible needs a new version with an upcaster from
 the previous one (consumers keep accepting N-1 for one release).

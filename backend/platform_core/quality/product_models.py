@@ -805,6 +805,8 @@ class QualityReturnReinspection(AuditColumns):
     graded_release_record = _fk("platform_core.QualityReleaseRecord", null=True)
     serial = _fk("platform_core.Serial")
     counted_quantity = models.IntegerField()
+    # {release record id: pieces shipped under it}, exactly for goods that were shipped (PHASE_09 fixes it)
+    shipped_quantities = models.JSONField(null=True, blank=True)
     unit = _unit()
     reason = models.CharField(max_length=500)
     received_at = models.DateTimeField()
@@ -829,16 +831,16 @@ class QualityReturnReinspection(AuditColumns):
                 condition=(
                     Q(origin=ReturnOrigin.RECEIPT_ENTRY_ERROR)
                     & all_set("receipt_id")
-                    & all_null("shipment_line_id", "graded_release_record")
+                    & all_null("shipment_line_id", "graded_release_record", "shipped_quantities")
                 )
                 | (
                     Q(origin=ReturnOrigin.GRADE_ERROR)
                     & all_set("graded_release_record")
-                    & all_null("shipment_line_id", "receipt_id")
+                    & all_null("shipment_line_id", "receipt_id", "shipped_quantities")
                 )
                 | (
                     ~states("origin", [ReturnOrigin.RECEIPT_ENTRY_ERROR, ReturnOrigin.GRADE_ERROR])
-                    & all_set("shipment_line_id")
+                    & all_set("shipment_line_id", "shipped_quantities")
                     & all_null("receipt_id", "graded_release_record")
                 ),
                 name="ck_quality_return_reinspection_reference",

@@ -1,8 +1,10 @@
 // Shared PHASE_07 queries (07.5): live reads of the shop floor and the short reference lists.
-import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { g7, get7, K7, PERM7, type Activity, type ReasonCode, type ReasonKind, type ShiftInstance, type Station } from "../api/phase07";
+import { PERM4 } from "../api/phase04";
+import { g5, PERM5 } from "../api/phase05";
+import { g7, get7, K7, PERM7, type Activity, type DatedPage, type MaintenanceUnit, type OrderStatus, type ReasonCode, type ReasonKind, type ShiftInstance, type Station } from "../api/phase07";
 import { useAuth } from "../auth/context";
 import { fetchAllOptions } from "./paging";
 
@@ -173,4 +175,105 @@ export function useReasonNames() {
     queryFn: async ({ signal }): Promise<ReadonlyMap<string, ReasonCode>> => new Map((await fetchAllOptions(async (p) => (await get7("/production/reason-codes", g7.reasonPage, p, signal)).data, 10)).items.map((r) => [r.reason_code_id, r])),
     staleTime: 60_000,
   });
+}
+
+// ------------------------------------------------------------------------------------------- maintenance (51)
+export function useMachines7() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.maint, "machines"],
+    enabled: can(PERM5.machineRead),
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get7("/maintenance/machines", g5.machinePage, p, signal)).data, 10),
+    ...LIVE,
+  });
+}
+export function useMachineStops() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.maint, "stops"],
+    enabled: can(PERM5.machineRead),
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get7("/maintenance/downtimes", g5.downtimePage, { ...p, status: "OPEN" }, signal)).data, 10),
+    ...LIVE,
+  });
+}
+/** Every page of a dated list, with the time of the server when it read the last one and the monotonic clock of the page
+ * at that moment, so that days are counted by the server (useServerNow). */
+export interface Dated<T> {
+  items: T[];
+  as_of: string;
+  here: number;
+}
+async function readDated<T>(fetchPage: (p: { cursor: string | undefined; page_size: number }) => Promise<DatedPage<T>>): Promise<Dated<T>> {
+  let as_of = "";
+  const all = await fetchAllOptions(async (p) => {
+    const d = await fetchPage(p);
+    as_of = d.as_of;
+    return d;
+  }, 10);
+  return { items: all.items, as_of, here: performance.now() };
+}
+/** The time of the server, moved on by the monotonic clock every minute; the newest of the given lists counts. Null before
+ * the first of them has come. The clock of the device takes no part (REV-1053). */
+export function useServerNow(...reads: readonly ({ as_of: string; here: number } | undefined)[]): number | null {
+  const [here, setHere] = useState(() => performance.now());
+  useEffect(() => {
+    const id = window.setInterval(() => { setHere(performance.now()); }, 60_000);
+    return () => { window.clearInterval(id); };
+  }, []);
+  const last = reads.reduce((a, b) => (b && (!a || b.here > a.here) ? b : a), undefined);
+  return last ? Date.parse(last.as_of) + Math.max(0, here - last.here) : null;
+}
+/** Every open order: the figures, the alerts and the next service of a machine need all of them. */
+export function useOpenOrders() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.maint, "orders", "OPEN"],
+    enabled: can(PERM7.repairRead),
+    queryFn: ({ signal }) => readDated(async (p) => (await get7("/maintenance/orders", g7.repairPage, { ...p, status: "OPEN" }, signal)).data),
+    ...LIVE,
+  });
+}
+/** Ended orders, the newest first, page by page. */
+export function useEndedOrders(status: OrderStatus, machineId: string) {
+  const { can } = useAuth();
+  return useInfiniteQuery({
+    queryKey: [...K7.maint, "orders", status, machineId],
+    enabled: status !== "OPEN" && can(PERM7.repairRead),
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => (await get7("/maintenance/orders", g7.repairPage, { status, machine_id: machineId || undefined, cursor: pageParam, page_size: 20 }, signal)).data,
+    getNextPageParam: (last) => last.page.next_cursor ?? undefined,
+  });
+}
+export function useInstruments() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.maint, "instruments"],
+    enabled: can(PERM7.instrumentRead),
+    queryFn: ({ signal }) => readDated(async (p) => (await get7("/maintenance/instruments", g7.instrumentPage, p, signal)).data),
+    ...LIVE,
+  });
+}
+/** The whole history of one instrument, the latest first; read again while a certificate waits for the virus scan. */
+export function useCalibrations(instrumentId: string) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.maint, "calibrations", instrumentId],
+    enabled: can(PERM7.instrumentRead),
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get7(`/maintenance/instruments/${instrumentId}/calibrations`, g7.calibrationPage, p, signal)).data, 10),
+    refetchInterval: (q) => (q.state.data?.items.some((c) => c.certificate_state === "CHECKING") ? 10_000 : false),
+  });
+}
+/** The units a part need can be counted in: code and name only, under the right that records the need. The list of
+ * materials stays with who may read the material master. */
+export function useNeedUnits() {
+  const { can } = useAuth();
+  const query = useQuery({
+    queryKey: [...K7.ref, "units"],
+    enabled: can(PERM7.repairManage),
+    queryFn: async ({ signal }): Promise<MaintenanceUnit[]> => (await get7("/maintenance/units", g7.units, undefined, signal)).data.items,
+    staleTime: 300_000,
+  });
+  const why = query.isError ? "فهرست واحدها از سرور نرسید؛ قطعه ثبت نمی‌شود."
+    : query.data?.length === 0 ? "هنوز هیچ واحدی در سامانه تعریف نشده است؛ قطعه ثبت نمی‌شود." : null;
+  return { units: query.data ?? [], why, mayMaterials: can(PERM4.materialRead) };
 }

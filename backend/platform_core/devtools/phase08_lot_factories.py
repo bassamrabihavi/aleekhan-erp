@@ -1,9 +1,9 @@
 """Synthetic builders of the inspection of a material lot (PHASE_08 / 08.3c, DEC-151; WORK-AHEAD). Every value
 is SYNTHETIC: no real criterion, limit, quantity or material.
 
-:func:`inspected` is what tests of other phases need before they release a lot that lies in quarantine: a
-submitted inspection by a person who does nothing else. The rows are written directly, the triggers of 0807
-judge them."""
+:func:`cleared` is what tests of other phases need before they release a lot that lies in quarantine: an
+inspection by a person who does nothing else, decided by another one. The rows are written directly,
+the triggers of 0807 judge them."""
 
 from __future__ import annotations
 
@@ -79,7 +79,8 @@ def submit(i: QualityLotInspection, qty: str = "1") -> Any:
     by = i.created_by
     assert by is not None
     QualityLotInspection.objects.filter(pk=i.pk).update(inspected_quantity=Decimal(qty), updated_by=by)
-    return f8.step(i, by, "SUBMITTED", inspected_by=by, submitted_at=Now())
+    written = {} if i.spec_revision_id else {"written_result": f8.NOTE}  # DEC-156 (PROVISIONAL)
+    return f8.step(i, by, "SUBMITTED", inspected_by=by, submitted_at=Now(), **written)
 
 
 def inspected(lt: MaterialLot, by: User | None = None, **over: Any) -> Any:
@@ -88,6 +89,14 @@ def inspected(lt: MaterialLot, by: User | None = None, **over: Any) -> Any:
     i = draft(lt, by, **over)
     measure(i)
     return submit(i, "0.000001")
+
+
+def cleared(lt: MaterialLot) -> Any:
+    """Inspected and decided for its release, so that the hold page may lift the oldest ACTIVE hold of the lot
+    in the same transaction. The page itself decides on no inspection (REV-1350)."""
+    h = QualityHold.objects.filter(lot=lt, status="ACTIVE").order_by("created_at", "pk").first()
+    assert h is not None
+    return decide(inspected(lt), h, user())
 
 
 def decide(

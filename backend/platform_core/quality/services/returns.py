@@ -162,14 +162,18 @@ def request_reinspection(
     reason: Any,
     received_at: Any,
     shipment_line_id: Any = None,
+    shipped_quantities: Sequence[tuple[Any, Any]] | None = None,
     request_id: uuid.UUID | None = None,
 ) -> uuid.UUID:
-    """After the count, in the same transaction. Serial, unit, receipt and records are those of the notice."""
+    """After the count, in the same transaction. Serial, unit, receipt and records are those of the notice.
+    ``shipped_quantities``: (release record id, pieces shipped under it), exactly for goods that were shipped.
+    It is fixed here; a record that is not listed shipped nothing, and no decision gives it pieces back."""
     back = inputs.ident(return_id, "return_id")
     kind = inputs.choice(origin, "origin", ReturnOrigin.values)
+    counted = inputs.integer(counted_quantity, "counted_quantity")
     content = {
         "origin": kind,
-        "counted_quantity": inputs.integer(counted_quantity, "counted_quantity"),
+        "counted_quantity": counted,
         "reason": inputs.reason(reason),
         "received_at": inputs.moment(received_at, "received_at"),
         "shipment_line_id": inputs.optional_ident(shipment_line_id, "shipment_line_id"),
@@ -177,6 +181,14 @@ def request_reinspection(
     own_reference = kind in (ReturnOrigin.RECEIPT_ENTRY_ERROR, ReturnOrigin.GRADE_ERROR)
     if own_reference != (content["shipment_line_id"] is None):
         refuse(R8.INVALID, field="shipment_line_id", detail="named exactly for goods that were shipped")
+    shipped = _shipped(shipped_quantities)
+    if own_reference != (shipped is None):
+        refuse(
+            R8.INVALID if own_reference else R8.REQUIRED,
+            field="shipped_quantities",
+            detail="given exactly for goods that were shipped",
+        )
+    content["shipped_quantities"] = shipped
 
     def work(c: Command) -> tuple[uuid.UUID, bool]:
         n = _notice(c, back)
@@ -189,6 +201,11 @@ def request_reinspection(
             refuse(R8.RETURN_ALREADY_DECIDED, field="return_id")
         if (kind == ReturnOrigin.RECEIPT_ENTRY_ERROR) != (n.receipt_id is not None):
             refuse(R8.RETURN_REQUEST_CONTENT_DIFFERS, field="origin", detail="a receipt goes with its origin")
+        if shipped is not None:
+            if not set(shipped) <= {str(pk) for pk in _named(n)}:
+                refuse(R8.RELEASE_NOT_OF_RETURN, field="shipped_quantities")
+            if counted > sum(shipped.values()):
+                refuse(R8.RETURN_QUANTITY_EXCEEDED, field="counted_quantity", detail="more than was shipped")
         graded = _named(n)[0] if kind == ReturnOrigin.GRADE_ERROR else None
         q = c.create(
             QualityReturnReinspection,
@@ -205,6 +222,16 @@ def request_reinspection(
         return q.pk, True
 
     return joined(caller, "requestReinspection", request_id, work)
+
+
+def _shipped(rows: Sequence[tuple[Any, Any]] | None) -> dict[str, int] | None:
+    if rows is None:
+        return None
+    field = "shipped_quantities"
+    out = {str(inputs.ident(pk, field)): inputs.integer(qty, field) for pk, qty in rows}
+    if not out or len(out) != len(rows):
+        refuse(R8.INVALID, field=field, detail="every release record once, at least one")
+    return out
 
 
 def counted_zero(caller: Caller, *, return_id: Any, request_id: uuid.UUID | None = None) -> None:
@@ -240,7 +267,9 @@ def goods_decision(disposition_id: uuid.UUID) -> tuple[GoodsDecision, ...]:
         there = b.issued_quantity if b.state == "ENDED" else b.quantity
         if not there:
             return ()
-        return (GoodsDecision(b.pk, b.decided_by_id, b.kind, r.serial_id, r.work_batch_id, there, True),)
+        mine = (b.pk, b.decided_by_id, b.kind, r.serial_id, r.work_batch_id)
+        # ``goods_issued`` writes the posted quantity before it calls Production (REV-1357)
+        return (GoodsDecision(*mine, there, True, posted=b.issued_quantity),)
     d = (
         QualityReturnDisposition.objects.select_related("return_reinspection")
         .filter(pk=disposition_id)
@@ -332,6 +361,7 @@ def decide_return(
         for p in wanted:
             if p.record_id not in old:
                 refuse(R8.RELEASE_NOT_OF_RETURN, field=f"{p.at}.original_release_record_id")
+        _within_shipped(q, wanted)
         for r in old.values():
             goods.of_record(c, r)
         good = [p.good for p in wanted if p.good is not None]
@@ -384,6 +414,21 @@ def decide_return(
         return Outcome.of(q, return_disposition_id=str(d.pk))
 
     return run("decideReturnDisposition", arguments, work)
+
+
+def _within_shipped(q: QualityReturnReinspection, parts: list[_Part]) -> None:
+    """Per release record, all its parts together; 0805 says the same to every other writer."""
+    if q.shipped_quantities is None:
+        return
+    left = {uuid.UUID(pk): n for pk, n in q.shipped_quantities.items()}
+    for p in parts:
+        left[p.record_id] = left.get(p.record_id, 0) - p.quantity
+        if left[p.record_id] < 0:
+            refuse(
+                R8.RETURN_QUANTITY_EXCEEDED,
+                field=f"{p.at}.quantity",
+                detail="more than was shipped under this release record",
+            )
 
 
 def _give_back(

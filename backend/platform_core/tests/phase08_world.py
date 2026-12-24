@@ -35,6 +35,7 @@ from platform_core.quality import gates
 from platform_core.quality.commands import Outcome
 from platform_core.quality.models import QualityNcr
 from platform_core.quality.product_models import QualityInspection, QualityProductHold
+from platform_core.quality.production_port import RIGHTS
 from platform_core.quality.refusals import GATE_REASON, R8, REASON_CODE
 
 from .openapi_contract import REPO_ROOT
@@ -43,6 +44,7 @@ from .phase08_names import V80
 CONTRACT = REPO_ROOT / "docs" / "api" / "planned" / "phase-08.yaml"
 OWN_ONLY = ("quality.capa.complete", "quality.defect_report.create", "quality.defect_report.read")
 LATER = V80.LATER
+HAND_OVER = RIGHTS.hand_over  # asked by Production, no operation of ours has it
 TEST_ROLES = ("syn_quality_all", "syn_action_owner")
 ALL_GATES = tuple(GATE_REASON)
 NOTE = f8.NOTE
@@ -77,7 +79,7 @@ def seed_permissions() -> None:
 
     assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
     block = planned_block()
-    for action in LATER:
+    for action in (*LATER, HAND_OVER):
         Permission.objects.create(
             action=action,
             module="quality",
@@ -98,6 +100,7 @@ def seed_permissions() -> None:
             decision_id="DEC-032",
         )
     grants = [("syn_quality_all", a, "SCOPE") for a in block["permissions"]]
+    grants.append(("syn_quality_all", HAND_OVER, "SCOPE"))
     grants += [("syn_action_owner", a, "OWN") for a in OWN_ONLY]
     grants.append(("engineering_approver", "quality.deviation.approve", "SCOPE"))
     with transaction.atomic(), connection.cursor() as cur:

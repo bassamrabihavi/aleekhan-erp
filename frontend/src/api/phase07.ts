@@ -1,10 +1,10 @@
 // PHASE_07 operations (docs/api/planned/phase-07.yaml, work ahead; served since 07.4) used by the UI of step 07.5:
 // the operator terminal (page 23), the supervisor and the shift handover (page 28), the production lines (page 22) and the
-// hall board (page 48). Types mirror backend platform_core/api/phase07/serializers.py; the guards check the required
+// hall board (page 48), repair orders and measuring instruments (page 51). Types mirror backend platform_core/api/phase07/serializers.py; the guards check the required
 // keys of every body. Pieces are integers; minutes are decimal TEXT. No answer carries an SWU figure:
 // `standard_state` is NOT_DECIDED and the earned minutes are null (DEC-113), so the pages show «تعیین نشده».
 import { apiRequest, type ApiResponse, type Query } from "./http";
-import { pageOf, shape } from "./phase01";
+import { pageOf, shape, type Page } from "./phase01";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -34,6 +34,8 @@ export interface TerminalEntry {
   occurred_at: string;
   reversed: boolean;
 }
+/** Whose turn a correction is now (DEC-117 (a); employer 2026-12-24): the line, or only the production manager. */
+export type CorrectedBy = "LINE" | "PRODUCTION_MANAGER";
 export type ShiftStatus = "OPEN" | "HANDOVER_PENDING" | "CLOSED" | "WITHDRAWN";
 export interface TerminalShift {
   shift_instance_id: string;
@@ -41,6 +43,9 @@ export interface TerminalShift {
   planned_start_at: string;
   planned_end_at: string;
   status: ShiftStatus;
+  corrected_by: CorrectedBy;
+  /** From this moment on corrected_by is PRODUCTION_MANAGER also when nobody handed the shift over. */
+  line_corrects_until: string;
 }
 export interface TerminalWork {
   items: WorkItem[];
@@ -79,6 +84,7 @@ export interface LedgerEntry {
   reverses_entry_id: string | null;
   occurred_at: string;
   recorded_by: string | null;
+  corrected_by: CorrectedBy;
 }
 export interface PostingResult {
   transaction_id: string;
@@ -131,6 +137,8 @@ export interface ShiftInstance {
   handover_id: string | null;
   /** While HANDOVER_PENDING: who alone decides it (DEC-118 (a)); null until the next day is opened. */
   receiver_user_id: string | null;
+  corrected_by: CorrectedBy;
+  line_corrects_until: string;
   row_version: number;
 }
 /** getShiftPlan: the shifts the approved calendar has for the line today (one, on a working day). */
@@ -206,7 +214,7 @@ export interface ReasonCode {
   kind: ReasonKind;
   code: string;
   title_fa: string;
-  outside_operator_control: boolean;
+  outside_operator_control: boolean | null; // null: the factory has not decided it yet
   needs_machine: boolean;
   status: "PROPOSED" | "ACTIVE" | "RETIRED";
   row_version: number;
@@ -274,13 +282,73 @@ export interface HallBoard {
   truncated: boolean;
 }
 
+// ------------------------------------------------------------------------------------------- maintenance (51)
+export type OrderKind = "REPAIR" | "PLANNED_SERVICE";
+export type OrderStatus = "OPEN" | "DONE" | "CANCELLED";
+export interface SparePartNeed {
+  spare_part_need_id: string;
+  material_id: string | null;
+  description: string;
+  qty: string;
+  uom: string;
+  /** Always null today: the server has no command that sets it. */
+  supply_reference: string | null;
+}
+export interface MaintenanceOrder {
+  maintenance_order_id: string;
+  order_no: string;
+  machine_id: string;
+  kind: OrderKind;
+  machine_downtime_id: string | null;
+  due_on: string | null;
+  description: string;
+  status: OrderStatus;
+  spare_parts: SparePartNeed[];
+  opened_by: string;
+  opened_at: string;
+  closed_at: string | null;
+  /** Only DONE. */
+  result_note: string | null;
+  /** Only CANCELLED. */
+  cancellation_reason: string | null;
+  row_version: number;
+}
+export type CalibrationState = "VALID" | "EXPIRED" | "FAILED" | "NEVER_CALIBRATED";
+/** Only ATTACHED is a certificate; the other three keep «بدون گواهی» (employer, 2026-12-24). */
+export type CertificateState = "NONE" | "CHECKING" | "REJECTED" | "ATTACHED";
+export interface MeasuringInstrument {
+  instrument_id: string;
+  instrument_no: string;
+  title_fa: string;
+  calibration_valid_until: string | null;
+  calibration_state: CalibrationState;
+  /** Of the latest calibration; null when there is none. */
+  certificate_state: CertificateState | null;
+  status: "ACTIVE" | "RETIRED";
+  row_version: number;
+}
+export interface CalibrationRecord {
+  calibration_record_id: string;
+  instrument_id: string;
+  calibrated_on: string;
+  valid_until: string | null;
+  certificate_document_revision_id: string | null;
+  certificate_state: CertificateState;
+  result: "PASS" | "FAIL";
+  recorded_by: string;
+}
+export interface MaintenanceUnit {
+  code: string;
+  label_fa: string;
+}
+
 // ------------------------------------------------------------------------------------------- guards
 const work = shape<WorkItem>("batch_operation_id", "batch_no", "serial_number", "operation_title_fa", "done_qty", "remaining_qty", "running_activity_id", "start_blockers");
 const own = shape<TerminalEntry>("entry_id", "batch_operation_row_version", "kind", "qty", "occurred_at", "reversed");
 const activity = shape<Activity>("activity_id", "batch_operation_id", "state", "participants", "station_id", "row_version");
-const entry = shape<LedgerEntry>("entry_id", "batch_operation_id", "kind", "qty", "reverses_entry_id", "occurred_at");
+const entry = shape<LedgerEntry>("entry_id", "batch_operation_id", "kind", "qty", "reverses_entry_id", "occurred_at", "corrected_by");
 const batchOp = shape<BatchOperation>("batch_operation_id", "title_fa", "seq_label", "row_version");
-const shift = shape<ShiftInstance>("shift_instance_id", "line_id", "business_date", "status", "targets", "handover_id", "receiver_user_id", "row_version");
+const shift = shape<ShiftInstance>("shift_instance_id", "line_id", "business_date", "status", "targets", "handover_id", "receiver_user_id", "corrected_by", "line_corrects_until", "row_version");
 const batch = shape<WorkBatch>("work_batch_id", "batch_no", "serial_number", "status");
 const reason = shape<ReasonCode>("reason_code_id", "kind", "title_fa", "outside_operator_control", "needs_machine", "status");
 const station = shape<Station>("station_id", "line_id", "title_fa", "status");
@@ -289,6 +357,21 @@ const perf = shape<PerformanceRow>("member_id", "display_label", "operation_titl
 const lineRow = shape<LineRow>("line_id", "line_title_fa", "shift_instance_id", "batch_operation_id", "operation_title_fa", "wip_ready_qty", "out_qty", "standard_state", "open_downtime_count");
 const hallLine = shape<HallLine>("line_code", "line_title_fa", "state", "achievement_percent", "achievement_state", "alert_codes");
 const handover = shape<Handover>("handover_id", "shift_instance_id", "status", "wip_lines", "open_downtime_ids", "open_activity_ids", "same_person", "row_version");
+
+const need = shape<SparePartNeed>("spare_part_need_id", "description", "qty", "uom", "supply_reference");
+const orderRow = shape<MaintenanceOrder>("maintenance_order_id", "order_no", "machine_id", "kind", "machine_downtime_id", "due_on", "description", "status", "spare_parts", "opened_by", "opened_at", "closed_at", "result_note", "cancellation_reason", "row_version");
+const repair = (v: unknown): v is MaintenanceOrder => orderRow(v) && list(v.spare_parts, need);
+const instrument = shape<MeasuringInstrument>("instrument_id", "instrument_no", "title_fa", "calibration_valid_until", "calibration_state", "certificate_state", "status", "row_version");
+const calibration = shape<CalibrationRecord>("calibration_record_id", "instrument_id", "calibrated_on", "valid_until", "certificate_document_revision_id", "certificate_state", "result", "recorded_by");
+const unit = shape<MaintenanceUnit>("code", "label_fa");
+/** A list that says when the server read it. */
+export interface DatedPage<T> extends Page<T> {
+  as_of: string;
+}
+const datedPageOf = <T>(item: (x: unknown) => x is T) => {
+  const plain = pageOf(item);
+  return (v: unknown): v is DatedPage<T> => plain(v) && typeof (v as { as_of?: unknown }).as_of === "string";
+};
 
 export const g7 = {
   terminal: (v: unknown): v is TerminalWork => isObj(v) && list(v.items, work) && list(v.recent_entries, own) && "line" in v && "shift" in v && typeof v.server_time === "string" && v.offline_capture_allowed === false,
@@ -313,18 +396,28 @@ export const g7 = {
   stopPage: pageOf(stop),
   lineBoard: (v: unknown): v is LineBoard => isObj(v) && list(v.items, lineRow) && typeof v.as_of === "string",
   hallBoard: (v: unknown): v is HallBoard => isObj(v) && list(v.lines, hallLine) && typeof v.as_of === "string" && typeof v.business_date === "string" && "shift_end_at" in v,
+  repair,
+  repairPage: datedPageOf(repair),
+  instrument,
+  instrumentPage: datedPageOf(instrument),
+  calibration,
+  calibrationPage: datedPageOf(calibration),
+  units: (v: unknown): v is { items: MaintenanceUnit[] } => isObj(v) && list(v.items, unit),
 };
 
 // ------------------------------------------------------------------------------------------- requests
 /** The hall network can hang without an error: after this time a request counts as unanswered (REV-1055). */
 export const ANSWER_MS = 15_000;
+/** A file of up to 25 MB over the hall network needs longer. */
+export const UPLOAD_MS = 180_000;
 
 export function get7<T>(path: string, guard: (v: unknown) => v is T, query?: Query, signal?: AbortSignal): Promise<ApiResponse<T>> {
   return apiRequest(path, guard, { query, signal, timeoutMs: ANSWER_MS });
 }
-/** POST mutation: Idempotency-Key always; If-Match when a row version is given. */
+/** POST mutation: Idempotency-Key always; If-Match when a row version is given. A FormData body goes out as a file upload. */
 export function send7<T>(path: string, guard: (v: unknown) => v is T, body: unknown, key: string, ifMatch?: number | null): Promise<ApiResponse<T>> {
-  return apiRequest(path, guard, { method: "POST", body, idempotencyKey: key, ifMatch, timeoutMs: ANSWER_MS });
+  const upload = body instanceof FormData;
+  return apiRequest(path, guard, { method: "POST", ...(upload ? { form: body } : { body }), idempotencyKey: key, ifMatch, timeoutMs: upload ? UPLOAD_MS : ANSWER_MS });
 }
 
 /** Query keys of the PHASE_07 pages (all under "p7": one invalidation refreshes them together). */
@@ -336,6 +429,7 @@ export const K7 = {
   lines: ["p7", "lines"] as const,
   hall: ["p7", "hall"] as const,
   ref: ["p7", "ref"] as const,
+  maint: ["p7", "maint"] as const,
 };
 
 /** Matrix v7.0 actions (DEC-112 (a) APPROVED, migration 0703). Cosmetic in the UI: the server re-checks every call. */
@@ -354,4 +448,8 @@ export const PERM7 = {
   reasonRead: "production.reason_code.read",
   stationRead: "production.station.read",
   boardRead: "production.public_board.read",
+  repairRead: "maintenance.order.read",
+  repairManage: "maintenance.order.manage",
+  instrumentRead: "maintenance.instrument.read",
+  instrumentManage: "maintenance.instrument.manage",
 } as const;

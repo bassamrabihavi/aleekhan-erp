@@ -2,18 +2,19 @@
 quarantine without a recorded inspection).
 
 * The criteria are those of the one factory standard of the material that is in force when the inspection
-  starts (employer, 2026-12-23 04:32 UTC). The system names it; a caller may only confirm it. Without one the
-  lot can be kept or rejected, never released (INTERIM).
+  starts (employer, 2026-12-23 04:32 UTC). The system names it; a caller may only confirm it.
+* DEC-156, PROVISIONAL (b) by the 2-hour rule DEC-068, not answered by the employer: a material without an
+  approved standard may be released as well. The inspector writes the result down, the quality manager gives a
+  reason, and the lot is marked "without standard" (:func:`without_standard`) until its standard is in force.
 * The inspected quantity is recorded. There is no sample size: DEC-145 speaks of products only (INTERIM).
 * The decider worked neither on the inspection (DEC-143) nor on one of this lot that found a critical defect;
   a critical defect holds the lot (DEC-149).
-* After a critical finding every decision names an open case (NCR) of the lot (``goods.case_opened``). On the
-  hold page of the warehouse nobody can name one, so the only open case of the lot is taken; without one, or
-  with several, the page refuses.
+* After a critical finding every decision names an open case (NCR) of the lot (``goods.case_opened``).
 * The hold belongs to the warehouse: the decision calls its ``release_quality_hold``, which needs the
   right ``qa.material_hold.release`` and another person than the one who applied the hold.
   :class:`HoldGuard` is what that service asks before it lifts any hold, also one that nobody released from
-  here; the database (0807) says the same to every other writer.
+  here; the database (0807) says the same to every other writer. While an inspection of the lot is open, the
+  hold page refuses and points to it: only :func:`decide_incoming_inspection` shows what is decided on.
 * A grade is not recorded: the list of material grades is open (DEC-019 Q2).
 
 Lock order: hold, lot, inspection. Whoever starts, ends or decides an inspection also needs the right to
@@ -22,6 +23,7 @@ see the holds of a lot (``qa.material_hold.read``), because the warehouse checks
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterable
 from typing import Any, Final
 
 from django.db.models import Max
@@ -29,11 +31,13 @@ from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
 from platform_core.warehouse import holds as warehouse_holds
+from platform_core.warehouse import ports as warehouse_ports
 from platform_core.warehouse import reads as warehouse
 
 from .. import inputs, machines
 from ..commands import Command, Outcome, db_guard, run
 from ..lot_models import (
+    WRITTEN_RESULT_MAX,
     LotDisposition,
     QualityLotDefect,
     QualityLotEvidence,
@@ -44,18 +48,47 @@ from ..models import NcrState, QualityDefect, QualityNcr
 from ..product_models import InspectionStatus
 from ..refusals import R8, refuse
 from . import goods, inspections, standards
-from .returns import joined
 
 RES: Final = "quality.lot_inspection"
 OPEN: Final = inspections.OPEN
-# what ``phase08_lot_release_refusal`` (0807) can answer for a submitted inspection -> reason of the decision
-_REASON: Final = {
-    "RELEASED_BY_INSPECTOR": R8.APPROVER_IS_MAKER,
-    "CRITICAL_DEFECT": R8.CRITICAL_DEFECT_HOLDS_WORK,
-    "INSPECTION_OUTDATED": R8.INSPECTION_OUTDATED,
-    "NO_APPROVED_SPEC": R8.NO_APPROVED_SPEC,
-    "MEASUREMENTS_INCOMPLETE": R8.MEASUREMENTS_INCOMPLETE,
-    "MEASUREMENT_OUTSIDE_LIMITS": R8.MEASUREMENT_OUTSIDE_LIMITS,
+# What ``phase08_lot_release_refusal`` (0807) and :class:`HoldGuard` can answer: the reason of the decision
+# and the text. Only a rule that the employer decided carries its number; the others are INTERIM choices.
+_WHY: Final[dict[str, tuple[R8, str]]] = {
+    "INSPECTION_MISSING": (
+        R8.INSPECTION_NOT_SUBMITTED,
+        "DEC-151: needs a recorded inspection of this lot",
+    ),
+    "INSPECTION_NOT_SUBMITTED": (R8.INSPECTION_NOT_SUBMITTED, "an inspection of this lot is being written"),
+    "INSPECTION_KEEPS_HOLD": (
+        R8.INSPECTION_NOT_SUBMITTED,
+        "the newest inspection of this lot was not decided for its release; a new one is needed",
+    ),
+    "RELEASED_BY_INSPECTOR": (R8.APPROVER_IS_MAKER, "DEC-143: who inspected the lot never decides on it"),
+    "REJECTED_BY_INSPECTOR": (
+        R8.APPROVER_IS_MAKER,
+        "interim rule: who worked on the newest inspection of the lot does not reject it",
+    ),
+    "CRITICAL_DEFECT": (R8.CRITICAL_DEFECT_HOLDS_WORK, "DEC-149: a critical defect holds the lot"),
+    "NCR_REQUIRED": (
+        R8.NCR_REQUIRED,
+        "DEC-153: after a critical defect an open case (NCR) of this lot is needed",
+    ),
+    "INSPECTION_OUTDATED": (
+        R8.INSPECTION_OUTDATED,
+        "interim rule: the inspection does not cover this hold, or the lot grew after it",
+    ),
+    "STANDARD_CAME_LATER": (
+        R8.INSPECTION_OUTDATED,
+        "interim rule: the material has an approved standard now; inspect the lot by it",
+    ),
+    "MEASUREMENTS_INCOMPLETE": (
+        R8.MEASUREMENTS_INCOMPLETE,
+        "interim rule: every characteristic of the standard has a value",
+    ),
+    "MEASUREMENT_OUTSIDE_LIMITS": (
+        R8.MEASUREMENT_OUTSIDE_LIMITS,
+        "interim rule: no value lies outside the limits of the standard",
+    ),
 }
 
 
@@ -86,7 +119,7 @@ def _worked_on(inspection_id: uuid.UUID, person: uuid.UUID) -> bool:
 
 
 def _release_refusal(lot_id: uuid.UUID, hold_id: uuid.UUID, person: uuid.UUID) -> str | None:
-    """The one rule of DEC-151, asked before the decision is written (0807)."""
+    """The one rule of the release, asked before the decision is written (0807)."""
     row = goods.sql("SELECT public.phase08_lot_release_refusal(%s, %s, %s, false)", lot_id, hold_id, person)
     return None if row[0] is None else str(row[0])
 
@@ -96,9 +129,16 @@ def _critical_seen(lot_id: uuid.UUID) -> bool:
     return bool(goods.sql("SELECT public.phase08_lot_critical_seen(%s)", lot_id)[0])
 
 
-def _open_cases(lot_id: uuid.UUID) -> list[uuid.UUID]:
-    of = QualityNcr.objects.filter(material_lot_id=lot_id).exclude(state=NcrState.CLOSED)
-    return list(of.order_by("pk").values_list("pk", flat=True)[:2])
+def without_standard(material_lot_ids: Iterable[uuid.UUID]) -> frozenset[uuid.UUID]:
+    """Which of these lots carry the mark "without standard" (DEC-156, PROVISIONAL). A remnant has the mark of
+    its parent. No permission: the caller shows it beside a lot he may read."""
+    ids = list(material_lot_ids)
+    row = goods.sql(
+        "SELECT coalesce(array_agg(x), '{}') FROM unnest(%s::uuid[]) x "
+        "WHERE public.phase08_lot_without_standard(x)",
+        ids,
+    )
+    return frozenset(row[0])
 
 
 # ------------------------------------------------------------------------------------------- record
@@ -277,12 +317,14 @@ def submit_lot_inspection(
     *,
     inspected_quantity: Any,
     note: Any,
+    written_result: Any = None,
     expected_version: int | None,
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
     """The content is frozen. ``inspected_quantity``: how much was looked at, as decimal text in the unit of
-    the lot. The database writes which holds the inspection covers and how much lay in the lot."""
+    the lot. The database writes which holds the inspection covers and how much lay in the lot.
+    ``written_result``: what was found, compulsory without a standard and only then (DEC-156, PROVISIONAL)."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
@@ -292,11 +334,28 @@ def submit_lot_inspection(
         i = _draft(c, inspection_id, expected_version, versioned=True)
         if not lot.active_hold_ids:
             refuse(R8.LOT_HOLD_NOT_ACTIVE, field="inspection_id", detail="the lot is not on hold any more")
+        found = _only_without_standard(i, written_result, "written_result", WRITTEN_RESULT_MAX)
         c.update(i, inspected_quantity=looked)
-        c.step(machines.LOT_INSPECTION, i, "SUBMITTED", inspected_by_id=c.by, submitted_at=Now())
+        c.step(
+            machines.LOT_INSPECTION,
+            i,
+            "SUBMITTED",
+            written_result=found,
+            inspected_by_id=c.by,
+            submitted_at=Now(),
+        )
         return _record(c, i, "submit", "submitted", memo)
 
     return run("submitInspection", arguments, work)
+
+
+def _only_without_standard(i: QualityLotInspection, value: Any, field: str, high: int) -> str | None:
+    """Compulsory for an inspection without a standard, refused for one with a standard (DEC-156)."""
+    if i.spec_revision_id is None:
+        return inputs.text(value, field, high, low=3)
+    if value is not None:
+        refuse(R8.INVALID, field=field, detail="only for an inspection without an approved standard")
+    return None
 
 
 def cancel_lot_inspection(
@@ -308,14 +367,16 @@ def cancel_lot_inspection(
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
-    """Only a draft without a critical finding; a submitted inspection is decided by another person."""
+    """Only a draft without a critical finding; a submitted inspection is decided by another person. A draft
+    with one is cancelled only after another person rejected the lot (it became empty, :class:`HoldGuard`)."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
         why = inputs.reason(reason)
-        warehouse.lock_lot(caller, material_lot_id=_found(inspection_id).material_lot_id)
+        lot = warehouse.lock_lot(caller, material_lot_id=_found(inspection_id).material_lot_id)
         i = _draft(c, inspection_id, expected_version, versioned=True)
-        if QualityLotDefect.objects.filter(inspection=i, severity="CRITICAL").exists():
+        critical = QualityLotDefect.objects.filter(inspection=i, severity="CRITICAL")
+        if lot.quality_status != "REJECTED" and critical.exists():
             refuse(
                 R8.CRITICAL_DEFECT_HOLDS_WORK,
                 field="inspection_id",
@@ -341,6 +402,7 @@ def _decided(
     hold_id: uuid.UUID,
     memo: str,
     case: uuid.UUID | None,
+    without: str | None,
 ) -> Outcome:
     c.step(
         machines.LOT_INSPECTION,
@@ -350,6 +412,7 @@ def _decided(
         quality_hold_id=hold_id,
         ncr_id=case,
         decision_note=memo,
+        without_standard_reason=without,
         decided_by_id=c.by,
         decided_at=Now(),
     )
@@ -365,12 +428,14 @@ def decide_incoming_inspection(
     quality_hold_version: Any,
     note: Any,
     ncr_id: Any = None,
+    without_standard_reason: Any = None,
     expected_version: int | None,
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
     """RELEASE lifts the named hold; another hold of the lot still stops it. REJECT_LOT is final.
-    KEEP_ON_HOLD changes nothing in the warehouse; the lot then needs a new inspection."""
+    KEEP_ON_HOLD changes nothing in the warehouse; the lot then needs a new inspection.
+    ``without_standard_reason``: compulsory for a RELEASE without a standard and only then (DEC-156)."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
@@ -393,10 +458,14 @@ def decide_incoming_inspection(
             refuse(
                 R8.APPROVER_IS_MAKER, field="inspection_id", detail="who inspected never decides (DEC-143)"
             )
+        without = None
         if what == LotDisposition.RELEASE:
             why = _release_refusal(of_lot, hold.quality_hold_id, c.by)
             if why is not None:
-                refuse(_REASON[why], field="disposition", detail=f"DEC-151: {why}")
+                refuse(_WHY[why][0], field="disposition", detail=f"{_WHY[why][1]} ({why})")
+            without = _only_without_standard(i, without_standard_reason, "without_standard_reason", 500)
+        elif without_standard_reason is not None:
+            refuse(R8.INVALID, field="without_standard_reason", detail="only for a release")
         case = inputs.optional_ident(ncr_id, "ncr_id")
         if case is not None:
             named = inputs.exists(QualityNcr, case)
@@ -404,7 +473,7 @@ def decide_incoming_inspection(
                 refuse(R8.SUBJECT_REFERENCE_MISMATCH, field="ncr_id", detail="closed, or of other goods")
         if _critical_seen(of_lot):
             goods.case_opened(case, "ncr_id", material_lot_id=of_lot)
-        out = _decided(c, i, what, hold.quality_hold_id, memo, case)
+        out = _decided(c, i, what, hold.quality_hold_id, memo, case, without)
         if what != LotDisposition.KEEP_ON_HOLD:
             warehouse_holds.release_quality_hold(
                 caller,
@@ -423,52 +492,40 @@ def decide_incoming_inspection(
 # ------------------------------------------------------------------------------------------- port
 class HoldGuard:
     """``warehouse.ports.InspectionPort``: called by ``release_quality_hold`` under the locks of the hold and
-    of the lot."""
+    of the lot. When :func:`decide_incoming_inspection` calls it, its inspection is DECIDED already."""
 
     def refusal(
         self, *, material_lot_id: uuid.UUID, quality_hold_id: uuid.UUID, disposition: str, person: uuid.UUID
-    ) -> str | None:
-        """Why this person may not do it, or ``None``. A lot may be rejected without an inspection, but not
-        while one is being written, and not by who worked on the one that waits for a decision."""
-        i = QualityLotInspection.objects.filter(material_lot_id=material_lot_id, status__in=OPEN).first()
-        if disposition == LotDisposition.RELEASE:
-            why = _release_refusal(material_lot_id, quality_hold_id, person)
-            if why is not None:
-                return why
-        elif i is not None:
-            if i.status == InspectionStatus.DRAFT:
-                return "INSPECTION_NOT_SUBMITTED"
-            if _worked_on(i.pk, person):
-                return "RELEASED_BY_INSPECTOR"
-        if not _critical_seen(material_lot_id):
+    ) -> warehouse_ports.Refusal | None:
+        """Why this person may not do it, or ``None``. A lot may be rejected without an inspection, but never
+        past an open one: the hold page shows nothing of it (REV-1350). Only a draft of a lot that became
+        empty does not stop a rejection, because it can be neither submitted nor, with a critical finding,
+        cancelled (REV-1355)."""
+        newest = (
+            QualityLotInspection.objects.filter(material_lot_id=material_lot_id)
+            .exclude(status=InspectionStatus.CANCELLED)
+            .order_by("-sequence_no")
+            .first()
+        )
+        rejects = disposition == LotDisposition.REJECT_LOT
+        if newest is not None and newest.status in OPEN:
+            empty = rejects and newest.status == InspectionStatus.DRAFT and _empty(material_lot_id)
+            if not empty:
+                return warehouse_ports.Refusal(
+                    f"inspection {newest.pk} of this lot is open; the hold ends with the decision on it "
+                    "(INSPECTION_WAITS)"
+                )
+        why = None if rejects else _release_refusal(material_lot_id, quality_hold_id, person)
+        if rejects and newest is not None and _worked_on(newest.pk, person):
+            why = "REJECTED_BY_INSPECTOR"
+        if why is None and _critical_seen(material_lot_id):
+            of_lot = QualityNcr.objects.filter(material_lot_id=material_lot_id)
+            why = None if of_lot.exclude(state=NcrState.CLOSED).exists() else "NCR_REQUIRED"
+        if why is None:
             return None
-        cases = _open_cases(material_lot_id)
-        if not cases:
-            return "NCR_REQUIRED"
-        return "NCR_NOT_NAMED" if i is not None and len(cases) > 1 else None
+        reason, text = _WHY[why]
+        return warehouse_ports.Refusal(f"{text} ({why})", own_work=reason == R8.APPROVER_IS_MAKER)
 
-    def decided(
-        self,
-        caller: Caller,
-        *,
-        material_lot_id: uuid.UUID,
-        quality_hold_id: uuid.UUID,
-        disposition: str,
-        note: str,
-        request_id: uuid.UUID | None,
-    ) -> None:
-        """The hold is ended by this person now: that is the decision on the inspection that waited for one.
-        Nothing waits when the call came from :func:`decide_incoming_inspection`."""
 
-        def work(c: Command) -> tuple[None, bool]:
-            i = QualityLotInspection.objects.filter(
-                material_lot_id=material_lot_id, status=InspectionStatus.SUBMITTED
-            ).first()
-            if i is None:
-                return None, False
-            cases = _open_cases(material_lot_id) if _critical_seen(material_lot_id) else []
-            case = cases[0] if cases else None
-            _decided(c, c.lock(QualityLotInspection, i.pk), disposition, quality_hold_id, note, case)
-            return None, True
-
-        joined(caller, "decideIncomingInspection", request_id, work)
+def _empty(material_lot_id: uuid.UUID) -> bool:
+    return bool(goods.sql("SELECT public.phase08_lot_quantity(%s) = 0", material_lot_id)[0])

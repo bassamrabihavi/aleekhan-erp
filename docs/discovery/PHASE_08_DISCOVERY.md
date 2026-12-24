@@ -21,6 +21,9 @@ Abbreviations: `P08` = PHASE_08.md; `ROLES` = `handoff/05_SECURITY/ROLE_PERMISSI
 `SECURITY_BASELINE_FA.md`; `STATE_EVENT`, `DOMAIN` = the files in `handoff/02_DOMAIN_CONTRACTS/`; `ARCH` =
 `ARCHITECTURE_OVERVIEW_FA.md`; `21_28…`, `45_52…` = the two design-catalogue folders; `WH` = `backend/platform_core/warehouse/`.
 
+**Revision 20 (2026-12-24, step 08.3e).** The hold page of PHASE_06 decides on no inspection any more: while one is open it refuses and names it (REV-1350). A material **without an approved standard** may be released after an inspection with a written result, with a reason of the quality
+manager and the mark "without standard" (**DEC-156, PROVISIONAL (b) by DEC-068, not an employer decision**). A return keeps what was shipped under each release record, and no decision goes above it. 0804, 0805 and 0807 changed in place. Notes §31, §32, §34, §35, §39, §40.
+
 **Revision 19 (2026-12-24, step 08.3d).** A critical defect makes a case (NCR) compulsory (DEC-153, employer card, 11:33 UTC, option (a)): no decision on the goods, a product inspection, a return, blocked goods or a
 material lot, without an open case that it names. 0804, 0805 and 0807 changed in place. N7-13b answers only the certificate part of N8-7. Notes §38. The merge of PHASE_06 up to 0061 brings DEC-017, DEC-096, DEC-098, DEC-101 and DEC-106 as APPROVED.
 

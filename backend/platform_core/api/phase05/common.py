@@ -1,6 +1,6 @@
 """Shared machinery of the PHASE_05 endpoints (05.4) on top of the PHASE_01..04 helpers.
 
-* Permission per operation = matrix v5.0 (DEC-084 PROVISIONAL, migration 0049; ``x-aleekhan-permission``),
+* Permission per operation = matrix v5.0 (DEC-084 (a) APPROVED, migration 0049; ``x-aleekhan-permission``),
   fresh MFA step-up for the eight approvals and ``planning.schedule.apply``. Maker != checker, SoD and the
   closed FastTrack approval (DEC-014) are enforced by the engine and come back as problem+json with the stable
   ``errors[0].code`` (``phase05_refusal_reasons``).

@@ -1,0 +1,23 @@
+$ npm run typecheck; npm run lint; npx vitest run
+
+> aleekhan-frontend@0.0.0 typecheck
+> tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json
+
+
+> aleekhan-frontend@0.0.0 lint
+> eslint --max-warnings=0 .
+
+
+ RUN  v5.0.5 <tmp>/fe/frontend
+
+Not implemented: navigation to another Document
+
+ Test Files  21 passed (21)
+      Tests  302 passed (302)
+   Start at  19:27:53
+   Duration  18.20s (tests 58%, environment 26%, import 8%, transform 4%, setup 4%)
+
+Environment  jsdom was created 21 times · 12.94s total, 26% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+

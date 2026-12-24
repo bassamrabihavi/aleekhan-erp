@@ -1,0 +1,12 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no --durations=6 platform_core/tests/test_phase07_migrations.py
+tree: 8a51c8e5 + merge of b1c741d4 + step 3e, uncommitted; database test_imp2
+...                                                                      [100%]
+============================= slowest 6 durations ==============================
+126.21s call     platform_core/tests/test_phase07_migrations.py::test_reverse_leaves_nothing_and_forward_restores_everything
+92.62s call     platform_core/tests/test_phase07_migrations.py::test_a_screen_in_use_and_a_changed_reason_are_not_dropped
+87.04s setup    platform_core/tests/test_phase07_migrations.py::test_reverse_leaves_nothing_and_forward_restores_everything
+80.26s call     platform_core/tests/test_phase07_migrations.py::test_a_used_schema_is_not_reversed_and_is_complete_after_the_refusal
+1.24s teardown platform_core/tests/test_phase07_migrations.py::test_a_screen_in_use_and_a_changed_reason_are_not_dropped
+1.08s teardown platform_core/tests/test_phase07_migrations.py::test_reverse_leaves_nothing_and_forward_restores_everything
+3 passed in 391.44s (0:06:31)
+EXIT 0

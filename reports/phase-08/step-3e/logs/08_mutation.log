@@ -1,0 +1,36 @@
+$ python ../reports/phase-08/step-3e/logs/mutation.py <tmp>/mut test_imp3
+tree: 8a51c8e5 + merge of b1c741d4 + step 3e, uncommitted; a copy; database none
+passed  nothing weakened: 134 passed in 135.70s (0:02:15)
+KILLED  hold page: an open inspection does not stop it (REV-1350): FAILED test_phase08_lot_inspection.py::test_without_a_standard_the_result_is_written_and_the_decider_gives_a_reason | 1 failed, 4 passed in 5.39s
+KILLED  hold page: any draft of an empty lot, also for a release: FAILED test_phase08_lot_inspection.py::test_another_person_rejects_a_lot_that_became_empty[True] | 1 failed, 25 passed in 22.05s
+KILLED  hold page: a draft of a lot that is not empty (REV-1355): FAILED test_phase08_lot_inspection.py::test_an_open_inspection_a_draft_and_a_cancelled_one | 1 failed, 14 passed in 12.26s
+KILLED  hold page: an empty lot is never rejected past its draft (REV-1355): FAILED test_phase08_lot_inspection.py::test_another_person_rejects_a_lot_that_became_empty[True] | 1 failed, 25 passed in 23.10s
+KILLED  hold page: the inspector rejects (REV-1354): FAILED test_phase08_lot_inspection.py::test_who_inspected_the_lot_last_does_not_reject_it | 1 failed, 24 passed in 20.25s
+KILLED  hold page: no open case is asked: FAILED test_phase08_lot_inspection.py::test_another_person_rejects_a_lot_that_became_empty[True] | 1 failed, 25 passed in 21.52s
+KILLED  cancel: a critical draft of a rejected lot stays for ever: FAILED test_phase08_lot_inspection.py::test_another_person_rejects_a_lot_that_became_empty[True] | 1 failed, 25 passed in 21.32s
+KILLED  text: an interim rule in the name of the employer (REV-1356): FAILED test_phase08_lot_inspection.py::test_every_refusal_names_whose_rule_it_is | 1 failed, 27 passed in 22.35s
+KILLED  DEC-156: no written result is asked: FAILED test_phase08_lot_inspection.py::test_without_a_standard_the_result_is_written_and_the_decider_gives_a_reason | 1 failed, 4 passed in 4.91s
+KILLED  DEC-156: a text beside a standard is accepted: FAILED test_phase08_lot_inspection.py::test_with_a_standard_nothing_is_written_down | 1 failed, 5 passed in 6.03s
+KILLED  DEC-156: a reason without a release: FAILED test_phase08_lot_inspection.py::test_without_a_standard_the_result_is_written_and_the_decider_gives_a_reason | 1 failed, 4 passed in 5.30s
+KILLED  return: more than shipped (engine): FAILED test_phase08_product_engine_returns.py::test_no_record_gets_more_back_than_was_shipped_under_it | 1 failed, 1 passed in 4.37s
+KILLED  return: the list may miss: FAILED test_phase08_product_engine_returns.py::test_a_notice_binds_the_records_and_is_idempotent | 1 failed in 2.29s
+KILLED  return: a record of another return is listed: FAILED test_phase08_product_engine_returns.py::test_a_notice_binds_the_records_and_is_idempotent | 1 failed in 2.38s
+KILLED  return: more counted than shipped (engine): FAILED test_phase08_product_engine_returns.py::test_a_notice_binds_the_records_and_is_idempotent | 1 failed in 2.58s
+KILLED  return: the list is not part of the content: FAILED test_phase08_product_engine_returns.py::test_a_notice_binds_the_records_and_is_idempotent | 1 failed in 2.49s
+KILLED  port: the posted quantity is not answered (REV-1357): FAILED test_phase08_product_engine_returns.py::test_rev1341_the_part_that_left_before_is_ended_by_another_person | 1 failed, 13 passed in 23.54s
+KILLED  Production: the posted quantity is no limit (REV-1357): FAILED test_phase08_product_engine_returns.py::test_rev1341_the_part_that_left_before_is_ended_by_another_person | 1 failed, 13 passed in 25.13s
+KILLED  0807: a rejected hold and a released lot (REV-1352): FAILED test_phase08_lot_inspection.py::test_a_direct_write_does_not_open_a_lot_past_a_rejected_hold | 1 failed, 38 passed in 33.31s
+KILLED  0807: a hold is rejected past an open inspection: FAILED test_phase08_lot_inspection.py::test_a_direct_write_does_not_open_a_lot_past_a_rejected_hold | 1 failed, 38 passed in 33.65s
+KILLED  0807: the inspector rejects (REV-1354): FAILED test_phase08_lot_inspection.py::test_who_inspected_the_lot_last_does_not_reject_it | 1 failed, 24 passed in 22.79s
+KILLED  0807: a defect larger than the lot (REV-1358): FAILED test_phase08_lot_inspection.py::test_a_defect_is_not_larger_than_the_lot | 1 failed, 28 passed in 25.72s
+KILLED  0807: a replaced defect counts too: FAILED test_phase08_lot_inspection.py::test_a_defect_is_not_larger_than_the_lot | 1 failed, 28 passed in 24.51s
+KILLED  0807: a critical draft is cancelled: FAILED test_phase08_lot_inspection.py::test_direct_writes_do_not_change_an_inspection | 1 failed, 39 passed in 29.72s
+KILLED  0807: a standard that came later is not used: FAILED test_phase08_lot_inspection.py::test_a_standard_that_came_before_the_decision_is_used | 1 failed, 6 passed in 6.70s
+KILLED  0807: the mark never goes away: FAILED test_phase08_lot_inspection.py::test_without_a_standard_the_result_is_written_and_the_decider_gives_a_reason | 1 failed, 4 passed in 5.26s
+KILLED  0807: a remnant has no mark: FAILED test_phase08_lot_inspection.py::test_the_mark_of_a_remnant_and_of_the_newest_release | 1 failed, 8 passed in 8.31s
+KILLED  0805: more than shipped: FAILED test_phase08_product_schema.py::test_a_part_of_a_return_stays_within_what_was_shipped | 1 failed, 67 passed in 71.61s (0:01:11)
+KILLED  0805: only one part is compared: FAILED test_phase08_product_schema.py::test_a_part_of_a_return_stays_within_what_was_shipped | 1 failed, 67 passed in 74.21s (0:01:14)
+KILLED  0805: any list is accepted: FAILED test_phase08_product_engine_returns.py::test_a_notice_binds_the_records_and_is_idempotent | 1 failed in 2.81s
+KILLED  0805: more counted than shipped: FAILED test_phase08_product_schema.py::test_a_request_repeats_its_notice | 1 failed, 66 passed in 76.64s (0:01:16)
+0 survived
+EXIT 0

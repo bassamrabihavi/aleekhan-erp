@@ -921,7 +921,7 @@ def test_matrix_v20_seed_equals_section_7_of_the_matrix_document_cell_by_cell() 
     # v2.2 (0027): product_data_steward gained the integration conflict queue
     # v3.0 (0033, DEC-062): commercial_manager, planning_officer, product_data_steward gained PHASE_03 cells
     # v4.0 (0042, DEC-074 (a) APPROVED): planning_officer, product_data_steward gained PHASE_04 cells
-    # v5.0 (0049, DEC-084 PROVISIONAL): planning_officer, commercial_manager gained PHASE_05 cells
+    # v5.0 (0049, DEC-084 (a) APPROVED): planning_officer, commercial_manager gained PHASE_05 cells
     # v6.0 (0054, DEC-094 APPROVED): planning_officer, commercial_manager gained PHASE_06 cells
     # PHASE_08 matrix (temporary label 8.0): commercial_manager approves deviation permits
     assert {c: r.matrix_version for c, r in new.items()} == {

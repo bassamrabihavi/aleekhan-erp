@@ -17,15 +17,19 @@ from django.db.models import Max, Sum
 
 from platform_core.authz import policy as P
 from platform_core.authz.policy import Caller
+from platform_core.engine.context import db_now
 from platform_core.production import figures as fig
 from platform_core.production import models as m
 from platform_core.production.boards import CuttingRow, LineRow, OwnDay, PublicLine, WorkItem
 from platform_core.production.calibration import Calibration, calibration_state
+from platform_core.production.maintenance import CertificateState, certificates
 from platform_core.production.performance import READ as FIGURES_READ
 from platform_core.production.performance import PersonRow
+from platform_core.production.policy import line_corrects_until
 from platform_core.production.preview import parallel_operations, start_blockers
 from platform_core.production.refusals import R7
 from platform_core.production.routereport import Named, RouteReport, route_warnings
+from platform_core.production.shiftread import turn_of, turns_of
 from platform_core.production.shifts import PlannedShift, next_shift, presence_list
 from platform_core.resources.models import LineInstance
 from platform_core.warehouse.pure import text6
@@ -400,6 +404,9 @@ def ledger_entries(caller: Caller, rows: Sequence[m.QuantityLedgerEntry]) -> lis
     )
     pks = [e.pk for e in rows]
     known = set(m.QuantityLedgerEntry.objects.filter(of_line, pk__in=pks).values_list("pk", flat=True))
+    ops = {e.batch_operation_id for e in rows}
+    line = dict(m.BatchOperation.objects.filter(pk__in=ops).values_list("pk", "line_id"))
+    turns = turns_of([(line[e.batch_operation_id], e.occurred_at) for e in rows], db_now())
     return [
         {
             "entry_id": str(e.pk),
@@ -426,8 +433,9 @@ def ledger_entries(caller: Caller, rows: Sequence[m.QuantityLedgerEntry]) -> lis
             "recorded_by": str(e.recorded_by_id)
             if e.pk in known or e.recorded_by_id == caller.user_id
             else None,
+            "corrected_by": turn.value,
         }
-        for e in rows
+        for e, turn in zip(rows, turns, strict=True)
     ]
 
 
@@ -599,6 +607,7 @@ def shifts(rows: Sequence[m.ShiftInstance]) -> list[Row]:
     # DEC-118 (a): the supervisor of the next opened day receives, nobody else (REV-1054)
     receiver = {s.pk: following.supervisor_id for s in rows
                 if s.status == "HANDOVER_PENDING" and (following := next_shift(s))}  # fmt: skip
+    now = db_now()
     return [
         {
             "shift_instance_id": str(s.pk),
@@ -623,6 +632,8 @@ def shifts(rows: Sequence[m.ShiftInstance]) -> list[Row]:
             ],
             "handover_id": sid(handed.get(s.pk)),
             "receiver_user_id": sid(receiver.get(s.pk)),
+            "corrected_by": turn_of(s, now).value,
+            "line_corrects_until": utc_req(line_corrects_until(s.business_date, s.planned_end_at)),
             "row_version": s.row_version,
         }
         for s in rows
@@ -687,6 +698,7 @@ def person_row(r: PersonRow) -> Row:
         "worked_person_min": text(r.worked_min),
         "rework_person_min": text(r.rework_min),
         "excluded_stop_min": text(r.excluded_min),
+        "undecided_stop_min": text(r.undecided_min),
         **NO_EARNED,
     }
 
@@ -757,7 +769,8 @@ def reason_codes(rows: Sequence[m.ProductionReasonCode]) -> list[Row]:
             "outside_operator_control": r.outside_operator_control,
             "needs_machine": r.needs_machine,
             "status": r.status,
-            "proposed_by": str(r.proposed_by_id),
+            "proposed_by": sid(r.proposed_by_id),
+            "decision_id": r.decision_id or None,
             "row_version": r.row_version,
         }
         for r in rows
@@ -885,6 +898,8 @@ def own_day(d: OwnDay) -> Row:
             "planned_start_at": utc_req(s.planned_start_at),
             "planned_end_at": utc_req(s.planned_end_at),
             "status": s.status,
+            "corrected_by": d.corrected_by.value,
+            "line_corrects_until": utc_req(line_corrects_until(s.business_date, s.planned_end_at)),
         },
         "recent_entries": [
             {
@@ -949,7 +964,11 @@ def maintenance_orders(rows: Sequence[m.MaintenanceOrder]) -> list[Row]:
                 for x in parts[o.pk][:100]
             ],
             "opened_by": str(o.opened_by_id),
+            "opened_at": utc_req(o.created_at),
             "closed_at": utc(o.closed_at),
+            # one column holds what was typed at the end; the state says which of the two it is
+            "result_note": o.result_note if o.status == "DONE" else None,
+            "cancellation_reason": o.result_note if o.status == "CANCELLED" else None,
             "row_version": o.row_version,
         }
         for o in rows
@@ -963,6 +982,19 @@ def _calibrations(pks: Iterable[uuid.UUID]) -> dict[uuid.UUID, list[Calibration]
     return out
 
 
+def _latest_certificates(pks: Sequence[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """Of the last calibration of each instrument: is its certificate there? With several on the last day the
+    one without counts, so the warning is not hidden. No calibration at all: no entry."""
+    last: dict[uuid.UUID, list[m.CalibrationRecord]] = {}
+    for r in m.CalibrationRecord.objects.filter(instrument_id__in=pks).order_by("-calibrated_on"):
+        same = last.setdefault(r.instrument_id, [])
+        if not same or same[0].calibrated_on == r.calibrated_on:
+            same.append(r)
+    states = certificates(r for rows in last.values() for r in rows)
+    order = list(CertificateState)
+    return {i: str(min((states[r.pk].state for r in rows), key=order.index)) for i, rows in last.items()}
+
+
 def in_calibration_state(
     rows: Iterable[m.MeasuringInstrument], state: str, today: dt.date
 ) -> list[uuid.UUID]:
@@ -973,6 +1005,7 @@ def in_calibration_state(
 
 def instruments(rows: Sequence[m.MeasuringInstrument], today: dt.date) -> list[Row]:
     records = _calibrations(i.pk for i in rows)
+    papers = _latest_certificates([i.pk for i in rows])
 
     def one(i: m.MeasuringInstrument) -> Row:
         past = [r for r in records[i.pk] if r.calibrated_on <= today]
@@ -985,6 +1018,7 @@ def instruments(rows: Sequence[m.MeasuringInstrument], today: dt.date) -> list[R
             "title_fa": i.title_fa,
             "calibration_valid_until": until.isoformat() if until else None,
             "calibration_state": str(calibration_state(past, today)),
+            "certificate_state": papers.get(i.pk),
             "status": i.status,
             "row_version": i.row_version,
         }
@@ -993,13 +1027,15 @@ def instruments(rows: Sequence[m.MeasuringInstrument], today: dt.date) -> list[R
 
 
 def calibrations(rows: Sequence[m.CalibrationRecord]) -> list[Row]:
+    papers = certificates(rows)
     return [
         {
             "calibration_record_id": str(r.pk),
             "instrument_id": str(r.instrument_id),
             "calibrated_on": r.calibrated_on.isoformat(),
             "valid_until": r.valid_until.isoformat() if r.valid_until else None,
-            "certificate_document_revision_id": sid(r.certificate_document_revision_id),
+            "certificate_document_revision_id": sid(papers[r.pk].document_revision_id),
+            "certificate_state": str(papers[r.pk].state),
             "result": r.result,
             "recorded_by": str(r.recorded_by_id),
         }

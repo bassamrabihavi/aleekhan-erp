@@ -18,10 +18,14 @@ The services of 07.3 part B build the policy from the approved-rule registry.
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from enum import StrEnum
 from types import MappingProxyType
 from typing import Final
+
+from platform_core.planning.calendar_windows import TEHRAN
 
 from .refusals import GATE_REASON, refuse
 
@@ -37,7 +41,7 @@ IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
         "DEC-117": frozenset({"a"}),  # undo; who and until when is checked by the service
         "DEC-119": frozenset({"a"}),  # the supervisor records a stop, another person approves reasons
         "DEC-120": frozenset({"c"}),  # figures of one person: himself, his supervisor, both managements
-        "DEC-121": frozenset({"a"}),  # hall board without a person; the display account is not built
+        "DEC-121": frozenset({"a"}),  # hall board without a person, with a display account
         "DEC-124": frozenset({"a"}),  # the maintenance officer owns repair orders and calibration
         "DEC-018": frozenset({"a", "b"}),  # (a) nothing offline, (b) limited offline work
     }
@@ -62,14 +66,41 @@ APPROVED: Final = Policy(  # by the employer, 2026-12-22 to 2026-12-24
         dict.fromkeys(
             (
                 *("DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117", "DEC-119"),
-                *("DEC-124", "DEC-018"),
+                *("DEC-121", "DEC-124", "DEC-018"),
             ),
             "a",
         )
         | {"DEC-120": "c"}
     )
 )
-# DEC-121 is not approved: no answer within two hours, applied on 2026-12-23 20:55 UTC; an answer replaces it
-PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType({"DEC-121": "a"})
+PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType({})  # DEC-068 default without an answer: none left
 IN_FORCE: Final = Policy(MappingProxyType({**APPROVED.options, **PROVISIONAL}))
 RECOMMENDED: Final = Policy(MappingProxyType({**IN_FORCE.options}))  # nothing is only recommended now
+
+
+# ------------------------------------------------------------------------------------------- corrections
+class CorrectedBy(StrEnum):
+    """Whose turn a correction is. Whether the entry can be reversed at all is a rule of the engine."""
+
+    LINE = "LINE"  # the operator his own entry, the supervisor those of his line
+    PRODUCTION_MANAGER = "PRODUCTION_MANAGER"
+
+
+def line_corrects_until(business_date: dt.date, planned_end_at: dt.datetime) -> dt.datetime:
+    """The end of the calendar day of the shift in the factory (Asia/Tehran), the first moment that no longer
+    belongs to it. Employer, 2026-12-24 14:07:36 UTC (register entry "DEC-154" (a)).
+
+    A shift that runs past midnight is still at work then, and DEC-117 (a) leaves its corrections to the line
+    until its end: for such a shift the later of the two moments counts (a reading of ours)."""
+    midnight = dt.datetime.combine(business_date + dt.timedelta(days=1), dt.time(0), tzinfo=TEHRAN)
+    return max(midnight, planned_end_at).astimezone(dt.UTC)
+
+
+def corrected_by(
+    status: str, business_date: dt.date, planned_end_at: dt.datetime, now: dt.datetime
+) -> CorrectedBy:
+    """DEC-117 (a) and the decision above: the line while its shift is open and its day has not ended.
+    Handing over ends the turn of the line at once; a late handover changes nothing in it."""
+    if status == "OPEN" and now < line_corrects_until(business_date, planned_end_at):
+        return CorrectedBy.LINE
+    return CorrectedBy.PRODUCTION_MANAGER

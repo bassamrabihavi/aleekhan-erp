@@ -164,7 +164,7 @@ def test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema() -> None
                 ),
             )
             for code, kind, status, version in before_p08["roles"]
-            if code not in v40_roles
+            if code not in v40_roles and code not in V70.ROLES
         ]
         assert after["sources"] == [s for s in catalogue_before["sources"] if s[0] not in phase04_sources]
     finally:

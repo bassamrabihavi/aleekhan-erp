@@ -1,0 +1,33 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_matrix.py
+tree: 8a51c8e5 + merge of b1c741d4, uncommitted; database test_imp3
+.............F..........                                                 [100%]
+=================================== FAILURES ===================================
+_ test_every_role_reaches_exactly_the_operations_of_its_cells[every other role] _
+platform_core/tests/test_phase08_matrix.py:210: in test_every_role_reaches_exactly_the_operations_of_its_cells
+    assert screen.exists() and not screen.filter(permission_id__startswith="quality.").exists()
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../venv/lib/python3.13/site-packages/django/db/models/query.py:1495: in filter
+    return self._filter_or_exclude(False, args, kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../venv/lib/python3.13/site-packages/django/db/models/query.py:1513: in _filter_or_exclude
+    clone._filter_or_exclude_inplace(negate, args, kwargs)
+../../venv/lib/python3.13/site-packages/django/db/models/query.py:1523: in _filter_or_exclude_inplace
+    self._query.add_q(Q(*args, **kwargs))
+../../venv/lib/python3.13/site-packages/django/db/models/sql/query.py:1648: in add_q
+    clause, _ = self._add_q(q_object, can_reuse)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../venv/lib/python3.13/site-packages/django/db/models/sql/query.py:1680: in _add_q
+    child_clause, needed_inner = self.build_filter(
+../../venv/lib/python3.13/site-packages/django/db/models/sql/query.py:1590: in build_filter
+    condition = self.build_lookup(lookups, col, value)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../venv/lib/python3.13/site-packages/django/db/models/sql/query.py:1411: in build_lookup
+    lhs = self.try_transform(lhs, lookup_name)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../venv/lib/python3.13/site-packages/django/db/models/sql/query.py:1460: in try_transform
+    raise FieldError(
+E   django.core.exceptions.FieldError: Unsupported lookup 'startswith' for ForeignKey or join on the field not permitted.
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase08_matrix.py::test_every_role_reaches_exactly_the_operations_of_its_cells[every other role]
+1 failed, 23 passed in 362.25s (0:06:02)
+EXIT 1

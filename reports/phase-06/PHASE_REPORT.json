@@ -1,21 +1,21 @@
 {
   "phase": "PHASE_06",
   "step": "06.8",
-  "commit_sha": "pending-orchestrator",
+  "commit_sha": "000b4cc",
   "status": "COMPLETE",
   "scope": [
     "PHASE_06 Warehouse, Supply & ERP Snapshot, steps 06.1-06.8",
     "Rahkaran stock workbook import (read only): profiles with four-eyes mapping revisions, raw cells with formula text and cached value, staging, validation, dated snapshot with stale banner, reconciliation; locations, lots, QA quarantine/holds/lot grade, append-only stock ledger, moves, returns, reversals, blind cycle counts, unlotted opening (DEC-095 c) with count waves; separation from the released BOM, reservation, issue, GAP cases; net requirement formula; supply schema; warehouse input consumer with input-need queue and freshness",
-    "Acceptance cases WH-01..WH-05 (P0; DONE as invariants, several real-data operations closed by OPEN P0 decisions), BOM-02 and PLAN-01 as consumers; pages 18, 19, 20, 24 (PHASE_06 part), 43 (PHASE_06 part), 44 (PHASE_06 part), 49",
-    "Gate: (a) raw row and formula reversible, (b) snapshot stale banner, (c) double reservation and negative stock refused, (d) receipt confirmation only by Warehouse, (e) tax/price confidential; Gate not recordable while DEC-016, DEC-017, DEC-096, DEC-097, DEC-098, DEC-101, DEC-106 are OPEN"
+    "Acceptance cases WH-01..WH-05 (P0; DONE, operations open since the 06.8 wiring), BOM-02 and PLAN-01 as consumers (PLAN-01 PARTIAL: formula only, run PLANNED); pages 18, 19, 20, 24 (PHASE_06 part), 43 (PHASE_06 part), 44 (PHASE_06 part), 49",
+    "Gate: (a) raw row and formula reversible, (b) snapshot stale banner, (c) double reservation and negative stock refused, (d) receipt confirmation only by Warehouse, (e) tax/price confidential; all ten PHASE_06 P0 decisions APPROVED; the only precondition left is the employer's own Gate acceptance"
   ],
   "changes": [
-    "Step commits: 06.1 1880982, 06.2 3d3ef04 + rework ba9fbb5, 06.3 b309221 + rework 3afb13d, 06.4 b82ce5d + rework 5e6b1a5, 06.5 b7b5cf2 + rework b19b437, 06.6 53b24f7, 06.7 8e328ce; decisions 11a0ed3 (DEC-095 c), 4397150 (DEC-015 PROVISIONAL), 79df309 (DEC-015 APPROVED); 06.8 report commit by the orchestrator",
-    "backend/platform_core/warehouse/ (gates, pure, postings, holds, separations, gaps, snapshots, machines, refusals, w6common, integration, integration_models, reads, models, common), integration/phase06_import.py, integration/reconciliation.py, integration/phase06_models.py, supply/requirements.py, supply/material_models.py, api/phase06/, devtools/phase06_factories.py, devtools/phase06_engine.py, ops/monitoring.py warehouse_inputs block",
-    "frontend pages StockPage (49), SeparationPage (18), GapPage (19), RequirementsPage (20), MaterialQaPage (24), ImportsPage (43), ReconciliationPage (44), phase06Shared, stockFilters; e2e/phase06.spec.ts; fidelity specs pages 18/19/20/24/43/44/49",
-    "docs/api/openapi-draft.yaml 0.15.0 -> 0.18.0-draft: 85 PHASE_06 operations on 72 paths, 67 implemented, 18 kept PLANNED with a reason, 8 implemented operations blocked by open decisions (reports/phase-06/step-8/logs/openapi_phase06_count.log)",
-    "docs/discovery PHASE_06 discovery and decision inputs, docs/db/ERD.md section 11 (0051-0054), docs/security/PHASE_06_SECURITY_CHECKLIST.md, docs/ops (JOB_MONITORING, BACKUP_RESTORE 11, ROLLBACK 3f, DB_ROLES, CI), docs/integration (README 14, EVENT_CATALOGUE), docs/engine/ERROR_CODES.md",
-    "ops: grants/roles_check PHASE_06 sections, drill_verify_phase06.py, rollback rehearsal K/L; tools/run_logged.sh"
+    "Step commits: 06.1 1880982, 06.2 3d3ef04 + rework ba9fbb5, 06.3 b309221 + rework 3afb13d, 06.4 b82ce5d + rework 5e6b1a5, 06.5 b7b5cf2 + rework b19b437, 06.6 53b24f7, 06.7 8e328ce; 06.8 code commits 90c3aa3, a987678, 9d3177b, 1cc482f, 7a48187 (REV-0956 hardening), 809b72a, c3a92cc, 6161e15, 38cac85, 38b24a9, 000b4cc; decision commits in git log (afacf80 = employer final approval of all PROVISIONAL items); 06.8 report commit by the orchestrator",
+    "backend/platform_core/warehouse/ (gates, pure, postings, holds, separations, gaps incl. allocate_receipt with auto-close, snapshots, machines, refusals, w6common, integration, integration_models, reads, models, common), integration/phase06_import.py, integration/reconciliation.py, integration/phase06_models.py, integration/imports.py (_OWNED_ELSEWHERE), supply/requirements.py, supply/material_models.py, material/exact_factors.py + management command propose_exact_unit_factors (DEC-017 b), api/phase06/ (incl. allocate-receipt and receipt-candidates routes), api/parsers.py and api/pagination.py (REV-0956), engine/rules.py (all PHASE_06 P0 approved), devtools/phase06_factories.py, devtools/phase06_engine.py, ops/monitoring.py warehouse_inputs block",
+    "frontend pages StockPage (49), SeparationPage (18), GapPage (19), RequirementsPage (20), MaterialQaPage (24), ImportsPage (43), ReconciliationPage (44), phase06Shared, stockFilters, api/phase06.ts single gating table; real receipt, return, opening, reserve, issue, GAP allocation/cancel, grade, raw-cell and accounting calls; e2e/phase06.spec.ts (12 tests); fidelity specs pages 18/19/20/24/43/44/49; 000b4cc page 24/18/16 styling (fidelity margin)",
+    "docs/api/openapi-draft.yaml 0.15.0 -> 0.20.0-draft: 87 PHASE_06 operations on 74 paths, 69 implemented, 18 kept PLANNED with a reason, 0 implemented operations with x-aleekhan-blocked-by (reports/phase-06/step-8/logs/docs_final_openapi_count.log)",
+    "docs/discovery PHASE_06 discovery and decision inputs, docs/db/ERD.md section 11 (0051-0061), docs/security/PHASE_06_SECURITY_CHECKLIST.md and PERMISSION_MATRIX_DRAFT sections 15-16, docs/ops (JOB_MONITORING, BACKUP_RESTORE 11, ROLLBACK 3f, DB_ROLES, CI), docs/integration (README 14, EVENT_CATALOGUE), docs/engine/ERROR_CODES.md, CHANGELOG 06.1-06.8",
+    "ops: grants/roles_check PHASE_06 sections (0060/0061 probes), drill_verify_phase06.py (matrix_v60_withheld_granted_to_nobody for v6.1/v6.2), rollback rehearsal K/L; tools/run_logged.sh"
   ],
   "migrations": [
     "platform_core.0051_phase06_schema",
@@ -26,7 +26,9 @@
     "platform_core.0056_phase06_unlotted_opening",
     "platform_core.0057_phase06_count_entry_mark",
     "platform_core.0058_phase06_integration",
-    "platform_core.0059_phase06_profile_revision_decision_guard"
+    "platform_core.0059_phase06_profile_revision_decision_guard",
+    "platform_core.0060_dec015_matrix_v61 (matrix v6.1: warehouse.issue.post, warehouse.opening.post)",
+    "platform_core.0061_dec017_matrix_v62 (matrix v6.2: warehouse.receipt.post; warehouse.gap.cancel for warehouse_manager only)"
   ],
   "test_evidence": [
     {
@@ -144,32 +146,95 @@
       "outcome": "SKIPPED"
     },
     {
-      "command": "full tools/ci_local.sh 13 stages on one commit (DEC-083): CI_RESULT_PENDING",
+      "command": "06.8 decision wiring related pytest A-D (142 passed + 2 failed pin tests fixed, re-run 2 passed; 907; 147; 305 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/wiring_pytest_a2_rerun_failed_migrations.log"
+    },
+    {
+      "command": "06.8 UI wiring vitest 211 passed; E2E phase06 12 passed + backend-down 1 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/uiwiring_e2e_phase06.log"
+    },
+    {
+      "command": "06.8 REV-0956 hardening: 30 new tests passed; with the fix stashed 8 failed; envelope + contract 1314 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/hardening_new_tests.log"
+    },
+    {
+      "command": "06.8 final wiring related pytest A-D (145; 916; 164; 333 passed), vitest 219 passed, E2E phase06 12 + 1 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/final_wiring_e2e_phase06.log"
+    },
+    {
+      "command": "06.8 gap fixes (warehouse.gap.cancel, exact-factor proposals): first runs 5 + 1 + 1 failed stale expectations, re-runs 41, 10, 87 passed; vitest 221; E2E 12 + 1",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/gapfix_pytest_c2_engine_integration_rerun.log"
+    },
+    {
+      "command": "06.8 GAP allocation: pytest A 5483 passed, A2 12 passed, B 200 passed + 1 failed (grep-on-one-line test), B2 44 passed; vitest 223; E2E 12 + 1",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/gapalloc_pytest_b2_engine_services_rerun.log"
+    },
+    {
+      "command": "FINAL_CI_PENDING: full CI tools/ci_local.sh (all 13 stages) on one final commit; commit, results and logs filled in by the orchestrator (REV-1102)",
       "outcome": "SKIPPED"
+    },
+    {
+      "command": "enforced fidelity 30 pages on 07013c9: page 24 @390 = 94.999 below 95",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-06/step-8/fidelity_final/run_tail.log"
+    },
+    {
+      "command": "000b4cc (frontend only): lint exit 0, typecheck exit 0, vitest 225 passed, E2E phase06 + phase04 19 + 1 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/fidfix_e2e_phase06_phase04.log"
+    },
+    {
+      "command": "000b4cc enforced fidelity 30 pages x 4 widths: all >= 95, min 95.17 (page 05 @390); PHASE_06 mins 18 95.30, 19 95.36, 20 95.35, 24 95.84, 43 95.36, 44 96.76, 49 95.34",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/fidfix_fidelity_all30_BASELINE.md"
+    },
+    {
+      "command": "docs final: PHASE_REPORT.json and step-8 REPORT.json against handoff/04_AGENT_WORKFLOW/REPORT_SCHEMA.json",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/docs_final_report_schema_check.log"
+    },
+    {
+      "command": "docs final: TRACE_MAP backticked paths, file::test names, E2E and vitest titles",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/docs_final_trace_map_path_check.log"
+    },
+    {
+      "command": "06.8 rework 1 (REV-1100..1102), DEC-083 related set: pytest all 8 contract test files 1207 passed; engine rules/state, PHASE_06/05 engine pure, event catalogue, PHASE_05 schema/privacy/flows 219 passed; other edited test files 208 passed; mutation checks failed as intended (marker put back: 2 failed; old label: 1 failed); ruff check/format, mypy, makemigrations --check clean; frontend lint/typecheck exit 0, vitest 19 files 229 passed; E2E phase05 9 + 1 passed; enforced fidelity pages 31 and 03 all widths >= 95 (WIRING.md 'Rework 1')",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/rw1_pytest_contract.log"
     }
   ],
   "security_evidence": [
-    "matrix v6.0 (DEC-094 APPROVED): 37 permissions, five new roles with no user (DEC-003); every other role refused every PHASE_06 operation; WITHHELD operations refused to every role; fresh MFA over HTTP; route parity",
-    "maker != checker on profile revision, snapshot accounting, count approval, opening, QA release, lot grade, reconciliation sign-off; Supply never posts a receipt; Warehouse never releases QA",
-    "field privacy: blind count figures only for count approvers; raw cells only for integration.raw_cell.read (and closed by DEC-101); no price/tax/cost column; IGNORED_SENSITIVE columns never stored; S1 event payloads",
-    "secret scan 0 findings, licence check 32 packages / 0 fail (psycopg LGPL-3.0 reviewed exception, auditor sign-off needed), pip-audit runtime no known vulnerabilities, npm audit 0 (06.7)",
-    "roles_check passed=290 failed=0 incl. 0058/0059; Rahkaran read-only invariant PASS after restore",
+    "matrix v6.0 (DEC-094 APPROVED) -> v6.1 (0060) -> v6.2 (0061): five new roles with no user (DEC-003); every other role refused every PHASE_06 operation; WITHHELD supply.requirement.run and qa.material_hold.release refused to every role; warehouse.gap.cancel for warehouse_manager only; fresh MFA over HTTP; route parity",
+    "maker != checker on profile revision, snapshot accounting, count approval, opening, QA release, lot grade, reconciliation sign-off and unit-factor approval; Supply never posts a receipt; Warehouse never releases QA",
+    "field privacy: blind count figures only for count approvers; raw cells and formula text only for integration.raw_cell.read holders (DEC-101 a); no price/tax/cost column; IGNORED_SENSITIVE columns never stored; S1 event payloads",
+    "full CI security stage: FINAL_CI_PENDING (psycopg LGPL-3.0 reviewed exception still needs the auditor's sign-off)",
+    "full CI ops stage (roles_check, drill invariants): FINAL_CI_PENDING; the read-first fix check roles_check passed=292 failed=0 (step-8/logs/rolescheck_fix.log)",
+    "REV-0956 shared hardening: lone surrogate/NUL in JSON, NUL cursor and JSON depth > 64 answer 400 instead of 500 (7a48187)",
     "security checklist PHASE_06: sign-off blank for employer, auditor and IT"
   ],
   "decisions": [
-    "APPROVED P0 of PHASE_06: DEC-094 (a) matrix v6.0; DEC-095 (c) unlotted opening + count waves; DEC-015 (a) two separate figures, no negative stock (card 2026-12-23 10:32 UTC)",
-    "OPEN P0 (Gate cannot be recorded; operations closed with 409 RULE_NOT_APPROVED): DEC-016 (being asked), DEC-017, DEC-096, DEC-097, DEC-098, DEC-101, DEC-106",
-    "PROVISIONAL engineering choices to confirm at the Gate: five WITHHELD grants, QA MFA + BA + four-eyes, DB guards following recommended options of open decisions (REV-0612), DEC-095 (c) Q1-Q4, DEC-016 sub-questions",
-    "Recommended options of P1/P2 decisions used behind labels, not asked: DEC-099, DEC-100, DEC-102, DEC-103, DEC-105; DEC-033 PROPOSED; DEC-104 not asked",
-    "Needed: matrix v6.1 decision for the WITHHELD grants now that DEC-015 is APPROVED; mockup sign-off pages 18/19/20/24/43/44/49 (DEC-061)"
+    "All PHASE_06 P0 APPROVED by the employer: DEC-094 (a) 2026-12-22, DEC-095 (c) 2026-12-22, DEC-015 (a) 2026-12-23, DEC-016 (c) 2026-12-23, DEC-097 (a) 2026-12-23, DEC-096 (a) 2026-12-24, DEC-098 (a) 2026-12-24, DEC-017 (b) 2026-12-24, DEC-101 (a) 2026-12-24, DEC-106 (a) 2026-12-24",
+    "All employer-facing provisional items approved by the employer 2026-12-24 08:23 UTC (DECISION_LOG.md); 06.8 rework 1 (REV-1100, contract 0.21.0-draft) moved the last six x-aleekhan-provisional-by markers (DEC-034, DEC-090, DEC-087 x2, DEC-091, DEC-014) to x-aleekhan-decided-by and fixed the UI labels; open parts never defaulted stay open: DEC-014 FastTrack limit and freeze period (approval closed), DEC-088 parameter values, DEC-034 overtime (not counted); DEC-016 snapshot age is a labelled TECHNICAL_DEFAULT; DEC-144 (a) PROVISIONAL since 14:44 UTC is a PHASE_11 default and does not affect PHASE_06",
+    "DEC-152 (employer 2026-12-24 11:35 UTC): employer hands-on UAT moves to the pilot; Claude runs the UAT steps (PHASE_06 pages via E2E phase06.spec), never recorded as employer PASS; the Gate still needs the employer's own acceptance",
+    "To confirm with the Gate acceptance (built, no DEC record of their own): 06.2 engineering choices (QA MFA + BA + four-eyes, ISSUE corrected by RETURN), DEC-095 (c) Q1-Q4, mockup sign-off pages 18/19/20/24/43/44/49, security checklist signatures",
+    "Still open, touching PHASE_06: DEC-099, DEC-100, DEC-102, DEC-103, DEC-104 (P1, OPEN), DEC-105 (P2, OPEN), DEC-033 (P1, PROPOSED); no implemented operation is gated by them"
   ],
   "risks": [
-    "Seven P0 decisions OPEN: real-data snapshot accounting, reservation, GAP close/cancel, raw-cell display, unit conversion and requirement run stay closed",
-    "Five WITHHELD permissions granted to nobody: issue, return, opening, QA release, receipt and requirement run answer 403 to every real user until a matrix v6.1 decision",
-    "Code labels engine/rules.py and warehouse/gates.py still say DEC-015 PROVISIONAL although it is APPROVED (behaviour unchanged)",
-    "Supply engine not built (13 operations PLANNED, DEC-104); no UI for input needs/freshness; availability list unpaged; no workbook cell bound (REV-0674)",
-    "CHANGELOG has no 06.5/06.6 entries; ERD section 11 has no rows for 0055-0059",
-    "Full CI on one commit: CI_RESULT_PENDING; 06.7 CI stages ran on a tree with a test-only delta (REV-0671)",
+    "Still PLANNED: requirement runs (input assembly), 13 supply operations (DEC-104), validateImportBatch, requestErpAdjustment, updateWarehouseLocation; reverseEntry has no route",
+    "DEC-017 (b): inverse m -> ft not pre-filled; no material lookup for warehouse roles, so a first receipt of a material without a lot cannot be picked",
+    "closeGapCase / warehouse.gap.close now redundant (auto-close); deprecation needs a contract and matrix decision",
+    "DEC-016 allowed snapshot age still owed by the employer (24 h TECHNICAL_DEFAULT, labelled)",
+    "qa.material_hold.release and qa.material_grade.set belong to the PHASE_08 quality manager (DEC-143, DEC-151)",
+    "Full CI: FINAL_CI_PENDING (one final commit)",
+    "GAP event schemas and contract 0.20.0-draft amended in place; ERD row of 0061 does not name warehouse.gap.cancel (06.8 rework 1 bumps the contract to 0.21.0-draft)",
+    "no UI for input needs/freshness; availability list unpaged; no workbook cell bound (REV-0674)",
     "carried to staging: break-glass, TLS/CSP/encrypted backups, artifact signing, scheduler on staging, worker isolation, RPO/RTO"
   ],
   "evidence_paths": [
@@ -184,8 +249,10 @@
     "reports/phase-06/step-5/screenshots/",
     "reports/phase-06/step-6/logs/",
     "reports/phase-06/step-7/logs/ci/",
-    "reports/phase-06/step-8/logs/"
+    "reports/phase-06/step-8/logs/",
+    "reports/phase-06/step-8/WIRING.md",
+    "reports/phase-06/step-8/fidelity_final/"
   ],
-  "rollback": "migrate platform_core 0050_phase05_integration before production data (round trips, rehearsal K/L); with PHASE_06 data the reverses of 0058 (signals/needs), 0056 (UNLOTTED lot), 0054 (v6.0 role holder) and 0053 (any PHASE_06 row) are refused by design -> restore from backup (docs/ops/ROLLBACK.md 3f); git revert the PHASE_06 commits",
+  "rollback": "migrate platform_core 0050_phase05_integration before production data (round trips incl. 0060/0061, rehearsal K/L, again in the full CI ops stage); with PHASE_06 data the reverses of 0058 (signals/needs), 0056 (UNLOTTED lot), 0054 (v6.0 role holder) and 0053 (any PHASE_06 row) are refused by design -> restore from backup (docs/ops/ROLLBACK.md 3f); git revert the PHASE_06 commits",
   "review_request": "PASS"
 }

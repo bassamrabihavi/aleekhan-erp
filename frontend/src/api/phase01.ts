@@ -50,7 +50,7 @@ export interface User {
   username: string;
   display_name: string;
   status: UserStatus;
-  account_kind: "PERSON" | "OPERATOR";
+  account_kind: "PERSON" | "OPERATOR" | "DISPLAY"; // DISPLAY: the hall screen, not a person (DEC-121)
   network_policy: "INTERNAL_ONLY" | "ANY_WITH_MFA_OUTSIDE";
   mfa_enrolled: boolean;
   mfa_required?: boolean;

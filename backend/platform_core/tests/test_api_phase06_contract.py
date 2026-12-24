@@ -1,4 +1,4 @@
-"""06.4 contract parity of the PHASE_06 endpoints with docs/api/openapi-draft.yaml (0.20.0-draft; 06.6 adds
+"""06.4 contract parity of the PHASE_06 endpoints with docs/api/openapi-draft.yaml (0.21.0-draft; 06.6 adds
 the warehouse input freshness / input-need operations; 06.8 moves the APPROVED DEC-015 (a) / DEC-016 (c) to
 ``x-aleekhan-decided-by`` and grants matrix v6.1; the 06.8 final wiring moves DEC-096 (a), DEC-098 (a),
 DEC-017 (b), DEC-101 (a) and DEC-106 (a) as well - no PHASE_06 operation is blocked any more - and grants
@@ -295,7 +295,7 @@ def test_phase06_operations_are_implemented_except_the_kept_planned() -> None:
         else:
             assert path not in planned and "x-aleekhan-step" not in item, path
     assert {op["operationId"] for p, _m, op in every if p in planned} == KEPT_PLANNED
-    assert oc.spec()["info"]["version"] == "0.20.0-draft"
+    assert oc.spec()["info"]["version"] == "0.21.0-draft"
 
 
 def test_contract_conventions_name_the_phase06_rules() -> None:
@@ -382,7 +382,7 @@ def test_contract_markers_equal_the_engine_rule_gates() -> None:
         "DEC-117",
         "DEC-119",
         "DEC-120",
-        "DEC-121",  # PROVISIONAL
+        "DEC-121",
         "DEC-124",
     }
     assert {d: gates.DECISION_STATE[d] for d in opened} == dict.fromkeys(opened, "APPROVED")

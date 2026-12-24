@@ -205,7 +205,10 @@ NO_CELL = "every other role"
 def test_every_role_reaches_exactly_the_operations_of_its_cells(role: str, settings: Any) -> None:
     settings.ALEEKHAN_INTERNAL_CIDRS = INTERNAL_CIDRS  # inside the network only the step-up asks for MFA
     if role == NO_CELL:
-        others = Role.objects.filter(status="ACTIVE").exclude(code__in=ALL_ROLES)
+        # the hall screen (PHASE_07, DEC-121) holds its one role alone: nobody has it beside another
+        screen = RolePermission.objects.filter(role__code="hall_display")
+        assert screen.exists() and not screen.filter(permission__action__startswith="quality.").exists()
+        others = Role.objects.filter(status="ACTIVE").exclude(code__in=[*ALL_ROLES, "hall_display"])
         assert others.count() >= 20
         codes, held = tuple(others.values_list("code", flat=True)), set()
     else:

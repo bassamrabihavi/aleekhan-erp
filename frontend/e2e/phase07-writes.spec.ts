@@ -296,14 +296,12 @@ print("BATCH:" + str(b.pk))
   await p.getByTestId("fix-open").click();
   await p.getByTestId("fix-batch").selectOption(batch);
   await expect(p.getByTestId("fix-list")).not.toContainText("بسته‌بندی ساختگی");
-  // the supervisor's turn is over (DEC-117 (a)): the server refuses and says whose it is
+  // the supervisor's turn is over (DEC-117 (a)): the page says whose it is and offers no entry
   const q = await who("sup", browser);
   await go7(q, URL28, "people-table");
   await q.getByTestId("fix-open").click();
-  await q.getByTestId("fix-option").first().check();
-  await q.getByTestId("fix-reason").fill("دلیل ساختگی آزمون");
-  await q.getByTestId("step-go").click();
-  await expect(q.getByTestId("fix-dialog").getByRole("alert")).toContainText("اصلاح");
+  await expect(q.getByTestId("fix-who").first()).toHaveText("اصلاح: فقط مدیر تولید");
+  await expect(q.getByTestId("fix-option").first()).toBeDisabled();
 });
 
 test("[simulated long texts] long names and titles wrap and hide nothing (28 and 48)", async ({ browser }) => {

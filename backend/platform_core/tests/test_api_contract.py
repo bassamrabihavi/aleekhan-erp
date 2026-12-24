@@ -7,13 +7,17 @@
   from the test harness;
 * every production view uses a permission from an explicit allowlist, and ``PublicEndpoint`` only on the
   public operations; no production view overrides the access policy;
-* real responses of all phase-0 endpoints (success and error paths) validate against the declared schemas.
+* real responses of all phase-0 endpoints (success and error paths) validate against the declared schemas;
+* REV-1100 (06.8 rework 1): no ``x-aleekhan-provisional-by`` anywhere in the contract names a decision that is
+  APPROVED in the decision register, and no operation / schema text calls an APPROVED decision PROVISIONAL.
 """
 
 from __future__ import annotations
 
+import csv
 import re
 import uuid
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -208,3 +212,59 @@ def test_contract_405_generic_problem(client: Client, path: str) -> None:
     r = client.delete(f"{API}{path}")
     assert r.status_code == 405
     oc.validate_response(path, "get", r)
+
+
+# ------------------------------------------------------------------------- REV-1100: provisional markers
+# The register is control/decisions/DECISION_LOG.csv, read-only (the same source as every per-phase contract
+# test, e.g. test_api_phase05_contract._decision_status; the last row of a decision wins). It is kept in step
+# with control/PROJECT_STATUS.json: ``status.py decide`` appends a row here for every decision it records.
+_DEC_PROVISIONAL_TEXT = (
+    re.compile(r"\b(DEC-[0-9]{3})(?: \([a-z]\))?,? (?:is )?PROVISIONAL\b"),
+    re.compile(r"\bapplied\s+PROVISIONAL\s+\((DEC-[0-9]{3})"),
+)
+
+
+def _register_status() -> dict[str, str]:
+    log = oc.REPO_ROOT / "control" / "decisions" / "DECISION_LOG.csv"
+    with log.open(encoding="utf-8", newline="") as fh:
+        return {row["decision_id"]: row["status"] for row in csv.DictReader(fh)}
+
+
+def _walk_spec(node: Any, where: str) -> Iterator[tuple[str, str, Any]]:
+    if isinstance(node, dict):
+        for key, value in node.items():
+            yield where, key, value
+            yield from _walk_spec(value, f"{where}/{key}")
+    elif isinstance(node, list):
+        for i, value in enumerate(node):
+            yield from _walk_spec(value, f"{where}/{i}")
+
+
+def test_no_provisional_marker_names_an_approved_decision() -> None:
+    """REV-1100: a decision APPROVED by the employer is named by ``x-aleekhan-decided-by``, never by
+    ``x-aleekhan-provisional-by`` - over the whole document (every phase, path item and operation level)."""
+    status = _register_status()
+    markers = [(w, d) for w, k, v in _walk_spec(oc.spec(), "") if k == "x-aleekhan-provisional-by" for d in v]
+    bad = [(w, d, status.get(d)) for w, d in markers if status.get(d) != "PROVISIONAL"]
+    assert bad == []
+    # 06.8 rework 1: the employer approved every PROVISIONAL item on 2026-12-24 08:23 UTC; none is left
+    assert markers == []
+    for conv in ("implemented_phase03", "implemented_phase05", "implemented_phase06"):
+        provisional = oc.spec()["x-aleekhan-conventions"].get(conv, {}).get("provisional_operations", {})
+        assert all(status.get(d) == "PROVISIONAL" for ds in provisional.values() for d in ds), conv
+
+
+def test_no_operation_or_schema_text_calls_an_approved_decision_provisional() -> None:
+    """REV-1100: descriptions of paths, components and conventions say APPROVED for an approved decision
+    (the info changelog keeps the wording of each older version)."""
+    status = _register_status()
+    bad: list[tuple[str, str]] = []
+    for top in ("paths", "components", "x-aleekhan-conventions"):
+        for where, _key, value in _walk_spec(oc.spec()[top], top):
+            if not isinstance(value, str):
+                continue
+            for pattern in _DEC_PROVISIONAL_TEXT:
+                for m in pattern.finditer(value):
+                    if status.get(m.group(1)) == "APPROVED":
+                        bad.append((where, m.group(0)))
+    assert bad == []

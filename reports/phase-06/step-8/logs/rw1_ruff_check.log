@@ -1,0 +1,12 @@
+# command: ../.venv/bin/ruff check .
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T15:43:33Z
+# ---- output
+All checks passed!
+# exit code: 0
+# finished (UTC): 2026-12-24T15:43:33Z

@@ -1,0 +1,16 @@
+| Migration | forward | backward: state before | backward: the step | operations |
+|---|---|---|---|---|
+| `0030_phase03_engineering_schema` | 6.5 s | 9.0 s | 7.8 s | 52 |
+| `0037_phase03_integration` | 3.5 s | 4.3 s | 2.8 s | 22 |
+| `0038_dec073_dxf_run_retry` | 1.7 s | 1.6 s | 1.0 s | 10 |
+| `0039_phase04_schema` | 5.7 s | 6.9 s | 8.3 s | 29 |
+| `0044_package_release_pins` | 1.8 s | 0.8 s | 1.2 s | 12 |
+| `0046_phase05_schema` | 8.9 s | 11.4 s | 10.9 s | 39 |
+| `0050_phase05_integration` | 1.4 s | 1.0 s | 0.4 s | 5 |
+| `0051_phase06_schema` | 8.1 s | 14.7 s | 10.7 s | 30 |
+| `0056_phase06_unlotted_opening` | 1.7 s | 1.6 s | 0.8 s | 7 |
+| `0700_phase07_schema` | 17.7 s | 23.5 s | 24.0 s | 49 |
+| `0800_phase08_quality_core` | 7.1 s | 6.8 s | 10.9 s | 19 |
+| `0804_phase08_product_quality` | 11.9 s | 10.0 s | 10.9 s | 24 |
+| `0807_phase08_incoming_inspection` | 3.7 s | 2.8 s | 3.5 s | 10 |
+others, together: 11.7 s

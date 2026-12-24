@@ -2,7 +2,8 @@
 // large buttons, one action per step, Persian and Latin digits. The page shows the own work only (DEC-120 (c)).
 //   * every action is one intent with one Idempotency-Key (lib/useIntent): a double tap or a retry never counts twice;
 //   * nothing is recorded without the network (DEC-018 (a)): a lost connection says «ذخیره نشد»;
-//   * a wrong entry is reversed by the operator himself until the end of the shift (DEC-117 (a)), then by others;
+//   * a wrong entry is reversed by the operator himself until the handover, at the latest until the end of the day of the
+//     shift; after that only by the production manager (DEC-117 (a); employer, 2026-12-24 14:07:36 UTC). The server says whose turn it is;
 //   * the target of a person needs the SWU number and stays «تعیین نشده» (DEC-113).
 // A stop of the whole line is recorded by the supervisor (DEC-119, page 28); here the operator only pauses his own work.
 import { useCallback, useState } from "react";
@@ -15,7 +16,7 @@ import { Dialog } from "../components/Dialog";
 import { Field } from "../components/Form";
 import { TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
-import { toFaDigits } from "../lib/format";
+import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { useOnline } from "../lib/hooks";
 import { toneLabel } from "../lib/labels";
 import { clockFa, ENTRY_KIND, ENTRY_STATUS, minutesFa, NO_SWU_WHY, pieces, reason7, SHIFT_STATUS } from "../lib/labels07";
@@ -28,7 +29,7 @@ import { AlertsPanel, Choices, CyclePanel, DataTime, EventsPanel, FactLines, Gon
 
 const TITLE = "ترمینال اپراتور — ثبت سریع عملیات";
 const OWNER = "مالک: تولید. منبع: کارهای خط شما، دفتر تعداد تولید و شیفت باز خط. فقط کار خودتان نشان داده می‌شود.";
-const RULES = "شروع کار وقتی ممکن است که مواد، ابزار، ماشین و کیفیت مانعی نداشته باشند. خروجی از تعداد رسیده بیشتر نمی‌شود. ثبت اشتباه را تا پایان شیفت خودتان برگردانید؛ بعد از آن با سرپرست یا مدیر تولید است. توقف خط را سرپرست ثبت می‌کند.";
+const RULES = "شروع کار وقتی ممکن است که مواد، ابزار، ماشین و کیفیت مانعی نداشته باشند. خروجی از تعداد رسیده بیشتر نمی‌شود. ثبت اشتباه را تا تحویل شیفت، و حداکثر تا پایان همان روز، خودتان یا سرپرست خط برمی‌گردانید؛ بعد از آن فقط مدیر تولید. توقف خط را سرپرست ثبت می‌کند.";
 
 export function OperatorTerminalPage() {
   const { can } = useAuth();
@@ -152,7 +153,7 @@ function Terminal() {
               </p>
             }
           />
-          <Recent work={work} shiftOpen={shiftNow?.status === "OPEN"} blocked={why} onWrong={(e) => { intent.reset(); setWrong(e); }} onMine={() => { setStep("mine"); }} canMine={!!shiftNow && can(PERM7.performanceRead)} />
+          <Recent work={work} mayFix={shiftNow?.corrected_by === "LINE"} blocked={why} onWrong={(e) => { intent.reset(); setWrong(e); }} onMine={() => { setStep("mine"); }} canMine={!!shiftNow && can(PERM7.performanceRead)} />
         </>
       }
       bottom={
@@ -162,7 +163,7 @@ function Terminal() {
             empty="در این شیفت چیزی ثبت نکرده‌اید."
             items={(d?.recent_entries ?? []).map((e) => ({ key: e.entry_id, text: `${toFaDigits(e.qty)} عدد ${toneLabel(ENTRY_KIND, e.kind).label}${e.reversed ? " (برگشت خورد)" : ""}`, at: clockFa(e.occurred_at), tone: e.kind === "OUTPUT" ? ("ok" as const) : ("warn" as const) }))}
           />
-          <RulesPanel items={["خروجی از تعداد رسیده بیشتر ثبت نمی‌شود.", "هر ثبت یک کلید یکتا دارد؛ دو بار زدن، دو بار حساب نمی‌شود.", "بدون شبکه چیزی ثبت نمی‌شود؛ اصلاح ثبت خودتان تا پایان شیفت."]} />
+          <RulesPanel items={["خروجی از تعداد رسیده بیشتر ثبت نمی‌شود.", "هر ثبت یک کلید یکتا دارد؛ دو بار زدن، دو بار حساب نمی‌شود.", "بدون شبکه چیزی ثبت نمی‌شود؛ اصلاح ثبت تا تحویل شیفت یا پایان روز؛ بعد فقط مدیر تولید."]} />
         </>
       }
     >
@@ -204,7 +205,7 @@ function alertsOf(d: TerminalWork | undefined, item: WorkItem | null, act: Activ
   const out: Alert7[] = [];
   if (lineless) out.push({ key: "line", tone: "danger", text: "حساب شما به فهرست نفرات هیچ خطی وصل نیست؛ سرپرست یا مدیر تولید باید خط شما را ثبت کند." });
   if (d && !lineless && !d.shift) out.push({ key: "shift", tone: "decision", text: "شیفت امروز این خط هنوز باز نشده است؛ سرپرست خط آن را باز می‌کند." });
-  if (d?.shift && d.shift.status !== "OPEN") out.push({ key: "closed", tone: "decision", text: `شیفت: ${toneLabel(SHIFT_STATUS, d.shift.status).label}؛ اصلاح ثبت‌ها دیگر با شما نیست.` });
+  if (d?.shift?.corrected_by === "PRODUCTION_MANAGER") out.push({ key: "closed", tone: "decision", text: `${d.shift.status === "OPEN" ? "روز این شیفت تمام شده و شیفت تحویل داده نشده است" : `شیفت: ${toneLabel(SHIFT_STATUS, d.shift.status).label}`}؛ اصلاح ثبت‌ها فقط با مدیر تولید است.` });
   if (act?.state === "PAUSED") out.push({ key: "paused", tone: "decision", text: "کار شما متوقف است؛ برای ثبت خروجی «ادامه» را بزنید." });
   for (const w of act?.warnings ?? []) out.push({ key: `w-${w}`, tone: "decision", text: reason7(w) });
   if (act?.overlap_flag) out.push({ key: "overlap", tone: "decision", text: "در همین زمان کار باز دیگری هم دارید." });
@@ -215,7 +216,7 @@ function alertsOf(d: TerminalWork | undefined, item: WorkItem | null, act: Activ
 }
 
 // ------------------------------------------------------------------------------------------- the own entries
-function Recent({ work, shiftOpen, blocked, onWrong, onMine, canMine }: { work: ReturnType<typeof useTerminalWork>; shiftOpen: boolean; blocked: string | null; onWrong: (e: TerminalEntry) => void; onMine: () => void; canMine: boolean }) {
+function Recent({ work, mayFix, blocked, onWrong, onMine, canMine }: { work: ReturnType<typeof useTerminalWork>; mayFix: boolean; blocked: string | null; onWrong: (e: TerminalEntry) => void; onMine: () => void; canMine: boolean }) {
   const [term, setTerm] = useState("");
   const [status, setStatus] = useState("");
   const t = term.trim();
@@ -255,7 +256,7 @@ function Recent({ work, shiftOpen, blocked, onWrong, onMine, canMine }: { work: 
                       <td title="توقف روی هر ثبت جدا نگه داشته نمی‌شود؛ دقیقه‌ها در «کارکرد من» است.">—</td>
                       <td>
                         <StatusChip {...toneLabel(ENTRY_STATUS, e.reversed ? "REVERSED" : "RECORDED")} />{" "}
-                        {!e.reversed && shiftOpen ? <button type="button" className="btn btn--outline btn--small" disabled={blocked !== null} title={blocked ?? undefined} onClick={() => { onWrong(e); }} data-testid="recent-fix">اصلاح</button> : null}
+                        {!e.reversed && mayFix ? <button type="button" className="btn btn--outline btn--small" disabled={blocked !== null} title={blocked ?? undefined} onClick={() => { onWrong(e); }} data-testid="recent-fix">اصلاح</button> : null}
                       </td>
                     </tr>
                   ))}
@@ -409,7 +410,7 @@ function WrongDialog({ opened, work, intent, save, onClose }: { opened: Terminal
   const at = work.items.find((x) => x.batch_operation_id === opened.batch_operation_id);
   const { seen, changed, look } = useSeen(entry ? { row_version: entry.batch_operation_row_version, done: at?.done_qty, left: at?.remaining_qty } : { row_version: opened.batch_operation_row_version, done: at?.done_qty, left: at?.remaining_qty });
   if (!entry || entry.reversed) {
-    return <GoneDialog title="اصلاح ثبت اشتباه" intent={intent} onClose={onClose}>{entry ? "این ثبت برگشت خورده است؛ دوباره برگردانده نمی‌شود." : "این ثبت دیگر در شیفت باز شما نیست؛ اصلاح آن با سرپرست است."}</GoneDialog>;
+    return <GoneDialog title="اصلاح ثبت اشتباه" intent={intent} onClose={onClose}>{entry ? "این ثبت برگشت خورده است؛ دوباره برگردانده نمی‌شود." : "این ثبت دیگر در شیفت باز شما نیست؛ اصلاح آن با مدیر تولید است."}</GoneDialog>;
   }
   return (
     <StepDialog
@@ -423,6 +424,7 @@ function WrongDialog({ opened, work, intent, save, onClose }: { opened: Terminal
       onSubmit={() => save("برگرداندن ثبت", "ثبت اشتباه برگشت خورد. تعداد درست را ثبت کنید.", (key) => send7(`/production/ledger-entries/${entry.entry_id}/reverse`, g7.posting, { reason: reason.trim() }, key, seen?.row_version ?? null))}
     >
       <p className="lead">ثبت {toFaDigits(entry.qty)} عدد «{toneLabel(ENTRY_KIND, entry.kind).label}» ساعت {clockFa(entry.occurred_at)} برگشت می‌خورد و در سابقه می‌ماند. بعد، تعداد درست را دوباره ثبت کنید.</p>
+      {work.shift ? <p className="field__hint" data-testid="fix-until">اصلاح با خود شما یا سرپرست خط است تا تحویل شیفت، و حداکثر تا {formatJalaliDateTime(work.shift.line_corrects_until)}؛ بعد از آن فقط با مدیر تولید.</p> : null}
       <WhyField value={reason} onChange={setReason} />
     </StepDialog>
   );

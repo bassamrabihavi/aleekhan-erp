@@ -15,7 +15,123 @@ MACHINE: cloud VM — ALEEKHAN_PRIVATE_DIR not set; every value in seeds, tests 
 The mockups are PROVISIONAL (DEC-068 default, `control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md`); the employer has not
 answered. The pages follow them as shown.
 
+**Section 51 (page 51) is an own part, built on `3d03c126` and not reviewed yet.**
+
 **Sections 00 and 0 are the current state, 00 is the newer one. Sections 1 to 7 describe round 1; where they differ, the newer section applies.**
+
+## 52. Page 51 joined with the backend, corrections, page 22, hall screen (2026-12-24)
+Commit: not committed yet (built on 6fa6ee29). Not reviewed. Where it differs from section 51, this section applies: its limits on units, certificates,
+«رها کردن», notes of an order and the device clock are solved.
+
+| Page | Now |
+|---|---|
+| 51 | units from `listMaintenanceUnits`. The certificate is a step of its own right after the calibration (also after «ارسال دوباره») or later from «سابقه»; «بدون گواهی» stays with «فایل در حال بررسی است» until the scan has passed, a refused file says so and another may come. Mark, filter and count come with the list, without a call per row. An order shows its opening, result or reason. "Late" and "days left" follow `as_of`, moved on by the monotonic clock |
+| 23, 28 | who may correct, from `corrected_by`: in the rules, in the alert, in the handover, at every entry of «اصلاح ثبت»; an entry whose turn is somebody else's cannot be chosen |
+| 22 | one long machine name made all four fact lines of a card taller; now only its own line grows. On a phone a long line name no longer pushes the other columns out of view |
+| 48 | E2E with a real display account: first sign-in, its board from every address, no person, 403 elsewhere, signed out when the owner disables it |
+| 3 | the REV-1074 test passes after the removal of the second `.caplist5__more` rule |
+
+| Fidelity (enforced, 95) | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| 03, usual data | 97.2 | 97.1 | 96.6 | 96.3 |
+| 22, usual data | 96.8 | 96.1 | 96.9 | 95.2 |
+| 23, usual data | 96.7 | 96.5 | 96.6 | 95.2 |
+| 28, usual data | 96.5 | 95.7 | 96.7 | 95.3 |
+| 48, usual data | 97.6 | 98.1 | 96.2 | 98.5 |
+| 51, usual data | 97.0 | 97.9 | 97.8 | 98.2 |
+| 03, long names, six more rows | 97.1 | 96.8 | 96.4 | 96.3 |
+| 22, long names, six more rows | 96.7 | 95.8 | 96.7 | 95.2 |
+| 23, long names, six more rows | 96.7 | 96.5 | 96.6 | 95.3 |
+| 28, long names, six more rows | 96.5 | 95.7 | 96.7 | 95.3 |
+| 48, long names, six more rows | 97.3 | 93.0 | 93.6 | 93.4 |
+| 51, long names, six more rows | 97.0 | 97.9 | 97.8 | 98.4 |
+
+Logs: `join_fidelity.md`, `join_fidelity_long_more.md` (this run ends with an error because of page 48), page 22 alone `join_p22_long_more.md`.
+
+| Check | Result | Log in `logs/` |
+|---|---|---|
+| Lint, typecheck, build, CSS checks, secret scan | pass | `join_lint.log`, `join_typecheck.log`, `join_build.log`, `join_css_checks.log`, `join_secret_scan.log` |
+| Unit tests | 296 passed | `join_vitest.log` |
+| All PHASE_07 E2E specs and `phase05.spec.ts`, final tree | 69 passed, with the backend stopped 1 passed | `join_e2e_final.log` |
+
+Earlier runs: `join_e2e_a.log` and `join_e2e_b.log` (each with failures of new test code, corrected), `join_e2e_hall.log`, `join_e2e_phase07.log` (59 passed),
+`join_e2e_final_first_run.log` (68 passed, 1 failed: the accessibility check ran while a menu was fading; the helper now waits).
+
+**Open:** who reads machines but neither orders nor instruments gets no server time, so the start of a planned stop follows the device clock there.
+**Page 48** falls below 95 with long names and the extra lines of page 3 together (12 lines: page buttons and two-line titles); not part of this task, not changed.
+
+## 51. Page 51 — maintenance and calibration
+
+```
+COMMIT SHA: not committed yet (built on 3d03c126, branch claude/tmp-ui07)
+STATUS: complete for what the backend offers; not reviewed
+TIME OF REPORT (UTC): 2026-12-24
+```
+
+The employer approved the mockup of page 51 as fidelity target on 2026-12-24. Its sample numbers are not shown.
+
+### What works
+| Part | Read | Write (maintenance officer) |
+|---|---|---|
+| Machines | state, place, next service (from open orders and planned stops), effect on capacity | record, release and cancel a stop (PHASE_05 commands, now with the same retry rules) |
+| Repair and service orders | open and ended, filter by state and machine, order with its part needs | open, add a part need (see limits), complete, cancel |
+| Instruments | state of calibration, days left, filter and search | register |
+| Calibrations | history per instrument; «بدون گواهی» on the row, in the history and in the form | record (passed or failed), without a certificate |
+
+Quality reads instruments and calibrations only. The production manager reads. The line supervisor reads machines and the
+orders of his line. Every write goes through `useIntent`; a 412 shows the figures again and asks for a new confirmation;
+«ثبت شد» comes with the 2xx; a button that is off says why.
+
+### Said on the page instead of invented
+- A part need requires a unit and the officer may not read units: the form says so. One place to connect: `useNeedUnits`
+  in `src/lib/queries07.ts`.
+- No upload of a certificate, and none can be added later to a recorded calibration. One place to connect:
+  `CertificateField` in `src/pages/maintenanceInstruments.tsx`.
+- No renaming or retiring of an instrument, no change of an open order, no removal of a part need, no purchase or stock
+  reference of a part. Three steps of the service flow and training have no record in the system.
+
+### Verification of the final tree
+| Check | Result | Log in `logs/` |
+|---|---|---|
+| Lint, typecheck, build | clean | `p51_lint.log`, `p51_typecheck.log`, `p51_build.log` |
+| Unit tests | 284 passed | `p51_vitest.log` |
+| All PHASE_07 E2E specs, real backend | 56 passed (11 for page 51), backend stopped 1 passed | `p51_e2e_phase07.log` |
+| `phase05.spec.ts` without the REV-1074 test | 9 passed, backend stopped 1 passed | `p51_e2e_phase05.log` |
+| Fidelity, enforced: 51, 22, 23, 28, 48 | passed | `p51_fidelity.log`, `.md` |
+| The same with long names and 6 more rows | 51 passes; the run FAILS on page 22 | `p51_fidelity_long_more.log`, `.md` |
+| Fit CSS of PHASE_05, 06, 07 | up to date | `p51_css_checks.log` |
+| Secret scan | clean | `p51_secret_scan.log` |
+
+| Page 51 | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| gate data | 97.0 | 97.9 | 97.8 | 98.2 |
+| long names, 6 more machines, orders, instruments | 97.0 | 97.8 | 97.8 | 98.2 |
+
+The harness changed in its data only: orders and instruments are seeded before page 51 and the viewer becomes maintenance
+officer. Weights, thresholds and specs are unchanged. The two upper panels have the fixed height of the picture and scroll
+inside, so about two rows show at once at 1440; the whole lists stand below.
+
+### Failures that are not from this part
+- **Page 22 at 1180 with long machine names: 90.8** (alerts, tasks and rules slip down). The base application gives the
+  same 90.8 with the same data: `p51_base_page22_long_more.md`.
+- **The REV-1074 test of page 3 fails** (`p51_e2e_page3_known_failure.log`, an earlier run; its second failure, in the
+  page 51 spec, is solved). Merge `d12981d6` left a second `.caplist5__more` block in `phase05.css` that sets 24 px after
+  the block with 44 px.
+
+### Backend findings (nothing changed there; 1 to 6 are read in the code, not probed)
+1. `CommandOutcomeView` needs `production.activity.read`, which the maintenance officer does not hold. He cannot close a
+   lost write: «رها کردن» gets 403. The page says so and offers the retry.
+2. `closed_keys.py::_known` looks in `ProductionPosting` only. After the idempotency record expires, a recorded
+   maintenance write would be reported as not recorded.
+3. The instrument answer does not say whether its last calibration has a certificate. The page reads the calibrations per
+   visible row; a count for the whole factory is not possible.
+4. The order answer has no opening time, result note or reason of cancellation.
+5. The officer cannot read units and cannot upload documents.
+6. The lists carry no server time; "late" and "days left" use the clock of the device (display only).
+
+### Not run
+Fidelity of the other pages (the menu label of page 51 changed for all of them), the E2E specs of PHASE_01 to 04 and 06,
+the backend tests (no backend change).
 
 ## 00. Rework 2 (REV-1071 to REV-1074)
 
@@ -224,7 +340,7 @@ Found and fixed during verification:
    (triggers off). Neither is reachable from the application.
 
 ## 5. Not built, and why
-- Pages 21 and 51: not in this part.
+- Page 21: not in this part. Page 51: see section 51.
 - Screens to propose and approve reasons, to create stations and to link people to users: no page in the catalogue for
   them (the API exists). **Without an approved reason nobody can record a stop, a pause or scrap.**
 - Page 23: scrap taken from already good pieces, and rework at a station.

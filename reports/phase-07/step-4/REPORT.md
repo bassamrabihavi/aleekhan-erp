@@ -242,3 +242,106 @@ Not run: full CI (DEC-083), browser tests, load.
 
 **Outside production, additive:** `engine/events.py`, `engine/rules.py`, `ops/db/grants.sql`, `ops/db/roles_check.sh`, `backend/scripts/db_roundtrip.sh`, `test_engine_rules_state.py`, `test_api_phase06_contract.py`.
 **Rollback:** revert the files; a database goes back to 0061 with these files, refused while a PHASE_07 table has rows.
+
+## 14. Screen account, stop reasons, held pieces, returned goods, certificates (part 3, 2026-12-24)
+Commit: not committed yet.
+
+### 14.1 What was built
+| Point | Built |
+|---|---|
+| Hall screen (DEC-121, exception to DEC-052) | Account kind DISPLAY, created by the owner with `createUser`; role `hall_display`, granted by the owner, holds `production.public_board.read` only. Service and database: no other role for it, the role for nobody else, no second permission in the role, no change of kind, no position, roster member or task. It reaches the board, its session, `getMe`, own permissions, sign out and own password; every other operation answers 403, a new view too. Outside the internal network sign-in and every request are refused by the existing check. `disableUser` ends its sessions at once. The page opens by itself after sign-in |
+| Reasons of a line stop (F-3, DEC-119) | `0702` enters the six, ACTIVE, naming DEC-119 and the time of the answer instead of two people. `outside_operator_control` is NULL = not decided; the personal figures show such minutes apart (`undecided_stop_min`), page 28 says it. The application can neither add a reason with a decision nor leave the question open. Undo: retire a reason, or migrate back while nobody touched the six |
+| Held pieces (DEC-150 (a)) | QC_HELD stops no start or resume any more; hold or unknown hold of the batch or a lot, and missing material, still do (TC13, parametrised test). Held units are not worked on, handed over, received or shown as available |
+| `open_returned_goods_rework` | Port `goods_decision` (closed while nothing is connected), same text as on the branch of PHASE_08. STORE_BLOCKED and RECEIPT_REVERSED: the call must equal the record (outcome, serial, batch, quantity, in force), "not your own submission" applies to `decided_by`, the caller needs `rights.hand_over`. A customer return names no disposition: it keeps the decide right and the check on the caller. The audit names both people |
+| Migration test | the migrations above ours go back first, untimed; 90 s and every assertion kept |
+| Certificate (N7-13b) | `attachCalibrationCertificate`: one file, existing pipeline (type, size, quarantine, virus scan), always a new document of that calibration. No right on documents: the officer cannot list, read, download or change any, not even this one. `certificate_state` NONE / CHECKING / REJECTED / ATTACHED on calibration and instrument; only ATTACHED ends the warning. One per calibration, another only after a rejected scan. Permanent key |
+| Units | `listMaintenanceUnits`: code and name of the active units, under `maintenance.order.manage` |
+
+Contract 109 operations on 98 paths; 45 tables; one new event. One role is new, no permission.
+
+### 14.2 The screen and the session limits
+Unchanged (DEC-051): 12 h at most, so somebody signs the screen in **at least once every 12 hours**; the idle limit of 2 h is not reached, the page
+reads every 30 s; at most 3 sessions per account, the oldest ends; the password expires after 90 days; the first one is for once, valid 72 h.
+Without configured internal networks (`ALEEKHAN_INTERNAL_CIDRS`) the screen is refused everywhere.
+
+### 14.3 Material per item (checked, nothing built)
+The planned design holds use and waste **per item**: a receipt mirrors one warehouse ISSUE entry with one material and one lot, and
+`recordMaterialConsumption` writes USED or WASTE on that receipt, per operation. Figures per group are sums of it, never the other way. Missing for DEC-122:
+1. which items are measured: a dated list of items. It cannot follow from the material kind, which knows LEATHER and LINING but no upper («پستایی»);
+2. a mark "measured" or "computed from the BOM" on each figure: the contract has none;
+3. each type must be an item of its own in the material list; opening stock without lots is exact per item, not per lot;
+4. a WASTE entry has room for a reason, and that list is empty (F-3).
+
+A planned waste per item has its place in the BOM line and in a waste rule for one material. No figure exists; none is assumed.
+
+### 14.4 Our readings and open points
+1. **Employer:** is each of the six reasons outside the operator's control? Reasons for pauses, scrap, rework and waste.
+2. "Machine failure" asks for the record in Maintenance first (`needs_machine`): our rule P07-INV-12, not his word.
+3. A certificate is class S2, and a wrong one that passed the scan cannot be replaced. Both ours.
+4. **PHASE_08:** its notes let the quality manager call `open_returned_goods_rework` with the decide right. For goods of the store only `hand_over` counts now, so that role needs it, or the coordinator decides otherwise.
+5. Two orders can no longer share one decision of Quality through the service, because a decision names one batch. The race test now runs on one order; the database rule for two is still tested (`test_phase07_db_races`).
+
+### 14.5 Files outside production
+Tables of PHASE_01, in 0700, 0701 and 0703: `platform_user` (kind DISPLAY, `ck_user_display_internal_only`), triggers on `platform_user`, `platform_role_assignment`,
+`platform_role_permission`, `platform_position_assignment`, `platform_work_task`; PHASE_05: a trigger on `workforce_member`.
+Code: `identity/` (models, users, roles, sessions), `org/service.py`, `workflow/tasks.py`, `workforce/roster.py`, `documents/service.py` (split into parts, doors unchanged), `api/session_auth.py`,
+`api/phase01/` (common, auth_views), `engine/` (events, rules). Tests of phases 01 to 06: identity, schema, privacy 02 and 03, migrations 04 and 05, contract 06, rules state. `docs/api/openapi-draft.yaml` (enum), event catalogue and golden, `ops/db/`, `db_roundtrip.sh`.
+Frontend: `App.tsx`, `api/phase01.ts`, `api/phase07.ts`, `lib/labels.ts`, `HallBoardPage.tsx`, `ShiftSupervisorPage.tsx`.
+
+### 14.6 Tests (`logs/part3/`)
+| Check | Result | Log |
+|---|---|---|
+| screen, reasons, certificates, held pieces, interfaces, maintenance | 81 passed | `phase07_new.log` |
+| engine of PHASE_07 | 468 passed | `phase07_engine.log` |
+| database rules | 147 passed | `phase07_guards.log` |
+| races | 36 passed, 1 failed (14.4, point 5); after the change of the test the two files 22 passed | `phase07_races_first_run.log`, `phase07_races_rerun.log` |
+| services | 119 passed | `phase07_services.log` |
+| HTTP and planned contract | 97 passed, 1 failed (a list expected without the six reasons); then 98 passed | `api07_first_run.log`, `api07.log` |
+| migrations, matrix 7.0, schema of PHASE_07 | 18 passed | `migrations_07.log` |
+| migrations of PHASE_03 and 04; 05 and 06 | 14; 14 passed | `migrations_03_04.log`, `migrations_05_06.log` |
+| matrix 6.x, schema 02 to 06 | 195 passed | `matrix_schema.log` |
+| registries | 150 passed | `registries.log` |
+| identity, organisation, documents, workflow of PHASE_01 | 197 passed, 1 skipped (no real virus scanner here), 1 failed (list of roles) | `phase01_touched.log` |
+| privacy 01 to 06 | 181 passed, 2 failed (list of roles) | `privacy.log` |
+| the three files with the list of roles, and the screen, again | 92 passed | `roles_and_rights_rerun.log` |
+| contracts, route parity, BOLA | 6653 passed, **1 failed, not from this work** | `contracts.log` |
+| roles of the database | 358 passed | `roles_check.log` |
+| round trip up, to zero, up | pass, schema difference empty | `roundtrip.log` |
+| ruff, format, mypy (596 files), makemigrations, secret scan, tsc, eslint | pass | `static.txt` |
+| frontend, PHASE_01 and 07 | 70 passed | `frontend_vitest.log` |
+
+**The open failure:** `test_api_phase05_contract.py::test_every_phase05_operation_needs_session_and_a_matrix_v5_permission`. Commit `afacf803` made DEC-090 APPROVED in the
+register, the shared contract still marks its operation as provisional. It belongs to PHASE_05 and is left alone.
+
+Not run: full CI (DEC-083), the other frontend tests, browser tests with a real screen account, a real virus scanner, load.
+
+**Rollback:** revert the files. A database goes back to 0061 with these files, refused while a PHASE_07 table has rows other than the six untouched reasons, or while a screen account exists.
+
+## 15. Joining page 51, corrections after the end of the day (part 4, 2026-12-24)
+Commit: not committed yet. No migration, no new permission, table, event or operation.
+
+| Point | Built |
+|---|---|
+| `closeCommand` | open to whoever may send any write of this contract (`require_sender`, the permissions are read from the routed views; contract: `x-aleekhan-permission-any-of`), for his own keys only, without a second factor. Permission class `SessionOperation`, default policy: the guard test `test_production_views_use_allowlisted_permissions_and_default_policy` stopped a first version with a policy of its own; the test is unchanged |
+| `closed_keys._known` | looks in `maintenance_posting` too, so a recorded maintenance write is known after its idempotency record is gone |
+| Answers for page 51 | order: `opened_at`, `result_note` (DONE), `cancellation_reason` (CANCELLED). Lists of orders, instruments and calibrations: `as_of`. `certificate_state` was there already |
+| A shift nobody handed over (employer, 2026-12-24 14:07:36 UTC, "Packet part 4, question 8") | `policy.corrected_by` and `line_corrects_until`: the line corrects while the shift is OPEN and its day has not ended (24:00 Asia/Tehran), then only the production manager; the late handover works and gives no turn back. Clock of the database, behind the locks. `corrected_by` on entries and shifts, `line_corrects_until` on shifts |
+
+**Our readings, for the employer:** (1) a shift whose calendar ends after midnight stays with the line until its planned end, because DEC-117 (a) gives the operator his
+own entry during his shift. (2) The rule covers ledger entries; presence, stops and targets keep their own rules.
+
+**Limit:** complete and cancel of a maintenance order, and the PHASE_05 stop commands of page 51, take a version and have no permanent key. If their idempotency
+record were deleted, a closed key could still be reported as not recorded. No job deletes these records today, and a second attempt meets the version check.
+
+| Check (`logs/part4/`) | Result | Log |
+|---|---|---|
+| PHASE_07 services, HTTP, planned contract | 282 passed (before the last change of `closeCommand`; closed keys, shifts, corrections and display ran again after it) | `join_related.log` |
+| shared contracts, route parity, BOLA, contracts 01 to 06 | 6661 passed, 2 failed: the known DEC-090 one, and the guard test above | `join_contracts.log` |
+| after the change of `closeCommand` | 5578 passed | `join_contracts_rerun.log` |
+| privacy 01 to 06, matrices 6.x and 7.0, schema and migrations of PHASE_07 | 213 passed, 1 failed: section 9 of the discovery did not name `closeCommand` under the permission of the contract; discovery corrected, test unchanged | `join_privacy_matrix.log` |
+| matrix 7.0, planned contract, contract of PHASE_07 after that | 60 passed | `join_matrix_rerun.log` |
+| races of PHASE_07 | 24 passed | `join_races.log` |
+| ruff, format, mypy (597 files), makemigrations | pass | `join_static.txt` |
+
+`join_new.log` is the first run (92 passed, 1 failed: a wrong expectation of the test about `it_ops`, whose right on devices is withheld), corrected in `join_closed_keys.log` (16 passed).
+Not run: the engine and database rule groups (not touched), the round trip (no migration changed), full CI.

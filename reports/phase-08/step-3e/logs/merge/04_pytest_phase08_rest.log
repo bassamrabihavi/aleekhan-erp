@@ -1,0 +1,9 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no $(ls platform_core/tests/test_phase08*.py | grep -v 'migrations\|matrix\|pure\|product_engine') $(ls platform_core/tests/test_api_phase08*.py) platform_core/tests/test_phase08_product_engine_conservation.py
+tree: 8a51c8e5 + merge of b1c741d4, uncommitted; database test_imp1
+........................................................................ [ 23%]
+........................................................................ [ 46%]
+........................................................................ [ 69%]
+........................................................................ [ 92%]
+.........................                                                [100%]
+313 passed in 601.57s (0:10:01)
+EXIT 0

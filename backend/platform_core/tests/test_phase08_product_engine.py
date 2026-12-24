@@ -861,19 +861,18 @@ def test_held_pieces_stop_only_themselves(w: World, plant: Plant) -> None:
         assert goods.open_quantity(sub.pk) == (0, 3)
 
 
-def test_production_itself_still_refuses_a_start_beside_held_pieces(w: World, plant: Plant) -> None:
-    """GAP against DEC-150, a rule of PHASE_07 (``start.start_check``: ``units_held > 0``), not of the port:
-    Quality says CLEAR. When PHASE_07 drops that condition this test fails and is turned round."""
+def test_a_start_goes_on_beside_held_pieces(w: World, plant: Plant) -> None:
+    """DEC-150, both sides: Quality says CLEAR and Production counts held pieces as no work."""
     shop, sub = Shop(plant), plant.g.submission(6)
     plant.decide(plant.inspect(sub), ("HOLD", "UNDECIDED", 3, None), ("RELEASED", "UNDECIDED", 3, "A+"))
     with with_store():
         shop.give(3)
         assert ports.batch_hold(w.nobody.caller, plant.g.batch.pk) == Hold.CLEAR
+        a = shop.start()
+        shop.pack(a, 3)
         with pytest.raises(AleekhanError) as exc:
-            shop.start()
-        assert [e.code for e in exc.value.errors] == [str(R7.BATCH_ON_QUALITY_HOLD)]
-        plant.decide(plant.inspect(sub), ("SCRAP", "HELD", 3, None))
-        shop.pack(shop.start(), 3)
+            shop.pack(a, 1)  # a held one
+        assert reason_of(exc.value) == R7.OUTPUT_EXCEEDS_INPUT
 
 
 def test_a_critical_defect_stops_the_good_pieces_as_well(w: World, plant: Plant) -> None:

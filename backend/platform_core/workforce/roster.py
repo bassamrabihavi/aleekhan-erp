@@ -30,7 +30,7 @@ from django.db.models.functions import Now
 from platform_core.authz.policy import Caller
 from platform_core.engine.uow import unit_of_work
 from platform_core.engineering.opc_models import ResourceClass
-from platform_core.identity.models import User
+from platform_core.identity.models import AccountKind, User
 from platform_core.planning.common import CREW_PATTERN
 from platform_core.planning.machines import ABSENCE, MEMBER, SHIFT_ASSIGNMENT, SKILL
 from platform_core.planning.p5common import (
@@ -134,6 +134,8 @@ def create_member(
             uid = uuid5_of(user_id, field="user_id")
             if not User.objects.filter(pk=uid).exists():
                 refuse(R5.INVALID, field="user_id")
+            if User.objects.filter(pk=uid, account_kind=AccountKind.DISPLAY).exists():
+                refuse(R5.INVALID, field="user_id", detail="the hall screen is not a person (DEC-121)")
             if WorkforceMember.objects.filter(user_id=uid).exists():
                 refuse(R5.INVALID, field="user_id", detail="the user already has a roster entry")
         m = WorkforceMember.objects.create(

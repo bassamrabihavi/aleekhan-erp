@@ -27,7 +27,7 @@ from rest_framework.response import Response
 
 from platform_core.authz import policy as P
 from platform_core.authz.policy import Caller
-from platform_core.engine.errors import IdempotencyKeyReused, NotFound
+from platform_core.engine.errors import AccessDenied, IdempotencyKeyReused, NotFound
 from platform_core.engine.idempotency import StoredResponse
 from platform_core.engine.uow import UnitOfWork
 from platform_core.production.closed_keys import is_closed
@@ -35,7 +35,9 @@ from platform_core.production.models import BatchOperation
 from platform_core.production.refusals import R7, refuse
 from platform_core.production.waiting import not_decided_yet
 
-from ..phase01.common import body_of, if_match, query_uuid
+from ..idempotent import idempotent_response
+from ..permissions import ACCESS_POLICY, ScopedPermission, require_principal
+from ..phase01.common import body_of, if_match, query_uuid, utc_req
 from ..phase02.common import GLOBAL
 from ..phase03.common import Handler, audit_noop, http_key, stored
 from ..phase03.common import write as write_once
@@ -48,6 +50,28 @@ LINE: Final = "line__org_unit_id"
 
 class Phase07View(Phase05View):
     """PHASE_07 endpoint: session + action permission of matrix v7.0 (+ MFA step-up) + line scope."""
+
+
+def write_permissions() -> tuple[str, ...]:
+    """The permissions of all routed writes, read from the views, so a new write is never forgotten."""
+    from .urls import urlpatterns  # the routes import the views
+
+    found = set()
+    for p in urlpatterns:
+        view: Any = getattr(p.callback, "view_class", None)
+        if view is None or ScopedPermission not in view.permission_classes:
+            continue
+        if any(hasattr(view, x) for x in ("post", "put", "patch", "delete")):
+            found.add(view.write_action or view.required_action)
+    return tuple(sorted(found))
+
+
+def require_sender(view: Phase07View) -> None:
+    """Whoever may send a write of PHASE_07 may also ask what became of his own one (``closeCommand``): any
+    permission of a write is enough. No second factor: dropping an own request does nothing that needs one."""
+    principal = require_principal(view.request)
+    if not any(ACCESS_POLICY.allows_action(principal, a) for a in write_permissions()):
+        raise AccessDenied()
 
 
 type Command = Callable[..., Any]
@@ -100,15 +124,31 @@ def by_ids[M: models.Model](
     return qs
 
 
+def dated(response: Response, now: dt.datetime) -> Response:
+    """A page of a list with the clock of the server, for whatever the reader counts from today."""
+    response.data["as_of"] = utc_req(now)
+    return response
+
+
 def optional_date(request: Request, name: str) -> dt.date | None:
     return query_date(request, name) if name in request.query_params else None
 
 
 # ------------------------------------------------------------------------------------------- writes
-def write(view: Phase07View, handler: Handler) -> Response:
-    """One write per key; a key its sender has closed is told apart from a key used for something else."""
+def write(view: Phase07View, handler: Handler, *, file: Mapping[str, Any] | None = None) -> Response:
+    """One write per key; a key its sender has closed is told apart from a key used for something else.
+    ``file``: name, size and hash of an upload; they stand for the body, whose bytes are kept nowhere."""
     try:
-        return write_once(view, handler)
+        if file is None:
+            return write_once(view, handler)
+        caller, rid = view.caller(), view.rid()
+        return idempotent_response(
+            view.request,
+            endpoint=view.request.path,
+            handler=lambda uow: handler(caller, rid, uow),
+            require_event=False,
+            body=file,
+        )
     except IdempotencyKeyReused:
         if is_closed(view.caller().user_id, http_key(view)):
             refuse(R7.COMMAND_CANCELLED, detail="the sender dropped this request before it arrived")

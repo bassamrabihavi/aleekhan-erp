@@ -25,7 +25,8 @@ DEC-151 **APPROVED (a)**, employer card 2026-12-24 08:13 UTC: every material nee
 
 **Why new tables:** `quality_inspection` (0804) needs a serial, an order version, the grade of a customer and whole pieces. A lot has none of these, and its quantity is a decimal in its own unit.
 
-**Ways around it that are closed:** the hold page, a second or later hold, a direct UPDATE of the hold or of the lot, a remnant of a lot that is not released, a lot that grew after its inspection.
+**Ways around it that are closed:** the hold page, a second or later hold, a direct UPDATE of the hold or of the lot, a remnant of a lot that is not released, a lot that grew between its inspection and its release.
+**Not closed (corrected after REV-1351):** a lot that is already released can grow by an approved count, and the extra quantity is usable without an inspection.
 The database keeps the rule for every writer. What stays open is listed in section 6.
 
 ## 3. INTERIM rules (cautious choices of this step, not employer decisions)
@@ -74,6 +75,8 @@ All runs were made on the final tree with the fixes of the second engine review,
 - **On this branch no received lot can be released through HTTP** until step 08.4 routes the inspection. Demonstrations, seeds and end-to-end tests that release a lot will stop there.
 - Material that production returns into a RELEASED lot stays released. A lot written RELEASED at once by a direct INSERT is stopped only when it is a remnant; no service does that.
 - The new reason is missing in `openapi-draft.yaml` and `ERROR_CODES.md` until the texts are merged; two PHASE_06 tests read it from the planned file until then.
+- **A released lot can grow by a count** (`warehouse/postings.py approve_count`): 8 inspected and released, a count finds 20, and 20 are usable (REV-1351, added later). Not changed in PHASE_06; it is a question for the employer (section 7).
+- The goods of a held lot can be exchanged while the sum does not grow (REV-1358 b): only the sum is compared.
 - Every standard, defect and lot in the tests is synthetic.
 
 ## 7. Questions
@@ -82,6 +85,9 @@ All runs were made on the final tree with the fixes of the second engine review,
 3. Employer: which groups of materials are exempt, if any?
 4. Is a case (NCR) compulsory for a critical defect? Answered on 2026-12-24 11:33 UTC: yes. Built in step 08.3d (DEC-153).
 5. With one quality manager who inspects himself, nobody can decide on that lot. Who is the second person?
+6. Employer (REV-1351): when a count finds more of a released material than the book says, is it stopped until a new inspection? Proposal: yes, because the surplus was not inspected.
+
+Interim rule 1 and the hold page (sections 2 and 3) were changed in step 08.3e: `reports/phase-08/step-3e/REPORT.md`.
 
 ## 8. Rollback
 Revert the commit after migrating back to 0806. 0807 refuses its reverse while an inspection of a lot exists.

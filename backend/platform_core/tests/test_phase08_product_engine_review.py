@@ -245,7 +245,7 @@ def open_return(w: World, plant: Plant, rec: Record, qty: int = 2) -> q.QualityR
         returns.announce(w.o.caller, return_id=back, release_record_ids=[rec.pk], received_quantity=qty)
         pk = returns.request_reinspection(
             w.o.caller, return_id=back, origin="REFUSED", counted_quantity=qty, reason=NOTE,
-            received_at=db_now(), shipment_line_id=uuid.uuid4(),
+            received_at=db_now(), shipment_line_id=uuid.uuid4(), shipped_quantities=[(rec.pk, qty)],
         )  # fmt: skip
     spec = plant.g.spec
     assert spec is not None
@@ -395,7 +395,9 @@ def test_production_reads_the_recorded_decision(w: World) -> None:
         )
         common = {"serial_id": plant.g.serial.pk, "source_work_batch_id": rec.work_batch_id, "in_force": True}
         assert ports.goods_decision(out.id) == (
-            ports.GoodsDecision(disposition_id=out.id, decided_by=w.a.pk, outcome="REWORK", qty=2, **common),
+            ports.GoodsDecision(
+                disposition_id=out.id, decided_by=w.a.pk, outcome="REWORK", qty=2, posted=0, **common
+            ),
         )
         back = plant.came_back([rec], 4, "GRADE_ERROR")
         done = decide(

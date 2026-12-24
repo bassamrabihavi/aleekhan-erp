@@ -838,12 +838,21 @@ def test_a_request_repeats_its_notice(goods: p.Goods) -> None:
         ({"serial": alien.serial}, "as_noticed"),
         ({"unit_id": "PAIR"}, "as_noticed"),
         ({"shipment_line_id": None}, "ck_quality_return_reinspection_reference"),
+        ({"shipped_quantities": None}, "ck_quality_return_reinspection_reference"),
+        ({"shipped_quantities": [str(rec.pk)]}, "ck_quality_return_reinspection_shipped"),
+        ({"shipped_quantities": {str(alien.pk): 4}}, "ck_quality_return_reinspection_shipped"),
+        ({"shipped_quantities": {str(rec.pk): 0}}, "ck_quality_return_reinspection_shipped"),
+        ({"shipped_quantities": {str(rec.pk): "four"}}, "ck_quality_return_reinspection_shipped"),
+        ({"shipped_quantities": {str(rec.pk): rec.quantity + 1}}, "ck_quality_return_reinspection_shipped"),
+        ({"shipped_quantities": {str(rec.pk): 3}}, "ck_quality_return_reinspection_shipped_sum"),
         ({"counted_quantity": 9}, "ck_quality_return_reinspection_noticed"),
         ({"origin": "GRADE_ERROR", "shipment_line_id": None, "graded_release_record": rec}, "grade_error"),
     ):
         with refused(rule):
             p.request(n, 4, **over)
     req = p.request(n, 4)
+    with refused("shipped_quantities"):
+        Q.QualityReturnReinspection.objects.filter(pk=req.pk).update(shipped_quantities={str(rec.pk): 5})
     with refused("uq_quality_return_reinspection"):
         p.request(n, 4)
     with refused("ck_quality_return_notice_record_before_request"):
@@ -862,6 +871,18 @@ def test_a_request_repeats_its_notice(goods: p.Goods) -> None:
         p.end_notice(empty, "COUNT_ZERO")
     with refused("as_noticed"):
         p.request(empty, 1)
+
+
+def test_a_part_of_a_return_stays_within_what_was_shipped(goods: p.Goods) -> None:
+    a, b = goods.released(5), goods.released(5)
+    for rec in (a, b):
+        goods.receive(rec, 5)
+    req = p.request(p.notice([a, b], 4), 4, shipped_quantities={str(a.pk): 1, str(b.pk): 3})
+    insp = goods.inspected(req, 4)
+    for parts in ([(a, 2), (b, 2)], [(b, 2), (b, 2)]):
+        with refused("ck_quality_return_disposition_part_shipped"):
+            goods.decide_return(insp, [("REWORK", n, rec, None, None) for rec, n in parts])
+    goods.decide_return(insp, [("REWORK", 1, a, None, None), ("REWORK", 3, b, None, None)])
 
 
 def test_the_state_of_a_return_follows_its_inspection(goods: p.Goods) -> None:

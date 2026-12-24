@@ -1,0 +1,6 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no $(ls platform_core/tests/test_*phase06*.py | grep -v 'migrations\|matrix\|pure\|contract\|privacy')
+tree: 8a51c8e5 + merge of b1c741d4, uncommitted; database test_imp1
+........................................................................ [ 54%]
+.............................................................            [100%]
+133 passed, 3 deselected in 225.94s (0:03:45)
+EXIT 0

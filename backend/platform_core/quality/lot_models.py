@@ -8,6 +8,10 @@ these.
 
 ``covered_holds`` are the ACTIVE holds of the lot at the moment of the submission, written by the database: an
 inspection says nothing about a hold that came after it. ``lot_quantity`` is what lay in the lot then.
+``written_result`` takes the place of the values when the material has no approved standard, and
+``without_standard_reason`` is why such a lot was released all the same (DEC-156, PROVISIONAL). The mark
+"without standard" is not stored: the database derives it (``phase08_lot_without_standard``), so it goes away
+by itself.
 No grade: the list of material grades is open (DEC-019 Q2)."""
 
 from __future__ import annotations
@@ -41,6 +45,8 @@ from .product_models import (
     _ix,
 )
 
+WRITTEN_RESULT_MAX = 2000
+
 
 class LotDisposition(models.TextChoices):
     RELEASE = "RELEASE", "Released"
@@ -65,12 +71,14 @@ class QualityLotInspection(EditedColumns):
     lot_quantity = _quantity(null=True)
     covered_holds = ArrayField(models.UUIDField(), null=True, blank=True)
     note = models.CharField(max_length=1000, null=True, blank=True)
+    written_result = models.CharField(max_length=WRITTEN_RESULT_MAX, null=True, blank=True)
     inspected_by = _user_fk()
     submitted_at = models.DateTimeField(null=True, blank=True)
     disposition = models.CharField(max_length=12, choices=LotDisposition.choices, null=True, blank=True)
     quality_hold = _fk("platform_core.QualityHold", null=True)  # the hold that the decision names
     ncr = _fk("platform_core.QualityNcr", null=True)  # compulsory after a critical defect (DEC-153)
     decision_note = models.CharField(max_length=500, null=True, blank=True)
+    without_standard_reason = models.CharField(max_length=500, null=True, blank=True)
     decided_by = _user_fk()
     decided_at = models.DateTimeField(null=True, blank=True)
     cancelled_by = _user_fk()
@@ -110,6 +118,43 @@ class QualityLotInspection(EditedColumns):
                     )
                 ),
                 name="ck_quality_lot_inspection_submitted",
+            ),
+            CheckConstraint(
+                condition=(
+                    all_set("spec_revision")
+                    | states("status", [InspectionStatus.DRAFT, InspectionStatus.CANCELLED])
+                )
+                & all_null("written_result")
+                | (
+                    all_null("spec_revision")
+                    & states("status", [InspectionStatus.SUBMITTED, InspectionStatus.DECIDED])
+                    & all_set("written_result")
+                ),
+                name="ck_quality_lot_inspection_written_result",
+            ),
+            CheckConstraint(
+                condition=text_len("written_result", 3, WRITTEN_RESULT_MAX, null=True),
+                name="ck_quality_lot_inspection_written_result_text",
+            ),
+            CheckConstraint(
+                condition=(
+                    all_null("spec_revision")
+                    & all_set("disposition", "without_standard_reason")
+                    & Q(disposition=LotDisposition.RELEASE)
+                )
+                | (
+                    all_null("without_standard_reason")
+                    & (
+                        all_set("spec_revision")
+                        | all_null("disposition")
+                        | ~Q(disposition=LotDisposition.RELEASE)
+                    )
+                ),
+                name="ck_quality_lot_inspection_without_standard",
+            ),
+            CheckConstraint(
+                condition=text_len("without_standard_reason", 3, 500, null=True),
+                name="ck_quality_lot_inspection_without_standard_reason",
             ),
             set_exactly_when(
                 "ck_quality_lot_inspection_decided",

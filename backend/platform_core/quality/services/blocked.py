@@ -143,7 +143,8 @@ def goods_issued(
     request_id: uuid.UUID | None = None,
 ) -> str:
     """``issued_quantity``: how many pieces PHASE_09 has posted out **altogether**, so a repetition changes
-    nothing. The caller needs the right of a quality decision in Production as well. Returns the state."""
+    nothing. The caller needs ``quality.blocked_goods.hand_over`` and ``production.batch.read``
+    (Production asks). Returns the state."""
     total = inputs.integer(issued_quantity, "issued_quantity")
     pk = inputs.ident(blocked_goods_disposition_id, "blocked_goods_disposition_id")
 

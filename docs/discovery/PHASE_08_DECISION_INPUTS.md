@@ -111,6 +111,8 @@ Today it is one free text on the whole order (P08-C-04).
 
 ### N8-4 (P1) — material: is an inspection record compulsory before release?
 - **DECIDED: (a)** = **DEC-151 APPROVED** (employer card, 2026-12-24 08:13 UTC): every material needs a recorded inspection before its release; groups may be exempted later. Do not ask again.
+- **DEC-156, PROVISIONAL (b)** (2-hour rule DEC-068; card unanswered since 2026-12-24 13:29 UTC, not an employer decision): a material without an approved standard may be released after an inspection with a written result; the quality manager gives a reason; the lot is marked "without standard" until its standard is in force. Notes §39.
+- Still to ask: (1) is a released material stopped when a count finds more than the book says (REV-1351; proposal: yes); (2) may an inspector reject a lot that he inspected himself (REV-1354; proposal and interim rule: no).
 - Built as services in step 08.3c, with the guard in PHASE_06 (integration notes §34 - §37). No list of exempt groups exists.
 - (a) **yes for a lot in quarantine: release only from a submitted inspection by another person; QA can later exempt material groups (same list as
   DEC-099). Recommended «فقط پیشنهاد»**. (b) optional; release stays a single PHASE_06 action. (c) only for leather.
@@ -195,7 +197,7 @@ Today it is one free text on the whole order (P08-C-04).
 | N8-1 roles | P0 | **DECIDED: (a) inspectors inspect, the quality manager decides** (2026-12-23 06:06 UTC) | — | — | substitute of the manager |
 | N8-2 defects | P0 | **DECIDED: (a)** (2026-12-24 08:23 UTC), DEC-149 | — | — | list, meaning of classes |
 | N8-3 sampling | P0 | (a) all pieces first, **DECIDED 2026-12-23 06:31 UTC, DEC-145** | nothing | — | own table, when wanted |
-| N8-4 incoming | P1 | **DECIDED: (a) compulsory** (2026-12-24 08:13 UTC), DEC-151 | nothing | — | exempt groups (later) |
+| N8-4 incoming | P1 | **DECIDED: (a) compulsory** (2026-12-24 08:13 UTC), DEC-151; material without a standard: DEC-156 PROVISIONAL (b) | nothing | — | exempt groups (later) |
 | N8-5 hand-over | P0 | (a) exact split, **DECIDED 2026-12-24 04:36 UTC, DEC-150** | nothing | — | — |
 | N8-6 cases | P1 | **DECIDED 2026-12-23 10:32 UTC, DEC-147** | nothing | — | substitute of the manager, number format, waiting period |
 | N8-7 effect of calibration | P1 | (a) label, later refuse | — | yes | — (instrument list: N7-13) |

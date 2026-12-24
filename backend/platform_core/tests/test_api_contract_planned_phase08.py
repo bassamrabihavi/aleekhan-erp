@@ -663,6 +663,13 @@ def test_the_production_interface_is_the_one_of_phase_07() -> None:
     assert {"VALID", "EXPIRED", "NEVER_CALIBRATED", "FAILED", "NOT_VERIFIED"} <= calibration
 
 
+def test_a_release_without_a_standard_gives_its_reason() -> None:
+    """DEC-156 is a default of the 2-hour rule and is never shown as an answer of the employer."""
+    assert "without_standard_reason" in _schemas()["IncomingInspectionDecisionRequest"]["properties"]
+    rule = _conv()["material_without_standard_rule"]
+    assert "PROVISIONAL" in rule and "not answered by the employer" in rule and "APPROVED" not in rule
+
+
 def test_customer_returns_are_inspected_again_into_a_new_marked_release() -> None:
     schemas = _schemas()
     request = schemas["ReturnReinspection"]
@@ -698,8 +705,15 @@ def test_customer_returns_are_inspected_again_into_a_new_marked_release() -> Non
     }
     ids = ("shipment_line_id", "receipt_id", "graded_release_record_id")
     assert set(ids) <= set(request["required"])
+    assert "shipped_quantities" in request["required"]
     for origin in schemas["ReturnOrigin"]["enum"]:
         named = {"RECEIPT_ENTRY_ERROR": ids[1], "GRADE_ERROR": ids[2]}.get(origin, ids[0])
+        out = [{"release_record_id": UUID_A, "quantity": 1}]
+        body["shipped_quantities"] = out if named == ids[0] else None  # exactly for goods that were shipped
+        wrong = {**body, "shipped_quantities": None if named == ids[0] else out}
+        assert not _valid(
+            "ReturnReinspection", {**wrong, "origin": origin, **dict.fromkeys(ids), named: UUID_A}
+        )
         for combination in itertools.product((None, UUID_A), repeat=3):
             given = dict(zip(ids, combination, strict=True))
             right = {k for k, v in given.items() if v} == {named}

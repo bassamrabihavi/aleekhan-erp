@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { CommandOutcome } from "../api/phase07";
 import { useIntent, type Meaning } from "./useIntent";
 
-export type Save = (what: string, done: string | ((out: unknown) => string), fn: (key: string) => Promise<unknown>) => Promise<boolean>;
+export type Save = (what: string, done: string | ((out: unknown) => string), fn: (key: string) => Promise<unknown>, then?: (out: unknown) => void) => Promise<boolean>;
 export interface Notice {
   text: string;
   warn?: boolean;
@@ -44,6 +44,7 @@ export function useSaver(close: () => void) {
     const text = typeof m.done === "string" ? m.done : m.done(out);
     setSaved({ text: id ? `${text} شماره رسید: ${id}` : text });
     close();
+    m.then?.(out);
   }, [close]);
   const onDropped = useCallback((m: Meaning, state: CommandOutcome["state"]) => {
     setSaved(state === "RECORDED" ? { text: `«${m.what}» در سرور ثبت شده بود؛ دوباره ثبت نکنید. فهرست‌ها تازه شد.`, warn: true } : { text: `«${m.what}» ثبت نشده است. اگر لازم است دوباره ثبت کنید. فهرست‌ها تازه شد.`, warn: true });
@@ -51,9 +52,9 @@ export function useSaver(close: () => void) {
   }, [close]);
   const intent = useIntent(onSaved, onDropped);
   useFocusBack(intent.settling);
-  const save: Save = async (what, done, fn) => {
+  const save: Save = async (what, done, fn, then) => {
     setSaved(null);
-    return (await intent.run({ what, done }, fn)) !== undefined;
+    return (await intent.run({ what, done, ...(then ? { then } : {}) }, fn)) !== undefined;
   };
   return { intent, save, saved, setSaved };
 }

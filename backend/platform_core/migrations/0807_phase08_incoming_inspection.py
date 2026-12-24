@@ -13,11 +13,16 @@ merge or a new dependency.
    that is or was in quarantine is lifted only when the newest inspection of that very lot is DECIDED for release,
    covers this hold and all that lies in the lot (*), has a value for every characteristic and none outside its limits (*),
    and has no critical finding; and by a person who worked neither on it nor on an inspection of the lot that found a
-   critical defect. Without a standard of the material nothing is released (*).
+   critical defect. Without a standard of the material the inspector writes the result down and the decider gives a
+   reason; the lot carries the mark "without standard" until its standard is in force
+   (``phase08_lot_without_standard``; DEC-156, PROVISIONAL by the 2-hour rule DEC-068, not an employer decision).
    Triggers on ``warehouse_quality_hold`` and ``warehouse_material_lot`` (PHASE_06 agreed) keep it for every writer.
    After a critical finding no decision on the lot (release, keep, reject, also from the hold page of the warehouse) is
    recorded until a case (NCR) of this lot is opened; the decision names it (DEC-153, employer card 2026-12-24
    11:33 UTC, option (a)).
+   While an inspection is open the hold is not ended past it: the decision on the inspection does that. The one
+   exception is a draft of a lot that became empty, which can be neither submitted nor (critical finding) cancelled:
+   another person rejects the lot, then the draft is cancelled. Who worked on the newest inspection rejects nothing (*).
 3. A lot that never was in quarantine is not touched by this rule, unless somebody inspected it. A remnant starts RELEASED only when its parent is.
 
 (*) INTERIM: a cautious choice of this step, not an employer decision (integration notes, section 34).
@@ -50,10 +55,12 @@ _STEPS = {  # column -> the state whose step writes it
     "submitted_at": "SUBMITTED",
     "lot_quantity": "SUBMITTED",
     "covered_holds": "SUBMITTED",
+    "written_result": "SUBMITTED",
     "disposition": "DECIDED",
     "quality_hold_id": "DECIDED",
     "ncr_id": "DECIDED",
     "decision_note": "DECIDED",
+    "without_standard_reason": "DECIDED",
     "decided_by_id": "DECIDED",
     "decided_at": "DECIDED",
     "cancelled_by_id": "CANCELLED",
@@ -119,6 +126,37 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
                           SELECT coalesce(max(sequence_no), 0) FROM public.quality_lot_inspection WHERE material_lot_id = p_lot AND disposition = 'RELEASE'))
 $fn$;
 
+-- The approved standard of the material of the lot that is in force now, or NULL.
+CREATE FUNCTION phase08_standard_of_lot(p_lot uuid) RETURNS uuid
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT r.id FROM public.quality_spec_revision r JOIN public.quality_spec s ON s.id = r.spec_id
+      JOIN public.warehouse_material_lot l ON l.material_id = s.material_id
+     WHERE l.id = p_lot AND s.subject = 'MATERIAL' AND r.status = 'APPROVED'
+       AND r.effective_from <= statement_timestamp() AND (r.effective_to IS NULL OR r.effective_to > statement_timestamp())
+$fn$;
+
+-- The mark "without standard" (DEC-156, PROVISIONAL): the last release of the lot, or for a remnant without one that of
+-- its nearest parent, was decided without a standard, and no approved standard of the material came into force since
+-- that inspection was started. Once gone it stays away, also when that standard ends later (*).
+CREATE FUNCTION phase08_lot_without_standard(p_lot uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    WITH RECURSIVE up(id, parent, depth) AS (
+        SELECT id, parent_lot_id, 0 FROM public.warehouse_material_lot WHERE id = p_lot
+        UNION ALL
+        SELECT l.id, l.parent_lot_id, up.depth + 1 FROM public.warehouse_material_lot l JOIN up ON l.id = up.parent
+    ), last AS (
+        SELECT i.spec_revision_id, i.created_at, i.material_lot_id FROM up
+          JOIN public.quality_lot_inspection i ON i.material_lot_id = up.id AND i.disposition = 'RELEASE'
+         ORDER BY up.depth, i.sequence_no DESC LIMIT 1
+    )
+    SELECT EXISTS (SELECT 1 FROM last WHERE last.spec_revision_id IS NULL AND NOT EXISTS (
+        SELECT 1 FROM public.quality_spec_revision r JOIN public.quality_spec s ON s.id = r.spec_id
+          JOIN public.warehouse_material_lot l ON l.material_id = s.material_id
+         WHERE l.id = last.material_lot_id AND s.subject = 'MATERIAL'  -- effective_from is set by the approval only
+           AND r.effective_from <= statement_timestamp()
+           AND (r.effective_to IS NULL OR (r.effective_to > last.created_at AND r.effective_to > r.effective_from))))
+$fn$;
+
 -- DEC-151. Why this person may not lift this hold of the lot (p_hold NULL: any); NULL = he may. A lot that never was in
 -- quarantine and was not inspected either is not under the rule. p_decided: the decision must stand already (the triggers); the services ask before
 -- they write it, then a submitted inspection is enough.
@@ -159,8 +197,11 @@ BEGIN
     IF (p_hold IS NOT NULL AND NOT p_hold = ANY (i.covered_holds)) OR public.phase08_lot_quantity(p_lot) > i.lot_quantity THEN
         RETURN 'INSPECTION_OUTDATED';
     END IF;
-    IF i.spec_revision_id IS NULL THEN
-        RETURN 'NO_APPROVED_SPEC';
+    IF i.spec_revision_id IS NULL THEN  -- DEC-156 (PROVISIONAL); the CHECKs demand the written result and the reason
+        IF public.phase08_standard_of_lot(p_lot) IS NOT NULL THEN
+            RETURN 'STANDARD_CAME_LATER';
+        END IF;
+        RETURN NULL;
     END IF;
     IF EXISTS (SELECT 1 FROM public.quality_spec_characteristic c WHERE c.spec_revision_id = i.spec_revision_id
                   AND NOT EXISTS (SELECT 1 FROM public.quality_lot_measurement WHERE inspection_id = i.id AND characteristic_id = c.id)) THEN
@@ -211,6 +252,11 @@ BEGIN
             RAISE EXCEPTION 'ck_quality_lot_inspection_quantity: the inspected quantity is recorded and is at most what lies in the lot'
                 USING ERRCODE = 'check_violation';
         END IF;
+        IF EXISTS (SELECT 1 FROM public.quality_lot_defect d WHERE d.inspection_id = NEW.id AND d.quantity > NEW.lot_quantity
+                      AND NOT EXISTS (SELECT 1 FROM public.quality_lot_defect WHERE supersedes_id = d.id)) THEN
+            RAISE EXCEPTION 'ck_quality_lot_inspection_defect_quantity: no defect is larger than what lies in the lot'
+                USING ERRCODE = 'check_violation';
+        END IF;
     ELSIF NEW.status = 'DECIDED' THEN
         IF public.phase08_worked_on_lot_inspection(NEW.id, NEW.decided_by_id) THEN
             RAISE EXCEPTION 'ck_quality_lot_inspection_decided_by_outsider: nobody decides on an inspection he worked on (DEC-143)'
@@ -224,8 +270,8 @@ BEGIN
             RAISE EXCEPTION 'ck_quality_lot_inspection_case: after a critical defect the decision names an open case of this lot (DEC-153)'
                 USING ERRCODE = 'check_violation';
         END IF;
-    ELSIF NEW.status = 'CANCELLED' AND EXISTS (SELECT 1 FROM public.quality_lot_defect WHERE inspection_id = NEW.id AND severity = 'CRITICAL') THEN
-        RAISE EXCEPTION 'ck_quality_lot_inspection_critical_stays: an inspection that found a critical defect is not cancelled (DEC-149)'
+    ELSIF NEW.status = 'CANCELLED' AND l.quality_status <> 'REJECTED' AND EXISTS (SELECT 1 FROM public.quality_lot_defect WHERE inspection_id = NEW.id AND severity = 'CRITICAL') THEN
+        RAISE EXCEPTION 'ck_quality_lot_inspection_critical_stays: an inspection that found a critical defect is not cancelled before the lot is rejected (DEC-149)'
             USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
@@ -351,7 +397,7 @@ BEGIN
     PERFORM 1 FROM public.warehouse_material_lot WHERE id = NEW.lot_id FOR NO KEY UPDATE;
     why := public.phase08_lot_release_refusal(NEW.lot_id, NEW.id, NEW.released_by_id, true);
     IF why IS NOT NULL THEN
-        RAISE EXCEPTION 'ck_warehouse_quality_hold_inspected: DEC-151, no release without a decided inspection of this lot (%)', why
+        RAISE EXCEPTION 'ck_warehouse_quality_hold_inspected: no release without a decided inspection of this lot that allows it (%)', why
             USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
@@ -362,8 +408,20 @@ CREATE TRIGGER trg_warehouse_quality_hold_p08_inspected BEFORE UPDATE ON public.
 
 CREATE FUNCTION phase08_quality_hold_case() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    i record;
 BEGIN
     PERFORM 1 FROM public.warehouse_material_lot WHERE id = NEW.lot_id FOR NO KEY UPDATE;
+    SELECT id, status INTO i FROM public.quality_lot_inspection
+     WHERE material_lot_id = NEW.lot_id AND status <> 'CANCELLED' ORDER BY sequence_no DESC LIMIT 1;
+    IF i.status = 'SUBMITTED' OR (i.status = 'DRAFT' AND public.phase08_lot_quantity(NEW.lot_id) > 0) THEN
+        RAISE EXCEPTION 'ck_warehouse_quality_hold_inspection_waits: an inspection of this lot is open (%); its decision ends the hold', i.status
+            USING ERRCODE = 'check_violation';
+    END IF;
+    IF public.phase08_worked_on_lot_inspection(i.id, NEW.released_by_id) THEN
+        RAISE EXCEPTION 'ck_warehouse_quality_hold_rejected_by_other: who worked on the newest inspection of the lot does not reject it'
+            USING ERRCODE = 'check_violation';
+    END IF;
     IF public.phase08_lot_critical_seen(NEW.lot_id) AND NOT EXISTS (
         SELECT 1 FROM public.quality_ncr WHERE material_lot_id = NEW.lot_id AND state <> 'CLOSED') THEN
         RAISE EXCEPTION 'ck_warehouse_quality_hold_case: after a critical defect a lot is rejected only with an open case of this lot (DEC-153)'
@@ -383,15 +441,19 @@ BEGIN
     IF TG_OP = 'INSERT' THEN
         IF NEW.parent_lot_id IS NOT NULL AND NOT EXISTS (
             SELECT 1 FROM public.warehouse_material_lot WHERE id = NEW.parent_lot_id AND quality_status = 'RELEASED' FOR SHARE) THEN
-            RAISE EXCEPTION 'ck_warehouse_material_lot_remnant_of_released: DEC-151, a remnant starts RELEASED only when its parent lot is'
+            RAISE EXCEPTION 'ck_warehouse_material_lot_remnant_of_released: a remnant starts RELEASED only when its parent lot is'
                 USING ERRCODE = 'check_violation';
         END IF;
         RETURN NEW;
     END IF;
     IF OLD.quality_status <> 'RELEASED' THEN
+        IF EXISTS (SELECT 1 FROM public.warehouse_quality_hold WHERE lot_id = NEW.id AND status = 'LOT_REJECTED') THEN
+            RAISE EXCEPTION 'ck_warehouse_material_lot_rejected_hold: a hold of this lot ended with its rejection'
+                USING ERRCODE = 'check_violation';
+        END IF;
         why := public.phase08_lot_release_refusal(NEW.id, NULL, NEW.updated_by_id, true);
         IF why IS NOT NULL THEN
-            RAISE EXCEPTION 'ck_warehouse_material_lot_inspected: DEC-151, no release without a decided inspection of this lot (%)', why
+            RAISE EXCEPTION 'ck_warehouse_material_lot_inspected: no release without a decided inspection of this lot that allows it (%)', why
                 USING ERRCODE = 'check_violation';
         END IF;
     END IF;
@@ -468,69 +530,6 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.CreateModel(
-            name="QualityLotDefect",
-            fields=[
-                (
-                    "id",
-                    models.UUIDField(
-                        default=uuid.uuid4,
-                        editable=False,
-                        primary_key=True,
-                        serialize=False,
-                    ),
-                ),
-                (
-                    "severity",
-                    models.CharField(
-                        choices=[
-                            ("CRITICAL", "Critical"),
-                            ("MAJOR", "Major"),
-                            ("MINOR", "Minor"),
-                        ],
-                        max_length=8,
-                    ),
-                ),
-                ("quantity", models.DecimalField(decimal_places=6, max_digits=24)),
-                ("note", models.CharField(blank=True, max_length=1000, null=True)),
-                (
-                    "recorded_at",
-                    models.DateTimeField(db_default=django.db.models.functions.datetime.Now()),
-                ),
-                (
-                    "defect",
-                    models.ForeignKey(
-                        db_index=False,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.qualitydefect",
-                    ),
-                ),
-                (
-                    "recorded_by",
-                    models.ForeignKey(
-                        db_index=False,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.user",
-                    ),
-                ),
-                (
-                    "supersedes",
-                    models.ForeignKey(
-                        blank=True,
-                        db_index=False,
-                        null=True,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.qualitylotdefect",
-                    ),
-                ),
-            ],
-            options={
-                "db_table": "quality_lot_defect",
-            },
-        ),
-        migrations.CreateModel(
             name="QualityLotInspection",
             fields=[
                 (
@@ -594,6 +593,7 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 ("note", models.CharField(blank=True, max_length=1000, null=True)),
+                ("written_result", models.CharField(blank=True, max_length=2000, null=True)),
                 ("submitted_at", models.DateTimeField(blank=True, null=True)),
                 (
                     "disposition",
@@ -610,6 +610,10 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "decision_note",
+                    models.CharField(blank=True, max_length=500, null=True),
+                ),
+                (
+                    "without_standard_reason",
                     models.CharField(blank=True, max_length=500, null=True),
                 ),
                 ("decided_at", models.DateTimeField(blank=True, null=True)),
@@ -718,7 +722,372 @@ class Migration(migrations.Migration):
             ],
             options={
                 "db_table": "quality_lot_inspection",
+                "indexes": [
+                    models.Index(fields=["status", "created_at"], name="ix_qlins_list"),
+                    models.Index(fields=["spec_revision"], name="ix_qlins_spec_revision"),
+                    models.Index(fields=["quality_hold"], name="ix_qlins_quality_hold"),
+                    models.Index(fields=["ncr"], name="ix_qlins_ncr"),
+                    models.Index(fields=["inspected_by"], name="ix_qlins_inspected_by"),
+                    models.Index(fields=["decided_by"], name="ix_qlins_decided_by"),
+                    models.Index(fields=["cancelled_by"], name="ix_qlins_cancelled_by"),
+                    models.Index(fields=["created_by"], name="ix_qlins_created_by"),
+                    models.Index(fields=["updated_by"], name="ix_qlins_updated_by"),
+                ],
+                "constraints": [
+                    models.UniqueConstraint(fields=("inspection_no",), name="uq_quality_lot_inspection_no"),
+                    models.UniqueConstraint(
+                        fields=("material_lot", "sequence_no"),
+                        name="uq_quality_lot_inspection_sequence",
+                    ),
+                    models.UniqueConstraint(
+                        condition=models.Q(("status__in", ["DRAFT", "SUBMITTED"])),
+                        fields=("material_lot",),
+                        name="uq_quality_lot_inspection_one_open",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(("inspection_no", ""), _negated=True),
+                            (
+                                "inspection_no",
+                                django.db.models.functions.text.Trim("inspection_no"),
+                            ),
+                        ),
+                        name="ck_quality_lot_inspection_no",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("created_by__isnull", False)),
+                        name="ck_quality_lot_inspection_starter",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("sequence_no__gte", 1)),
+                        name="ck_quality_lot_inspection_sequence_no",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("status__in", ["DRAFT", "SUBMITTED", "DECIDED", "CANCELLED"])),
+                        name="ck_quality_lot_inspection_status",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("inspected_quantity__isnull", True),
+                            ("inspected_quantity__gt", 0),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_inspection_inspected_quantity",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("note__isnull", True),
+                            models.Q(
+                                models.Q(("note", ""), _negated=True),
+                                ("note", django.db.models.functions.text.Trim("note")),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_inspection_note",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                ("status__in", ["CANCELLED", "DRAFT"]),
+                                ("covered_holds__isnull", True),
+                                ("inspected_by__isnull", True),
+                                ("lot_quantity__isnull", True),
+                                ("submitted_at__isnull", True),
+                            ),
+                            models.Q(
+                                ("status__in", ["SUBMITTED", "DECIDED"]),
+                                ("covered_holds__isnull", False),
+                                ("inspected_by__isnull", False),
+                                ("inspected_quantity__isnull", False),
+                                ("lot_quantity__isnull", False),
+                                ("submitted_at__isnull", False),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_inspection_submitted",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                models.Q(
+                                    ("spec_revision__isnull", False),
+                                    ("status__in", ["DRAFT", "CANCELLED"]),
+                                    _connector="OR",
+                                ),
+                                ("written_result__isnull", True),
+                            ),
+                            models.Q(
+                                ("spec_revision__isnull", True),
+                                ("status__in", ["SUBMITTED", "DECIDED"]),
+                                ("written_result__isnull", False),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_inspection_written_result",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("written_result__isnull", True),
+                            models.Q(
+                                django.db.models.lookups.GreaterThanOrEqual(
+                                    django.db.models.functions.text.Length("written_result"), 3
+                                ),
+                                django.db.models.lookups.LessThanOrEqual(
+                                    django.db.models.functions.text.Length("written_result"),
+                                    2000,
+                                ),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_inspection_written_result_text",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                ("spec_revision__isnull", True),
+                                ("disposition__isnull", False),
+                                ("without_standard_reason__isnull", False),
+                                ("disposition", "RELEASE"),
+                            ),
+                            models.Q(
+                                ("without_standard_reason__isnull", True),
+                                models.Q(
+                                    ("spec_revision__isnull", False),
+                                    ("disposition__isnull", True),
+                                    models.Q(("disposition", "RELEASE"), _negated=True),
+                                    _connector="OR",
+                                ),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_inspection_without_standard",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("without_standard_reason__isnull", True),
+                            models.Q(
+                                django.db.models.lookups.GreaterThanOrEqual(
+                                    django.db.models.functions.text.Length("without_standard_reason"),
+                                    3,
+                                ),
+                                django.db.models.lookups.LessThanOrEqual(
+                                    django.db.models.functions.text.Length("without_standard_reason"),
+                                    500,
+                                ),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_inspection_without_standard_reason",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                ("status", "DECIDED"),
+                                ("decided_at__isnull", False),
+                                ("decided_by__isnull", False),
+                                ("decision_note__isnull", False),
+                                ("disposition__isnull", False),
+                                ("quality_hold__isnull", False),
+                            ),
+                            models.Q(
+                                models.Q(("status", "DECIDED"), _negated=True),
+                                ("decided_at__isnull", True),
+                                ("decided_by__isnull", True),
+                                ("decision_note__isnull", True),
+                                ("disposition__isnull", True),
+                                ("quality_hold__isnull", True),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_inspection_decided",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("disposition__isnull", True),
+                            ("disposition__in", ["RELEASE", "KEEP_ON_HOLD", "REJECT_LOT"]),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_inspection_disposition",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("ncr__isnull", True), ("status", "DECIDED"), _connector="OR"),
+                        name="ck_quality_lot_inspection_ncr",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("decision_note__isnull", True),
+                            models.Q(
+                                django.db.models.lookups.GreaterThanOrEqual(
+                                    django.db.models.functions.text.Length("decision_note"), 3
+                                ),
+                                django.db.models.lookups.LessThanOrEqual(
+                                    django.db.models.functions.text.Length("decision_note"), 500
+                                ),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_inspection_decision_note",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("decided_by__isnull", True),
+                            models.Q(("decided_by", models.F("inspected_by")), _negated=True),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_inspection_decided_by_other",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                ("status", "CANCELLED"),
+                                ("cancel_reason__isnull", False),
+                                ("cancelled_at__isnull", False),
+                                ("cancelled_by__isnull", False),
+                            ),
+                            models.Q(
+                                models.Q(("status", "CANCELLED"), _negated=True),
+                                ("cancel_reason__isnull", True),
+                                ("cancelled_at__isnull", True),
+                                ("cancelled_by__isnull", True),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_inspection_cancelled",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("cancel_reason__isnull", True),
+                            models.Q(
+                                django.db.models.lookups.GreaterThanOrEqual(
+                                    django.db.models.functions.text.Length("cancel_reason"), 3
+                                ),
+                                django.db.models.lookups.LessThanOrEqual(
+                                    django.db.models.functions.text.Length("cancel_reason"), 500
+                                ),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_inspection_cancel_reason",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("row_version__gte", 1)),
+                        name="ck_quality_lot_inspection_row_version_pos",
+                    ),
+                ],
             },
+        ),
+        migrations.CreateModel(
+            name="QualityLotDefect",
+            fields=[
+                (
+                    "id",
+                    models.UUIDField(
+                        default=uuid.uuid4,
+                        editable=False,
+                        primary_key=True,
+                        serialize=False,
+                    ),
+                ),
+                (
+                    "severity",
+                    models.CharField(
+                        choices=[
+                            ("CRITICAL", "Critical"),
+                            ("MAJOR", "Major"),
+                            ("MINOR", "Minor"),
+                        ],
+                        max_length=8,
+                    ),
+                ),
+                ("quantity", models.DecimalField(decimal_places=6, max_digits=24)),
+                ("note", models.CharField(blank=True, max_length=1000, null=True)),
+                (
+                    "recorded_at",
+                    models.DateTimeField(db_default=django.db.models.functions.datetime.Now()),
+                ),
+                (
+                    "defect",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.qualitydefect",
+                    ),
+                ),
+                (
+                    "recorded_by",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                (
+                    "supersedes",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.qualitylotdefect",
+                    ),
+                ),
+            ],
+            options={
+                "db_table": "quality_lot_defect",
+                "indexes": [
+                    models.Index(fields=["defect"], name="ix_qldef_defect"),
+                    models.Index(fields=["recorded_by"], name="ix_qldef_recorded_by"),
+                ],
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("supersedes",), name="uq_quality_lot_defect_one_successor"
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("severity__in", ["CRITICAL", "MAJOR", "MINOR"])),
+                        name="ck_quality_lot_defect_severity",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("quantity__gt", 0)),
+                        name="ck_quality_lot_defect_quantity",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("note__isnull", True),
+                            models.Q(
+                                models.Q(("note", ""), _negated=True),
+                                ("note", django.db.models.functions.text.Trim("note")),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_defect_note",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("supersedes__isnull", True),
+                            models.Q(("supersedes", models.F("id")), _negated=True),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_defect_not_itself",
+                    ),
+                ],
+            },
+        ),
+        migrations.AddField(
+            model_name="qualitylotdefect",
+            name="inspection",
+            field=models.ForeignKey(
+                db_index=False,
+                on_delete=django.db.models.deletion.PROTECT,
+                related_name="+",
+                to="platform_core.qualitylotinspection",
+            ),
+        ),
+        migrations.AddIndex(
+            model_name="qualitylotdefect",
+            index=models.Index(fields=["inspection"], name="ix_qldef_inspection"),
         ),
         migrations.CreateModel(
             name="QualityLotEvidence",
@@ -777,17 +1146,19 @@ class Migration(migrations.Migration):
             ],
             options={
                 "db_table": "quality_lot_evidence",
+                "indexes": [
+                    models.Index(fields=["lot_defect"], name="ix_qlevi_lot_defect"),
+                    models.Index(fields=["document_revision"], name="ix_qlevi_document_revision"),
+                    models.Index(fields=["added_by"], name="ix_qlevi_added_by"),
+                ],
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("inspection", "lot_defect", "document_revision"),
+                        name="uq_quality_lot_evidence_document",
+                        nulls_distinct=False,
+                    )
+                ],
             },
-        ),
-        migrations.AddField(
-            model_name="qualitylotdefect",
-            name="inspection",
-            field=models.ForeignKey(
-                db_index=False,
-                on_delete=django.db.models.deletion.PROTECT,
-                related_name="+",
-                to="platform_core.qualitylotinspection",
-            ),
         ),
         migrations.CreateModel(
             name="QualityLotMeasurement",
@@ -900,452 +1271,85 @@ class Migration(migrations.Migration):
             ],
             options={
                 "db_table": "quality_lot_measurement",
+                "indexes": [
+                    models.Index(fields=["characteristic"], name="ix_qlmea_characteristic"),
+                    models.Index(fields=["instrument"], name="ix_qlmea_instrument"),
+                    models.Index(fields=["recorded_by"], name="ix_qlmea_recorded_by"),
+                ],
+                "constraints": [
+                    models.UniqueConstraint(
+                        condition=models.Q(("supersedes__isnull", True)),
+                        fields=("inspection", "characteristic", "sample_no"),
+                        name="uq_quality_lot_measurement_first",
+                    ),
+                    models.UniqueConstraint(
+                        fields=("supersedes",), name="uq_quality_lot_measurement_one_successor"
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("sample_no__gte", 1)),
+                        name="ck_quality_lot_measurement_sample_no",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(("value__isnull", False), ("visual_result__isnull", True)),
+                            models.Q(("value__isnull", True), ("visual_result__isnull", False)),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_measurement_one_result",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("visual_result__isnull", True),
+                            ("visual_result__in", ["CONFORMING", "NON_CONFORMING"]),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_measurement_visual_result",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            (
+                                "instrument_calibration__in",
+                                [
+                                    "VALID",
+                                    "EXPIRED",
+                                    "NEVER_CALIBRATED",
+                                    "FAILED",
+                                    "NOT_VERIFIED",
+                                    "NOT_REQUIRED",
+                                ],
+                            )
+                        ),
+                        name="ck_quality_lot_measurement_instrument_calibration",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("judgement__in", ["WITHIN", "OUTSIDE", "NOT_JUDGED"])),
+                        name="ck_quality_lot_measurement_judgement",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("instrument_calibration", "NOT_VERIFIED"),
+                            models.Q(
+                                ("instrument_calibration", "NOT_REQUIRED"),
+                                ("instrument__isnull", True),
+                            ),
+                            models.Q(
+                                models.Q(("instrument_calibration", "NOT_REQUIRED"), _negated=True),
+                                ("instrument__isnull", False),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_measurement_calibration_named",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("supersedes__isnull", True),
+                            models.Q(("supersedes", models.F("id")), _negated=True),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_lot_measurement_not_itself",
+                    ),
+                ],
             },
-        ),
-        migrations.AddIndex(
-            model_name="qualitylotinspection",
-            index=models.Index(fields=["status", "created_at"], name="ix_qlins_list"),
-        ),
-        migrations.AddIndex(
-            model_name="qualitylotinspection",
-            index=models.Index(fields=["spec_revision"], name="ix_qlins_spec_revision"),
-        ),
-        migrations.AddIndex(
-            model_name="qualitylotinspection",
-            index=models.Index(fields=["quality_hold"], name="ix_qlins_quality_hold"),
-        ),
-        migrations.AddIndex(
-            model_name="qualitylotinspection",
-            index=models.Index(fields=["ncr"], name="ix_qlins_ncr"),
-        ),
-        migrations.AddIndex(
-            model_name="qualitylotinspection",
-            index=models.Index(fields=["inspected_by"], name="ix_qlins_inspected_by"),
-        ),
-        migrations.AddIndex(
-            model_name="qualitylotinspection",
-            index=models.Index(fields=["decided_by"], name="ix_qlins_decided_by"),
-        ),
-        migrations.AddIndex(
-            model_name="qualitylotinspection",
-            index=models.Index(fields=["cancelled_by"], name="ix_qlins_cancelled_by"),
-        ),
-        migrations.AddIndex(
-            model_name="qualitylotinspection",
-            index=models.Index(fields=["created_by"], name="ix_qlins_created_by"),
-        ),
-        migrations.AddIndex(
-            model_name="qualitylotinspection",
-            index=models.Index(fields=["updated_by"], name="ix_qlins_updated_by"),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotinspection",
-            constraint=models.UniqueConstraint(
-                fields=("inspection_no",), name="uq_quality_lot_inspection_no"
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotinspection",
-            constraint=models.UniqueConstraint(
-                fields=("material_lot", "sequence_no"),
-                name="uq_quality_lot_inspection_sequence",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotinspection",
-            constraint=models.UniqueConstraint(
-                condition=models.Q(("status__in", ["DRAFT", "SUBMITTED"])),
-                fields=("material_lot",),
-                name="uq_quality_lot_inspection_one_open",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotinspection",
-            constraint=models.CheckConstraint(
-                condition=models.Q(
-                    models.Q(("inspection_no", ""), _negated=True),
-                    (
-                        "inspection_no",
-                        django.db.models.functions.text.Trim("inspection_no"),
-                    ),
-                ),
-                name="ck_quality_lot_inspection_no",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotinspection",
-            constraint=models.CheckConstraint(
-                condition=models.Q(("created_by__isnull", False)),
-                name="ck_quality_lot_inspection_starter",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotinspection",
-            constraint=models.CheckConstraint(
-                condition=models.Q(("sequence_no__gte", 1)),
-                name="ck_quality_lot_inspection_sequence_no",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotinspection",
-            constraint=models.CheckConstraint(
-                condition=models.Q(("status__in", ["DRAFT", "SUBMITTED", "DECIDED", "CANCELLED"])),
-                name="ck_quality_lot_inspection_status",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotinspection",
-            constraint=models.CheckConstraint(
-                condition=models.Q(
-                    ("inspected_quantity__isnull", True),
-                    ("inspected_quantity__gt", 0),
-                    _connector="OR",
-                ),
-                name="ck_quality_lot_inspection_inspected_quantity",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotinspection",
-            constraint=models.CheckConstraint(
-                condition=models.Q(
-                    ("note__isnull", True),
-                    models.Q(
-                        models.Q(("note", ""), _negated=True),
-                        ("note", django.db.models.functions.text.Trim("note")),
-                    ),
-                    _connector="OR",
-                ),
-                name="ck_quality_lot_inspection_note",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotinspection",
-            constraint=models.CheckConstraint(
-                condition=models.Q(
-                    models.Q(
-                        ("status__in", ["CANCELLED", "DRAFT"]),
-                        ("covered_holds__isnull", True),
-                        ("inspected_by__isnull", True),
-                        ("lot_quantity__isnull", True),
-                        ("submitted_at__isnull", True),
-                    ),
-                    models.Q(
-                        ("status__in", ["SUBMITTED", "DECIDED"]),
-                        ("covered_holds__isnull", False),
-                        ("inspected_by__isnull", False),
-                        ("inspected_quantity__isnull", False),
-                        ("lot_quantity__isnull", False),
-                        ("submitted_at__isnull", False),
-                    ),
-                    _connector="OR",
-                ),
-                name="ck_quality_lot_inspection_submitted",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotinspection",
-            constraint=models.CheckConstraint(
-                condition=models.Q(
-                    models.Q(
-                        ("status", "DECIDED"),
-                        ("decided_at__isnull", False),
-                        ("decided_by__isnull", False),
-                        ("decision_note__isnull", False),
-                        ("disposition__isnull", False),
-                        ("quality_hold__isnull", False),
-                    ),
-                    models.Q(
-                        models.Q(("status", "DECIDED"), _negated=True),
-                        ("decided_at__isnull", True),
-                        ("decided_by__isnull", True),
-                        ("decision_note__isnull", True),
-                        ("disposition__isnull", True),
-                        ("quality_hold__isnull", True),
-                    ),
-                    _connector="OR",
-                ),
-                name="ck_quality_lot_inspection_decided",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotinspection",
-            constraint=models.CheckConstraint(
-                condition=models.Q(
-                    ("disposition__isnull", True),
-                    ("disposition__in", ["RELEASE", "KEEP_ON_HOLD", "REJECT_LOT"]),
-                    _connector="OR",
-                ),
-                name="ck_quality_lot_inspection_disposition",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotinspection",
-            constraint=models.CheckConstraint(
-                condition=models.Q(("ncr__isnull", True), ("status", "DECIDED"), _connector="OR"),
-                name="ck_quality_lot_inspection_ncr",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotinspection",
-            constraint=models.CheckConstraint(
-                condition=models.Q(
-                    ("decision_note__isnull", True),
-                    models.Q(
-                        django.db.models.lookups.GreaterThanOrEqual(
-                            django.db.models.functions.text.Length("decision_note"), 3
-                        ),
-                        django.db.models.lookups.LessThanOrEqual(
-                            django.db.models.functions.text.Length("decision_note"), 500
-                        ),
-                    ),
-                    _connector="OR",
-                ),
-                name="ck_quality_lot_inspection_decision_note",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotinspection",
-            constraint=models.CheckConstraint(
-                condition=models.Q(
-                    ("decided_by__isnull", True),
-                    models.Q(("decided_by", models.F("inspected_by")), _negated=True),
-                    _connector="OR",
-                ),
-                name="ck_quality_lot_inspection_decided_by_other",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotinspection",
-            constraint=models.CheckConstraint(
-                condition=models.Q(
-                    models.Q(
-                        ("status", "CANCELLED"),
-                        ("cancel_reason__isnull", False),
-                        ("cancelled_at__isnull", False),
-                        ("cancelled_by__isnull", False),
-                    ),
-                    models.Q(
-                        models.Q(("status", "CANCELLED"), _negated=True),
-                        ("cancel_reason__isnull", True),
-                        ("cancelled_at__isnull", True),
-                        ("cancelled_by__isnull", True),
-                    ),
-                    _connector="OR",
-                ),
-                name="ck_quality_lot_inspection_cancelled",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotinspection",
-            constraint=models.CheckConstraint(
-                condition=models.Q(
-                    ("cancel_reason__isnull", True),
-                    models.Q(
-                        django.db.models.lookups.GreaterThanOrEqual(
-                            django.db.models.functions.text.Length("cancel_reason"), 3
-                        ),
-                        django.db.models.lookups.LessThanOrEqual(
-                            django.db.models.functions.text.Length("cancel_reason"), 500
-                        ),
-                    ),
-                    _connector="OR",
-                ),
-                name="ck_quality_lot_inspection_cancel_reason",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotinspection",
-            constraint=models.CheckConstraint(
-                condition=models.Q(("row_version__gte", 1)),
-                name="ck_quality_lot_inspection_row_version_pos",
-            ),
-        ),
-        migrations.AddIndex(
-            model_name="qualitylotevidence",
-            index=models.Index(fields=["lot_defect"], name="ix_qlevi_lot_defect"),
-        ),
-        migrations.AddIndex(
-            model_name="qualitylotevidence",
-            index=models.Index(fields=["document_revision"], name="ix_qlevi_document_revision"),
-        ),
-        migrations.AddIndex(
-            model_name="qualitylotevidence",
-            index=models.Index(fields=["added_by"], name="ix_qlevi_added_by"),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotevidence",
-            constraint=models.UniqueConstraint(
-                fields=("inspection", "lot_defect", "document_revision"),
-                name="uq_quality_lot_evidence_document",
-                nulls_distinct=False,
-            ),
-        ),
-        migrations.AddIndex(
-            model_name="qualitylotdefect",
-            index=models.Index(fields=["inspection"], name="ix_qldef_inspection"),
-        ),
-        migrations.AddIndex(
-            model_name="qualitylotdefect",
-            index=models.Index(fields=["defect"], name="ix_qldef_defect"),
-        ),
-        migrations.AddIndex(
-            model_name="qualitylotdefect",
-            index=models.Index(fields=["recorded_by"], name="ix_qldef_recorded_by"),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotdefect",
-            constraint=models.UniqueConstraint(
-                fields=("supersedes",), name="uq_quality_lot_defect_one_successor"
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotdefect",
-            constraint=models.CheckConstraint(
-                condition=models.Q(("severity__in", ["CRITICAL", "MAJOR", "MINOR"])),
-                name="ck_quality_lot_defect_severity",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotdefect",
-            constraint=models.CheckConstraint(
-                condition=models.Q(("quantity__gt", 0)),
-                name="ck_quality_lot_defect_quantity",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotdefect",
-            constraint=models.CheckConstraint(
-                condition=models.Q(
-                    ("note__isnull", True),
-                    models.Q(
-                        models.Q(("note", ""), _negated=True),
-                        ("note", django.db.models.functions.text.Trim("note")),
-                    ),
-                    _connector="OR",
-                ),
-                name="ck_quality_lot_defect_note",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotdefect",
-            constraint=models.CheckConstraint(
-                condition=models.Q(
-                    ("supersedes__isnull", True),
-                    models.Q(("supersedes", models.F("id")), _negated=True),
-                    _connector="OR",
-                ),
-                name="ck_quality_lot_defect_not_itself",
-            ),
-        ),
-        migrations.AddIndex(
-            model_name="qualitylotmeasurement",
-            index=models.Index(fields=["characteristic"], name="ix_qlmea_characteristic"),
-        ),
-        migrations.AddIndex(
-            model_name="qualitylotmeasurement",
-            index=models.Index(fields=["instrument"], name="ix_qlmea_instrument"),
-        ),
-        migrations.AddIndex(
-            model_name="qualitylotmeasurement",
-            index=models.Index(fields=["recorded_by"], name="ix_qlmea_recorded_by"),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotmeasurement",
-            constraint=models.UniqueConstraint(
-                condition=models.Q(("supersedes__isnull", True)),
-                fields=("inspection", "characteristic", "sample_no"),
-                name="uq_quality_lot_measurement_first",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotmeasurement",
-            constraint=models.UniqueConstraint(
-                fields=("supersedes",), name="uq_quality_lot_measurement_one_successor"
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotmeasurement",
-            constraint=models.CheckConstraint(
-                condition=models.Q(("sample_no__gte", 1)),
-                name="ck_quality_lot_measurement_sample_no",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotmeasurement",
-            constraint=models.CheckConstraint(
-                condition=models.Q(
-                    models.Q(("value__isnull", False), ("visual_result__isnull", True)),
-                    models.Q(("value__isnull", True), ("visual_result__isnull", False)),
-                    _connector="OR",
-                ),
-                name="ck_quality_lot_measurement_one_result",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotmeasurement",
-            constraint=models.CheckConstraint(
-                condition=models.Q(
-                    ("visual_result__isnull", True),
-                    ("visual_result__in", ["CONFORMING", "NON_CONFORMING"]),
-                    _connector="OR",
-                ),
-                name="ck_quality_lot_measurement_visual_result",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotmeasurement",
-            constraint=models.CheckConstraint(
-                condition=models.Q(
-                    (
-                        "instrument_calibration__in",
-                        [
-                            "VALID",
-                            "EXPIRED",
-                            "NEVER_CALIBRATED",
-                            "FAILED",
-                            "NOT_VERIFIED",
-                            "NOT_REQUIRED",
-                        ],
-                    )
-                ),
-                name="ck_quality_lot_measurement_instrument_calibration",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotmeasurement",
-            constraint=models.CheckConstraint(
-                condition=models.Q(("judgement__in", ["WITHIN", "OUTSIDE", "NOT_JUDGED"])),
-                name="ck_quality_lot_measurement_judgement",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotmeasurement",
-            constraint=models.CheckConstraint(
-                condition=models.Q(
-                    ("instrument_calibration", "NOT_VERIFIED"),
-                    models.Q(
-                        ("instrument_calibration", "NOT_REQUIRED"),
-                        ("instrument__isnull", True),
-                    ),
-                    models.Q(
-                        models.Q(("instrument_calibration", "NOT_REQUIRED"), _negated=True),
-                        ("instrument__isnull", False),
-                    ),
-                    _connector="OR",
-                ),
-                name="ck_quality_lot_measurement_calibration_named",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitylotmeasurement",
-            constraint=models.CheckConstraint(
-                condition=models.Q(
-                    ("supersedes__isnull", True),
-                    models.Q(("supersedes", models.F("id")), _negated=True),
-                    _connector="OR",
-                ),
-                name="ck_quality_lot_measurement_not_itself",
-            ),
         ),
         migrations.RunSQL(sql=FUNCTIONS_SQL, reverse_sql=_reverse_functions()),
         migrations.RunSQL(sql=GENERIC_FWD, reverse_sql=GENERIC_REV),

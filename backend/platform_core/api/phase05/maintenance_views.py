@@ -1,4 +1,4 @@
-"""``/maintenance/...`` (PHASE_05 / 05.4, page 28): the machine register (DEC-087 (a) PROVISIONAL: slot count
+"""``/maintenance/...`` (PHASE_05 / 05.4, page 28): the machine register (DEC-087 (a) APPROVED: slot count
 proposed by maintenance, approved by another holder of ``maintenance.machine.approve`` with fresh MFA), the
 machine calendar and downtime (recorded by production / maintenance / the line supervisor of the machine's
 home line; released only by ``maintenance.downtime.release``). A machine used by a future slot of the

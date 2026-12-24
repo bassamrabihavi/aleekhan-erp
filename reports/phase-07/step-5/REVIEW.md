@@ -1,4 +1,99 @@
-VERDICT: PASS
+VERDICT: REWORK
+
+PHASE/STEP: PHASE_07 / 07.5 pages (rework 2, page 51, joining), work ahead, not a Gate, review round 3. COMMIT: b1c741d4 (compared with 6c0582fa)
+
+One P1: page 48 falls below 95 % (REV-1161), with long line names alone at all four widths. The employer's rule has no exceptions, so it has to be fixed in this step. Everything else asked for works: REV-1071 to REV-1074 are closed, page 51 is right against the real backend, and DEC-154 holds on pages 23 and 28. One P2, five P3. Only this file was written here; probes ran in a private copy with own databases.
+
+## FIDELITY (own runs, threshold 95.0)
+| Page | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| 03 | 97.2 | 97.1 | 96.6 | 96.3 |
+| 22 | 96.8 | 96.1 | 96.9 | 95.2 |
+| 23 | 96.7 | 96.5 | 96.7 | 95.3 |
+| 28 | 96.5 | 95.7 | 96.7 | 95.3 |
+| 48 | 97.6 | 98.1 | 96.2 | 98.5 |
+| 51 | 97.0 | 97.9 | 97.8 | 98.2 |
+
+The table above is the enforced run with the usual data (passed). The next one is with long names and six more rows:
+
+| Page | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| 03 | 97.1 | 96.8 | 96.3 | 96.3 |
+| 22 | 96.8 | 95.8 | 96.8 | 95.2 |
+| 23 | 96.7 | 96.5 | 96.7 | 95.3 |
+| 28 | 96.5 | 95.7 | 96.7 | 95.3 |
+| 48 | **92.8** | **92.9** | **93.5** | **93.4** |
+| 51 | 97.0 | 97.8 | 97.7 | 98.3 |
+
+Page 48, one cause at a time:
+
+| Data | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| long names only | **92.8** | **92.9** | **93.6** | **93.6** |
+| six more lines only | 97.6 | 98.2 | 96.2 | **93.3** |
+| two more lines only | 97.6 | 98.1 | 96.2 | 98.5 |
+
+The report says "together", and gives 97.3 at 1440. Each cause is enough alone, and I measured 92.8 at 1440. The two lower panels lie near the limit of the layout check (overlap 0.42, limit 0.50).
+
+Harness: config, score, measure, structure, specs and tools are unchanged since 6c0582fa (`git diff --quiet`). Only data was added: orders and instruments before page 51, the maintenance role for the viewer, and the switch `FIDELITY_LONG_NAMES`, off by default.
+
+## REV-1071 TO REV-1074
+| REV | State | Evidence |
+|---|---|---|
+| 1071 P2 | closed | Run: late output refused with 409 COMMAND_CANCELLED, count unchanged. Own probe on page 51: a stop held for 15 s, dropped, delivered late = refused, no row; a certificate dropped, delivered late = refused, warning stays; a stop that was booked = "در سرور ثبت شده بود". See REV-1163 |
+| 1072 P2 | closed | Run: pause, reversal and handover with a list slowed by 6 s: "ثبت شد" within 3 s, no false message. Own probe: reversal by the production manager with ledger, line board and shifts slowed by 5 s, and a calibration with slow instruments: no false message |
+| 1073 P3 | closed (read) | the key can be closed after its lease; backend tests are the second reviewer's part |
+| 1074 P3 | closed | Run: 44 px hit at both edges, names whole at 390; 96.3 at 390 with long names and six more lines |
+
+REV-1075 stays open with phases 01, 02 and 04.
+
+## PAGE 51
+- **Officer:** orders, part need with unit, instruments, calibrations, stops: run on the real backend. Own probes: lost answer to a certificate = same key again, one file; order cancelled by a colleague while the dialog was open = 412, "پایان یافته یا لغو شده", nothing booked; a file that is no PDF = refused.
+- **Virus scan:** run with the test double only: a refused file keeps "بدون گواهی" and another one may come. ClamAV itself was not run.
+- **Others (own probe):** production manager: stops yes, orders and instruments read only. Supervisor: his line, records and cancels a stop, no release. Quality: instruments only. Management: machines only. Operator: no access. Every disabled button had its reason as visible text.
+- **Mockup:** no sample number is shown. The steps without a record are pale and the page says so.
+
+## PAGES 23 AND 28 (DEC-154), OWN PROBE
+Shift moved back two days, not handed over. The operator's open correction was refused (409) with the right text, and afterwards he has no button. The supervisor sees "اصلاح: فقط مدیر تولید" at every entry, all disabled. The production manager's reversal went through. The late handover still works.
+
+## PAGE 48, DISPLAY ACCOUNT, OWN PROBE
+Made by an owner on page 46, role granted there, first sign-in, board shown. No person on the board or in its answer. Disabled on page 46 while in full screen: login page after 19 s. The other business addresses show the board (run); `#/status` does not (REV-1164).
+
+## CHECKS
+- R01 OK: page 51, rework 2, DEC-154 and page 22; page 3 as asked in REV-1074.
+- R02 OK: no invented interval, unit, figure or reason. DEC-154 as the employer decided it.
+- R03, R05 n/a for the pages (backend: second reviewer).
+- R04 OK: one key per action, late requests book nothing.
+- R06, R08 OK: roles probed as above; 403 and 404 in the run; `tools/secret_scan.py` 0 findings.
+- R07 ✘ REV-1161. RTL, four widths, keyboard, focus and 44 px on page 51 run; axe clean there.
+- R09 OK: writes go through the existing commands.
+- R10 n/a. R11 OK: time limit, offline and slow lists run.
+- R12 OK, own runs: E2E of the seven PHASE_07 specs and phase05 69 passed, backend stopped 1 passed; vitest 300 passed; lint and typecheck clean; both fit CSS checks up to date.
+- R13 ✘ minor: the report's sentence on page 48 (REV-1161) and "its board from every address" (REV-1164).
+- R14 left to the employer.
+
+ISSUES:
+- REV-1161 [P1] frontend/src/styles/phase07.css `.p7hall__top`, `.p7hall__bar`, `.p7hall__line` — page 48 below 95 %: names of two lines make the cards taller, and a third page button makes a second row at 390; both push the two lower panels down. — Repro: `FIDELITY_LONG_NAMES=1`, then `FIDELITY_MORE_LINES=6`, pages 03,48. — Fix: keep the wall at the height of the picture: let the card absorb a second title line (smaller space around the dash and the rail), and keep the page buttons in one row on the phone. Names stay whole. — Regression test: enforced run of page 48 with each switch alone and with both.
+- REV-1162 [P2] frontend/src/styles/phase07.css `.p7hall--full` — full screen at 1920 x 1080 does not fit, and nobody can scroll a wall. With names such as "خط ساختگی یک دوخت سفارشی مجلسی زنانه" the lower cards end at 1121 px and the page at 1351 px; with short names the alerts panel is already cut. The alert of a line is also on its card, so it is not lost while the card is visible. — Fix: grid with the height of the screen; title limited to the free room; alerts panel inside the screen or left out in full screen. — Test: at 1920 x 1080 and 1366 x 768 nothing of the board lies below the edge.
+- REV-1163 [P3] backend/platform_core/production/closed_keys.py with the stop commands of PHASE_05 — a dropped stop that arrives late is refused as 422 IDEMPOTENCY_KEY_REUSED, not COMMAND_CANCELLED. Nothing is booked. By the code, if the lists did not come after "رها کردن", "ارسال دوباره" of a stop stays "نتیجه معلوم نیست" (`finalAnswer`) until it is dropped again. — Fix: the same reason for a closed key on these commands. — Test: `phase07-maint.spec.ts`, dropped stop.
+- REV-1164 [P3] frontend/src/App.tsx, AppShell — the display account's menu offers home, own sessions and infrastructure status, and `#/status` shows the technical status page instead of the board. No person or production data there. — Fix: for DISPLAY only the board in the menu, and the board on `#/status` too. — Test: hall spec, add `/status`.
+- REV-1165 [P3] frontend/src/pages/MachinesPage.tsx `ReleaseDialog` (rule in maintenance/register.py `release_downtime`, PHASE_05) — "زمان واقعی بازگشت" one year ahead is accepted and the page says "آزاد شد". — Fix: refuse a future time in the dialog and in the command. — Test: release tomorrow.
+- REV-1166 [P3] frontend/src/pages/phase07Shared.tsx `StepDialog` — right after a calibration the certificate dialog shows "در حال ارسال…" and a disabled "بستن" while only the lists are read again; nothing is being sent. — Fix: use `settling` ("فهرست‌ها تازه می‌شود") and leave "بستن" active. — Test: calibration with a slow list.
+- REV-1167 [P3] frontend/src/lib/useSaver.ts `then` — calibration answer lost, page left, back, "ارسال دوباره": recorded, but the certificate dialog does not open. "سابقه" still offers it. — Fix: open it from the current page, or name "سابقه" in the message. — Test: this path.
+
+## NOT CHECKED
+Backend suites, migrations and the build (second reviewer or not run); the other 28 fidelity pages; E2E of phases 01 to 04 and 06; ClamAV; real phones, wall screens and screen readers; full screen after a restart of the browser; 44 px on pages 22, 23, 28 and 48. The absolute session limit (12 h, read in `sessions.py`) also holds for the display account, so the wall must be signed in again at least that often; not waited for.
+
+EMPLOYER ATTENTION:
+- صفحه ۴۸ با نام بلند خط‌ها به ۹۲٫۸٪ می‌رسد و باید اصلاح شود، مگر شما استثنا بدهید.
+- نمایشگر سالن حداکثر بعد از ۱۲ ساعت باید دوباره وارد شود؛ آیا همین خوب است؟
+- این بررسی جای پذیرش Gate را نمی‌گیرد.
+
+---
+
+# ROUND 2 (d423b2ff), superseded
+
+Round 2 result: PASS
 
 PHASE/STEP: PHASE_07 / 07.5 part 1 (pages 22, 23, 28, 48), work ahead, not a Gate, review round 2 (rework of REV-1051 to REV-1065). COMMIT: d423b2ff (code 6c0582fa, compared with c05becd1)
 

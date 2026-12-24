@@ -35,9 +35,10 @@ SHORT = {
     "QA": ("qa_inspector",),
     "MV": ("management_viewer",),
     "IT": ("it_ops",),
+    "DSP": ("hall_display",),
 }
 # APPROVED (a) by the employer (control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md, 2026-12-22 and 2026-12-23)
-DECIDED = {f"DEC-{n}" for n in (*range(112, 121), 124)}
+DECIDED = {f"DEC-{n}" for n in (*range(112, 122), 124)}
 
 
 def _section_9() -> dict[str, tuple[str, str, set[str]]]:
@@ -149,10 +150,14 @@ def test_the_database_has_these_rights_and_no_other() -> None:
         "production_manager",
     }
     assert ("production.shift.read", "production_manager") in handover  # he sees the marker
-    changed = Role.objects.filter(code__in=V70.PREVIOUS_VERSIONS)
+    changed = Role.objects.filter(code__in=[*V70.PREVIOUS_VERSIONS, "hall_display"])
     assert dict(changed.values_list("code", "matrix_version")) == p08.versions(
-        dict.fromkeys(V70.PREVIOUS_VERSIONS, "7.0")
+        dict.fromkeys([*V70.PREVIOUS_VERSIONS, "hall_display"], "7.0")
     )
+    screen = Role.objects.get(code="hall_display")  # DEC-121: a device, one right of all phases
+    assert (screen.kind, screen.status, screen.decision_id) == ("TECHNICAL", "ACTIVE", "DEC-121")
+    held = RolePermission.objects.filter(role=screen).values_list("permission_id", "grant_mode")
+    assert list(held) == [("production.public_board.read", "SCOPE")]
     assert "owner_admin" not in V70.PREVIOUS_VERSIONS  # 6.1 by 0060 (DEC-015 (a)) until the quality matrix
     assert p08.V80.PREVIOUS_VERSIONS["owner_admin"] == "6.1"
     assert not RoleAssignment.objects.filter(role__in=changed).exists()  # DEC-003
@@ -191,6 +196,7 @@ def test_reverse_puts_every_role_back() -> None:
         assert not Permission.objects.filter(action__in=list(V70.PERMISSIONS)).exists()
         versions = Role.objects.filter(code__in=list(V70.PREVIOUS_VERSIONS))
         assert dict(versions.values_list("code", "matrix_version")) == V70.PREVIOUS_VERSIONS
+        assert not Role.objects.filter(code="hall_display").exists()
         assert Permission.objects.get(action="warehouse.gap.cancel").matrix_version == "6.2"  # DEC-098 (a)
         # v7.0 only adds: v6.2 before it is v6.2 after it. The quality matrix above it is gone as well
         given = {(role, action) for role, action in p08.V80.EXTRA_GRANTS}

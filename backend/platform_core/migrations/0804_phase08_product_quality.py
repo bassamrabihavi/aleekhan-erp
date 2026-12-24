@@ -25,248 +25,127 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.CreateModel(
-            name="QualityDisposition",
+            name="QualityReturnNotice",
             fields=[
+                ("created_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+                ("updated_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+                ("row_version", models.BigIntegerField(db_default=1)),
                 (
                     "id",
                     models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
                 ),
-                ("sequence_no", models.IntegerField()),
-                ("note", models.CharField(max_length=500)),
-                ("decided_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
                 (
-                    "decided_by",
+                    "return_id",
+                    models.UUIDField(
+                        db_comment="Return id of PHASE_09, no foreign key until its table exists"
+                    ),
+                ),
+                (
+                    "receipt_id",
+                    models.UUIDField(
+                        blank=True,
+                        db_comment="Receipt id of PHASE_09, no foreign key until its table exists",
+                        null=True,
+                    ),
+                ),
+                ("received_quantity", models.IntegerField()),
+                ("ended_at", models.DateTimeField(blank=True, null=True)),
+                (
+                    "end_kind",
+                    models.CharField(
+                        blank=True,
+                        choices=[
+                            ("DECIDED", "Our decision"),
+                            ("COUNT_ZERO", "Nothing was counted, so there is no request"),
+                        ],
+                        max_length=10,
+                        null=True,
+                    ),
+                ),
+                (
+                    "created_by",
                     models.ForeignKey(
+                        blank=True,
                         db_index=False,
+                        null=True,
                         on_delete=django.db.models.deletion.PROTECT,
                         related_name="+",
                         to="platform_core.user",
                     ),
                 ),
                 (
-                    "qc_submission",
+                    "serial",
                     models.ForeignKey(
                         db_index=False,
                         on_delete=django.db.models.deletion.PROTECT,
                         related_name="+",
-                        to="platform_core.qcsubmission",
+                        to="platform_core.serial",
+                    ),
+                ),
+                (
+                    "unit",
+                    models.ForeignKey(
+                        db_column="uom_code",
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.unitofmeasure",
+                    ),
+                ),
+                (
+                    "updated_by",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
                     ),
                 ),
             ],
             options={
-                "db_table": "quality_disposition",
-                "indexes": [models.Index(fields=["decided_by"], name="ix_qdisp_decided_by")],
-                "constraints": [
-                    models.UniqueConstraint(
-                        fields=("qc_submission", "sequence_no"), name="uq_quality_disposition_sequence"
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(
-                            ("sequence_no__isnull", True), ("sequence_no__gte", 1), _connector="OR"
-                        ),
-                        name="ck_quality_disposition_sequence_no",
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(
-                            django.db.models.lookups.GreaterThanOrEqual(
-                                django.db.models.functions.text.Length("note"), 3
-                            ),
-                            django.db.models.lookups.LessThanOrEqual(
-                                django.db.models.functions.text.Length("note"), 500
-                            ),
-                        ),
-                        name="ck_quality_disposition_note",
-                    ),
-                ],
-            },
-        ),
-        migrations.CreateModel(
-            name="QualityDispositionLine",
-            fields=[
-                (
-                    "id",
-                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
-                ),
-                ("line_no", models.IntegerField()),
-                (
-                    "kind",
-                    models.CharField(
-                        choices=[
-                            ("RELEASED", "Released"),
-                            ("REWORK", "Rework"),
-                            ("HOLD", "Held (not final)"),
-                            ("SCRAP", "Scrap"),
-                        ],
-                        max_length=8,
-                    ),
-                ),
-                (
-                    "source",
-                    models.CharField(
-                        choices=[
-                            ("UNDECIDED", "From the undecided quantity"),
-                            ("HELD", "From the held quantity"),
-                        ],
-                        max_length=10,
-                    ),
-                ),
-                ("quantity", models.IntegerField()),
-                ("note", models.CharField(blank=True, max_length=500, null=True)),
-                (
-                    "defect",
-                    models.ForeignKey(
-                        blank=True,
-                        db_index=False,
-                        null=True,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.qualitydefect",
-                    ),
-                ),
-                (
-                    "deviation_permit",
-                    models.ForeignKey(
-                        blank=True,
-                        db_index=False,
-                        null=True,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.qualitydeviationpermit",
-                    ),
-                ),
-                (
-                    "disposition",
-                    models.ForeignKey(
-                        db_index=False,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.qualitydisposition",
-                    ),
-                ),
-                (
-                    "grade",
-                    models.ForeignKey(
-                        blank=True,
-                        db_index=False,
-                        null=True,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.qualitygrade",
-                    ),
-                ),
-                (
-                    "ncr",
-                    models.ForeignKey(
-                        blank=True,
-                        db_index=False,
-                        null=True,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.qualityncr",
-                    ),
-                ),
-            ],
-            options={
-                "db_table": "quality_disposition_line",
+                "db_table": "quality_return_notice",
                 "indexes": [
-                    models.Index(fields=["grade"], name="ix_qdln_grade"),
-                    models.Index(fields=["deviation_permit"], name="ix_qdln_deviation_permit"),
-                    models.Index(fields=["defect"], name="ix_qdln_defect"),
-                    models.Index(fields=["ncr"], name="ix_qdln_ncr"),
+                    models.Index(fields=["receipt_id"], name="ix_qrnot_receipt_id"),
+                    models.Index(fields=["serial"], name="ix_qrnot_serial"),
+                    models.Index(fields=["unit"], name="ix_qrnot_unit"),
+                    models.Index(fields=["created_by"], name="ix_qrnot_created_by"),
+                    models.Index(fields=["updated_by"], name="ix_qrnot_updated_by"),
                 ],
                 "constraints": [
-                    models.UniqueConstraint(
-                        fields=("disposition", "line_no"), name="uq_quality_disposition_line_no"
-                    ),
+                    models.UniqueConstraint(fields=("return_id",), name="uq_quality_return_notice_return"),
                     models.CheckConstraint(
-                        condition=models.Q(("line_no__isnull", True), ("line_no__gte", 1), _connector="OR"),
-                        name="ck_quality_disposition_line_line_no",
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(("quantity__isnull", True), ("quantity__gte", 1), _connector="OR"),
-                        name="ck_quality_disposition_line_quantity",
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(("kind__in", ["RELEASED", "REWORK", "HOLD", "SCRAP"])),
-                        name="ck_quality_disposition_line_kind",
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(("source__in", ["UNDECIDED", "HELD"])),
-                        name="ck_quality_disposition_line_source",
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(("kind", "HOLD"), ("source", "HELD"), _negated=True),
-                        name="ck_quality_disposition_line_hold_undecided",
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(("grade__isnull", True), ("kind", "RELEASED"), _connector="OR"),
-                        name="ck_quality_disposition_line_grade_released",
+                        condition=models.Q(("created_by__isnull", False)),
+                        name="ck_quality_return_notice_person",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
-                            ("deviation_permit__isnull", True), ("grade__isnull", False), _connector="OR"
+                            ("received_quantity__isnull", True),
+                            ("received_quantity__gte", 1),
+                            _connector="OR",
                         ),
-                        name="ck_quality_disposition_line_permit_grade",
+                        name="ck_quality_return_notice_received_quantity",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("unit__in", ["PIECE", "PAIR"])),
+                        name="ck_quality_return_notice_unit",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
-                            ("note__isnull", True),
+                            models.Q(("end_kind__isnull", True), ("ended_at__isnull", True)),
                             models.Q(
-                                models.Q(("note", ""), _negated=True),
-                                ("note", django.db.models.functions.text.Trim("note")),
+                                ("end_kind__isnull", False),
+                                ("ended_at__isnull", False),
+                                ("end_kind__in", ["DECIDED", "COUNT_ZERO"]),
                             ),
                             _connector="OR",
                         ),
-                        name="ck_quality_disposition_line_note",
-                    ),
-                ],
-            },
-        ),
-        migrations.CreateModel(
-            name="QualityDispositionReversal",
-            fields=[
-                (
-                    "id",
-                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
-                ),
-                ("reason", models.CharField(max_length=500)),
-                ("reversed_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
-                (
-                    "disposition",
-                    models.ForeignKey(
-                        db_index=False,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.qualitydisposition",
-                    ),
-                ),
-                (
-                    "reversed_by",
-                    models.ForeignKey(
-                        db_index=False,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.user",
-                    ),
-                ),
-            ],
-            options={
-                "db_table": "quality_disposition_reversal",
-                "indexes": [models.Index(fields=["reversed_by"], name="ix_qdrev_reversed_by")],
-                "constraints": [
-                    models.UniqueConstraint(
-                        fields=("disposition",), name="uq_quality_disposition_reversal_once"
+                        name="ck_quality_return_notice_ended",
                     ),
                     models.CheckConstraint(
-                        condition=models.Q(
-                            django.db.models.lookups.GreaterThanOrEqual(
-                                django.db.models.functions.text.Length("reason"), 3
-                            ),
-                            django.db.models.lookups.LessThanOrEqual(
-                                django.db.models.functions.text.Length("reason"), 500
-                            ),
-                        ),
-                        name="ck_quality_disposition_reversal_reason",
+                        condition=models.Q(("row_version__gte", 1)),
+                        name="ck_quality_return_notice_row_version_pos",
                     ),
                 ],
             },
@@ -628,6 +507,263 @@ class Migration(migrations.Migration):
                     models.CheckConstraint(
                         condition=models.Q(("row_version__gte", 1)),
                         name="ck_quality_inspection_row_version_pos",
+                    ),
+                ],
+            },
+        ),
+        migrations.CreateModel(
+            name="QualityDisposition",
+            fields=[
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
+                ("sequence_no", models.IntegerField()),
+                ("note", models.CharField(max_length=500)),
+                ("decided_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+                (
+                    "decided_by",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                (
+                    "qc_submission",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.qcsubmission",
+                    ),
+                ),
+                (
+                    "inspection",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.qualityinspection",
+                    ),
+                ),
+            ],
+            options={
+                "db_table": "quality_disposition",
+                "indexes": [models.Index(fields=["decided_by"], name="ix_qdisp_decided_by")],
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("qc_submission", "sequence_no"), name="uq_quality_disposition_sequence"
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("sequence_no__isnull", True), ("sequence_no__gte", 1), _connector="OR"
+                        ),
+                        name="ck_quality_disposition_sequence_no",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            django.db.models.lookups.GreaterThanOrEqual(
+                                django.db.models.functions.text.Length("note"), 3
+                            ),
+                            django.db.models.lookups.LessThanOrEqual(
+                                django.db.models.functions.text.Length("note"), 500
+                            ),
+                        ),
+                        name="ck_quality_disposition_note",
+                    ),
+                    models.UniqueConstraint(fields=("inspection",), name="uq_quality_disposition_inspection"),
+                ],
+            },
+        ),
+        migrations.CreateModel(
+            name="QualityDispositionLine",
+            fields=[
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
+                ("line_no", models.IntegerField()),
+                (
+                    "kind",
+                    models.CharField(
+                        choices=[
+                            ("RELEASED", "Released"),
+                            ("REWORK", "Rework"),
+                            ("HOLD", "Held (not final)"),
+                            ("SCRAP", "Scrap"),
+                        ],
+                        max_length=8,
+                    ),
+                ),
+                (
+                    "source",
+                    models.CharField(
+                        choices=[
+                            ("UNDECIDED", "From the undecided quantity"),
+                            ("HELD", "From the held quantity"),
+                        ],
+                        max_length=10,
+                    ),
+                ),
+                ("quantity", models.IntegerField()),
+                ("note", models.CharField(blank=True, max_length=500, null=True)),
+                (
+                    "defect",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.qualitydefect",
+                    ),
+                ),
+                (
+                    "deviation_permit",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.qualitydeviationpermit",
+                    ),
+                ),
+                (
+                    "disposition",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.qualitydisposition",
+                    ),
+                ),
+                (
+                    "grade",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.qualitygrade",
+                    ),
+                ),
+                (
+                    "ncr",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.qualityncr",
+                    ),
+                ),
+            ],
+            options={
+                "db_table": "quality_disposition_line",
+                "indexes": [
+                    models.Index(fields=["grade"], name="ix_qdln_grade"),
+                    models.Index(fields=["deviation_permit"], name="ix_qdln_deviation_permit"),
+                    models.Index(fields=["defect"], name="ix_qdln_defect"),
+                    models.Index(fields=["ncr"], name="ix_qdln_ncr"),
+                ],
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("disposition", "line_no"), name="uq_quality_disposition_line_no"
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("line_no__isnull", True), ("line_no__gte", 1), _connector="OR"),
+                        name="ck_quality_disposition_line_line_no",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("quantity__isnull", True), ("quantity__gte", 1), _connector="OR"),
+                        name="ck_quality_disposition_line_quantity",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("kind__in", ["RELEASED", "REWORK", "HOLD", "SCRAP"])),
+                        name="ck_quality_disposition_line_kind",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("source__in", ["UNDECIDED", "HELD"])),
+                        name="ck_quality_disposition_line_source",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("kind", "HOLD"), ("source", "HELD"), _negated=True),
+                        name="ck_quality_disposition_line_hold_undecided",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("grade__isnull", True), ("kind", "RELEASED"), _connector="OR"),
+                        name="ck_quality_disposition_line_grade_released",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("deviation_permit__isnull", True), ("grade__isnull", False), _connector="OR"
+                        ),
+                        name="ck_quality_disposition_line_permit_grade",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("note__isnull", True),
+                            models.Q(
+                                models.Q(("note", ""), _negated=True),
+                                ("note", django.db.models.functions.text.Trim("note")),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_disposition_line_note",
+                    ),
+                ],
+            },
+        ),
+        migrations.CreateModel(
+            name="QualityDispositionReversal",
+            fields=[
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
+                ("reason", models.CharField(max_length=500)),
+                ("reversed_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+                (
+                    "disposition",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.qualitydisposition",
+                    ),
+                ),
+                (
+                    "reversed_by",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+            ],
+            options={
+                "db_table": "quality_disposition_reversal",
+                "indexes": [models.Index(fields=["reversed_by"], name="ix_qdrev_reversed_by")],
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("disposition",), name="uq_quality_disposition_reversal_once"
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            django.db.models.lookups.GreaterThanOrEqual(
+                                django.db.models.functions.text.Length("reason"), 3
+                            ),
+                            django.db.models.lookups.LessThanOrEqual(
+                                django.db.models.functions.text.Length("reason"), 500
+                            ),
+                        ),
+                        name="ck_quality_disposition_reversal_reason",
                     ),
                 ],
             },
@@ -1810,6 +1946,266 @@ class Migration(migrations.Migration):
             },
         ),
         migrations.CreateModel(
+            name="QualityReturnNoticeRecord",
+            fields=[
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
+                (
+                    "notice",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.qualityreturnnotice",
+                    ),
+                ),
+                (
+                    "release_record",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.qualityreleaserecord",
+                    ),
+                ),
+            ],
+            options={
+                "db_table": "quality_return_notice_record",
+                "indexes": [models.Index(fields=["release_record"], name="ix_qrnrec_release_record")],
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("notice", "release_record"), name="uq_quality_return_notice_record_once"
+                    )
+                ],
+            },
+        ),
+        migrations.CreateModel(
+            name="QualityReturnReinspection",
+            fields=[
+                ("created_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+                ("updated_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+                ("row_version", models.BigIntegerField(db_default=1)),
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
+                (
+                    "return_id",
+                    models.UUIDField(
+                        db_comment="Return id of PHASE_09, no foreign key until its table exists"
+                    ),
+                ),
+                (
+                    "origin",
+                    models.CharField(
+                        choices=[
+                            ("REFUSED", "Refused by the customer"),
+                            ("AFTER_ACCEPTANCE", "Sent back after acceptance"),
+                            ("DISPATCH_ENTRY_ERROR", "Dispatch entered by mistake"),
+                            ("RECEIPT_ENTRY_ERROR", "Receipt entered by mistake"),
+                            ("GRADE_ERROR", "Count right, grade wrong"),
+                        ],
+                        max_length=20,
+                    ),
+                ),
+                (
+                    "state",
+                    models.CharField(
+                        choices=[
+                            ("REQUESTED", "Requested"),
+                            ("IN_INSPECTION", "Being inspected"),
+                            ("DECIDED", "Decided"),
+                        ],
+                        db_default="REQUESTED",
+                        max_length=16,
+                    ),
+                ),
+                (
+                    "shipment_line_id",
+                    models.UUIDField(
+                        blank=True,
+                        db_comment="Shipment line id of PHASE_09, no foreign key until its table exists",
+                        null=True,
+                    ),
+                ),
+                (
+                    "receipt_id",
+                    models.UUIDField(
+                        blank=True,
+                        db_comment="Receipt id of PHASE_09, no foreign key until its table exists",
+                        null=True,
+                    ),
+                ),
+                ("counted_quantity", models.IntegerField()),
+                ("shipped_quantities", models.JSONField(blank=True, null=True)),
+                ("reason", models.CharField(max_length=500)),
+                ("received_at", models.DateTimeField()),
+                (
+                    "created_by",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                (
+                    "graded_release_record",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.qualityreleaserecord",
+                    ),
+                ),
+                (
+                    "notice",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.qualityreturnnotice",
+                    ),
+                ),
+                (
+                    "serial",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.serial",
+                    ),
+                ),
+                (
+                    "unit",
+                    models.ForeignKey(
+                        db_column="uom_code",
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.unitofmeasure",
+                    ),
+                ),
+                (
+                    "updated_by",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+            ],
+            options={
+                "db_table": "quality_return_reinspection",
+                "indexes": [
+                    models.Index(fields=["state", "created_at"], name="ix_qrreq_list"),
+                    models.Index(fields=["graded_release_record"], name="ix_qrreq_graded_release_record"),
+                    models.Index(fields=["serial"], name="ix_qrreq_serial"),
+                    models.Index(fields=["unit"], name="ix_qrreq_unit"),
+                    models.Index(fields=["created_by"], name="ix_qrreq_created_by"),
+                    models.Index(fields=["updated_by"], name="ix_qrreq_updated_by"),
+                ],
+                "constraints": [
+                    models.UniqueConstraint(fields=("notice",), name="uq_quality_return_reinspection_notice"),
+                    models.UniqueConstraint(
+                        fields=("return_id",), name="uq_quality_return_reinspection_return"
+                    ),
+                    models.UniqueConstraint(
+                        condition=models.Q(("origin", "RECEIPT_ENTRY_ERROR")),
+                        fields=("receipt_id",),
+                        name="uq_quality_return_reinspection_receipt",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("created_by__isnull", False)),
+                        name="ck_quality_return_reinspection_person",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            (
+                                "origin__in",
+                                [
+                                    "REFUSED",
+                                    "AFTER_ACCEPTANCE",
+                                    "DISPATCH_ENTRY_ERROR",
+                                    "RECEIPT_ENTRY_ERROR",
+                                    "GRADE_ERROR",
+                                ],
+                            )
+                        ),
+                        name="ck_quality_return_reinspection_origin",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("state__in", ["REQUESTED", "IN_INSPECTION", "DECIDED"])),
+                        name="ck_quality_return_reinspection_state",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                ("origin", "RECEIPT_ENTRY_ERROR"),
+                                ("receipt_id__isnull", False),
+                                ("graded_release_record__isnull", True),
+                                ("shipment_line_id__isnull", True),
+                                ("shipped_quantities__isnull", True),
+                            ),
+                            models.Q(
+                                ("origin", "GRADE_ERROR"),
+                                ("graded_release_record__isnull", False),
+                                ("receipt_id__isnull", True),
+                                ("shipment_line_id__isnull", True),
+                                ("shipped_quantities__isnull", True),
+                            ),
+                            models.Q(
+                                models.Q(
+                                    ("origin__in", ["RECEIPT_ENTRY_ERROR", "GRADE_ERROR"]),
+                                    _negated=True,
+                                ),
+                                ("shipment_line_id__isnull", False),
+                                ("shipped_quantities__isnull", False),
+                                ("graded_release_record__isnull", True),
+                                ("receipt_id__isnull", True),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_return_reinspection_reference",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("counted_quantity__isnull", True), ("counted_quantity__gte", 1), _connector="OR"
+                        ),
+                        name="ck_quality_return_reinspection_counted_quantity",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("unit__in", ["PIECE", "PAIR"])),
+                        name="ck_quality_return_reinspection_unit",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            django.db.models.lookups.GreaterThanOrEqual(
+                                django.db.models.functions.text.Length("reason"), 3
+                            ),
+                            django.db.models.lookups.LessThanOrEqual(
+                                django.db.models.functions.text.Length("reason"), 500
+                            ),
+                        ),
+                        name="ck_quality_return_reinspection_reason",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("row_version__gte", 1)),
+                        name="ck_quality_return_reinspection_row_version_pos",
+                    ),
+                ],
+            },
+        ),
+        migrations.CreateModel(
             name="QualityReturnDisposition",
             fields=[
                 (
@@ -1847,6 +2243,15 @@ class Migration(migrations.Migration):
                         to="platform_core.qualityncr",
                     ),
                 ),
+                (
+                    "return_reinspection",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.qualityreturnreinspection",
+                    ),
+                ),
             ],
             options={
                 "db_table": "quality_return_disposition",
@@ -1868,6 +2273,9 @@ class Migration(migrations.Migration):
                             ),
                         ),
                         name="ck_quality_return_disposition_note",
+                    ),
+                    models.UniqueConstraint(
+                        fields=("return_reinspection",), name="uq_quality_return_disposition_reinspection"
                     ),
                 ],
             },
@@ -2011,387 +2419,6 @@ class Migration(migrations.Migration):
             },
         ),
         migrations.CreateModel(
-            name="QualityReturnNotice",
-            fields=[
-                ("created_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
-                ("updated_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
-                ("row_version", models.BigIntegerField(db_default=1)),
-                (
-                    "id",
-                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
-                ),
-                (
-                    "return_id",
-                    models.UUIDField(
-                        db_comment="Return id of PHASE_09, no foreign key until its table exists"
-                    ),
-                ),
-                (
-                    "receipt_id",
-                    models.UUIDField(
-                        blank=True,
-                        db_comment="Receipt id of PHASE_09, no foreign key until its table exists",
-                        null=True,
-                    ),
-                ),
-                ("received_quantity", models.IntegerField()),
-                ("ended_at", models.DateTimeField(blank=True, null=True)),
-                (
-                    "end_kind",
-                    models.CharField(
-                        blank=True,
-                        choices=[
-                            ("DECIDED", "Our decision"),
-                            ("COUNT_ZERO", "Nothing was counted, so there is no request"),
-                        ],
-                        max_length=10,
-                        null=True,
-                    ),
-                ),
-                (
-                    "created_by",
-                    models.ForeignKey(
-                        blank=True,
-                        db_index=False,
-                        null=True,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.user",
-                    ),
-                ),
-                (
-                    "serial",
-                    models.ForeignKey(
-                        db_index=False,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.serial",
-                    ),
-                ),
-                (
-                    "unit",
-                    models.ForeignKey(
-                        db_column="uom_code",
-                        db_index=False,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.unitofmeasure",
-                    ),
-                ),
-                (
-                    "updated_by",
-                    models.ForeignKey(
-                        blank=True,
-                        db_index=False,
-                        null=True,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.user",
-                    ),
-                ),
-            ],
-            options={
-                "db_table": "quality_return_notice",
-                "indexes": [
-                    models.Index(fields=["receipt_id"], name="ix_qrnot_receipt_id"),
-                    models.Index(fields=["serial"], name="ix_qrnot_serial"),
-                    models.Index(fields=["unit"], name="ix_qrnot_unit"),
-                    models.Index(fields=["created_by"], name="ix_qrnot_created_by"),
-                    models.Index(fields=["updated_by"], name="ix_qrnot_updated_by"),
-                ],
-                "constraints": [
-                    models.UniqueConstraint(fields=("return_id",), name="uq_quality_return_notice_return"),
-                    models.CheckConstraint(
-                        condition=models.Q(("created_by__isnull", False)),
-                        name="ck_quality_return_notice_person",
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(
-                            ("received_quantity__isnull", True),
-                            ("received_quantity__gte", 1),
-                            _connector="OR",
-                        ),
-                        name="ck_quality_return_notice_received_quantity",
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(("unit__in", ["PIECE", "PAIR"])),
-                        name="ck_quality_return_notice_unit",
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(
-                            models.Q(("end_kind__isnull", True), ("ended_at__isnull", True)),
-                            models.Q(
-                                ("end_kind__isnull", False),
-                                ("ended_at__isnull", False),
-                                ("end_kind__in", ["DECIDED", "COUNT_ZERO"]),
-                            ),
-                            _connector="OR",
-                        ),
-                        name="ck_quality_return_notice_ended",
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(("row_version__gte", 1)),
-                        name="ck_quality_return_notice_row_version_pos",
-                    ),
-                ],
-            },
-        ),
-        migrations.CreateModel(
-            name="QualityReturnNoticeRecord",
-            fields=[
-                (
-                    "id",
-                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
-                ),
-                (
-                    "notice",
-                    models.ForeignKey(
-                        db_index=False,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.qualityreturnnotice",
-                    ),
-                ),
-                (
-                    "release_record",
-                    models.ForeignKey(
-                        db_index=False,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.qualityreleaserecord",
-                    ),
-                ),
-            ],
-            options={
-                "db_table": "quality_return_notice_record",
-                "indexes": [models.Index(fields=["release_record"], name="ix_qrnrec_release_record")],
-                "constraints": [
-                    models.UniqueConstraint(
-                        fields=("notice", "release_record"), name="uq_quality_return_notice_record_once"
-                    )
-                ],
-            },
-        ),
-        migrations.CreateModel(
-            name="QualityReturnReinspection",
-            fields=[
-                ("created_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
-                ("updated_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
-                ("row_version", models.BigIntegerField(db_default=1)),
-                (
-                    "id",
-                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
-                ),
-                (
-                    "return_id",
-                    models.UUIDField(
-                        db_comment="Return id of PHASE_09, no foreign key until its table exists"
-                    ),
-                ),
-                (
-                    "origin",
-                    models.CharField(
-                        choices=[
-                            ("REFUSED", "Refused by the customer"),
-                            ("AFTER_ACCEPTANCE", "Sent back after acceptance"),
-                            ("DISPATCH_ENTRY_ERROR", "Dispatch entered by mistake"),
-                            ("RECEIPT_ENTRY_ERROR", "Receipt entered by mistake"),
-                            ("GRADE_ERROR", "Count right, grade wrong"),
-                        ],
-                        max_length=20,
-                    ),
-                ),
-                (
-                    "state",
-                    models.CharField(
-                        choices=[
-                            ("REQUESTED", "Requested"),
-                            ("IN_INSPECTION", "Being inspected"),
-                            ("DECIDED", "Decided"),
-                        ],
-                        db_default="REQUESTED",
-                        max_length=16,
-                    ),
-                ),
-                (
-                    "shipment_line_id",
-                    models.UUIDField(
-                        blank=True,
-                        db_comment="Shipment line id of PHASE_09, no foreign key until its table exists",
-                        null=True,
-                    ),
-                ),
-                (
-                    "receipt_id",
-                    models.UUIDField(
-                        blank=True,
-                        db_comment="Receipt id of PHASE_09, no foreign key until its table exists",
-                        null=True,
-                    ),
-                ),
-                ("counted_quantity", models.IntegerField()),
-                ("reason", models.CharField(max_length=500)),
-                ("received_at", models.DateTimeField()),
-                (
-                    "created_by",
-                    models.ForeignKey(
-                        blank=True,
-                        db_index=False,
-                        null=True,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.user",
-                    ),
-                ),
-                (
-                    "graded_release_record",
-                    models.ForeignKey(
-                        blank=True,
-                        db_index=False,
-                        null=True,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.qualityreleaserecord",
-                    ),
-                ),
-                (
-                    "notice",
-                    models.ForeignKey(
-                        db_index=False,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.qualityreturnnotice",
-                    ),
-                ),
-                (
-                    "serial",
-                    models.ForeignKey(
-                        db_index=False,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.serial",
-                    ),
-                ),
-                (
-                    "unit",
-                    models.ForeignKey(
-                        db_column="uom_code",
-                        db_index=False,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.unitofmeasure",
-                    ),
-                ),
-                (
-                    "updated_by",
-                    models.ForeignKey(
-                        blank=True,
-                        db_index=False,
-                        null=True,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="+",
-                        to="platform_core.user",
-                    ),
-                ),
-            ],
-            options={
-                "db_table": "quality_return_reinspection",
-                "indexes": [
-                    models.Index(fields=["state", "created_at"], name="ix_qrreq_list"),
-                    models.Index(fields=["graded_release_record"], name="ix_qrreq_graded_release_record"),
-                    models.Index(fields=["serial"], name="ix_qrreq_serial"),
-                    models.Index(fields=["unit"], name="ix_qrreq_unit"),
-                    models.Index(fields=["created_by"], name="ix_qrreq_created_by"),
-                    models.Index(fields=["updated_by"], name="ix_qrreq_updated_by"),
-                ],
-                "constraints": [
-                    models.UniqueConstraint(fields=("notice",), name="uq_quality_return_reinspection_notice"),
-                    models.UniqueConstraint(
-                        fields=("return_id",), name="uq_quality_return_reinspection_return"
-                    ),
-                    models.UniqueConstraint(
-                        condition=models.Q(("origin", "RECEIPT_ENTRY_ERROR")),
-                        fields=("receipt_id",),
-                        name="uq_quality_return_reinspection_receipt",
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(("created_by__isnull", False)),
-                        name="ck_quality_return_reinspection_person",
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(
-                            (
-                                "origin__in",
-                                [
-                                    "REFUSED",
-                                    "AFTER_ACCEPTANCE",
-                                    "DISPATCH_ENTRY_ERROR",
-                                    "RECEIPT_ENTRY_ERROR",
-                                    "GRADE_ERROR",
-                                ],
-                            )
-                        ),
-                        name="ck_quality_return_reinspection_origin",
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(("state__in", ["REQUESTED", "IN_INSPECTION", "DECIDED"])),
-                        name="ck_quality_return_reinspection_state",
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(
-                            models.Q(
-                                ("origin", "RECEIPT_ENTRY_ERROR"),
-                                ("receipt_id__isnull", False),
-                                ("graded_release_record__isnull", True),
-                                ("shipment_line_id__isnull", True),
-                            ),
-                            models.Q(
-                                ("origin", "GRADE_ERROR"),
-                                ("graded_release_record__isnull", False),
-                                ("receipt_id__isnull", True),
-                                ("shipment_line_id__isnull", True),
-                            ),
-                            models.Q(
-                                models.Q(
-                                    ("origin__in", ["RECEIPT_ENTRY_ERROR", "GRADE_ERROR"]), _negated=True
-                                ),
-                                ("shipment_line_id__isnull", False),
-                                ("graded_release_record__isnull", True),
-                                ("receipt_id__isnull", True),
-                            ),
-                            _connector="OR",
-                        ),
-                        name="ck_quality_return_reinspection_reference",
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(
-                            ("counted_quantity__isnull", True), ("counted_quantity__gte", 1), _connector="OR"
-                        ),
-                        name="ck_quality_return_reinspection_counted_quantity",
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(("unit__in", ["PIECE", "PAIR"])),
-                        name="ck_quality_return_reinspection_unit",
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(
-                            django.db.models.lookups.GreaterThanOrEqual(
-                                django.db.models.functions.text.Length("reason"), 3
-                            ),
-                            django.db.models.lookups.LessThanOrEqual(
-                                django.db.models.functions.text.Length("reason"), 500
-                            ),
-                        ),
-                        name="ck_quality_return_reinspection_reason",
-                    ),
-                    models.CheckConstraint(
-                        condition=models.Q(("row_version__gte", 1)),
-                        name="ck_quality_return_reinspection_row_version_pos",
-                    ),
-                ],
-            },
-        ),
-        migrations.CreateModel(
             name="QualityDeviationPermitUse",
             fields=[
                 (
@@ -2505,16 +2532,6 @@ class Migration(migrations.Migration):
             },
         ),
         migrations.AddField(
-            model_name="qualitydisposition",
-            name="inspection",
-            field=models.ForeignKey(
-                db_index=False,
-                on_delete=django.db.models.deletion.PROTECT,
-                related_name="+",
-                to="platform_core.qualityinspection",
-            ),
-        ),
-        migrations.AddField(
             model_name="qualityreleaserecord",
             name="return_part",
             field=models.ForeignKey(
@@ -2527,16 +2544,6 @@ class Migration(migrations.Migration):
             ),
         ),
         migrations.AddField(
-            model_name="qualityreturndisposition",
-            name="return_reinspection",
-            field=models.ForeignKey(
-                db_index=False,
-                on_delete=django.db.models.deletion.PROTECT,
-                related_name="+",
-                to="platform_core.qualityreturnreinspection",
-            ),
-        ),
-        migrations.AddField(
             model_name="qualityinspection",
             name="return_reinspection",
             field=models.ForeignKey(
@@ -2546,12 +2553,6 @@ class Migration(migrations.Migration):
                 on_delete=django.db.models.deletion.PROTECT,
                 related_name="+",
                 to="platform_core.qualityreturnreinspection",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualitydisposition",
-            constraint=models.UniqueConstraint(
-                fields=("inspection",), name="uq_quality_disposition_inspection"
             ),
         ),
         migrations.AddConstraint(
@@ -2593,12 +2594,6 @@ class Migration(migrations.Migration):
                     _connector="OR",
                 ),
                 name="ck_quality_release_record_origin_refs",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="qualityreturndisposition",
-            constraint=models.UniqueConstraint(
-                fields=("return_reinspection",), name="uq_quality_return_disposition_reinspection"
             ),
         ),
         migrations.AddIndex(

@@ -1,0 +1,37 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no --durations=15 platform_core/tests/test_phase08*migrations*.py platform_core/tests/test_phase07_migrations.py
+tree: 8a51c8e5 + merge of b1c741d4, uncommitted; database test_imp1
+.....F..                                                                 [100%]
+=================================== FAILURES ===================================
+_________ test_reverse_leaves_nothing_and_forward_restores_everything __________
+platform_core/tests/test_phase07_migrations.py:72: in test_reverse_leaves_nothing_and_forward_restores_everything
+    assert gone == {*TABLES, *p08.TABLES, *p08.PRODUCT_TABLES}
+E   AssertionError: assert {'maintenance...rt_need', ...} == {'maintenance...rt_need', ...}
+E     
+E     Extra items in the right set:
+E     'quality_disposition'
+E     'quality_grade_result'
+E     'quality_sample_plan_rule'
+E     'quality_defect'
+E     'quality_spec_revision'...
+E     
+E     ...Full output truncated (32 lines hidden), use '-vv' to show
+============================= slowest 15 durations =============================
+103.06s call     platform_core/tests/test_phase07_migrations.py::test_reverse_leaves_nothing_and_forward_restores_everything
+97.29s call     platform_core/tests/test_phase07_migrations.py::test_a_screen_in_use_and_a_changed_reason_are_not_dropped
+72.48s setup    platform_core/tests/test_phase08_migrations.py::test_reverse_to_the_phase07_head_and_forward_restore_the_same_schema
+69.11s call     platform_core/tests/test_phase07_migrations.py::test_a_used_schema_is_not_reversed_and_is_complete_after_the_refusal
+55.64s call     platform_core/tests/test_phase08_migrations.py::test_reverse_to_the_phase07_head_and_forward_restore_the_same_schema
+42.31s call     platform_core/tests/test_phase08_migrations.py::test_reverse_is_refused_while_a_quality_row_exists
+18.14s call     platform_core/tests/test_phase08_migrations.py::test_reverse_of_the_product_tables_alone_is_refused_while_a_row_exists
+12.76s call     platform_core/tests/test_phase08_migrations.py::test_reverse_of_the_lot_inspection_is_refused_while_a_row_exists
+1.67s teardown platform_core/tests/test_phase07_migrations.py::test_a_screen_in_use_and_a_changed_reason_are_not_dropped
+1.11s teardown platform_core/tests/test_phase08_migrations.py::test_the_rollback_guard_covers_every_table_and_the_names_fit_the_outbox_format
+1.10s teardown platform_core/tests/test_phase08_migrations.py::test_reverse_to_the_phase07_head_and_forward_restore_the_same_schema
+1.03s teardown platform_core/tests/test_phase08_migrations.py::test_reverse_of_the_product_tables_alone_is_refused_while_a_row_exists
+1.03s teardown platform_core/tests/test_phase08_migrations.py::test_reverse_is_refused_while_a_quality_row_exists
+0.99s teardown platform_core/tests/test_phase08_migrations.py::test_reverse_of_the_lot_inspection_is_refused_while_a_row_exists
+0.90s teardown platform_core/tests/test_phase07_migrations.py::test_a_used_schema_is_not_reversed_and_is_complete_after_the_refusal
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase07_migrations.py::test_reverse_leaves_nothing_and_forward_restores_everything
+1 failed, 7 passed in 484.27s (0:08:04)
+EXIT 1

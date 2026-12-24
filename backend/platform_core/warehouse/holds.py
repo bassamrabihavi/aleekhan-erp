@@ -8,10 +8,12 @@ Warehouse alone").
   ``QA_RELEASE_NOT_BY_WAREHOUSE``; MFA + BA; gated by DEC-015): four-eyes - the releaser is not the person who
   applied the hold (``APPROVER_IS_MAKER``, 06.2 review note). RELEASE: when no other hold of the lot is ACTIVE
   the lot is RELEASED and its suspended reservations resume. REJECT_LOT: the lot is REJECTED (terminal).
-  DEC-151 (APPROVED, employer card 2026-12-24 08:13 UTC; built by PHASE_08 / 08.3c): Quality is asked first
-  (:mod:`.ports`); a lot that is or was in quarantine, or that was inspected, is released only after a
-  recorded inspection of this very lot by another person (``LOT_INSPECTION_REQUIRED``). The database refuses
-  the same.
+  DEC-151 (APPROVED, employer card 2026-12-24 08:13 UTC; built by PHASE_08 / 08.3c): a lot that is or was in
+  quarantine is released only after a recorded inspection of this very lot. Quality is asked first
+  (:mod:`.ports`) and names the rule in the refusal ``LOT_INSPECTION_REQUIRED``. INTERIM, not decided by the
+  employer: the inspection covers this hold and the quantity, has every value and none outside its limits; a
+  lot that was inspected without a quarantine falls under it too; an open inspection is decided there, not
+  here. The database refuses the same.
 * ``set_lot_grade`` (``qa.material_grade.set``, MFA + BA + four-eyes; maker = the person who created the lot,
   PROVISIONAL with DEC-096): the grade text is evidence for the exact-match eligibility (DEC-096 (a)); a lot
   with active reservations keeps its grade (re-grading would silently change their eligibility).
@@ -158,14 +160,7 @@ def release_quality_hold(
         )
         if disposition == "REJECT_LOT" and suspended.exists():
             refuse(R6.RESERVATION_SUSPENDED, field="hold", detail="release the lot's reservations first")
-        _ask_quality(caller, h, lt, disposition).decided(
-            caller,
-            material_lot_id=lt.pk,
-            quality_hold_id=h.pk,
-            disposition=disposition,
-            note=memo,
-            request_id=request_id,
-        )
+        _ask_quality(caller, h, lt, disposition)
         holds = (
             [h]
             if disposition == "RELEASE"
@@ -208,25 +203,20 @@ def release_quality_hold(
     return h
 
 
-def _ask_quality(caller: Caller, h: QualityHold, lt: MaterialLot, disposition: str) -> ports.InspectionPort:
-    """DEC-151; under the locks of the hold and of the lot."""
+def _ask_quality(caller: Caller, h: QualityHold, lt: MaterialLot, disposition: str) -> None:
+    """Under the locks of the hold and of the lot. Quality names the rule, DEC-151 or another one."""
     port = ports.inspection()
     if port is None:
-        refuse(R6.LOT_INSPECTION_REQUIRED, field="hold", detail="DEC-151: Quality is not connected")
-    why = port.refusal(
+        refuse(R6.LOT_INSPECTION_REQUIRED, field="hold", detail="Quality is not connected")
+    no = port.refusal(
         material_lot_id=lt.pk, quality_hold_id=h.pk, disposition=disposition, person=caller.user_id
     )
-    if why == "RELEASED_BY_INSPECTOR":
+    if no is not None:
         refuse(
-            R6.APPROVER_IS_MAKER, field="hold", detail="DEC-151: who inspected the lot never decides on it"
-        )
-    if why is not None:
-        refuse(
-            R6.LOT_INSPECTION_REQUIRED,
+            R6.APPROVER_IS_MAKER if no.own_work else R6.LOT_INSPECTION_REQUIRED,
             field="hold",
-            detail=f"DEC-151: needs a recorded inspection of this lot that allows it ({why})",
+            detail=no.detail,
         )
-    return port
 
 
 def set_lot_grade(

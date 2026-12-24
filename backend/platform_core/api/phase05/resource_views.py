@@ -1,6 +1,6 @@
 """``/resources/...`` (PHASE_05 / 05.4, pages 26 / 29 / 46): lines, resource calendars and their revisions
-(DEC-013 / DEC-034 (a) PROVISIONAL: approval with fresh MFA, approver != maker), working windows, the roster
-(DEC-086 (a) PROVISIONAL: a label per entry, never a personnel number / national id / phone), skills (proposed
+(DEC-013 / DEC-034 (a) APPROVED: approval with fresh MFA, approver != maker), working windows, the roster
+(DEC-086 (a) APPROVED: a label per entry, never a personnel number / national id / phone), skills (proposed
 -> approved by another holder of ``resource.skill.approve``), planned absences and shift assignments.
 
 Line scope: a ``line_supervisor`` (LINE scope = ORG_UNIT assignment of the line's org unit) sees and writes

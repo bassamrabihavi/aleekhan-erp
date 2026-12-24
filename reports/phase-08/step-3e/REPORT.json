@@ -1,0 +1,127 @@
+{
+ "phase": "PHASE_08",
+ "step": "08.3",
+ "commit_sha": "PENDING",
+ "status": "PARTIAL",
+ "scope": [
+  "WORK-AHEAD: PHASE_08 not formally started",
+  "08.3e: REV-1350 to 1358, DEC-156 (PROVISIONAL by DEC-068, not an employer decision), shipped quantity of a return, speed of the migrations; no route, no grant",
+  "Merge of 7c6fbcf0 (PHASE_06 to 887d637, PHASE_07 07.5)",
+  "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+ ],
+ "changes": [
+  "quality/services/{lots,returns,standards}.py, quality/{commands,lot_models,product_models}.py",
+  "warehouse/{holds,ports,w6common}.py, production/{ports,interfaces}.py",
+  "tests and devtools of PHASE_08; test_phase06_engine_{services,races}.py, test_phase07_{interfaces,migrations}.py",
+  "docs/api/planned/phase-08.yaml, docs/discovery/PHASE_08_{DISCOVERY,DECISION_INPUTS,INTEGRATION_NOTES}.md, reports/phase-08/step-3c/REPORT.md"
+ ],
+ "migrations": [
+  "0804, 0805, 0807 changed in place (three columns, functions, triggers; fewer operations); no new number, the last one stays 0807; create every database anew"
+ ],
+ "test_evidence": [
+  {
+   "command": "ruff, format, mypy (674 files), makemigrations --check, secret scan: clean",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3e/logs/01_static.log"
+  },
+  {
+   "command": "PHASE_08 without migrations, races, conservation; planned contract, table list, events: 483 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3e/logs/03_pytest_phase08.log"
+  },
+  {
+   "command": "PHASE_08 races: 60 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3e/logs/04_pytest_races.log"
+  },
+  {
+   "command": "migration tests of PHASE_08: 5 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3e/logs/05_pytest_migrations_phase08.log"
+  },
+  {
+   "command": "migration tests of PHASE_07: 3 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3e/logs/05b_pytest_migrations_phase07.log"
+  },
+  {
+   "command": "conservation, 80 seeds: passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3e/logs/06_conservation.log"
+  },
+  {
+   "command": "PHASE_06 without migrations and privacy: 352 passed, 3 deselected",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3e/logs/07_pytest_phase06.log"
+  },
+  {
+   "command": "mutation: 31 weakened rules, all detected",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3e/logs/08_mutation.log"
+  },
+  {
+   "command": "PHASE_07 ports, held pieces, matrix: 56 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3e/logs/09_pytest_phase07_ports.log"
+  },
+  {
+   "command": "other PHASE_07 tests without migrations: 927 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3e/logs/10_pytest_phase07_rest.log"
+  },
+  {
+   "command": "migrations back to 0703 and 0057 and forward: no difference",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3e/logs/11_migrate_roundtrip.log"
+  },
+  {
+   "command": "ops/db/roles_check.sh: 433 passed, 0 failed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3e/logs/12_roles_check.log"
+  },
+  {
+   "command": "merge alone, matrices, contracts, privacy: 685 passed, 1 failed (our matrix test and hall_display; corrected, passes in 03)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-08/step-3e/logs/merge/03_matrix_schema_contract.log"
+  },
+  {
+   "command": "merge alone, that file again: 23 passed, 1 failed (mistake in the first correction; passes in 03)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-08/step-3e/logs/merge/03b_matrix_repeated.log"
+  },
+  {
+   "command": "merge alone, migration tests of PHASE_07 and 08: 7 passed, 1 failed (our old additions; passes in 05b)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-08/step-3e/logs/merge/07_migrations_phase07_08.log"
+  },
+  {
+   "command": "merge alone, migration tests of PHASE_03 to 06: 28 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3e/logs/merge/08_migrations_phase03_06.log"
+  },
+  {
+   "command": "merge alone, frontend: typecheck, lint, 302 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3e/logs/merge/08_frontend.log"
+  }
+ ],
+ "security_evidence": [
+  "Nobody holds the rights in the shipped matrix; quality.blocked_goods.hand_over is only proposed",
+  "The written result and the reason appear in no event (test_phase08_lot_inspection.py)",
+  "Synthetic fixtures only; logs redacted"
+ ],
+ "decisions": [
+  "DEC-156 PROVISIONAL (b) by DEC-068, card unanswered since 2026-12-24 13:29 UTC; not an employer decision",
+  "INTERIM rules, not employer decisions: integration notes sections 31, 34, 39"
+ ],
+ "risks": [
+  "A released lot can grow by a count without inspection (REV-1351, question to the employer)",
+  "PHASE_09 must send shipped_quantities from the merge on",
+  "Migration tests of PHASE_03 to 05 stay slow: the chain is long"
+ ],
+ "evidence_paths": [
+  "reports/phase-08/step-3e/logs/"
+ ],
+ "rollback": "migrate back to 0803 (refused while quality rows exist), then revert the commit",
+ "review_request": "PASS"
+}

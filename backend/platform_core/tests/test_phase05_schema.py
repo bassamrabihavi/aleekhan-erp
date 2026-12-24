@@ -1,5 +1,5 @@
 """PHASE_05 / 05.2 schema contract: tables, names, CHECK / UNIQUE / FK / EXCLUDE / trigger guards, the
-non-sensitive seed (0048) and the matrix v5.0 seed (0049, DEC-084 = N5-1 (a) PROVISIONAL). Synthetic data only
+non-sensitive seed (0048) and the matrix v5.0 seed (0049, DEC-084 = N5-1 (a) APPROVED). Synthetic data only
 (``phase05_factories``): no real line, calendar, shift time, holiday, crew, headcount, person, skill, machine,
 downtime, program, forecast or SWU value.
 

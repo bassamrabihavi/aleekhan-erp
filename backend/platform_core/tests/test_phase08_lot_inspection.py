@@ -75,10 +75,11 @@ def measure(
 
 
 def submit(
-    w: World, i: QualityLotInspection, by: Who | None = None, qty: str = "2.5"
+    w: World, i: QualityLotInspection, by: Who | None = None, qty: str = "2.5", **kw: Any
 ) -> QualityLotInspection:
     i.refresh_from_db()
-    w.call(lots.submit_lot_inspection, by or w.m, i, inspected_quantity=qty, note=NOTE)
+    kw.setdefault("written_result", None if i.spec_revision_id else NOTE)
+    w.call(lots.submit_lot_inspection, by or w.m, i, inspected_quantity=qty, note=NOTE, **kw)
     i.refresh_from_db()
     return i
 
@@ -124,7 +125,7 @@ def refused6(fn: Callable[[], Any], reason: R6, why: str = "") -> None:
     with pytest.raises(AleekhanError) as exc:
         fn()
     assert [e.code for e in exc.value.errors] == [reason.value], exc.value.errors
-    assert str(exc.value.code) == str(R6_CODE[reason]) and "DEC-151" in str(exc.value.detail)
+    assert str(exc.value.code) == str(R6_CODE[reason])
     assert why in str(exc.value.detail)
     assert before == (
         StockLedgerEntry.objects.count(),
@@ -223,23 +224,141 @@ def test_the_standard_is_the_one_of_the_material_and_is_never_chosen(w: World, l
         lf.draft(lf.quarantined(material=lt.material)[0], standard=False)
 
 
-def test_without_a_standard_a_lot_is_kept_or_rejected_and_never_released(w: World, lot: LotAndHold) -> None:
-    lt, h = lot
-    out = w.call(lots.start_incoming_inspection, w.m, material_lot_id=lt.pk)
+# ------------------------------------------------------------------------------- DEC-156 (PROVISIONAL)
+def bare(w: World, lt: MaterialLot, by: Who | None = None) -> QualityLotInspection:
+    """An inspection of a material that has no approved standard."""
+    out = w.call(lots.start_incoming_inspection, by or w.m, material_lot_id=lt.pk)
     i = QualityLotInspection.objects.get(pk=out.id)
     assert i.spec_revision is None
+    return i
+
+
+def marked(lt: MaterialLot) -> bool:
+    return lots.without_standard([lt.pk]) == {lt.pk}
+
+
+def test_without_a_standard_the_result_is_written_and_the_decider_gives_a_reason(
+    w: World, lot: LotAndHold
+) -> None:
+    lt, h = lot
+    i = bare(w, lt)
     refused(lambda: measure(w, i), R8.NO_APPROVED_SPEC)
+    refused(lambda: submit(w, i, written_result=None), R8.REQUIRED, at="written_result")
+    refused(lambda: submit(w, i, written_result="x"), code="VALIDATION_FAILED")
+    submit(w, i, written_result="  SYN result  ")
+    assert i.written_result == "SYN result" and not marked(lt)
+    refused(lambda: decide(w, i, h), R8.REQUIRED, at="without_standard_reason")
+    refused(lambda: decide(w, i, h, by=w.m, without_standard_reason=NOTE), R8.APPROVER_IS_MAKER)  # DEC-143
+    refused(
+        lambda: decide(w, i, h, "KEEP_ON_HOLD", without_standard_reason=NOTE),
+        R8.INVALID,
+        at="without_standard_reason",
+    )
+    refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_WAITS")
+    decide(w, i, h, without_standard_reason=NOTE)
+    assert (i.without_standard_reason, status(lt), marked(lt)) == (NOTE, "RELEASED", True)
+    texts = [str(e.payload) for e in OutboxEvent.objects.filter(aggregate_id=str(i.pk))]
+    assert texts and not any("SYN result" in x or NOTE in x for x in texts)
+
+    lf.material_standard(lt.material)  # approved: the mark goes away, nothing was written
+    assert not marked(lt) and status(lt) == "RELEASED"
+
+
+def test_with_a_standard_nothing_is_written_down(w: World, lot: LotAndHold) -> None:
+    lt, h = lot
+    i = start(w, lt)
+    measure(w, i)
+    refused(lambda: submit(w, i, written_result=NOTE), R8.INVALID, at="written_result")
     submit(w, i)
-    refused(lambda: decide(w, i, h), R8.NO_APPROVED_SPEC, at="disposition")
-    refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "NO_APPROVED_SPEC")
-    # a standard approved afterwards does not repair the inspection
+    refused(lambda: decide(w, i, h, without_standard_reason=NOTE), R8.INVALID, at="without_standard_reason")
+    decide(w, i, h)
+    assert status(lt) == "RELEASED" and not marked(lt)
+
+
+def test_a_standard_that_came_before_the_decision_is_used(w: World, lot: LotAndHold) -> None:
+    lt, h = lot
+    i = submit(w, bare(w, lt))
     lf.material_standard(lt.material)
-    refused(lambda: decide(w, i, h), R8.NO_APPROVED_SPEC)
+    no = refused(
+        lambda: decide(w, i, h, without_standard_reason=NOTE), R8.INSPECTION_OUTDATED, at="disposition"
+    )
+    assert "STANDARD_CAME_LATER" in str(no.detail)
     decide(w, i, h, "KEEP_ON_HOLD")
     decide(w, inspect(w, lt), h)
-    assert status(lt) == "RELEASED"
+    assert status(lt) == "RELEASED" and not marked(lt)
 
 
+def test_every_other_rule_holds_without_a_standard(w: World, lot: LotAndHold) -> None:
+    """DEC-151, DEC-149, DEC-153 and the interim rules on the hold and the quantity."""
+    lt, h = lot
+    go: Any = {"without_standard_reason": NOTE}
+    refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_MISSING")
+    i = bare(w, lt)
+    w.call(lots.record_lot_defect, w.m, i, defect_id=f8.defect(severity="CRITICAL").pk, quantity="1")
+    submit(w, i)
+    refused(lambda: decide(w, i, h, **go), R8.CRITICAL_DEFECT_HOLDS_WORK, at="disposition")
+    refused(lambda: decide(w, i, h, "KEEP_ON_HOLD"), R8.NCR_REQUIRED, at="ncr_id")
+    case = lf.case(lt).pk
+    decide(w, i, h, "KEEP_ON_HOLD", ncr_id=case)
+    i = submit(w, bare(w, lt, w.o), w.o)
+    refused(lambda: decide(w, i, h, by=w.m, **go), R8.APPROVER_IS_MAKER, at="disposition")  # found it before
+    refused(lambda: decide(w, i, h, **go), R8.NCR_REQUIRED, at="ncr_id")
+    f6.post("RECEIPT", lt, "1", user(), to_location=f6.bin_location(), receipt=lt.receipt)
+    refused(lambda: decide(w, i, h, ncr_id=case, **go), R8.INSPECTION_OUTDATED, at="disposition")
+    decide(w, i, h, "KEEP_ON_HOLD", ncr_id=case)
+    decide(w, submit(w, bare(w, lt, w.o), w.o), h, ncr_id=case, **go)
+    assert status(lt) == "RELEASED" and marked(lt)
+
+
+def test_the_mark_of_a_remnant_and_of_the_newest_release(w: World, lot: LotAndHold) -> None:
+    lt, h = lot
+    decide(w, submit(w, bare(w, lt)), h, without_standard_reason=NOTE)
+    good: Any = {"lot_kind": "REMNANT", "parent_lot": lt, "usable_qty": Decimal(1)}
+    piece = f6.lot(lt.material, user(), "RELEASED", **good)
+    other = lf.quarantined()[0]
+    assert lots.without_standard([lt.pk, piece.pk, other.pk]) == {lt.pk, piece.pk}
+    assert lots.without_standard([]) == frozenset()
+    lf.material_standard(lt.material)
+    assert lots.without_standard([lt.pk, piece.pk]) == frozenset()
+
+
+def test_direct_writes_without_a_standard(lot: LotAndHold) -> None:
+    lt, h = lot
+    i, by = lf.draft(lt, standard=False), user()
+    of = QualityLotInspection.objects.filter(pk=i.pk)
+
+    def no(rule: str, fn: Callable[[], Any]) -> None:
+        with pytest.raises(IntegrityError, match=rule), transaction.atomic():
+            fn()
+
+    of.update(inspected_quantity=1, updated_by=i.created_by)
+    done: Any = {"inspected_by": i.created_by, "submitted_at": Now()}
+    no("ck_quality_lot_inspection_written_result", lambda: f8.step(i, i.created_by, "SUBMITTED", **done))
+    no("quality_lot_inspection", lambda: of.update(written_result=NOTE, updated_by=by))
+    lf.submit(i)
+    no("ck_quality_lot_inspection_without_standard", lambda: lf.decide(i, h, by))
+    no(
+        "ck_quality_lot_inspection_without_standard",
+        lambda: lf.decide(i, h, by, "REJECT_LOT", without_standard_reason=NOTE),
+    )
+    lf.material_standard(lt.material)
+    with transaction.atomic():  # the decision stands, the hold does not follow it
+        lf.decide(i, h, by, without_standard_reason=NOTE)
+        no("ck_warehouse_quality_hold_inspected.*STANDARD_CAME_LATER", lambda: lf.lift(h, by))
+        transaction.set_rollback(True)
+    checked = lf.draft(lf.quarantined(material=lt.material)[0])
+    lf.measure(checked)
+    QualityLotInspection.objects.filter(pk=checked.pk).update(
+        inspected_quantity=1, updated_by=checked.created_by
+    )
+    done = {"inspected_by": checked.created_by, "submitted_at": Now(), "written_result": NOTE}
+    no(
+        "ck_quality_lot_inspection_written_result",
+        lambda: f8.step(checked, checked.created_by, "SUBMITTED", **done),
+    )
+
+
+# ------------------------------------------------------------------------------------------- criteria
 def test_a_material_standard_needs_a_characteristic_and_no_grade(w: World) -> None:
     """The list of material grades is open, so the engine cannot ask for a grade criterion there."""
     sp = f8.spec(subject="MATERIAL", material=f6.material()[0])
@@ -341,8 +460,8 @@ def test_an_open_inspection_a_draft_and_a_cancelled_one(w: World, lot: LotAndHol
     i = start(w, lt)
     refused(lambda: start(w, lt), R8.INSPECTION_ALREADY_OPEN, at="material_lot_id")
     refused(lambda: decide(w, i, h), R8.INSPECTION_NOT_SUBMITTED, at="inspection_id")
-    refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_NOT_SUBMITTED")
-    refused6(lambda: release(w.a, h, "REJECT_LOT"), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_NOT_SUBMITTED")
+    refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_WAITS")
+    refused6(lambda: release(w.a, h, "REJECT_LOT"), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_WAITS")
     w.do(lots.cancel_lot_inspection, w.m, i, reason=NOTE)
     assert OutboxEvent.objects.filter(event_type="quality.lot_inspection.cancelled").count() == 1
     refused(lambda: w.call(lots.cancel_lot_inspection, w.m, i, reason=NOTE), R8.INSPECTION_NOT_DRAFT)
@@ -362,8 +481,6 @@ def test_nobody_decides_on_an_inspection_he_worked_on(w: World, lot: LotAndHold)
     for who in (w.m, w.a2, w.o):
         for what in ("RELEASE", "KEEP_ON_HOLD", "REJECT_LOT"):
             refused(lambda x=who, y=what: decide(w, i, h, y, x), R8.APPROVER_IS_MAKER, at="inspection_id")  # type: ignore[misc]
-            if what != "KEEP_ON_HOLD":
-                refused6(lambda x=who, y=what: release(x, h, y), R6.APPROVER_IS_MAKER)  # type: ignore[misc]
     decide(w, i, h, by=w.a)
     assert status(lt) == "RELEASED"
 
@@ -438,13 +555,12 @@ def test_a_critical_defect_holds_the_lot(w: World, lot: LotAndHold) -> None:
     )
     submit(w, i)
     refused(lambda: decide(w, i, h), R8.CRITICAL_DEFECT_HOLDS_WORK, at="disposition")
-    refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "CRITICAL_DEFECT")
+    refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_WAITS")
     assert out.related["lot_defect_id"]
     case = lf.case(lt).pk
     decide(w, i, h, "KEEP_ON_HOLD", ncr_id=case)
     clean = inspect(w, lt, w.o)
     refused(lambda: decide(w, clean, h, by=w.m), R8.APPROVER_IS_MAKER, at="disposition")
-    refused6(lambda: release(w.m, h), R6.APPROVER_IS_MAKER)
     refused(lambda: decide(w, clean, h, by=w.a), R8.NCR_REQUIRED, at="ncr_id")  # still the same finding
     decide(w, clean, h, by=w.a, ncr_id=case)
     assert status(lt) == "RELEASED"
@@ -474,36 +590,133 @@ def test_a_wrong_critical_entry_is_replaced_and_still_decided_by_another_person(
 
 
 # ------------------------------------------------------------------------------------------- PHASE_06 path
-def test_the_hold_page_needs_the_inspection_and_records_the_decision(w: World, lot: LotAndHold) -> None:
+@pytest.mark.parametrize("what", ["RELEASE", "REJECT_LOT"])
+def test_the_hold_page_never_decides_on_an_open_inspection(w: World, lot: LotAndHold, what: str) -> None:
+    """REV-1350, P1: the page was opened before two inspections; the version of the hold is still the same."""
     lt, h = lot
-    refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_MISSING")
-    i = inspect(w, lt)
-    release(w.a, h)
+    seen = h.row_version
+    if what == "RELEASE":
+        refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_MISSING")
+    decide(w, inspect(w, lt), h, "KEEP_ON_HOLD")
+    if what == "RELEASE":
+        refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_KEEPS_HOLD")
+    i = start(w, lt)
+    measure(w, i)
+    refused6(lambda: release(w.a, h, what), R6.LOT_INSPECTION_REQUIRED, str(i.pk))
+    wrong = w.call(lots.record_lot_defect, w.m, i, defect_id=f8.defect(severity="CRITICAL").pk, quantity="1")
+    w.call(lots.record_lot_defect, w.m, i, defect_id=f8.defect(severity="MAJOR").pk, quantity="9",
+           supersedes_lot_defect_id=wrong.related["lot_defect_id"])  # fmt: skip
+    submit(w, i)
+    h.refresh_from_db()
+    assert h.row_version == seen
+    refused6(
+        lambda: release(w.a, h, what), R6.LOT_INSPECTION_REQUIRED, f"inspection {i.pk} of this lot is open"
+    )
     i.refresh_from_db()
-    assert (i.status, i.disposition, i.decided_by, i.quality_hold_id) == (
-        "DECIDED",
-        "RELEASE",
-        w.a.user,
-        h.pk,
-    )
-    assert status(lt) == "RELEASED"
-    assert (
-        OutboxEvent.objects.filter(
-            event_type="quality.lot_inspection.decided", aggregate_id=str(i.pk)
-        ).count()
-        == 1
-    )
+    assert (i.status, status(lt)) == ("SUBMITTED", "QUARANTINE")
+    decide(w, i, h, what, ncr_id=lf.case(lt).pk)
+    assert status(lt) == ("RELEASED" if what == "RELEASE" else "REJECTED")
 
 
-def test_a_rejection_needs_no_inspection_but_closes_the_one_that_waits(w: World, lot: LotAndHold) -> None:
+def test_the_hold_page_rejects_without_an_inspection_or_after_its_decision(w: World, lot: LotAndHold) -> None:
     lt, h = lot
     release(w.a, h, "REJECT_LOT")
     assert status(lt) == "REJECTED" and not QualityLotInspection.objects.filter(material_lot=lt).exists()
     lt, h = lf.quarantined()
-    i = inspect(w, lt)
+    decide(w, inspect(w, lt), h, "KEEP_ON_HOLD")
     release(w.a, h, "REJECT_LOT")
+    assert status(lt) == "REJECTED"
+
+
+def test_who_inspected_the_lot_last_does_not_reject_it(w: World, lot: LotAndHold) -> None:
+    """REV-1354, P5 (INTERIM): also after another person decided to keep it; only the newest counts."""
+    lt, h = lot
+    decide(w, inspect(w, lt), h, "KEEP_ON_HOLD")
+    refused6(lambda: release(w.m, h, "REJECT_LOT"), R6.APPROVER_IS_MAKER, "interim rule")
+    with (
+        pytest.raises(IntegrityError, match="ck_warehouse_quality_hold_rejected_by_other"),
+        transaction.atomic(),
+    ):
+        lf.lift(h, w.m.user, "LOT_REJECTED")
+    decide(w, inspect(w, lt, w.o), h, "KEEP_ON_HOLD")
+    release(w.m, h, "REJECT_LOT")
+    assert status(lt) == "REJECTED"
+
+
+@pytest.mark.parametrize("critical", [True, False])
+def test_another_person_rejects_a_lot_that_became_empty(w: World, lot: LotAndHold, critical: bool) -> None:
+    """REV-1355, P22: the wrong receipt is taken back while the inspection is a draft."""
+    lt, h = lot
+    i = start(w, lt)
+    measure(w, i)
+    if critical:
+        bad = f8.defect(severity="CRITICAL").pk
+        w.call(lots.record_lot_defect, w.m, i, defect_id=bad, quantity="1")
+    refused6(lambda: release(w.a, h, "REJECT_LOT"), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_WAITS")
+    empty(lt)
+    refused(lambda: submit(w, i), R8.INSPECTED_QUANTITY_INVALID)
+    refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_WAITS")
+    refused6(lambda: release(w.m, h, "REJECT_LOT"), R6.APPROVER_IS_MAKER, "interim rule")
+    if critical:
+        i.refresh_from_db()
+        refused(
+            lambda: w.call(lots.cancel_lot_inspection, w.m, i, reason=NOTE), R8.CRITICAL_DEFECT_HOLDS_WORK
+        )
+        refused6(lambda: release(w.a, h, "REJECT_LOT"), R6.LOT_INSPECTION_REQUIRED, "DEC-153")
+        lf.case(lt)
+    release(w.a, h, "REJECT_LOT")
+    assert status(lt) == "REJECTED"
     i.refresh_from_db()
-    assert (i.status, i.disposition, status(lt)) == ("DECIDED", "REJECT_LOT", "REJECTED")
+    w.call(lots.cancel_lot_inspection, w.m, i, reason=NOTE)  # nothing stays open
+    i.refresh_from_db()
+    assert i.status == "CANCELLED"
+
+
+def empty(lt: MaterialLot) -> None:
+    row = StockLedgerEntry.objects.get(lot=lt)
+    f6.post(
+        "REVERSAL", lt, str(row.qty), user(), from_location=row.to_location, reverses_entry=row, reason=NOTE
+    )
+
+
+def test_every_refusal_names_whose_rule_it_is(w: World, lot: LotAndHold) -> None:
+    """REV-1356: only what the employer decided carries a decision number."""
+    lt, h = lot
+    decided = {
+        "INSPECTION_MISSING": "DEC-151",
+        "RELEASED_BY_INSPECTOR": "DEC-143",
+        "CRITICAL_DEFECT": "DEC-149",
+        "NCR_REQUIRED": "DEC-153",
+    }
+    interim = {
+        "REJECTED_BY_INSPECTOR",
+        "INSPECTION_OUTDATED",
+        "STANDARD_CAME_LATER",
+        "MEASUREMENTS_INCOMPLETE",
+        "MEASUREMENT_OUTSIDE_LIMITS",
+    }
+    plain = {"INSPECTION_NOT_SUBMITTED", "INSPECTION_KEEPS_HOLD"}  # a state, no rule
+    assert set(lots._WHY) == set(decided) | interim | plain
+    for why, (_reason, text) in lots._WHY.items():
+        assert ("interim rule" in text) == (why in interim), why
+        assert ("DEC-" in text) == (why in decided) and decided.get(why, "") in text, why
+    refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "DEC-151")
+    i = start(w, lt)
+    submit(w, i)
+    no = refused(lambda: decide(w, i, h), R8.MEASUREMENTS_INCOMPLETE, at="disposition")
+    assert "interim rule" in str(no.detail) and "DEC-" not in str(no.detail)
+
+
+def test_a_defect_is_not_larger_than_the_lot(w: World, lot: LotAndHold) -> None:
+    """REV-1358 a, P23: compared at the submission; a replaced entry does not count."""
+    i = start(w, lot[0])
+    measure(w, i)
+    code = f8.defect().pk
+    big = w.call(lots.record_lot_defect, w.m, i, defect_id=code, quantity="500")
+    refused(lambda: submit(w, i), R8.INSPECTED_QUANTITY_INVALID)
+    w.call(lots.record_lot_defect, w.m, i, defect_id=code, quantity="10",
+           supersedes_lot_defect_id=big.related["lot_defect_id"])  # fmt: skip
+    assert submit(w, i).status == "SUBMITTED"
 
 
 def test_the_warehouse_without_quality_releases_nothing(w: World, lot: LotAndHold) -> None:
@@ -511,7 +724,7 @@ def test_the_warehouse_without_quality_releases_nothing(w: World, lot: LotAndHol
     with warehouse_ports.connected(None):
         refused6(lambda: release(w.a, lot[1]), R6.LOT_INSPECTION_REQUIRED, "not connected")
         refused6(lambda: release(w.a, lot[1], "REJECT_LOT"), R6.LOT_INSPECTION_REQUIRED, "not connected")
-    release(w.a, lot[1])
+    refused6(lambda: release(w.a, lot[1]), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_WAITS")
 
 
 def test_two_holds_and_a_hold_after_the_inspection(w: World, lot: LotAndHold) -> None:
@@ -549,7 +762,8 @@ def test_a_lot_that_grew_is_inspected_again(w: World, lot: LotAndHold) -> None:
     i = inspect(w, lt)
     f6.post("RECEIPT", lt, "1", user(), to_location=f6.bin_location(), receipt=lt.receipt)
     refused(lambda: decide(w, i, h), R8.INSPECTION_OUTDATED, at="disposition")
-    refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_OUTDATED")
+    decide(w, i, h, "KEEP_ON_HOLD")
+    refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_KEEPS_HOLD")
 
 
 def test_the_named_hold_is_an_active_one_of_this_lot_in_the_version_that_was_seen(
@@ -571,8 +785,10 @@ def test_a_lot_that_never_was_in_quarantine_is_free_until_somebody_inspects_it(w
     assert status(lt) == "RELEASED"
     h = wh.apply_quality_hold(holder("qa_inspector").caller, lot_id=lt.pk, reason=NOTE)
     i = inspect(w, lt, result="NON_CONFORMING")
-    refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "MEASUREMENT_OUTSIDE_LIMITS")
-    decide(w, i, h, "REJECT_LOT")
+    refused(lambda: decide(w, i, h), R8.MEASUREMENT_OUTSIDE_LIMITS, at="disposition")
+    refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_WAITS")
+    decide(w, i, h, "KEEP_ON_HOLD")
+    refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_KEEPS_HOLD")
 
 
 # ------------------------------------------------------------------------------------------- origin of a lot
@@ -641,6 +857,29 @@ def test_direct_writes_do_not_open_a_lot(lot: LotAndHold) -> None:
     settle()
     lf.lot_status(lt, by)
     assert status(lt) == "RELEASED"
+
+
+def test_a_direct_write_does_not_open_a_lot_past_a_rejected_hold(w: World, lot: LotAndHold) -> None:
+    """REV-1352, P2: inspected and released once; a later hold is ended as a rejection."""
+    lt, h = lot
+    by = user()
+
+    def no(rule: str, fn: Callable[[], Any]) -> None:
+        with pytest.raises(IntegrityError, match=rule), transaction.atomic():
+            fn()
+
+    decide(w, inspect(w, lt), h)
+    later = wh.apply_quality_hold(holder("qa_inspector").caller, lot_id=lt.pk, reason=NOTE)
+    no("ck_warehouse_quality_hold_inspected.*INSPECTION_OUTDATED", lambda: lf.lift(later, by))
+    no("ck_warehouse_material_lot_release_no_active_hold", lambda: lf.lot_status(lt, by))
+    i = lf.draft(lt)
+    no("ck_warehouse_quality_hold_inspection_waits.*DRAFT", lambda: lf.lift(later, by, "LOT_REJECTED"))
+    lf.measure(i)
+    lf.submit(i)
+    no("ck_warehouse_quality_hold_inspection_waits.*SUBMITTED", lambda: lf.lift(later, by, "LOT_REJECTED"))
+    lf.decide(i, later, by, "KEEP_ON_HOLD")
+    lf.lift(later, by, "LOT_REJECTED")
+    no("ck_warehouse_material_lot_rejected_hold", lambda: lf.lot_status(lt, by))
 
 
 def test_direct_writes_do_not_change_an_inspection(lot: LotAndHold) -> None:

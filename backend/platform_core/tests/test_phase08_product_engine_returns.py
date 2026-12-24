@@ -14,8 +14,9 @@ from django.db import connection, transaction
 
 from platform_core.devtools.phase02_engine import holder
 from platform_core.engine.context import db_now
-from platform_core.engine.errors import EngineContractError
+from platform_core.engine.errors import AleekhanError, EngineContractError
 from platform_core.models import OutboxEvent
+from platform_core.production import interfaces as production
 from platform_core.production import ports
 from platform_core.production.models import ReworkOrder, WorkBatch
 from platform_core.production.refusals import R7, reason_of
@@ -112,6 +113,7 @@ def test_a_notice_binds_the_records_and_is_idempotent(w: World, plant: Plant) ->
             "reason": NOTE,
             "received_at": db_now(),
             "shipment_line_id": line,
+            "shipped_quantities": [(rec.pk, 3)],
         }
         refused(
             lambda: returns.request_reinspection(w.o.caller, **{**counted, "counted_quantity": 4}),
@@ -123,17 +125,75 @@ def test_a_notice_binds_the_records_and_is_idempotent(w: World, plant: Plant) ->
         )
         refused(
             lambda: returns.request_reinspection(
-                w.o.caller, **{**counted, "origin": "RECEIPT_ENTRY_ERROR", "shipment_line_id": None}
+                w.o.caller,
+                **{
+                    **counted,
+                    "origin": "RECEIPT_ENTRY_ERROR",
+                    "shipment_line_id": None,
+                    "shipped_quantities": None,
+                },
             ),
             R8.RETURN_REQUEST_CONTENT_DIFFERS,
         )
+
+        def request(**kw: Any) -> uuid.UUID:
+            return returns.request_reinspection(w.o.caller, **{**counted, **kw})
+
+        refused(lambda: request(shipped_quantities=None), R8.REQUIRED, at="shipped_quantities")
+        refused(lambda: request(shipped_quantities=[]), R8.INVALID, at="shipped_quantities")
+        twice = [(rec.pk, 1), (rec.pk, 2)]
+        refused(lambda: request(shipped_quantities=twice), R8.INVALID, at="shipped_quantities")
+        refused(lambda: request(shipped_quantities=[(rec.pk, 0)]), code="VALIDATION_FAILED")
+        other = [(uuid.uuid4(), 3)]
+        refused(lambda: request(shipped_quantities=other), R8.RELEASE_NOT_OF_RETURN, at="shipped_quantities")
+        refused(
+            lambda: request(shipped_quantities=[(rec.pk, 1)]),
+            R8.RETURN_QUANTITY_EXCEEDED,
+            at="counted_quantity",
+        )
+        refused(lambda: request(shipped_quantities=[(rec.pk, 6)]), R8.RETURN_QUANTITY_EXCEEDED)  # released: 5
         one = returns.request_reinspection(w.o.caller, **counted)
         assert returns.request_reinspection(w.o.caller, **counted) == one
         refused(
             lambda: returns.request_reinspection(w.o.caller, **{**counted, "counted_quantity": 1}),
             R8.RETURN_REQUEST_CONTENT_DIFFERS,
         )
+        refused(lambda: request(shipped_quantities=[(rec.pk, 2)]), R8.RETURN_REQUEST_CONTENT_DIFFERS)
+        assert request(shipped_quantities=[(str(rec.pk), 3)]) == one
         refused(lambda: returns.counted_zero(w.o.caller, return_id=back), R8.RETURN_REQUEST_CONTENT_DIFFERS)
+
+
+def test_no_record_gets_more_back_than_was_shipped_under_it(w: World, plant: Plant) -> None:
+    """PHASE_09 fixes the list with the request; the decision keeps to it per record, over all its parts."""
+
+    def rows() -> tuple[int, ...]:
+        kinds = (q.QualityReturnDisposition, q.QualityReleaseRecord, q.QualityGradeResult)
+        return tuple(k.objects.count() for k in kinds)
+
+    with with_store():
+        a, b = shipped(plant), shipped(plant)
+        good = partial(part, plant, "RELEASED")
+        back = plant.came_back([a, b], 3, shipped=[(a.pk, 1), (b.pk, 3)])
+        before = rows()
+        for parts in ((good(1, b), good(2, a)), (good(1, a), good(1, b), good(1, a))):
+            last = f"parts[{len(parts) - 1}].quantity"
+            no = refused(partial(decide, plant, back, *parts), R8.RETURN_QUANTITY_EXCEEDED, at=last)
+            assert "shipped" in str(no.detail) and rows() == before
+        decide(plant, back, good(1, a), good(2, b))
+        only_b = plant.came_back([a, b], 3, shipped=[(b.pk, 4)])  # a is not listed: nothing was shipped
+        refused(lambda: decide(plant, only_b, good(1, a), good(2, b)), R8.RETURN_QUANTITY_EXCEEDED)
+        decide(plant, only_b, good(3, b))
+        back.refresh_from_db()
+        assert back.state == "DECIDED"
+
+
+@pytest.mark.parametrize("origin", ["RECEIPT_ENTRY_ERROR", "GRADE_ERROR"])
+def test_goods_that_were_not_shipped_name_no_shipped_quantity(w: World, plant: Plant, origin: str) -> None:
+    rec = plant.released(5)
+    kw: dict[str, Any] = {"return_id": uuid.uuid4(), "origin": origin, "counted_quantity": 1, "reason": NOTE,
+                          "received_at": db_now(), "shipped_quantities": [(rec.pk, 1)]}  # fmt: skip
+    with transaction.atomic():
+        refused(lambda: returns.request_reinspection(w.o.caller, **kw), R8.INVALID, at="shipped_quantities")
 
 
 def test_a_count_of_zero_frees_the_records(w: World, plant: Plant) -> None:
@@ -266,6 +326,7 @@ def test_a_critical_defect_in_a_return_releases_nothing(w: World, plant: Plant) 
                 reason=NOTE,
                 received_at=db_now(),
                 shipment_line_id=uuid.uuid4(),
+                shipped_quantities=[(rec.pk, 2)],
             )
         out = w.call(
             inspections.start_return_inspection,
@@ -351,6 +412,20 @@ def test_rev1341_the_part_that_left_before_is_ended_by_another_person(w: World, 
                 )
 
         issue(2)
+
+        def lone(total: int, n: int = 1) -> None:
+            """REV-1357, P7: a call to Production that no posting of the store stands behind."""
+            with pytest.raises(AleekhanError) as exc, transaction.atomic():
+                production.open_returned_goods_rework(
+                    w.o.caller, source_kind="STORE_BLOCKED", source_id=b.pk, serial_id=rec.serial_id,
+                    source_work_batch_id=rec.work_batch_id, outcome="REWORK", returned_qty=total, qty=n,
+                    idempotency_key=uuid.uuid4().hex,
+                )  # fmt: skip
+            assert [e.code for e in exc.value.errors] == [str(R7.RETURN_EXCEEDS_RETURNED_QTY)]
+
+        assert [(x.qty, x.posted) for x in ports.goods_decision(b.pk)] == [(6, 2)]
+        lone(6, 4)
+        lone(6)
         h.refresh_from_db()
         refused(lambda: w.call(holds.release_hold, w.a2, h, note=NOTE), R8.BLOCKED_GOODS_STILL_OPEN)
         refused(lambda: plant.came_back([rec], 2), R8.RETURN_QUANTITY_EXCEEDED)
@@ -370,7 +445,9 @@ def test_rev1341_the_part_that_left_before_is_ended_by_another_person(w: World, 
         assert h.status == "ACTIVE" and h.row_version > held  # the hold stays its own step
         rec.refresh_from_db()
         assert rec.state == "ON_HOLD" and WorkBatch.objects.count() == batches  # nothing is booked
-        assert [x.qty for x in ports.goods_decision(b.pk)] == [2]
+        assert [(x.qty, x.posted) for x in ports.goods_decision(b.pk)] == [(2, 2)]
+        lone(2)
+        lone(6)
         refused(lambda: end(w.a2, b, reason=NOTE), R8.STATE_NOT_ALLOWED)
         assert issue(2) == "ENDED"  # a repetition
         refused(lambda: issue(3), R8.STATE_NOT_ALLOWED)  # posted out after the end

@@ -121,7 +121,8 @@ PROPOSED and are not asked here.
   supervisors, approved by the production manager. (b) Operators record line stops too. (c) Free text only.
 - **Consequences.** (c) no analysis; (b) one stop may be recorded several times.
 - **Recommendation «فقط پیشنهاد»:** (a). **Safe as PROVISIONAL:** yes for the way; the list itself no (F-3).
-- **APPROVED (a)**, 2026-12-23 10:34 UTC. Built in 07.4; the list stays empty until the factory gives it (F-3).
+- **APPROVED (a)**, 2026-12-23 10:34 UTC. Built in 07.4. The reasons of a line stop came on 2026-12-24 08:26:36 UTC
+  (six, seeded by `0702`); whether each lies outside the operator's control, and the reasons for pauses, scrap and rework, stay open (F-3).
 
 ## 9. DEC-120 (P1) — personal figures and presence
 - **Question.** Who sees the figures of one person, and how long are they kept?
@@ -150,9 +151,8 @@ PROPOSED and are not asked here.
 - **Consequences.** (a) needs a small identity extension; (b) a personal session stands open in the hall; (c) breaks
   "every operation needs a session".
 - **Recommendation «فقط پیشنهاد»:** (a). **Safe as PROVISIONAL:** yes. **Blocks:** the display account of page 48.
-- **State.** No answer within two hours: (a) is PROVISIONAL since 2026-12-23 20:55 UTC, **not approved**. `getPublicLineBoard`
-  is built for the roles that hold its right. The account is not: a shared account contradicts DEC-052 (approved: no shared
-  terminal account) and changes the constraint on account kinds, so it needs its own answer.
+- **APPROVED (a)**, 2026-12-24, with the account of the screen as an exception to DEC-052 (employer card, 08:28:33 UTC). Built:
+  discovery 9.1. **Blocks:** nothing any more; the percent waits for the SWU number.
 
 ## 11. DEC-122 (P1) — accepting and using material
 - **Question.** Is used material measured, or taken from the BOM?
@@ -218,9 +218,9 @@ PROPOSED and are not asked here.
 | DEC-118 | P0 | APPROVED (a) | — | handover |
 | DEC-018 | P1 | offline APPROVED (a); labels, devices, limits: 07.4 | none for the open parts | WIP-04 |
 | DEC-122 | P1 | 07.4 | (a) | material trace |
-| DEC-119 | P1 | APPROVED (a) | — (list empty) | — |
+| DEC-119 | P1 | APPROVED (a) | — (six reasons of a line stop; others open) | — |
 | DEC-120 | P1 | APPROVED (c); retention open | none for the retention | privacy |
-| DEC-121 | P1 | PROVISIONAL (a), not approved; display account open | (a) | page 48 |
+| DEC-121 | P1 | APPROVED (a), with the account of the screen | — | — |
 | DEC-123 | P1 | pilot | (a) | — |
 | DEC-124 | P2 | APPROVED (a) | — (list empty) | page 51 |
 
@@ -232,7 +232,7 @@ None of these is guessed; the tables stay empty until they come.
 |---|---|---|
 | F-1 | List of stations and their operations; comparison with the old progress workbook (work machine) | stations, page 22 |
 | F-2 | Which lines exist, and is cutting a line of its own | lines, handover from cutting |
-| F-3 | Reasons for stops, pauses, scrap, rework, material waste; which are outside the operator's control | DEC-119, DEC-115 |
+| F-3 | Reasons for pauses, scrap, rework, material waste; which reasons are outside the operator's control, also of the six given for line stops | DEC-119, DEC-115 |
 | F-4 | Tablets, printers, screens; Wi-Fi coverage; largest clock error and age accepted for an offline entry | DEC-018 |
 | F-5 | Which materials are measured when used; how offcuts are measured | DEC-122 |
 | F-6 | From Engineering: is "cut quantity" the same as the BOM quantity; are left and right shoes separate parts | input rule |

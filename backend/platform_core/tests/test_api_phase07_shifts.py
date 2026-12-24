@@ -172,7 +172,8 @@ def test_the_terminal_names_the_shift_and_the_own_entries(doubles: Doubles) -> N
     )
     out = h.op.get(work)
     assert out["shift"] == {k: s[k] for k in ("shift_instance_id", "business_date", "planned_start_at",
-                                              "planned_end_at", "status")}  # fmt: skip
+                                              "planned_end_at", "status", "corrected_by",
+                                              "line_corrects_until")}  # fmt: skip
     assert [(x["kind"], x["qty"], x["reversed"]) for x in out["recent_entries"]] == [
         ("SCRAP", 1, False),
         ("OUTPUT", 2, False),
@@ -285,7 +286,18 @@ def test_a_reason_is_proposed_by_one_and_approved_by_another(doubles: Doubles) -
     h.pm.refused(R7.STATE_NOT_ALLOWED, f"{path}/approve", v=r)
     own = h.pm.do(REASONS, {**new, "code": "SYN-OWN"})
     h.pm.refused(R7.APPROVER_IS_REQUESTER, f"{REASONS}/{own['reason_code_id']}/approve", v=own, status=403)
-    assert [x["code"] for x in h.op.get(REASONS, kind="LINE_STOP")["items"]] == ["SYN-OWN", "SYN-POWER"]
+    items = h.op.get(REASONS, kind="LINE_STOP")["items"]
+    ours = [x for x in items if x["decision_id"] is None]
+    assert [x["code"] for x in ours] == ["SYN-OWN", "SYN-POWER"] and all(x["proposed_by"] for x in ours)
+    decided = [x for x in items if x["decision_id"] == "DEC-119"]  # the six of the employer (F-3)
+    assert len(decided) == len(items) - 2 == 6
+    assert {(x["outside_operator_control"], x["proposed_by"], x["status"]) for x in decided} == {
+        (None, None, "ACTIVE")
+    }
+    for kind in ("PAUSE", "SCRAP", "REWORK", "MATERIAL_WASTE"):  # not answered yet: none
+        assert not [x for x in h.op.get(REASONS, kind=kind)["items"] if x["decision_id"]]
+    given = {**new, "code": "SYN-OPEN", "outside_operator_control": None}
+    h.pm.do(REASONS, given, status=400)  # only a decision may leave it open
 
 
 def test_stations_of_a_line(doubles: Doubles) -> None:
@@ -395,7 +407,17 @@ def test_maintenance_orders_and_instruments_are_read(doubles: Doubles) -> None:
                 valid_until=None if days is None else day + dt.timedelta(days=days),
                 recorded_by=by,
             )
-    states = {x["instrument_no"]: x for x in officer.get("/maintenance/instruments")["items"]}
+    page = officer.get("/maintenance/instruments")
+    states = {x["instrument_no"]: x for x in page["items"]}
+    # one read is enough to count what has no certificate, and "today" is that of the server
+    assert {no: x["certificate_state"] for no, x in states.items()} == {
+        "SYN-NEW": None,
+        **dict.fromkeys(("SYN-OK", "SYN-OLD", "SYN-BAD"), "NONE"),
+    }
+    now = db_now()
+    for path in ("/maintenance/instruments", "/maintenance/orders"):
+        read = dt.datetime.fromisoformat(officer.get(path)["as_of"])
+        assert now <= read <= db_now(), path
     assert {no: x["calibration_state"] for no, x in states.items()} == {
         "SYN-NEW": "NEVER_CALIBRATED",
         "SYN-OK": "VALID",
@@ -425,6 +447,9 @@ def test_the_maintenance_officer_works_over_http(doubles: Doubles) -> None:
         "description": WHY,
     }
     o = officer.whole(orders, want, other=elsewhere)
+    kept = m.MaintenanceOrder.objects.get(pk=o["maintenance_order_id"])
+    assert dt.datetime.fromisoformat(o["opened_at"]) == kept.created_at
+    assert (o["result_note"], o["cancellation_reason"], o["closed_at"]) == (None, None, None)
     part = {"material_id": None, "description": "ساختگی", "qty": "2.5", "uom": f4.uom().pk}
     path = f"{orders}/{o['maintenance_order_id']}"
     more = officer.whole(f"{path}/spare-part-needs", part, other=elsewhere)
@@ -434,12 +459,16 @@ def test_the_maintenance_officer_works_over_http(doubles: Doubles) -> None:
     assert (
         done["status"] == "DONE" and done["closed_at"] and officer.get(orders, status="OPEN")["items"] == []
     )
+    assert (done["result_note"], done["cancellation_reason"]) == (WHY, None)
+    assert done["opened_at"] == o["opened_at"]
     officer.refused(R7.STATE_NOT_ALLOWED, f"{path}/spare-part-needs", part)
     second = officer.do(orders, want)
     gone = officer.whole(
         f"{orders}/{second['maintenance_order_id']}/cancel", {"reason": WHY}, v=second, other=elsewhere
     )
     assert gone["status"] == "CANCELLED"
+    assert (gone["result_note"], gone["cancellation_reason"]) == (None, WHY)
+    assert officer.get(orders, status="CANCELLED")["items"] == [gone]
     officer.refused(R7.INVALID, orders, {**want, "due_on": "2020-01-01"}, status=400)
 
     i = officer.whole(tools, {"instrument_no": "SYN-1", "title_fa": "ساختگی"}, other=elsewhere)
@@ -552,7 +581,7 @@ def test_other_lists_and_boards_cost_the_same_for_many_rows(doubles: Doubles) ->
 
 
 def test_the_hall_board_names_no_person_and_no_order(doubles: Doubles) -> None:
-    """DEC-121 (a), PROVISIONAL."""
+    """DEC-121 (a)."""
     h, path = Hall(CHAIN).running(6), "/production/public-board"
     code = h.line.code
 
