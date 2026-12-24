@@ -52,6 +52,8 @@ def test_reverse_to_the_phase07_head_and_forward_restore_the_same_schema() -> No
                 for r in rows
                 if not str(r[0]).startswith(("quality_", "phase08", "dispatch_", "fg_", "phase09"))
                 and not any("_p08_" in str(v) for v in r)  # 0807: the release guard of DEC-151
+                # 0907, agreed with PHASE_07: a trigger of PHASE_09 on production_fg_receipt
+                and not any("trg_dispatch_return_follows_reversal" in str(v) for v in r)
             ]
             assert rest[part] == own, part
         assert _catalogue() == names.without_v80(catalogue)

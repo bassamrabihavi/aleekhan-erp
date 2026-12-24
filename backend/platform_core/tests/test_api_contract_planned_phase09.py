@@ -27,7 +27,9 @@ MFA = {
     "dispatch.shipment.reconcile",
     "dispatch.delivery.correct",
 }
-BLOCKED: dict[str, set[str]] = {}  # DEC-019 is answered: the grade rule is phase09_grade_allowed
+# DEC-019 is OPEN (REV-1901). The answered parts are built (phase09_grade_allowed); nobody gets the permission
+# before the decision is APPROVED: test_the_departure_is_given_to_nobody_while_dec019_is_open
+BLOCKED = {"pickShipment": {"DEC-019"}, "dispatchShipment": {"DEC-019"}}
 FORBIDDEN = re.compile(r"(^|_)(cost|price|tax|vat|invoice|amount|discount|phone|address)(_|$)")
 
 
@@ -140,7 +142,11 @@ def test_planned_roles_keep_commercial_and_warehouse_apart() -> None:
 def test_open_decisions_block() -> None:
     assert {
         o: set(op["x-aleekhan-blocked-by"]) for o, op in by_id().items() if "x-aleekhan-blocked-by" in op
-    } == (BLOCKED)
+    } == BLOCKED
+    for oid, decisions in BLOCKED.items():
+        op = by_id()[oid]
+        assert {"403", "409"} <= set(op["responses"])
+        assert all(f"BLOCKED by {d}" in op["description"] for d in decisions), oid
     inputs = (DISCOVERY.parent / "PHASE_09_DECISION_INPUTS.md").read_text(encoding="utf-8")
     for oid, op in by_id().items():
         for proposal in op.get("x-aleekhan-pending-proposal", []):

@@ -76,9 +76,14 @@ Question: many orders have the required quality as free text (DEC-058). What app
 PHASE_08 built the same refusal and asks where the required grade is set (DEC-019 Q4).
 Until answered: an order without a required grade is refused for dispatch — not defaultable to "anything goes".
 **State 2026-12-24.** The employer answered Q1 (same or higher grade ships), Q2 for products (A+ > A > B > C), Q3 (criteria
-per customer) and Q6 (permit for a lower grade). The engine asks exactly these. Q4, Q5 and Q7 are open and closed by
-refusal: no known required grade, no departure. DEC-019 itself is still OPEN in the log, so **`dispatch.shipment.pick` and
-`dispatch.shipment.dispatch` are given to nobody before it is APPROVED**; the product answers 403 until then.
+per customer) and Q6 (permit for a lower grade). The engine asks exactly these. Q5 and Q7 are open and closed by refusal.
+**Q4 (where the required grade is set) is open too, but it is not closed by refusal alone:** the required grade is the free
+text of the order (`required_quality_requirement`). When the text is exactly the code of an approved product grade, it is
+compared and the goods may leave; this is the default of PHASE_08 ("exact match only"), not an answer of the employer.
+An empty text or any other text is refused (GRADE_NOT_ELIGIBLE). DEC-019 itself is still OPEN in the log, so
+**`dispatch.shipment.pick` and `dispatch.shipment.dispatch` are given to nobody before it is APPROVED**; the product answers
+403 until then. The contract marks both operations `x-aleekhan-blocked-by: DEC-019`, and a test fails when one of the two
+permissions is seeded while DEC-019 is not APPROVED (REV-1901).
 
 ## N9-5 = DEC-125 (P1) — goods that come back
 **ANSWERED by the employer (card, 2026-12-22 19:58 UTC): option (a): quarantine, then QC again.** In the decision log; the contract gate is lifted.
@@ -156,6 +161,12 @@ Blocks nothing: (a) is built.
 **PROVISIONAL: option (a)** (DEC-068 default; card asked 2026-12-24 13:57 UTC; still open, a later answer wins).
 - (a) **The warehouse manager, with a reason; the old numbers stay in the history.** Recommended.
 - (b) Nobody: the recorded number never goes down, and a mistake is settled only the way of a return.
+**To ask with this card (REV-1904): may the manager correct a delivery result that he recorded himself?** DEC-032 says that
+nobody approves his own entry; the card does not say whether a correction counts as an approval. Today a person who holds
+both roles (`warehouse_officer`, `warehouse_manager`) can record 4 and then correct it to 3, with a reason; both numbers and
+his name stay in the history. If the answer is no, a second person must make the correction, and with only one person on duty
+the wrong number waits. Recommended: no, another manager corrects it; the rule is then one check. Not built, and not applied
+by default: it waits for the answer.
 Blocks nothing: (a) is built.
 
 ## N9-15 = DEC-157 (P2) — a departure that is recorded late
@@ -163,7 +174,33 @@ Blocks nothing: (a) is built.
 answer wins).
 - (a) **Recorded with its real time and a reason; the person who recorded it stays visible.** Recommended.
 - (b) Only on the same day; after midnight it is refused.
+**Limit of (a), to say with the card (REV-1903):** the time may not lie before the moment the sales document was matched in
+the system. Goods that left earlier (system down, work on paper) cannot be entered with their true hour: the system refuses
+it, also with a reason, and the person has to enter a later time. The reason is the only place for the true hour. The limit
+proves that no goods left without a matched document (DEC-107). Question: is it accepted? If not, an exception for an outage
+needs its own rule (who, with what proof). No rule was changed.
 Blocks nothing: (a) is built.
 
+## N9-16 (P1) — lost pieces that are found later
+**NOT ASKED YET** (REV-1902). The DEC number is given when the card is sent. Nothing is built.
+Facts: N9-12 = DEC-127 says that lost pieces are still owed to the customer. The system then lets a replacement be planned.
+Today a lost piece that turns up has a way back only while nothing else has happened: the manager corrects the delivery
+result (N9-14) and the piece counts as delivered or as on the way again. This way is closed when the shipment is RECONCILED or
+a replacement for it was planned or sent. A return cannot be opened either, because goods come back only from accepted pieces
+or pieces on the way. **The piece then lies in the factory or at the carrier and in no book.** Example: 8 sent, 6 received,
+2 lost, settled; one week later the carrier brings the 2 back.
+- (a) **A return of its own kind "found": Commercial authorises it, with a reason and at most as many pieces as were recorded
+  lost and not found yet; the warehouse counts them into quarantine; QC inspects; good pieces go into stock of the same
+  serial.** The same way as every other return (DEC-125). The loss stays in the history. The found pieces cover the
+  replacement that is still owed; when a replacement has left already, the serial has pieces too many, which stay in stock
+  (N9-8: goods of one serial are not given to another). Recommended.
+- (b) Found pieces stay outside the system: a note on the shipment, and the goods are scrapped or sold outside it. Nothing to
+  build, but real goods without a book, and they can be shipped without QC.
+- (c) A shipment is settled only when no loss is open. Then a correction stays possible longer, but one lost parcel keeps the
+  shipment open for ever, and after a replacement the gap is still there.
+Consequence of waiting: such pieces are kept apart by hand and are in no stock list. No goods leave wrongly.
+Blocks nothing in the build. Needed before the pilot. Not defaultable by us: until the employer has seen the card, no rule exists.
+
 ## Order of asking
-Open: the cards of N9-14 and N9-15; N9-4 waits for DEC-019 (PHASE_08).
+Open: the cards of N9-14 (with the question about one's own entry) and N9-15 (with its limit); then N9-16. N9-4 waits for
+DEC-019 (PHASE_08).

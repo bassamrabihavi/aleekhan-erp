@@ -1,8 +1,9 @@
 """Synthetic product part of the PHASE_08 engine tests (not a test module). Every value is SYNTHETIC.
 
 :class:`Plant` is one work order of :class:`~platform_core.devtools.phase08_product_factories.Goods` driven
-by the **services** of Quality, with Production as its real port (``quality.production_port``). PHASE_09 does
-not exist yet: :class:`Store` answers for it in tests only."""
+by the **services** of Quality, with Production as its real port (``quality.production_port``). The store
+(PHASE_09) is only what its guards ask for: :func:`receive` writes its receipt, :func:`unreceive` the return
+that belongs to the reversal. :class:`Store` answers Production for it."""
 
 from __future__ import annotations
 
@@ -15,7 +16,10 @@ from django.db import transaction
 
 from platform_core.devtools import phase08_factories as f8
 from platform_core.devtools import phase08_product_factories as p
+from platform_core.devtools import phase09_factories as f9
+from platform_core.devtools.phase01_factories import user
 from platform_core.devtools.phase02_engine import Who, holder
+from platform_core.dispatch.stock_models import FgReceipt
 from platform_core.engine.context import db_now
 from platform_core.production import interfaces as production
 from platform_core.production import ports
@@ -134,11 +138,14 @@ class Plant:
         w = self.w
         if port is not None:  # what PHASE_09 will answer to Production
             port.returns[back] = ports.CustomerReturn(back, self.g.serial.pk, qty)
+        announced = qty
+        if receipt is not None and not taken_back:  # a wrong receipt goes back whole; the count may find less
+            announced = FgReceipt.objects.get(pk=receipt).counted_qty
         with transaction.atomic():
             returns.announce(w.o.caller, return_id=back, release_record_ids=[r.pk for r in records],
-                             received_quantity=qty, receipt_id=receipt)  # fmt: skip
+                             received_quantity=announced, receipt_id=receipt)  # fmt: skip
             if receipt is not None and not taken_back:
-                unreceive(receipt)
+                unreceive(receipt, back=back)
             pk = returns.request_reinspection(
                 w.o.caller, return_id=back, origin=origin, counted_quantity=qty, reason=NOTE,
                 received_at=db_now(), shipment_line_id=uuid.uuid4() if shipped else None,
@@ -176,7 +183,8 @@ def with_store() -> Iterator[Store]:
 
 
 def receive(r: q.QualityReleaseRecord, qty: int, keeper: Who | None = None, **ids: Any) -> uuid.UUID:
-    """A receipt of finished goods through the service of Production."""
+    """A receipt of finished goods through the service of Production, with the receipt of the store. The good
+    part of a return has none there: PHASE_09 books it as an outcome of its return."""
     keeper = keeper or holder("warehouse_officer")
     receipt = ids.get("receipt") or uuid.uuid4()
     with transaction.atomic():
@@ -189,16 +197,31 @@ def receive(r: q.QualityReleaseRecord, qty: int, keeper: Who | None = None, **id
             qty=qty,
             idempotency_key=uuid.uuid4().hex,
         )
+        if r.customer_return_id is None:
+            f9.receipt_entry(f9.receipt_row(r, receipt, qty, by=keeper.user))
+            p.settle()  # as its commit: this receipt stood before it is taken back
     return receipt
 
 
-def unreceive(receipt: uuid.UUID, keeper: Who | None = None) -> None:
+def unreceive(receipt: uuid.UUID, keeper: Who | None = None, *, back: uuid.UUID | None = None) -> None:
+    """The service of Production, and the return that PHASE_09 writes with it (its guard
+    ``ck_dispatch_return_follows_reversal``). ``back``: the test gave the notice of this return and goes on
+    with it. Otherwise the count finds nothing, so that only the reversal remains, as these tests want it."""
     keeper = keeper or holder("warehouse_officer")
     with transaction.atomic():
         production.reverse_fg_receipt(
             keeper.caller,
             receipt_id=receipt,
-            reversal_id=uuid.uuid4(),
+            reversal_id=back or uuid.uuid4(),
             reason=NOTE,
             idempotency_key=uuid.uuid4().hex,
         )
+        ours, by = FgReceipt.objects.get(pk=receipt), user()
+        given = {"id": back} if back else {}
+        r = f9.goods_return("RECEIPT_ENTRY_ERROR", ours.counted_qty, by, receipt=ours, **given)
+        f9.out_of_store(r, ours.qc_release, by)
+        if back is None:
+            f9.noticed(r, [ours.qc_release], by)
+            f9.count_back(r, 0)
+        else:
+            p.settle()

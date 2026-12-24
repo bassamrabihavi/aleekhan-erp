@@ -20,6 +20,7 @@ from platform_core.quality.product_models import (
     QualityReleaseRecord,
     QualityReturnDisposition,
     QualityReturnDispositionPart,
+    QualityReturnNotice,
 )
 
 from .. import inputs, partners
@@ -351,7 +352,7 @@ def return_wrongly_graded_stock(
 def _releases(r: DispatchReturn) -> list[uuid.UUID]:
     """The releases that the goods left with."""
     if r.shipment_line_id is not None:
-        return [row["release_record_id"] for row in partners.shipped_under(r.shipment_line_id)]
+        return list(partners.shipped_with(r.shipment_line_id))
     release = r.receipt.qc_release_id if r.receipt else r.graded_release_id
     assert release is not None
     return [release]
@@ -387,6 +388,9 @@ def receive_return(
         releases = _releases(r)
         batches = QualityReleaseRecord.objects.filter(pk__in=releases)
         cmd.goods(*batches.values_list("work_batch_id", flat=True))
+        # goods that left the store have a notice since then; Quality locks it before the release, so do we
+        notice = QualityReturnNotice.objects.filter(return_id=r.pk)
+        cmd.lock_all(QualityReturnNotice, notice.values_list("pk", flat=True))
         cmd.lock_all(QualityReleaseRecord, releases)
         loc = cmd.lock_all(FgLocation, [place])[place]
         if loc.kind != FgLocationKind.QUARANTINE:

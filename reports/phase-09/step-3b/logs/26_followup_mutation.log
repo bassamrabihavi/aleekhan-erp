@@ -1,0 +1,41 @@
+# copy of the working tree on 9c9ff91f, one change at a time: python -m pytest -q --tb=no platform_core/tests/test_phase09_rules_pure.py -k 'per_release or overrun'
+## unchanged
+......................................                                   [100%]
+38 passed in 3.75s
+## if len(counts) > 1 and any(sum(min(n, have) for n in counts) > have for have in left.values()):  ->  if False:
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase09_rules_pure.py::test_the_numbers_per_release_leave_out_what_was_decided
+FAILED platform_core/tests/test_phase09_rules_pure.py::test_property_no_return_is_stopped_and_no_release_is_overrun
+2 failed, 36 deselected in 2.91s
+## if len(counts) > 1 and any(  ->  if any(
+..                                                                       [100%]
+2 passed, 36 deselected in 1.35s
+## n - decided.get(k, 0)  ->  n - sum(counts[1:]) - decided.get(k, 0)
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase09_rules_pure.py::test_the_numbers_per_release_leave_out_what_was_decided
+FAILED platform_core/tests/test_phase09_rules_pure.py::test_property_no_return_is_stopped_and_no_release_is_overrun
+2 failed, 36 deselected in 4.12s
+## n - decided.get(k, 0)  ->  n
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase09_rules_pure.py::test_the_numbers_per_release_leave_out_what_was_decided
+FAILED platform_core/tests/test_phase09_rules_pure.py::test_property_no_return_is_stopped_and_no_release_is_overrun
+2 failed, 36 deselected in 1.03s
+## > have for have  ->  >= have for have
+F.                                                                       [100%]
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase09_rules_pure.py::test_the_numbers_per_release_leave_out_what_was_decided
+1 failed, 1 passed, 36 deselected in 1.40s
+## for k, have in left.items() if have  ->  for k, have in left.items()
+F.                                                                       [100%]
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase09_rules_pure.py::test_the_numbers_per_release_leave_out_what_was_decided
+1 failed, 1 passed, 36 deselected in 1.16s
+
+## services/returns.py without the lock of the notice: test_phase09_delivery_engine_races.py -k order_of_quality
+/home/user/aleekhan-erp/backend/platform_core/tests/test_phase09_delivery_engine_races.py:275: AssertionError: OperationalError('deadlock detected
+2 failed, 38 deselected in 201.01s (0:03:21)
+E   AssertionError: OperationalError('deadlock detected
+FAILED platform_core/tests/test_phase09_delivery_engine_races.py::test_a_count_takes_the_locks_in_the_order_of_quality[chain]
+FAILED platform_core/tests/test_phase09_delivery_engine_races.py::test_a_count_takes_the_locks_in_the_order_of_quality[rows]
+
+The surviving change (`len(counts) > 1 and`) showed a condition that can never matter: it was removed from the code.

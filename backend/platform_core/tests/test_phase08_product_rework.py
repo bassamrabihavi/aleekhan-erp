@@ -23,6 +23,7 @@ from platform_core.commercial.models import CustomerOrder
 from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools import phase08_factories as f
 from platform_core.devtools import phase08_product_factories as p
+from platform_core.devtools import phase09_factories as f9
 from platform_core.devtools.engine_fixtures import with_role
 from platform_core.devtools.phase01_factories import user
 from platform_core.engine.errors import AleekhanError
@@ -92,7 +93,7 @@ def test_rev1290_a_record_whose_goods_came_back_is_never_withdrawn(goods: p.Good
         rec.refresh_from_db()
         with refused("ck_quality_release_record_"):
             corrected(rec, goods.grades["A+"])
-    goods.unreceive(receipt)
+    f9.unreceived_alone(goods, receipt)
     p.end_notice(p.notice([r1], 10, receipt_id=receipt), "COUNT_ZERO")
     with refused("ck_quality_release_record_named"):
         corrected(r1, goods.grades["A+"])
@@ -108,7 +109,7 @@ def test_rev1290_a_wrong_grade_that_came_back_blocks_the_correction(goods: p.Goo
     receipt = goods.receive(rec, 10)
     p.hold(rec)
     back(goods, rec, 5, "GRADE_ERROR")
-    goods.unreceive(receipt)
+    f9.unreceived_alone(goods, receipt)
     p.end_notice(p.notice([rec], 10, receipt_id=receipt), "COUNT_ZERO")
     with refused("ck_quality_release_record_named"):
         corrected(rec, goods.grades["A+"])
@@ -146,7 +147,7 @@ def test_rev1290_a_record_with_blocked_goods_is_not_withdrawn(goods: p.Goods) ->
     with refused("ck_quality_blocked_goods_disposition_quantity"):  # four are not in the store (REV-1332)
         p.blocked(h, 3)
     p.issue(p.blocked(h, 2), 2)
-    goods.unreceive(receipt)  # Production takes it back, although the pieces have gone
+    f9.unreceived_alone(goods, receipt)  # Production takes it back, although the pieces have gone
     with refused("ck_quality_release_record_named"):
         p.withdraw(rec)
 
@@ -172,7 +173,7 @@ def test_rev1291_closing_leaves_out_what_came_back(goods: p.Goods) -> None:
     first, second = goods.receive(rec, 3), goods.receive(rec, 2)
     p.hold(rec)
     back(goods, rec, 4, "GRADE_ERROR")
-    goods.unreceive(first)  # wrong: these pieces came back; the 4 still count
+    f9.unreceived_alone(goods, first)  # wrong: these pieces came back; the 4 still count
     assert releases.release_facts(rec.pk).receivable_quantity == 0  # type: ignore[union-attr]
 
     def close(qty: int) -> None:
@@ -185,13 +186,13 @@ def test_rev1291_closing_leaves_out_what_came_back(goods: p.Goods) -> None:
     rec.refresh_from_db()
     close(6)
     _commit_checks()
-    goods.unreceive(second)
+    f9.unreceived_alone(goods, second)
 
 
 def test_rev1291_a_wrong_receipt_comes_back_once(goods: p.Goods) -> None:
     rec = goods.released(10)
     receipt = goods.receive(rec, 5)
-    goods.unreceive(receipt)
+    f9.unreceived_alone(goods, receipt)
     back(goods, rec, 4, "RECEIPT_ENTRY_ERROR", receipt=receipt)
     with refused("uq_quality_return_reinspection_receipt"):
         back(goods, rec, 1, "RECEIPT_ENTRY_ERROR", receipt=receipt)
@@ -545,7 +546,7 @@ def test_the_receivable_quantity_is_what_is_open_now(goods: p.Goods) -> None:
     with pytest.raises(AleekhanError) as exc:
         _receive(doubles, rec, 1, keeper)
     assert str(reason_of(exc.value)) == "RECEIPT_EXCEEDS_RELEASED"
-    goods.unreceive(second.receipt_id)
+    f9.unreceived_alone(goods, second.receipt_id)
     assert left() == 4
 
 
@@ -692,7 +693,7 @@ def test_rev1313_a_counted_return_is_decided_after_its_receipt_was_taken_back(
     receipt = goods.receive(rec, 10)
     h = p.hold(rec) if origin == "GRADE_ERROR" else None
     insp = goods.inspected(p.request(p.notice([rec], 6), 6, origin), 6)
-    goods.unreceive(receipt)
+    f9.unreceived_alone(goods, receipt)
     with refused("ck_quality_return_disposition_part_of_record"):
         goods.decide_return(insp, [("SCRAP", 11, rec, None, None)])
     goods.decide_return(insp, [("RELEASED", 6, rec, "A+", None)])
@@ -862,7 +863,7 @@ class World:
         permit = Record.objects.get(pk=row[1]).deviation_permit_id
         if permit is None and self.store[row[1]] < row[2]:
             raise Skip
-        self.g.unreceive(row[0])
+        f9.unreceived_alone(self.g, row[0])
         self.receipts.remove(row)
         self.taken_back.append(row)
         self.store[row[1]] -= row[2]

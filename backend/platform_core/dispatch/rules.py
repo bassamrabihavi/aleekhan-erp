@@ -153,6 +153,30 @@ def return_refusals(
     return (Refusal.RETURN_EXCEEDS_DELIVERED,) if awaiting_count + qty > available else ()
 
 
+def left_per_release[K](
+    shipped: Mapping[K, int], decided: Mapping[K, int], waiting: Iterable[int], counted: int
+) -> dict[K, int] | None:
+    """How many pieces QC may still decide under each release for one more counted return of a shipment line.
+
+    ``shipped``: what left with the line. ``decided``: what QC decided on other returns of it. ``waiting``:
+    the counts of other returns that QC was asked about and has not decided, so their releases are unknown.
+
+    The answer is what left less what was decided, never less because of a count that waits: that could stop
+    the right decision. It is given only when the waiting counts and this one **together** cannot take more
+    from any release than it has left, whatever QC finds. Else the answer is ``None``: QC is asked about this
+    return after the earlier decision. A return on its own always gets an answer. Notes section 32.
+    """
+    _whole("counted", counted, minimum=1)
+    counts = [counted, *waiting]
+    for n in counts:
+        _whole("waiting", n, minimum=1)
+    # below zero only for a decision from before Quality had these numbers; it must not stop the next return
+    left = {k: max(n - decided.get(k, 0), 0) for k, n in shipped.items()}
+    if any(sum(min(n, have) for n in counts) > have for have in left.values()):
+        return None
+    return {k: have for k, have in left.items() if have}
+
+
 def delivery_status(q: SerialQuantities, *, open_returns: int = 0) -> str | None:
     """Serial status caused by dispatch, or None while nothing has left the factory (INV-09-07).
 

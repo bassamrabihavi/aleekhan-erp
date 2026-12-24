@@ -16,6 +16,7 @@ from django.db.models.functions import Now
 
 from platform_core.devtools import phase08_factories as f
 from platform_core.devtools import phase08_product_factories as p
+from platform_core.devtools import phase09_factories as f9
 from platform_core.devtools.engine_fixtures import with_role
 from platform_core.devtools.phase01_factories import user
 from platform_core.engine.errors import AleekhanError
@@ -287,10 +288,10 @@ def test_a_count_and_a_decision_on_blocked_goods_wait_for_each_other_on_the_reco
 def test_rev1313_a_count_waits_for_the_receipt_that_is_taken_back() -> None:
     g, by = p.Goods(), user()
     rec = g.released(5)
-    receipt = g.receive(rec, 5)
+    receipt = f9.receive(g, rec, 5)
     n = p.notice([rec], 3)
     result = _second_session_waits_for_first(
-        lambda: p.request(n, 3, created_by=by), lambda: g.unreceive(receipt)
+        lambda: p.request(n, 3, created_by=by), lambda: f9.send_receipt_back(g, receipt)
     )
     _refused(result, "ck_quality_return_reinspection_counted")
 

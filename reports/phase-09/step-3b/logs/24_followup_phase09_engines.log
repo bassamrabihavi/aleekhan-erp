@@ -1,0 +1,21 @@
+# working tree on 9c9ff91f (follow-ups of 09.3 part B, uncommitted), 2026-12-24T22:26:20Z: ALEEKHAN_TEST_DB_NAME=test_p09_mc2 python -m pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_phase09_rules_pure.py platform_core/tests/test_phase09_engine_pure.py platform_core/tests/test_phase09_stock_engine_pure.py platform_core/tests/test_api_contract_planned.py platform_core/tests/test_api_contract_planned_phase07.py platform_core/tests/test_api_contract_planned_phase08.py platform_core/tests/test_api_contract_planned_phase09.py platform_core/tests/test_phase09_delivery_engine.py platform_core/tests/test_phase09_stock_engine.py platform_core/tests/test_phase09_engine_services.py platform_core/tests/test_api_phase09_contract.py platform_core/tests/test_api_phase09_delivery_flows.py platform_core/tests/test_api_phase09_flows.py platform_core/tests/test_api_phase09_store_flows.py
+........................................................................ [ 14%]
+........................................................................ [ 28%]
+........................................................................ [ 43%]
+........................................................................ [ 57%]
+......................................................................F. [ 72%]
+........................................................................ [ 86%]
+.................................................................        [100%]
+=================================== FAILURES ===================================
+_______________________________ test_lock_order ________________________________
+platform_core/tests/test_phase09_engine_pure.py:152: in test_lock_order
+    assert names == [
+E   AssertionError: assert ['FgCount', '...entLine', ...] == ['FgCount', '...entLine', ...]
+E     
+E     At index 8 diff: 'QualityReturnNotice' != 'QualityReleaseRecord'
+E     Left contains one more item: 'FgLocation'
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase09_engine_pure.py::test_lock_order - Ass...
+1 failed, 496 passed in 1157.39s (0:19:17)
+exit=1

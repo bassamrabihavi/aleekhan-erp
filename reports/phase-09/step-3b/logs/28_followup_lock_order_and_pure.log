@@ -1,0 +1,5 @@
+# working tree on 9c9ff91f (follow-ups of 09.3 part B, uncommitted), 2026-12-24T23:10:58Z: ALEEKHAN_TEST_DB_NAME=test_p09_mc1 python -m pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_phase09_engine_pure.py platform_core/tests/test_phase09_rules_pure.py platform_core/tests/test_phase09_stock_engine_pure.py platform_core/tests/test_api_contract_planned_phase09.py
+........................................................................ [ 70%]
+..............................                                           [100%]
+102 passed in 17.80s
+exit=0

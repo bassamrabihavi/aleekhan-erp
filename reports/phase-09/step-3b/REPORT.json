@@ -44,7 +44,7 @@
       "log_path": "reports/phase-09/step-3b/logs/17_verify_migrations.log"
     },
     {
-      "command": "pytest PHASE_07 and PHASE_08 with the new guard (implementer): 107 and 20 cases fail",
+      "command": "pytest PHASE_07 and PHASE_08 with the new guard (implementer): 109 (107 failed, 2 errors) and 20 cases do not pass",
       "outcome": "FAIL",
       "log_path": "reports/phase-09/step-3b/logs/09_partner_tests.log"
     },
@@ -67,12 +67,12 @@
   ],
   "decisions": [
     "DEC-155 PROVISIONAL",
-    "N9-15 PROVISIONAL (id asked)",
+    "DEC-157 (N9-15) PROVISIONAL",
     "DEC-019 OPEN: pick and dispatch permissions go to nobody before it is APPROVED"
   ],
   "risks": [
     "Serial status is not written until PHASE_02 offers a function",
-    "127 test cases of PHASE_07 and PHASE_08 must be adapted by their owners",
+    "129 test cases of PHASE_07 (109) and PHASE_08 (20) must be adapted by their owners",
     "Re-inspection request does not carry shipped quantity per release yet"
   ],
   "evidence_paths": [

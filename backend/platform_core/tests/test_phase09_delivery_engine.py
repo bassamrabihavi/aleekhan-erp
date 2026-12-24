@@ -64,8 +64,9 @@ from platform_core.production.models import FgReceiptMirror, WorkBatch
 from platform_core.quality import product_models as q
 from platform_core.quality.services import returns as quality_returns
 
+from . import openapi_contract as oc
 from .phase09_delivery_world import DELIVERY_COMMANDS, DELIVERY_READS, Depot, depot
-from .phase09_world import GUARD, NOTE, YEAR, pairs, refused
+from .phase09_world import GUARD, NOTE, YEAR, pairs, permission, refused
 from .test_api_contract_planned_phase09 import by_id, fragment
 from .test_phase09_delivery_schema import _triggers_off
 
@@ -846,21 +847,65 @@ def test_the_close_repeats_the_decision(w: Depot) -> None:
 
 def test_the_list_for_the_next_version_of_quality(w: Depot) -> None:
     """PHASE_08 asks for release and shipped quantity with the request. Their function has no parameter yet;
-    when it gets one, this test fails and the list is passed."""
+    when it gets one, this test fails and the list is passed (notes section 32)."""
     second = w.release(4)
     w.receive(4, rec=second, loc=w.b)
     sh = w.gone(7, None, (w.rec, w.a, 5), (second, w.b, 2))
     expected = {w.rec.pk: 5, second.pk: 2}
-    given = partners.shipped_under(line_of(sh).pk)
-    assert given == [{"release_record_id": pk, "quantity": expected[pk]} for pk in sorted(expected)]
+    assert partners.shipped_with(line_of(sh).pk) == expected
     w.deliver(sh, 7)
     r = w.count_in(w.back(sh, 3), 3)
     named = q.QualityReturnNoticeRecord.objects.filter(notice__return_id=r.pk)
     assert set(named.values_list("release_record_id", flat=True)) == {w.rec.pk, second.pk}
+    assert _shipped_under(r) == expected
     assert set(inspect.signature(quality_returns.request_reinspection).parameters) == {
         "caller", "return_id", "origin", "counted_quantity", "reason", "received_at", "shipment_line_id",
         "request_id",
     }  # fmt: skip
+
+
+def _shipped_under(r: DispatchReturn) -> dict[Any, int] | None:
+    given = partners.shipped_under(r)
+    return None if given is None else {x["release_record_id"]: x["quantity"] for x in given}
+
+
+def test_the_list_leaves_out_what_was_decided_and_waits_when_it_must(w: Depot) -> None:
+    """Five left under one release, two under the other; four returns of the same line."""
+    second = w.release(4)
+    w.receive(4, rec=second, loc=w.b)
+    sh = w.gone(7, None, (w.rec, w.a, 5), (second, w.b, 2))
+    w.deliver(sh, 7)
+    # the count finds one piece less than was expected: only what was counted is used up
+    first = w.count_in(w.back(sh, 3), 2)
+    assert _shipped_under(first) == {w.rec.pk: 5, second.pk: 2}
+    other = w.count_in(w.back(sh, 1), 1)
+    assert _shipped_under(other) is None  # both may hold pieces of the smaller release
+    w.judged(first, ("SCRAP", 1, w.rec), ("SCRAP", 1, second))
+    assert _shipped_under(other) == {w.rec.pk: 4, second.pk: 1}  # decided, not closed yet
+    w.close(first)
+    assert _shipped_under(other) == {w.rec.pk: 4, second.pk: 1}
+    w.judged(other, ("RELEASED", 1, second))
+    w.close(other)
+    # authorised or cancelled returns use nothing, a release without pieces is not named
+    w.back(sh, 1)
+    w.call(returns.cancel_return, w.co, w.back(sh, 1), reason=NOTE)
+    assert _shipped_under(w.count_in(w.back(sh, 2), 2)) == {w.rec.pk: 4}
+    # another shipment of the same goods has its own numbers
+    more = w.gone(1, None, (w.new_release(other), w.a, 1))
+    w.deliver(more, 1)
+    assert _shipped_under(w.count_in(w.back(more, 1), 1)) == {w.new_release(other).pk: 1}
+
+
+def test_a_line_of_one_release_never_waits(w: Depot) -> None:
+    """Refused, accepted and wrongly entered pieces of one line, all undecided at the same time."""
+    sh = w.gone(7)
+    w.deliver(sh, 4, 2)
+    wrong = w.count_in(w.back(sh, 1, "DISPATCH_ENTRY_ERROR"), 1)
+    refused_ = w.count_in(w.refusal(), 2)
+    accepted = w.count_in(w.back(sh, 4), 4)
+    assert [_shipped_under(r) for r in (wrong, refused_, accepted)] == [{w.rec.pk: 7}] * 3
+    w.judged(refused_, ("SCRAP", 2, w.rec))
+    assert [_shipped_under(r) for r in (wrong, accepted)] == [{w.rec.pk: 5}] * 2
 
 
 def test_more_than_left_under_a_release_stays_in_quarantine(w: Depot) -> None:
@@ -1125,6 +1170,35 @@ def test_nobody_holds_these_permissions_in_the_product() -> None:
     someone = holder("warehouse_officer", "warehouse_manager", "commercial_manager", "owner_admin")
     for fn in [*DELIVERY_COMMANDS.values()]:
         refused(_blank(fn, someone, uuid.uuid4()), code="ACCESS_DENIED")
+
+
+DEPARTURE = {"dispatch.shipment.pick", "dispatch.shipment.dispatch"}
+
+
+def _seeded_departure() -> set[str]:
+    """Where the product gives one of the two rights: the permission table after every migration, and every
+    product file (seed, matrix) that names one; the engine only says which operation asks for it."""
+    root = oc.REPO_ROOT / "backend" / "platform_core"
+    found = {f"permission: {a}" for a in DEPARTURE if Permission.objects.filter(action=a).exists()}
+    for path in root.rglob("*.py"):
+        name = path.relative_to(root).as_posix()
+        if name.startswith("tests/") or name == "dispatch/commands.py":
+            continue
+        text = path.read_text(encoding="utf-8")
+        found |= {f"{name}: {a}" for a in DEPARTURE if a in text}
+    return found
+
+
+def test_the_departure_is_given_to_nobody_while_dec019_is_open() -> None:
+    """REV-1901. It fails when a seed opens the pick or the departure before the employer approved DEC-019."""
+    assert {DELIVERY_PERMISSION[x] for x in ("pickShipment", "dispatchShipment")} == DEPARTURE
+    status = json.loads((oc.REPO_ROOT / "control" / "PROJECT_STATUS.json").read_text(encoding="utf-8"))
+    (dec019,) = [d for d in status["decisions"] if d["id"] == "DEC-019"]
+    if dec019["status"] != "APPROVED":
+        assert _seeded_departure() == set(), "DEC-019 is not APPROVED: nobody may pick or dispatch (N9-4)"
+    # the search is not blind
+    permission("dispatch.shipment.pick")
+    assert "permission: dispatch.shipment.pick" in _seeded_departure()
 
 
 # ====================================================================== the guard behind

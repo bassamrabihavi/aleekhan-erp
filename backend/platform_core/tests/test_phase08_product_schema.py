@@ -20,6 +20,7 @@ from django.db.models.functions import Now
 from platform_core.commercial.models import CustomerOrder
 from platform_core.devtools import phase08_factories as f
 from platform_core.devtools import phase08_product_factories as p
+from platform_core.devtools import phase09_factories as f9
 from platform_core.devtools.phase01_factories import user
 from platform_core.production.calibration import Calibration, calibration_state
 from platform_core.production.models import CalibrationRecord, MeasuringInstrument
@@ -652,7 +653,7 @@ def test_inv23_no_withdrawal_while_goods_are_received_or_a_return_holds_the_reco
     receipt = goods.receive(rec, 4)
     with refused("ck_quality_release_record_in_use"):
         p.withdraw(rec)
-    goods.unreceive(receipt)
+    f9.unreceived_alone(goods, receipt)
     n = p.notice([rec], 4, receipt_id=receipt)
     with refused("ck_quality_release_record_in_use"):
         p.withdraw(rec)
@@ -799,7 +800,7 @@ def test_a_wrong_receipt_comes_back_under_the_original_decision(goods: p.Goods) 
     n = p.notice([rec], 7, receipt_id=receipt)
     with refused("ck_quality_return_reinspection_receipt"):  # not taken back yet
         p.request(n, 5, "RECEIPT_ENTRY_ERROR")
-    goods.unreceive(receipt)
+    f9.unreceived_alone(goods, receipt)
     with refused("ck_quality_return_reinspection_receipt"):
         p.request(n, 7, "RECEIPT_ENTRY_ERROR")
     req = p.request(n, 5, "RECEIPT_ENTRY_ERROR")

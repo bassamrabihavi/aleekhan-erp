@@ -1,7 +1,7 @@
 # PHASE_09 step 09.3 part B — engine of stock, dispatch and returns (WORK-AHEAD)
 
 PHASE/STEP: PHASE_09 / 09.3 part B (part A: `reports/phase-09/step-3`)
-STATUS: IN_REVIEW (advisory; PHASE_09 is not formally started)
+STATUS: PARTIAL (work-ahead: PHASE_09 is not formally started; advisory verdict and findings REV-1901 to 1906 in `REVIEW.md`)
 COMMIT SHA: dc310d4e (first half ab140dd4, second half dc310d4e), base ab524e8e
 IMPLEMENTER: aleekhan-implementer subagents. VERIFICATION: orchestrator, logs 01-05 on ab140dd4, logs 13-17 on dc310d4e.
 
@@ -31,7 +31,8 @@ IMPLEMENTER: aleekhan-implementer subagents. VERIFICATION: orchestrator, logs 01
 | frontend guard of page 27 (implementer) | `phase09.test.tsx` 20 passed, tsc clean; no log kept | — |
 
 ## Known failures
-- **The new guard breaks 107 test cases of PHASE_07 and 20 of PHASE_08** that take a receipt back without a return (logs/09_partner_tests.log, logs/11).
+- **The new guard breaks 109 test cases of PHASE_07 (107 failed, 2 errors) and 20 of PHASE_08 (14 failed and 5 errors in log 09, 1 failed in log 11;
+  the 2 further failures in log 09 came from the connected port, not from the guard)** that take a receipt back without a return (logs/09_partner_tests.log, logs/11).
   Without the trigger the same files pass (implementer). Both threads have the list and adapt their own tests. The two errors in log 15 are of this list.
 - `test_phase07_migrations.py` was not run: it fails on its time limit of 90 s, PHASE_07 changes it.
 - The full suite was not run (DEC-083: related tests per step).
@@ -47,4 +48,4 @@ IMPLEMENTER: aleekhan-implementer subagents. VERIFICATION: orchestrator, logs 01
 
 ## Provisional (DEC-068), cards still open
 - DEC-155: the warehouse manager corrects a delivered quantity, with a reason.
-- N9-15 (id asked): a late departure is recorded with its real time and a reason.
+- DEC-157 (N9-15): a late departure is recorded with its real time and a reason.

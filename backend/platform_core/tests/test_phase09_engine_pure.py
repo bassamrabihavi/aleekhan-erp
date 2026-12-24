@@ -158,6 +158,7 @@ def test_lock_order() -> None:
         "DispatchSalesDocumentLine",
         "WorkOrder",
         "WorkBatch",
+        "QualityReturnNotice",
         "QualityReleaseRecord",
         "QualityDeviationPermit",
         "FgReceipt",

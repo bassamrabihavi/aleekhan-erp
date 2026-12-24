@@ -16,12 +16,18 @@ from django.db.models import Sum
 
 from platform_core.engine.errors import AleekhanError, NotFound
 from platform_core.production import interfaces as production
-from platform_core.quality.product_models import QualityBlockedGoodsDisposition, QualityReleaseRecord
+from platform_core.quality.product_models import (
+    QualityBlockedGoodsDisposition,
+    QualityReleaseRecord,
+    QualityReturnDispositionPart,
+    QualityReturnReinspection,
+)
 from platform_core.quality.refusals import R8
 from platform_core.quality.services import blocked, permit_use, returns
 
 from .delivery_models import DispatchReturn
 from .refusals import R9, refuse
+from .rules import left_per_release
 from .stock_models import FgStockBalance, FgStockLedgerEntry
 
 # their reason -> ours, for a refusal that another command caused between our check and theirs
@@ -163,13 +169,35 @@ def book_permit_use(cmd: Any, lines: list[dict[str, Any]]) -> None:
     )
 
 
-def shipped_under(shipment_line_id: uuid.UUID) -> list[dict[str, Any]]:
-    """What left with a shipment line, whole pieces per release. Quality wants this list with the request for
-    the re-inspection and will compare it with **all** decided returns of the line. Its function has no
-    parameter for it yet; :func:`ask_reinspection` passes it once it has."""
+def shipped_with(shipment_line_id: uuid.UUID) -> dict[uuid.UUID, int]:
+    """What left with a shipment line, whole pieces per release. It never changes."""
     left = FgStockLedgerEntry.objects.filter(kind="DISPATCH", shipment_line=shipment_line_id)
     rows = left.values("qc_release_id").annotate(n=Sum("qty")).order_by("qc_release_id")
-    return [{"release_record_id": r["qc_release_id"], "quantity": int(r["n"])} for r in rows]
+    return {r["qc_release_id"]: int(r["n"]) for r in rows}
+
+
+def shipped_under(back: DispatchReturn) -> list[dict[str, Any]] | None:
+    """The ``shipped_quantities`` of the request for a counted return of shipped goods: what QC may decide
+    under each release. Quality takes the number as given, so earlier returns of the line are subtracted here.
+    ``None``: ask after QC has decided the earlier return (:func:`~.rules.left_per_release`).
+
+    PREPARED, not passed: the function of Quality has no parameter for it yet (notes section 32 say what
+    changes then). The caller holds the shipment, so no other return of the line is counted meanwhile."""
+    assert back.shipment_line_id is not None and back.counted_qty
+    others = DispatchReturn.objects.filter(shipment_line=back.shipment_line_id).exclude(pk=back.pk)
+    ids = list(others.values_list("pk", flat=True))
+    # First who waits, then what is decided: a decision between the two reads counts twice, never not at all.
+    asked = QualityReturnReinspection.objects.filter(return_id__in=ids).exclude(state="DECIDED")
+    waiting = list(asked.values_list("counted_quantity", flat=True))
+    parts = QualityReturnDispositionPart.objects.filter(
+        return_disposition__return_reinspection__return_id__in=ids
+    )
+    rows = parts.values("original_release_record_id").annotate(n=Sum("quantity")).order_by()
+    decided = {r["original_release_record_id"]: int(r["n"]) for r in rows}
+    left = left_per_release(shipped_with(back.shipment_line_id), decided, waiting, back.counted_qty)
+    if left is None:
+        return None
+    return [{"release_record_id": pk, "quantity": n} for pk, n in left.items()]
 
 
 def announce(cmd: Any, back: DispatchReturn, release_ids: list[uuid.UUID], qty: int) -> None:

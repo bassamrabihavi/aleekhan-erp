@@ -1929,12 +1929,18 @@ paths:
       operationId: pickShipment
       summary: Pick the goods
       description: 'Requires permission `dispatch.shipment.pick` (planned roles: warehouse_officer; no role holds
-        it before the matrix is seeded). A record outside the caller''s scope answers 404. INV-09-04 is
+        it before the matrix is seeded). A record outside the caller''s scope answers 404. BLOCKED by DEC-019 (P0,
+        OPEN): the permission is given to nobody before the decision is APPROVED, so the product answers 403; there is no 409
+        RULE_NOT_APPROVED here (N9-4). INV-09-04 is
         checked under lock. The picks of a line are exactly its quantity (PICK_INCOMPLETE). An order without a known required
-        grade ships nothing (GRADE_NOT_ELIGIBLE).'
+        grade ships nothing (GRADE_NOT_ELIGIBLE); a free text that is exactly the code of a grade is compared.'
       x-aleekhan-permission: dispatch.shipment.pick
       x-aleekhan-planned-roles:
       - warehouse_officer
+      x-aleekhan-blocked-by:
+      - DEC-019
+      x-aleekhan-pending-proposal:
+      - N9-4
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2054,11 +2060,17 @@ paths:
       operationId: dispatchShipment
       summary: Record departure; the only command that takes goods out of stock for a customer
       description: 'Requires permission `dispatch.shipment.dispatch` (planned roles: warehouse_officer; no role
-        holds it before the matrix is seeded). A record outside the caller''s scope answers 404. INV-09-04 (including a still valid sales document),
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404. BLOCKED by DEC-019 (P0,
+        OPEN): the permission is given to nobody before the decision is APPROVED, so the product answers 403; there is no 409
+        RULE_NOT_APPROVED here (N9-4). INV-09-04 (including a still valid sales document),
         -05 and -06 are checked again under lock. Deviation permit use is booked in the same transaction (INV-09-11).'
       x-aleekhan-permission: dispatch.shipment.dispatch
       x-aleekhan-planned-roles:
       - warehouse_officer
+      x-aleekhan-blocked-by:
+      - DEC-019
+      x-aleekhan-pending-proposal:
+      - N9-4
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'

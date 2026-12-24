@@ -5,11 +5,15 @@ values only."""
 
 from __future__ import annotations
 
+import queue
+import threading
+import time
 import uuid
 from collections.abc import Callable
 from typing import Any
 
 import pytest
+from django.db import connection, connections, transaction
 from django.db.models import Sum
 
 from platform_core.devtools import phase08_product_factories as p8
@@ -23,10 +27,11 @@ from platform_core.engine import uow
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import AleekhanError
 from platform_core.models import OutboxEvent
+from platform_core.quality.product_models import QualityReleaseRecord, QualityReturnNotice
 
 from .phase09_delivery_world import Depot, depot
 from .phase09_world import NOTE, codes
-from .test_phase05_db_races import _second_session_waits_for_first
+from .test_phase05_db_races import WAIT_S, _second_session_waits_for_first
 from .test_phase06_db_races import phase06_race as phase06_race  # pytest fixture
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("phase06_race")]
@@ -231,6 +236,44 @@ def test_a_receipt_goes_back_or_its_goods_are_picked(w: Depot) -> None:
     _is(_race(w, lambda: w.pick(sh), lambda: w.send_back(receipt)), R9.STOCK_NOT_AVAILABLE)
     other = _planned_again(w, sh)
     _is(_race(w, lambda: w.send_back(receipt), lambda: w.pick(other)), R9.STOCK_NOT_AVAILABLE)
+
+
+def test_a_count_takes_the_locks_in_the_order_of_quality(w: Depot) -> None:
+    """REV-1905: the notice before the release. Another session holds the notice and then asks for the
+    release; with the release taken first by the count, the two would wait for each other."""
+    r = w.send_back(FgReceipt.objects.get())
+    notice = QualityReturnNotice.objects.get(return_id=r.pk)
+    pids: queue.Queue[int] = queue.Queue()
+    result: list[Any] = [None]
+
+    def count() -> None:
+        try:
+            with connections["default"].cursor() as cur:
+                cur.execute("SELECT pg_backend_pid()")
+                pids.put(cur.fetchone()[0])
+            result[0] = w.count_in(r, 9)
+        except BaseException as exc:  # asserted below
+            result[0] = exc
+        finally:
+            connections.close_all()
+
+    store = threading.Thread(target=count)
+    with transaction.atomic(), connection.cursor() as cur:
+        QualityReturnNotice.objects.select_for_update(no_key=True).get(pk=notice.pk)
+        cur.execute("SELECT pg_backend_pid()")
+        me = cur.fetchone()[0]
+        store.start()
+        other, end = pids.get(timeout=WAIT_S), time.monotonic() + WAIT_S
+        waits = False
+        while not waits and store.is_alive() and time.monotonic() < end:
+            cur.execute("SELECT %s = ANY(pg_blocking_pids(%s))", [me, other])
+            waits = cur.fetchone()[0]
+            time.sleep(0.05)
+        assert waits, f"the count did not wait for the notice: {result[0]!r}"
+        QualityReleaseRecord.objects.select_for_update(no_key=True).get(pk=w.rec.pk)
+    store.join(timeout=WAIT_S)
+    assert isinstance(result[0], DispatchReturn), result[0]
+    assert result[0].counted_qty == 9
 
 
 def _planned_again(w: Depot, sh: DispatchShipment) -> DispatchShipment:

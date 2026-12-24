@@ -14,7 +14,9 @@ a derived id, because the API layer keeps the same HTTP key for its own response
 **Lock order:** count, shipment, return, order (shared), order lines, serial (shared), sales documents,
 document lines, work orders, batches, notice (Quality), QC release, deviation permit, receipt, discrepancy,
 location; rows of one kind in id order (:data:`LOCK_RANK` refuses a step backwards). The balance is locked
-last, by the ledger trigger. READ COMMITTED: after a lock wait the newest committed row is read.
+last, by the ledger trigger. The rows that a call into Quality creates (notice, request) come after the
+location; nobody can wait for them, because nobody else sees them before the commit. READ COMMITTED: after a
+lock wait the newest committed row is read.
 
 **Every UPDATE names its person** (REV-0948): :meth:`Command.update` is the only place that writes one.
 The stock ledger is written only by :meth:`Command.post`.
@@ -47,7 +49,7 @@ from platform_core.engineering.common import record
 from platform_core.product_identity.usecase import authorize, check_version
 from platform_core.production.models import WorkBatch, WorkOrder
 from platform_core.quality.models import QualityDeviationPermit
-from platform_core.quality.product_models import QualityReleaseRecord
+from platform_core.quality.product_models import QualityReleaseRecord, QualityReturnNotice
 
 from . import inputs
 from .delivery_models import DispatchReturn, DispatchReturnState
@@ -69,7 +71,7 @@ from .stock_models import (
     FgStockLedgerEntry,
 )
 
-# operation (contract operationId) -> permission (contract x-aleekhan-permission); part A, served by the API
+# operation (contract operationId) -> permission (contract x-aleekhan-permission); part A
 PERMISSION: Final[Mapping[str, str]] = {
     "createFgLocation": "fg.location.manage",
     "updateFgLocation": "fg.location.manage",
@@ -88,7 +90,7 @@ PERMISSION: Final[Mapping[str, str]] = {
     "listOpenCommitments": "dispatch.shipment.read",
     "checkShipmentEligibility": "dispatch.shipment.read",
 }
-# the stock side (part B, first half); no HTTP route yet
+# the stock side (part B, first half)
 STOCK_PERMISSION: Final[Mapping[str, str]] = {
     "postFgReceipt": "fg.receipt.post",
     "matchReceiptDocument": "fg.receipt.match_document",
@@ -110,7 +112,8 @@ STOCK_PERMISSION: Final[Mapping[str, str]] = {
     "rejectFgCount": "fg.count.approve",
     "getFgSummary": "fg.stock.read",
 }
-# the delivery side (part B, second half); no HTTP route yet
+# the delivery side (part B, second half). dispatch.shipment.pick and dispatch.shipment.dispatch go to nobody
+# before DEC-019 is APPROVED (N9-4, REV-1901)
 DELIVERY_PERMISSION: Final[Mapping[str, str]] = {
     "pickShipment": "dispatch.shipment.pick",
     "dispatchShipment": "dispatch.shipment.dispatch",
@@ -138,6 +141,7 @@ LOCK_RANK: Final[Mapping[type[models.Model], int]] = {
     DispatchSalesDocumentLine: 40,
     WorkOrder: 50,
     WorkBatch: 55,
+    QualityReturnNotice: 58,
     QualityReleaseRecord: 60,
     QualityDeviationPermit: 62,
     FgReceipt: 65,

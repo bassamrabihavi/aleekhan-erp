@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from django.db import transaction
 
+from platform_core.dispatch.partners import free_in_store
 from platform_core.engine.errors import AleekhanError
 from platform_core.production import store
 from platform_core.production.models import (
@@ -141,6 +142,8 @@ class Engine(Rows):
         row = self.rnd.choice(self.receipts)
         permit = Record.objects.get(pk=row[1]).deviation_permit_id
         if permit is None and self.store[row[1]] < row[2]:
+            raise Skip
+        if free_in_store(row[1]) < row[2]:  # blocked goods: the store has them no more and sends nothing back
             raise Skip
         unreceive(row[0])
         self.receipts.remove(row)
