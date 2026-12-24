@@ -298,3 +298,5 @@ Part B connects `production/ports.py` `FinishedGoodsPort` with `ReceiptRights(re
   with the next merge, together with the corrected release table of PHASE_08.
 - REV-0956 is fixed by PHASE_06 at 7a48187 in the shared code (`api/parsers.py`, `decode_cursor`; PHASE_06, 2026-12-23 23:18 UTC). After the merge that brings
   it, our own `_refuse_unstorable_text` can go, once our API tests for those inputs pass without it (400 `VALIDATION_FAILED`, `INVALID_CURSOR`).
+- PHASE_06 at 809b72a (2026-12-24): last migration 0061 (matrix v6.2), contract 0.20.0-draft, DEC-148 logged as APPROVED. With the next merge, check every
+  place that names 0059 or 0060 as the last PHASE_06 migration.
