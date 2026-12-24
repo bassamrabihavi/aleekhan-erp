@@ -1,8 +1,8 @@
 """Dispatch tables (PHASE_09 / 09.2, part A; WORK-AHEAD: the phase is not formally started).
 
 Design: docs/discovery/PHASE_09_DISCOVERY.md sections 5, 6 and 7.1. Built here: only what needs nothing but
-PHASE_02. Part B (receipt, stock ledger, balance, count, pick, delivery proof, return, closeout) waits for
-the QC release record of PHASE_08.
+PHASE_02. The stock side (part B1: receipt, ledger, balance, count) is in ``stock_models``. Part B2 (pick,
+delivery proof, return, closeout) follows.
 
 * A sales document is **evidence only**. It never posts stock (FG-02).
 * Quantities are whole numbers in the unit of the order line.
@@ -80,8 +80,8 @@ class FgLocationStatus(models.TextChoices):
 
 
 class FgLocation(AuditColumns):
-    """A place for finished goods. Code and kind never change. That a location with stock is not retired
-    comes with the stock balance (part B); in part A no location can hold stock."""
+    """A place for finished goods. Code and kind never change. A location with stock is not
+    retired (guard migration of part B1)."""
 
     id = _uuid()
     code = models.CharField(max_length=32)

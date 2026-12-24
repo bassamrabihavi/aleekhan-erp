@@ -3,7 +3,8 @@ the empty seed. Synthetic data only (``phase09_factories``).
 
 Acceptance touched at DB level (docs/discovery/PHASE_09_DISCOVERY.md): FG-01 (one document of 10 for shipments
 of 3 and 7), FG-02 (a document is stored once and is evidence only), INV-09-05 as far as shipment plans go,
-INV-09-06. Picks, departures, stock and returns are part B: the later shipment states are proved closed."""
+INV-09-06. The stock tables of part B1 are in ``test_phase09_stock_schema``. Picks, departures and returns are
+part B2: the later shipment states are proved closed."""
 
 from __future__ import annotations
 
@@ -41,7 +42,7 @@ from platform_core.tests import phase09_names as names
 pytestmark = pytest.mark.django_db
 GUARDS = import_module(f"platform_core.migrations.{names.GUARDS}")
 SEED = import_module(f"platform_core.migrations.{names.ROLLBACK_GUARD}")
-TABLES = list(GUARDS.PHASE09_TABLES)
+TABLES = list(names.CORE_TABLES)
 CLOSED = [s for s in ShipmentState if s not in ("DRAFT", "DOCUMENT_MATCHED", "CANCELLED")]
 
 
@@ -107,8 +108,8 @@ def test_tables_models_and_rollback_guard_agree() -> None:
             "SELECT tablename FROM pg_tables WHERE tablename LIKE 'dispatch\\_%%' OR tablename LIKE 'fg\\_%%'"
         )
     }
-    # exactly the five of part A: no stock, receipt, pick or return table exists yet
-    assert models == set(TABLES) == set(SEED.DATA_TABLES) == tables
+    # no pick, proof, return or closeout table exists yet
+    assert models == set(TABLES) == set(SEED.DATA_TABLES) and tables == set(names.TABLES)
     assert len(TABLES) == 5
 
 
@@ -147,7 +148,7 @@ def test_names_follow_the_convention_and_no_name_was_truncated() -> None:
     }
     assert declared - live == set()
     funcs = _rows("SELECT proname, proconfig, prosecdef FROM pg_proc WHERE proname LIKE 'phase09%%'")
-    assert len(funcs) == 13 and all(r[1] == ["search_path=pg_catalog, pg_temp"] for r in funcs)
+    assert len(funcs) == 29 and all(r[1] == ["search_path=pg_catalog, pg_temp"] for r in funcs)
     assert not [r for r in funcs if r[2]]  # no SECURITY DEFINER
 
 

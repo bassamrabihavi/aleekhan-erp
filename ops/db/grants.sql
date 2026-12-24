@@ -177,6 +177,12 @@ REVOKE UPDATE, DELETE ON quality_measurement, quality_inspection_defect, quality
 -- no hard delete (status ends instead). Only the lines of a DRAFT shipment keep DELETE: the triggers refuse every other
 -- change.
 REVOKE DELETE ON fg_location, dispatch_sales_document, dispatch_sales_document_line, dispatch_shipment FROM :"app";
+-- PHASE_09 / 09.2 part B1 (work-ahead, stock of finished goods): a receipt, discrepancy, count or balance is never deleted.
+-- The balance keeps INSERT and UPDATE, because the ledger trigger writes it with the rights of the app; every direct
+-- write is refused by its guard.
+REVOKE DELETE ON fg_receipt, fg_receipt_discrepancy, fg_count, fg_count_line, fg_stock_balance FROM :"app";
+-- append-only: the stock ledger (INV-09-01)
+REVOKE UPDATE, DELETE ON fg_stock_ledger FROM :"app";
 
 -- migration bookkeeping and the schema contract are owned by the deploy step, never written at runtime
 REVOKE INSERT, UPDATE, DELETE ON django_migrations FROM :"app";

@@ -305,3 +305,78 @@ Part B connects `production/ports.py` `FinishedGoodsPort` with `ReceiptRights(re
   its `$ref`s need the shared contract. One guard in 0805 will still change (a decision whose booking Production has reversed is refused); names, keys and columns stay.
 - Two more duties of part B: book a permit use for every shipped piece of a release that names a permit, also when the order does not need it any more
   (technical choice of PHASE_08); refuse to take back a receipt whose goods wait in a counted return.
+
+## 27. Part B1 of 09.2: the stock side of finished goods, database only (2026-12-24)
+**What exists.** Migrations 0903 (six tables), 0904 (16 functions and their triggers), 0905 (rollback guard; seeds nothing). Models `dispatch/stock_models.py`,
+builders `devtools/phase09_factories.py` (`receive`, `move`, `counted`, `approve_count`, `seed_fg_stock`), tests `test_phase09_stock_schema.py`,
+`test_phase09_stock_races.py`, `test_phase09_migrations.py`. No engine, API, permission or event. In §2 the renumbering now covers 0900 – 0905.
+
+ERD text:
+> ```
+> fg_receipt (receipt_no UNIQUE; id = receipt id of Production; -> quality_release_record, identity_serial, production_work_batch,
+>     fg_location; never changes, the Rahkaran number is added once)
+> fg_receipt_discrepancy -> quality_release_record (one OPEN per release; OPEN -> RESOLVED)
+> fg_count (count_no UNIQUE; -> fg_location; OPEN -> SUBMITTED -> APPROVED | REJECTED)
+>     1-N fg_count_line -> quality_release_record (UNIQUE per count), -> identity_serial
+> fg_stock_ledger (append-only; -> quality_release_record NULL, from / to fg_location, fg_receipt, fg_count_line,
+>     dispatch_shipment_line, quality_blocked_goods_disposition)
+> fg_stock_balance (UNIQUE quality_release_record + fg_location; written only by the ledger trigger)
+> ```
+
+**Order of a receipt, for the engine.** One transaction, READ COMMITTED:
+1. Lock work order, batch, then the QC release (`release_facts`). Choose the receipt id.
+2. `apply_fg_receipt` with that id. This is the order of the contract in `production/interfaces.py`: it is called before the caller locks stock rows.
+3. INSERT `fg_receipt` with the same id. The guard proves Production's row: same release, batch, submission, decision and quantity, not reversed, and written by
+   this very transaction (`production_posting.xact_id`). INV-09-13 is therefore proved in the database, not only asked at commit.
+4. INSERT the RECEIPT entry; the balance follows by trigger.
+5. If `final_count` is true and `phase08_receivable` is still > 0: INSERT the discrepancy, unless one is OPEN.
+
+At commit the database checks the entry, that Production did not take the receipt back meanwhile, and the discrepancy.
+Because Production's row is there first, `phase08_receivable` has already subtracted this receipt when our guard runs. The guard therefore uses the parts of
+`phase08_record_balance` ("received" contains the receipt, "gone" does not) instead of subtracting it twice; a test pins that both give the same limit. **If PHASE_08
+changes `phase08_receivable`, `phase09_receipt_guard` changes with it.** The second limit is our own ledger: `phase09_entered` + quantity ≤ released − closed for receipt.
+
+**Not provable from our side:** a receipt that Production books without a row of ours. That needs a trigger on a table of PHASE_07. Only the engine calls `apply_fg_receipt`.
+
+**Chosen readings** (each changed by re-creating the named function or CHECK):
+
+| Reading | Where |
+|---|---|
+| `final_count` is stored on the receipt. Only a final count that is short opens a discrepancy | `fg_receipt.final_count`, `phase09_receipt_complete` |
+| Nobody who counted any receipt of the release resolves its discrepancy, not only the person of the last one | `phase09_receipt_discrepancy_guard` |
+| The Rahkaran receipt number is recorded once and not corrected. It is not UNIQUE: nobody decided whether one Rahkaran receipt may cover several of ours | `phase09_receipt_guard` |
+| The part of a release that is closed for receipt is outside its limit, for receipts and for a surplus | both limits |
+| A surplus needs a release of which something was received. Production and PHASE_08 do not see a surplus, so a release with nothing received could be withdrawn while its goods lie in the store | `phase09_stock_ledger_guard` |
+| A count adjusts goods of a held release too; a withdrawn release gets no posting | `phase09_stock_ledger_guard` |
+| Moves are open: any location to an ACTIVE one, out of QUARANTINE only while the release is ACTIVE (contract text of `moveFgStock`) | `phase09_stock_ledger_guard` |
+| Only the counter corrects his count line, so every counter stays visible | `phase09_count_line_guard` |
+| Who started or submitted a count does not decide it either; this holds for a rejection too | `ck_fg_count_decided_by_other` |
+| A count is refused as stale when the stock of one of its lines changed since the submit (as PHASE_06) | `phase09_count_guard` |
+| Every count is blind (DEC-131); there is no CANCELLED state, because the contract has none: submit and reject | `fg_count` |
+
+**For the engine of B1.**
+- Lock order: work order, batch, QC release, deviation permit, `fg_location`, balance. A command over several releases locks them all first, in id order.
+- Submit of a count: only the state and `submitted_by/at`; the database writes `expected_qty` and `variance_qty`. Approval: the decision, then one COUNT_IN / COUNT_OUT entry
+  per line with a difference, recorded by the approver, in the same transaction. Post shortages before surpluses: a piece found in another place must first leave the sum.
+- A location that is retired while it holds goods: `ck_fg_location_empty_to_retire`; give it a reason in `DB_RULES`.
+- Contract gap: `approveFgCount` has no body, but a difference is posted with a reason. The operation needs `reason` (required when there is a difference).
+- A stock row that no line names is not reported by the database (as PHASE_06). The engine should list it at the submit.
+
+**For B2.**
+- `return_id` is not there yet on ledger and balance: add it with the return table; drop the NOT NULL of `fg_stock_balance.qc_release_id`; replace
+  `uq_fg_stock_balance_place` (it is the ON CONFLICT target in `phase09_stock_ledger_post`), add "exactly one of release / return", and extend `ck_fg_stock_ledger_kind_shape`.
+- Kinds RECEIPT_RETURN, DISPATCH, ISSUE_REWORK, ISSUE_SCRAP, RETURN_IN, RETURN_RELEASED, RETURN_REWORK, RETURN_SCRAP are in the CHECK and refused by
+  `phase09_unproven_ledger_kind_closed`. The other two stops: `phase09_unproven_pick_closed` (`picked_qty` is 0) and `phase09_unproven_resolution_closed` (RECEIPT_RETURNED).
+- `phase09_entered` counts only RECEIPT, COUNT_IN and COUNT_OUT. B2 adds RETURN_RELEASED and subtracts the part of a returned receipt that was not there.
+- `phase09_receipt_discrepancy_guard` sums all receipts of the release: B2 leaves out the returned ones, and opens the discrepancy of a GRADE_ERROR count (INV-09-14), which has no receipt.
+- DISPATCH: pick column and `UNIQUE (shipment_line, pick)`.
+- The contract has no own kind for goods that leave the storage because of a wrong grade; RECEIPT_RETURN without a receipt is the nearest. The CHECK asks for a receipt now.
+- A balance is written only from another trigger (`pg_trigger_depth() >= 2`): the pick must be booked by a trigger too.
+
+**Time limit in a test of PHASE_07.** `test_phase07_migrations.py::test_reverse_leaves_nothing_…` demands a rollback under 90 s. Measured alone on 2026-12-24: 89 s without B1
+(e862084), 100 s with it, of which 0903 itself takes 2.7 s. Almost all of it is Django building the states of the earlier phases. The limit was not changed here; the
+owner of that test decides. Indexes and constraints belong inside `CreateModel`: as separate operations each one reloads the state on a rollback.
+
+**Open questions.** (1) May one Rahkaran receipt number cover several receipts, and who corrects a wrong one? (2) A surplus is not told to Production, which still
+reports those pieces as receivable (our own sum refuses them): is a found surplus within the release to be booked as a receipt instead? (3) Does GOODS_FOUND
+need a receipt of the found pieces before the discrepancy is resolved? Today the manager's word is enough.

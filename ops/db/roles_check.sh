@@ -24,7 +24,8 @@
 #      PHASE_08 (08.2, work-ahead): no hard delete, append-only evidence, case history written by the database only,
 #      the case / CAPA / permit path as the app role; 08.2b: the same for inspection, decision, release and return
 #      PHASE_09 (09.2 part A, work-ahead): no hard delete, guards not removable, the match / reopen / cancel path as
-#      the app role
+#      the app role; 09.2 part B1: the stock ledger append-only, no balance written directly, receipt, move and count as the
+#      app role
 #   4. as the READONLY role: SELECT works, writes are refused
 #   5. always drop the database and the roles (trap)
 #
@@ -519,18 +520,27 @@ assert counts == {'records': 4, 'withdrawn': 1, 'given_back': 1, 'issued': 1}, c
 ); then record "app: PHASE_08 inspection, decision, release, hold, return and reversal as the app role" PASS; else record "app: PHASE_08 product quality rows as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase08_product_runtime.err" | tail -n1 | cut -c1-200)"; fi
 echo "== app role: PHASE_09 tables (09.2 part A grants, work-ahead)"
 # grants.sql "PHASE_09 / 09.2": no hard delete except the lines of a DRAFT shipment (triggers).
-P09_NO_DELETE="fg_location dispatch_sales_document dispatch_sales_document_line dispatch_shipment"
+P09_NO_DELETE="fg_location dispatch_sales_document dispatch_sales_document_line dispatch_shipment
+  fg_receipt fg_receipt_discrepancy fg_count fg_count_line fg_stock_balance"
+P09_APPEND_ONLY="fg_stock_ledger"
 for t in $P09_NO_DELETE; do
   expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
 done
+for t in $P09_APPEND_ONLY; do
+  expect_denied "app: UPDATE $t (append-only)" "$APP" "UPDATE $t SET id = id"
+  expect_denied "app: DELETE $t (append-only)" "$APP" "DELETE FROM $t"
+done
+expect_denied "app: DISABLE the stock balance guard" "$APP" "ALTER TABLE fg_stock_balance DISABLE TRIGGER USER"
+expect_denied "app: open the closed ledger kinds" "$APP" "CREATE OR REPLACE FUNCTION phase09_unproven_ledger_kind_closed() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
+expect_denied "app: TRUNCATE the stock ledger" "$APP" "TRUNCATE fg_stock_ledger CASCADE"
 expect_denied "app: DISABLE the shipment guards" "$APP" "ALTER TABLE dispatch_shipment DISABLE TRIGGER USER"
 expect_denied "app: open the later shipment states" "$APP" "CREATE OR REPLACE FUNCTION phase09_unproven_state_closed() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
 expect_denied "app: DROP the drawn quantity limit" "$APP" "ALTER TABLE dispatch_sales_document_line DROP CONSTRAINT ck_dispatch_sales_document_line_drawn_within_qty"
 expect_denied "app: TRUNCATE sales documents" "$APP" "TRUNCATE dispatch_sales_document CASCADE"
-gap09="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(dispatch|fg)_' AND g.tgname ~ '_no_delete\$' AND has_table_privilege('$APP', c.oid, 'DELETE')")"
-if [ -z "$gap09" ]; then record "PHASE_09 guarded tables: DELETE revoked from the app role" PASS; else record "PHASE_09 guarded tables: privileges revoked" FAIL "$gap09"; fi
-n09="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(dispatch|fg)_' AND g.tgname ~ '_no_delete\$'")"
-expected09=$(echo $P09_NO_DELETE | wc -w)
+gap09="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(dispatch|fg)_' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
+if [ -z "$gap09" ]; then record "PHASE_09 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role" PASS; else record "PHASE_09 guarded tables: privileges revoked" FAIL "$gap09"; fi
+n09="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(dispatch|fg)_' AND g.tgname ~ '_(no_delete|append_only)\$'")"
+expected09=$(echo $P09_NO_DELETE $P09_APPEND_ONLY | wc -w)
 if [ "$n09" = "$expected09" ]; then record "PHASE_09 guarded tables = the probed lists ($n09)" PASS; else record "PHASE_09 guarded tables = the probed lists" FAIL "triggers on $n09, probed $expected09"; fi
 # document entered, two shipments matched, one reopened, one cancelled (every trigger under least privilege)
 if (
@@ -542,6 +552,31 @@ with transaction.atomic():
 assert counts == {'drawn_after_match': 10, 'drawn_after_reopen': 7, 'drawn_after_cancel': 0}, counts
 " >/dev/null 2>"$OUT/app_phase09_runtime.err"
 ); then record "app: PHASE_09 document, two matches, reopen and cancel as the app role" PASS; else record "app: PHASE_09 rows as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase09_runtime.err" | tail -n1 | cut -c1-200)"; fi
+# 09.2 part B1: receipt with Production's booking, discrepancy, move, two counts, retired location as the app role; the
+# order line and its released package are made by the admin first, as for 08.2b
+goods09="$(cd "$ROOT/backend" && PGDATABASE="$DB" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -v 0 -c "
+from django.db import transaction
+from platform_core.devtools.phase08_product_factories import ordered_goods
+with transaction.atomic():
+    line, package = ordered_goods()
+print('GOODS', line.pk, package.pk)
+" 2>"$OUT/app_phase09_stock_setup.err" | sed -n 's/^GOODS //p')"
+if (
+  cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
+from django.db import transaction
+from platform_core.devtools.phase09_factories import seed_fg_stock
+from platform_core.commercial.models import CustomerOrderLine
+from platform_core.engineering.models import TechnicalPackage
+from platform_core.quality.models import QualityGrade
+line, package = '$goods09'.split()
+ordered = (CustomerOrderLine.objects.get(pk=line), TechnicalPackage.objects.get(pk=package))
+grades = {g.code: g for g in QualityGrade.objects.filter(applies_to='PRODUCT', status='APPROVED')}
+with transaction.atomic():
+    counts = seed_fg_stock(grades, ordered)
+assert counts == {'missed': 6, 'a': 9, 'b': 0}, counts
+" >/dev/null 2>"$OUT/app_phase09_stock_runtime.err"
+); then record "app: PHASE_09 receipt, discrepancy, move, counts and retirement as the app role" PASS; else record "app: PHASE_09 stock rows as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase09_stock_runtime.err" | tail -n1 | cut -c1-200)"; fi
+expect_refused "app: write a stock balance directly" "$APP" "UPDATE fg_stock_balance SET on_hand_qty = on_hand_qty + 1, updated_by_id = created_by_id" ck_fg_stock_balance_ledger_only
 # 0054 matrix v6.0 (DEC-094) rows are migration-only: a withheld cell (06.8 matrix v6.1 / 0060 keeps receipt
 # posting + requirement run withheld for DEC-017) or a cross-duty grant (the QA release belongs to the quality manager
 # alone, matrix v8.0) needs a new matrix version; the app role can neither grant it nor assign itself a role silently

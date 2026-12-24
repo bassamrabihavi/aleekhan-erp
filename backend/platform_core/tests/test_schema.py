@@ -128,8 +128,8 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
     # PHASE_08 / 08.2 (work-ahead): quality_* (the part without PHASE_07 / PHASE_09 references)
     phase08 = import_module(f"platform_core.migrations.{phase08_names.GUARDS}").PHASE08_TABLES
     phase08b = phase08_names.PRODUCT_TABLES
-    # PHASE_09 / 09.2 part A (work-ahead): fg_location + dispatch_* (the part that needs PHASE_02 only)
-    phase09 = import_module(f"platform_core.migrations.{phase09_names.GUARDS}").PHASE09_TABLES
+    # PHASE_09 / 09.2 (work-ahead): dispatch_* of part A, fg_* of parts A and B1
+    phase09 = phase09_names.TABLES
     with connection.cursor() as cur:
         cur.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
         tables = {r[0] for r in cur.fetchall()}

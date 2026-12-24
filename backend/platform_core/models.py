@@ -447,6 +447,7 @@ from platform_core.commercial import models as _commercial_models  # noqa: E402,
 
 # PHASE_09 / 09.2 part A (work-ahead): finished goods locations, sales documents, shipments.
 from platform_core.dispatch import models as _dispatch_models  # noqa: E402,F401
+from platform_core.dispatch import stock_models as _dispatch_stock_models  # noqa: E402,F401
 from platform_core.documents import models as _documents_models  # noqa: E402,F401
 
 # PHASE_04 / 04.2: BOM, OPC, time study and production sheet (Engineering) + the minimal material master.

@@ -1,6 +1,6 @@
-"""TEST-ONLY: the migration names of the PHASE_09 dispatch core (part A, work-ahead) in **one** place.
+"""TEST-ONLY: the migration names of PHASE_09 (part A and part B1, work-ahead) in **one** place.
 
-The names are temporary: the three files are renumbered at the integration
+The names are temporary: the files are renumbered at the integration
 (docs/discovery/PHASE_09_INTEGRATION_NOTES.md section 2). Tests that pin the migration head read
 :data:`HEAD`."""
 
@@ -15,6 +15,12 @@ CORE: Final = "0900_phase09_dispatch_core"
 BEFORE: Final[str] = import_module(f"{APP}.migrations.{CORE}").Migration.dependencies[0][1]
 GUARDS: Final = "0901_phase09_dispatch_core_guards"
 ROLLBACK_GUARD: Final = "0902_phase09_dispatch_core_rollback_guard"
-MIGRATIONS: Final = (CORE, GUARDS, ROLLBACK_GUARD)
-HEAD: Final = (APP, ROLLBACK_GUARD)
-TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{GUARDS}").PHASE09_TABLES
+# part B1: the stock side of finished goods
+STOCK: Final = "0903_phase09_fg_stock"
+STOCK_GUARDS: Final = "0904_phase09_fg_stock_guards"
+STOCK_ROLLBACK_GUARD: Final = "0905_phase09_fg_stock_rollback_guard"
+MIGRATIONS: Final = (CORE, GUARDS, ROLLBACK_GUARD, STOCK, STOCK_GUARDS, STOCK_ROLLBACK_GUARD)
+HEAD: Final = (APP, STOCK_ROLLBACK_GUARD)
+CORE_TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{GUARDS}").PHASE09_TABLES
+STOCK_TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{STOCK_GUARDS}").STOCK_TABLES
+TABLES: Final[tuple[str, ...]] = (*CORE_TABLES, *STOCK_TABLES)
