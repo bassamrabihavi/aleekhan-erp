@@ -84,7 +84,14 @@ because it records skill levels there. The employer was told this on 2026-12-24 
 **Answered by employer card 2026-12-24 11:33 UTC: (a).**
 - (a) Stored in rial; the screen can show toman, always labelled. (b) Rial only.
 
+## P10-D15 (P1) — current BOM and OPC revisions for the cost officer
+Asked by card 2026-12-24 15:05 UTC (REV-1371). Since P10-D13 a new BOM or OPC revision makes a new estimate necessary, and the cost
+officer cannot read either list: he must type ids.
+- (a) He picks the current revision by name and number; no contents. **Recommended.** (b) Stay closed.
+
 ## P10-D3 (P1) — which material price counts
+Asked by card 2026-12-24 12:38 UTC. **PROVISIONAL (DEC-068 default), applied 2026-12-24 15:05 UTC without an answer: (a).** A
+later answer wins. It is how the pages and the API already work.
 - (a) Supply enters a price with its basis (last purchase, supplier quotation or agreed standard) and a validity date; the
   estimate says which basis it used. **Recommended.**
 - (b) Always the last purchase price from Rahkaran; needs a purchase export that is not known to exist.
