@@ -8,7 +8,7 @@ The first part is commit `8e947cb2`; this file describes the whole.
 
 ## Round 3: the second review (`REVIEW_KEYS_R2.md`, PASS advisory, five new issues)
 
-Commit of this round: `PENDING_COMMIT_SHA`. No migration, no permission. These fixes are not reviewed yet. Where this section differs from round 2 below, this one holds.
+Commit of this round: `c6cb96e0`. No migration, no permission. These fixes are not reviewed yet. Where this section differs from round 2 below, this one holds.
 
 | REV | What was done | Tests |
 |---|---|---|
