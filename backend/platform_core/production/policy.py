@@ -88,7 +88,7 @@ class CorrectedBy(StrEnum):
 
 def line_corrects_until(business_date: dt.date, planned_end_at: dt.datetime) -> dt.datetime:
     """The end of the calendar day of the shift in the factory (Asia/Tehran), the first moment that no longer
-    belongs to it. Employer, 2026-12-24 14:07:36 UTC (register entry "Packet part 4, question 8" (a)).
+    belongs to it. Employer, 2026-12-24 14:07:36 UTC (register entry "DEC-154" (a)).
 
     A shift that runs past midnight is still at work then, and DEC-117 (a) leaves its corrections to the line
     until its end: for such a shift the later of the two moments counts (a reading of ours)."""

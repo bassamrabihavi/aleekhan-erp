@@ -1,7 +1,7 @@
 """Maintenance tables (PHASE_05 / 05.2): machine register and downtime.
 
 Design: docs/discovery/DATA_TABLE.md "PHASE_05 / 05.1 additions" section 4, STATE_TRANSITIONS.md 8.3,
-docs/db/ERD.md section 10. DEC-087 (= N5-4 (a), PROVISIONAL): a ``maintenance_officer`` registers machines and
+docs/db/ERD.md section 10. DEC-087 (= N5-4 (a), APPROVED): a ``maintenance_officer`` registers machines and
 proposes parallel slots; the slot count is used only when approved by a different person (CHECK). No machine,
 slot
 count or downtime is seeded. A machine of a committed future allocation cannot be RETIRED

@@ -399,7 +399,7 @@ is refused by the ceiling rule. Nothing of a MERGED batch is reversed or cancell
 1. The operator: his own entry, while the shift is open and the next operation has not used the pieces.
 2. Then the supervisor of the line. 3. After the shift is closed: the production manager.
 
-**A shift nobody handed over** (employer, 2026-12-24 14:07:36 UTC, register entry "Packet part 4, question 8"): after the end
+**A shift nobody handed over** (employer, 2026-12-24 14:07:36 UTC, register entry "DEC-154"): after the end
 of its day only the production manager corrects its entries. The late handover stays possible and gives nobody the turn back.
 The day ends at 24:00 of `business_date` in Asia/Tehran (`policy.line_corrects_until`), judged by the clock of the database behind the
 locks. *Our reading, for the employer:* a calendar may have a shift that ends after midnight; there the turn of the line ends with the planned end of

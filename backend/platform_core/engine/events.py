@@ -1282,7 +1282,7 @@ _PHASE05: tuple[EventSpec, ...] = (
         )
         for v in ("requested", "impact_recorded", "rejected", "withdrawn")
     ),
-    # 05.4: line, roster and machine registers (DEC-086 / DEC-087 (a) PROVISIONAL). Ids / codes only: never a
+    # 05.4: line, roster and machine registers (DEC-086 / DEC-087 (a) APPROVED). Ids / codes only: never a
     # person's label, a crew, a date, a reason or a slot count of a source (S1).
     *(
         _spec(

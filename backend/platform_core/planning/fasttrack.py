@@ -1,4 +1,5 @@
-"""FastTrack requests (PHASE_05 / 05.3; PLAN-04; STATE_TRANSITIONS 8.8; DEC-014 (a) PROVISIONAL).
+"""FastTrack requests (PHASE_05 / 05.3; PLAN-04; STATE_TRANSITIONS 8.8; DEC-014 (a) APPROVED
+2026-12-24; its FastTrack limit and freeze period are still OPEN, so approval stays closed).
 
 * ``request``: a serial of a firm order line in the planning demand (``planning_demand_v``), with a reason;
   one open (REQUESTED / APPROVED) request per serial (``FASTTRACK_ALREADY_OPEN``; DB unique too).

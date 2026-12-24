@@ -1,4 +1,4 @@
-"""Employer, 2026-12-24 14:07:36 UTC (register entry "Packet part 4, question 8" (a)): when nobody hands a
+"""Employer, 2026-12-24 14:07:36 UTC (register entry "DEC-154" (a)): when nobody hands a
 shift over, only the production manager corrects its entries once its calendar day (Asia/Tehran) has ended;
 the late handover stays possible. Synthetic data only."""
 

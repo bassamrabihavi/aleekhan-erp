@@ -168,7 +168,7 @@ def test_every_phase04_operation_is_implemented_and_nothing_is_planned() -> None
         item = oc.spec()["paths"][path]
         assert path.startswith(PREFIXES), path
         assert "x-aleekhan-step" not in item and oc.PLANNED_MARKER not in item, path
-    assert oc.spec()["info"]["version"] == "0.20.0-draft"  # 06.1 / 06.4 PHASE_06; 06.6; 06.8; 06.8 final
+    assert oc.spec()["info"]["version"] == "0.21.0-draft"  # 06.1 / 06.4; 06.6; 06.8; 06.8 final + rw1
 
 
 def test_contract_conventions_name_the_phase04_rules() -> None:

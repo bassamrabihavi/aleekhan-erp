@@ -2,7 +2,7 @@
 // (by line or by resource; frozen and blocked operations marked; a selected WHAT_IF / candidate run can be shown
 // next to it, labelled and in its own colour, never mixed into the committed rows), commitments with their
 // firmness (TENTATIVE vs FIRM) and unverified constraints, FastTrack requests (request / withdraw / reject; the
-// approval is CLOSED until DEC-014 is decided) and the repair of the committed version (MANUAL trigger).
+// approval is CLOSED until the open part of the approved DEC-014 - FastTrack limit and freeze period - is given) and the repair of the committed version (MANUAL trigger).
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -116,7 +116,7 @@ function ScheduleBody() {
               sources={[
                 { label: "برنامه متعهد", detail: "ScheduleVersion (COMMITTED) و OperationInstance" },
                 { label: "تعهدها", detail: "Commitment — تا تصویب قواعد تعهد قطعی، فقط موقت (TENTATIVE)" },
-                { label: "مسیر سریع", detail: "FastTrackRequest — تأیید بسته است (DEC-014)" },
+                { label: "مسیر سریع", detail: "FastTrackRequest — تأیید تا تعیین سقف و دوره فریز بسته است (بخش باز DEC-014)" },
               ]}
             />
             {!mayManage ? (
@@ -281,7 +281,7 @@ function ReplanningRules() {
     <section className="panel" aria-labelledby="rules-title" data-fid="replanning-rules" data-testid="replanning-rules">
       <div className="panel__head panel__head--wrap"><h2 id="rules-title">قواعد Replanning و Fast Track</h2></div>
       <ul className="bullets bullets--tight">
-        <li className="bullet"><strong>تغییر صف مرحله‌ای</strong><p>مسیر سریع فقط با قاعده مصوب اولویت می‌گیرد؛ تأیید آن تا تصمیم DEC-014 بسته است.</p></li>
+        <li className="bullet"><strong>تغییر صف مرحله‌ای</strong><p>مسیر سریع فقط با قاعده مصوب اولویت می‌گیرد؛ تأیید آن تا تعیین سقف و دوره فریز (بخش باز DEC-014) بسته است.</p></li>
         <li className="bullet"><strong>حفظ کار انجام‌شده</strong><p>برنامه متعهد ویرایش نمی‌شود؛ هر تغییر یک سناریوی ترمیم و نسخه جدید است.</p></li>
         <li className="bullet"><strong>محافظت از کارهای عادی</strong><p>اثر هر مسیر سریع بر سفارش‌های دیگر پیش از تصمیم نمایش داده می‌شود.</p></li>
       </ul>
@@ -304,7 +304,7 @@ function FastTrackPanel() {
         <h2 id="ft-title">درخواست‌های مسیر سریع (Fast Track)</h2>
         {can(PERM5.fasttrackRequest) ? <button type="button" className="btn btn--outline btn--small" onClick={() => { setOpen(true); }} data-testid="ft-new">درخواست مسیر سریع</button> : null}
       </div>
-      <p className="notice notice--blocked" data-testid="ft-closed"><strong>قاعده تصویب نشده (DEC-014).</strong> {CLOSED5.fasttrackApprove.reason}</p>
+      <p className="notice notice--blocked" data-testid="ft-closed"><strong>سقف و دوره فریز تعیین نشده (بخش باز DEC-014).</strong> {CLOSED5.fasttrackApprove.reason}</p>
       <DataView query={q} loading="در حال دریافت درخواست‌های مسیر سریع…" errorTitle="درخواست‌های مسیر سریع دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "درخواست مسیر سریعی ثبت نشده است." }}>
         {(d) => (
           <ul className="ftlist" data-testid="ft-list">
@@ -360,7 +360,7 @@ function FastTrackDialog({ onClose }: { onClose: () => void }) {
           void act.run((key) => send5("/planning/fasttrack-requests", g5.fasttrack, { serial_id: serial, reason: reason.trim() }, key), [K5.schedule, K5.tower]).then((f) => { if (f) onClose(); });
         }}
       >
-        <p className="lead">درخواست ثبت و ممیزی می‌شود؛ تأیید آن تا تصویب قاعده (DEC-014) بسته است و اولویتی تغییر نمی‌کند.</p>
+        <p className="lead">درخواست ثبت و ممیزی می‌شود؛ تأیید آن تا تعیین سقف و دوره فریز (بخش باز DEC-014) بسته است و اولویتی تغییر نمی‌کند.</p>
         <Field label="سریال">
           {(id) => (
             <select id={id} className="input" value={serial} onChange={(e) => { setSerial(e.target.value); }} required data-testid="ft-serial">

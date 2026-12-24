@@ -1,5 +1,5 @@
 """Capacity read model (PHASE_05 / 05.3; INV-05-08, INV-05-11, TC11, TC12; DEC-013 / DEC-034 (a)
-PROVISIONAL; page 31 "available capacity").
+APPROVED, overtime not counted until its rule is given; page 31 "available capacity").
 
 Minutes per resource per local date, computed from **APPROVED** calendar revisions only (the solver of a
 WHAT_IF scenario may use draft calendars, labelled; this read model never does):
