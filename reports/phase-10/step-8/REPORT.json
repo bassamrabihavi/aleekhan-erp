@@ -44,8 +44,8 @@
   "docs/security/PHASE_10_SECURITY_CHECKLIST.md, not signed; six risks need the employer's answer"
  ],
  "decisions": [
-  "Provisional: P10-D3, P10-D4, P10-D15",
-  "Asked: P10-D16"
+  "Provisional: P10-D3, P10-D4, P10-D15, P10-D16 (not built yet)",
+  "Asked: P10-D17"
  ],
  "risks": [
   "Full suite and full CI not run",

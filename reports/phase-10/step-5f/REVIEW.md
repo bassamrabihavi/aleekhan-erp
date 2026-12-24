@@ -1,4 +1,50 @@
 VERDICT: PASS
+PHASE/STEP: PHASE_10 / 10.5f, second review R2 (ahead of the formal start, advisory) COMMIT: da379e0 (diff base 12ba9c2, frontend/ and docs/ui); measured on the clean tree 7ae9939, which adds only the report of 10.8
+
+REV-1416 to REV-1419 are closed. No open issue in this step. P10-D15 stays PROVISIONAL.
+
+## R2 own runs (databases `test_rev105r8_*` dropped)
+| Command | Result |
+|---|---|
+| lint, typecheck | exit 0 each |
+| `npx vitest run` | exit 0, 20 files, 354 passed |
+| `scripts/e2e.sh`, `e2e/phase10.spec.ts` | exit 0, 20 passed, backend-down 1 passed |
+| `FIDELITY_ENFORCE=1 FIDELITY_PAGES=34` | exit 0, 16 states x 4 widths, lowest cell 95.1 |
+
+| State | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| 34 COMPLETE, reviewed | 96.9% | 98.0% | 97.5% | 98.2% |
+| 34-new COMPLETE, made through the UI, not reviewed | 96.9% | 98.0% | 97.5% | 98.2% |
+| 34-toman the estimate of 34, amounts shown in toman | 96.9% | 98.0% | 97.5% | 98.2% |
+| 34-labour INCOMPLETE: no labour rate | 97.1% | 98.0% | 97.4% | 98.2% |
+| 34-overhead INCOMPLETE: no overhead rate | 96.9% | 98.0% | 97.4% | 98.0% |
+| 34-inputs INCOMPLETE: no labour, machine and overhead rate, no material price | 96.9% | 98.0% | 97.3% | 97.9% |
+| 34-waiting INCOMPLETE: work minutes on a waiting operation, no rule | 97.0% | 98.0% | 97.4% | 98.1% |
+| 34-hidden finance manager, hidden labour rate: no amount | 95.1% | 96.0% | 97.6% | 98.5% |
+| 34-commercial commercial officer, no breakdown | 96.7% | 97.7% | 97.3% | 98.0% |
+| 34-outdated outdated: a price and a rate were replaced | 97.3% | 98.5% | 97.7% | 98.5% |
+| 34-outdated-fin finance manager, outdated, review closed | 95.4% | 96.5% | 97.7% | 98.5% |
+| 34-replaced outdated: a newer BOM revision, calculate on the present basis | 96.9% | 98.3% | 97.5% | 95.7% |
+| 34-nobasis [simulated] outdated, the style has no approved basis now | 96.9% | 98.3% | 97.5% | 95.7% |
+| 34-empty [simulated] no estimate and no quote yet | 96.8% | 97.6% | 98.1% | 98.1% |
+| 34-all [simulated] INCOMPLETE: every reason of the contract | 97.1% | 98.2% | 97.6% | 98.1% |
+| 34-old [simulated] an estimate of the older rule: these costs have no rule | 97.1% | 98.1% | 97.5% | 98.0% |
+
+- REV-1416 ✔ Enter in the search box only searches; nothing can be used while the typed word is not the searched one (`PricingBasis.tsx`, unit test, PRICE-03).
+- REV-1417 ✔ no rows of an earlier opening or search are kept (`gcTime: 0`). A failed or running repeated question closes the rows on the screen, an error has a retry. A failed next page keeps the good rows. Two unit tests; read, not tried again in a browser by me.
+- REV-1418 ✔ at 390 the mark stands under the number in the first column and the unit cost stays in sight (PRICE-03, own screenshot viewed). The field «مبنای فنی» still cuts the name; the full name is in the line details. Accepted.
+- REV-1419 ✔ header and `REPORT.json` name 55604e3. The rework is named as a working tree on 12ba9c2; its commit is da379e0.
+- Search hint ✔ several words, type and category, Persian digits; PRICE-03 searches that way on the real server.
+- Margin to the 95 % rule: `34-hidden` at 1440 is now 95.1 (95.3 before the merge of PHASE_06). It passes. The next change on this page can push it below.
+
+CHECKS (R2): R01 ✔ frontend/, docs/ui, one line of the security checklist (part of REV-1432). R02 to R04, R06, R08, R09 ✔ as in R1, no change of rules, requests or permissions. R05 n/a. R07 ✔ table above, screenshot, axe in PRICE-03. R10 ✔ REV-1417 closed. R11 ✔ synthetic data only. R12 ✔ own runs on a clean commit. R13 ✔ reported scores match mine within 0.1 point. R14 n/a left to the employer.
+
+EMPLOYER ATTENTION: unchanged, see R1 (P10-D15).
+
+---
+# R1 (55604e3), kept below
+
+VERDICT: PASS
 PHASE/STEP: PHASE_10 / 10.5f (ahead of the formal start, advisory) COMMIT: 55604e3; diff base 455fe62, frontend/ and docs/ui; measured on the clean tree 55604e3
 
 No P0, P1 or P2. REV-1371 and REV-1374 are closed. Four P3 are new. P10-D15 is only PROVISIONAL: if the employer answers "stay closed", this step must be changed back.

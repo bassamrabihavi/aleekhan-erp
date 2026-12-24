@@ -261,6 +261,23 @@ Not asked yet. **Today: allowed without any notice.**
   **Recommended (reviewer).**
 - (b) Refuse it. A settlement after the person has left is then impossible in the system. (c) Keep it as it is.
 
+## P10-D16 (P1) — who reviews an estimate whose amounts are hidden from Finance
+Asked 2026-12-24 21:24 UTC. No answer in two hours, so option (a) was applied on 2026-12-24 23:25 UTC: **PROVISIONAL (DEC-068 default)**.
+It came after the general approval of 08:23 UTC, which does not cover it. A later answer of the employer wins.
+The question: a labour rate that would reveal one person's pay is hidden from Finance, with every amount that depends on it. The finance
+manager would then approve an estimate without seeing its total.
+- (a) The owner reviews such an estimate, the finance manager all others. **Recommended, applied.**
+- (b) The finance manager reviews it without seeing the amounts (the behaviour before this decision).
+Consequence of (a): the owner gets the review permission for these estimates only; maker is still not checker. State: being built.
+
+## P10-D17 (P1) — second approval for assigning the HR officer role (REV-1204)
+Asked 2026-12-24 23:25 UTC, no answer yet; the two hours end 2026-12-25 01:25 UTC. **Today: the role is active at once.**
+The HR officer reads everybody's pay. The HR manager and finance manager roles already wait for a second person, because they hold an
+approval permission; the HR officer role holds none and so does not.
+- (a) The assignment is active only after a second person has approved it. **Recommended.**
+- (b) Keep it as it is: whoever may assign roles opens everybody's pay alone.
+Due before a person gets the role.
+
 ## Owned elsewhere
 SWU scale and rework credit: DEC-012 follow-up, decided in PHASE_07. Time-study method sheet: DEC-011.
 
