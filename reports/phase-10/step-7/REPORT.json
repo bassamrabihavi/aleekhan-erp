@@ -1,7 +1,7 @@
 {
  "phase": "PHASE_10",
  "step": "10.7",
- "commit_sha": "ee9929b",
+ "commit_sha": "7a083de",
  "status": "PARTIAL",
  "scope": [
   "Threats, database rights, backup, restore, rollback, performance, scans, checklist",
@@ -14,7 +14,8 @@
   "NEW docs/security/PHASE_10_SECURITY_CHECKLIST.md (not signed)",
   "MOD tools/ci_local.sh, backend/scripts/db_roundtrip.sh, docs/ops/DB_ROLES.md, BACKUP_RESTORE.md, PHASE_10_JOBS.md, docs/db/PHASE_10_TABLES.md",
   "R2 (working tree on ee9929b, not committed): checklist, PHASE_10_EVENTS.md, PHASE_10_JOBS.md, DB_ROLES.md, BACKUP_RESTORE.md, grants.sql, role checks, drill",
-  "R2: NEW ops/db/backup_role.sql, ops/backup/phase10_dump_scan.py"
+  "R2: NEW ops/db/backup_role.sql, ops/backup/phase10_dump_scan.py",
+  "R3 (working tree on 7a083de, not committed): backup_role.sql, roles.sql, grants.sql, roles_check.sh, phase10_role_checks.sh, phase10_drill.sh, DB_ROLES.md, BACKUP_RESTORE.md, checklist T8"
  ],
  "migrations": [],
  "test_evidence": [
@@ -100,13 +101,45 @@
    "command": "R2: ruff, ruff format, mypy, makemigrations --check",
    "outcome": "PASS",
    "log_path": "reports/phase-10/step-7/logs/r2_static.log"
+  },
+  {
+   "command": "R3: roles_check.sh first run (370 passed, 1 failed: mistake in the new check)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-7/logs/r3_roles_check_first_run_one_failure.log"
+  },
+  {
+   "command": "R3: roles_check.sh second run (371 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-7/logs/r3_roles_check.log"
+  },
+  {
+   "command": "R3: phase10_drill.sh first run (31 passed, 1 failed: the drill skipped a step of the restore guide)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-7/logs/r3_drill_first_run_one_failure.log"
+  },
+  {
+   "command": "R3: phase10_drill.sh second run (32 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-7/logs/r3_drill.log"
+  },
+  {
+   "command": "R3: pytest security of 10.7 and ops of 05.7 (12 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-7/logs/r3_pytest_security_ops.log"
+  },
+  {
+   "command": "R3: ruff, ruff format, mypy, makemigrations --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-7/logs/r3_static.log"
   }
  ],
  "security_evidence": [
   "No DELETE for the application role on 20 tables, no UPDATE on 9 append-only ones",
   "Restored pay decrypts only with the right key; the read-only role sees none",
   "Audit pages show whose pay was read, without value or name",
-  "No secret and no known vulnerability found"
+  "No secret and no known vulnerability found",
+  "The backup role reads one database, writes nothing and sees no password hash",
+  "PUBLIC may execute no function of the platform"
  ],
  "decisions": [
   "Checklist prepared, not signed",

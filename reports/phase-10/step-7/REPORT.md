@@ -80,3 +80,28 @@ Open: acceptance of T2, T3, T4, T6, T8, T11; who, other than the owner, reviews 
 Drill 29 passed, 0 failed (`logs/orch_r2_drill.log`); database roles 348 passed, 0 failed (`logs/orch_r2_roles.log`); labour and security tests
 38 passed (`logs/orch_r2_pytest.log`); ruff, format, mypy clean. REV-1359 is fixed in the same commit: `LABOUR_DATA_PENDING` is not kept for the
 idempotency key.
+
+## Third round (2026-12-24, on 7a083de, not committed): REV-1341 to 1344
+| Finding | Done |
+|---|---|
+| REV-1341 | `ops/db/backup_role.sql` gives SELECT on the tables, views and sequences of this one database, also on those of later migrations, instead of `pg_read_all_data`. No password hashes, no temporary tables, no large objects, read-only transactions by default. It can be run again and for a second database. **The narrow role is enough:** the dump taken with it restores with equal rows and equal schema |
+| REV-1342 | Role checks and drill try to write with the role; every attempt is refused by a missing right, not only by the read-only setting. The drill also tries a second database |
+| REV-1343 | T8 says that a superuser can also change pay past the three stages and switch off the protecting triggers, and names the holder of the backup role. Still ACCEPT? |
+| REV-1344 | `roles.sql`: the REVOKE now works for later functions. `grants.sql`: PUBLIC may execute none of our functions, the app role all except those with owner rights. All 348 earlier role checks of all phases still pass |
+
+| Check | Result | Log |
+|---|---|---|
+| `roles_check.sh`, first run | **1 failed**, 370 passed: the new check wrote the dump to `/dev/null` as a file, which `pg_dump` refuses | `r3_roles_check_first_run_one_failure.log` |
+| `roles_check.sh`, second run | 371 passed, 0 failed | `r3_roles_check.log` |
+| `phase10_drill.sh`, first run | **1 failed**, 31 passed: temporary tables were allowed in the restored database, because the drill skipped the step of the restore guide that sets the rights of the database again. The drill now does it | `r3_drill_first_run_one_failure.log` |
+| `phase10_drill.sh`, second run | 32 passed, 0 failed | `r3_drill.log` |
+| pytest security of this step, ops of 05.7 | 12 passed | `r3_pytest_security_ops.log` |
+| ruff, format, mypy, makemigrations --check | clean | `r3_static.log` |
+
+Limits: the dump holds no passwords of the roles, so a new server needs them from the secret store. The backup role can still connect to a database that lets
+PUBLIC connect, as every role can. The 188 functions of the extension `btree_gist` stay open to PUBLIC; they have no owner rights. A dump now carries the
+withdrawn right to create large objects, so a restore needs a cluster admin (it did before, because of the owners).
+A database made with the old `roles.sql` needs its last two statements once; no server exists yet.
+Not run: full suite, frontend, `drill.sh` and `rollback_rehearsal.sh` of all phases.
+
+Orchestrator, third round (2026-12-24): roles 371 passed, 0 failed (`logs/orch_r3_roles.log`); drill 32 passed, 0 failed (`logs/orch_r3_drill.log`).

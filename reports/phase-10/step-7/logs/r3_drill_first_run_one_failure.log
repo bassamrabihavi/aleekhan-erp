@@ -1,0 +1,38 @@
+== server 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+== 1 backup
+PASS rows of the source are right
+PASS a dump with the read-only role stops with an error
+PASS the backup role takes the dump
+PASS the backup role writes nothing and reads no password hash
+PASS no entered pay value is in the dump, as text or in hex
+PASS the search refuses a damaged dump
+PASS the search finds a planted value
+== 2 restore
+PASS the dump is unchanged
+PASS pg_restore
+PASS all rows are equal
+PASS the schema is equal: tables, indexes, constraints, views, functions, triggers, owners, rights
+PASS migrate --check
+PASS right key: rules hold and pay decrypts to the entered values
+PASS wrong key: nothing decrypts, no wrong value
+PASS missing key: nothing decrypts
+PASS read-only role before grants.sql runs again: refused on pay, labour rate runs, hidden figures, stored answers
+PASS nor after it
+PASS backup_role.sql for a second database with the same role, and a dump of it
+allowed or fails otherwise: CREATE TEMP TABLE p10_x (id integer)
+FAIL there too the backup role writes nothing
+PASS the jobs run on the restored database
+== 3 rollback
+PASS no rows: down to 0057
+PASS the schema is that of a new 0057
+PASS up again: the schema is that of a new head
+PASS labour rate run or overhead line: 1005 refuses, 1006 is gone
+PASS no row of PHASE_10 and no audit row is lost
+PASS a person holds a new role: 1004 refuses
+PASS other rows: 1003 refuses
+PASS after the refusal, full: up again to head
+PASS after the refusal, role: up again to head
+PASS after the refusal, rows: up again to head
+PASS after the refusal pay still decrypts
+PASS the job types are back
+== phase10 drill: passed=31 failed=1

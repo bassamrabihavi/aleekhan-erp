@@ -42,12 +42,12 @@ production").
 
 1. Declare the incident, stop writers: scale the web/worker containers to 0 (or maintenance mode).
 2. Pick the backup (newest good, or point in time), verify `sha256sum -c <file>.sha256`, decrypt.
-3. Restore into a NEW database (never over the damaged one): `createdb aleekhan_restore_<date>`;
+3. As a cluster admin, with the roles already created, restore into a NEW database (never over the damaged one): `createdb aleekhan_restore_<date>`;
    `pg_restore --single-transaction --exit-on-error -d aleekhan_restore_<date> <dump>`
    (PITR: restore the base backup + `recovery_target_time`).
 4. Run `ops/db/grants.sql` (privileges for the app/readonly roles). For the new database name repeat from `ops/db/roles.sql` the lines
-   `ALTER DATABASE ... OWNER`, `REVOKE ALL ON DATABASE`, `GRANT CONNECT` and the three `ALTER ROLE ... IN DATABASE`, and `GRANT CONNECT` of
-   `ops/db/backup_role.sql` (`pg_dump` does not carry them: without them every role may connect and there is no
+   `ALTER DATABASE ... OWNER`, `REVOKE ALL ON DATABASE`, `GRANT CONNECT` and the three `ALTER ROLE ... IN DATABASE`, and run
+   `ops/db/backup_role.sql` again (`pg_dump` does not carry them: without them every role may connect and there is no
    statement timeout). Check that every data key named in the database is configured (PHASE_10: `docs/ops/PHASE_10_JOBS.md`) and verify:
    `manage.py migrate --check`, `manage.py outbox_status`, row counts of key tables, audit triggers enabled
    (`pg_trigger.tgenabled = 'O'`), `/api/v1/health/ready` = ready.

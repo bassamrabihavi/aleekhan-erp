@@ -38,7 +38,14 @@ REVOKE DELETE ON platform_user, platform_credential, platform_mfa_factor, platfo
 -- definitions)
 REVOKE INSERT, UPDATE, DELETE ON platform_permission, platform_upload_type, platform_job_definition,
     platform_workflow_definition FROM :"app";
--- the runtime role calls the parameter lookup from SECURITY INVOKER triggers (default privileges revoke EXECUTE)
+-- functions of the owner: nobody by default; the runtime role all but those with owner rights (SECURITY DEFINER), which
+-- only fire as triggers and need no right for that. Functions of extensions stay as they are.
+SELECT format(v.sql, p.oid::regprocedure, :'app')
+  FROM pg_proc p, (VALUES ('REVOKE EXECUTE ON FUNCTION %1$s FROM PUBLIC', NULL), ('GRANT EXECUTE ON FUNCTION %1$s TO %2$I', false),
+                          ('REVOKE EXECUTE ON FUNCTION %1$s FROM %2$I', true)) v (sql, definer)
+ WHERE p.pronamespace = 'public'::regnamespace AND (v.definer IS NULL OR v.definer = p.prosecdef)
+   AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e') \gexec
+-- the runtime role calls the parameter lookup from SECURITY INVOKER triggers
 GRANT EXECUTE ON FUNCTION platform_param_value(text), platform_param_int(text), platform_holds_owner_admin(uuid),
     platform_position_peak_primary(uuid, uuid, timestamptz, timestamptz) TO :"app";
 -- 01.3 rework (migration 0012, REV-0113): effective value at an instant (called by platform_param_value)

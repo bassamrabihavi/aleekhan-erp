@@ -11,10 +11,14 @@ SECURITY_BASELINE 4: "least privileged service accounts"; 2: "logs append-only u
 | `owner` (e.g. `aleekhan_owner`) | `manage.py migrate` only (deploy step) | owns database, schema `public` and every object; DDL |
 | `app` (e.g. `aleekhan_app`) | web + worker processes at runtime | `CONNECT`; schema `USAGE`; `SELECT/INSERT/UPDATE/DELETE` on tables, sequences `USAGE/SELECT`; **no** DDL, not owner (cannot `ALTER ... DISABLE TRIGGER`, `DROP`, `TRUNCATE`); audit + compensation tables: `INSERT/SELECT` only; inbox: no `UPDATE`; `django_migrations` / `platform_schema_meta`: read only; `statement_timeout = 30s` |
 | `ro` (e.g. `aleekhan_readonly`) | reporting / support; **not for backups** | `SELECT` only, not on the pay tables of PHASE_10 and the stored answers (below), `default_transaction_read_only = on`, `statement_timeout = 120s` |
-| `backup` (e.g. `aleekhan_backup`) | the `pg_dump` job and the comparison of rows after a restore | `pg_read_all_data` (reads every table, writes none) and `CONNECT`; `ops/db/backup_role.sql` |
+| `backup` (e.g. `aleekhan_backup`) | the `pg_dump` job and the comparison of rows after a restore | `SELECT` on every table, view and sequence of schema `public` of this database, also of later migrations; `CONNECT`; no write, no function, no temporary table, no large object; `default_transaction_read_only = on`; `ops/db/backup_role.sql` |
 
 A `pg_dump` with `ro` stops with "permission denied"; one with `backup` works. Both are tried by `ops/backup/phase10_drill.sh`. `backup` reads
-everything, pay only encrypted: whoever has it needs the same care as the backups. Base backups and WAL need a role with `REPLICATION` (IT).
+everything in this database, pay only encrypted: whoever has it needs the same care as the backups. It cannot read the password hashes
+of the roles (`pg_authid`), so a new server needs the roles and their passwords from the secret store, not from the dump. It is not
+`pg_read_all_data`, which holds for the whole cluster. Like every role it can still connect to a database that lets PUBLIC connect (for
+example `postgres`): keep no data there.
+ Base backups and WAL need a role with `REPLICATION` (IT).
 
 None of the roles is superuser, `CREATEDB`, `CREATEROLE`, `REPLICATION` or `BYPASSRLS`. A superuser is used only
 by IT for cluster administration (`SET session_replication_role = replica`, which would skip triggers, requires
@@ -23,7 +27,8 @@ superuser - the app role is refused, see the check below).
 Files:
 - `ops/db/roles.sql` - once per database, before the first migration (creates the roles NOLOGIN without a
   password, transfers ownership, revokes `PUBLIC`, sets default privileges).
-- `ops/db/backup_role.sql` - once per database, the role for backups (IT; needs PostgreSQL 14 or later).
+- `ops/db/backup_role.sql` - once per database, the role for backups (IT); again after a restore. A second database with the same role
+  is fine. It also takes the right to create large objects from every role of that database; the platform uses none.
 - `ops/db/grants.sql` - after **every** migration (idempotent): grants DML to `app`, narrows the append-only
   tables, read-only for `ro`.
 - `ops/db/roles_check.sh` - automated proof on a throw-away database.
@@ -32,6 +37,11 @@ Files:
 deploy step. A pay table that is dropped and created again is open to `ro` until `grants.sql` has run.
 
 **`ro` still reads** `platform_audit_event`: ids of persons whose pay was changed or read, without a value.
+
+**Functions.** Nobody but the owner may execute a new function; the app role gets the right by default, except for functions with owner
+rights (`SECURITY DEFINER`), which `grants.sql` closes to it: they fire only as triggers and need no right for that. `ro` and `backup` may
+execute none; no view uses one. Functions of the extension `btree_gist` stay open to all: they have no owner rights and read no table.
+A database made before this change needs the last two statements of `roles.sql` once, and then `grants.sql`.
 
 ## Passwords
 
@@ -89,6 +99,9 @@ the current role exactly as for a login of that role, so no password is ever gen
   append-only ones; no trigger, guard function or column of pay can be changed by it; the engine and the scheduled jobs run as
   the app role; `ro` is refused on every table and view that holds pay, reads of pay or labour rate runs, on the costing tables
   that hold a hidden labour rate, and on `platform_idempotency_record`; a labour rate from pay is in no table that `ro` may read;
+- functions (REV-1344): PUBLIC may execute none of ours, the app role all but those with owner rights, also for a later function;
+- `backup`: dumps the whole database, reads a later table too, has no write privilege on any relation; UPDATE of pay, CREATE TABLE, temporary
+  tables, large objects, functions and password hashes are refused; the script runs twice;
 - the audit triggers are still enabled and the audit rows written by the app are intact.
 
 It always drops the database and the roles (trap). Result: `roles_check.json` + the log.

@@ -49,6 +49,7 @@ SUFFIX="$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
 OWNER="aleekhan_rc_owner_$SUFFIX"
 APP="aleekhan_rc_app_$SUFFIX"
 RO="aleekhan_rc_ro_$SUFFIX"
+BACKUP="aleekhan_rc_backup_$SUFFIX"  # created by phase10_role_checks.sh
 PASS=0
 FAIL=0
 RESULTS=()
@@ -59,7 +60,7 @@ admin() { "$PSQL" -X -v ON_ERROR_STOP=1 -qAt "$@" | tr -d '\015'; }
 cleanup() {
   echo "== cleanup: drop $DB and roles *_$SUFFIX"
   admin -d postgres -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null 2>&1 || echo "WARN: drop database failed" >&2
-  for r in "$APP" "$RO" "$OWNER"; do
+  for r in "$APP" "$RO" "$BACKUP" "$OWNER"; do
     admin -d postgres -c "DROP ROLE IF EXISTS $r" >/dev/null 2>&1 || echo "WARN: drop role failed" >&2
   done
 }

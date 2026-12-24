@@ -101,3 +101,42 @@ if [ "$home10" = costing_rate_revision ] && [ -z "$seen10" ]; then record "ro: a
 expect_ok "ro: SELECT the other HR tables" "$RO" "SELECT count(*) FROM hr_certificate"
 p10_ro_status() { p10_manage "$RO" job_status --json | grep -q '"pending": null'; }
 p10_check "ro: job_status works and shows the due records as unknown" p10_ro_status
+
+echo "== functions: nobody but the owner and the app role (REV-1344)"
+p10_value() { if [ "$2" = "$3" ]; then record "$1" PASS; else record "$1" FAIL "$2, expected $3"; fi; }  # name got want
+p10_functions() {  # condition on the functions p of the schema, without those of extensions -> number of functions
+  admin -d "$DB" -c "SELECT count(*) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND $1
+    AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')"
+}
+p10_value "there are functions with owner rights to check" "$(p10_functions "p.prosecdef" | sed 's/^[1-9][0-9]*$/some/')" some
+p10_value "PUBLIC may execute no function" "$(p10_functions "has_function_privilege('public', p.oid, 'EXECUTE')")" 0
+p10_value "app: may execute no function with owner rights" "$(p10_functions "p.prosecdef AND has_function_privilege('$APP', p.oid, 'EXECUTE')")" 0
+p10_value "app: may execute every other function" "$(p10_functions "NOT p.prosecdef AND NOT has_function_privilege('$APP', p.oid, 'EXECUTE')")" 0
+expect_denied "ro: call a function" "$RO" "SELECT platform_param_int('synthetic')"
+
+echo "== backup role: reads this database, writes nothing (REV-1341, REV-1342)"
+p10_backup_role() { admin -d postgres -v db="$DB" -v owner="$OWNER" -v backup="$BACKUP" -f "$ROOT/ops/db/backup_role.sql"; }
+p10_check "backup_role.sql" p10_backup_role
+p10_check "backup_role.sql once more" p10_backup_role
+# what a later migration would add, before anybody runs grants.sql
+expect_ok "owner: a later table and function" "$OWNER" "CREATE TABLE p10_later (id integer); CREATE FUNCTION p10_later() RETURNS integer LANGUAGE sql AS 'SELECT 1'"
+p10_value "later function: app may execute it, PUBLIC not" "$(admin -d "$DB" -c "SELECT has_function_privilege('$APP', 'p10_later()', 'EXECUTE') || ' ' || has_function_privilege('public', 'p10_later()', 'EXECUTE')")" "true false"
+expect_ok "backup: SELECT a later table" "$BACKUP" "SELECT * FROM p10_later"
+p10_dump() { PGOPTIONS="-c role=$BACKUP" "${PG_BIN:+$PG_BIN/}pg_dump" -Fc -d "$DB"; }
+p10_check "backup: pg_dump of the whole database" p10_dump
+p10_value "backup: no write privilege on any table, view or sequence" "$(admin -d "$DB" -c "SELECT count(*) FROM pg_class c
+  WHERE c.relnamespace = 'public'::regnamespace AND CASE WHEN c.relkind = 'S' THEN has_sequence_privilege('$BACKUP', c.oid, 'USAGE, UPDATE')
+    WHEN c.relkind IN ('r', 'v', 'm', 'p') THEN has_table_privilege('$BACKUP', c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
+      OR has_any_column_privilege('$BACKUP', c.oid, 'INSERT, UPDATE, REFERENCES') ELSE false END")" 0
+p10_value "backup: member of no role, transactions read-only by default" "$(admin -d "$DB" -c "SELECT (SELECT count(*) FROM pg_auth_members WHERE member = '$BACKUP'::regrole)
+  || ' ' || (SELECT setconfig::text FROM pg_db_role_setting WHERE setrole = '$BACKUP'::regrole)")" "0 {default_transaction_read_only=on}"
+expect_denied "backup: UPDATE pay" "$BACKUP" "UPDATE hr_pay_record SET id = id"
+expect_denied "backup: DELETE the pay access log" "$BACKUP" "DELETE FROM hr_pay_access_log"
+expect_denied "backup: INSERT audit" "$BACKUP" "$AUDIT_INSERT"
+expect_denied "backup: CREATE TABLE" "$BACKUP" "CREATE TABLE p10_backup (id integer)"
+expect_denied "backup: CREATE TEMP TABLE" "$BACKUP" "CREATE TEMP TABLE p10_backup (id integer)"
+expect_denied "backup: create a large object" "$BACKUP" "SELECT lo_create(0)"
+expect_denied "backup: create a large object with content" "$BACKUP" "SELECT lo_from_bytea(0, 'x')"
+expect_denied "backup: password hashes of the roles" "$BACKUP" "SELECT count(*) FROM pg_authid"
+expect_denied "backup: call a function" "$BACKUP" "SELECT platform_param_int('synthetic')"
+expect_ok "owner: drop the later table and function" "$OWNER" "DROP TABLE p10_later; DROP FUNCTION p10_later()"

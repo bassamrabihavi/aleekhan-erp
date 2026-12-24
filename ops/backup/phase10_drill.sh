@@ -50,7 +50,18 @@ new_db() { admin -d postgres -c "DROP DATABASE IF EXISTS $1 WITH (FORCE)" -c "CR
 dump_is_clean() {  # dump: it can be read to its end, and no entered pay value is in it
   "${BIN}pg_restore" -f "$WORK/dump.sql" "$1" && "$PYTHON" "$ROOT/ops/backup/phase10_dump_scan.py" "$WORK/dump.sql" "$WORK/full.json" "$WORK/cipher"
 }
-dump_as() { PGOPTIONS="-c role=$1" "${BIN}pg_dump" -Fc -d "$SRC" -f "$2"; }  # role file
+dump_as() { PGOPTIONS="-c role=$1" "${BIN}pg_dump" -Fc -d "${3:-$SRC}" -f "$2"; }  # role file database
+backup_role() { admin -d postgres -v db="$1" -v owner="$OWNER" -v backup="$BACKUP" -f "$ROOT/ops/db/backup_role.sql"; }
+backup_writes_nothing() {  # database: refused by privilege, not only by the read-only setting
+  local sql
+  for sql in "UPDATE hr_pay_record SET id = id" "DELETE FROM hr_pay_access_log" "CREATE TABLE p10_x (id integer)" \
+    "CREATE TEMP TABLE p10_x (id integer)" "SELECT lo_create(0)" "SELECT count(*) FROM pg_authid"; do
+    case "$(PGOPTIONS="-c role=$BACKUP" admin -d "$1" -c "$sql" 2>&1)" in
+      *"permission denied"*) ;;
+      *) echo "allowed or fails otherwise: $sql"; return 1 ;;
+    esac
+  done
+}
 readonly_dump_is_refused() {
   local err
   err="$(dump_as "$RO" "$WORK/ro.dump" 2>&1)" && return 1
@@ -96,7 +107,7 @@ SRC="${P}_src" DST="${P}_dst"
 
 echo "== 1 backup"
 new_db "$SRC" && admin -d postgres -v db="$SRC" -v owner="$OWNER" -v app="$APP" -v ro="$RO" -f "$ROOT/ops/db/roles.sql" >/dev/null || exit 1
-admin -d postgres -v db="$SRC" -v backup="$BACKUP" -f "$ROOT/ops/db/backup_role.sql" || exit 1
+backup_role "$SRC" || exit 1
 (export PGOPTIONS="-c role=$OWNER"; manage "$SRC" migrate --noinput) >/dev/null || exit 1
 admin -d "$SRC" -v app="$APP" -v ro="$RO" -c "SET ROLE $OWNER" -f "$ROOT/ops/db/grants.sql" || exit 1
 (export PGOPTIONS="-c role=$APP"; seed "$SRC" full) || exit 1
@@ -106,6 +117,7 @@ admin -d "$SRC" -c "SELECT encode(salary_value_encrypted, 'hex') FROM hr_pay_rec
 check "a dump with the read-only role stops with an error" readonly_dump_is_refused
 check "the backup role takes the dump" dump_as "$BACKUP" "$WORK/dump"
 [ -s "$WORK/dump" ] || exit 1
+check "the backup role writes nothing and reads no password hash" backup_writes_nothing "$SRC"
 sum="$(sha256sum <"$WORK/dump")"
 check "no entered pay value is in the dump, as text or in hex" dump_is_clean "$WORK/dump"
 # the search must be able to fail: on a damaged dump, and on a value planted in a binary column
@@ -140,6 +152,11 @@ check "the jobs run on the restored database" test $? = 0
 echo "NOTE: PUBLIC may connect to the restored database: $(admin -d postgres -c "SELECT has_database_privilege('public', '$DST', 'CONNECT')"); app role by itself: $(admin -d postgres -c "SELECT coalesce(datacl::text, '') LIKE '%$APP=%' FROM pg_database WHERE datname = '$DST'")"
 lost="$(admin -d postgres -c "SELECT count(*) FROM pg_db_role_setting s JOIN pg_database d ON d.oid = s.setdatabase WHERE d.datname = '$DST'")"
 echo "NOTE: settings of the roles in the restored database (statement_timeout, read-only): $lost of 2 roles; pg_dump does not carry them"
+# rights on the database itself, as in BACKUP_RESTORE.md section 4: pg_dump does not carry them
+admin -d postgres -c "ALTER DATABASE $DST OWNER TO $OWNER" -c "REVOKE ALL ON DATABASE $DST FROM PUBLIC" -c "GRANT CONNECT ON DATABASE $DST TO $OWNER, $APP, $RO" || exit 1
+second_database() { backup_role "$DST" && dump_as "$BACKUP" "$WORK/second.dump" "$DST" && "${BIN}pg_restore" -l "$WORK/second.dump" >/dev/null; }
+check "backup_role.sql for a second database with the same role, and a dump of it" second_database
+check "there too the backup role writes nothing" backup_writes_nothing "$DST"
 
 echo "== 3 rollback"
 BASE="${P}_base"
