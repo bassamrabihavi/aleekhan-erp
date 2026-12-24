@@ -1,4 +1,4 @@
-// PHASE_09 / 09.5 part A: page 27 and its client. fetch is stubbed at the HTTP boundary with answers of the shape of
+// PHASE_09 / 09.5: pages 26 and 27 and their client. fetch is stubbed at the HTTP boundary with answers of the shape of
 // docs/api/planned/phase-09.yaml; the real flow runs in e2e/phase09.spec.ts. Every value is SYNTHETIC.
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
@@ -7,8 +7,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
 import { ApiError } from "./api/client";
-import { g9, outcomeUnknown, PERM9, type FgLocation, type OpenCommitment, type SalesDocument, type Shipment } from "./api/phase09";
-import { wholeNumber } from "./lib/labels09";
+import { g9, outcomeUnknown, PERM9, type DispatchReturn, type FgCount, type FgLocation, type FgReceipt, type FgStockRow, type OpenCommitment, type SalesDocument, type Shipment } from "./api/phase09";
+import { conditionState, wholeNumber } from "./lib/labels09";
+import { clockTime } from "./lib/p9pickers";
 import { createQueryClient } from "./queryClient";
 
 const RID = "11111111-2222-4333-8444-555555555555";
@@ -17,13 +18,9 @@ const OTHER = "aaaaaaaa-0000-4000-8000-000000000002";
 const NOW = new Date().toISOString();
 const uid = (prefix: string, i: number) => `${prefix}000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
 const CUST = uid("c1", 1);
-const LINE_NA = ["actual_grades", "picks", "received_qty", "refused_qty", "lost_qty"];
-const COMMIT_NA = ["in_transit_qty", "delivered_qty", "net_shipped_qty", "outstanding_qty", "dispatchable_qty"];
-const CHECKS = ["QC_RELEASE", "GRADE", "STOCK", "LOCATION", "NET_SHIPPED", "RAHKARAN_RECEIPT"];
-
 const ship = (i: number, more: Partial<Shipment> = {}): Shipment => ({
-  shipment_id: uid("51", i), shipment_no: `SH-1300-${String(i).padStart(4, "0")}`, customer_id: CUST, state: "DRAFT", planned_date: null, row_version: 1,
-  lines: [{ shipment_line_id: uid("52", i), line_no: 1, serial_id: uid("5e", 1), serial_number: "900001", order_line_id: uid("01", 1), document_line_id: null, document_state: null, qty: 3, not_available: LINE_NA }],
+  shipment_id: uid("51", i), shipment_no: `SH-1300-${String(i).padStart(4, "0")}`, customer_id: CUST, state: "DRAFT", planned_date: null, dispatched_at: null, dispatched_by: null, late_entry_reason: null, delivery: null, row_version: 1,
+  lines: [{ shipment_line_id: uid("52", i), line_no: 1, serial_id: uid("5e", 1), serial_number: "900001", order_line_id: uid("01", 1), document_line_id: null, document_state: null, qty: 3, actual_grades: [], received_qty: 0, refused_qty: 0, lost_qty: 0, picks: [] }],
   ...more,
 });
 const doc = (i: number, more: Partial<SalesDocument> = {}): SalesDocument => ({
@@ -31,7 +28,7 @@ const doc = (i: number, more: Partial<SalesDocument> = {}): SalesDocument => ({
   lines: [{ document_line_id: uid("d1", i), line_no: 1, serial_id: uid("5e", 1), qty: 10, drawn_qty: 0 }], entered_by: OTHER, matched_by: null, row_version: 1, ...more,
 });
 const commit = (i: number, more: Partial<OpenCommitment> = {}): OpenCommitment => ({
-  serial_id: uid("5e", i), serial_number: String(900000 + i), order_id: uid("00", i), order_line_id: uid("01", i), customer_id: CUST, required_grade: null, requested_due_date: null, ordered_qty: 10, planned_qty: 0, not_available: COMMIT_NA, ...more,
+  serial_id: uid("5e", i), serial_number: String(900000 + i), order_id: uid("00", i), order_line_id: uid("01", i), customer_id: CUST, required_grade: null, requested_due_date: null, ordered_qty: 10, planned_qty: 0, quantities: { ordered_qty: 10, in_transit_qty: 0, delivered_qty: 0, net_shipped_qty: 0, outstanding_qty: 10 }, dispatchable_qty: 4, ...more,
 });
 const place = (i: number, more: Partial<FgLocation> = {}): FgLocation => ({ location_id: uid("10", i), code: `SYN-FG-${String(i)}`, name_fa: `محل ${String(i)}`, kind: "STORAGE", status: "ACTIVE", row_version: 1, ...more });
 
@@ -41,7 +38,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const refusal = (status: number, code: string, reason?: string, field = "lines") =>
   new Response(JSON.stringify({ type: "about:blank", title: "x", status, code, message_fa: "درخواست رد شد.", request_id: RID, errors: reason ? [{ field, code: reason }] : [] }), { status, headers: { "Content-Type": "application/problem+json", "X-Request-ID": RID } });
 const page = (items: unknown[], next: string | null = null) => json({ items, page: { page_size: 20, next_cursor: next } });
-const eligibility = (s: Shipment, findings: { shipment_line_id: string; reason: string }[] = []) => json({ shipment_id: s.shipment_id, eligible: false, checked_at: NOW, findings, warnings: [], not_checked: CHECKS });
+const eligibility = (s: Shipment, findings: { shipment_line_id: string; reason: string }[] = [], more: object = {}) => json({ shipment_id: s.shipment_id, eligible: findings.length === 0, checked_at: NOW, findings, warnings: [], not_checked: [], ...more });
 
 /** Routes by `METHOD /path`; a list that a test does not name is empty. A handler that throws is a lost connection. */
 function serve(actions: string[], routes: Record<string, Handler>): Call[] {
@@ -86,14 +83,23 @@ describe("client", () => {
     expect([e(null, null, "network"), e(502, null, "network"), e(200, null, "contract"), e(500, "INTERNAL_ERROR"), e(409, "IDEMPOTENCY_IN_PROGRESS")]).toEqual([true, true, true, true, true]);
     expect([e(412, "VERSION_CONFLICT"), e(409, "STATE_TRANSITION_NOT_ALLOWED"), e(400, "VALIDATION_FAILED"), e(403, "ACCESS_DENIED"), e(422, "IDEMPOTENCY_KEY_REUSED")]).toEqual([false, false, false, false, false]);
   });
-  it("refuses an answer that leaves out what is unknown without naming it", () => {
+  it("refuses an answer that leaves out a quantity or what nobody checked", () => {
     expect(g9.shipment(ship(1))).toBe(true);
-    expect(g9.shipment({ ...ship(1), lines: [{ ...ship(1).lines[0], not_available: undefined }] })).toBe(false);
+    expect(g9.shipment(JSON.parse(JSON.stringify({ ...ship(1), lines: [{ ...ship(1).lines[0], received_qty: undefined }] })))).toBe(false);
     expect(g9.eligibility({ shipment_id: uid("51", 1), eligible: true, checked_at: NOW, findings: [], warnings: [] })).toBe(false);
   });
   it("whole numbers with any digits; never rounded, never 0", () => {
-    expect(["3", "۳", "٣", " ۱۰ ", "1000000"].map(wholeNumber)).toEqual([3, 3, 3, 10, 1_000_000]);
-    expect(["", "0", "2.5", "۲٫۵", "-1", "1e3", "1000001", "x"].map(wholeNumber)).toEqual(Array<null>(8).fill(null));
+    expect(["3", "۳", "٣", " ۱۰ ", "1000000"].map((x) => wholeNumber(x))).toEqual([3, 3, 3, 10, 1_000_000]);
+    expect(["", "0", "2.5", "۲٫۵", "-1", "1e3", "1000001", "x"].map((x) => wholeNumber(x))).toEqual(Array<null>(8).fill(null));
+    expect([wholeNumber("0", 0), wholeNumber("", 0)]).toEqual([0, null]); // an empty field is not a zero
+  });
+  it("a clock time with any digits, or nothing", () => {
+    expect(["14:30", "۹:۰۵", "24:00", "7", "12:60"].map(clockTime)).toEqual(["14:30", "09:05", null, null, null]);
+  });
+  it("a condition is right only when it was checked and there are goods to judge", () => {
+    const e = (reasons: string[], not_checked: string[] = [], warnings: string[] = []) => ({ shipment_id: "x", eligible: false, checked_at: NOW, not_checked, findings: reasons.map((reason) => ({ shipment_line_id: "l", reason })), warnings: warnings.map((warning) => ({ shipment_line_id: "l", warning })) });
+    expect(["STOCK", "GRADE", "NET_SHIPPED"].map((c) => conditionState(e(["STOCK_NOT_AVAILABLE"]), c))).toEqual(["broken", "unknown", "ok"]);
+    expect([conditionState(e([], ["GRADE"]), "GRADE"), conditionState(e(["STATE_NOT_ALLOWED"]), "STOCK"), conditionState(e([], [], ["RAHKARAN_RECEIPT_MISSING"]), "RAHKARAN_RECEIPT")]).toEqual(["unknown", "unknown", "warning"]);
   });
 });
 
@@ -110,26 +116,27 @@ describe("access and truth", () => {
     open();
     expect(await within(await screen.findByTestId("shipments-panel")).findByTestId("state-forbidden")).toBeInTheDocument();
   });
-  it("KPIs and part B are «در دست ساخت» without a number; nothing says that a shipment is eligible", async () => {
+  it("a summary that did not arrive is «—» and never 0; unknown conditions are not ticked", async () => {
     const s = { now: ship(1) };
-    serve(ALL, one(s));
+    let fail = true;
+    serve(ALL, one(s, {
+      "GET /dispatch/summary": () => (fail ? refusal(500, "INTERNAL_ERROR") : json({ open_shipments: 1, complete_shipments: 0, partial_shipments: 2, quality_blocked_shipments: 0, as_of: NOW })),
+      [`GET /dispatch/shipments/${s.now.shipment_id}/eligibility`]: () => eligibility(s.now, [{ shipment_line_id: uid("52", 1), reason: "ERP_DOCUMENT_REQUIRED" }, { shipment_line_id: uid("52", 1), reason: "STOCK_NOT_AVAILABLE" }]),
+    }));
+    const { unmount } = open();
+    await waitFor(() => { expect(screen.getByTestId("kpi-open_shipments")).toHaveTextContent("—"); });
+    for (const k of ["open", "complete", "partial", "quality_blocked"]) expect(screen.getByTestId(`kpi-${k}_shipments`).textContent).not.toMatch(/[0-9۰-۹]/);
+    expect(await screen.findByTestId("alert-verdict")).toHaveTextContent("هنوز قابل ارسال نیست");
+    const states = within(screen.getByTestId("precheck-conditions")).getAllByRole("listitem").map((x) => x.dataset.state);
+    expect(states).toEqual(["unknown", "unknown", "broken", "unknown", "ok", "unknown"]);
+    expect(screen.getByTestId("precheck-outstanding")).toHaveTextContent("نامعلوم");
+    expect(within(screen.getByTestId("flow")).getAllByRole("listitem").map((x) => x.dataset.step)).toEqual(["done", "stopped", "now", "idle", "idle", "idle"]);
+    expect(document.body).not.toHaveTextContent(/صدور فاکتور|افزودن نمونه|در دست ساخت:/);
+    unmount();
+    fail = false;
     open();
-    const kpis = await screen.findAllByTestId("kpi-later");
-    expect(kpis).toHaveLength(4);
-    for (const k of kpis) { expect(k).toHaveTextContent("در دست ساخت"); expect(k.textContent).not.toMatch(/[0-9۰-۹]/); }
-    expect(await screen.findByTestId("alert-not-eligible")).toHaveTextContent("۶ شرط هنوز بررسی نمی‌شود");
-    const pre = screen.getByTestId("precheck");
-    expect(pre).toHaveTextContent("مانده سریالهنوز در دسترس نیست");
-    expect(pre).toHaveTextContent("گرید قابل تحویلبررسی نمی‌شود");
-    const steps = within(screen.getByTestId("flow")).getAllByRole("listitem").map((x) => x.dataset.step);
-    expect(steps).toEqual(["done", "later", "now", "later", "later", "later"]);
-    expect(document.body).not.toHaveTextContent(/صدور فاکتور|افزودن نمونه/);
-    await userEvent.click(screen.getByTestId("shipment-open"));
-    const d = await screen.findByTestId("shipment-dialog");
-    expect(await within(d).findByTestId("lines-not-available")).toHaveTextContent("گرید واقعی، برداشت از انبار، تحویل‌شده به مشتری، پذیرفته‌نشده، گم‌شده");
-    expect(within(d).getByTestId("not-checked").children).toHaveLength(6);
-    expect(within(d).getByTestId("findings-none")).toHaveTextContent("به معنی «قابل ارسال» نیست");
-    for (const later of ["برداشت", "ثبت خروج", "تحویل مشتری", "برگشت", "بستن سریال"]) expect(within(d).getByRole("button", { name: later })).toBeDisabled();
+    await waitFor(() => { expect(screen.getByTestId("kpi-partial_shipments")).toHaveTextContent("۲"); });
+    expect(screen.getByTestId("kpi-complete_shipments")).toHaveTextContent("۰"); // this zero came from the server
   });
   it("findings are named per serial, in Persian", async () => {
     const s = { now: ship(1) };
@@ -159,7 +166,6 @@ describe("list", () => {
     expect(await within(panel).findByTestId("state-empty")).toHaveTextContent("ارسالی با این فیلتر نیست");
     const last = calls.filter((c) => c.path === "/dispatch/shipments").at(-1);
     expect([last?.query.get("state"), last?.query.get("cursor")]).toEqual(["CANCELLED", null]);
-    expect(within(panel).getByRole("option", { name: /ارسال شد \(در دست ساخت\)/ })).toBeDisabled();
   });
   it("a refresh that fails keeps the list and marks it as old", async () => {
     let fail = false;
@@ -186,8 +192,8 @@ describe("plan", () => {
     open();
     await userEvent.click(await screen.findByTestId("plan-new"));
     const d = await screen.findByTestId("plan-dialog");
-    expect(await within(d).findByTestId("commitments-not-available")).toHaveTextContent("مانده سریال، قابل ارسال");
-    expect(within(d).getAllByTestId("commitment")).toHaveLength(3);
+    expect(await within(d).findAllByTestId("commitment")).toHaveLength(3);
+    expect(within(d).getAllByTestId("commitment")[0]).toHaveTextContent("۱۰۰۱۰۴"); // ordered, planned, owed, in the store
     expect(within(d).getByTestId("plan-submit")).toBeDisabled();
     await userEvent.click(within(d).getByRole("button", { name: "افزودن: سریال 900001" }));
     await waitFor(() => { expect(within(d).getAllByTestId("commitment")).toHaveLength(2); }); // only this customer
@@ -264,12 +270,12 @@ describe("sales issue and match", () => {
     expect(row).toHaveTextContent("متوقف");
     expect(row).not.toHaveTextContent("تطبیق شد");
     const flow = screen.getByTestId("flow");
-    expect(within(flow).getAllByRole("listitem").map((x) => x.dataset.step)).toEqual(["done", "later", "stopped", "later", "later", "later"]);
+    await waitFor(() => { expect(within(flow).getAllByRole("listitem").map((x) => x.dataset.step)).toEqual(["done", "now", "stopped", "now", "idle", "idle"]); });
     expect(flow).not.toHaveTextContent("تطبیق شد");
     expect(screen.getByTestId("precheck")).toHaveTextContent("حواله رسمیحواله متوقف است");
     const alerts = await screen.findAllByTestId("alert-finding");
-    expect(alerts.map((a) => a.dataset.code)).toEqual(["SALES_DOCUMENT_NOT_VALID", "SERIAL_NOT_SHIPPABLE"]);
-    expect(screen.getByTestId("alerts-more")).toHaveTextContent("۱ مورد دیگر");
+    expect(alerts.map((a) => a.dataset.code)).toEqual(["SALES_DOCUMENT_NOT_VALID"]);
+    expect(screen.getByTestId("alert-verdict")).toHaveTextContent("هنوز قابل ارسال نیست؛ ۳ مورد در «بررسی کامل».");
     await userEvent.click(screen.getByTestId("shipment-open"));
     expect(await screen.findByTestId("shipment-state")).toHaveTextContent("حواله متوقف است");
     expect(screen.getByTestId("shipment-stopped")).toHaveTextContent("به پیش‌نویس برگردانید");
@@ -413,7 +419,6 @@ describe("sales issue and match", () => {
     open(`#/dispatch/shipments/${s.now.shipment_id}`);
     for (const id of ["match", "document", "edit", "cancel"]) expect(await screen.findByTestId(`shipment-${id}-denied`)).toBeDisabled();
     expect(screen.getByTestId("plan-new-denied")).toHaveAttribute("title", expect.stringContaining("مجوز") as string);
-    expect(screen.getByTestId("locations-denied")).toBeInTheDocument();
   });
 });
 
@@ -425,15 +430,16 @@ describe("locations", () => {
       "POST /fg/locations": () => refusal(400, "VALIDATION_FAILED", "CODE_ALREADY_EXISTS", "code"),
       [`PATCH /fg/locations/${uid("10", 1)}`]: (c) => { list = [place(1, { ...(c.body as Partial<FgLocation>), row_version: 2 }), ...list.slice(1)]; return json(list[0]); },
     });
-    open();
-    const p = await screen.findByTestId("locations-panel");
+    open("#/fg/store");
+    await userEvent.click(await screen.findByTestId("tab-locations"));
+    const p = screen.getByTestId("store-panel");
     expect(await within(p).findAllByTestId("location-rename")).toHaveLength(1);
     await userEvent.click(within(p).getByTestId("location-new"));
     const d = await screen.findByTestId("location-dialog");
     await userEvent.type(within(d).getByTestId("location-code"), "SYN-FG-1");
     await userEvent.type(within(d).getByTestId("location-name"), "محل ساختگی");
     await userEvent.click(within(d).getByTestId("location-submit"));
-    expect(await within(d).findByTestId("action-error")).toHaveTextContent("این کد قبلاً ثبت شده است");
+    expect(await within(d).findByTestId("action-error")).toHaveTextContent("قبلاً ثبت شده است");
     await userEvent.keyboard("{Escape}");
     await userEvent.click(within(p).getByTestId("location-rename"));
     await userEvent.clear(screen.getByTestId("location-name"));
@@ -444,5 +450,308 @@ describe("locations", () => {
     await userEvent.click(await screen.findByTestId("retire-submit"));
     await waitFor(() => { expect(within(p).queryByTestId("location-rename")).toBeNull(); });
     expect(writes(calls).map((c) => c.body)).toEqual([{ code: "SYN-FG-1", name_fa: "محل ساختگی", kind: "STORAGE" }, { name_fa: "نام تازه" }, { status: "RETIRED" }]);
+  });
+});
+
+// ------------------------------------------------------------------------------------------- part B
+const row = (more: Partial<FgStockRow> = {}): FgStockRow => ({ serial_id: uid("5e", 1), serial_number: "900001", qc_release_id: uid("4e", 1), return_id: null, actual_grade: "A", location_id: uid("10", 1), on_hand_qty: 10, picked_qty: 0, dispatchable_qty: 2, blocked_reasons: [], ...more });
+const receipt = (i: number, more: Partial<FgReceipt> = {}): FgReceipt => ({ receipt_id: uid("7e", i), receipt_no: `FG-1300-${String(i)}`, qc_release_id: uid("4e", 1), batch_id: uid("ba", 1), serial_id: uid("5e", 1), serial_number: "900001", actual_grade: "A", released_qty: 10, counted_qty: 10, location_id: uid("10", 1), erp_document_ref: null, state: "RECEIVED", counted_by: OTHER, counted_at: NOW, erp_matched_by: null, row_version: 1, ...more });
+const back = (more: Partial<DispatchReturn> = {}): DispatchReturn => ({ return_id: uid("9e", 1), return_no: "RT-1300-1", shipment_line_id: uid("52", 1), receipt_id: null, graded_release_id: null, serial_id: uid("5e", 1), origin: "REFUSED", qty: 3, counted_qty: null, reason: "REFUSED_BY_CUSTOMER", state: "AUTHORIZED", authorized_by: ME, received_by: null, decided_parts: [], outcomes: [], row_version: 1, ...more });
+const count = (more: Partial<FgCount> = {}): FgCount => ({ count_id: uid("c0", 1), count_no: "FC-1300-1", state: "OPEN", location_id: uid("10", 1), lines: [], uncounted_release_ids: null, counted_by: [OTHER], decided_by: null, row_version: 1, ...more });
+const PLACES = { "GET /fg/locations": () => page([place(1), place(2), place(3, { kind: "QUARANTINE" }), place(4, { status: "RETIRED" })]) };
+const type = async (el: HTMLElement, text: string) => { await userEvent.clear(el); await userEvent.type(el, text); };
+
+describe("pick and departure", () => {
+  it("proposes free goods, sends a pick only when each line is exactly covered, and says why the server refused", async () => {
+    const s = { now: ship(1, { state: "DOCUMENT_MATCHED" }) };
+    const base = `/dispatch/shipments/${s.now.shipment_id}`;
+    let turn = 0;
+    const calls = serve(ALL, one(s, {
+      ...PLACES,
+      "GET /fg/stock": () => page([row(), row({ location_id: uid("10", 2), dispatchable_qty: 9 }), row({ qc_release_id: null, return_id: uid("9e", 1), actual_grade: null, dispatchable_qty: 0 })]),
+      [`POST ${base}/pick`]: () => { turn += 1; if (turn === 1) return refusal(409, "STATE_TRANSITION_NOT_ALLOWED", "STOCK_NOT_AVAILABLE"); s.now = { ...s.now, state: "PICKED", row_version: 2 }; return json(s.now); },
+    }));
+    open(`#${base}`);
+    await userEvent.click(await screen.findByTestId("shipment-pick"));
+    const d = await screen.findByTestId("pick-dialog");
+    const [a, b] = await within(d).findAllByTestId("pick-qty");
+    expect([a, b].map((x) => (x as HTMLInputElement).value)).toEqual(["2", "1"]);
+    expect(within(d).getAllByTestId("pick-place")).toHaveLength(2); // returned goods cannot be picked
+    await type(b as HTMLElement, "2");
+    expect(within(d).getByTestId("pick-submit")).toBeDisabled();
+    expect(within(d).getByTestId("pick-total")).toHaveTextContent("۴ از ۳");
+    await type(b as HTMLElement, "۱");
+    await userEvent.click(within(d).getByTestId("pick-submit"));
+    expect(await within(d).findByTestId("action-error")).toHaveTextContent("کالای آزاد در انبار نیست");
+    await userEvent.click(within(d).getByTestId("pick-submit"));
+    await waitFor(() => { expect(screen.queryByTestId("pick-dialog")).toBeNull(); });
+    const [x, y] = writes(calls);
+    expect(x?.body).toEqual({ lines: [{ shipment_line_id: uid("52", 1), picks: [{ qc_release_id: uid("4e", 1), location_id: uid("10", 1), qty: 2 }, { qc_release_id: uid("4e", 1), location_id: uid("10", 2), qty: 1 }] }] });
+    expect(y?.key).not.toBe(x?.key);
+    expect(await screen.findByTestId("shipment-depart")).toBeEnabled();
+  });
+  it("«now» is the time of the server and stays the same after a lost answer; another day needs a reason", async () => {
+    const s = { now: ship(1, { state: "PICKED" }) };
+    const base = `/dispatch/shipments/${s.now.shipment_id}`;
+    const server = "2026-06-01T08:00:00Z"; // the clock of this PC is wrong
+    let turn = 0;
+    const calls = serve(ALL, one(s, {
+      [`GET ${base}/eligibility`]: () => eligibility(s.now, [], { checked_at: server }),
+      [`POST ${base}/dispatch`]: () => {
+        turn += 1;
+        if (turn === 1) return lost();
+        if (turn === 2) return refusal(400, "VALIDATION_FAILED", "OUT_OF_RANGE", "left_at");
+        s.now = { ...s.now, state: "DISPATCHED", dispatched_at: server, row_version: 2 };
+        return json({ ...s.now, warnings: ["RAHKARAN_RECEIPT_MISSING"] });
+      },
+    }));
+    open(`#${base}`);
+    await screen.findByTestId("eligibility");
+    await userEvent.click(screen.getByTestId("shipment-depart"));
+    const d = await screen.findByTestId("depart-dialog");
+    await userEvent.click(within(d).getByTestId("depart-submit"));
+    await within(d).findByTestId("action-error");
+    await userEvent.click(within(d).getByTestId("depart-submit"));
+    await waitFor(() => { expect(within(d).getByTestId("action-error")).toHaveTextContent("خارج از محدوده"); });
+    await userEvent.click(within(d).getByTestId("depart-other"));
+    await userEvent.type(within(d).getByTestId("depart-date"), "1405/03/10");
+    await userEvent.type(within(d).getByTestId("depart-time"), "۲۳:۱۵");
+    expect(within(d).getByTestId("depart-submit")).toBeDisabled(); // yesterday, without a reason
+    await userEvent.type(within(d).getByTestId("depart-late"), "شبکه قطع بود");
+    await userEvent.click(within(d).getByTestId("depart-submit"));
+    expect(await screen.findByTestId("departure-warning")).toHaveTextContent("شماره رسید راهکاران");
+    const [a, b, c] = writes(calls);
+    expect((a?.body as { left_at: string }).left_at).toMatch(/^2026-06-01T08:00:/);
+    expect(b).toMatchObject({ body: a?.body, key: a?.key });
+    expect(c?.key).not.toBe(a?.key);
+    expect(c?.body).toEqual({ left_at: "2026-05-31T19:45:00Z", late_entry_reason: "شبکه قطع بود" });
+  });
+});
+
+describe("delivery and returns", () => {
+  const gone = (more: Partial<Shipment> = {}, line: Partial<Shipment["lines"][number]> = {}) => {
+    const x = ship(1, { state: "DISPATCHED", dispatched_at: "2026-06-01T08:00:00Z", row_version: 5, ...more });
+    return { ...x, lines: x.lines.map((l) => ({ ...l, qty: 7, actual_grades: ["A"], ...line })) };
+  };
+  it("a second result sends the totals so far; less than before is stopped here; a 412 loads the new totals", async () => {
+    const s = { now: gone({ delivery: { received_on: "2026-06-02", document_revision_id: null, receiver_name_masked: "س*** ا***", corrected: false } }, { received_qty: 4 }) };
+    const base = `/dispatch/shipments/${s.now.shipment_id}`;
+    const calls = serve(ALL, one(s, {
+      [`POST ${base}/confirm-customer-receipt`]: (c) => { if (c.ifMatch !== `"${String(s.now.row_version)}"`) return refusal(412, "VERSION_CONFLICT"); s.now = { ...gone({ state: "RETURN_PENDING", row_version: 7 }, { received_qty: 5, refused_qty: 2 }) }; return json(s.now); },
+      "GET /dispatch/returns": () => page([back({ qty: 2 })]),
+    }));
+    open(`#${base}`);
+    expect(await screen.findByTestId("shipment-receiver")).toHaveTextContent("س*** ا***");
+    await userEvent.click(screen.getByTestId("shipment-receipt"));
+    const d = await screen.findByTestId("receipt-dialog");
+    expect(within(d).getByTestId("receipt-received")).toHaveValue("4");
+    expect(within(d).getByTestId("receipt-left")).toHaveTextContent("هنوز در راه: ۳");
+    await type(within(d).getByTestId("receipt-date"), "1405/03/13");
+    expect(within(d).getByTestId("receipt-submit")).toBeDisabled(); // nothing new
+    await type(within(d).getByTestId("receipt-received"), "1");
+    expect(within(d).getByTestId("receipt-lower")).toBeInTheDocument();
+    await type(within(d).getByTestId("receipt-received"), "5");
+    await type(within(d).getByTestId("receipt-refused"), "3");
+    expect(within(d).getByTestId("receipt-left")).toHaveTextContent("۱ عدد بیشتر");
+    await type(within(d).getByTestId("receipt-refused"), "2");
+    s.now = { ...s.now, row_version: 6 };
+    await userEvent.click(within(d).getByTestId("receipt-submit"));
+    await userEvent.click(await within(d).findByTestId("version-conflict-reload"));
+    await userEvent.click(await within(d).findByTestId("receipt-reload"));
+    await type(within(d).getByTestId("receipt-received"), "5");
+    await type(within(d).getByTestId("receipt-refused"), "2");
+    await userEvent.click(within(d).getByTestId("receipt-submit"));
+    await waitFor(() => { expect(screen.queryByTestId("receipt-dialog")).toBeNull(); });
+    const [a, b] = writes(calls);
+    expect([a?.ifMatch, b?.ifMatch]).toEqual(['"5"', '"6"']);
+    expect(b?.key).not.toBe(a?.key);
+    expect(b?.body).toEqual({ received_on: "2026-06-03", lines: [{ shipment_line_id: uid("52", 1), received_qty: 5, refused_qty: 2, lost_qty: 0 }] });
+    expect(await within(await screen.findByTestId("shipment-returns")).findByTestId("return-row")).toHaveTextContent("در انتظار شمارش");
+  });
+  it("a correction may lower the totals, needs a reason, and names its refusal", async () => {
+    const s = { now: gone({ state: "CUSTOMER_RECEIVED", delivery: { received_on: "2026-06-02", document_revision_id: null, receiver_name_masked: null, corrected: false } }, { received_qty: 7 }) };
+    const base = `/dispatch/shipments/${s.now.shipment_id}`;
+    const calls = serve(ALL, one(s, { [`POST ${base}/correct-customer-receipt`]: () => refusal(409, "STATE_TRANSITION_NOT_ALLOWED", "RETURN_EXCEEDS_DELIVERED") }));
+    open(`#${base}`);
+    await userEvent.click(await screen.findByTestId("shipment-correct"));
+    const d = await screen.findByTestId("receipt-dialog");
+    await type(within(d).getByTestId("receipt-received"), "6");
+    expect(within(d).getByTestId("receipt-submit")).toBeDisabled();
+    await userEvent.type(within(d).getByTestId("receipt-reason"), "یکی کم بود");
+    await userEvent.click(within(d).getByTestId("receipt-submit"));
+    expect(await within(d).findByTestId("action-error")).toHaveTextContent("از آنچه می‌تواند برگردد بیشتر است");
+    expect(writes(calls)[0]?.body).toMatchObject({ reason: "یکی کم بود", received_on: "2026-06-02", lines: [{ received_qty: 6 }] });
+  });
+  it("a return is counted into quarantine, waits for QC, and closes with exactly the decided parts", async () => {
+    const r = { now: back() };
+    const base = `/dispatch/returns/${r.now.return_id}`;
+    const calls = serve(ALL, {
+      ...PLACES,
+      "GET /dispatch/returns": () => page([r.now]),
+      [`GET ${base}`]: () => json(r.now),
+      [`POST ${base}/receive`]: () => { r.now = back({ state: "RECEIVED_IN_QUARANTINE", counted_qty: 3, row_version: 2 }); return json(r.now); },
+      [`POST ${base}/close`]: () => { r.now = { ...r.now, state: "CLOSED", row_version: 3, decided_parts: [], outcomes: [{ disposition: "SCRAP", qty: 1, new_qc_release_id: null, to_location_id: null }] }; return json(r.now); },
+    });
+    open();
+    await userEvent.click(await screen.findByTestId("return-open"));
+    const d = await screen.findByTestId("return-dialog");
+    await waitFor(() => { expect(within(within(d).getByTestId("receive-place")).getAllByRole("option")).toHaveLength(2); }); // only the active quarantine
+    await userEvent.selectOptions(within(d).getByTestId("receive-place"), uid("10", 3));
+    await type(within(d).getByTestId("receive-qty"), "۳");
+    await userEvent.click(within(d).getByTestId("receive-submit"));
+    expect(await within(d).findByTestId("return-waits-qc")).toBeInTheDocument();
+    expect(within(d).queryByTestId("return-close")).toBeNull();
+    r.now = { ...r.now, decided_parts: [{ disposition: "RELEASED", qty: 2, new_qc_release_id: uid("4e", 7) }, { disposition: "SCRAP", qty: 1, new_qc_release_id: null }] };
+    act(() => { window.dispatchEvent(new Event("visibilitychange")); });
+    expect(await within(d).findAllByTestId("close-part")).toHaveLength(2);
+    expect(within(d).getByTestId("return-state")).toHaveTextContent("QC تصمیم گرفت");
+    await userEvent.click(within(d).getByTestId("close-split"));
+    const [q1, q2] = within(d).getAllByTestId("close-qty");
+    const [p1, p2] = within(d).getAllByTestId("close-place");
+    await userEvent.selectOptions(p1 as HTMLElement, uid("10", 1));
+    await userEvent.selectOptions(p2 as HTMLElement, uid("10", 2));
+    await type(q2 as HTMLElement, "1");
+    expect(within(d).getByTestId("close-submit")).toBeDisabled(); // 2 + 1 is not what QC decided
+    await type(q1 as HTMLElement, "1");
+    await userEvent.click(within(d).getByTestId("close-submit"));
+    expect(await within(d).findByTestId("return-outcomes")).toHaveTextContent("ضایعات: ۱");
+    const part = { disposition: "RELEASED", qty: 1, new_qc_release_id: uid("4e", 7) };
+    expect(writes(calls).map((c) => c.body)).toEqual([{ counted_qty: 3, location_id: uid("10", 3) }, { outcomes: [{ ...part, to_location_id: uid("10", 1) }, { ...part, to_location_id: uid("10", 2) }, { disposition: "SCRAP", qty: 1, new_qc_release_id: null, to_location_id: null }] }]);
+  });
+  it("the history of a serial: why it closed and opened, and no manual command", async () => {
+    serve(ALL, {
+      "GET /dispatch/commitments": () => page([commit(1)]),
+      [`GET /dispatch/serials/${uid("5e", 1)}/closeout`]: () => json({ serial_id: uid("5e", 1), serial_number: "900001", serial_status: "IN_PRODUCTION", quantities: { ordered_qty: 10, in_transit_qty: 0, delivered_qty: 9, net_shipped_qty: 9, outstanding_qty: 1 }, open_returns: 1, open_discrepancies: 0, history: [{ seq: 1, action: "CLOSE", cause: "DISPATCHED", net_shipped_qty: 10, triggered_by: ME, recorded_at: NOW }, { seq: 2, action: "REOPEN", cause: "GOODS_REFUSED", net_shipped_qty: 9, triggered_by: ME, recorded_at: NOW }] }),
+    });
+    open();
+    await userEvent.click(await screen.findByTestId("commitment-history"));
+    const d = await screen.findByTestId("closeout-dialog");
+    expect(await within(d).findByTestId("closeout-state")).toHaveTextContent("باز است");
+    expect(within(d).getByTestId("closeout-outstanding")).toHaveTextContent("۱");
+    expect(within(d).getByTestId("closeout-history")).toHaveTextContent("مشتری بخشی را نپذیرفت");
+    expect(within(d).queryByText("IN_PRODUCTION")).toBeNull();
+  });
+});
+
+describe("page 26, the store", () => {
+  const release = { qc_release_id: uid("4e", 1), batch_id: uid("ba", 1), serial_id: uid("5e", 1), serial_number: "900001", actual_grade: "A", released_qty: 10, received_qty: 0, receivable_qty: 10, release_state: "ACTIVE" };
+  it("without fg.stock.read: no access, no call and no menu entry", async () => {
+    const calls = serve([PERM9.shipmentRead], {});
+    open("#/fg/store");
+    expect(await screen.findByTestId("state-forbidden")).toBeInTheDocument();
+    expect(calls.filter((c) => c.path.startsWith("/fg/"))).toEqual([]);
+    expect(screen.queryByTestId("nav-fg-store")).toBeNull();
+  });
+  it("figures that did not arrive are «—», the ring has no share without receipts, and missing alerts are said", async () => {
+    let answer: Handler = () => refusal(500, "INTERNAL_ERROR");
+    serve(ALL, { "GET /fg/summary": (c) => answer(c) });
+    const { unmount } = open("#/fg/store");
+    await waitFor(() => { expect(screen.getByTestId("kpi-receivable_qty")).toHaveTextContent("—"); });
+    expect(screen.getByTestId("ring")).toHaveAccessibleName("درصد تطبیق معلوم نیست");
+    expect(screen.getByTestId("alerts-failed")).toHaveTextContent("به معنی نبود مشکل نگیرید");
+    expect(screen.queryByTestId("alerts-none")).toBeNull();
+    unmount();
+    answer = () => json({ receivable_qty: 0, dispatchable_qty: 8, open_discrepancies: 0, receipts_today: 1, matched_receipts: 2, total_receipts: 3, as_of: NOW });
+    open("#/fg/store");
+    await waitFor(() => { expect(screen.getByTestId("ring")).toHaveTextContent("۶۶٪"); });
+    expect(screen.getByTestId("alert-unmatched")).toHaveTextContent("۱ رسید");
+    expect(document.body).not.toHaveTextContent("افزودن نمونه");
+  });
+  it("a receipt: held goods cannot be chosen, a short final count is announced, more than released is refused", async () => {
+    let turn = 0;
+    const calls = serve(ALL, {
+      ...PLACES,
+      "GET /fg/receivable-releases": () => page([release, { ...release, qc_release_id: uid("4e", 2), release_state: "ON_HOLD", receivable_qty: 0 }]),
+      "POST /fg/receipts": () => { turn += 1; return turn === 1 ? refusal(409, "STATE_TRANSITION_NOT_ALLOWED", "RECEIPT_EXCEEDS_RELEASE") : json(receipt(1), 201); },
+    });
+    open("#/fg/store");
+    await userEvent.click(await screen.findByTestId("receive-new"));
+    const d = await screen.findByTestId("receive-dialog");
+    const select = await within(d).findByTestId("receive-release");
+    expect(within(select).getByRole("option", { name: /توقف کیفی/ })).toBeDisabled();
+    await userEvent.selectOptions(select, uid("4e", 1));
+    expect(within(d).getByTestId("receive-qty")).toHaveValue(""); // counted by the person, never suggested
+    expect(within(within(d).getByTestId("receive-place")).getAllByRole("option")).toHaveLength(3); // two active storages
+    await userEvent.selectOptions(within(d).getByTestId("receive-place"), uid("10", 1));
+    await type(within(d).getByTestId("receive-qty"), "11");
+    expect(within(d).getByTestId("receive-over")).toBeInTheDocument();
+    await userEvent.click(within(d).getByTestId("receive-submit"));
+    expect(await within(d).findByTestId("action-error")).toHaveTextContent("از آنچه QC آزاد کرده");
+    await type(within(d).getByTestId("receive-qty"), "9");
+    await userEvent.click(within(d).getByTestId("receive-final"));
+    expect(within(d).getByTestId("receive-short")).toHaveTextContent("یک مغایرت باز می‌شود");
+    await userEvent.click(within(d).getByTestId("receive-submit"));
+    await waitFor(() => { expect(screen.queryByTestId("receive-dialog")).toBeNull(); });
+    const [a, b] = writes(calls);
+    expect(b?.body).toEqual({ qc_release_id: uid("4e", 1), counted_qty: 9, location_id: uid("10", 1), final_count: true });
+    expect(b?.key).not.toBe(a?.key);
+  });
+  it("Rahkaran number and send back use the version of the receipt", async () => {
+    const r = { now: receipt(1) };
+    const base = `/fg/receipts/${r.now.receipt_id}`;
+    const calls = serve(ALL, {
+      ...PLACES,
+      "GET /fg/receipts": () => page([r.now]),
+      [`GET ${base}`]: () => json(r.now),
+      [`POST ${base}/match-document`]: () => { r.now = receipt(1, { state: "ERP_MATCHED", erp_document_ref: "SYN-R1", row_version: 2 }); return json(r.now); },
+      [`POST ${base}/return`]: () => { r.now = { ...r.now, state: "RETURNED", row_version: 3 }; return json(back({ origin: "RECEIPT_ENTRY_ERROR", receipt_id: r.now.receipt_id, shipment_line_id: null })); },
+    });
+    open("#/fg/store");
+    await userEvent.click(await screen.findByTestId("receipt-open"));
+    const d = await screen.findByTestId("receipt-detail");
+    await userEvent.type(await within(d).findByTestId("receipt-ref-input"), "SYN-R1");
+    await userEvent.click(within(d).getByTestId("receipt-match"));
+    await waitFor(() => { expect(within(d).getByTestId("receipt-ref")).toHaveTextContent("SYN-R1"); });
+    await userEvent.click(within(d).getByTestId("receipt-back"));
+    const why = await screen.findByTestId("receipt-back-dialog");
+    await userEvent.type(within(why).getByTestId("reason-input"), "بچ اشتباه بود");
+    await userEvent.click(within(why).getByTestId("reason-submit"));
+    expect(await screen.findByTestId("receipt-returned")).toHaveTextContent("RT-1300-1");
+    expect(writes(calls).map((c) => c.ifMatch)).toEqual(['"1"', '"2"']);
+  });
+  it("a blind count shows no book quantity while it is open, and says so to a counter afterwards", async () => {
+    const line = { line_id: uid("cc", 1), serial_id: uid("5e", 1), qc_release_id: uid("4e", 1), location_id: uid("10", 1), counted_qty: 4, expected_qty: null as number | null };
+    const c = { now: count() };
+    const base = `/fg/counts/${c.now.count_id}`;
+    const calls = serve(ALL, {
+      ...PLACES,
+      "GET /fg/stock": () => page([row({ on_hand_qty: 5 })]),
+      "GET /fg/counts": () => page([c.now]),
+      "GET /fg/receipts": () => page([receipt(1)]),
+      [`GET ${base}`]: () => json(c.now),
+      [`POST ${base}/lines`]: () => { c.now = count({ lines: [line], row_version: 2 }); return json(c.now); },
+      [`POST ${base}/submit`]: () => { c.now = count({ state: "SUBMITTED", lines: [line], uncounted_release_ids: [uid("4e", 5)], row_version: 3 }); return json(c.now); },
+      [`POST ${base}/approve`]: () => refusal(403, "SELF_APPROVAL_FORBIDDEN", "APPROVER_IS_MAKER"),
+    });
+    open("#/fg/store");
+    await userEvent.click(await screen.findByTestId("tab-counts"));
+    await userEvent.click(await screen.findByTestId("count-open"));
+    const d = await screen.findByTestId("count-dialog");
+    const goods = await within(d).findByTestId("count-goods");
+    await waitFor(() => { expect(within(goods).getAllByRole("option").length).toBeGreaterThan(1); });
+    expect(goods.textContent).not.toContain("۵"); // the choice of goods must not tell the quantity
+    await userEvent.selectOptions(goods, `${uid("4e", 1)}|${uid("5e", 1)}|${uid("10", 1)}`);
+    await type(within(d).getByTestId("count-qty"), "۴");
+    await userEvent.click(within(d).getByTestId("count-add"));
+    expect(await within(d).findByTestId("count-line")).toHaveTextContent("۴");
+    expect(within(d).queryByTestId("count-expected")).toBeNull();
+    await userEvent.click(within(d).getByTestId("count-submit"));
+    expect(await within(d).findByTestId("count-expected")).toHaveTextContent("به شمارنده نشان داده نمی‌شود");
+    expect(within(d).getByTestId("count-diff")).toHaveTextContent("—");
+    expect(within(d).getByTestId("count-uncounted")).toHaveTextContent("شمرده نشده‌اند");
+    await userEvent.click(within(d).getByTestId("count-approve"));
+    expect(await within(d).findByTestId("action-error")).toHaveTextContent("شما در این شمارش شرکت داشته‌اید");
+    c.now = { ...c.now, lines: [{ ...line, expected_qty: 5 }] };
+    act(() => { window.dispatchEvent(new Event("visibilitychange")); });
+    await waitFor(() => { expect(within(d).getByTestId("count-diff")).toHaveTextContent("۱ کسری"); });
+    expect(within(d).getByTestId("count-approve")).toBeDisabled(); // a difference needs a reason
+    expect(writes(calls)[0]?.body).toEqual({ serial_id: uid("5e", 1), qc_release_id: uid("4e", 1), counted_qty: 4 });
+  });
+  it("reading alone: no write is offered", async () => {
+    serve([PERM9.stockRead], { "GET /fg/stock": () => page([row({ blocked_reasons: ["QC_HOLD_ACTIVE"] })]) });
+    open("#/fg/store");
+    expect(await screen.findByTestId("receive-new-denied")).toBeDisabled();
+    expect(await screen.findByTestId("stock-row")).toHaveTextContent("کالا در توقف کیفی است");
+    for (const id of ["stock-move", "stock-grade", "issue-open"]) expect(screen.queryByTestId(id)).toBeNull();
   });
 });

@@ -1,7 +1,10 @@
-// Option pages of the filters of page 27 and the written form of a sales issue number (kept out of the component files for
+// Option pages of the pickers of pages 26 and 27, and small helpers of their forms (kept out of the component files for
 // react-refresh).
+import { docGuards } from "../api/phase01";
 import { g, get } from "../api/phase02";
 import { g9, get9, type SalesDocument } from "../api/phase09";
+import { toFaDigits } from "./format";
+import { toLatinDigits } from "./jalali";
 import type { FetchPick } from "../components/SearchPicker";
 
 export const documentNo = (d: SalesDocument): string => `${d.fiscal_year}/${d.document_no}`;
@@ -21,3 +24,42 @@ export const customerPick: FetchPick = async (q, cursor, signal) => {
   const d = (await get("/identity/customers", g.customerPage, { q: q || undefined, cursor, page_size: 100 }, signal)).data;
   return { options: d.items.map((c) => ({ id: c.customer_id, label: `${c.display_name_fa} · ${c.customer_no}` })), next: d.page.next_cursor };
 };
+
+export const goodsLabel = (g: { serial_number: string; actual_grade: string | null; qc_release_id: string | null }): string =>
+  `سریال ${g.serial_number} · گرید ${g.actual_grade ?? "—"} · آزادسازی ${(g.qc_release_id ?? "").slice(0, 8)}`;
+
+/** Goods for a line of a blind count, WITHOUT any quantity: what lies in the store by the books, then every receipt, so that
+ * goods found in a wrong place can be counted too. The id starts with `release|serial|`; one release can come twice. */
+export const countGoods: FetchPick = async (_q, cursor, signal) => {
+  const [where, at] = cursor ? [cursor.slice(0, 1), cursor.slice(2) || undefined] : ["s", undefined];
+  if (where === "s") {
+    const d = (await get9("/fg/stock", g9.stockPage, { cursor: at, page_size: 100 }, signal)).data;
+    const found = new Map(d.items.filter((x) => x.qc_release_id !== null).map((x) => [x.qc_release_id, { id: `${x.qc_release_id ?? ""}|${x.serial_id}|${x.location_id}`, label: goodsLabel(x) }]));
+    return { options: [...found.values()], next: d.page.next_cursor ? `s:${d.page.next_cursor}` : "r:" };
+  }
+  const d = (await get9("/fg/receipts", g9.receiptPage, { cursor: at, page_size: 100 }, signal)).data;
+  return { options: d.items.map((x) => ({ id: `${x.qc_release_id}|${x.serial_id}|${x.receipt_id}`, label: `${goodsLabel(x)} · رسید ${x.receipt_no}` })), next: d.page.next_cursor ? `r:${d.page.next_cursor}` : null };
+};
+
+/** Documents that can be a proof of delivery: S2 or higher (the file has personal data). */
+export const proofDocuments: FetchPick = async (_q, cursor, signal) => {
+  const d = (await get("/documents", docGuards.docPage, { cursor, page_size: 100 }, signal)).data;
+  return { options: d.items.filter((x) => x.sensitivity === "S2" || x.sensitivity === "S3").map((x) => ({ id: x.document_id, label: x.title_fa })), next: d.page.next_cursor };
+};
+export const proofRevisions = (document: string): FetchPick => async (_q, cursor, signal) => {
+  const d = (await get(`/documents/${document}/revisions`, docGuards.revPage, { cursor, page_size: 100 }, signal)).data;
+  return { options: d.items.map((r) => ({ id: r.revision_id, label: `نسخه ${toFaDigits(r.revision_no)} · ${r.original_name}${r.scan_status === "CLEAN" ? "" : " (اسکن سالم ندارد)"}`, disabled: r.scan_status !== "CLEAN" })), next: d.page.next_cursor };
+};
+
+/** A Jalali field shows its own error and reports null; a form with such a field is not sent. */
+export function hasInvalidField(form: HTMLFormElement): boolean {
+  const bad = form.querySelector<HTMLElement>('[aria-invalid="true"]');
+  bad?.focus();
+  return bad !== null;
+}
+
+/** "HH:MM" with any digits, or null. */
+export function clockTime(text: string): string | null {
+  const m = /^\s*(\d{1,2})[:٫.](\d{2})\s*$/.exec(toLatinDigits(text));
+  return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? `${(m[1] ?? "").padStart(2, "0")}:${m[2] ?? ""}` : null;
+}

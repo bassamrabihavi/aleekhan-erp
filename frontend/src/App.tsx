@@ -35,6 +35,7 @@ import { ReconciliationPage } from "./pages/ReconciliationPage";
 import { RequirementsPage } from "./pages/RequirementsPage";
 import { SeparationPage } from "./pages/SeparationPage";
 import { DispatchPage } from "./pages/DispatchPage";
+import { FinishedGoodsPage } from "./pages/FinishedGoodsPage";
 import { StockPage } from "./pages/StockPage";
 import { useRoute } from "./lib/router";
 
@@ -83,6 +84,7 @@ const TITLES: Record<string, string> = {
   "/integration": "یکپارچگی داده راهکاران",
   "/integration/imports": "ورود اطلاعات راهکاران",
   "/integration/reconciliation": "مغایرت و تطبیق",
+  "/fg": "انبار محصول نهایی و تحویل از پروژه",
   "/dispatch": "ارسال، حواله و تحویل مشتری",
 };
 
@@ -169,6 +171,8 @@ function Page({ route }: { route: string }) {
     case "/qa":
     case "/integration":
       return <Phase06Route route={route} />;
+    case "/fg":
+      return <FinishedGoodsPage />;
     case "/dispatch":
       return <DispatchPage shipmentId={idAfter(route, "/dispatch/shipments")} />;
     case "/":

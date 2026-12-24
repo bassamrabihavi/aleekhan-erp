@@ -1,52 +1,29 @@
-// Dialogs of page 27 (09.5 part A): the lines of a plan or a sales issue from the open commitments, create / change a DRAFT,
-// enter a Rahkaran sales issue (حواله) with its warnings, match, back to draft / cancel, the eligibility check, and the
-// finished-goods locations. The server decides every rule; what is shown here only explains it before the click.
+// Dialogs of page 27 up to the departure: the lines of a plan or a sales issue from the open commitments, create / change a
+// DRAFT, enter a Rahkaran sales issue (حواله) with its warnings, match, the eligibility check, and the shipment itself with
+// everything that its state allows. Pick, departure, delivery and returns: deliveryDialogs.tsx. The server decides every
+// rule; what is shown here only explains it before the click.
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 
 import { ApiError } from "../api/client";
-import { documentStopped, g9, get9, isDocumentConflict, K9, PERM9, type FgLocation, type OpenCommitment, type SalesDocument, type Shipment } from "../api/phase09";
+import { documentStopped, g9, get9, hasLeft, isPlan, K9, PERM9, type OpenCommitment, type SalesDocument, type Shipment } from "../api/phase09";
 import { useAuth } from "../auth/context";
-import { ActionError } from "../components/ActionError";
 import { DataView } from "../components/DataView";
 import { Dialog } from "../components/Dialog";
 import { Field, ReasonDialog } from "../components/Form";
-import { CustomerName, DisabledAction, JalaliDateField, Num } from "../components/Phase02";
+import { DisabledAction, JalaliDateField, Num } from "../components/Phase02";
 import { TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { formatJalaliDate } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
-import { CONFLICT_TITLE9, DOCUMENT_STATE, DOCUMENT_STOPPED, DOCUMENT_WARNING, LATER9, LOCATION_KIND9, NOT_AVAILABLE, NOT_AVAILABLE_WHY, notChecked, REASON9_HERE, REPLAYED9, reasonText, SHIPMENT_STATE, wholeNumber } from "../lib/labels09";
-import { documentNo } from "../lib/p9pickers";
-import { useCustomerNames } from "../lib/queries02";
+import { conditionLabel, CONDITIONS, conditionState, CONDITION_TEXT, DOCUMENT_STATE, DOCUMENT_STOPPED, DOCUMENT_WARNING, REPLAYED9, reasonText, SHIPMENT_STATE, warningText, wholeNumber } from "../lib/labels09";
+import { documentNo, hasInvalidField } from "../lib/p9pickers";
 import { usePaging } from "../lib/queries06";
 import { useDocumentsOf, useEligibility, useShipment, type Command9 } from "../lib/queries09";
+import { CustomerReceiptDialog, DepartDialog, PickDialog, ReturnDialog, ReturnRequestDialog, ReturnsOfShipment } from "./deliveryDialogs";
+import { Buttons, CustomerRef, Failure, PlaceRef, Replayed } from "./p9Shared";
 import { P6Pager } from "./phase06Shared";
-
-export function Failure({ error }: { error: unknown }) {
-  return <ActionError error={error} reasons={REASON9_HERE} title={isDocumentConflict(error) ? CONFLICT_TITLE9 : undefined} />;
-}
-
-/** After a lost answer the server may give the stored result of the first attempt: said, so that nobody reads it as new. */
-export function Replayed({ commands }: { commands: Commands }) {
-  if (!Object.values(commands).some((c: Command9) => c.replayed)) return null;
-  return <p className="notice notice--warning" role="status" data-testid="replayed">{REPLAYED9}</p>;
-}
-
-/** «هنوز در دسترس نیست» for the values that the API itself names, never a 0. */
-export function NotAvailable({ names, testId }: { names: readonly string[]; testId: string }) {
-  if (names.length === 0) return null;
-  return (
-    <p className="p9note" role="note" data-testid={testId}>
-      <strong>هنوز در دسترس نیست:</strong> {names.map((n) => NOT_AVAILABLE[n] ?? n).join("، ")}. {NOT_AVAILABLE_WHY}
-    </p>
-  );
-}
-
-export function CustomerRef({ id }: { id: string }) {
-  return <CustomerName id={id} names={useCustomerNames()} />;
-}
 
 // ------------------------------------------------------------------------------------------- lines from commitments
 export interface DraftLine {
@@ -109,10 +86,9 @@ function LineEditor({ lines, onLines, customer, onCustomer, numbered = false }: 
       <DataView query={q} loading="در حال دریافت تعهدهای باز…" errorTitle="تعهدهای باز دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "تعهد بازی وجود ندارد.", hint: "فقط ردیف سفارش تأییدشده‌ای که سریال آن باز است اینجا می‌آید." }}>
         {(d) => (
           <>
-            <NotAvailable names={d.items[0]?.not_available ?? []} testId="commitments-not-available" />
             <TableWrap>
               <table className="p3table p9cards" data-testid="commitments">
-                <thead><tr><th scope="col">سریال</th><th scope="col">مشتری</th><th scope="col">مقدار سفارش</th><th scope="col">برنامه‌شده</th><th scope="col">گرید سفارش</th><th scope="col">موعد درخواستی</th><th scope="col">عملیات</th></tr></thead>
+                <thead><tr><th scope="col">سریال</th><th scope="col">مشتری</th><th scope="col">مقدار سفارش</th><th scope="col">برنامه‌شده</th><th scope="col">مانده ارسال</th><th scope="col">آماده در انبار</th><th scope="col">گرید سفارش</th><th scope="col">موعد درخواستی</th><th scope="col">عملیات</th></tr></thead>
                 <tbody>
                   {d.items.map((c) => {
                     const used = lines.some((l) => l.serial_id === c.serial_id);
@@ -122,6 +98,8 @@ function LineEditor({ lines, onLines, customer, onCustomer, numbered = false }: 
                         <td data-label="مشتری"><CustomerRef id={c.customer_id} /></td>
                         <td data-label="مقدار سفارش">{toFaDigits(c.ordered_qty)}</td>
                         <td data-label="برنامه‌شده">{toFaDigits(c.planned_qty)}</td>
+                        <td data-label="مانده ارسال">{toFaDigits(c.quantities.outstanding_qty)}</td>
+                        <td data-label="آماده در انبار">{toFaDigits(c.dispatchable_qty)}</td>
                         <td data-label="گرید سفارش">{c.required_grade ? <bdi dir="ltr">{c.required_grade}</bdi> : "ثبت نشده"}</td>
                         <td data-label="موعد درخواستی">{c.requested_due_date ? formatJalaliDate(c.requested_due_date) : "ثبت نشده"}</td>
                         <td data-label="عملیات"><button type="button" className="btn btn--outline btn--small" disabled={used} aria-label={`${used ? "اضافه شد" : "افزودن"}: سریال ${c.serial_number}`} onClick={() => { add(c); }} data-testid="commitment-add">{used ? "اضافه شد" : "افزودن"}</button></td>
@@ -136,22 +114,6 @@ function LineEditor({ lines, onLines, customer, onCustomer, numbered = false }: 
       </DataView>
       <P6Pager paging={paging} next={q.data?.page.next_cursor} label="تعهدهای باز" />
     </>
-  );
-}
-
-/** A Jalali field shows its own error and reports null; a form with such a field is not sent. */
-function hasInvalidField(form: HTMLFormElement): boolean {
-  const bad = form.querySelector<HTMLElement>('[aria-invalid="true"]');
-  bad?.focus();
-  return bad !== null;
-}
-
-function Buttons({ submit, disabled, pending, onClose, testId }: { submit: string; disabled: boolean; pending: boolean; onClose: () => void; testId: string }) {
-  return (
-    <div className="form__actions">
-      <button type="submit" className="btn btn--primary" disabled={disabled || pending} data-testid={testId}>{pending ? "در حال ارسال…" : submit}</button>
-      <button type="button" className="btn btn--secondary" onClick={onClose}>انصراف</button>
-    </div>
   );
 }
 
@@ -281,6 +243,8 @@ export function DocumentDialog({ shipment, command, onClose }: { shipment: Shipm
 }
 
 // ------------------------------------------------------------------------------------------- match
+const OWN_DOCUMENT = { APPROVER_IS_MAKER: "شما این حواله را ثبت کرده‌اید؛ تطبیق آن را باید همکار دیگری انجام دهد." };
+
 export function MatchDialog({ shipment, command, onClose }: { shipment: Shipment; command: Command9; onClose: () => void }) {
   const { me } = useAuth();
   const docs = useDocumentsOf(shipment.lines.map((l) => l.serial_id));
@@ -314,7 +278,7 @@ export function MatchDialog({ shipment, command, onClose }: { shipment: Shipment
           ))}
         </DataView>
         {own ? <p className="notice notice--warning" role="status" data-testid="match-own">این حواله را خود شما ثبت کرده‌اید؛ سرور تطبیق آن را از شما نمی‌پذیرد. از همکار دیگری بخواهید آن را تطبیق دهد.</p> : null}
-        <Failure error={command.error} />
+        <Failure error={command.error} reasons={OWN_DOCUMENT} />
         <Buttons submit="ثبت تطبیق" disabled={pairs.some((p) => p.document_line_id === "")} pending={command.pending} onClose={onClose} testId="match-submit" />
       </form>
     </Dialog>
@@ -324,64 +288,92 @@ export function MatchDialog({ shipment, command, onClose }: { shipment: Shipment
 // ------------------------------------------------------------------------------------------- eligibility
 export function EligibilityReport({ shipment }: { shipment: Shipment }) {
   const q = useEligibility(shipment.shipment_id);
-  const line = (id: string) => shipment.lines.find((l) => l.shipment_line_id === id);
+  const serialOf = (id: string) => shipment.lines.find((l) => l.shipment_line_id === id)?.serial_number;
   return (
     <DataView query={q} loading="در حال بررسی…" errorTitle="بررسی آمادگی انجام نشد">
-      {(e) => (
-        <div data-testid="eligibility">
-          <p>
-            <StatusChip tone={e.eligible && e.not_checked.length === 0 ? "success" : "warning"} label={e.eligible && e.not_checked.length === 0 ? "قابل ارسال" : "قابل ارسال اعلام نمی‌شود"} testId="eligibility-verdict" />{" "}
-            <span className="muted">بررسی در {formatJalaliDateTime(e.checked_at)}</span>
-          </p>
-          <h4 className="dialog__sub">یافته‌ها در سفارش، سریال و حواله</h4>
-          {e.findings.length === 0 ? <p className="field__hint" data-testid="findings-none">در آنچه بررسی شد مانعی نیست. این به معنی «قابل ارسال» نیست.</p> : (
-            <ul className="plain-list" data-testid="findings">{e.findings.map((f, i) => <li key={`${f.shipment_line_id}:${f.reason}:${String(i)}`} data-code={f.reason}>سریال <Num value={line(f.shipment_line_id)?.serial_number} />: {reasonText(f.reason)}</li>)}</ul>
-          )}
-          {e.not_checked.length > 0 ? (
-            <>
-              <h4 className="dialog__sub">بررسی نشده — هنوز در دسترس نیست</h4>
-              <ul className="plain-list" data-testid="not-checked">{e.not_checked.map((c) => <li key={c} data-code={c}><strong>{notChecked(c).label}:</strong> {notChecked(c).why}</li>)}</ul>
-            </>
-          ) : null}
-        </div>
-      )}
+      {(e) => {
+        const ready = e.eligible && e.not_checked.length === 0;
+        return (
+          <div data-testid="eligibility">
+            <p>
+              <StatusChip tone={ready ? "success" : "warning"} label={ready ? "قابل ارسال" : "هنوز قابل ارسال نیست"} testId="eligibility-verdict" />{" "}
+              <span className="muted">بررسی در {formatJalaliDateTime(e.checked_at)}؛ سرور هنگام برداشت و خروج دوباره بررسی می‌کند.</span>
+            </p>
+            {e.findings.length > 0 ? <ul className="plain-list" data-testid="findings">{e.findings.map((f, i) => <li key={`${f.shipment_line_id}:${f.reason}:${String(i)}`} data-code={f.reason}>سریال <Num value={serialOf(f.shipment_line_id)} />: {reasonText(f.reason)}</li>)}</ul> : null}
+            {e.warnings.length > 0 ? <ul className="plain-list" data-testid="eligibility-warnings">{e.warnings.map((w) => <li key={`${w.shipment_line_id}:${w.warning}`} data-code={w.warning}>سریال <Num value={serialOf(w.shipment_line_id)} />: {warningText(w.warning)}</li>)}</ul> : null}
+            <ul className="p9conds" aria-label="شرط‌های خروج" data-testid="conditions">{Object.keys(CONDITIONS).map((c) => <li key={c} data-code={c} data-state={conditionState(e, c)}>{conditionLabel(c)}: <strong>{CONDITION_TEXT[conditionState(e, c)]}</strong></li>)}</ul>
+          </div>
+        );
+      }}
     </DataView>
   );
 }
 
 // ------------------------------------------------------------------------------------------- shipment
-export interface Commands { plan: Command9; edit: Command9; document: Command9; match: Command9; step: Command9; location: Command9 }
+export type Commands = Record<"plan" | "edit" | "document" | "match" | "step" | "pick" | "depart" | "receipt" | "correct" | "returns", Command9>;
 
-const LATER_ACTIONS: readonly (readonly [string, string])[] = [
-  ["برداشت", LATER9.pick],
-  ["ثبت خروج", LATER9.dispatch],
-  ["تحویل مشتری", LATER9.receipt],
-  ["برگشت", LATER9.returns],
-  ["بستن سریال", LATER9.closeout],
-];
+type Work = "edit" | "document" | "match" | "reopen" | "cancel" | "pick" | "depart" | "receipt" | "correct" | "reconcile" | "return";
+const NOBODY = " این مجوز تا تصمیم DEC-019 به هیچ نقشی داده نمی‌شود.";
+/** What each state offers, main action first. Only a proposal to the server, which decides again. */
+function workOf(s: Shipment): readonly Work[] {
+  switch (s.state) {
+    case "DRAFT": return ["match", "document", "edit", "cancel"];
+    case "DOCUMENT_MATCHED": return ["pick", "reopen", "cancel"];
+    case "PICKED": return ["depart", "reopen", "cancel"];
+    case "DISPATCHED": return s.delivery ? ["receipt", "correct", "return"] : ["receipt", "return"];
+    case "CUSTOMER_RECEIVED": return ["reconcile", "correct", "return"];
+    case "RETURN_PENDING": return s.delivery ? ["receipt", "reconcile", "correct", "return"] : ["receipt", "reconcile", "return"];
+    case "RECONCILED": return ["return"];
+    case "CANCELLED": return [];
+  }
+}
+const WORK: Readonly<Record<Work, { label: string; perm: string; why: string }>> = {
+  match: { label: "تطبیق با حواله", perm: PERM9.matchDocument, why: "مجوز تطبیق حواله (انبار) می‌خواهد." },
+  document: { label: "ثبت حواله فروش", perm: PERM9.documentEnter, why: "مجوز ثبت حواله (بازرگانی) می‌خواهد." },
+  edit: { label: "ویرایش پیش‌نویس", perm: PERM9.shipmentPlan, why: "مجوز برنامه ارسال می‌خواهد." },
+  cancel: { label: "لغو ارسال", perm: PERM9.shipmentPlan, why: "مجوز برنامه ارسال می‌خواهد." },
+  reopen: { label: "بازگشت به پیش‌نویس", perm: PERM9.shipmentPlan, why: "مجوز برنامه ارسال می‌خواهد." },
+  pick: { label: "برداشت از انبار", perm: PERM9.pick, why: `مجوز برداشت (انبار) می‌خواهد.${NOBODY}` },
+  depart: { label: "ثبت خروج", perm: PERM9.dispatch, why: `مجوز ثبت خروج (انبار) می‌خواهد.${NOBODY}` },
+  receipt: { label: "ثبت تحویل مشتری", perm: PERM9.confirm, why: "مجوز ثبت تحویل مشتری می‌خواهد." },
+  correct: { label: "اصلاح نتیجه تحویل", perm: PERM9.correct, why: "مجوز اصلاح تحویل (مدیر انبار) می‌خواهد." },
+  reconcile: { label: "تسویه ارسال", perm: PERM9.reconcile, why: "مجوز تسویه (مدیر انبار) می‌خواهد." },
+  return: { label: "ثبت برگشت", perm: PERM9.returnAuthorize, why: "مجوز ثبت برگشت (بازرگانی) می‌خواهد." },
+};
 
-export function ShipmentDialog({ id, commands, onClose }: { id: string; commands: Commands; onClose: () => void }) {
+/** What happened after the departure: time, delay, newest delivery result. */
+function DepartureFacts({ s }: { s: Shipment }) {
+  if (!s.dispatched_at) return null;
+  return (
+    <>
+      <div><dt>زمان خروج</dt><dd data-testid="shipment-left">{formatJalaliDateTime(s.dispatched_at)}</dd></div>
+      {s.late_entry_reason ? <div><dt>دلیل ثبت دیرتر</dt><dd data-testid="shipment-late">{s.late_entry_reason}</dd></div> : null}
+      <div><dt>تحویل مشتری</dt><dd data-testid="shipment-delivery">{s.delivery ? `${formatJalaliDate(s.delivery.received_on)}${s.delivery.corrected ? " (اصلاح‌شده)" : ""}${s.delivery.document_revision_id ? " · مدرک دارد" : " · بدون مدرک"}` : "هنوز ثبت نشده است"}</dd></div>
+      {s.delivery?.receiver_name_masked ? <div><dt>گیرنده</dt><dd data-testid="shipment-receiver">{s.delivery.receiver_name_masked}</dd></div> : null}
+    </>
+  );
+}
+
+export function ShipmentDialog({ id, commands, onClose, onHistory }: { id: string; commands: Commands; onClose: () => void; onHistory: (serial: string) => void }) {
   const { can } = useAuth();
   const q = useShipment(id);
   const s = q.data;
   const docs = useDocumentsOf(s?.lines.map((l) => l.serial_id) ?? []);
-  const [open, setOpen] = useState<"edit" | "document" | "match" | "reopen" | "cancel" | null>(null);
+  const [open, setOpen] = useState<Work | null>(null);
+  const [back, setBack] = useState<string | null>(null);
+  const [warned, setWarned] = useState<string[]>([]);
   const close = () => { setOpen(null); };
-  const start = (what: Exclude<typeof open, null>) => {
-    for (const c of Object.values(commands) as Command9[]) c.reset();
-    setOpen(what);
-  };
+  const reset = () => { for (const c of Object.values(commands)) c.reset(); };
   const numberOf = (line: string | null): ReactNode => {
     if (!line) return "وصل نیست";
     const d = docs.data?.find((x) => x.lines.some((l) => l.document_line_id === line));
     return d ? <Num value={documentNo(d)} /> : docs.isPending ? "…" : "وصل است (شماره دریافت نشد)";
   };
-  const action = (label: string, perm: string, what: Exclude<typeof open, null>, who: string, primary = false) =>
-    can(perm) ? (
-      <button type="button" className={primary ? "btn btn--primary" : what === "cancel" ? "btn btn--danger-outline" : "btn btn--outline"} onClick={() => { start(what); }} data-testid={`shipment-${what}`}>{label}</button>
-    ) : <DisabledAction label={label} reason={`این کار مجوز ${who} می‌خواهد.`} testId={`shipment-${what}-denied`} />;
   const step = (what: "reopen-draft" | "cancel", reason: string) =>
     commands.step.send({ method: "POST", path: `/dispatch/shipments/${id}/${what}`, body: { reason } }, g9.shipment, s?.row_version ?? 0).then((r) => r !== undefined);
+  const reconcile = () => {
+    void commands.step.send({ method: "POST", path: `/dispatch/shipments/${id}/reconcile`, body: {} }, g9.shipment, s?.row_version ?? 0).then((r) => { if (r) close(); });
+  };
   return (
     <>
       <Dialog title={s ? `ارسال ${s.shipment_no}` : "ارسال"} onClose={onClose} testId="shipment-dialog">
@@ -392,51 +384,46 @@ export function ShipmentDialog({ id, commands, onClose }: { id: string; commands
               {(x) => (
                 <>
                   <dl className="meta meta--rows">
-                    <div><dt>وضعیت</dt><dd><StatusChip {...(documentStopped(x) ? DOCUMENT_STOPPED : toneLabel(SHIPMENT_STATE, x.state))} testId="shipment-state" /></dd></div>
+                    <div><dt>وضعیت</dt><dd><StatusChip {...(isPlan(x) && documentStopped(x) ? DOCUMENT_STOPPED : toneLabel(SHIPMENT_STATE, x.state))} testId="shipment-state" /></dd></div>
                     <div><dt>مشتری</dt><dd><CustomerRef id={x.customer_id} /></dd></div>
                     <div><dt>تاریخ برنامه</dt><dd data-testid="shipment-date">{x.planned_date ? formatJalaliDate(x.planned_date) : "ثبت نشده"}</dd></div>
+                    <DepartureFacts s={x} />
                   </dl>
+                  {warned.map((w) => <p key={w} className="notice notice--warning" role="status" data-code={w} data-testid="departure-warning">{warningText(w)}</p>)}
                   <TableWrap>
                     <table className="p3table p9cards" data-testid="shipment-lines">
-                      <thead><tr><th scope="col">ردیف</th><th scope="col">سریال</th><th scope="col">مقدار</th><th scope="col">حواله</th></tr></thead>
+                      <thead><tr><th scope="col">ردیف</th><th scope="col">سریال</th><th scope="col">مقدار</th><th scope="col">حواله</th><th scope="col">گرید واقعی</th>{hasLeft(x) ? <><th scope="col">تحویل</th><th scope="col">پذیرفته‌نشده</th><th scope="col">گم‌شده</th></> : <th scope="col">برداشت</th>}</tr></thead>
                       <tbody>
                         {x.lines.map((l) => (
                           <tr key={l.shipment_line_id} data-testid="shipment-line">
                             <td data-label="ردیف">{toFaDigits(l.line_no)}</td>
-                            <td data-label="سریال"><Num value={l.serial_number} /></td>
+                            <td data-label="سریال"><button type="button" className="linkbtn" aria-label={`تاریخچه سریال ${l.serial_number}`} onClick={() => { onHistory(l.serial_id); }} data-testid="line-history"><Num value={l.serial_number} /></button></td>
                             <td data-label="مقدار">{toFaDigits(l.qty)}</td>
                             <td data-label="حواله">{numberOf(l.document_line_id)}{documentStopped(x) && l.document_state ? <small> ({DOCUMENT_STATE[l.document_state].label})</small> : null}</td>
+                            <td data-label="گرید واقعی">{l.actual_grades.length > 0 ? <bdi dir="ltr">{l.actual_grades.join("، ")}</bdi> : "تا برداشت معلوم نیست"}</td>
+                            {hasLeft(x) ? (
+                              <>
+                                <td data-label="تحویل" data-testid="line-received">{toFaDigits(l.received_qty)}</td>
+                                <td data-label="پذیرفته‌نشده" data-testid="line-refused">{toFaDigits(l.refused_qty)}</td>
+                                <td data-label="گم‌شده" data-testid="line-lost">{toFaDigits(l.lost_qty)}</td>
+                              </>
+                            ) : <td data-label="برداشت" data-testid="line-picks">{l.picks.length === 0 ? "برداشت نشده" : l.picks.map((p, i) => <span key={`${p.qc_release_id}:${p.location_id}`}>{i > 0 ? "، " : ""}{toFaDigits(p.qty)} از <PlaceRef id={p.location_id} /></span>)}</td>}
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </TableWrap>
-                  <NotAvailable names={x.lines[0]?.not_available ?? []} testId="lines-not-available" />
-                  {documentStopped(x) ? <p className="notice notice--warning" data-testid="shipment-stopped">حواله این ارسال بعد از تطبیق متوقف شده است و این ارسال نباید انجام شود. ارسال را به پیش‌نویس برگردانید، حواله را در فهرست حواله‌ها لغو کنید و حواله درست را ثبت و تطبیق کنید.</p> : null}
-                  {x.state === "DRAFT" ? (
-                    <div className="actions6" role="group" aria-label="اقدام‌های پیش‌نویس">
-                      {action("تطبیق حواله", PERM9.matchDocument, "match", "تطبیق حواله (کارشناس انبار)", true)}
-                      {action("ثبت حواله", PERM9.documentEnter, "document", "ثبت حواله (بازرگانی)")}
-                      {action("ویرایش پیش‌نویس", PERM9.shipmentPlan, "edit", "برنامه ارسال")}
-                      {action("لغو ارسال", PERM9.shipmentPlan, "cancel", "برنامه ارسال")}
+                  {isPlan(x) && documentStopped(x) ? <p className="notice notice--warning" data-testid="shipment-stopped">حواله این ارسال بعد از تطبیق متوقف شده است و این ارسال نباید خارج شود. ارسال را به پیش‌نویس برگردانید و بعد از رفع اختلاف حواله دوباره تطبیق دهید.</p> : null}
+                  {workOf(x).length > 0 ? (
+                    <div className="actions6" role="group" aria-label="اقدام‌های این ارسال" data-testid="shipment-actions">
+                      {workOf(x).map((w, i) => (can(WORK[w].perm) ? (
+                        <button key={w} type="button" className={w === "cancel" ? "btn btn--danger-outline" : i === 0 ? "btn btn--primary" : "btn btn--outline"} onClick={() => { reset(); setOpen(w); }} data-testid={`shipment-${w}`}>{WORK[w].label}</button>
+                      ) : <DisabledAction key={w} label={WORK[w].label} reason={WORK[w].why} testId={`shipment-${w}-denied`} />))}
                     </div>
                   ) : null}
-                  {x.state === "DOCUMENT_MATCHED" ? (
-                    <div className="actions6" role="group" aria-label="اقدام‌های ارسال تطبیق‌شده">
-                      {action("بازگشت به پیش‌نویس", PERM9.shipmentPlan, "reopen", "برنامه ارسال")}
-                      {action("لغو ارسال", PERM9.shipmentPlan, "cancel", "برنامه ارسال")}
-                    </div>
-                  ) : null}
-                  {x.state === "CANCELLED" ? <p className="notice notice--info">این ارسال لغو شده و دیگر تغییر نمی‌کند؛ مقدار آن دوباره قابل برنامه‌ریزی است.</p> : (
-                    <>
-                      <div className="actions6" role="group" aria-label="در دست ساخت">
-                        <span className="p9later">در دست ساخت:</span>
-                        {LATER_ACTIONS.map(([label, why]) => <DisabledAction key={label} label={label} reason={why} />)}
-                      </div>
-                      <h3 className="dialog__sub">بررسی آمادگی ارسال</h3>
-                      <EligibilityReport shipment={x} />
-                    </>
-                  )}
+                  {x.state === "CANCELLED" ? <p className="notice notice--info">این ارسال لغو شده و دیگر تغییر نمی‌کند؛ مقدار آن دوباره قابل برنامه‌ریزی است.</p> : null}
+                  {hasLeft(x) ? <ReturnsOfShipment shipment={x} onOpen={(r) => { reset(); setBack(r); }} /> : null}
+                  {isPlan(x) ? <><h3 className="dialog__sub">بررسی آمادگی ارسال</h3><EligibilityReport shipment={x} /></> : null}
                 </>
               )}
             </DataView>
@@ -447,62 +434,23 @@ export function ShipmentDialog({ id, commands, onClose }: { id: string; commands
       {s && open === "edit" ? <EditPlanDialog shipment={s} command={commands.edit} onClose={close} /> : null}
       {s && open === "document" ? <DocumentDialog shipment={s} command={commands.document} onClose={close} /> : null}
       {s && open === "match" ? <MatchDialog shipment={s} command={commands.match} onClose={close} /> : null}
-      {s && open === "reopen" ? <ReasonDialog title={`بازگشت ${s.shipment_no} به پیش‌نویس`} description="پیوند حواله برداشته می‌شود و مقدار آن به حواله برمی‌گردد." submitLabel="بازگشت به پیش‌نویس" action={commands.step} onSubmit={(r) => step("reopen-draft", r)} onClose={close} testId="reopen-dialog" /> : null}
+      {s && open === "reopen" ? <ReasonDialog title={`بازگشت ${s.shipment_no} به پیش‌نویس`} description="برداشت و پیوند حواله برداشته می‌شود؛ کالا در انبار آزاد می‌شود و مقدار به حواله برمی‌گردد." submitLabel="بازگشت به پیش‌نویس" action={commands.step} onSubmit={(r) => step("reopen-draft", r)} onClose={close} testId="reopen-dialog" /> : null}
       {s && open === "cancel" ? <ReasonDialog title={`لغو ${s.shipment_no}`} description="لغو برگشت ندارد. مقدارها دوباره قابل برنامه‌ریزی و حواله قابل استفاده می‌شود." submitLabel="لغو ارسال" danger action={commands.step} onSubmit={(r) => step("cancel", r)} onClose={close} testId="cancel-dialog" /> : null}
+      {s && open === "pick" ? <PickDialog shipment={s} command={commands.pick} onClose={close} /> : null}
+      {s && open === "depart" ? <DepartDialog shipment={s} command={commands.depart} onClose={close} onDone={(w) => { setWarned(w); close(); }} /> : null}
+      {s && (open === "receipt" || open === "correct") ? <CustomerReceiptDialog key={open} shipment={s} correcting={open === "correct"} command={commands[open]} onClose={close} /> : null}
+      {s && open === "return" ? <ReturnRequestDialog shipment={s} command={commands.returns} onClose={close} /> : null}
+      {s && open === "reconcile" ? (
+        <Dialog title={`تسویه ${s.shipment_no}`} onClose={close} testId="reconcile-dialog">
+          <p className="lead">تسویه یعنی برای همه کالاهای این ارسال پاسخ ثبت شده و برگشت بازی نمانده است. بعد از آن نتیجه تحویل اصلاح نمی‌شود. این کار تأیید دومرحله‌ای می‌خواهد.</p>
+          <Failure error={commands.step.error} />
+          <div className="form__actions">
+            <button type="button" className="btn btn--primary" disabled={commands.step.pending} onClick={reconcile} data-testid="reconcile-submit">{commands.step.pending ? "در حال ارسال…" : "تسویه شود"}</button>
+            <button type="button" className="btn btn--secondary" onClick={close}>انصراف</button>
+          </div>
+        </Dialog>
+      ) : null}
+      {back ? <ReturnDialog id={back} command={commands.returns} onClose={() => { setBack(null); }} /> : null}
     </>
-  );
-}
-
-/** What this page cannot know yet, in one place («کنترل داده‌ها» of the mockup). */
-export function DataControlDialog({ onClose }: { onClose: () => void }) {
-  return (
-    <Dialog title="کنترل داده‌ها" onClose={onClose} testId="data-control-dialog">
-      <p className="lead">برنامه ارسال، حواله و محل‌ها از همین سامانه خوانده می‌شوند. این موارد هنوز در دسترس نیستند و به‌جای آن‌ها صفر یا «بدون مشکل» نشان داده نمی‌شود:</p>
-      <ul className="plain-list">{Object.values(LATER9).map((t) => <li key={t}>{t}</li>)}</ul>
-      <ul className="plain-list">{["QC_RELEASE", "GRADE", "STOCK", "LOCATION", "NET_SHIPPED", "RAHKARAN_RECEIPT"].map((c) => <li key={c}><strong>{notChecked(c).label}:</strong> {notChecked(c).why}</li>)}</ul>
-      <div className="form__actions"><button type="button" className="btn btn--secondary" onClick={onClose}>بستن</button></div>
-    </Dialog>
-  );
-}
-
-// ------------------------------------------------------------------------------------------- locations
-export function LocationDialog({ location, command, onClose }: { location: FgLocation | null; command: Command9; onClose: () => void }) {
-  const [code, setCode] = useState("");
-  const [name, setName] = useState(location?.name_fa ?? "");
-  const [kind, setKind] = useState<FgLocation["kind"]>("STORAGE");
-  const submit = (e: SyntheticEvent) => {
-    e.preventDefault();
-    const sent = location
-      ? command.send({ method: "PATCH", path: `/fg/locations/${location.location_id}`, body: { name_fa: name.trim() } }, g9.location, location.row_version)
-      : command.send({ method: "POST", path: "/fg/locations", body: { code: code.trim(), name_fa: name.trim(), kind } }, g9.location);
-    void sent.then((r) => { if (r) onClose(); });
-  };
-  return (
-    <Dialog title={location ? `تغییر نام محل ${location.code}` : "محل جدید محصول نهایی"} onClose={onClose} testId="location-dialog">
-      <form className="form" onSubmit={submit}>
-        {location ? <p className="lead">کد و نوع محل تغییر نمی‌کند. نام فعلی: {location.name_fa}</p> : (
-          <>
-            <Field label="کد" hint="کد با حروف بزرگ ذخیره می‌شود و بعداً تغییر نمی‌کند.">{(id, hint) => <input id={id} aria-describedby={hint} className="input" dir="ltr" maxLength={32} value={code} onChange={(e) => { setCode(e.target.value); }} data-testid="location-code" />}</Field>
-            <Field label="نوع">{(id) => <select id={id} className="input" value={kind} onChange={(e) => { setKind(e.target.value as FgLocation["kind"]); }} data-testid="location-kind">{Object.entries(LOCATION_KIND9).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Field>
-          </>
-        )}
-        <Field label="نام">{(id) => <input id={id} className="input" maxLength={100} value={name} onChange={(e) => { setName(e.target.value); }} data-testid="location-name" />}</Field>
-        <Failure error={command.error} />
-        <Buttons submit="ثبت" disabled={name.trim() === "" || (location ? name.trim() === location.name_fa : code.trim() === "")} pending={command.pending} onClose={onClose} testId="location-submit" />
-      </form>
-    </Dialog>
-  );
-}
-
-export function RetireDialog({ location, command, onClose }: { location: FgLocation; command: Command9; onClose: () => void }) {
-  return (
-    <Dialog title={`بازنشسته کردن محل ${location.code}`} onClose={onClose} testId="retire-dialog">
-      <p className="lead">محل بازنشسته دیگر فعال نمی‌شود و نام آن هم تغییر نمی‌کند.</p>
-      <Failure error={command.error} />
-      <div className="form__actions">
-        <button type="button" className="btn btn--danger" disabled={command.pending} onClick={() => { void command.send({ method: "PATCH", path: `/fg/locations/${location.location_id}`, body: { status: "RETIRED" } }, g9.location, location.row_version).then((r) => { if (r) onClose(); }); }} data-testid="retire-submit">بازنشسته شود</button>
-        <button type="button" className="btn btn--secondary" onClick={onClose}>انصراف</button>
-      </div>
-    </Dialog>
   );
 }

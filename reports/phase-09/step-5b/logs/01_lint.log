@@ -1,0 +1,6 @@
+commit 9c9ff91f + uncommitted 09.5b working tree | cd frontend; npm run lint
+
+> aleekhan-frontend@0.0.0 lint
+> eslint --max-warnings=0 .
+
+exit=0

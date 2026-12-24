@@ -725,7 +725,8 @@ export const HAND_PAGES = [
   { page: "19", title_fa: "کسری‌ها و پرونده GAP", route: "/warehouse/gaps/{gap_case_id}", ready_testid: "gap-page" },
   { page: "20", title_fa: "نیازسنجی و تأمین تجمیعی", route: "/supply/requirements", ready_testid: "requirements-page" },
   { page: "24", title_fa: "تضمین کیفیت مواد و قرنطینه (QA)", route: "/qa/materials", ready_testid: "qa-page" },
-  // PHASE_09 (09.5 part A): 27 of the second 21_28 contact sheet (tools/p09_hand_specs.py)
+  // PHASE_09 (09.5): 26 and 27 of the second 21_28 contact sheet (tools/p09_hand_specs.py)
+  { page: "26", title_fa: "انبار محصول نهایی و تحویل از پروژه", route: "/fg/store", ready_testid: "fg-page" },
   { page: "27", title_fa: "ارسال، حواله و تحویل مشتری", route: "/dispatch/shipments", ready_testid: "dispatch-page" },
 ] as const;
 
@@ -756,6 +757,7 @@ export const SHEET_FRAMES: Record<string, SheetFrame> = {
   "19": { file: `${SHEETS}/contact_release_warehouse_supply.jpg`, content: { x: 53, y: 1250, w: 984 }, origin: { x: 53, y: 1193 }, page_w: 1032 },
   "20": { file: `${SHEETS}/contact_release_warehouse_supply.jpg`, content: { x: 1293, y: 1248, w: 984 }, origin: { x: 1293, y: 1193 }, page_w: 1032 },
   "24": { file: `${CATALOG}/21_28_production_quality/previews/contact_21_24.jpg`, content: { x: 866, y: 621, w: 557.5 }, origin: { x: 866, y: 601 }, page_w: 578 },
-  // PHASE_09 (09.5 part A): the bottom-left render of contact_25_28.jpg (tools/p09_hand_specs.py)
+  // PHASE_09 (09.5): the top-right (26) and the bottom-left (27) render of contact_25_28.jpg (tools/p09_hand_specs.py)
+  "26": { file: `${CATALOG}/21_28_production_quality/previews/contact_25_28.jpg`, content: { x: 866, y: 42.5, w: 558.5 }, origin: { x: 866, y: 20 }, page_w: 581 },
   "27": { file: `${CATALOG}/21_28_production_quality/previews/contact_25_28.jpg`, content: { x: 15.8, y: 622.8, w: 577.9 }, origin: { x: 15.8, y: 599.7 }, page_w: 601.3 },
 };

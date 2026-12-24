@@ -1,14 +1,18 @@
-// E2E PHASE_09 / 09.5 part A: page 27 «ارسال، حواله و تحویل مشتری» against the REAL backend + PostgreSQL. SYNTHETIC only.
-//   npm run e2e with E2E_DB=test_... E2E_STEP=phase-09/step-5 E2E_SPECS=e2e/phase09.spec.ts
+// E2E PHASE_09 / 09.5: pages 26 «انبار محصول نهایی» and 27 «ارسال، حواله و تحویل مشتری» against the REAL backend + PostgreSQL.
+// SYNTHETIC only. npm run e2e with E2E_DB=test_... E2E_SPECS=phase09.spec.ts E2E_SCREENSHOT_DIR=.../step-5b/screenshots
 // The permissions are the TEST-ONLY seed of phase09-seed.ts; the first test runs BEFORE it, as the product is today.
-//   3 and 7 of 10 with one sales issue by two people; more than the order refused; own document refused; the same number with
-//   other content refused; identical repeat; back to draft; cancel; 412 with two sessions; a lost answer; locations;
+//   Plans and documents: 3 and 7 of 10 with one sales issue by two people; more than the order refused; own document refused;
+//   the same number with other content refused; identical repeat; back to draft; cancel; 412 with two sessions; a lost answer;
+//   locations.
+//   The Gate story on one serial of 10: receipt, 3 of 10 leave, a lost answer of the second departure, 7 of 10, the customer
+//   refuses 2, count into quarantine, QC releases 1 and scraps 1 (QC is played by the seed), close, reconcile, correction,
+//   history. A short final count with its discrepancy, move, blind count, send back.
 //   [simulated failure] loading / error / offline; keyboard; axe; screenshots at 1440 / 1180 / 768 / 390.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { expectNoAxeViolations, SYN_LABEL } from "./phase01-helpers";
+import { answerStepUp, expectNoAxeViolations, SYN_LABEL } from "./phase01-helpers";
 import { login, type Session } from "./phase02-helpers";
-import { seedPermissions9, seedPhase09, shots9, type Seed9, type Who9 } from "./phase09-helpers";
+import { decideReturn9, seedPermissions9, seedPhase09, shots9, type Seed9, type Who9 } from "./phase09-helpers";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(240_000);
@@ -26,11 +30,32 @@ async function who(k: Who9, browser: Parameters<typeof login>[0]): Promise<Page>
   s[k] = x;
   return x.page;
 }
+/** Answers the second factor when the server asks for it. */
+async function stepUp(k: Who9): Promise<void> {
+  const x = s[k];
+  if (x) await answerStepUp(x.page, x.totp, 2500);
+}
 async function go(page: Page, hash = "/dispatch/shipments"): Promise<void> {
   await page.goto(`/#${hash}`);
   await page.reload();
   await expect(page.getByTestId("dispatch-page")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".state--loading")).toHaveCount(0, { timeout: 30_000 });
+}
+async function store(page: Page, tab = "stock"): Promise<void> {
+  await page.goto("/#/fg/store");
+  await page.reload();
+  await expect(page.getByTestId("fg-page")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId(`tab-${tab}`).click();
+  await expect(page.locator(".state--loading")).toHaveCount(0, { timeout: 30_000 });
+}
+const A = `SYN-A-${RUN}`;
+const B = `SYN-B-${RUN}`;
+const Q = `SYN-Q-${RUN}`;
+/** Chooses the first enabled option whose text has `text`; waits for the list. */
+async function choose(select: Locator, text: string): Promise<void> {
+  const option = select.locator("option:not([disabled])").filter({ hasText: text }).first();
+  await expect(option).toBeAttached();
+  await select.selectOption(await option.getAttribute("value"));
 }
 const row = (page: Page, no: string): Locator => page.getByTestId("shipment-row").filter({ hasText: no });
 const docRow = (page: Page, no: string): Locator => page.getByTestId("document-row").filter({ has: page.getByText(`${seed.year}/${no}`, { exact: true }) });
@@ -90,6 +115,10 @@ test("as the product is today: no PHASE_09 permission exists, so everybody sees 
   await expect(p.getByTestId("shipments-panel")).toHaveCount(0);
   await expectNoAxeViolations(p);
   await shots9(p, "no-access", async () => { await expect(p.getByTestId("state-forbidden")).toBeVisible(); });
+  await p.goto("/#/fg/store");
+  await expect(p.getByTestId("fg-page").getByTestId("state-forbidden")).toBeVisible();
+  await expect(p.getByTestId("receipts-panel")).toHaveCount(0);
+  await shots9(p, "store-no-access", async () => { await expect(p.getByTestId("state-forbidden")).toBeVisible(); });
   seedPermissions9();
 });
 
@@ -98,13 +127,17 @@ test("empty lists; a person without a dispatch role still has no access", async 
   await go(p);
   await expect(p.getByTestId("env-banner")).toContainText(SYN_LABEL);
   await expect(p.getByTestId("shipments-panel").getByTestId("state-empty")).toBeVisible();
-  await expect(p.getByTestId("kpi-later")).toHaveCount(4);
-  for (const k of await p.getByTestId("kpi-later").all()) await expect(k).toContainText("در دست ساخت");
+  for (const k of ["open", "complete", "partial", "quality_blocked"]) await expect(p.getByTestId(`kpi-${k}_shipments`)).toContainText("۰"); // counted by the server
   await expect(p.locator("main")).not.toContainText(/صدور فاکتور|افزودن نمونه/);
   await shots9(p, "empty", async () => { await expect(p.getByTestId("shipments-panel").getByTestId("state-empty")).toBeVisible(); });
   const n = await who("nobody", browser);
   await n.goto("/#/dispatch/shipments");
   await expect(n.getByTestId("state-forbidden")).toBeVisible();
+  await store(p);
+  await expect(p.getByTestId("receipts-panel").getByTestId("state-empty")).toBeVisible();
+  await expect(p.getByTestId("ring")).toContainText("—"); // no receipts: no share
+  await shots9(p, "store-empty", async () => { await expect(p.getByTestId("receipts-panel").getByTestId("state-empty")).toBeVisible(); });
+  await go(p);
 });
 
 test("plan 3 of 10 with the keyboard; 8 more is refused and corrected to 7 with a new key", async ({ browser }) => {
@@ -114,7 +147,6 @@ test("plan 3 of 10 with the keyboard; 8 more is refused and corrected to 7 with 
   await co.keyboard.press("Enter");
   const d = co.getByTestId("plan-dialog");
   await expect(d.getByTestId("commitment").first()).toBeVisible();
-  await expect(d.getByTestId("commitments-not-available")).toContainText("مانده سریال");
   await d.getByRole("button", { name: `افزودن: سریال ${serial}` }).focus();
   await co.keyboard.press("Enter");
   await d.getByLabel(`مقدار سریال ${serial}`).focus();
@@ -176,10 +208,11 @@ test("one sales issue of 10 by one person, matched to both shipments by another"
   // eligibility: the document is no finding any more; the serial of the seed is not in production yet, and that is said
   await expect(wo.getByTestId("findings")).toContainText("در وضعیتی نیست که ارسال شود");
   await expect(wo.getByTestId("findings")).not.toContainText("حواله");
-  await expect(wo.getByTestId("not-checked").locator("li")).toHaveCount(6);
-  await expect(wo.getByTestId("eligibility")).not.toContainText(/^قابل ارسال$/);
+  await expect(wo.getByTestId("conditions").locator('[data-code="STOCK"]')).toHaveAttribute("data-state", "broken");
+  await expect(wo.getByTestId("conditions").locator('[data-code="GRADE"]')).toHaveAttribute("data-state", "unknown"); // no goods to judge
+  await expect(wo.getByTestId("eligibility-verdict")).toContainText("هنوز قابل ارسال نیست");
   await expectNoAxeViolations(wo);
-  await shots9(wo, "shipment-matched", async () => { await expect(wo.getByTestId("not-checked")).toBeVisible(); }, true);
+  await shots9(wo, "shipment-matched", async () => { await expect(wo.getByTestId("conditions")).toBeVisible(); }, true);
   await wo.getByTestId("shipment-close").click();
   await expect(docRow(wo, DOC)).toContainText("۱۰ از ۱۰");
   await expectNoAxeViolations(wo);
@@ -336,7 +369,7 @@ test("[simulated failure] the answer is lost after the server has written: the r
 
 test("locations: the warehouse manager creates, renames and retires; the others only read", async ({ browser }) => {
   const wm = await who("wm", browser);
-  await go(wm);
+  await store(wm, "locations");
   const code = `SYN-FG-${RUN}`;
   await wm.getByTestId("location-new").click();
   const d = wm.getByTestId("location-dialog");
@@ -351,7 +384,7 @@ test("locations: the warehouse manager creates, renames and retires; the others 
   await d.getByTestId("location-code").fill(code);
   await d.getByTestId("location-name").fill("تکراری");
   await d.getByTestId("location-submit").click();
-  await expect(d.getByTestId("action-error")).toContainText("این کد قبلاً ثبت شده است");
+  await expect(d.getByTestId("action-error")).toContainText("قبلاً ثبت شده است");
   await wm.keyboard.press("Escape");
   await mine.getByTestId("location-rename").click();
   await d.getByTestId("location-name").fill("نام تازه (ساختگی)");
@@ -362,14 +395,23 @@ test("locations: the warehouse manager creates, renames and retires; the others 
   await wm.getByTestId("retire-submit").click();
   await expect(mine).toContainText("بازنشسته");
   await expect(mine.getByTestId("location-rename")).toHaveCount(0);
+  for (const [c, name, kind] of [[A, "محل الف (ساختگی)", "STORAGE"], [B, "محل ب (ساختگی)", "STORAGE"], [Q, "قرنطینه (ساختگی)", "QUARANTINE"]] as const) {
+    await wm.getByTestId("location-new").click();
+    await d.getByTestId("location-code").fill(c);
+    await d.getByTestId("location-kind").selectOption(kind);
+    await d.getByTestId("location-name").fill(name);
+    await d.getByTestId("location-submit").click();
+    await expect(d).toBeHidden();
+  }
   const co = await who("co", browser);
-  await go(co);
+  await store(co, "locations");
   await expect(co.getByTestId("location-new-denied")).toBeDisabled();
   await expect(co.getByTestId("location-row").filter({ hasText: code })).toBeVisible();
 });
 
 test("[simulated failure] loading, error with retry, old data after a failed refresh, offline", async ({ browser }) => {
   const co = await who("co", browser);
+  await go(co);
   const url = "**/api/v1/dispatch/shipments?**";
   const panel = co.getByTestId("shipments-panel");
   let release: () => void = () => undefined;
@@ -390,4 +432,392 @@ test("[simulated failure] loading, error with retry, old data after a failed ref
   await shots9(co, "offline", async () => { await expect(co.getByTestId("offline-banner")).toBeVisible(); });
   await co.context().setOffline(false);
   await expect(co.getByTestId("offline-banner")).toBeHidden();
+});
+
+// ------------------------------------------------------------------------------------------- the Gate story
+let three = ""; // shipment of 3 of the story
+let seven = ""; // shipment of 7
+let refusal = ""; // the return that the system opened
+const STORY = `8${DOC.slice(1)}`;
+/** The dialog of one shipment, opened from the list. */
+async function openShipment(page: Page, no: string): Promise<Locator> {
+  await row(page, no).getByTestId("shipment-open").click();
+  const d = page.getByTestId("shipment-dialog");
+  await expect(d.getByTestId("shipment-state")).toBeVisible();
+  return d;
+}
+
+test("store: more than QC released is refused; 10 pieces are received and the Rahkaran number follows", async ({ browser }) => {
+  const wo = await who("wo", browser);
+  await store(wo, "receivable");
+  await expect(wo.getByTestId("kpi-receivable_qty")).toContainText("۱۸");
+  await wo.getByTestId("receivable-row").filter({ hasText: seed.story }).getByTestId("receivable-receive").click();
+  const d = wo.getByTestId("receive-dialog");
+  await choose(d.getByTestId("receive-place"), A);
+  await d.getByTestId("receive-qty").fill("11");
+  await d.getByTestId("receive-submit").click();
+  await expect(d.getByTestId("action-error")).toContainText("از آنچه QC آزاد کرده");
+  await expectNoAxeViolations(wo);
+  await shots9(wo, "store-receive-refused", async () => { await d.getByTestId("action-error").scrollIntoViewIfNeeded(); }, true);
+  await d.getByTestId("receive-qty").fill("10");
+  await d.getByTestId("receive-submit").click();
+  await expect(d).toBeHidden();
+  const mine = wo.getByTestId("receipt-row").filter({ hasText: seed.story });
+  await expect(mine).toContainText("در انتظار");
+  await expect(wo.getByTestId("kpi-dispatchable_qty")).toContainText("۱۰");
+  await expect(wo.getByTestId("ring")).toContainText("۰٪");
+  await mine.getByTestId("receipt-open").click();
+  const r = wo.getByTestId("receipt-detail");
+  await r.getByTestId("receipt-ref-input").fill(`SYN-R-${RUN}`);
+  await expectNoAxeViolations(wo);
+  await shots9(wo, "store-receipt", async () => { await expect(r.getByTestId("receipt-match")).toBeEnabled(); }, true);
+  await r.getByTestId("receipt-match").click();
+  await expect(r.getByTestId("receipt-state")).toContainText("تطبیق شد");
+  await expect(r.getByTestId("receipt-back-denied")).toBeDisabled();
+  await wo.keyboard.press("Escape");
+  await expect(wo.getByTestId("ring")).toContainText("۱۰۰٪");
+});
+
+test("3 of 10: plan, document, match, pick from the store, departure now", async ({ browser }) => {
+  const co = await who("co", browser);
+  await go(co);
+  three = await plan(co, seed.story, "3");
+  seven = await plan(co, seed.story, "7");
+  const d = await fillDocument(co, STORY, seed.story, "10");
+  await d.getByTestId("document-submit").click();
+  await co.getByTestId("document-close").click();
+  const wo = await who("wo", browser);
+  await go(wo);
+  await (await match(wo, three, STORY)).getByTestId("match-submit").click();
+  const s1 = wo.getByTestId("shipment-dialog");
+  await expect(s1.getByTestId("eligibility-verdict")).toContainText("قابل ارسال");
+  await expect(s1.getByTestId("conditions").locator('li:not([data-state="ok"])')).toHaveCount(0);
+  await s1.getByTestId("shipment-pick").click();
+  const p = wo.getByTestId("pick-dialog");
+  await expect(p.getByTestId("pick-qty")).toHaveValue("3");
+  await p.getByTestId("pick-qty").fill("2");
+  await expect(p.getByTestId("pick-submit")).toBeDisabled(); // a line is picked completely or not at all
+  await p.getByTestId("pick-qty").fill("3");
+  await expectNoAxeViolations(wo);
+  await shots9(wo, "pick-dialog", async () => { await expect(p.getByTestId("pick-submit")).toBeEnabled(); }, true);
+  await p.getByTestId("pick-submit").click();
+  await expect(s1.getByTestId("shipment-state")).toContainText("برداشت شد");
+  await expect(s1.getByTestId("line-picks")).toContainText(A);
+  await s1.getByTestId("shipment-depart").click();
+  const e = wo.getByTestId("depart-dialog");
+  await expectNoAxeViolations(wo);
+  await shots9(wo, "depart-dialog", async () => { await expect(e.getByTestId("depart-submit")).toBeEnabled(); }, true);
+  await e.getByTestId("depart-submit").click();
+  await expect(s1.getByTestId("shipment-state")).toContainText("ارسال شد");
+  await expect(s1.getByTestId("departure-warning")).toHaveCount(0); // the Rahkaran number is known
+  await wo.getByTestId("shipment-close").click();
+  await store(wo);
+  await expect(wo.getByTestId("stock-row").filter({ hasText: seed.story })).toContainText("۷");
+});
+
+test("7 of 10: another day needs a reason; [simulated failure] the lost answer of the departure is repeated with the same key", async ({ browser }) => {
+  const wo = await who("wo", browser);
+  await go(wo);
+  await (await match(wo, seven, STORY)).getByTestId("match-submit").click();
+  const d = wo.getByTestId("shipment-dialog");
+  await d.getByTestId("shipment-pick").click();
+  await expect(wo.getByTestId("pick-qty")).toHaveValue("7");
+  await wo.getByTestId("pick-submit").click();
+  await expect(d.getByTestId("shipment-state")).toContainText("برداشت شد");
+  await d.getByTestId("shipment-depart").click();
+  const e = wo.getByTestId("depart-dialog");
+  const seen = watch(wo);
+  await e.getByTestId("depart-other").check();
+  await e.getByTestId("depart-date").fill("1404/01/01"); // long before the document was matched
+  await e.getByTestId("depart-time").fill("۱۰:۳۰");
+  await expect(e.getByTestId("depart-submit")).toBeDisabled();
+  await e.getByTestId("depart-late").fill("آزمون زمان اشتباه (ساختگی)");
+  await shots9(wo, "depart-late", async () => { await expect(e.getByTestId("depart-submit")).toBeEnabled(); }, true);
+  await e.getByTestId("depart-submit").click();
+  await expect(e.getByTestId("action-error")).toBeVisible();
+  await e.getByTestId("depart-now").check();
+  let lose = true;
+  await wo.route("**/dispatch/shipments/*/dispatch", async (route) => {
+    if (!lose) return route.continue();
+    lose = false;
+    expect((await route.fetch()).status()).toBe(200); // the goods have left in the books
+    return route.abort("connectionreset");
+  });
+  await e.getByTestId("depart-submit").click();
+  await expect.poll(() => seen.length).toBe(2);
+  await expect(e.getByTestId("depart-submit")).toBeEnabled();
+  await e.getByTestId("depart-submit").click();
+  await expect(d.getByTestId("replayed")).toBeVisible();
+  await expect(d.getByTestId("shipment-state")).toContainText("ارسال شد");
+  await wo.unroute("**/dispatch/shipments/*/dispatch");
+  await expect.poll(() => seen.map((x) => x.status)).toEqual([400, null, 200]);
+  expect(seen[1]?.key).toBe(seen[2]?.key);
+  expect(seen[0]?.key).not.toBe(seen[1]?.key);
+  // 10 of 10 have left once: the serial is closed and the store is empty
+  await d.getByTestId("line-history").click();
+  const h = wo.getByTestId("closeout-dialog");
+  await expect(h.getByTestId("closeout-state")).toContainText("بسته است");
+  await expect(h.getByTestId("closeout-outstanding")).toHaveText("۰");
+  await expectNoAxeViolations(wo);
+  await shots9(wo, "closeout", async () => { await expect(h.getByTestId("closeout-history")).toBeVisible(); }, true);
+  await h.getByTestId("closeout-close").click();
+  await wo.getByTestId("shipment-close").click();
+  await store(wo);
+  await expect(wo.getByTestId("stock-row").filter({ hasText: seed.story })).toHaveCount(0);
+});
+
+test("the customer takes 4, later one more and refuses 2: totals so far, and the return opens by itself", async ({ browser }) => {
+  const co = await who("co", browser);
+  await go(co);
+  let d = await openShipment(co, three);
+  await d.getByTestId("shipment-receipt").click();
+  const r = co.getByTestId("receipt-dialog");
+  const today = await co.evaluate(() => new Intl.DateTimeFormat("en-u-ca-persian-nu-latn", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).filter((x) => ["year", "month", "day"].includes(x.type)).reduce<Record<string, string>>((a, x) => ({ ...a, [x.type]: x.value }), {}));
+  const day = `${today.year ?? ""}/${today.month ?? ""}/${today.day ?? ""}`;
+  await r.getByTestId("receipt-all").click();
+  await r.getByTestId("receipt-date").fill(day);
+  await r.getByTestId("receipt-submit").click();
+  await expect(d.getByTestId("shipment-state")).toContainText("تحویل مشتری");
+  await co.getByTestId("shipment-close").click();
+
+  d = await openShipment(co, seven);
+  await d.getByTestId("shipment-receipt").click();
+  await r.getByTestId("receipt-received").fill("4");
+  await expect(r.getByTestId("receipt-left")).toContainText("هنوز در راه: ۳");
+  await r.getByTestId("receipt-date").fill(day);
+  await r.getByTestId("receipt-name").fill("گیرنده ساختگی");
+  await expectNoAxeViolations(co);
+  await shots9(co, "receipt-dialog", async () => { await expect(r.getByTestId("receipt-submit")).toBeEnabled(); }, true);
+  await r.getByTestId("receipt-submit").click();
+  await expect(r).toBeHidden();
+  await expect(d.getByTestId("shipment-receiver")).toContainText("*");
+  await expect(d.getByTestId("shipment-receiver")).not.toContainText("گیرنده ساختگی");
+  await d.getByTestId("shipment-receipt").click();
+  await expect(r.getByTestId("receipt-received")).toHaveValue("4"); // what is recorded, not an empty form
+  await r.getByTestId("receipt-received").fill("3");
+  await expect(r.getByTestId("receipt-lower")).toBeVisible();
+  await r.getByTestId("receipt-received").fill("5");
+  await r.getByTestId("receipt-refused").fill("2");
+  await r.getByTestId("receipt-date").fill(day);
+  await r.getByTestId("receipt-submit").click();
+  await expect(d.getByTestId("shipment-state")).toContainText("برگشت باز");
+  const back = d.getByTestId("return-row");
+  await expect(back).toContainText("پذیرفته نشد");
+  refusal = (await back.getByTestId("return-open").innerText()).trim();
+  await expectNoAxeViolations(co);
+  await shots9(co, "return-pending", async () => { await expect(back).toBeVisible(); }, true);
+  await d.getByTestId("shipment-close").click();
+  await expect(co.getByTestId("alert-return")).toBeVisible();
+});
+
+test("the refused goods: counted into quarantine, not reconciled before the close, closed with what QC decided", async ({ browser }) => {
+  const wo = await who("wo", browser);
+  await go(wo);
+  const open = wo.getByTestId("returns-panel").getByTestId("return-row").filter({ hasText: refusal });
+  await open.getByTestId("return-open").click();
+  const d = wo.getByTestId("return-dialog");
+  await expect(d.getByTestId("receive-place").locator("option")).toHaveCount(2); // only quarantine
+  await choose(d.getByTestId("receive-place"), Q);
+  await d.getByTestId("receive-qty").fill("2");
+  await expectNoAxeViolations(wo);
+  await shots9(wo, "return-receive", async () => { await expect(d.getByTestId("receive-submit")).toBeEnabled(); }, true);
+  await d.getByTestId("receive-submit").click();
+  await expect(d.getByTestId("return-waits-qc")).toBeVisible();
+  await wo.keyboard.press("Escape");
+
+  const wm = await who("wm", browser);
+  await go(wm);
+  const x = await openShipment(wm, seven);
+  await x.getByTestId("shipment-reconcile").click();
+  await wm.getByTestId("reconcile-submit").click();
+  await stepUp("wm");
+  await expect(wm.getByTestId("reconcile-dialog").getByTestId("action-error")).toContainText("برگشت باز دارد");
+  await shots9(wm, "reconcile-refused", async () => { await expect(wm.getByTestId("reconcile-dialog").getByTestId("action-error")).toBeVisible(); }, true);
+  await wm.keyboard.press("Escape");
+
+  decideReturn9(refusal, 1, 1);
+  await go(wo);
+  await expect(open).toContainText("QC تصمیم گرفت");
+  await open.getByTestId("return-open").click();
+  await expect(d.getByTestId("close-part")).toHaveCount(2);
+  await expect(d.getByTestId("close-submit")).toBeDisabled(); // the good piece needs a storage
+  await choose(d.getByTestId("close-place"), A);
+  await expectNoAxeViolations(wo);
+  await shots9(wo, "return-close", async () => { await expect(d.getByTestId("close-submit")).toBeEnabled(); }, true);
+  await d.getByTestId("close-submit").click();
+  await expect(d.getByTestId("return-state")).toContainText("بسته شد");
+  await expect(d.getByTestId("return-outcomes")).toContainText("ضایعات: ۱");
+  await wo.keyboard.press("Escape");
+  await store(wo);
+  await expect(wo.getByTestId("stock-row").filter({ hasText: seed.story })).toContainText(A);
+});
+
+test("a correction needs a reason and MFA; goods sent back after acceptance; reconcile; the serial is open again", async ({ browser }) => {
+  const wm = await who("wm", browser);
+  await go(wm);
+  let d = await openShipment(wm, three);
+  await d.getByTestId("shipment-correct").click();
+  const r = wm.getByTestId("receipt-dialog");
+  await r.getByTestId("receipt-received").fill("2");
+  await r.getByTestId("receipt-lost").fill("1");
+  await expect(r.getByTestId("receipt-submit")).toBeDisabled();
+  await r.getByTestId("receipt-reason").fill("یک عدد در راه گم شد (ساختگی)");
+  await shots9(wm, "receipt-correct", async () => { await expect(r.getByTestId("receipt-submit")).toBeEnabled(); }, true);
+  await r.getByTestId("receipt-submit").click();
+  await stepUp("wm");
+  await expect(r).toBeHidden();
+  await expect(d.getByTestId("line-lost")).toHaveText("۱");
+  await expect(d.getByTestId("shipment-delivery")).toContainText("اصلاح‌شده");
+  await wm.getByTestId("shipment-close").click();
+
+  const co = await who("co", browser);
+  await go(co);
+  d = await openShipment(co, three);
+  await d.getByTestId("shipment-return").click();
+  const q = co.getByTestId("return-request-dialog");
+  await q.getByTestId("return-origin").selectOption("AFTER_ACCEPTANCE");
+  await q.getByTestId("return-qty").fill("3");
+  await q.getByTestId("return-reason").fill("نقص بعد از تحویل (ساختگی)");
+  await q.getByTestId("return-submit").click();
+  await expect(q.getByTestId("action-error")).toContainText("از آنچه می‌تواند برگردد بیشتر است");
+  await expectNoAxeViolations(co);
+  await shots9(co, "return-request-refused", async () => { await q.getByTestId("action-error").scrollIntoViewIfNeeded(); }, true);
+  await q.getByTestId("return-qty").fill("1");
+  await q.getByTestId("return-submit").click();
+  await expect(d.getByTestId("return-row")).toContainText("پس از تحویل");
+  await d.getByTestId("return-open").click();
+  await co.getByTestId("return-cancel").click();
+  const c = co.getByTestId("return-cancel-dialog");
+  await c.getByTestId("reason-input").fill("مشتری نگه داشت (ساختگی)");
+  await c.getByTestId("reason-submit").click();
+  await expect(co.getByTestId("return-state")).toContainText("لغو شد");
+
+  await go(wm);
+  for (const no of [three, seven]) {
+    d = await openShipment(wm, no);
+    await d.getByTestId("shipment-reconcile").click();
+    await wm.getByTestId("reconcile-submit").click();
+    await stepUp("wm");
+    await expect(d.getByTestId("shipment-state")).toContainText("تسویه شد");
+    await expect(d.getByTestId("shipment-correct")).toHaveCount(0);
+    if (no === three) await wm.getByTestId("shipment-close").click();
+  }
+  await d.getByTestId("line-history").click();
+  const h = wm.getByTestId("closeout-dialog");
+  await expect(h.getByTestId("closeout-state")).toContainText("باز است");
+  await expect(h.getByTestId("closeout-outstanding")).toHaveText("۳"); // 2 refused and 1 lost of 10
+  await h.getByTestId("closeout-close").click();
+  await wm.getByTestId("shipment-close").click();
+  await expect(wm.getByTestId("open-commitment").filter({ hasText: seed.story })).toContainText("۷");
+  await expectNoAxeViolations(wm);
+  await shots9(wm, "after-story", async () => { await expect(wm.getByTestId("commitments-panel")).toBeVisible(); });
+});
+
+test("a short final count opens a discrepancy; the manager closes it; a move between two places", async ({ browser }) => {
+  const wo = await who("wo", browser);
+  await store(wo);
+  await wo.getByTestId("receive-new").click();
+  const d = wo.getByTestId("receive-dialog");
+  await choose(d.getByTestId("receive-release"), seed.short);
+  await choose(d.getByTestId("receive-place"), A);
+  await d.getByTestId("receive-qty").fill("7");
+  await d.getByTestId("receive-final").check();
+  await expect(d.getByTestId("receive-short")).toContainText("یک مغایرت باز می‌شود");
+  await d.getByTestId("receive-submit").click();
+  await expect(d).toBeHidden();
+  await expect(wo.getByTestId("alert-discrepancy")).toContainText("۱ عدد اختلاف");
+  await expect(wo.getByTestId("kpi-open_discrepancies")).toContainText("۱");
+  await expectNoAxeViolations(wo);
+  await shots9(wo, "store", async () => { await expect(wo.getByTestId("alert-discrepancy")).toBeVisible(); });
+
+  const stock = wo.getByTestId("stock-row").filter({ hasText: seed.short });
+  await stock.getByTestId("stock-move").click();
+  const m = wo.getByTestId("move-dialog");
+  await m.getByTestId("move-qty").fill("2");
+  await choose(m.getByTestId("move-to"), B);
+  await m.getByTestId("move-reason").fill("جای بیشتر (ساختگی)");
+  await shots9(wo, "store-move", async () => { await expect(m.getByTestId("move-submit")).toBeEnabled(); }, true);
+  await m.getByTestId("move-submit").click();
+  await expect(m).toBeHidden();
+  await expect(stock).toHaveCount(2);
+
+  const wm = await who("wm", browser);
+  await store(wm, "discrepancies");
+  await wm.getByTestId("discrepancy-row").filter({ hasText: seed.short }).getByTestId("discrepancy-resolve").click();
+  const r = wm.getByTestId("resolve-dialog");
+  await r.getByTestId("resolve-how").selectOption("CONFIRMED_MISSING");
+  await r.getByTestId("resolve-reason").fill("یک عدد کم است (ساختگی)");
+  await expectNoAxeViolations(wm);
+  await shots9(wm, "store-resolve", async () => { await expect(r.getByTestId("resolve-submit")).toBeEnabled(); }, true);
+  await r.getByTestId("resolve-submit").click();
+  await stepUp("wm");
+  await expect(r).toBeHidden();
+  await expect(wm.getByTestId("discrepancy-row").filter({ hasText: seed.short })).toContainText("کمبود تأیید شد");
+});
+
+test("blind count: no book quantity for the counters, not even after the submit; another person approves the difference", async ({ browser }) => {
+  const wo = await who("wo", browser);
+  await store(wo, "counts");
+  await wo.getByTestId("count-new").click();
+  await choose(wo.getByTestId("count-place"), B);
+  await wo.getByTestId("count-start").click();
+  const d = wo.getByTestId("count-dialog");
+  await expect(d.getByTestId("count-empty")).toBeVisible();
+  await expect(d.getByTestId("count-submit")).toBeDisabled();
+  await choose(d.getByTestId("count-goods"), seed.short);
+  await d.getByTestId("count-qty").fill("1");
+  await d.getByTestId("count-add").click();
+  await expect(d.getByTestId("count-line")).toHaveCount(1);
+  await expect(d.getByTestId("count-expected")).toHaveCount(0);
+  await expectNoAxeViolations(wo);
+  await shots9(wo, "count-blind", async () => { await expect(d.getByTestId("count-line")).toBeVisible(); }, true);
+  await d.getByTestId("count-submit").click();
+  await expect(d.getByTestId("count-expected")).toContainText("به شمارنده نشان داده نمی‌شود");
+  await expect(d.getByTestId("count-waits")).toBeVisible();
+  await shots9(wo, "count-submitted-counter", async () => { await expect(d.getByTestId("count-expected")).toBeVisible(); }, true);
+  const wm = await who("wm", browser);
+  await store(wm, "counts");
+  await expect(wm.getByTestId("alert-count")).toContainText("۱ شمارش");
+  await wm.getByTestId("count-open").first().click();
+  const m = wm.getByTestId("count-dialog");
+  await expect(m.getByTestId("count-expected")).toHaveText("۲");
+  await expect(m.getByTestId("count-diff")).toContainText("۱ کسری");
+  await expect(m.getByTestId("count-approve")).toBeDisabled();
+  await m.getByTestId("count-reason").fill("یک عدد نبود (ساختگی)");
+  await expectNoAxeViolations(wm);
+  await shots9(wm, "count-decide", async () => { await expect(m.getByTestId("count-approve")).toBeEnabled(); }, true);
+  await m.getByTestId("count-approve").click();
+  await stepUp("wm");
+  await expect(m.getByTestId("count-state")).toContainText("تأیید شد");
+  await wm.keyboard.press("Escape");
+  await wm.getByTestId("tab-ledger").click();
+  await expect(wm.getByTestId("ledger-row").first()).toContainText("کسری در شمارش");
+  await shots9(wm, "store-ledger", async () => { await expect(wm.getByTestId("ledger-row").first()).toBeVisible(); });
+});
+
+test("a plan for more than the store can give says so", async ({ browser }) => {
+  const co = await who("co", browser);
+  await go(co);
+  const no = await plan(co, seed.short, "9");
+  const d = await openShipment(co, no);
+  await expect(d.getByTestId("findings")).toContainText("کالای آزاد در انبار نیست");
+  await expect(d.getByTestId("conditions").locator('[data-code="STOCK"]')).toHaveAttribute("data-state", "broken");
+  await co.getByTestId("shipment-close").click();
+  await expect(co.getByTestId("precheck-conditions").locator('[data-code="STOCK"]')).toHaveAttribute("data-state", "broken");
+});
+
+test("[simulated failure] store: figures that did not arrive are «—», offline is said", async ({ browser }) => {
+  const wo = await who("wo", browser);
+  await wo.route("**/api/v1/fg/summary", (route) => route.fulfill({ status: 503, contentType: "application/problem+json", body: JSON.stringify({ type: "about:blank", title: "simulated", status: 503, code: "SERVICE_UNAVAILABLE", message_fa: "سرویس در دسترس نیست (شبیه‌سازی).", request_id: "11111111-2222-4333-8444-555555555555", errors: [] }) }));
+  await wo.goto("/#/fg/store");
+  await wo.reload();
+  await expect(wo.getByTestId("alerts-failed")).toBeVisible({ timeout: 30_000 });
+  await expect(wo.getByTestId("kpi-receivable_qty")).toContainText("—");
+  await expect(wo.getByTestId("ring")).toContainText("—");
+  await shots9(wo, "store-error", async () => { await expect(wo.getByTestId("alerts-failed")).toBeVisible(); });
+  await wo.unroute("**/api/v1/fg/summary");
+  await wo.context().setOffline(true);
+  await expect(wo.getByTestId("offline-banner")).toBeVisible();
+  await shots9(wo, "store-offline", async () => { await expect(wo.getByTestId("offline-banner")).toBeVisible(); });
+  await wo.context().setOffline(false);
 });

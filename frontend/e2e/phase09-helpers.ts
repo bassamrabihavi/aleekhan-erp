@@ -1,4 +1,4 @@
-// Helpers of the page 27 E2E suite (09.5 part A): people with TOTP, open commitments built by the synthetic PHASE_09
+// Helpers of the E2E suite of pages 26 and 27 (09.5): people with TOTP, open commitments and released goods built by the synthetic PHASE_09
 // builders, and the screenshot helper. SYNTHETIC only; the permissions come from phase09-seed.ts (TEST-ONLY).
 import path from "node:path";
 
@@ -6,11 +6,12 @@ import { expect, type Page } from "@playwright/test";
 
 import { SCREENSHOT_DIR, VIEWPORTS } from "./env";
 import { SYN_PW_P2, type Person } from "./phase02-helpers";
-import { seedPermissions9, shell9 } from "./phase09-seed";
+import { decideReturn9, seedGoods9, seedPermissions9, shell9 } from "./phase09-seed";
 
 export const ROLES9 = {
   co: ["commercial_officer"],
   wo: ["warehouse_officer"],
+  wo2: ["warehouse_officer"],
   wm: ["warehouse_manager"],
   both: ["commercial_officer", "warehouse_officer"],
   nobody: ["employee"],
@@ -22,6 +23,9 @@ export interface Seed9 {
   /** Serial numbers of CONFIRMED order lines of 10 pieces; the first two belong to one customer. */
   serials: string[];
   year: string;
+  /** Serials in production, 10 ordered: QC released 10 pieces of the first and 8 of the second. */
+  story: string;
+  short: string;
 }
 
 export function seedPhase09(run: string): Seed9 {
@@ -51,10 +55,11 @@ for key, roles in ${JSON.stringify(ROLES9)}.items():
     people[key] = {"username": u.username, "secret": b32, "user_id": str(u.pk)}
 lines = f9.order_lines(2) + [f9.order_lines()[0] for _ in range(3)]
 print("P9SEED:" + json.dumps({"people": people, "serials": [ln.serial.serial_number for ln in lines], "year": f9.YEAR}))
-`, "P9SEED") as Seed9;
-  return out;
+`, "P9SEED") as Omit<Seed9, "story" | "short">;
+  const [story = "", short = ""] = seedGoods9([10, 8]);
+  return { ...out, story, short };
 }
-export { seedPermissions9 };
+export { decideReturn9, seedPermissions9 };
 
 /** Screenshots at 1440 / 1180 / 768 / 390 (phase09-<name>-<size>.png); no page may be wider than the screen. An open dialog is
  * a fixed layer, so it is taken as the visible screen; a page is taken in full. */

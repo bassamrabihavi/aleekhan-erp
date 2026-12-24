@@ -1,11 +1,10 @@
-// PHASE_09 hooks (09.5 part A): one write with the right Idempotency-Key, and the reads that more than one part of page 27
-// needs.
+// PHASE_09 hooks (pages 26 and 27): one write with the right Idempotency-Key, and the reads that more than one part needs.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 
 import { ApiError } from "../api/client";
 import { newIdempotencyKey, type ApiResponse } from "../api/http";
-import { fingerprint, g9, get9, isDocumentConflict, K9, outcomeUnknown, send9, type SalesDocument, type Write9 } from "../api/phase09";
+import { fingerprint, g9, get9, K9, outcomeUnknown, send9, PERM9, type DispatchReturn, type FgStockRow, type SalesDocument, type Write9 } from "../api/phase09";
 import { useAuth } from "../auth/context";
 import { fetchAllOptions } from "./paging";
 import type { Action } from "./useAction";
@@ -64,9 +63,9 @@ export function useCommand9(): Command9 {
         return out;
       } catch (e) {
         setError(e);
-        // the write may have been stored although the answer was lost, or the refusal stopped the first document
-        // (DEC-148): show what the server has now
-        if (outcomeUnknown(e) || isDocumentConflict(e)) void qc.invalidateQueries({ queryKey: K9.all });
+        // the write may have been stored although the answer was lost, or a conflict says that something is not as shown
+        // (stock, a hold, a stopped document): show what the server has now. A 412 waits for the user's reload.
+        if (outcomeUnknown(e) || (e instanceof ApiError && e.status === 409)) void qc.invalidateQueries({ queryKey: K9.all });
         return undefined;
       } finally {
         busy.current = false;
@@ -98,7 +97,7 @@ export function useShipment(id: string | null) {
   });
 }
 
-/** Information only; the server never answers "eligible" in part A. */
+/** Information only: pick and departure ask again under their locks. */
 export function useEligibility(id: string | null) {
   return useQuery({
     queryKey: [...K9.shipments, "eligibility", id],
@@ -122,4 +121,93 @@ export function useDocumentsOf(serials: readonly string[], enabled = true) {
       return [...found.values()];
     },
   });
+}
+
+/** The time of the server, so that a wrong clock of the PC does not become a departure in the future: the server's own time
+ * in the eligibility answer plus what has passed here since. It is late by the way of that answer, never early. */
+export function serverNow(q: { data: { checked_at: string } | undefined; dataUpdatedAt: number }): Date {
+  return new Date(q.data ? Date.parse(q.data.checked_at) + (Date.now() - q.dataUpdatedAt) : Date.now());
+}
+
+/** Every location of finished goods, for names and choices; nothing without fg.stock.read. */
+export function useFgLocations() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K9.locations, "all"],
+    enabled: can(PERM9.stockRead),
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get9("/fg/locations", g9.locationPage, p, signal)).data, 20),
+    staleTime: 30_000,
+  });
+}
+
+/** Every place that holds goods of these serials. */
+export function useStockOf(serials: readonly string[]) {
+  const { can } = useAuth();
+  const ids = [...new Set(serials)].sort();
+  return useQuery({
+    queryKey: [...K9.store, "stock-of", ids],
+    enabled: ids.length > 0 && can(PERM9.stockRead),
+    queryFn: async ({ signal }) => {
+      const out: FgStockRow[] = [];
+      for (const serial_id of ids) out.push(...(await fetchAllOptions(async (p) => (await get9("/fg/stock", g9.stockPage, { serial_id, ...p }, signal)).data, 20)).items);
+      return out;
+    },
+  });
+}
+
+/** Every return of these serials (all pages). */
+export function useReturnsOf(serials: readonly string[]) {
+  const ids = [...new Set(serials)].sort();
+  return useQuery({
+    queryKey: [...K9.returns, "of", ids],
+    enabled: ids.length > 0,
+    queryFn: async ({ signal }) => {
+      const out: DispatchReturn[] = [];
+      for (const serial_id of ids) out.push(...(await fetchAllOptions(async (p) => (await get9("/dispatch/returns", g9.returnPage, { serial_id, ...p }, signal)).data, 20)).items);
+      return out;
+    },
+  });
+}
+
+/** Released goods that the store has not received yet; held ones are in the list and cannot be received. */
+export function useReceivable() {
+  return useQuery({
+    queryKey: [...K9.store, "receivable", "all"],
+    queryFn: async ({ signal }) => (await fetchAllOptions(async (p) => (await get9("/fg/receivable-releases", g9.releasePage, p, signal)).data, 20)).items,
+  });
+}
+
+export function useCloseout(serial: string | null) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K9.closeout, serial],
+    enabled: serial !== null && can(PERM9.shipmentRead),
+    queryFn: async ({ signal }) => (await get9(`/dispatch/serials/${serial ?? ""}/closeout`, g9.closeout, undefined, signal)).data,
+  });
+}
+
+export function useReturn(id: string | null) {
+  return useQuery({
+    queryKey: [...K9.returns, "one", id],
+    enabled: id !== null,
+    queryFn: async ({ signal }) => (await get9(`/dispatch/returns/${id ?? ""}`, g9.goodsReturn, undefined, signal)).data,
+  });
+}
+
+/** The number of a serial for the lists that only name its id: from its receipts for the store, otherwise from its closeout. */
+export function useSerialNumber(id: string): string | null {
+  const { can } = useAuth();
+  const store = can(PERM9.stockRead);
+  const q = useQuery({
+    queryKey: ["p9-serial-number", id, store],
+    staleTime: Infinity, // the number of a serial never changes
+    queryFn: async ({ signal }) => {
+      if (store) {
+        const found = (await get9("/fg/receipts", g9.receiptPage, { serial_id: id, page_size: 1 }, signal)).data.items[0];
+        if (found) return found.serial_number;
+      }
+      return can(PERM9.shipmentRead) ? (await get9(`/dispatch/serials/${id}/closeout`, g9.closeout, undefined, signal)).data.serial_number : null;
+    },
+  });
+  return q.data ?? null;
 }

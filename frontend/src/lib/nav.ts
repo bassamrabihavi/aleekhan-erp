@@ -69,7 +69,8 @@ export const NAV: readonly NavItem[] = [
   { path: "/qa/materials", label: "QA مواد و قرنطینه", icon: "quality", page: 24, anyOf: [PERM6.holdRead] },
   { path: "/integration/imports", label: "ورود اطلاعات راهکاران", icon: "source", page: 43, anyOf: [PERM6.importRead] },
   { path: "/integration/reconciliation", label: "مغایرت و تطبیق", icon: "check", page: 44, anyOf: [PERM6.reconRead] },
-  // PHASE_09 (09.5 part A)
+  // PHASE_09
+  { path: "/fg/store", label: "انبار محصول نهایی", icon: "inbox", page: 26, anyOf: [PERM9.stockRead] },
   { path: "/dispatch/shipments", label: "ارسال و حواله مشتری", icon: "truck", page: 27, anyOf: [PERM9.shipmentRead] },
   { path: "/documents", label: "اسناد", icon: "documents", page: 40, anyOf: ["platform.document.read"] },
   { path: "/org", label: "درخت سازمانی", icon: "org", anyOf: ["platform.org.read"] },
