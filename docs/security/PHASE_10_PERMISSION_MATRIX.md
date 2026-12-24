@@ -61,7 +61,7 @@ Nobody holds, on purpose:
   given `owner_admin` sees pay, and since v10.1 gives the last approval of a pay change.** It is his only approval in PHASE_10.
 - DEC-022, approvers (employer card 2026-12-23 10:32 UTC): performance stage = production manager, HR stage = HR manager,
   management stage = owner. `owner_admin` is a technical role, so this is a further entry in the explicit list of
-  business approvals of the owner (31 -> 33 pairs, in `authz/policy.py` and in three database guards; same way as PHASE_01 to 06).
+  business approvals of the owner (32 -> 34 pairs, in `authz/policy.py` and in three database guards; same way as PHASE_01 to 06).
 - The production manager has no `hr.payroll.read`. He lists the requests that wait at his stage and opens the amount of these only
   (fresh MFA, purpose, one access-log row each). Before and after his stage the request does not exist for him (404), and he sees
   no pay record of anybody. A request does not show the person's present pay.

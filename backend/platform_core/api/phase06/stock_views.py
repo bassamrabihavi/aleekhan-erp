@@ -2,7 +2,7 @@
 balance and cycle counts (PHASE_06 / 06.4, page 49) over the 06.3 engine (``warehouse/postings.py``).
 
 * Gates (``warehouse/gates.py``, 409 ``RULE_NOT_APPROVED`` naming the decision): DEC-015 (meaning of stock) is
-  PROVISIONAL (DEC-068 default) and its gate is open; a receipt stays refused by DEC-017 (units), the
+  APPROVED (a) and its gate is open; a receipt also needs DEC-017 (units, APPROVED (b), open, 06.8), the
   opening balance follows DEC-095 (c) APPROVED (unlotted opening, then counts in waves). ``moveStock`` is not
   gated (it changes no lot quantity).
 * Every posting is one ledger transaction, idempotent by the HTTP ``Idempotency-Key`` (engine key: same key +
@@ -15,9 +15,12 @@ balance and cycle counts (PHASE_06 / 06.4, page 49) over the 06.3 engine (``ware
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 from typing import Any, Final
 
+from django.db.models import DateField, Q, Value
+from django.db.models.functions import Coalesce
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -55,6 +58,8 @@ ISSUE_POST: Final = post.ISSUE_POST
 OPENING_POST: Final = post.OPENING_POST
 COUNT_MANAGE: Final = post.COUNT_MANAGE
 COUNT_APPROVE: Final = post.COUNT_APPROVE
+HELD_STATUSES: Final = (LotQualityStatus.ON_HOLD, LotQualityStatus.QUARANTINE)  # REV-0655: outside free stock
+NO_EXPIRY: Final = dt.date(9999, 12, 31)  # sort key of a lot without an expiry (last)
 
 
 def _posting(res: post.PostingResult) -> dict[str, Any]:
@@ -117,6 +122,19 @@ class LotsView(Phase06View):
         lot_no = query_pattern(request, "lot_no", r"^.{1,64}$", max_len=64)
         if lot_no:
             qs = qs.filter(lot_no=lot_no)
+        # REV-0655 (06.6): the page 49 «Hold» filter and the «نزدیک انقضا» order act on the whole list on the
+        # server, never on one page: held = ON_HOLD or QUARANTINE (both outside free stock); has_expiry; sort
+        # expiry = nearest expiry first (lots without an expiry last), then the lot id (stable cursor)
+        held = query_choice(request, "held", ("true", "false"))
+        if held is not None:
+            q_held = Q(quality_status__in=HELD_STATUSES)
+            qs = qs.filter(q_held) if held == "true" else qs.exclude(q_held)
+        has_expiry = query_choice(request, "has_expiry", ("true", "false"))
+        if has_expiry is not None:
+            qs = qs.filter(expiry_date__isnull=has_expiry == "false")
+        if query_choice(request, "sort", ("newest", "expiry")) == "expiry":
+            qs = qs.annotate(expiry_key=Coalesce("expiry_date", Value(NO_EXPIRY), output_field=DateField()))
+            return paginate_batch(request, self, qs, S.lots, ordering=("expiry_key", "id"))
         return paginate_batch(request, self, qs, S.lots, ordering=NEWEST)
 
 
@@ -161,7 +179,7 @@ class StockLedgerView(Phase06View):
 
 
 class AvailabilityView(Phase06View):
-    """Free = RELEASED on hand - reserved per lot and location (DEC-015 (a), PROVISIONAL), next to the
+    """Free = RELEASED on hand - reserved per lot and location (DEC-015 (a), APPROVED), next to the
     Rahkaran snapshot banner (as_of + freshness; never available-to-promise)."""
 
     required_action = STOCK_READ

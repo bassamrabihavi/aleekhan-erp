@@ -1,0 +1,4 @@
+{"how": "median of 5, local PostgreSQL, temporary probe not kept, synthetic data",
+ "mark_100_different_future_days": {"ms": 11.9, "queries": 3, "before_by_review_10_3f": {"ms": 521, "queries": 201}},
+ "bases_60_styles": {"ms": 31.6, "queries": 12}, "bases_later_page": {"ms": 30.0, "queries": 13},
+ "bases_search_2_words_ms": 47.1, "bases_search_50_words_ms": 110.3}

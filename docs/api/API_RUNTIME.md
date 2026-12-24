@@ -668,9 +668,30 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
     unlotted lots start in QUARANTINE (DEC-099 (a)); the group count is the truth for every lot of the group
     (received lots corrected, uncounted (lot, place) pairs set to 0); the unlotted opening runs once for the whole
     system (a material left out enters only by a physical count).
-- Five permissions of matrix v6.0 are WITHHELD (granted to nobody by 0054): `warehouse.receipt.post`,
-  `warehouse.issue.post`, `warehouse.opening.post`, `qa.material_hold.release`, `supply.requirement.run`. Their
-  operations answer 403 to every role until a later matrix version grants them.
+- Five permissions of matrix v6.0 were WITHHELD (granted to nobody by 0054): `warehouse.receipt.post`,
+  `warehouse.issue.post`, `warehouse.opening.post`, `qa.material_hold.release`, `supply.requirement.run`. 06.8:
+  matrix v6.1 (0060, DEC-015 (a) APPROVED) grants `warehouse.issue.post` (warehouse officer / manager) and
+  `warehouse.opening.post` (owner, warehouse manager); `warehouse.receipt.post` and `supply.requirement.run`
+  (DEC-017 open) and `qa.material_hold.release` (DEC-143: the PHASE_08 `quality_manager` role) stay withheld - their
+  operations answer 403 to every role.
+- 06.8 rule gates (`CONTRACT_VERSION` = `0.19.0-draft`): DEC-015 (a), DEC-016 (c) and DEC-097 (a) are APPROVED and open
+  (`x-aleekhan-decided-by`; reservation stays 409 for DEC-017 / DEC-096):
+  snapshot accounting (`accountSourceSnapshot`) and reconciliation (`createReconciliation`, sign-off) work; the
+  snapshot banner keeps the labelled 24 h `TECHNICAL_DEFAULT` (and names DEC-016 in `blocked_by_decisions`) until the
+  employer gives the allowed age.
+- 06.8 final wiring (`CONTRACT_VERSION` = `0.20.0-draft`): DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a) and
+  DEC-106 (a) are APPROVED and open (`x-aleekhan-decided-by`; `blocked_by_decisions` is empty): receipt
+  (`postMaterialReceipt`, matrix v6.2 / 0061 grants `warehouse.receipt.post` to warehouse officer / manager),
+  reservation (`reserveSeparation`), lot grade (`setLotGrade`), GAP close / cancel and raw cells (`listRawCells`) are
+  served. `startRequirementRun` / `listRequirementRuns` stay PLANNED (not routed) and `supply.requirement.run` stays
+  withheld; `qa.material_hold.release` stays withheld (DEC-143).
+- 06.8 rework 1 (`CONTRACT_VERSION` = `0.21.0-draft`, REV-1100): the employer approved every PROVISIONAL item on
+  2026-12-24 08:23 UTC. The six PHASE_05 `x-aleekhan-provisional-by` markers (DEC-034, DEC-090, DEC-087 x2, DEC-091,
+  DEC-014) are now `x-aleekhan-decided-by`; no operation carries `x-aleekhan-provisional-by`
+  (`test_api_contract.py::test_no_provisional_marker_names_an_approved_decision`). Behaviour unchanged:
+  `approveFastTrackRequest` still answers 409 `RULE_NOT_APPROVED` (FASTTRACK_RULE_NOT_APPROVED) because the DEC-014
+  FastTrack limit and freeze period are still open; DEC-088 parameter values stay open (TECHNICAL_DEFAULT rule set);
+  DEC-034 overtime is not counted until its rule is given (`implemented_phase05.open_parts`).
 - Rahkaran stays import only: `createImportBatch` reads a CLEAN xlsx document revision (sha256 must match) from the
   encrypted store; raw cells are an offset page (`offset` >= 0, 1 <= `limit` <= 100, `next_offset`); the snapshot
   list and the availability carry the stale banner (`as_of`, `freshness`, `threshold_hours`, `threshold_basis`
@@ -679,6 +700,18 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   seeded permissions and holders = matrix v6.0, Idempotency-Key / If-Match per write, unknown record 404, role x
   operation grid), `test_api_phase06_flows.py` (DB-backed flows); successor of
   `test_api_contract_planned_phase06.py`.
+
+## 25. PHASE_06 / 06.6 integration (contract 0.18.0-draft)
+- 4 operations added (PHASE_06 total 85, 67 routed): `getWarehouseInputFreshness` (`GET
+  /warehouse/input-freshness`, `warehouse.stock.read`, `Cache-Control: no-store`, no ETag), `listWarehouseInputNeeds`
+  / `getWarehouseInputNeed` (`warehouse.stock.read`, filters status / reason / target_type / serial_id, ETag =
+  `row_version`), `resolveWarehouseInputNeed` (`POST /warehouse/input-needs/{id}/resolve`,
+  `warehouse.reservation.confirm`, If-Match + Idempotency-Key, body outcome RESOLVED / DISMISSED + reason; a closed
+  need -> 409 `STATE_NOT_ALLOWED`). No new permission (matrix v6.0 unchanged).
+- `createImportBatch` may answer 503 `DEPENDENCY_UNAVAILABLE` after the transient retries are used up.
+- `listMaterialLots` (REV-0655): `held=true|false` (ON_HOLD and QUARANTINE), `has_expiry=true|false`, `sort=newest|expiry`
+  (expiry ascending, lots without expiry last) — server-side, so the filter and the order hold across pages.
+- `CONTRACT_VERSION` = `0.18.0-draft`. Tests: `test_api_phase06_contract.py`, `test_phase06_integration.py`.
 
 ## PHASE_10 / 10.4, 10.3b to 10.3f (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.9.0-draft)
 
@@ -727,10 +760,10 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 48 of 49 op
   (`customer_id`) for a customer who is not active; an unknown one is still 400 `INVALID`. Order: customer, validity that has ended
   (`QUOTE_EXPIRED`), outdated.
 - **Mark in the list** (10.3f, REV-1374): items of `listEstimates` have `known_outdated`. `true` = outdated for certain: a style, BOM or OPC
-  revision, standard, rate or price it uses is replaced or has ended, or the rule has changed. A few queries for the whole page, no calculation.
-  `false` is **no** proof: a changed unit conversion, or a standard or price that appeared where none was, is found by `getEstimate` only.
+  revision, standard, rate or price it uses is replaced or has ended, or the rule has changed. Three queries for the whole page, no calculation.
+  `false` is **no** proof: a changed unit conversion, a standard or price that appeared where none was, and other changes of an incomplete estimate, are found by `getEstimate` only.
 - **Basis of an estimate** (10.3f, P10-D15, PROVISIONAL): `GET /costing/estimate-bases` needs `costing.estimate.manage`. Names, numbers and ids of the active
-  style revisions with an approved BOM and OPC revision; `q` searches names and numbers, `style_of_revision_id` = the present basis of the style of any
+  style revisions with an approved BOM and OPC revision; every word of `q` is part of a name (type, category, product, style) or a number, Persian digits too; in the order of the names; `style_of_revision_id` = the present basis of the style of any
   revision, so from an outdated estimate. `getEstimate` has `basis` (the names) for holders of this permission only.
 - **Overhead**: one card with `overhead_driver` = `LABOUR_MINUTE`; its approved rate is charged on the labour minutes of an
   estimate, set-up labour included. Without a rate in force the estimate has the problem `RATE_MISSING`.
@@ -740,4 +773,4 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 48 of 49 op
 - Every answer is `no-store`. Fields that the caller may not see are absent.
 - **Known follow-up for the merge, shared code (REV-1124)**: `api/pagination.py` gives 500 on a `page_size` of
   thousands of digits; PHASE_10 checks the length itself until then.
-- **Known follow-up for the merge, shared code (REV-1125)**: a body with very deep JSON nesting is 500, not 400.
+- A body with very deep JSON nesting, NUL or a lone surrogate is 400 since the shared parser of 06.8 (REV-1125 is closed by it).

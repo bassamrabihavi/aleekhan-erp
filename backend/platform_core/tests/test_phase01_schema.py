@@ -294,12 +294,15 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
     # DEC-073 PROVISIONAL) moved engineering_approver to 3.2 (re-queue of a FAILED DXF extraction run);
     # matrix v4.0 (0042, DEC-074 (a) APPROVED) added two BUSINESS roles at 4.0 and moved owner_admin,
     # management_viewer, engineering_officer, engineering_approver, product_data_steward, planning_officer and
-    # supply_officer to 4.0 (PHASE_04 section 12); matrix v5.0 (0049, DEC-084 = N5-1 (a) PROVISIONAL)
+    # supply_officer to 4.0 (PHASE_04 section 12); matrix v5.0 (0049, DEC-084 = N5-1 (a) APPROVED)
     # added three BUSINESS roles at 5.0 and moved owner_admin, management_viewer, planning_officer,
     # production_manager and commercial_manager to 5.0 (PHASE_05 section 13); matrix v6.0 (0054, DEC-094 =
     # N6-1 (a) APPROVED) added five BUSINESS roles at 6.0 and moved owner_admin, management_viewer,
-    # planning_officer, production_manager, commercial_manager and supply_officer to 6.0 (section 14)
-    # matrix v10.0 (1004, P10-D1 (a) PROVISIONAL) added four BUSINESS roles and moved the six listed last
+    # planning_officer, production_manager, commercial_manager and supply_officer to 6.0 (PHASE_06 section
+    # 14);
+    # matrix v6.1 (0060, DEC-015 (a) APPROVED) moved owner_admin, warehouse_officer and warehouse_manager to
+    # 6.1; matrix v6.2 (0061, DEC-017 (b) APPROVED) the two warehouse roles to 6.2
+    # matrix v10.0 (1004, P10-D1 (a)) added four BUSINESS roles and moved the six listed last
     changed = {c: r.matrix_version for c, r in roles.items() if r.matrix_version != "1.0"}
     assert changed == {
         **{code: "2.0" for code in PHASE02_ROLE_COLUMNS.values()},
@@ -307,6 +310,8 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         **{code: "4.0" for code in phase04_roles},
         **{code: "5.0" for code in phase05_roles},
         **{code: "6.0" for code in phase06_roles},
+        "warehouse_officer": "6.2",
+        "warehouse_manager": "6.2",
         "engineering_officer": "4.0",
         "engineering_approver": "4.0",
         "planning_officer": "6.0",
@@ -355,7 +360,7 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         ("owner_admin", "engineering.opc.approve"),
         ("owner_admin", "engineering.time_standard.approve"),
         ("owner_admin", "engineering.time_policy.approve"),
-        # DEC-084 (N5-1 (a) PROVISIONAL), matrix v5.0 (0049): seven PHASE_05 decisions
+        # DEC-084 (N5-1 (a) APPROVED), matrix v5.0 (0049): seven PHASE_05 decisions
         ("owner_admin", "planning.program.approve"),
         ("owner_admin", "planning.scenario.approve"),
         ("owner_admin", "planning.transfer.approve"),
@@ -369,6 +374,8 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         ("owner_admin", "integration.reconciliation.signoff"),
         ("owner_admin", "warehouse.count.approve"),
         ("owner_admin", "supply.requisition.approve"),
+        # DEC-015 (a) APPROVED, matrix v6.1 (0060): the opening balance (section-14 OA cell)
+        ("owner_admin", "warehouse.opening.post"),
         # DEC-022 (employer card 2026-12-23), matrix v10.1 (1005): the last stage of a pay change
         ("owner_admin", "hr.payroll_request.decide"),
         ("owner_admin", "hr.payroll_management.decide"),

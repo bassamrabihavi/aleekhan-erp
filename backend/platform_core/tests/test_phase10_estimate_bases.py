@@ -17,7 +17,7 @@ from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools.phase01_factories import user
 from platform_core.devtools.phase02_engine import Who
 from platform_core.devtools.phase02_engine import holder as role_holder
-from platform_core.engine.errors import AleekhanError
+from platform_core.engine.errors import AleekhanError, ValidationFailed
 from platform_core.engineering.bom_models import BomRevision
 from platform_core.engineering.opc_models import OpcRevision
 from platform_core.identity.models import Role
@@ -166,7 +166,68 @@ def test_search_and_pages(http: None) -> None:
         cursor = page["page"]["next_cursor"]
         if cursor is None:
             break
-    assert seen == sorted(str(x.bom.style_revision_id) for x in worlds)
+    everything = [r["id"] for r in who.ask("listEstimateBases")["items"]]
+    assert seen == everything and set(seen) == {str(x.bom.style_revision_id) for x in worlds}
+
+
+def test_every_word_of_the_search_is_found_somewhere(http: None) -> None:
+    """REV-1402: type and category, words of two columns, Persian and Arabic digits."""
+    who = Session.of(w.holder("costing.estimate.manage"))
+    world, other = w.world(labour=False), w.world(labour=False)
+    style = world.bom.style_revision.style
+    with transaction.atomic(), w.unguarded():
+        past(ProductClass, pk=style.product.product_type_id).update(label_fa="ساک ساختگی یک")
+        past(ProductClass, pk=style.category_id).update(label_fa="رده ساختگی دو")
+        past(Product, pk=style.product_id).update(name_fa="کیف‌دستی ۱۲")
+        past(Style, pk=style.pk).update(name_fa="مدل آبی")
+
+    def found(q: str) -> list[str]:
+        return [r["id"] for r in who.ask("listEstimateBases", query={"q": q})["items"]]
+
+    persian = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+    arabic = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
+    bom_no, opc_no = world.bom.bom_no, world.opc.opc_no
+    for q in (
+        "ساک", "رده دو", "آبي كيف", "دستی کیف", "کیف‌دستی", "کیف 12", f"{bom_no}  {opc_no} مدل",
+        f"{style.product.product_no} {style.style_no} آبی", bom_no.translate(persian),
+        bom_no.translate(arabic),
+    ):  # fmt: skip
+        assert found(q) == [str(world.bom.style_revision_id)], q
+    for q in ("آبی قرمز", f"{bom_no} {other.opc.opc_no}", "مدلx", "%", "_"):
+        assert found(q) == [], q
+    assert len(found("  ")) == 2
+
+
+def test_pages_in_the_order_of_the_names(maker: Who) -> None:
+    """Persian order, one name in several rows, and a row that leaves the list between two pages."""
+    names = [("پا", "با"), ("پا", "اب"), ("گل", "اب"), ("بار", "یک"), *[("اب", "اب")] * 3]
+    ids = []
+    for product, style in names:
+        rev = w.world(labour=False).bom.style_revision
+        with transaction.atomic(), w.unguarded():
+            past(Product, pk=rev.style.product_id).update(name_fa=product)
+            past(Style, pk=rev.style_id).update(name_fa=style)
+        ids.append(rev.pk)
+    want = [*sorted(ids[4:]), ids[3], ids[1], ids[0], ids[2]]
+
+    def pages(size: int, gone: dict[int, uuid.UUID] | None = None) -> list[uuid.UUID]:
+        seen: list[uuid.UUID] = []
+        after = None
+        while True:
+            page = read.list_estimate_bases(maker.caller, after=after, limit=size)
+            seen += [uuid.UUID(r["id"]) for r in page]
+            if not page.more:
+                return seen
+            after = seen[-1]
+            if gone and len(seen) in gone:
+                with transaction.atomic(), w.unguarded():
+                    past(StyleRevision, pk=gone[len(seen)]).update(status="SUPERSEDED")
+
+    for size in (1, 2, 3, 7):
+        assert pages(size) == want, size
+    assert pages(2, {2: want[1]}) == want  # the row the cursor stands on
+    with pytest.raises(ValidationFailed):
+        read.list_estimate_bases(maker.caller, after=uuid.uuid4())
 
 
 def test_only_the_cost_officer_and_no_contents(http: None) -> None:

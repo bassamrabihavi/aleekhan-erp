@@ -67,9 +67,10 @@ DECIDE_GENERIC: Final = "platform.workflow.approval.decide"
 OWNER_ROLE: Final = "owner_admin"
 # DEC-056 (matrix v1.1 + v1.2 extension 2026-11-10) + DEC-057 (matrix v2.0, 2026-11-12) + DEC-062 (matrix
 # v3.0, 2026-12-07) + DEC-074 (matrix v4.0 APPROVED, 2026-12-17) + DEC-084 (v5.0) + DEC-094 (v6.0 APPROVED,
-# 2026-12-22) + DEC-022 (v10.1, 2026-12-23): business-approval permissions the owner holds directly (= the 33
-# pairs of the DB guard, migrations 0033 / 0042 / 0049 / 0054 / 1005). Never his own request. Not
-# the owner's: ``engineering.die_code.issue``, ``commercial.cliche_artwork.approve``,
+# 2026-12-22) + DEC-015 (v6.1, 2026-12-23) + DEC-022 (v10.1, 2026-12-23): business-approval permissions the
+# owner holds directly (= the 34 pairs of the DB guard, migrations 0033 / 0042 / 0049 / 0054 / 0060 / 1005).
+# Never his own request. Not the owner's: ``engineering.die_code.issue``,
+# ``commercial.cliche_artwork.approve``,
 # ``engineering.package.release`` (DEC-062 "only" answers), ``engineering.time_standard.publish`` (DEC-074).
 OWNER_BA_ACTIONS: Final = frozenset(
     {
@@ -93,7 +94,7 @@ OWNER_BA_ACTIONS: Final = frozenset(
         "engineering.opc.approve",
         "engineering.time_standard.approve",
         "engineering.time_policy.approve",
-        # DEC-084 (= N5-1 (a), PROVISIONAL), matrix v5.0 (0049): seven PHASE_05 decisions; never an estimate,
+        # DEC-084 (= N5-1 (a), APPROVED), matrix v5.0 (0049): seven PHASE_05 decisions; never an estimate,
         # never ``planning.schedule.apply``, never planned absences
         "planning.program.approve",
         "planning.scenario.approve",
@@ -103,12 +104,15 @@ OWNER_BA_ACTIONS: Final = frozenset(
         "resource.skill.approve",
         "maintenance.machine.approve",
         # DEC-094 (= N6-1 (a), APPROVED 2026-12-22), matrix v6.0 (0054): five PHASE_06 decisions; never a
-        # stock posting, never the opening balance (withheld: DEC-015), never a QA release or lot grade
+        # stock posting, never a QA release or lot grade
         "warehouse.snapshot.account",
         "integration.import_profile.approve",
         "integration.reconciliation.signoff",
         "warehouse.count.approve",
         "supply.requisition.approve",
+        # DEC-015 (a) APPROVED 2026-12-23, matrix v6.1 (0060): the section-14 OA cell of the opening balance
+        # (withheld in v6.0 only for DEC-015); the poster is never the count approver / snapshot accountant
+        "warehouse.opening.post",
         # DEC-022 (employer card 2026-12-23 10:32 UTC), matrix v10.1 (1005): the last stage of a pay change.
         # The first of the two is held by every decider and decides nothing without the one of the stage
         "hr.payroll_request.decide",

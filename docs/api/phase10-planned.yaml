@@ -493,7 +493,7 @@ paths:
       summary: List what a new estimate can be calculated on, by name and number
       description: P10-D15. Every active style revision (its style, product and product type active too) that has an approved BOM and an
         approved OPC revision. No material, operation, time or quantity. createEstimate also takes replaced revisions; they are not listed,
-        because an estimate on them is outdated at once. In the order of the ids.
+        because an estimate on them is outdated at once. In the Persian order of product name and style name.
       x-aleekhan-permission: costing.estimate.manage
       parameters:
       - $ref: openapi-draft.yaml#/components/parameters/RequestId
@@ -501,7 +501,8 @@ paths:
       - $ref: openapi-draft.yaml#/components/parameters/PageSize
       - name: q
         in: query
-        description: Part of the product or style name, product_no, style_no, bom_no or opc_no.
+        description: Words, separated by blanks. Every word is part of the name of the product type, category, product or style, or of product_no,
+          style_no, bom_no or opc_no; two words may be in two of them. Digits may be Persian.
         required: false
         schema:
           type: string

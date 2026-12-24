@@ -1,15 +1,15 @@
-# وضعیت پروژه عالیخان — ۲ دی ۱۴۰۵
+# وضعیت پروژه عالیخان — ۳ دی ۱۴۰۵
 
 > تاریخ‌ها برآورد برنامه‌ریزی‌اند، نه تعهد. با هر گام قبول‌شده، ضریب سرعت واقعی جایگزین فرض می‌شود.
 
 ## خلاصه
 
 - **فاز فعال:** PHASE_06 انبار مواد، راهکاران، تفکیک و GAP (فعال)
-- **گام جاری:** 06.6 Integration (در حال انجام)
-- **پیشرفت:** 53/120 گام قبول‌شده
+- **گام جاری:** 06.8 Report & Review (در حال انجام)
+- **پیشرفت:** 55/120 گام قبول‌شده
 - **آماده تست شما:** 2 مورد
-- **تصمیم P0 باز (کل پروژه):** 13
-- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۷ بهمن ۱۴۰۵ · مبنا **۲۰ بهمن ۱۴۰۵** · بدبینانه ۱۶ اسفند ۱۴۰۵
+- **تصمیم P0 باز (کل پروژه):** 5
+- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۶ بهمن ۱۴۰۵ · مبنا **۱۸ بهمن ۱۴۰۵** · بدبینانه ۱۳ اسفند ۱۴۰۵
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
 ## آماده تست
@@ -23,21 +23,13 @@
 
 | شناسه | اولویت | موضوع | مالک | وضعیت |
 |---|---|---|---|---|
-| DEC-015 | P0 | معنی موجودی آزاد/رزروشده/QA hold/منفی و مرجع وضعیت فیزیکی | انبار + QA | PROVISIONAL |
-| DEC-016 | P0 | مدت اعتبار Snapshot راهکاران و سیاست reimport/تطبیق | انبار + IT | OPEN |
-| DEC-017 | P0 | جدول تبدیل واحدها فوت/متر/رول/جفت/عدد با owner | انبار + مهندسی | OPEN |
 | DEC-033 | P1 | نحوه ثبت تأمین ساخت ابزار جدا از خرید ماده | تأمین + مهندسی | PROPOSED |
-| DEC-096 | P0 | شرایط مجاز بودن لات برای سفارش (گرید، مالک، ویژگی) پیش از DEC-019 — N6-3 | کارفرما | OPEN |
-| DEC-097 | P0 | قانون رزرو و تخصیص مواد به سریال (WH-02) — N6-4 | کارفرما | OPEN |
-| DEC-098 | P0 | چرخه عمر و بستن پرونده GAP (WH-04) — N6-5 | کارفرما | OPEN |
 | DEC-099 | P1 | قرنطینه مواد ورودی و آزادسازی QA — N6-6 | کارفرما | OPEN |
 | DEC-100 | P1 | بارگذاری فایل از مرورگر و پروفایل‌های ورود — N6-7 | کارفرما | OPEN |
-| DEC-101 | P0 | نگهداری سلول‌ها و فرمول‌های خام اکسل (WH-05) — N6-8 | کارفرما | OPEN |
 | DEC-102 | P1 | بستن اختلاف‌ها: اصلاح شمارش، امضای تطبیق، درخواست اصلاح در ERP — N6-9 | کارفرما | OPEN |
 | DEC-103 | P1 | محرمانگی قیمت و مالیات (بدون قیمت در فاز ۶) — N6-10 | کارفرما | OPEN |
 | DEC-104 | P1 | ثبت تأمین‌کننده و پیگیری خرید — N6-11 | کارفرما | OPEN |
 | DEC-105 | P2 | رول چرم، پرت، سطح قابل‌استفاده، انقضا/FEFO — N6-12 | کارفرما | OPEN |
-| DEC-106 | P0 | قانون نیاز خالص (صفحه ۲۰، PLAN-01) — N6-13 | کارفرما | OPEN |
 
 ## گراف وابستگی فازها
 
@@ -117,30 +109,30 @@ flowchart LR
 | PHASE_03 | تیغه، کلیشه، مقر، لیویس و بسته فنی | 01, 02 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۱۲ | ۱۴۰۵/۰۹/۲۶ |
 | PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۲۶ | ۱۴۰۵/۰۹/۲۷ |
 | PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۲۸ | ۱۴۰۵/۱۰/۰۱ |
-| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | فعال | 5/8 | 4 | ۱۴۰۵/۱۰/۰۱ | ۱۴۰۵/۱۰/۰۶ |
-| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۰۶ | ۱۴۰۵/۱۰/۲۰ |
-| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۲۰ | ۱۴۰۵/۱۰/۲۸ |
-| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۰/۲۸ | ۱۴۰۵/۱۱/۰۴ |
-| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۰۴ | ۱۴۰۵/۱۱/۱۲ |
-| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۲۰ | ۱۴۰۵/۱۰/۲۸ |
-| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۲ | ۱۴۰۵/۱۱/۲۰ |
-| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۱/۲۰ | ۱۴۰۵/۱۲/۰۱ |
-| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۲/۰۱ | ۱۴۰۵/۱۲/۱۲ |
+| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | فعال | 7/8 | 4 | ۱۴۰۵/۱۰/۰۱ | ۱۴۰۵/۱۰/۰۴ |
+| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۰۴ | ۱۴۰۵/۱۰/۱۸ |
+| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۱۸ | ۱۴۰۵/۱۰/۲۶ |
+| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۰/۲۶ | ۱۴۰۵/۱۱/۰۲ |
+| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۰۲ | ۱۴۰۵/۱۱/۱۰ |
+| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۱۸ | ۱۴۰۵/۱۰/۲۶ |
+| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۰ | ۱۴۰۵/۱۱/۱۸ |
+| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۱/۱۸ | ۱۴۰۵/۱۱/۲۹ |
+| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۱/۲۹ | ۱۴۰۵/۱۲/۱۰ |
 
 ## آخرین رویدادها
 
-- `2026-12-23T03:43:13+00:00` step phase=PHASE_06 step=06.6 state=IN_PROGRESS
-- `2026-12-23T03:43:12+00:00` step phase=PHASE_06 step=06.5 state=PASS
-- `2026-12-23T03:21:12+00:00` step phase=PHASE_06 step=06.5 state=IN_REVIEW commit=b19b437
-- `2026-12-23T03:19:35+00:00` decision id=DEC-129 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card asked 00:32 UTC 2026-12-23 unanswered 2h: (a)
-- `2026-12-23T03:19:35+00:00` decision_added id=DEC-129 status=OPEN
-- `2026-12-23T02:07:25+00:00` step phase=PHASE_06 step=06.5 state=IN_PROGRESS
-- `2026-12-23T02:07:25+00:00` step phase=PHASE_06 step=06.5 state=REWORK
-- `2026-12-23T01:47:26+00:00` step phase=PHASE_06 step=06.5 state=IN_REVIEW commit=b7b5cf2
-- `2026-12-23T00:32:44+00:00` decision id=DEC-128 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card asked 20:01 UTC unanswered 2h: (a); later answer wins
-- `2026-12-23T00:32:44+00:00` decision id=DEC-127 status=APPROVED by=Bassam (employer) note=PHASE_09 card 20:01 UTC (a)
-- `2026-12-23T00:32:44+00:00` decision id=DEC-126 status=APPROVED by=Bassam (employer) note=PHASE_09 card 19:59 UTC (a)
-- `2026-12-23T00:32:44+00:00` decision id=DEC-125 status=APPROVED by=Bassam (employer) note=PHASE_09 card 19:58 UTC (a)
-- `2026-12-23T00:32:44+00:00` decision_added id=DEC-128 status=OPEN
-- `2026-12-23T00:32:44+00:00` decision_added id=DEC-127 status=OPEN
-- `2026-12-23T00:32:44+00:00` decision_added id=DEC-126 status=OPEN
+- `2026-12-24T17:20:21+00:00` decision id=DEC-156 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 13:29 UTC, no answer in 2h: option (b) release after a recorded inspection with written result, quality manager gives a reason, lot marked without standard until approved; card open
+- `2026-12-24T17:20:21+00:00` decision id=DEC-155 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card asked 13:57 UTC, no answer in 2h: option (a) warehouse manager corrects with a reason, old number and reason kept in history; card open
+- `2026-12-24T17:20:21+00:00` decision_added id=DEC-156 status=OPEN
+- `2026-12-24T17:20:21+00:00` decision_added id=DEC-155 status=OPEN
+- `2026-12-24T16:00:50+00:00` decision id=DEC-154 status=APPROVED by=Bassam (employer) note=card PHASE_07 thread 14:07:36 UTC 2026-12-24
+- `2026-12-24T16:00:50+00:00` decision_added id=DEC-154 status=OPEN
+- `2026-12-24T15:30:37+00:00` decision id=DEC-144 status=PROVISIONAL by=DEC-068 default note=card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhURRMXxaTmLrvjdw3dBiXw8 asked 12:44 UTC, no answer in 2h: option (a) more specific scope wins (style, product, line, unit, factory); card stays open
+- `2026-12-24T15:30:37+00:00` decision id=DEC-153 status=APPROVED by=Bassam (employer) note=card PHASE_08 thread 11:33 UTC 2026-12-24
+- `2026-12-24T15:30:37+00:00` decision_added id=DEC-153 status=OPEN
+- `2026-12-24T15:30:37+00:00` step phase=PHASE_06 step=06.8 state=IN_PROGRESS
+- `2026-12-24T15:30:37+00:00` step phase=PHASE_06 step=06.8 state=REWORK
+- `2026-12-24T12:53:55+00:00` step phase=PHASE_06 step=06.8 state=IN_REVIEW commit=38e35bf
+- `2026-12-24T12:53:11+00:00` decision id=DEC-134 status=OPEN by=Bassam (employer) note=partial 2026-12-24 11:33 UTC card: new form layout approved by the settings approver or the owner, never its own author; other rows open
+- `2026-12-24T12:41:21+00:00` decision id=DEC-152 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 11:35 UTC cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh52cg1tJj1G1FF5NGZh6fQS
+- `2026-12-24T12:41:21+00:00` decision_added id=DEC-152 status=OPEN

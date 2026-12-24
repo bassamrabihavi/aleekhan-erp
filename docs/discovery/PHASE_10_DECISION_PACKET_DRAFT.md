@@ -107,6 +107,8 @@ later answer wins. It is how the pages and the API already work.
 - (b) Always the last purchase price from Rahkaran; needs a purchase export that is not known to exist.
 
 ## P10-D4 (P1) — quotes and margin
+Asked by card 2026-12-24 17:12 UTC. **PROVISIONAL (DEC-068 default), applied 2026-12-24 21:06 UTC without an answer: (a).** A later
+answer wins. It is how the pages and the API already work.
 - (a) Commercial enters the price and the basis of its margin; the system shows price minus cost. Cost and margin are
   visible only with their own permission; the validity date is entered each time. **Recommended.** (b) A fixed margin and validity the employer gives.
 

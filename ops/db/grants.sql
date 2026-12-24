@@ -135,6 +135,11 @@ REVOKE DELETE ON warehouse_location, warehouse_material_lot, warehouse_lot_balan
 REVOKE UPDATE, DELETE ON warehouse_stock_ledger, warehouse_receipt, integration_source_cell,
     warehouse_source_snapshot_line, warehouse_gap_receipt_allocation, supply_eta_revision, supply_requirement_run,
     supply_requirement_row FROM :"app";
+-- PHASE_06 / 06.6 (migration 0058, gap found and closed in 06.7): the warehouse input signals are append-only
+-- staging (one row per delivered / dead-lettered upstream event) and an input need is never hard-deleted
+-- (OPEN -> RESOLVED | DISMISSED is final; touch / terminal / immutable / lifecycle triggers)
+REVOKE UPDATE, DELETE ON warehouse_input_signal FROM :"app";
+REVOKE DELETE ON warehouse_input_need FROM :"app";
 
 -- PHASE_10 / 10.7 (migrations 1001-1003). Defence in depth on top of the 1002 triggers.
 -- no hard delete of any rate, price, estimate, offer, skill level, certificate, training, pay request or metric

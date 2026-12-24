@@ -7,7 +7,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ApiError } from "./api/client";
-import { PLANNED6, type SnapshotBanner } from "./api/phase06";
+import { GATED6, PLANNED6, type SnapshotBanner } from "./api/phase06";
 import { ActionError } from "./components/ActionError";
 import { countOf, gateText, positive, qty, REASON6, scalarText, shortId } from "./lib/labels06";
 import { FreshnessBanner, GateNote, PlannedState } from "./pages/phase06Shared";
@@ -49,6 +49,15 @@ describe("WH-01 snapshot banner", () => {
     expect(screen.getByTestId("snapshot-banner")).toHaveTextContent("ثبت‌شده‌ای نیست");
     expect(screen.getByTestId("snapshot-freshness")).toHaveTextContent("نامعلوم");
   });
+  it("06.8: a decision the server still names but that is APPROVED (DEC-016 (c)) is not shown as pending", () => {
+    render(<FreshnessBanner banner={{ ...base, threshold_basis: "TECHNICAL_DEFAULT", threshold_configured: false, blocked_by_decisions: ["DEC-016", "DEC-099"] }} />);
+    const d = screen.getByTestId("snapshot-decisions");
+    expect(d).toHaveTextContent("DEC-016 مصوب است");
+    expect(d).toHaveTextContent("پیش‌فرض فنی");
+    // 06.8 final wiring: every gate decision is APPROVED; an id outside the table (open P1 DEC-099) stays pending
+    expect(d).toHaveTextContent("در انتظار تصمیم DEC-099");
+    expect(d).not.toHaveTextContent("در انتظار تصمیم DEC-016");
+  });
   it("compact: the basis stays visible, the decisions move to the tooltip", () => {
     render(<FreshnessBanner compact banner={{ ...base, threshold_basis: "TECHNICAL_DEFAULT", blocked_by_decisions: ["DEC-016"] }} />);
     expect(screen.getByTestId("snapshot-basis")).toHaveTextContent("TECHNICAL_DEFAULT");
@@ -72,6 +81,14 @@ describe("gates, PLANNED operations and refusals", () => {
   it("GateNote renders nothing for an open gate", () => {
     const { container } = render(<GateNote decisions={[]} />);
     expect(container).toBeEmptyDOMElement();
+  });
+  it("06.8 final wiring: every gate the employer opened renders no note", () => {
+    for (const op of ["accountSourceSnapshot", "createReconciliation", "issueSeparation", "postMaterialReturn", "postOpeningBalance", "postMaterialReceipt", "reserveSeparation", "setLotGrade", "closeGapCase", "cancelGapCase", "allocateGapReceipt", "listRawCells", "startRequirementRun"]) {
+      const { container, unmount } = render(<GateNote decisions={GATED6[op] ?? []} />);
+      expect(container, op).toBeEmptyDOMElement();
+      unmount();
+    }
+    expect(GATED6).toEqual({});
   });
   it("PlannedState is an honest «not available yet» with the contract's reason, no data", () => {
     render(<PlannedState title="فهرست اجراهای نیاز" reason={PLANNED6.listRequirementRuns ?? ""} />);

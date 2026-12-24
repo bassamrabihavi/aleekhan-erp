@@ -79,12 +79,12 @@ def test_owner_policy_published_by_owner_alone_with_step_up_and_reason() -> None
 def test_business_rule_parameters_are_blocked_by_their_decision() -> None:
     ParameterDefinition.objects.create(
         key="syn_business_threshold", label_fa="آستانه ساختگی", datatype="INTEGER", owner_module="quality",
-        classification="BUSINESS_RULE", decision_id="DEC-016",
+        classification="BUSINESS_RULE", decision_id="DEC-099",
     )  # fmt: skip
     _o, owner = with_role("owner_admin")
     with pytest.raises(RuleNotApproved) as exc:
         params.propose(owner, key="syn_business_threshold", value="3", reason="proposal")
-    assert exc.value.decision_id == "DEC-016"
+    assert exc.value.decision_id == "DEC-099"
 
 
 def test_parameter_machine() -> None:

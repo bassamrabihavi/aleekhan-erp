@@ -2,8 +2,11 @@
 // raw file → staging → validation → snapshot, never into an operational posting (Rahkaran read only). Import profiles
 // (header mapping + unit declarations) are proposed by the data integration officer and approved by another person
 // with MFA; a batch is created from a CLEAN xlsx document revision of the documents page with its expected sha256
-// (the same file twice returns the first batch). Accounting a snapshot is gated by DEC-016, the raw cells (formulas)
-// by DEC-101: both are real calls that the server answers 409 RULE_NOT_APPROVED. Re-validating a batch is PLANNED.
+// (the same file twice returns the first batch). Accounting a snapshot (DEC-016 (c) APPROVED: the warehouse manager,
+// not the uploader, after the totals check, with MFA) is a real call; the raw cells with their formula text (DEC-101
+// (a) APPROVED: integration.raw_cell.read only - data-integration officer, warehouse manager, owner; formulas are
+// never evaluated) are an offset page of the server. The notes come from the one gating table (api/phase06 GATED6).
+// Re-validating a batch is PLANNED.
 // The «سیاست ورود» of the mockup is shown as the only policy that exists (staging, read only). No price / tax.
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -95,7 +98,7 @@ function ImportsWorkspace({ batchId }: { batchId: string | null }) {
         actions={
           <>
             <PageInfoButtons
-              help={<p>فایل ابتدا در صفحه اسناد بارگذاری و پویش می‌شود. با پروفایل تأییدشده (نگاشت هدر و واحد) خوانده و در Staging اعتبارسنجی می‌شود؛ Snapshot حاصل فقط پس از تصمیم DEC-016 موجودی رسمی جاری می‌شود. همان فایل دوباره، همان دسته قبلی را برمی‌گرداند.</p>}
+              help={<p>فایل ابتدا در صفحه اسناد بارگذاری و پویش می‌شود. با پروفایل تأییدشده (نگاشت هدر و واحد) خوانده و در Staging اعتبارسنجی می‌شود؛ Snapshot حاصل فقط وقتی موجودی رسمی جاری می‌شود که مدیر انبار (نه بارگذار) پس از کنترل جمع‌ها آن را ثبت کند (DEC-016 مصوب). همان فایل دوباره، همان دسته قبلی را برمی‌گرداند.</p>}
               owner="داده و یکپارچگی · کارشناس یکپارچگی داده"
               sources={[
                 { label: "فایل", detail: "نسخه پاک (CLEAN) xlsx از صفحه اسناد با Hash" },
@@ -317,7 +320,8 @@ function BatchDetail({ id }: { id: string }) {
   const findings = useQuery({ queryKey: [...K6.imports, "findings", id], queryFn: async ({ signal }) => (await get6(`/integration/import-batches/${id}/findings`, g6.findings, undefined, signal)).data });
   const rowPaging = usePaging(id);
   const rows = useQuery({ queryKey: [...K6.imports, "rows", id, rowPaging.cursor], queryFn: async ({ signal }) => (await get6(`/integration/import-batches/${id}/staging-rows`, g6.stagingPage, { cursor: rowPaging.cursor, page_size: 20 }, signal)).data });
-  const cells = useQuery({ queryKey: [...K6.imports, "raw", id], enabled: raw, retry: false, queryFn: async ({ signal }) => (await get6(`/integration/import-batches/${id}/raw-cells`, g6.rawCells, { limit: 20 }, signal)).data });
+  const [rawOffset, setRawOffset] = useState(0);
+  const cells = useQuery({ queryKey: [...K6.imports, "raw", id, rawOffset], enabled: raw, retry: false, queryFn: async ({ signal }) => (await get6(`/integration/import-batches/${id}/raw-cells`, g6.rawCells, { limit: 20, offset: rawOffset }, signal)).data });
   const b = one.data?.data ?? null;
   const version = one.data?.version ?? b?.row_version ?? null;
   return (
@@ -365,8 +369,33 @@ function BatchDetail({ id }: { id: string }) {
             {raw ? (
               <div data-testid="raw-cells-state">
                 <GateNote decisions={GATED6.listRawCells ?? []} testId="raw-gate-note" />
-                <DataView query={cells} loading="در حال دریافت سلول‌ها…" errorTitle="سلول‌های خام دریافت نشد">
-                  {(d) => <p className="field__hint">{toFaDigits(d.items.length)} سلول خوانده شد.</p>}
+                <DataView query={cells} loading="در حال دریافت سلول‌ها…" errorTitle="سلول‌های خام دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "سلولی برای این دسته ذخیره نشده است." }}>
+                  {(d) => (
+                    <>
+                      <TableWrap>
+                        <table className="table table--plain" data-testid="raw-cells-table">
+                          <thead><tr><th scope="col">برگه</th><th scope="col">سلول</th><th scope="col">نوع</th><th scope="col">مقدار خام</th><th scope="col">متن فرمول</th><th scope="col">مقدار ذخیره‌شده</th></tr></thead>
+                          <tbody>
+                            {d.items.map((c, i) => (
+                              <tr key={`${String(c.sheet_name)}-${String(c.cell_ref)}-${String(i)}`} data-testid="raw-cell-row">
+                                <td><bdi dir="ltr">{c.sheet_name ?? "—"}</bdi></td>
+                                <td><bdi dir="ltr">{c.cell_ref ?? "—"}</bdi></td>
+                                <td>{c.cell_type ?? "—"}</td>
+                                <td><bdi dir="ltr">{c.raw_value ?? "—"}</bdi></td>
+                                <td>{c.formula_text ? <code dir="ltr">{c.formula_text}</code> : "—"}</td>
+                                <td><bdi dir="ltr">{c.cached_value ?? "—"}</bdi></td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </TableWrap>
+                      <p className="field__hint">فرمول‌ها هرگز اجرا نمی‌شوند؛ مقدار ذخیره‌شده همان مقداری است که اکسل نگه داشته بود (DEC-101 مصوب).</p>
+                      <div className="actions6">
+                        {d.offset > 0 ? <button type="button" className="btn btn--outline btn--small" onClick={() => { setRawOffset(Math.max(0, d.offset - d.limit)); }} data-testid="raw-prev">قبلی</button> : null}
+                        {d.next_offset !== null ? <button type="button" className="btn btn--outline btn--small" onClick={() => { setRawOffset(d.next_offset ?? 0); }} data-testid="raw-next">بعدی</button> : null}
+                      </div>
+                    </>
+                  )}
                 </DataView>
               </div>
             ) : null}

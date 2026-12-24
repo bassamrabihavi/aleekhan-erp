@@ -15,7 +15,7 @@ yet, and the column takes nothing else.
   (DEC-003)**; who holds a role is asked separately.
 * Six existing roles gain cells and move to 10.0. ``owner_admin`` gets ``hr.payroll.read`` (answer of the employer,
   DEC-022: the owner sees pay, Finance does not) and the metrics. It gets no business approval, so the guard list
-  of 0054 (31 pairs) stays as it is.
+  of 0060 (32 pairs) stays as it is.
 * **Withheld** (``WITHHELD``): in the catalogue, granted to nobody, because the person or the rule behind them is open.
 * Pay: ``hr.payroll*`` only for the two HR roles and, read only, the owner. Never for Finance, Commercial, Supply,
   production, ``it_ops``, ``security_auditor`` or ``management_viewer``.
@@ -38,9 +38,9 @@ CO = "commercial_officer"
 CM = "commercial_manager"
 SUPO = "supply_officer"
 SUPM = "supply_manager"
-# role -> matrix version before v10.0 (0022 / 0054)
+# role -> matrix version before v10.0 (0022 / 0054 / 0060)
 PREVIOUS_VERSIONS: dict[str, str] = {
-    OWNER: "6.0",
+    OWNER: "6.1",
     VIEWER: "6.0",
     CO: "2.0",
     CM: "6.0",

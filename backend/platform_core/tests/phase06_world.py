@@ -1,15 +1,18 @@
 """Synthetic PHASE_06 world for the 06.3 engine tests (not a test module). Every value is SYNTHETIC
 («محیط آزمایشی — داده ساختگی»): locations, lots, quantities, units, grades, item / store codes, header
-titles and snapshot figures are invented test inputs, never a factory value (DEC-015 / 016 / 017 /
-095..106 OPEN; DEC-028 / DEC-046).
+titles and snapshot figures are invented test inputs, never a factory value (every PHASE_06 P0 decision
+APPROVED - DEC-015 / 016 / 017 / 095 / 096 / 097 / 098 / 101 / 106; DEC-099 .. 105 not yet asked; DEC-028 /
+DEC-046).
 
 * :func:`catalogue` - the PHASE_01..06 catalogue after a transactional flush.
-* :func:`grant_withheld` - TEST-ONLY: the five matrix v6.0 permissions that 0054 grants to NOBODY
-  (``WITHHELD``: every operation behind them is gated by DEC-015 / DEC-017) are granted to their section-14
-  roles on the throw-away test database, so the engine path behind the *rule* gate can be exercised. The
-  real grant is a later matrix version once the decisions close.
+* :func:`grant_withheld` - TEST-ONLY: the five matrix v6.0 permissions that 0054 grants to NOBODY are granted
+  to their section-14 roles on the throw-away test database (06.8: matrix v6.1 / 0060 already grants
+  ``warehouse.issue.post`` and ``warehouse.opening.post``, v6.2 / 0061 ``warehouse.receipt.post``; the two
+  still withheld - QA release, requirement run - are added here), so the engine path behind the *rule* gate
+  can be exercised. The real grant is a later matrix version.
 * :func:`open_rules` - TEST-ONLY: the reviewed rule registry (``engine/rules.APPROVED_RULE_DECISIONS``) with
-  the given decisions, monkeypatched for one test (the production registry stays empty).
+  the given decisions, monkeypatched for one test (06.8 final wiring: the production registry opens every
+  PHASE_06 P0 decision).
 * :func:`synthetic_stock_workbook` - a hand-made SYNTHETIC Rahkaran-like stock export (openpyxl), with a
   formula column whose cached values are written into the sheet XML (as Excel would after a recalculation)
   and a price column that the import profile maps IGNORED_SENSITIVE.

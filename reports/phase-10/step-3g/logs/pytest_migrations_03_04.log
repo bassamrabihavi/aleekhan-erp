@@ -1,0 +1,25 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0 -- /tmp/venv/bin/python3
+hypothesis profile 'aleekhan' -> database=None, deadline=None, max_examples=200, derandomize=True
+django: version: 5.2.20, settings: aleekhan.settings_test (from env)
+rootdir: /home/user/aleekhan-erp/backend
+configfile: pyproject.toml
+plugins: platformdirs-4.16.0, hypothesis-6.170.4, django-4.14.0
+collecting ... collected 14 items
+
+platform_core/tests/test_phase03_migrations.py::test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix PASSED [  7%]
+platform_core/tests/test_phase03_migrations.py::test_0034_widens_the_counter_kinds_and_reverses_cleanly PASSED [ 14%]
+platform_core/tests/test_phase03_migrations.py::test_0035_reissue_columns_guard_and_reverse PASSED [ 21%]
+platform_core/tests/test_phase03_migrations.py::test_0036_adds_exactly_four_read_grants_and_reverses_cleanly PASSED [ 28%]
+platform_core/tests/test_phase03_migrations.py::test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly PASSED [ 35%]
+platform_core/tests/test_phase04_migrations.py::test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema PASSED [ 42%]
+platform_core/tests/test_phase04_migrations.py::test_reverse_is_refused_while_phase04_rows_exist_and_the_database_stays_at_the_head PASSED [ 50%]
+platform_core/tests/test_phase04_migrations.py::test_0042_0043_reverse_to_0041_and_forward_restore_the_same_schema_and_matrix PASSED [ 57%]
+platform_core/tests/test_phase04_migrations.py::test_0042_reverse_is_refused_while_a_user_holds_a_v40_role PASSED [ 64%]
+platform_core/tests/test_phase04_migrations.py::test_0044_reverse_to_0043_and_forward_restore_the_same_schema PASSED [ 71%]
+platform_core/tests/test_phase04_migrations.py::test_0044_backfills_the_pins_of_a_package_released_before_it_from_its_release_event PASSED [ 78%]
+platform_core/tests/test_phase04_migrations.py::test_0045_reverse_to_0044_and_forward_restore_the_same_schema_and_sources PASSED [ 85%]
+platform_core/tests/test_phase04_migrations.py::test_0045_reverse_is_refused_while_a_column_map_exists PASSED [ 92%]
+platform_core/tests/test_phase04_migrations.py::test_0045_reverse_is_refused_while_a_dry_run_job_run_exists PASSED [100%]
+
+======================= 14 passed in 1888.39s (0:31:28) ========================

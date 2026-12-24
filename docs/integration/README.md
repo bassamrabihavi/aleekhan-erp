@@ -446,3 +446,62 @@ UNIQUE); concurrent raises of the same need lose the UNIQUE race inside a savepo
 hash (`INPUT_SNAPSHOT_STALE`); this view only shows staleness early.
 
 Evidence: `backend/platform_core/tests/test_phase05_integration.py`.
+
+## 14. PHASE_06 / 06.6 — warehouse input consumer, input-need queue, Rahkaran import retries
+
+**Consumer `warehouse.material_inputs`** (`backend/platform_core/warehouse/integration.py`, registered in
+`integration/dispatcher.py`). It writes only warehouse tables and reads other modules read-only:
+
+| Upstream event | Signal kind | Input need (conflict queue) |
+|---|---|---|
+| `commercial.order.released` | ORDER_RELEASED | none (freshness only) |
+| `commercial.order.changed`, `identity.serial.snapshot_added` | ORDER_CHANGED | per open separation of the order's serials |
+| `commercial.order.cancelled` | ORDER_CANCELLED | per open separation and per open GAP case of the order's serials |
+| `identity.serial.cancelled` | SERIAL_CANCELLED | per open separation and per open GAP case of the serial |
+| `engineering.package.released` | PACKAGE_RELEASED | none |
+| `engineering.package.superseded` | PACKAGE_SUPERSEDED | per open separation whose BOM revision is no longer the current released one |
+| `material.uom_conversion.approved` / `material.item.status_changed` | CONVERSION_APPROVED / MATERIAL_STATUS | none |
+| `material.uom_conversion.retired` | CONVERSION_RETIRED | per open separation with an open line that uses the conversion |
+| `planning.schedule_version.committed`, `planning.program_version.approved/superseded` | SCHEDULE_COMMITTED / PROGRAM_VERSION | none (marks the last requirement run as changed) |
+
+- Staging: one `warehouse_input_signal` per event, append-only, UNIQUE (source_event_id, delivery).
+- Conflict queue: `warehouse_input_need`, partial UNIQUE (reason, target_type, separation, gap_case) while OPEN; a
+  concurrent raise is absorbed by a savepoint + the UNIQUE (race test with 4 threads -> 1 need).
+- Idempotency: inbox `process_once` + the signal UNIQUE. Retries: exponential backoff from `INTEGRATION_POLICY`, then
+  dead letter.
+- Compensation: a dead letter becomes a `DEAD_LETTERED` GLOBAL signal and freshness reads `INPUT_UNKNOWN` until a
+  replay; for the kinds that raise needs, a GLOBAL `INPUT_DELIVERY_FAILED` need is raised. A separation, reservation,
+  GAP case or requirement run is **never changed automatically**: a person resolves or dismisses the need with a
+  reason (`warehouse.reservation.confirm`, If-Match + Idempotency-Key).
+- The consumer opens no decision gate; every engine refusal (`RULE_NOT_APPROVED`) stays as it is.
+- Freshness read model (`input_freshness()`): `INPUT_UNKNOWN` / `ACTION_NEEDED` / `PENDING_DELIVERY` / `CURRENT`, the
+  last requirement run (`INPUT_UNKNOWN` / `INPUT_CHANGED` / `CURRENT`: signals or a newer ACCOUNTED snapshot since
+  it was computed) and the Rahkaran queue below.
+
+**PHASE_06 events with a delivery guarantee.** All 52 PHASE_06 events (+ the 3 `warehouse.input_need.*` and
+`platform.integration.import_failed`) are written in the same transaction as the change (outbox, S1). Downstream
+consumers are not built in 06.6: reservation / GAP / separation events are proposed for Planning (C-246), stock
+issue / return for PHASE_07; the consumer never consumes PHASE_06's own events.
+
+**Rahkaran import (read-only).** `integration/phase06_import.import_stock_workbook_with_retry` runs each attempt in
+its own transaction; a transient database error (40001 / 40P01 / 55P03) is retried with `APPLY_RETRY_POLICY`
+(exponential backoff + jitter). A business refusal is never retried. When the attempts are used up the failure is
+recorded (audit `platform.integration.import.failed` + event `platform.integration.import_failed`) and the API
+answers 503 `DEPENDENCY_UNAVAILABLE`. After a snapshot is staged, its UNMATCHED / DISPUTED / MISMATCH lines become one
+PHASE_00 conflict item per (kind, snapshot) (`rahkaran_line_unmatched` / `rahkaran_line_disputed` /
+`rahkaran_balance_mismatch`). The Rahkaran queue (`rahkaran_queue()`) lists the snapshot banner, import freshness,
+failures since the last success, staged-not-accounted snapshots, open conflicts and open reconciliation findings.
+Accounting a snapshot stays behind DEC-016 (409 `RULE_NOT_APPROVED`).
+
+**Public read for other modules (PHASE_08 request).** `warehouse.reads.lot_quality_status(caller, *,
+material_lot_id)` returns the lot's `quality_status`, `has_active_hold` and the sorted `active_hold_kinds`
+(`qa.material_hold.read`; 403 before the lot lookup, 404 unknown lot, 400 malformed id). It reads only and decides
+nothing; PHASE_08 calls it instead of reading `MaterialLot` / `QualityHold`.
+
+**Import-profile revision decision guard (0059).** `trg_integration_import_profile_revision_d_decision_only`: an
+UPDATE that changes `status` may change only `status`, `decided_by_id`, `decided_at`, `decision_reason` and the
+row metadata; approving / rejecting / retiring and rewriting the content in the same statement is refused
+(`ck_integration_import_profile_revision_decision_only`). Edits of a PROPOSED revision stay allowed.
+
+Evidence: `backend/platform_core/tests/test_phase06_integration.py`, `test_phase06_reads.py`,
+`test_phase06_schema.py` (decision guard), `test_phase06_migrations.py` (0058 / 0059 round trips).

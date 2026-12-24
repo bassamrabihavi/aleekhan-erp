@@ -1,0 +1,8 @@
+# command (cloud-vm): ROLES_DB=roles_check_orch bash ops/db/roles_check.sh /tmp/rc_orch (after the read-first fix in _ensure_matrix_v62, reported by PHASE_11)
+== audit trigger still enabled and rows intact
+PASS all platform triggers enabled
+PASS audit triggers enabled  (trg_audit_event_append_only=O,trg_audit_event_no_truncate=O)
+PASS audit rows written by app are intact (2)
+== roles check: passed=292 failed=0
+== cleanup: drop roles_check_orch and roles *_9977cf88
+# exit code: 0

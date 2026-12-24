@@ -1,13 +1,15 @@
 // Page 24 «تضمین کیفیت مواد و قرنطینه (QA)» — PHASE_06 part only (MOCK_UI_BINDING §11 / PHASE_06_DISCOVERY §9.4; the
 // 21_28 production / quality template): lots by quality status, quality holds (quarantine / hold), applying a hold,
-// releasing / rejecting (permission qa.material_hold.release is WITHHELD in matrix v6.0 until DEC-015 closes) and the
-// lot grade (gated by DEC-096: 409 RULE_NOT_APPROVED). Incoming inspections, sampling plans and inspection results
+// releasing / rejecting (permission qa.material_hold.release stays WITHHELD in matrix v6.2: DEC-015 (a) is APPROVED
+// and opened the rule gate, but per DEC-143 the quality manager decides and the PHASE_08 quality_manager role receives
+// it; api/phase06 WITHHELD6) and the lot grade (DEC-096 (a) APPROVED: exact-match grade text, a real call with MFA for
+// qa.material_grade.set). Incoming inspections, sampling plans and inspection results
 // are PHASE_08: shown as «در دست ساخت», never as sample data. The product grade scale (A+ / A / B / C) is decided for
 // products only; the material grade list is NOT decided, so no grade scale is drawn here.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { g6, get6, GATED6, K6, PERM6, send6, type MaterialLot, type QualityHold } from "../api/phase06";
+import { g6, get6, GATED6, K6, PERM6, send6, WITHHELD6, type MaterialLot, type QualityHold } from "../api/phase06";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
 import { DataView } from "../components/DataView";
@@ -33,14 +35,16 @@ export function MaterialQaPage() {
   return <QaView />;
 }
 
-const RULES = "لات قرنطینه یا Hold در موجودی آزاد، رزرو و نیازسنجی حساب نمی‌شود. آزادسازی یا رد لات مجوز qa.material_hold.release می‌خواهد که تا تصمیم DEC-015 به هیچ نقشی داده نشده است. گرید لات به قاعده DEC-096 بسته است. بازرسی ورودی و نمونه‌برداری در فاز ۸ ساخته می‌شود.";
+// the withheld release: its holder decision comes from the one gating table (api/phase06 WITHHELD6)
+const RELEASE_BY = (WITHHELD6[PERM6.holdRelease]?.decisions ?? []).join("، ");
+const RULES = `لات قرنطینه یا Hold در موجودی آزاد، رزرو و نیازسنجی حساب نمی‌شود. آزادسازی یا رد لات مجوز qa.material_hold.release می‌خواهد که تا نقش مدیر کیفیت فاز ۸ به هیچ نقشی داده نشده است (${RELEASE_BY}). گرید لات متن آزاد است و فقط با گرید سفارش دقیقاً هم‌خوان رزرو می‌شود (DEC-096 مصوب). بازرسی ورودی و نمونه‌برداری در فاز ۸ ساخته می‌شود.`;
 const LATER = "بازرسی ورودی، نمونه‌برداری و ثبت نتیجه بازرسی در فاز ۸ ساخته می‌شود.";
 const FLOW: readonly (readonly [string, IconName, string])[] = [
   ["ثبت رسید", "inbox", "رسید انبار؛ لات در قرنطینه"],
   ["نمونه‌برداری", "clipboard", "فاز ۸"],
   ["بازرسی ورودی", "quality", "فاز ۸"],
   ["تخصیص گرید", "layers", "DEC-096"],
-  ["آزاد / Hold / رد", "check", "WITHHELD تا DEC-015"],
+  ["آزاد / Hold / رد", "check", `WITHHELD تا ${RELEASE_BY}`],
 ];
 
 function QaView() {
@@ -101,7 +105,7 @@ function QaView() {
         <IconKpi icon="clock" label="کالا در انتظار بازرسی" value={statusCount("QUARANTINE")} note="لات در وضعیت قرنطینه (همه صفحه‌ها)" tone="warn" testId="kpi-qa-waiting" />
         <IconKpi icon="alert" label="کالا قرنطینه · Hold فعال" value={holdFig(active.length)} note="Hold کیفی فعال روی لات" tone={active.length > 0 ? "critical" : undefined} testId="kpi-qa-holds" />
         <IconKpi icon="check" label="قبول‌شده امروز" value={holdFig(releasedToday)} note="Hold آزادشده از ۰۰:۰۰ امروز (تهران)" tone="good" testId="kpi-qa-released" />
-        <IconKpi icon="quality" label="استاندارد فعال" value="—" note="فهرست گرید مواد تصویب نشده (DEC-096)" tone="later" testId="kpi-qa-standard" />
+        <IconKpi icon="quality" label="استاندارد فعال" value="—" note="فهرست گرید مواد هنوز تعریف نشده؛ تطبیق دقیق (DEC-096)" tone="later" testId="kpi-qa-standard" />
       </Kpis>
       <div className="p6qa__grid">
         <div className="p6qa__main">
@@ -166,7 +170,10 @@ function QaView() {
         <div className="p6qa__side">
           <section className="panel p3panel" aria-labelledby="qa-std-title" data-fid="standard" data-testid="qa-standard">
             <div className="p3panel__head">
-              <h2 id="qa-std-title">استاندارد بازرسی</h2>
+              <div>
+                <h2 id="qa-std-title">استاندارد بازرسی</h2>
+                <p className="p6sub">لات‌ها بر حسب وضعیت کیفی و قواعد گرید</p>
+              </div>
             </div>
             <ul className="p6grades" aria-label="لات‌ها بر حسب وضعیت کیفی">
               {(["RELEASED", "QUARANTINE", "ON_HOLD", "REJECTED"] as const).map((s) => (
@@ -177,6 +184,12 @@ function QaView() {
               ))}
             </ul>
             <p className="p6warn">فهرست گرید مواد و چرم هنوز تصویب نشده است؛ گرید محصول (A+ / A / B / C) به لات مواد تعمیم داده نمی‌شود.</p>
+            <dl className="p6facts" data-testid="qa-standard-facts">
+              <div><dt>فهرست گرید مواد</dt><dd>تعریف نشده</dd></div>
+              <div><dt>تطبیق گرید با سفارش</dt><dd>دقیق (DEC-096)</dd></div>
+              <div><dt>آزادسازی / رد لات</dt><dd>مدیر کیفیت فاز ۸</dd></div>
+              <div><dt>بازرسی ورودی</dt><dd>فاز ۸ (در دست ساخت)</dd></div>
+            </dl>
             <SnapshotFreshness compact />
           </section>
           <section className="panel p3panel" aria-labelledby="qa-alerts-title" data-fid="alerts" data-testid="qa-alerts">
@@ -197,7 +210,7 @@ function QaView() {
                   ))}
                   <li className="p6alerts__item p6alerts__item--decision" data-testid="qa-alert-decision">
                     <Icon name="alert" size={16} />
-                    <span>تصمیم لازم: آزادسازی / رد لات (DEC-015)</span>
+                    <span>آزادسازی / رد لات با مدیر کیفیت فاز ۸ ({RELEASE_BY})</span>
                   </li>
                 </ul>
               )}
@@ -219,11 +232,14 @@ function QaView() {
           </ul>
         </section>
         <section className="panel p3panel" aria-labelledby="qa-rules-title" data-fid="rules" data-testid="qa-rules">
-          <div className="p3panel__head"><h2 id="qa-rules-title">قواعد تخصیصی این صفحه</h2></div>
+          <div className="p3panel__head">
+            <h2 id="qa-rules-title">قواعد تخصیصی این صفحه</h2>
+            <span className="p3pill">۳ قاعده</span>
+          </div>
           <ul className="p3tasks">
             <li className="p3tasks__item"><span className="p3tasks__dot" aria-hidden="true" />لات قرنطینه / Hold در موجودی آزاد و رزرو حساب نمی‌شود.</li>
-            <li className="p3tasks__item"><span className="p3tasks__dot" aria-hidden="true" />آزادسازی یا رد لات تا تصمیم DEC-015 به هیچ نقشی داده نشده است.</li>
-            <li className="p3tasks__item"><span className="p3tasks__dot" aria-hidden="true" />گرید لات به قاعده DEC-096 بسته است.</li>
+            <li className="p3tasks__item"><span className="p3tasks__dot" aria-hidden="true" />آزادسازی / رد لات تا نقش مدیر کیفیت فاز ۸ بسته است ({RELEASE_BY}).</li>
+            <li className="p3tasks__item"><span className="p3tasks__dot" aria-hidden="true" />رزرو فقط با گرید دقیقاً هم‌خوان سفارش (DEC-096).</li>
           </ul>
         </section>
       </div>

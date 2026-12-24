@@ -1,0 +1,110 @@
+{
+  "phase": "PHASE_06",
+  "step": "06.8",
+  "commit_sha": "000b4cc",
+  "status": "COMPLETE",
+  "scope": [
+    "PHASE_06 phase report over steps 06.1-06.8, Trace Map, Gate packet (Persian), with the full CI result, final fidelity, approved decisions and DEC-152",
+    "06.8 wiring of the employer's approved decisions after the 06.7 PASS (reports/phase-06/step-8/WIRING.md): gates opened, contract 0.20.0-draft, matrix v6.1/v6.2, allocateGapReceipt with auto-close, DEC-017 (b) exact-factor proposals, REV-0956 hardening, page 24/18/16 fidelity margin",
+    "Acceptance WH-01..WH-05 (P0), BOM-02 and PLAN-01 as consumers; Gate items (a)-(e); pages 18, 19, 20, 24, 43, 44, 49"
+  ],
+  "changes": [
+    "06.8 rework 1 (REV-1100..1102): docs/api/openapi-draft.yaml 0.21.0-draft (six x-aleekhan-provisional-by -> x-aleekhan-decided-by, APPROVED texts, implemented_phase05.open_parts, changelog), api/views.py CONTRACT_VERSION, contract test pins + new tests in test_api_contract.py, test_api_phase05_contract.py tables, frontend CalendarsPage / SchedulePage / api/phase05.ts CLOSED5 labels, new vitest decisions.approved.test.ts, PHASE_05 docstrings; REV-1101 note on 38cac85 (PHASE_05 page-3 phone fix from 6c0582fa, REV-1058); REV-1102 CI placeholders FINAL_CI_PENDING",
+    "reports/phase-06/PHASE_REPORT.md, PHASE_REPORT.json, TRACE_MAP.md, GATE_PACKET_FA.md, step-8/REPORT.md, step-8/REPORT.json (documents; this update)",
+    "reports/phase-06/step-8/logs/docs_final_report_schema_check.log, docs_final_trace_map_path_check.log, docs_final_openapi_count.log (out-of-repo scripts, not committed)",
+    "code after 06.7 (WIRING.md): 90c3aa3, a987678, 9d3177b, 1cc482f, 7a48187, 809b72a, c3a92cc, 6161e15, 38cac85, 38b24a9, 000b4cc",
+    "backend: engine/rules.py, warehouse/gates.py, warehouse/gaps.py (allocate_receipt, auto-close, cancel by warehouse.gap.cancel), material/exact_factors.py + propose_exact_unit_factors command, api/phase06 allocate-receipt and receipt-candidates routes, api/parsers.py + api/pagination.py (REV-0956), integration/imports.py, devtools/phase06_factories.py",
+    "frontend: api/phase06.ts single gating table; StockPage, SeparationPage, GapPage, MaterialQaPage, ImportsPage, ReconciliationPage real calls; styles phase06.css / phase04.css (000b4cc)",
+    "docs/api/openapi-draft.yaml 0.20.0-draft (87 PHASE_06 operations, 69 implemented); docs/security PERMISSION_MATRIX_DRAFT 15-16 and PHASE_06 checklist; docs/db/ERD.md 11; CHANGELOG; ops roles_check.sh and drill_verify_phase06.py"
+  ],
+  "migrations": [
+    "platform_core.0060_dec015_matrix_v61 (reversible; warehouse.issue.post, warehouse.opening.post granted to their DEC-094 cells)",
+    "platform_core.0061_dec017_matrix_v62 (reversible; warehouse.receipt.post granted; warehouse.gap.cancel for warehouse_manager only)"
+  ],
+  "test_evidence": [
+    {
+      "command": "FINAL_CI_PENDING: full CI tools/ci_local.sh (all 13 stages) on one final commit; commit, results and logs filled in by the orchestrator (REV-1102)",
+      "outcome": "SKIPPED"
+    },
+    {
+      "command": "FIDELITY_ENFORCE=1 fidelity 30 pages on 07013c9: page 24 @390 = 94.999",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-06/step-8/fidelity_final/run_tail.log"
+    },
+    {
+      "command": "000b4cc: npm run lint",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/fidfix_lint.log"
+    },
+    {
+      "command": "000b4cc: npm run typecheck",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/fidfix_typecheck.log"
+    },
+    {
+      "command": "000b4cc: npx vitest run (18 files, 225 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/fidfix_vitest.log"
+    },
+    {
+      "command": "000b4cc: E2E_SPECS=\"e2e/phase06.spec.ts e2e/phase04.spec.ts\" bash scripts/e2e.sh (19 passed + backend-down 1 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/fidfix_e2e_phase06_phase04.log"
+    },
+    {
+      "command": "000b4cc: FIDELITY_ENFORCE=1 bash scripts/fidelity.sh, 30 pages x 4 widths, all >= 95, min 95.17",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/fidfix_fidelity_all30.log"
+    },
+    {
+      "command": "read-only OpenAPI count on 000b4cc: 0.20.0-draft, 87 PHASE_06 operations on 74 paths, 69 implemented, 18 PLANNED, 0 blocked",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/docs_final_openapi_count.log"
+    },
+    {
+      "command": "PHASE_REPORT.json and step-8 REPORT.json against handoff/04_AGENT_WORKFLOW/REPORT_SCHEMA.json",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/docs_final_report_schema_check.log"
+    },
+    {
+      "command": "TRACE_MAP backticked paths, file::test names, E2E and vitest titles resolved",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/docs_final_trace_map_path_check.log"
+    },
+    {
+      "command": "06.8 rework 1 (REV-1100..1102), DEC-083 related set: pytest all 8 contract test files 1207 passed; engine rules/state, PHASE_06/05 engine pure, event catalogue, PHASE_05 schema/privacy/flows 219 passed; other edited test files 208 passed; mutation checks failed as intended (marker put back: 2 failed; old label: 1 failed); ruff check/format, mypy, makemigrations --check clean; frontend lint/typecheck exit 0, vitest 19 files 229 passed; E2E phase05 9 + 1 passed; enforced fidelity pages 31 and 03 all widths >= 95 (WIRING.md 'Rework 1')",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/rw1_pytest_contract.log"
+    }
+  ],
+  "security_evidence": [
+    "full CI security stage: FINAL_CI_PENDING (psycopg LGPL-3.0 reviewed exception still needs the auditor's sign-off)",
+    "full CI ops stage (roles_check, drill invariants): FINAL_CI_PENDING; the read-first fix check roles_check passed=292 failed=0 (step-8/logs/rolescheck_fix.log)",
+    "matrix v6.2: receipt only by warehouse officer/manager; GAP cancel only by warehouse manager; supply.requirement.run and qa.material_hold.release WITHHELD",
+    "no private source read; no password, customer, price or salary data in the documents; handoff/ and control/ untouched by this update"
+  ],
+  "decisions": [
+    "All PHASE_06 P0 APPROVED: DEC-094 (a) 2026-12-22, DEC-095 (c) 2026-12-22, DEC-015 (a) 2026-12-23, DEC-016 (c) 2026-12-23, DEC-097 (a) 2026-12-23, DEC-096 (a) 2026-12-24, DEC-098 (a) 2026-12-24, DEC-017 (b) 2026-12-24, DEC-101 (a) 2026-12-24, DEC-106 (a) 2026-12-24",
+    "All employer-facing provisional items approved by the employer 2026-12-24 08:23 UTC (DECISION_LOG.md); 06.8 rework 1 (REV-1100, contract 0.21.0-draft) moved the last six x-aleekhan-provisional-by markers (DEC-034, DEC-090, DEC-087 x2, DEC-091, DEC-014) to x-aleekhan-decided-by and fixed the UI labels; open parts never defaulted stay open: DEC-014 FastTrack limit and freeze period (approval closed), DEC-088 parameter values, DEC-034 overtime (not counted); DEC-016 snapshot age is a labelled TECHNICAL_DEFAULT; DEC-144 (a) PROVISIONAL since 14:44 UTC is a PHASE_11 default and does not affect PHASE_06",
+    "DEC-152: employer hands-on UAT in the pilot; Claude runs the UAT steps via E2E phase06.spec, not employer UAT; the Gate needs the employer's own acceptance",
+    "Only Gate precondition left: the employer's Gate acceptance (with it: confirm 06.2 engineering choices, DEC-095 (c) Q1-Q4, mockup sign-off of 7 pages, checklist signatures)",
+    "Still open touching PHASE_06: DEC-099, DEC-100, DEC-102, DEC-103, DEC-104 (P1 OPEN), DEC-105 (P2 OPEN), DEC-033 (P1 PROPOSED)"
+  ],
+  "risks": [
+    "Full CI: FINAL_CI_PENDING (one final commit)",
+    "still PLANNED: requirement runs, 13 supply operations (DEC-104), validateImportBatch, requestErpAdjustment, updateWarehouseLocation",
+    "m -> ft inverse factor not pre-filled; no material lookup for a first receipt; closeGapCase redundant; DEC-016 snapshot age value still owed",
+    "qa.material_hold.release / qa.material_grade.set belong to the PHASE_08 quality manager (DEC-143, DEC-151)",
+    "contract 0.20.0-draft and GAP event v1 amended in place; ERD row of 0061 does not name warehouse.gap.cancel (06.8 rework 1 bumps the contract to 0.21.0-draft)"
+  ],
+  "evidence_paths": [
+    "reports/phase-06/TRACE_MAP.md",
+    "reports/phase-06/PHASE_REPORT.md",
+    "reports/phase-06/GATE_PACKET_FA.md",
+    "reports/phase-06/step-8/WIRING.md",
+    "reports/phase-06/step-8/fidelity_final/",
+    "reports/phase-06/step-8/logs/"
+  ],
+  "rollback": "revert the 06.8 report commit (documents only); wiring code: migrate back to 0059 / 0050 before production data and revert the 06.8 code commits (PHASE_REPORT.md section 8)",
+  "review_request": "PASS"
+}

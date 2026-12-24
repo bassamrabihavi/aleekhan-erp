@@ -1,0 +1,137 @@
+== server 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1) | machine unnamed | rows 50
+== [0] reference schemas: fresh 0010, 0011, 0018, 0022, 0037, 0043, 0045, 0048, 0050, 0053, 0058, head
+== [A] data without housekeeping job runs: migrate to head, seed, roll back to 0010, forward
+drill_seed: seeded n=50 source=synthetic_drill_319068f5 phase01_rows=11 phase02_rows=0 phase03_runs=0 phase04={} phase05={} phase06={}
+A before: users=1 units=1 tasks=1 approvals=1 revisions=1 audit=54 outbox=55 | owner 10.1/118 | discarded 1
+PASS A: migrate down 0018 -> 0010 with synthetic data
+PASS A: schema after rollback == fresh 0010 schema  (5925 lines)
+PASS A: business rows kept by the rollback (users=1 units=1 tasks=1 approvals=1 revisions=1 audit=54 outbox=55)
+PASS A: DISCARDED events are DEAD_LETTER again (0018 reverse)
+PASS A: owner_admin back to matrix 1.0 (0017/0015/0014 reversed)
+PASS A: migrations 0011-0018 unrecorded
+PASS A: migrate forward to head again, migrate --check clean
+PASS A: schema after forward == fresh head schema
+PASS A: application reads the rolled-forward DB (outbox_status, job_status)
+PASS A: owner_admin matrix/grants restored by forward (10.1/118)
+== [B] data with housekeeping job runs: the 0011 reverse must refuse (PROTECT), DB stays consistent
+drill_seed: seeded n=50 source=synthetic_drill_bd463ceb phase01_rows=13 phase02_rows=0 phase03_runs=0 phase04={} phase05={} phase06={}
+PASS B: rollback below 0011 is refused while job runs exist (PROTECT, by design)
+PASS B: stopped at a consistent state (0011 applied, 0012-0018 reversed)
+PASS B: schema == fresh 0011 schema
+PASS B: business rows kept (users=1 units=1 tasks=1 approvals=1 revisions=1 audit=60 outbox=61)
+PASS B: migrate forward to head again, migrate --check clean
+PASS B: schema after forward == fresh head schema
+PASS B: application reads the rolled-forward DB (outbox_status, job_status)
+== [C] PHASE_01 data, no PHASE_02 business rows: roll back head -> 0027 -> 0018, forward
+drill_seed: seeded n=50 source=synthetic_drill_2a1d2d4e phase01_rows=11 phase02_rows=0 phase03_runs=0 phase04={} phase05={} phase06={}
+PASS C: migrate down 0028 -> 0027 -> 0018 (PHASE_02 schema without business rows)
+PASS C: schema after rollback == fresh 0018 schema  (6072 lines)
+PASS C: PHASE_01 rows kept by the rollback (users=1 units=1 tasks=1 approvals=1 revisions=1 audit=54 outbox=55)
+PASS C: no PHASE_02 table or function left at 0018
+PASS C: migrate forward to head again, migrate --check clean
+PASS C: schema after forward == fresh head schema
+PASS C: application reads the rolled-forward DB (outbox_status, job_status)
+== [D] PHASE_02 data: the 0022 reverse must refuse (PROTECT), DB stays consistent, forward + invariants
+drill_seed: seeded n=50 source=synthetic_drill_a2389fbe phase01_rows=13 phase02_rows=5 phase03_runs=0 phase04={} phase05={} phase06={}
+D before: customers=2 orders=2 lines=5 serials=5 snapshots=6 versions=3 codes=5 batches=3 conflicts=9 serial_next=63006
+PASS D: rollback below 0022 is refused while PHASE_02 roles are assigned (PROTECT, by design)
+PASS D: stopped at a consistent state (0022 applied, 0023-0028 reversed)
+PASS D: schema == fresh 0022 schema
+PASS D: PHASE_02 rows and serial counter kept (customers=2 orders=2 lines=5 serials=5 snapshots=6 versions=3 codes=5 batches=3 conflicts=9 serial_next=63006)
+PASS D: migrate forward to head again, migrate --check clean
+PASS D: schema after forward == fresh head schema
+PASS D: application reads the rolled-forward DB (outbox_status, job_status)
+PASS D: PHASE_02 invariants after forward (gapless serials, versions, snapshots, number counters, imports)
+== [E] PHASE_03 data with a re-queued DXF attempt 2: the 0038 reverse must refuse, DB stays at head
+drill_seed: seeded n=50 source=synthetic_drill_f6d8c546 phase01_rows=13 phase02_rows=5 phase03_runs=3 phase04={} phase05={} phase06={}
+E before: artifacts=2 runs=3 candidates=3 tracker_entries=9 die_codes=8 rules=1 cliches=3 conflicts=1 job_runs=4 batches=6
+PASS E: rollback of 0038 is refused while a second DXF attempt exists (unique input key, by design; REV-0362)
+PASS E: stopped at a consistent state (0038 still applied)
+PASS E: PHASE_03 rows kept (artifacts=2 runs=3 candidates=3 tracker_entries=9 die_codes=8 rules=1 cliches=3 conflicts=1 job_runs=4 batches=6)
+PASS E: migrate forward to head again, migrate --check clean
+PASS E: schema after forward == fresh head schema
+PASS E: application reads the rolled-forward DB (outbox_status, job_status)
+PASS E: PHASE_03 invariants (attempt chain, all-or-nothing runs, golden batch, cliche conflict)
+== [F] PHASE_03 data without a re-queue: 0038 reverses, 0037 refuses (executed runs), forward + invariants
+drill_seed: seeded n=50 source=synthetic_drill_a4ad09be phase01_rows=13 phase02_rows=5 phase03_runs=2 phase04={} phase05={} phase06={}
+F before: artifacts=2 runs=2 candidates=3 tracker_entries=9 die_codes=8 rules=1 cliches=3 conflicts=1 job_runs=4 batches=6
+PASS F: rollback below 0037 is refused while executed DXF runs reference their job runs (FK, by design)
+PASS F: stopped at a consistent state (0037 applied, 0038 reversed)
+PASS F: schema == fresh 0037 schema (attempt columns, guard and matrix v3.2 row gone)
+PASS F: PHASE_03 rows kept by the 0038 reverse (artifacts=2 runs=2 candidates=3 tracker_entries=9 die_codes=8 rules=1 cliches=3 conflicts=1 job_runs=4 batches=6)
+PASS F: migrate forward to head again, migrate --check clean
+PASS F: schema after forward == fresh head schema
+PASS F: application reads the rolled-forward DB (outbox_status, job_status)
+PASS F: PHASE_03 invariants after forward (every run attempt 1, chain valid, imports, rule)
+== [G] PHASE_04 data with a PROPOSED column map: the 0045 reverse must refuse, DB stays at 0045 (the empty PHASE_05 0050-0046 reverse first)
+drill_seed: seeded n=50 source=synthetic_drill_61be48af phase01_rows=13 phase02_rows=5 phase03_runs=3 phase04={"bom_imports_staged": 0, "column_maps": 1, "items_created": 3} phase05={} phase06={}
+G before: items=3 uoms=2 boms=1 bom_lines=2 opc=1 deps=2 studies=1 observations=2 corrections=1 bom_imports=1 batches=8 audit=177
+PASS G: rollback of 0045 is refused while a legacy BOM column map exists (PHASE04_ROLLBACK_REFUSED, by design)
+PASS G: stopped at a consistent state (0039-0045 still applied)
+PASS G: schema == fresh 0045 schema (nothing of PHASE_04 half-reversed)
+PASS G: PHASE_04 rows kept (items=3 uoms=2 boms=1 bom_lines=2 opc=1 deps=2 studies=1 observations=2 corrections=1 bom_imports=1 batches=8 audit=177)
+PASS G: migrate forward to head again, migrate --check clean
+PASS G: schema after forward == fresh head schema
+PASS G: application reads the rolled-forward DB (outbox_status, job_status)
+PASS G: PHASE_04 invariants (read-only source, BOM tree, OPC DAG, append-only observations, dry run only, matrix v4.0)
+== [H] PHASE_04 data without a column map / v4.0 holder: 0045 + 0044 reverse, 0043 refuses, forward + invariants
+drill_seed: seeded n=50 source=synthetic_drill_97e49a41 phase01_rows=13 phase02_rows=5 phase03_runs=3 phase04={"bom_imports_staged": 1, "column_maps": 0, "items_created": 3} phase05={} phase06={}
+H before: items=3 uoms=2 boms=1 bom_lines=2 opc=1 deps=2 studies=1 observations=2 corrections=1 bom_imports=1 batches=7 audit=170
+PASS H: rollback below 0043 is refused while BOM / OPC / study numbers were drawn (counter kind CHECK, by design)
+PASS H: stopped at a consistent state (0043 applied, 0044-0045 reversed)
+PASS H: schema == fresh 0043 schema (column-map table, release pins gone)
+PASS H: both PHASE_04 sources disabled by the 0045 reverse (rows kept)
+PASS H: PHASE_04 rows kept by the 0045 / 0044 reverse (items=3 uoms=2 boms=1 bom_lines=2 opc=1 deps=2 studies=1 observations=2 corrections=1 bom_imports=1 batches=7 audit=170)
+PASS H: migrate forward to head again, migrate --check clean
+PASS H: schema after forward == fresh head schema
+PASS H: application reads the rolled-forward DB (outbox_status, job_status)
+PASS H: PHASE_04 invariants after forward (sources enabled again, tree, DAG, append-only, no column map)
+== [I] PHASE_05 data with planning input signals / a repair need: 0059-0051 reverse (no PHASE_06 rows), the 0050 reverse must refuse, DB stays at 0050
+drill_seed: seeded n=50 source=synthetic_drill_614aeeaf phase01_rows=13 phase02_rows=0 phase03_runs=0 phase04={} phase05={"repair_needs": 2, "schedule_versions": 1, "signals": 3} phase06={}
+I before: lines=1 calendar_revisions=1 members=1 absences=1 machines=1 downtimes=1 programs=1 runs=1 run_allocations=6 versions=1 committed_allocations=6 commitments=2 job_runs=1 audit=115 signals=3 needs=2
+PASS I: rollback of 0050 is refused while planning input signals / repair needs exist (PHASE05_INTEGRATION_ROLLBACK_REFUSED, by design)
+PASS I: stopped at a consistent state (0046-0050 still applied)
+PASS I: schema == fresh 0050 schema (PHASE_06 reversed, 0050 nothing half-reversed)
+PASS I: PHASE_05 rows kept (lines=1 calendar_revisions=1 members=1 absences=1 machines=1 downtimes=1 programs=1 runs=1 run_allocations=6 versions=1 committed_allocations=6 commitments=2 job_runs=1 audit=115 signals=3 needs=2)
+PASS I: migrate forward to head again, migrate --check clean
+PASS I: schema after forward == fresh head schema
+PASS I: application reads the rolled-forward DB (outbox_status, job_status)
+PASS I: PHASE_05 invariants (committed version, zero overlap, WHAT_IF never committed, TENTATIVE only, signals / needs, matrix v5.0)
+== [J] PHASE_05 data without signals / v5.0 role holder: 0050 + 0049 reverse, 0048 refuses, forward + invariants
+drill_seed: seeded n=50 source=synthetic_drill_62271de4 phase01_rows=13 phase02_rows=0 phase03_runs=0 phase04={} phase05={"repair_needs": 0, "schedule_versions": 1, "signals": 0} phase06={}
+J before: lines=1 calendar_revisions=1 members=1 absences=1 machines=1 downtimes=1 programs=1 runs=1 run_allocations=6 versions=1 committed_allocations=6 commitments=2 job_runs=1 audit=112
+PASS J: rollback below 0048 is refused while PHASE_05 rows / capacity_solve job runs exist (PHASE05_ROLLBACK_REFUSED, by design)
+PASS J: stopped at a consistent state (0048 applied, 0049-0050 reversed)
+PASS J: schema == fresh 0048 schema (integration tables, matrix v5.0 guard bodies gone)
+PASS J: matrix v5.0 permissions and roles removed by the 0049 reverse
+PASS J: PHASE_05 rows kept by the 0050 / 0049 reverse (lines=1 calendar_revisions=1 members=1 absences=1 machines=1 downtimes=1 programs=1 runs=1 run_allocations=6 versions=1 committed_allocations=6 commitments=2 job_runs=1 audit=112)
+PASS J: migrate forward to head again, migrate --check clean
+PASS J: schema after forward == fresh head schema
+PASS J: application reads the rolled-forward DB (outbox_status, job_status)
+PASS J: PHASE_05 invariants after forward (matrix v5.0 again, committed version, zero overlap, TENTATIVE only)
+== [K] PHASE_06 data with warehouse input signals: 0059 reverses, the 0058 reverse must refuse, DB stays at 0058
+drill_seed: seeded n=50 source=synthetic_drill_817edd45 phase01_rows=13 phase02_rows=0 phase03_runs=0 phase04={} phase05={} phase06={"ledger_entries": 4, "locations": 5, "lots": 2, "signals": 1}
+K before: locations=5 lots=2 balances=3 ledger=4 holds=1 counts=1 profiles=1 cells=25 snapshots=1 audit=90 signals=1 needs=0
+PASS K: rollback of 0058 is refused while warehouse input signals exist (PHASE06_INTEGRATION_ROLLBACK_REFUSED, by design)
+PASS K: stopped at a consistent state (0051-0058 applied, 0059-0061 reversed)
+PASS K: schema == fresh 0058 schema (decision guard trigger gone, nothing half-reversed)
+PASS K: PHASE_06 rows kept (locations=5 lots=2 balances=3 ledger=4 holds=1 counts=1 profiles=1 cells=25 snapshots=1 audit=90 signals=1 needs=0)
+PASS K: migrate forward to head again, migrate --check clean
+PASS K: schema after forward == fresh head schema
+PASS K: application reads the rolled-forward DB (outbox_status, job_status)
+PASS K: PHASE_06 invariants (balances = ledger, no negative stock, Rahkaran read-only, sensitive column never stored, maker != checker, signals, matrix v6.0)
+== [L] PHASE_06 builder rows without signals / v6.0 role holder: 0059-0054 reverse, 0053 refuses, forward + invariants
+drill_seed: seeded n=50 source=synthetic_drill_dfb6726b phase01_rows=13 phase02_rows=0 phase03_runs=0 phase04={} phase05={} phase06={"ledger_entries": 2, "locations": 5, "lots": 1, "signals": 0}
+L before: locations=5 lots=1 balances=2 ledger=2 holds=0 counts=0 profiles=0 cells=0 snapshots=0 audit=60
+PASS L: rollback below 0053 is refused while PHASE_06 rows exist (PHASE06_ROLLBACK_REFUSED, by design)
+PASS L: stopped at a consistent state (0053 applied, 0054-0061 reversed)
+PASS L: schema == fresh 0053 schema (integration tables, matrix v6.0 guard bodies gone)
+PASS L: matrix v6.0 permissions and roles removed by the 0054 reverse
+PASS L: PHASE_06 rows kept by the 0059-0054 reverse (locations=5 lots=1 balances=2 ledger=2 holds=0 counts=0 profiles=0 cells=0 snapshots=0 audit=60)
+PASS L: migrate forward to head again, migrate --check clean
+PASS L: schema after forward == fresh head schema
+PASS L: application reads the rolled-forward DB (outbox_status, job_status)
+PASS L: PHASE_06 stock invariants after forward (matrix v6.0 again, balances = ledger, no negative stock)
+== rehearsal PASS (failures: 0)
+== cleanup: drop test_aleekhan_drill_rbm_ref10 test_aleekhan_drill_rbm_ref11 test_aleekhan_drill_rbm_ref18 test_aleekhan_drill_rbm_ref22 test_aleekhan_drill_rbm_ref37 test_aleekhan_drill_rbm_ref43 test_aleekhan_drill_rbm_head test_aleekhan_drill_rbm_a test_aleekhan_drill_rbm_b test_aleekhan_drill_rbm_c test_aleekhan_drill_rbm_d test_aleekhan_drill_rbm_e test_aleekhan_drill_rbm_f test_aleekhan_drill_rbm_g test_aleekhan_drill_rbm_h test_aleekhan_drill_rbm_ref45 test_aleekhan_drill_rbm_ref48 test_aleekhan_drill_rbm_i test_aleekhan_drill_rbm_j test_aleekhan_drill_rbm_ref50 test_aleekhan_drill_rbm_ref53 test_aleekhan_drill_rbm_ref58 test_aleekhan_drill_rbm_k test_aleekhan_drill_rbm_l
+rc=0

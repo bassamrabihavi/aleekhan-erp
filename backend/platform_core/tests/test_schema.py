@@ -119,6 +119,8 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
     phase05_integration = import_module("platform_core.migrations.0050_phase05_integration").TABLES
     # PHASE_06 / 06.2 (migration 0051): warehouse_* / supply_* (material purchasing) / integration_*
     phase06 = import_module("platform_core.migrations.0052_phase06_db_guards").PHASE06_TABLES
+    # PHASE_06 / 06.6 (migration 0058): the warehouse input-need queue
+    phase06_integration = import_module("platform_core.migrations.0058_phase06_integration").TABLES
     # PHASE_10 / 10.2 (temporary number 1001): costing_* / hr_* / analytics_*
     phase10 = import_module("platform_core.migrations.1002_phase10_db_guards").PHASE10_TABLES
     with connection.cursor() as cur:
@@ -135,6 +137,7 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
         *phase05,
         *phase05_integration,
         *phase06,
+        *phase06_integration,
         *phase10,
         "platform_number_counter",
         "django_migrations",

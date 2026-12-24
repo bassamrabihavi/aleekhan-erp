@@ -4,14 +4,17 @@
 
 * QA (DEC-099 (a), recommended option, not yet asked; P1): every received lot starts in QUARANTINE; only QA
   releases (``QA_RELEASE_NOT_BY_WAREHOUSE``), never the person who applied the hold (fresh MFA); a release is
-  gated by DEC-015 (PROVISIONAL, open). Recording a lot grade is gated by DEC-096 (409 until decided).
-* Separation (BOM-02): from the RELEASED package's BOM x the order quantity. Reserving is gated by DEC-017,
-  DEC-097 and DEC-096 (409 until decided); issuing by DEC-015 (open). ``If-Match`` = the separation's row
+  gated by DEC-015 (APPROVED (a), open). Recording a lot grade is gated by DEC-096 (APPROVED (a), open, 06.8).
+* Separation (BOM-02): from the RELEASED package's BOM x the order quantity. Reserving is gated by DEC-015,
+  DEC-017, DEC-096 and DEC-097 (all APPROVED and open, 06.8); issuing by DEC-015 (APPROVED (a), open).
+  ``If-Match`` = the separation's row
   version, checked inside the write transaction.
 * GAP (WH-04): raised up to the uncovered shortage, referred to supply; closing / cancelling is gated by
-  DEC-098 (409 until decided). An ETA never reduces the open quantity.
+  DEC-098 (APPROVED (a), open, 06.8). An ETA never reduces the open quantity. 06.8 GAP allocation: a posted
+  receipt (part of one RECEIPT entry) is allocated by ``warehouse.receipt.post`` and the GAP closes
+  automatically at qty_open = 0 (``closeGapCase`` stays routed but is redundant: 409 for every GAP).
 * Requirement runs: ``getRequirementRun`` only (``listRequirementRuns`` / ``startRequirementRun`` stay
-  PLANNED: the engine has no input assembly from the database; DEC-017 / DEC-106 gates).
+  PLANNED: the engine has no input assembly from the database; the DEC-017 / DEC-106 gates are open).
 """
 
 from __future__ import annotations
@@ -59,6 +62,8 @@ ISSUE_POST: Final = "warehouse.issue.post"
 GAP_READ: Final = "warehouse.gap.read"
 GAP_MANAGE: Final = "warehouse.gap.manage"
 GAP_CLOSE: Final = "warehouse.gap.close"
+GAP_CANCEL: Final = "warehouse.gap.cancel"  # DEC-098 (a): warehouse manager only (matrix v6.2, 0061)
+RECEIPT_POST: Final = "warehouse.receipt.post"  # 06.8 GAP allocation: allocating is part of receiving
 REQ_READ: Final = "supply.requirement.read"
 
 
@@ -356,6 +361,44 @@ class ReferGapView(Phase06View):
         return write(self, run)
 
 
+class GapReceiptCandidatesView(Phase06View):
+    """06.8 GAP allocation (page-19 dialog): the posted receipt entries of the GAP's material that may still
+    lower it. Same permission as the allocation (``warehouse.receipt.post``): only an allocator needs the
+    list, and a stock reader without GAP access cannot probe GAP ids through it."""
+
+    required_action = RECEIPT_POST
+
+    def get(self, request: Request, gap_case_id: uuid.UUID) -> Response:
+        g = object_or_404(self, GapCase.objects.all(), gap_case_id)
+        return Response(
+            S.gap_receipt_candidates(gp.receipt_candidates(g)), headers={"Cache-Control": "no-store"}
+        )
+
+
+class AllocateGapReceiptView(Phase06View):
+    """DEC-098 (a): part of a posted receipt lowers the GAP; at 0 the GAP closes automatically."""
+
+    required_action = RECEIPT_POST
+
+    def post(self, request: Request, gap_case_id: uuid.UUID) -> Response:
+        expected = if_match(self)
+        data = body_of(request, "GapReceiptAllocationRequest")
+
+        def run(caller: Caller, rid: uuid.UUID, uow: UnitOfWork) -> StoredResponse:
+            gp.allocate_receipt(
+                caller,
+                gap_case_id,
+                receipt_entry_id=data["receipt_entry_id"],
+                qty_=data["qty"],
+                uom=data["uom"],
+                expected_version=expected,
+                request_id=rid,
+            )
+            return _gap_response(GapCase.objects.get(pk=gap_case_id))
+
+        return write(self, run)
+
+
 class CloseGapView(Phase06View):
     required_action = GAP_CLOSE
 
@@ -373,7 +416,7 @@ class CloseGapView(Phase06View):
 
 
 class CancelGapView(Phase06View):
-    required_action = GAP_CLOSE
+    required_action = GAP_CANCEL
 
     def post(self, request: Request, gap_case_id: uuid.UUID) -> Response:
         expected = if_match(self)

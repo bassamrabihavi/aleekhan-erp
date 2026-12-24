@@ -5,7 +5,7 @@
 #   read-only role cannot), no pay value in it, database dropped
 # 2 restore into a new database: schema and rows equal; pay decrypts with the right key, not with another or without; the
 #   read-only role still sees no pay, no hidden figure and no stored answer
-# 3 rollback: down to 0057 and up again without rows (schema equal); refused by 1005, 1004 and 1003 while rows or holders exist
+# 3 rollback: down to 0061 and up again without rows (schema equal); refused by 1005, 1004 and 1003 while rows or holders exist
 #
 # Never touches another database; drops its own databases and roles at the end (trap). The dump is deleted.
 # Usage: ops/backup/phase10_drill.sh <output-dir>   Env: libpq PGHOST/PGPORT/PGUSER, PYTHON, PG_BIN, PHASE10_DRILL_PREFIX
@@ -160,20 +160,20 @@ check "there too the backup role writes nothing" backup_writes_nothing "$DST"
 
 echo "== 3 rollback"
 BASE="${P}_base"
-new_db "$BASE" && manage "$BASE" migrate platform_core 0057 --noinput >/dev/null && schema "$BASE" >"$WORK/base.sql" || exit 1
+new_db "$BASE" && manage "$BASE" migrate platform_core 0061 --noinput >/dev/null && schema "$BASE" >"$WORK/base.sql" || exit 1
 new_db "${P}_head" && manage "${P}_head" migrate --noinput >/dev/null && schema "${P}_head" >"$WORK/head.sql" || exit 1
 for m in full rows role none; do new_db "${P}_$m" "${P}_head" || exit 1; done
 for m in full rows role; do seed "${P}_$m" "$m" || exit 1; done
 fingerprint "${P}_full" | grep -E '^(costing|hr|analytics|platform_audit)_' >"$WORK/full_before.txt"
-check "no rows: down to 0057" manage "${P}_none" migrate platform_core 0057 --noinput
+check "no rows: down to 0061" manage "${P}_none" migrate platform_core 0061 --noinput
 schema "${P}_none" >"$WORK/none.sql"
-check "the schema is that of a new 0057" diff -q "$WORK/base.sql" "$WORK/none.sql"
+check "the schema is that of a new 0061" diff -q "$WORK/base.sql" "$WORK/none.sql"
 check "up again: the schema is that of a new head" forward "${P}_none"
-check "labour rate run or overhead line: 1005 refuses, 1006 is gone" refuses "${P}_full" 0057 PHASE10_LABOUR_ROLLBACK_REFUSED 1005_phase10_labour_overhead
+check "labour rate run or overhead line: 1005 refuses, 1006 is gone" refuses "${P}_full" 0061 PHASE10_LABOUR_ROLLBACK_REFUSED 1005_phase10_labour_overhead
 fingerprint "${P}_full" | grep -E '^(costing|hr|analytics|platform_audit)_' >"$WORK/full_after.txt"
 check "no row of PHASE_10 and no audit row is lost" diff "$WORK/full_before.txt" "$WORK/full_after.txt"
-check "a person holds a new role: 1004 refuses" refuses "${P}_role" 0057 PHASE10_MATRIX_ROLLBACK_REFUSED 1004_phase10_matrix_v100
-check "other rows: 1003 refuses" refuses "${P}_rows" 0057 PHASE10_ROLLBACK_REFUSED 1003_phase10_rollback_guard
+check "a person holds a new role: 1004 refuses" refuses "${P}_role" 0061 PHASE10_MATRIX_ROLLBACK_REFUSED 1004_phase10_matrix_v100
+check "other rows: 1003 refuses" refuses "${P}_rows" 0061 PHASE10_ROLLBACK_REFUSED 1003_phase10_rollback_guard
 for m in full role rows; do check "after the refusal, $m: up again to head" forward "${P}_$m"; done
 check "after the refusal pay still decrypts" verify "${P}_full" right full
 check "the job types are back" manage "${P}_full" run_phase10_jobs

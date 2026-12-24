@@ -698,32 +698,32 @@
         },
         "06.6": {
           "name": "Integration",
-          "state": "IN_PROGRESS",
-          "commit": null,
-          "report": null,
-          "review": null,
+          "state": "PASS",
+          "commit": "53b24f7",
+          "report": "reports/phase-06/step-6/REPORT.md",
+          "review": "reports/phase-06/step-6/REVIEW.md",
           "rework_cycles": 0,
           "started_at": "2026-12-23T03:43:13+00:00",
-          "done_at": null
+          "done_at": "2026-12-23T06:52:37+00:00"
         },
         "06.7": {
           "name": "Security & Ops",
-          "state": "TODO",
-          "commit": null,
-          "report": null,
-          "review": null,
+          "state": "PASS",
+          "commit": "8e328ce",
+          "report": "reports/phase-06/step-7/REPORT.md",
+          "review": "reports/phase-06/step-7/REVIEW.md",
           "rework_cycles": 0,
-          "started_at": null,
-          "done_at": null
+          "started_at": "2026-12-23T06:52:37+00:00",
+          "done_at": "2026-12-23T11:28:29+00:00"
         },
         "06.8": {
           "name": "Report & Review",
-          "state": "TODO",
-          "commit": null,
-          "report": null,
-          "review": null,
-          "rework_cycles": 0,
-          "started_at": null,
+          "state": "IN_PROGRESS",
+          "commit": "38e35bf",
+          "report": "reports/phase-06/step-8/REPORT.md",
+          "review": "reports/phase-06/step-8/REVIEW.md",
+          "rework_cycles": 1,
+          "started_at": "2026-12-23T11:28:29+00:00",
           "done_at": null
         }
       }
@@ -1749,13 +1749,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "قانون FastTrack priority و جلوگیری از starvation",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "برنامه‌ریزی",
       "phase": "PHASE_05",
       "source": "planning architecture",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; FastTrack limit and freeze period still OPEN (never defaulted)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-015",
@@ -1763,13 +1763,13 @@
       "gate": "Phase-6",
       "domain": "Inventory",
       "issue": "معنی موجودی آزاد/رزروشده/QA hold/منفی و مرجع وضعیت فیزیکی",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "انبار + QA",
       "phase": "PHASE_06",
       "source": "ListData (2).xlsx only aggregate",
-      "resolution": "option (a); card asked 2026-12-22 10:25 UTC, unanswered 2h; applied 12:31 UTC; packet control/decisions/DEC-094_PHASE06_PACKET.md; a later employer answer wins",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-22T12:32:00+00:00"
+      "resolution": "card in PHASE_06 thread 10:32 UTC 2026-12-23 option (a): two separate figures, ledger is lots/places/holds/reservations, no negative stock (confirms PROVISIONAL)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T11:28:29+00:00"
     },
     {
       "id": "DEC-016",
@@ -1777,13 +1777,13 @@
       "gate": "Phase-6",
       "domain": "Integration",
       "issue": "مدت اعتبار Snapshot راهکاران و سیاست reimport/تطبیق",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "انبار + IT",
       "phase": "PHASE_06",
       "source": "current import is Excel snapshot",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card in PHASE_06 thread 11:30 UTC 2026-12-23 option (c): warehouse manager accepts each export after checking totals; same-date files flagged; missing items only counted; age limit = technical default 24h (labelled)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T11:41:34+00:00"
     },
     {
       "id": "DEC-017",
@@ -1791,13 +1791,13 @@
       "gate": "Phase-6",
       "domain": "UOM",
       "issue": "جدول تبدیل واحدها فوت/متر/رول/جفت/عدد با owner",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "انبار + مهندسی",
       "phase": "PHASE_06",
       "source": "inventory includes mixed units",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card in PHASE_06 thread 04:35 UTC 2026-12-24 option (b) auto-proposed exact factors + second-person approval (replaces PROVISIONAL)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T04:35:35+00:00"
     },
     {
       "id": "DEC-018",
@@ -2029,13 +2029,13 @@
       "gate": "Phase-5",
       "domain": "Shifts",
       "issue": "دو شیفت چرخشی قابل نگاشت به ۱۰/۱۲ نفر؛ وضعیت واقعی و زمان شیفت",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "تولید + HR",
       "phase": "PHASE_05",
       "source": "factory staffing context not time table",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; holidays entered by production + second-person approval, overtime not counted until its rule is given",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:05+00:00"
     },
     {
       "id": "DEC-035",
@@ -2687,13 +2687,13 @@
       "gate": "Phase-4",
       "domain": "TimeStudy",
       "issue": "ممنوع بودن درخواست/تصمیم حذف اندازه‌گیری پس از بسته شدن مطالعه زمان (REV-0422)",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_04",
       "source": "بازبینی 04.2 2026-12-17",
-      "resolution": "Asked by card 2026-12-17 13:31 UTC, no answer by 15:31 UTC; recommended option applied: exclusion request/decision refused after CLOSED (STUDY_CLOSED). Reversible; employer answer wins.",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-17T15:32:18+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-082",
@@ -2701,13 +2701,13 @@
       "gate": "Phase-4",
       "domain": "Release",
       "issue": "پس از آزادسازی بسته فنی، نسخه جدید BOM/OPC فقط با آزادسازی دوباره (نسخه جدید بسته) به کار می‌رود (REV-0431)",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_04",
       "source": "بازبینی 04.3 2026-12-17",
-      "resolution": "Asked by card 2026-12-17 16:05 UTC, no answer by 18:05 UTC; recommended option applied: released package pins BOM/OPC; a newer revision needs a new release. Implemented in 0044 (3c9cc9a). Reversible; employer answer wins.",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-17T18:19:37+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-083",
@@ -2771,13 +2771,13 @@
       "gate": "Phase-5",
       "domain": "Maintenance",
       "issue": "ثبت ماشین‌ها و توقف/خرابی توسط مسئول نت (بخش فاز ۵ صفحه ۵۱) — N5-4",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-088",
@@ -2785,13 +2785,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "قواعد حل‌کننده: هدف ترتیبی، حد زمان، افق انجماد با پارامترهای مصوب مالک — N5-5",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; parameter values still OPEN (never defaulted)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-089",
@@ -2813,13 +2813,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "دوره‌های برنامه (فصل/ماه/هفته با تاریخ شروع و پایان صریح) و تأیید برنامه — N5-7",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-091",
@@ -2827,13 +2827,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "تأیید انتقال منابع بین خطوط توسط مدیر برنامه‌ریزی (غیر از پیشنهاددهنده، با MFA) — N5-8",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-092",
@@ -2841,13 +2841,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "تقسیم سریال بین خطوط موازی در فاز ۵ نیست (فاز ۷) — N5-9",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-093",
@@ -2855,13 +2855,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "لغو سفارش/خط آزادشده تا فاز ۷ مسدود می‌ماند — N5-10",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-094",
@@ -2897,13 +2897,13 @@
       "gate": "Phase-6",
       "domain": "Inventory",
       "issue": "شرایط مجاز بودن لات برای سفارش (گرید، مالک، ویژگی) پیش از DEC-019 — N6-3",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_06",
       "source": "06.1 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card in PHASE_06 thread 04:33 UTC 2026-12-24 option (a) exact match only (replaces PROVISIONAL)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T04:34:08+00:00"
     },
     {
       "id": "DEC-097",
@@ -2911,13 +2911,13 @@
       "gate": "Phase-6",
       "domain": "Inventory",
       "issue": "قانون رزرو و تخصیص مواد به سریال (WH-02) — N6-4",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_06",
       "source": "06.1 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card in PHASE_06 thread 11:46 UTC 2026-12-23 option (a): warehouse reserves specific rolls/lots per serial (system suggests nearest expiry then oldest); missing = shortage; order of two serials as warehouse confirms; release needs a reason",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T15:19:25+00:00"
     },
     {
       "id": "DEC-098",
@@ -2925,13 +2925,13 @@
       "gate": "Phase-6",
       "domain": "Supply",
       "issue": "چرخه عمر و بستن پرونده GAP (WH-04) — N6-5",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_06",
       "source": "06.1 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card in PHASE_06 thread 04:34 UTC 2026-12-24 option (a) (replaces PROVISIONAL)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T04:35:21+00:00"
     },
     {
       "id": "DEC-099",
@@ -2967,13 +2967,13 @@
       "gate": "Phase-6",
       "domain": "Integration",
       "issue": "نگهداری سلول‌ها و فرمول‌های خام اکسل (WH-05) — N6-8",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_06",
       "source": "06.1 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card in PHASE_06 thread 04:35 UTC 2026-12-24 option (a) (replaces PROVISIONAL)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T04:35:57+00:00"
     },
     {
       "id": "DEC-102",
@@ -3037,13 +3037,13 @@
       "gate": "Phase-6",
       "domain": "Planning",
       "issue": "قانون نیاز خالص (صفحه ۲۰، PLAN-01) — N6-13",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_06",
       "source": "06.1 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card in PHASE_06 thread 04:36 UTC 2026-12-24 option (a) (replaces PROVISIONAL)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T04:36:23+00:00"
     },
     {
       "id": "DEC-107",
@@ -3135,13 +3135,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-2 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_07 card 04:32:43 UTC (a): only first-pass good work earns SWU; SWU value still open",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T06:36:18+00:00"
     },
     {
       "id": "DEC-114",
@@ -3149,13 +3149,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-3 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_07 card 04:32:15 UTC (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T06:36:18+00:00"
     },
     {
       "id": "DEC-115",
@@ -3163,13 +3163,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-4 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_07 card 04:32:02 UTC (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T06:36:18+00:00"
     },
     {
       "id": "DEC-116",
@@ -3191,13 +3191,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-6 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_07 card 06:06:02 UTC (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T06:36:18+00:00"
     },
     {
       "id": "DEC-118",
@@ -3205,13 +3205,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-7 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_07 card 06:31:49 UTC (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T08:33:09+00:00"
     },
     {
       "id": "DEC-119",
@@ -3219,13 +3219,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-8 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_07 card 10:34:20 UTC (a); reason list still open",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T11:28:29+00:00"
     },
     {
       "id": "DEC-120",
@@ -3233,13 +3233,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-9 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_07 card 11:29:48 UTC 2026-12-23 option (c): person's figures seen by the person, line supervisor, production manager and management; no ranking, no export, no pay link; retention open",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T19:58:01+00:00"
     },
     {
       "id": "DEC-121",
@@ -3247,13 +3247,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-10 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; hall-board display account still OPEN (conflict with DEC-052)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-122",
@@ -3261,13 +3261,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-11 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card PHASE_07 thread 06:54 UTC 2026-12-24 option (a); material list still open",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:11:03+00:00"
     },
     {
       "id": "DEC-123",
@@ -3275,13 +3275,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-12 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-124",
@@ -3289,13 +3289,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-13 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card 04:36:18 UTC 2026-12-24 option (a), relayed by PHASE_07 thread (card not attached to the relay)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T07:23:49+00:00"
     },
     {
       "id": "DEC-125",
@@ -3345,13 +3345,13 @@
       "gate": "Phase-9",
       "domain": "Dispatch",
       "issue": "هرگز بیش از سفارش ارسال نمی‌شود؛ کمتر: سریال باز می‌ماند — N9-3",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_09",
       "source": "PHASE_09 thread 2026-12-22",
-      "resolution": "PHASE_09 card asked 20:01 UTC unanswered 2h: (a); later answer wins",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-23T00:32:44+00:00"
+      "resolution": "PHASE_09 card 04:31 UTC 2026-12-23 (a) never more than ordered; confirms the default",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T05:32:29+00:00"
     },
     {
       "id": "DEC-129",
@@ -3359,13 +3359,391 @@
       "gate": "Phase-9",
       "domain": "Dispatch",
       "issue": "برگشت ارسال یا رسید اشتباه توسط مدیر انبار با دلیل؛ هر دو ثبت دیده می‌شوند — N9-6",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_09",
       "source": "PHASE_09 thread 2026-12-23",
-      "resolution": "PHASE_09 card asked 00:32 UTC 2026-12-23 unanswered 2h: (a)",
+      "resolution": "PHASE_09 card 04:33 UTC (b): wrong dispatch/receipt goes the return route via quarantine+QC; replaces PROVISIONAL (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T05:32:29+00:00"
+    },
+    {
+      "id": "DEC-130",
+      "priority": "P1",
+      "gate": "Phase-9",
+      "domain": "Dispatch",
+      "issue": "محصول هر سریال فقط برای همان سریال ارسال می‌شود؛ چند سفارش یک مشتری در یک ارسال مجاز — N9-8",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_09",
+      "source": "PHASE_09 thread 2026-12-23",
+      "resolution": "PHASE_09 card 04:33 UTC (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T05:32:29+00:00"
+    },
+    {
+      "id": "DEC-131",
+      "priority": "P1",
+      "gate": "Phase-9",
+      "domain": "Dispatch",
+      "issue": "شمارش دوره‌ای انبار محصول مثل انبار مواد: کور، تأیید نفر دوم، اختلاف با دلیل — N9-11",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_09",
+      "source": "PHASE_09 thread 2026-12-23",
+      "resolution": "PHASE_09 card 04:49 UTC (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T05:32:29+00:00"
+    },
+    {
+      "id": "DEC-132",
+      "priority": "P1",
+      "gate": "Phase-9",
+      "domain": "Dispatch",
+      "issue": "رسید مشتری: تاریخ و تعداد، نام تحویل‌گیرنده و فایل اختیاری، فقط بازرگانی و انبار می‌بینند — N9-9",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_09",
+      "source": "PHASE_09 thread 2026-12-23",
+      "resolution": "PHASE_09 card 04:56 UTC (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T05:32:29+00:00"
+    },
+    {
+      "id": "DEC-133",
+      "priority": "P1",
+      "gate": "Phase-11",
+      "domain": "Rules",
+      "issue": "صفحه قوانین همه قوانین را فقط‌خواندنی نشان می‌دهد؛ فقط قوانین جدید بی‌خانه آنجا تغییر می‌کنند — N11-2",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_11",
+      "source": "PHASE_11 thread 2026-12-23",
+      "resolution": "PHASE_11 card 04:34 UTC (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T05:32:29+00:00"
+    },
+    {
+      "id": "DEC-134",
+      "priority": "P1",
+      "gate": "Phase-11",
+      "domain": "Admin",
+      "issue": "پیشنهاد فاز ۱۱ — N11-1: نقش‌ها (رزرو شماره)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_11",
+      "source": "PHASE_11 thread 2026-12-23",
+      "resolution": "partial 2026-12-24 11:33 UTC card: new form layout approved by the settings approver or the owner, never its own author; other rows open",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T12:53:11+00:00"
+    },
+    {
+      "id": "DEC-135",
+      "priority": "P1",
+      "gate": "Phase-11",
+      "domain": "Admin",
+      "issue": "پیشنهاد فاز ۱۱ — N11-3b: یک یا دو نفر برای برگرداندن قانون (رزرو شماره)",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_11",
+      "source": "PHASE_11 thread 2026-12-23",
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
+    },
+    {
+      "id": "DEC-136",
+      "priority": "P1",
+      "gate": "Phase-11",
+      "domain": "Admin",
+      "issue": "پیشنهاد فاز ۱۱ — N11-4: فرم‌ها (رزرو شماره)",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_11",
+      "source": "PHASE_11 thread 2026-12-23",
+      "resolution": "PHASE_11 card 11:30 UTC 2026-12-23 (a): base forms first (customer, product, style, order, serial), second-person approval, mandatory field only for new records",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T18:39:48+00:00"
+    },
+    {
+      "id": "DEC-137",
+      "priority": "P1",
+      "gate": "Phase-11",
+      "domain": "Admin",
+      "issue": "پیشنهاد فاز ۱۱ — N11-6: نگهداری متن دستیار (رزرو شماره)",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_11",
+      "source": "PHASE_11 thread 2026-12-23",
+      "resolution": "PHASE_11 card 06:07 UTC (a): 90 days, then text deleted; only the user reads it",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T06:36:18+00:00"
+    },
+    {
+      "id": "DEC-138",
+      "priority": "P1",
+      "gate": "Phase-11",
+      "domain": "Admin",
+      "issue": "پیشنهاد فاز ۱۱ — N11-7: پیشنهادهای دستیار (رزرو شماره)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_11",
+      "source": "PHASE_11 thread 2026-12-23",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-139",
+      "priority": "P1",
+      "gate": "Phase-11",
+      "domain": "Admin",
+      "issue": "پیشنهاد فاز ۱۱ — N11-8: تلاش دوباره و رویدادهای ناموفق (رزرو شماره)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_11",
+      "source": "PHASE_11 thread 2026-12-23",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-140",
+      "priority": "P1",
+      "gate": "Phase-11",
+      "domain": "Admin",
+      "issue": "پیشنهاد فاز ۱۱ — N11-9: سرویس‌دهنده، حساب و سقف هزینه دستیار (رزرو شماره)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_11",
+      "source": "PHASE_11 thread 2026-12-23",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-141",
+      "priority": "P1",
+      "gate": "Phase-11",
+      "domain": "Admin",
+      "issue": "پیشنهاد فاز ۱۱ — N11-10: دسته‌های داده بیشتر (رزرو شماره)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_11",
+      "source": "PHASE_11 thread 2026-12-23",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-142",
+      "priority": "P1",
+      "gate": "Phase-11",
+      "domain": "Admin",
+      "issue": "پیشنهاد فاز ۱۱ — N11-11: نگهداری نمونه‌های سلامت (رزرو شماره)",
+      "status": "OPEN",
+      "owner": "کارفرما",
+      "phase": "PHASE_11",
+      "source": "PHASE_11 thread 2026-12-23",
+      "resolution": null,
+      "decided_by": null,
+      "decided_at": null
+    },
+    {
+      "id": "DEC-143",
+      "priority": "P0",
+      "gate": "Phase-8",
+      "domain": "Quality",
+      "issue": "نقش‌های کیفیت: بازرس مواد و بازرس محصول بازرسی، مدیر کیفیت تصمیم؛ کسی درباره بازرسی خودش تصمیم نمی‌گیرد — N8-1",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread 2026-12-23",
+      "resolution": "PHASE_08 card 06:06 UTC 2026-12-23 (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T06:36:18+00:00"
+    },
+    {
+      "id": "DEC-144",
+      "priority": "P1",
+      "gate": "Phase-11",
+      "domain": "Rules",
+      "issue": "وقتی چند دامنه قانون روی یک رکورد صدق کند کدام برنده است — N11-12",
+      "status": "PROVISIONAL",
+      "owner": "کارفرما",
+      "phase": "PHASE_11",
+      "source": "PHASE_11 thread 2026-12-23",
+      "resolution": "card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhURRMXxaTmLrvjdw3dBiXw8 asked 12:44 UTC, no answer in 2h: option (a) more specific scope wins (style, product, line, unit, factory); card stays open",
       "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-23T03:19:35+00:00"
+      "decided_at": "2026-12-24T15:30:37+00:00"
+    },
+    {
+      "id": "DEC-145",
+      "priority": "P1",
+      "gate": "Phase-8",
+      "domain": "Quality",
+      "issue": "بازرسی نهایی: همه محصول‌ها بازرسی می‌شوند تا جدول نمونه‌برداری کارخانه ثبت و تأیید شود — N8-3",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread 2026-12-23",
+      "resolution": "PHASE_08 card 06:31 UTC 2026-12-23 (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T08:33:09+00:00"
+    },
+    {
+      "id": "DEC-146",
+      "priority": "P1",
+      "gate": "Phase-7",
+      "domain": "Production",
+      "issue": "سفارشی که کالای رسید برگشتی‌اش ضایعات شد، کامل بسته شود یا کسری — N7-14",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread 2026-12-23",
+      "resolution": "PHASE_07 card 08:14:08 UTC (a): order closes as short with a reason",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T11:28:29+00:00"
+    },
+    {
+      "id": "DEC-147",
+      "priority": "P1",
+      "gate": "Phase-8",
+      "domain": "Quality",
+      "issue": "بستن NCR: دست‌کم یک اقدام اصلاحی و تأیید اثر با مدرک توسط مدیر کیفیتی که مجری نبوده — N8-6",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread 2026-12-23",
+      "resolution": "PHASE_08 card 10:32 UTC (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-23T11:28:29+00:00"
+    },
+    {
+      "id": "DEC-148",
+      "priority": "P1",
+      "gate": "Phase-9",
+      "domain": "Dispatch",
+      "issue": "شماره حواله تکراری با محتوای دیگر: ورود دوم رد و حواله اول در وضعیت CONFLICT متوقف تا رفع — N9-13",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_09",
+      "source": "PHASE_09 thread 2026-12-23",
+      "resolution": "card in PHASE_09 thread 04:38 UTC 2026-12-24 option (a) (confirms PROVISIONAL)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T05:24:13+00:00"
+    },
+    {
+      "id": "DEC-149",
+      "priority": "P1",
+      "gate": "Phase-8",
+      "domain": "Quality",
+      "issue": "فهرست عیب‌ها و شدت: فهرست ثابت با تأیید مدیر کیفیت، یک شدت برای هر عیب، عیب بحرانی همیشه کار را نگه می‌دارد — N8-2",
+      "status": "APPROVED",
+      "owner": "کارفرما",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread 2026-12-24",
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
+    },
+    {
+      "id": "DEC-150",
+      "priority": "P1",
+      "gate": "G08",
+      "domain": "quality",
+      "issue": "N8-5 hand-over production to QC: counted quantity split by QC into good/rework/held/scrap; reworked pieces re-inspected",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread N8-5",
+      "resolution": "card PHASE_08 thread 04:36 UTC 2026-12-24 option (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T07:23:49+00:00"
+    },
+    {
+      "id": "DEC-151",
+      "priority": "P1",
+      "gate": "G08",
+      "domain": "quality",
+      "issue": "N8-4 every incoming material needs a recorded inspection before release from quarantine; groups may be exempted later",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread N8-4",
+      "resolution": "card PHASE_08 thread 08:13 UTC 2026-12-24 option (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:58:47+00:00"
+    },
+    {
+      "id": "DEC-152",
+      "priority": "P1",
+      "gate": "G13",
+      "domain": "governance",
+      "issue": "Employer hands-on UAT (T-005, T-006 and later) deferred to the pilot; Claude runs the UAT steps meanwhile with synthetic data, recorded as run by Claude, never as employer PASS; no Gate accepted by it",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_13",
+      "source": "dashboard thread 2026-12-24",
+      "resolution": "employer message 2026-12-24 11:35 UTC cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh52cg1tJj1G1FF5NGZh6fQS",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T12:41:21+00:00"
+    },
+    {
+      "id": "DEC-153",
+      "priority": "P1",
+      "gate": "G08",
+      "domain": "quality",
+      "issue": "Critical defect makes an NCR compulsory; no decision on those goods until the case is opened",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread",
+      "resolution": "card PHASE_08 thread 11:33 UTC 2026-12-24",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T15:30:37+00:00"
+    },
+    {
+      "id": "DEC-154",
+      "priority": "P1",
+      "gate": "G07",
+      "domain": "production",
+      "issue": "Shift not handed over: after the day ends only the production manager corrects that day entries; late handover by the supervisor stays possible",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread",
+      "resolution": "card PHASE_07 thread 14:07:36 UTC 2026-12-24",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T16:00:50+00:00"
+    },
+    {
+      "id": "DEC-155",
+      "priority": "P1",
+      "gate": "G09",
+      "domain": "dispatch",
+      "issue": "Wrongly recorded customer delivered quantity: who corrects it",
+      "status": "PROVISIONAL",
+      "owner": "Employer",
+      "phase": "PHASE_09",
+      "source": "PHASE_09 thread",
+      "resolution": "PHASE_09 card asked 13:57 UTC, no answer in 2h: option (a) warehouse manager corrects with a reason, old number and reason kept in history; card open",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-24T17:20:21+00:00"
+    },
+    {
+      "id": "DEC-156",
+      "priority": "P1",
+      "gate": "G08",
+      "domain": "quality",
+      "issue": "Material without an approved standard: may it be released",
+      "status": "PROVISIONAL",
+      "owner": "Employer",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread",
+      "resolution": "PHASE_08 card asked 13:29 UTC, no answer in 2h: option (b) release after a recorded inspection with written result, quality manager gives a reason, lot marked without standard until approved; card open",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-24T17:20:21+00:00"
     }
   ],
   "ready_for_test": [
@@ -6947,7 +7325,754 @@
       "state": "IN_PROGRESS",
       "note": null,
       "commit": null
+    },
+    {
+      "at": "2026-12-23T05:32:28+00:00",
+      "kind": "decision_added",
+      "id": "DEC-130",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T05:32:28+00:00",
+      "kind": "decision_added",
+      "id": "DEC-131",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T05:32:28+00:00",
+      "kind": "decision_added",
+      "id": "DEC-132",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T05:32:28+00:00",
+      "kind": "decision_added",
+      "id": "DEC-133",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T05:32:28+00:00",
+      "kind": "decision_added",
+      "id": "DEC-134",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T05:32:28+00:00",
+      "kind": "decision_added",
+      "id": "DEC-135",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T05:32:28+00:00",
+      "kind": "decision_added",
+      "id": "DEC-136",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T05:32:29+00:00",
+      "kind": "decision_added",
+      "id": "DEC-137",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T05:32:29+00:00",
+      "kind": "decision_added",
+      "id": "DEC-138",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T05:32:29+00:00",
+      "kind": "decision_added",
+      "id": "DEC-139",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T05:32:29+00:00",
+      "kind": "decision_added",
+      "id": "DEC-140",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T05:32:29+00:00",
+      "kind": "decision_added",
+      "id": "DEC-141",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T05:32:29+00:00",
+      "kind": "decision_added",
+      "id": "DEC-142",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T05:32:29+00:00",
+      "kind": "decision",
+      "id": "DEC-128",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_09 card 04:31 UTC 2026-12-23 (a) never more than ordered; confirms the default"
+    },
+    {
+      "at": "2026-12-23T05:32:29+00:00",
+      "kind": "decision",
+      "id": "DEC-129",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_09 card 04:33 UTC (b): wrong dispatch/receipt goes the return route via quarantine+QC; replaces PROVISIONAL (a)"
+    },
+    {
+      "at": "2026-12-23T05:32:29+00:00",
+      "kind": "decision",
+      "id": "DEC-130",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_09 card 04:33 UTC (a)"
+    },
+    {
+      "at": "2026-12-23T05:32:29+00:00",
+      "kind": "decision",
+      "id": "DEC-131",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_09 card 04:49 UTC (a)"
+    },
+    {
+      "at": "2026-12-23T05:32:29+00:00",
+      "kind": "decision",
+      "id": "DEC-132",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_09 card 04:56 UTC (a)"
+    },
+    {
+      "at": "2026-12-23T05:32:29+00:00",
+      "kind": "decision",
+      "id": "DEC-133",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_11 card 04:34 UTC (a)"
+    },
+    {
+      "at": "2026-12-23T06:36:18+00:00",
+      "kind": "decision_added",
+      "id": "DEC-143",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T06:36:18+00:00",
+      "kind": "decision_added",
+      "id": "DEC-144",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T06:36:18+00:00",
+      "kind": "decision",
+      "id": "DEC-143",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_08 card 06:06 UTC 2026-12-23 (a)"
+    },
+    {
+      "at": "2026-12-23T06:36:18+00:00",
+      "kind": "decision",
+      "id": "DEC-137",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_11 card 06:07 UTC (a): 90 days, then text deleted; only the user reads it"
+    },
+    {
+      "at": "2026-12-23T06:36:18+00:00",
+      "kind": "decision",
+      "id": "DEC-113",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card 04:32:43 UTC (a): only first-pass good work earns SWU; SWU value still open"
+    },
+    {
+      "at": "2026-12-23T06:36:18+00:00",
+      "kind": "decision",
+      "id": "DEC-114",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card 04:32:15 UTC (a)"
+    },
+    {
+      "at": "2026-12-23T06:36:18+00:00",
+      "kind": "decision",
+      "id": "DEC-115",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card 04:32:02 UTC (a)"
+    },
+    {
+      "at": "2026-12-23T06:36:18+00:00",
+      "kind": "decision",
+      "id": "DEC-117",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card 06:06:02 UTC (a)"
+    },
+    {
+      "at": "2026-12-23T06:40:03+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.6",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "53b24f7"
+    },
+    {
+      "at": "2026-12-23T06:52:37+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.6",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-23T06:52:37+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.7",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-23T08:33:08+00:00",
+      "kind": "decision_added",
+      "id": "DEC-145",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T08:33:09+00:00",
+      "kind": "decision_added",
+      "id": "DEC-146",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T08:33:09+00:00",
+      "kind": "decision",
+      "id": "DEC-145",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_08 card 06:31 UTC 2026-12-23 (a)"
+    },
+    {
+      "at": "2026-12-23T08:33:09+00:00",
+      "kind": "decision",
+      "id": "DEC-118",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card 06:31:49 UTC (a)"
+    },
+    {
+      "at": "2026-12-23T08:33:41+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.7",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "8e328ce"
+    },
+    {
+      "at": "2026-12-23T11:28:29+00:00",
+      "kind": "decision",
+      "id": "DEC-015",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_06 thread 10:32 UTC 2026-12-23 option (a): two separate figures, ledger is lots/places/holds/reservations, no negative stock (confirms PROVISIONAL)"
+    },
+    {
+      "at": "2026-12-23T11:28:29+00:00",
+      "kind": "decision_added",
+      "id": "DEC-147",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T11:28:29+00:00",
+      "kind": "decision",
+      "id": "DEC-147",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_08 card 10:32 UTC (a)"
+    },
+    {
+      "at": "2026-12-23T11:28:29+00:00",
+      "kind": "decision",
+      "id": "DEC-146",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card 08:14:08 UTC (a): order closes as short with a reason"
+    },
+    {
+      "at": "2026-12-23T11:28:29+00:00",
+      "kind": "decision",
+      "id": "DEC-119",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card 10:34:20 UTC (a); reason list still open"
+    },
+    {
+      "at": "2026-12-23T11:28:29+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.7",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-23T11:28:29+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.8",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-23T11:41:34+00:00",
+      "kind": "decision",
+      "id": "DEC-016",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_06 thread 11:30 UTC 2026-12-23 option (c): warehouse manager accepts each export after checking totals; same-date files flagged; missing items only counted; age limit = technical default 24h (labelled)"
+    },
+    {
+      "at": "2026-12-23T15:19:25+00:00",
+      "kind": "decision",
+      "id": "DEC-097",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_06 thread 11:46 UTC 2026-12-23 option (a): warehouse reserves specific rolls/lots per serial (system suggests nearest expiry then oldest); missing = shortage; order of two serials as warehouse confirms; release needs a reason"
+    },
+    {
+      "at": "2026-12-23T18:39:48+00:00",
+      "kind": "decision",
+      "id": "DEC-136",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_11 card 11:30 UTC 2026-12-23 (a): base forms first (customer, product, style, order, serial), second-person approval, mandatory field only for new records"
+    },
+    {
+      "at": "2026-12-23T18:39:48+00:00",
+      "kind": "decision",
+      "id": "DEC-096",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "card asked in PHASE_06 thread ~15:45 UTC 2026-12-23, unanswered 2h; option (a) exact match only; reversible, later answer wins"
+    },
+    {
+      "at": "2026-12-23T19:58:01+00:00",
+      "kind": "decision",
+      "id": "DEC-120",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card 11:29:48 UTC 2026-12-23 option (c): person's figures seen by the person, line supervisor, production manager and management; no ranking, no export, no pay link; retention open"
+    },
+    {
+      "at": "2026-12-23T20:45:57+00:00",
+      "kind": "decision",
+      "id": "DEC-098",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "card asked in PHASE_06 thread 18:41 UTC 2026-12-23, unanswered 2h; option (a); reversible, later answer wins"
+    },
+    {
+      "at": "2026-12-23T21:13:55+00:00",
+      "kind": "decision_added",
+      "id": "DEC-148",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-23T21:13:55+00:00",
+      "kind": "decision",
+      "id": "DEC-148",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_09 card 19:00 UTC unanswered 2h: (a)"
+    },
+    {
+      "at": "2026-12-23T22:51:22+00:00",
+      "kind": "decision",
+      "id": "DEC-017",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "card asked in PHASE_06 thread 20:46 UTC 2026-12-23, unanswered 2h; option (b); reversible, later answer wins"
+    },
+    {
+      "at": "2026-12-23T23:18:23+00:00",
+      "kind": "decision",
+      "id": "DEC-121",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_07 20:55 UTC (a); separate display account part stays OPEN (conflicts with DEC-052)"
+    },
+    {
+      "at": "2026-12-23T23:18:23+00:00",
+      "kind": "decision",
+      "id": "DEC-123",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_07 22:56 UTC (a): an order in production is only put on hold, not cancelled"
+    },
+    {
+      "at": "2026-12-24T00:25:01+00:00",
+      "kind": "decision",
+      "id": "DEC-135",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_11 card 21:54 UTC 2026-12-23 unanswered 2h: two people, the second never an author of what is restored/retired"
+    },
+    {
+      "at": "2026-12-24T00:56:00+00:00",
+      "kind": "decision",
+      "id": "DEC-101",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "card asked in PHASE_06 thread 22:51 UTC 2026-12-23, unanswered 2h; option (a); reversible"
+    },
+    {
+      "at": "2026-12-24T01:30:47+00:00",
+      "kind": "decision_added",
+      "id": "DEC-149",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-24T01:30:47+00:00",
+      "kind": "decision",
+      "id": "DEC-149",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_08 card ~20:38 UTC 2026-12-23 unanswered 2h: (a)"
+    },
+    {
+      "at": "2026-12-24T03:00:38+00:00",
+      "kind": "decision",
+      "id": "DEC-106",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "card asked in PHASE_06 thread 00:56 UTC 2026-12-24, unanswered 2h; option (a); reversible"
+    },
+    {
+      "at": "2026-12-24T04:34:08+00:00",
+      "kind": "decision",
+      "id": "DEC-096",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_06 thread 04:33 UTC 2026-12-24 option (a) exact match only (replaces PROVISIONAL)"
+    },
+    {
+      "at": "2026-12-24T04:35:21+00:00",
+      "kind": "decision",
+      "id": "DEC-098",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_06 thread 04:34 UTC 2026-12-24 option (a) (replaces PROVISIONAL)"
+    },
+    {
+      "at": "2026-12-24T04:35:35+00:00",
+      "kind": "decision",
+      "id": "DEC-017",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_06 thread 04:35 UTC 2026-12-24 option (b) auto-proposed exact factors + second-person approval (replaces PROVISIONAL)"
+    },
+    {
+      "at": "2026-12-24T04:35:57+00:00",
+      "kind": "decision",
+      "id": "DEC-101",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_06 thread 04:35 UTC 2026-12-24 option (a) (replaces PROVISIONAL)"
+    },
+    {
+      "at": "2026-12-24T04:36:23+00:00",
+      "kind": "decision",
+      "id": "DEC-106",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_06 thread 04:36 UTC 2026-12-24 option (a) (replaces PROVISIONAL)"
+    },
+    {
+      "at": "2026-12-24T05:24:13+00:00",
+      "kind": "decision",
+      "id": "DEC-148",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_09 thread 04:38 UTC 2026-12-24 option (a) (confirms PROVISIONAL)"
+    },
+    {
+      "at": "2026-12-24T07:23:49+00:00",
+      "kind": "decision_added",
+      "id": "DEC-150",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-24T07:23:49+00:00",
+      "kind": "decision",
+      "id": "DEC-150",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card PHASE_08 thread 04:36 UTC 2026-12-24 option (a)"
+    },
+    {
+      "at": "2026-12-24T07:23:49+00:00",
+      "kind": "decision",
+      "id": "DEC-124",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card 04:36:18 UTC 2026-12-24 option (a), relayed by PHASE_07 thread (card not attached to the relay)"
+    },
+    {
+      "at": "2026-12-24T08:11:03+00:00",
+      "kind": "decision",
+      "id": "DEC-122",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card PHASE_07 thread 06:54 UTC 2026-12-24 option (a); material list still open"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-081",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-082",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-087",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-090",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-091",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-092",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-093",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-123",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-135",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-149",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-014",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; FastTrack limit and freeze period still OPEN (never defaulted)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-088",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; parameter values still OPEN (never defaulted)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-121",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; hall-board display account still OPEN (conflict with DEC-052)"
+    },
+    {
+      "at": "2026-12-24T08:32:05+00:00",
+      "kind": "decision",
+      "id": "DEC-034",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; holidays entered by production + second-person approval, overtime not counted until its rule is given"
+    },
+    {
+      "at": "2026-12-24T08:58:47+00:00",
+      "kind": "decision_added",
+      "id": "DEC-151",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-24T08:58:47+00:00",
+      "kind": "decision",
+      "id": "DEC-151",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card PHASE_08 thread 08:13 UTC 2026-12-24 option (a)"
+    },
+    {
+      "at": "2026-12-24T12:41:21+00:00",
+      "kind": "decision_added",
+      "id": "DEC-152",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-24T12:41:21+00:00",
+      "kind": "decision",
+      "id": "DEC-152",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 11:35 UTC cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh52cg1tJj1G1FF5NGZh6fQS"
+    },
+    {
+      "at": "2026-12-24T12:53:11+00:00",
+      "kind": "decision",
+      "id": "DEC-134",
+      "status": "OPEN",
+      "by": "Bassam (employer)",
+      "note": "partial 2026-12-24 11:33 UTC card: new form layout approved by the settings approver or the owner, never its own author; other rows open"
+    },
+    {
+      "at": "2026-12-24T12:53:55+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.8",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "38e35bf"
+    },
+    {
+      "at": "2026-12-24T15:30:37+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.8",
+      "state": "REWORK",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-24T15:30:37+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.8",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-24T15:30:37+00:00",
+      "kind": "decision_added",
+      "id": "DEC-153",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-24T15:30:37+00:00",
+      "kind": "decision",
+      "id": "DEC-153",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card PHASE_08 thread 11:33 UTC 2026-12-24"
+    },
+    {
+      "at": "2026-12-24T15:30:37+00:00",
+      "kind": "decision",
+      "id": "DEC-144",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhURRMXxaTmLrvjdw3dBiXw8 asked 12:44 UTC, no answer in 2h: option (a) more specific scope wins (style, product, line, unit, factory); card stays open"
+    },
+    {
+      "at": "2026-12-24T16:00:50+00:00",
+      "kind": "decision_added",
+      "id": "DEC-154",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-24T16:00:50+00:00",
+      "kind": "decision",
+      "id": "DEC-154",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card PHASE_07 thread 14:07:36 UTC 2026-12-24"
+    },
+    {
+      "at": "2026-12-24T17:20:21+00:00",
+      "kind": "decision_added",
+      "id": "DEC-155",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-24T17:20:21+00:00",
+      "kind": "decision_added",
+      "id": "DEC-156",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-24T17:20:21+00:00",
+      "kind": "decision",
+      "id": "DEC-155",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_09 card asked 13:57 UTC, no answer in 2h: option (a) warehouse manager corrects with a reason, old number and reason kept in history; card open"
+    },
+    {
+      "at": "2026-12-24T17:20:21+00:00",
+      "kind": "decision",
+      "id": "DEC-156",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_08 card asked 13:29 UTC, no answer in 2h: option (b) release after a recorded inspection with written result, quality manager gives a reason, lot marked without standard until approved; card open"
     }
   ],
-  "updated_at": "2026-12-23T03:43:13+00:00"
+  "updated_at": "2026-12-24T17:20:21+00:00"
 }

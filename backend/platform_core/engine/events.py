@@ -1275,7 +1275,7 @@ _PHASE05: tuple[EventSpec, ...] = (
         )
         for v in ("requested", "impact_recorded", "rejected", "withdrawn")
     ),
-    # 05.4: line, roster and machine registers (DEC-086 / DEC-087 (a) PROVISIONAL). Ids / codes only: never a
+    # 05.4: line, roster and machine registers (DEC-086 / DEC-087 (a) APPROVED). Ids / codes only: never a
     # person's label, a crew, a date, a reason or a slot count of a source (S1).
     *(
         _spec(
@@ -1462,7 +1462,24 @@ _PHASE06: tuple[EventSpec, ...] = (
             f"GAP case {v} (closed only by receipts, DEC-098)",
             _GAP,
         )
-        for v in ("raised", "referred", "receipt_allocated", "closed", "cancelled")
+        for v in ("raised", "referred", "cancelled")
+    ),
+    # 06.8 GAP allocation (DEC-098 (a)): the allocation and the close name the receipt (v1 amended in place:
+    # neither type had been emitted outside the test suite - no route allocated a receipt before 06.8)
+    _spec(
+        "warehouse.gap_case.receipt_allocated",
+        WH,
+        "warehouse.gap_case",
+        "GAP case receipt_allocated (closed only by receipts, DEC-098)",
+        {**_GAP, "receipt_id": U, "receipt_entry_id": U},
+    ),
+    _spec(
+        "warehouse.gap_case.closed",
+        WH,
+        "warehouse.gap_case",
+        "GAP case closed (closed only by receipts, DEC-098; automatically by the allocation that brought "
+        "qty_open to 0 - receipt_id names it)",
+        {**_GAP, "receipt_id": _NU},
     ),
     *(
         _spec(
@@ -1523,6 +1540,33 @@ _PHASE06: tuple[EventSpec, ...] = (
         "supply.requirement_run",
         "net requirement run stored (gated by DEC-015 / DEC-017 / DEC-106)",
         {"id": U, "row_count": N},
+    ),
+    # 06.6: input-need queue of the warehouse consumer (an upstream change hit an OPEN separation / GAP case;
+    # nothing is changed automatically) and the give-up record of a Rahkaran import retried with backoff
+    *(
+        _spec(
+            f"warehouse.input_need.{v}",
+            WH,
+            "warehouse.input_need",
+            f"warehouse input need {v} (an upstream change hit open warehouse work; never auto-changed)",
+            {
+                "id": U,
+                "kind": CODE,
+                "target_type": CODE,
+                "separation_id": _NU,
+                "gap_case_id": _NU,
+                "serial_id": _NU,
+                "status": CODE,
+            },
+        )
+        for v in ("raised", "resolved", "dismissed")
+    ),
+    _spec(
+        "platform.integration.import_failed",
+        INT,
+        "platform.integration_source",
+        "Rahkaran import gave up after its retries (rolled back, nothing stored); hash and error code only",
+        {"source_code": KEY, "sha256": SHA, "attempts": N, "error_code": CODE},
     ),
 )
 

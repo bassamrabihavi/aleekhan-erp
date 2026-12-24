@@ -7,12 +7,13 @@
   ``expected_sha256``, imported against the profile's CURRENT APPROVED revision (``PROFILE_NOT_APPROVED``).
   The workbook is read as data only (no macro, no link, formulas never evaluated); the same file twice is the
   same batch and the same snapshot (WH-01, 200 instead of 201). Nothing is written to Rahkaran.
-* ``listRawCells`` (DEC-101 gate, 409 until decided): ``offset`` >= 0, 1 <= ``limit`` <= 100 (REV-0635).
-* Snapshots: accounting is gated by DEC-016 (409); every list carries the stale banner (``banner``: as_of,
-  FRESH / STALE / UNKNOWN, threshold and its basis - TECHNICAL_DEFAULT while DEC-016 is open - and flags such
-  as SAME_AS_OF).
-* Reconciliation (gated by DEC-016; DEC-015 PROVISIONAL): differences only; never adjusts the ledger or
-  Rahkaran; sign-off by another person than the creator with fresh MFA.
+* ``listRawCells`` (DEC-101 (a) APPROVED, gate open, 06.8): ``offset`` >= 0, 1 <= ``limit`` <= 100
+  (REV-0635).
+* Snapshots: accounting is gated by DEC-016 (APPROVED (c), open); every list carries the stale banner
+  (``banner``: as_of, FRESH / STALE / UNKNOWN, threshold and its basis - TECHNICAL_DEFAULT until the employer
+  gives the allowed age - and flags such as SAME_AS_OF).
+* Reconciliation (gated by DEC-015 / DEC-016, both APPROVED and open): differences only; never adjusts the
+  ledger or Rahkaran; sign-off by another person than the creator with fresh MFA.
 """
 
 from __future__ import annotations
@@ -200,18 +201,21 @@ class ImportBatchesView(Phase06View):
                 refuse(R6.INVALID, field="document_revision_id", detail="a CLEAN xlsx document revision")
             if doc.sha256 != data["expected_sha256"]:
                 refuse(R6.INVALID, field="expected_sha256", detail="the file is not the expected one")
-            res = imp.import_stock_workbook(
+            res = imp.import_stock_workbook_with_retry(  # 06.6: retries + backoff on transient failures
                 caller,
                 rev.profile_id,
                 content=load_document_bytes(doc),
                 original_name=doc.original_name,
                 source_as_of=data.get("source_as_of"),
                 request_id=rid,
-            )
+            ).result
             b = ImportBatch.objects.select_related("source").get(pk=res.batch.pk)
             return stored(201 if res.created else 200, S.import_batch(b), b.row_version)
 
-        return write(self, run)
+        # 06.7 REV-0661: the give-up record of the retries is written after the request transaction rolled
+        # back (its own unit of work), so the 503 leaves exactly one committed FAILED audit + import_failed
+        with imp.import_failure_survives():
+            return write(self, run)
 
 
 class ImportBatchView(Phase06View):

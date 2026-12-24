@@ -11,7 +11,7 @@
   right to list, open and decide a request. ``hr.payroll.read`` is NOT given to the production manager. Nobody
   is assigned. Same owner-only bypass as 1004 for the ACTIVE roles.
 * ``owner_admin`` is TECHNICAL, so the two business approvals he gets join the explicit exception of DEC-003 in
-  the three guard functions (bodies of 0054, 31 -> 33 pairs), as 0033, 0042, 0049 and 0054 did.
+  the three guard functions (bodies of 0060, 32 -> 34 pairs), as 0033, 0042, 0049, 0054 and 0060 did.
 
 Reverse: **refused** (``PHASE10_LABOUR_ROLLBACK_REFUSED``) while a labour rate run or an OVERHEAD estimate line
 exists: the column decides who may see a rate, and the old CHECK does not know the new lines. Otherwise
@@ -35,17 +35,17 @@ GRANTS: dict[str, tuple[str, ...]] = {
     "hr.payroll_performance.decide": ("production_manager",),
     "hr.payroll_management.decide": ("owner_admin",),
 }
-_v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
+_v61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
 V101_OWNER_BA: str = (
-    _v60.V60_OWNER_BA + ",\n           'hr.payroll_request.decide', 'hr.payroll_management.decide'"
+    _v61.V61_OWNER_BA + ",\n           'hr.payroll_request.decide', 'hr.payroll_management.decide'"
 )
-OWNER_REVERSE_SQL: str = _v60.FORWARD_SQL  # the guard bodies as 0054 left them (byte-identical)
-OWNER_FORWARD_SQL = OWNER_REVERSE_SQL.replace(_v60.V60_OWNER_BA, V101_OWNER_BA).replace(
-    "+ DEC-094 (matrix v6.0): owner_admin holds exactly these 31",
-    "+ DEC-094 + DEC-022 (matrix v10.1): owner_admin holds exactly these 33",
+OWNER_REVERSE_SQL: str = _v61.FORWARD_SQL  # the guard bodies as 0060 left them (byte-identical)
+OWNER_FORWARD_SQL = OWNER_REVERSE_SQL.replace(_v61.V61_OWNER_BA, V101_OWNER_BA).replace(
+    "+ DEC-094 (matrix v6.0) + DEC-015 (matrix v6.1): owner_admin holds exactly these 32",
+    "+ DEC-094 + DEC-015 (matrix v6.1) + DEC-022 (matrix v10.1): owner_admin holds exactly these 34",
 )
 assert OWNER_FORWARD_SQL.count(V101_OWNER_BA) == 3
-assert "exactly these 33" in OWNER_FORWARD_SQL
+assert "exactly these 34" in OWNER_FORWARD_SQL
 USED = {
     "hr_labour_rate_run": "SELECT EXISTS (SELECT 1 FROM public.hr_labour_rate_run)",
     "costing_estimate_line": "SELECT EXISTS (SELECT 1 FROM public.costing_estimate_line "

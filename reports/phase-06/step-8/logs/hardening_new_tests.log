@@ -1,0 +1,15 @@
+# command: ../.venv/bin/python -m pytest platform_core/tests/test_api_hardening_rev0956.py --create-db -q -p no:cacheprovider
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_068h_d
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-23T23:08:50Z
+# ---- output
+..............................                                           [100%]
+30 passed in 99.93s (0:01:39)
+# exit code: 0
+# finished (UTC): 2026-12-23T23:10:31Z

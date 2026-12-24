@@ -9,7 +9,8 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
-from django.db import transaction
+from django.db import connection, transaction
+from django.test.utils import CaptureQueriesContext
 
 from platform_core.costing import estimates, p10common, policy, pure, quotes, read
 from platform_core.costing.models import Estimate, EstimateLine, QuoteRevision
@@ -281,6 +282,23 @@ def test_the_list_marks_what_is_outdated_for_certain(
     if what in ("expired", "flagged"):  # an estimate that was made so is as good as a new one
         again = engine.estimated(maker, world, as_of=today)
         assert again.completeness == "INCOMPLETE" and kinds(again) == [] and not marked(again)
+
+
+def test_future_days_cost_no_more_queries_and_each_is_compared_with_its_own_day(maker: Who) -> None:
+    """REV-1401."""
+    today, world = p10common.today(), w.world()
+    days = [today - DAY, *(today + n * DAY for n in (1, 2, 5, 6, 30))]
+    rows = [engine.estimated(maker, world, as_of=day) for day in days]
+    with w.unguarded():
+        type(world.price).objects.filter(pk=world.price.pk).update(valid_until=today + 5 * DAY)
+    counts = []
+    for some in (rows[:1], rows[:2], rows):
+        with CaptureQueriesContext(connection) as q:
+            got = known_outdated(some, today)
+        counts.append(len(q))
+        assert got == {e.pk for e in some if e.as_of > today + 5 * DAY}
+    assert counts == [3, 3, 3]
+    assert [marked(e) for e in rows] == [bool(kinds(e)) for e in rows]
 
 
 # ------------------------------------------------------------------------------------------------ the steps

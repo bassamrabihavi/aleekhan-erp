@@ -77,7 +77,7 @@ def expected_matrix_versions() -> dict[str, str]:
     # 0042 (04.3, DEC-074 (a) APPROVED) moved the PHASE_04 re-used roles on to 4.0 and added two roles
     out.update(dict.fromkeys(_V40.PREVIOUS_VERSIONS, _V40.MATRIX_VERSION))
     out.update(dict.fromkeys(_V40.ROLES, _V40.MATRIX_VERSION))
-    # 0049 (05.2, DEC-084 (a) PROVISIONAL) moved the PHASE_05 re-used roles on to 5.0 (its new roles are not
+    # 0049 (05.2, DEC-084 (a) APPROVED) moved the PHASE_05 re-used roles on to 5.0 (its new roles are not
     # PHASE_03 / 04 roles and are checked by the PHASE_05 schema tests)
     v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
     out.update(dict.fromkeys(v50.PREVIOUS_VERSIONS, v50.MATRIX_VERSION))
@@ -85,6 +85,12 @@ def expected_matrix_versions() -> dict[str, str]:
     # PHASE_03 / 04 roles and are checked by the PHASE_06 matrix tests)
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
     out.update(dict.fromkeys(v60.PREVIOUS_VERSIONS, v60.MATRIX_VERSION))
+    # 0060 (06.8, DEC-015 (a) APPROVED) moved owner_admin (and the two PHASE_06 warehouse roles) on to 6.1
+    v61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
+    out.update({r: v61.MATRIX_VERSION for r in v61.ROLES if r in out})
+    # 0061 (06.8 final wiring, DEC-017 (b) APPROVED) moved the two PHASE_06 warehouse roles on to 6.2
+    v62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")
+    out.update({r: v62.MATRIX_VERSION for r in v62.ROLES if r in out})
     # 1004 (P10-D1 (a) PROVISIONAL) moved some of them on to 10.0; only roles that are already listed here
     v100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
     out.update({r: v100.MATRIX_VERSION for r in v100.PREVIOUS_VERSIONS if r in out})

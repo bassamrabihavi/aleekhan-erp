@@ -49,7 +49,7 @@ def _in_review(ctl_caller: Any, *, title: str = "نقشه ساختگی") -> Any:
 def _br_definition(key: str) -> ParameterDefinition:
     return ParameterDefinition.objects.create(
         key=key, label_fa="آستانه ساختگی", datatype="INTEGER", owner_module="quality",
-        classification="BUSINESS_RULE", decision_id="DEC-016",
+        classification="BUSINESS_RULE", decision_id="DEC-099",
     )  # fmt: skip
 
 
@@ -68,11 +68,11 @@ def _pending(definition: ParameterDefinition, proposer: Any, value: str = "3") -
 
 
 @pytest.fixture
-def dec016_approved_for_this_test(monkeypatch: Any) -> None:
-    """TEST-ONLY: pretend DEC-016 were approved so the publish path past the rule gate can be exercised. The
+def dec099_approved_for_this_test(monkeypatch: Any) -> None:
+    """TEST-ONLY: pretend DEC-099 were approved so the publish path past the rule gate can be exercised. The
     real registry stays empty (test_engine_rules_state guards it)."""
     monkeypatch.setattr(
-        rules, "APPROVED_RULE_DECISIONS", MappingProxyType({"DEC-016": "synthetic (test only)"})
+        rules, "APPROVED_RULE_DECISIONS", MappingProxyType({"DEC-099": "synthetic (test only)"})
     )
 
 
@@ -138,11 +138,11 @@ def test_owner_reaches_the_rule_gate_for_business_rule_publish_in_phase01() -> N
     _o, owner = with_role("owner_admin")
     with pytest.raises(RuleNotApproved) as exc:
         params.publish(owner, pv.pk)
-    assert exc.value.decision_id == "DEC-016"
+    assert exc.value.decision_id == "DEC-099"
 
 
 @pytest.mark.django_db
-@pytest.mark.usefixtures("dec016_approved_for_this_test")
+@pytest.mark.usefixtures("dec099_approved_for_this_test")
 def test_owner_publishes_a_business_rule_value_proposed_by_another_person() -> None:
     d = _br_definition("syn_br_pub")
     proposer = person()
@@ -155,7 +155,7 @@ def test_owner_publishes_a_business_rule_value_proposed_by_another_person() -> N
 
 
 @pytest.mark.django_db
-@pytest.mark.usefixtures("dec016_approved_for_this_test")
+@pytest.mark.usefixtures("dec099_approved_for_this_test")
 def test_owner_never_publishes_or_rejects_his_own_business_rule_proposal() -> None:
     d = _br_definition("syn_br_own")
     o, owner = with_role("owner_admin")
@@ -169,7 +169,7 @@ def test_owner_never_publishes_or_rejects_his_own_business_rule_proposal() -> No
 
 
 @pytest.mark.django_db
-@pytest.mark.usefixtures("dec016_approved_for_this_test")
+@pytest.mark.usefixtures("dec099_approved_for_this_test")
 def test_owner_rejects_a_business_rule_value_of_another_person() -> None:
     d = _br_definition("syn_br_rej")
     pv = _pending(d, person())
@@ -279,7 +279,7 @@ def test_http_owner_parameter_publish_br_gate_and_technical_denied(settings: Any
     pv = _pending(d, person())
     r = post(owner, f"/admin/parameters/{d.key}/values/{pv.pk}/publish", {}, **if_match(pv.row_version))
     assert r.status_code == 409 and code(r) == "RULE_NOT_APPROVED", r.content
-    assert body(r)["decision_id"] == "DEC-016"
+    assert body(r)["decision_id"] == "DEC-099"
     ParameterDefinition.objects.create(
         key="syn_tech_http", label_fa="پارامتر فنی ساختگی", datatype="INTEGER", owner_module="ops",
         classification="TECHNICAL",

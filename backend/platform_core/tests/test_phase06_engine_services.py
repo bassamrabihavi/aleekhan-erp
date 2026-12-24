@@ -12,6 +12,7 @@ asserted by name in this file. Every value is SYNTHETIC."""
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import uuid
 from collections.abc import Callable
 from decimal import Decimal
@@ -22,6 +23,7 @@ import pytest
 
 from platform_core.devtools import phase06_factories as f6
 from platform_core.devtools.phase01_factories import user as p6user
+from platform_core.engine import rules
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import AleekhanError
 from platform_core.engine.events import CATALOGUE
@@ -668,20 +670,39 @@ def test_gap_closes_only_by_receipts_and_is_never_reopened(p: People, gates_open
     _rc, res2 = receive(p, mat, "5", a)
     refused(lambda: gaps.allocate_receipt(p.who.caller, g.pk, receipt_entry_id=res2.entries[0].pk, qty_="3"),
             R6.GAP_ALLOCATION_EXCEEDS)  # fmt: skip
+    # a role without warehouse.receipt.post never allocates (06.8 GAP allocation: allocating is receiving)
+    refused(lambda: gaps.allocate_receipt(p.qa.caller, g.pk, receipt_entry_id=res2.entries[0].pk, qty_="2"),
+            code="ACCESS_DENIED")  # fmt: skip
     gaps.allocate_receipt(p.who.caller, g.pk, receipt_entry_id=res2.entries[0].pk, qty_="2")
     g.refresh_from_db()
-    assert g.qty_open == 0
-    g = gaps.close_gap(p.who.caller, g.pk, expected_version=g.row_version, note="بسته شد ساختگی")
-    emitted("warehouse.gap_case.closed", id=str(g.pk), state="CLOSED")
+    # DEC-098 (a): qty_open 0 -> CLOSED automatically by the allocation, the event names the receipt
+    assert g.qty_open == 0 and g.state == "CLOSED" and g.closed_by_id == p.who.user.pk
+    rid2 = str(res2.entries[0].receipt_id)
+    emitted("warehouse.gap_case.closed", id=str(g.pk), state="CLOSED", receipt_id=rid2)
+    # the manual close is redundant now: a closed GAP answers GAP_ALREADY_CLOSED
+    refused(lambda: gaps.close_gap(p.who.caller, g.pk, expected_version=g.row_version), R6.GAP_ALREADY_CLOSED)
     refused(lambda: gaps.refer_gap(p.who.caller, g.pk, expected_version=g.row_version), R6.GAP_ALREADY_CLOSED)
     refused(
-        lambda: gaps.cancel_gap(p.who.caller, g.pk, expected_version=g.row_version, reason="ساختگی"),
+        lambda: gaps.cancel_gap(p.whm.caller, g.pk, expected_version=g.row_version, reason="ساختگی"),
         R6.GAP_ALREADY_CLOSED,
     )
     g2 = gaps.raise_gap(
         p.who.caller, serial_id=sep.serial_id, material_id=mat.pk, qty_="1", uom=mat.base_uom_id
     )
-    gaps.cancel_gap(p.who.caller, g2.pk, expected_version=g2.row_version, reason="لغو ساختگی")
+    # DEC-098 (a) / matrix v6.2: only the warehouse manager cancels (warehouse.gap.cancel), with a reason
+    refused(
+        lambda: gaps.cancel_gap(p.who.caller, g2.pk, expected_version=g2.row_version, reason="لغو ساختگی"),
+        code="ACCESS_DENIED",
+    )
+    for blank in ("", "  ", "ab"):
+        refused(
+            functools.partial(
+                gaps.cancel_gap, p.whm.caller, g2.pk, expected_version=g2.row_version, reason=blank
+            ),
+            code="VALIDATION_FAILED",
+        )
+    assert GapCase.objects.get(pk=g2.pk).state == "OPEN"
+    gaps.cancel_gap(p.whm.caller, g2.pk, expected_version=g2.row_version, reason="لغو ساختگی")
     emitted("warehouse.gap_case.cancelled", id=str(g2.pk))
     assert GapCase.objects.get(pk=g2.pk).state == "CANCELLED"
 
@@ -802,7 +823,10 @@ def test_synthetic_golden_import_keeps_raw_cells_and_formulas_and_never_the_pric
     )
     assert not again.created and again.batch.pk == res.batch.pk and again.snapshot_id == snap.pk
     assert (ImportBatch.objects.count(), SourceSnapshot.objects.count(), SourceCell.objects.count()) == before
-    # raw cells: showing them is gated by DEC-101 (06.3 R1, REV-0631), then only integration.raw_cell.read
+    # raw cells: showing them is gated by DEC-101 (06.3 R1, REV-0631; APPROVED (a) and open in the production
+    # registry since the 06.8 final wiring), then only integration.raw_cell.read
+    assert gates.is_open("DEC-101")
+    w.open_rules(monkeypatch)
     exc = refused(lambda: imp.raw_cells(p.dio.caller, res.batch.pk), R6.RAW_CELL_RULE_NOT_APPROVED)
     assert exc.decision_id == "DEC-101"
     w.open_rules(monkeypatch, "DEC-101")
@@ -926,16 +950,21 @@ def test_snapshot_accounting_is_gated_dated_four_eyes_and_never_older(
     prof, rev = _profile(p)
     _approve(p, rev)
     s1 = _imported(p, prof, known, known2, T0)
+    # 06.8: DEC-016 (c) is APPROVED and open in the production registry; removing its line closes the gate
+    production = rules.APPROVED_RULE_DECISIONS
+    assert rules.is_rule_approved("DEC-016")
+    w.open_rules(monkeypatch, *(d for d in production if d != "DEC-016"))
     refused(lambda: snapshots.account_snapshot(p.whm.caller, s1.pk, expected_version=s1.row_version),
             R6.SNAPSHOT_RULE_NOT_APPROVED, code="RULE_NOT_APPROVED")  # fmt: skip
     status = snapshots.snapshot_status(p.who.caller)
     assert status["freshness"] == "UNKNOWN" and status["snapshot_id"] is None
-    w.open_rules(monkeypatch, "DEC-016")
+    monkeypatch.setattr(rules, "APPROVED_RULE_DECISIONS", production)  # the reviewed registry again
     s1 = snapshots.account_snapshot(p.whm.caller, s1.pk, expected_version=s1.row_version)
     emitted("warehouse.source_snapshot.accounted", id=str(s1.pk))
     status = snapshots.snapshot_status(p.who.caller)
-    # WH-01 stale banner (06.3 R1, REV-0634): the allowed age is not configured (DEC-016) -> the source's
-    # labelled TECHNICAL_DEFAULT (0006: 24 h; DEC-016 (c) of the DEC-094 packet), never presented as decided
+    # WH-01 stale banner (06.3 R1, REV-0634): the allowed age is not configured (DEC-016 (c) APPROVED, the
+    # employer has not given the number) -> the source's labelled TECHNICAL_DEFAULT (0006: 24 h), never
+    # presented as decided; the banner keeps naming DEC-016 as the decision that owes the number
     tech = dt.timedelta(hours=24)
     assert status == {
         "snapshot_id": str(s1.pk), "as_of": T0.isoformat(),
@@ -1106,7 +1135,14 @@ def test_every_catalogued_phase06_event_is_asserted_in_this_file() -> None:
         )
     ]
     assert len(phase06) >= 50
-    missing = [e for e in phase06 if f'emitted("{e}"' not in src]
+    # 06.6: the input-need events are asserted by the integration tests (outbox row + payload there)
+    integ = (Path(__file__).parent / "test_phase06_integration.py").read_text(encoding="utf-8")
+    missing = [
+        e
+        for e in phase06
+        if f'emitted("{e}"' not in src
+        and not (e.startswith("warehouse.input_need.") and f'event_type="{e}"' in integ)
+    ]
     assert missing == [], missing
 
 
@@ -1134,7 +1170,7 @@ def _packet_calls(p: People, lt: MaterialLot, graded_sep: Any) -> list[tuple[str
         ("closeGapCase", lambda: gaps.close_gap(p.who.caller, x, expected_version=1, note="ساختگی"),
          "DEC-098"),
         ("cancelGapCase", lambda: gaps.cancel_gap(
-            p.who.caller, x, expected_version=1, reason="لغو ساختگی"), "DEC-098"),
+            p.whm.caller, x, expected_version=1, reason="لغو ساختگی"), "DEC-098"),
         ("listRawCells", lambda: imp.raw_cells(p.dio.caller, x), "DEC-101"),
         ("postOpeningBalance", lambda: postings.post_opening_balance(
             p.whm.caller, method="PHYSICAL_COUNT", reason="افتتاحیه ساختگی", cycle_count_id=x), "DEC-095"),
@@ -1188,6 +1224,40 @@ def test_r1_opening_only_dec015_does_not_open_the_unasked_dec095_096_097_rules(
     assert counts() == before
 
 
+def test_production_registry_opens_the_approved_decisions_and_keeps_the_others_closed(
+    p: People,
+) -> None:
+    """06.8 final wiring: with the reviewed registry (no monkeypatch) every PHASE_06 P0 decision is open -
+    DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-097 (a), DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a),
+    DEC-106 (a); every operation and every conditional gate passes its rule gate. A graded reservation now
+    reaches the DEC-096 (a) exact-match rule: the ungraded lot never serves the graded line (no reservation),
+    and the refusal, if any, is a business one - never RULE_NOT_APPROVED."""
+    opened = {
+        "DEC-015",
+        "DEC-016",
+        "DEC-095",
+        "DEC-097",
+        "DEC-096",
+        "DEC-098",
+        "DEC-017",
+        "DEC-101",
+        "DEC-106",
+    }
+    assert set(rules.APPROVED_RULE_DECISIONS) == opened
+    for op in gates.OPERATION_GATES:
+        assert gates.closed_decisions(op) == [], op
+        gates.require_operation(op)
+    for condition in gates.CONDITIONAL_GATES:
+        gates.require_condition(condition)
+    lt, _loc, _e = f6.received_lot("5", by=p.who.user)
+    graded_sep, _line = _graded_demand(lt.material)
+    try:
+        separations.reserve_separation(p.who.caller, graded_sep.pk)
+    except AleekhanError as exc:
+        assert str(exc.code) != "RULE_NOT_APPROVED", exc
+    assert not MaterialReservation.objects.filter(separation=graded_sep, lot=lt).exists()
+
+
 def test_r1_packet_and_contract_pending_p0_decisions_are_all_gated() -> None:
     """The DEC-094 packet's "What is blocked while open" (P0, not yet decided) -> the engine operation and
     the decision that gates it; the contract's ``pending_new_decisions`` (N6-n = DEC-(093+n)) of P0
@@ -1204,24 +1274,38 @@ def test_r1_packet_and_contract_pending_p0_decisions_are_all_gated() -> None:
     for decision, ops in packet.items():
         for op in ops:
             assert decision in gates.OPERATION_GATES[op], (decision, op)
+    # 06.8: DEC-015 (a) / DEC-016 (c) APPROVED - still the gates of their operations (the registry opens them)
     assert "DEC-096" in gates.OPERATION_GATES["reserveSeparation"]  # reserving for a graded order
     p0 = {"DEC-095", "DEC-096", "DEC-097", "DEC-098", "DEC-101", "DEC-106"}
     from . import openapi_contract as oc
 
-    # 06.4: the contract names the gates per operation (blocked = closed, provisional = DEC-015)
+    # 06.4: the contract names the gates per operation (blocked = closed, provisional = DEC-068 default;
+    # 06.8: none provisional any more)
     impl = oc.spec()["x-aleekhan-conventions"]["implemented_phase06"]
     named: dict[str, set[str]] = {}
     for key in ("blocked_by_decisions", "provisional_operations"):
         for op, decs in impl[key].items():
             named.setdefault(op, set()).update(decs)
-    # DEC-095 is APPROVED option (c) (06.4): the contract names it by x-aleekhan-decided-by
+    # DEC-095 (c) (06.4), DEC-015 (a) and DEC-016 (c) (06.8) are APPROVED: the contract names them by
+    # x-aleekhan-decided-by
     decided = {
         o["operationId"]: set(o.get("x-aleekhan-decided-by", []))
         for item in oc.spec()["paths"].values()
         for o in item.values()
         if isinstance(o, dict) and "operationId" in o
     }
-    assert decided["postOpeningBalance"] == {"DEC-094", "DEC-095"}
+    assert decided["postOpeningBalance"] == {"DEC-094", "DEC-015", "DEC-095"}
+    assert decided["accountSourceSnapshot"] == {"DEC-094", "DEC-016"}
+    assert decided["createReconciliation"] == {"DEC-094", "DEC-015", "DEC-016"}
+    assert impl["provisional_operations"] == {}
+    # 06.8: DEC-097 (a) APPROVED; final wiring: DEC-017 (b) and DEC-096 (a) as well
+    assert decided["reserveSeparation"] == {"DEC-094", "DEC-015", "DEC-017", "DEC-096", "DEC-097"}
+    assert decided["setLotGrade"] == {"DEC-094", "DEC-096"}
+    assert decided["closeGapCase"] == decided["cancelGapCase"] == {"DEC-094", "DEC-098"}
+    assert decided["allocateGapReceipt"] == {"DEC-094", "DEC-096", "DEC-098"}  # 06.8 GAP allocation
+    assert decided["listRawCells"] == {"DEC-094", "DEC-101"}
+    assert decided["startRequirementRun"] == {"DEC-015", "DEC-017", "DEC-106"}  # PLANNED (not routed)
+    assert impl["blocked_by_decisions"] == {}
     for decision, ops in packet.items():
         for op in ops:
             if op not in impl["planned_operations"]:

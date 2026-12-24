@@ -7,15 +7,19 @@ from __future__ import annotations
 import uuid
 from typing import Final
 
+from django.db import models
+from django.db.models import F, Func, Q, Value
+from django.db.models.functions import Concat, Lower
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from platform_core.costing import estimates, quotes, rates, read
 from platform_core.engine.errors import FieldError, ValidationFailed
 from platform_core.hr import labour_runs
+from platform_core.product_identity.models import StyleRevision
 
 from ..phase01.common import query_uuid
-from ..phase02.common import apply_search
+from ..phase02 import common as p02
 from .common import Phase10View, listing, versioned, write
 
 RATE_READ: Final = read.RATE_READ
@@ -121,19 +125,38 @@ class EstimatesView(Phase10View):
         return write(self, "createEstimate")
 
 
+_DIGITS: Final = "".join(chr(zero + i) for zero in (0x06F0, 0x0660) for i in range(10))  # Persian, Arabic
+
+
+def _basis_search(request: Request, qs: models.QuerySet[StyleRevision]) -> models.QuerySet[StyleRevision]:
+    """Every word of ``q`` is part of a searched name or number, not all of the same one. Letters as in the
+    shared search, and Persian and Arabic digits are those of the numbers."""
+    raw = request.query_params.get("q")
+    if raw is None:
+        return qs
+    if not 1 <= len(raw) <= 100 or "\x00" in raw:
+        raise ValidationFailed(errors=[FieldError("q", "PATTERN_MISMATCH")])
+    words = p02.normalise(raw).translate(str.maketrans(_DIGITS, "0123456789" * 2)).split()
+    # a word has no blank, so it is never found across two of the joined columns
+    text = Concat(*(part for name in read.BASIS_SEARCH for part in (F(name), Value("\n"))))
+    found = Func(
+        Lower(text), Value(p02._FROM + _DIGITS), Value(p02._TO + "0123456789" * 2),
+        function="translate", output_field=models.TextField(),
+    )  # fmt: skip
+    return qs.alias(_text=found).filter(*(Q(_text__contains=word) for word in dict.fromkeys(words)))
+
+
 class EstimateBasesView(Phase10View):
     required_action = estimates.MANAGE
 
     def get(self, request: Request) -> Response:
         caller, style_of = self.caller(), query_uuid(request, "style_of_revision_id")
-        if "\x00" in request.query_params.get("q", ""):
-            raise ValidationFailed(errors=[FieldError("q", "PATTERN_MISMATCH")])
         return listing(
             self,
             lambda after, limit: read.list_estimate_bases(
                 caller,
                 style_of=style_of,
-                search=lambda qs: apply_search(request, qs, *read.BASIS_SEARCH),
+                search=lambda qs: _basis_search(request, qs),
                 after=after,
                 limit=limit,
             ),

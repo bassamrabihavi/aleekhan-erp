@@ -18,15 +18,36 @@ warehouse snapshot is built by ``warehouse/snapshots.py`` from the VALIDATED bat
   **never stored**, nor staged (DEC-103 (a)) -> staging rows (mapped fields only, each with its cell ref) ->
   validation (row codes) -> the warehouse snapshot (STAGED; accounting is DEC-016).
 * Nothing is written to Rahkaran; the source stays READ_ONLY (DB CHECK).
+* 06.6 (integration): :func:`import_stock_workbook_with_retry` runs the import with retries + exponential
+  backoff (``engine.outbox.backoff_delay``, :data:`imports.APPLY_RETRY_POLICY` TECHNICAL DEFAULT) on transient
+  database failures (serialization failure, deadlock, lock not available); every attempt is a fresh
+  transaction / savepoint (a failed attempt left nothing behind). 06.7 REV-0662: inside an outer transaction
+  a serialization failure (40001) is not retried - the outer snapshot cannot change, so a savepoint retry
+  would only add delay; only the outermost transaction owner can retry it. When it gives up, the failure
+  (``platform.integration.import_failed``: file hash, attempt count and error code only; audit FAILED) is
+  recorded by its own unit of work - surfaced by the warehouse freshness read model (``IMPORT_FAILED``) - and
+  a transient cause answers 503 ``DEPENDENCY_UNAVAILABLE`` (retry later with the same Idempotency-Key).
+  06.7 REV-0661: called outside any transaction (operator / job) the record is committed at once; called
+  inside an outer transaction (the HTTP idempotency transaction) it would be rolled back with the 503, so it
+  travels on the exception (:class:`PendingImportFailure`) and the outermost caller records it after the
+  rollback (:func:`import_failure_survives`, used by ``createImportBatch``). A refusal (profile, header,
+  sheet, workbook) is an answer, never retried. The snapshot lines that need a human (UNMATCHED item code,
+  DISPUTED material, MISMATCH of the opening / in / out / closing figures; C-209) are raised into the PHASE_00
+  conflict queue of the source in the import transaction - one item per (kind, snapshot), cell references
+  only, never a quantity or a code - so the queue shows them; resolving an item never writes business data.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import io
+import logging
+import time
 import uuid
 import zipfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Final
@@ -35,10 +56,13 @@ from django.db import transaction
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
-from platform_core.engine.errors import NotFound
+from platform_core.engine.context import RequestContext
+from platform_core.engine.errors import AleekhanError, DependencyUnavailable, NotFound
+from platform_core.engine.outbox import backoff_delay
 from platform_core.engine.redaction import is_sensitive_key, normalize_key
-from platform_core.engine.uow import unit_of_work
+from platform_core.engine.uow import NothingToDo, unit_of_work, unit_of_work_or_nothing
 from platform_core.material.models import MaterialUom
+from platform_core.models import AuditOutcome
 from platform_core.warehouse import gates
 from platform_core.warehouse.machines import PROFILE, PROFILE_REVISION
 from platform_core.warehouse.pure import signed
@@ -56,6 +80,7 @@ from platform_core.warehouse.w6common import (
     uuid6,
 )
 
+from . import conflicts as cf
 from . import imports as im
 from .models import BatchStatus, ImportBatch, IntegrationSource
 from .phase06_models import (
@@ -96,6 +121,7 @@ REQUIRED_STOCK_FIELDS: Final = ("item_code", "uom_label", "closing_qty")
 QTY_FIELDS: Final = ("opening_qty", "inbound_qty", "outbound_qty", "closing_qty")
 _IGNORED: Final = ("IGNORED", "IGNORED_SENSITIVE")
 ZIP_MAGIC: Final = b"PK"
+_log = logging.getLogger(__name__)
 
 
 # ------------------------------------------------------------------------------------------- profiles
@@ -581,7 +607,220 @@ def import_stock_workbook(
         )
         batch = im.validate_batch(ctx, batch.pk, validators=(row_validator,))
         snap_obj = create_snapshot_from_batch(caller, batch.pk, request_id=request_id)
+        raise_snapshot_conflicts(ctx, snap_obj.pk)
     return ImportResult(batch, True, snap_obj.pk)
+
+
+# ------------------------------------------------------------------------------------------- 06.6 integration
+# conflict kind per snapshot-line state that needs a human (C-209 / C-211); cell references only
+CONFLICT_KINDS: Final = {
+    "UNMATCHED": "rahkaran_line_unmatched",
+    "DISPUTED": "rahkaran_line_disputed",
+    "MISMATCH": "rahkaran_balance_mismatch",
+}
+CONFLICT_REFS_MAX: Final = 50
+
+
+def raise_snapshot_conflicts(ctx: RequestContext, snapshot_id: uuid.UUID) -> list[cf.RaiseResult]:
+    """One OPEN conflict item per (kind, snapshot) of the Rahkaran source for the lines that need a human:
+    UNMATCHED item code (no material is created, C-209), DISPUTED material, MISMATCH of the figures. Details:
+    the snapshot / batch ids, the line count and at most 50 cell references - never a code, a quantity or a
+    name. Idempotent (the queue's partial UNIQUE while OPEN)."""
+    from django.db.models import Q
+
+    from platform_core.warehouse.models import SourceSnapshot, SourceSnapshotLine
+
+    snap = SourceSnapshot.objects.filter(pk=snapshot_id).first()
+    if snap is None:
+        return []
+    lines = SourceSnapshotLine.objects.filter(snapshot=snap)
+    out: list[cf.RaiseResult] = []
+    for state, kind in CONFLICT_KINDS.items():
+        q = Q(balance_check=state) if state == "MISMATCH" else Q(match_status=state)
+        refs = list(lines.filter(q).order_by("id").values_list("source_cell_ref", flat=True))
+        if not refs:
+            continue
+        out.append(
+            cf.raise_conflict(
+                ctx,
+                source_code=RAHKARAN_SOURCE,
+                kind=kind,
+                key=f"snapshot:{snap.pk}",
+                batch_id=snap.import_batch_id,
+                details={
+                    "snapshot_id": str(snap.pk),
+                    "line_count": len(refs),
+                    "cell_refs": refs[:CONFLICT_REFS_MAX],
+                },
+            )
+        )
+    return out
+
+
+@dataclass(frozen=True)
+class ImportRun:
+    result: ImportResult
+    attempts: int
+
+
+def import_stock_workbook_with_retry(
+    caller: Caller,
+    profile_id: Any,
+    *,
+    content: bytes,
+    original_name: str,
+    source_as_of: dt.datetime | None,
+    request_id: uuid.UUID | None = None,
+    policy: im.ApplyRetryPolicy = im.APPLY_RETRY_POLICY,
+    sleep: Callable[[float], None] = time.sleep,
+) -> ImportRun:
+    """:func:`import_stock_workbook` with retries + exponential backoff on transient database failures (see
+    the module docstring). Every attempt is its own transaction, or a savepoint inside an outer transaction.
+
+    Give-up record (REV-0661): outside any transaction it is committed here, by its own unit of work. Inside
+    an outer transaction it cannot be written here (it would be rolled back with the error), so the raised
+    exception carries a :class:`PendingImportFailure` and the owner of the outermost transaction records it
+    after the rollback (:func:`import_failure_survives`). REV-0662: inside an outer transaction a
+    serialization failure (SQLSTATE 40001) is not retried (the outer snapshot cannot change)."""
+    if policy.max_attempts < 1:
+        raise ValueError("max_attempts must be >= 1")
+    sha = hashlib.sha256(content).hexdigest()
+    nested = in_outer_transaction()
+    attempt = 0
+    while True:
+        attempt += 1
+        try:
+            with transaction.atomic():
+                result = import_stock_workbook(
+                    caller,
+                    profile_id,
+                    content=content,
+                    original_name=original_name,
+                    source_as_of=source_as_of,
+                    request_id=request_id,
+                )
+            return ImportRun(result, attempt)
+        except AleekhanError:
+            raise  # a refusal / validation answer: never retried, never a failure record
+        except Exception as exc:
+            transient = im.is_transient(exc)
+            retryable = transient and not (nested and im.sqlstate_of(exc) in NOT_RETRIED_WHEN_NESTED)
+            if retryable and attempt < policy.max_attempts:
+                delay = backoff_delay(
+                    attempt,
+                    base=policy.base,
+                    factor=policy.factor,
+                    cap=policy.cap,
+                    jitter_permille=policy.jitter_permille,
+                    jitter_key=sha,
+                )
+                sleep(delay.total_seconds())
+                continue
+            pending = PendingImportFailure(caller.context(request_id), sha, attempt, im.failure_code(exc))
+            if not nested:
+                pending.record()
+            if transient:
+                gave_up = DependencyUnavailable(
+                    "the import did not get through after its retries; try again later"
+                )
+                if nested:
+                    setattr(
+                        gave_up, PENDING_ATTR, pending
+                    )  # the outermost caller records it after its rollback
+                raise gave_up from exc
+            if nested:
+                setattr(exc, PENDING_ATTR, pending)
+            raise
+
+
+# SQLSTATEs never retried inside an outer transaction (REV-0662): a serialization failure belongs to the
+# outer snapshot; a deadlock (40P01) / lock timeout (55P03) victim savepoint may still succeed on a retry.
+NOT_RETRIED_WHEN_NESTED: Final = frozenset({"40001"})
+PENDING_ATTR: Final = "aleekhan_pending_import_failure"
+
+
+def in_outer_transaction(using: str = "default") -> bool:
+    """True inside an atomic block that is not a test case wrapper (Django's ``_from_testcase`` marks the
+    atomics of ``TestCase``; the same rule Django uses for ``durable=True``)."""
+    conn = transaction.get_connection(using)
+    return (
+        any(not getattr(a, "_from_testcase", False) for a in conn.atomic_blocks)
+        if conn.in_atomic_block
+        else False
+    )
+
+
+@dataclass(frozen=True)
+class PendingImportFailure:
+    """The give-up record of an import attempt series, not yet written (REV-0661)."""
+
+    ctx: RequestContext
+    sha256: str
+    attempts: int
+    error_code: str
+
+    def record(self) -> None:
+        record_import_failure(self.ctx, sha256=self.sha256, attempts=self.attempts, code=self.error_code)
+
+
+def pending_import_failure(exc: BaseException) -> PendingImportFailure | None:
+    pending = getattr(exc, PENDING_ATTR, None)
+    return pending if isinstance(pending, PendingImportFailure) else None
+
+
+@contextmanager
+def import_failure_survives() -> Iterator[None]:
+    """Wrap the OUTERMOST transaction of a caller of :func:`import_stock_workbook_with_retry` (the HTTP
+    write): when it fails with a pending give-up record, the record is written after the rollback by its own
+    unit of work, so exactly one committed FAILED audit + ``platform.integration.import_failed`` event
+    survives the error response (REV-0661). The original exception always propagates."""
+    try:
+        yield
+    except BaseException as exc:
+        pending = pending_import_failure(exc)
+        if pending is not None and not in_outer_transaction():
+            delattr(exc, PENDING_ATTR)  # recorded once, even if an outer wrapper sees it again
+            try:
+                pending.record()
+            except Exception as rec_exc:  # never mask the original error; the log carries codes only
+                _log.error(
+                    "import failure record not written (error_code=%s, record_error=%s)",
+                    pending.error_code,
+                    im.failure_code(rec_exc),
+                )
+        raise
+
+
+def record_import_failure(
+    ctx: RequestContext,
+    *,
+    sha256: str,
+    attempts: int,
+    exc: BaseException | None = None,
+    code: str | None = None,
+) -> None:
+    """Audit (FAILED) + ``platform.integration.import_failed`` in ONE unit of work of its own (commits when
+    called outside a transaction): hash, attempts and a value-free code only."""
+    code = code if code is not None else im.failure_code(exc) if exc is not None else "IMPORT_FAILED"
+    with unit_of_work_or_nothing(ctx) as uow:
+        src = IntegrationSource.objects.filter(code=RAHKARAN_SOURCE).first()
+        if src is None:
+            raise NothingToDo()
+        uow.audit(
+            action="platform.integration.import.failed",
+            resource_type="platform.integration_source",
+            resource_id=str(src.pk),
+            outcome=AuditOutcome.FAILED,
+            after={"attempts": attempts, "error_code": code, "sha256": sha256},
+            scope={"source_code": src.code},
+        )
+        uow.emit(
+            event_type="platform.integration.import_failed",
+            aggregate_type="platform.integration_source",
+            aggregate_id=str(src.pk),
+            aggregate_version=1,
+            payload={"source_code": src.code, "sha256": sha256, "attempts": attempts, "error_code": code},
+        )
 
 
 def _normalized(c: CellIn | None, layout: Layout) -> str | None:
@@ -597,7 +836,7 @@ def _normalized(c: CellIn | None, layout: Layout) -> str | None:
 
 
 def raw_cells(caller: Caller, batch_id: Any, *, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
-    """DEC-101 (N6-8) recommended option (a), behind its closed gate (not yet asked): raw cells incl.
+    """DEC-101 (N6-8) option (a), APPROVED 06.8 (gate open): raw cells incl.
     formula text only with ``integration.raw_cell.read``. ``offset`` >= 0 and 1 <= ``limit`` <= 100
     (400 VALIDATION_FAILED otherwise, REV-0635)."""
     authorize(caller, RAW_READ)

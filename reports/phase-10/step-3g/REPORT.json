@@ -1,0 +1,113 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.3",
+ "commit_sha": "merge of a421e26 into 55604e3, staged",
+ "status": "COMPLETE",
+ "scope": [
+  "10.3g: merge of PHASE_06 up to 0061, matrix v6.2",
+  "PHASE_10 migrations on top of 0061",
+  "REV-1401, REV-1402"
+ ],
+ "changes": [
+  "22 conflicts solved, both sides kept (REPORT.md, 3)",
+  "MOD migrations 1001 (dependency), 1004 (owner version 6.1), 1005 (guard bodies of 0060)",
+  "MOD costing/outdated.py, costing/read.py, api/phase10/cost_views.py",
+  "MOD ops/backup/phase10_drill.sh (down to 0061)",
+  "MOD contract and documents of PHASE_10; tests"
+ ],
+ "migrations": [
+  "1001 on 0061_dec017_matrix_v62; head 1006; none added"
+ ],
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy, makemigrations --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3g/logs/static.log"
+  },
+  {
+   "command": "pytest conflicted files, schema, events, contract (305 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3g/logs/pytest_conflicted_files_schema_events_contract.log"
+  },
+  {
+   "command": "pytest migrations of phases 03 and 04 (14 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3g/logs/pytest_migrations_03_04.log"
+  },
+  {
+   "command": "pytest migrations of phases 05 and 06 (14 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3g/logs/pytest_migrations_05_06.log"
+  },
+  {
+   "command": "pytest PHASE_10 schema, matrix, jobs and PHASE_06 matrix (1 failed, 113 passed; mistake in a new assertion)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3g/logs/pytest_schema_matrix_jobs_one_failure_summary.log"
+  },
+  {
+   "command": "pytest PHASE_10 schema and bases after the correction (62 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3g/logs/pytest_phase10_schema_and_bases_rerun.log"
+  },
+  {
+   "command": "pytest other PHASE_10 tests (396 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3g/logs/pytest_phase10.log"
+  },
+  {
+   "command": "pytest bases, outdated, contract (59 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3g/logs/pytest_bases_outdated_contract.log"
+  },
+  {
+   "command": "pytest other PHASE_06 tests, hardening, ops, rules (521 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3g/logs/pytest_phase06_ops_hardening.log"
+  },
+  {
+   "command": "ops/db/roles_check.sh (384 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3g/logs/roles_check.log"
+  },
+  {
+   "command": "ops/backup/phase10_drill.sh (32 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3g/logs/phase10_drill.log"
+  },
+  {
+   "command": "ops/backup/drill.sh",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3g/logs/drill.log"
+  },
+  {
+   "command": "ops/backup/rollback_rehearsal.sh (98 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3g/logs/rollback_rehearsal.log"
+  },
+  {
+   "command": "frontend typecheck, lint, unit (351 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3g/logs/frontend.log"
+  },
+  {
+   "command": "full suite; engine and flow tests of phases 01 to 05; performance; e2e",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "security_evidence": [
+  "Owner guards after 1005 hold the 34 approvals; after its reverse they are byte-identical to 0060",
+  "Rights of the app, read-only and backup roles checked on the merged schema"
+ ],
+ "decisions": [
+  "none new"
+ ],
+ "risks": [
+  "A database with the old 1001 to 1006 on 0057 must be made new",
+  "A later PHASE_06 matrix must move 1001, 1004 and 1005 again"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-3g/logs/"
+ ],
+ "rollback": "git merge --abort, or revert the merge commit",
+ "review_request": "PASS"
+}

@@ -7,8 +7,10 @@ no float anywhere. The services (``postings`` / ``separations`` / ``holds`` / ``
   moves a positive quantity out of one location and / or into another; ``on_hand`` never negative and never
   below the reserved quantity (INV-06-01 / -03, WH-02; NEGATIVE_STOCK_REFUSED / RESERVED_STOCK_NOT_FREE);
   reservations only out of free stock (RESERVATION_EXCEEDS_FREE_STOCK -> INSUFFICIENT_AVAILABLE_STOCK).
-* :func:`lot_refusal` - DEC-096 (a) / DEC-099 (a) / DEC-105 (a) PROVISIONAL eligibility of a lot for a line.
-* :func:`suggest_order` / :func:`plan_reservation` - DEC-097 (a) PROVISIONAL: nearest expiry first, then the
+* :func:`lot_refusal` - DEC-096 (a) APPROVED (06.8) / DEC-099 (a) / DEC-105 (a) recommended eligibility of a
+  lot for a line.
+* :func:`suggest_order` / :func:`plan_reservation` - DEC-097 (a) APPROVED (06.8): nearest expiry first, then
+the
   oldest lot; the uncovered rest is a shortage.
 * :func:`freshness` - snapshot age against a threshold that is **unset** until the employer gives it
   (DEC-016): ``UNKNOWN`` then, never a default number.
@@ -16,7 +18,7 @@ no float anywhere. The services (``postings`` / ``separations`` / ``holds`` / ``
 * :func:`reconcile` - differences only between the accounted snapshot and the ledger (DEC-102 (a)).
 * :func:`separation_requirements` - BOM-02: each BOM line counts once per (material, role, colour, finish,
   unit); a different stock unit only through an APPROVED factor (DEC-017 / INV-04-08).
-* :func:`net_requirement` - DEC-106 (a) PROVISIONAL (behind its gate).
+* :func:`net_requirement` - DEC-106 (a) APPROVED (06.8; the run itself stays PLANNED).
 * :func:`unlotted_totals` / :func:`replacement_plan` - DEC-095 option (c) APPROVED (06.4): the opening
   from the accounted Rahkaran totals (one UNLOTTED lot per material) and its replacement by an approved
   physical count of a material group (the group's stock afterwards is exactly the counted quantity).
@@ -201,13 +203,23 @@ _STATUS_REASON: Final = {
 
 
 def lot_refusal(lot: LotFacts, line: LineFacts, today: dt.date) -> R6 | None:
-    """Why ``lot`` may not serve ``line`` (WH-03; DEC-096 (a) exact match PROVISIONAL), ``None`` if it may."""
+    """Why ``lot`` may not serve ``line`` (WH-03; DEC-096 (a) exact match, APPROVED 06.8); ``None`` if it
+    may."""
     if lot.material_id != line.material_id:
         return R6.LOT_MATERIAL_MISMATCH
     if lot.quality_status != "RELEASED":
         return _STATUS_REASON.get(lot.quality_status, R6.LOT_ON_QUALITY_HOLD)
     if lot.expiry_date is not None and lot.expiry_date < today:
         return R6.LOT_EXPIRED
+    return lot_match_refusal(lot, line)
+
+
+def lot_match_refusal(lot: LotFacts, line: LineFacts) -> R6 | None:
+    """The DEC-096 (a) exact-match part of :func:`lot_refusal` (material, owner, grade) without the quality
+    status and expiry: also the eligibility of a receipt allocated to a GAP (DEC-098 (a), 06.8 GAP
+    allocation), whose lot is normally still in QUARANTINE when it is received."""
+    if lot.material_id != line.material_id:
+        return R6.LOT_MATERIAL_MISMATCH
     if lot.owner_kind == "CUSTOMER_SUPPLIED" and lot.owner_customer_id != line.customer_id:
         return R6.LOT_OWNER_INELIGIBLE
     want = (line.required_grade_text or "").strip()

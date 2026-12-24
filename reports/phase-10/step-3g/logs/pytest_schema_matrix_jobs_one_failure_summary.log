@@ -1,0 +1,5 @@
+E   AssertionError: platform_permission_ba_guard
+E   assert ("'warehouse.opening.post'" in "['2ab7271b44e7648cb630c76aea5762a4', 'search_path=pg_catalog, pg_temp']")
+E    +  where "['2ab7271b44e7648cb630c76aea5762a4', 'search_path=pg_catalog, pg_temp']" = str(['2ab7271b44e7648cb630c76aea5762a4', 'search_path=pg_catalog, pg_temp'])
+FAILED platform_core/tests/test_phase10_schema.py::test_migrate_down_and_up_restores_the_same_schema_and_touches_nothing_else
+1 failed, 113 passed in 403.83s (0:06:43)

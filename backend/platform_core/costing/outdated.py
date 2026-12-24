@@ -36,7 +36,8 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Final
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, F, OuterRef, Q, Value
+from django.db.models.functions import Greatest
 
 from platform_core.engine.errors import FieldError, StateTransitionNotAllowed
 from platform_core.engineering.models import RevisionStatus
@@ -153,9 +154,10 @@ def outdated_kinds(estimate: Estimate, today: dt.date) -> list[str]:
 
 
 def known_outdated(estimates: Collection[Estimate], today: dt.date) -> set[uuid.UUID]:
-    """Those of ``estimates`` that are outdated for certain, for a list: a few queries for all of them and no
+    """Those of ``estimates`` that are outdated for certain, for a list: three queries for all of them and no
     calculation. Every one has a kind in :func:`outdated_kinds`. The others are NOT proven up to date: a new
-    standard, rate, price or unit conversion where another or none was used is found only there."""
+    standard, rate, price or unit conversion where another or none was used, and other changes of an
+    incomplete estimate, are found only there."""
     ids = [e.pk for e in estimates]
     fresh = set(
         Estimate.objects.filter(
@@ -167,29 +169,24 @@ def known_outdated(estimates: Collection[Estimate], today: dt.date) -> set[uuid.
         ).values_list("pk", flat=True)
     )
     out = set(ids) - fresh
-    for day in {max(today, e.as_of) for e in estimates}:
-        of_day = [e.pk for e in estimates if max(today, e.as_of) == day]
-        lines = EstimateLine.objects.filter(estimate_id__in=of_day)
-        ended = Q()
-        for source in ("rate_revision", "price_revision"):
-            ended |= Q(**{f"{source}__isnull": False}) & (
-                ~Q(**{f"{source}__status__in": IN_FORCE})
-                | Q(**{f"{source}__effective_from__gt": day})
-                | Q(**{f"{source}__effective_to__lte": day})
-            )
-        # a price that had expired already when it was used is the same problem today
-        ended |= Q(problem__isnull=True, price_revision__valid_until__lt=day)
-        out |= set(lines.filter(ended).values_list("estimate_id", flat=True))
-        timed = lines.filter(source_kind=S.TIME_STANDARD, source_id__isnull=False)
-        standard = TimeStandard.objects.filter(pk=OuterRef("source_id"))
-        replaced = standard.exclude(status=StandardStatus.PUBLISHED)
-        flagged = standard.filter(revalidation_required=True)
-        out |= set(
-            timed.filter(Exists(replaced) | Q(input_qty__isnull=False) & Exists(flagged)).values_list(
-                "estimate_id", flat=True
-            )
+    day = Greatest(Value(today), F("estimate__as_of"))
+    lines = EstimateLine.objects.filter(estimate_id__in=ids).alias(day=day)
+    ended = Q()
+    for source in ("rate_revision", "price_revision"):
+        ended |= Q(**{f"{source}__isnull": False}) & (
+            ~Q(**{f"{source}__status__in": IN_FORCE})
+            | Q(**{f"{source}__effective_from__gt": F("day")})
+            | Q(**{f"{source}__effective_to__lte": F("day")})
         )
-    return out
+    # a price that had expired already when it was used is the same problem today
+    ended |= Q(problem__isnull=True, price_revision__valid_until__lt=F("day"))
+    out |= set(lines.filter(ended).values_list("estimate_id", flat=True))
+    timed = lines.filter(source_kind=S.TIME_STANDARD, source_id__isnull=False)
+    standard = TimeStandard.objects.filter(pk=OuterRef("source_id"))
+    replaced = standard.exclude(status=StandardStatus.PUBLISHED)
+    flagged = standard.filter(revalidation_required=True)
+    timed = timed.filter(Exists(replaced) | Q(input_qty__isnull=False) & Exists(flagged))
+    return out | set(timed.values_list("estimate_id", flat=True))
 
 
 def require_current(estimate: Estimate, today: dt.date) -> None:

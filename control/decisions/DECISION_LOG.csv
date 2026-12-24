@@ -176,3 +176,135 @@ DEC-127,APPROVED,APPROVED (employer card PHASE_09),2026-12-22,"N9-12 (a)"
 DEC-128,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-22,"N9-3 (a)"
 DEC-129,PROVISIONAL,DEC-068 default,2026-12-23,PHASE_09 card asked 00:32 UTC 2026-12-23 unanswered 2h: (a)
 DEC-129,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"N9-6 (a)"
+DEC-128,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 04:31 UTC 2026-12-23 (a) never more than ordered; confirms the default
+DEC-129,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 04:33 UTC (b): wrong dispatch/receipt goes the return route via quarantine+QC; replaces PROVISIONAL (a)
+DEC-130,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 04:33 UTC (a)
+DEC-131,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 04:49 UTC (a)
+DEC-132,APPROVED,Bassam (employer),2026-12-23,PHASE_09 card 04:56 UTC (a)
+DEC-133,APPROVED,Bassam (employer),2026-12-23,PHASE_11 card 04:34 UTC (a)
+DEC-128,APPROVED,APPROVED (employer card PHASE_09),2026-12-23,"N9-3 (a)"
+DEC-129,APPROVED,APPROVED (employer card PHASE_09),2026-12-23,"N9-6 (b) replaces PROVISIONAL (a)"
+DEC-130,APPROVED,APPROVED (employer card PHASE_09),2026-12-23,"N9-8 (a)"
+DEC-131,APPROVED,APPROVED (employer card PHASE_09),2026-12-23,"N9-11 (a)"
+DEC-132,APPROVED,APPROVED (employer card PHASE_09),2026-12-23,"N9-9 (a)"
+DEC-133,APPROVED,APPROVED (employer card PHASE_11),2026-12-23,"N11-2 (a)"
+DEC-143,APPROVED,Bassam (employer),2026-12-23,PHASE_08 card 06:06 UTC 2026-12-23 (a)
+DEC-137,APPROVED,Bassam (employer),2026-12-23,"PHASE_11 card 06:07 UTC (a): 90 days, then text deleted; only the user reads it"
+DEC-113,APPROVED,Bassam (employer),2026-12-23,PHASE_07 card 04:32:43 UTC (a): only first-pass good work earns SWU; SWU value still open
+DEC-114,APPROVED,Bassam (employer),2026-12-23,PHASE_07 card 04:32:15 UTC (a)
+DEC-115,APPROVED,Bassam (employer),2026-12-23,PHASE_07 card 04:32:02 UTC (a)
+DEC-117,APPROVED,Bassam (employer),2026-12-23,PHASE_07 card 06:06:02 UTC (a)
+DEC-143,APPROVED,APPROVED (employer card PHASE_08),2026-12-23,"N8-1 (a)"
+DEC-137,APPROVED,APPROVED (employer card PHASE_11),2026-12-23,"N11-6 (a) 90 days"
+DEC-113,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-2 (a)"
+DEC-114,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-3 (a)"
+DEC-115,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-4 (a)"
+DEC-117,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-6 (a)"
+DEC-145,APPROVED,Bassam (employer),2026-12-23,PHASE_08 card 06:31 UTC 2026-12-23 (a)
+DEC-118,APPROVED,Bassam (employer),2026-12-23,PHASE_07 card 06:31:49 UTC (a)
+DEC-023,PARTIAL,APPROVED in part (employer card PHASE_11),2026-12-22,"external cloud service; data scope DEC-110; provider/account/cost DEC-140 OPEN"
+DEC-145,APPROVED,APPROVED (employer card PHASE_08),2026-12-23,"N8-3 (a)"
+DEC-118,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-7 (a)"
+DEC-015,APPROVED,Bassam (employer),2026-12-23,"card in PHASE_06 thread 10:32 UTC 2026-12-23 option (a): two separate figures, ledger is lots/places/holds/reservations, no negative stock (confirms PROVISIONAL)"
+DEC-147,APPROVED,Bassam (employer),2026-12-23,PHASE_08 card 10:32 UTC (a)
+DEC-146,APPROVED,Bassam (employer),2026-12-23,PHASE_07 card 08:14:08 UTC (a): order closes as short with a reason
+DEC-119,APPROVED,Bassam (employer),2026-12-23,PHASE_07 card 10:34:20 UTC (a); reason list still open
+DEC-015,APPROVED,APPROVED (employer card PHASE_06),2026-12-23,"(a) confirms provisional"
+DEC-147,APPROVED,APPROVED (employer card PHASE_08),2026-12-23,"N8-6 (a)"
+DEC-146,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-14 (a)"
+DEC-119,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-8 (a)"
+DEC-016,APPROVED,Bassam (employer),2026-12-23,card in PHASE_06 thread 11:30 UTC 2026-12-23 option (c): warehouse manager accepts each export after checking totals; same-date files flagged; missing items only counted; age limit = technical default 24h (labelled)
+DEC-016,APPROVED,APPROVED (employer card PHASE_06),2026-12-23,"(c) warehouse manager accepts; 24h technical default"
+DEC-097,APPROVED,Bassam (employer),2026-12-23,card in PHASE_06 thread 11:46 UTC 2026-12-23 option (a): warehouse reserves specific rolls/lots per serial (system suggests nearest expiry then oldest); missing = shortage; order of two serials as warehouse confirms; release needs a reason
+DEC-097,APPROVED,APPROVED (employer card PHASE_06),2026-12-23,"N6-4 (a)"
+DEC-136,APPROVED,Bassam (employer),2026-12-23,"PHASE_11 card 11:30 UTC 2026-12-23 (a): base forms first (customer, product, style, order, serial), second-person approval, mandatory field only for new records"
+DEC-096,PROVISIONAL,DEC-068 default,2026-12-23,"card asked in PHASE_06 thread ~15:45 UTC 2026-12-23, unanswered 2h; option (a) exact match only; reversible, later answer wins"
+DEC-136,APPROVED,APPROVED (employer card PHASE_11),2026-12-23,"N11-4 (a)"
+DEC-096,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"N6-3 (a) exact match"
+DEC-120,APPROVED,Bassam (employer),2026-12-23,"PHASE_07 card 11:29:48 UTC 2026-12-23 option (c): person's figures seen by the person, line supervisor, production manager and management; no ranking, no export, no pay link; retention open"
+DEC-120,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-9 (c)"
+DEC-098,PROVISIONAL,DEC-068 default,2026-12-23,"card asked in PHASE_06 thread 18:41 UTC 2026-12-23, unanswered 2h; option (a); reversible, later answer wins"
+DEC-098,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"N6-5 (a)"
+DEC-148,PROVISIONAL,DEC-068 default,2026-12-23,PHASE_09 card 19:00 UTC unanswered 2h: (a)
+DEC-148,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"N9-13 (a)"
+DEC-017,PROVISIONAL,DEC-068 default,2026-12-23,"card asked in PHASE_06 thread 20:46 UTC 2026-12-23, unanswered 2h; option (b); reversible, later answer wins"
+DEC-017,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"(b)"
+DEC-121,PROVISIONAL,DEC-068 default,2026-12-23,PHASE_07 20:55 UTC (a); separate display account part stays OPEN (conflicts with DEC-052)
+DEC-123,PROVISIONAL,DEC-068 default,2026-12-23,"PHASE_07 22:56 UTC (a): an order in production is only put on hold, not cancelled"
+DEC-121,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"N7-10 (a); display account OPEN"
+DEC-123,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"N7-12 (a)"
+DEC-135,PROVISIONAL,DEC-068 default,2026-12-24,"PHASE_11 card 21:54 UTC 2026-12-23 unanswered 2h: two people, the second never an author of what is restored/retired"
+DEC-135,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"N11-3b two people"
+DEC-101,PROVISIONAL,DEC-068 default,2026-12-24,"card asked in PHASE_06 thread 22:51 UTC 2026-12-23, unanswered 2h; option (a); reversible"
+DEC-101,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"N6-8 (a)"
+DEC-149,PROVISIONAL,DEC-068 default,2026-12-24,PHASE_08 card ~20:38 UTC 2026-12-23 unanswered 2h: (a)
+DEC-149,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"N8-2 (a)"
+DEC-106,PROVISIONAL,DEC-068 default,2026-12-24,"card asked in PHASE_06 thread 00:56 UTC 2026-12-24, unanswered 2h; option (a); reversible"
+DEC-106,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"N6-13 (a)"
+DEC-096,APPROVED,Bassam (employer),2026-12-24,card in PHASE_06 thread 04:33 UTC 2026-12-24 option (a) exact match only (replaces PROVISIONAL)
+DEC-096,APPROVED,APPROVED (employer card PHASE_06),2026-12-24,"N6-3 (a)"
+DEC-098,APPROVED,Bassam (employer),2026-12-24,card in PHASE_06 thread 04:34 UTC 2026-12-24 option (a) (replaces PROVISIONAL)
+DEC-098,APPROVED,APPROVED (employer card PHASE_06),2026-12-24,"N6-5 (a)"
+DEC-017,APPROVED,Bassam (employer),2026-12-24,card in PHASE_06 thread 04:35 UTC 2026-12-24 option (b) auto-proposed exact factors + second-person approval (replaces PROVISIONAL)
+DEC-017,APPROVED,APPROVED (employer card PHASE_06),2026-12-24,"(b)"
+DEC-101,APPROVED,Bassam (employer),2026-12-24,card in PHASE_06 thread 04:35 UTC 2026-12-24 option (a) (replaces PROVISIONAL)
+DEC-101,APPROVED,APPROVED (employer card PHASE_06),2026-12-24,"N6-8 (a)"
+DEC-106,APPROVED,Bassam (employer),2026-12-24,card in PHASE_06 thread 04:36 UTC 2026-12-24 option (a) (replaces PROVISIONAL)
+DEC-106,APPROVED,APPROVED (employer card PHASE_06),2026-12-24,"N6-13 (a)"
+DEC-148,APPROVED,Bassam (employer),2026-12-24,card in PHASE_09 thread 04:38 UTC 2026-12-24 option (a) (confirms PROVISIONAL)
+DEC-148,APPROVED,APPROVED (employer card PHASE_09),2026-12-24,"N9-13 (a)"
+DEC-150,APPROVED,Bassam (employer),2026-12-24,card PHASE_08 thread 04:36 UTC 2026-12-24 option (a)
+DEC-124,APPROVED,Bassam (employer),2026-12-24,"card 04:36:18 UTC 2026-12-24 option (a), relayed by PHASE_07 thread (card not attached to the relay)"
+DEC-150,APPROVED,APPROVED (employer card PHASE_08),2026-12-24,"N8-5 (a)"
+DEC-124,APPROVED,APPROVED (relayed PHASE_07),2026-12-24,"N7-13 (a)"
+DEC-137,APPROVED,APPROVED extension (employer card PHASE_11),2026-12-24,"backups: monthly key destroyed"
+DEC-122,APPROVED,Bassam (employer),2026-12-24,card PHASE_07 thread 06:54 UTC 2026-12-24 option (a); material list still open
+DEC-122,APPROVED,APPROVED (employer card PHASE_07),2026-12-24,"N7-11 (a); material list open"
+DEC-081,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-082,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-087,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-090,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-091,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-092,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-093,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-123,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-135,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-149,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-014,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; FastTrack limit and freeze period still OPEN (never defaulted)
+DEC-088,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; parameter values still OPEN (never defaulted)
+DEC-121,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; hall-board display account still OPEN (conflict with DEC-052)
+DEC-034,APPROVED,Bassam (employer),2026-12-24,"employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; holidays entered by production + second-person approval, overtime not counted until its rule is given"
+DEC-014,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-034,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-081,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-082,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-087,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-088,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-090,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-091,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-092,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-093,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-121,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-123,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-135,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-149,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-151,APPROVED,Bassam (employer),2026-12-24,card PHASE_08 thread 08:13 UTC 2026-12-24 option (a)
+DEC-151,APPROVED,APPROVED (employer card PHASE_08),2026-12-24,"N8-4 (a)"
+DEC-152,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 11:35 UTC cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh52cg1tJj1G1FF5NGZh6fQS
+DEC-011,APPROVED,APPROVED (signed method sheet + card),2026-12-24,"3 ops/median/unrated/allowance 5-7%/eng approves planning publishes/reuse by group/estimate labelled/re-study triggers"
+DEC-152,APPROVED,APPROVED (employer message),2026-12-24,"UAT deferred to pilot; Claude runs steps"
+DEC-119,APPROVED,APPROVED extension (employer card),2026-12-24,"six line-stop reasons"
+DEC-122,APPROVED,APPROVED extension (employer message),2026-12-24,"leather/lining/upper per item"
+DEC-121,APPROVED,APPROVED display account (employer card),2026-12-24,"exception to DEC-052"
+DEC-124,APPROVED,APPROVED extension (employer card),2026-12-24,"calibration without certificate + warning"
+DEC-134,OPEN,Bassam (employer),2026-12-24,"partial 2026-12-24 11:33 UTC card: new form layout approved by the settings approver or the owner, never its own author; other rows open"
+DEC-153,APPROVED,Bassam (employer),2026-12-24,card PHASE_08 thread 11:33 UTC 2026-12-24
+DEC-144,PROVISIONAL,DEC-068 default,2026-12-24,"card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhURRMXxaTmLrvjdw3dBiXw8 asked 12:44 UTC, no answer in 2h: option (a) more specific scope wins (style, product, line, unit, factory); card stays open"
+DEC-153,APPROVED,APPROVED (employer card PHASE_08),2026-12-24,"critical defect -> NCR compulsory"
+DEC-144,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"N11-12 (a) more specific scope wins"
+DEC-154,APPROVED,Bassam (employer),2026-12-24,card PHASE_07 thread 14:07:36 UTC 2026-12-24
+DEC-154,APPROVED,APPROVED (employer card PHASE_07),2026-12-24,"unhanded shift: production manager corrects after day end"
+DEC-155,PROVISIONAL,DEC-068 default,2026-12-24,"PHASE_09 card asked 13:57 UTC, no answer in 2h: option (a) warehouse manager corrects with a reason, old number and reason kept in history; card open"
+DEC-156,PROVISIONAL,DEC-068 default,2026-12-24,"PHASE_08 card asked 13:29 UTC, no answer in 2h: option (b) release after a recorded inspection with written result, quality manager gives a reason, lot marked without standard until approved; card open"
+DEC-155,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"(a) warehouse manager corrects with reason"
+DEC-156,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"(b) release after recorded inspection, marked without standard"

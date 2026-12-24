@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan Factory Platform API
-  version: 0.17.0-draft
+  version: 0.21.0-draft
   summary: PHASE_00 + PHASE_01 platform contract + PHASE_02 identity/commercial + PHASE_03 engineering/supply/toolroom
     operations (all implemented; 03.4) + PHASE_04 materials/BOM/OPC/time/production-sheet operations (all implemented; 04.4)
     + PHASE_05 planning / resources / maintenance operations (implemented; 05.4) + PHASE_05 integration read models
@@ -325,6 +325,48 @@ info:
     `x-aleekhan-conventions.phase06_refusal_reasons` (= the engine catalogue); `ErrorCode` unchanged. Rules pinned by
     `backend/platform_core/tests/test_api_phase06_contract.py`.
 
+    0.19.0-draft (PHASE_06 / 06.8 decision wiring): the employer APPROVED DEC-015 (a) (2026-12-23 10:32 UTC; it confirms
+    the PROVISIONAL DEC-068 default) and DEC-016 (c) (11:30 UTC). Their `x-aleekhan-provisional-by` / `x-aleekhan-blocked-by`
+    markers move to `x-aleekhan-decided-by` (`implemented_phase06.decided_operations`; `provisional_operations` is empty):
+    snapshot accounting and reconciliation are open. DEC-097 (a) (11:46 UTC) is APPROVED as well and moves from
+    `x-aleekhan-blocked-by` to `x-aleekhan-decided-by` on `reserveSeparation`; receipt (DEC-017) and reservation (DEC-017,
+    DEC-096) stay blocked and the planned requirement run by DEC-017. Matrix v6.1 (migration 0060) grants `warehouse.issue.post` and
+    `warehouse.opening.post` to their section-14 holders; `warehouse.receipt.post`, `supply.requirement.run` (DEC-017) and
+    `qa.material_hold.release` (DEC-143, PHASE_08 quality_manager) stay withheld. No path, schema or error code changes.
+
+    0.20.0-draft (PHASE_06 / 06.8 final wiring): the employer APPROVED the last five PHASE_06 P0 decisions (cards of
+    2026-12-24, 04:34 .. 04:36 UTC): DEC-096 (a) exact match, DEC-098 (a) GAP closed only by warehouse receipts, DEC-017 (b)
+    units, DEC-101 (a) raw cells and DEC-106 (a) net requirement. Their `x-aleekhan-blocked-by` markers move to
+    `x-aleekhan-decided-by` (`implemented_phase06.decided_operations`; `blocked_by_decisions` is empty): receipt, reservation,
+    lot grade, GAP close / cancel and raw cells are open. The planned `startRequirementRun` names DEC-015 / DEC-017 / DEC-106
+    in `x-aleekhan-decided-by` (its `x-aleekhan-pending-proposal` N6-13 is gone) and stays PLANNED (not routed). Matrix v6.2
+    (migration 0061) grants `warehouse.receipt.post` to warehouse_officer and warehouse_manager; `supply.requirement.run`
+    (operation PLANNED) and `qa.material_hold.release` (DEC-143) stay withheld. DEC-098 (a) ("the warehouse manager may
+    cancel with a reason"): `cancelGapCase` now requires the new permission `warehouse.gap.cancel` (matrix v6.2, held by
+    warehouse_manager only; before it shared `warehouse.gap.close` with warehouse_officer). No path, schema or error code
+    changes. Amended in place (06.8 GAP allocation, DEC-098 (a) "a GAP closes only by a warehouse receipt"): new
+    `allocateGapReceipt` (POST /warehouse/gaps/{gap_case_id}/allocate-receipt, `warehouse.receipt.post`, If-Match +
+    Idempotency-Key, decided by DEC-094 / DEC-096 / DEC-098) allocates part of a posted receipt entry to an open GAP and
+    closes the GAP automatically at qty_open = 0; new read `listGapReceiptCandidates` (GET .../receipt-candidates,
+    `warehouse.receipt.post`) for the page-19 dialog; schemas GapReceiptAllocationRequest / GapReceiptCandidate /
+    GapReceiptCandidateList. `closeGapCase` stays routed but is redundant (409 for every GAP). No new error code or
+    permission.
+
+    0.21.0-draft (PHASE_06 / 06.8 rework 1, REV-1100; no path, schema, permission or error code change): the employer
+    APPROVED every item applied PROVISIONAL (DEC-068 default) on 2026-12-24 08:23 UTC with the option that was applied
+    (DEC-014, DEC-034, DEC-081, DEC-082, DEC-087, DEC-088, DEC-090, DEC-091, DEC-092, DEC-093, DEC-121, DEC-123, DEC-135,
+    DEC-149). The six remaining `x-aleekhan-provisional-by` markers move to `x-aleekhan-decided-by`: `approveCalendarRevision`
+    (DEC-034), `approveProgramVersion` (DEC-090), `registerMachine` and `approveMachineSlots` (DEC-087),
+    `approveResourceTransfer` (DEC-091) and `approveFastTrackRequest` (DEC-014); `implemented_phase05.provisional_operations`
+    is empty and the moved markers are listed in `implemented_phase05.decided_2026_12_24_operations`. No contract operation
+    carries `x-aleekhan-provisional-by` any more. Behaviour is unchanged. The open parts stay open and are listed in
+    `implemented_phase05.open_parts`: the DEC-014 FastTrack limit and freeze period (`approveFastTrackRequest` still always
+    answers 409 RULE_NOT_APPROVED FASTTRACK_RULE_NOT_APPROVED), the DEC-088 parameter values (TECHNICAL DEFAULT) and DEC-034
+    overtime (not counted until its rule is given). Operation and schema texts that still called an APPROVED decision
+    PROVISIONAL now say APPROVED: DEC-084 (a) (matrix v5.0, approved 2026-12-22), DEC-013 / DEC-085 / DEC-086 / DEC-089 (a)
+    (2026-12-22), DEC-069 (a) / DEC-071 (b) / DEC-073 (a) (2026-12-17) and DEC-015 (a) (2026-12-23). Older changelog
+    entries above keep the wording of their own version. DEC-016's 24 h snapshot age remains a labelled TECHNICAL_DEFAULT.
+
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
     within v1. Security is declared top-level (`sessionCookie`, deny by default); only the platform probes
@@ -640,7 +682,7 @@ paths:
         Requires permission `platform.integration.freshness.read` (deny by default; record scope = source).
         `freshness` compares `last_success_at` (last batch VALIDATED with at least one valid row) with the
         source's `staleness_threshold_seconds`. `threshold_basis: TECHNICAL_DEFAULT` means the threshold is a
-        technical default awaiting the owner decision `policy_decision_id` (DEC-016 for Rahkaran): the UI must
+        technical default awaiting a value from the owner decision `policy_decision_id` (DEC-016 for Rahkaran: option (c) APPROVED 2026-12-23, the allowed age not given yet): the UI must
         not present stale or unconfirmed data as real time. `last_as_of` is the snapshot time claimed by the
         importer (unverified evidence). Ordered by `source_code`.
       parameters:
@@ -8727,7 +8769,7 @@ paths:
         the FAILED run. Audit + outbox (`engineering.extraction_run.requeued`) in the same transaction (engine use case).
 
 
-        DEC-073 (a), PROVISIONAL (DEC-068 default, 2026-12-16): the FAILED run stays FAILED with its error code; a NEW
+        DEC-073 (a), APPROVED (employer 2026-12-17; applied first as the DEC-068 default of 2026-12-16): the FAILED run stays FAILED with its error code; a NEW
         QUEUED run of the same artifact bytes, rule version and parser version is created with `attempt_no` = failed
         attempt + 1 and `retry_of_id` = the failed run, and the job runner executes it like any queued run. At most 3
         attempts per (artifact, rule version, parser version): the third FAILED attempt is refused with 409 `EXTRACTION_ATTEMPTS_EXHAUSTED`.
@@ -10409,7 +10451,7 @@ paths:
         REV-0334: a caller-supplied golden row list is never accepted. 03.6: the golden run is recorded only by the engine
         from an APPLIED `legacy_die_tracker_xlsx` import batch whose SHA-256 equals the revision''s `source_workbook_sha256`
         (server-side reader, `import_die_tracker`); activation refuses any other golden source (`GOLDEN_SOURCE_MISMATCH`,
-        DB CHECK). DEC-071 (b) PROVISIONAL: create / golden run / activate are the MFA-protected operations `createDieCodeRule`,
+        DB CHECK). DEC-071 (b) APPROVED: create / golden run / activate are the MFA-protected operations `createDieCodeRule`,
         `recordDieCodeRuleGoldenRun`, `activateDieCodeRule` (engineering_approver; creator != activator).
 
         '
@@ -10447,7 +10489,7 @@ paths:
         (engine use case).
 
 
-        DEC-071 (b), PROVISIONAL (DEC-068 default, 2026-12-16): the production path of rule create / golden run / activate
+        DEC-071 (b), APPROVED (employer 2026-12-17; applied first as the DEC-068 default of 2026-12-16): the production path of rule create / golden run / activate
         is these MFA-protected API operations (no page in the pilot). The prefix and the type table are server data: they
         are stored, never returned (`DieCodeRule` carries status, counts and the two people only). `source_workbook_sha256`
         names the tracker workbook whose APPLIED import batch the golden run must read. Unknown product type -> 404;
@@ -10551,9 +10593,9 @@ paths:
         in the same transaction (engine use case).
 
 
-        DEC-071 (b), PROVISIONAL (DEC-068 default). REV-0334: the caller names the import batch only; the engine replays
+        DEC-071 (b), APPROVED (employer 2026-12-17). REV-0334: the caller names the import batch only; the engine replays
         the code register of that APPLIED `legacy_die_tracker_xlsx` batch (source row order, formula flag) under the
-        revision and stores the counts (DEC-069 (a) PROVISIONAL: formula rows without a valid 14-digit code are counted,
+        revision and stores the counts (DEC-069 (a) APPROVED: formula rows without a valid 14-digit code are counted,
         not checked, and stay open conflicts). 409 `GOLDEN_BATCH_NOT_APPLIED` (not an APPLIED tracker batch), `GOLDEN_SOURCE_MISMATCH`
         (the batch hash is not the rule''s `source_workbook_sha256`), `STATE_NOT_ALLOWED` (not DRAFT). The run may be
         recorded again on a DRAFT revision (newest wins).
@@ -10622,7 +10664,7 @@ paths:
         and `engineering.die_code_rule.retired` for the previous ACTIVE revision) in the same transaction (engine use case).
 
 
-        DEC-071 (b), PROVISIONAL (DEC-068 default): two-person rule - the creator of the revision never activates it
+        DEC-071 (b), APPROVED (employer 2026-12-17): two-person rule - the creator of the revision never activates it
         (403 SELF_APPROVAL_FORBIDDEN `ACTIVATOR_IS_MAKER`; DB CHECK too). Needs a complete server-side golden run of the
         rule''s workbook (409 `GOLDEN_SOURCE_MISMATCH`, `GOLDEN_RUN_INCOMPLETE`) and a type table (`RULE_HAS_NO_TYPE_SEGMENT`);
         only DRAFT -> ACTIVE (`STATE_NOT_ALLOWED`). The previous ACTIVE revision is RETIRED in the same transaction.
@@ -18608,7 +18650,7 @@ paths:
       - planning-program
       operationId: listPlanningPrograms
       summary: List season / month / week programs
-      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -18650,7 +18692,7 @@ paths:
       - planning-program
       operationId: createPlanningProgram
       summary: Create a program (period dates; no quantities)
-      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.manage
@@ -18699,7 +18741,7 @@ paths:
       - planning-program
       operationId: getPlanningProgram
       summary: Get a program
-      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -18735,7 +18777,7 @@ paths:
       - planning-program
       operationId: listProgramVersions
       summary: List the versions of a program
-      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -18768,7 +18810,7 @@ paths:
       - planning-program
       operationId: createProgramVersion
       summary: Create a DRAFT program version (optionally copied)
-      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.manage
@@ -18817,7 +18859,7 @@ paths:
       - planning-program
       operationId: getProgramVersion
       summary: Get a program version
-      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -18853,7 +18895,7 @@ paths:
       - planning-program
       operationId: listForecastLines
       summary: List forecast lines of a version
-      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -18886,7 +18928,7 @@ paths:
       - planning-program
       operationId: createForecastLine
       summary: Add a forecast line to a DRAFT version
-      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         of the version is not needed; the version must be DRAFT. The order unit is the product type unit (DEC-058; never chosen).
         ETag = the version row version.
 
@@ -18937,7 +18979,7 @@ paths:
       - planning-program
       operationId: updateForecastLine
       summary: Update a forecast line of a DRAFT version
-      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource. If-Match / ETag = the program version row version (lines are versioned by
         it).
 
@@ -18991,7 +19033,7 @@ paths:
       - planning-program
       operationId: removeForecastLine
       summary: Remove a forecast line of a DRAFT version (audited)
-      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource. Answers the program version (forecast lines are versioned by their version:
         If-Match = the version row version).
 
@@ -19039,7 +19081,7 @@ paths:
       - planning-program
       operationId: submitProgramVersion
       summary: Submit a program version
-      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -19086,9 +19128,8 @@ paths:
       - planning-program
       operationId: approveProgramVersion
       summary: Approve a program version (approver != maker)
-      description: 'Requires permission `planning.program.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
-        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule applied PROVISIONAL
-        (DEC-090; DEC-068 default, a later employer answer wins).
+      description: 'Requires permission `planning.program.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule APPROVED by the employer (DEC-090 (a) 2026-12-24 08:23 UTC; the applied option confirmed).
 
         '
       x-aleekhan-permission: planning.program.approve
@@ -19133,7 +19174,7 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
+      x-aleekhan-decided-by:
       - DEC-090
   /planning/program-versions/{program_version_id}/reject:
     parameters:
@@ -19143,7 +19184,7 @@ paths:
       - planning-program
       operationId: rejectProgramVersion
       summary: Reject a submitted program version
-      description: 'Requires permission `planning.program.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `planning.program.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -19197,7 +19238,7 @@ paths:
       - planning-program
       operationId: getAggregateDemand
       summary: Forecast + firm demand without double count (PLAN-01)
-      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Per forecast
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Per forecast
         line total = firm + max(0, forecast - consumed) (INV-05-01); firm = every matching firm order line (REV-0536); a matching
         order without a ledger row while forecast remains is the WARNING CONSUMPTION_NOT_APPLIED.
 
@@ -19233,7 +19274,7 @@ paths:
       - planning-program
       operationId: previewForecastConsumption
       summary: Preview forecast consumption by firm orders (side-effect free)
-      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -19273,7 +19314,7 @@ paths:
       - planning-program
       operationId: listForecastConsumptions
       summary: List applied forecast consumptions
-      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -19309,9 +19350,8 @@ paths:
       - planning-program
       operationId: applyForecastConsumption
       summary: Apply the previewed consumption (same preview hash)
-      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
-        = the row version (ETag) of the resource. Rule applied PROVISIONAL (DEC-089; DEC-068 default, a later employer answer
-        wins). If-Match = the version row version; the preview_hash must equal a fresh preview (else 409 CONSUMPTION_PREVIEW_STALE).
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
+        = the row version (ETag) of the resource. Rule APPROVED by the employer (DEC-089 (a) 2026-12-22 05:43 UTC; the applied option confirmed). If-Match = the version row version; the preview_hash must equal a fresh preview (else 409 CONSUMPTION_PREVIEW_STALE).
 
         '
       x-aleekhan-permission: planning.program.manage
@@ -19405,7 +19445,7 @@ paths:
       - planning-program
       operationId: listDemands
       summary: Firm demand read model (released order lines + serial + package/standard coverage)
-      description: 'Requires permission `planning.demand.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.demand.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.demand.read
@@ -19448,7 +19488,7 @@ paths:
       - resources
       operationId: listLineInstances
       summary: List production line instances
-      description: 'Requires permission `resource.line.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.line.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.line.read
@@ -19479,7 +19519,7 @@ paths:
       - resources
       operationId: createLineInstance
       summary: Register a production line instance
-      description: 'Requires permission `resource.line.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.line.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.line.manage
@@ -19528,7 +19568,7 @@ paths:
       - resources
       operationId: getLineInstance
       summary: Get a line instance
-      description: 'Requires permission `resource.line.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.line.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.line.read
@@ -19561,7 +19601,7 @@ paths:
       - resources
       operationId: updateLineInstance
       summary: Update a line instance
-      description: 'Requires permission `resource.line.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `resource.line.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -19612,7 +19652,7 @@ paths:
       - resources
       operationId: listResourceCalendars
       summary: List calendars
-      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.read
@@ -19643,7 +19683,7 @@ paths:
       - resources
       operationId: createResourceCalendar
       summary: Create a calendar (no revision content)
-      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.manage
@@ -19692,7 +19732,7 @@ paths:
       - resources
       operationId: getResourceCalendar
       summary: Get a calendar
-      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.read
@@ -19728,7 +19768,7 @@ paths:
       - resources
       operationId: listCalendarRevisions
       summary: List calendar revisions
-      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.read
@@ -19761,7 +19801,7 @@ paths:
       - resources
       operationId: createCalendarRevision
       summary: Create a DRAFT calendar revision
-      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.manage
@@ -19810,7 +19850,7 @@ paths:
       - resources
       operationId: getCalendarRevision
       summary: Get a calendar revision
-      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.read
@@ -19843,7 +19883,7 @@ paths:
       - resources
       operationId: updateCalendarRevision
       summary: Edit shifts, breaks, week pattern, rotation, exceptions of a DRAFT revision
-      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource. Replaces the validity and / or whole content sections (DRAFT only); a section
         not sent keeps its rows; rotation shift_sequence "-" = off that cycle day (DEC-034 (a)).
 
@@ -19897,7 +19937,7 @@ paths:
       - resources
       operationId: submitCalendarRevision
       summary: Submit a calendar revision
-      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -19944,9 +19984,8 @@ paths:
       - resources
       operationId: approveCalendarRevision
       summary: Approve a calendar revision (approver != maker)
-      description: 'Requires permission `resource.calendar.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
-        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule applied PROVISIONAL
-        (DEC-013, DEC-034; DEC-068 default, a later employer answer wins).
+      description: 'Requires permission `resource.calendar.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule APPROVED by the employer (DEC-013 (a) 2026-12-22 05:43 UTC, DEC-034 (a) 2026-12-24 08:23 UTC; the applied option confirmed). DEC-034 open part: overtime is not counted until its rule is given.
 
         '
       x-aleekhan-permission: resource.calendar.approve
@@ -19993,7 +20032,6 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-decided-by:
       - DEC-013
-      x-aleekhan-provisional-by:
       - DEC-034
   /resources/calendar-revisions/{calendar_revision_id}/reject:
     parameters:
@@ -20003,7 +20041,7 @@ paths:
       - resources
       operationId: rejectCalendarRevision
       summary: Reject a submitted calendar revision
-      description: 'Requires permission `resource.calendar.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `resource.calendar.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -20057,7 +20095,7 @@ paths:
       - resources
       operationId: getCalendarWorkingWindows
       summary: Working windows (UTC) of a revision in a range
-      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.read
@@ -20099,7 +20137,7 @@ paths:
       - resources
       operationId: listWorkforceMembers
       summary: List the planning roster
-      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.workforce.read
@@ -20131,8 +20169,7 @@ paths:
       - resources
       operationId: createWorkforceMember
       summary: Add a roster entry (no HR data)
-      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Rule
-        applied PROVISIONAL (DEC-086; DEC-068 default, a later employer answer wins).
+      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Rule APPROVED by the employer (DEC-086 (a) 2026-12-22 05:43 UTC; the applied option confirmed).
 
         '
       x-aleekhan-permission: resource.workforce.manage
@@ -20183,7 +20220,7 @@ paths:
       - resources
       operationId: getWorkforceMember
       summary: Get a roster entry
-      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.workforce.read
@@ -20216,7 +20253,7 @@ paths:
       - resources
       operationId: updateWorkforceMember
       summary: Update a roster entry
-      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -20269,7 +20306,7 @@ paths:
       - resources
       operationId: listMemberSkills
       summary: List skill validities of a roster entry
-      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.workforce.read
@@ -20302,8 +20339,7 @@ paths:
       - resources
       operationId: proposeMemberSkill
       summary: Propose a skill validity (skill class of PHASE_04)
-      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Rule
-        applied PROVISIONAL (DEC-086; DEC-068 default, a later employer answer wins).
+      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Rule APPROVED by the employer (DEC-086 (a) 2026-12-22 05:43 UTC; the applied option confirmed).
 
         '
       x-aleekhan-permission: resource.workforce.manage
@@ -20354,9 +20390,8 @@ paths:
       - resources
       operationId: approveMemberSkill
       summary: Approve a skill validity (approver != proposer)
-      description: 'Requires permission `resource.skill.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
-        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule applied PROVISIONAL
-        (DEC-086; DEC-068 default, a later employer answer wins).
+      description: 'Requires permission `resource.skill.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule APPROVED by the employer (DEC-086 (a) 2026-12-22 05:43 UTC; the applied option confirmed).
 
         '
       x-aleekhan-permission: resource.skill.approve
@@ -20411,7 +20446,7 @@ paths:
       - resources
       operationId: rejectMemberSkill
       summary: Reject a proposed skill validity
-      description: 'Requires permission `resource.skill.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `resource.skill.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -20465,7 +20500,7 @@ paths:
       - resources
       operationId: revokeMemberSkill
       summary: Revoke an approved skill validity
-      description: 'Requires permission `resource.skill.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `resource.skill.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -20519,7 +20554,7 @@ paths:
       - resources
       operationId: listPlannedAbsences
       summary: List planned absences (S3, scope-filtered)
-      description: 'Requires permission `resource.absence.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.absence.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.absence.read
@@ -20552,8 +20587,7 @@ paths:
       - resources
       operationId: recordPlannedAbsence
       summary: Record a planned absence (no private reason)
-      description: 'Requires permission `resource.absence.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Rule
-        applied PROVISIONAL (DEC-086; DEC-068 default, a later employer answer wins).
+      description: 'Requires permission `resource.absence.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Rule APPROVED by the employer (DEC-086 (a) 2026-12-22 05:43 UTC; the applied option confirmed).
 
         '
       x-aleekhan-permission: resource.absence.manage
@@ -20604,7 +20638,7 @@ paths:
       - resources
       operationId: cancelPlannedAbsence
       summary: Cancel a planned absence
-      description: 'Requires permission `resource.absence.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `resource.absence.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -20649,7 +20683,7 @@ paths:
       - resources
       operationId: listShiftAssignments
       summary: List shift / line assignments
-      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.workforce.read
@@ -20695,7 +20729,7 @@ paths:
       - resources
       operationId: createShiftAssignment
       summary: Assign a roster entry to a line, calendar and crew
-      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.workforce.manage
@@ -20744,7 +20778,7 @@ paths:
       - resources
       operationId: endShiftAssignment
       summary: End a shift assignment
-      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -20795,7 +20829,7 @@ paths:
       - planning-capacity
       operationId: getAvailableCapacity
       summary: Available person / machine minutes per line and resource class (downtime and absence deducted)
-      description: 'Requires permission `planning.capacity.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). APPROVED
+      description: 'Requires permission `planning.capacity.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). APPROVED
         calendars only; an unknown day is null (never 0) and is reported as NO_APPROVED_CALENDAR. Line scope: a line supervisor
         sees the lines of its org units. Least privilege (05.7, REV-0538): `persons` (per-person daily minutes, ids only) lists
         only the lines on which the caller also holds `resource.workforce.read`; otherwise those entries are left out and one
@@ -20846,7 +20880,7 @@ paths:
       - maintenance
       operationId: listMachines
       summary: List machines
-      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: maintenance.machine.read
@@ -20887,8 +20921,7 @@ paths:
       - maintenance
       operationId: registerMachine
       summary: Register a physical machine (one resource for every line)
-      description: 'Requires permission `maintenance.machine.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Rule
-        applied PROVISIONAL (DEC-087; DEC-068 default, a later employer answer wins).
+      description: 'Requires permission `maintenance.machine.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Rule APPROVED by the employer (DEC-087 (a) 2026-12-24 08:23 UTC; the applied option confirmed).
 
         '
       x-aleekhan-permission: maintenance.machine.manage
@@ -20929,7 +20962,7 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
+      x-aleekhan-decided-by:
       - DEC-087
   /maintenance/machines/{machine_id}:
     parameters:
@@ -20939,7 +20972,7 @@ paths:
       - maintenance
       operationId: getMachine
       summary: Get a machine
-      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: maintenance.machine.read
@@ -20972,7 +21005,7 @@ paths:
       - maintenance
       operationId: updateMachine
       summary: Update a machine (slots only proposed)
-      description: 'Requires permission `maintenance.machine.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `maintenance.machine.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -21025,9 +21058,8 @@ paths:
       - maintenance
       operationId: approveMachineSlots
       summary: Approve the parallel slots of a machine (approver != proposer)
-      description: 'Requires permission `maintenance.machine.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
-        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule applied PROVISIONAL
-        (DEC-087; DEC-068 default, a later employer answer wins).
+      description: 'Requires permission `maintenance.machine.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule APPROVED by the employer (DEC-087 (a) 2026-12-24 08:23 UTC; the applied option confirmed).
 
         '
       x-aleekhan-permission: maintenance.machine.approve
@@ -21072,7 +21104,7 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
+      x-aleekhan-decided-by:
       - DEC-087
   /maintenance/machines/{machine_id}/retire:
     parameters:
@@ -21082,7 +21114,7 @@ paths:
       - maintenance
       operationId: retireMachine
       summary: Retire a machine (no open allocation in a committed schedule)
-      description: 'Requires permission `maintenance.machine.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `maintenance.machine.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -21135,7 +21167,7 @@ paths:
       - maintenance
       operationId: getMachineCalendar
       summary: Availability windows of a machine
-      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: maintenance.machine.read
@@ -21171,7 +21203,7 @@ paths:
       - maintenance
       operationId: listDowntimes
       summary: List machine downtimes
-      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: maintenance.machine.read
@@ -21217,7 +21249,7 @@ paths:
       - maintenance
       operationId: recordDowntime
       summary: Record a planned or unplanned downtime (capacity effect at once)
-      description: 'Requires permission `maintenance.downtime.record` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `maintenance.downtime.record` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: maintenance.downtime.record
@@ -21266,7 +21298,7 @@ paths:
       - maintenance
       operationId: getDowntime
       summary: Get a downtime
-      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: maintenance.machine.read
@@ -21299,7 +21331,7 @@ paths:
       - maintenance
       operationId: updateDowntime
       summary: Update the estimated recovery of an OPEN downtime
-      description: 'Requires permission `maintenance.downtime.record` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `maintenance.downtime.record` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -21352,7 +21384,7 @@ paths:
       - maintenance
       operationId: releaseMachineToProduction
       summary: Close a downtime with the actual recovery time
-      description: 'Requires permission `maintenance.downtime.release` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `maintenance.downtime.release` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
         If-Match = the row version (ETag) of the resource.
 
         '
@@ -21405,7 +21437,7 @@ paths:
       - maintenance
       operationId: cancelDowntime
       summary: Cancel a downtime recorded in error
-      description: 'Requires permission `maintenance.downtime.record` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `maintenance.downtime.record` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -21498,7 +21530,7 @@ paths:
       - planning-capacity
       operationId: listCapacityScenarios
       summary: List capacity scenarios
-      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -21542,7 +21574,7 @@ paths:
       - planning-capacity
       operationId: createCapacityScenario
       summary: Create a scenario (WHAT_IF / WHAT_IF_UNVERIFIED / COMMIT_CANDIDATE)
-      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.manage
@@ -21591,7 +21623,7 @@ paths:
       - planning-capacity
       operationId: getCapacityScenario
       summary: Get a scenario
-      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -21624,7 +21656,7 @@ paths:
       - planning-capacity
       operationId: updateCapacityScenario
       summary: Update a scenario (kind is fixed at creation)
-      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -21677,7 +21709,7 @@ paths:
       - planning-capacity
       operationId: listResourceTransfers
       summary: List resource transfers of a scenario
-      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -21710,7 +21742,7 @@ paths:
       - planning-capacity
       operationId: proposeResourceTransfer
       summary: Propose moving persons / machines between lines in the scenario
-      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.manage
@@ -21759,7 +21791,7 @@ paths:
       - planning-capacity
       operationId: removeResourceTransfer
       summary: Remove a PROPOSED transfer
-      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -21812,9 +21844,8 @@ paths:
       - planning-capacity
       operationId: approveResourceTransfer
       summary: Approve a transfer with its donor / receiver / net effect (PLAN-03)
-      description: 'Requires permission `planning.transfer.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
-        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule applied PROVISIONAL
-        (DEC-091; DEC-068 default, a later employer answer wins).
+      description: 'Requires permission `planning.transfer.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule APPROVED by the employer (DEC-091 (a) 2026-12-24 08:23 UTC; the applied option confirmed).
 
         '
       x-aleekhan-permission: planning.transfer.approve
@@ -21859,7 +21890,7 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
+      x-aleekhan-decided-by:
       - DEC-091
   /planning/resource-transfers/{transfer_id}/reject:
     parameters:
@@ -21869,7 +21900,7 @@ paths:
       - planning-capacity
       operationId: rejectResourceTransfer
       summary: Reject a transfer
-      description: 'Requires permission `planning.transfer.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `planning.transfer.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -21923,7 +21954,7 @@ paths:
       - planning-capacity
       operationId: listPlanningEstimates
       summary: List scenario-only estimates
-      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -21956,7 +21987,7 @@ paths:
       - planning-capacity
       operationId: createPlanningEstimate
       summary: Propose a scenario-only estimate (WHAT_IF_UNVERIFIED scenarios only)
-      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.manage
@@ -22005,7 +22036,7 @@ paths:
       - planning-capacity
       operationId: approvePlanningEstimate
       summary: Approve a scenario-only estimate (never a standard)
-      description: 'Requires permission `planning.estimate.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `planning.estimate.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -22059,7 +22090,7 @@ paths:
       - planning-capacity
       operationId: rejectPlanningEstimate
       summary: Reject a scenario-only estimate
-      description: 'Requires permission `planning.estimate.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `planning.estimate.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -22113,7 +22144,7 @@ paths:
       - planning-capacity
       operationId: listScenarioRuns
       summary: List solver runs of a scenario
-      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -22146,7 +22177,7 @@ paths:
       - planning-capacity
       operationId: startScenarioRun
       summary: Snapshot the inputs and queue an asynchronous solve (job capacity_solve)
-      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource. One active run per scenario (409 RUN_ALREADY_ACTIVE); the run solves the snapshot,
         later edits do not change it. 202: the run is QUEUED as job capacity_solve and executed by the worker (manage.py run_capacity_solves);
         the Idempotency-Key is the run key.
@@ -22201,7 +22232,7 @@ paths:
       - planning-capacity
       operationId: getScenarioRun
       summary: Get a run (state, solver status, gap, blockers)
-      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -22237,7 +22268,7 @@ paths:
       - planning-capacity
       operationId: cancelScenarioRun
       summary: Request a safe cancel (QUEUED -> CANCELLED; RUNNING -> CANCEL_REQUESTED)
-      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource. A cancelled run keeps no partial result as a plan.
 
         '
@@ -22290,7 +22321,7 @@ paths:
       - planning-capacity
       operationId: listRunAllocations
       summary: Resource intervals of a run (Gantt)
-      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -22333,7 +22364,7 @@ paths:
       - planning-capacity
       operationId: listRunViolations
       summary: Constraint violations and warnings of a run
-      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -22378,7 +22409,7 @@ paths:
       - planning-capacity
       operationId: getRunImpact
       summary: Impact against the committed schedule (commitments, lines, bottlenecks)
-      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -22414,7 +22445,7 @@ paths:
       - planning-capacity
       operationId: approveScenarioRun
       summary: Approve a finished run after impact review (approver != scenario creator)
-      description: 'Requires permission `planning.scenario.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `planning.scenario.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Every WARNING / SOFT
         violation code of the run must be listed in acknowledged_warning_codes (else 409 WARNINGS_NOT_ACKNOWLEDGED); never the
         scenario creator.
@@ -22470,7 +22501,7 @@ paths:
       - planning-capacity
       operationId: rejectScenarioRun
       summary: Reject a run
-      description: 'Requires permission `planning.scenario.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `planning.scenario.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -22524,10 +22555,10 @@ paths:
       - planning-schedule
       operationId: applyScenarioRun
       summary: 'Apply an APPROVED committable run: new COMMITTED schedule version + commitments'
-      description: 'Requires permission `planning.schedule.apply` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `planning.schedule.apply` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Refused for WHAT_IF
         / WHAT_IF_UNVERIFIED runs, runs with INFEASIBLE / UNKNOWN status, stale inputs (a firm_commit_blocker makes the commitments
-        TENTATIVE). Rule applied PROVISIONAL (DEC-013, DEC-085; DEC-068 default, a later employer answer wins). Commitments
+        TENTATIVE). Rule APPROVED by the employer (DEC-013 (a) 2026-12-22 05:43 UTC, DEC-085 (a) 2026-12-22 05:43 UTC; the applied option confirmed). Commitments
         are TENTATIVE until the firm-commit rule set is approved (DEC-085 (a)).
 
         '
@@ -22576,7 +22607,7 @@ paths:
       - planning-schedule
       operationId: listScheduleVersions
       summary: List committed schedule versions
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -22618,7 +22649,7 @@ paths:
       - planning-schedule
       operationId: getScheduleVersion
       summary: Get a schedule version
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -22652,7 +22683,7 @@ paths:
       - planning-schedule
       operationId: getOperationSchedule
       summary: Operations of the current committed schedule (page 31)
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -22695,7 +22726,7 @@ paths:
       - planning-schedule
       operationId: startScheduleRepair
       summary: Create a REPAIR scenario from the committed version and a trigger (never auto-applied)
-      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource. Creates a REPAIR scenario on the COMMITTED version (201); the committed rows
         are never edited in place.
 
@@ -22747,7 +22778,7 @@ paths:
       - planning-schedule
       operationId: listCommitments
       summary: List current commitments per serial
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -22797,7 +22828,7 @@ paths:
       - planning-schedule
       operationId: getCommitment
       summary: Get a commitment version
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -22831,7 +22862,7 @@ paths:
       - planning-schedule
       operationId: listFastTrackRequests
       summary: List FastTrack requests
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -22873,7 +22904,7 @@ paths:
       - planning-schedule
       operationId: createFastTrackRequest
       summary: Request FastTrack for a serial (with reason)
-      description: 'Requires permission `planning.fasttrack.request` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.fasttrack.request` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.fasttrack.request
@@ -22922,9 +22953,10 @@ paths:
       - planning-schedule
       operationId: approveFastTrackRequest
       summary: Approve FastTrack after reviewing the donor impact run
-      description: 'Requires permission `planning.fasttrack.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
-        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Closed by DEC-014 (a):
-        always 409 RULE_NOT_APPROVED (FASTTRACK_RULE_NOT_APPROVED); no write.
+      description: 'Requires permission `planning.fasttrack.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. DEC-014 (a) is APPROVED (employer 2026-12-24 08:23 UTC), but its
+        open part - the FastTrack limit and the freeze period - has no value (never defaulted), so the approval stays
+        closed: always 409 RULE_NOT_APPROVED (FASTTRACK_RULE_NOT_APPROVED); no write.
 
         '
       x-aleekhan-permission: planning.fasttrack.approve
@@ -22969,7 +23001,7 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
+      x-aleekhan-decided-by:
       - DEC-014
       x-aleekhan-closed-by:
         decision_id: DEC-014
@@ -22982,7 +23014,7 @@ paths:
       - planning-schedule
       operationId: rejectFastTrackRequest
       summary: Reject a FastTrack request
-      description: 'Requires permission `planning.fasttrack.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `planning.fasttrack.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -23036,7 +23068,7 @@ paths:
       - planning-schedule
       operationId: withdrawFastTrackRequest
       summary: Withdraw an own FastTrack request
-      description: 'Requires permission `planning.fasttrack.request` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.fasttrack.request` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -23087,7 +23119,7 @@ paths:
       - planning-schedule
       operationId: getPlanningControlTower
       summary: Page 3 read model (counts, line load, bottlenecks, pending decisions)
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -23117,7 +23149,7 @@ paths:
       - planning-schedule
       operationId: getPlanningInputFreshness
       summary: Freshness of the planning inputs (committed schedule and optionally one run snapshot)
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
         `scenario_run_id` additionally needs `planning.scenario.read` (404 otherwise, as `getScenarioRun`). Read model
         of the planning input consumer (05.6): states, worst first, INPUT_UNKNOWN (an input event was lost to a dead
         letter and not replayed), REPAIR_NEEDED (an OPEN repair need on the committed version), PENDING_DELIVERY
@@ -23161,7 +23193,7 @@ paths:
       - planning-schedule
       operationId: listRepairNeeds
       summary: List repair needs of committed schedule versions (newest first)
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
         Raised by the planning input consumer (05.6) when an upstream change hits the COMMITTED version; one OPEN need
         per (version, reason, serial). Never an automatic repair.
 
@@ -23219,7 +23251,7 @@ paths:
       - planning-schedule
       operationId: getRepairNeed
       summary: Get a repair need
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -23255,7 +23287,7 @@ paths:
       - planning-schedule
       operationId: resolveRepairNeed
       summary: Close an OPEN repair need as RESOLVED or DISMISSED (note required; the schedule is not touched)
-      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049),
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049),
         like `startScheduleRepair`. If-Match = the row version (ETag) of the need. Only an OPEN need is decided (409
         STATE_TRANSITION_NOT_ALLOWED otherwise); the note (3..500 characters) is audited. The committed schedule is
         never changed by this call: a repair goes through a REPAIR scenario and an approved run.
@@ -23636,6 +23668,8 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/DependencyUnavailable'
       x-aleekhan-recommended-option:
       - DEC-100
       - DEC-103
@@ -23764,8 +23798,7 @@ paths:
       operationId: listRawCells
       summary: Raw cells of a batch (sheet, cell, raw value, cell type, formula text, cached value, normalised value; WH-05)
       description: 'Requires permission `integration.raw_cell.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
-        outside it answers 404). Rule gate: 409 RULE_NOT_APPROVED until DEC-101 is decided (permission, MFA and body are checked
-        first; nothing is written).'
+        outside it answers 404). DEC-101 (a) is APPROVED (employer, 2026-12-24 04:36 UTC); its gate is open: every cell is kept unchanged, formula text is shown only to holders of this permission (data-integration officer, warehouse manager, owner) and is never evaluated.'
       x-aleekhan-permission: integration.raw_cell.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -23808,10 +23841,9 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-101
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-101
   /integration/import-batches/{import_batch_id}/validate:
     x-aleekhan-status: planned
     x-aleekhan-step: '06.4'
@@ -24060,8 +24092,7 @@ paths:
       summary: Account a validated snapshot as the current official one (exactly once per batch; older ones SUPERSEDED)
       description: 'Requires permission `warehouse.snapshot.account` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
         outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource
-        (412 on a stale version). Rule gate: 409 RULE_NOT_APPROVED until DEC-016 is decided (permission, MFA and body are checked
-        first; nothing is written).'
+        (412 on a stale version). DEC-016 (c) is APPROVED (employer, 2026-12-23 11:30 UTC); its gate is open: the warehouse manager accounts each export after checking its totals (never its uploader), a second export with the same as_of is accepted and flagged SAME_AS_OF, an item missing from a file is only counted, and the allowed age stays the labelled 24 h TECHNICAL_DEFAULT until the employer gives a number.'
       x-aleekhan-permission: warehouse.snapshot.account
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -24098,10 +24129,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-016
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-016
   /warehouse/source-snapshots/{source_snapshot_id}/reject:
     parameters:
     - $ref: '#/components/parameters/SourceSnapshotId'
@@ -24201,9 +24231,7 @@ paths:
       operationId: createReconciliation
       summary: Compare an accounted Rahkaran snapshot with the operational ledger (findings only; nothing is corrected)
       description: 'Requires permission `integration.reconciliation.manage` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope
-        - a record outside it answers 404). Rule gate: 409 RULE_NOT_APPROVED until DEC-016 is decided (permission, MFA and body
-        are checked first; nothing is written). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later
-        employer answer wins. Implements the recommended option (a) of DEC-102 (P1 / P2, not yet asked; reversible).'
+        - a record outside it answers 404). DEC-016 (c) is APPROVED (employer, 2026-12-23 11:30 UTC); its gate is open: the warehouse manager accounts each export after checking its totals (never its uploader), a second export with the same as_of is accepted and flagged SAME_AS_OF, an item missing from a file is only counted, and the allowed age stays the labelled 24 h TECHNICAL_DEFAULT until the employer gives a number. DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open. Implements the recommended option (a) of DEC-102 (P1 / P2, not yet asked; reversible).'
       x-aleekhan-permission: integration.reconciliation.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -24242,14 +24270,12 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-016
-      x-aleekhan-provisional-by:
-      - DEC-015
       x-aleekhan-recommended-option:
       - DEC-102
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-015
+      - DEC-016
   /integration/reconciliations/{reconciliation_id}:
     parameters:
     - $ref: '#/components/parameters/ReconciliationId'
@@ -24640,6 +24666,191 @@ paths:
           $ref: '#/components/responses/RateLimited'
     x-aleekhan-planned-reason: 'Not implemented in 06.4: the 06.3 engine retires an empty location only and has no rename or reason
       for it; a partial PATCH would silently drop fields. Stays PLANNED (not routed).'
+  /warehouse/input-freshness:
+    get:
+      tags:
+      - warehouse-stock
+      operationId: getWarehouseInputFreshness
+      summary: Freshness of the warehouse inputs (consumer delivery, input needs, requirement run, Rahkaran queue)
+      description: 'Requires permission `warehouse.stock.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404). Read model of the warehouse input consumer `warehouse.material_inputs` (06.6): states, worst first,
+        INPUT_UNKNOWN (an input event was lost to a dead letter, not replayed and not discarded), ACTION_NEEDED (an OPEN input
+        need), PENDING_DELIVERY (subscribed upstream events not consumed yet), CURRENT. The Rahkaran block is the snapshot queue:
+        the stale banner of the ACCOUNTED snapshot (basis TECHNICAL_DEFAULT until the employer gives the allowed age; DEC-016 (c) APPROVED), the last successful
+        import, STAGED snapshots not accounted, import failures since the last success, open conflict items of the source and
+        open reconciliation findings. Nothing here opens a rule gate. Cache-Control no-store; no ETag.
+
+        '
+      x-aleekhan-permission: warehouse.stock.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WarehouseInputFreshness'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
+  /warehouse/input-needs:
+    get:
+      tags:
+      - warehouse-stock
+      operationId: listWarehouseInputNeeds
+      summary: List warehouse input needs (newest first)
+      description: 'Requires permission `warehouse.stock.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404). Raised by the warehouse input consumer (06.6) when an upstream change hits an OPEN separation or a
+        not-closed GAP case; one OPEN need per (reason, target). Nothing is changed automatically.
+
+        '
+      x-aleekhan-permission: warehouse.stock.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/WarehouseInputNeedStatus'
+      - name: reason
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/WarehouseInputNeedReason'
+      - name: target_type
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/WarehouseInputNeedTarget'
+      - name: serial_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WarehouseInputNeedPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
+  /warehouse/input-needs/{input_need_id}:
+    parameters:
+    - $ref: '#/components/parameters/InputNeedId'
+    get:
+      tags:
+      - warehouse-stock
+      operationId: getWarehouseInputNeed
+      summary: Get a warehouse input need
+      description: Requires permission `warehouse.stock.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+        it answers 404).
+      x-aleekhan-permission: warehouse.stock.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WarehouseInputNeed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
+  /warehouse/input-needs/{input_need_id}/resolve:
+    parameters:
+    - $ref: '#/components/parameters/InputNeedId'
+    post:
+      tags:
+      - warehouse-stock
+      operationId: resolveWarehouseInputNeed
+      summary: Resolve or dismiss an OPEN warehouse input need (a note is mandatory; nothing else changes)
+      description: 'Requires permission `warehouse.reservation.confirm` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a
+        record outside it answers 404) - the permission of cancelSeparation. If-Match = the row version (ETag) of the resource
+        (412 on a stale version). OPEN -> RESOLVED | DISMISSED (409 STATE_NOT_ALLOWED otherwise). No separation, reservation,
+        GAP case or stock row is touched by this call.
+
+        '
+      x-aleekhan-permission: warehouse.reservation.confirm
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WarehouseInputNeedResolveRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WarehouseInputNeed'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
   /warehouse/lots:
     get:
       tags:
@@ -24682,6 +24893,35 @@ paths:
           type: string
           minLength: 1
           maxLength: 64
+      - name: held
+        in: query
+        required: false
+        description: REV-0655 (06.6) - true = ON_HOLD or QUARANTINE lots (both outside free stock), false = neither; on the
+          whole list, never one page.
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+      - name: has_expiry
+        in: query
+        required: false
+        description: REV-0655 (06.6) - true = lots with an expiry date, false = lots without one.
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+      - name: sort
+        in: query
+        required: false
+        description: REV-0655 (06.6) - newest (default, newest created first) or expiry (nearest expiry first, lots without an
+          expiry last, then the lot id); the cursor follows the chosen order.
+        schema:
+          type: string
+          enum:
+          - newest
+          - expiry
       responses:
         '200':
           description: Success
@@ -24844,7 +25084,7 @@ paths:
       summary: Free stock per lot and location (RELEASED on hand - reserved, DEC-015 (a)) next to the Rahkaran snapshot banner
         (as_of, freshness); the snapshot is never available-to-promise
       description: Requires permission `warehouse.stock.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
-        it answers 404). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer answer wins.
+        it answers 404). DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open.
       x-aleekhan-permission: warehouse.stock.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -24876,10 +25116,9 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
-      - DEC-015
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-015
   /warehouse/receipts:
     get:
       tags:
@@ -24924,11 +25163,9 @@ paths:
       - warehouse-stock
       operationId: postMaterialReceipt
       summary: Post a physical receipt (Warehouse only; creates lots and RECEIPT ledger entries)
-      description: 'Requires permission `warehouse.receipt.post` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+      description: 'Requires permission `warehouse.receipt.post` (matrix v6.0, DEC-094 APPROVED; granted by matrix v6.2, migration 0061, since DEC-017 (b) is APPROVED; GLOBAL record scope - a record
         outside it answers 404). Stock posting: the Idempotency-Key is the ledger key (same key + same payload = the first result;
-        another payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). Rule gate: 409 RULE_NOT_APPROVED until DEC-017 is decided (permission,
-        MFA and body are checked first; nothing is written). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate
-        is open; a later employer answer wins. Implements the recommended option (a) of DEC-099 (P1 / P2, not yet asked; reversible).'
+        another payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). DEC-017 (b) is APPROVED (employer, 2026-12-24 04:35 UTC); its gate is open: units come from the Rahkaran files and a line in another unit converts only through an APPROVED factor row (proposer != approver; per-material factors entered by hand; UOM_CONVERSION_MISSING otherwise). DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open. Implements the recommended option (a) of DEC-099 (P1 / P2, not yet asked; reversible).'
       x-aleekhan-permission: warehouse.receipt.post
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -24965,14 +25202,12 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-017
-      x-aleekhan-provisional-by:
-      - DEC-015
       x-aleekhan-recommended-option:
       - DEC-099
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-015
+      - DEC-017
   /warehouse/moves:
     post:
       tags:
@@ -25026,10 +25261,9 @@ paths:
       - warehouse-stock
       operationId: postMaterialReturn
       summary: Return material from production (optionally as a remnant lot)
-      description: 'Requires permission `warehouse.issue.post` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+      description: 'Requires permission `warehouse.issue.post` (matrix v6.0, DEC-094 APPROVED; granted by matrix v6.1, migration 0060, since DEC-015 (a) is APPROVED; GLOBAL record scope - a record outside
         it answers 404). Stock posting: the Idempotency-Key is the ledger key (same key + same payload = the first result; another
-        payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open;
-        a later employer answer wins. Implements the recommended option (a) of DEC-105 (P1 / P2, not yet asked; reversible).'
+        payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open. Implements the recommended option (a) of DEC-105 (P1 / P2, not yet asked; reversible).'
       x-aleekhan-permission: warehouse.issue.post
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25066,19 +25300,18 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
-      - DEC-015
       x-aleekhan-recommended-option:
       - DEC-105
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-015
   /warehouse/opening-balances:
     post:
       tags:
       - warehouse-stock
       operationId: postOpeningBalance
       summary: Post the opening balance (DEC-095 (c) - unlotted from the Rahkaran totals now, physical counts in waves)
-      description: 'Requires permission `warehouse.opening.post` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+      description: 'Requires permission `warehouse.opening.post` (matrix v6.0, DEC-094 APPROVED; granted by matrix v6.1, migration 0060, since DEC-015 (a) is APPROVED; GLOBAL record scope - a record
         outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). Stock posting: the Idempotency-Key is the ledger
         key (same key + same payload = the first result; another payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). DEC-095 (N6-2) is APPROVED,
         option (c) (employer, 2026-12-22 13:33 UTC): SNAPSHOT_UNLOTTED opens, once, one UNLOTTED lot per material from the closing
@@ -25093,8 +25326,7 @@ paths:
         any other opening count is refused (409 STATE_TRANSITION_NOT_ALLOWED) while a counted material still holds unlotted
         stock. Pending employer questions (engineering choices, not part of the approval): waves by material group only; the
         group count also corrects received lots and zeroes uncounted lot/places of the group; the unlotted opening runs once
-        for the whole system. Accounting the snapshot stays gated by DEC-016. Rule gate: DEC-015 (a) is
-        PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer answer wins.'
+        for the whole system. Accounting the snapshot is DEC-016 (c), APPROVED 2026-12-23. Rule gate: DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open.'
       x-aleekhan-permission: warehouse.opening.post
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -25132,10 +25364,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
-      - DEC-015
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-015
       - DEC-095
   /warehouse/cycle-counts:
     get:
@@ -25366,8 +25597,7 @@ paths:
       summary: 'Approve the count: variances become COUNT_ADJUSTMENT ledger entries (approver != counter); never a Rahkaran write'
       description: Requires permission `warehouse.count.approve` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
         outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource
-        (412 on a stale version). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer
-        answer wins. Implements the recommended option (a) of DEC-102 (P1 / P2, not yet asked; reversible).
+        (412 on a stale version). DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open. Implements the recommended option (a) of DEC-102 (P1 / P2, not yet asked; reversible).
       x-aleekhan-permission: warehouse.count.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -25410,12 +25640,11 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
-      - DEC-015
       x-aleekhan-recommended-option:
       - DEC-102
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-015
   /warehouse/cycle-counts/{cycle_count_id}/reject:
     parameters:
     - $ref: '#/components/parameters/CycleCountId'
@@ -25609,8 +25838,7 @@ paths:
       summary: Release or reject the held lot (QA only, never Warehouse alone)
       description: Requires permission `qa.material_hold.release` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
         outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource
-        (412 on a stale version). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer
-        answer wins. Implements the recommended option (a) of DEC-099 (P1 / P2, not yet asked; reversible).
+        (412 on a stale version). DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open. Implements the recommended option (a) of DEC-099 (P1 / P2, not yet asked; reversible).
       x-aleekhan-permission: qa.material_hold.release
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -25653,12 +25881,11 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
-      - DEC-015
       x-aleekhan-recommended-option:
       - DEC-099
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-015
   /qa/material-lots/{material_lot_id}/grade:
     parameters:
     - $ref: '#/components/parameters/MaterialLotId'
@@ -25669,8 +25896,7 @@ paths:
       summary: Record the lot grade as text (no grade table before DEC-019; eligibility per N6-3)
       description: 'Requires permission `qa.material_grade.set` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
         outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource
-        (412 on a stale version). Rule gate: 409 RULE_NOT_APPROVED until DEC-096 is decided (permission, MFA and body are checked
-        first; nothing is written).'
+        (412 on a stale version). DEC-096 (a) is APPROVED (employer, 2026-12-24 04:34 UTC); its gate is open: exact match only (lot grade = order grade, an ungraded lot never serves a graded line, customer-supplied lots only for that customer).'
       x-aleekhan-permission: qa.material_grade.set
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -25713,10 +25939,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-096
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-096
   /warehouse/separations:
     get:
       tags:
@@ -25854,9 +26079,7 @@ paths:
       operationId: reserveSeparation
       summary: Reserve lots atomically for the open lines (no overbooking, no held / ineligible lot; remainder = SHORTAGE)
       description: 'Requires permission `warehouse.reservation.confirm` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a
-        record outside it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule gate:
-        409 RULE_NOT_APPROVED until DEC-017, DEC-097, DEC-096 is decided (permission, MFA and body are checked first; nothing is
-        written). DEC-015 (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer answer wins.'
+        record outside it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). DEC-017 (b) is APPROVED (employer, 2026-12-24 04:35 UTC); its gate is open: units come from the Rahkaran files and a line in another unit converts only through an APPROVED factor row (proposer != approver; per-material factors entered by hand; UOM_CONVERSION_MISSING otherwise). DEC-096 (a) is APPROVED (employer, 2026-12-24 04:34 UTC); its gate is open: exact match only (lot grade = order grade, an ungraded lot never serves a graded line, customer-supplied lots only for that customer). DEC-097 (a) is APPROVED (employer, 2026-12-23 11:46 UTC): the warehouse reserves the lots it chooses per serial (suggestion nearest expiry, then oldest), the missing part is SHORTAGE, serials are served in the order the warehouse confirms, a release needs a reason; its gate is open. DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open.'
       x-aleekhan-permission: warehouse.reservation.confirm
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25898,14 +26121,12 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-017
-      - DEC-097
-      - DEC-096
-      x-aleekhan-provisional-by:
-      - DEC-015
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-015
+      - DEC-017
+      - DEC-096
+      - DEC-097
   /warehouse/separations/{separation_id}/issue:
     parameters:
     - $ref: '#/components/parameters/SeparationId'
@@ -25914,10 +26135,9 @@ paths:
       - warehouse-reservation
       operationId: issueSeparation
       summary: Hand reserved material over to production (ISSUE ledger; partial issue allowed)
-      description: 'Requires permission `warehouse.issue.post` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
+      description: 'Requires permission `warehouse.issue.post` (matrix v6.0, DEC-094 APPROVED; granted by matrix v6.1, migration 0060, since DEC-015 (a) is APPROVED; GLOBAL record scope - a record outside
         it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). Stock posting: the Idempotency-Key
-        is the ledger key (same key + same payload = the first result; another payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). DEC-015
-        (a) is PROVISIONAL (DEC-068 default, 2026-12-22); its gate is open; a later employer answer wins.'
+        is the ledger key (same key + same payload = the first result; another payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open.'
       x-aleekhan-permission: warehouse.issue.post
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25959,10 +26179,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
-      - DEC-015
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-015
   /warehouse/separations/{separation_id}/cancel:
     parameters:
     - $ref: '#/components/parameters/SeparationId'
@@ -26349,6 +26568,112 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-decided-by:
       - DEC-094
+  /warehouse/gaps/{gap_case_id}/receipt-candidates:
+    parameters:
+    - $ref: '#/components/parameters/GapCaseId'
+    get:
+      tags:
+      - warehouse-gap
+      operationId: listGapReceiptCandidates
+      summary: Posted warehouse receipts that may still lower a GAP (the page-19 allocation dialog)
+      description: 'Requires permission `warehouse.receipt.post` (matrix v6.2, migration 0061: warehouse_officer and warehouse_manager
+        - the same permission as allocateGapReceipt: only an allocator needs the list; GLOBAL record scope - a record outside
+        it answers 404). 06.8 GAP allocation (DEC-098 (a)): the not reversed RECEIPT ledger entries of the GAP''s material and
+        unit with an unallocated rest > 0 that are not yet allocated to this GAP, newest first, at most 100; `refusal` names
+        why allocating the entry would be refused by the DEC-096 (a) exact match (grade / owner), null when it may be allocated.
+        Empty for a CLOSED or CANCELLED GAP. Read only (no stock figure is derived: the quantities are those of the ledger).'
+      x-aleekhan-permission: warehouse.receipt.post
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GapReceiptCandidateList'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
+  /warehouse/gaps/{gap_case_id}/allocate-receipt:
+    parameters:
+    - $ref: '#/components/parameters/GapCaseId'
+    post:
+      tags:
+      - warehouse-gap
+      operationId: allocateGapReceipt
+      summary: Allocate (part of) a posted warehouse receipt to a GAP; the GAP closes automatically at qty_open = 0
+      description: 'Requires permission `warehouse.receipt.post` (matrix v6.2, migration 0061: warehouse_officer and warehouse_manager
+        - allocating is part of receiving; GLOBAL record scope - a record outside it answers 404). If-Match = the row version
+        (ETag) of the GAP (412 on a stale version). DEC-098 (a) is APPROVED (employer, 2026-12-24 04:35 UTC): a GAP falls only
+        by warehouse receipts; this operation allocates `qty` of one posted, not reversed RECEIPT ledger entry (`receipt_entry_id`)
+        to an open GAP (OPEN / REFERRED_TO_SUPPLY / SUPPLY_ANNOUNCED) and, when qty_open reaches 0, closes the GAP in the same
+        transaction (closed_by = the caller, close_reason names the receipt number; audit rows + outbox events `warehouse.gap_case.receipt_allocated`
+        and `warehouse.gap_case.closed`, both naming the receipt). DEC-096 (a) exact match: the entry''s lot must serve the
+        GAP''s demand (the grade its separation requires; a customer-supplied lot only for the serial''s customer). Refusals:
+        400 VALIDATION_FAILED (body; `UOM_MISMATCH` when `uom` is not the GAP''s unit); 409 `GAP_ALLOCATION_EXCEEDS` (more
+        than the GAP''s open quantity or the entry''s unallocated rest), `LOT_MATERIAL_MISMATCH` (another material), `LOT_GRADE_INELIGIBLE`
+        / `LOT_OWNER_INELIGIBLE` (DEC-096 (a)), `GAP_UNCONFIRMED_RECEIPT` (not a RECEIPT entry), `ENTRY_ALREADY_REVERSED`,
+        `GAP_ALREADY_CLOSED` (closed or cancelled GAP), `STATE_NOT_ALLOWED` (the entry is already allocated to this GAP).
+        Idempotent by `Idempotency-Key` (a replay returns the first response and allocates nothing again; another body under
+        the same key 422). Response = the GAP after the allocation.'
+      x-aleekhan-permission: warehouse.receipt.post
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GapReceiptAllocationRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GapCase'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
+      - DEC-096
+      - DEC-098
   /warehouse/gaps/{gap_case_id}/close:
     parameters:
     - $ref: '#/components/parameters/GapCaseId'
@@ -26358,8 +26683,7 @@ paths:
       operationId: closeGapCase
       summary: Close a GAP covered by warehouse-confirmed receipts (never by a supply announcement or ETA)
       description: 'Requires permission `warehouse.gap.close` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
-        it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule gate: 409 RULE_NOT_APPROVED
-        until DEC-098 is decided (permission, MFA and body are checked first; nothing is written).'
+        it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). DEC-098 (a) is APPROVED (employer, 2026-12-24 04:35 UTC); its gate is open: a GAP falls only by warehouse receipts and closes at qty_open = 0 (409 GAP_UNCONFIRMED_RECEIPT before; a supply announcement never closes it); cancelling is the separate cancelGapCase (`warehouse.gap.cancel`, warehouse manager). Since the 06.8 GAP allocation the GAP closes automatically when allocateGapReceipt brings qty_open to 0, so this operation is redundant: it answers 409 GAP_ALREADY_CLOSED for a closed GAP and 409 GAP_UNCONFIRMED_RECEIPT for an open one (kept for compatibility; the page-19 UI no longer offers it).'
       x-aleekhan-permission: warehouse.gap.close
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26401,10 +26725,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-098
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-098
   /warehouse/gaps/{gap_case_id}/cancel:
     parameters:
     - $ref: '#/components/parameters/GapCaseId'
@@ -26412,11 +26735,10 @@ paths:
       tags:
       - warehouse-gap
       operationId: cancelGapCase
-      summary: Cancel a GAP that is no longer needed (reason mandatory)
-      description: 'Requires permission `warehouse.gap.close` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
-        it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule gate: 409 RULE_NOT_APPROVED
-        until DEC-098 is decided (permission, MFA and body are checked first; nothing is written).'
-      x-aleekhan-permission: warehouse.gap.close
+      summary: Cancel a GAP that is no longer needed (warehouse manager only, reason mandatory)
+      description: 'Requires permission `warehouse.gap.cancel` (matrix v6.2, migration 0061: held by warehouse_manager only, DEC-098 (a) APPROVED; GLOBAL record scope - a record outside
+        it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). DEC-098 (a) is APPROVED (employer, 2026-12-24 04:35 UTC); its gate is open: a GAP falls only by warehouse receipts and closes at qty_open = 0 (a supply announcement never closes it); only the warehouse manager cancels, and a cancel needs a reason (400 without one).'
+      x-aleekhan-permission: warehouse.gap.cancel
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -26457,10 +26779,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-098
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-098
   /supply/suppliers:
     x-aleekhan-status: planned
     x-aleekhan-step: '06.4'
@@ -27135,16 +27456,8 @@ paths:
       - supply-material
       operationId: startRequirementRun
       summary: Compute and store gross / eligible stock / forecast consumed / reserved / open supply / net per material
-      description: 'Requires permission `supply.requirement.run` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). BLOCKED: 409 RULE_NOT_APPROVED
-        (decision_id DEC-015, DEC-017) until the decision is approved. PENDING NEW DECISION N6-13: 409 RULE_NOT_APPROVED until
-        the orchestrator registers and the employer decides it.'
+      description: 'Requires permission `supply.requirement.run` (matrix v6.0, DEC-094 APPROVED; withheld in matrix v6.2 - held by nobody - while this operation stays PLANNED). DEC-015 (a), DEC-017 (b) and DEC-106 (a) are APPROVED (DEC-106 by the employer 2026-12-24 04:36 UTC): net = gross - eligible free stock - open supply, the consumed forecast shown and never counted twice. The rule gates are open, but the operation is not routed: assembling its inputs from the database is not built.'
       x-aleekhan-permission: supply.requirement.run
-      x-aleekhan-blocked-by:
-      - DEC-015
-      - DEC-017
-      x-aleekhan-pending-proposal:
-      - N6-13
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -27180,10 +27493,14 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-015
+      - DEC-017
+      - DEC-106
     x-aleekhan-planned-reason: 'Not implemented in 06.4: no requirement run can be started through the API yet (startRequirementRun
       stays PLANNED), so the list shares its path; getRequirementRun is routed. Stays PLANNED. Not implemented in 06.4: the 06.3
       engine computes the net formula from assembled inputs only; assembling firm demand x released BOM, remaining forecast, eligible
-      free stock and open supply from the database is not built, and the rule is gated by DEC-017 / DEC-106 (not yet decided).
+      free stock and open supply from the database is not built, although its rule gates (DEC-015 / DEC-017 / DEC-106, all APPROVED 06.8) are open.
       Stays PLANNED (not routed).'
   /supply/requirement-runs/{requirement_run_id}:
     parameters:
@@ -28241,6 +28558,13 @@ components:
       schema:
         type: string
         format: uuid
+    InputNeedId:
+      name: input_need_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     SeparationId:
       name: separation_id
       in: path
@@ -28403,6 +28727,17 @@ components:
             $ref: '#/components/schemas/Problem'
     IdempotencyKeyReused:
       description: Same Idempotency-Key used for a different request
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/X-Request-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    DependencyUnavailable:
+      description: 'DEPENDENCY_UNAVAILABLE: a required dependency failed on every attempt (06.6 Rahkaran import: a transient
+        database failure on every attempt of its retry with exponential backoff, TECHNICAL DEFAULT; nothing was stored). Retry
+        later with the same Idempotency-Key.'
       headers:
         X-Request-ID:
           $ref: '#/components/headers/X-Request-ID'
@@ -35256,7 +35591,7 @@ components:
           - 'null'
           maxLength: 64
         attempt_no:
-          description: DEC-073 (a) PROVISIONAL - attempt number of this (artifact, rule version, parser version); 1 for
+          description: DEC-073 (a) APPROVED - attempt number of this (artifact, rule version, parser version); 1 for
             a first run, at most 3
           type: integer
           minimum: 1
@@ -35847,7 +36182,7 @@ components:
           type: integer
           minimum: 0
         golden_invalid_code_rows:
-          description: DEC-069 (a) PROVISIONAL - formula rows without a valid 14-digit code (counted, not checked)
+          description: DEC-069 (a) APPROVED - formula rows without a valid 14-digit code (counted, not checked)
           type: integer
           minimum: 0
         golden_batch_id:
@@ -47614,7 +47949,7 @@ components:
         row_version:
           type: integer
           minimum: 1
-      description: available_qty = RELEASED on hand - reserved (DEC-015 (a), PROVISIONAL); null while the DEC-015 gate is closed
+      description: available_qty = RELEASED on hand - reserved (DEC-015 (a), APPROVED 2026-12-23); null while the DEC-015 gate is closed
         (never computed from an unapproved rule).
     MaterialLotPage:
       type: object
@@ -48811,6 +49146,86 @@ components:
         note:
           type: string
           maxLength: 500
+    GapReceiptAllocationRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - receipt_entry_id
+      - qty
+      - uom
+      properties:
+        receipt_entry_id:
+          type: string
+          format: uuid
+          description: A posted, not reversed RECEIPT ledger entry of the GAP's material (listGapReceiptCandidates).
+        qty:
+          $ref: '#/components/schemas/StockQuantityText'
+        uom:
+          $ref: '#/components/schemas/UomCode'
+      description: 06.8 GAP allocation (DEC-098 (a)) - part of one receipt entry, in the GAP's unit.
+    GapReceiptCandidate:
+      type: object
+      additionalProperties: false
+      required:
+      - receipt_id
+      - receipt_no
+      - receipt_entry_id
+      - material_lot_id
+      - lot_no
+      - received_at
+      - qty_received
+      - qty_allocated
+      - qty_unallocated
+      - uom
+      - refusal
+      properties:
+        receipt_id:
+          type: string
+          format: uuid
+        receipt_no:
+          type: string
+          maxLength: 32
+        receipt_entry_id:
+          type: string
+          format: uuid
+        material_lot_id:
+          type: string
+          format: uuid
+        lot_no:
+          type: string
+          maxLength: 64
+        received_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        qty_received:
+          $ref: '#/components/schemas/StockQuantityText'
+        qty_allocated:
+          $ref: '#/components/schemas/StockQuantityText'
+        qty_unallocated:
+          $ref: '#/components/schemas/StockQuantityText'
+        uom:
+          $ref: '#/components/schemas/UomCode'
+        refusal:
+          type:
+          - string
+          - 'null'
+          enum:
+          - LOT_MATERIAL_MISMATCH
+          - LOT_GRADE_INELIGIBLE
+          - LOT_OWNER_INELIGIBLE
+          - null
+          description: Why allocating this entry would be refused (DEC-096 (a) exact match); null when it may be allocated.
+    GapReceiptCandidateList:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/GapReceiptCandidate'
+      description: 06.8 GAP allocation - at most 100 receipt entries, newest first (not paginated).
     Supplier:
       type: object
       additionalProperties: false
@@ -49416,7 +49831,7 @@ components:
       enum:
       - SAME_AS_OF
       description: 'SAME_AS_OF: another (not rejected) export of the source carries the same as_of; accepted and flagged, never
-        refused (DEC-016 (c) as built behind the DEC-016 gate).'
+        refused (DEC-016 (c), APPROVED by the employer 2026-12-23).'
     SnapshotThresholdBasis:
       type: string
       enum:
@@ -49425,7 +49840,324 @@ components:
       - OWNER_APPROVED
       - UNKNOWN
       description: PARAMETER = warehouse.snapshot.max_age_hours given by the employer (DEC-016); TECHNICAL_DEFAULT = the labelled
-        24 h seed of the source (migration 0006) while DEC-016 is open; UNKNOWN = no source.
+        24 h seed of the source (migration 0006) until the employer gives the number (DEC-016 (c) APPROVED 2026-12-23); UNKNOWN = no source.
+    WarehouseInputFreshnessState:
+      type: string
+      enum:
+      - INPUT_UNKNOWN
+      - ACTION_NEEDED
+      - PENDING_DELIVERY
+      - CURRENT
+      description: Worst first (06.6). INPUT_UNKNOWN = an input event was lost to a dead letter (not replayed, not discarded).
+    WarehouseInputNeedReason:
+      type: string
+      enum:
+      - SERIAL_CANCELLED
+      - ORDER_CANCELLED
+      - ORDER_CHANGED
+      - PACKAGE_SUPERSEDED
+      - CONVERSION_RETIRED
+      - INPUT_DELIVERY_FAILED
+    WarehouseInputNeedTarget:
+      type: string
+      enum:
+      - SEPARATION
+      - GAP_CASE
+      - GLOBAL
+    WarehouseInputNeedStatus:
+      type: string
+      enum:
+      - OPEN
+      - RESOLVED
+      - DISMISSED
+    WarehouseInputSignalKind:
+      type: string
+      enum:
+      - ORDER_RELEASED
+      - ORDER_CHANGED
+      - ORDER_CANCELLED
+      - SERIAL_CANCELLED
+      - PACKAGE_RELEASED
+      - PACKAGE_SUPERSEDED
+      - CONVERSION_APPROVED
+      - CONVERSION_RETIRED
+      - MATERIAL_STATUS
+      - SCHEDULE_COMMITTED
+      - PROGRAM_VERSION
+    WarehouseCountByCode:
+      type: object
+      additionalProperties:
+        type: integer
+        minimum: 1
+    WarehouseInputFreshness:
+      type: object
+      additionalProperties: false
+      description: Read model of the warehouse input consumer (06.6). Counts by kind / reason / code only; never a value of a
+        source, a quantity or a code of an item.
+      required:
+      - checked_at
+      - state
+      - open_input_needs
+      - open_by_reason
+      - delivery
+      - requirement_run
+      - rahkaran
+      properties:
+        checked_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        state:
+          $ref: '#/components/schemas/WarehouseInputFreshnessState'
+        open_input_needs:
+          type: integer
+          minimum: 0
+        open_by_reason:
+          $ref: '#/components/schemas/WarehouseCountByCode'
+        delivery:
+          $ref: '#/components/schemas/PlanningInputDelivery'
+        requirement_run:
+          oneOf:
+          - $ref: '#/components/schemas/WarehouseRequirementRunFreshness'
+          - type: 'null'
+        rahkaran:
+          $ref: '#/components/schemas/RahkaranQueue'
+    WarehouseRequirementRunFreshness:
+      type: object
+      additionalProperties: false
+      required:
+      - requirement_run_id
+      - computed_at
+      - state
+      - signals_since_run
+      - signals_by_kind
+      - newer_snapshot_accounted
+      properties:
+        requirement_run_id:
+          type: string
+          format: uuid
+        computed_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        state:
+          type: string
+          enum:
+          - INPUT_UNKNOWN
+          - INPUT_CHANGED
+          - CURRENT
+        signals_since_run:
+          type: integer
+          minimum: 0
+        signals_by_kind:
+          $ref: '#/components/schemas/WarehouseCountByCode'
+        newer_snapshot_accounted:
+          type: boolean
+    RahkaranQueue:
+      type: object
+      additionalProperties: false
+      description: Rahkaran snapshot queue (06.6, read only towards Rahkaran). attention lists the codes, worst first.
+      required:
+      - source_code
+      - snapshot
+      - import
+      - staged_snapshots
+      - newest_staged_as_of
+      - open_conflicts
+      - open_conflicts_by_kind
+      - open_reconciliations
+      - open_findings
+      - attention
+      properties:
+        source_code:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{2,63}$
+        snapshot:
+          $ref: '#/components/schemas/SnapshotBanner'
+        import:
+          $ref: '#/components/schemas/RahkaranImportFreshness'
+        staged_snapshots:
+          type: integer
+          minimum: 0
+        newest_staged_as_of:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        open_conflicts:
+          type: integer
+          minimum: 0
+        open_conflicts_by_kind:
+          $ref: '#/components/schemas/WarehouseCountByCode'
+        open_reconciliations:
+          type: integer
+          minimum: 0
+        open_findings:
+          type: integer
+          minimum: 0
+        attention:
+          type: array
+          maxItems: 6
+          items:
+            type: string
+            enum:
+            - SNAPSHOT_NOT_ACCOUNTED
+            - SNAPSHOT_STALE
+            - IMPORT_FAILED
+            - SNAPSHOT_STAGED_NOT_ACCOUNTED
+            - CONFLICTS_OPEN
+            - FINDINGS_OPEN
+    RahkaranImportFreshness:
+      type: object
+      additionalProperties: false
+      required:
+      - freshness
+      - last_success_at
+      - last_as_of
+      - threshold_basis
+      - failures_since_success
+      properties:
+        freshness:
+          type: string
+          enum:
+          - fresh
+          - stale
+          - never
+          description: Import-time freshness of the source (00.6 framework; TECHNICAL DEFAULT basis until DEC-016).
+        last_success_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        last_as_of:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        threshold_basis:
+          type: string
+          enum:
+          - TECHNICAL_DEFAULT
+          - OWNER_APPROVED
+          - UNKNOWN
+        failures_since_success:
+          type: integer
+          minimum: 0
+    WarehouseInputSignalRef:
+      type: object
+      additionalProperties: false
+      required:
+      - signal_id
+      - kind
+      - event_type
+      - delivery
+      - occurred_at
+      - received_at
+      properties:
+        signal_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/WarehouseInputSignalKind'
+        event_type:
+          type: string
+          maxLength: 150
+        delivery:
+          type: string
+          enum:
+          - PROCESSED
+          - DEAD_LETTERED
+        occurred_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        received_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+    WarehouseInputNeed:
+      type: object
+      additionalProperties: false
+      description: Conflict-queue item of the warehouse consumer (06.6); never an automatic change of warehouse work.
+      required:
+      - input_need_id
+      - reason
+      - target_type
+      - separation_id
+      - gap_case_id
+      - serial_id
+      - status
+      - resolution_note
+      - signal
+      - resolved_by
+      - resolved_at
+      - created_at
+      - row_version
+      properties:
+        input_need_id:
+          type: string
+          format: uuid
+        reason:
+          $ref: '#/components/schemas/WarehouseInputNeedReason'
+        target_type:
+          $ref: '#/components/schemas/WarehouseInputNeedTarget'
+        separation_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        gap_case_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        serial_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        status:
+          $ref: '#/components/schemas/WarehouseInputNeedStatus'
+        resolution_note:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+        signal:
+          $ref: '#/components/schemas/WarehouseInputSignalRef'
+        resolved_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        resolved_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        created_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        row_version:
+          type: integer
+          minimum: 1
+    WarehouseInputNeedPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/WarehouseInputNeed'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    WarehouseInputNeedResolveRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - outcome
+      - note
+      properties:
+        outcome:
+          type: string
+          enum:
+          - RESOLVED
+          - DISMISSED
+        note:
+          type: string
+          minLength: 3
+          maxLength: 500
     SnapshotBanner:
       type: object
       additionalProperties: false
@@ -49470,7 +50202,7 @@ components:
             type: string
             pattern: ^DEC-[0-9]{3}$
       description: 'Stale banner of the current ACCOUNTED Rahkaran snapshot (WH-01): UNKNOWN when nothing is accounted; while threshold_basis
-        is TECHNICAL_DEFAULT the UI shows it labelled as such (DEC-016 open).'
+        is TECHNICAL_DEFAULT the UI shows it labelled as such (DEC-016 (c) APPROVED; the employer has not given the allowed age yet).'
     WarehouseAvailabilityBalance:
       type: object
       additionalProperties: false
@@ -49889,7 +50621,7 @@ x-aleekhan-conventions:
     - planning.
     - resource.
     - maintenance.
-    permissions: 'matrix v5.0 (DEC-084 PROVISIONAL, migration 0049): 29 permissions; the line supervisor holds LINE scope =
+    permissions: 'matrix v5.0 (DEC-084 (a) APPROVED 2026-12-22, migration 0049): 29 permissions; the line supervisor holds LINE scope =
       an ORG_UNIT assignment of resource_line.org_unit_id; employee holds none; management_viewer reads only.'
     side_effect_free_operations:
     - previewForecastConsumption
@@ -49903,7 +50635,8 @@ x-aleekhan-conventions:
     - estimates
     closed_operations:
       approveFastTrackRequest: DEC-014
-    provisional_operations:
+    provisional_operations: {}
+    decided_2026_12_24_operations:
       approveCalendarRevision:
       - DEC-034
       approveProgramVersion:
@@ -49916,6 +50649,12 @@ x-aleekhan-conventions:
       - DEC-091
       approveFastTrackRequest:
       - DEC-014
+    open_parts:
+      DEC-014: FastTrack limit and freeze period have no value (never defaulted); approveFastTrackRequest stays closed (409
+        RULE_NOT_APPROVED FASTTRACK_RULE_NOT_APPROVED); FastTrack runs only in WHAT_IF scenarios.
+      DEC-034: overtime is not counted in capacity until its rule is given.
+      DEC-088: parameter values have no value (never defaulted); runs use the labelled TECHNICAL_DEFAULT rule set, which never
+        becomes a firm commitment (RULE_SET_TECHNICAL_DEFAULT).
     planned_operations:
       getProgramMaterialRequirements: 'Not implemented in 05.4: forecast lines without a style have no BOM, and no approved
         rule maps a product-level forecast to materials; the gross requirement belongs to the PHASE_06 MRP (DEC-015). Stays
@@ -50016,52 +50755,59 @@ x-aleekhan-conventions:
     - /supply/
     - /qa/
     - /integration/
-    permissions: 'matrix v6.0 (DEC-094 APPROVED, migration 0054): 37 permissions, GLOBAL scope (one material warehouse); the five
-      WITHHELD grants (warehouse.receipt.post, warehouse.issue.post, warehouse.opening.post, qa.material_hold.release, supply.requirement.run)
-      are held by nobody until a later matrix version (403 for every role).'
+    permissions: 'matrix v6.0 (DEC-094 APPROVED, migration 0054): 37 permissions, GLOBAL scope (one material warehouse). Matrix
+      v6.1 (migration 0060, DEC-015 (a) APPROVED 2026-12-23) grants the two permissions withheld only for DEC-015, with their
+      section-14 holders: warehouse.issue.post (warehouse_officer, warehouse_manager) and warehouse.opening.post (owner_admin,
+      warehouse_manager). Matrix v6.2 (migration 0061, DEC-017 (b) APPROVED 2026-12-24) grants warehouse.receipt.post (warehouse_officer,
+      warehouse_manager) and, for DEC-098 (a) APPROVED 2026-12-24, adds the 38th permission warehouse.gap.cancel (cancelGapCase)
+      held by warehouse_manager only; warehouse.gap.close (closeGapCase) stays with warehouse_officer and warehouse_manager. The 06.8 GAP allocation (allocateGapReceipt, listGapReceiptCandidates) reuses warehouse.receipt.post (no new permission). Two WITHHELD grants stay held by nobody (403 for every role): supply.requirement.run (its only operation
+      startRequirementRun stays PLANNED) and qa.material_hold.release (DEC-143: the quality manager decides releases; the PHASE_08
+      quality_manager role receives it).'
     side_effect_free_operations: []
     sub_collections:
     - eta-revisions
     - lines
     - revisions
-    blocked_by_decisions:
-      listRawCells:
-      - DEC-101
+    blocked_by_decisions: {}
+    provisional_operations: {}
+    decided_operations:
       accountSourceSnapshot:
       - DEC-016
       createReconciliation:
-      - DEC-016
-      postMaterialReceipt:
-      - DEC-017
-      setLotGrade:
-      - DEC-096
-      reserveSeparation:
-      - DEC-017
-      - DEC-097
-      - DEC-096
-      closeGapCase:
-      - DEC-098
-      cancelGapCase:
-      - DEC-098
-    provisional_operations:
-      createReconciliation:
       - DEC-015
+      - DEC-016
       getWarehouseAvailability:
       - DEC-015
       postMaterialReceipt:
       - DEC-015
+      - DEC-017
       postMaterialReturn:
       - DEC-015
       postOpeningBalance:
       - DEC-015
+      - DEC-095
       approveCountAdjustment:
       - DEC-015
       releaseQualityHold:
       - DEC-015
       reserveSeparation:
       - DEC-015
+      - DEC-017
+      - DEC-096
+      - DEC-097
       issueSeparation:
       - DEC-015
+      setLotGrade:
+      - DEC-096
+      closeGapCase:
+      - DEC-098
+      cancelGapCase:
+      - DEC-098
+      allocateGapReceipt:
+      - DEC-096
+      - DEC-098
+      listRawCells:
+      - DEC-101
     recommended_option_operations:
       createImportProfile:
       - DEC-100
@@ -50096,8 +50842,7 @@ x-aleekhan-conventions:
       listRequirementRuns: 'Not implemented in 06.4: no requirement run can be started through the API yet (startRequirementRun
         stays PLANNED), so the list shares its path; getRequirementRun is routed. Stays PLANNED.'
       startRequirementRun: 'Not implemented in 06.4: the 06.3 engine computes the net formula from assembled inputs only; assembling
-        firm demand x released BOM, remaining forecast, eligible free stock and open supply from the database is not built, and
-        the rule is gated by DEC-017 / DEC-106 (not yet decided). Stays PLANNED (not routed).'
+        firm demand x released BOM, remaining forecast, eligible free stock and open supply from the database is not built, although its rule gates (DEC-015 / DEC-017 / DEC-106, all APPROVED 06.8) are open. Stays PLANNED (not routed).'
       listSuppliers: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase requisitions,
         supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines exist). Stays
         PLANNED (not routed).'
@@ -50145,8 +50890,8 @@ x-aleekhan-conventions:
     - issueSeparation
     versioned_actions: reserveSeparation / issueSeparation take the separation's row version and rejectImportBatch the batch's
       (If-Match checked inside the write transaction); every other action passes its If-Match to the engine.
-    raw_cells: listRawCells is an offset page (offset >= 0, 1 <= limit <= 100, REV-0635) behind the DEC-101 gate and the field
-      permission integration.raw_cell.read.
+    raw_cells: listRawCells is an offset page (offset >= 0, 1 <= limit <= 100, REV-0635) behind the DEC-101 gate (APPROVED (a), open) and
+      the field permission integration.raw_cell.read.
     receipt_rule: Only postMaterialReceipt (permission warehouse.receipt.post, Warehouse roles) creates a receipt, a lot or a RECEIPT
       ledger entry. No supply-material operation creates or returns stock; an ETA revision or a delivery notice never closes a
       GAP (WH-04, Gate).
@@ -50159,7 +50904,7 @@ x-aleekhan-conventions:
       at exactly the counted quantity (never unlotted + counted).'
     snapshot_rule: A validated batch becomes at most one accounted snapshot (WH-01); the official snapshot is never available-to-promise
       and every view that shows it shows as_of and freshness (stale banner, Gate). The banner (SnapshotBanner) names threshold_hours,
-      threshold_basis (TECHNICAL_DEFAULT while DEC-016 is open) and flags (SAME_AS_OF).
+      threshold_basis (TECHNICAL_DEFAULT until the employer gives the allowed age; DEC-016 (c) APPROVED) and flags (SAME_AS_OF).
     quantity_rule: Operational quantities are StockQuantityText (non-negative decimal text with a unit); snapshot values and variances
       are signed DecimalText evidence. Units are converted only with an APPROVED material_uom_conversion (DEC-017); no float.
     money_rule: No price, cost, tax, value or salary property in any PHASE_06 schema (Gate; N6-10).

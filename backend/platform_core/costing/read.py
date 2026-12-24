@@ -1,18 +1,20 @@
 """Reads of the costing engine (PHASE_10 / 10.3): permission, field filtering (``access``) and the audit row
-of a pay-restricted figure. Lists are ordered by id; ``after`` = the last id of the page before."""
+of a pay-restricted figure. Lists are ordered by id, the bases of an estimate by name; ``after`` = the last
+id of the page before."""
 
 from __future__ import annotations
 
 import uuid
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any, Final
 
 from django.db import models
-from django.db.models import Exists, OuterRef, Subquery
+from django.db.models import Exists, F, OuterRef, Q, Subquery
+from django.db.models.functions import Collate
 
 from platform_core.authz.policy import Caller, can
-from platform_core.engine.errors import NotFound
+from platform_core.engine.errors import FieldError, NotFound, ValidationFailed
 from platform_core.engineering.bom_models import BomRevision
 from platform_core.engineering.models import RevisionStatus
 from platform_core.engineering.opc_models import OpcRevision, ResourceClass, ResourceKind
@@ -40,9 +42,11 @@ RATE_PROPOSE: Final = "costing.rate.propose"
 PRICE_READ: Final = "costing.material_price.read"
 ESTIMATE_READ: Final = "costing.estimate.read"
 ESTIMATE_MANAGE: Final = "costing.estimate.manage"
+BASIS_ORDER: Final = ("style__product__name_fa", "style__name_fa")
 BASIS_SEARCH: Final = (
-    "style__product__name_fa",
-    "style__name_fa",
+    "style__product__product_type__label_fa",
+    "style__category__label_fa",
+    *BASIS_ORDER,
     "style__product__product_no",
     "style__style_no",
     "bom_no",
@@ -62,6 +66,29 @@ class Slice[T](list[T]):
 
     def map[U](self, view: Callable[[T], U]) -> Slice[U]:
         return Slice((view(row) for row in self), more=self.more)
+
+
+def _page_by_name[M: models.Model](
+    qs: models.QuerySet[M], names: Sequence[str], after: uuid.UUID | None, limit: int
+) -> Slice[M]:
+    """One page in the Persian order of ``names``, then by id. ``after`` = the last row of the page before;
+    its names are read now, so also a row that has left the list since then still marks its place."""
+    keys = {f"_n{i}": Collate(F(name), "fa-x-icu") for i, name in enumerate(names)}
+    rows = qs.annotate(**keys).order_by(*keys, "pk")
+    if after is not None:
+        last = qs.model._default_manager.filter(pk=after).values_list(*names).first()
+        if last is None:
+            raise ValidationFailed(
+                "cursor is malformed or expired", errors=[FieldError("cursor", "INVALID_CURSOR")]
+            )
+        beyond, same = Q(), Q()
+        for key, value in (*zip(keys, last, strict=True), ("pk", after)):
+            beyond |= same & Q(**{f"{key}__gt": value})
+            same &= Q(**{key: value})
+        rows = rows.filter(beyond)
+    size = max(1, min(limit, MAX_PAGE))
+    found = list(rows[: size + 1])
+    return Slice(found[:size], more=len(found) > size)
 
 
 def _page[M: models.Model](qs: models.QuerySet[M], after: uuid.UUID | None, limit: int) -> Slice[M]:
@@ -199,7 +226,7 @@ def list_estimate_bases(
     """What a new estimate can be calculated on without being outdated at once (P10-D15): every active style
     revision with its approved BOM and OPC revision, by name and number. ``create_estimate`` also takes
     replaced revisions; these are not offered here. ``style_of`` = a style revision: only its style, so the
-    present basis is found from an outdated estimate."""
+    present basis is found from an outdated estimate. In the order of the names."""
     authorize(caller, ESTIMATE_MANAGE)
     qs = (
         StyleRevision.objects.filter(**ACTIVE_STYLE)
@@ -222,7 +249,7 @@ def list_estimate_bases(
         qs = qs.filter(style__in=StyleRevision.objects.filter(pk=style_of).values("style"))
     if search is not None:
         qs = search(qs)
-    return _page(qs, after, limit).map(views.estimate_basis)
+    return _page_by_name(qs, BASIS_ORDER, after, limit).map(views.estimate_basis)
 
 
 def _quotes(caller: Caller, rows: Slice[Quote], request_id: uuid.UUID | None) -> Slice[dict[str, Any]]:

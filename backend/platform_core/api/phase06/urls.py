@@ -1,12 +1,13 @@
-"""PHASE_06 routes (openapi-draft 0.17.0-draft, step 06.4). Every path is in the contract (route parity);
-the operations kept PLANNED (supply engine of DEC-104, requirement-run input assembly, batch re-validation,
-ERP adjustment task, location update) are not routed."""
+"""PHASE_06 routes (openapi-draft 0.18.0-draft; step 06.4, + 06.6 input freshness / needs). Every path is in
+the contract (route parity); the operations kept PLANNED (supply engine of DEC-104, requirement-run input
+assembly, batch re-validation, ERP adjustment task, location update) are not routed."""
 
 from __future__ import annotations
 
 from django.urls import URLPattern, path
 
 from . import import_views as I
+from . import integration_views as X
 from . import reservation_views as R
 from . import stock_views as W
 
@@ -77,8 +78,15 @@ urlpatterns: list[URLPattern] = [
     path(f"{WH}/gaps", R.GapsView.as_view()),
     path(f"{WH}/gaps/{U('gap_case_id')}", R.GapView.as_view()),
     path(f"{WH}/gaps/{U('gap_case_id')}/refer", R.ReferGapView.as_view()),
+    path(f"{WH}/gaps/{U('gap_case_id')}/receipt-candidates", R.GapReceiptCandidatesView.as_view()),
+    path(f"{WH}/gaps/{U('gap_case_id')}/allocate-receipt", R.AllocateGapReceiptView.as_view()),
     path(f"{WH}/gaps/{U('gap_case_id')}/close", R.CloseGapView.as_view()),
     path(f"{WH}/gaps/{U('gap_case_id')}/cancel", R.CancelGapView.as_view()),
+    # 06.6: warehouse input freshness (incl. the Rahkaran queue) and the input-need queue
+    path(f"{WH}/input-freshness", X.WarehouseInputFreshnessView.as_view()),
+    path(f"{WH}/input-needs", X.WarehouseInputNeedsView.as_view()),
+    path(f"{WH}/input-needs/{U('input_need_id')}", X.WarehouseInputNeedView.as_view()),
+    path(f"{WH}/input-needs/{U('input_need_id')}/resolve", X.ResolveWarehouseInputNeedView.as_view()),
     # page 20: one requirement run (read; the list and the start stay PLANNED)
     path(f"{SU}/requirement-runs/{U('requirement_run_id')}", R.RequirementRunView.as_view()),
 ]

@@ -96,6 +96,15 @@ the current role exactly as for a login of that role, so no password is ever gen
   exclusion or replace the guard functions; the PHASE_05 runtime runs as the app role
   (`devtools.phase05_engine.seed_phase05`: roster, solver run, approval, apply, absence, downtime, input consumer;
   `run_capacity_solves`, `run_capacity_solves --status`, `job_status`);
+- PHASE_06 (06.2 / 06.7): DELETE refused on every PHASE_06 master / document table of `grants.sql` (06.7 adds
+  `warehouse_input_need`, a 06.6 gap), UPDATE and DELETE refused on the append-only ledger, receipts, raw cells,
+  snapshot lines, GAP allocations, ETA revisions, requirement runs / rows and (06.7, a 06.6 gap)
+  `warehouse_input_signal`; a consistency check proves that every PHASE_06 table with a `_no_delete` /
+  `_append_only` trigger has the privilege revoked; the app role cannot grant a WITHHELD / cross-duty v6.0 cell,
+  change a permission flag, disable / drop the 0052 / 0058 / 0059 guard triggers, truncate the ledger or the input
+  signals, or replace the guard functions; the PHASE_06 runtime runs as the app role
+  (`devtools.phase06_engine.seed_phase06`: item import, profile approval, stock import with retries, locations, a
+  move, a QA hold, a count approval, the input consumer; `job_status`, `outbox_status`);
 - PHASE_10 (10.7, `ops/db/phase10_role_checks.sh`): DELETE refused to the app role on all 20 tables, UPDATE too on the 9
   append-only ones; no trigger, guard function or column of pay can be changed by it; the engine and the scheduled jobs run as
   the app role; `ro` is refused on every table and view that holds pay, reads of pay or labour rate runs, on the costing tables

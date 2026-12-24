@@ -1,7 +1,8 @@
 // Page 20 «نیازسنجی و تأمین تجمیعی» (MOCK_UI_BINDING §11 / PHASE_06_DISCOVERY §9.3; the 13_20 template): a stored
 // requirement run (getRequirementRun, routed) with its per-material netting: gross, eligible stock, reserved, open
-// supply, net and BOM coverage. Listing and starting runs stay PLANNED in 0.17.0-draft (input assembly from the
-// database is not built; startRequirementRun is gated by DEC-017 / DEC-106), so the page opens a run by its id and
+// supply, net and BOM coverage. Listing and starting runs stay PLANNED in 0.20.0-draft (input assembly from the
+// database is not built; the rule gates DEC-015 / DEC-017 / DEC-106 are APPROVED and open, 06.8 final wiring, and
+// supply.requirement.run stays withheld until the run exists), so the page opens a run by its id and
 // says so honestly; it never shows sample rows. Purchase requisitions / supply orders are PLANNED (DEC-104).
 // No price, cost or tax anywhere (N6-10).
 import { useQuery } from "@tanstack/react-query";
@@ -29,7 +30,7 @@ export function RequirementsPage({ runId }: { runId: string | null }) {
   return <RequirementsView runId={runId} />;
 }
 
-const RULES = "نیاز خالص = تقاضای ناخالص − موجودی واجد شرایط (مجاز، هم‌گرید، آزاد از رزرو) − تأمین باز. Forecast فقط تا سقف تقاضای قطعی مصرف می‌شود (DEC-106، تصویب‌نشده). تبدیل واحد بدون قاعده مصوب انجام نمی‌شود (DEC-017).";
+const RULES = "نیاز خالص = تقاضای ناخالص − موجودی واجد شرایط (مجاز، هم‌گرید، آزاد از رزرو) − تأمین باز. Forecast فقط تا سقف تقاضای قطعی مصرف می‌شود و دو بار شمرده نمی‌شود (DEC-106 مصوب). تبدیل واحد فقط با ضریب تأییدشده (DEC-017 مصوب).";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function RequirementsView({ runId }: { runId: string | null }) {

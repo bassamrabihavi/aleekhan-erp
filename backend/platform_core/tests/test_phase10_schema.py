@@ -59,6 +59,7 @@ from platform_core.tests.test_phase05_db_races import _second_session_waits_for_
 GUARDS = import_module("platform_core.migrations.1002_phase10_db_guards")
 ROLLBACK = import_module("platform_core.migrations.1003_phase10_rollback_guard")
 MATRIX = import_module("platform_core.migrations.1004_phase10_matrix_v100")
+V61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
 V101 = import_module("platform_core.migrations.1005_phase10_labour_overhead")
 OWNER_GUARDS = {
     "platform_role_permission_guard",
@@ -67,7 +68,7 @@ OWNER_GUARDS = {
 }
 TABLES = list(GUARDS.PHASE10_TABLES)
 APP = "platform_core"
-BEFORE = (APP, "0057_phase06_count_entry_mark")
+BEFORE = (APP, "0061_dec017_matrix_v62")  # PHASE_06 head
 D = Decimal
 D0 = f.D0
 DAY = timedelta(days=1)
@@ -1558,13 +1559,18 @@ def test_migrate_down_and_up_restores_the_same_schema_and_touches_nothing_else()
         assert not {name for name in _applied() if name.startswith("1")}
         down = _snapshot()
         assert _catalogue() == without_v100(catalogue)
+        # the owner guards are the bodies of 0060 again, byte-identical (0061 changes no guard)
+        for name in OWNER_GUARDS:
+            ((src,),) = _rows("SELECT prosrc FROM pg_proc WHERE proname = %s", [name])
+            assert "'warehouse.opening.post'" in src and "hr.payroll" not in src, name
+            assert src.strip() in V61.FORWARD_SQL, name
         views = _rows("SELECT viewname FROM pg_views WHERE schemaname = 'public' AND viewname ~ '^hr_'")
         assert views == []
     finally:
         _migrate(_leaf())
     assert _snapshot() == full  # empty schema diff
     assert _catalogue() == catalogue
-    # the only difference to 0057 is the PHASE_10 objects and the list of the owner's approvals in three
+    # the only difference to 0061 is the PHASE_10 objects and the list of the owner's approvals in three
     # functions (1005, DEC-022): no existing table, trigger or other function changed
     own = {*TABLES, "hr_pay_record_period_v"}
     for part, rows in full.items():

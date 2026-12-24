@@ -339,12 +339,30 @@ def test_operation_gates_cover_the_contract_blocked_by_decisions() -> None:
     assert set(gates.OPERATION_GATES["startRequirementRun"]) == {"DEC-015", "DEC-017", "DEC-106"}
 
 
+OPENED_06_8 = {
+    "DEC-015": "(a)",
+    "DEC-016": "(c)",
+    "DEC-095": "(c)",
+    "DEC-097": "(a)",
+    "DEC-096": "(a)",
+    "DEC-098": "(a)",
+    "DEC-017": "(b)",
+    "DEC-101": "(a)",
+    "DEC-106": "(a)",
+}
+
+
 def test_every_gate_is_closed_in_the_registry_and_opens_by_the_registry_only(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # 06.4: the production registry opens DEC-015 (PROVISIONAL, DEC-068 default) and DEC-095 (APPROVED (c))
-    opened = {"DEC-015", "DEC-095"}
+    # 06.4: the production registry opened DEC-015 (PROVISIONAL, DEC-068 default) and DEC-095 (APPROVED (c));
+    # 06.8: DEC-015 APPROVED (a), DEC-016 APPROVED (c) and DEC-097 APPROVED (a) by the employer; 06.8 final
+    # wiring: DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a), DEC-106 (a) - every gate is open
+    opened = set(OPENED_06_8)
     assert {d for d in gates.DECISION_STATE if gates.is_open(d)} == opened
+    assert all(set(decisions) <= opened for decisions in gates.OPERATION_GATES.values())
+    for condition in gates.CONDITIONAL_GATES:
+        gates.require_condition(condition)  # unit_conversion_used (DEC-017), grade_not_exact (DEC-096), ...
     for op, decisions in gates.OPERATION_GATES.items():
         if set(decisions) <= opened:
             gates.require_operation(op)  # gated by open decisions only: usable
@@ -367,23 +385,32 @@ def test_every_gate_is_closed_in_the_registry_and_opens_by_the_registry_only(
 
 
 def test_provisional_choices_name_only_open_decisions_of_phase06() -> None:
-    assert set(gates.PROVISIONAL) <= {f"DEC-{n:03d}" for n in (15, *range(95, 107))}
+    assert set(gates.PROVISIONAL) <= {f"DEC-{n:03d}" for n in (15, 16, 17, *range(95, 107))}
     assert "DEC-094" not in gates.PROVISIONAL
     # REV-0633: an implemented recommendation is neither an approval nor a DEC-068 default
     assert set(gates.PROVISIONAL) <= set(gates.DECISION_STATE)
-    # REV-0636 (06.4): DEC-015 is PROVISIONAL (DEC-068 default, DECISION_LOG 2026-12-22 12:31 UTC) and its
-    # registry line is open; DEC-095 is APPROVED option (c) by the employer (2026-12-22 13:33 UTC) and open;
-    # every other PHASE_06 decision is not yet asked and stays closed
-    assert gates.DECISION_STATE["DEC-015"] == "PROVISIONAL"
-    assert gates.DECISION_STATE["DEC-095"] == "APPROVED"
-    opened = {"DEC-015", "DEC-095"}
+    # REV-0636 (06.4): DEC-015 was PROVISIONAL (DEC-068 default) with its registry line open; 06.8: the
+    # employer APPROVED DEC-015 (a) (2026-12-23 10:32 UTC) and DEC-016 (c) (11:30 UTC); DEC-095 is APPROVED
+    # option (c) (2026-12-22 13:33 UTC); DEC-097 (a) is APPROVED (2026-12-23 11:46 UTC); 06.8 final wiring:
+    # DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a), DEC-106 (a) APPROVED (2026-12-24); DEC-099 ..
+    # DEC-105 are not yet asked and gate no operation
+    opened = set(OPENED_06_8)
+    assert {d: gates.DECISION_STATE[d] for d in opened} == dict.fromkeys(opened, "APPROVED")
+    assert "PROVISIONAL" not in gates.DECISION_STATE.values()
     assert {gates.DECISION_STATE[d] for d in gates.PROVISIONAL if d not in opened} == {"NOT_YET_ASKED"}
     assert "approved" not in gates.PROVISIONAL_LABEL.lower()
     assert not any(rules.is_rule_approved(d) for d in gates.PROVISIONAL if d not in opened)
-    assert rules.is_rule_approved("DEC-015") and rules.is_rule_approved("DEC-095")
-    assert rules.APPROVED_RULE_DECISIONS["DEC-015"].startswith("PROVISIONAL (DEC-068 default)")
-    assert rules.APPROVED_RULE_DECISIONS["DEC-095"].startswith("APPROVED option (c)")
-    assert gates.PROVISIONAL["DEC-095"].startswith("APPROVED option (c)")
+    assert all(rules.is_rule_approved(d) for d in opened)
+    assert {d for d in gates.PROVISIONAL if d not in opened} == {
+        "DEC-099",
+        "DEC-100",
+        "DEC-102",
+        "DEC-103",
+        "DEC-105",
+    }
+    for decision, option in OPENED_06_8.items():
+        assert rules.APPROVED_RULE_DECISIONS[decision].startswith(f"APPROVED option {option}"), decision
+        assert gates.PROVISIONAL[decision].startswith(f"APPROVED option {option}"), decision
 
 
 # ------------------------------------------------------------------------------------------- import mapping

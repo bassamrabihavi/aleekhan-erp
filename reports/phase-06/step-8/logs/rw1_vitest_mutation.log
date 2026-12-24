@@ -1,0 +1,44 @@
+# command: npx vitest run src/decisions.approved.test.ts
+# cwd: ~/aleekhan-erp/frontend
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T15:39:13Z
+# ---- output
+
+ RUN  v5.0.5 ~/aleekhan-erp/frontend
+
+ ❯ src/decisions.approved.test.ts (4 tests | 1 failed) 27ms
+   ❯ decisions approved on 2026-12-24 08:23 UTC (4)
+     × are never called provisional, not approved or closed in a UI source (except a named open part) 13ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/decisions.approved.test.ts > decisions approved on 2026-12-24 08:23 UTC > are never called provisional, not approved or closed in a UI source (except a named open part)
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "./pages/CalendarsPage.tsx: DEC-034 موقت",
++ ]
+
+ ❯ src/decisions.approved.test.ts:50:17
+     48|       }
+     49|     }
+     50|     expect(bad).toEqual([]);
+       |                 ^
+     51|   });
+     52|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Start at  15:39:14
+   Duration  465ms (transform 53%, import 20%, setup 18%, tests 8%, worker 2%)
+
+# exit code: 1
+# finished (UTC): 2026-12-24T15:39:14Z
