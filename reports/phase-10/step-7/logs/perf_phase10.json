@@ -1,0 +1,95 @@
+{
+  "reads_page_of_100": {
+    "machine": "unknown",
+    "python": "3.13.18",
+    "postgres_server_version": 160016,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "listEstimates": {
+      "n": 10.0,
+      "p50_ms": 128.3,
+      "p95_ms": 139.5,
+      "max_ms": 140.6
+    },
+    "listQuotes": {
+      "n": 10.0,
+      "p50_ms": 84.5,
+      "p95_ms": 89.1,
+      "max_ms": 95.8
+    },
+    "listCostRateRevisions": {
+      "n": 10.0,
+      "p50_ms": 89.0,
+      "p95_ms": 93.7,
+      "max_ms": 94.0
+    },
+    "listPayChangeRequests": {
+      "n": 10.0,
+      "p50_ms": 70.2,
+      "p95_ms": 74.5,
+      "max_ms": 77.4
+    },
+    "listCertificates": {
+      "n": 10.0,
+      "p50_ms": 46.8,
+      "p95_ms": 47.7,
+      "max_ms": 47.7
+    },
+    "getMemberPay (20 records)": {
+      "n": 10.0,
+      "p50_ms": 40.3,
+      "p95_ms": 43.1,
+      "max_ms": 43.5
+    },
+    "budget_p95_ms": 5000.0
+  },
+  "writes": {
+    "machine": "unknown",
+    "python": "3.13.18",
+    "postgres_server_version": 160016,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "estimate_lines": 261,
+    "estimate_s": 0.12,
+    "estimate_budget_s": 20.0,
+    "pay_changes_applied": 300,
+    "pay_sweep_s": 3.15,
+    "certificates_expired": 500,
+    "certificate_sweep_s": 4.35,
+    "jobs_budget_s": 120.0
+  },
+  "labour_rate_run_groups_of_30_after_3_years": {
+    "machine": "unknown",
+    "python": "3.13.18",
+    "postgres_server_version": 160016,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "people": 300,
+    "earlier_runs": 360,
+    "run_s": 0.28,
+    "other_write_waited_s": 0.25,
+    "budget_s": 20.0,
+    "statement_timeout_of_the_app_role_s": 30.0
+  },
+  "labour_rate_run_groups_of_60_after_3_years": {
+    "machine": "unknown",
+    "python": "3.13.18",
+    "postgres_server_version": 160016,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "people": 300,
+    "earlier_runs": 360,
+    "run_s": 4.13,
+    "other_write_waited_s": 0.01,
+    "budget_s": 20.0,
+    "statement_timeout_of_the_app_role_s": 30.0
+  },
+  "labour_rate_run_groups_of_60_after_5_years": {
+    "machine": "unknown",
+    "python": "3.13.18",
+    "postgres_server_version": 160016,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "people": 300,
+    "earlier_runs": 600,
+    "run_s": 3.77,
+    "other_write_waited_s": 3.75,
+    "budget_s": 20.0,
+    "statement_timeout_of_the_app_role_s": 30.0
+  }
+}

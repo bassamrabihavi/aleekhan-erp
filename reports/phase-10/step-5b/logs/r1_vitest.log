@@ -1,0 +1,20 @@
+$ npm test
+
+> aleekhan-frontend@0.0.0 test
+> vitest run
+
+
+ RUN  v5.0.5 <worktree>/frontend
+
+Not implemented: navigation to another Document
+
+ Test Files  17 passed (17)
+      Tests  268 passed (268)
+   Start at  04:40:59
+   Duration  14.08s (tests 46%, environment 30%, transform 12%, import 9%, setup 3%)
+
+Environment  jsdom was created 17 times · 11.79s total, 30% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+exit code 0

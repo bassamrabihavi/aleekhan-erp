@@ -1,0 +1,61 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.3",
+ "commit_sha": "301ad81",
+ "status": "COMPLETE",
+ "scope": [
+  "10.3d: no offer on an outdated estimate (P10-D13)",
+  "No offer for an inactive customer",
+  "REV-1301 text"
+ ],
+ "changes": [
+  "NEW costing/outdated.py, costing/estimate_inputs.py (moved code)",
+  "MOD costing/quotes.py, estimates.py, read.py, pure.py, refusals.py; text of hr/disclosure.py",
+  "MOD contract 10.7.0-draft, API_RUNTIME, tables, discovery, packet"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy, makemigrations --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3d/logs/static.log"
+  },
+  {
+   "command": "pytest outdated, engine races, services, pure (141 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3d/logs/pytest_1_outdated_engine.log"
+  },
+  {
+   "command": "pytest API, contracts, matrix, labour, disclosure (2 failed, 169 passed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3d/logs/pytest_2a_api_contract_matrix_labour_two_failures.log"
+  },
+  {
+   "command": "pytest contract, matrix after correcting the two tests, jobs (59 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3d/logs/pytest_2b_contract_matrix_jobs.log"
+  },
+  {
+   "command": "full test suite; migration tests; frontend and e2e",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "security_evidence": [
+  "The comparison sets every amount to zero first, so the answer cannot depend on one",
+  "A hidden labour rate is named only RATE in the refusal and the warning",
+  "Issue waits for a rate being approved and is judged on the committed one"
+ ],
+ "decisions": [
+  "P10-D13: asked, DEC-068 default from 04:59 UTC",
+  "Own choices: packet, section Built in 10.3d"
+ ],
+ "risks": [
+  "Frequent new rates make many estimates outdated",
+  "A price that ends during the validity of an offer is not checked"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-3d/logs/"
+ ],
+ "rollback": "revert the changes; no migration",
+ "review_request": "PASS"
+}

@@ -1,0 +1,829 @@
+== server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+== drop/create throw-away database test_p107_round
+NOTICE:  database "test_p107_round" does not exist, skipping
+tables in empty DB: 0
+== [1] migrate up from empty DB
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+  Applying platform_core.0001_initial... OK
+  Applying platform_core.0002_db_triggers... OK
+  Applying platform_core.0003_seed_schema_meta... OK
+  Applying platform_core.0004_integration... OK
+  Applying platform_core.0005_integration_triggers... OK
+  Applying platform_core.0006_seed_integration_sources... OK
+  Applying platform_core.0007_phase01_platform_schema... OK
+  Applying platform_core.0008_phase01_db_guards... OK
+  Applying platform_core.0009_phase01_constraint_names... OK
+  Applying platform_core.0010_seed_phase01_catalogue... OK
+  Applying platform_core.0011_phase01_engine... OK
+  Applying platform_core.0012_phase01_engine_rework... OK
+  Applying platform_core.0013_dec055_bootstrap_self_approval... OK
+  Applying platform_core.0014_dec056_owner_approval_rights... OK
+  Applying platform_core.0015_dec056_matrix_v12... OK
+  Applying platform_core.0016_outbox_provenance_and_order... OK
+  Applying platform_core.0017_dec056_matrix_v13... OK
+  Applying platform_core.0018_outbox_discard_and_orphan_job... OK
+  Applying platform_core.0019_phase02_identity_commercial_schema... OK
+  Applying platform_core.0020_phase02_db_guards... OK
+  Applying platform_core.0021_phase02_seed_catalogue... OK
+  Applying platform_core.0022_dec057_matrix_v20... OK
+  Applying platform_core.0023_phase02_engine... OK
+  Applying platform_core.0024_dec057_dec059_matrix_v21... OK
+  Applying platform_core.0025_phase02_api_numbers... OK
+  Applying platform_core.0026_phase02_planning_catalogue_source... OK
+  Applying platform_core.0027_dec057_matrix_v22... OK
+  Applying platform_core.0028_phase02_golden_summary... OK
+  Applying platform_core.0029_dec059_cr_open_expiry... OK
+  Applying platform_core.0030_phase03_engineering_schema... OK
+  Applying platform_core.0031_phase03_db_guards... OK
+  Applying platform_core.0032_phase03_seed_sources... OK
+  Applying platform_core.0033_dec062_matrix_v30... OK
+  Applying platform_core.0034_phase03_engine_numbers... OK
+  Applying platform_core.0035_dec008_die_code_reissue... OK
+  Applying platform_core.0036_dec062_engineering_read_rights... OK
+  Applying platform_core.0037_phase03_integration... OK
+  Applying platform_core.0038_dec073_dxf_run_retry... OK
+  Applying platform_core.0039_phase04_schema... OK
+  Applying platform_core.0040_phase04_db_guards... OK
+  Applying platform_core.0041_phase04_seed_catalogue... OK
+  Applying platform_core.0042_dec074_matrix_v40... OK
+  Applying platform_core.0043_phase04_engine_guards... OK
+  Applying platform_core.0044_package_release_pins... OK
+  Applying platform_core.0045_phase04_integration... OK
+  Applying platform_core.0046_phase05_schema... OK
+  Applying platform_core.0047_phase05_db_guards... OK
+  Applying platform_core.0048_phase05_seed_catalogue... OK
+  Applying platform_core.0049_dec084_matrix_v50... OK
+  Applying platform_core.0050_phase05_integration... OK
+  Applying platform_core.0051_phase06_schema... OK
+  Applying platform_core.0052_phase06_db_guards... OK
+  Applying platform_core.0053_phase06_rollback_guard... OK
+  Applying platform_core.0054_dec094_matrix_v60... OK
+  Applying platform_core.0055_phase06_snapshot_same_as_of... OK
+  Applying platform_core.0056_phase06_unlotted_opening... OK
+  Applying platform_core.0057_phase06_count_entry_mark... OK
+  Applying platform_core.1001_phase10_schema... OK
+  Applying platform_core.1002_phase10_db_guards... OK
+  Applying platform_core.1003_phase10_rollback_guard... OK
+  Applying platform_core.1004_phase10_matrix_v100... OK
+  Applying platform_core.1005_phase10_labour_overhead... OK
+  Applying platform_core.1006_phase10_jobs... OK
+platform_core
+ [X] 0001_initial
+ [X] 0002_db_triggers
+ [X] 0003_seed_schema_meta
+ [X] 0004_integration
+ [X] 0005_integration_triggers
+ [X] 0006_seed_integration_sources
+ [X] 0007_phase01_platform_schema
+ [X] 0008_phase01_db_guards
+ [X] 0009_phase01_constraint_names
+ [X] 0010_seed_phase01_catalogue
+ [X] 0011_phase01_engine
+ [X] 0012_phase01_engine_rework
+ [X] 0013_dec055_bootstrap_self_approval
+ [X] 0014_dec056_owner_approval_rights
+ [X] 0015_dec056_matrix_v12
+ [X] 0016_outbox_provenance_and_order
+ [X] 0017_dec056_matrix_v13
+ [X] 0018_outbox_discard_and_orphan_job
+ [X] 0019_phase02_identity_commercial_schema
+ [X] 0020_phase02_db_guards
+ [X] 0021_phase02_seed_catalogue
+ [X] 0022_dec057_matrix_v20
+ [X] 0023_phase02_engine
+ [X] 0024_dec057_dec059_matrix_v21
+ [X] 0025_phase02_api_numbers
+ [X] 0026_phase02_planning_catalogue_source
+ [X] 0027_dec057_matrix_v22
+ [X] 0028_phase02_golden_summary
+ [X] 0029_dec059_cr_open_expiry
+ [X] 0030_phase03_engineering_schema
+ [X] 0031_phase03_db_guards
+ [X] 0032_phase03_seed_sources
+ [X] 0033_dec062_matrix_v30
+ [X] 0034_phase03_engine_numbers
+ [X] 0035_dec008_die_code_reissue
+ [X] 0036_dec062_engineering_read_rights
+ [X] 0037_phase03_integration
+ [X] 0038_dec073_dxf_run_retry
+ [X] 0039_phase04_schema
+ [X] 0040_phase04_db_guards
+ [X] 0041_phase04_seed_catalogue
+ [X] 0042_dec074_matrix_v40
+ [X] 0043_phase04_engine_guards
+ [X] 0044_package_release_pins
+ [X] 0045_phase04_integration
+ [X] 0046_phase05_schema
+ [X] 0047_phase05_db_guards
+ [X] 0048_phase05_seed_catalogue
+ [X] 0049_dec084_matrix_v50
+ [X] 0050_phase05_integration
+ [X] 0051_phase06_schema
+ [X] 0052_phase06_db_guards
+ [X] 0053_phase06_rollback_guard
+ [X] 0054_dec094_matrix_v60
+ [X] 0055_phase06_snapshot_same_as_of
+ [X] 0056_phase06_unlotted_opening
+ [X] 0057_phase06_count_entry_mark
+ [X] 1001_phase10_schema
+ [X] 1002_phase10_db_guards
+ [X] 1003_phase10_rollback_guard
+ [X] 1004_phase10_matrix_v100
+ [X] 1005_phase10_labour_overhead
+ [X] 1006_phase10_jobs
+== [2] makemigrations --check --dry-run (model/migration drift)
+No changes detected
+tables after up #1:
+analytics_metric
+analytics_metric_lineage
+analytics_metric_revision
+analytics_metric_snapshot
+commercial_cliche_artwork_approval
+commercial_customer_order
+commercial_customer_order_line
+commercial_customer_order_version
+commercial_order_change_request
+commercial_order_type
+costing_estimate
+costing_estimate_line
+costing_material_price_revision
+costing_quote
+costing_quote_revision
+costing_rate_card
+costing_rate_revision
+django_migrations
+engineering_bom_import
+engineering_bom_import_column_map
+engineering_bom_line
+engineering_bom_node
+engineering_bom_revision
+engineering_change_request
+engineering_cliche
+engineering_cliche_conflict
+engineering_cliche_conflict_variant
+engineering_cliche_revision
+engineering_colour
+engineering_die
+engineering_die_candidate
+engineering_die_code
+engineering_die_code_rule_revision
+engineering_die_code_type_segment
+engineering_die_compatibility
+engineering_die_revision
+engineering_die_tracker_entry
+engineering_die_tracker_link
+engineering_dxf_artifact
+engineering_dxf_extraction_run
+engineering_finish
+engineering_jig
+engineering_jig_revision
+engineering_material_role
+engineering_opc_dependency
+engineering_opc_operation
+engineering_opc_resource_requirement
+engineering_opc_revision
+engineering_operation_template
+engineering_package_item
+engineering_print_type
+engineering_production_sheet
+engineering_resource_class
+engineering_skiving_plan
+engineering_skiving_region
+engineering_skiving_revision
+engineering_technical_package
+engineering_time_observation
+engineering_time_observation_correction
+engineering_time_policy
+engineering_time_standard
+engineering_time_study
+engineering_tool_fabrication_request
+engineering_tool_location_projection
+engineering_waste_rule
+engineering_waste_rule_revision
+hr_certificate
+hr_labour_rate_run
+hr_labour_rate_run_input
+hr_pay_access_log
+hr_pay_change_decision
+hr_pay_change_request
+hr_pay_record
+hr_skill_assessment
+hr_training_record
+identity_code_rule_golden_case
+identity_code_rule_revision
+identity_customer
+identity_customer_brand
+identity_external_ref
+identity_external_ref_type
+identity_historical_order_record
+identity_product
+identity_product_class
+identity_product_code
+identity_serial
+identity_serial_counter
+identity_serial_snapshot
+identity_style
+identity_style_revision
+identity_unit_of_measure
+integration_import_profile
+integration_import_profile_revision
+integration_reconciliation
+integration_reconciliation_finding
+integration_source_cell
+maintenance_downtime
+maintenance_machine
+material_alias
+material_item
+material_uom
+material_uom_conversion
+planning_capacity_scenario
+planning_commitment
+planning_committed_allocation
+planning_constraint_violation
+planning_estimate
+planning_fasttrack_request
+planning_forecast_consumption
+planning_forecast_line
+planning_input_signal
+planning_operation_instance
+planning_program
+planning_program_version
+planning_repair_need
+planning_resource_allocation
+planning_resource_transfer
+planning_resource_transfer_machine
+planning_resource_transfer_member
+planning_scenario_order_line
+planning_scenario_run
+planning_schedule_version
+platform_approval_request
+platform_audit_event
+platform_audit_integrity_run
+platform_break_glass_usage
+platform_compensation_record
+platform_conflict_item
+platform_credential
+platform_document
+platform_document_revision
+platform_dynamic_field_definition
+platform_idempotency_record
+platform_import_batch
+platform_import_staging_row
+platform_inbox_event
+platform_integration_source
+platform_job_definition
+platform_job_run
+platform_login_attempt
+platform_mfa_factor
+platform_number_counter
+platform_org_unit
+platform_org_unit_history
+platform_org_unit_type
+platform_outbox_event
+platform_parameter_definition
+platform_parameter_value
+platform_password_history
+platform_permission
+platform_position
+platform_position_assignment
+platform_position_history
+platform_recovery_code
+platform_role
+platform_role_assignment
+platform_role_permission
+platform_schema_meta
+platform_session
+platform_stored_object
+platform_upload_type
+platform_user
+platform_work_task
+platform_workflow_definition
+platform_workflow_instance
+platform_workflow_step_event
+resource_calendar
+resource_calendar_break
+resource_calendar_exception
+resource_calendar_revision
+resource_calendar_rotation_day
+resource_calendar_shift
+resource_calendar_week_day
+resource_line
+resource_line_product_type
+supply_eta_revision
+supply_fabrication_follow_up
+supply_order
+supply_order_line
+supply_purchase_requisition
+supply_requirement_row
+supply_requirement_run
+supply_supplier
+supply_supplier_promise
+toolroom_location
+toolroom_tool_inspection
+toolroom_tool_instance
+toolroom_tool_movement
+toolroom_tool_receipt
+warehouse_cycle_count
+warehouse_cycle_count_line
+warehouse_gap_case
+warehouse_gap_receipt_allocation
+warehouse_location
+warehouse_lot_balance
+warehouse_material_lot
+warehouse_quality_hold
+warehouse_receipt
+warehouse_reservation
+warehouse_separation
+warehouse_separation_line
+warehouse_source_snapshot
+warehouse_source_snapshot_line
+warehouse_stock_ledger
+workforce_member
+workforce_planned_absence
+workforce_shift_assignment
+workforce_skill_validity
+seed rows: 1
+== [3] migrate platform_core zero (full rollback)
+Operations to perform:
+  Unapply all migrations: platform_core
+Running migrations:
+  Rendering model states... DONE
+  Unapplying platform_core.1006_phase10_jobs... OK
+  Unapplying platform_core.1005_phase10_labour_overhead... OK
+  Unapplying platform_core.1004_phase10_matrix_v100... OK
+  Unapplying platform_core.1003_phase10_rollback_guard... OK
+  Unapplying platform_core.1002_phase10_db_guards... OK
+  Unapplying platform_core.1001_phase10_schema... OK
+  Unapplying platform_core.0057_phase06_count_entry_mark... OK
+  Unapplying platform_core.0056_phase06_unlotted_opening... OK
+  Unapplying platform_core.0055_phase06_snapshot_same_as_of... OK
+  Unapplying platform_core.0054_dec094_matrix_v60... OK
+  Unapplying platform_core.0053_phase06_rollback_guard... OK
+  Unapplying platform_core.0052_phase06_db_guards... OK
+  Unapplying platform_core.0051_phase06_schema... OK
+  Unapplying platform_core.0050_phase05_integration... OK
+  Unapplying platform_core.0049_dec084_matrix_v50... OK
+  Unapplying platform_core.0048_phase05_seed_catalogue... OK
+  Unapplying platform_core.0047_phase05_db_guards... OK
+  Unapplying platform_core.0046_phase05_schema... OK
+  Unapplying platform_core.0045_phase04_integration... OK
+  Unapplying platform_core.0044_package_release_pins... OK
+  Unapplying platform_core.0043_phase04_engine_guards... OK
+  Unapplying platform_core.0042_dec074_matrix_v40... OK
+  Unapplying platform_core.0041_phase04_seed_catalogue... OK
+  Unapplying platform_core.0040_phase04_db_guards... OK
+  Unapplying platform_core.0039_phase04_schema... OK
+  Unapplying platform_core.0038_dec073_dxf_run_retry... OK
+  Unapplying platform_core.0037_phase03_integration... OK
+  Unapplying platform_core.0036_dec062_engineering_read_rights... OK
+  Unapplying platform_core.0035_dec008_die_code_reissue... OK
+  Unapplying platform_core.0034_phase03_engine_numbers... OK
+  Unapplying platform_core.0033_dec062_matrix_v30... OK
+  Unapplying platform_core.0032_phase03_seed_sources... OK
+  Unapplying platform_core.0031_phase03_db_guards... OK
+  Unapplying platform_core.0030_phase03_engineering_schema... OK
+  Unapplying platform_core.0029_dec059_cr_open_expiry... OK
+  Unapplying platform_core.0028_phase02_golden_summary... OK
+  Unapplying platform_core.0027_dec057_matrix_v22... OK
+  Unapplying platform_core.0026_phase02_planning_catalogue_source... OK
+  Unapplying platform_core.0025_phase02_api_numbers... OK
+  Unapplying platform_core.0024_dec057_dec059_matrix_v21... OK
+  Unapplying platform_core.0023_phase02_engine... OK
+  Unapplying platform_core.0022_dec057_matrix_v20... OK
+  Unapplying platform_core.0021_phase02_seed_catalogue... OK
+  Unapplying platform_core.0020_phase02_db_guards... OK
+  Unapplying platform_core.0019_phase02_identity_commercial_schema... OK
+  Unapplying platform_core.0018_outbox_discard_and_orphan_job... OK
+  Unapplying platform_core.0017_dec056_matrix_v13... OK
+  Unapplying platform_core.0016_outbox_provenance_and_order... OK
+  Unapplying platform_core.0015_dec056_matrix_v12... OK
+  Unapplying platform_core.0014_dec056_owner_approval_rights... OK
+  Unapplying platform_core.0013_dec055_bootstrap_self_approval... OK
+  Unapplying platform_core.0012_phase01_engine_rework... OK
+  Unapplying platform_core.0011_phase01_engine... OK
+  Unapplying platform_core.0010_seed_phase01_catalogue... OK
+  Unapplying platform_core.0009_phase01_constraint_names... OK
+  Unapplying platform_core.0008_phase01_db_guards... OK
+  Unapplying platform_core.0007_phase01_platform_schema... OK
+  Unapplying platform_core.0006_seed_integration_sources... OK
+  Unapplying platform_core.0005_integration_triggers... OK
+  Unapplying platform_core.0004_integration... OK
+  Unapplying platform_core.0003_seed_schema_meta... OK
+  Unapplying platform_core.0002_db_triggers... OK
+  Unapplying platform_core.0001_initial... OK
+platform_core
+ [ ] 0001_initial
+ [ ] 0002_db_triggers
+ [ ] 0003_seed_schema_meta
+ [ ] 0004_integration
+ [ ] 0005_integration_triggers
+ [ ] 0006_seed_integration_sources
+ [ ] 0007_phase01_platform_schema
+ [ ] 0008_phase01_db_guards
+ [ ] 0009_phase01_constraint_names
+ [ ] 0010_seed_phase01_catalogue
+ [ ] 0011_phase01_engine
+ [ ] 0012_phase01_engine_rework
+ [ ] 0013_dec055_bootstrap_self_approval
+ [ ] 0014_dec056_owner_approval_rights
+ [ ] 0015_dec056_matrix_v12
+ [ ] 0016_outbox_provenance_and_order
+ [ ] 0017_dec056_matrix_v13
+ [ ] 0018_outbox_discard_and_orphan_job
+ [ ] 0019_phase02_identity_commercial_schema
+ [ ] 0020_phase02_db_guards
+ [ ] 0021_phase02_seed_catalogue
+ [ ] 0022_dec057_matrix_v20
+ [ ] 0023_phase02_engine
+ [ ] 0024_dec057_dec059_matrix_v21
+ [ ] 0025_phase02_api_numbers
+ [ ] 0026_phase02_planning_catalogue_source
+ [ ] 0027_dec057_matrix_v22
+ [ ] 0028_phase02_golden_summary
+ [ ] 0029_dec059_cr_open_expiry
+ [ ] 0030_phase03_engineering_schema
+ [ ] 0031_phase03_db_guards
+ [ ] 0032_phase03_seed_sources
+ [ ] 0033_dec062_matrix_v30
+ [ ] 0034_phase03_engine_numbers
+ [ ] 0035_dec008_die_code_reissue
+ [ ] 0036_dec062_engineering_read_rights
+ [ ] 0037_phase03_integration
+ [ ] 0038_dec073_dxf_run_retry
+ [ ] 0039_phase04_schema
+ [ ] 0040_phase04_db_guards
+ [ ] 0041_phase04_seed_catalogue
+ [ ] 0042_dec074_matrix_v40
+ [ ] 0043_phase04_engine_guards
+ [ ] 0044_package_release_pins
+ [ ] 0045_phase04_integration
+ [ ] 0046_phase05_schema
+ [ ] 0047_phase05_db_guards
+ [ ] 0048_phase05_seed_catalogue
+ [ ] 0049_dec084_matrix_v50
+ [ ] 0050_phase05_integration
+ [ ] 0051_phase06_schema
+ [ ] 0052_phase06_db_guards
+ [ ] 0053_phase06_rollback_guard
+ [ ] 0054_dec094_matrix_v60
+ [ ] 0055_phase06_snapshot_same_as_of
+ [ ] 0056_phase06_unlotted_opening
+ [ ] 0057_phase06_count_entry_mark
+ [ ] 1001_phase10_schema
+ [ ] 1002_phase10_db_guards
+ [ ] 1003_phase10_rollback_guard
+ [ ] 1004_phase10_matrix_v100
+ [ ] 1005_phase10_labour_overhead
+ [ ] 1006_phase10_jobs
+tables after rollback:
+django_migrations
+platform functions left: 0
+platform_% functions left: 0
+identity_% functions left: 0
+commercial_% functions left: 0
+phase02_% functions left: 0
+engineering_% functions left: 0
+supply_% functions left: 0
+toolroom_% functions left: 0
+phase03_% functions left: 0
+phase04_% functions left: 0
+material_% functions left: 0
+phase05_% functions left: 0
+phase06_% functions left: 0
+phase10_% functions left: 0
+extensions left (besides plpgsql): none
+== [3b] partial rollback to the PHASE_00 schema (0006) and forward again
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+  Applying platform_core.0001_initial... OK
+  Applying platform_core.0002_db_triggers... OK
+  Applying platform_core.0003_seed_schema_meta... OK
+  Applying platform_core.0004_integration... OK
+  Applying platform_core.0005_integration_triggers... OK
+  Applying platform_core.0006_seed_integration_sources... OK
+  Applying platform_core.0007_phase01_platform_schema... OK
+  Applying platform_core.0008_phase01_db_guards... OK
+  Applying platform_core.0009_phase01_constraint_names... OK
+  Applying platform_core.0010_seed_phase01_catalogue... OK
+  Applying platform_core.0011_phase01_engine... OK
+  Applying platform_core.0012_phase01_engine_rework... OK
+  Applying platform_core.0013_dec055_bootstrap_self_approval... OK
+  Applying platform_core.0014_dec056_owner_approval_rights... OK
+  Applying platform_core.0015_dec056_matrix_v12... OK
+  Applying platform_core.0016_outbox_provenance_and_order... OK
+  Applying platform_core.0017_dec056_matrix_v13... OK
+  Applying platform_core.0018_outbox_discard_and_orphan_job... OK
+  Applying platform_core.0019_phase02_identity_commercial_schema... OK
+  Applying platform_core.0020_phase02_db_guards... OK
+  Applying platform_core.0021_phase02_seed_catalogue... OK
+  Applying platform_core.0022_dec057_matrix_v20... OK
+  Applying platform_core.0023_phase02_engine... OK
+  Applying platform_core.0024_dec057_dec059_matrix_v21... OK
+  Applying platform_core.0025_phase02_api_numbers... OK
+  Applying platform_core.0026_phase02_planning_catalogue_source... OK
+  Applying platform_core.0027_dec057_matrix_v22... OK
+  Applying platform_core.0028_phase02_golden_summary... OK
+  Applying platform_core.0029_dec059_cr_open_expiry... OK
+  Applying platform_core.0030_phase03_engineering_schema... OK
+  Applying platform_core.0031_phase03_db_guards... OK
+  Applying platform_core.0032_phase03_seed_sources... OK
+  Applying platform_core.0033_dec062_matrix_v30... OK
+  Applying platform_core.0034_phase03_engine_numbers... OK
+  Applying platform_core.0035_dec008_die_code_reissue... OK
+  Applying platform_core.0036_dec062_engineering_read_rights... OK
+  Applying platform_core.0037_phase03_integration... OK
+  Applying platform_core.0038_dec073_dxf_run_retry... OK
+  Applying platform_core.0039_phase04_schema... OK
+  Applying platform_core.0040_phase04_db_guards... OK
+  Applying platform_core.0041_phase04_seed_catalogue... OK
+  Applying platform_core.0042_dec074_matrix_v40... OK
+  Applying platform_core.0043_phase04_engine_guards... OK
+  Applying platform_core.0044_package_release_pins... OK
+  Applying platform_core.0045_phase04_integration... OK
+  Applying platform_core.0046_phase05_schema... OK
+  Applying platform_core.0047_phase05_db_guards... OK
+  Applying platform_core.0048_phase05_seed_catalogue... OK
+  Applying platform_core.0049_dec084_matrix_v50... OK
+  Applying platform_core.0050_phase05_integration... OK
+  Applying platform_core.0051_phase06_schema... OK
+  Applying platform_core.0052_phase06_db_guards... OK
+  Applying platform_core.0053_phase06_rollback_guard... OK
+  Applying platform_core.0054_dec094_matrix_v60... OK
+  Applying platform_core.0055_phase06_snapshot_same_as_of... OK
+  Applying platform_core.0056_phase06_unlotted_opening... OK
+  Applying platform_core.0057_phase06_count_entry_mark... OK
+  Applying platform_core.1001_phase10_schema... OK
+  Applying platform_core.1002_phase10_db_guards... OK
+  Applying platform_core.1003_phase10_rollback_guard... OK
+  Applying platform_core.1004_phase10_matrix_v100... OK
+  Applying platform_core.1005_phase10_labour_overhead... OK
+  Applying platform_core.1006_phase10_jobs... OK
+Operations to perform:
+  Target specific migration: 0006_seed_integration_sources, from platform_core
+Running migrations:
+  Rendering model states... DONE
+  Unapplying platform_core.1006_phase10_jobs... OK
+  Unapplying platform_core.1005_phase10_labour_overhead... OK
+  Unapplying platform_core.1004_phase10_matrix_v100... OK
+  Unapplying platform_core.1003_phase10_rollback_guard... OK
+  Unapplying platform_core.1002_phase10_db_guards... OK
+  Unapplying platform_core.1001_phase10_schema... OK
+  Unapplying platform_core.0057_phase06_count_entry_mark... OK
+  Unapplying platform_core.0056_phase06_unlotted_opening... OK
+  Unapplying platform_core.0055_phase06_snapshot_same_as_of... OK
+  Unapplying platform_core.0054_dec094_matrix_v60... OK
+  Unapplying platform_core.0053_phase06_rollback_guard... OK
+  Unapplying platform_core.0052_phase06_db_guards... OK
+  Unapplying platform_core.0051_phase06_schema... OK
+  Unapplying platform_core.0050_phase05_integration... OK
+  Unapplying platform_core.0049_dec084_matrix_v50... OK
+  Unapplying platform_core.0048_phase05_seed_catalogue... OK
+  Unapplying platform_core.0047_phase05_db_guards... OK
+  Unapplying platform_core.0046_phase05_schema... OK
+  Unapplying platform_core.0045_phase04_integration... OK
+  Unapplying platform_core.0044_package_release_pins... OK
+  Unapplying platform_core.0043_phase04_engine_guards... OK
+  Unapplying platform_core.0042_dec074_matrix_v40... OK
+  Unapplying platform_core.0041_phase04_seed_catalogue... OK
+  Unapplying platform_core.0040_phase04_db_guards... OK
+  Unapplying platform_core.0039_phase04_schema... OK
+  Unapplying platform_core.0038_dec073_dxf_run_retry... OK
+  Unapplying platform_core.0037_phase03_integration... OK
+  Unapplying platform_core.0036_dec062_engineering_read_rights... OK
+  Unapplying platform_core.0035_dec008_die_code_reissue... OK
+  Unapplying platform_core.0034_phase03_engine_numbers... OK
+  Unapplying platform_core.0033_dec062_matrix_v30... OK
+  Unapplying platform_core.0032_phase03_seed_sources... OK
+  Unapplying platform_core.0031_phase03_db_guards... OK
+  Unapplying platform_core.0030_phase03_engineering_schema... OK
+  Unapplying platform_core.0029_dec059_cr_open_expiry... OK
+  Unapplying platform_core.0028_phase02_golden_summary... OK
+  Unapplying platform_core.0027_dec057_matrix_v22... OK
+  Unapplying platform_core.0026_phase02_planning_catalogue_source... OK
+  Unapplying platform_core.0025_phase02_api_numbers... OK
+  Unapplying platform_core.0024_dec057_dec059_matrix_v21... OK
+  Unapplying platform_core.0023_phase02_engine... OK
+  Unapplying platform_core.0022_dec057_matrix_v20... OK
+  Unapplying platform_core.0021_phase02_seed_catalogue... OK
+  Unapplying platform_core.0020_phase02_db_guards... OK
+  Unapplying platform_core.0019_phase02_identity_commercial_schema... OK
+  Unapplying platform_core.0018_outbox_discard_and_orphan_job... OK
+  Unapplying platform_core.0017_dec056_matrix_v13... OK
+  Unapplying platform_core.0016_outbox_provenance_and_order... OK
+  Unapplying platform_core.0015_dec056_matrix_v12... OK
+  Unapplying platform_core.0014_dec056_owner_approval_rights... OK
+  Unapplying platform_core.0013_dec055_bootstrap_self_approval... OK
+  Unapplying platform_core.0012_phase01_engine_rework... OK
+  Unapplying platform_core.0011_phase01_engine... OK
+  Unapplying platform_core.0010_seed_phase01_catalogue... OK
+  Unapplying platform_core.0009_phase01_constraint_names... OK
+  Unapplying platform_core.0008_phase01_db_guards... OK
+  Unapplying platform_core.0007_phase01_platform_schema... OK
+schema contract after partial rollback: PHASE_00.2
+Operations to perform:
+  Target specific migration: 0043_phase04_engine_guards, from platform_core
+Running migrations:
+  Rendering model states... DONE
+  Unapplying platform_core.1006_phase10_jobs... OK
+  Unapplying platform_core.1005_phase10_labour_overhead... OK
+  Unapplying platform_core.1004_phase10_matrix_v100... OK
+  Unapplying platform_core.1003_phase10_rollback_guard... OK
+  Unapplying platform_core.1002_phase10_db_guards... OK
+  Unapplying platform_core.1001_phase10_schema... OK
+  Unapplying platform_core.0057_phase06_count_entry_mark... OK
+  Unapplying platform_core.0056_phase06_unlotted_opening... OK
+  Unapplying platform_core.0055_phase06_snapshot_same_as_of... OK
+  Unapplying platform_core.0054_dec094_matrix_v60... OK
+  Unapplying platform_core.0053_phase06_rollback_guard... OK
+  Unapplying platform_core.0052_phase06_db_guards... OK
+  Unapplying platform_core.0051_phase06_schema... OK
+  Unapplying platform_core.0050_phase05_integration... OK
+  Unapplying platform_core.0049_dec084_matrix_v50... OK
+  Unapplying platform_core.0048_phase05_seed_catalogue... OK
+  Unapplying platform_core.0047_phase05_db_guards... OK
+  Unapplying platform_core.0046_phase05_schema... OK
+  Unapplying platform_core.0045_phase04_integration... OK
+  Unapplying platform_core.0044_package_release_pins... OK
+after rollback to 0043: release pin columns 0, guards naming the pins 0
+Operations to perform:
+  Target specific migration: 0041_phase04_seed_catalogue, from platform_core
+Running migrations:
+  Rendering model states... DONE
+  Unapplying platform_core.1006_phase10_jobs... OK
+  Unapplying platform_core.1005_phase10_labour_overhead... OK
+  Unapplying platform_core.1004_phase10_matrix_v100... OK
+  Unapplying platform_core.1003_phase10_rollback_guard... OK
+  Unapplying platform_core.1002_phase10_db_guards... OK
+  Unapplying platform_core.1001_phase10_schema... OK
+  Unapplying platform_core.0057_phase06_count_entry_mark... OK
+  Unapplying platform_core.0056_phase06_unlotted_opening... OK
+  Unapplying platform_core.0055_phase06_snapshot_same_as_of... OK
+  Unapplying platform_core.0054_dec094_matrix_v60... OK
+  Unapplying platform_core.0053_phase06_rollback_guard... OK
+  Unapplying platform_core.0052_phase06_db_guards... OK
+  Unapplying platform_core.0051_phase06_schema... OK
+  Unapplying platform_core.0050_phase05_integration... OK
+  Unapplying platform_core.0049_dec084_matrix_v50... OK
+  Unapplying platform_core.0048_phase05_seed_catalogue... OK
+  Unapplying platform_core.0047_phase05_db_guards... OK
+  Unapplying platform_core.0046_phase05_schema... OK
+  Unapplying platform_core.0045_phase04_integration... OK
+  Unapplying platform_core.0044_package_release_pins... OK
+  Unapplying platform_core.0043_phase04_engine_guards... OK
+  Unapplying platform_core.0042_dec074_matrix_v40... OK
+after rollback to 0041: DEC-074 permissions 0, v4.0 roles 0, owner_admin matrix 3.0, 0043 release guard 0
+Operations to perform:
+  Target specific migration: 0050_phase05_integration, from platform_core
+Running migrations:
+  Rendering model states... DONE
+  Unapplying platform_core.1006_phase10_jobs... OK
+  Unapplying platform_core.1005_phase10_labour_overhead... OK
+  Unapplying platform_core.1004_phase10_matrix_v100... OK
+  Unapplying platform_core.1003_phase10_rollback_guard... OK
+  Unapplying platform_core.1002_phase10_db_guards... OK
+  Unapplying platform_core.1001_phase10_schema... OK
+  Unapplying platform_core.0057_phase06_count_entry_mark... OK
+  Unapplying platform_core.0056_phase06_unlotted_opening... OK
+  Unapplying platform_core.0055_phase06_snapshot_same_as_of... OK
+  Unapplying platform_core.0054_dec094_matrix_v60... OK
+  Unapplying platform_core.0053_phase06_rollback_guard... OK
+  Unapplying platform_core.0052_phase06_db_guards... OK
+  Unapplying platform_core.0051_phase06_schema... OK
+after rollback to 0050: PHASE_06 tables 0, functions 0, view 0
+Operations to perform:
+  Target specific migration: 0045_phase04_integration, from platform_core
+Running migrations:
+  Rendering model states... DONE
+  Unapplying platform_core.1006_phase10_jobs... OK
+  Unapplying platform_core.1005_phase10_labour_overhead... OK
+  Unapplying platform_core.1004_phase10_matrix_v100... OK
+  Unapplying platform_core.1003_phase10_rollback_guard... OK
+  Unapplying platform_core.1002_phase10_db_guards... OK
+  Unapplying platform_core.1001_phase10_schema... OK
+  Unapplying platform_core.0057_phase06_count_entry_mark... OK
+  Unapplying platform_core.0056_phase06_unlotted_opening... OK
+  Unapplying platform_core.0055_phase06_snapshot_same_as_of... OK
+  Unapplying platform_core.0054_dec094_matrix_v60... OK
+  Unapplying platform_core.0053_phase06_rollback_guard... OK
+  Unapplying platform_core.0052_phase06_db_guards... OK
+  Unapplying platform_core.0051_phase06_schema... OK
+  Unapplying platform_core.0050_phase05_integration... OK
+  Unapplying platform_core.0049_dec084_matrix_v50... OK
+  Unapplying platform_core.0048_phase05_seed_catalogue... OK
+  Unapplying platform_core.0047_phase05_db_guards... OK
+  Unapplying platform_core.0046_phase05_schema... OK
+after rollback to 0045: PHASE_05 tables 0, functions 0, view 0, DEC-084 permissions 0, v5.0 roles 0, solver job type 0, owner_admin matrix 4.0
+Operations to perform:
+  Target specific migration: 0029_dec059_cr_open_expiry, from platform_core
+Running migrations:
+  Rendering model states... DONE
+  Unapplying platform_core.1006_phase10_jobs... OK
+  Unapplying platform_core.1005_phase10_labour_overhead... OK
+  Unapplying platform_core.1004_phase10_matrix_v100... OK
+  Unapplying platform_core.1003_phase10_rollback_guard... OK
+  Unapplying platform_core.1002_phase10_db_guards... OK
+  Unapplying platform_core.1001_phase10_schema... OK
+  Unapplying platform_core.0057_phase06_count_entry_mark... OK
+  Unapplying platform_core.0056_phase06_unlotted_opening... OK
+  Unapplying platform_core.0055_phase06_snapshot_same_as_of... OK
+  Unapplying platform_core.0054_dec094_matrix_v60... OK
+  Unapplying platform_core.0053_phase06_rollback_guard... OK
+  Unapplying platform_core.0052_phase06_db_guards... OK
+  Unapplying platform_core.0051_phase06_schema... OK
+  Unapplying platform_core.0050_phase05_integration... OK
+  Unapplying platform_core.0049_dec084_matrix_v50... OK
+  Unapplying platform_core.0048_phase05_seed_catalogue... OK
+  Unapplying platform_core.0047_phase05_db_guards... OK
+  Unapplying platform_core.0046_phase05_schema... OK
+  Unapplying platform_core.0045_phase04_integration... OK
+  Unapplying platform_core.0044_package_release_pins... OK
+  Unapplying platform_core.0043_phase04_engine_guards... OK
+  Unapplying platform_core.0042_dec074_matrix_v40... OK
+  Unapplying platform_core.0041_phase04_seed_catalogue... OK
+  Unapplying platform_core.0040_phase04_db_guards... OK
+  Unapplying platform_core.0039_phase04_schema... OK
+  Unapplying platform_core.0038_dec073_dxf_run_retry... OK
+  Unapplying platform_core.0037_phase03_integration... OK
+  Unapplying platform_core.0036_dec062_engineering_read_rights... OK
+  Unapplying platform_core.0035_dec008_die_code_reissue... OK
+  Unapplying platform_core.0034_phase03_engine_numbers... OK
+  Unapplying platform_core.0033_dec062_matrix_v30... OK
+  Unapplying platform_core.0032_phase03_seed_sources... OK
+  Unapplying platform_core.0031_phase03_db_guards... OK
+  Unapplying platform_core.0030_phase03_engineering_schema... OK
+after rollback to 0029: PHASE_03 tables 0, functions 0, DEC-062 permissions 0, owner_admin matrix 2.2
+== [4] migrate up again
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+  Applying platform_core.0001_initial... OK
+  Applying platform_core.0002_db_triggers... OK
+  Applying platform_core.0003_seed_schema_meta... OK
+  Applying platform_core.0004_integration... OK
+  Applying platform_core.0005_integration_triggers... OK
+  Applying platform_core.0006_seed_integration_sources... OK
+  Applying platform_core.0007_phase01_platform_schema... OK
+  Applying platform_core.0008_phase01_db_guards... OK
+  Applying platform_core.0009_phase01_constraint_names... OK
+  Applying platform_core.0010_seed_phase01_catalogue... OK
+  Applying platform_core.0011_phase01_engine... OK
+  Applying platform_core.0012_phase01_engine_rework... OK
+  Applying platform_core.0013_dec055_bootstrap_self_approval... OK
+  Applying platform_core.0014_dec056_owner_approval_rights... OK
+  Applying platform_core.0015_dec056_matrix_v12... OK
+  Applying platform_core.0016_outbox_provenance_and_order... OK
+  Applying platform_core.0017_dec056_matrix_v13... OK
+  Applying platform_core.0018_outbox_discard_and_orphan_job... OK
+  Applying platform_core.0019_phase02_identity_commercial_schema... OK
+  Applying platform_core.0020_phase02_db_guards... OK
+  Applying platform_core.0021_phase02_seed_catalogue... OK
+  Applying platform_core.0022_dec057_matrix_v20... OK
+  Applying platform_core.0023_phase02_engine... OK
+  Applying platform_core.0024_dec057_dec059_matrix_v21... OK
+  Applying platform_core.0025_phase02_api_numbers... OK
+  Applying platform_core.0026_phase02_planning_catalogue_source... OK
+  Applying platform_core.0027_dec057_matrix_v22... OK
+  Applying platform_core.0028_phase02_golden_summary... OK
+  Applying platform_core.0029_dec059_cr_open_expiry... OK
+  Applying platform_core.0030_phase03_engineering_schema... OK
+  Applying platform_core.0031_phase03_db_guards... OK
+  Applying platform_core.0032_phase03_seed_sources... OK
+  Applying platform_core.0033_dec062_matrix_v30... OK
+  Applying platform_core.0034_phase03_engine_numbers... OK
+  Applying platform_core.0035_dec008_die_code_reissue... OK
+  Applying platform_core.0036_dec062_engineering_read_rights... OK
+  Applying platform_core.0037_phase03_integration... OK
+  Applying platform_core.0038_dec073_dxf_run_retry... OK
+  Applying platform_core.0039_phase04_schema... OK
+  Applying platform_core.0040_phase04_db_guards... OK
+  Applying platform_core.0041_phase04_seed_catalogue... OK
+  Applying platform_core.0042_dec074_matrix_v40... OK
+  Applying platform_core.0043_phase04_engine_guards... OK
+  Applying platform_core.0044_package_release_pins... OK
+  Applying platform_core.0045_phase04_integration... OK
+  Applying platform_core.0046_phase05_schema... OK
+  Applying platform_core.0047_phase05_db_guards... OK
+  Applying platform_core.0048_phase05_seed_catalogue... OK
+  Applying platform_core.0049_dec084_matrix_v50... OK
+  Applying platform_core.0050_phase05_integration... OK
+  Applying platform_core.0051_phase06_schema... OK
+  Applying platform_core.0052_phase06_db_guards... OK
+  Applying platform_core.0053_phase06_rollback_guard... OK
+  Applying platform_core.0054_dec094_matrix_v60... OK
+  Applying platform_core.0055_phase06_snapshot_same_as_of... OK
+  Applying platform_core.0056_phase06_unlotted_opening... OK
+  Applying platform_core.0057_phase06_count_entry_mark... OK
+  Applying platform_core.1001_phase10_schema... OK
+  Applying platform_core.1002_phase10_db_guards... OK
+  Applying platform_core.1003_phase10_rollback_guard... OK
+  Applying platform_core.1004_phase10_matrix_v100... OK
+  Applying platform_core.1005_phase10_labour_overhead... OK
+  Applying platform_core.1006_phase10_jobs... OK
+== [5] schema diff (up #1 vs up #2)
+schema diff: EMPTY (41232 lines compared)
+== dropped test_p107_round
+ROUNDTRIP OK
+rc=0

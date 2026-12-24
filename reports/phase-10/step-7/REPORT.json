@@ -1,0 +1,97 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.7",
+ "commit_sha": "b13b285",
+ "status": "PARTIAL",
+ "scope": [
+  "Threats, database rights, backup, restore, rollback, performance, scans, checklist",
+  "Not included: PHASE_07 / 09 parts, and the changes of 10.3d made at the same time"
+ ],
+ "changes": [
+  "MOD ops/db/grants.sql, ops/db/phase10_role_checks.sh",
+  "NEW ops/backup/phase10_drill.sh, phase10_seed.py, phase10_verify.py",
+  "NEW tests test_phase10_step7_security.py, test_perf_phase10.py",
+  "NEW docs/security/PHASE_10_SECURITY_CHECKLIST.md (not signed)",
+  "MOD tools/ci_local.sh, backend/scripts/db_roundtrip.sh, docs/ops/DB_ROLES.md, BACKUP_RESTORE.md, PHASE_10_JOBS.md, docs/db/PHASE_10_TABLES.md"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy, makemigrations --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-7/logs/static.log"
+  },
+  {
+   "command": "pytest privacy, permissions, contract, disclosure, HR (146 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-7/logs/pytest_1_privacy_permissions.log"
+  },
+  {
+   "command": "pytest labour, jobs, schema, ops (119 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-7/logs/pytest_2_labour_jobs_schema_ops.log"
+  },
+  {
+   "command": "pytest -m perf test_perf_phase10.py (5 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-7/logs/perf.log"
+  },
+  {
+   "command": "ops/db/roles_check.sh (345 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-7/logs/roles_check.log"
+  },
+  {
+   "command": "ops/backup/phase10_drill.sh (27 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-7/logs/drill.log"
+  },
+  {
+   "command": "backend/scripts/db_roundtrip.sh",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-7/logs/db_roundtrip.log"
+  },
+  {
+   "command": "tools/ci_local.sh security stage",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-7/logs/ci/11_security.log"
+  },
+  {
+   "command": "tools unittest (52)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-7/logs/tools_unittest.log"
+  },
+  {
+   "command": "earlier runs with mistakes in new scripts and tests: drill 5 of 27, roles 1 of 345, one perf test, two security test runs (no log kept)",
+   "outcome": "FAIL"
+  },
+  {
+   "command": "full suite, frontend, drill.sh and rollback_rehearsal.sh of all phases",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "security_evidence": [
+  "No DELETE for the application role on 20 tables, no UPDATE on 9 append-only ones",
+  "Restored pay decrypts only with the right key; the read-only role sees none",
+  "Audit pages show whose pay was read, without value or name",
+  "No secret and no known vulnerability found"
+ ],
+ "decisions": [
+  "Checklist prepared, not signed",
+  "Technical defaults: performance limits"
+ ],
+ "risks": [
+  "owner_admin sees all pay",
+  "Finance can compute pay with knowledge of some pay",
+  "The overhead rate cannot be checked by the system",
+  "Shared audit tables show whose pay was read or changed",
+  "Whoever has the server has data and keys",
+  "A labour rate run stops every other write, 0.3 to 4 s measured, without a built-in limit"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-7/logs",
+  "docs/security/PHASE_10_SECURITY_CHECKLIST.md"
+ ],
+ "rollback": "Revert the changes and run grants.sql; no migration",
+ "review_request": "PASS"
+}

@@ -4,9 +4,9 @@
 PROJECT: Aleekhan
 PHASE: PHASE_10 (work ahead of the formal start)
 STEP: 10.5b
-COMMIT SHA: none yet; working tree on d90f183
+COMMIT SHA: 4143d10 (first delivery, sections 1 to 6); rework of section 7: working tree on b20be78, not committed
 BRANCH/PR: claude/project-thread-nqm510
-STATUS: done and self-checked; waits for the orchestrator and the review
+STATUS: rework of the review done and self-checked; waits for the orchestrator and the review
 TIME OF REPORT (UTC): 2026-12-24
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
 MACHINE: cloud-vm; no private source used; every value is synthetic and labelled
@@ -48,27 +48,7 @@ states); lint, typecheck and fidelity ran after it. The e2e suites of other phas
 person of the skill groups a production line, so page 03 listed 11 lines instead of 4. The fidelity run does not need these groups and no longer seeds
 them. **The cause in page 03 is not fixed:** with about 11 lines it is below 95 % (PHASE_05 page, outside this step).
 
-| Page | 1440 | 1180 | 768 | 390 | min |
-|---|---|---|---|---|---|
-| 34 complete (TEST-ONLY policy in the seed) | 97.1 | 98.1 | 97.7 | 98.2 | 97.1 |
-| 34-policy INCOMPLETE: only the cost policy open (overhead rate approved) | 97.3 | 98.2 | 97.6 | 98.1 | 97.3 |
-| 34-labour INCOMPLETE: policy and labour rate | 97.1 | 98.0 | 97.5 | 98.0 | 97.1 |
-| 34-overhead INCOMPLETE: policy and overhead rate | 97.1 | 98.0 | 97.4 | 98.0 | 97.1 |
-| 34-inputs INCOMPLETE: policy, labour, machine and overhead rate, material price | 97.1 | 98.1 | 97.5 | 98.0 | 97.1 |
-| 34-one [simulated] INCOMPLETE: one line, one reason | 97.4 | 98.3 | 97.8 | 98.2 | 97.4 |
-| 34-all [simulated] INCOMPLETE: every reason of the contract | 97.3 | 98.4 | 97.9 | 98.0 | 97.3 |
-| 34-hidden [simulated] INCOMPLETE: hidden labour rate, no amount | 97.5 | 98.4 | 97.7 | 98.4 | 97.5 |
-| 34-commercial [simulated] INCOMPLETE: a role without the breakdown | 97.5 | 98.5 | 97.7 | 98.4 | 97.5 |
-| 35 گزارش‌ها و داشبورد مدیریتی | 97.4 | 98.0 | 98.3 | 98.7 | 97.4 |
-| 37 عملکرد کارکنان و خطوط | 97.1 | 97.7 | 97.7 | 97.7 | 97.1 |
-| 38 HR officer, list not asked for | 96.9 | 97.6 | 98.3 | 98.2 | 96.9 |
-| 38-list HR officer, list of requests | 96.5 | 97.0 | 98.3 | 98.2 | 96.5 |
-| 38-pm production manager, list not asked for | 97.3 | 97.8 | 98.4 | 98.2 | 97.3 |
-| 38-pm-list production manager, requests at his stage | 96.8 | 97.4 | 98.4 | 97.8 | 96.8 |
-| 38-owner-list owner, list of requests | 97.0 | 97.7 | 98.4 | 98.4 | 97.0 |
-| 38-run [simulated] only hr.labour_rate.run | 97.5 | 98.0 | 98.5 | 98.5 | 97.5 |
-
-The other 30 pages: lowest cell page 16 at 768 with 95.0, then 05 and 24 at 390 with 95.1.
+The fidelity table and pictures of this first delivery are in commit `4143d10`; the current ones are in section 7.
 
 ## 3. Issues of the 10.5 review
 | Issue | Change | Test |
@@ -89,8 +69,8 @@ REV-1243 of the backend is followed: a request about the production manager is n
 
 ## 5. Open
 - HR has no `engineering.opc.read`: the skill group of a run is typed by id. HR has no list of runs: the result is shown once.
-- cost_officer has no `engineering.opc.read` for the group of a new card. Names of people need `resource.workforce.read`
-  (HR, production manager and owner see short ids).
+- cost_officer has no `engineering.opc.read` for the group of a new card. Corrected (REV-1266): production manager and owner DO hold
+  `resource.workforce.read`; the page did not ask for the names because it also wanted `hr.skill.read`. Only HR lacks the permission. Solved in section 7.
 - A request about the production manager or the owner waits for a second holder of the role.
 - Page 03 with many production lines (section 2).
 
@@ -98,3 +78,75 @@ REV-1243 of the backend is followed: a request about the production manager is n
 Revert the commit of this step (frontend, `docs/ui/PHASE_10_UI.md`, this folder, the wording in `../step-5/REPORT.md`).
 
 Committed as `4143d10`. Orchestrator, own runs on that code: lint, typecheck, npm test (257 passed), build (`logs/orch_lint_types_unit_build.log`).
+
+## 7. Rework after the review, and the UI of 10.3c
+| Issue | Change | Test |
+|---|---|---|
+| REV-1261 | person's name in the list, the view, the submit / withdraw and the decision dialog; first `member_name` of the request, then the workforce list for whoever holds `resource.workforce.read`; without a name the decision dialog says so and cannot be sent | unit; e2e PAY-02: production manager, HR manager, owner, in row and dialogs |
+| REV-1262 | the HR manager reads the name from `member_name` (backend of 10.3c) | e2e PAY-02; fidelity `38-hrm-list` |
+| REV-1263 | KPI cards give the hidden rate as the reason to a holder of the breakdown permission | unit; e2e RATE-02 |
+| REV-1264 | the run page says that the amount is not shown here and that Finance sees it unless it is hidden | unit |
+| REV-1265 | true label of the note, warning against amounts and names; the same for the other notes of these pages | unit |
+| REV-1266 | header and cause corrected here and in `docs/ui/PHASE_10_UI.md` | none |
+| REV-1302 | notice in the proposal AND the decision of an overhead rate: includes tooling, packaging, waiting, fixed order cost; yearly overhead divided by all labour minutes with set-up | unit; e2e RATE-02 |
+| 10.3c | COMPLETE estimates; «در نرخ سربار» from `in_overhead_rate`; set-up once per order; "no approved rule" texts removed | unit; e2e PRICE-01 (complete, and incomplete with a missing rate) |
+| `LABOUR_DATA_PENDING` | the two sentences of the brief; an unknown `LABOUR_*` code gets a general text | unit; e2e RATE-02 |
+
+Found by looking at the pictures and fixed: at 768 and 390 the name column of the request list shrank to a few letters per line. e2e PAY-02 now
+checks this at all four widths (production manager, owner).
+
+The test-only policy change is gone: every seeded estimate is calculated with the shipped policy.
+
+**Measured tree.** Worktree at `b20be78` plus the uncommitted `frontend/` files; backend as committed. sha256 of `git diff HEAD -- frontend backend`:
+`9f0e4dbfa5ff…`, the same before the first and after the last command. **Not a clean-commit run.**
+
+| Command (from `frontend/`) | Outcome | Log |
+|---|---|---|
+| `npm run lint` | exit 0 | `logs/r1_lint.log` |
+| `npm run typecheck` | exit 0 | `logs/r1_typecheck.log` |
+| `npm test`: 17 files, 268 passed | exit 0 | `logs/r1_vitest.log` |
+| `npm run build` | exit 0 | `logs/r1_build.log` |
+| `python3 e2e/fidelity/tools/p10_fit_css.py --check` | exit 0 | `logs/r1_fit_css_check.log` |
+| `bash scripts/e2e.sh` with `e2e/phase10.spec.ts`: 17 passed, backend-down 1 passed | exit 0 | `logs/r1_e2e.log` |
+| `FIDELITY_ENFORCE=1 bash scripts/fidelity.sh`: 34 pages, 50 result rows x 4 widths, all >= 95 | exit 0 | `logs/r1_fidelity_all.log` |
+
+Failed runs before that:
+- `logs/r1_fidelity_first_run_34hidden_failed.log`: `34-hidden` 94.8 at 1440. The finance manager has 4 menu entries, the mockup 8. Nothing was added to the
+  menu and no weight changed. The seed now calculates the hidden basis at five quantities like the main one, two texts are shorter, and the
+  dashed "no figure" column has a light fill. This row keeps a reserve of only 0.3 points at 1440.
+- `logs/r1_e2e_failed_wording.log`: a check still expected the old wording. An earlier run failed on a check that forbade naming people to HR, which the server allows.
+
+| Page | 1440 | 1180 | 768 | 390 | min |
+|---|---|---|---|---|---|
+| 34 COMPLETE, reviewed | 97.1 | 98.1 | 97.8 | 98.2 | 97.1 |
+| 34-new COMPLETE, made through the UI, not reviewed | 97.1 | 98.1 | 97.7 | 98.2 | 97.1 |
+| 34-labour INCOMPLETE: no labour rate | 97.2 | 98.1 | 97.6 | 98.1 | 97.2 |
+| 34-overhead INCOMPLETE: no overhead rate | 97.2 | 98.1 | 97.6 | 98.1 | 97.2 |
+| 34-inputs INCOMPLETE: no labour, machine and overhead rate, no material price | 97.2 | 98.2 | 97.6 | 98.1 | 97.2 |
+| 34-waiting INCOMPLETE: work minutes on a waiting operation, no rule | 97.2 | 98.1 | 97.6 | 98.1 | 97.2 |
+| 34-hidden finance manager, hidden labour rate: no amount | 95.3 | 96.2 | 97.9 | 98.4 | 95.3 |
+| 34-commercial commercial officer, no breakdown | 96.8 | 97.8 | 97.4 | 98.0 | 96.8 |
+| 34-empty [simulated] no estimate and no quote yet | 96.8 | 97.6 | 98.1 | 98.1 | 96.8 |
+| 34-all [simulated] INCOMPLETE: every reason of the contract | 97.3 | 98.4 | 97.9 | 98.0 | 97.3 |
+| 34-old [simulated] an estimate of the older rule: these costs have no rule | 97.4 | 98.2 | 97.7 | 98.1 | 97.4 |
+| 35 گزارش‌ها و داشبورد مدیریتی | 97.4 | 98.0 | 98.3 | 98.7 | 97.4 |
+| 37 عملکرد کارکنان و خطوط | 97.1 | 97.7 | 97.7 | 97.7 | 97.1 |
+| 38 HR officer, list not asked for | 96.9 | 97.6 | 98.3 | 98.2 | 96.9 |
+| 38-list HR officer, list of requests | 96.8 | 97.3 | 98.0 | 98.0 | 96.8 |
+| 38-pm production manager, list not asked for | 97.3 | 97.8 | 98.3 | 98.2 | 97.3 |
+| 38-pm-list production manager, requests at his stage | 96.8 | 97.3 | 98.0 | 98.0 | 96.8 |
+| 38-hrm-list HR manager, list of requests | 96.3 | 96.8 | 97.9 | 98.1 | 96.3 |
+| 38-owner-list owner, list of requests | 96.9 | 97.6 | 98.0 | 98.2 | 96.9 |
+| 38-run [simulated] only hr.labour_rate.run | 97.5 | 98.0 | 98.5 | 98.5 | 97.5 |
+
+The other 30 pages: lowest cell page 16 at 768 with 95.0, then 24 at 390 with 95.1.
+
+**Limits.** `34-empty`, `34-all`, `34-old` and `38-run` are simulated answers. The e2e suites of other phases were not run.
+
+**Open**
+- Skills, certificates, training and refusals still show short ids to HR (no `resource.workforce.read`).
+- The system cannot check that an overhead rate contains the four costs.
+- Rule `p10-standard-cost-4` is PROVISIONAL. Blocking a decision without a name is a choice of this UI.
+- The other points of section 5 stay open.
+
+Committed as `6335c13`.

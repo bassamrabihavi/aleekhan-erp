@@ -1,0 +1,10 @@
+........................................................................ [ 49%]
+........................................................................ [ 98%]
+..                                                                       [100%]
+============================= slowest 5 durations ==============================
+59.97s setup    platform_core/tests/test_phase10_step7_security.py::test_the_audit_pages_tell_whose_pay_was_read_but_no_value_and_no_name
+28.68s call     platform_core/tests/test_phase10_matrix.py::test_each_role_can_do_its_operations_and_no_other
+24.44s call     platform_core/tests/test_api_phase10_contract.py::test_every_body_is_strict
+11.20s call     platform_core/tests/test_phase10_matrix.py::test_1005_goes_down_and_up_and_not_while_a_run_or_a_charged_overhead_exists
+10.02s call     platform_core/tests/test_phase10_disclosure.py::test_random_groups_with_different_percentages_in_several_steps[10000]
+146 passed in 329.94s (0:05:29)

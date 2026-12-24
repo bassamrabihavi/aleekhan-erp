@@ -1,16 +1,18 @@
 {
  "phase": "PHASE_10",
  "step": "10.5",
- "commit_sha": "4143d10",
+ "commit_sha": "6335c13",
  "status": "COMPLETE",
  "scope": [
   "Step 10.5b (the schema pattern allows only 10.5): UI for labour rate runs, hidden rates, overhead, pay approvers",
-  "REV-1228 to REV-1231"
+  "REV-1228 to REV-1231",
+  "Rework: REV-1261 to REV-1266, REV-1302; UI of 10.3c; LABOUR_DATA_PENDING"
  ],
  "changes": [
   "frontend/src: api/client.ts, api/phase10.ts, lib/{action10,labels10,nav}.ts, pages/{HrLabourRun,HrPay,HrSkillsPage,PricingPage,RatesPage,phase10Shared}.tsx, styles/phase10-fit.css, phase10.test.tsx, test/fetchStub.ts",
   "frontend/e2e: phase10.spec.ts, phase10-helpers.ts, phase10-seed.ts, fidelity/{fidelity.spec.ts,README.md,tools/p10_fit_css.py}",
-  "docs/ui/PHASE_10_UI.md; reports/phase-10/step-5/REPORT.md (REV-1231)"
+  "docs/ui/PHASE_10_UI.md; reports/phase-10/step-5/REPORT.md (REV-1231)",
+  "Rework (uncommitted on b20be78): frontend/src api/phase10.ts, lib/{labels10,payRequests,queries10}.ts, pages/{HrLabourRun,HrPay,HrSkillsPage,PricingPage,PricingQuotes,RatesPage,phase10Shared}.tsx, styles/phase10.css, phase10.test.tsx; frontend/e2e phase10.spec.ts, phase10-helpers.ts, phase10-seed.ts, fidelity/{fidelity.spec.ts,README.md}; docs/ui/PHASE_10_UI.md"
  ],
  "migrations": [],
  "test_evidence": [
@@ -58,6 +60,51 @@
    "command": "orchestrator: lint, typecheck, npm test (257 passed), build",
    "outcome": "PASS",
    "log_path": "reports/phase-10/step-5b/logs/orch_lint_types_unit_build.log"
+  },
+  {
+   "command": "rework: npm run lint",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5b/logs/r1_lint.log"
+  },
+  {
+   "command": "rework: npm run typecheck",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5b/logs/r1_typecheck.log"
+  },
+  {
+   "command": "rework: npm test: 17 files, 268 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5b/logs/r1_vitest.log"
+  },
+  {
+   "command": "rework: npm run build",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5b/logs/r1_build.log"
+  },
+  {
+   "command": "rework: p10_fit_css.py --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5b/logs/r1_fit_css_check.log"
+  },
+  {
+   "command": "rework: scripts/e2e.sh (phase10.spec.ts): a check expected the old wording",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-5b/logs/r1_e2e_failed_wording.log"
+  },
+  {
+   "command": "rework: scripts/e2e.sh (phase10.spec.ts): 17 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5b/logs/r1_e2e.log"
+  },
+  {
+   "command": "rework: scripts/fidelity.sh pages 34 and 38: 34-hidden 94.8 at 1440",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-5b/logs/r1_fidelity_first_run_34hidden_failed.log"
+  },
+  {
+   "command": "rework: scripts/fidelity.sh: 34 pages, 50 rows x 4 widths >= 95",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5b/logs/r1_fidelity_all.log"
   }
  ],
  "security_evidence": [
@@ -65,13 +112,15 @@
   "no synthetic pay value in logs, reports or screenshots viewed"
  ],
  "decisions": [
-  "P10-D8, P10-D9, DEC-022 approvers and overhead per labour minute followed as recorded; no new rule"
+  "P10-D8, P10-D9, DEC-022 approvers and overhead per labour minute followed as recorded; no new rule",
+  "p10-standard-cost-4 (PROVISIONAL) followed as shipped; no new rule"
  ],
  "risks": [
-  "commit_sha is the base; measured with uncommitted frontend and backend files, not on a clean commit",
+  "commit_sha is the first delivery; the rework was measured as uncommitted frontend files on b20be78, not on a clean commit",
   "page 03 is below 95 with about 11 production lines",
   "page 16 at 768 is 95.0, no reserve",
-  "HR types the skill group by id"
+  "HR types the skill group by id",
+  "34-hidden is 95.3 at 1440: the finance manager's real menu is shorter than the mockup's"
  ],
  "evidence_paths": [
   "reports/phase-10/step-5b/logs",

@@ -1,0 +1,10 @@
+.....lock_runtime: requirements.lock matches the venv (26 packages for this platform)
+...................................EOL_ONLY        t.csv
+summary: EOL_ONLY=1 | failures=0
+EOL_ONLY        t.csv
+summary: EOL_ONLY=1 | failures=1 (strict)
+............
+----------------------------------------------------------------------
+Ran 52 tests in 1.041s
+
+OK

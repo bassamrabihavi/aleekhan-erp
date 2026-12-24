@@ -1,0 +1,436 @@
+..........................................F........F.................... [ 42%]
+........................................................................ [ 84%]
+...........................                                              [100%]
+=================================== FAILURES ===================================
+_________________________ test_every_costing_operation _________________________
+
+http = None
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7c4789c670>
+
+    @db
+    def test_every_costing_operation(http: None, monkeypatch: pytest.MonkeyPatch) -> None:
+        w.close_policy(monkeypatch)
+        seen: set[str] = set()
+        one, two = (Session.of(w.holder(*w.COSTING, w.PAYROLL), seen=seen) for _ in range(2))
+        world = w.world()
+    
+        card = one.do("createCostRateCard", {
+            "code": "SYN-HTTP", "name_fa": "کارت ساختگی", "kind": "MACHINE",
+            "resource_class_id": str(f5.resource_class("MACHINE_CLASS").pk),
+        })  # fmt: skip
+        assert card["id"] in [c["id"] for c in one.ask("listCostRateCards")["items"]]
+        proposal = {"amount_rial": "5.25", "effective_from": "2020-01-01", "reason": TEXT}
+        rate = one.do("proposeCostRateRevision", proposal, target=card["id"])
+        one.fail("decideCostRateRevision", YES, status=403, reason="APPROVER_IS_MAKER", target=rate["id"],
+                 version=1)  # fmt: skip
+        assert two.do("decideCostRateRevision", YES, target=rate["id"], version=1)["status"] == "APPROVED"
+        shown = one.ask("listCostRateRevisions", target=card["id"])["items"]
+        assert [(r["amount_rial"], r["status"]) for r in shown] == [("5.25", "APPROVED")]
+        (item,) = one.ask("listLabourRateRuns")["items"]  # of the labour rate of the world: one member
+        assert (item["hidden"], item["hidden_reason"]) == (True, "SMALL_GROUP")
+    
+        line = world.line
+        price = one.do("proposeMaterialPrice", {
+            "material_id": str(line.material_id), "uom_id": line.qty_uom_id, "basis": "AGREED_STANDARD",
+            "amount_rial": "8", "effective_from": "2020-05-01", "reason": TEXT,
+        })  # fmt: skip
+        two.do("decideMaterialPrice", YES, target=price["id"], version=price["row_version"])
+        found = one.ask("listMaterialPrices", query={"material_id": str(line.material_id)})["items"]
+        assert len(found) == 2 and one.ask("listMaterialPrices", query={"material_id": str(uuid.uuid4())})[
+            "items"] == []  # fmt: skip
+    
+        est = one.do("createEstimate", world.body)
+        assert not {"lines", "total_amount_rial"} & set(est)  # the answer of a write holds no cost
+        resp = call(two.client, "getEstimate", target=est["id"])
+        shown = json.loads(resp.content)
+        assert (shown["total_amount_rial"], shown["unit_cost_rial"]) == ("216.8", "72.2667")
+        seen.add("getEstimate")
+        query = {"style_revision_id": world.body["style_revision_id"]}
+        assert [e["id"] for e in one.ask("listEstimates", query=query)["items"]] == [est["id"]]
+>       est = two.do("reviewEstimate", {"note": TEXT}, target=est["id"], version=est["row_version"])
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+platform_core/tests/test_api_phase10_contract.py:160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Session(who=Who(user=<User: syn.user.b3b95685 [ACTIVE]>, caller=Caller(user_id=UUID('9af2df27-964d-45bd-8866-be8ea83bf...ion', 'getEstimate', 'proposeMaterialPrice', 'listLabourRateRuns', 'listCostRateRevisions', 'proposeCostRateRevision'})
+op_id = 'reviewEstimate', body = {'note': 'synthetic note'}, version = 2
+target = '68b0ebb7-33b4-4b27-9be1-c92fed7d0337'
+
+    def do(self, op_id: str, body: Any = None, *, version: int | None = None, target: Any = None) -> Any:
+        """A write, with what every write must do: no key, a malformed key, and for a versioned one no, a
+        malformed and a stale ``If-Match`` are refused; the same key again gives the same answer."""
+        spec, send = WRITES[op_id], functools.partial(call, self.client, op_id, body, target=target)
+        path = f"{api.API}{path_of(op_id, target)}"
+        text = json.dumps(body or {})
+        match: dict[str, Any] = {} if version is None else {"HTTP_IF_MATCH": f'"{version}"'}
+        bare = self.client.post(path, text, content_type="application/json", **match)
+        check(op_id, bare)
+        assert (bare.status_code, api.code(bare)) == (428, "IDEMPOTENCY_KEY_REQUIRED"), op_id
+        assert send(version=version, key="not-a-uuid").status_code == 400
+        assert spec.versioned is (version is not None), op_id
+        if version is not None:
+            none, stale = send(), send(version=version + 7)
+            assert (none.status_code, stale.status_code) == (428, 412), (op_id, none.content, stale.content)
+            assert api.code(stale) == "VERSION_CONFLICT"
+            assert send(HTTP_IF_MATCH="W/x").status_code == 400
+        key = str(uuid.uuid4())
+        first, again = send(version=version, key=key), send(version=version, key=key)
+>       assert first.status_code == (201 if spec.created else 200), (op_id, first.content)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: ('reviewEstimate', b'{"type":"https://errors.aleekhan.invalid/STATE_TRANSITION_NOT_ALLOWED","title":"State transition not allowed","status":409,"code":"STATE_TRANSITION_NOT_ALLOWED","message_fa":"\xd8\xa7\xdb\x8c\xd9\x86 \xd8\xaa\xd8\xba\xdb\x8c\xdb\x8c\xd8\xb1 \xd9\x88\xd8\xb6\xd8\xb9\xdb\x8c\xd8\xaa \xd8\xa7\xd8\xb2 \xd9\x88\xd8\xb6\xd8\xb9\xdb\x8c\xd8\xaa \xd9\x81\xd8\xb9\xd9\x84\xdb\x8c \xd9\x85\xd8\xac\xd8\xa7\xd8\xb2 \xd9\x86\xdb\x8c\xd8\xb3\xd8\xaa.","request_id":"75904111-96c4-448d-9ec0-00590bbe90cd","detail":"the estimate is outdated: calculate and review a new one","errors":[{"field":"outdated:MATERIAL_PRICE","code":"ESTIMATE_OUTDATED"}]}')
+
+platform_core/tests/phase10_api.py:215: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-24T05:27:39.987+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "12ccf51c-3858-4bf4-9189-467af04cc59e", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-cards", "status": 428, "duration_ms": 16.6, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T05:27:39.987+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/rate-cards", "request_id": "12ccf51c-3858-4bf4-9189-467af04cc59e"}
+{"ts": "2026-12-24T05:27:40.005+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b40e8f8f-210d-4aa4-80b4-2b40fa17951a", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-cards", "status": 400, "duration_ms": 17.7, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:27:40.005+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/rate-cards", "request_id": "b40e8f8f-210d-4aa4-80b4-2b40fa17951a"}
+{"ts": "2026-12-24T05:27:40.057+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "965df7f8-4de5-4547-b8fd-317d358a009c", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-cards", "status": 201, "duration_ms": 51.3}
+{"ts": "2026-12-24T05:27:40.089+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0c652f5f-f97c-4066-8e92-276ce173738c", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-cards", "status": 201, "duration_ms": 30.9}
+{"ts": "2026-12-24T05:27:40.123+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "27e94c24-32a1-45f6-ab70-05606e1672d0", "event": "http_request", "method": "GET", "path": "/api/v1/costing/rate-cards", "status": 200, "duration_ms": 33.3}
+{"ts": "2026-12-24T05:27:40.138+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "122d3b65-49bc-43bb-b100-48fd5ac9050d", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-cards/f53d35dc-f683-4376-80f6-527797734e92/revisions", "status": 428, "duration_ms": 14.2, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T05:27:40.139+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/rate-cards/f53d35dc-f683-4376-80f6-527797734e92/revisions", "request_id": "122d3b65-49bc-43bb-b100-48fd5ac9050d"}
+{"ts": "2026-12-24T05:27:40.155+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c72e2532-e2f9-4b22-9f3a-61b333f318a5", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-cards/f53d35dc-f683-4376-80f6-527797734e92/revisions", "status": 400, "duration_ms": 15.2, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:27:40.155+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/rate-cards/f53d35dc-f683-4376-80f6-527797734e92/revisions", "request_id": "c72e2532-e2f9-4b22-9f3a-61b333f318a5"}
+{"ts": "2026-12-24T05:27:40.214+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1e8e541c-2bcf-479e-8c58-35e780fe50f5", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-cards/f53d35dc-f683-4376-80f6-527797734e92/revisions", "status": 201, "duration_ms": 58.5}
+{"ts": "2026-12-24T05:27:40.244+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "cc4a903f-ba37-4b21-9bfd-a9f35bd44f5c", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-cards/f53d35dc-f683-4376-80f6-527797734e92/revisions", "status": 201, "duration_ms": 28.6}
+{"ts": "2026-12-24T05:27:40.289+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e6407b08-678f-4a5d-92f7-10ad17c62a3c", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide", "status": 403, "duration_ms": 44.7, "error_code": "SELF_APPROVAL_FORBIDDEN"}
+{"ts": "2026-12-24T05:27:40.290+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide", "request_id": "e6407b08-678f-4a5d-92f7-10ad17c62a3c"}
+{"ts": "2026-12-24T05:27:40.499+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "cbac0e26-ecc0-47ac-bb68-810d51c77d79", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide", "status": 428, "duration_ms": 208.3, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T05:27:40.499+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide", "request_id": "cbac0e26-ecc0-47ac-bb68-810d51c77d79"}
+{"ts": "2026-12-24T05:27:40.513+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "03eb59d1-40d8-45a7-8e01-2cbcaf43d820", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide", "status": 400, "duration_ms": 13.1, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:27:40.513+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide", "request_id": "03eb59d1-40d8-45a7-8e01-2cbcaf43d820"}
+{"ts": "2026-12-24T05:27:40.527+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d64d1ce7-7708-4248-9030-09e385875eee", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide", "status": 428, "duration_ms": 13.5, "error_code": "PRECONDITION_REQUIRED"}
+{"ts": "2026-12-24T05:27:40.527+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide", "request_id": "d64d1ce7-7708-4248-9030-09e385875eee"}
+{"ts": "2026-12-24T05:27:40.572+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e7111bb7-68ae-4185-bae5-b7bd5e8ebb67", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide", "status": 412, "duration_ms": 43.9, "error_code": "VERSION_CONFLICT"}
+{"ts": "2026-12-24T05:27:40.572+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Failed: /api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide", "request_id": "e7111bb7-68ae-4185-bae5-b7bd5e8ebb67"}
+{"ts": "2026-12-24T05:27:40.586+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "acf5c630-ae9f-4e38-bd45-47ad401c4e85", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide", "status": 400, "duration_ms": 13.1, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:27:40.586+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide", "request_id": "acf5c630-ae9f-4e38-bd45-47ad401c4e85"}
+{"ts": "2026-12-24T05:27:40.630+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "928fa8d0-9b75-49c1-8b25-e6c670ce6ee6", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide", "status": 200, "duration_ms": 43.3}
+{"ts": "2026-12-24T05:27:40.656+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4f4fe024-841e-44c9-898d-efc8a5635607", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide", "status": 200, "duration_ms": 25.3}
+{"ts": "2026-12-24T05:27:40.709+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b0b612d8-4a0e-4776-9f78-7a0b6fabadc1", "event": "http_request", "method": "GET", "path": "/api/v1/costing/rate-cards/f53d35dc-f683-4376-80f6-527797734e92/revisions", "status": 200, "duration_ms": 51.6}
+{"ts": "2026-12-24T05:27:40.739+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "23013cd1-4320-4cb7-953f-ac16e3c247e0", "event": "http_request", "method": "GET", "path": "/api/v1/costing/labour-rate-runs", "status": 200, "duration_ms": 29.1}
+{"ts": "2026-12-24T05:27:40.753+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3f8ab471-8d04-469c-a52e-5f3770054601", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices", "status": 428, "duration_ms": 13.7, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T05:27:40.753+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/material-prices", "request_id": "3f8ab471-8d04-469c-a52e-5f3770054601"}
+{"ts": "2026-12-24T05:27:40.767+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3304ec42-7884-4dc3-884b-4d92f494df19", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices", "status": 400, "duration_ms": 13.0, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:27:40.767+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/material-prices", "request_id": "3304ec42-7884-4dc3-884b-4d92f494df19"}
+{"ts": "2026-12-24T05:27:40.817+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "60e02d18-7728-4cd2-9fed-12825339d164", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices", "status": 201, "duration_ms": 49.4}
+{"ts": "2026-12-24T05:27:40.848+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f36fc057-a1aa-41e9-8c59-7e5e070ad6a4", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices", "status": 201, "duration_ms": 30.1}
+{"ts": "2026-12-24T05:27:40.865+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "cd900c4a-3475-410a-b82b-0ddf7369f594", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices/1ea67a7d-046c-4749-bfa2-2b4ad73c4f3b/decide", "status": 428, "duration_ms": 15.4, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T05:27:40.865+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/material-prices/1ea67a7d-046c-4749-bfa2-2b4ad73c4f3b/decide", "request_id": "cd900c4a-3475-410a-b82b-0ddf7369f594"}
+{"ts": "2026-12-24T05:27:40.881+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "877f13ec-ffe3-418e-8879-e3f1312f41e9", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices/1ea67a7d-046c-4749-bfa2-2b4ad73c4f3b/decide", "status": 400, "duration_ms": 15.5, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:27:40.882+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/material-prices/1ea67a7d-046c-4749-bfa2-2b4ad73c4f3b/decide", "request_id": "877f13ec-ffe3-418e-8879-e3f1312f41e9"}
+{"ts": "2026-12-24T05:27:40.898+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "988485b9-7e07-4046-aaae-70d6549d3161", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices/1ea67a7d-046c-4749-bfa2-2b4ad73c4f3b/decide", "status": 428, "duration_ms": 15.0, "error_code": "PRECONDITION_REQUIRED"}
+{"ts": "2026-12-24T05:27:40.898+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/material-prices/1ea67a7d-046c-4749-bfa2-2b4ad73c4f3b/decide", "request_id": "988485b9-7e07-4046-aaae-70d6549d3161"}
+{"ts": "2026-12-24T05:27:40.940+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "34a5ecbf-095d-43b6-85f9-f1a63ac01d96", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices/1ea67a7d-046c-4749-bfa2-2b4ad73c4f3b/decide", "status": 412, "duration_ms": 41.4, "error_code": "VERSION_CONFLICT"}
+{"ts": "2026-12-24T05:27:40.940+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Failed: /api/v1/costing/material-prices/1ea67a7d-046c-4749-bfa2-2b4ad73c4f3b/decide", "request_id": "34a5ecbf-095d-43b6-85f9-f1a63ac01d96"}
+{"ts": "2026-12-24T05:27:40.954+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4217c0eb-b704-42e0-880f-2937b5093532", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices/1ea67a7d-046c-4749-bfa2-2b4ad73c4f3b/decide", "status": 400, "duration_ms": 13.3, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:27:40.954+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/material-prices/1ea67a7d-046c-4749-bfa2-2b4ad73c4f3b/decide", "request_id": "4217c0eb-b704-42e0-880f-2937b5093532"}
+{"ts": "2026-12-24T05:27:41.024+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ae5ab43c-8e21-4425-8742-20fa76b106ee", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices/1ea67a7d-046c-4749-bfa2-2b4ad73c4f3b/decide", "status": 200, "duration_ms": 69.0}
+{"ts": "2026-12-24T05:27:41.059+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3562ba51-cc95-46c3-8d5c-88b7f67e3367", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices/1ea67a7d-046c-4749-bfa2-2b4ad73c4f3b/decide", "status": 200, "duration_ms": 33.8}
+{"ts": "2026-12-24T05:27:41.089+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1c34e0b6-87af-414b-8b41-fc7ba3b3453a", "event": "http_request", "method": "GET", "path": "/api/v1/costing/material-prices", "status": 200, "duration_ms": 29.8}
+{"ts": "2026-12-24T05:27:41.123+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "37ed7a7e-daa2-4a77-8386-a4ea43b43a2e", "event": "http_request", "method": "GET", "path": "/api/v1/costing/material-prices", "status": 200, "duration_ms": 32.8}
+{"ts": "2026-12-24T05:27:41.141+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8f3ef550-1284-4f85-b2b4-0d2faa627ba5", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates", "status": 428, "duration_ms": 16.9, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T05:27:41.141+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/estimates", "request_id": "8f3ef550-1284-4f85-b2b4-0d2faa627ba5"}
+{"ts": "2026-12-24T05:27:41.157+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d96c8754-4fa5-4a62-97dc-16bc487ed9b5", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates", "status": 400, "duration_ms": 15.0, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:27:41.157+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/estimates", "request_id": "d96c8754-4fa5-4a62-97dc-16bc487ed9b5"}
+{"ts": "2026-12-24T05:27:41.242+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a941d08d-ad97-4b5a-bca3-98edeec98795", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates", "status": 201, "duration_ms": 84.7}
+{"ts": "2026-12-24T05:27:41.275+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8269ab20-b541-4d44-835e-1a11df487359", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates", "status": 201, "duration_ms": 31.6}
+{"ts": "2026-12-24T05:27:41.353+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e7a4f094-83ea-4a32-bc0f-d6ce909318e6", "event": "http_request", "method": "GET", "path": "/api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337", "status": 200, "duration_ms": 77.7}
+{"ts": "2026-12-24T05:27:41.408+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5de53e62-55e3-4d4c-bde4-0a642cde904d", "event": "http_request", "method": "GET", "path": "/api/v1/costing/estimates", "status": 200, "duration_ms": 53.2}
+{"ts": "2026-12-24T05:27:41.421+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3f7ca1df-c270-4d99-9a6e-f07b9a5c18ca", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review", "status": 428, "duration_ms": 11.5, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T05:27:41.422+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review", "request_id": "3f7ca1df-c270-4d99-9a6e-f07b9a5c18ca"}
+{"ts": "2026-12-24T05:27:41.437+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "110e6b8f-a0b3-4bdf-825a-114745cd69b2", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review", "status": 400, "duration_ms": 14.5, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:27:41.437+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review", "request_id": "110e6b8f-a0b3-4bdf-825a-114745cd69b2"}
+{"ts": "2026-12-24T05:27:41.450+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e41a072a-ab79-4159-b4e3-eac94f832db0", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review", "status": 428, "duration_ms": 12.6, "error_code": "PRECONDITION_REQUIRED"}
+{"ts": "2026-12-24T05:27:41.452+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review", "request_id": "e41a072a-ab79-4159-b4e3-eac94f832db0"}
+{"ts": "2026-12-24T05:27:41.494+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "861f8c91-7e85-4feb-850e-47257bbdf07c", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review", "status": 412, "duration_ms": 41.0, "error_code": "VERSION_CONFLICT"}
+{"ts": "2026-12-24T05:27:41.494+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Failed: /api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review", "request_id": "861f8c91-7e85-4feb-850e-47257bbdf07c"}
+{"ts": "2026-12-24T05:27:41.510+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "9f63688f-3e45-4b34-99ff-7918807e19c8", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review", "status": 400, "duration_ms": 14.8, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:27:41.510+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review", "request_id": "9f63688f-3e45-4b34-99ff-7918807e19c8"}
+{"ts": "2026-12-24T05:27:41.568+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "75904111-96c4-448d-9ec0-00590bbe90cd", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review", "status": 409, "duration_ms": 56.9, "error_code": "STATE_TRANSITION_NOT_ALLOWED"}
+{"ts": "2026-12-24T05:27:41.568+00:00", "level": "WARNING", "logger": "django.request", "msg": "Conflict: /api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review", "request_id": "75904111-96c4-448d-9ec0-00590bbe90cd"}
+{"ts": "2026-12-24T05:27:41.593+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2a1d6013-816f-4098-aafe-1cec12a77890", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review", "status": 409, "duration_ms": 24.4}
+{"ts": "2026-12-24T05:27:41.593+00:00", "level": "WARNING", "logger": "django.request", "msg": "Conflict: /api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review", "request_id": "2a1d6013-816f-4098-aafe-1cec12a77890"}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/rate-cards
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/rate-cards
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/rate-cards/f53d35dc-f683-4376-80f6-527797734e92/revisions
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/rate-cards/f53d35dc-f683-4376-80f6-527797734e92/revisions
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Failed: /api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/rate-revisions/2ec1735d-9745-4fee-b68d-6deb157d56c9/decide
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/material-prices
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/material-prices
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/material-prices/1ea67a7d-046c-4749-bfa2-2b4ad73c4f3b/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/material-prices/1ea67a7d-046c-4749-bfa2-2b4ad73c4f3b/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/material-prices/1ea67a7d-046c-4749-bfa2-2b4ad73c4f3b/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Failed: /api/v1/costing/material-prices/1ea67a7d-046c-4749-bfa2-2b4ad73c4f3b/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/material-prices/1ea67a7d-046c-4749-bfa2-2b4ad73c4f3b/decide
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/estimates
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/estimates
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Failed: /api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Conflict: /api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Conflict: /api/v1/costing/estimates/68b0ebb7-33b4-4b27-9be1-c92fed7d0337/review
+________________ test_a_price_and_an_offer_go_through_the_roles ________________
+
+http = None
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7c5b5800c0>
+
+    @tx
+    def test_a_price_and_an_offer_go_through_the_roles(http: None, monkeypatch: pytest.MonkeyPatch) -> None:
+        w.close_policy(monkeypatch)
+        cost, fin, supply, supply_head, seller, seller2, head = (
+            Session.of(holder(r))
+            for r in ("cost_officer", "finance_manager", "supply_officer", "supply_manager", "commercial_officer",
+                      "commercial_officer", "commercial_manager")
+        )  # fmt: skip
+        card = cost.do("createCostRateCard", {
+            "code": "SYN-MATRIX", "name_fa": "کارت ساختگی", "kind": "MACHINE",
+            "resource_class_id": str(f5.resource_class("MACHINE_CLASS").pk),
+        })  # fmt: skip
+        proposal = {"amount_rial": "5", "effective_from": "2020-01-01", "reason": "synthetic"}
+        rate = cost.do("proposeCostRateRevision", proposal, target=card["id"])
+        cost.fail("decideCostRateRevision", YES, status=403, target=rate["id"], version=1)
+        assert fin.do("decideCostRateRevision", YES, target=rate["id"], version=1)["status"] == "APPROVED"
+    
+        world = w.world(labour=False)
+        price = supply.do("proposeMaterialPrice", {
+            "material_id": str(world.line.material_id), "uom_id": world.line.qty_uom_id,
+            "basis": "AGREED_STANDARD", "amount_rial": "8", "effective_from": "2020-05-01", "reason": "synthetic",
+        })  # fmt: skip
+        ask = {"target": price["id"], "version": price["row_version"]}
+        supply.fail("decideMaterialPrice", YES, status=403, **ask)
+        fin.fail("decideMaterialPrice", YES, status=403, **ask)
+        assert supply_head.do("decideMaterialPrice", YES, **ask)["status"] == "APPROVED"
+    
+        est = cost.do("createEstimate", world.body)
+>       est = fin.do("reviewEstimate", {"note": "synthetic"}, target=est["id"], version=est["row_version"])
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+platform_core/tests/test_phase10_matrix.py:273: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Session(who=Who(user=<User: syn.user.644e647b [ACTIVE]>, caller=Caller(user_id=UUID('c8433f60-f66f-4f37-a4d2-23f6d428a...datetime.timezone.utc))), client=<django.test.client.Client object at 0x7f7c4796edf0>, seen={'decideCostRateRevision'})
+op_id = 'reviewEstimate', body = {'note': 'synthetic'}, version = 2
+target = '4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694'
+
+    def do(self, op_id: str, body: Any = None, *, version: int | None = None, target: Any = None) -> Any:
+        """A write, with what every write must do: no key, a malformed key, and for a versioned one no, a
+        malformed and a stale ``If-Match`` are refused; the same key again gives the same answer."""
+        spec, send = WRITES[op_id], functools.partial(call, self.client, op_id, body, target=target)
+        path = f"{api.API}{path_of(op_id, target)}"
+        text = json.dumps(body or {})
+        match: dict[str, Any] = {} if version is None else {"HTTP_IF_MATCH": f'"{version}"'}
+        bare = self.client.post(path, text, content_type="application/json", **match)
+        check(op_id, bare)
+        assert (bare.status_code, api.code(bare)) == (428, "IDEMPOTENCY_KEY_REQUIRED"), op_id
+        assert send(version=version, key="not-a-uuid").status_code == 400
+        assert spec.versioned is (version is not None), op_id
+        if version is not None:
+            none, stale = send(), send(version=version + 7)
+            assert (none.status_code, stale.status_code) == (428, 412), (op_id, none.content, stale.content)
+            assert api.code(stale) == "VERSION_CONFLICT"
+            assert send(HTTP_IF_MATCH="W/x").status_code == 400
+        key = str(uuid.uuid4())
+        first, again = send(version=version, key=key), send(version=version, key=key)
+>       assert first.status_code == (201 if spec.created else 200), (op_id, first.content)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: ('reviewEstimate', b'{"type":"https://errors.aleekhan.invalid/STATE_TRANSITION_NOT_ALLOWED","title":"State transition not allowed","status":409,"code":"STATE_TRANSITION_NOT_ALLOWED","message_fa":"\xd8\xa7\xdb\x8c\xd9\x86 \xd8\xaa\xd8\xba\xdb\x8c\xdb\x8c\xd8\xb1 \xd9\x88\xd8\xb6\xd8\xb9\xdb\x8c\xd8\xaa \xd8\xa7\xd8\xb2 \xd9\x88\xd8\xb6\xd8\xb9\xdb\x8c\xd8\xaa \xd9\x81\xd8\xb9\xd9\x84\xdb\x8c \xd9\x85\xd8\xac\xd8\xa7\xd8\xb2 \xd9\x86\xdb\x8c\xd8\xb3\xd8\xaa.","request_id":"7ff5d2fa-55f5-4326-964b-f12e341d12a6","detail":"the estimate is outdated: calculate and review a new one","errors":[{"field":"outdated:MATERIAL_PRICE","code":"ESTIMATE_OUTDATED"}]}')
+
+platform_core/tests/phase10_api.py:215: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-24T05:28:51.980+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "48bfa9e8-7968-4e98-85f9-9ca93ae784fc", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-cards", "status": 428, "duration_ms": 13.3, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T05:28:51.980+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/rate-cards", "request_id": "48bfa9e8-7968-4e98-85f9-9ca93ae784fc"}
+{"ts": "2026-12-24T05:28:51.997+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "bbbd4f27-4de8-428a-a044-a8de0421923e", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-cards", "status": 400, "duration_ms": 16.1, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:28:51.997+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/rate-cards", "request_id": "bbbd4f27-4de8-428a-a044-a8de0421923e"}
+{"ts": "2026-12-24T05:28:52.053+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "44da52c3-575b-4f1c-ab2a-abb31a771683", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-cards", "status": 201, "duration_ms": 55.1}
+{"ts": "2026-12-24T05:28:52.087+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "677fe8ec-cfb9-4cab-85c6-a462b3826b38", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-cards", "status": 201, "duration_ms": 33.5}
+{"ts": "2026-12-24T05:28:52.104+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "535dda37-77e4-4b8a-a1b3-f321d311b913", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-cards/688959be-bf7b-4ef7-900d-df70d6047988/revisions", "status": 428, "duration_ms": 16.0, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T05:28:52.104+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/rate-cards/688959be-bf7b-4ef7-900d-df70d6047988/revisions", "request_id": "535dda37-77e4-4b8a-a1b3-f321d311b913"}
+{"ts": "2026-12-24T05:28:52.120+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ab4f6230-e901-4d9e-9088-5051dd2701bf", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-cards/688959be-bf7b-4ef7-900d-df70d6047988/revisions", "status": 400, "duration_ms": 15.0, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:28:52.120+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/rate-cards/688959be-bf7b-4ef7-900d-df70d6047988/revisions", "request_id": "ab4f6230-e901-4d9e-9088-5051dd2701bf"}
+{"ts": "2026-12-24T05:28:52.180+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c9cd896f-4ca7-4e53-b7dd-42a2c3d14114", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-cards/688959be-bf7b-4ef7-900d-df70d6047988/revisions", "status": 201, "duration_ms": 59.2}
+{"ts": "2026-12-24T05:28:52.213+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "dedf908f-4cca-4bea-8e27-58435590fc4b", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-cards/688959be-bf7b-4ef7-900d-df70d6047988/revisions", "status": 201, "duration_ms": 31.9}
+{"ts": "2026-12-24T05:28:52.230+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "9a5bab40-9060-43b6-95c0-e08820d5643b", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide", "status": 403, "duration_ms": 15.9, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T05:28:52.230+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide", "request_id": "9a5bab40-9060-43b6-95c0-e08820d5643b"}
+{"ts": "2026-12-24T05:28:52.248+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "425bc9ae-7653-4b92-8b8a-999aa89c5093", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide", "status": 428, "duration_ms": 17.3, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T05:28:52.249+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide", "request_id": "425bc9ae-7653-4b92-8b8a-999aa89c5093"}
+{"ts": "2026-12-24T05:28:52.268+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "577c4cc0-8a37-41b2-aca0-60927c7576bf", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide", "status": 400, "duration_ms": 18.4, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:28:52.268+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide", "request_id": "577c4cc0-8a37-41b2-aca0-60927c7576bf"}
+{"ts": "2026-12-24T05:28:52.286+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7c058351-2a3d-44f2-8c85-3ea1020c12d8", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide", "status": 428, "duration_ms": 16.9, "error_code": "PRECONDITION_REQUIRED"}
+{"ts": "2026-12-24T05:28:52.286+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide", "request_id": "7c058351-2a3d-44f2-8c85-3ea1020c12d8"}
+{"ts": "2026-12-24T05:28:52.345+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6101fe34-b90b-4e5d-ad0a-8d9e2214bddc", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide", "status": 412, "duration_ms": 56.3, "error_code": "VERSION_CONFLICT"}
+{"ts": "2026-12-24T05:28:52.345+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Failed: /api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide", "request_id": "6101fe34-b90b-4e5d-ad0a-8d9e2214bddc"}
+{"ts": "2026-12-24T05:28:52.362+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a10eaf3b-789b-4367-b4d1-c5a8a232197d", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide", "status": 400, "duration_ms": 16.4, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:28:52.362+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide", "request_id": "a10eaf3b-789b-4367-b4d1-c5a8a232197d"}
+{"ts": "2026-12-24T05:28:52.424+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "9376b933-3b9b-4df9-a21a-2f58555190f2", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide", "status": 200, "duration_ms": 60.9}
+{"ts": "2026-12-24T05:28:52.459+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e1f5de49-929c-4242-af27-b31d00566aff", "event": "http_request", "method": "POST", "path": "/api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide", "status": 200, "duration_ms": 33.6}
+{"ts": "2026-12-24T05:28:52.589+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f9f0a722-b014-455e-a49d-d2a467d42d82", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices", "status": 428, "duration_ms": 15.9, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T05:28:52.589+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/material-prices", "request_id": "f9f0a722-b014-455e-a49d-d2a467d42d82"}
+{"ts": "2026-12-24T05:28:52.603+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3769bfb4-0cdc-4597-889f-725d7d66cd1e", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices", "status": 400, "duration_ms": 13.7, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:28:52.603+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/material-prices", "request_id": "3769bfb4-0cdc-4597-889f-725d7d66cd1e"}
+{"ts": "2026-12-24T05:28:52.659+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "62601faf-46fa-4806-9cfa-a001a69e7a3a", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices", "status": 201, "duration_ms": 55.5}
+{"ts": "2026-12-24T05:28:52.695+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "203e5559-10dc-4fde-a15f-e2b3193291b6", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices", "status": 201, "duration_ms": 34.5}
+{"ts": "2026-12-24T05:28:52.720+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5bb72505-483f-4c9d-94e8-c447af589e4e", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide", "status": 403, "duration_ms": 23.3, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T05:28:52.720+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide", "request_id": "5bb72505-483f-4c9d-94e8-c447af589e4e"}
+{"ts": "2026-12-24T05:28:52.735+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "483f5e07-c07c-4306-bb58-1380fbe14f59", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide", "status": 403, "duration_ms": 15.0, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T05:28:52.736+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide", "request_id": "483f5e07-c07c-4306-bb58-1380fbe14f59"}
+{"ts": "2026-12-24T05:28:52.753+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "03ad74db-b64f-4bc7-accf-eff82cb27171", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide", "status": 428, "duration_ms": 17.3, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T05:28:52.754+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide", "request_id": "03ad74db-b64f-4bc7-accf-eff82cb27171"}
+{"ts": "2026-12-24T05:28:52.771+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0cd4cc3e-5862-44eb-bb06-7ef07720c18d", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide", "status": 400, "duration_ms": 16.8, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:28:52.771+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide", "request_id": "0cd4cc3e-5862-44eb-bb06-7ef07720c18d"}
+{"ts": "2026-12-24T05:28:52.788+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "30ac75ef-81fb-4fe7-bf20-5ce7c64164f2", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide", "status": 428, "duration_ms": 15.6, "error_code": "PRECONDITION_REQUIRED"}
+{"ts": "2026-12-24T05:28:52.788+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide", "request_id": "30ac75ef-81fb-4fe7-bf20-5ce7c64164f2"}
+{"ts": "2026-12-24T05:28:52.837+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7d513b46-a202-4219-8b6e-31ce48ad9603", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide", "status": 412, "duration_ms": 48.3, "error_code": "VERSION_CONFLICT"}
+{"ts": "2026-12-24T05:28:52.837+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Failed: /api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide", "request_id": "7d513b46-a202-4219-8b6e-31ce48ad9603"}
+{"ts": "2026-12-24T05:28:52.855+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2830c313-7992-42d1-a511-f3c032331d8e", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide", "status": 400, "duration_ms": 16.8, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:28:52.855+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide", "request_id": "2830c313-7992-42d1-a511-f3c032331d8e"}
+{"ts": "2026-12-24T05:28:52.925+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "bf28b027-36fb-42cb-a9c8-5475abe294c1", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide", "status": 200, "duration_ms": 69.1}
+{"ts": "2026-12-24T05:28:52.961+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f742aac8-e92b-4b6c-af8f-fee7a9742085", "event": "http_request", "method": "POST", "path": "/api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide", "status": 200, "duration_ms": 35.2}
+{"ts": "2026-12-24T05:28:52.979+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8934aede-03f9-45ec-ab39-e08325b0a2c8", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates", "status": 428, "duration_ms": 17.4, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T05:28:52.979+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/estimates", "request_id": "8934aede-03f9-45ec-ab39-e08325b0a2c8"}
+{"ts": "2026-12-24T05:28:52.996+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8348486b-8e99-4487-9647-23999f2a25ab", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates", "status": 400, "duration_ms": 16.4, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:28:52.997+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/estimates", "request_id": "8348486b-8e99-4487-9647-23999f2a25ab"}
+{"ts": "2026-12-24T05:28:53.083+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a7b6e2e1-d318-4489-b5f5-016dc671fff4", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates", "status": 201, "duration_ms": 85.4}
+{"ts": "2026-12-24T05:28:53.119+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3bad7325-cebe-45ae-b378-77b7b1d86e04", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates", "status": 201, "duration_ms": 35.5}
+{"ts": "2026-12-24T05:28:53.137+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "31e2ce39-cf59-403a-b71b-15f84b433055", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review", "status": 428, "duration_ms": 17.1, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T05:28:53.138+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review", "request_id": "31e2ce39-cf59-403a-b71b-15f84b433055"}
+{"ts": "2026-12-24T05:28:53.153+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c8dc24a7-ddbe-49ca-b27d-9da576f232d1", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review", "status": 400, "duration_ms": 14.8, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:28:53.153+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review", "request_id": "c8dc24a7-ddbe-49ca-b27d-9da576f232d1"}
+{"ts": "2026-12-24T05:28:53.166+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "41a4bb4a-cd1a-4073-bf6f-d505c3f07e5d", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review", "status": 428, "duration_ms": 12.1, "error_code": "PRECONDITION_REQUIRED"}
+{"ts": "2026-12-24T05:28:53.166+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review", "request_id": "41a4bb4a-cd1a-4073-bf6f-d505c3f07e5d"}
+{"ts": "2026-12-24T05:28:53.211+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7ec0df6a-fa5c-441e-ac97-843d3d49e279", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review", "status": 412, "duration_ms": 44.2, "error_code": "VERSION_CONFLICT"}
+{"ts": "2026-12-24T05:28:53.211+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Failed: /api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review", "request_id": "7ec0df6a-fa5c-441e-ac97-843d3d49e279"}
+{"ts": "2026-12-24T05:28:53.227+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1763e12f-1ccf-4ee0-aac4-4e8c48bee4e8", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review", "status": 400, "duration_ms": 15.6, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:28:53.228+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review", "request_id": "1763e12f-1ccf-4ee0-aac4-4e8c48bee4e8"}
+{"ts": "2026-12-24T05:28:53.294+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7ff5d2fa-55f5-4326-964b-f12e341d12a6", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review", "status": 409, "duration_ms": 66.3, "error_code": "STATE_TRANSITION_NOT_ALLOWED"}
+{"ts": "2026-12-24T05:28:53.295+00:00", "level": "WARNING", "logger": "django.request", "msg": "Conflict: /api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review", "request_id": "7ff5d2fa-55f5-4326-964b-f12e341d12a6"}
+{"ts": "2026-12-24T05:28:53.327+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4c3812cb-e345-4ca4-bf71-6039f7bb983b", "event": "http_request", "method": "POST", "path": "/api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review", "status": 409, "duration_ms": 31.5}
+{"ts": "2026-12-24T05:28:53.327+00:00", "level": "WARNING", "logger": "django.request", "msg": "Conflict: /api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review", "request_id": "4c3812cb-e345-4ca4-bf71-6039f7bb983b"}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/rate-cards
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/rate-cards
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/rate-cards/688959be-bf7b-4ef7-900d-df70d6047988/revisions
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/rate-cards/688959be-bf7b-4ef7-900d-df70d6047988/revisions
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Failed: /api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/rate-revisions/40ad4bc0-1c2e-4bdc-bf1c-7fc03629f11d/decide
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/material-prices
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/material-prices
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Failed: /api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/material-prices/955b08a7-4d1b-4c8e-b823-e38d323b59ab/decide
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/estimates
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/estimates
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Failed: /api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Conflict: /api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Conflict: /api/v1/costing/estimates/4c7f4bfc-fe1f-425a-8b12-9b30ae9f3694/review
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase10_contract.py::test_every_costing_operation
+FAILED platform_core/tests/test_phase10_matrix.py::test_a_price_and_an_offer_go_through_the_roles
+2 failed, 169 passed in 293.96s (0:04:53)
