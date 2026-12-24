@@ -110,8 +110,10 @@ are not changed. There is a migration now: 1104.
 | Pages 42 and 47 | The text "waits for DEC-135" is replaced by the flow. Disabled buttons say why. The pages say that the rule is provisional |
 | Way back to one person | Two flags, one small migration, texts: `docs/engine/PHASE_11_ENGINE.md`, section 12. A test runs it |
 
-**A point to check.** The written recommendation in `PHASE_11_DECISION_INPUTS.md` was one person for going back. Two people was applied as
-instructed by the coordinator; the text of the card is not in the PHASE_11 documents. The log entry should say which recommendation applied.
+**Which recommendation applied.** Step 11.1 had recommended one person. The card of 2026-12-23 21:54 UTC recommended two people (REV-1175 and the
+employer's earlier answers about a second person). It stayed unanswered for 2 hours, so DEC-068 applied the card's recommendation; the log says
+PROVISIONAL. After the merge of the log the orchestrator ran the red tests again: `final-rules.txt` 172, `final-fields.txt` 194 and
+`final-phase06.txt` 6 passed (the PHASE_06 registry test now names the PHASE_11 decisions).
 
 | Test group | Result | Log |
 |---|---|---|

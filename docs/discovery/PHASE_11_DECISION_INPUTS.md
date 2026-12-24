@@ -95,7 +95,7 @@ person (a) or two (b). In both cases the author of the restored rule cannot put 
 
 **Open rest: PROVISIONAL (DEC-068 default, 2026-12-24), not answered by the employer.** The card got no answer within 2 hours. Applied, as the
 coordinator instructed: **two people** put back a rule or layout and retire a field; the second is never an author nor the person who asked, the owner
-included. This is variant (b). The recommendation written above was (a), one person; (b) is the stricter one and nothing is lost by it. His later
+included. This is variant (b). The recommendation written above (step 11.1) was (a), one person. The card of 2026-12-23 21:54 UTC recommended two people, after the review (REV-1175) and his answers about a second person; that recommendation applies. His later
 answer wins. What to change for one person: `docs/engine/PHASE_11_ENGINE.md`, section 12. **Blocks nothing in the program any more.**
 
 ## N11-4 = DEC-136 (P1) — dynamic fields and form layout: ANSWERED (a)

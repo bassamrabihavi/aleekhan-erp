@@ -1209,7 +1209,8 @@ def test_production_registry_opens_the_approved_decisions_and_keeps_the_others_c
     OPEN decision answers 409 RULE_NOT_APPROVED naming it (reservation: DEC-017 then DEC-096; nothing
     written)."""
     opened = {"DEC-015", "DEC-016", "DEC-095", "DEC-097"}
-    assert set(rules.APPROVED_RULE_DECISIONS) == opened
+    phase11 = {"DEC-110", "DEC-111", "DEC-133", "DEC-135", "DEC-136", "DEC-137"}
+    assert set(rules.APPROVED_RULE_DECISIONS) == opened | phase11
     for op, decisions in gates.OPERATION_GATES.items():
         assert gates.closed_decisions(op) == [d for d in decisions if d not in opened], op
         if set(decisions) <= opened:
