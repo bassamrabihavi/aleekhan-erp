@@ -246,6 +246,13 @@ for i in range(${String(n)}):
     ln = f5.line(title_fa=f"خط ساختگی افزوده {i + 1}")
     give_calendar(ln, daily_calendar(time(0, 0), time(23, 59)))
 `;
+/** The same aid for long names (REV-1074): every line gets one of 35 to 60 characters. */
+const LONG_NAMES = `
+from platform_core.resources.models import LineInstance
+for i, ln in enumerate(LineInstance.objects.order_by("title_fa")):
+    more = " دوخت سفارشی مجلسی" + (" زنانه با پرداخت دستی" if i % 2 else "")
+    LineInstance.objects.filter(pk=ln.pk).update(title_fa=f"{ln.title_fa}{more}")
+`;
 const PAGES7 = ["22", "23", "28", "48"];
 const seed7 = (username: string): string => `
 from platform_core.identity.models import User as _U7
@@ -602,6 +609,7 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   for (const page of pages) {
     // REV-1058: does page 3 hold with a factory of more lines? Off in the gate run: its data stays as it is.
     if (page === "03" && MORE_LINES > 0) runPython(moreLines(MORE_LINES));
+    if (page === "03" && process.env.FIDELITY_LONG_NAMES === "1") runPython(LONG_NAMES);
     if (!floor && PAGES7.includes(page)) {
       runPython(seed7(sd.person.username));
       floor = true;

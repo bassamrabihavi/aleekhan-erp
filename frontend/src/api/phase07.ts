@@ -103,7 +103,7 @@ export interface WorkBatch {
   serial_number: string;
   status: string;
 }
-/** What became of an own write whose answer was lost (getCommandOutcome). */
+/** What became of an own write whose answer was lost (closeCommand): NOT_RECORDED is final, its key is closed. */
 export interface CommandOutcome {
   state: "RECORDED" | "NOT_RECORDED" | "IN_PROGRESS";
   as_of: string;

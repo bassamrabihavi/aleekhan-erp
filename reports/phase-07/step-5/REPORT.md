@@ -6,7 +6,7 @@ PHASE: PHASE_07 (work ahead of the formal start, authorised by the project owner
 STEP: 07.5, part 1 of 2 (pages 21 and 51 are not part of it)
 COMMIT SHA: round 1 = 9ab49b2; rework 1 = 6c0582fa (unfinished part saved as a179d62f)
 BRANCH/PR: claude/project-thread-w4pp16
-STATUS: rework 1 of REVIEW.md (REV-1051 to REV-1065) complete; not reviewed again
+STATUS: review round 2 PASS; rework 2 (REV-1071 to REV-1074) complete, not reviewed yet
 TIME OF REPORT (UTC): 2026-12-24
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
 MACHINE: cloud VM — ALEEKHAN_PRIVATE_DIR not set; every value in seeds, tests and screenshots is synthetic and labelled
@@ -15,7 +15,57 @@ MACHINE: cloud VM — ALEEKHAN_PRIVATE_DIR not set; every value in seeds, tests 
 The mockups are PROVISIONAL (DEC-068 default, `control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md`); the employer has not
 answered. The pages follow them as shown.
 
-**Section 0 is the current state. Sections 1 to 7 describe round 1; where they differ, section 0 applies.**
+**Sections 00 and 0 are the current state, 00 is the newer one. Sections 1 to 7 describe round 1; where they differ, the newer section applies.**
+
+## 00. Rework 2 (REV-1071 to REV-1074)
+
+Commit sha: not committed yet (worktree branch `claude/tmp-ui07`, on 05edf0d3). REV-1075 is left to the older phases.
+Where section 0 speaks of `getCommandOutcome`, this section applies.
+
+| REV | Change | Proof |
+|---|---|---|
+| 1071 | «رها کردن» now closes the key on the server. `POST /production/command-outcome` (`closeCommand`) replaces the read `getCommandOutcome`; the `Idempotency-Key` header is the key of the write itself, there is no body. In one transaction either the write is RECORDED, or the key is taken by a marker and the answer is NOT_RECORDED. A late request books nothing and gets 409 with the new reason `COMMAND_CANCELLED`, also for writes without a quantity. The closing is audited once (`production.command.cancel`) | `test_api_phase07_closed_keys.py`: a late request waits for the uncommitted marker and is refused; a request without its lease cannot finish; a request inside its transaction is not dropped; both at the same moment, 24 rounds on two sessions. E2E `phase07-late.spec.ts`, tests 1 and 2 |
+| 1072 | «ثبت شد» is said directly after the 2xx and the dialog closes. New entries stay off until the lists are read again («ثبت شد؛ فهرست‌ها تازه می‌شود»). While the own action is open, neither «changed meanwhile» nor «no longer there» is shown. The keyboard focus returns to the button of the action | E2E: pause, reversal and handover with a list slowed by 6 s, watched for every appearance of the two messages; 3 unit tests |
+| 1073 | IN_PROGRESS only while the lease (5 min) runs; afterwards the key can be closed. A quantity stays RECORDED when its request record has expired or is deleted, by its permanent key | `test_lease_and_expiry_of_a_key` |
+| 1074 | The button has a real target of at least 44 x 44 px without more height. Line names are never cut: they take up to 62 % of the row, longer ones wrap | `phase05.spec.ts`, new test at 390 with a simulated answer (size, both edges tapped, names whole); fidelity below |
+
+**Where the marker lives.** In the existing `platform_idempotency_record`: a finished record with an endpoint no request can
+have. No migration, no change of the engine or of a table (`production/closed_keys.py`).
+
+**Page 3, files:** `frontend/src/styles/phase05.css`, test in `frontend/e2e/phase05.spec.ts`. Measuring aid, off by default:
+`FIDELITY_LONG_NAMES=1` in `e2e/fidelity/fidelity.spec.ts` with its README line. Weights, thresholds and page specs are unchanged.
+
+| Page | 1440 | 1180 | 768 | 390 | Record |
+|---|---|---|---|---|---|
+| 03 | 97.1 | 97.1 | 96.6 | 96.2 | `logs/rework2_fidelity.md` |
+| 03, six more lines, names of 35 to 60 characters | 97.1 | 96.8 | 96.4 | 96.4 | `logs/rework2_page03_long_names.md` |
+| 22 | 96.8 | 96.1 | 96.9 | 95.0 | `logs/rework2_fidelity.md` |
+| 23 | 96.7 | 96.6 | 96.7 | 95.1 | same |
+| 28 | 96.5 | 95.7 | 96.8 | 95.4 | same |
+| 48 | 97.6 | 98.1 | 96.2 | 98.5 | same |
+
+The first tries with long names failed (page 3: 90.0 at 390, then 94.9 at 1180 and 94.2 at 768); the page was changed, not the
+harness. `fidelity/` still holds the last run of all 34 pages (rework 1).
+
+| Check | Outcome | Log |
+|---|---|---|
+| lint, typecheck, build | PASS | `rework2_lint.log`, `rework2_typecheck.log`, `rework2_build.log` |
+| vitest, whole frontend: 269 passed | PASS | `rework2_vitest.log` |
+| E2E, six PHASE_07 specs: 45 passed, backend-down 1 passed | PASS | `rework2_e2e_phase07.log` |
+| E2E `phase05.spec.ts` (page 3): 10 passed, backend-down 1 passed | PASS | `rework2_e2e_page3.log` |
+| Fidelity, enforced ≥ 95, pages 03, 22, 23, 28, 48 | PASS | `rework2_fidelity.log` |
+| Backend, PHASE_07 set, contract, idempotency engine, route parity: 5803 passed (most of them are the generated cases of the route parity) | PASS | `rework2_backend_tests.log` |
+| ruff check, ruff format, mypy | PASS | `rework2_backend_lint.log` |
+| `p05_fit_css.py --check`, `p07_fit_css.py --check` | PASS | `rework2_fit_css_check.log` |
+| Secret scan | PASS, 0 findings | `rework2_secret_scan.log` |
+
+The first E2E run had one failure: the keyboard test of page 23 pressed a button that is off until the lists are fresh. The
+test now waits for it. The run also led to the focus fix in the row of REV-1072. The fidelity run is older than that fix, which
+changes no layout.
+
+**Limits that remain.** A closed key is kept for 24 hours; a request that arrives even later is stopped by the permanent key only
+if its quantity was recorded. If the server crashed in the middle of a write, the person waits up to 5 minutes until the key can
+be closed. Page 22 at 390 has almost no margin (95.04).
 
 ## 0. Rework 1 (REV-1051 to REV-1065)
 

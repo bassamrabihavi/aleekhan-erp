@@ -99,7 +99,7 @@ export async function shots7(page: Page, name: string): Promise<void> {
 /** Every POST of the page, with its key. */
 export function writes(page: Page): { url: string; key: string }[] {
   const out: { url: string; key: string }[] = [];
-  page.on("request", (r) => { if (r.method() !== "GET" && r.url().includes("/production/")) out.push({ url: new URL(r.url()).pathname, key: r.headers()["idempotency-key"] ?? "" }); });
+  page.on("request", (r) => { if (r.method() !== "GET" && r.url().includes("/production/") && !r.url().endsWith("/command-outcome")) out.push({ url: new URL(r.url()).pathname, key: r.headers()["idempotency-key"] ?? "" }); });
   return out;
 }
 

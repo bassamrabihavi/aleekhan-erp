@@ -79,7 +79,18 @@ const terminal = (over: Record<string, Handler> = {}, w: object = {}, state = "R
   ...over,
 });
 const OUT = `POST /production/activities/${ACT}/outputs`;
-const posts = (calls: Call[]) => calls.filter((c) => c.method === "POST");
+const posts = (calls: Call[]) => calls.filter((c) => c.method === "POST" && c.path !== "/production/command-outcome");
+/** A handler that answers at once until `hold()`; from then on only after `release()` (a slow list, REV-1072). */
+const slow = (h: Handler) => {
+  let gate: Promise<void> | null = null;
+  let open: () => void = () => undefined;
+  return {
+    handler: (async (c: Call) => { await (gate ?? undefined); return h(c); }) as Handler,
+    hold: () => { gate = new Promise((r) => { open = r; }); },
+    release: () => { gate = null; open(); },
+  };
+};
+const noAlarm = () => { for (const t of ["changed", "gone-dialog"]) expect(screen.queryByTestId(t)).toBeNull(); };
 
 describe("numbers and texts", () => {
   it("pieces: Persian, Arabic and Latin digits; everything else is refused, nothing is rounded", () => {
@@ -131,6 +142,7 @@ describe("page 23, operator terminal", () => {
     expect(posts(calls)[0]?.body).toEqual({ good_qty: 2 });
     answer(json(posting, 201));
     expect(await screen.findByTestId("saved")).toHaveTextContent("ABCDEF12");
+    await waitFor(() => { expect(screen.getByTestId("do-output")).toHaveFocus(); }); // back to where the person was
     expect(screen.queryByTestId("output-dialog")).toBeNull();
     expect(posts(calls)).toHaveLength(1);
   });
@@ -182,7 +194,7 @@ describe("page 23, operator terminal", () => {
   });
 
   const lose = async (outcome: Handler, over: Record<string, Handler> = {}) => {
-    const calls = stub(OPERATOR, terminal({ [OUT]: () => Promise.reject(new TypeError("Failed to fetch")), "GET /production/command-outcome": outcome, ...over }));
+    const calls = stub(OPERATOR, terminal({ [OUT]: () => Promise.reject(new TypeError("Failed to fetch")), "POST /production/command-outcome": outcome, ...over }));
     const user = userEvent.setup();
     renderAt("#/production/terminal");
     await waitFor(() => { expect(screen.getByTestId("do-output")).toBeEnabled(); });
@@ -201,7 +213,7 @@ describe("page 23, operator terminal", () => {
     expect(screen.getByTestId("tile-done")).toHaveTextContent("۴"); // already there when recording opens again
     expect(screen.queryByTestId("output-dialog")).toBeNull();
     expect(screen.getByTestId("do-output")).toBeEnabled();
-    expect(calls.find((c) => c.path === "/production/command-outcome")?.params.get("idempotency_key")).toBe(posts(calls)[0]?.headers["idempotency-key"]);
+    expect(calls.find((c) => c.path === "/production/command-outcome")?.headers["idempotency-key"]).toBe(posts(calls)[0]?.headers["idempotency-key"]);
   });
 
   it("«رها کردن» waits while the server still works on it, and while a list cannot be read", async () => {
@@ -233,6 +245,62 @@ describe("page 23, operator terminal", () => {
     }
     expect(await screen.findByTestId("saved")).toBeInTheDocument();
     expect(new Set(posts(calls).map((c) => c.headers["idempotency-key"])).size).toBe(1);
+  });
+
+  it("a pause and a reversal are «saved» right after the answer; the slow lists raise no «changed meanwhile»", async () => {
+    let paused = false;
+    let reversed = false;
+    const lists = slow(() => json(work({ recent_entries: [{ ...entry, batch_operation_row_version: reversed ? 9 : 4, reversed }] })));
+    const reasons = page([{ reason_code_id: REASON, kind: "PAUSE", code: "SYN", title_fa: "علت ساختگی", outside_operator_control: false, needs_machine: false, status: "ACTIVE", row_version: 1 }]);
+    stub(OPERATOR, terminal({
+      "GET /production/reason-codes": () => reasons.clone(),
+      "GET /production/terminal/my-work": lists.handler,
+      "GET /production/activities": (c) => page(c.params.get("state") === (paused ? "PAUSED" : "RUNNING") ? [{ ...activity(paused ? "PAUSED" : "RUNNING"), row_version: paused ? 3 : 2 }] : []),
+      [`POST /production/activities/${ACT}/pause`]: () => { paused = true; lists.hold(); return json({ ...activity("PAUSED"), row_version: 3 }); },
+      [`POST /production/ledger-entries/${ENTRY}/reverse`]: () => { reversed = true; lists.hold(); return json(posting, 201); },
+    }));
+    const user = userEvent.setup();
+    renderAt("#/production/terminal");
+    await waitFor(() => { expect(screen.getByTestId("do-pause")).toBeEnabled(); });
+    await user.click(screen.getByTestId("do-pause"));
+    await user.click(await screen.findByTestId("reason-choice-option"));
+    await user.click(screen.getByTestId("step-go"));
+    expect(await screen.findByTestId("saved")).toHaveTextContent("توقف ثبت شد");
+    noAlarm();
+    expect(screen.queryByTestId("pause-dialog")).toBeNull();
+    expect(screen.getByTestId("recent-fix")).toBeDisabled(); // the lists are not fresh yet
+    expect(screen.getByTestId("terminal-page")).toHaveTextContent("ثبت شد؛ فهرست‌ها تازه می‌شود");
+    lists.release();
+    await waitFor(() => { expect(screen.getByTestId("recent-fix")).toBeEnabled(); });
+    await user.click(screen.getByTestId("recent-fix"));
+    await user.type(screen.getByTestId("reason-input"), "دلیل ساختگی");
+    await user.click(screen.getByTestId("step-go"));
+    expect(await screen.findByTestId("saved")).toHaveTextContent("برگشت خورد");
+    noAlarm();
+    lists.release();
+    await waitFor(() => { expect(screen.getByTestId("do-output")).toBeInTheDocument(); });
+    noAlarm();
+  });
+
+  it("the own change that a refresh shows before the answer is not «somebody else»", async () => {
+    let reversed = false;
+    let answer: (r: Response) => void = () => undefined;
+    stub(OPERATOR, terminal({
+      "GET /production/terminal/my-work": () => json(work({ recent_entries: [{ ...entry, batch_operation_row_version: reversed ? 9 : 4, reversed }] })),
+      [`POST /production/ledger-entries/${ENTRY}/reverse`]: () => { reversed = true; return new Promise<Response>((r) => { answer = r; }); },
+    }));
+    const user = userEvent.setup();
+    renderAt("#/production/terminal");
+    await waitFor(() => { expect(screen.getByTestId("recent-fix")).toBeEnabled(); });
+    await user.click(screen.getByTestId("recent-fix"));
+    await user.type(screen.getByTestId("reason-input"), "دلیل ساختگی");
+    await user.click(screen.getByTestId("step-go"));
+    await user.click(screen.getByTestId("refresh"));
+    expect(await screen.findByTestId("gone-dialog")).toHaveTextContent("در حال ارسال");
+    expect(screen.getByTestId("gone-dialog")).not.toHaveTextContent("دوباره برگردانده نمی‌شود");
+    answer(json(posting, 201));
+    expect(await screen.findByTestId("saved")).toHaveTextContent("برگشت خورد");
+    expect(screen.queryByTestId("gone-dialog")).toBeNull();
   });
 
   it("which answer is final", () => {
@@ -428,6 +496,28 @@ describe("page 28, line supervisor", () => {
     await user.click(screen.getByTestId("receive-dispute"));
     expect(await screen.findByTestId("saved")).toHaveTextContent("مغایرت");
     expect(posts(calls)[0]?.body).toEqual({ counts: [{ batch_operation_id: OP, counted_qty: 3 }], note: "" });
+  });
+
+  it("the own handover is «saved» right after the answer, while the list of shifts is slow (REV-1072)", async () => {
+    let given = false;
+    const now = slow((c) => shiftList([shiftOf(given ? { status: "HANDOVER_PENDING", row_version: 8, handover_id: HANDOVER } : {})])(c));
+    const calls = stub(SUPERVISOR, supervisor({
+      "GET /production/shifts": now.handler,
+      [`GET /production/shift-handovers/${HANDOVER}`]: () => json(handover({ shift_instance_id: SHIFT })),
+      [`POST /production/shifts/${SHIFT}/handover`]: () => { given = true; now.hold(); return json(handover({ shift_instance_id: SHIFT }), 201); },
+    }));
+    const user = userEvent.setup();
+    renderAt("#/production/supervisor");
+    await waitFor(() => { expect(screen.getByTestId("handover-open")).toBeEnabled(); });
+    await user.click(screen.getByTestId("handover-open"));
+    await user.click(screen.getByTestId("step-go"));
+    expect(await screen.findByTestId("saved")).toHaveTextContent("شیفت تحویل داده شد");
+    noAlarm();
+    expect(screen.getByTestId("handover-open")).toBeDisabled();
+    now.release();
+    await waitFor(() => { expect(screen.getByTestId("supervisor-page")).not.toHaveTextContent("فهرست‌ها تازه می‌شود"); });
+    noAlarm();
+    expect(posts(calls)).toHaveLength(1);
   });
 
   it("who is not the supervisor of today's shift is not asked to receive", async () => {

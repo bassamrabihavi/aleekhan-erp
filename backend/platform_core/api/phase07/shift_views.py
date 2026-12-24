@@ -15,21 +15,21 @@ from rest_framework.response import Response
 from platform_core.authz.policy import scope_q
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import NotFound
-from platform_core.models import IdempotencyRecord, IdempotencyState
 from platform_core.planning.calendar_windows import local_day
 from platform_core.production import boards, downtimes, lists, maintenance, performance, shifts
 from platform_core.production import models as m
 from platform_core.production.calibration import CalibrationState
+from platform_core.production.closed_keys import close_command
 from platform_core.production.figures import one_moment
 from platform_core.production.refusals import R7, refuse
 from platform_core.resources.models import LineInstance
 
-from ..phase01.common import NO_STORE, body_of, etag_response, query_choice, query_uuid, utc, utc_req
+from ..phase01.common import NO_STORE, body_of, etag_response, query_choice, utc, utc_req
 from ..phase02.common import scoped
-from ..phase03.common import paginate_batch, write
+from ..phase03.common import http_key, paginate_batch
 from ..phase05.common import NEWEST, line_filter
 from . import serializers as S
-from .common import Phase07View, by_ids, command, of_batch, on_line, one, optional_date, undecided
+from .common import Phase07View, by_ids, command, of_batch, on_line, one, optional_date, undecided, write
 
 BATCH_READ = "production.batch.read"
 SHIFT_READ = "production.shift.read"
@@ -415,23 +415,14 @@ class TerminalWorkView(Phase07View):
 
 
 class CommandOutcomeView(Phase07View):
-    """What became of an own write whose answer was lost (07.5, REV-1051), by its ``Idempotency-Key``. Nothing
-    of the write itself is told, and the key of another person looks like an unknown one."""
+    """What became of an own write whose answer was lost; its key stands in ``Idempotency-Key`` as in the
+    write itself. A key that is not recorded is closed by the question (REV-1071)."""
 
     required_action = S.ACTIVITY_READ
 
-    def get(self, request: Request) -> Response:
-        key = query_uuid(request, "idempotency_key")
-        if key is None:
-            refuse(R7.REQUIRED, field="idempotency_key")
-        rec = IdempotencyRecord.objects.filter(actor_id=self.caller().user_id, key=key).first()
-        if rec is not None and rec.state == IdempotencyState.IN_PROGRESS:
-            state = "IN_PROGRESS"
-        elif rec is not None and rec.state == IdempotencyState.COMPLETED and (rec.response_status or 0) < 400:
-            state = "RECORDED"
-        else:
-            state = "NOT_RECORDED"
-        return Response({"state": state, "as_of": utc_req(db_now())}, headers=NO_STORE)
+    def post(self, request: Request) -> Response:
+        state = close_command(self.caller(), http_key(self), request_id=self.rid())
+        return Response({"state": state.value, "as_of": utc_req(db_now())}, headers=NO_STORE)
 
 
 class LineBoardView(Phase07View):

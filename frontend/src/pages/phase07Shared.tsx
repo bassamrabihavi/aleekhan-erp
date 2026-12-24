@@ -17,7 +17,7 @@ import { clockFa, NO_SWU, NO_SWU_WHY, pieces } from "../lib/labels07";
 import { useReasons } from "../lib/queries07";
 import type { Intent } from "../lib/useIntent";
 import type { Notice } from "../lib/useSaver";
-import type { Changed } from "../lib/useSeen";
+import { others, type Changed } from "../lib/useSeen";
 import { Kpis } from "./engTemplate";
 import { P3Head } from "./phase03Shared";
 import { ProductionChips } from "./phase06Shared";
@@ -147,7 +147,7 @@ function ChangedBox({ changed, refused }: { changed: Changed; refused: boolean }
 export function GoneDialog({ title, intent, onClose, children }: { title: string; intent: Intent; onClose: () => void; children: ReactNode }) {
   return (
     <Dialog title={title} onClose={onClose} testId="gone-dialog">
-      <p className="lead" role="status">{children}</p>
+      {intent.unsaved ? null : <p className="lead" role="status">{intent.pending ? "در حال ارسال…" : children}</p>}
       <SaveState intent={intent} />
       <div className="form__actions"><button type="button" className="btn btn--secondary p7step__go" onClick={onClose}>بستن</button></div>
     </Dialog>
@@ -347,7 +347,8 @@ export function FactLines({ rows }: { rows: { label: string; value: ReactNode; t
 
 /** The frame of one action: content, the answer of the server, one large button. While an answer is missing only
  * «ارسال دوباره» and «رها کردن» are offered, so nobody types the same number twice. */
-export function StepDialog({ title, onClose, intent, testId, submit, onSubmit, disabled = false, changed = null, children }: { title: string; onClose: () => void; intent: Intent; testId: string; submit: string; onSubmit: () => Promise<boolean>; disabled?: boolean; changed?: Changed | null; children: ReactNode }) {
+export function StepDialog({ title, onClose, intent, testId, submit, onSubmit, disabled = false, changed: news = null, children }: { title: string; onClose: () => void; intent: Intent; testId: string; submit: string; onSubmit: () => Promise<boolean>; disabled?: boolean; changed?: Changed | null; children: ReactNode }) {
+  const changed = others(intent, news);
   return (
     <Dialog title={title} onClose={onClose} testId={testId}>
       <form className="form p7step" onSubmit={(e) => { e.preventDefault(); if (!changed) void onSubmit(); }}>
@@ -355,7 +356,7 @@ export function StepDialog({ title, onClose, intent, testId, submit, onSubmit, d
         <Answer intent={intent} changed={changed} />
         <div className="form__actions">
           {intent.unsaved || changed ? null : <button type="submit" className="btn btn--primary p7step__go" disabled={disabled || intent.pending} data-testid="step-go">{intent.pending ? "در حال ارسال…" : submit}</button>}
-          {changed && !intent.unsaved ? <LookButton changed={changed} intent={intent} /> : null}
+          {changed ? <LookButton changed={changed} intent={intent} /> : null}
           <button type="button" className="btn btn--secondary p7step__go" onClick={onClose} disabled={intent.pending}>بستن</button>
         </div>
       </form>
@@ -366,7 +367,7 @@ export function StepDialog({ title, onClose, intent, testId, submit, onSubmit, d
 /** The answer of the server under a dialog; a 412 becomes the list of what changed. */
 export function Answer({ intent, changed }: { intent: Intent; changed: Changed | null }) {
   const conflict = intent.error instanceof ApiError && intent.error.code === "VERSION_CONFLICT";
-  if (intent.unsaved || !changed) return <SaveState intent={intent} />;
+  if (!changed) return <SaveState intent={intent} />;
   return <ChangedBox changed={changed} refused={conflict} />;
 }
 export function LookButton({ changed, intent }: { changed: Changed; intent: Intent }) {

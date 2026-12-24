@@ -1,5 +1,5 @@
 // The writes of a PHASE_07 page (07.5): one intent at a time (useIntent), and what the server said about the last one.
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { CommandOutcome } from "../api/phase07";
 import { useIntent, type Meaning } from "./useIntent";
@@ -14,6 +14,24 @@ export interface Notice {
 function receiptOf(out: unknown): string | null {
   const data = (out as { data?: { transaction_id?: unknown } } | undefined)?.data;
   return typeof data?.transaction_id === "string" ? data.transaction_id.slice(0, 8).toUpperCase() : null;
+}
+
+/** The dialog closes at the success, when its button on the page is still off, so the browser loses the focus. It goes
+ * back to that button as soon as the lists are fresh, unless the person has moved on (keyboard use, REV-1072). */
+function useFocusBack(settling: boolean): void {
+  const last = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const keep = (e: FocusEvent) => {
+      if (e.target instanceof HTMLElement && !e.target.closest('[role="dialog"]')) last.current = e.target;
+    };
+    document.addEventListener("focusin", keep);
+    return () => { document.removeEventListener("focusin", keep); };
+  }, []);
+  const before = useRef(false);
+  useEffect(() => {
+    if (before.current && !settling && document.activeElement === document.body) last.current?.focus();
+    before.current = settling;
+  }, [settling]);
 }
 
 /** One write of a page: `save` runs it as one intent; its dialog closes when the server has it and stays open with the
@@ -32,6 +50,7 @@ export function useSaver(close: () => void) {
     close();
   }, [close]);
   const intent = useIntent(onSaved, onDropped);
+  useFocusBack(intent.settling);
   const save: Save = async (what, done, fn) => {
     setSaved(null);
     return (await intent.run({ what, done }, fn)) !== undefined;

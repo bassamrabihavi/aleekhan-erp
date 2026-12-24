@@ -19,7 +19,6 @@ from platform_core.devtools.engine_fixtures import with_role
 from platform_core.devtools.phase01_factories import user
 from platform_core.engine.context import db_now
 from platform_core.maintenance.models import Downtime
-from platform_core.models import IdempotencyRecord
 from platform_core.production import models as m
 from platform_core.production.refusals import R7
 
@@ -660,33 +659,6 @@ def test_every_waiting_handover_names_its_receiver(doubles: Doubles) -> None:
     assert list(waiting()) == [ids[1]]
     assert h.sup.get(f"{SHIFTS}/{ids[0]}")["receiver_user_id"] is None
     h.pm.get(SHIFTS, 400, status="NO")
-
-
-def test_what_became_of_an_own_write(doubles: Doubles) -> None:
-    """REV-1051: the page asks before it lets anybody record again. Only the sender learns it."""
-    h, path = Hall(CHAIN).running(6), "/production/command-outcome"
-    open_shift(h.p)
-    a = h.start("cut")
-
-    def became(who: Person, key: str) -> str:
-        out = who.get(path, idempotency_key=key)
-        assert set(out) == {"state", "as_of"} and who.last["Cache-Control"] == "no-store"
-        return str(out["state"])
-
-    good, bad = str(uuid.uuid4()), str(uuid.uuid4())
-    url = f"/production/activities/{a['activity_id']}/outputs"
-    assert became(h.op, good) == "NOT_RECORDED"
-    assert h.op.send("post", url, {"good_qty": 1}, HTTP_IDEMPOTENCY_KEY=good).status_code == 201
-    assert h.op.send("post", url, {"good_qty": 999}, HTTP_IDEMPOTENCY_KEY=bad).status_code == 409
-    assert (became(h.op, good), became(h.op, bad)) == ("RECORDED", "NOT_RECORDED")
-    assert became(h.sup, good) == "NOT_RECORDED"  # the key of another person is an unknown one
-    IdempotencyRecord.objects.filter(key=good).update(
-        state="IN_PROGRESS", response_status=None, response_body=None
-    )
-    assert became(h.op, good) == "IN_PROGRESS"
-    h.op.get(path, 400)
-    h.op.get(path, 400, idempotency_key="no")
-    h.person("management_viewer").get(path, 403, idempotency_key=good)
 
 
 def test_a_finished_batch_is_found_by_its_serial(doubles: Doubles) -> None:

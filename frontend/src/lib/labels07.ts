@@ -91,6 +91,7 @@ export const REASON7: Readonly<Record<string, string>> = {
   CALENDAR_NOT_APPROVED: "تقویم کاری تأییدشده برای این خط و روز وجود ندارد.",
   SHIFT_ALREADY_OPEN: "شیفت امروز این خط قبلاً باز شده است.",
   SHIFT_CLOSED: "شیفت بسته شده است.",
+  COMMAND_CANCELLED: "این ثبت رها شده بود و چیزی از آن ثبت نشد. اگر لازم است از نو ثبت کنید.",
   SHIFT_NOT_TODAY: "شیفت فقط در روز خودش باز یا برگردانده می‌شود.",
   HANDOVER_PENDING: "تحویل این شیفت قبلاً ثبت شده است.",
   REASON_CODE_NOT_ACTIVE: "این علت در فهرست تأییدشده نیست.",
