@@ -1,0 +1,11 @@
+# command: bash -c echo\ \"HEAD:\ \$\(git\ rev-parse\ --short\ HEAD\)\ \(documents\ uncommitted\)\"\;\ .venv/bin/python\ -I\ /tmp/p068_final/schema_check.py\ handoff/04_AGENT_WORKFLOW/REPORT_SCHEMA.json\ reports/phase-06/PHASE_REPORT.json\ reports/phase-06/step-8/REPORT.json
+# cwd: ~/aleekhan-erp
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T12:52:28Z
+# ---- output
+HEAD: 000b4cc (documents uncommitted)
+reports/phase-06/PHASE_REPORT.json VALID
+reports/phase-06/step-8/REPORT.json VALID
+# exit code: 0
+# finished (UTC): 2026-12-24T12:52:28Z
