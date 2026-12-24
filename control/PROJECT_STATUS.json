@@ -2897,13 +2897,13 @@
       "gate": "Phase-6",
       "domain": "Inventory",
       "issue": "شرایط مجاز بودن لات برای سفارش (گرید، مالک، ویژگی) پیش از DEC-019 — N6-3",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_06",
       "source": "06.1 2026-12-22",
-      "resolution": "card asked in PHASE_06 thread ~15:45 UTC 2026-12-23, unanswered 2h; option (a) exact match only; reversible, later answer wins",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-23T18:39:48+00:00"
+      "resolution": "card in PHASE_06 thread 04:33 UTC 2026-12-24 option (a) exact match only (replaces PROVISIONAL)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T04:34:08+00:00"
     },
     {
       "id": "DEC-097",
@@ -7657,7 +7657,15 @@
       "status": "PROVISIONAL",
       "by": "DEC-068 default",
       "note": "card asked in PHASE_06 thread 00:56 UTC 2026-12-24, unanswered 2h; option (a); reversible"
+    },
+    {
+      "at": "2026-12-24T04:34:08+00:00",
+      "kind": "decision",
+      "id": "DEC-096",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_06 thread 04:33 UTC 2026-12-24 option (a) exact match only (replaces PROVISIONAL)"
     }
   ],
-  "updated_at": "2026-12-24T03:00:38+00:00"
+  "updated_at": "2026-12-24T04:34:08+00:00"
 }
