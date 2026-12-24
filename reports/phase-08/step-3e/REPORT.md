@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_08 (NOT formally started)
 STEP: 08.3, fifth part: REV-1350 to 1358, DEC-156 (PROVISIONAL), request of PHASE_09, speed of the migrations
-COMMIT SHA: PENDING (on 8a51c8e5 and the merge of 7c6fbcf0)
+COMMIT SHA: ef286087 (on 8a51c8e5 and the merge of 7c6fbcf0)
 BRANCH/PR: claude/project-thread-30sdj2
 STATUS: services and database rules; no HTTP route, no grant
 LAST MIGRATION: still 0807_phase08_incoming_inspection. 0804, 0805 and 0807 changed in place: create every database anew
