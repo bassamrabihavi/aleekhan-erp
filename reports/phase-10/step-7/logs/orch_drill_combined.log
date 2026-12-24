@@ -1,0 +1,173 @@
+== server 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+== 1 backup
+seeded full
+{
+ "mode": "right",
+ "counts": {
+  "analytics_metric": 1,
+  "analytics_metric_lineage": 1,
+  "analytics_metric_revision": 1,
+  "analytics_metric_snapshot": 1,
+  "costing_estimate": 1,
+  "costing_estimate_line": 5,
+  "costing_material_price_revision": 1,
+  "costing_quote": 1,
+  "costing_quote_revision": 1,
+  "costing_rate_card": 4,
+  "costing_rate_revision": 4,
+  "hr_certificate": 1,
+  "hr_labour_rate_run": 2,
+  "hr_labour_rate_run_input": 7,
+  "hr_pay_access_log": 1,
+  "hr_pay_change_decision": 21,
+  "hr_pay_change_request": 8,
+  "hr_pay_record": 7,
+  "hr_skill_assessment": 0,
+  "hr_training_record": 0
+ },
+ "checks": {
+  "a pay record has the approved value and three deciders": true,
+  "pay is stored as ciphertext of one length": true,
+  "a labour rate run has the members and minutes it declares": true,
+  "the total of an estimate is the sum of its lines": true,
+  "nobody issued his own offer": true,
+  "all triggers of PHASE_10 are enabled": true,
+  "every pay value is the one that was entered": true,
+  "a labour rate is computed again from the restored pay": true,
+  "the audit chain is unbroken": true
+ }
+}
+PASS rows of the source are right
+PASS an entered pay value is not in the dump
+PASS an entered pay value is not in the dump
+PASS an entered pay value is not in the dump
+PASS an entered pay value is not in the dump
+== 2 restore
+PASS the dump is unchanged
+PASS pg_restore
+restore: 2204 ms, dump 2726955 bytes
+PASS all rows, triggers and functions are equal
+PASS migrate --check
+{
+ "mode": "right",
+ "counts": {
+  "analytics_metric": 1,
+  "analytics_metric_lineage": 1,
+  "analytics_metric_revision": 1,
+  "analytics_metric_snapshot": 1,
+  "costing_estimate": 1,
+  "costing_estimate_line": 5,
+  "costing_material_price_revision": 1,
+  "costing_quote": 1,
+  "costing_quote_revision": 1,
+  "costing_rate_card": 4,
+  "costing_rate_revision": 4,
+  "hr_certificate": 1,
+  "hr_labour_rate_run": 2,
+  "hr_labour_rate_run_input": 7,
+  "hr_pay_access_log": 1,
+  "hr_pay_change_decision": 21,
+  "hr_pay_change_request": 8,
+  "hr_pay_record": 7,
+  "hr_skill_assessment": 0,
+  "hr_training_record": 0
+ },
+ "checks": {
+  "a pay record has the approved value and three deciders": true,
+  "pay is stored as ciphertext of one length": true,
+  "a labour rate run has the members and minutes it declares": true,
+  "the total of an estimate is the sum of its lines": true,
+  "nobody issued his own offer": true,
+  "all triggers of PHASE_10 are enabled": true,
+  "every pay value is the one that was entered": true,
+  "a labour rate is computed again from the restored pay": true,
+  "the audit chain is unbroken": true
+ }
+}
+PASS right key: rules hold and pay decrypts to the entered values
+{
+ "mode": "wrong",
+ "counts": {},
+ "checks": {
+  "no pay value decrypts": true,
+  "the read of the application is refused and logs no read": true
+ }
+}
+PASS wrong key: nothing decrypts, no wrong value
+{
+ "mode": "missing",
+ "counts": {},
+ "checks": {
+  "no pay value decrypts": true,
+  "the read of the application is refused and logs no read": true
+ }
+}
+PASS missing key: nothing decrypts
+PASS the read-only role sees no pay before grants.sql runs again
+PASS nor after it
+PASS the jobs run on the restored database
+NOTE: settings of the roles in the restored database (statement_timeout, read-only): 0 of 2 roles; pg_dump does not carry them
+== 3 rollback
+seeded full
+seeded rows
+seeded role
+Operations to perform:
+  Target specific migration: 0057_phase06_count_entry_mark, from platform_core
+Running migrations:
+  Rendering model states... DONE
+  Unapplying platform_core.1006_phase10_jobs... OK
+  Unapplying platform_core.1005_phase10_labour_overhead... OK
+  Unapplying platform_core.1004_phase10_matrix_v100... OK
+  Unapplying platform_core.1003_phase10_rollback_guard... OK
+  Unapplying platform_core.1002_phase10_db_guards... OK
+  Unapplying platform_core.1001_phase10_schema... OK
+PASS no rows: down to 0057
+PASS the schema is that of a new 0057
+PASS up again: the schema is that of a new head
+PASS labour rate run or overhead line: 1005 refuses, 1006 is gone
+PASS no row of PHASE_10 and no audit row is lost
+PASS a person holds a new role: 1004 refuses
+PASS other rows: 1003 refuses
+PASS after the refusal, full: up again to head
+PASS after the refusal, role: up again to head
+PASS after the refusal, rows: up again to head
+{
+ "mode": "right",
+ "counts": {
+  "analytics_metric": 1,
+  "analytics_metric_lineage": 1,
+  "analytics_metric_revision": 1,
+  "analytics_metric_snapshot": 1,
+  "costing_estimate": 1,
+  "costing_estimate_line": 5,
+  "costing_material_price_revision": 1,
+  "costing_quote": 1,
+  "costing_quote_revision": 1,
+  "costing_rate_card": 4,
+  "costing_rate_revision": 4,
+  "hr_certificate": 1,
+  "hr_labour_rate_run": 2,
+  "hr_labour_rate_run_input": 7,
+  "hr_pay_access_log": 1,
+  "hr_pay_change_decision": 21,
+  "hr_pay_change_request": 8,
+  "hr_pay_record": 7,
+  "hr_skill_assessment": 0,
+  "hr_training_record": 0
+ },
+ "checks": {
+  "a pay record has the approved value and three deciders": true,
+  "pay is stored as ciphertext of one length": true,
+  "a labour rate run has the members and minutes it declares": true,
+  "the total of an estimate is the sum of its lines": true,
+  "nobody issued his own offer": true,
+  "all triggers of PHASE_10 are enabled": true,
+  "every pay value is the one that was entered": true,
+  "a labour rate is computed again from the restored pay": true,
+  "the audit chain is unbroken": true
+ }
+}
+PASS after the refusal pay still decrypts
+{"certificate_expiry_sweep": {"error_code": "", "result": "SUCCEEDED"}, "pay_effect_sweep": {"error_code": "", "result": "SUCCEEDED"}, "quote_expiry_sweep": {"error_code": "", "result": "SUCCEEDED"}}
+PASS the job types are back
+== phase10 drill: passed=27 failed=0

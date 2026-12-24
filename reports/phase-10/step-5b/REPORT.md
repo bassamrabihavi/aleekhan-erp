@@ -150,3 +150,5 @@ The other 30 pages: lowest cell page 16 at 768 with 95.0, then 24 at 390 with 95
 - The other points of section 5 stay open.
 
 Committed as `6335c13`.
+
+Orchestrator, own runs on the combined code `e1a8bbe`: costing and contract 140 passed, security / jobs / HR / matrix / labour 119 passed, frontend lint, types, 268 unit tests and build ok; restore drill and role check see `step-7/logs/orch_*_combined.log`.

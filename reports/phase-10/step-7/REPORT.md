@@ -47,3 +47,5 @@
 12. ROLLBACK: revert the changes and run the earlier `grants.sql` again (it grants everything first, so the withdrawn rights return).
 
 Committed as `b13b285`.
+
+Orchestrator, own runs on the combined code `e1a8bbe`: costing and contract 140 passed, security / jobs / HR / matrix / labour 119 passed, frontend lint, types, 268 unit tests and build ok; restore drill and role check see `step-7/logs/orch_*_combined.log`.
