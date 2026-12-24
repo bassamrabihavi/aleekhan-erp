@@ -145,7 +145,7 @@ REVOKE DELETE ON maintenance_instrument, maintenance_order, maintenance_spare_pa
     production_terminal_device, production_wip_balance, production_work_batch, production_work_order,
     production_fg_receipt, production_shift_handover_line, production_bundle_label FROM :"app";
 -- append-only: posting, quantity ledger, links, QC history, request lines, targets, offline events, calibration
-REVOKE UPDATE, DELETE ON maintenance_calibration_record, production_batch_link, production_line_split_request_operation,
+REVOKE UPDATE, DELETE ON maintenance_calibration_record, maintenance_posting, production_batch_link, production_line_split_request_operation,
     production_line_split_request_share, production_offline_event, production_posting, production_work_order_separate_pair,
     production_qc_disposition_entry, production_qc_disposition_reversal, production_qc_submission,
     production_quantity_ledger, production_quantity_ledger_withdrawal,

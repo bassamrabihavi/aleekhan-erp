@@ -1620,6 +1620,25 @@ _FLOOR: Mapping[str, tuple[str, Mapping[str, F], tuple[str, ...]]] = {
     ),
     "production.station": ("station of a line", {"station_id": U, "line_id": U}, ("created", "updated")),
 }
+# 07.4, DEC-124 (a): page 51. No description, quantity, certificate or date.
+_REPAIR: Mapping[str, tuple[str, Mapping[str, F], tuple[str, ...]]] = {
+    "maintenance.order": (
+        "repair or planned service of one machine",
+        {"maintenance_order_id": U, "machine_id": U, "kind": CODE},
+        ("opened", "completed", "cancelled"),
+    ),
+    "maintenance.spare_part_need": (
+        "part needed for a maintenance order; no reservation and no purchase",
+        {"spare_part_need_id": U, "maintenance_order_id": U},
+        ("added",),
+    ),
+    "maintenance.instrument": ("measuring instrument", {"instrument_id": U}, ("registered",)),
+    "maintenance.calibration": (
+        "calibration of a measuring instrument",
+        {"calibration_record_id": U, "instrument_id": U, "result": CODE},
+        ("recorded",),
+    ),
+}
 
 _PHASE07: tuple[EventSpec, ...] = (
     _spec(
@@ -1669,6 +1688,11 @@ _PHASE07: tuple[EventSpec, ...] = (
     *(
         _spec(f"{resource}.{v}", PR, resource, f"{what}: {v.replace('_', ' ')}", fields)
         for resource, (what, fields, verbs) in _FLOOR.items()
+        for v in verbs
+    ),
+    *(
+        _spec(f"{resource}.{v}", MNT, resource, f"{what}: {v}", fields)
+        for resource, (what, fields, verbs) in _REPAIR.items()
         for v in verbs
     ),
     _spec(

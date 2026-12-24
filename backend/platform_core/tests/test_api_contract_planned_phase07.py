@@ -35,7 +35,7 @@ INPUTS = oc.REPO_ROOT / "docs" / "discovery" / "PHASE_07_DECISION_INPUTS.md"
 STEP = "07.4"
 PREFIXES = ("/production/", "/maintenance/")
 PERMISSION = re.compile(r"^(production|maintenance)\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
-PROPOSAL = re.compile(r"^DEC-12[2-4]$")  # N7-k = DEC-(111+k)
+PROPOSAL = re.compile(r"^DEC-12[23]$")  # N7-k = DEC-(111+k)
 MUTATING = {"post", "put", "patch", "delete"}
 REQUIRED_BLOCKS = {
     "issueBundleLabel": {"DEC-018"},
@@ -49,13 +49,6 @@ REQUIRED_PENDING = {
     "cancelWorkOrder": {"DEC-123"},
     "acceptIssuedMaterial": {"DEC-122"},
     "recordMaterialConsumption": {"DEC-122"},
-    "openMaintenanceOrder": {"DEC-124"},
-    "registerMeasuringInstrument": {"DEC-124"},
-    "recordCalibration": {"DEC-124"},
-    # 07.4: nobody can open a maintenance order, so these wait with it
-    "addSparePartNeed": {"DEC-124"},
-    "completeMaintenanceOrder": {"DEC-124"},
-    "cancelMaintenanceOrder": {"DEC-124"},
 }
 MFA_PERMISSIONS = {
     "production.line_split.approve",
@@ -189,7 +182,7 @@ def test_part_is_valid_openapi_and_marked_as_planned_work_ahead() -> None:
     assert part()["servers"] == oc.spec()["servers"]
     assert _conv()["formally_started"] is False and _conv()["step"] == STEP
     assert "not formally started" in part()["info"]["summary"]
-    assert (len(list(_ops())), len(part()["paths"])) == (106, 96)
+    assert (len(list(_ops())), len(part()["paths"])) == (107, 96)
     for path, item in part()["paths"].items():
         assert item[oc.PLANNED_MARKER] == oc.PLANNED_VALUE and item["x-aleekhan-step"] == STEP, path
         assert path.startswith(PREFIXES), path
@@ -333,7 +326,7 @@ def _decided() -> dict[str, str]:
 
 def test_decided_proposals_are_no_longer_pending() -> None:
     decided = _decided()
-    approved = {f"DEC-{n}" for n in range(112, 121)}
+    approved = {f"DEC-{n}" for n in (*range(112, 121), 124)}
     for item in approved:
         option = "(c)" if item == "DEC-120" else "(a)"
         assert "APPROVED" in decided[item] and option in decided[item], item
@@ -349,6 +342,10 @@ def test_decided_proposals_are_no_longer_pending() -> None:
         "DEC-117": ("reverseProductionEntry",),
         "DEC-118": ("submitShiftHandover", "acceptShiftHandover", "disputeShiftHandover"),
         "DEC-119": ("startProductionDowntime", "approveReasonCode"),
+        "DEC-124": (
+            *("openMaintenanceOrder", "addSparePartNeed", "completeMaintenanceOrder"),
+            *("cancelMaintenanceOrder", "registerMeasuringInstrument", "recordCalibration"),
+        ),
     }
     for op_id in ("getOperatorPerformance", "recordShiftPresence"):  # N7-9
         text = " ".join(_by_id()[op_id]["description"].split())

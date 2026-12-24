@@ -47,6 +47,7 @@ APPEND_ONLY = (
     "production_shift_target_revision",
     "production_offline_event",
     "maintenance_calibration_record",
+    "maintenance_posting",
 )
 BUMP = ("production_wip_balance",)
 TOUCH = (
@@ -126,6 +127,7 @@ OPEN_CHILDREN = {
     ),
     "production_bundle_label": ("production_bundle", "bundle_id", "ACTIVE", "INSERT"),
     "maintenance_spare_part_need": ("maintenance_order", "maintenance_order_id", "OPEN", "INSERT"),
+    "maintenance_calibration_record": ("maintenance_instrument", "instrument_id", "ACTIVE", "INSERT"),
 }
 TERMINAL = {
     "production_work_order": ("status", "CANCELLED"),
@@ -2473,14 +2475,48 @@ CREATE FUNCTION phase07_maintenance_order_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 BEGIN
     IF NEW.machine_downtime_id IS NOT NULL AND NOT EXISTS (
-        SELECT 1 FROM public.maintenance_downtime WHERE id = NEW.machine_downtime_id AND machine_id = NEW.machine_id) THEN
-        PERFORM public.phase07_refuse('ck_maintenance_order_downtime_machine', 'INVALID', 'the stop belongs to another machine');
+        SELECT 1 FROM public.maintenance_downtime
+        WHERE id = NEW.machine_downtime_id AND machine_id = NEW.machine_id AND status <> 'CANCELLED') THEN
+        PERFORM public.phase07_refuse('ck_maintenance_order_downtime_machine', 'INVALID', 'no such stop of this machine');
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.maintenance_machine WHERE id = NEW.machine_id AND status = 'RETIRED') THEN
+        PERFORM public.phase07_refuse('ck_maintenance_order_machine_in_use', 'STATE_NOT_ALLOWED', 'the machine is retired');
     END IF;
     RETURN NEW;
 END;
 $fn$;
 CREATE TRIGGER trg_maintenance_order_guard BEFORE INSERT ON public.maintenance_order
     FOR EACH ROW EXECUTE FUNCTION phase07_maintenance_order_guard();
+
+CREATE FUNCTION phase07_calibration_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    IF NEW.calibrated_on > (statement_timestamp() AT TIME ZONE 'Asia/Tehran')::date THEN
+        PERFORM public.phase07_refuse('ck_maintenance_calibration_record_not_ahead', 'INVALID', 'the day is still to come');
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_maintenance_calibration_record_guard BEFORE INSERT ON public.maintenance_calibration_record
+    FOR EACH ROW EXECUTE FUNCTION phase07_calibration_guard();
+
+-- the key names the row its command added
+CREATE FUNCTION phase07_maintenance_posting_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    IF NOT (CASE NEW.command
+        WHEN 'OPEN_ORDER' THEN EXISTS (SELECT 1 FROM public.maintenance_order WHERE id = NEW.record_id)
+        WHEN 'ADD_SPARE_PART_NEED' THEN EXISTS (SELECT 1 FROM public.maintenance_spare_part_need WHERE id = NEW.record_id)
+        WHEN 'REGISTER_INSTRUMENT' THEN EXISTS (SELECT 1 FROM public.maintenance_instrument WHERE id = NEW.record_id)
+        WHEN 'RECORD_CALIBRATION' THEN EXISTS (SELECT 1 FROM public.maintenance_calibration_record WHERE id = NEW.record_id)
+        ELSE true END) THEN  -- an unknown command is refused by its CHECK
+        PERFORM public.phase07_refuse('ck_maintenance_posting_row', 'INVALID', 'the record of the command does not exist');
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_maintenance_posting_guard BEFORE INSERT ON public.maintenance_posting
+    FOR EACH ROW EXECUTE FUNCTION phase07_maintenance_posting_guard();
 """
 
 

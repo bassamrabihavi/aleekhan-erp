@@ -209,14 +209,20 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `integration.reconciliation.created` | 1 | `platform_core.integration` | `integration.reconciliation` | `id`:uuid, `source_snapshot_id`:uuid, `status`:code, `finding_count`:count | snapshot vs ledger reconciliation created; differences only, nothing adjusted (DEC-102 (a)) |
 | `integration.reconciliation.signed_off` | 1 | `platform_core.integration` | `integration.reconciliation` | `id`:uuid, `source_snapshot_id`:uuid, `status`:code | reconciliation signed_off |
 | `integration.reconciliation_finding.decided` | 1 | `platform_core.integration` | `integration.reconciliation_finding` | `id`:uuid, `reconciliation_id`:uuid, `status`:code | reconciliation finding decided (never adjusts stock) |
+| `maintenance.calibration.recorded` | 1 | `platform_core.maintenance` | `maintenance.calibration` | `calibration_record_id`:uuid, `instrument_id`:uuid, `result`:code | calibration of a measuring instrument: recorded |
 | `maintenance.downtime.cancelled` | 1 | `platform_core.maintenance` | `maintenance.downtime` | `id`:uuid, `machine_id`:uuid, `kind`:code, `status`:code | machine downtime cancelled (MachineUnavailable / MachineReleasedToProduction for planning repair) |
 | `maintenance.downtime.changed` | 1 | `platform_core.maintenance` | `maintenance.downtime` | `id`:uuid, `machine_id`:uuid, `kind`:code, `status`:code | machine downtime changed (MachineUnavailable / MachineReleasedToProduction for planning repair) |
 | `maintenance.downtime.recorded` | 1 | `platform_core.maintenance` | `maintenance.downtime` | `id`:uuid, `machine_id`:uuid, `kind`:code, `status`:code | machine downtime recorded (MachineUnavailable / MachineReleasedToProduction for planning repair) |
 | `maintenance.downtime.released` | 1 | `platform_core.maintenance` | `maintenance.downtime` | `id`:uuid, `machine_id`:uuid, `kind`:code, `status`:code | machine downtime released (MachineUnavailable / MachineReleasedToProduction for planning repair) |
+| `maintenance.instrument.registered` | 1 | `platform_core.maintenance` | `maintenance.instrument` | `instrument_id`:uuid | measuring instrument: registered |
 | `maintenance.machine.changed` | 1 | `platform_core.maintenance` | `maintenance.machine` | `id`:uuid, `status`:code | machine changed (DEC-087 (a); one physical machine = one resource) |
 | `maintenance.machine.registered` | 1 | `platform_core.maintenance` | `maintenance.machine` | `id`:uuid, `status`:code | machine registered (DEC-087 (a); one physical machine = one resource) |
 | `maintenance.machine.retired` | 1 | `platform_core.maintenance` | `maintenance.machine` | `id`:uuid, `status`:code | machine retired (DEC-087 (a); one physical machine = one resource) |
 | `maintenance.machine.slots_approved` | 1 | `platform_core.maintenance` | `maintenance.machine` | `id`:uuid, `status`:code | machine slots approved (DEC-087 (a); one physical machine = one resource) |
+| `maintenance.order.cancelled` | 1 | `platform_core.maintenance` | `maintenance.order` | `maintenance_order_id`:uuid, `machine_id`:uuid, `kind`:code | repair or planned service of one machine: cancelled |
+| `maintenance.order.completed` | 1 | `platform_core.maintenance` | `maintenance.order` | `maintenance_order_id`:uuid, `machine_id`:uuid, `kind`:code | repair or planned service of one machine: completed |
+| `maintenance.order.opened` | 1 | `platform_core.maintenance` | `maintenance.order` | `maintenance_order_id`:uuid, `machine_id`:uuid, `kind`:code | repair or planned service of one machine: opened |
+| `maintenance.spare_part_need.added` | 1 | `platform_core.maintenance` | `maintenance.spare_part_need` | `spare_part_need_id`:uuid, `maintenance_order_id`:uuid | part needed for a maintenance order; no reservation and no purchase: added |
 | `material.alias.approved` | 1 | `platform_core.material` | `material.alias` | `id`:uuid, `material_id`:uuid, `status`:code | material alias approved (steward-approved synonym, DEC-076 (a); C-127) |
 | `material.alias.proposed` | 1 | `platform_core.material` | `material.alias` | `id`:uuid, `material_id`:uuid, `status`:code | material alias proposed (steward-approved synonym, DEC-076 (a); C-127) |
 | `material.alias.rejected` | 1 | `platform_core.material` | `material.alias` | `id`:uuid, `material_id`:uuid, `status`:code | material alias rejected (steward-approved synonym, DEC-076 (a); C-127) |
@@ -439,6 +445,6 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `workforce.skill.rejected` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity rejected (approver != proposer, DEC-086 (a)) |
 | `workforce.skill.revoked` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity revoked (approver != proposer, DEC-086 (a)) |
 
-415 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
+421 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
 table + reviewed commit; a payload change that is not additive-compatible needs a new version with an upcaster from
 the previous one (consumers keep accepting N-1 for one release).

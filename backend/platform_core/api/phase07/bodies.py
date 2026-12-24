@@ -213,7 +213,7 @@ PHASE07_BODIES: Final[dict[str, dict[str, F]]] = {
         "uom": F("str", required=True, pattern=r"^[A-Z][A-Z0-9_]{0,15}$"),
     },
     "MaintenanceOrderCompleteRequest": {
-        "completed_at": F("ts", required=True),
+        "completed_at": F("ts"),
         "result_note": F("str", required=True, min_len=3, max_len=1000),
     },
     "InstrumentCreateRequest": {

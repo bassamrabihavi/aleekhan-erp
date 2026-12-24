@@ -990,3 +990,18 @@ def instruments(rows: Sequence[m.MeasuringInstrument], today: dt.date) -> list[R
         }
 
     return [one(i) for i in rows]
+
+
+def calibrations(rows: Sequence[m.CalibrationRecord]) -> list[Row]:
+    return [
+        {
+            "calibration_record_id": str(r.pk),
+            "instrument_id": str(r.instrument_id),
+            "calibrated_on": r.calibrated_on.isoformat(),
+            "valid_until": r.valid_until.isoformat() if r.valid_until else None,
+            "certificate_document_revision_id": sid(r.certificate_document_revision_id),
+            "result": r.result,
+            "recorded_by": str(r.recorded_by_id),
+        }
+        for r in rows
+    ]

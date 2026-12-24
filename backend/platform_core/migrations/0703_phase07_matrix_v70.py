@@ -21,8 +21,9 @@ THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = re
   granted before because ``openShift`` did not wait for it.
   DEC-119 (N7-8, stops) is APPROVED (a) since 2026-12-23 10:34 UTC, therefore ``production.reason_code.approve`` is granted.
   DEC-120 (N7-9, figures of one person) is APPROVED (c) since 2026-12-23 11:29 UTC, therefore ``production.performance.read``
-  is granted, and to ``management_viewer`` too. ``maintenance.order.manage`` is withheld: while nobody can open
-  a maintenance order (DEC-124), adding to it, completing and cancelling it wait as well.
+  is granted, and to ``management_viewer`` too.
+  DEC-124 (N7-13, repair orders and calibration) is APPROVED (a) since 2026-12-24 04:36 UTC, therefore
+  ``maintenance.order.manage`` and ``maintenance.instrument.manage`` are granted, to ``maintenance_officer`` only.
 
 Reverse: removes grants and permissions and puts each role back to its earlier version. No role is new, so nobody can lose
 a role by it. Frozen data: this file must not import application code.
@@ -180,8 +181,6 @@ WITHHELD: dict[str, tuple[str, ...]] = {
     "production.material.consume": ("DEC-122",),
     "production.terminal_device.manage": ("DEC-018",),
     "production.offline_conflict.resolve": ("DEC-018",),
-    "maintenance.order.manage": ("DEC-124",),
-    "maintenance.instrument.manage": ("DEC-124",),
 }
 GRANTS: dict[str, tuple[str, ...]] = {a: codes for a, codes in MATRIX.items() if a not in WITHHELD}
 assert set(MATRIX) == set(PERMISSIONS)

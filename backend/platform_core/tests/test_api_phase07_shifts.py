@@ -15,6 +15,7 @@ from django.test.utils import CaptureQueriesContext
 from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase07_factories as f7
+from platform_core.devtools.engine_fixtures import with_role
 from platform_core.devtools.phase01_factories import user
 from platform_core.engine.context import db_now
 from platform_core.maintenance.models import Downtime
@@ -408,6 +409,64 @@ def test_maintenance_orders_and_instruments_are_read(doubles: Doubles) -> None:
     assert states["SYN-OK"]["calibration_valid_until"] == (day + dt.timedelta(days=30)).isoformat()
     failed = officer.get("/maintenance/instruments", calibration_state="FAILED")["items"]
     assert [x["instrument_no"] for x in failed] == ["SYN-BAD"]
+
+
+def test_the_maintenance_officer_works_over_http(doubles: Doubles) -> None:
+    """DEC-124 (a): the six writes of page 51; Quality reads the instruments and writes nothing."""
+    h, by, orders, tools = Hall(CHAIN), user(), "/maintenance/orders", "/maintenance/instruments"
+    officer, quality = h.person("maintenance_officer"), h.person("qa_inspector")
+    unit = {"scope_kind": "ORG_UNIT", "scope_unit": h.other_line.org_unit}
+    elsewhere = Person(with_role("maintenance_officer", **unit)[1])
+    machine = f5.machine(by, home_line=h.line)
+    want = {
+        "machine_id": str(machine.pk),
+        "kind": "REPAIR",
+        "machine_downtime_id": None,
+        "due_on": None,
+        "description": WHY,
+    }
+    o = officer.whole(orders, want, other=elsewhere)
+    part = {"material_id": None, "description": "ساختگی", "qty": "2.5", "uom": f4.uom().pk}
+    path = f"{orders}/{o['maintenance_order_id']}"
+    more = officer.whole(f"{path}/spare-part-needs", part, other=elsewhere)
+    assert [x["qty"] for x in more["spare_parts"]] == ["2.5"] and more["row_version"] > o["row_version"]
+    assert officer.get(orders, status="OPEN")["items"] == [more] == h.sup.get(orders)["items"]
+    done = officer.whole(f"{path}/complete", {"result_note": WHY}, v=more, other=elsewhere)
+    assert (
+        done["status"] == "DONE" and done["closed_at"] and officer.get(orders, status="OPEN")["items"] == []
+    )
+    officer.refused(R7.STATE_NOT_ALLOWED, f"{path}/spare-part-needs", part)
+    second = officer.do(orders, want)
+    gone = officer.whole(
+        f"{orders}/{second['maintenance_order_id']}/cancel", {"reason": WHY}, v=second, other=elsewhere
+    )
+    assert gone["status"] == "CANCELLED"
+    officer.refused(R7.INVALID, orders, {**want, "due_on": "2020-01-01"}, status=400)
+
+    i = officer.whole(tools, {"instrument_no": "SYN-1", "title_fa": "ساختگی"}, other=elsewhere)
+    assert (i["calibration_state"], i["calibration_valid_until"]) == ("NEVER_CALIBRATED", None)
+    officer.refused(R7.CODE_ALREADY_USED, tools, {"instrument_no": "SYN-1", "title_fa": "ساختگی"})
+    history = f"{tools}/{i['instrument_id']}/calibrations"
+    day = today()
+    paper = {
+        "calibrated_on": day.isoformat(),
+        "valid_until": (day + dt.timedelta(days=9)).isoformat(),
+        "certificate_document_revision_id": None,
+        "result": "PASS",
+    }
+    officer.refused(R7.INVALID, history, {**paper, "valid_until": None}, status=400)
+    record = officer.whole(history, paper, other=elsewhere)
+    for who in (officer, quality):
+        assert who.get(history)["items"] == [record]
+        assert who.get(tools, calibration_state="VALID")["items"][0]["instrument_id"] == i["instrument_id"]
+    elsewhere.get(history, 404)
+    h.sup.get(history, 403)
+    for where, data in (
+        (orders, want),
+        (tools, {"instrument_no": "SYN-2", "title_fa": "x"}),
+        (history, paper),
+    ):
+        quality.do(where, data, status=403)
 
 
 def test_devices_and_waiting_entries_are_read_and_nothing_is_taken_offline(doubles: Doubles) -> None:

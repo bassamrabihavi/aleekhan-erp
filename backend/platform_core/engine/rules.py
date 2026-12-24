@@ -86,6 +86,7 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     "DEC-117": "APPROVED option (a) (employer); 07.3; reports/phase-07/step-3/REVIEW.md",
     "DEC-119": "APPROVED option (a) (employer 2026-12-23 10:34 UTC); 07.4; reports/phase-07/step-4/REPORT.md",
     "DEC-120": "APPROVED option (c) (employer 2026-12-23 11:29 UTC); 07.4; reports/phase-07/step-4/REPORT.md",
+    "DEC-124": "APPROVED option (a) (employer 2026-12-24 04:36 UTC); 07.4; reports/phase-07/step-4/REPORT.md",
     # N7-10, hall board: NOT approved. Asked by card on 2026-12-23, no answer within two hours, applied at
     # 20:55 UTC. An answer of the employer replaces it; removing the line closes getPublicLineBoard again.
     "DEC-121": "PROVISIONAL (DEC-068 default) option (a); 07.4; reports/phase-07/step-4/REPORT.md",

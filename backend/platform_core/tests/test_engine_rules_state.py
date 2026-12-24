@@ -42,6 +42,7 @@ APPROVED_BY_EMPLOYER = {
     # 07.3 / 07.4: N7-2 to N7-6, N7-8; N7-9
     **dict.fromkeys((f"DEC-{n}" for n in (113, 114, 115, 116, 117, 119)), "(a)"),
     "DEC-120": "(c)",
+    "DEC-124": "(a)",
 }
 
 
@@ -50,7 +51,7 @@ def test_no_business_rule_approved_in_phase_00() -> None:
     only decisions APPROVED by the employer (labelled APPROVED with their option) or applied PROVISIONAL
     (DEC-068 default, labelled as such): 06.8 = DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-097 (a) and the
     final wiring DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a), DEC-106 (a); 07.3 = DEC-113 to DEC-117
-    (a); 07.4 = DEC-119 (a), DEC-120 (c); all APPROVED; DEC-121 (a) is PROVISIONAL."""
+    (a); 07.4 = DEC-119 (a), DEC-120 (c), DEC-124 (a); all APPROVED; DEC-121 (a) is PROVISIONAL."""
     assert set(rules.APPROVED_RULE_DECISIONS) == PROVISIONAL_DEC068 | set(APPROVED_BY_EMPLOYER)
     for decision in PROVISIONAL_DEC068:
         assert rules.APPROVED_RULE_DECISIONS[decision].startswith("PROVISIONAL (DEC-068 default)"), decision

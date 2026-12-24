@@ -4846,6 +4846,15 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - OPEN
+          - DONE
+          - CANCELLED
       responses:
         '200':
           description: Success
@@ -4870,11 +4879,11 @@ paths:
       operationId: openMaintenanceOrder
       summary: Open a repair or planned service
       description: 'Requires permission `maintenance.order.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
-        DEC-124: 409 RULE_NOT_APPROVED until the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-124 (a) APPROVED:
+        the maintenance officer. The machine is neither stopped nor released by it. An unknown machine and one of another
+        line are 404, a retired one STATE_NOT_ALLOWED; machine_downtime_id is a stop of this machine that is not cancelled; due_on is
+        today or later, or null when it is not known. The key is permanent.'
       x-aleekhan-permission: maintenance.order.manage
-      x-aleekhan-pending-proposal:
-      - DEC-124
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4904,6 +4913,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -4962,11 +4973,10 @@ paths:
       operationId: addSparePartNeed
       summary: Add a spare part need
       description: 'Requires permission `maintenance.order.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION DEC-124:
-        409 RULE_NOT_APPROVED until the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-124 (a) APPROVED.
+        A need only - no reservation, no purchase, no stock movement. The order must be open; its version rises. For a listed
+        material uom is its stock unit (UOM_MISMATCH). The key is permanent.'
       x-aleekhan-permission: maintenance.order.manage
-      x-aleekhan-pending-proposal:
-      - DEC-124
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5019,11 +5029,10 @@ paths:
       summary: Complete
       description: 'Requires permission `maintenance.order.manage` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource. PENDING DECISION DEC-124:
-        409 RULE_NOT_APPROVED until the employer decides it.'
+        version (ETag) of the resource. DEC-124 (a) APPROVED.
+        Without completed_at it is now, by the clock of the server; a given time is neither before the order was
+        opened nor ahead of time. The machine is not released.'
       x-aleekhan-permission: maintenance.order.manage
-      x-aleekhan-pending-proposal:
-      - DEC-124
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5079,11 +5088,9 @@ paths:
       summary: Cancel
       description: 'Requires permission `maintenance.order.manage` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource. PENDING DECISION DEC-124:
-        409 RULE_NOT_APPROVED until the employer decides it.'
+        version (ETag) of the resource. DEC-124 (a) APPROVED.
+        Only an open order.'
       x-aleekhan-permission: maintenance.order.manage
-      x-aleekhan-pending-proposal:
-      - DEC-124
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5171,11 +5178,10 @@ paths:
       operationId: registerMeasuringInstrument
       summary: Register an instrument
       description: 'Requires permission `maintenance.instrument.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
-        DEC-124: 409 RULE_NOT_APPROVED until the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-124 (a) APPROVED:
+        the maintenance officer, factory-wide. A number is used once (CODE_ALREADY_USED). Without a calibration the
+        instrument is NEVER_CALIBRATED. The key is permanent.'
       x-aleekhan-permission: maintenance.instrument.manage
-      x-aleekhan-pending-proposal:
-      - DEC-124
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5205,6 +5211,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -5219,17 +5227,48 @@ paths:
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/InstrumentId'
+    get:
+      tags:
+      - maintenance-work
+      operationId: listCalibrationRecords
+      summary: List the calibrations of an instrument, the latest first
+      description: Requires permission `maintenance.instrument.read` (deny by default; no role holds it before the PHASE_07 permission
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
+      x-aleekhan-permission: maintenance.instrument.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalibrationRecordPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
     post:
       tags:
       - maintenance-work
       operationId: recordCalibration
       summary: Record a calibration with its certificate
       description: 'Requires permission `maintenance.instrument.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
-        DEC-124: 409 RULE_NOT_APPROVED until the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-124 (a) APPROVED:
+        the maintenance officer; Quality reads. The day is not ahead of time. The system knows no interval. Append-only: a wrong
+        record is followed by another one. A missing certificate is accepted and shown as null. The key is permanent.'
       x-aleekhan-permission: maintenance.instrument.manage
-      x-aleekhan-pending-proposal:
-      - DEC-124
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -6068,6 +6107,20 @@ components:
         recorded_by:
           type: string
           format: uuid
+    CalibrationRecordPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/CalibrationRecord'
+        page:
+          $ref: '#/components/schemas/PageMeta'
     CalibrationRecordRequest:
       type: object
       additionalProperties: false
@@ -6774,9 +6827,9 @@ components:
     MaintenanceOrderCompleteRequest:
       type: object
       additionalProperties: false
-      description: Does not release the machine; that stays releaseMachineToProduction.
+      description: Does not release the machine; that stays releaseMachineToProduction. Without completed_at the work ends now,
+        by the clock of the server.
       required:
-      - completed_at
       - result_note
       properties:
         completed_at:
@@ -10040,18 +10093,6 @@ x-aleekhan-conventions:
       - DEC-122
       recordMaterialConsumption:
       - DEC-122
-      openMaintenanceOrder:
-      - DEC-124
-      registerMeasuringInstrument:
-      - DEC-124
-      recordCalibration:
-      - DEC-124
-      addSparePartNeed:
-      - DEC-124
-      completeMaintenanceOrder:
-      - DEC-124
-      cancelMaintenanceOrder:
-      - DEC-124
     offline_rule: 'DEC-018, offline part (a) APPROVED, 2026-12-23, for now: nothing is recorded while the network of the hall
       is down; the screen says "not saved". syncOfflineEvents answers OFFLINE_NOT_ALLOWED. Labels, devices and limits are still
       open, therefore six operations keep DEC-018 as a block.'

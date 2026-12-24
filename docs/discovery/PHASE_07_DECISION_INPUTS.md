@@ -180,6 +180,8 @@ PROPOSED and are not asked here.
 - **Options.** (a) Maintenance officer for both; quality reads. (b) Quality owns instruments. (c) Leave out of phase 7.
 - **Consequences.** (c) PHASE_08 has no calibration check. (b) fits if quality already keeps the certificates.
 - **Recommendation «فقط پیشنهاد»:** (a). **Safe as PROVISIONAL:** yes.
+- **APPROVED (a)**, 2026-12-24 04:36 UTC. Built in 07.4. **Blocks:** nothing any more. The instruments, their certificates and the
+  end of each validity come from the factory (F-11); the system proposes no interval.
 - **Blocks:** `openMaintenanceOrder`, `registerMeasuringInstrument`, `recordCalibration`.
 
 ## 14. DEC-018 (P1, registered) — offline work, labels and devices
@@ -220,7 +222,7 @@ PROPOSED and are not asked here.
 | DEC-120 | P1 | APPROVED (c); retention open | none for the retention | privacy |
 | DEC-121 | P1 | PROVISIONAL (a), not approved; display account open | (a) | page 48 |
 | DEC-123 | P1 | pilot | (a) | — |
-| DEC-124 | P2 | 07.5 | (a) | page 51 |
+| DEC-124 | P2 | APPROVED (a) | — (list empty) | page 51 |
 
 ## 16. Facts only the factory can give
 

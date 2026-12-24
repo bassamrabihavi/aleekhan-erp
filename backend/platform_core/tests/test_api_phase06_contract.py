@@ -371,6 +371,7 @@ def test_contract_markers_equal_the_engine_rule_gates() -> None:
         "DEC-119",
         "DEC-120",
         "DEC-121",  # PROVISIONAL
+        "DEC-124",
     }
     assert {d: gates.DECISION_STATE[d] for d in opened} == dict.fromkeys(opened, "APPROVED")
     assert dict(rules.APPROVED_RULE_DECISIONS).keys() == opened | phase07

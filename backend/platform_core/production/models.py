@@ -1839,6 +1839,43 @@ class MaintenanceOrderState(StrEnum):
     CANCELLED = "CANCELLED"
 
 
+class MaintenanceCommand(StrEnum):
+    OPEN_ORDER = "OPEN_ORDER"
+    ADD_SPARE_PART_NEED = "ADD_SPARE_PART_NEED"
+    REGISTER_INSTRUMENT = "REGISTER_INSTRUMENT"
+    RECORD_CALIBRATION = "RECORD_CALIBRATION"
+
+
+class MaintenancePosting(models.Model):
+    """The permanent key of a command that adds a maintenance record (P07-INV-05). ``ProductionPosting``
+    cannot hold it: that one belongs to a work order, and these records belong to none."""
+
+    id = _pk()
+    posting_key = models.CharField(max_length=128)
+    command = _state(MaintenanceCommand, size=32)
+    content_hash = models.CharField(max_length=64)
+    record_id = models.UUIDField(
+        db_comment="The row the command added, by command: maintenance_order, maintenance_spare_part_need,"
+        " maintenance_instrument or maintenance_calibration_record (checked by a trigger)."
+    )
+    recorded_by = _user_fk(null=False)
+    recorded_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "maintenance_posting"
+        constraints = [
+            UniqueConstraint(fields=["posting_key"], name="uq_maintenance_posting_key"),
+            UniqueConstraint(fields=["record_id"], name="uq_maintenance_posting_record"),
+            _ck("maintenance_posting_key", trimmed_nonempty("posting_key")),
+            _in("maintenance_posting", "command", MaintenanceCommand),
+            _ck("maintenance_posting_content_hash", Q(content_hash__regex=SHA256_PATTERN)),
+        ]
+        indexes = _ix("mpost", "recorded_by")
+
+    def __str__(self) -> str:
+        return f"{self.command} {self.id}"
+
+
 class MaintenanceOrder(AuditColumns):
     id = _pk()
     order_no = models.CharField(max_length=NO_MAX)
@@ -1869,6 +1906,10 @@ class MaintenanceOrder(AuditColumns):
                     & Q(closed_by__isnull=False, closed_at__isnull=False)
                     & _reason("result_note")
                 ),
+            ),
+            _ck(
+                "maintenance_order_closed_after_opened",
+                Q(closed_at__isnull=True) | Q(closed_at__gte=F("created_at")),
             ),
             _row_version("maintenance_order"),
         ]
