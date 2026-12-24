@@ -70,7 +70,9 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
   const stateText = !e ? (loading ? "…" : "—") : e.lines ? (oldPrice ? "قدیمی" : unpriced > 0 ? "نیازمند تکمیل" : material.length > 0 ? "معتبر" : "—") : RESTRICTED;
   const figure = (v: string | null | undefined): string => (!e ? (loading ? "…" : "—") : v === undefined ? RESTRICTED : v === null ? "ناقص" : money.text(v));
   // no figure although the role may see the breakdown: a labour rate in it is hidden (REV-1263)
-  const closedNote = can(PERM10.breakdownRead) ? "نرخ دستمزد پنهان است" : "برای نقش شما بسته است";
+  const linesNote = can(PERM10.breakdownRead) ? "نرخ دستمزد پنهان است" : "برای نقش شما بسته است";
+  // totals without the breakdown (commercial manager): the role is not closed; the reason is not his to know (REV-1372)
+  const totalsNote = !can(PERM10.breakdownRead) && can(PERM10.marginRead) ? "در این برآورد نشان داده نمی‌شود" : linesNote;
   const versionsNote = e ? `قیمت و نرخ ${formatJalaliDate(e.as_of)}` : "برآوردی انتخاب نشده است";
 
   return (
@@ -102,15 +104,15 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
       <P10Tabs group="pricing" current="pricing" />
       <ul className="kpis" data-fid="kpis" aria-label="خلاصه برآورد انتخاب‌شده">
         <Kpi label="تعداد مبنای محاسبه" value={e ? faNumber(e.quantity) : loading ? "…" : "—"} note={versionsNote} testId="kpi-quantity" />
-        <Kpi label="بهای واحد تخمینی" value={figure(e?.unit_cost_rial)} note={e && e.unit_cost_rial === undefined ? closedNote : e?.completeness === "INCOMPLETE" ? "تا تکمیل ورودی‌ها عددی نیست" : "برای یک واحد"} testId="kpi-unit" />
-        <Kpi label="بهای کل تخمینی" value={figure(e?.total_amount_rial)} note={e && e.total_amount_rial === undefined ? closedNote : e?.completeness === "INCOMPLETE" ? "جمع ناقص نوشته نمی‌شود" : "برای کل تعداد"} testId="kpi-total" />
-        <Kpi label="وضعیت قیمت منابع" value={stateText} note={!e ? "قیمت مواد این برآورد" : e.lines ? (oldPrice ? "عوض شده یا منقضی" : unpriced > 0 ? `${toFaDigits(unpriced)} ردیف ماده بدون بها` : "قیمت مواد این برآورد") : closedNote} {...(oldPrice || unpriced > 0 ? { tone: "critical" as const } : {})} testId="kpi-prices" />
+        <Kpi label="بهای واحد تخمینی" value={figure(e?.unit_cost_rial)} note={e && e.unit_cost_rial === undefined ? totalsNote : e?.completeness === "INCOMPLETE" ? "تا تکمیل ورودی‌ها عددی نیست" : "برای یک واحد"} testId="kpi-unit" />
+        <Kpi label="بهای کل تخمینی" value={figure(e?.total_amount_rial)} note={e && e.total_amount_rial === undefined ? totalsNote : e?.completeness === "INCOMPLETE" ? "جمع ناقص نوشته نمی‌شود" : "برای کل تعداد"} testId="kpi-total" />
+        <Kpi label="وضعیت قیمت منابع" value={stateText} note={!e ? "قیمت مواد این برآورد" : e.lines ? (oldPrice ? "عوض شده یا منقضی" : unpriced > 0 ? `${toFaDigits(unpriced)} ردیف ماده بدون بها` : "قیمت مواد این برآورد") : linesNote} {...(oldPrice || unpriced > 0 ? { tone: "critical" as const } : {})} testId="kpi-prices" />
       </ul>
       <div className="grid-main grid-main--p51">
         <Calculator key={selId ?? "none"} list={sorted} selected={e} query={one} listQuery={list} mayRead={mayRead} onReview={() => { setDlg({ kind: "review" }); }} />
         <Curve list={sorted} selected={e} loading={loading} />
       </div>
-      <Versions estimates={sorted} quotes={quotes.data?.items ?? []} selectedId={selId} listQuery={mayRead ? list : quotes} quotesFailed={mayQuotes && quotes.isError} onQuote={(id) => { setDlg({ kind: "quote-detail", id }); }} />
+      <Versions estimates={sorted} quotes={quotes.data?.items ?? []} selectedId={selId} old={changed(e).length > 0} listQuery={mayRead ? list : quotes} quotesFailed={mayQuotes && quotes.isError} onQuote={(id) => { setDlg({ kind: "quote-detail", id }); }} />
       {dlg?.kind === "quote" ? <NewQuoteDialog estimates={sorted} selected={e} quotes={quotes.data?.items ?? []} onClose={() => { setDlg(null); }} onCreated={(id) => { setDlg({ kind: "quote-detail", id }); }} /> : null}
       {dlg?.kind === "quote-detail" ? <QuoteDialog quoteId={dlg.id} estimates={sorted} onClose={() => { setDlg(null); }} /> : null}
       {dlg?.kind === "review" && e ? (
@@ -118,7 +120,7 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
           title={`بازبینی مالی برآورد ${e.estimate_no}`}
           summary={<>
             <p>با بازبینی، این برآورد برای صدور پیشنهاد قیمت قابل استفاده می‌شود. سازنده برآورد نمی‌تواند آن را بازبینی کند.</p>
-            {e.total_amount_rial === undefined ? <p className="ruleline ruleline--warning ruleline--tight" data-testid="review-unseen">{can(PERM10.breakdownRead) ? "برای محرمانگی حقوق، همه مبلغ‌های این برآورد پنهان‌اند" : "مبلغ‌های این برآورد برای نقش شما بسته است"}؛ پس آن را بدون دیدن هیچ مبلغی بازبینی می‌کنید.</p> : null}
+            {e.total_amount_rial === undefined ? <p className="ruleline ruleline--warning ruleline--tight" data-testid="review-unseen">{can(PERM10.breakdownRead) ? "برای محرمانگی حقوق، همه مبلغ‌های این برآورد پنهان‌اند" : can(PERM10.marginRead) ? "مبلغ‌های این برآورد نشان داده نمی‌شوند" : "مبلغ‌های این برآورد برای نقش شما بسته است"}؛ پس آن را بدون دیدن هیچ مبلغی بازبینی می‌کنید.</p> : null}
           </>}
           label="یادداشت بازبینی (در سابقه برآورد می‌ماند)"
           submit="ثبت بازبینی"
@@ -386,7 +388,7 @@ function Curve({ list, selected, loading }: { list: Estimate[]; selected: Estima
 // ------------------------------------------------------------------------------------------------ versions
 type View = "all" | "estimates" | "quotes";
 
-function Versions({ estimates, quotes, selectedId, listQuery, quotesFailed, onQuote }: { estimates: Estimate[]; quotes: Quote[]; selectedId: string | null; listQuery: UseQueryResult; quotesFailed: boolean; onQuote: (id: string) => void }) {
+function Versions({ estimates, quotes, selectedId, old, listQuery, quotesFailed, onQuote }: { estimates: Estimate[]; quotes: Quote[]; selectedId: string | null; old: boolean; listQuery: UseQueryResult; quotesFailed: boolean; onQuote: (id: string) => void }) {
   const [view, setView] = useState<View>("all");
   const [limit, setLimit] = useState(ROWS);
   const names = useCustomerNames();
@@ -419,7 +421,7 @@ function Versions({ estimates, quotes, selectedId, listQuery, quotesFailed, onQu
                       <td>برآورد <bdi dir="ltr">{row.e.estimate_no}</bdi></td>
                       <td>{faNumber(row.e.quantity)}</td>
                       <td><Money value={row.e.unit_cost_rial} /></td>
-                      <td><StatusChip {...toneLabel(ESTIMATE_STATUS, row.e.status)} /> {row.e.completeness === "INCOMPLETE" ? <StatusChip {...toneLabel(COMPLETENESS, "INCOMPLETE")} /> : null}</td>
+                      <td><StatusChip {...toneLabel(ESTIMATE_STATUS, row.e.status)} /> {old && row.e.id === selectedId ? <StatusChip tone="warning" label="قدیمی" testId="estimate-old" /> : null}{row.e.completeness === "INCOMPLETE" ? <StatusChip {...toneLabel(COMPLETENESS, "INCOMPLETE")} /> : null}</td>
                       <td>{formatJalaliDate(row.e.as_of)}</td>
                       <td>{row.e.id === selectedId ? "نمایش داده شده" : <a href={`#/pricing/estimates/${row.e.id}`} data-testid="estimate-open">نمایش</a>}</td>
                     </tr>
@@ -440,6 +442,7 @@ function Versions({ estimates, quotes, selectedId, listQuery, quotesFailed, onQu
           </TableWrap>
         )}
       </DataView>
+      {estimates.length > 0 ? <p className="p10hint" data-testid="versions-old-note">وضعیت در این فهرست، قدیمی‌شدن برآورد را نشان نمی‌دهد؛ به‌روز بودن هر برآورد هنگام بازکردن آن بررسی می‌شود.</p> : null}
     </Section>
   );
 }

@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_10 (work ahead of the formal start)
 STEP: 10.5e
-COMMIT SHA: working tree on 34384a8, not committed when measured
+COMMIT SHA: e612bec (first delivery, measured as working tree on 34384a8); rework of section 6: working tree on 7a083de
 BRANCH/PR: claude/project-thread-nqm510
 STATUS: done and self-checked; waits for the orchestrator and the review
 TIME OF REPORT (UTC): 2026-12-24
@@ -82,3 +82,60 @@ The other 30 pages: lowest cell page 16 at 768 with 95.0, then 24 and 05 at 390 
 
 ## 5. Rollback
 Revert the commit of this step (frontend, `docs/ui/PHASE_10_UI.md`, this folder).
+
+## 6. Rework: `../step-5d/REVIEW.md` REV-1371 to REV-1375
+
+| Issue | Result |
+|---|---|
+| REV-1371 | **Not built.** Waits for the employer (P10-D15) |
+| REV-1372 | Fixed. A reader with margin but without breakdown now reads «در این برآورد نشان داده نمی‌شود» for an estimate without amounts: no claim that the role is closed, and no hint at a rate or at pay. The review dialog is neutral too. Unit test, and CUR-01 with a real commercial manager on a visible and a hidden estimate |
+| REV-1373 | Fixed. «(غیرفعال)» stands wherever page 38 names or offers a person: filter, lists, skill proposal, pay box, pay requests. The pay decision dialog says so in a sentence, or says that the status is unknown when the list is closed. The mark informs and does not block. `docs/ui/PHASE_10_UI.md` now says that the server does not check the status. Unit tests |
+| REV-1374 | Partly, without a backend change. The opened estimate, if outdated, gets a chip «قدیمی» in its row. A line under the versions table and a hint at the choice for an offer say that lists do not show it and that it is checked on opening. Other outdated estimates stay unmarked in the list until the server offers a mark there |
+| REV-1375 | Fixed. The headers of 5c and 5d name 91351c5 and 60d4716, this one names e612bec |
+
+Checks: worktree at `7a083de` plus the uncommitted `frontend/` files, sha256 of `git diff HEAD -- frontend backend` `20d717811d90…`, the same before the first and after the last command.
+**Not a clean-commit run.**
+
+| Command (from `frontend/`) | Outcome | Log |
+|---|---|---|
+| `npm run lint` | exit 0 | `logs/rework/lint.log` |
+| `npm run typecheck` | exit 0 | `logs/rework/typecheck.log` |
+| `npm test`: 17 files, 308 passed | exit 0 | `logs/rework/vitest.log` |
+| `npm run build` | exit 0 | `logs/rework/build.log` |
+| `python3 e2e/fidelity/tools/p10_fit_css.py --check` | exit 0 | `logs/rework/fit_css_check.log` |
+| `bash scripts/e2e.sh` with `e2e/phase10.spec.ts`: 19 passed, backend-down 1 passed | exit 0 | `logs/rework/e2e.log` |
+| `FIDELITY_ENFORCE=1 FIDELITY_PAGES=34,35,38 bash scripts/fidelity.sh`: 22 rows x 4 widths, all >= 95 | exit 0 | `logs/rework/fidelity_all.log` |
+
+An earlier complete run also passed, but the new line had made the versions panel taller: three states of page 34 fell from about 97.6 to 95.2-95.5 at 768.
+The versions table now scrolls about 25 px earlier (`p10_fit_css.py`, regenerated CSS), which brought them back; this table is from the run after that.
+No weight, threshold or tolerance was changed.
+
+| Page | 1440 | 1180 | 768 | 390 | min |
+|---|---|---|---|---|---|
+| 34 COMPLETE, reviewed | 97.0 | 98.1 | 97.8 | 98.3 | 97.0 |
+| 34-new COMPLETE, made through the UI, not reviewed | 97.1 | 98.1 | 97.8 | 98.3 | 97.1 |
+| 34-toman the estimate of 34, amounts shown in toman | 97.1 | 98.2 | 97.8 | 98.3 | 97.1 |
+| 34-labour INCOMPLETE: no labour rate | 97.2 | 98.1 | 97.6 | 98.2 | 97.2 |
+| 34-overhead INCOMPLETE: no overhead rate | 97.1 | 98.0 | 97.5 | 98.0 | 97.1 |
+| 34-inputs INCOMPLETE: no labour, machine and overhead rate, no material price | 97.0 | 98.0 | 97.4 | 98.0 | 97.0 |
+| 34-waiting INCOMPLETE: work minutes on a waiting operation, no rule | 97.2 | 98.1 | 97.6 | 98.2 | 97.2 |
+| 34-hidden finance manager, hidden labour rate: no amount | 95.3 | 96.2 | 97.9 | 98.5 | 95.3 |
+| 34-commercial commercial officer, no breakdown | 96.7 | 97.7 | 97.4 | 98.1 | 96.7 |
+| 34-outdated outdated: a price and a rate were replaced | 97.4 | 98.6 | 97.9 | 98.5 | 97.4 |
+| 34-outdated-fin finance manager, outdated, review closed | 95.5 | 96.6 | 97.9 | 98.6 | 95.5 |
+| 34-empty [simulated] no estimate and no quote yet | 96.8 | 97.6 | 98.1 | 98.1 | 96.8 |
+| 34-all [simulated] INCOMPLETE: every reason of the contract | 97.2 | 98.4 | 97.9 | 98.1 | 97.2 |
+| 34-old [simulated] an estimate of the older rule: these costs have no rule | 97.3 | 98.2 | 97.7 | 98.1 | 97.3 |
+| 35 گزارش‌ها و داشبورد مدیریتی | 97.4 | 98.0 | 98.3 | 98.7 | 97.4 |
+| 38 HR officer, list not asked for | 97.3 | 97.7 | 98.1 | 98.2 | 97.3 |
+| 38-list HR officer, list of requests | 97.1 | 97.4 | 97.7 | 97.7 | 97.1 |
+| 38-pm production manager, list not asked for | 97.3 | 97.8 | 98.3 | 98.2 | 97.3 |
+| 38-pm-list production manager, requests at his stage | 96.7 | 97.2 | 97.9 | 97.9 | 96.7 |
+| 38-hrm-list HR manager, list of requests | 96.4 | 96.9 | 97.7 | 97.9 | 96.4 |
+| 38-owner-list owner, list of requests | 96.9 | 97.6 | 98.0 | 97.9 | 96.9 |
+| 38-run [simulated] only hr.labour_rate.run | 97.5 | 98.0 | 98.5 | 98.5 | 97.5 |
+
+Limits: only pages 34, 35 and 38 were measured, because no file shared with other phases changed. The e2e suites of other phases were not run. The texts for an inactive person
+are covered by unit tests, not by e2e.
+
+Open for the employer: P10-D15; whether a pay request may be made for a person who is no longer active (the server allows it); whether Finance may review an estimate whose amounts are all hidden.

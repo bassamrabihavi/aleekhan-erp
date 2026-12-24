@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_10 (work ahead of the formal start)
 STEP: 10.5c
-COMMIT SHA: working tree on 1b502d4, not committed when measured
+COMMIT SHA: 91351c5 (measured before the commit as working tree on 1b502d4)
 BRANCH/PR: claude/project-thread-nqm510
 STATUS: done and self-checked; waits for the orchestrator and the review
 TIME OF REPORT (UTC): 2026-12-24

@@ -60,7 +60,8 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
 - **Always rial:** an offer that is issued, expired, replaced or withdrawn (its whole row and its margin), and pay (page 38). There is no export on these pages.
 
 ## Page 34: an outdated estimate (10.5c; P10-D13, answered by the employer on 2026-12-24)
-- `outdated_kinds` comes only with ONE estimate (`getEstimate`), so lists and the choice of an estimate in an offer carry no mark.
+- `outdated_kinds` comes only with ONE estimate (`getEstimate`), so lists and the choice of an estimate in an offer carry no mark. Both say so,
+  and that it is checked on opening or choosing (REV-1374); the opened estimate has the mark «قدیمی» in the list.
 - The calculator shows «این برآورد قدیمی است؛ عوض شده: …» with the Persian kinds. `RATE` is only «نرخ»: the page never says which rate, or that
   one is hidden. An unknown kind is «ورودی دیگر». With an outdated price «وضعیت قیمت منابع» is «قدیمی», not «معتبر».
 - The review is disabled and says why. The button of the form is then «محاسبه دوباره با همین مبنا و تعداد»: one button, with the day of
@@ -85,7 +86,8 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
   when the server sends it (a reader of pay): a list is no logged view.
 - **Finance and pay.** Finance does not see the pay of a person (DEC-022, confirmed by the employer on 2026-12-24).
 - **Estimate.** With a hidden rate Finance gets no line and no amount at all; the page says why, and the KPI cards say «نرخ دستمزد
-  پنهان است» (REV-1263). A role without the breakdown permission reads «برای نقش شما بسته است».
+  پنهان است» (REV-1263). A role without cost and margin reads «برای نقش شما بسته است». The commercial manager normally sees the totals; for such an
+  estimate he reads only «در این برآورد نشان داده نمی‌شود», without a reason (REV-1372).
   Finance may review such an estimate; the dialog says that this is done without seeing any amount (REV-1267).
 - **Overhead.** The driver is fixed («دقیقه کار») and there is one card. The proposal and the decision both say that the rate must
   contain tooling, packaging, waiting and fixed order cost, and that yearly overhead is divided by all labour minutes, set-up
@@ -128,7 +130,9 @@ HR officer and HR manager see the names of the people and the skill groups, the 
 - Source, the first that is open: `/resources/workforce` and `/engineering/resource-classes` for a caller with the permission of these modules; else
   `/hr/members` and `/hr/skill-groups` (`hr.skill.read`); else `/costing/skill-groups` (`costing.rate.propose`); else the short id or the typed id.
 - These lists have no search and come in the order of the ids: they are read whole (20 pages of 100 at most, never cut) and sorted by name. An inactive
-  person or group is marked «(غیرفعال)» and can still be chosen; the server decides.
+  person is marked «(غیرفعال)» wherever a person is shown or chosen, also in the decision on a pay request (REV-1373); an inactive group in the pickers.
+  **The mark is the only guard:** the server does not look at the status when a certificate, a training or a pay request is made or decided. When the list of
+  people cannot be read, the decision dialog says that it is unknown whether the person is active.
 - Certificate: the list has skill groups only. «گروه ماشین (با شناسه)» switches to the typed id.
 - Proposal of a skill level: the approved skills are listed as «person — group». A skill that is not approved keeps its short id.
 - 390 px: the actions of a pay request stay at the edge of the list, and one whole request is visible (REV-1269).

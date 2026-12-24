@@ -46,7 +46,7 @@ function OfferFields({ estimates, value, onChange }: { estimates: Estimate[]; va
   const price = moneyInput(value.unit_price_rial);
   return (
     <>
-      <Field label="برآورد مبنا" {...(usable.length === 0 ? { hint: "برآورد محاسبه‌شده‌ای نیست؛ اول در صفحه برآورد، «محاسبه» را بزنید." } : chosen?.completeness === "INCOMPLETE" ? { hint: "این برآورد ناقص است: پیش‌نویس ساخته می‌شود ولی بازبینی و صادر نمی‌شود." } : {})}>
+      <Field label="برآورد مبنا" {...(usable.length === 0 ? { hint: "برآورد محاسبه‌شده‌ای نیست؛ اول در صفحه برآورد، «محاسبه» را بزنید." } : chosen?.completeness === "INCOMPLETE" ? { hint: "این برآورد ناقص است: پیش‌نویس ساخته می‌شود ولی بازبینی و صادر نمی‌شود." } : { hint: "این فهرست قدیمی‌شدن برآورد را نشان نمی‌دهد؛ پس از انتخاب بررسی می‌شود." })}>
         {(id, h) => (
           <select id={id} aria-describedby={h} className="input" value={value.estimate_id} onChange={(e) => { onChange({ ...value, estimate_id: e.target.value }); }} data-testid="offer-estimate">
             <option value="">— انتخاب —</option>

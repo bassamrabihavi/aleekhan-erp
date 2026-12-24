@@ -471,6 +471,14 @@ test("CUR-01 (P10-D2): one choice shows toman on page 34 and the rates, only for
   await expect(m.getByTestId("quote-readonly").first()).toContainText("همیشه به ریال");
   await m.keyboard.press("Escape");
   await m.getByTestId("calc-currency").selectOption("IRR");
+  // REV-1372: he sees totals; for an estimate with a hidden labour rate no reason is given to him
+  await go(m, `/pricing/estimates/${seed.w.estimate_id}`, "page-pricing");
+  await expect(m.getByTestId("kpi-total")).toContainText(/[۰-۹]+ ریال/);
+  await go(m, `/pricing/estimates/${seed.w.hidden_estimate_id}`, "page-pricing");
+  await expect(m.getByTestId("kpi-total")).toContainText("در این برآورد نشان داده نمی‌شود");
+  await expect(m.getByTestId("page-pricing")).not.toContainText(/دستمزد پنهان|محرمانگی|حقوق/);
+  await expectNoAxeViolations(m);
+  await shots10(m, "pricing-hidden-commercial-manager", async () => { await expect(m.getByTestId("kpi-total")).toContainText("نشان داده نمی‌شود"); });
 });
 
 test("QUOTE-02 (P10-D13): a replaced price makes an estimate outdated; the offer is refused at issue and works on a fresh estimate", async ({ browser }) => {

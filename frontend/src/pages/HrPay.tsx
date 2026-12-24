@@ -18,7 +18,7 @@ import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { formatJalaliDate } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { shortId } from "../lib/labels06";
-import { PAY_MEANING, PAY_STAGE, RESTRICTED, STAGE_DECIDER, UUID } from "../lib/labels10";
+import { offMark, PAY_MEANING, PAY_STAGE, RESTRICTED, STAGE_DECIDER, UUID } from "../lib/labels10";
 import { moneyInput, rial } from "../lib/money10";
 import { liveRow } from "../lib/queries10";
 import { HR_MEMBERS, pickMember } from "../lib/pickers10";
@@ -140,13 +140,13 @@ function Person({ row, name }: { row: PayRequestItem; name: string | null }) {
 }
 const NO_NAME = "نام این فرد در دسترس نیست. با شناسه تنها نباید درباره حقوق کسی تصمیم گرفت؛ ثبت تصمیم بسته است. فهرست را به‌روز کنید و اگر نام نیامد، به واحد IT خبر دهید.";
 
-export function PayRequests({ state, memberLabel }: { state: PayRequestsState; memberLabel: (id: string) => string | null }) {
+export function PayRequests({ state, memberLabel, activity }: { state: PayRequestsState; memberLabel: (id: string) => string | null; activity: (id: string) => boolean | null }) {
   const { can } = useAuth();
   const [dlg, setDlg] = useState<Dlg>(null);
   const may = can(PERM10.payRequestRead);
   const create = can(PERM10.payRequestCreate);
   const rows = state.rows ?? [];
-  const nameOf = (r: PayRequestItem): string | null => { const n = r.member_name?.trim(); return n ? n : memberLabel(r.member_id); };
+  const nameOf = (r: PayRequestItem): string | null => { const n = r.member_name?.trim(); return n ? n + offMark(activity(r.member_id) !== false) : memberLabel(r.member_id); }; // memberLabel has the mark
   const mayDecide = (r: PayRequestItem): boolean => {
     const p = STAGE_PERM[r.stage];
     return !!p && can(PERM10.payRequestDecide) && can(p);
@@ -188,6 +188,8 @@ export function PayRequests({ state, memberLabel }: { state: PayRequestsState; m
       {dlg?.kind === "decide" ? <DecisionDialog title={`تصمیم درخواست ${dlg.row.request_no}`} noAmount blocked={nameOf(dlg.row) === null} summary={<>
         <p data-testid="decide-person">درخواست تغییر حقوق برای: <Person row={dlg.row} name={nameOf(dlg.row)} /></p>
         {nameOf(dlg.row) === null ? <p className="notice notice--error" role="alert" data-testid="decide-no-name">{NO_NAME}</p> : null}
+        {activity(dlg.row.member_id) === false ? <p className="ruleline ruleline--warning ruleline--tight" data-testid="decide-inactive">این فرد در فهرست نیرو غیرفعال است؛ سامانه جلوی این تصمیم را نمی‌گیرد.</p> : null}
+        {activity(dlg.row.member_id) === null ? <p className="p10hint" data-testid="decide-activity-unknown">فعال‌بودن این فرد از فهرست نیرو خوانده نشد.</p> : null}
         <p>مرحله: {PAY_STAGE[dlg.row.stage].label}. تصمیم با {STAGE_DECIDER[dlg.row.stage]} است. مبلغ اینجا نشان داده نمی‌شود؛ برای دیدن آن، پیش از تصمیم «نمایش» را با هدف مشاهده بزنید.</p>
       </>} next={STAGE_NEXT} send={(body, key) => send10(`/hr/pay-change-requests/${dlg.row.id}/decide`, g10.paySummary, body, key, liveRow(state.rows, dlg.row).row_version)} invalidate={[]} onConflict={() => void state.load()} onClose={close} onDone={() => void state.load()} testId="pay-decision-dialog" /> : null}
     </Section>
@@ -215,7 +217,7 @@ function RequestView({ row, name, onClose }: { row: PayRequestItem; name: string
   const d = reveal.data;
   return (
     <Dialog title={`درخواست ${row.request_no}`} onClose={onClose} testId="pay-request-dialog">
-      <p className="lead">فرد: <Person row={row} name={d?.member_name?.trim() ? d.member_name : name} /></p>
+      <p className="lead">فرد: <Person row={row} name={name ?? (d?.member_name?.trim() ? d.member_name : null)} /></p>
       {d ? (
         <div className="p10pay__values" data-testid="pay-request-values">
           <Countdown left={reveal.left} onHide={reveal.hide} testId="pay-request" />

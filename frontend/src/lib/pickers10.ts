@@ -6,6 +6,7 @@ import { g5, get5 } from "../api/phase05";
 import { g10, get10, K10, PERM10 } from "../api/phase10";
 import type { FetchPick } from "../components/SearchPicker";
 import { toFaDigits } from "./format";
+import { offMark } from "./labels10";
 import { fetchAllOptions } from "./paging";
 
 const SIZE = 100;
@@ -28,7 +29,7 @@ export const pickResourceClass = (kind?: string): FetchPick => async (_q, cursor
 };
 export const pickMember: FetchPick = async (_q, cursor, signal) => {
   const d = (await get5("/resources/workforce", g5.memberPage, { cursor, page_size: SIZE }, signal)).data;
-  return { options: d.items.map((m) => ({ id: m.member_id, label: m.display_label })), next: d.page.next_cursor };
+  return { options: d.items.map((m) => ({ id: m.member_id, label: m.display_label + offMark(m.status === "ACTIVE") })), next: d.page.next_cursor };
 };
 
 /** Another open list of the same records, tried when the first one is closed to the caller or answers 403. */
@@ -37,7 +38,6 @@ export interface PickSource {
   queryKey: readonly unknown[];
   fetchPage: FetchPick;
 }
-const off = (active: boolean): string => (active ? "" : " (غیرفعال)");
 const fa = new Intl.Collator("fa");
 /** The server sends these names in the order of the ids: they are read whole and sorted, so that a name can be found. */
 export const HR_MEMBERS: PickSource = {
@@ -45,7 +45,7 @@ export const HR_MEMBERS: PickSource = {
   queryKey: [...K10.ref, "hr-member"],
   fetchPage: async (_q, _cursor, signal) => {
     const d = await fetchAllOptions(async (p) => (await get10("/hr/members", g10.hrMemberPage, p, signal)).data, 20);
-    return { options: d.items.map((m) => ({ id: m.id, label: m.member_name + off(m.active) })).sort((a, b) => fa.compare(a.label, b.label)), next: null };
+    return { options: d.items.map((m) => ({ id: m.id, label: m.member_name + offMark(m.active) })).sort((a, b) => fa.compare(a.label, b.label)), next: null };
   },
 };
 const skillGroups = (permission: string, path: string): PickSource => ({
@@ -53,7 +53,7 @@ const skillGroups = (permission: string, path: string): PickSource => ({
   queryKey: [...K10.ref, "skill-group", path],
   fetchPage: async (_q, _cursor, signal) => {
     const d = await fetchAllOptions(async (p) => (await get10(path, g10.skillGroupPage, p, signal)).data, 20);
-    return { options: d.items.map((g) => ({ id: g.id, label: `${g.name_fa} · ${g.code}${off(g.active)}` })).sort((a, b) => fa.compare(a.label, b.label)), next: null };
+    return { options: d.items.map((g) => ({ id: g.id, label: `${g.name_fa} · ${g.code}${offMark(g.active)}` })).sort((a, b) => fa.compare(a.label, b.label)), next: null };
   },
 });
 export const SKILL_GROUPS: readonly PickSource[] = [skillGroups(PERM10.skillRead, "/hr/skill-groups"), skillGroups(PERM10.ratePropose, "/costing/skill-groups")];

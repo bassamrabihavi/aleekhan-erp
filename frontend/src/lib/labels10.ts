@@ -238,5 +238,8 @@ export function nextStep(status: number | null, code: string | null, kind: Reque
 
 export const faCount = (n: number | null | undefined, loading = false): string => (n === null || n === undefined ? (loading ? "…" : "—") : toFaDigits(n));
 
+/** Beside the name of a person or group that is not active any more, wherever one is shown or chosen (REV-1373). */
+export const offMark = (active: boolean): string => (active ? "" : " (غیرفعال)");
+
 /** A record id typed by hand (the form the API takes). */
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

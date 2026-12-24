@@ -19,7 +19,7 @@ import { toFaDigits } from "../lib/format";
 import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { shortId } from "../lib/labels06";
-import { CERTIFICATE_STATUS, faCount, OPEN10, PERIOD_STATUS, RESTRICTED, TRAINING_RESULT, UUID } from "../lib/labels10";
+import { CERTIFICATE_STATUS, faCount, offMark, OPEN10, PERIOD_STATUS, RESTRICTED, TRAINING_RESULT, UUID } from "../lib/labels10";
 import { HR_MEMBERS, pickMember, pickResourceClass, SKILL_GROUPS } from "../lib/pickers10";
 import { usePayRequests } from "../lib/payRequests";
 import { liveRow, useAll10, useClassNames, useMemberNames, useMemberSkills } from "../lib/queries10";
@@ -63,8 +63,9 @@ function Workspace() {
   const [typing, setTyping] = useState(false);
   const [typed, setTyped] = useState("");
   const [dlg, setDlg] = useState<Dlg>(null);
-  const names = new Map(members.list.map((m) => [m.id, m.name]));
+  const names = new Map(members.list.map((m) => [m.id, m.name + offMark(m.active)]));
   const label = (id: string): string | null => names.get(id) ?? null;
+  const activity = (id: string): boolean | null => members.list.find((m) => m.id === id)?.active ?? null;
   const ids = [...new Set([...members.list.map((m) => m.id), ...(skills.data?.items ?? []).map((x) => x.member_id), ...(certs.data?.items ?? []).map((x) => x.member_id), ...(trainings.data?.items ?? []).map((x) => x.member_id)])];
   const known = ids.map((id) => ({ id, label: label(id) ?? `فرد ${shortId(id)}` })).sort((a, b) => a.label.localeCompare(b.label, "fa"));
   const memberId = typing ? (UUID.test(typed) ? typed : null) : member || null;
@@ -165,7 +166,7 @@ function Workspace() {
           <PayBox memberId={memberId} memberLabel={memberId ? label(memberId) : null} />
         </Section>
       </div>
-      <PayRequests state={pay} memberLabel={label} />
+      <PayRequests state={pay} memberLabel={label} activity={activity} />
       {can(PERM10.labourRun) ? <LabourRun known={[...new Set((certs.data?.items ?? []).map((c) => c.resource_class_id))].map((id) => ({ id, label: classes.get(id) ?? `گروه ${shortId(id)}` }))} className={className} memberLabel={who} /> : null}
       {may ? (
         <div className="grid-half">

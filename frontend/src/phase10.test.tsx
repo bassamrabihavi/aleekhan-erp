@@ -938,7 +938,7 @@ describe("10.5d names for HR and the cost officer (P10-D14)", () => {
     hr();
     await waitFor(() => { expect(screen.getByTestId("skill-row")).toHaveTextContent("گروه دوخت ساختگی"); });
     fireEvent.click(screen.getByTestId("skill-new"));
-    expect(options("skill-known").slice(1)).toEqual(["الف فرد ساختگی — گروه برش ساختگی", "ی فرد ساختگی — گروه دوخت ساختگی"]);
+    expect(options("skill-known").slice(1)).toEqual(["الف فرد ساختگی (غیرفعال) — گروه برش ساختگی", "ی فرد ساختگی — گروه دوخت ساختگی"]);
     fireEvent.change(screen.getByTestId("skill-known"), { target: { value: id(22) } });
     expect(screen.getByTestId("skill-id")).toHaveValue(id(22));
   });
@@ -1076,5 +1076,96 @@ describe("10.5e toman for reading (P10-D2)", () => {
     fireEvent.click(await screen.findByTestId("pay-new"));
     expect(screen.getByTestId("pay-new-dialog")).toHaveTextContent("مبلغ پیشنهادی (ریال)");
     expect(screen.getByTestId("pay-new-dialog")).not.toHaveTextContent("تومان");
+  });
+});
+
+describe("review of 10.5d (REV-1372 to REV-1374)", () => {
+  const show = async (perms: string[], over: Partial<Estimate> = {}): Promise<void> => {
+    cleanup();
+    const e = est(1, "10", over);
+    stubFetch({ "/api/v1/costing/estimates": page([e, est(2, "20", { status: "REVIEWED" })]), [`/api/v1/costing/estimates/${e.id}`]: () => json({ ...e, outdated_kinds: over.outdated_kinds ?? [] }, 200, { ETag: '"1"' }), "/api/v1/costing/quotes": page([]) });
+    render(<Shell perms={[PERM10.estimateRead, ...perms]} qc={client()}><PricingPage estimateId={e.id} /></Shell>);
+    await screen.findByTestId("component-OVERHEAD");
+  };
+  it("REV-1372: with totals but no breakdown a hidden estimate gives no reason: neither the role, nor a rate, nor pay", async () => {
+    await show([PERM10.marginRead]);
+    for (const k of ["kpi-total", "kpi-unit"]) {
+      expect(screen.getByTestId(k)).toHaveTextContent("در این برآورد نشان داده نمی‌شود");
+      expect(screen.getByTestId(k)).not.toHaveTextContent(/نقش شما|پنهان|دستمزد|نرخ|حقوق|محرمانگی/);
+    }
+    expect(document.querySelector(".page")?.textContent).not.toMatch(/دستمزد پنهان|محرمانگی|حقوق/);
+    expect(screen.getByTestId("kpi-prices")).toHaveTextContent("برای نقش شما بسته است"); // the lines are closed to this role, always
+    await show([PERM10.marginRead], { total_amount_rial: "500", unit_cost_rial: "50" });
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال");
+    await show([]);
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("برای نقش شما بسته است");
+  });
+  it("REV-1374: the opened estimate is marked «قدیمی» in the list; for the others the page says that the list does not show it", async () => {
+    await show([PERM10.breakdownRead, PERM10.marginRead], { status: "REVIEWED", total_amount_rial: "500", unit_cost_rial: "50", lines: [line("MATERIAL", "500")], outdated_kinds: ["BOM"] });
+    expect(screen.getByTestId("versions-old-note")).toHaveTextContent(/نشان نمی‌دهد.*بازکردن/);
+    expect(screen.getAllByTestId("estimate-old")).toHaveLength(1);
+    expect(screen.getAllByTestId("estimate-row")[0]).toContainElement(screen.getByTestId("estimate-old"));
+    await show([PERM10.breakdownRead, PERM10.marginRead], { status: "REVIEWED", total_amount_rial: "500", unit_cost_rial: "50", lines: [line("MATERIAL", "500")] });
+    expect(screen.queryByTestId("estimate-old")).toBeNull();
+  });
+
+  const OFF = "(غیرفعال)";
+  const gone = { id: id(2), member_name: "فرد رفته", active: false, skills: [{ skill_validity_id: id(22), resource_class_id: id(40) }] };
+  const here = { id: id(1), member_name: "فرد مانده", active: true, skills: [] };
+  const request = (n: number, member: number, name: string) => ({ id: id(n), row_version: 1, request_no: `PR-${String(n)}`, member_id: id(member), stage: "HR_REVIEW", effective_from: "2099-01-01", member_name: name });
+  const HR: string[] = [PERM10.skillRead, PERM10.skillManage, PERM10.payRead, PERM10.payRequestRead, PERM10.payRequestCreate, PERM10.payRequestDecide, PERM10.payHrDecide];
+  const hr = async (requests: unknown[], perms = HR, people: Parameters<typeof stubFetch>[0] = { "/api/v1/hr/members": page([gone, here]) }): Promise<void> => {
+    stubFetch({
+      "/api/v1/hr/skill-assessments": page([{ id: id(80), row_version: 1, member_id: id(2), skill_validity_id: id(22), level: 3, assessed_on: "2026-01-01", review_due: null, status: "APPROVED", proposed_by: id(5), decided_by: null, decided_at: null, schedulable: true }]),
+      "/api/v1/hr/certificates": page([{ id: id(70), row_version: 1, member_id: id(2), resource_class_id: id(40), title: "گواهی", issued_on: "2026-01-01", valid_until: null, status: "VALID" }]),
+      "/api/v1/hr/training-records": page([{ id: id(71), row_version: 1, member_id: id(2), title: "آموزش", started_on: "2026-01-01", ended_on: null, result: "IN_PROGRESS" }]),
+      "/api/v1/hr/skill-groups": page([{ id: id(40), code: "SYN_A", name_fa: "گروه ساختگی", active: true }]), "/api/v1/hr/pay-change-requests": page(requests), ...people,
+    });
+    render(<Shell perms={perms} qc={client()}><HrSkillsPage /></Shell>);
+    fireEvent.click(screen.getByTestId("pay-list-load"));
+    await screen.findAllByTestId("pay-request-row");
+  };
+  it("REV-1373: the mark stands in the filter, every list, the skill proposal and the pay box, and not at an active person", async () => {
+    await hr([request(62, 2, "فرد رفته"), request(61, 1, "فرد مانده")]);
+    await waitFor(() => { expect(screen.getByTestId("skill-row")).toHaveTextContent(`فرد رفته ${OFF}`); });
+    for (const t of ["cert-row", "training-row"]) expect(screen.getByTestId(t)).toHaveTextContent(`فرد رفته ${OFF}`);
+    const marked = within(screen.getByTestId("member-select")).getAllByRole("option").map((o) => o.textContent);
+    expect(marked).toContain(`فرد رفته ${OFF}`);
+    expect(marked).toContain("فرد مانده");
+    expect(screen.getAllByTestId("pay-person").map((x) => x.textContent)).toEqual([`فرد رفته ${OFF}`, "فرد مانده"]);
+    fireEvent.click(screen.getByTestId("skill-new"));
+    expect(within(screen.getByTestId("skill-known")).getAllByRole("option")[1]).toHaveTextContent(`فرد رفته ${OFF} — گروه ساختگی`);
+    fireEvent.keyDown(screen.getByTestId("skill-dialog"), { key: "Escape" });
+    fireEvent.change(screen.getByTestId("member-select"), { target: { value: id(2) } });
+    fireEvent.click(screen.getByTestId("pay-open"));
+    expect(screen.getByTestId("pay-ask")).toHaveTextContent(`فرد رفته ${OFF}`);
+  });
+  it("REV-1373: the view and the decision of a pay request name an inactive person as such; the server does not stop it", async () => {
+    await hr([request(62, 2, "فرد رفته"), request(61, 1, "فرد مانده")]);
+    await waitFor(() => { expect(screen.getAllByTestId("pay-person")[0]).toHaveTextContent(OFF); });
+    const [first, second] = screen.getAllByTestId("pay-request-decide") as [HTMLElement, HTMLElement];
+    fireEvent.click(first);
+    expect(screen.getByTestId("decide-person")).toHaveTextContent(`فرد رفته ${OFF}`);
+    expect(screen.getByTestId("decide-inactive")).toHaveTextContent("جلوی این تصمیم را نمی‌گیرد");
+    fireEvent.keyDown(screen.getByTestId("pay-decision-dialog"), { key: "Escape" });
+    fireEvent.click(second);
+    expect(screen.getByTestId("decide-person")).not.toHaveTextContent(OFF);
+    expect(screen.queryByTestId("decide-inactive")).toBeNull();
+    expect(screen.queryByTestId("decide-activity-unknown")).toBeNull();
+    fireEvent.keyDown(screen.getByTestId("pay-decision-dialog"), { key: "Escape" });
+    fireEvent.click(screen.getAllByTestId("pay-request-view")[0] as HTMLElement);
+    expect(screen.getByTestId("pay-request-dialog")).toHaveTextContent(`فرد رفته ${OFF}`);
+  });
+  it("REV-1373: an approver with the workforce list gets the mark from there; without any list the dialog says that it is unknown", async () => {
+    const PM: string[] = [PERM10.payRequestRead, PERM10.payRequestDecide, PERM10.payHrDecide];
+    await hr([request(60, 2, "فرد رفته")], [...PM, "resource.workforce.read"], { "/api/v1/resources/workforce": page([{ member_id: id(2), display_label: "فرد رفته", status: "INACTIVE", user_id: null, home_line_id: null, crew_code: null, row_version: 1 }]) });
+    await waitFor(() => { expect(screen.getByTestId("pay-person")).toHaveTextContent(`فرد رفته ${OFF}`); });
+    cleanup();
+    await hr([request(60, 2, "فرد رفته")], PM, {});
+    fireEvent.click(screen.getByTestId("pay-request-decide"));
+    expect(screen.getByTestId("decide-activity-unknown")).toBeInTheDocument();
+    expect(screen.getByTestId("decision-submit")).toBeDisabled(); // only because the note is empty: not a new block
+    fireEvent.change(screen.getByTestId("decision-note"), { target: { value: "یادداشت" } });
+    expect(screen.getByTestId("decision-submit")).toBeEnabled();
   });
 });

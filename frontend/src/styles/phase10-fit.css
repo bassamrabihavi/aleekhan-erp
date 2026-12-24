@@ -21,7 +21,7 @@
     min-height: 16.9cqw;
   }
   .p10fit--p34 [data-fid="versions"] .p3tablewrap {
-    max-height: max(128px, calc(16.9cqw - 65px));
+    max-height: max(104px, calc(16.9cqw - 91px));
     overflow: auto;
   }
   .p10fit--p35 [data-fid="kpis"] {
@@ -93,7 +93,7 @@
     min-height: 20.9cqw;
   }
   .p10fit--p34 [data-fid="versions"] .p3tablewrap {
-    max-height: max(128px, calc(20.9cqw - 65px));
+    max-height: max(104px, calc(20.9cqw - 91px));
     overflow: auto;
   }
   .p10fit--p35 [data-fid="kpis"] {
@@ -165,7 +165,7 @@
     min-height: 30.5cqw;
   }
   .p10fit--p34 [data-fid="versions"] .p3tablewrap {
-    max-height: max(128px, calc(30.5cqw - 65px));
+    max-height: max(104px, calc(30.5cqw - 91px));
     overflow: auto;
   }
   .p10fit--p35 [data-fid="kpis"] {
@@ -237,7 +237,7 @@
     min-height: 58.0cqw;
   }
   .p10fit--p34 [data-fid="versions"] .p3tablewrap {
-    max-height: max(128px, calc(58.0cqw - 65px));
+    max-height: max(104px, calc(58.0cqw - 91px));
     overflow: auto;
   }
   .p10fit--p35 [data-fid="kpis"] {
