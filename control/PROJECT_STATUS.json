@@ -1749,13 +1749,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "قانون FastTrack priority و جلوگیری از starvation",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "برنامه‌ریزی",
       "phase": "PHASE_05",
       "source": "planning architecture",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; FastTrack limit and freeze period still OPEN (never defaulted)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-015",
@@ -2029,13 +2029,13 @@
       "gate": "Phase-5",
       "domain": "Shifts",
       "issue": "دو شیفت چرخشی قابل نگاشت به ۱۰/۱۲ نفر؛ وضعیت واقعی و زمان شیفت",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "تولید + HR",
       "phase": "PHASE_05",
       "source": "factory staffing context not time table",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; holidays entered by production + second-person approval, overtime not counted until its rule is given",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:05+00:00"
     },
     {
       "id": "DEC-035",
@@ -2687,13 +2687,13 @@
       "gate": "Phase-4",
       "domain": "TimeStudy",
       "issue": "ممنوع بودن درخواست/تصمیم حذف اندازه‌گیری پس از بسته شدن مطالعه زمان (REV-0422)",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_04",
       "source": "بازبینی 04.2 2026-12-17",
-      "resolution": "Asked by card 2026-12-17 13:31 UTC, no answer by 15:31 UTC; recommended option applied: exclusion request/decision refused after CLOSED (STUDY_CLOSED). Reversible; employer answer wins.",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-17T15:32:18+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-082",
@@ -2701,13 +2701,13 @@
       "gate": "Phase-4",
       "domain": "Release",
       "issue": "پس از آزادسازی بسته فنی، نسخه جدید BOM/OPC فقط با آزادسازی دوباره (نسخه جدید بسته) به کار می‌رود (REV-0431)",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_04",
       "source": "بازبینی 04.3 2026-12-17",
-      "resolution": "Asked by card 2026-12-17 16:05 UTC, no answer by 18:05 UTC; recommended option applied: released package pins BOM/OPC; a newer revision needs a new release. Implemented in 0044 (3c9cc9a). Reversible; employer answer wins.",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-17T18:19:37+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-083",
@@ -2771,13 +2771,13 @@
       "gate": "Phase-5",
       "domain": "Maintenance",
       "issue": "ثبت ماشین‌ها و توقف/خرابی توسط مسئول نت (بخش فاز ۵ صفحه ۵۱) — N5-4",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-088",
@@ -2785,13 +2785,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "قواعد حل‌کننده: هدف ترتیبی، حد زمان، افق انجماد با پارامترهای مصوب مالک — N5-5",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; parameter values still OPEN (never defaulted)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-089",
@@ -2813,13 +2813,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "دوره‌های برنامه (فصل/ماه/هفته با تاریخ شروع و پایان صریح) و تأیید برنامه — N5-7",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-091",
@@ -2827,13 +2827,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "تأیید انتقال منابع بین خطوط توسط مدیر برنامه‌ریزی (غیر از پیشنهاددهنده، با MFA) — N5-8",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-092",
@@ -2841,13 +2841,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "تقسیم سریال بین خطوط موازی در فاز ۵ نیست (فاز ۷) — N5-9",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-093",
@@ -2855,13 +2855,13 @@
       "gate": "Phase-5",
       "domain": "Planning",
       "issue": "لغو سفارش/خط آزادشده تا فاز ۷ مسدود می‌ماند — N5-10",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_05",
       "source": "05.1 2026-12-19",
-      "resolution": "option (a). Card asked 2026-12-19 11:38 UTC, unanswered 2h; recommendation applied 13:42 UTC; packet control/decisions/DEC-084_PHASE05_PACKET.md; a later employer answer wins",
-      "decided_by": "PROVISIONAL (DEC-068 default)",
-      "decided_at": "2026-12-19T13:42:44+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-094",
@@ -3247,13 +3247,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-10 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": "PHASE_07 20:55 UTC (a); separate display account part stays OPEN (conflicts with DEC-052)",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-23T23:18:23+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; hall-board display account still OPEN (conflict with DEC-052)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-122",
@@ -3261,13 +3261,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-11 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card PHASE_07 thread 06:54 UTC 2026-12-24 option (a); material list still open",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:11:03+00:00"
     },
     {
       "id": "DEC-123",
@@ -3275,13 +3275,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-12 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": "PHASE_07 22:56 UTC (a): an order in production is only put on hold, not cancelled",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-23T23:18:23+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-124",
@@ -3443,13 +3443,13 @@
       "gate": "Phase-11",
       "domain": "Admin",
       "issue": "پیشنهاد فاز ۱۱ — N11-3b: یک یا دو نفر برای برگرداندن قانون (رزرو شماره)",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_11",
       "source": "PHASE_11 thread 2026-12-23",
-      "resolution": "PHASE_11 card 21:54 UTC 2026-12-23 unanswered 2h: two people, the second never an author of what is restored/retired",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-24T00:25:01+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-136",
@@ -3639,13 +3639,13 @@
       "gate": "Phase-8",
       "domain": "Quality",
       "issue": "فهرست عیب‌ها و شدت: فهرست ثابت با تأیید مدیر کیفیت، یک شدت برای هر عیب، عیب بحرانی همیشه کار را نگه می‌دارد — N8-2",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_08",
       "source": "PHASE_08 thread 2026-12-24",
-      "resolution": "PHASE_08 card ~20:38 UTC 2026-12-23 unanswered 2h: (a)",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-24T01:30:47+00:00"
+      "resolution": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:32:04+00:00"
     },
     {
       "id": "DEC-150",
@@ -3660,6 +3660,20 @@
       "resolution": "card PHASE_08 thread 04:36 UTC 2026-12-24 option (a)",
       "decided_by": "Bassam (employer)",
       "decided_at": "2026-12-24T07:23:49+00:00"
+    },
+    {
+      "id": "DEC-151",
+      "priority": "P1",
+      "gate": "G08",
+      "domain": "quality",
+      "issue": "N8-4 every incoming material needs a recorded inspection before release from quarantine; groups may be exempted later",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread N8-4",
+      "resolution": "card PHASE_08 thread 08:13 UTC 2026-12-24 option (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:58:47+00:00"
     }
   ],
   "ready_for_test": [
@@ -7741,7 +7755,141 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "card 04:36:18 UTC 2026-12-24 option (a), relayed by PHASE_07 thread (card not attached to the relay)"
+    },
+    {
+      "at": "2026-12-24T08:11:03+00:00",
+      "kind": "decision",
+      "id": "DEC-122",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card PHASE_07 thread 06:54 UTC 2026-12-24 option (a); material list still open"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-081",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-082",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-087",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-090",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-091",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-092",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-093",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-123",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-135",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-149",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-014",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; FastTrack limit and freeze period still OPEN (never defaulted)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-088",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; parameter values still OPEN (never defaulted)"
+    },
+    {
+      "at": "2026-12-24T08:32:04+00:00",
+      "kind": "decision",
+      "id": "DEC-121",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; hall-board display account still OPEN (conflict with DEC-052)"
+    },
+    {
+      "at": "2026-12-24T08:32:05+00:00",
+      "kind": "decision",
+      "id": "DEC-034",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; holidays entered by production + second-person approval, overtime not counted until its rule is given"
+    },
+    {
+      "at": "2026-12-24T08:58:47+00:00",
+      "kind": "decision_added",
+      "id": "DEC-151",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-24T08:58:47+00:00",
+      "kind": "decision",
+      "id": "DEC-151",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card PHASE_08 thread 08:13 UTC 2026-12-24 option (a)"
     }
   ],
-  "updated_at": "2026-12-24T07:23:49+00:00"
+  "updated_at": "2026-12-24T08:58:47+00:00"
 }

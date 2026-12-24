@@ -14,8 +14,9 @@
 //          business refusal: the only matched material already holds stock)
 //   SEP-01 (page 18): separation lines; the issue is disabled with its reason before any reservation; «رزرو منتخب» is a
 //          real call (200; exact grade match only, DEC-096 (a)); when stock was reserved the issue opens and posts
-//   GAP-01 (page 19): GAP detail; closing disabled while qty is open (DEC-098 (a): only a warehouse receipt closes);
-//          the GAP is cancelled with a reason (a real call)
+//   GAP-01 (page 19): GAP detail; DEC-098 (a) (06.8 GAP allocation): the officer allocates the receipt the manager
+//          posted in STOCK-01 to the referred GAP («تخصیص رسید», a real call) and the GAP closes automatically at
+//          qty_open = 0 (no manual «بستن» any more); the other GAP is cancelled by the manager with a reason
 //   REQ-01 (page 20): no requirement run can exist (supply.requirement.run WITHHELD): honest empty table, PLANNED list,
 //          the run / PR actions disabled with their reasons
 //   QA-01 (page 24): a quality hold applied by the QA inspector; release / reject stay WITHHELD in matrix v6.2 (DEC-143:
@@ -219,21 +220,39 @@ test("SEP-01 (page 18): separation lines; reserve is a real call (DEC-017 (b) / 
   });
 });
 
-test("GAP-01 (page 19): GAP detail; close disabled while qty is open (DEC-098 (a)); only the manager cancels, with a reason", async ({ browser }) => {
+test("GAP-01 (page 19): receipt -> «تخصیص رسید» -> the GAP closes automatically (DEC-098 (a)); only the manager cancels, with a reason", async ({ browser }) => {
   const gapId = seed.w6.gap_ids[0] ?? "";
-  // the officer (warehouse.gap.close) sees the disabled close but no cancel (matrix v6.2: warehouse.gap.cancel = manager)
+  const referred = seed.w6.gap_ids[1] ?? "";
+  // the officer (warehouse.receipt.post) allocates; no cancel (matrix v6.2: warehouse.gap.cancel = manager) and no manual close
   const o = (await who("who", browser)).page;
-  await go(o, `/warehouse/gaps/${gapId}`, "gap-page");
+  await go(o, `/warehouse/gaps/${referred}`, "gap-page");
   await expect(o.getByTestId("gap-row").first()).toBeVisible();
-  await expect(o.getByTestId("gap-close-disabled")).toBeDisabled();
   await expect(o.getByTestId("gap-cancel")).toHaveCount(0);
+  await expect(o.getByTestId("gap-close")).toHaveCount(0);
+  await expect(o.getByTestId("gap-close-disabled")).toHaveCount(0);
+  await o.getByTestId("gap-allocate").click();
+  const ad = o.getByTestId("gap-allocate-dialog");
+  // the receipt the manager posted in STOCK-01 (2 units of the seeded material) covers the referred GAP (2 open)
+  const row = ad.getByTestId("gap-allocate-row").filter({ hasText: `SYN-RCV-${RUN.toUpperCase()}` });
+  await expect(row).toHaveCount(1, { timeout: 15_000 });
+  await row.getByTestId("gap-allocate-pick").check();
+  await expect(ad.getByTestId("gap-allocate-qty")).toHaveValue("2");
+  const allocated = o.waitForResponse((r) => r.request().method() === "POST" && /\/gaps\/[0-9a-f-]+\/allocate-receipt$/.test(new URL(r.url()).pathname));
+  await ad.getByTestId("gap-allocate-submit").click();
+  const res = await allocated;
+  expect(res.status()).toBe(200);
+  expect(((await res.json()) as { state: string; qty_open: string }).state).toBe("CLOSED");
+  await expect(ad).toBeHidden({ timeout: 15_000 });
+  await expect(o.getByTestId("gap-alloc-result")).toContainText("بسته");
+  await expect(o.getByTestId("gap-alloc-result")).toContainText("خودکار بسته شد");
+  await expect(o.getByTestId("gap-allocate")).toHaveCount(0, { timeout: 15_000 }); // a closed GAP offers no action
+  await expect(o.getByTestId("rule-blocked")).toHaveCount(0);
   const p = (await who("whm", browser)).page;
   await go(p, `/warehouse/gaps/${gapId}`, "gap-page");
   await expect(p.getByTestId("gap-row").first()).toBeVisible();
   await expect(p.getByTestId("gap-gate-note")).toHaveCount(0);
-  const close = p.getByTestId("gap-close-disabled");
-  await expect(close).toBeDisabled();
-  await expect(close).toHaveAttribute("title", /رسید انبار.*DEC-098/);
+  await expect(p.getByTestId("gap-close-disabled")).toHaveCount(0);
+  await expect(p.getByTestId("gap-allocate")).toBeEnabled();
   await p.getByTestId("gap-cancel").click();
   const d = p.getByTestId("gap-cancel-dialog");
   await d.getByTestId("reason-input").fill(`لغو ساختگی ${RUN} (${SYN_LABEL})`);
@@ -486,6 +505,7 @@ test("denied roles: the viewer sees read-only pages, disabled actions and the ho
   await expect(v.getByTestId("sep-issue")).toHaveCount(0);
   await go(v, `/warehouse/gaps/${seed.w6.gap_ids[0] ?? ""}`, "gap-page");
   await expect(v.getByTestId("gap-close")).toHaveCount(0);
+  await expect(v.getByTestId("gap-allocate")).toHaveCount(0);
   await expect(v.getByTestId("gap-cancel")).toHaveCount(0);
   await go(v, "/qa/materials", "qa-page");
   await v.getByTestId("qa-row").first().getByTestId("qa-open").click();

@@ -667,6 +667,28 @@ def gap(g: GapCase) -> dict[str, Any]:
     return gaps([g])[0]
 
 
+def gap_receipt_candidates(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """06.8 GAP allocation: the posted receipt entries that may still lower a GAP (page-19 dialog)."""
+    return {
+        "items": [
+            {
+                "receipt_id": str(r["entry"].receipt_id),
+                "receipt_no": r["entry"].receipt.receipt_no,
+                "receipt_entry_id": str(r["entry"].pk),
+                "material_lot_id": str(r["entry"].lot_id),
+                "lot_no": r["entry"].lot.lot_no,
+                "received_at": utc_req(r["entry"].occurred_at),
+                "qty_received": q0(r["entry"].qty),
+                "qty_allocated": q0(r["allocated"]),
+                "qty_unallocated": q0(r["unallocated"]),
+                "uom": r["entry"].uom_id,
+                "refusal": r["refusal"].value if r["refusal"] is not None else None,
+            }
+            for r in rows
+        ]
+    }
+
+
 # =========================================================================================== requirement runs
 def requirement_run(run: RequirementRun) -> dict[str, Any]:
     rows = RequirementRow.objects.filter(run=run).order_by(

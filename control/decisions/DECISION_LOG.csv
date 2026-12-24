@@ -258,3 +258,35 @@ DEC-124,APPROVED,Bassam (employer),2026-12-24,"card 04:36:18 UTC 2026-12-24 opti
 DEC-150,APPROVED,APPROVED (employer card PHASE_08),2026-12-24,"N8-5 (a)"
 DEC-124,APPROVED,APPROVED (relayed PHASE_07),2026-12-24,"N7-13 (a)"
 DEC-137,APPROVED,APPROVED extension (employer card PHASE_11),2026-12-24,"backups: monthly key destroyed"
+DEC-122,APPROVED,Bassam (employer),2026-12-24,card PHASE_07 thread 06:54 UTC 2026-12-24 option (a); material list still open
+DEC-122,APPROVED,APPROVED (employer card PHASE_07),2026-12-24,"N7-11 (a); material list open"
+DEC-081,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-082,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-087,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-090,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-091,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-092,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-093,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-123,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-135,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-149,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+DEC-014,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; FastTrack limit and freeze period still OPEN (never defaulted)
+DEC-088,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; parameter values still OPEN (never defaulted)
+DEC-121,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; hall-board display account still OPEN (conflict with DEC-052)
+DEC-034,APPROVED,Bassam (employer),2026-12-24,"employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; holidays entered by production + second-person approval, overtime not counted until its rule is given"
+DEC-014,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-034,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-081,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-082,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-087,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-088,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-090,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-091,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-092,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-093,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-121,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-123,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-135,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-149,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
+DEC-151,APPROVED,Bassam (employer),2026-12-24,card PHASE_08 thread 08:13 UTC 2026-12-24 option (a)
+DEC-151,APPROVED,APPROVED (employer card PHASE_08),2026-12-24,"N8-4 (a)"

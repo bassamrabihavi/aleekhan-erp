@@ -362,6 +362,22 @@ export interface GapCase {
   row_version: number;
 }
 
+/** 06.8 GAP allocation (DEC-098 (a)): a posted receipt entry that may still lower a GAP (listGapReceiptCandidates). */
+export interface GapReceiptCandidate {
+  receipt_id: string;
+  receipt_no: string;
+  receipt_entry_id: string;
+  material_lot_id: string;
+  lot_no: string;
+  received_at: string;
+  qty_received: string;
+  qty_allocated: string;
+  qty_unallocated: string;
+  uom: string;
+  /** DEC-096 (a) exact match: why the allocation would be refused (grade / owner), null when it may be allocated. */
+  refusal: "LOT_MATERIAL_MISMATCH" | "LOT_GRADE_INELIGIBLE" | "LOT_OWNER_INELIGIBLE" | null;
+}
+
 // ------------------------------------------------------------------------------------------- requirement run (20)
 export interface RequirementRow {
   material_id: string;
@@ -439,6 +455,8 @@ export const g6 = {
   reservationPage: pageOf(reservation),
   gap,
   gapPage: pageOf(gap),
+  gapCandidates: (v: unknown): v is { items: GapReceiptCandidate[] } =>
+    isObj(v) && Array.isArray(v.items) && v.items.every(shape<GapReceiptCandidate>("receipt_entry_id", "receipt_no", "qty_unallocated", "uom")),
   run: (v: unknown): v is RequirementRun => shape<RequirementRun>("requirement_run_id", "rows", "computed_at")(v) && Array.isArray(v.rows),
   posting: (v: unknown): v is Obj => isObj(v) && typeof v.transaction_id === "string",
   receipt: (v: unknown): v is Obj => isObj(v) && typeof v.receipt_id === "string" && Array.isArray(v.lots),
@@ -544,6 +562,7 @@ export const OPERATION_GATES6: Readonly<Record<string, readonly string[]>> = {
   setLotGrade: ["DEC-096"],
   closeGapCase: ["DEC-098"],
   cancelGapCase: ["DEC-098"],
+  allocateGapReceipt: ["DEC-098", "DEC-096"],
   listRawCells: ["DEC-101"],
 };
 
