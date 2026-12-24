@@ -1,0 +1,29 @@
+== server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+== drop/create throw-away database test_p09_rt
+tables in empty DB: 0
+...
+  Applying platform_core.0700_phase07_schema... OK
+  Applying platform_core.0701_phase07_db_guards... OK
+  Applying platform_core.0702_phase07_rollback_guard... OK
+  Applying platform_core.0703_phase07_matrix_v70... OK
+  Applying platform_core.0800_phase08_quality_core... OK
+  Applying platform_core.0801_phase08_quality_core_guards... OK
+  Applying platform_core.0802_phase08_rollback_guard... OK
+  Applying platform_core.0803_phase08_matrix_v80... OK
+  Applying platform_core.0804_phase08_product_quality... OK
+  Applying platform_core.0805_phase08_product_quality_guards... OK
+  Applying platform_core.0806_phase08_product_quality_rollback_guard... OK
+  Applying platform_core.0900_phase09_dispatch_core... OK
+  Applying platform_core.0901_phase09_dispatch_core_guards... OK
+  Applying platform_core.0902_phase09_dispatch_core_rollback_guard... OK
+  Applying platform_core.0903_phase09_fg_stock... OK
+  Applying platform_core.0904_phase09_fg_stock_guards... OK
+  Applying platform_core.0905_phase09_fg_stock_rollback_guard... OK
+  Applying platform_core.0906_phase09_delivery... OK
+  Applying platform_core.0907_phase09_delivery_guards... OK
+  Applying platform_core.0908_phase09_delivery_rollback_guard... OK
+== [5] schema diff (up #1 vs up #2)
+schema diff: EMPTY (60839 lines compared)
+== dropped test_p09_rt
+ROUNDTRIP OK
+exit=0

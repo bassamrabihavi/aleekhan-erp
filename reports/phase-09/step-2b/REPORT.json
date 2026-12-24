@@ -1,0 +1,81 @@
+{
+  "phase": "PHASE_09",
+  "step": "09.2",
+  "commit_sha": "0f3b373",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK-AHEAD: PHASE_09 not formally started",
+    "Part B, database only: receipt, discrepancy, ledger, balance, count, pick, delivery proof, return, closeout",
+    "Not built: engine, API, UI, permissions, events",
+    "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+  ],
+  "changes": [
+    "NEW dispatch/stock_models.py, dispatch/delivery_models.py, migrations 0903-0908",
+    "NEW tests test_phase09_stock_schema.py, test_phase09_stock_races.py, test_phase09_delivery_schema.py, test_phase09_delivery_races.py",
+    "CHANGED phase09_factories.py, engine/events.py, golden event catalogue, ops/db/grants.sql, ops/db/roles_check.sh, ruff.toml, PHASE_09_INTEGRATION_NOTES.md sections 27 and 28"
+  ],
+  "migrations": [
+    "0903_phase09_fg_stock",
+    "0904_phase09_fg_stock_guards",
+    "0905_phase09_fg_stock_rollback_guard",
+    "0906_phase09_delivery",
+    "0907_phase09_delivery_guards",
+    "0908_phase09_delivery_rollback_guard"
+  ],
+  "test_evidence": [
+    {
+      "command": "ruff check, ruff format --check, mypy, makemigrations --check, secret_scan",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-2b/logs/01_static.log"
+    },
+    {
+      "command": "pytest delivery schema and races (82 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-2b/logs/02_pytest_delivery.log"
+    },
+    {
+      "command": "pytest stock schema and races, part A schema, shared schema (94 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-2b/logs/03_pytest_stock.log"
+    },
+    {
+      "command": "pytest engine and API of part A, contracts, events (312 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-2b/logs/04_pytest_part_a.log"
+    },
+    {
+      "command": "pytest PHASE_09 and PHASE_08 migrations (11 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-2b/logs/05_pytest_migrations.log"
+    },
+    {
+      "command": "roles_check.sh (452 passed, implementer)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-2b/logs/06_roles_check.log"
+    },
+    {
+      "command": "db_roundtrip.sh (implementer)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-2b/logs/07_db_roundtrip_tail.log"
+    }
+  ],
+  "security_evidence": [
+    "Runtime role: append-only tables without UPDATE/DELETE, cannot replace a guard: reports/phase-09/step-2b/logs/06_roles_check.log",
+    "No permission seeded, no operation routed",
+    "Synthetic fixtures only"
+  ],
+  "decisions": [
+    "No decision taken. Readings: PHASE_09_INTEGRATION_NOTES.md sections 27 and 28",
+    "Card open since 2026-12-24: correction of a delivery result"
+  ],
+  "risks": [
+    "Serial status of PHASE_02 refuses the delivery steps (C9-6, C9-14)",
+    "0905 / 0908 names are temporary",
+    "PHASE_08 changed one guard of 0805 after the merged state"
+  ],
+  "evidence_paths": [
+    "reports/phase-09/step-2b/logs/"
+  ],
+  "rollback": "migrate platform_core 0902_phase09_dispatch_core_rollback_guard (refused while a row exists), then revert 0f3b373 and 17402bc",
+  "review_request": "PASS"
+}
