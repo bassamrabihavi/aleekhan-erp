@@ -7,7 +7,7 @@ import { vi } from "vitest";
 import { AI_ERROR, HEALTH_REASON } from "./lib/labels11";
 import { rowsInView } from "./lib/rowsInView";
 import { emptyLiteral, expressionText, isComplete, withOp } from "./lib/ruleExpression";
-import { LATER, ME, NOW, ok, open, OTHER, page, prob, stub, type Route } from "./test/phase11Stub";
+import { LATER, ME, NOW, ok, open, OTHER, page, prob, stub, threePages, type Route } from "./test/phase11Stub";
 
 const RULE = "b1000000-0000-4000-8000-000000000001";
 const MODULE = "b1000000-0000-4000-8000-000000000002";
@@ -280,7 +280,60 @@ describe("page 47: rules and master data", () => {
   }, 15_000);
 });
 
+describe("page 47: older versions", () => {
+  it("reads them after a click only, keeps the ones read, repeats a failed page and lets one be picked", async () => {
+    const no = (n: number) => `c1000000-0000-4000-8000-00000000001${String(n)}`;
+    const revs = [3, 2, 1].map((n) => revision({ revision_id: no(n), revision_no: n, status: n === 3 ? "PUBLISHED" : "SUPERSEDED" }));
+    const base = `/admin/rules/${RULE}/revisions`;
+    const extra = Object.fromEntries(revs.flatMap((r) => Object.entries(dossier(r)).filter(([k]) => k.includes(`${base}/`))));
+    let down = false;
+    const calls = stub(RULE_ALL, { ...dossier(revs[0] ?? {}), ...extra, [`GET ${base}`]: threePages(revs, () => down) });
+    open(`#/rules/${RULE}`);
+    expect(await screen.findByTestId("older-rows")).toHaveTextContent("فقط ۱ نسخه تازه‌تر");
+    const reads = () => calls.filter((c) => c.path === base).length;
+    const before = reads();
+    down = true;
+    await userEvent.click(screen.getByTestId("older-load"));
+    await waitFor(() => { expect(screen.getByTestId("older-rows")).toHaveTextContent("دریافت نشد"); }, { timeout: 15_000 });
+    expect(screen.getByTestId("revision-3")).toBeInTheDocument();
+    down = false;
+    const failed = reads();
+    expect(failed).toBeGreaterThan(before);
+    await userEvent.click(screen.getByTestId("older-load"));
+    expect(await screen.findByTestId("revision-2")).toBeInTheDocument();
+    expect(screen.getByTestId("older-rows")).toHaveTextContent("فقط ۲ نسخه تازه‌تر");
+    await userEvent.click(screen.getByTestId("older-load"));
+    const last = await screen.findByTestId("revision-1");
+    expect(screen.queryByTestId("older-rows")).not.toBeInTheDocument();
+    expect(within(screen.getByTestId("revisions-table")).getAllByRole("row")).toHaveLength(4);
+    await userEvent.click(within(last).getByRole("button"));
+    expect(last).toHaveAttribute("aria-selected", "true");
+    expect(reads()).toBe(failed + 2);
+  }, 30_000);
+});
+
 describe("page 36: health and jobs (11.5)", () => {
+  it("«حفاظت‌شده» says when it is cut, and «بیشتر» asks for the largest page once", async () => {
+    const sizes: (string | null)[] = [];
+    stub(OPS, world({
+      "GET /admin/job-definitions": () => page([{ job_type: "syn_job", name_fa: "پردازش ساختگی", cancellable: false, protected: true }]),
+      "GET /admin/jobs": (q) => {
+        if (!q.get("job_type")) return page([]);
+        const size = q.get("page_size");
+        sizes.push(size);
+        const items = [{ job_id: JOB, job_type: "syn_job", state: "RUNNING", queued_at: NOW, started_at: NOW, finished_at: null, progress: null, error_code: null, row_version: 3 }];
+        return ok({ items, page: { page_size: Number(size), next_cursor: "more" } });
+      },
+    }));
+    open("#/ops");
+    await userEvent.click(within(await screen.findByTestId("job-filter")).getByText("حفاظت‌شده"));
+    expect(await screen.findByTestId("protected-cut")).toHaveTextContent("از هر نوع فقط ۲۵");
+    await userEvent.click(screen.getByTestId("protected-more"));
+    await waitFor(() => { expect(screen.getByTestId("protected-cut")).toHaveTextContent("از هر نوع فقط ۱۰۰"); });
+    expect(screen.queryByTestId("protected-more")).not.toBeInTheDocument();
+    expect(new Set(sizes)).toEqual(new Set(["25", "100"]));
+  });
+
   it("has Persian words for the two reasons of the assistant's keys (11.7)", () => {
     for (const label of [HEALTH_REASON.AI_KEYS_OVERDUE, HEALTH_REASON.AI_KEY_STORE_UNUSABLE, AI_ERROR.AI_TEXT_KEY_MISSING, AI_ERROR.AI_KEY_STORE_UNUSABLE]) {
       expect(label).toMatch(/کلید/);
@@ -322,7 +375,7 @@ describe("page 36: health and jobs (11.5)", () => {
 
   it("the self-test tells a full, a partial and a failed measurement apart (REV-1171)", async () => {
     const down = new Set<string>();
-    const routes = Object.fromEntries(Object.entries(world()).map(([k, r]) => [k, () => (down.has(k) || down.has("all") ? prob("UNAVAILABLE", 503) : r())]));
+    const routes = Object.fromEntries(Object.entries(world()).map(([k, r]) => [k, (q: URLSearchParams) => (down.has(k) || down.has("all") ? prob("UNAVAILABLE", 503) : r(q))]));
     stub(OPS, routes);
     open("#/ops");
     await screen.findByTestId("part-database");
@@ -374,7 +427,7 @@ describe("page 36: health and jobs (11.5)", () => {
     let gone = false;
     const calls = stub(OPS, world({
       [`POST /admin/dead-letters/${EVENT}/discard`]: () => { gone = true; return ok({ event_id: EVENT, event_type: "platform.synthetic.created", aggregate_type: "platform.synthetic", aggregate_id: "syn-1", occurred_at: NOW, attempts: 3, last_error_class: "SYN", held_behind: 0, delivery_status: "DISCARDED", row_version: 6 }); },
-      "GET /admin/dead-letters": () => (gone ? page([]) : world()["GET /admin/dead-letters"]?.() ?? page([])),
+      "GET /admin/dead-letters": (q) => (gone ? page([]) : world()["GET /admin/dead-letters"]?.(q) ?? page([])),
     }));
     open("#/ops");
     await userEvent.click(await screen.findByTestId("dead-discard"));

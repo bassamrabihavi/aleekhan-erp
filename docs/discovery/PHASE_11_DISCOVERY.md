@@ -22,6 +22,7 @@ within 2 hours, so the same rule applied as a default (DEC-068) from 2026-12-24 
 On 2026-12-23 he also answered parts of **N11-1 (DEC-134, stays OPEN)**: 08:14 UTC only the owner turns the assistant on and off, IT may
 not stop it; 10:41 UTC the automatic stop after an abnormal cost report stays, the owner is told, and only the owner turns it on
 again. Only the owner may revoke a tool of the assistant (11:04 UTC).
+On 2026-12-24 11:33 UTC a further part (DEC-134 stays OPEN): a new **layout** is approved by the configuration approver or the owner, never by its author. No grant is seeded.
 At 11:30 UTC he answered **N11-4 (DEC-136) with option (a)**: five forms first, a second person approves layouts and new fields and
 never the author, a mandatory field counts only for records made after its start. No S3 field is our design limit. The gate is open.
 Reworked after the independent review (`reports/phase-11/step-1/REVIEW.md`, REV-1101 … REV-1107).
@@ -273,7 +274,8 @@ The matrix version number is the coordinator's. No migration of 11.2 grants anyt
 | `platform.rule.approve`, `platform.rule.publish` | MFA, BA, SoD | CFGA **and OA** (DEC-111, 2026-12-22 17:29 UTC: a second person or the owner, never an author of the rule; checked by person in the database) |
 | `platform.config.layout.read` | | OA, IT, CFGA, RED |
 | `platform.config.layout.draft` | | RED |
-| `platform.config.layout.approve`, `.publish`, `platform.config.field.publish` | MFA, BA, SoD | CFGA. DEC-136: a second person, never an author. Whether OA too was not asked; the program knows no exception for the owner |
+| `platform.config.layout.approve`, `.publish` | MFA, BA, SoD | CFGA **and OA** (employer, 2026-12-24 11:33 UTC: a second person or the owner; never an author, also when the author is the owner: DEC-136) |
+| `platform.config.field.publish` | MFA, BA, SoD | CFGA. A second person, never an author (DEC-136). Whether OA too: the answer of 11:33 UTC names layouts only, so this is open |
 | `platform.config.layout.use`, `platform.config.field_value.read`, `.update` | | ALL, always together with the owning module's permission for the record |
 | `platform.ops.dead_letter.read` | | OA, IT |
 | `platform.ops.dead_letter.replay` | MFA | OA, IT (as REV-0133) |

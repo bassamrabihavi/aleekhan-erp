@@ -336,7 +336,7 @@ def read(closed: bool) -> dict[str, Any]:
 
 
 def read_gone() -> dict[str, Any]:
-    from platform_core.ai import conversations, proposals
+    from platform_core.ai import conversations, proposals, texts
     from platform_core.ai.models import AiConversation
     from platform_core.authz.policy import Caller
 
@@ -344,10 +344,10 @@ def read_gone() -> dict[str, Any]:
     for talk in AiConversation.objects.all():
         who = Caller(user_id=talk.owner_id)
         shown = [c["title"] for c in conversations.conversations(who)]
-        found["named"] += shown.count(conversations.CLOSED_TITLE)
+        found["named"] += shown.count(texts.CLOSED)
         for r in conversations.requests(who, talk.pk):
             found["named"] += r["question"] is None and r["answer_text"] is None and not r["sources"]
-        found["named"] += [p["text"] for p in proposals.list_mine(who)].count(proposals.CLOSED_TEXT)
+        found["named"] += [p["text"] for p in proposals.list_mine(who)].count(texts.CLOSED)
     if found["named"] != 3 or found["keys"]:
         raise SystemExit(f"drill_phase11: unexpected {json.dumps(found, sort_keys=True)}")
     return found

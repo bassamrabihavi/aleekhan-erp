@@ -9,12 +9,12 @@ Full texts: `docs/discovery/PHASE_11_DECISION_INPUTS.md`.
 
 | Decision | Question | Options | Recommendation | Default |
 |---|---|---|---|---|
-| **DEC-134** (rest) | Who drafts, approves and publishes layouts; who drafts rules; who uses the assistant; who operates page 36? | (a) the table in Discovery section 9: new roles «rule editor» and «AI user», approver = `config_approver`. (b) as (a), and the owner may also approve layouts, never his own. (c) existing roles only | (a) | yes; no user gets a role by it |
+| **DEC-134** (rest) | Who publishes a new field, besides `config_approver` also the owner? Who operates page 36? Which roles carry the rights? **Answered:** rules (DEC-111) and, 2026-12-24 11:33 UTC, layouts: «نفر دوم یا شما», so `config_approver` or the owner, never an author | (a) the table in Discovery section 9: new roles «rule editor» and «AI user». (b) as (a), and the owner may also publish fields, never his own. (c) existing roles only | (a) | yes; no user gets a role by it |
 | **DEC-024** | May a running job be stopped by force? This also covers the time and memory limits of two older services | (a) no, safe stop only. (b) a named list, by the owner. (c) every unprotected job | (a) | yes |
 | **DEC-138** | May the assistant make suggestions? | (a) a note with a page number. (b) a prefilled task after confirmation. (c) none | (a) | yes |
 | **DEC-139** | Who repeats failed jobs and events on the web? | (a) owner and IT repeat, only the owner discards, housekeeping jobs only. (b) server console only. (c) every job | (a) | yes |
-| **DEC-144** | Two values of one rule fit (factory and style). Which wins? | (a) the more specific one. (b) stop and ask, as today. (c) the more general one | (a) | yes, but only after it was asked; it has not been asked |
-| **DEC-140** (P0) | Provider, account of the company, written terms, place of the data, cost ceiling, acceptance that it does not work without internet | needed from the employer, not a choice between options | none for the provider | **no** |
+| **DEC-144** | Two values of one rule fit (factory and style). Which wins? | (a) the more specific one. (b) stop and ask, as today. (c) the more general one | (a) | yes; asked 2026-12-24, no answer yet |
+| **DEC-140** (P1 in the register; the discovery papers proposed P0) | Provider, account of the company, written terms, place of the data, cost ceiling, acceptance that it does not work without internet | needed from the employer, not a choice between options | none for the provider | **no** |
 | **DEC-141** | May available capacity, machine downtime, GAP and later production status also be sent? | (a) not now, decide after the pilot of the assistant. (b) yes for those he names | (a) | **no** (data would leave the company) |
 | **DEC-142** | After how many days is a health sample deleted? | a number of days | none | **no** |
 | **First real rule** | Which rule, which values, which golden cases, from which source? | needed from the employer | none | **no** |
@@ -47,7 +47,7 @@ Smaller questions without a number, to be asked together with the decision named
 ## b. Integration at the formal start, in this order
 
 1. [ ] The employer accepts PHASE_06 and PHASE_07 and starts PHASE_11. Read `PHASE_11.md` and the Discovery again: PHASE_07 may have changed tables, roles and error codes.
-2. [ ] Decisions: ask DEC-144 and the rest of DEC-134; write the answers into `DECISION_LOG` and the registry `engine/rules.py`, one reviewed line each.
+2. [ ] Decisions: the answer to DEC-144 (asked 2026-12-24) and the rest of DEC-134; write the answers into `DECISION_LOG` and the registry `engine/rules.py`, one reviewed line each.
 3. [ ] Migrations: renumber 1101 to 1104 after the last one of that day. Then change the dependency of the first one, the names in 1102, `engine/events.py`,
        `ops/backup/drill.sh`, `ops/backup/rollback_rehearsal.sh`, `ops/db/roles_check.sh`, `ops/db/grants.sql`, the migration tests of phases 03 to 06 and 11, `test_schema.py`,
        `test_phase06_matrix.py`, `docs/ops/ROLLBACK.md` 3g and `docs/ops/BACKUP_RESTORE.md` 12. Write `phase11_guards.txt` again. No database may keep the old numbers.
@@ -89,7 +89,7 @@ Windows was not tried for the key directory.
 - For a record made under an older layout, a duty is no longer stated if its condition reads a field retired since.
 
 **Pages**
-- Authors and approvers are short ids, not names. The histories show the newest 20, «حفاظت‌شده» the newest 25 of each kind.
+- Authors and approvers are short ids, not names. «حفاظت‌شده» shows the newest 25 of each kind, at most 100.
 - Page 42 at 768 px shows each parameter as a card: readable, but the page is long (32 parameters).
 - The preview of a layout carries no labels; page 42 takes them from another list.
 - Users of the assistant see no list of the limits. A new conversation is titled with its date.
@@ -105,6 +105,7 @@ Windows was not tried for the key directory.
 - Nobody can prove that a sentence repeats its source rightly. The page shows source and age.
 - A plan without a committed version gives no answer (`NO_SOURCE`).
 - Between two checks of a right, one message can still be on its way.
+- A question asked while the key file of its month is damaged waits, and its page says why. If the file is not back within the queue timeout, it is closed as `QUEUE_TIMEOUT`.
 
 **Operation**
 - Nobody is told about a cost stop. A run that hangs but is alive is shown, and nothing ends it (DEC-024).
@@ -113,7 +114,7 @@ Windows was not tried for the key directory.
 - A row that cannot be deleted stops its own batch of the retention.
 - In an old backup a text can be opened up to 31 days longer than its 90 days. `--key-lost` cannot tell a lost key from a volume that is not mounted;
   since REV-1233 a wrong declaration does no harm and can be repeated.
-- The copy script asks for real mounts, so it was tested with directories and a replaced mount question, never on a server.
+- The copy script was tested with directories and by the reviewer on local mounts, never on a server or a mount of another machine. The first run (`--first-run`) is done by hand.
 
 **Speed** (measured, no target exists; `step-7/logs/perf_phase11.json` and `step-7/REPORT.md`)
 - Four lists read 1 to 3 further statements per row; the list of rules needs 178 for 50 rows and took 199 ms (median).
@@ -137,14 +138,13 @@ Together 11: 2 critical, 1 high, 8 moderate. These files are shared by all phase
 
 S = up to about 5 files, M = several modules with contract and tests, L = changes other modules.
 
-**Done on 2026-12-24** (numbers of the first list): 1 Jalali time in the comparisons, 2 list of simulations, 6 missing tests, 9 ids in the log lines, 10 timer templates, 15 page 42 at 768 px.
+**Done on 2026-12-24** (numbers of the first list): 1 Jalali time in the comparisons, 2 list of simulations, 6 missing tests, 9 ids in the log lines, 10 timer templates, 15 page 42 at 768 px, 5 older versions of rules and layouts and more of «حفاظت‌شده».
 Evidence: `PHASE_REPORT_DRAFT.md` section 5. The rest keeps its number and is not started.
 
 | # | Item | Size | Note |
 |---|---|---|---|
 | 3 | Names of author, approver and publisher on pages 42 and 47 | M | only for readers who may see users; otherwise the short id stays |
 | 4 | Fewer statements: four lists, tool list; health and queues without double reading | M | no change of answers |
-| 5 | Next pages for the histories of rules and layouts and for «حفاظت‌شده» | S | |
 | 7 | Labels in the layout preview; options of module fields in the effective layout | S | planned contract |
 | 8 | A place where a user of the assistant reads the limits | S | planned contract and page 45 |
 | 11 | Migration, backup and restore commands recorded as job runs (P11-C-06) | M | there is no production backup job yet; shared operations code |
@@ -152,7 +152,7 @@ Evidence: `PHASE_REPORT_DRAFT.md` section 5. The rest keeps its number and is no
 | 13 | npm tools (part e) | S to M | shared by all phases |
 | 14 | Partial index for the hourly deletion of texts | S | only useful with many texts; changes migration 1101 |
 
-Recommended first: 5, 3, 4. Number 12 is the only one that changes what a published layout does; it should wait until PHASE_06 no longer moves these files.
+Recommended first: 3, 4. Number 12 is the only one that changes what a published layout does; it should wait until PHASE_06 no longer moves these files.
 
 Buildable as code but **not** counted, because it waits for a decision or a Gate before use: tools for capacity and downtime (DEC-141), GAP (DEC-141 and PHASE_06),
 health samples (DEC-142), force stop (DEC-024).

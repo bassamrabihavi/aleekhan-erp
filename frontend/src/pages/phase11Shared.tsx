@@ -7,6 +7,7 @@ import { useAuth } from "../auth/context";
 import { DisabledAction } from "../components/Phase02";
 import { toFaDigits } from "../lib/format";
 import { DECISION_FA11 } from "../lib/labels11";
+import type { Older } from "../lib/queries11";
 import { rowsInView } from "../lib/rowsInView";
 import { AI_ANY, OWNER_ROLE, PERM11 } from "../api/phase11";
 
@@ -49,6 +50,17 @@ export function OwnerAction({ blocked, ...rest }: Parameters<typeof Action11>[0]
   const owner = rolesFor(rest.perm).has(OWNER_ROLE);
   if (owner) return <Action11 {...rest} blocked={blocked} />;
   return <DisabledAction label={rest.label} reason="فقط مالک سامانه این کار را انجام می‌دهد؛ مجوز به‌تنهایی کافی نیست." primary={rest.tone === "primary"} testId={`${rest.testId}-disabled`} />;
+}
+
+/** Under a history that is not complete: how many versions are shown, and the next older ones. */
+export function OlderRows({ shown, older }: { shown: number; older: Older<unknown> }) {
+  if (!older.more) return null;
+  return (
+    <div className="actions6" data-testid="older-rows">
+      <span className="field__hint" role="status">{older.failed ? "نسخه‌های قدیمی‌تر دریافت نشد." : `فقط ${toFaDigits(shown)} نسخه تازه‌تر نشان داده شده است.`}</span>
+      <button type="button" className="btn btn--outline btn--compact" disabled={older.pending} onClick={older.load} data-testid="older-load">{older.pending ? "در حال دریافت…" : older.failed ? "دوباره" : "نسخه‌های قدیمی‌تر"}</button>
+    </div>
+  );
 }
 
 /** Placed right after a list with a height limit: says how many rows are in view, so a cut list never looks complete. */

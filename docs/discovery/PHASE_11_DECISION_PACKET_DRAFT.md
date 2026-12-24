@@ -17,7 +17,7 @@ Option 1, on 2026-12-22 16:47 UTC: orders, serials, plan and stock without custo
 never. To tell the employer: a person can still type a name in his own question. The system checks the text and shows what
 will be sent, but it cannot recognise every name.
 
-## N11-9 = DEC-140 (P0) — which service, which account, what ceiling?
+## N11-9 = DEC-140 (P0 proposed here, P1 in the register) — which service, which account, what ceiling?
 No default. Asked one by one:
 1. Which service, and has it confirmed in writing that your company may use it in your country?
 2. Will the account belong to the company, and who keeps the key?
@@ -31,7 +31,7 @@ Blocked while open: turning the assistant on.
 
 ## N11-1 = DEC-134 (P0) — who may do what?
 - (a) A rule editor drafts, the configuration approver approves, only the owner turns AI on and off, AI users are named by the owner. **Recommended.**
-- (b) As (a), and the owner may also approve rules drafted by others.
+- (b) As (a), and the owner may also approve what others drafted.
 - (c) Only existing roles.
 
 Answered for **rules** (DEC-111), 2026-12-22 17:29 UTC («نفر دوم یا مالک»): a second person or the owner approves and publishes, never
@@ -39,7 +39,8 @@ the author. Do not ask this part again.
 Answered for the **switch of the assistant**, 2026-12-23: only the owner turns it on and off, IT may not stop it (08:14 UTC); the
 automatic stop after an abnormal cost report stays, the owner is told and only he turns it on again (10:41 UTC).
 Answered on 2026-12-23 too: only people named by the owner use the assistant (06:31 UTC), and only such people draft rules and
-layouts (07:29 UTC). Only the owner revokes a tool of the assistant (11:04 UTC). To ask: who approves layouts, how the owner is told.
+layouts (07:29 UTC). Only the owner revokes a tool of the assistant (11:04 UTC). Answered for **layouts**, 2026-12-24 11:33 UTC («نفر دوم یا شما»): the configuration approver or the owner approves, nobody his own work.
+To ask: whether the owner also publishes a new field, who operates page 36, how the owner is told.
 
 Blocked while open: access to all new pages.
 
@@ -114,13 +115,13 @@ shortage cases (GAP), production status. No default.
 
 Blocked while open: only the assistant's answers about these four.
 
-## N11-12 (P1) — two values of one rule fit: which one applies?
+## N11-12 = DEC-144 (P1), asked 2026-12-24, no answer yet — two values of one rule fit: which one applies?
 Example: a rule has one value for the whole factory and another for one style.
 - (a) The more specific one, here the value of the style. **Recommended.**
 - (b) None; the system stops until somebody corrects it.
 - (c) The more general one.
 
-Needs a decision number. Blocked while open: only the case in which two values fit.
+Default after 2 hours without an answer: (a). Blocked while open: only the case in which two values fit.
 
 ## N11-11 = DEC-142 (P1) — how long are health samples kept?
 How many days? No recommendation and no default. Blocked while open: storing samples; the live view works.

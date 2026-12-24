@@ -26,7 +26,7 @@ from platform_core.rules import gates
 from platform_core.rules.p11common import authorize, check_version, clean, db_guard, lock, record11
 from platform_core.rules.refusals import R11, refuse
 
-from . import budget, gateway, placeholders, texts, tools
+from . import budget, gateway, placeholders, text_keys, texts, tools
 from .models import (
     AiConversation,
     AiRequest,
@@ -38,12 +38,11 @@ from .models import (
 )
 from .outbound import canonical, load_names, screen_note, screen_question
 from .policy import LIMITS, POLICY_VERSION, USE
-from .runner import dump_lookup, load_answer, load_lookup, record_request
+from .runner import STORE_UNUSABLE, dump_lookup, load_answer, load_lookup, record_request
 
 CONVERSATION: Final = "platform.ai_conversation"
 AUDIT_READ: Final = "ai.audit.read"
 DELETED_TITLE: Final = "متن حذف شده است"
-CLOSED_TITLE: Final = "متن باز نمی‌شود: کلید آن دیگر وجود ندارد"
 S = AiRequestState
 OPEN_STATES: Final = (S.QUEUED, S.RUNNING)
 
@@ -105,9 +104,7 @@ def conversation(caller: Caller, conversation_id: uuid.UUID) -> dict[str, Any]:
 def conversation_view(c: AiConversation) -> dict[str, Any]:
     return {
         "conversation_id": str(c.pk),
-        "title": texts.shown(
-            c.title_ciphertext, c.pk, "title", c.key_ref, deleted=DELETED_TITLE, closed=CLOSED_TITLE
-        ),
+        "title": texts.shown(c.title_ciphertext, c.pk, "title", c.key_ref, deleted=DELETED_TITLE),
         "status": c.status,
         "created_at": c.created_at,
         "row_version": c.row_version,
@@ -285,7 +282,7 @@ def request(caller: Caller, ai_request_id: uuid.UUID) -> dict[str, Any]:
 def request_view(caller: Caller, r: AiRequest) -> dict[str, Any]:
     """A question whose texts do not open any more (key destroyed, older backup) is shown like a deleted one.
     Its sources are hidden too: the rights they need were sealed with the answer."""
-    closed = False
+    closed, error_code = False, r.error_code
     try:
         question = texts.reveal(r.question_ciphertext, r.pk, "question", r.key_ref)
         sent = texts.reveal(r.outbound_question_ciphertext, r.pk, "outbound_question", r.key_ref)
@@ -294,6 +291,8 @@ def request_view(caller: Caller, r: AiRequest) -> dict[str, Any]:
     except texts.DOES_NOT_OPEN as exc:
         texts.note_closed(exc)
         question, sent, references, flags, answer, rights, closed = None, None, [], [], None, [], True
+        if r.state == AiRequestState.QUEUED and isinstance(exc, text_keys.KeyDamaged):
+            error_code = STORE_UNUSABLE  # why it waits; not stored, and gone when the file is back (REV-1245)
     withheld = not all(can(caller, right, RecordScope()) for right in rights)
     return {
         "request_id": str(r.pk),
@@ -324,7 +323,7 @@ def request_view(caller: Caller, r: AiRequest) -> dict[str, Any]:
         "refusal_reason": r.refusal_reason,
         "created_at": r.created_at,
         "finished_at": r.finished_at,
-        "error_code": r.error_code,
+        "error_code": error_code,
         "row_version": r.row_version,
     }
 

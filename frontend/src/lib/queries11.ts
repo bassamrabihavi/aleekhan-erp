@@ -1,13 +1,37 @@
 // Shared PHASE_11 queries (kept out of the component files for react-refresh).
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { opsGuards, read } from "../api/phase01";
-import { g11, get11, K11, PERM11, type AiRequest, type FieldChoice, type LayoutRevision, type Page, type Rule } from "../api/phase11";
+import { g11, get11, K11, PERM11, type AiRequest, type FieldChoice, type LayoutRevision, type Page, type Rule, type RuleRevision } from "../api/phase11";
 import { useAuth } from "../auth/context";
 import { fetchAllOptions } from "./paging";
 import { QK } from "./queries";
 
 const REVISION_ROWS = 20;
+
+export interface Older<T> { rows: readonly T[]; more: boolean; pending: boolean; failed: boolean; load: () => void }
+
+/** The pages after the newest one, read only after a click. `key` belongs to one list; a new newest page starts anew. */
+export function useOlder<T>(key: readonly unknown[], path: string, guard: (v: unknown) => v is Page<T>, first: Page<T> | undefined): Older<T> {
+  const [asked, setAsked] = useState<string | null>(null); // the list asked for, so another list starts closed
+  const start = first?.page.next_cursor ?? null;
+  const on = asked === path && start !== null;
+  const q = useInfiniteQuery({
+    queryKey: [...key, "older", path, start],
+    enabled: on,
+    initialPageParam: start,
+    queryFn: async ({ pageParam, signal }) => (await get11(path, guard, { cursor: pageParam ?? undefined, page_size: REVISION_ROWS }, signal)).data,
+    getNextPageParam: (last) => last.page.next_cursor,
+  });
+  return {
+    rows: on ? (q.data?.pages.flatMap((p) => p.items) ?? []) : [],
+    more: start !== null && (!on || !q.data || q.hasNextPage),
+    pending: on && q.isFetching,
+    failed: on && q.isError,
+    load: () => { if (!on) setAsked(path); else if (q.data) void q.fetchNextPage(); else void q.refetch(); },
+  };
+}
 
 /** The whole rule catalogue: registry rules and the read-only rules of other modules. */
 export function useRules() {
@@ -27,6 +51,10 @@ const revisionsQuery = (ruleId: string) => ({
 /** Newest revisions of one registry rule. */
 export function useRevisions(ruleId: string | null) {
   return useQuery({ ...revisionsQuery(ruleId ?? "none"), enabled: ruleId !== null });
+}
+
+export function useOlderRevisions(ruleId: string, first: Page<RuleRevision> | undefined) {
+  return useOlder(K11.rules, `/admin/rules/${ruleId}/revisions`, g11.revisionPage, first);
 }
 
 /** Newest revisions of every registry rule in `rules` (the visible family), in the same order. */
@@ -113,6 +141,10 @@ const layoutRevisionsQuery = (layoutId: string) => ({
 /** Newest revisions of one layout. */
 export function useLayoutRevisions(layoutId: string | null) {
   return useQuery({ ...layoutRevisionsQuery(layoutId ?? "none"), enabled: layoutId !== null });
+}
+
+export function useOlderLayoutRevisions(layoutId: string | null, first: Page<LayoutRevision> | undefined) {
+  return useOlder(K11.config, `/admin/form-layouts/${layoutId ?? "none"}/revisions`, g11.layoutRevisionPage, first);
 }
 
 /** Newest revisions of every layout (KPI cards); null until all are read. */

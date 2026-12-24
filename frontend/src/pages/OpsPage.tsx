@@ -310,7 +310,9 @@ const JOB_FILTERS: { id: JobFilter; label: string }[] = [
   { id: "PROTECTED", label: "حفاظت‌شده" },
 ];
 const NO_FORCE = "توقف اجباری هیچ پردازشی ممکن نیست؛ منتظر تصمیم کارفرما (DEC-024) است.";
+/** Newest runs of each protected type: first, and after «بیشتر» (the largest page of the API). */
 const PROTECTED_ROWS = 25;
+const PROTECTED_MOST = 100;
 
 /** Why «پایان امن» does not exist for this type of run; "" = it does. */
 function cancelBlock(d: JobDefinition | undefined): string {
@@ -323,6 +325,7 @@ function cancelBlock(d: JobDefinition | undefined): string {
 function JobsPanel() {
   const { can } = useAuth();
   const [filter, setFilter] = useState<JobFilter>("");
+  const [perType, setPerType] = useState(PROTECTED_ROWS);
   const cursor = useCursor();
   const action = useAction();
   const [dialog, setDialog] = useState<{ kind: "cancel" | "retry"; job: Job } | null>(null);
@@ -330,18 +333,18 @@ function JobsPanel() {
   const defOf = new Map((defs.data?.items ?? []).map((d) => [d.job_type, d]));
   const guarded = (defs.data?.items ?? []).filter((d) => d.protected).map((d) => d.job_type);
   const jobs = useQuery({
-    queryKey: [...QK.ops, "jobs", filter, cursor.cursor, filter === "PROTECTED" ? guarded : null],
+    queryKey: [...QK.ops, "jobs", filter, cursor.cursor, filter === "PROTECTED" ? [guarded, perType] : null],
     enabled: can(PERM11.jobRead) && (filter !== "PROTECTED" || defs.isSuccess),
     refetchInterval: OPS_REFRESH_MS,
     queryFn: async ({ signal }) => {
       if (filter !== "PROTECTED") return (await read("/admin/jobs", opsGuards.jobPage, { state: filter, cursor: cursor.cursor, page_size: 25 }, signal)).data;
       // the API filters by one type: the newest runs of every protected type, together
-      const pages = await Promise.all(guarded.map(async (job_type) => (await read("/admin/jobs", opsGuards.jobPage, { job_type, page_size: PROTECTED_ROWS }, signal)).data));
+      const pages = await Promise.all(guarded.map(async (job_type) => (await read("/admin/jobs", opsGuards.jobPage, { job_type, page_size: perType }, signal)).data));
       const items = pages.flatMap((p) => p.items).sort((a, b) => Date.parse(b.queued_at) - Date.parse(a.queued_at));
-      return { items, page: { page_size: PROTECTED_ROWS, next_cursor: null } };
+      return { items, cut: pages.some((p) => p.page.next_cursor !== null), page: { page_size: perType, next_cursor: null } };
     },
   });
-  const pick = (f: JobFilter) => { cursor.reset(); setFilter(f); };
+  const pick = (f: JobFilter) => { cursor.reset(); setPerType(PROTECTED_ROWS); setFilter(f); };
   const open = (kind: "cancel" | "retry", job: Job) => { action.reset(); setDialog({ kind, job }); };
 
   return (
@@ -371,6 +374,12 @@ function JobsPanel() {
                   </table>
                 </TableWrap>
                 <CutHint what="پردازش" />
+                {"cut" in d && d.cut ? (
+                  <div className="actions6" data-testid="protected-cut">
+                    <span className="field__hint" role="status">از هر نوع فقط {toFaDigits(d.page.page_size)} اجرای تازه‌تر نشان داده شده است.</span>
+                    {perType < PROTECTED_MOST ? <button type="button" className="btn btn--outline btn--compact" onClick={() => { setPerType(PROTECTED_MOST); }} data-testid="protected-more">بیشتر</button> : null}
+                  </div>
+                ) : null}
                 {cursor.depth > 0 || d.page.next_cursor ? <Pager depth={cursor.depth} next={d.page.next_cursor} onNext={cursor.next} onPrev={cursor.prev} /> : null}
               </>
             )}

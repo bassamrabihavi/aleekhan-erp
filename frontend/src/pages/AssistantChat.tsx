@@ -13,7 +13,7 @@ import { Field, ReasonDialog } from "../components/Form";
 import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { isoToJalaliInput, todayTehranIso } from "../lib/jalali";
-import { AI_ERROR, TOOL_CLOSED } from "../lib/labels11";
+import { AI_ERROR, TOOL_CLOSED, WAITS } from "../lib/labels11";
 import { useConversations, useMyTools, useNotes } from "../lib/queries11";
 import { navigate } from "../lib/router";
 import { useAction } from "../lib/useAction";
@@ -23,7 +23,7 @@ import { Action11, WaitingNote } from "./phase11Shared";
 import { Submit } from "./RuleEditor";
 
 const MAX_QUESTION = 4000;
-const GONE = "متن نگهداری نشده یا پس از ۹۰ روز پاک شده است.";
+const GONE = "متن در دسترس نیست: نگهداری نشده، پس از ۹۰ روز پاک شده یا کلید آن باز نمی‌شود.";
 const REPLACED = "[نامشخص]"; // the mark of the server for a word it does not know
 const KIND_FA: Readonly<Record<string, string>> = { ORDER: "سفارش", SERIAL: "سریال", MATERIAL: "ماده" };
 
@@ -191,6 +191,7 @@ function Question({ r, off, onTrace }: { r: AiRequest; off: string | null; onTra
           </div>
         </div>
       ) : null}
+      {alive && r.error_code ? <p className="ruleline ruleline--warning ruleline--tight" role="status" data-testid="question-waits">هنوز فرستاده نشده است. {WAITS[r.error_code] ?? <>کد <code dir="ltr">{r.error_code}</code></>}</p> : null}
       {alive ? <div className="actions6"><span role="status">پاسخ را اجراکننده سرور می‌گیرد؛ این صفحه خودش تازه می‌شود.</span><button type="button" className="btn btn--outline btn--compact" disabled={action.pending} onClick={move("cancel")} data-testid="question-cancel">لغو</button></div> : null}
       {r.state === "FAILED" ? <p className="notice notice--error" role="status">پاسخی گرفته نشد. {AI_ERROR[r.error_code ?? ""] ?? <>کد خطا <code dir="ltr">{r.error_code ?? "—"}</code></>} پرسش خودبه‌خود دوباره فرستاده نمی‌شود.</p> : null}
       {r.state === "ANSWERED" ? (

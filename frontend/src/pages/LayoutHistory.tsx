@@ -14,9 +14,10 @@ import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toneLabel } from "../lib/labels";
 import { changedValue, FORM_SCOPE, REVISION11, sideDir } from "../lib/labels11";
+import type { Older } from "../lib/queries11";
 import { useAction } from "../lib/useAction";
 import { Section } from "./phase05Shared";
-import { Action11, NOT_IN_FORMS, RESTORED_OWN, RestoreNote } from "./phase11Shared";
+import { Action11, NOT_IN_FORMS, OlderRows, RESTORED_OWN, RestoreNote } from "./phase11Shared";
 
 type Move = "approve" | "reject" | "publish" | "rollback";
 const MOVES: Record<Move, { title: string; text: string; button: string }> = {
@@ -31,13 +32,16 @@ interface Props {
   layout: FormLayout | null;
   scope: string;
   query: UseQueryResult<Page<LayoutRevision>>;
+  /** the newest ones and the older ones read so far */
+  rows: readonly LayoutRevision[];
+  older: Older<LayoutRevision>;
   rev: LayoutRevision | null;
   choices: ReadonlyMap<string, FieldChoice> | undefined;
   dirty: boolean;
   onPick: (id: string) => void;
 }
 
-export function LayoutHistory({ layout, scope, query, rev, choices, dirty, onPick }: Props) {
+export function LayoutHistory({ layout, scope, query, rows, older, rev, choices, dirty, onPick }: Props) {
   const { can } = useAuth();
   return (
     <Section title={`نسخه‌های چیدمان فرم ${FORM_SCOPE[scope] ?? scope}`} titleId="p42-history" testId="layout-history">
@@ -48,14 +52,14 @@ export function LayoutHistory({ layout, scope, query, rev, choices, dirty, onPic
       ) : (
         <>
           <DataView query={query} loading="در حال دریافت نسخه‌ها…" errorTitle="نسخه‌های چیدمان دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "نسخه‌ای ثبت نشده است." }}>
-            {(d) => (
+            {() => (
               <>
                 <TableWrap>
                   <table className="table table--plain" data-testid="layout-revisions">
                     <caption className="sr-only">نسخه‌های چیدمان</caption>
                     <thead><tr><th scope="col">نسخه</th><th scope="col">وضعیت</th><th scope="col">فیلدها</th><th scope="col">تاریخ اثر</th><th scope="col">دلیل</th></tr></thead>
                     <tbody>
-                      {d.items.map((r) => (
+                      {rows.map((r) => (
                         <tr key={r.revision_id} aria-selected={r === rev} data-testid={`layout-revision-${String(r.revision_no)}`}>
                           <td><button type="button" className="linkbtn" aria-pressed={r === rev} disabled={dirty} title={dirty ? "تغییر ذخیره‌نشده دارید." : undefined} onClick={() => { onPick(r.revision_id); }}>نسخه {toFaDigits(r.revision_no)}</button></td>
                           <td><StatusChip {...toneLabel(REVISION11, r.status)} />{r.revision_id === layout.published_revision_id ? (Date.parse(r.effective_from) > query.dataUpdatedAt ? " از تاریخ اثر" : " آخرین منتشرشده") : ""}</td>
@@ -67,11 +71,11 @@ export function LayoutHistory({ layout, scope, query, rev, choices, dirty, onPic
                     </tbody>
                   </table>
                 </TableWrap>
-                {d.page.next_cursor ? <p className="field__hint">فقط {toFaDigits(d.items.length)} نسخه تازه‌تر نشان داده شده است.</p> : null}
+                <OlderRows shown={rows.length} older={older} />
               </>
             )}
           </DataView>
-          {rev ? <Decide key={rev.revision_id} layout={layout} rev={rev} rows={query.data?.items ?? []} choices={choices} /> : null}
+          {rev ? <Decide key={rev.revision_id} layout={layout} rev={rev} rows={rows} choices={choices} /> : null}
         </>
       )}
     </Section>

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Copy the key directory of the assistant to its one other place (DEC-137, REV-1231). IT runs it every hour.
 
-    copy_ai_keys.py <key directory> <copy>
+    copy_ai_keys.py [--first-run] <key directory> <copy>
 
 Both arguments are mounted volumes; the copy lies on another machine that holds no dump. Standard library
 only: no Django, no settings, no database. Run it as root or as the user of the program. Runbook:
@@ -10,7 +10,9 @@ only: no Django, no settings, no database. Run it as root or as the user of the 
 * A key leaves the copy only when its ``ai-YYYY-MM.destroyed`` file is in the key directory. A key that has
   just vanished there is what the copy is for: it stays, and the exit code is 1.
 * Only a whole key (32 bytes) is copied, and a good key in the copy is never replaced by another one.
-* An empty directory, or one of the two not mounted: nothing is changed, exit code 1.
+* Both directories carry the same ``copy-id`` (a random word, no secret), written once by ``--first-run``.
+  Without it, or with another one, nothing is changed: it is the directory of another server, or an empty one.
+* One of the two not mounted, or two different good keys of one month: nothing is changed, exit code 1.
 
 Prints counts, and the names of the months with a fault. Never a key or a path.
 """
@@ -26,6 +28,8 @@ import sys
 from pathlib import Path
 
 KEY_BYTES = 32
+ID = "copy-id"  # which copy belongs to which key directory (REV-1243)
+ID_FORM = re.compile(r"[0-9a-f]{32}")
 FILE = re.compile(r"(ai-\d{4}-(?:0[1-9]|1[0-2]))\.(key|destroyed)")
 
 
@@ -48,19 +52,35 @@ def months(root: Path) -> tuple[set[str], set[str]]:
     return ({m[1] for m in found if m[2] == "key"}, {m[1] for m in found if m[2] == "destroyed"})
 
 
-def key_of(root: Path, name: str) -> bytes | None:
-    """The key, or ``None`` when the file does not hold one (or is no plain file)."""
+def read(path: Path) -> bytes | None:
+    """The first bytes of a plain file, ``None`` when there is no such file.
+    All else is an ``OSError``: what cannot be read is not the same as what is not there (REV-1242)."""
     try:
-        fd = os.open(root / f"{name}.key", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    except OSError:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
         return None
     try:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
-            return None
-        content = os.read(fd, KEY_BYTES + 1)
+            raise OSError("not a plain file")
+        return os.read(fd, 2 * KEY_BYTES + 1)
     finally:
         os.close(fd)
-    return content if len(content) == KEY_BYTES else None
+
+
+def key_of(root: Path, name: str) -> bytes | None:
+    """The key, or ``None`` when the file is not there or was read and does not hold one."""
+    content = read(root / f"{name}.key")
+    return content if content is not None and len(content) == KEY_BYTES else None
+
+
+def id_of(root: Path) -> str | None:
+    content = read(root / ID)
+    if content is None:
+        return None
+    text = content.decode("ascii", "replace").strip()
+    if not ID_FORM.fullmatch(text):
+        raise Refused("a copy-id file is damaged")
+    return text
 
 
 def sync(root: Path) -> None:
@@ -97,33 +117,81 @@ def remove(root: Path, name: str) -> int:
     return len(files)
 
 
+def compared(source: Path, target: Path) -> tuple[set[str], set[str]]:
+    """Months whose good keys are the same on both sides, and months where they differ."""
+    same, other = set(), set()
+    for name in months(source)[0] & months(target)[0]:
+        try:
+            here, there = key_of(source, name), key_of(target, name)
+        except OSError:  # named by the copy itself
+            continue
+        if here is not None and there is not None:
+            (same if here == there else other).add(name)
+    return same, other
+
+
+def pair(source: Path, target: Path) -> None:
+    """``--first-run``: say once, by hand, that this copy belongs to this key directory."""
+    if id_of(target) is not None:
+        raise Refused("this copy belongs to a key directory already")
+    same, other = compared(source, target)
+    if other or (months(target)[0] and not same):
+        raise Refused("the copy holds keys of another key directory")
+    mine = id_of(source)
+    if mine is None:
+        mine = secrets.token_hex(16)
+        put(source, ID, mine.encode())
+        # the program and a repair by its user must be able to read it like the keys beside it
+        owner = source.stat()
+        os.chown(source / ID, owner.st_uid, owner.st_gid)
+    put(target, ID, mine.encode())  # last: an interrupted first run is repeated
+
+
+def belong_together(source: Path, target: Path) -> None:
+    here, there = id_of(source), id_of(target)
+    if there is None:
+        raise Refused("this copy was never connected to a key directory (--first-run)")
+    if here is None:
+        raise Refused("the key directory has no copy-id: another directory, or an empty one after a loss")
+    if here != there:
+        raise Refused("this is the copy of another key directory")
+
+
 def copy(source: Path, target: Path) -> dict[str, object]:
-    keys, gone = months(source)
-    if not keys | gone:
-        raise Refused("the key directory is empty")
-    if source.samefile(target):
-        raise Refused("both directories are the same")
+    belong_together(source, target)
     out: dict[str, int] = {"copied": 0, "unchanged": 0, "removed": 0}
+    if other := compared(source, target)[1]:  # before anything is removed
+        return {**out, "faults": dict.fromkeys(sorted(other), "ANOTHER_KEY_IN_THE_COPY")}
+    keys, gone = months(source)
     faults: dict[str, str] = {}
 
     def attempt(name: str, step: str) -> None:
         if step == "remove":
             out["removed"] += remove(target, name) > 0
             return
-        key = key_of(source, name)
+        try:
+            key = key_of(source, name)
+        except OSError:
+            key = None
         if key is None:
             if (source / f"{name}.destroyed").exists():  # destroyed while this ran: the next run removes it
                 return
             faults[name] = "DAMAGED_ON_THE_SERVER"
         elif (target / f"{name}.destroyed").exists():
             faults[name] = "DESTROYED_IN_THE_COPY"
-        elif (there := key_of(target, name)) == key:
-            out["unchanged"] += 1
-        elif there is not None:
-            faults[name] = "ANOTHER_KEY_IN_THE_COPY"
         else:
-            put(target, f"{name}.key", key)
-            out["copied"] += 1
+            try:
+                there = key_of(target, name)
+            except OSError:
+                faults[name] = "UNREADABLE_IN_THE_COPY"
+                return
+            if there == key:
+                out["unchanged"] += 1
+            elif there is not None:  # changed while this ran
+                faults[name] = "ANOTHER_KEY_IN_THE_COPY"
+            else:  # not there, or read and no whole key
+                put(target, f"{name}.key", key)
+                out["copied"] += 1
 
     # destructions first; one month that makes trouble does not hold up the others
     for name, step in [*((n, "remove") for n in sorted(gone)), *((n, "copy") for n in sorted(keys - gone))]:
@@ -138,11 +206,18 @@ def copy(source: Path, target: Path) -> dict[str, object]:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
-        print("usage: copy_ai_keys.py <key directory> <copy>", file=sys.stderr)
+    first = argv[:1] == ["--first-run"]
+    places = argv[first:]
+    if len(places) != 2 or places[0].startswith("-"):
+        print("usage: copy_ai_keys.py [--first-run] <key directory> <copy>", file=sys.stderr)
         return 2
     try:
-        done = copy(volume(argv[0], "the key directory"), volume(argv[1], "the copy"))
+        source, target = volume(places[0], "the key directory"), volume(places[1], "the copy")
+        if source.samefile(target):
+            raise Refused("both directories are the same")
+        if first:
+            pair(source, target)
+        done = copy(source, target)
     except Refused as exc:
         print(f"NOT copied: {exc}", file=sys.stderr)
         return 1

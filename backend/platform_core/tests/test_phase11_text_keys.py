@@ -258,6 +258,9 @@ def test_the_texts_and_the_secrets_of_the_server_have_different_keys(aw: AiWorld
     c = r.conversation
     assert r.state == "ANSWERED" and {c.key_ref, r.key_ref, note.key_ref} == {this_month()}
     assert conversations.request(aw.seer.caller, r.pk)["answer_text"] == "آماده [1]"
+    assert [x["text"] for x in proposals.list_mine(aw.seer.caller)] == ["پیگیری"]
+    (root(settings) / f"{note.key_ref}.key").write_bytes(b"\x01")  # REV-1245
+    assert [x["text"] for x in proposals.list_mine(aw.seer.caller)] == [texts.CLOSED_FOR_NOW]
 
 
 def test_the_month_changes_at_midnight_utc(aw: AiWorld, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -465,7 +468,7 @@ def test_a_living_title_gets_the_new_key_and_the_old_copy_stays_closed(
     without_guards(sql, [backup, old, t.pk])
     fresh = talk(aw.seer, "گفتگوی تازه")
     shown = {c["conversation_id"]: c["title"] for c in conversations.conversations(aw.seer.caller)}
-    assert shown == {str(t.pk): conversations.CLOSED_TITLE, str(fresh.pk): "گفتگوی تازه"}
+    assert shown == {str(t.pk): texts.CLOSED, str(fresh.pk): "گفتگوی تازه"}
     assert not key_store.holds(old)
 
 
@@ -756,12 +759,12 @@ def test_texts_whose_key_is_gone_are_named_and_deleted_and_stop_nothing(
         new = talk(aw.seer, "گفتگوی تازه")
 
         shown = {c["conversation_id"]: c["title"] for c in conversations.conversations(aw.seer.caller)}
-        closed = conversations.CLOSED_TITLE
+        closed = texts.CLOSED
         assert shown == {str(new.pk): "گفتگوی تازه", str(gone.conversation_id): closed}
         [view] = conversations.requests(aw.seer.caller, gone.conversation_id)
         assert view["state"] == "ANSWERED" and view["sources"] == [] and view["answer_withheld"] is False
         assert (view["question"], view["outbound_question"], view["answer_text"]) == (None, None, None)
-        assert [x["text"] for x in proposals.list_mine(aw.seer.caller)] == [proposals.CLOSED_TEXT]
+        assert [x["text"] for x in proposals.list_mine(aw.seer.caller)] == [texts.CLOSED]
         assert conversations.trace(aw.seer.caller, gone.pk)["tool_calls"]
         # nothing unreadable is confirmed or sent, and nothing is reserved for it
         version = AiRequest.objects.get(pk=open_.pk).row_version
@@ -838,7 +841,7 @@ def test_a_wrong_key_of_the_right_name_opens_nothing_and_stops_no_list(aw: AiWor
         texts.reveal(r.question_ciphertext, r.pk, "question", r.key_ref)
     [view] = conversations.requests(aw.seer.caller, r.conversation_id)
     assert view["question"] is None
-    assert conversations.conversations(aw.seer.caller)[0]["title"] == conversations.CLOSED_TITLE
+    assert conversations.conversations(aw.seer.caller)[0]["title"] == texts.CLOSED
 
 
 @pytest.mark.parametrize("lost", ["key", "directory"])
@@ -1048,7 +1051,7 @@ def test_a_key_that_is_lost_for_good_is_declared_and_the_work_goes_on(
         assert text_keys.absent() == []  # the loss ends the search for this month
         assert assistant_health().key_store == "OK" and talk(aw.blind).key_ref > old
         shown = conversations.conversations(aw.seer.caller)
-        assert [c["title"] for c in shown] == [conversations.CLOSED_TITLE]
+        assert [c["title"] for c in shown] == [texts.CLOSED]
         at(monkeypatch, due(old) + timedelta(days=1))
         assert retention.purge_all()["questions"] == 1
     assert records(old) == [{"key_ref": old, "late": True}] and not text_keys.used(old)
@@ -1146,12 +1149,40 @@ def test_a_damaged_key_closes_its_own_texts_only(
             return {c["conversation_id"]: c["title"] for c in conversations.conversations(aw.seer.caller)}
 
         file.write_bytes(whole[:5])
-        assert titles() == {str(bad.pk): conversations.CLOSED_TITLE, str(good.pk): "گزارش هفته"}
+        assert titles() == {str(bad.pk): texts.CLOSED_FOR_NOW, str(good.pk): "گزارش هفته"}
         [row] = conversations.requests(aw.seer.caller, bad.pk)
         assert row["request_id"] == str(asked.pk) and row["question"] is None
+        assert (row["state"], row["error_code"]) == ("NEEDS_CONFIRMATION", None)
         assert assistant_health().key_store == "UNUSABLE"  # the alarm is there
         file.write_bytes(whole)
         assert set(titles().values()) == {"گزارش هفته"}
+
+
+def test_a_waiting_question_says_that_its_key_is_damaged(aw: AiWorld, settings: Any) -> None:
+    """REV-1245: the reason is computed, not stored, and the question goes on when the file is back."""
+    with running(aw, say("پاسخ")) as p:
+        t = talk(aw.seer)
+        r = ask(aw.seer, QUESTION, talk_id=t.pk)
+
+        def seen() -> tuple[str, str | None]:
+            [row] = conversations.requests(aw.seer.caller, t.pk)
+            assert row == conversations.request(aw.seer.caller, r.pk)
+            return row["state"], row["error_code"]
+
+        assert seen() == ("QUEUED", None)
+        file = root(settings) / f"{t.key_ref}.key"
+        whole = file.read_bytes()
+        file.write_bytes(whole[:5])
+        assert seen() == ("QUEUED", "AI_KEY_STORE_UNUSABLE")
+        runner.run_queued()
+        r.refresh_from_db()
+        assert (r.state, r.error_code, p.messages) == ("QUEUED", None, [])
+        file.write_bytes(whole)
+        assert seen() == ("QUEUED", None)
+        runner.run_queued()
+        assert seen() == ("REFUSED", None) and len(p.messages) == 1  # it was sent; an answer without a source
+        file.write_bytes(whole[:5])
+        assert seen() == ("REFUSED", None)
 
 
 def test_a_lost_key_of_today_ends_no_pass_and_stops_no_other_month(

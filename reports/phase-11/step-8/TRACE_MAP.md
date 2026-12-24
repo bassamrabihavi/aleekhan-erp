@@ -1,6 +1,6 @@
 # PHASE_11 trace map (draft of 11.8)
 
-PHASE_11 is not started; this map claims no PASS and no Gate. It says what exists after the last round (`c6cb96e0`, on top of 2ea06ab1).
+PHASE_11 is not started; this map claims no PASS and no Gate. It says what exists after the last round (`PENDING_COMMIT_SHA`, on top of b01585a2).
 
 **Sources:** `handoff/03_PHASE_PLAN/PHASE_11.md`; `GLOBAL_ACCEPTANCE_CASES.csv`, rows with `minimum_phase` 11; `UI_PAGE_PHASE_MAP.csv`, pages 36, 42, 45, 47;
 threats and dependencies: `docs/discovery/PHASE_11_DISCOVERY.md`.
@@ -12,8 +12,8 @@ threats and dependencies: `docs/discovery/PHASE_11_DISCOVERY.md`.
 - **WAITS FOR DECISION**: the number of the open decision is named. If code exists, the row says so.
 
 Code paths are under `backend/platform_core/` and test files under `backend/platform_core/tests/` unless they start with `frontend/`, `ops/` or `docs/`.
-**Evidence sets** (logs in `step-8/logs/`): **E** `r2-pytest_assistant_keys.log` and `r2-pytest_engine.log`, **A** `r2-pytest_api.log`, **W** `r2-playwright.log`, **F** `r2-frontend_unit.log`,
-**D** `r2-drill.log`, **R** `r2-roles_check.log`, **X** `r2-deliberate_faults.log` and the fault logs of step 7.
+**Evidence sets** (logs in `step-8/logs/`): **E** `r3-pytest_assistant_keys.log`, `r3-pytest_contracts_rules.log` and `r2-pytest_engine.log`, **A** `r3-pytest_api.log` and
+`r2-pytest_api.log` (migrations), **W** `r3-playwright.log`, **F** `r3-frontend_unit.log`, **D** `r3-drill.log`, **R** `r2-roles_check.log`, **X** `r3-deliberate_faults.log`, `r2-deliberate_faults.log` and the fault logs of step 7.
 From step 7, because nothing they measure changed (`step-7/logs/`): **B** `keys-r2-rollback_rehearsal.log`, **P** `keys-r2-perf.log`.
 
 ## 1. Data
@@ -62,9 +62,9 @@ From step 7, because nothing they measure changed (`step-7/logs/`): **B** `keys-
 | Page | Code | Tests | Screenshots | Fidelity (not a Gate baseline) | Status |
 |---|---|---|---|---|---|
 | 36 سلامت سیستم و Job | `frontend/src/pages/OpsPage.tsx`, `frontend/src/pages/OpsRuntime.tsx` | `frontend/e2e/phase11.spec.ts` «OPS-01» | `step-5/screenshots/phase11-page36-*` | `step-5/fidelity/BASELINE.md` | PARTLY: retry and replay DEC-139, history DEC-142, force stop DEC-024 |
-| 42 پارامترها و چیدمان UI | `frontend/src/pages/ParametersPage.tsx`, `frontend/src/pages/LayoutDesigner.tsx`, `frontend/src/pages/LayoutHistory.tsx`, `frontend/src/pages/DynamicFields.tsx` | `frontend/e2e/phase11b.spec.ts` «LAYOUT-01» | `step-8/screenshots/phase11-page42-*` | `step-8/logs/r2-fidelity-42-47.md` | PARTLY: permissions DEC-134; no module form reads a layout |
+| 42 پارامترها و چیدمان UI | `frontend/src/pages/ParametersPage.tsx`, `frontend/src/pages/LayoutDesigner.tsx`, `frontend/src/pages/LayoutHistory.tsx`, `frontend/src/pages/DynamicFields.tsx` | `frontend/e2e/phase11b.spec.ts` «LAYOUT-01» | `step-8/screenshots/phase11-page42-*` | `step-8/logs/r3-fidelity.md` | PARTLY: permissions DEC-134; no module form reads a layout |
 | 45 دستیار AI | `frontend/src/pages/AssistantPage.tsx`, `frontend/src/pages/AssistantChat.tsx`, `frontend/src/pages/AssistantAdmin.tsx`, `frontend/src/pages/AssistantTrace.tsx` | `frontend/e2e/phase11b.spec.ts` «AI-01», «AI-02» | `step-5/screenshots/phase11-page45-*` | `step-5/fidelity-rework/BASELINE.md` | WAITS FOR DECISION (DEC-140, 134, 138); page built, shows OFF |
-| 47 قوانین و Master Data | `frontend/src/pages/RulesPage.tsx`, `frontend/src/pages/RuleDossier.tsx`, `frontend/src/pages/RuleEditor.tsx` | `frontend/e2e/phase11.spec.ts` «RULE-01», «RULE-02», «RULE-03», «RULE-04» | `step-8/screenshots/phase11-page47-*` | `step-8/logs/r2-fidelity-42-47.md` | PARTLY: permissions DEC-134; master data are links to their modules |
+| 47 قوانین و Master Data | `frontend/src/pages/RulesPage.tsx`, `frontend/src/pages/RuleDossier.tsx`, `frontend/src/pages/RuleEditor.tsx` | `frontend/e2e/phase11.spec.ts` «RULE-01», «RULE-02», «RULE-03», «RULE-04» | `step-8/screenshots/phase11-page47-*` | `step-8/logs/r3-fidelity.md` | PARTLY: permissions DEC-134; master data are links to their modules |
 
 No page has a row in `docs/ui/MOCKUP_SIGNOFF.md`: the employer has not approved their look.
 
@@ -76,7 +76,7 @@ No page has a row in `docs/ui/MOCKUP_SIGNOFF.md`: the employer has not approved 
 | G2 | Tool calls refused by role | `test_phase11_step7_permissions.py::test_a_right_for_one_unit_opens_no_tool`, `test_phase11_ai.py::test_two_people_get_two_answers`, `test_phase11_ai.py::test_the_right_is_checked_during_the_question` | E, A | PARTLY: enforced and tested with the proposed table; the table WAITS FOR DECISION (DEC-134) |
 | G3 | No forced stop of a migration | SEC-02 | A | DONE |
 | G4 | Rules: publication and rollback test | `test_phase11_rules.py::test_life_of_a_rule_leaves_audit_and_events`, `test_phase11_rules.py::test_rule_is_put_back_by_two_people`, `test_phase11_rules.py::test_result_names_its_revision_and_history_is_untouched` | E, D | DONE with invented rules |
-| G5 | No Critical or P0 open | review files | `OPEN_ITEMS.md` | PARTLY: DEC-140 is P0 and open; the review of the monthly keys is PASS (advisory), its five new issues are fixed and not yet reviewed again; 2 critical findings in npm tools |
+| G5 | No Critical or P0 open | review files | `OPEN_ITEMS.md` | PARTLY: DEC-140 is open (P1 in the register, P0 proposed in the discovery papers); the third review is PASS (advisory, `step-8/REVIEW_DRAFT.md`), its issues are fixed and REV-1242..1245 not yet reviewed again; 2 critical findings in npm tools |
 | G6 | No mandatory test failed or skipped without reason | E, A | one skip: no virus scanner here | PARTLY: full CI not run |
 | G7 | Reversible migrations | `test_phase11_migrations.py::test_reverse_is_refused_while_phase11_is_used` | A, B | DONE; again after renumbering |
 | G8 | Approved permission matrix | none | none | WAITS FOR DECISION (DEC-134) |
@@ -95,7 +95,7 @@ No page has a row in `docs/ui/MOCKUP_SIGNOFF.md`: the employer has not approved 
 | UI: right to left, four sizes, accessibility, roles | `frontend/e2e/phase11.spec.ts`, `frontend/e2e/phase11b.spec.ts` (axe, keyboard, denied roles) | W | DONE; what is only unit tested: `OPEN_ITEMS.md` part d |
 | ENGINE: deterministic, golden, traceable | `test_phase11_expression.py::test_a_well_typed_rule_gives_its_type_or_a_known_refusal`, `test_phase11_expression.py::test_arithmetic_is_exact` | E | DONE with synthetic values; golden from private sources: none |
 | SEC: access, threats, redaction, logs, scan | `docs/security/PHASE_11_SECURITY_CHECKLIST.md`; `test_phase11_step7_privacy.py::test_no_text_of_a_person_is_readable_outside_its_place` | A, X, R | PARTLY: rows for IT and the employer open, unsigned |
-| SEC: texts and their keys | `test_phase11_text_keys.py::test_a_key_is_destroyed_when_the_last_text_of_its_month_can_be_gone`, `test_phase11_text_keys.py::test_no_key_leaves_its_file`, `test_phase11_key_copy.py::test_keys_and_destructions_reach_the_copy` | E, D | DONE in the program; volume and copy: IT |
+| SEC: texts and their keys | `test_phase11_text_keys.py::test_a_key_is_destroyed_when_the_last_text_of_its_month_can_be_gone`, `test_phase11_text_keys.py::test_no_key_leaves_its_file`, `test_phase11_key_copy.py::test_keys_and_destructions_reach_the_copy`, `test_phase11_key_copy.py::test_a_directory_of_another_server_changes_nothing` | E, D | DONE in the program; volume and copy: IT |
 | QA: races | `test_phase11_ai_races.py::test_many_runners_never_pass_the_ceiling`, `test_phase11_engine_races.py::test_two_revisions_published_together` | E | DONE |
 | OPS: backup, restore, rollback | `ops/backup/drill.sh`, `ops/backup/rollback_rehearsal.sh`, `docs/ops/ROLLBACK.md` | D, B | DONE locally, synthetic |
 | OPS: load | `test_perf_phase11.py::test_perf_phase11_reads` | P | PARTLY: measured, no target exists |

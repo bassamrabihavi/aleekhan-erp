@@ -189,6 +189,10 @@ export const AI_ERROR: Readonly<Record<string, string>> = {
   AI_KEY_STORE_UNUSABLE: "محل نگهداری کلیدهای دستیار در دسترس نبود.",
   COST_REPORT_ABOVE_BOUND: "هزینه گزارش‌شده بیش از حد ممکن بود؛ دستیار خودش متوقف شد.",
 };
+/** A question that is still in the queue for a reason (REV-1245). */
+export const WAITS: Readonly<Record<string, string>> = {
+  AI_KEY_STORE_UNUSABLE: "فایل کلید متن آن خراب است. اگر فایل به‌زودی برگردد، پرسش فرستاده می‌شود؛ وگرنه بسته می‌شود.",
+};
 export const TOOL_CLOSED: Readonly<Record<string, string>> = {
   AI_DATA_NOT_APPROVED: "منتظر تصمیم کارفرما (DEC-141)",
   PHASE_06_GATE: "پس از پذیرش فاز ۶ (انبار)",

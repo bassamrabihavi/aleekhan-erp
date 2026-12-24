@@ -15,11 +15,11 @@ import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toneLabel } from "../lib/labels";
 import { changedPart, changedValue, sideDir, MODULE_FA, MODULE_PAGE, REVISION11, RULE_GROUP, SCOPE_LEVEL, SIM_DOMAIN, SIM_STATE, SIM_UNAVAILABLE, VALUE_TYPE } from "../lib/labels11";
-import { useGoldenCases, useLastSimulation, useRevisions } from "../lib/queries11";
+import { useGoldenCases, useLastSimulation, useOlderRevisions, useRevisions } from "../lib/queries11";
 import { expressionText } from "../lib/ruleExpression";
 import { useAction } from "../lib/useAction";
 import { Section } from "./phase05Shared";
-import { Action11, RESTORED_OWN, RestoreNote } from "./phase11Shared";
+import { Action11, OlderRows, RESTORED_OWN, RestoreNote } from "./phase11Shared";
 import { GoldenCaseDialog, RevisionDialog } from "./RuleEditor";
 
 const POLL_MS = 5000;
@@ -60,7 +60,8 @@ function Revisions({ rule }: { rule: Rule }) {
   const q = useRevisions(rule.rule_id);
   const [picked, setPicked] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const rows = q.data?.items ?? [];
+  const older = useOlderRevisions(rule.rule_id, q.data);
+  const rows = [...(q.data?.items ?? []), ...older.rows];
   const rev = rows.find((r) => r.revision_id === picked) ?? rows[0];
   return (
     <>
@@ -68,13 +69,13 @@ function Revisions({ rule }: { rule: Rule }) {
         <Action11 label="نسخه تازه" perm={PERM11.ruleDraft} onClick={() => { setCreating(true); }} testId="revision-new" />
       </div>
       <DataView query={q} loading="در حال دریافت نسخه‌ها…" errorTitle="نسخه‌های قانون دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "این قانون هنوز نسخه‌ای ندارد؛ تا انتشار نسخه، هیچ مقداری به‌کار نمی‌رود." }}>
-        {(d) => (
+        {() => (
           <TableWrap>
             <table className="table table--plain" data-testid="revisions-table">
               <caption className="sr-only">نسخه‌های قانون</caption>
               <thead><tr><th scope="col">نسخه</th><th scope="col">وضعیت</th><th scope="col">فرمول</th><th scope="col">دامنه</th><th scope="col">تاریخ اثر</th><th scope="col">آزمون</th></tr></thead>
               <tbody>
-                {d.items.map((r) => (
+                {rows.map((r) => (
                   <tr key={r.revision_id} aria-selected={r === rev} data-testid={`revision-${String(r.revision_no)}`}>
                     <td><button type="button" className="linkbtn" aria-pressed={r === rev} onClick={() => { setPicked(r.revision_id); }}>نسخه {toFaDigits(r.revision_no)}</button></td>
                     <td><StatusChip {...toneLabel(REVISION11, r.status)} />{r.revision_id === rule.current_revision_id ? " جاری" : ""}</td>
@@ -89,7 +90,7 @@ function Revisions({ rule }: { rule: Rule }) {
           </TableWrap>
         )}
       </DataView>
-      {q.data?.page.next_cursor ? <p className="field__hint">فقط {toFaDigits(rows.length)} نسخه تازه‌تر نشان داده شده است.</p> : null}
+      <OlderRows shown={rows.length} older={older} />
       {rev ? <RevisionDetail key={rev.revision_id} rule={rule} rev={rev} rows={rows} /> : null}
       {creating ? <RevisionDialog rules={[rule]} ruleId={rule.rule_id} edit={null} onClose={() => { setCreating(false); }} onDone={() => { setCreating(false); setPicked(null); }} /> : null}
     </>

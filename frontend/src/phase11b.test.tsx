@@ -6,7 +6,7 @@ import { vi } from "vitest";
 
 import type { FieldChoice, LayoutField } from "./api/phase11";
 import { added, inZone, moved, replaced, startingFields, without } from "./lib/layoutDraft";
-import { LATER, ME, NOW, ok, open, OTHER, page, prob, stub, type Route } from "./test/phase11Stub";
+import { LATER, ME, NOW, ok, open, OTHER, page, prob, stub, threePages, type Route } from "./test/phase11Stub";
 
 const LAY = "f1000000-0000-4000-8000-000000000001";
 const LREV = "f2000000-0000-4000-8000-000000000001";
@@ -123,6 +123,21 @@ describe("page 42: form layouts and fields", () => {
   const ASKED = { retirement_id: "00000000-0000-4000-8000-0000000000e1", field_key: "syn_one", status: "PENDING", reason: "دیگر لازم نیست", requested_by: OTHER, requested_at: "2026-01-01T08:00:00Z", decided_by: null, decided_at: null, decision_reason: null, barred_ids: [OTHER], row_version: 1 };
   const published = (retirements: unknown[], more: Record<string, () => Response> = {}, rev = layoutRev()) =>
     config(rev, { "GET /admin/dynamic-fields": () => page([{ ...FIELD, status: "PUBLISHED" }]), "GET /admin/dynamic-fields/syn_one/retirements": () => page(retirements), ...more });
+
+  it("reads older layouts after a click and lets one be picked", async () => {
+    const no = (n: number) => `f2000000-0000-4000-8000-00000000001${String(n)}`;
+    const revs = [3, 2, 1].map((n) => layoutRev({ revision_id: no(n), revision_no: n, status: n === 3 ? "PUBLISHED" : "SUPERSEDED" }));
+    const base = `/admin/form-layouts/${LAY}/revisions`;
+    const diffs = Object.fromEntries(revs.map((r) => [`GET ${base}/${r.revision_id}/diff`, () => ok({ revision_id: r.revision_id, base_revision_id: null, changes: [] })]));
+    stub(CONFIG, config(layoutRev(), { ...diffs, [`GET ${base}`]: threePages(revs) }));
+    open("#/parameters");
+    await userEvent.click(await screen.findByTestId("older-load"));
+    await userEvent.click(within(await screen.findByTestId("layout-revision-2")).getByRole("button"));
+    expect(screen.getByTestId("layout-status").parentElement).toHaveTextContent("نسخه ۲");
+    await userEvent.click(screen.getByTestId("older-load"));
+    expect(await screen.findByTestId("layout-revision-1")).toBeInTheDocument();
+    expect(screen.queryByTestId("older-rows")).not.toBeInTheDocument();
+  });
 
   it("going back to a layout asks for a second person (DEC-135)", async () => {
     const path = `/admin/form-layouts/${LAY}/rollback`;
@@ -386,6 +401,20 @@ describe("page 45: assistant", () => {
     await userEvent.click(screen.getByTestId("question-confirm"));
     await waitFor(() => { expect(calls.find((c) => c.path.endsWith("/confirm-send"))?.headers.get("If-Match")).toBe('"4"'); });
     expect(await screen.findByTestId("question-state")).toBeInTheDocument();
+  });
+
+  it("a waiting question tells why it waits; one without a reason does not (REV-1245)", async () => {
+    let code: string | null = "AI_KEY_STORE_UNUSABLE";
+    const list: Record<string, Route> = { [`GET /ai/conversations/${TALK}/requests`]: () => page([question({ state: "QUEUED", question: null, outbound_question: null, error_code: code })]) };
+    stub(ASK, assistant("ON", [], list));
+    const first = open(`#/assistant/${TALK}`);
+    expect(await screen.findByTestId("question-waits")).toHaveTextContent("فایل کلید متن آن خراب است");
+    expect(screen.getByTestId("question-text")).toHaveTextContent("کلید آن باز نمی‌شود");
+    first.unmount();
+    code = null;
+    open(`#/assistant/${TALK}`);
+    await screen.findByTestId("question-text");
+    expect(screen.queryByTestId("question-waits")).not.toBeInTheDocument();
   });
 
   it("an answer comes with its sources and trace; a withheld one shows neither text nor source", async () => {

@@ -1,6 +1,7 @@
 # Copies the keys of the assistant to their one other place and removes destroyed ones there (REV-1231). Both paths are
 # mounted volumes, the second one of another machine without dumps: docs/ops/BACKUP_RESTORE.md 12. Exit code 1 = a
-# key is missing or damaged, or a volume is not mounted. STOP THIS TIMER BEFORE EVERY REPAIR of the key directory.
+# key is missing or damaged, a volume is not mounted, or the two were never connected: do that once by hand with
+# --first-run, never in this unit (REV-1243). STOP THIS TIMER BEFORE EVERY REPAIR of the key directory.
 # TECHNICAL DEFAULT template, not installed or enabled anywhere: IT confirms user, paths and the environment file
 # on staging. No time, memory or CPU limit, like the other units (DEC-024).
 # See docs/ops/JOB_MONITORING.md "11.6 additions".

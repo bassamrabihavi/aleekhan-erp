@@ -80,8 +80,9 @@ A test compares these markers with `rules/gates.py` and with the decision log.
   unknown one as it is. "Slow" means that the process is alive; nothing stops it.
 - **Keys of the texts (11.7).** The schema is unchanged. New `reason_codes` of `ai_text_retention`: `AI_KEYS_OVERDUE`, `AI_KEY_STORE_UNUSABLE` (`DOWN`).
   New `error_code` of a question: `AI_TEXT_KEY_MISSING`, `AI_KEY_STORE_UNUSABLE`. A text whose key was destroyed (only after a restore of an older backup) does
-  not break a list (nor does one whose key file is damaged, until it is back): `title` and the `text` of a note are the sentence «متن باز نمی‌شود: کلید آن دیگر وجود ندارد»; `question`,
-  `outbound_question` and `answer_text` are null and `sources` is empty, like a deleted text. Without a usable key directory every operation that
+  not break a list (nor does one whose key file is damaged, until it is back): `title` and the `text` of a note are the sentence «متن باز نمی‌شود: کلید آن دیگر وجود ندارد», or for a damaged file «متن فعلاً باز نمی‌شود: فایل کلید آن خراب است»; `question`,
+  `outbound_question` and `answer_text` are null and `sources` is empty, like a deleted text. A question that is still `QUEUED` because of a damaged key file shows
+  `error_code` `AI_KEY_STORE_UNUSABLE` (computed, not stored; gone when the file is back). Without a usable key directory every operation that
   reads or stores a text, and `enableAiGateway`, answers 503 `DEPENDENCY_UNAVAILABLE`.
 - **`changeRuleGoldenCases`** (PATCH) overwrites the numbers given and adds new ones. Cases are never deleted.
 - **`listRuleGoldenCases`** (11.5) gives the cases of a revision with `passed`, computed at the time of the request. A restored revision

@@ -20,6 +20,11 @@ logger = logging.getLogger(__name__)
 DOES_NOT_OPEN: Final = (text_keys.KeyMissing, text_keys.KeyDamaged, EngineContractError)
 
 
+CLOSED: Final = "متن باز نمی‌شود: کلید آن دیگر وجود ندارد"
+# REV-1245: this one can come back, so it is not called lost
+CLOSED_FOR_NOW: Final = "متن فعلاً باز نمی‌شود: فایل کلید آن خراب است"
+
+
 def _aad(row: uuid.UUID, column: str) -> bytes:
     return b"ai:" + column.encode() + b":" + row.bytes
 
@@ -45,16 +50,14 @@ def reveal(blob: bytes | memoryview | None, row: uuid.UUID, column: str, key_ref
     return crypto.open_with(text_keys.read(key_ref), bytes(blob), aad=_aad(row, column)).decode()
 
 
-def shown(
-    blob: bytes | memoryview | None, row: uuid.UUID, column: str, key_ref: str, *, deleted: str, closed: str
-) -> str:
+def shown(blob: bytes | memoryview | None, row: uuid.UUID, column: str, key_ref: str, *, deleted: str) -> str:
     """For a list: one text that does not open is named as such and does not stop the others. A store that
     cannot be used at all is still an error."""
     try:
         text = reveal(blob, row, column, key_ref)
     except DOES_NOT_OPEN as exc:
         note_closed(exc)
-        return closed
+        return CLOSED_FOR_NOW if isinstance(exc, text_keys.KeyDamaged) else CLOSED
     return deleted if text is None else text
 
 

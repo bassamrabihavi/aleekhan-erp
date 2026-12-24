@@ -6168,7 +6168,8 @@ components:
           - 'null'
           maxLength: 64
           description: For example PROVIDER_UNREACHABLE, QUEUE_TIMEOUT or COST_REPORT_ABOVE_BOUND. A failed question
-            is never sent later by itself.
+            is never sent later by itself. In state QUEUED only AI_KEY_STORE_UNUSABLE - the question waits because the
+            key file of its texts is damaged.
         row_version:
           type: integer
           minimum: 1

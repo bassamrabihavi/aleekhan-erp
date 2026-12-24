@@ -318,7 +318,7 @@ PHASE_11 is not formally started. The units are templates; nothing is installed 
 | `dxf-extractions` | `run_dxf_extractions` (PHASE_03; it had no unit, REV-1191) | minute |
 | `job-status` | `job_status --json --fail-on warn` (looks only) | 5 minutes |
 | `outbox-status` | `outbox_status --json --fail-on warn` (looks only) | 5 minutes |
-| `ai-key-copy` | `ops/backup/copy_ai_keys.py`, not a command of the program (`BACKUP_RESTORE.md` 12) | hour |
+| `ai-key-copy` | `ops/backup/copy_ai_keys.py`, not a command of the program (`BACKUP_RESTORE.md` 12); before the first timer run once by hand with `--first-run` | hour |
 
 **Who is told: nobody yet.** A warning makes `job-status`, `outbox-status` or `ai-key-copy` a failed unit (`systemctl --failed`, `journalctl -u ...`). IT connects its
 own alarm, for example with `OnFailure=` in a drop-in file; no receiver is decided, and the program sends nothing.

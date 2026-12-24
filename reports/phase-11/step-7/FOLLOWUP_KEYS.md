@@ -6,9 +6,22 @@ No new migration: the guard of the title was changed **in place in 1102** (order
 A database migrated with the older 1102 must be made new. No contract, `control/`, `handoff/` or CHANGELOG file was touched.
 The first part is commit `8e947cb2`; this file describes the whole.
 
+## Round 4: the third review (`../step-8/REVIEW_DRAFT.md`, PASS advisory)
+
+Commit of this round: `PENDING_COMMIT_SHA`. No migration, no permission, not reviewed yet. Where this section differs from round 3, this one holds.
+
+| REV | What was done | Tests |
+|---|---|---|
+| 1242 an unreadable good key in the copy was replaced | only an absent file, or one that was read and has a wrong length, is replaced; every other one is the fault `UNREADABLE_IN_THE_COPY` | `test_a_file_in_the_copy_that_cannot_be_read_is_not_replaced` |
+| 1243 the directory of another server was not recognised | both directories carry the same `copy-id`, written once by `--first-run`; without it, or with another one, nothing changes. Two different good keys of one month stop the run before anything is removed. An idle server and a full expiry go on working | `test_a_directory_of_another_server_changes_nothing`, `test_two_different_keys_of_a_month_stop_everything`, `test_the_first_run_connects_both_once`, `test_the_first_run_takes_no_copy_of_somebody_else`, `test_an_idle_server_is_no_fault` |
+| 1245 a damaged key was called lost | «متن فعلاً باز نمی‌شود: فایل کلید آن خراب است»; a waiting question shows `AI_KEY_STORE_UNUSABLE` while the file is damaged (computed, not stored) | `test_a_damaged_key_closes_its_own_texts_only`, `test_the_texts_and_the_secrets_of_the_server_have_different_keys`, `test_a_waiting_question_says_that_its_key_is_damaged` |
+
+`--first-run` cannot know whether the right volume is mounted when both sides are still empty: a person looks at both. Real local mounts were tried
+(`../step-8/logs/r3-key_copy_real_mounts.log`), a mount of another machine was not.
+
 ## Round 3: the second review (`REVIEW_KEYS_R2.md`, PASS advisory, five new issues)
 
-Commit of this round: `c6cb96e0`. No migration, no permission. These fixes are not reviewed yet. Where this section differs from round 2 below, this one holds.
+Commit of this round: `c6cb96e0`. No migration, no permission. Reviewed in round 4 (PASS, advisory). Where this section differs from round 2 below, this one holds.
 
 | REV | What was done | Tests |
 |---|---|---|
@@ -19,7 +32,7 @@ Commit of this round: `c6cb96e0`. No migration, no permission. These fixes are n
 | 1235 a damaged key stopped the list | its rows are named as closed, like those of a missing key; the alarm stays | `test_a_damaged_key_closes_its_own_texts_only` |
 
 A key file or directory that is **open to others** still stops the list with 503: that is a fault of the store, not of one text.
-Deliberate faults, runs and logs: `../step-8/logs/r2-*`, table in `../step-8/PHASE_REPORT_DRAFT.md` section 5. The script was never run on a real mount.
+Deliberate faults, runs and logs: `../step-8/logs/r2-*`, table in `../step-8/PHASE_REPORT_DRAFT.md` section 5. The script was not run on a mount of another machine.
 
 ## Round 2: the review (`REVIEW_KEYS.md`, REWORK)
 

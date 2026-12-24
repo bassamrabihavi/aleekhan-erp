@@ -25,7 +25,6 @@ from .runner import load_lookup
 CREATE: Final = "ai.proposal.create"
 RESOURCE: Final = "platform.ai_action_proposal"
 DELETED_TEXT: Final = "متن حذف شده است"
-CLOSED_TEXT: Final = "متن باز نمی‌شود: کلید آن دیگر وجود ندارد"
 
 
 def create(
@@ -89,7 +88,7 @@ def list_mine(caller: Caller, *, limit: int = 100, offset: int = 0) -> list[dict
 
 
 def view(caller: Caller, p: AiActionProposal) -> dict[str, Any]:
-    text = texts.shown(p.text_ciphertext, p.pk, "text", p.key_ref, deleted=DELETED_TEXT, closed=CLOSED_TEXT)
+    text = texts.shown(p.text_ciphertext, p.pk, "text", p.key_ref, deleted=DELETED_TEXT)
     return {
         "proposal_id": str(p.pk),
         "request_id": str(p.request_id),

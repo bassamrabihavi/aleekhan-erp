@@ -1,0 +1,123 @@
+# Run 1: 25 faults, each in a copy of the tree, own database test_t3
+# command: python /tmp/s9/faults.py
+# cwd: /tmp/s9
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME= PGPORT=5433
+# started (UTC): 2026-12-24T13:32:48Z
+# ---- output
+control:
+    (0, ['29 passed in 0.23s'])
+    (0, ['4 passed, 93 deselected in 64.92s (0:01:04)'])
+    (0, ['Tests  64 passed (64)'])
+ 1 CAUGHT 1242: a refused file counts as absent
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_file_in_the_copy_that_cannot_be_read_is_not_replaced[refused]
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_file_in_the_copy_that_cannot_be_read_is_not_replaced[link]
+     2 failed, 27 passed in 0.22s
+ 2 CAUGHT 1242: unreadable in the copy is replaced
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_file_in_the_copy_that_cannot_be_read_is_not_replaced[refused]
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_file_in_the_copy_that_cannot_be_read_is_not_replaced[folder]
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_file_in_the_copy_that_cannot_be_read_is_not_replaced[link]
+     3 failed, 26 passed in 0.32s
+ 3 CAUGHT 1242: a damaged key in the copy is not repaired
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_key_that_is_lost_or_damaged_here_stays_in_the_copy[short]
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_key_that_is_lost_or_damaged_here_stays_in_the_copy[long]
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_fault_of_one_month_does_not_hold_up_a_destruction
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_destroyed_key_is_not_copied_and_a_damaged_copy_is_repaired
+     4 failed, 25 passed in 0.31s
+ 4 CAUGHT 1243: ids are not compared
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_directory_of_another_server_changes_nothing
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_the_first_run_connects_both_once
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_nothing_changes_without_two_right_volumes[empty]
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_nothing_changes_without_two_right_volumes[other files]
+     4 failed, 25 passed in 0.29s
+ 5 MISSED 1243: the key directory without an id is accepted
+     29 passed in 0.26s
+ 6 CAUGHT 1243: another id is accepted
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_directory_of_another_server_changes_nothing
+     1 failed, 28 passed in 0.27s
+ 7 CAUGHT 1243: a copy without an id is accepted
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_the_first_run_connects_both_once
+     1 failed, 28 passed in 0.28s
+ 8 MISSED 1243: a damaged id counts as an id
+     29 passed in 0.24s
+ 9 CAUGHT 1243: different keys do not stop the removals
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_two_different_keys_of_a_month_stop_everything
+     1 failed, 28 passed in 0.25s
+10 CAUGHT 1243: the first run connects a copy twice
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_the_first_run_connects_both_once
+     1 failed, 28 passed in 0.26s
+11 MISSED 1243: the first run ignores different keys
+     29 passed in 0.23s
+12 CAUGHT 1243: the first run takes a copy with nothing in common
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_the_first_run_takes_no_copy_of_somebody_else[other]
+     1 failed, 28 passed in 0.22s
+13 CAUGHT 1243: a new copy disk gets a new id
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_the_first_run_connects_both_once
+     1 failed, 28 passed in 0.23s
+14 CAUGHT 1245: a damaged key is called lost
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_texts_and_the_secrets_of_the_server_have_different_keys
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_damaged_key_closes_its_own_texts_only
+     2 failed, 2 passed, 93 deselected in 65.68s (0:01:05)
+15 MISSED 1245: a lost key is called damaged
+     4 passed, 93 deselected in 5.44s
+16 CAUGHT 1245: no reason for the waiting question
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_waiting_question_says_that_its_key_is_damaged
+     1 failed, 3 passed, 93 deselected in 5.25s
+17 CAUGHT 1245: the reason also for a finished question
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_damaged_key_closes_its_own_texts_only
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_waiting_question_says_that_its_key_is_damaged
+     2 failed, 2 passed, 93 deselected in 5.74s
+18 CAUGHT 1245: the page hides the reason
+     Tests  1 failed | 63 passed (64)
+     FAIL  src/phase11b.test.tsx > page 45: assistant > a waiting question tells why it waits; one without a reason does not (REV-1245)
+19 CAUGHT paging: older rows are read without a click
+     Tests  2 failed | 62 passed (64)
+     FAIL  src/phase11.test.tsx > page 47: older versions > reads them after a click only, keeps the ones read, repeats a failed page and lets one be picked
+     FAIL  src/phase11b.test.tsx > page 42: form layouts and fields > reads older layouts after a click and lets one be picked
+20 CAUGHT paging: the next page starts from the first cursor
+     Tests  2 failed | 62 passed (64)
+     FAIL  src/phase11.test.tsx > page 47: older versions > reads them after a click only, keeps the ones read, repeats a failed page and lets one be picked
+     FAIL  src/phase11b.test.tsx > page 42: form layouts and fields > reads older layouts after a click and lets one be picked
+21 CAUGHT paging: a failed page is not repeated
+     Tests  1 failed | 63 passed (64)
+     FAIL  src/phase11.test.tsx > page 47: older versions > reads them after a click only, keeps the ones read, repeats a failed page and lets one be picked
+22 CAUGHT paging: a failure is silent
+     Tests  1 failed | 63 passed (64)
+     FAIL  src/phase11.test.tsx > page 47: older versions > reads them after a click only, keeps the ones read, repeats a failed page and lets one be picked
+23 CAUGHT paging: the button stays at the end
+     Tests  2 failed | 62 passed (64)
+     FAIL  src/phase11.test.tsx > page 47: older versions > reads them after a click only, keeps the ones read, repeats a failed page and lets one be picked
+     FAIL  src/phase11b.test.tsx > page 42: form layouts and fields > reads older layouts after a click and lets one be picked
+24 CAUGHT protected: a cut list is not named
+     Tests  1 failed | 63 passed (64)
+     FAIL  src/phase11.test.tsx > page 36: health and jobs (11.5) > «حفاظت‌شده» says when it is cut, and «بیشتر» asks for the largest page once
+25 CAUGHT protected: more asks for the same size
+     Tests  1 failed | 63 passed (64)
+     FAIL  src/phase11.test.tsx > page 36: health and jobs (11.5) > «حفاظت‌شده» says when it is cut, and «بیشتر» asks for the largest page once
+25 faults, 4 missed
+# exit code: 0
+# finished (UTC): 2026-12-24T13:36:57Z
+
+# Run 2: the four missed ones; new cases for 8 and 11; 15 with the tests of a destroyed key, which run 1 had not selected
+# command: python /tmp/s9/faults.py 5 8 11 15
+# cwd: /tmp/s9
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME= PGPORT=5433
+# started (UTC): 2026-12-24T13:37:12Z
+# ---- output
+control:
+    (0, ['30 passed in 0.25s'])
+    (0, ['5 passed, 92 deselected in 70.13s (0:01:10)'])
+ 1 MISSED 1243: the key directory without an id is accepted
+     30 passed in 0.23s
+ 2 CAUGHT 1243: a damaged id counts as an id
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_directory_of_another_server_changes_nothing
+     1 failed, 29 passed in 0.26s
+ 3 CAUGHT 1243: the first run ignores different keys
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_the_first_run_takes_no_copy_of_somebody_else[mixed]
+     1 failed, 29 passed in 0.26s
+ 4 CAUGHT 1245: a lost key is called damaged
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_living_title_gets_the_new_key_and_the_old_copy_stays_closed
+     1 failed, 4 passed, 92 deselected in 69.14s (0:01:09)
+4 faults, 1 missed
+# exit code: 0
+# finished (UTC): 2026-12-24T13:39:41Z
+# Fault 5 is held by a second layer: a missing id differs from the id of the copy (fault 6). Only the sentence would be less exact.

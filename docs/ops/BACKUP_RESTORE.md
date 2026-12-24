@@ -294,7 +294,9 @@ conversation has expired: archive it, so nobody asks a new one.
    so check the mount before the first use.
 3. **One copy on another machine**, not the one with the dumps. Without a copy, a dead disk closes all texts of the last months.
    The copy is a directory of that machine, mounted here (NFS or sshfs over an encrypted connection), mode 0700, on an encrypted volume of its own,
-   without history, snapshot or backup. Every hour, after `run_ai_retention`:
+   without history, snapshot or backup. **Once, by hand, with both volumes mounted and looked at**, connect the two:
+   `copy_ai_keys.py --first-run <key directory> <copy>`, with the paths of the command below. It writes the same `copy-id` file (a random word, no secret) into both. Then every hour, after
+   `run_ai_retention`:
 
    ```bash
    # as root of the server; template ops/systemd/aleekhan-ai-key-copy.{service,timer}
@@ -303,15 +305,17 @@ conversation has expired: archive it, so nobody asks a new one.
 
    **Do not use `rsync --delete` or another mirror instead** (REV-1231): it would delete the good copy of a key that has just been lost here, or
    replace it by a damaged one. The script deletes a key in the copy only when its `.destroyed` file is here, copies only whole keys (32 bytes),
-   never replaces a good key by another one, and changes nothing while one of the two is empty here or not mounted. Exit code 1 means: read
-   its line, then the table below.
+   and never replaces a good key by another one. It changes **nothing** while one of the two is not mounted, or while the two do not carry the same
+   `copy-id` (REV-1243): then it is the directory of another server or of staging, or an empty one after a loss. `--first-run` is refused for a
+   copy that has a `copy-id`, and for one that holds keys of which none is the same here. Exit code 1 means: read its line, then the table below.
 
    | In `faults` | Meaning |
    |---|---|
    | `DAMAGED_ON_THE_SERVER` | the file here is no whole key; a good one in the copy was kept |
    | `MISSING_ON_THE_SERVER` | the copy has a key or a `.destroyed` file that is not here; it was kept |
    | `DESTROYED_IN_THE_COPY` | an old copy brought a destroyed key back here; it was not copied |
-   | `ANOTHER_KEY_IN_THE_COPY` | two different keys of one month. Change nothing; find out which one opens the texts |
+   | `ANOTHER_KEY_IN_THE_COPY` | two different keys of one month. The run stopped before it copied or removed anything, for all months. Change nothing; find out which one opens the texts |
+   | `UNREADABLE_IN_THE_COPY` | the file in the copy cannot be opened (rights, disk, no plain file). It may be a good key, so it was not replaced. Repair the volume of the copy, never the file here |
    | `NOT_WRITTEN` | the copy could not be written |
 
    Watch the exit code: a copy that is one day behind keeps destroyed keys one day longer. The program does not watch it. Run the
@@ -334,6 +338,8 @@ systemctl stop aleekhan-ai-key-copy.timer aleekhan-ai-retention.timer
 | volume not mounted, wrong directory | mount it. Nothing else; no text and no key is lost |
 | a file is open to others or has another owner | `chown aleekhan:aleekhan` and `chmod 0600` for this file. Find out who could read it |
 | a `.destroyed` file is missing | bring it back from the copy; it is empty. No copy: the last line |
+| the script says that the key directory has no `copy-id` | is it the right volume, with its keys? Then bring the file `copy-id` back from the copy. If it is empty: the last lines of "After a restore" |
+| the copy is lost or on a new disk | mount the new empty volume, then once `--first-run`; it takes over the `copy-id` of the server |
 | a file is damaged (not 32 bytes), or missing without a `.destroyed` file | bring **this file** back from the copy, same name, owner `aleekhan`, 0600 |
 | the same, and there is **no good copy** | `manage.py run_ai_retention --key-lost ai-YYYY-MM --user <username> --reason "..."` for each month |
 
@@ -357,10 +363,10 @@ there is no production backup job yet. Whoever writes that job must keep step 2.
 
 | Situation | What happens | What to do |
 |---|---|---|
-| older dump beside the present key directory | texts whose key is gone do not open. Lists work: a title or note says «متن باز نمی‌شود: کلید آن دیگر وجود ندارد», a question looks like a deleted one. Its sources are hidden, it cannot be confirmed, and the runner never sends it (`AI_TEXT_KEY_MISSING`). `AI_TEXTS_OVERDUE` can show until the next line is done | `manage.py run_ai_retention`: deletes these rows' texts and records the destruction again, as `late` |
+| older dump beside the present key directory | texts whose key is gone do not open. Lists work: a title or note says «متن باز نمی‌شود: کلید آن دیگر وجود ندارد» (a damaged key file, which may come back from the copy: «متن فعلاً باز نمی‌شود: فایل کلید آن خراب است»), a question looks like a deleted one. Its sources are hidden, it cannot be confirmed, and the runner never sends it (`AI_TEXT_KEY_MISSING`). `AI_TEXTS_OVERDUE` can show until the next line is done | `manage.py run_ai_retention`: deletes these rows' texts and records the destruction again, as `late` |
 | the dump is from before the assistant was first turned on | no period is entered in it. The approved 90 days count: keys are destroyed when due, not earlier, and `AI_KEYS_OVERDUE` works | nothing |
 | the dump lacks the newest rows | nothing is destroyed early: the time decides first, not the rows | nothing |
-| key directory lost too | stop both timers, then bring back the whole copy, `.destroyed` files too (owner, 0700, files 0600) | without a copy: new directory, then `--key-lost` for each month the program misses (above). Texts stay closed, no new text can be stored **in the same month** (a lost key is never replaced by another one of its name) |
+| key directory lost too | stop both timers, then bring back the whole copy, the `.destroyed` files and `copy-id` too (owner, 0700, files 0600) | without a copy: new directory, `--first-run` with an empty copy, then `--key-lost` for each month the program misses (above). Texts stay closed, no new text can be stored **in the same month** (a lost key is never replaced by another one of its name) |
 | an old copy brought a destroyed key back | not used where its `.destroyed` file is there; the next pass destroys it again and records it | check why an old copy existed |
 | a row names a data key of the server (from before 11.7) | does not open, is deleted after 90 days | there are no real ones; the assistant was never on |
 

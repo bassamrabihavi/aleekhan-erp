@@ -17,7 +17,7 @@ import { toneLabel } from "../lib/labels";
 import { tehranDayStartIso, tehranIsoDate } from "../lib/labels05";
 import { FIELD_ACCESS, FIELD_TYPE, FORM_SCOPE, HOME_ZONE, REASON11, REVISION11, ZONE } from "../lib/labels11";
 import { added, inZone, moved, replaced, startingFields, without } from "../lib/layoutDraft";
-import { useFieldChoices, useLayoutRevisions, useLayouts } from "../lib/queries11";
+import { useFieldChoices, useLayoutRevisions, useLayouts, useOlderLayoutRevisions } from "../lib/queries11";
 import { expressionText, isComplete } from "../lib/ruleExpression";
 import { useAction } from "../lib/useAction";
 import { DefineFieldDialog } from "./DynamicFields";
@@ -42,7 +42,8 @@ export function LayoutWorkspace({ children }: { children: ReactNode }) {
   const revisions = useLayoutRevisions(layout?.layout_id ?? null);
   const choices = useFieldChoices(layout?.layout_id ?? null);
   const save = useAction();
-  const rows = revisions.data?.items ?? [];
+  const older = useOlderLayoutRevisions(layout?.layout_id ?? null, revisions.data);
+  const rows = [...(revisions.data?.items ?? []), ...older.rows];
   const rev = rows.find((r) => r.revision_id === picked) ?? rows[0] ?? null;
   const dirty = edit !== null && rev?.status === "DRAFT" && edit.id === rev.revision_id;
   const fields = dirty ? edit.fields : (rev?.fields ?? []);
@@ -151,7 +152,7 @@ export function LayoutWorkspace({ children }: { children: ReactNode }) {
         />
       ) : null}
       {children}
-      <LayoutHistory key={layout?.layout_id ?? "none"} layout={layout} scope={scope} query={revisions} rev={rev} choices={known} dirty={dirty} onPick={(id) => { setPicked(id); }} />
+      <LayoutHistory key={layout?.layout_id ?? "none"} layout={layout} scope={scope} query={revisions} rows={rows} older={older} rev={rev} choices={known} dirty={dirty} onPick={(id) => { setPicked(id); }} />
     </>
   );
 }

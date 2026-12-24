@@ -4,7 +4,7 @@ Status: PREPARATORY DRAFT; PHASE_11 is not formally started. Nothing here decide
 No threshold, retention period, price, budget or factory number is given; where one is needed the employer or IT must
 state it. Evidence and ids: `PHASE_11_DISCOVERY.md`. Register rows: `handoff/11_PROJECT_MANAGEMENT/DECISION_REGISTER.csv`
 (DEC-023 P0, answered 2026-12-22; DEC-024 P1 PROPOSED). `N11-x` names are temporary; the headings give
-the number of the decision log (added 2026-12-23). N11-12 has no number yet.
+the number of the decision log (added 2026-12-23). N11-12 is DEC-144.
 
 ## DEC-023 (P0) — where the AI model runs: ANSWERED (b)
 **Exact card text.** Question: «دستیار هوشمند سیستم با کدام مدل کار کند؟ (DEC-023)». Chosen: «سرویس ابری بیرونی».
@@ -63,8 +63,15 @@ stop a runner process from the web.
 کند؟». Chosen: «نفر دوم یا مالک», 2026-12-22 17:29 UTC. Consequence text of that option: «شما هم می‌توانید تأیید کنید، ولی نه
 قانونی را که خودتان نوشته‌اید.» This is option (b) for **rules only**: a second person or the owner approves and publishes, never an
 author of the rule, also when the author is the owner. The database refuses it by person (migration 1102).
-Still open: the rest of the table (who drafts, AI users, gateway, operations) and who approves layouts. No right is granted
+Still open at that time: the rest of the table and who approves layouts (answered below). No right is granted
 by a migration of 11.2; the grants follow with a later matrix. Logged as DEC-111.
+
+**Answered in part: who approves a new layout (2026-12-24 11:33 UTC; DEC-134 stays OPEN).** Exact card text. Question: «چه کسی چیدمان جدید فرم‌ها را
+تأیید کند؟». Chosen: «نفر دوم یا شما». Consequence text of that option: «مثل قوانین: تأییدکننده تنظیمات یا مالک تأیید می‌کند، ولی هیچ‌کس کار خودش را.»
+This is option (b) for **layouts** too: `config_approver` and `owner_admin`, never an author (the database refuses it by person). Publishing follows approving, as
+for rules. No grant is seeded.
+**Still open:** whether the owner also publishes a new **field** (`platform.config.field.publish`; the card named layouts only), who operates page 36, how the owner is told
+about a cost stop, and the roles and grants themselves.
 
 ## N11-2 = DEC-133 (P1) — what the rule engine covers: ANSWERED (a)
 **Question.** Does page 47 replace the module rules, how do scopes rank, and which rule is first?
@@ -169,7 +176,7 @@ No option lets the assistant execute anything. **Default?** (a) yes. **Blocks:**
 
 **Default?** (a) yes. **Blocks:** `replayDeadLetter`, `discardDeadLetter`, `retryJob`.
 
-## N11-9 = DEC-140 (P0) — provider, account and cost ceiling
+## N11-9 = DEC-140 (P0 proposed here, P1 in the register) — provider, account and cost ceiling
 **Needed from the employer. No default and no recommendation of a provider.** This document does not say which providers are
 suitable or available.
 1. **Provider.** It must be contractually available to the company in its country; confirmed in writing by the provider or
@@ -221,11 +228,13 @@ Health sampling interval (retention: N11-11), alert receivers, AI limits (rows, 
 monitoring limits stay as they are in `docs/ops/JOB_MONITORING.md`. No value is proposed in this step.
 
 ## Summary
+The priority is the one this paper proposed. The register (`control/decisions/DECISIONS_ADDENDUM.csv`) has **P1** for DEC-134, DEC-135 and DEC-140, and the register counts.
+
 | Decision | Priority | Recommendation | Default possible? | What can proceed meanwhile |
 |---|---|---|---|---|
 | DEC-023 | P0 | answered: (b) external cloud service | not applicable | gateway frame with a fake provider |
 | DEC-024 | P1 | (a) no force stop | yes | all |
-| N11-1 = DEC-134 | P0 | answered for rules (second person or owner, never the author) and for the switch of the assistant (owner only); rest (a) | rest yes | engine; no page access |
+| N11-1 = DEC-134 | P0 | answered for rules and layouts (second person or owner, never the author) and for the switch of the assistant (owner only); rest (a) | rest yes | engine; no page access |
 | N11-2 = DEC-133 | P1 | answered: (a) | not applicable | catalogue, creating rules |
 | N11-3 = DEC-135 | P0 | ANSWERED: approver (DEC-111); two people for going back and retiring (2026-12-24 08:23 UTC) | not applicable | everything; permissions wait for DEC-134 |
 | N11-4 = DEC-136 | P1 | answered: (a) | not applicable | everything; values of a serial wait for DEC-134 |
@@ -236,4 +245,4 @@ monitoring limits stay as they are in `docs/ops/JOB_MONITORING.md`. No value is 
 | N11-9 = DEC-140 | P0 | none; employer input | **no** | gateway frame |
 | N11-10 = DEC-141 | P1 | (a) keep them inside for now | **no** | the tools with the fake provider |
 | N11-11 = DEC-142 | P1 | none; a number of days | **no** | live health view |
-| N11-12 | P1 | (a) more specific scope wins | after it was asked | everything with one fitting scope |
+| N11-12 = DEC-144 | P1 | (a) more specific scope wins; asked 2026-12-24, no answer yet | yes, 2 hours after the card | everything with one fitting scope |
