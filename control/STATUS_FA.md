@@ -121,6 +121,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-24T08:58:47+00:00` decision id=DEC-151 status=APPROVED by=Bassam (employer) note=card PHASE_08 thread 08:13 UTC 2026-12-24 option (a)
+- `2026-12-24T08:58:47+00:00` decision_added id=DEC-151 status=OPEN
 - `2026-12-24T08:32:05+00:00` decision id=DEC-034 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; holidays entered by production + second-person approval, overtime not counted until its rule is given
 - `2026-12-24T08:32:04+00:00` decision id=DEC-121 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; hall-board display account still OPEN (conflict with DEC-052)
 - `2026-12-24T08:32:04+00:00` decision id=DEC-088 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; parameter values still OPEN (never defaulted)
@@ -134,5 +136,3 @@ flowchart LR
 - `2026-12-24T08:32:04+00:00` decision id=DEC-090 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
 - `2026-12-24T08:32:04+00:00` decision id=DEC-087 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
 - `2026-12-24T08:32:04+00:00` decision id=DEC-082 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
-- `2026-12-24T08:32:04+00:00` decision id=DEC-081 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
-- `2026-12-24T08:11:03+00:00` decision id=DEC-122 status=APPROVED by=Bassam (employer) note=card PHASE_07 thread 06:54 UTC 2026-12-24 option (a); material list still open
