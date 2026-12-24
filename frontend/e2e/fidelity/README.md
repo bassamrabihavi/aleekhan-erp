@@ -40,7 +40,8 @@ Options:
 - `FIDELITY_PAGES=07,13` scores only those pages (a development aid; the gate run scores all 18 pages and checks that).
 - `FIDELITY_MORE_LINES=6` adds that many synthetic production lines before page 3 (REV-1058: does the page hold in a
   factory with more lines?). `FIDELITY_LONG_NAMES=1` gives every line a
-  long name (REV-1074). Both off by default: the gate run keeps its data.
+  long name (REV-1074). Both off by default: the gate run keeps its data. For page 51 they add machines, orders and
+  instruments, and give machines and instruments long names.
 - `FIDELITY_ENFORCE=1` makes the run fail unless every page reaches the threshold at every width. Use it as the
   gate after the restyle (REV-0295).
 - Mockup-only run (no backend, no database), to extract or verify the specs:
@@ -204,7 +205,7 @@ Mockups of `handoff/08_UI_AND_UX/DESIGN_CATALOG_52` (MOCK_UI_BINDING §10). The 
 | 30 | `29_36_commercial_planning_admin/index.html?page=30` | `/planning/programs/{program_id}` |
 | 31 | `…?page=31` | `/planning/schedule` |
 | 32 | `…?page=32` | `/planning/scenarios/{scenario_id}` (the seeded WHAT_IF scenario) |
-| 51 | `45_52_ai_security_pilot/index.html?page=51` (PHASE_05 part: machines and downtimes) | `/maintenance/machines` |
+| 51 | `45_52_ai_security_pilot/index.html?page=51` (machines and downtimes of PHASE_05; orders, instruments and calibrations of 07.5, seeded right before the page; the viewer gets the role maintenance officer for it) | `/maintenance/machines` |
 
 - **Shell of page 3.** Its mockup has a fixed full-width top bar and the content starts under it; the built shell variant
   `shell--p5t` (`src/styles/phase05-shell.css`, only on `/planning`) does the same.

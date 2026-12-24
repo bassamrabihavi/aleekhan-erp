@@ -1,6 +1,6 @@
 // PHASE_07 operations (docs/api/planned/phase-07.yaml, work ahead; served since 07.4) used by the UI of step 07.5:
 // the operator terminal (page 23), the supervisor and the shift handover (page 28), the production lines (page 22) and the
-// hall board (page 48). Types mirror backend platform_core/api/phase07/serializers.py; the guards check the required
+// hall board (page 48), repair orders and measuring instruments (page 51). Types mirror backend platform_core/api/phase07/serializers.py; the guards check the required
 // keys of every body. Pieces are integers; minutes are decimal TEXT. No answer carries an SWU figure:
 // `standard_state` is NOT_DECIDED and the earned minutes are null (DEC-113), so the pages show «تعیین نشده».
 import { apiRequest, type ApiResponse, type Query } from "./http";
@@ -274,6 +274,53 @@ export interface HallBoard {
   truncated: boolean;
 }
 
+// ------------------------------------------------------------------------------------------- maintenance (51)
+export type OrderKind = "REPAIR" | "PLANNED_SERVICE";
+export type OrderStatus = "OPEN" | "DONE" | "CANCELLED";
+export interface SparePartNeed {
+  spare_part_need_id: string;
+  material_id: string | null;
+  description: string;
+  qty: string;
+  uom: string;
+  /** Always null today: the server has no command that sets it. */
+  supply_reference: string | null;
+}
+/** The answer has neither the time of opening nor the note or reason it ended with. */
+export interface MaintenanceOrder {
+  maintenance_order_id: string;
+  order_no: string;
+  machine_id: string;
+  kind: OrderKind;
+  machine_downtime_id: string | null;
+  due_on: string | null;
+  description: string;
+  status: OrderStatus;
+  spare_parts: SparePartNeed[];
+  opened_by: string;
+  closed_at: string | null;
+  row_version: number;
+}
+export type CalibrationState = "VALID" | "EXPIRED" | "FAILED" | "NEVER_CALIBRATED";
+export interface MeasuringInstrument {
+  instrument_id: string;
+  instrument_no: string;
+  title_fa: string;
+  calibration_valid_until: string | null;
+  calibration_state: CalibrationState;
+  status: "ACTIVE" | "RETIRED";
+  row_version: number;
+}
+export interface CalibrationRecord {
+  calibration_record_id: string;
+  instrument_id: string;
+  calibrated_on: string;
+  valid_until: string | null;
+  certificate_document_revision_id: string | null;
+  result: "PASS" | "FAIL";
+  recorded_by: string;
+}
+
 // ------------------------------------------------------------------------------------------- guards
 const work = shape<WorkItem>("batch_operation_id", "batch_no", "serial_number", "operation_title_fa", "done_qty", "remaining_qty", "running_activity_id", "start_blockers");
 const own = shape<TerminalEntry>("entry_id", "batch_operation_row_version", "kind", "qty", "occurred_at", "reversed");
@@ -289,6 +336,12 @@ const perf = shape<PerformanceRow>("member_id", "display_label", "operation_titl
 const lineRow = shape<LineRow>("line_id", "line_title_fa", "shift_instance_id", "batch_operation_id", "operation_title_fa", "wip_ready_qty", "out_qty", "standard_state", "open_downtime_count");
 const hallLine = shape<HallLine>("line_code", "line_title_fa", "state", "achievement_percent", "achievement_state", "alert_codes");
 const handover = shape<Handover>("handover_id", "shift_instance_id", "status", "wip_lines", "open_downtime_ids", "open_activity_ids", "same_person", "row_version");
+
+const need = shape<SparePartNeed>("spare_part_need_id", "description", "qty", "uom", "supply_reference");
+const orderRow = shape<MaintenanceOrder>("maintenance_order_id", "order_no", "machine_id", "kind", "machine_downtime_id", "due_on", "description", "status", "spare_parts", "opened_by", "closed_at", "row_version");
+const repair = (v: unknown): v is MaintenanceOrder => orderRow(v) && list(v.spare_parts, need);
+const instrument = shape<MeasuringInstrument>("instrument_id", "instrument_no", "title_fa", "calibration_valid_until", "calibration_state", "status", "row_version");
+const calibration = shape<CalibrationRecord>("calibration_record_id", "instrument_id", "calibrated_on", "valid_until", "certificate_document_revision_id", "result", "recorded_by");
 
 export const g7 = {
   terminal: (v: unknown): v is TerminalWork => isObj(v) && list(v.items, work) && list(v.recent_entries, own) && "line" in v && "shift" in v && typeof v.server_time === "string" && v.offline_capture_allowed === false,
@@ -313,6 +366,12 @@ export const g7 = {
   stopPage: pageOf(stop),
   lineBoard: (v: unknown): v is LineBoard => isObj(v) && list(v.items, lineRow) && typeof v.as_of === "string",
   hallBoard: (v: unknown): v is HallBoard => isObj(v) && list(v.lines, hallLine) && typeof v.as_of === "string" && typeof v.business_date === "string" && "shift_end_at" in v,
+  repair,
+  repairPage: pageOf(repair),
+  instrument,
+  instrumentPage: pageOf(instrument),
+  calibration,
+  calibrationPage: pageOf(calibration),
 };
 
 // ------------------------------------------------------------------------------------------- requests
@@ -336,6 +395,7 @@ export const K7 = {
   lines: ["p7", "lines"] as const,
   hall: ["p7", "hall"] as const,
   ref: ["p7", "ref"] as const,
+  maint: ["p7", "maint"] as const,
 };
 
 /** Matrix v7.0 actions (DEC-112 (a) APPROVED, migration 0703). Cosmetic in the UI: the server re-checks every call. */
@@ -354,4 +414,8 @@ export const PERM7 = {
   reasonRead: "production.reason_code.read",
   stationRead: "production.station.read",
   boardRead: "production.public_board.read",
+  repairRead: "maintenance.order.read",
+  repairManage: "maintenance.order.manage",
+  instrumentRead: "maintenance.instrument.read",
+  instrumentManage: "maintenance.instrument.manage",
 } as const;

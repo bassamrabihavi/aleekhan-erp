@@ -826,3 +826,152 @@ dd .p7none {
 .p7hall--full .p7hall__pair {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* ---- maintenance (51), in the shell and the region heights of PHASE_05 (.p5fit--p51) ---- */
+/* names and texts are never cut: they wrap; the table scrolls inside its own frame when the screen is narrow */
+.p51 .p51table td {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.p51 .p51table th,
+.p51 .p51table .chip,
+.p51 .p51table bdi {
+  white-space: nowrap;
+}
+.p51 .p51table td.p51long,
+.p51 .p51table .cell-sub {
+  max-width: none;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.p51 .p51table td.p51long {
+  min-width: 170px;
+}
+.p51 .p51table--side td.p51long {
+  min-width: 96px;
+}
+/* targets of 44 px: whole height where there is room, an invisible edge where the picture leaves none */
+.p51 .p51tap {
+  min-height: 44px;
+  min-width: 44px;
+}
+.p51 .page__actions .btn,
+.p51 [data-fid="machines"] .panel__head .btn {
+  position: relative;
+}
+.p51 .page__actions .btn::after,
+.p51 [data-fid="machines"] .panel__head .btn::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
+.p51chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.p51chips--row {
+  flex-wrap: nowrap;
+}
+.p51filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 280px));
+  gap: 10px;
+  margin-block-end: 10px;
+}
+.p51filters .field {
+  margin: 0;
+}
+.p51filters .input {
+  min-height: 44px;
+}
+.p51late {
+  color: var(--color-danger);
+  font-weight: var(--font-weight-bold);
+}
+.p51parts {
+  display: grid;
+  gap: 6px;
+  max-height: 34vh;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: auto;
+}
+.p51parts li {
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.p51parts small {
+  display: block;
+  color: var(--color-muted);
+}
+.p51history td {
+  vertical-align: middle;
+}
+.p51name {
+  min-width: 150px;
+}
+.p51 .linkbtn.p51tap {
+  position: relative;
+  vertical-align: top;
+}
+/* the two panels keep the height of the approved picture whatever they hold: the list scrolls inside (keyboard too),
+   and the whole lists stand below. The heights are those of phase05-fit.css, on a tablet a little less. */
+.p51 [data-fid="machines"],
+.p51 [data-fid="maintenance"] {
+  --p51h: 28.9cqw;
+  display: flex;
+  flex-direction: column;
+  height: var(--p51h);
+  min-height: 0;
+}
+.p51 [data-fid="machines"] .p3tablewrap,
+.p51 [data-fid="maintenance"] .p3tablewrap {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+}
+.p51 [data-fid="maintenance"] .bullets,
+.p51 [data-fid="machines"] .ruleline {
+  flex: none;
+}
+.p51 [data-fid="maintenance"] .bullet {
+  padding: 4px 8px;
+}
+.p51 .p51table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--color-surface-muted);
+}
+@media (min-width: 1101px) and (max-width: 1390px) {
+  .p51 [data-fid="machines"],
+  .p51 [data-fid="maintenance"] {
+    --p51h: 35.7cqw;
+  }
+}
+@media (min-width: 641px) and (max-width: 1100px) {
+  .p51 [data-fid="machines"] {
+    --p51h: 43cqw;
+  }
+  .p51 [data-fid="maintenance"] {
+    --p51h: 50.3cqw;
+  }
+}
+@media (max-width: 640px) {
+  .p51 [data-fid="machines"] {
+    --p51h: 91.3cqw;
+  }
+  .p51 [data-fid="maintenance"] {
+    --p51h: 101.2cqw;
+  }
+}

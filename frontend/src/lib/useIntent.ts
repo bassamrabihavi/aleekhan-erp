@@ -158,8 +158,9 @@ export function useIntent(onSaved: (m: Meaning, result: unknown) => void, onDrop
         onDropped(o, state);
         return;
       }
-    } catch {
-      // said below; the action stays open
+    } catch (e) {
+      // the action stays open; a refused question is not a silent server
+      if (e instanceof ApiError && e.kind === "problem" && e.code === "ACCESS_DENIED") stuck = "نقش شما اجازه ندارد این را از سرور بپرسد، پس رها کردن ممکن نیست. همین ثبت را دوباره بفرستید؛ دو بار حساب نمی‌شود.";
     }
     put(who, { ...o, phase: "unsaved", stuck });
   }, [onDropped, reread, who]);

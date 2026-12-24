@@ -11,6 +11,7 @@ import { expect, type Page } from "@playwright/test";
 
 import { SCREENSHOT_DIR, VIEWPORTS } from "./env";
 import { SYN_PW_P2, type Person } from "./phase02-helpers";
+import { maint51Py, type Maint51 } from "./phase07-maint-seed";
 import { world7Py, type World7 } from "./phase07-seed";
 
 export const WHO7 = ["op", "sup", "op2", "sup2", "pm", "viewer", "qa"] as const;
@@ -23,6 +24,23 @@ export interface Seed7 {
 }
 
 const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../backend");
+
+/** Python: TOTP for everybody in `who`; defines `people`. */
+const ENROL = `people = {}
+for k, u in who.items():
+    c = caller(u)
+    b32 = parse_qs(urlparse(mfa.start_enrolment(c).provisioning_uri).query)["secret"][0]
+    secret = base64.b32decode(b32 + "=" * (-len(b32) % 8))
+    for attempt in range(3):  # a step boundary between computing and checking the code is refused once
+        try:
+            mfa.confirm_enrolment(c, totp.totp(secret, time.time() - 30))
+            break
+        except Exception:
+            if attempt == 2:
+                raise
+            time.sleep(1)
+    people[k] = {"username": u.username, "secret": b32, "user_id": str(u.pk)}
+`;
 
 const SEED = (run: string) => `
 import base64, json, time
@@ -37,21 +55,7 @@ for k, role in (("pm", "production_manager"), ("viewer", "management_viewer"), (
     give_role(who[k], role)
 u_op, u_sup, u_op2, u_sup2 = (who[k] for k in ("op", "sup", "op2", "sup2"))
 ${world7Py(run, { op: "u_op", sup: "u_sup", otherOp: "u_op2", otherSup: "u_sup2" })}
-people = {}
-for k, u in who.items():
-    c = caller(u)
-    b32 = parse_qs(urlparse(mfa.start_enrolment(c).provisioning_uri).query)["secret"][0]
-    secret = base64.b32decode(b32 + "=" * (-len(b32) % 8))
-    for attempt in range(3):  # a step boundary between computing and checking the code is refused once
-        try:
-            mfa.confirm_enrolment(c, totp.totp(secret, time.time() - 30))
-            break
-        except Exception:
-            if attempt == 2:
-                raise
-            time.sleep(1)
-    people[k] = {"username": u.username, "secret": b32, "user_id": str(u.pk)}
-print("P7SEED:" + json.dumps({"people": people, "w7": world7}))
+${ENROL}print("P7SEED:" + json.dumps({"people": people, "w7": world7}))
 `;
 
 /** Python in the running system's database: what happens at another place of the hall. Returns the text after `mark`. */
@@ -72,6 +76,41 @@ export function seedPhase07(run: string): Seed7 {
   const seed = { ...(JSON.parse(python7(SEED(run), "P7SEED:")) as Omit<Seed7, "run">), run };
   fs.writeFileSync(ports, JSON.stringify([seed.w7.batch_id, seed.w7.second_batch_id, seed.w7.other_batch_id]));
   return seed;
+}
+
+/** Page 51: the maintenance officer (`mnt`), one who is production manager too (`both`: may read units and ask what became of
+ * a write), the supervisor of the first line, a quality inspector and a management viewer. */
+export type Who51 = "mnt" | "both" | "sup" | "qa" | "viewer";
+export interface Seed51 {
+  run: string;
+  people: Record<Who51, Person>;
+  m51: Maint51 & { machines: { id: string; code: string }[] };
+}
+export function seedMaint51(run: string): Seed51 {
+  return { ...(JSON.parse(python7(`
+import base64, datetime as dt, json, time
+from urllib.parse import parse_qs, urlparse
+from platform_core.devtools import phase05_factories as f5
+from platform_core.devtools.engine_fixtures import caller, give_role, person
+from platform_core.devtools.phase01_factories import org_unit
+from platform_core.engine.context import db_now
+from platform_core.identity import mfa, totp
+from platform_core.maintenance import register
+f5.ensure_phase05_catalogue()
+SYN = "(محیط آزمایشی — داده ساختگی)"
+who = {k: person(username=f"syn.e2e51.{k}.${run}", display_name=f"{n} {SYN}", password="${SYN_PW_P2}") for k, n in (("mnt", "مسئول نگهداری ساختگی"), ("both", "نگهداری و مدیر تولید ساختگی"), ("sup", "سرپرست ساختگی"), ("qa", "بازرس کیفیت ساختگی"), ("viewer", "بیننده مدیریت ساختگی"))}
+lines = [f5.line(org_unit=org_unit(unit_type_id="LINE"), title_fa=f"خط ساختگی نگهداری {n}") for n in ("یک", "دو")]
+for k, role in (("mnt", "maintenance_officer"), ("both", "maintenance_officer"), ("both", "production_manager"), ("qa", "qa_inspector"), ("viewer", "management_viewer")):
+    give_role(who[k], role)
+give_role(who["sup"], "line_supervisor", scope_kind="ORG_UNIT", scope_unit=lines[0].org_unit)
+u_mnt = who["mnt"]
+ms = [f5.machine(u_mnt, code=f"SYN-A{i}-${run.toUpperCase()}", title_fa=f"ماشین ساختگی {i} {SYN}", home_line=lines[i % 2]) for i in (0, 1, 2)]
+register.record_downtime(caller(u_mnt), machine_id=ms[0].pk, kind="BREAKDOWN", reason_text=f"خرابی ساختگی {SYN}", start_at=db_now() - dt.timedelta(hours=1), estimated_recovery_at=None)
+${maint51Py(run, { mnt: "u_mnt", machines: "ms" })}
+maint51["machines"] = [{"id": str(m.pk), "code": m.code} for m in ms]
+${ENROL}
+print("P51SEED:" + json.dumps({"people": people, "m51": maint51}))
+`, "P51SEED:")) as Omit<Seed51, "run">), run };
 }
 
 /** Opens a page of the shell and waits until it has its data. */

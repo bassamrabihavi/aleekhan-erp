@@ -11,7 +11,8 @@ import { REASON4 } from "../lib/labels04";
 import { DECISION_FA, REASON6 } from "../lib/labels06";
 import { DECISION7, REASON7 } from "../lib/labels07";
 
-export function ActionError({ error }: { error: unknown }) {
+/** `fields`: Persian names of the fields of the page, instead of their machine names. */
+export function ActionError({ error, fields }: { error: unknown; fields?: Readonly<Record<string, string>> | undefined }) {
   if (!error) return null;
   const e = error instanceof ApiError ? error : new ApiError({ kind: "network", status: null });
   if (e.code === "RULE_NOT_APPROVED") {
@@ -30,7 +31,7 @@ export function ActionError({ error }: { error: unknown }) {
   return (
     <div className="notice notice--error" role="alert" data-testid="action-error">
       <strong>{e.messageFa}</strong>
-      <FieldList e={e} />
+      <FieldList e={e} fields={fields} />
       <RequestRef e={e} />
     </div>
   );
@@ -57,13 +58,13 @@ function VersionConflict({ e }: { e: ApiError }) {
   );
 }
 
-function FieldList({ e }: { e: ApiError }) {
+function FieldList({ e, fields }: { e: ApiError; fields?: Readonly<Record<string, string>> | undefined }) {
   if (e.fieldErrors.length === 0) return null;
   return (
     <ul className="notice__list">
       {e.fieldErrors.map((f) => (
         <li key={`${f.field}:${f.code}`}>
-          <code dir="ltr">{f.field || "—"}</code>:{" "}
+          {fields?.[f.field] ?? <code dir="ltr">{f.field || "—"}</code>}:{" "}
           {FIELD_ERROR_LABELS[f.code] ?? REASON_LABELS[f.code] ?? REASON4[f.code] ?? REASON6[f.code] ?? REASON7[f.code] ?? <code dir="ltr">{f.code}</code>}
         </li>
       ))}

@@ -9,8 +9,10 @@ import { vi } from "vitest";
 import { App } from "./App";
 import { ApiError } from "./api/client";
 import { apiRequest } from "./api/http";
+import type { Downtime } from "./api/phase05";
+import type { MaintenanceOrder } from "./api/phase07";
 import { todayTehranIso } from "./lib/jalali";
-import { minutesFa, minutesInput, pieces, reason7, stopMinutes } from "./lib/labels07";
+import { minutesFa, minutesInput, nextServiceOf, pieces, quantityFa, quantityInput, reason7, servicesAhead, stopMinutes } from "./lib/labels07";
 import { finalAnswer, forgetIntents } from "./lib/useIntent";
 import { createQueryClient } from "./queryClient";
 
@@ -796,5 +798,174 @@ describe("page 48, hall board", () => {
     stub(BOARD, hall([], { "GET /production/public-board": () => problem(500, "INTERNAL") }));
     renderAt(HALL);
     expect((await screen.findAllByTestId("state-error", {}, { timeout: 8000 })).length).toBeGreaterThan(0);
+  }, 15_000);
+});
+
+// ------------------------------------------------------------------------------------------- page 51
+const PAGE51 = "#/maintenance/machines";
+const OFFICER51 = ["maintenance.machine.read", "maintenance.downtime.record", "maintenance.downtime.release", "maintenance.order.read", "maintenance.order.manage", "maintenance.instrument.read", "maintenance.instrument.manage"];
+const JOB = id(61);
+const TOOL = id(62);
+const day = (n: number) => new Date(Date.parse(TODAY) + n * 86_400_000).toISOString().slice(0, 10);
+const job = (over: Partial<MaintenanceOrder> = {}): MaintenanceOrder => ({ maintenance_order_id: JOB, order_no: "MO-SYN-1", machine_id: MACHINE, kind: "REPAIR", machine_downtime_id: null, due_on: null, description: "تعمیر ساختگی", status: "OPEN", spare_parts: [], opened_by: ME, closed_at: null, row_version: 1, ...over });
+const down51 = (over: Partial<Downtime> = {}): Downtime => ({ downtime_id: id(63), machine_id: MACHINE, kind: "PLANNED_SERVICE", reason_text: "ساختگی", reported_at: NOW, start_at: new Date(Date.now() + 2 * 86_400_000).toISOString(), estimated_recovery_at: null, actual_recovery_at: null, status: "OPEN", recorded_by: ME, row_version: 1, ...over });
+const gauge = (over: object = {}) => ({ instrument_id: TOOL, instrument_no: "SYN-K1", title_fa: "کولیس ساختگی", calibration_valid_until: day(30), calibration_state: "VALID", status: "ACTIVE", row_version: 1, ...over });
+const record = (over: object = {}) => ({ calibration_record_id: id(64), instrument_id: TOOL, calibrated_on: day(-10), valid_until: day(30), certificate_document_revision_id: null, result: "PASS", recorded_by: ME, ...over });
+const maint = (over: Record<string, Handler> = {}): Record<string, Handler> => ({
+  "GET /maintenance/machines": () => page([{ machine_id: MACHINE, code: "SYN-M", title_fa: "ماشین ساختگی", resource_class_id: id(45), home_line_id: null, shared: true, slots_approved: 1, slots_proposed: null, status: "IN_SERVICE", row_version: 1 }]),
+  "GET /maintenance/orders": (c) => page(c.params.get("status") === "OPEN" ? [job()] : []),
+  "GET /maintenance/instruments": () => page([gauge()]),
+  [`GET /maintenance/instruments/${TOOL}/calibrations`]: () => page([record()]),
+  ...over,
+});
+
+describe("page 51, maintenance", () => {
+  it("planned service: orders by their day and stops count once; a day that is over is late, a missing one is said", () => {
+    const now = Date.now();
+    const s = down51();
+    const linked = job({ kind: "PLANNED_SERVICE", due_on: day(2), machine_downtime_id: s.downtime_id });
+    expect(servicesAhead([linked], [s], TODAY, now)).toEqual({ soon: 1, late: 0, undated: 0 });
+    expect(servicesAhead([job({ kind: "PLANNED_SERVICE", due_on: day(-1) }), job({ kind: "PLANNED_SERVICE" }), job({ due_on: day(1) }), job({ kind: "PLANNED_SERVICE", due_on: day(8) })], [s], TODAY, now)).toEqual({ soon: 1, late: 1, undated: 1 });
+    expect(nextServiceOf(MACHINE, [linked], [], TODAY, now)).toEqual({ day: day(2), late: false });
+    expect(nextServiceOf(MACHINE, [job({ kind: "PLANNED_SERVICE", due_on: day(9) })], [s], TODAY, now)).toEqual({ at: s.start_at });
+    expect(nextServiceOf(MACHINE, [job({ kind: "PLANNED_SERVICE" })], [], TODAY, now)).toBe("UNDATED");
+    expect(nextServiceOf(MACHINE, [job()], [], TODAY, now)).toBeNull();
+  });
+  it("quantities stay decimal text; nothing is rounded", () => {
+    expect(["۲٫۵", "2.5", "۰", "0.000000", "1.1234567", "-1", "1e3", ""].map(quantityInput)).toEqual(["2.5", "2.5", null, null, null, null, null, null]);
+    expect(["2.500000", "10.000000", "100"].map(quantityFa)).toEqual(["۲٫۵", "۱۰", "۱۰۰"]);
+  });
+
+  it("an order goes out once with explicit nulls for what is not known", async () => {
+    const calls = stub(OFFICER51, maint({ "POST /maintenance/orders": () => json(job({ order_no: "MO-SYN-2" }), 201) }));
+    const user = userEvent.setup();
+    renderAt(PAGE51);
+    await waitFor(() => { expect(screen.getByTestId("order-new")).toBeEnabled(); });
+    await screen.findByTestId("machines-table");
+    await user.click(screen.getByTestId("order-new"));
+    await user.type(screen.getByTestId("order-text"), " تسمه پاره است ");
+    const go = screen.getByTestId("step-go");
+    act(() => { go.click(); go.click(); });
+    expect(await screen.findByTestId("saved")).toHaveTextContent("دستور MO-SYN-2 باز شد");
+    expect(posts(calls)).toHaveLength(1);
+    expect(posts(calls)[0]?.body).toEqual({ machine_id: MACHINE, kind: "REPAIR", machine_downtime_id: null, due_on: null, description: "تسمه پاره است" });
+    await waitFor(() => { expect(screen.getByTestId("order-new")).toHaveFocus(); });
+  });
+
+  it("units closed for the role: the form says why and sends nothing", async () => {
+    const calls = stub(OFFICER51, maint());
+    const user = userEvent.setup();
+    renderAt(PAGE51);
+    await user.click(await screen.findByTestId("order-open"));
+    await user.click(screen.getByTestId("order-part-new"));
+    expect(screen.getByTestId("units-why")).toHaveTextContent("برای نقش شما باز نیست");
+    expect(screen.getByTestId("step-go")).toBeDisabled();
+    expect(calls.some((c) => c.path === "/materials/uoms")).toBe(false);
+  });
+
+  it("units open: the need goes out as decimal text", async () => {
+    const calls = stub([...OFFICER51, "material.master.read"], maint({
+      "GET /materials/uoms": () => json({ items: [{ code: "SYN_M", label_fa: "متر ساختگی", unit_group: "LENGTH", status: "ACTIVE" }, { code: "OLD", label_fa: "قدیمی", unit_group: "LENGTH", status: "RETIRED" }] }),
+      [`POST /maintenance/orders/${JOB}/spare-part-needs`]: () => json(job({ row_version: 2 }), 201),
+    }));
+    const user = userEvent.setup();
+    renderAt(PAGE51);
+    await user.click(await screen.findByTestId("order-open"));
+    await user.click(screen.getByTestId("order-part-new"));
+    await user.type(screen.getByTestId("part-text"), "تسمه");
+    await user.type(screen.getByTestId("part-qty"), "۲٫۵");
+    await waitFor(() => { expect(within(screen.getByTestId("part-unit")).getAllByRole("option")).toHaveLength(2); });
+    await user.selectOptions(screen.getByTestId("part-unit"), "SYN_M");
+    await user.click(screen.getByTestId("step-go"));
+    await screen.findByTestId("saved");
+    expect(posts(calls)[0]?.body).toEqual({ material_id: null, description: "تسمه", qty: "2.5", uom: "SYN_M" });
+  });
+
+  it("412: what changed is shown, and the second try carries the new version", async () => {
+    let version = 1;
+    const calls = stub(OFFICER51, maint({
+      "GET /maintenance/orders": () => page([job({ row_version: version, spare_parts: version === 1 ? [] : [{ spare_part_need_id: id(65), material_id: null, description: "فیلتر ساختگی", qty: "1.000000", uom: "SYN", supply_reference: null }] })]),
+      [`POST /maintenance/orders/${JOB}/complete`]: () => { if (version === 1) { version = 2; return problem(412, "VERSION_CONFLICT"); } return json(job({ status: "DONE", closed_at: NOW, row_version: 3 })); },
+    }));
+    const user = userEvent.setup();
+    renderAt(PAGE51);
+    await user.click(await screen.findByTestId("order-open"));
+    await user.click(screen.getByTestId("order-done"));
+    await user.type(screen.getByTestId("done-note"), "انجام شد");
+    await user.click(screen.getByTestId("step-go"));
+    expect(await screen.findByTestId("changed")).toHaveTextContent("قطعه تازه: فیلتر ساختگی");
+    await user.click(screen.getByTestId("look"));
+    await user.click(screen.getByTestId("step-go"));
+    await screen.findByTestId("saved");
+    expect(posts(calls).map((c) => c.headers["if-match"])).toEqual(['"1"', '"2"']);
+    expect(posts(calls)[1]?.body).toEqual({ result_note: "انجام شد" }); // no typed time: the clock of the server
+  });
+
+  it("the question about a lost write is refused for the role: said as such, the entry stays open and can be sent again", async () => {
+    let n = 0;
+    const calls = stub(OFFICER51, maint({ "POST /maintenance/orders": () => { n += 1; return n === 1 ? Promise.reject(new TypeError("Failed to fetch")) : json(job({ order_no: "MO-SYN-3" }), 201); }, "POST /production/command-outcome": () => problem(403, "ACCESS_DENIED") }));
+    const user = userEvent.setup();
+    renderAt(PAGE51);
+    await screen.findByTestId("machines-table");
+    await user.click(screen.getByTestId("order-new"));
+    await user.type(screen.getByTestId("order-text"), "ساختگی");
+    await user.click(screen.getByTestId("step-go"));
+    await user.click(await screen.findByTestId("abandon"));
+    expect(await screen.findByTestId("stuck")).toHaveTextContent("نقش شما اجازه ندارد");
+    await user.click(screen.getByTestId("retry-same"));
+    await screen.findByTestId("saved");
+    expect(new Set(posts(calls).map((c) => c.headers["idempotency-key"])).size).toBe(1);
+  });
+
+  it("«بدون گواهی» follows the calibration that counts today; without one there is no such mark", async () => {
+    stub(OFFICER51, maint({
+      "GET /maintenance/instruments": () => page([gauge(), gauge({ instrument_id: id(66), instrument_no: "SYN-K2" }), gauge({ instrument_id: id(67), instrument_no: "SYN-K3", calibration_state: "NEVER_CALIBRATED", calibration_valid_until: null })]),
+      [`GET /maintenance/instruments/${id(66)}/calibrations`]: () => page([record({ certificate_document_revision_id: id(68) }), record({ calibrated_on: day(-400) })]),
+    }));
+    renderAt(PAGE51);
+    await waitFor(() => { expect(screen.getAllByTestId("no-certificate")).toHaveLength(1); });
+    const rows = screen.getAllByTestId("instrument-row");
+    expect(rows[0]).toHaveTextContent("SYN-K3"); // what must not be used stands first
+    expect(within(rows[1] as HTMLElement).getByTestId("no-certificate")).toHaveTextContent("بدون گواهی");
+    expect(within(rows[2] as HTMLElement).queryByTestId("no-certificate")).toBeNull();
+  });
+
+  it("a failed calibration has no validity; a passed one needs its end", async () => {
+    const calls = stub(OFFICER51, maint({ [`POST /maintenance/instruments/${TOOL}/calibrations`]: () => json(record({ result: "FAIL", valid_until: null }), 201) }));
+    const user = userEvent.setup();
+    renderAt(PAGE51);
+    await user.click(await screen.findByTestId("instrument-calibrate"));
+    await user.type(screen.getByTestId("calibration-day"), "۱۴۰۵/۰۱/۱۵");
+    const [pass, fail] = screen.getAllByTestId("calibration-result-option");
+    await user.click(pass as HTMLElement);
+    expect(screen.getByTestId("step-go")).toBeDisabled();
+    await user.type(screen.getByTestId("calibration-until"), "۱۴۰۵/۰۱/۱۰");
+    expect(screen.getByTestId("calibration-dialog")).toHaveTextContent("پیش از روز کالیبراسیون");
+    await user.click(fail as HTMLElement);
+    await user.click(screen.getByTestId("step-go"));
+    expect(await screen.findByTestId("saved")).toHaveTextContent("بدون گواهی");
+    expect(posts(calls)[0]?.body).toEqual({ calibrated_on: "2026-04-04", valid_until: null, certificate_document_revision_id: null, result: "FAIL" });
+  });
+
+  it("Quality reads the instruments only: nothing else is asked, nothing can be recorded", async () => {
+    const calls = stub(["maintenance.instrument.read"], maint());
+    renderAt(PAGE51);
+    await screen.findByTestId("instrument-row");
+    expect(screen.getByTestId("instrument-new")).toBeDisabled();
+    expect(screen.getByTestId("instruments-why")).toHaveTextContent("با مسئول نگهداری است");
+    expect(screen.queryByTestId("instrument-calibrate")).toBeNull();
+    expect(screen.queryByTestId("orders-panel")).toBeNull();
+    expect(screen.getByTestId("kpi-active")).toHaveTextContent("—");
+    expect(calls.filter((c) => c.path.startsWith("/maintenance")).every((c) => c.path.startsWith("/maintenance/instruments"))).toBe(true);
+    expect(document.querySelector('a[href="#/maintenance/machines"]')).not.toBeNull();
+  });
+
+  it("a list that did not come is not an empty one", async () => {
+    stub(OFFICER51, maint({ "GET /maintenance/orders": () => problem(500, "INTERNAL"), "GET /maintenance/instruments": () => problem(500, "INTERNAL") }));
+    renderAt(PAGE51);
+    expect(await screen.findByTestId("attention-failed", {}, { timeout: 8000 })).toHaveTextContent("از سرور نرسید");
+    expect(screen.getByTestId("attention-table")).not.toHaveTextContent("نیست");
+    expect(screen.getByTestId("kpi-calibration")).toHaveTextContent("—");
+    expect(screen.getByTestId("parts-count")).toHaveTextContent("—");
   }, 15_000);
 });
