@@ -1,0 +1,248 @@
+...........FF........................................................... [ 32%]
+........................................................................ [ 64%]
+........................................................................ [ 97%]
+......                                                                   [100%]
+=================================== FAILURES ===================================
+______________ test_a_cancelled_run_does_not_hide_an_open_failure ______________
+
+self = <django.db.backends.utils.CursorWrapper object at 0x7f985fbb10d0>
+sql = 'UPDATE "platform_job_run" SET "state" = %s, "cancel_requested_at" = STATEMENT_TIMESTAMP(), "cancel_reason" = %s, "finished_at" = STATEMENT_TIMESTAMP() WHERE "platform_job_run"."id" = %s'
+params = ('CANCELLED', 'synthetic', UUID('b7dbf851-3e95-47a6-a657-c39383254a43'))
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='postgresql' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x7f985fbb10d0>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+                return self.cursor.execute(sql)
+            else:
+>               return self.cursor.execute(sql, params)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:105: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.backends.postgresql.base.Cursor [closed] [INERROR] (host=localhost user=postgres database=test_p10jobr1a) at 0x7f985eab6b10>
+query = 'UPDATE "platform_job_run" SET "state" = %s, "cancel_requested_at" = STATEMENT_TIMESTAMP(), "cancel_reason" = %s, "finished_at" = STATEMENT_TIMESTAMP() WHERE "platform_job_run"."id" = %s'
+params = ('CANCELLED', 'synthetic', UUID('b7dbf851-3e95-47a6-a657-c39383254a43'))
+prepare = None, binary = None
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool | None = None,
+    ) -> Self:
+        """
+        Execute a query or command to the database.
+        """
+        try:
+            with self._conn.lock:
+                self._conn.wait(
+                    self._execute_gen(query, params, prepare=prepare, binary=binary)
+                )
+        except e._NO_TRACEBACK as ex:
+>           raise ex.with_traceback(None)
+E           psycopg.errors.CheckViolation: new row for relation "platform_job_run" violates check constraint "ck_job_run_cancel_reason"
+E           DETAIL:  Failing row contains (b7dbf851-3e95-47a6-a657-c39383254a43, syn:3a135662-1569-4ea9-8455-980ed795f2c5, , CANCELLED, 2026-12-24 03:33:00.456075+00, null, 2026-12-24 03:33:00.462725+00, null, null, 2026-12-24 03:33:00.462725+00, synthetic, f, , 2026-12-24 03:33:00.462725+00, 2, null, pay_effect_sweep, null).
+
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: CheckViolation
+
+The above exception was the direct cause of the following exception:
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f985eab4e90>
+
+    def test_a_cancelled_run_does_not_hide_an_open_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+        """REV-1283 a: with a success on the day before, only this reason is left."""
+        break_one(monkeypatch, PAY)
+        assert results()[PAY] == "FAILED"
+        run = service.enqueue(service._system(), job_type=PAY, task_key=f"syn:{uuid.uuid4()}")
+>       JobRun.objects.filter(pk=run.pk).update(
+            state="CANCELLED", cancel_requested_at=Now(), cancel_reason="synthetic", finished_at=Now()
+        )
+
+platform_core/tests/test_phase10_jobs.py:288: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/venv/lib/python3.13/site-packages/django/db/models/query.py:1263: in update
+    rows = query.get_compiler(self.db).execute_sql(ROW_COUNT)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/models/sql/compiler.py:2060: in execute_sql
+    row_count = super().execute_sql(result_type)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/models/sql/compiler.py:1623: in execute_sql
+    cursor.execute(sql, params)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.backends.postgresql.base.Cursor [closed] [INERROR] (host=localhost user=postgres database=test_p10jobr1a) at 0x7f985eab6b10>
+query = 'UPDATE "platform_job_run" SET "state" = %s, "cancel_requested_at" = STATEMENT_TIMESTAMP(), "cancel_reason" = %s, "finished_at" = STATEMENT_TIMESTAMP() WHERE "platform_job_run"."id" = %s'
+params = ('CANCELLED', 'synthetic', UUID('b7dbf851-3e95-47a6-a657-c39383254a43'))
+prepare = None, binary = None
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool | None = None,
+    ) -> Self:
+        """
+        Execute a query or command to the database.
+        """
+        try:
+            with self._conn.lock:
+                self._conn.wait(
+                    self._execute_gen(query, params, prepare=prepare, binary=binary)
+                )
+        except e._NO_TRACEBACK as ex:
+>           raise ex.with_traceback(None)
+E           django.db.utils.IntegrityError: new row for relation "platform_job_run" violates check constraint "ck_job_run_cancel_reason"
+E           DETAIL:  Failing row contains (b7dbf851-3e95-47a6-a657-c39383254a43, syn:3a135662-1569-4ea9-8455-980ed795f2c5, , CANCELLED, 2026-12-24 03:33:00.456075+00, null, 2026-12-24 03:33:00.462725+00, null, null, 2026-12-24 03:33:00.462725+00, synthetic, f, , 2026-12-24 03:33:00.462725+00, 2, null, pay_effect_sweep, null).
+
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: IntegrityError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-24T03:33:00.290+00:00", "level": "ERROR", "logger": "platform_core.jobs.sweeps", "msg": "sweep hr.pay_record: record 12524ab7-1a59-466c-953e-f211c3b3fa6b failed: RuntimeError", "request_id": null}
+{"ts": "2026-12-24T03:33:00.322+00:00", "level": "ERROR", "logger": "platform_core.jobs.service", "msg": "job pay_effect_sweep failed: PaySweepIncomplete", "request_id": null}
+------------------------------ Captured log call -------------------------------
+ERROR    platform_core.jobs.sweeps:sweeps.py:98 sweep hr.pay_record: record 12524ab7-1a59-466c-953e-f211c3b3fa6b failed: RuntimeError
+ERROR    platform_core.jobs.service:service.py:364 job pay_effect_sweep failed: PaySweepIncomplete
+____________ test_a_run_that_died_after_a_cancel_request_is_closed _____________
+
+self = <django.db.backends.utils.CursorWrapper object at 0x7f985f808e30>
+sql = 'UPDATE "platform_job_run" SET "state" = %s, "cancel_requested_at" = STATEMENT_TIMESTAMP(), "cancel_reason" = %s WHERE "platform_job_run"."id" = %s'
+params = ('CANCEL_REQUESTED', 'synthetic', UUID('24536fcf-bc64-4ab6-91ee-c4caf5e25f35'))
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='postgresql' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x7f985f808e30>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+                return self.cursor.execute(sql)
+            else:
+>               return self.cursor.execute(sql, params)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:105: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.backends.postgresql.base.Cursor [closed] [INERROR] (host=localhost user=postgres database=test_p10jobr1a) at 0x7f985eab5610>
+query = 'UPDATE "platform_job_run" SET "state" = %s, "cancel_requested_at" = STATEMENT_TIMESTAMP(), "cancel_reason" = %s WHERE "platform_job_run"."id" = %s'
+params = ('CANCEL_REQUESTED', 'synthetic', UUID('24536fcf-bc64-4ab6-91ee-c4caf5e25f35'))
+prepare = None, binary = None
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool | None = None,
+    ) -> Self:
+        """
+        Execute a query or command to the database.
+        """
+        try:
+            with self._conn.lock:
+                self._conn.wait(
+                    self._execute_gen(query, params, prepare=prepare, binary=binary)
+                )
+        except e._NO_TRACEBACK as ex:
+>           raise ex.with_traceback(None)
+E           psycopg.errors.CheckViolation: new row for relation "platform_job_run" violates check constraint "ck_job_run_cancel_reason"
+E           DETAIL:  Failing row contains (24536fcf-bc64-4ab6-91ee-c4caf5e25f35, syn:d98c883c-b7a4-4f12-8cae-83ed49323b96, , CANCEL_REQUESTED, 2026-12-24 03:33:00.638531+00, 2026-12-24 03:33:00.649282+00, null, null, null, 2026-12-24 03:33:00.656766+00, synthetic, f, , 2026-12-24 03:33:00.656766+00, 3, null, pay_effect_sweep, null).
+
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: CheckViolation
+
+The above exception was the direct cause of the following exception:
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f985eab5850>
+
+    def test_a_run_that_died_after_a_cancel_request_is_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+        """REV-1283 b"""
+        run = service.enqueue(service._system(), job_type=PAY, task_key=f"syn:{uuid.uuid4()}")
+        service.start(run.pk)
+>       JobRun.objects.filter(pk=run.pk).update(
+            state="CANCEL_REQUESTED", cancel_requested_at=Now(), cancel_reason="synthetic"
+        )
+
+platform_core/tests/test_phase10_jobs.py:300: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/venv/lib/python3.13/site-packages/django/db/models/query.py:1263: in update
+    rows = query.get_compiler(self.db).execute_sql(ROW_COUNT)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/models/sql/compiler.py:2060: in execute_sql
+    row_count = super().execute_sql(result_type)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/models/sql/compiler.py:1623: in execute_sql
+    cursor.execute(sql, params)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.backends.postgresql.base.Cursor [closed] [INERROR] (host=localhost user=postgres database=test_p10jobr1a) at 0x7f985eab5610>
+query = 'UPDATE "platform_job_run" SET "state" = %s, "cancel_requested_at" = STATEMENT_TIMESTAMP(), "cancel_reason" = %s WHERE "platform_job_run"."id" = %s'
+params = ('CANCEL_REQUESTED', 'synthetic', UUID('24536fcf-bc64-4ab6-91ee-c4caf5e25f35'))
+prepare = None, binary = None
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool | None = None,
+    ) -> Self:
+        """
+        Execute a query or command to the database.
+        """
+        try:
+            with self._conn.lock:
+                self._conn.wait(
+                    self._execute_gen(query, params, prepare=prepare, binary=binary)
+                )
+        except e._NO_TRACEBACK as ex:
+>           raise ex.with_traceback(None)
+E           django.db.utils.IntegrityError: new row for relation "platform_job_run" violates check constraint "ck_job_run_cancel_reason"
+E           DETAIL:  Failing row contains (24536fcf-bc64-4ab6-91ee-c4caf5e25f35, syn:d98c883c-b7a4-4f12-8cae-83ed49323b96, , CANCEL_REQUESTED, 2026-12-24 03:33:00.638531+00, 2026-12-24 03:33:00.649282+00, null, null, null, 2026-12-24 03:33:00.656766+00, synthetic, f, , 2026-12-24 03:33:00.656766+00, 3, null, pay_effect_sweep, null).
+
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: IntegrityError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase10_jobs.py::test_a_cancelled_run_does_not_hide_an_open_failure
+FAILED platform_core/tests/test_phase10_jobs.py::test_a_run_that_died_after_a_cancel_request_is_closed
+2 failed, 220 passed in 367.98s (0:06:07)

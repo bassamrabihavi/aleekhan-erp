@@ -55,3 +55,42 @@ First run of the new tests: 2 of 21 failed by mistakes in the tests themselves (
 before the logged run, and that first run has no log.
 
 Committed as `7c68303`; the orchestrator re-ran jobs, matrix, services and races (`logs/orch_*.log`).
+
+## REWORK R1 (REV-1281 to 1286 and the PHASE_10 part of 10.7)
+Working tree on `3e17340`, not committed. No migration, no schema change. Sections 9 and 10 above describe the first version: the waiting
+time now belongs to a record, and the jobs have run under the restricted role.
+
+| Issue | Fix | Test |
+|---|---|---|
+| REV-1281 | A failed record leaves an audit row (`platform.ops.job.record_failed`, FAILED, id and error type). Its waiting time is computed from these rows; all others run at the next pass. While one is left, each run ends FAILED. Failures before the person's newest pay record do not count | healthy record due during the waiting time, for all three jobs; doubling up to 4 hours; no inheritance |
+| REV-1282 | A labour rate run is refused with `LABOUR_DATA_PENDING` while an approved change that starts up to `as_of` is not applied. The text says neither pay nor change; members are named only to a reader of pay | refused before, right amount after the sweep, later start not refused, neutral text |
+| REV-1283 | `PHASE10_JOB_FAILING` while a failed record is due, whatever run came later. Dead `CANCEL_REQUESTED` runs count as dead and are closed `RUN_STALE` | both cases |
+| REV-1284 | A run that stops at its limit of pages with failures ends FAILED | page 1, limit 3 |
+| REV-1285 | Runbook text; extra reason `PHASE10_JOB_NOT_STARTED` (records ready, after 01:00 in Tehran, no run since midnight) | the reason |
+| REV-1286 | Two rows and the style revision in open question (a) of `PHASE_10_EVENTS.md`; question (a) in section 11 means the style revision too | none |
+| 10.7 | `grants.sql`: the read-only role loses SELECT on 7 pay and labour relations and 4 costing tables. New `ops/db/phase10_role_checks.sh`, sourced by `roles_check.sh`: jobs as the app role, pay refused to `ro` | the script |
+
+Shared code: `finish_stale(states=...)`, `run_job(fn=...)` and the call of `close` at the limit; defaults keep the old behaviour.
+
+| Log | Command | Result |
+|---|---|---|
+| `r1_static.log` | ruff check, ruff format --check, mypy, makemigrations --check | all clean |
+| `r1_pytest_1_phase10_first_run.log` | jobs, labour, HR services and races, disclosure, matrix, API of PHASE_10 | **2 failed**, 220 passed |
+| `r1_pytest_1b_jobs_after_the_test_fix.log` | the job file with both failures, after the fix | 27 passed |
+| `r1_pytest_2_jobs_ops_of_other_phases.log` | jobs, ops, stale sweep of PHASE_01 to 05 | 94 passed |
+| `r1_roles_check.log` | `ops/db/roles_check.sh` | 309 checks passed, 0 failed |
+
+Both failures were mistakes in the new tests: they built a cancelled run without a reason and a person, which a CHECK refuses. Earlier attempts of the new tests
+failed for that and for a cached query in a test; they have no log. Not run: the full suite, the frontend, the schema and migration
+tests of PHASE_10 (no migration changed).
+
+Known limits
+- The read-only role still reads `platform_audit_event` (whose pay was changed or read, no value) and `platform_idempotency_record`, a table
+  of PHASE_00 with stored answers. Not changed here.
+- Between `migrate` and `grants.sql` a new table is open to the read-only role (default privileges of `roles.sql`).
+- `job_status` under the read-only role shows `pending: null` for the pay and quote jobs, so it cannot raise the reasons that need the due records.
+- The DELETE and UPDATE rights of the application role on PHASE_10 tables are not narrowed; triggers protect them.
+- A record that kills the whole process each time leaves no failure of its own; the job as a whole then waits.
+- The UI has no Persian text for `LABOUR_DATA_PENDING` yet (`frontend/` was off limits).
+
+Rework committed as `a5f5efa`; the orchestrator ran jobs, labour, HR, schema and contract tests on it (`logs/r1_orch_*.log`).

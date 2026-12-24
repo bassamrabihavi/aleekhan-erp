@@ -1,20 +1,23 @@
 {
  "phase": "PHASE_10",
  "step": "10.6",
- "commit_sha": "7c68303",
+ "commit_sha": "a5f5efa",
  "status": "PARTIAL",
  "scope": [
   "Scheduled jobs: due pay changes, expiry of certificates and quotes",
   "Retry, recovery, monitoring",
   "Events of other phases: analysis, no consumer needed",
-  "Not included: everything that needs PHASE_07 or 09"
+  "Not included: everything that needs PHASE_07 or 09",
+  "Rework R1: REV-1281 to 1286; PHASE_10 part of 10.7 (database roles)"
  ],
  "changes": [
   "NEW jobs/sweeps.py, jobs/phase10.py, command run_phase10_jobs",
   "NEW ops/jobs/run_phase10_jobs.sh, ops/systemd/aleekhan-phase10-jobs.service and .timer",
   "MOD costing/quotes.py, hr/pay.py, hr/skills.py, jobs/service.py, job_status",
   "NEW docs/ops/PHASE_10_JOBS.md; MOD PHASE_10_EVENTS.md, PHASE_10_TABLES.md",
-  "commit_sha is the base; the changes are in the working tree, not committed"
+  "First version committed as 7c68303; rework R1 is in the working tree on 3e17340, not committed",
+  "R1: waiting time per record, LABOUR_DATA_PENDING, three reasons in job_status, dead cancelled runs closed",
+  "R1: ops/db/grants.sql (REVOKE for the read-only role), NEW ops/db/phase10_role_checks.sh, sourced by roles_check.sh"
  ],
  "migrations": [
   "1006_phase10_jobs (three job types, no schema change; reverse removes the types and their runs)"
@@ -61,7 +64,7 @@
    "log_path": "reports/phase-10/step-6/logs/smoke_script.log"
   },
   {
-   "command": "full test suite; frontend; ops/db/roles_check.sh",
+   "command": "full test suite; frontend",
    "outcome": "SKIPPED"
   },
   {
@@ -73,12 +76,38 @@
    "command": "orchestrator: HR and costing services, races",
    "outcome": "PASS",
    "log_path": "reports/phase-10/step-6/logs/orch_services_races.log"
+  },
+  {
+   "command": "R1: ruff, ruff format, mypy, makemigrations --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-6/logs/r1_static.log"
+  },
+  {
+   "command": "R1: pytest PHASE_10 jobs, labour, HR, disclosure, matrix, API (2 failed, 220 passed; mistakes in new tests)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-6/logs/r1_pytest_1_phase10_first_run.log"
+  },
+  {
+   "command": "R1: pytest test_phase10_jobs.py after the test fix (27 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-6/logs/r1_pytest_1b_jobs_after_the_test_fix.log"
+  },
+  {
+   "command": "R1: pytest jobs and ops of PHASE_01 to 05 (94 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-6/logs/r1_pytest_2_jobs_ops_of_other_phases.log"
+  },
+  {
+   "command": "R1: ops/db/roles_check.sh (309 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-6/logs/r1_roles_check.log"
   }
  ],
  "security_evidence": [
   "No pay value, price, name or typed text in audit, events, job rows, logs and command output, also when an error message quotes them (tested)",
   "No event about pay; the pay sweep never decrypts and writes no access log",
-  "The system changes only approved requests; created_by stays the last approver"
+  "The system changes only approved requests; created_by stays the last approver",
+  "R1: the read-only database role is refused on pay, pay access log, labour rate runs and four costing tables"
  ],
  "decisions": [
   "P10-D7 open: no maximum age built",
@@ -86,7 +115,8 @@
  ],
  "risks": [
   "Nothing runs until IT installs the timer",
-  "Not run under the restricted database role yet"
+  "The read-only role still reads audit rows that name whose pay was changed or read (no value)",
+  "UI text for LABOUR_DATA_PENDING is missing"
  ],
  "evidence_paths": [
   "reports/phase-10/step-6/logs"
