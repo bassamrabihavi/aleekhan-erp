@@ -126,7 +126,7 @@ def test_paths_do_not_collide_with_the_served_contract_and_one_waits_for_phase_0
     assert planned()["paths"]["/hr/performance-summary"]["get"]["x-aleekhan-planned-reason"]
     names = set(_schemas()) & set(oc.spec()["components"]["schemas"])
     assert not names  # the merge renames nothing
-    assert len(ids) == len(set(ids)) == 48
+    assert len(ids) == len(set(ids)) == 49
     assert not set(ids) & {op["operationId"] for _p, _m, op in oc.operations()}
     for path, item in planned()["paths"].items():
         assert path.startswith(("/costing/", "/hr/", "/analytics/")) and path.isascii(), path

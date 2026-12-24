@@ -1,4 +1,51 @@
 VERDICT: PASS
+PHASE/STEP: PHASE_10 / 10.7, third review R3 (advisory: work ahead of the formal start) COMMIT: 88250c6 (parent 7a083de), checked at 9625a13
+
+No P0, P1 or P2 is open. REV-1341 to 1344 are fixed. Three new P3. This verdict accepts none of the risks marked ACCEPT?.
+
+EARLIER ISSUES:
+- REV-1341 ✔ fixed. With a real login of the backup role: `pg_authid`, UPDATE, `nextval`, `setval`, `lo_create`, `lo_creat`, `lo_import`, temporary table, `pg_read_file`, COPY TO PROGRAM, SET ROLE owner and a call of a platform function are all refused by a missing right, the writes also with `transaction_read_only = off`.
+- REV-1342 ✔ fixed. `phase10_role_checks.sh:116-142` and `phase10_drill.sh:55-64`.
+- REV-1343 ✔ fixed. T8 names the superuser's power over pay and triggers and the holder of the backup role.
+- REV-1344 ✔ fixed. 0 of our 168 functions are executable by PUBLIC or by the read-only role. The 188 left belong to `btree_gist`.
+
+BACKUP ROLE: the dump with this role and a superuser's dump of the same database give the same SQL, 48,507 lines, 0 differences. That includes a table with identity and serial, a view and a sequence that the owner made after `backup_role.sql` ran. A table made by a role other than the owner makes the dump fail with "permission denied", so nothing is left out silently.
+
+FUNCTION RIGHTS (`roles.sql`, `grants.sql`):
+- Fresh database (new scripts) and existing database (scripts of 7a083de, migrated, then only the new `grants.sql`): identical rights on all 356 functions. App: all 166 without owner rights, none of the 2 with owner rights.
+- Those 2 (`platform_org_unit_history_writer`, `platform_position_history_writer`) are only trigger functions. A trigger needs no right of the caller, and the role checks prove it: the app inserts an org unit and its history row appears.
+- The three views: app reads all; read-only role reads two and is refused on `hr_pay_record_period_v`, as intended.
+- Existing database without the two documented statements: a later function is still open to PUBLIC until `grants.sql` runs. With them the defaults are right. The documentation says this.
+- `grants.sql` runs again without error as owner and as superuser.
+- Nothing of an earlier phase was found to miss a function.
+
+NEGATIVE CHECKS: the conditions can fail. PUBLIC given one function: count 1. App given an owner-rights function: count 1. Backup role given UPDATE on one column of `hr_pay_record`: true. All rolled back.
+
+CHECKS:
+- R01 ✔ only database scripts, their checks, documents, report and logs of this step; control/ untouched
+- R02 ✔ no business rule
+- R03 ✔ dump complete, see BACKUP ROLE; drill 32 passed, 0 failed (own run, 5 min 57 s)
+- R04 ✔ no migration or posting code changed
+- R05 ✔ own runs: `roles_check.sh` 371 passed, 0 failed; pytest `test_phase10_step7_security.py` and `test_phase05_step7_ops.py` 12 passed. Not run by me: full suite, `drill.sh`, `rollback_rehearsal.sh`, lint and types (no Python changed); the report names the first three as not run
+- R06/R08 ✔ see FUNCTION RIGHTS; no role gained a right except the backup role's SELECT
+- R07 n/a, no UI
+- R09 ✔ shared `ops/db` files changed for a stated reason; earlier role checks still pass
+- R10 to R13 ✔ as in R2, not touched by this commit. The two failed first runs are reported with their logs; synthetic data only
+- R14 left to the employer at the Gate
+
+ISSUES:
+- REV-1345 [P3] ops/db/grants.sql:41-47 — the loop takes every row of `pg_proc` but writes `ON FUNCTION`. Repro: `CREATE PROCEDURE zz_p()` as owner, run `grants.sql`: "zz_p() is not a function", exit 3, and the script stops there; the rights after that line are not set again. There is no procedure today, and it fails loudly. Expected: `ON ROUTINE`. Regression test: a later procedure in `phase10_role_checks.sh`, then `grants.sql` again.
+- REV-1346 [P3] ops/db/backup_role.sql — an existing role keeps its earlier memberships. Repro: a role with `pg_read_all_data` (what the version of 7a083de gave); the new script ends with 0, the membership stays and the role still reads `pg_authid`. No server exists yet. Expected: revoke `pg_read_all_data` in the script, or stop with a message when the role is a member of anything. Regression test: this case in the role checks.
+- REV-1347 [P3] docs/ops/DB_ROLES.md:30, docs/ops/BACKUP_RESTORE.md:49-50 — neither names `-v owner`; only the header of the script and the two check scripts do. Without it the script stops with a bare syntax error after part of the grants. With the name of another role as owner it would set the defaults for the wrong role (read from the code, not run). Expected: the full command in both documents. No test needed.
+
+EMPLOYER ATTENTION:
+- شش ریسک علامت‌خورده با «ACCEPT?» در چک‌لیست امنیت (T2، T3، T4، T6، T8، T11) هنوز منتظر پذیرش صریح شماست؛ این بازبینی هیچ‌کدام را از طرف شما نپذیرفته است.
+- نام کسی که نقش پشتیبان‌گیری را در اختیار دارد باید مشخص شود، چون نسخه پشتیبان همه داده‌ها را دارد.
+
+---
+# R2 (second review, commit 948905a)
+
+VERDICT R2: PASS
 PHASE/STEP: PHASE_10 / 10.7, second review R2 (advisory: work ahead of the formal start) COMMIT: 948905a (parent ee9929b), checked at 60d4716
 
 No P0, P1 or P2 is open. Four new P3. The checklist is prepared, not signed: the six risks marked ACCEPT? wait for the employer, and this verdict accepts none of them.

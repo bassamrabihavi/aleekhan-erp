@@ -29,24 +29,36 @@ from __future__ import annotations
 
 import dataclasses
 import datetime as dt
+import uuid
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from decimal import Decimal
 from enum import StrEnum
 from typing import Final
 
+from django.db.models import Exists, OuterRef, Q
+
 from platform_core.engine.errors import FieldError, StateTransitionNotAllowed
 from platform_core.engineering.models import RevisionStatus
+from platform_core.engineering.time_models import StandardStatus, TimeStandard
 from platform_core.product_identity.models import MasterStatus, StyleRevision, StyleRevisionStatus
 
 from . import policy
-from .estimate_inputs import collect_inputs
+from .estimate_inputs import IN_FORCE, collect_inputs
 from .models import CostComponent as C
 from .models import Estimate, EstimateLine
 from .models import EstimateProblem as P
 from .models import LineSourceKind as S
 from .pure import MAX_AMOUNT, ZERO, CostInputs, CostLine, OutOfRange, cost_lines, input_hash
 from .refusals import R10
+
+# a style revision that a calculation of today may use; also the filter of ``read.list_estimate_bases``
+ACTIVE_STYLE: Final = {
+    "status": StyleRevisionStatus.ACTIVE,
+    "style__status": MasterStatus.ACTIVE,
+    "style__product__status": MasterStatus.ACTIVE,
+    "style__product__product_type__status": MasterStatus.ACTIVE,
+}
 
 
 class Outdated(StrEnum):
@@ -116,14 +128,7 @@ def outdated_kinds(estimate: Estimate, today: dt.date) -> list[str]:
     up to date."""
     bom, opc = estimate.bom_revision, estimate.opc_revision
     found: set[Outdated] = set()
-    active = StyleRevision.objects.filter(
-        pk=estimate.style_revision_id,
-        status=StyleRevisionStatus.ACTIVE,
-        style__status=MasterStatus.ACTIVE,
-        style__product__status=MasterStatus.ACTIVE,
-        style__product__product_type__status=MasterStatus.ACTIVE,
-    )
-    if not active.exists():
+    if not StyleRevision.objects.filter(pk=estimate.style_revision_id, **ACTIVE_STYLE).exists():
         found.add(Outdated.STYLE_REVISION)
     if bom.status != RevisionStatus.APPROVED:
         found.add(Outdated.BOM)
@@ -145,6 +150,46 @@ def outdated_kinds(estimate: Estimate, today: dt.date) -> list[str]:
         if input_hash(then, lines, rule_version=policy.RULE_VERSION) != estimate.input_hash:
             found.add(Outdated.UNIT_CONVERSION)
     return [kind.value for kind in Outdated if kind in found]
+
+
+def known_outdated(estimates: Collection[Estimate], today: dt.date) -> set[uuid.UUID]:
+    """Those of ``estimates`` that are outdated for certain, for a list: a few queries for all of them and no
+    calculation. Every one has a kind in :func:`outdated_kinds`. The others are NOT proven up to date: a new
+    standard, rate, price or unit conversion where another or none was used is found only there."""
+    ids = [e.pk for e in estimates]
+    fresh = set(
+        Estimate.objects.filter(
+            pk__in=ids,
+            rule_version=policy.RULE_VERSION,
+            bom_revision__status=RevisionStatus.APPROVED,
+            opc_revision__status=RevisionStatus.APPROVED,
+            **{f"style_revision__{field}": value for field, value in ACTIVE_STYLE.items()},
+        ).values_list("pk", flat=True)
+    )
+    out = set(ids) - fresh
+    for day in {max(today, e.as_of) for e in estimates}:
+        of_day = [e.pk for e in estimates if max(today, e.as_of) == day]
+        lines = EstimateLine.objects.filter(estimate_id__in=of_day)
+        ended = Q()
+        for source in ("rate_revision", "price_revision"):
+            ended |= Q(**{f"{source}__isnull": False}) & (
+                ~Q(**{f"{source}__status__in": IN_FORCE})
+                | Q(**{f"{source}__effective_from__gt": day})
+                | Q(**{f"{source}__effective_to__lte": day})
+            )
+        # a price that had expired already when it was used is the same problem today
+        ended |= Q(problem__isnull=True, price_revision__valid_until__lt=day)
+        out |= set(lines.filter(ended).values_list("estimate_id", flat=True))
+        timed = lines.filter(source_kind=S.TIME_STANDARD, source_id__isnull=False)
+        standard = TimeStandard.objects.filter(pk=OuterRef("source_id"))
+        replaced = standard.exclude(status=StandardStatus.PUBLISHED)
+        flagged = standard.filter(revalidation_required=True)
+        out |= set(
+            timed.filter(Exists(replaced) | Q(input_qty__isnull=False) & Exists(flagged)).values_list(
+                "estimate_id", flat=True
+            )
+        )
+    return out
 
 
 def require_current(estimate: Estimate, today: dt.date) -> None:

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Aleekhan Factory Platform API - PHASE_10 operations
-  version: 10.8.0-draft
+  version: 10.9.0-draft
   description: |
     DRAFT of step 10.4, prepared ahead of the formal start of PHASE_10 and NOT approved. Routed, except getPerformanceSummary (x-aleekhan-status planned: it waits for PHASE_07). Roles and permissions are those of docs/security/PHASE_10_PERMISSION_MATRIX.md (P10-D1 (a), approved by the employer 2026-12-24 08:23 UTC). No person holds one of the new roles yet; without a role every operation answers 403.
     Kept apart from openapi-draft.yaml while several phases work in parallel; the merge is done with the PHASE_06 thread. No schema name collides with that file.
@@ -483,6 +483,53 @@ paths:
           $ref: openapi-draft.yaml#/components/responses/IdempotencyKeyReused
         '428':
           $ref: openapi-draft.yaml#/components/responses/PreconditionRequired
+        '429':
+          $ref: openapi-draft.yaml#/components/responses/RateLimited
+  /costing/estimate-bases:
+    get:
+      tags:
+      - costing-estimate
+      operationId: listEstimateBases
+      summary: List what a new estimate can be calculated on, by name and number
+      description: P10-D15. Every active style revision (its style, product and product type active too) that has an approved BOM and an
+        approved OPC revision. No material, operation, time or quantity. createEstimate also takes replaced revisions; they are not listed,
+        because an estimate on them is outdated at once. In the order of the ids.
+      x-aleekhan-permission: costing.estimate.manage
+      parameters:
+      - $ref: openapi-draft.yaml#/components/parameters/RequestId
+      - $ref: openapi-draft.yaml#/components/parameters/Cursor
+      - $ref: openapi-draft.yaml#/components/parameters/PageSize
+      - name: q
+        in: query
+        description: Part of the product or style name, product_no, style_no, bom_no or opc_no.
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+      - name: style_of_revision_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Any style revision, also a replaced one; only the present basis of its style is listed.
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: openapi-draft.yaml#/components/headers/X-Request-ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstimateBasisPage'
+        '400':
+          $ref: openapi-draft.yaml#/components/responses/ValidationFailed
+        '401':
+          $ref: openapi-draft.yaml#/components/responses/AuthenticationRequired
+        '403':
+          $ref: openapi-draft.yaml#/components/responses/AccessDenied
         '429':
           $ref: openapi-draft.yaml#/components/responses/RateLimited
   /costing/estimates:
@@ -2699,6 +2746,13 @@ components:
           uniqueItems: true
           items:
             $ref: '#/components/schemas/OutdatedKind'
+        known_outdated:
+          description: Only in the items of listEstimates. true = outdated for certain, getEstimate names the kinds. false is no proof that it
+            is up to date; only getEstimate decides that.
+          type: boolean
+        basis:
+          description: Only in the answer of getEstimate and only for a caller with costing.estimate.manage.
+          $ref: '#/components/schemas/EstimateBasisNames'
         problem_count:
           type: integer
           minimum: 0
@@ -2727,6 +2781,96 @@ components:
       - MATERIAL_PRICE
       - UNIT_CONVERSION
       - CALCULATION_RULE
+    EstimateBasis:
+      description: id = style_revision_id of createEstimate.
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - bom_revision_id
+      - opc_revision_id
+      - names
+      properties:
+        id:
+          type: string
+          format: uuid
+        bom_revision_id:
+          type: string
+          format: uuid
+        opc_revision_id:
+          type: string
+          format: uuid
+        names:
+          $ref: '#/components/schemas/EstimateBasisNames'
+    EstimateBasisNames:
+      description: Names and numbers of a style, BOM and OPC revision, nothing of their contents (P10-D15).
+      type: object
+      additionalProperties: false
+      required:
+      - product_type_name_fa
+      - category_name_fa
+      - product_no
+      - product_name_fa
+      - style_no
+      - style_name_fa
+      - style_revision_no
+      - bom_no
+      - bom_revision_no
+      - opc_no
+      - opc_revision_no
+      properties:
+        product_type_name_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
+        category_name_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
+        product_no:
+          type: string
+          pattern: ^[0-9]{4}$
+        product_name_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
+        style_no:
+          type: string
+          pattern: ^[0-9]{4}$
+        style_name_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
+        style_revision_no:
+          type: integer
+          minimum: 1
+        bom_no:
+          type: string
+          minLength: 1
+          maxLength: 32
+        bom_revision_no:
+          type: integer
+          minimum: 1
+        opc_no:
+          type: string
+          minLength: 1
+          maxLength: 32
+        opc_revision_no:
+          type: integer
+          minimum: 1
+    EstimateBasisPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EstimateBasis'
+        page:
+          $ref: openapi-draft.yaml#/components/schemas/PageMeta
     EstimateCreateRequest:
       type: object
       additionalProperties: false

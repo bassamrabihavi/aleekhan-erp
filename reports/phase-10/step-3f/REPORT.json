@@ -1,0 +1,66 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.3",
+ "commit_sha": "working tree on 14ff604",
+ "status": "COMPLETE",
+ "scope": [
+  "10.3f: P10-D15 basis of an estimate by name and number (REV-1371, backend)",
+  "REV-1374 mark of outdated estimates in the list"
+ ],
+ "changes": [
+  "MOD costing/read.py, views.py, outdated.py, estimate_inputs.py",
+  "MOD api/phase10/cost_views.py, urls.py",
+  "MOD contract 10.9.0-draft and documents",
+  "ADD tests/test_phase10_estimate_bases.py; MOD 5 test files"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy, makemigrations --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3f/logs/static.log"
+  },
+  {
+   "command": "pytest bases and outdated, first run (2 failed, 41 passed; mistakes in the tests)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3f/logs/pytest_first_run_two_failures_summary.log"
+  },
+  {
+   "command": "pytest bases, outdated, contract, access, API (104 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3f/logs/pytest_a_bases_outdated_contract_api.log"
+  },
+  {
+   "command": "pytest matrix, engine, races, labour, step 7 security (154 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3f/logs/pytest_b_matrix_engine_labour_security.log"
+  },
+  {
+   "command": "time of the mark and of the list, temporary probe",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3f/logs/perf.json"
+  },
+  {
+   "command": "full suite; other phases; frontend and e2e",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "security_evidence": [
+  "No permission added; every role tried on the new read",
+  "Response has names, numbers and ids only",
+  "The mark is never true where outdated_kinds is empty (asserted in the tests of outdated_kinds)"
+ ],
+ "decisions": [
+  "P10-D15 PROVISIONAL, DEC-068 default 2026-12-24 17:12 UTC"
+ ],
+ "risks": [
+  "createEstimate still accepts replaced revisions by id; such an estimate is outdated at once",
+  "known_outdated false is no proof of being current",
+  "The frontend needs the new read"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-3f/logs/"
+ ],
+ "rollback": "revert the changes; no migration",
+ "review_request": "PASS"
+}

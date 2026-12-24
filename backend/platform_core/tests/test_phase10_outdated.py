@@ -13,7 +13,7 @@ from django.db import transaction
 
 from platform_core.costing import estimates, p10common, policy, pure, quotes, read
 from platform_core.costing.models import Estimate, EstimateLine, QuoteRevision
-from platform_core.costing.outdated import Outdated, outdated_kinds
+from platform_core.costing.outdated import Outdated, known_outdated, outdated_kinds
 from platform_core.costing.refusals import R10
 from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase10_factories as f
@@ -52,8 +52,16 @@ def no_overhead(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def kinds(est: Estimate) -> list[str]:
+    """Also asks for the mark of the list in every world of this file: it never says more than the kinds."""
     est.refresh_from_db()
-    return outdated_kinds(Estimate.objects.get(pk=est.pk), p10common.today())
+    fresh = Estimate.objects.get(pk=est.pk)
+    found = outdated_kinds(fresh, p10common.today())
+    assert found or not known_outdated([fresh], p10common.today()), "the list marks what is up to date"
+    return found
+
+
+def marked(est: Estimate) -> bool:
+    return known_outdated([Estimate.objects.get(pk=est.pk)], p10common.today()) == {est.pk}
 
 
 def refused_kinds(fn: Callable[..., Any], /, *args: Any, **kw: Any) -> list[str]:
@@ -190,7 +198,7 @@ def test_another_unit_conversion(maker: Who, old: str, new: str) -> None:
     assert (kinds(missing), kinds(est)) == (["UNIT_CONVERSION"], [])
     with w.unguarded():
         MaterialUomConversion.objects.filter(pk=first.pk).update(factor=D(new))
-    assert kinds(est) == ["UNIT_CONVERSION"]
+    assert kinds(est) == ["UNIT_CONVERSION"] and not marked(est)  # not known without a calculation
 
 
 @pytest.mark.parametrize("which", ["machine", "price"])
@@ -231,6 +239,48 @@ def test_an_estimate_of_a_future_day_is_compared_with_that_day(maker: Who) -> No
     replace_rate(world, "machine", "33", today + DAY)
     est = engine.estimated(maker, world, as_of=today + 2 * DAY)
     assert outdated_kinds(est, today) == outdated_kinds(est, today + 3 * DAY) == []
+
+
+@pytest.mark.parametrize(
+    "what", ["rate", "rate_ended", "price", "expired", "bom", "opc", "style", "standard", "flagged", "rule"]
+)
+def test_the_list_marks_what_is_outdated_for_certain(
+    maker: Who, monkeypatch: pytest.MonkeyPatch, what: str
+) -> None:
+    """REV-1374, one of two estimates each time. What only a calculation finds has no mark."""
+    today, world = p10common.today(), w.world()
+    est, other = engine.estimated(maker, world), engine.estimated(maker, w.world())
+    (op,) = OpcOperation.objects.filter(opc_revision=world.opc, op_kind="MANUAL")
+    standard = TimeStandard.objects.filter(opc_operation=op)
+    assert not marked(est)
+    if what in ("rate", "price"):
+        replace_rate(world, "machine" if what == "rate" else what)
+    with w.unguarded():
+        if what == "rate_ended":
+            type(world.machine).objects.filter(pk=world.machine.pk).update(
+                status="SUPERSEDED", effective_to=today
+            )
+        elif what == "expired":
+            type(world.price).objects.filter(pk=world.price.pk).update(valid_until=today - DAY)
+        elif what in ("bom", "opc"):
+            row: Any = getattr(world, what)
+            type(row).objects.filter(pk=row.pk).update(status="SUPERSEDED")
+        elif what == "style":
+            Style.objects.filter(pk=est.style_revision.style_id).update(status="RETIRED")
+        elif what == "standard":
+            standard.update(status="SUPERSEDED")
+        elif what == "flagged":
+            standard.update(revalidation_required=True, revalidation_reason="synthetic")
+    if what == "rule":
+        monkeypatch.setattr(policy, "RULE_VERSION", "p10-standard-cost-99")
+        assert known_outdated([est, other], today) == {est.pk, other.pk}
+    else:
+        assert known_outdated([est, other], today) == {est.pk}
+        assert kinds(other) == []
+    assert kinds(est)
+    if what in ("expired", "flagged"):  # an estimate that was made so is as good as a new one
+        again = engine.estimated(maker, world, as_of=today)
+        assert again.completeness == "INCOMPLETE" and kinds(again) == [] and not marked(again)
 
 
 # ------------------------------------------------------------------------------------------------ the steps
@@ -331,13 +381,15 @@ def test_the_warning_is_in_the_opened_estimate_only_and_tells_no_amount(http: No
     made = one.do("createEstimate", world.body)
     assert "outdated_kinds" not in made
     assert one.ask("getEstimate", target=made["id"])["outdated_kinds"] == []
+    assert [e["known_outdated"] for e in one.ask("listEstimates")["items"]] == [False]
     with transaction.atomic():
         replace_rate(world, "labour", "987654.4321")
     for who in (one, blind):
         shown = who.ask("getEstimate", target=made["id"])
         assert shown["outdated_kinds"] == ["RATE"]
         assert not {"lines", "total_amount_rial", "unit_cost_rial"} & set(shown)
-        assert all("outdated_kinds" not in e for e in who.ask("listEstimates")["items"])
+        (listed,) = who.ask("listEstimates")["items"]
+        assert "outdated_kinds" not in listed and listed["known_outdated"] is True
     got = two.fail("reviewEstimate", {"note": "x"}, status=409, reason="ESTIMATE_OUTDATED",
                    target=made["id"], version=made["row_version"])  # fmt: skip
     text = str(got)

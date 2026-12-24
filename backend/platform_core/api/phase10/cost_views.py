@@ -11,9 +11,11 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from platform_core.costing import estimates, quotes, rates, read
+from platform_core.engine.errors import FieldError, ValidationFailed
 from platform_core.hr import labour_runs
 
 from ..phase01.common import query_uuid
+from ..phase02.common import apply_search
 from .common import Phase10View, listing, versioned, write
 
 RATE_READ: Final = read.RATE_READ
@@ -117,6 +119,25 @@ class EstimatesView(Phase10View):
 
     def post(self, request: Request) -> Response:
         return write(self, "createEstimate")
+
+
+class EstimateBasesView(Phase10View):
+    required_action = estimates.MANAGE
+
+    def get(self, request: Request) -> Response:
+        caller, style_of = self.caller(), query_uuid(request, "style_of_revision_id")
+        if "\x00" in request.query_params.get("q", ""):
+            raise ValidationFailed(errors=[FieldError("q", "PATTERN_MISMATCH")])
+        return listing(
+            self,
+            lambda after, limit: read.list_estimate_bases(
+                caller,
+                style_of=style_of,
+                search=lambda qs: apply_search(request, qs, *read.BASIS_SEARCH),
+                after=after,
+                limit=limit,
+            ),
+        )
 
 
 class EstimateView(Phase10View):

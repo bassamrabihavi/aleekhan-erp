@@ -9,7 +9,9 @@ from types import MappingProxyType
 from typing import Any
 
 from platform_core.engine.redaction import REDACTED
-from platform_core.engineering.opc_models import ResourceClass
+from platform_core.engineering.bom_models import BomRevision
+from platform_core.engineering.opc_models import OpcRevision, ResourceClass
+from platform_core.product_identity.models import StyleRevision
 
 from .access import Access, run_hidden
 from .models import (
@@ -160,6 +162,46 @@ def estimate(
         if access.breakdown:
             out["lines"] = [_line(ln, operations) for ln in lines]
     return out
+
+
+def _style_names(r: StyleRevision) -> dict[str, Any]:
+    style, product = r.style, r.style.product
+    return {
+        "product_type_name_fa": product.product_type.label_fa,
+        "category_name_fa": style.category.label_fa,
+        "product_no": product.product_no,
+        "product_name_fa": product.name_fa,
+        "style_no": style.style_no,
+        "style_name_fa": style.name_fa,
+        "style_revision_no": r.revision_no,
+    }
+
+
+def basis_names(r: StyleRevision, bom: BomRevision, opc: OpcRevision) -> dict[str, Any]:
+    """Names and numbers only, nothing of the contents of a BOM or an OPC (P10-D15)."""
+    return {
+        **_style_names(r),
+        "bom_no": bom.bom_no,
+        "bom_revision_no": bom.revision_no,
+        "opc_no": opc.opc_no,
+        "opc_revision_no": opc.revision_no,
+    }
+
+
+def estimate_basis(r: Any) -> dict[str, Any]:
+    """``r`` = a style revision with the columns that ``read.list_estimate_bases`` adds."""
+    return {
+        "id": str(r.pk),
+        "bom_revision_id": str(r.bom_pk),
+        "opc_revision_id": str(r.opc_pk),
+        "names": {
+            **_style_names(r),
+            "bom_no": r.bom_no,
+            "bom_revision_no": r.bom_revision_no,
+            "opc_no": r.opc_no,
+            "opc_revision_no": r.opc_revision_no,
+        },
+    }
 
 
 def quote_revision(r: QuoteRevision, access: Access, *, restricted: bool) -> dict[str, Any]:

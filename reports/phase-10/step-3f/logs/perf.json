@@ -1,0 +1,9 @@
+{
+ "how": "median of 5 (outdated_kinds: 3), one process, local PostgreSQL, temporary probe not kept; synthetic data",
+ "rows": 100,
+ "estimate_inputs": "one shared basis: about 40 materials, 20 operations",
+ "known_outdated_100_rows_ms": 11.9,
+ "outdated_kinds_100_rows_ms": 2110.9,
+ "list_estimates_100_rows_ms": 164.1,
+ "list_estimate_bases_60_styles_ms": 29.0
+}

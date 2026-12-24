@@ -680,9 +680,9 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   operation grid), `test_api_phase06_flows.py` (DB-backed flows); successor of
   `test_api_contract_planned_phase06.py`.
 
-## PHASE_10 / 10.4, 10.3b to 10.3e (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.8.0-draft)
+## PHASE_10 / 10.4, 10.3b to 10.3f (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.9.0-draft)
 
-Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 47 of 48 operations are routed;
+Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 48 of 49 operations are routed;
 `GET /hr/performance-summary` waits for PHASE_07 and is not (404). The merge into `openapi-draft.yaml` is open.
 
 - **Roles**: matrix v10.1, seeded by migrations 1004 and 1005 ([PHASE_10_PERMISSION_MATRIX.md](../security/PHASE_10_PERMISSION_MATRIX.md);
@@ -726,6 +726,12 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 47 of 48 op
   `ESTIMATE_OUTDATED` per kind (`errors[].field` = `outdated:<kind>`). The four quote operations answer 409 `MASTER_NOT_ACTIVE`
   (`customer_id`) for a customer who is not active; an unknown one is still 400 `INVALID`. Order: customer, validity that has ended
   (`QUOTE_EXPIRED`), outdated.
+- **Mark in the list** (10.3f, REV-1374): items of `listEstimates` have `known_outdated`. `true` = outdated for certain: a style, BOM or OPC
+  revision, standard, rate or price it uses is replaced or has ended, or the rule has changed. A few queries for the whole page, no calculation.
+  `false` is **no** proof: a changed unit conversion, or a standard or price that appeared where none was, is found by `getEstimate` only.
+- **Basis of an estimate** (10.3f, P10-D15, PROVISIONAL): `GET /costing/estimate-bases` needs `costing.estimate.manage`. Names, numbers and ids of the active
+  style revisions with an approved BOM and OPC revision; `q` searches names and numbers, `style_of_revision_id` = the present basis of the style of any
+  revision, so from an outdated estimate. `getEstimate` has `basis` (the names) for holders of this permission only.
 - **Overhead**: one card with `overhead_driver` = `LABOUR_MINUTE`; its approved rate is charged on the labour minutes of an
   estimate, set-up labour included. Without a rate in force the estimate has the problem `RATE_MISSING`.
 - **Set-up and the other components** (rule `p10-standard-cost-4`, approved by the employer 2026-12-24): set-up counts once per order. `Estimate.in_overhead_rate`

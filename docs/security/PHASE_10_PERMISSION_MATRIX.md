@@ -105,6 +105,14 @@ also for people who are no longer active and for skills that start later:
 The finance manager does not get the names of the groups: he was not in the answer. The cost officer has no names of machine
 groups either, although he enters machine rates: not asked yet.
 
+## Basis of an estimate for the cost officer (P10-D15)
+PROVISIONAL (DEC-068 default, 2026-12-24 17:12 UTC): he picks style, BOM and OPC revision by name and number. **No permission was added**:
+`identity.product.read`, `engineering.bom.read` and `engineering.opc.read` open contents and stay closed to him.
+| Operation | Permission | Holder | Shows |
+|---|---|---|---|
+| `GET /costing/estimate-bases` | `costing.estimate.manage` | COST | names and numbers of the active styles with an approved BOM and OPC revision, and the three ids `createEstimate` needs |
+| `GET /costing/estimates/{id}`, field `basis` | `costing.estimate.manage` besides `costing.estimate.read` | COST | the same names of the stored basis; absent for everybody else |
+
 ## A request about a decider himself
 Nobody decides a request about himself, and nobody decides two stages of one request.
 - About the production manager: the request does not exist for him: not in his list, and 404 when he opens or decides it. It waits at the performance stage until
@@ -120,6 +128,6 @@ Nobody decides a request about himself, and nobody decides two stages of one req
 - **Review of an offer.** The contract has one permission for drafting and reviewing (`costing.quote.manage`), so the
   commercial manager can draft too and a second commercial officer can review. The author never reviews or issues, and
   only a commercial manager issues. A separate review permission would be a change of the contract.
-- The new roles hold no permission of another module. Names of people and skill groups: P10-D14 above. To choose a style, a BOM,
-  an OPC or a machine class on a page the cost officer still needs a read of those modules: not asked yet.
+- The new roles hold no permission of another module. Names of people and skill groups: P10-D14 above; style, BOM and OPC of
+  an estimate: P10-D15 above. The cost officer still sees no names of machine classes and materials: not asked yet.
 - `decision_id` of the 29 rows is DEC-068, because P10-D1 has no DEC number yet.

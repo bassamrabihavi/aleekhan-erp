@@ -21,6 +21,7 @@ urlpatterns: list[URLPattern] = [
     path(f"{CO}/material-prices", C.MaterialPricesView.as_view()),
     path(f"{CO}/material-prices/{U('price_id')}/decide", C.DecideMaterialPriceView.as_view()),
     path(f"{CO}/estimates", C.EstimatesView.as_view()),
+    path(f"{CO}/estimate-bases", C.EstimateBasesView.as_view()),
     path(f"{CO}/estimates/{U('estimate_id')}", C.EstimateView.as_view()),
     path(f"{CO}/estimates/{U('estimate_id')}/review", C.ReviewEstimateView.as_view()),
     path(f"{CO}/quotes", C.QuotesView.as_view()),

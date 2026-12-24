@@ -72,7 +72,7 @@ def _routes() -> dict[str, Any]:
 def test_the_routes_are_those_of_the_contract_and_ask_for_its_permission() -> None:
     routes = _routes()
     assert set(routes) == {path for _m, path, _op in OPS.values()} == oc.phase10_paths()
-    assert WAITING == {"getPerformanceSummary"} and len(OPS) == 47
+    assert WAITING == {"getPerformanceSummary"} and len(OPS) == 48
     for path, view in routes.items():
         assert issubclass(view, Phase10View), path
         asked = {m: (op_id, op) for op_id, (m, p, op) in OPS.items() if p == path}
@@ -156,6 +156,11 @@ def test_every_costing_operation(http: None, monkeypatch: pytest.MonkeyPatch) ->
     assert groups and {g["id"] for g in groups} == {
         str(pk) for pk in ResourceClass.objects.filter(kind="SKILL").values_list("pk", flat=True)
     }
+
+    (basis,) = one.ask("listEstimateBases")["items"]
+    assert [basis["id"], basis["bom_revision_id"], basis["opc_revision_id"]] == [
+        world.body[f"{name}_revision_id"] for name in ("style", "bom", "opc")
+    ]
 
     est = one.do("createEstimate", world.body)
     assert not {"lines", "total_amount_rial"} & set(est)  # the answer of a write holds no cost
@@ -372,7 +377,7 @@ def test_the_lists_are_paged_and_name_the_next_page(http: None) -> None:
     assert sizes == [2, 2, 1] and len(set(ids)) == 5 and ids == sorted(ids)
     assert who.ask("listCostRateCards", query={"page_size": 5})["page"]["next_cursor"] is None  # exactly full
     lists = [i for i, (_m, _p, op) in OPS.items() if "Cursor" in names_of(op)]
-    assert len(lists) == 15
+    assert len(lists) == 16
     for op_id in lists:
         for query in ({"page_size": "0"}, {"page_size": "9" * 5000}, {"page_size": "201"}, {"page_size": "x"},
                       {"cursor": "%%%"}, {"cursor": "x" * 500}, {"cursor": "حقوق"}):  # fmt: skip

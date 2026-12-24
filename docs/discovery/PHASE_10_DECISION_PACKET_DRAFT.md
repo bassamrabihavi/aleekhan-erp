@@ -90,6 +90,15 @@ officer cannot read either list: he must type ids.
 **PROVISIONAL (DEC-068 default), applied 2026-12-24 17:12 UTC without an answer: (a).** A later answer wins.
 - (a) He picks the current revision by name and number; no contents. **Recommended.** (b) Stay closed.
 
+### Built in 10.3f — our own choices until the employer answers
+1. He finds active styles that have an approved BOM and an approved OPC, with the names of product, style, type and category and the numbers of
+   style, BOM and OPC and their revisions. No material, operation, time or quantity.
+2. **Replaced revisions are not offered**, although the system still calculates on them for whoever has the id: such an estimate is outdated at
+   once and no offer can use it.
+3. When he opens an estimate he sees the same names of its stored basis. **Nobody else does:** the finance manager and the commercial roles
+   see the ids as before, because the question was about the cost officer only.
+4. The list of estimates marks those that are outdated for certain (REV-1374). An estimate without a mark can still be outdated; opening it decides.
+
 ## P10-D3 (P1) — which material price counts
 Asked by card 2026-12-24 12:38 UTC. **PROVISIONAL (DEC-068 default), applied 2026-12-24 15:05 UTC without an answer: (a).** A
 later answer wins. It is how the pages and the API already work.

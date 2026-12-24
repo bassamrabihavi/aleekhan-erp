@@ -85,7 +85,7 @@ def test_a_person_without_a_pay_record_has_an_empty_logged_answer(through: str, 
 def test_every_other_read_answers_when_there_is_nothing() -> None:
     who = Session.of(w.holder(*w.PERMISSIONS))
     lists = [i for i, (_m, path, op) in OPS.items() if "Cursor" in names_of(op) and "{" not in path]
-    assert len(lists) == 13
+    assert len(lists) == 14
     for op_id in lists:
         got = who.ask(op_id)
         assert got["items"] == [] and got["page"]["next_cursor"] is None, op_id
@@ -94,7 +94,7 @@ def test_every_other_read_answers_when_there_is_nothing() -> None:
         read.list_rate_cards, read.list_material_prices, read.list_estimates, read.list_quotes,
         skills.list_assessments, skills.list_certificates, skills.list_trainings,
         pay.list_pay_requests, metrics.list_metrics, labour_runs.list_labour_rate_runs,
-        skills.list_members, skills.list_skill_groups, read.list_skill_groups,
+        skills.list_members, skills.list_skill_groups, read.list_skill_groups, read.list_estimate_bases,
     ]  # fmt: skip
     assert len(services) == len(lists) and all(fn(me) == [] for fn in services)
     # records without the rows below them

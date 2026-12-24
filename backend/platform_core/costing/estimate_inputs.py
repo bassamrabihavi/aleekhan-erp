@@ -33,7 +33,7 @@ from . import policy
 from .models import MaterialPriceRevision, PeriodStatus, RateKind, RateRevision
 from .pure import CostInputs, MaterialIn, OperationIn, PriceIn, RateIn, StandardIn
 
-_IN_FORCE: Final = (PeriodStatus.APPROVED, PeriodStatus.SUPERSEDED)
+IN_FORCE: Final = (PeriodStatus.APPROVED, PeriodStatus.SUPERSEDED)
 
 
 def _materials(bom: BomRevision) -> tuple[list[NodeIn], list[MaterialIn]]:
@@ -116,7 +116,7 @@ def collect_inputs(bom: BomRevision, opc: OpcRevision, *, quantity: Decimal, as_
     nodes, materials = _materials(bom)
     operations = _operations(opc, as_of)
     in_force = (
-        models.Q(status__in=_IN_FORCE, effective_from__lte=as_of)
+        models.Q(status__in=IN_FORCE, effective_from__lte=as_of)
         & (models.Q(effective_to__isnull=True) | models.Q(effective_to__gt=as_of))
     )  # fmt: skip
     material_ids = {uuid.UUID(m.line.material_key) for m in materials if m.line.material_key}

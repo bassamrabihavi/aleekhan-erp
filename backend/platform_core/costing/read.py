@@ -9,11 +9,16 @@ from collections.abc import Callable, Iterable
 from typing import Any, Final
 
 from django.db import models
+from django.db.models import Exists, OuterRef, Subquery
 
-from platform_core.authz.policy import Caller
+from platform_core.authz.policy import Caller, can
 from platform_core.engine.errors import NotFound
-from platform_core.engineering.opc_models import ResourceClass, ResourceKind
+from platform_core.engineering.bom_models import BomRevision
+from platform_core.engineering.models import RevisionStatus
+from platform_core.engineering.opc_models import OpcRevision, ResourceClass, ResourceKind
 from platform_core.engineering.time_models import TimeStandard
+from platform_core.product_identity.models import StyleRevision
+from platform_core.product_identity.usecase import GLOBAL_RECORD
 
 from . import views
 from .access import Access, log_restricted, restricted_runs, run_restricted
@@ -27,13 +32,22 @@ from .models import (
     RateCard,
     RateRevision,
 )
-from .outdated import outdated_kinds
+from .outdated import ACTIVE_STYLE, known_outdated, outdated_kinds
 from .p10common import authorize, today
 
 RATE_READ: Final = "costing.rate.read"
 RATE_PROPOSE: Final = "costing.rate.propose"
 PRICE_READ: Final = "costing.material_price.read"
 ESTIMATE_READ: Final = "costing.estimate.read"
+ESTIMATE_MANAGE: Final = "costing.estimate.manage"
+BASIS_SEARCH: Final = (
+    "style__product__name_fa",
+    "style__name_fa",
+    "style__product__product_no",
+    "style__style_no",
+    "bom_no",
+    "opc_no",
+)
 QUOTE_READ: Final = "costing.quote.read"
 MAX_PAGE: Final = 200
 
@@ -142,7 +156,10 @@ def get_estimate(
         raise NotFound()
     shown = _estimates(caller, Slice([row], more=False), request_id)[0]
     # only here: in a list it would cost a calculation per row, and answers of writes are stored for replays
-    return {**shown, "outdated_kinds": outdated_kinds(row, today())}
+    shown["outdated_kinds"] = outdated_kinds(row, today())
+    if can(caller, ESTIMATE_MANAGE, GLOBAL_RECORD):  # the names are open to the cost officer only (P10-D15)
+        shown["basis"] = views.basis_names(row.style_revision, row.bom_revision, row.opc_revision)
+    return shown
 
 
 def list_estimates(
@@ -157,7 +174,55 @@ def list_estimates(
     qs = Estimate.objects.all()
     if style_revision_id is not None:
         qs = qs.filter(style_revision_id=style_revision_id)
-    return _estimates(caller, _page(qs, after, limit), request_id)
+    rows = _page(qs, after, limit)
+    known = known_outdated(rows, today())
+    shown = _estimates(caller, rows, request_id)
+    for e in shown:
+        e["known_outdated"] = uuid.UUID(e["id"]) in known
+    return shown
+
+
+def _current(model: type[BomRevision] | type[OpcRevision], field: str) -> Subquery:
+    """Of the one APPROVED revision of the style revision (one at most, by the database)."""
+    found = model.objects.filter(style_revision=OuterRef("pk"), status=RevisionStatus.APPROVED)
+    return Subquery(found.values(field)[:1])
+
+
+def list_estimate_bases(
+    caller: Caller,
+    *,
+    style_of: uuid.UUID | None = None,
+    search: Callable[[models.QuerySet[StyleRevision]], models.QuerySet[StyleRevision]] | None = None,
+    after: uuid.UUID | None = None,
+    limit: int = 50,
+) -> Slice[dict[str, Any]]:
+    """What a new estimate can be calculated on without being outdated at once (P10-D15): every active style
+    revision with its approved BOM and OPC revision, by name and number. ``create_estimate`` also takes
+    replaced revisions; these are not offered here. ``style_of`` = a style revision: only its style, so the
+    present basis is found from an outdated estimate."""
+    authorize(caller, ESTIMATE_MANAGE)
+    qs = (
+        StyleRevision.objects.filter(**ACTIVE_STYLE)
+        .select_related("style__product__product_type", "style__category")
+        .annotate(
+            **{
+                f"{name}_{field}": _current(model, column)
+                for name, model in (("bom", BomRevision), ("opc", OpcRevision))
+                for field, column in (("pk", "pk"), ("no", f"{name}_no"), ("revision_no", "revision_no"))
+            }
+        )
+        .filter(
+            *(
+                Exists(m.objects.filter(style_revision=OuterRef("pk"), status=RevisionStatus.APPROVED))
+                for m in (BomRevision, OpcRevision)
+            )
+        )
+    )
+    if style_of is not None:
+        qs = qs.filter(style__in=StyleRevision.objects.filter(pk=style_of).values("style"))
+    if search is not None:
+        qs = search(qs)
+    return _page(qs, after, limit).map(views.estimate_basis)
 
 
 def _quotes(caller: Caller, rows: Slice[Quote], request_id: uuid.UUID | None) -> Slice[dict[str, Any]]:
