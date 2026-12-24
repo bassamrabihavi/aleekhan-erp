@@ -55,7 +55,7 @@ Nobody holds, on purpose:
 
 ## From a decision or the packet
 - P10-D1 (a): who proposes and who approves rates, material prices, estimates, quotes, skills and the HR stage of pay.
-- DEC-022, the employer's words: «مالک بغیر از مالی هم بتواند ببیند». **Our narrower reading, not confirmed by him:** HR and the
+- DEC-022, the employer's words: «مالک بغیر از مالی هم بتواند ببیند». Confirmed by his card of 2026-12-24 07:20 UTC: HR and the
   owner see individual pay; Finance does not. `owner_admin` is the role of the owner, who is also the
   main administrator (DEC-003). The other technical roles, `it_ops` and `security_auditor`, see nothing. **Whoever is
   given `owner_admin` sees pay, and since v10.1 gives the last approval of a pay change.** It is his only approval in PHASE_10.

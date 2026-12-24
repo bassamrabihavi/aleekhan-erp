@@ -33,7 +33,7 @@ person has to accept or reject). `tests/` = `backend/platform_core/tests/`, `log
 | 2.1 | Every operation asks for its permission; without one 403 | DONE | `tests/test_api_phase10_access.py::test_without_a_role_every_operation_is_403`, `::test_each_operation_needs_its_own_permission_and_a_fresh_mfa` |
 | 2.2 | Foreign or unknown records answer 404 | DONE | `::test_outside_the_global_scope_a_list_is_empty_and_the_rest_404`; `tests/test_api_phase10_contract.py::test_an_unknown_record_is_404` |
 | 2.3 | Permission matrix v10.1 | PROVISIONAL (P10-D1) | `docs/security/PHASE_10_PERMISSION_MATRIX.md`; `tests/test_phase10_matrix.py` |
-| 2.4 | Who may see pay: HR and owner, not Finance | **to confirm**: our narrower reading of the employer's sentence (DEC-022) | matrix document, "From a decision or the packet" |
+| 2.4 | Who may see pay: HR and owner, not Finance | decided: employer card 2026-12-24 07:20 UTC (DEC-022) | matrix document, "From a decision or the packet" |
 | 2.5 | Append-only and no deletion, in triggers and in privileges | DONE | `ops/db/grants.sql`, `logs/roles_check.log` |
 | 2.6 | No real person, pay, rate or price in the repository | DONE | synthetic data only; `logs/ci/11_security.log` |
 | 2.7 | How long pay, access log and certificates are kept | OPEN | no rule exists; nothing is ever deleted |
