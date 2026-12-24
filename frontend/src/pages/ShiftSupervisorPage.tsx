@@ -26,7 +26,7 @@ import { fetchAllOptions } from "../lib/paging";
 import { useHandover, useLineBatches, useLineBoard, useOpenActivities, usePerformance, usePresence, useReasonNames, useReasons, useServerClock, useShiftPlan, useShifts, useStations, useStops, useWaitingShifts } from "../lib/queries07";
 import type { Intent } from "../lib/useIntent";
 import { useSaver, type Save } from "../lib/useSaver";
-import { moved, useSeen } from "../lib/useSeen";
+import { moved, others, useSeen } from "../lib/useSeen";
 import { Denied, InfoButtons, SearchField, StatusFilter } from "./engTemplate";
 import { AlertsPanel, Answer, Bar7, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, LookButton, NoSwu, OfflineStrip, ReasonChoices, RefreshButton, RulesPanel, SavedStrip, SaveState, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep, type Event7 } from "./phase07Shared";
 
@@ -98,7 +98,7 @@ function Supervisor() {
 
   const manage = can(PERM7.shiftManage);
   const busy = intent.pending || intent.unsaved;
-  const off = !online ? "ارتباط قطع است؛ چیزی ثبت نمی‌شود." : busy ? "ثبت قبلی هنوز تأیید نشده است." : null;
+  const off = !online ? "ارتباط قطع است؛ چیزی ثبت نمی‌شود." : intent.settling ? "ثبت شد؛ فهرست‌ها تازه می‌شود." : busy ? "ثبت قبلی هنوز تأیید نشده است." : null;
   const role = "این کار برای نقش شما نیست.";
   const closing = forgotten ?? shift;
   const handoverWhy = !manage ? role : off ?? (closing?.status === "OPEN" ? null : shift ? "شیفت امروز تحویل داده شده است." : "شیفت بازی برای این خط نیست.");
@@ -507,7 +507,7 @@ function Receive({ title, handover, giver, intent, save, onClose }: Act & { titl
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
   const { seen, changed, look } = useSeen(handover);
-  const news = changed ? { lines: [], look } : null;
+  const news = others(intent, changed ? { lines: [], look } : null);
   const typed = Object.entries(counts).filter(([, v]) => v.trim() !== "");
   const bad = typed.some(([, v]) => pieces(v, 0) === null);
   const list = typed.map(([id, v]) => ({ batch_operation_id: id, counted_qty: pieces(v, 0) }));

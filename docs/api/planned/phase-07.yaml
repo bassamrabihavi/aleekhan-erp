@@ -4751,23 +4751,20 @@ paths:
     x-aleekhan-status: planned
     x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
-    get:
+    post:
       tags:
       - production-terminal
-      operationId: getCommandOutcome
-      summary: What became of an own write whose answer was lost
+      operationId: closeCommand
+      summary: Drop an own write whose answer was lost, or learn that it is recorded
       description: 'Requires permission `production.activity.read` (deny by default; docs/discovery/PHASE_07_DISCOVERY.md section 9,
-        DEC-112 (a) APPROVED). Only for a key the caller sent himself; the key of another person is answered like an unknown
-        one. Nothing of the write is repeated here. A key is known for 24 hours.'
+        DEC-112 (a) APPROVED). No body: the Idempotency-Key is the key of the write itself. In one transaction either the
+        write is RECORDED, or its key is closed (NOT_RECORDED) and a request that arrives later with it books nothing and
+        is refused with COMMAND_CANCELLED. Asking again gives the same answer. Only for a key the caller sent himself; the
+        key of another person is an unknown one. A closed key is kept for 24 hours, the key of a quantity for ever.'
       x-aleekhan-permission: production.activity.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
-      - name: idempotency_key
-        in: query
-        required: true
-        schema:
-          type: string
-          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
       responses:
         '200':
           description: Success
@@ -4784,6 +4781,12 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
   /production/public-board:
@@ -6174,7 +6177,8 @@ components:
           - RECORDED
           - NOT_RECORDED
           - IN_PROGRESS
-          description: NOT_RECORDED - refused, rolled back or never received. IN_PROGRESS - the server still works on it.
+          description: NOT_RECORDED - refused, rolled back or never received, and it will not be recorded any more. IN_PROGRESS -
+            the server still works on it (at most 5 minutes); ask again.
         as_of:
           $ref: '#/components/schemas/UtcTimestamp'
     ConsumptionRequest:
@@ -10260,6 +10264,7 @@ x-aleekhan-conventions:
       HANDOVER_PENDING: STATE_TRANSITION_NOT_ALLOWED
       REASON_CODE_NOT_ACTIVE: STATE_TRANSITION_NOT_ALLOWED
       MACHINE_DOWNTIME_REQUIRED: STATE_TRANSITION_NOT_ALLOWED
+      COMMAND_CANCELLED: STATE_TRANSITION_NOT_ALLOWED
       WIP_NOT_DISPOSED: STATE_TRANSITION_NOT_ALLOWED
       LABEL_VOID: STATE_TRANSITION_NOT_ALLOWED
       DEVICE_REVOKED: STATE_TRANSITION_NOT_ALLOWED

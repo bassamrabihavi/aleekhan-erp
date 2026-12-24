@@ -665,7 +665,7 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 | `production.label.issue` | LSUP line | `issueBundleLabel` |
 | `production.ledger.read` | LSUP line, PM, QA | `listBatchLedgerEntries` |
 | `production.ledger.reverse` | OPT own, LSUP line, PM (who until when: DEC-117 (a), 7.3.2) | `reverseProductionEntry` |
-| `production.activity.read` | OPT own, LSUP line, PM | `listProductionActivities`, `getMyTerminalWork`, `lookUpBundleLabel`, `getCommandOutcome` (own keys only) |
+| `production.activity.read` | OPT own, LSUP line, PM | `listProductionActivities`, `getMyTerminalWork`, `lookUpBundleLabel`, `closeCommand` (own keys only) |
 | `production.activity.record` | OPT own, LSUP line | `startOperation`, `pauseActivity`, `resumeActivity`, `closeActivity`, `recordOperationOutput`, `recordScrap`, `sendToStationRework`, `startReworkActivity`, `syncOfflineEvents` |
 | `production.qc.submit` | LSUP line | `submitToQuality` |
 | `production.qc.read` | LSUP line, PM, QA | `listQcSubmissions`, `getQcSubmission` |
@@ -723,7 +723,7 @@ BOUND = operation exists in this contract or is served today; LATER = other phas
 | 23 | target of this shift | BOUND `reviseShiftTarget`, person-minutes (DEC-113 (a)); no SWU |
 | 23 | receipt number after posting | BOUND `LedgerPostingResult` |
 | 23 | connection state, waiting items | DEC-018 offline part (a) APPROVED: the page says "not saved" when the connection is lost; no waiting items |
-| 23, 28 | an answer that was lost | BOUND `getCommandOutcome` by the own `Idempotency-Key`: recorded, not recorded, in progress |
+| 23, 28 | an answer that was lost | BOUND `closeCommand` by the own `Idempotency-Key`: recorded, in progress, or not recorded and closed (a late request: `COMMAND_CANCELLED`) |
 | 23 | tool | PHASE_03 tool of the operation with its readiness; not ready = start refused (`TOOL_NOT_READY`) |
 | 28 | people present | BOUND; DEC-120 (c): yes or no, no reason, `recordShiftPresence`, `getShiftPresence` |
 | 28 | operator table, targets | BOUND; DEC-120 (c): own row, own line, both managements; group work marked, not divided; both targets shown, no SWU until its number is given |
@@ -742,7 +742,7 @@ Operator terminal: large touch targets, one action per step, Persian digits show
 
 `docs/api/planned/phase-07.yaml`: valid OpenAPI 3.1; all operations `planned`, step 07.4, session required,
 `Idempotency-Key` on every mutation, `If-Match` on every action on an existing record, no DELETE. 6 operations blocked by
-DEC-018, 3 wait for open proposals (DEC-122, DEC-123), 93 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
+DEC-018, 3 wait for open proposals (DEC-122, DEC-123), 94 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
 are exact copies of the shared contract (listed in the file, dropped at the merge); the test proves equality and that
 nothing else collides.
 

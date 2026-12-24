@@ -5,8 +5,10 @@
 //     timeout, 429, 5xx or a session that ended in between are not final: `unsaved` is true and `retry()` sends the same
 //     request with the same key;
 //   * as long as an action is open no other one can be sent (`run` does nothing), so two taps are one request too;
-//   * `abandon()` first asks the server what became of the key and reads the lists again. Only when both have succeeded is
-//     the action dropped; until then nothing new can be recorded;
+//   * the success is said at once; nothing new can be recorded until the lists that contain it have been read again;
+//   * `abandon()` closes the key on the server (closeCommand): either the write is recorded, or it never will be, also when
+//     the request arrives later. Then the lists are read again. Only when both have succeeded is the action dropped; until
+//     then nothing new can be recorded;
 //   * the open action belongs to the signed-in person, not to the page: it is still there after leaving the page or after
 //     signing in again, and nobody else sees it. It lives in the memory of the open page only, never on the device.
 import { useQueryClient } from "@tanstack/react-query";
@@ -14,7 +16,7 @@ import { useCallback, useState, useSyncExternalStore } from "react";
 
 import { ApiError } from "../api/client";
 import { newIdempotencyKey } from "../api/http";
-import { g7, get7, type CommandOutcome } from "../api/phase07";
+import { g7, send7, type CommandOutcome } from "../api/phase07";
 import { useAuth } from "../auth/context";
 
 /** What the person meant to do, in words for the messages. */
@@ -28,7 +30,8 @@ interface Open extends Meaning {
   key: string;
   fn: (key: string) => Promise<unknown>;
   at: number;
-  phase: "sending" | "unsaved" | "checking";
+  /** `settling`: the server has it; the lists are being read again. */
+  phase: "sending" | "settling" | "unsaved" | "checking";
   /** At least one request got no answer: the server may have it. */
   missing: boolean;
   error: unknown;
@@ -37,7 +40,10 @@ interface Open extends Meaning {
 }
 
 export interface Intent {
+  /** Sent, or saved and the lists are not fresh yet: nothing else can be recorded. */
   pending: boolean;
+  /** Saved already; only the lists are on their way. */
+  settling: boolean;
   /** No final answer yet: not confirmed as saved. */
   unsaved: boolean;
   /** The server may have it already (false: it certainly turned the request away, e.g. 429). */
@@ -107,9 +113,11 @@ export function useIntent(onSaved: (m: Meaning, result: unknown) => void, onDrop
           await requireStepUp();
           out = await now.fn(now.key); // the server did not use the key up
         }
+        now = { ...now, phase: "settling" };
+        put(who, now);
+        onSaved(now, out);
         await reread();
         put(who, null);
-        onSaved(now, out);
         return out;
       } catch (e) {
         if (finalAnswer(e, now.missing)) {
@@ -142,7 +150,7 @@ export function useIntent(onSaved: (m: Meaning, result: unknown) => void, onDrop
     put(who, { ...o, phase: "checking", stuck: null });
     let stuck = "سرور هنوز جواب نمی‌دهد. تا معلوم نشود چه چیزی ثبت شده است، ثبت تازه ممکن نیست.";
     try {
-      const { state } = (await get7("/production/command-outcome", g7.outcome, { idempotency_key: o.key })).data;
+      const { state } = (await send7("/production/command-outcome", g7.outcome, undefined, o.key)).data;
       if (state === "IN_PROGRESS") stuck = "سرور هنوز روی همین ثبت کار می‌کند. چند لحظه بعد دوباره بزنید.";
       else if (await reread()) {
         put(who, null);
@@ -157,8 +165,9 @@ export function useIntent(onSaved: (m: Meaning, result: unknown) => void, onDrop
   }, [onDropped, reread, who]);
 
   return {
-    pending: open?.phase === "sending",
-    unsaved: open !== null && open.phase !== "sending",
+    pending: open?.phase === "sending" || open?.phase === "settling",
+    settling: open?.phase === "settling",
+    unsaved: open?.phase === "unsaved" || open?.phase === "checking",
     unknown: open?.missing ?? false,
     checking: open?.phase === "checking",
     stuck: open?.stuck ?? null,

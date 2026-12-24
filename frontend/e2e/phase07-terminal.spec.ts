@@ -134,6 +134,7 @@ test("pause with a reason, then resume, with the keyboard only", async ({ browse
   await p.keyboard.press("Enter");
   await expect(p.getByTestId("saved")).toContainText("توقف ثبت شد");
   await expect(p.getByTestId("do-output")).toBeDisabled();
+  await expect(p.getByTestId("do-start")).toBeEnabled(); // «saved» is said before the lists are fresh
   await p.getByTestId("do-start").focus();
   await p.keyboard.press("Enter");
   await p.getByTestId("step-go").focus();

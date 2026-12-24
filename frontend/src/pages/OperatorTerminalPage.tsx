@@ -62,7 +62,7 @@ function Terminal() {
 
   const lineless = !!d && d.line === null;
   const busy = intent.pending || intent.unsaved;
-  const why = !canRecord ? "ثبت کار برای نقش شما نیست." : !online ? "ارتباط قطع است؛ چیزی ثبت نمی‌شود." : busy ? "ثبت قبلی هنوز تأیید نشده است." : null;
+  const why = !canRecord ? "ثبت کار برای نقش شما نیست." : !online ? "ارتباط قطع است؛ چیزی ثبت نمی‌شود." : intent.settling ? "ثبت شد؛ فهرست‌ها تازه می‌شود." : busy ? "ثبت قبلی هنوز تأیید نشده است." : null;
   const needsRunning = why ?? (act?.state === "RUNNING" ? null : act ? "کار متوقف است؛ اول آن را ادامه دهید." : "اول کاری را شروع کنید.");
   const startWhy = why ?? (act?.state === "RUNNING" || act?.state === "PAUSED" || ready.length > 0 ? null : "کاری برای شروع نیست.");
   const fig = (n: number | undefined): string => (work.isPending ? "…" : n === undefined ? "—" : toFaDigits(n));

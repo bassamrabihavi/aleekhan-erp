@@ -39,7 +39,8 @@ Options:
   match. If a mockup changed, the test fails until the spec is re-extracted.
 - `FIDELITY_PAGES=07,13` scores only those pages (a development aid; the gate run scores all 18 pages and checks that).
 - `FIDELITY_MORE_LINES=6` adds that many synthetic production lines before page 3 (REV-1058: does the page hold in a
-  factory with more lines?). Off by default: the gate run keeps its data.
+  factory with more lines?). `FIDELITY_LONG_NAMES=1` gives every line a
+  long name (REV-1074). Both off by default: the gate run keeps its data.
 - `FIDELITY_ENFORCE=1` makes the run fail unless every page reaches the threshold at every width. Use it as the
   gate after the restyle (REV-0295).
 - Mockup-only run (no backend, no database), to extract or verify the specs:

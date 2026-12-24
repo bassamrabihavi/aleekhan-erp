@@ -27,15 +27,18 @@ from rest_framework.response import Response
 
 from platform_core.authz import policy as P
 from platform_core.authz.policy import Caller
-from platform_core.engine.errors import NotFound
+from platform_core.engine.errors import IdempotencyKeyReused, NotFound
 from platform_core.engine.idempotency import StoredResponse
 from platform_core.engine.uow import UnitOfWork
+from platform_core.production.closed_keys import is_closed
 from platform_core.production.models import BatchOperation
+from platform_core.production.refusals import R7, refuse
 from platform_core.production.waiting import not_decided_yet
 
 from ..phase01.common import body_of, if_match, query_uuid
 from ..phase02.common import GLOBAL
-from ..phase03.common import audit_noop, http_key, stored, write
+from ..phase03.common import Handler, audit_noop, http_key, stored
+from ..phase03.common import write as write_once
 from ..phase04.common import uuids
 from ..phase05.common import Phase05View, line_filter, query_date
 from . import bodies as _bodies  # noqa: F401 - registers the PHASE_07 body specs
@@ -102,6 +105,16 @@ def optional_date(request: Request, name: str) -> dt.date | None:
 
 
 # ------------------------------------------------------------------------------------------- writes
+def write(view: Phase07View, handler: Handler) -> Response:
+    """One write per key; a key its sender has closed is told apart from a key used for something else."""
+    try:
+        return write_once(view, handler)
+    except IdempotencyKeyReused:
+        if is_closed(view.caller().user_id, http_key(view)):
+            refuse(R7.COMMAND_CANCELLED, detail="the sender dropped this request before it arrived")
+        raise
+
+
 def command(
     view: Phase07View,
     act: Command,
