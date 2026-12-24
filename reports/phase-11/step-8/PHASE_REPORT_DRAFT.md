@@ -14,7 +14,7 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_11 (دستیار AI، قوانین پویا و مانیتورینگ)
-COMMIT SHA: PENDING_COMMIT_SHA (last round, on top of 62d72dac; includes PHASE_06 up to 000b4cc7)
+COMMIT SHA: f170ef1c (last round, on top of 62d72dac; includes PHASE_06 up to 000b4cc7)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: PREPARATORY, not started. PARTIAL in the sense of the report schema
 TIME OF REPORT (UTC): 2026-12-24
@@ -51,7 +51,7 @@ Acceptance: AI-01, AI-02 and SEC-02 have tests and evidence (`TRACE_MAP.md` sect
 | 11.7 monthly keys | 8e947cb, e67ada9, acb446f, bd570737, 79acd09 | `step-7/REVIEW_KEYS.md` REWORK (REV-1221..1226), `REVIEW_KEYS_R2.md` PASS with five new issues (REV-1231..1235) |
 | 11.8 Report; REV-1231..1235, six small open items | 2ea06ab, c6cb96e0, baf98513, b01585a2 | `step-8/REVIEW_DRAFT.md` PASS with five new issues (REV-1241..1245); 1241 is fixed in b01585a2 |
 | REV-1242..1245, part of DEC-134, older versions | abce904d | **none yet** |
-| Last round: DEC-144 (a) as a default | PENDING_COMMIT_SHA | **none yet** |
+| Last round: DEC-144 (a) as a default | f170ef1c | **none yet** |
 
 `step-5/REPORT.json` was written afterwards from its `REPORT.md`; it has no new claim.
 

@@ -1,6 +1,6 @@
 # PHASE_11 trace map (draft of 11.8)
 
-PHASE_11 is not started; this map claims no PASS and no Gate. It says what exists after the last round (`PENDING_COMMIT_SHA`, on top of 62d72dac).
+PHASE_11 is not started; this map claims no PASS and no Gate. It says what exists after the last round (`f170ef1c`, on top of 62d72dac).
 
 **Sources:** `handoff/03_PHASE_PLAN/PHASE_11.md`; `GLOBAL_ACCEPTANCE_CASES.csv`, rows with `minimum_phase` 11; `UI_PAGE_PHASE_MAP.csv`, pages 36, 42, 45, 47;
 threats and dependencies: `docs/discovery/PHASE_11_DISCOVERY.md`.
