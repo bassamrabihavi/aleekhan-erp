@@ -3037,13 +3037,13 @@
       "gate": "Phase-6",
       "domain": "Planning",
       "issue": "قانون نیاز خالص (صفحه ۲۰، PLAN-01) — N6-13",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_06",
       "source": "06.1 2026-12-22",
-      "resolution": "card asked in PHASE_06 thread 00:56 UTC 2026-12-24, unanswered 2h; option (a); reversible",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-24T03:00:38+00:00"
+      "resolution": "card in PHASE_06 thread 04:36 UTC 2026-12-24 option (a) (replaces PROVISIONAL)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T04:36:23+00:00"
     },
     {
       "id": "DEC-107",
@@ -7689,7 +7689,15 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "card in PHASE_06 thread 04:35 UTC 2026-12-24 option (a) (replaces PROVISIONAL)"
+    },
+    {
+      "at": "2026-12-24T04:36:23+00:00",
+      "kind": "decision",
+      "id": "DEC-106",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_06 thread 04:36 UTC 2026-12-24 option (a) (replaces PROVISIONAL)"
     }
   ],
-  "updated_at": "2026-12-24T04:35:57+00:00"
+  "updated_at": "2026-12-24T04:36:23+00:00"
 }
