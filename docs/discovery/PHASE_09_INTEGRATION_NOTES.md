@@ -285,7 +285,12 @@ Part B connects `production/ports.py` `FinishedGoodsPort` with `ReceiptRights(re
   2. For now a return count above the quantity of its notice is refused. `receiveReturn` has to refuse it first, with its own reason.
   3. One receipt has at most one return of a wrong receipt (we have `RECEIPT_ALREADY_RETURNED`).
   4. Booking a permit at the departure compares it again with the grade that the order requires at that moment.
-  5. Our duty under the lock of the release: its state is ACTIVE, and received quantity + `closed_for_receipt_quantity` ≤ its quantity.
+  5. Our duty under the lock of the release: its state is ACTIVE, and the quantity to receive is within `receivable_quantity` of `release_facts(...)`
+     (`quality/services/releases.py`). The sum "received + `closed_for_receipt_quantity` ≤ released" is not enough: returned, blocked and shipped pieces count too.
+  6. Only PHASE_09 can refuse two cases: a departure without a permit use when the grade is lower than ordered, and taking back a receipt after its goods
+     were shipped.
+- Second review of the release tables: REWORK again (PHASE_08, 2026-12-24 04:33 UTC), one new finding, being fixed. 0803 – 0805 were changed in place after
+  6190f9e and 0805 will change once more, so the test databases must be created again after the next merge. 0806 stays the last one.
 - Known failing test that came with the merge and is not ours: `test_phase06_matrix.py::test_withheld_permissions_are_exactly_…`. DEC-015 is APPROVED since
   2026-12-23, and the test in 0604ec9 still expects it open. PHASE_06 has corrected it on its branch (matrix v6.1, migration 0060); it goes with the next merge of
   that branch.
