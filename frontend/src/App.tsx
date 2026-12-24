@@ -29,9 +29,13 @@ import { ProgramsPage } from "./pages/ProgramsPage";
 import { ScenariosPage } from "./pages/ScenariosPage";
 import { SchedulePage } from "./pages/SchedulePage";
 import { GapPage } from "./pages/GapPage";
+import { HallBoardPage } from "./pages/HallBoardPage";
 import { ImportsPage } from "./pages/ImportsPage";
 import { MaterialQaPage } from "./pages/MaterialQaPage";
+import { OperatorTerminalPage } from "./pages/OperatorTerminalPage";
+import { ProductionLinesPage } from "./pages/ProductionLinesPage";
 import { ReconciliationPage } from "./pages/ReconciliationPage";
+import { ShiftSupervisorPage } from "./pages/ShiftSupervisorPage";
 import { RequirementsPage } from "./pages/RequirementsPage";
 import { SeparationPage } from "./pages/SeparationPage";
 import { StockPage } from "./pages/StockPage";
@@ -82,6 +86,11 @@ const TITLES: Record<string, string> = {
   "/integration": "یکپارچگی داده راهکاران",
   "/integration/imports": "ورود اطلاعات راهکاران",
   "/integration/reconciliation": "مغایرت و تطبیق",
+  "/production": "تولید",
+  "/production/hall-board": "تابلوی زنده سالن",
+  "/production/lines": "اجرای خطوط تولید",
+  "/production/terminal": "ترمینال اپراتور",
+  "/production/supervisor": "سرپرست خط و تحویل شیفت",
 };
 
 /** PHASE_05 pages under /planning, /resources and /maintenance. */
@@ -127,6 +136,22 @@ function Phase06Route({ route }: { route: string }) {
   );
 }
 
+/** PHASE_07 pages under /production. */
+function Phase07Route({ route }: { route: string }) {
+  if (route.startsWith("/production/terminal")) return <OperatorTerminalPage />;
+  if (route.startsWith("/production/hall-board")) return <HallBoardPage />;
+  if (route.startsWith("/production/lines")) return <ProductionLinesPage />;
+  if (route.startsWith("/production/supervisor")) return <ShiftSupervisorPage />;
+  return (
+    <div className="page" data-testid="page-not-found">
+      <h1>صفحه پیدا نشد</h1>
+      <p>
+        <a href="#/">بازگشت به پیشخوان</a>
+      </p>
+    </div>
+  );
+}
+
 function Page({ route }: { route: string }) {
   const base = `/${route.split("/")[1] ?? ""}`;
   if (route === "/me/sessions") return <MySessionsPage />;
@@ -167,6 +192,8 @@ function Page({ route }: { route: string }) {
     case "/qa":
     case "/integration":
       return <Phase06Route route={route} />;
+    case "/production":
+      return <Phase07Route route={route} />;
     case "/":
       return <HomePage />;
     default:

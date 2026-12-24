@@ -91,6 +91,7 @@ urlpatterns: list[URLPattern] = [
     path(f"{TRANSFER}/withdraw", L.WithdrawTransferView.as_view()),
     # shifts and stops
     path(f"{P}/shifts", T.ShiftsView.as_view()),
+    path(f"{P}/shift-plan", T.ShiftPlanView.as_view()),
     path(SHIFT, T.ShiftView.as_view()),
     path(f"{SHIFT}/targets", T.ShiftTargetsView.as_view()),
     path(f"{SHIFT}/withdraw", T.WithdrawShiftView.as_view()),

@@ -3361,6 +3361,48 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /production/shift-plan:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    get:
+      tags:
+      - production-shift
+      operationId: getShiftPlan
+      summary: Shifts of the approved calendar of a line today
+      description: 'Requires permission `production.shift.manage` (deny by default; no role holds it before the PHASE_07
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). Gives the
+        shift_id that openShift needs. The factory works one shift a day, so the list has one entry on a working day and
+        none on a day off; calendar_approved false = the line has no approved calendar and no shift can be opened.'
+      x-aleekhan-permission: production.shift.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: line_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftPlan'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /production/shifts/{shift_instance_id}:
     x-aleekhan-status: planned
     x-aleekhan-served: work-ahead
@@ -3459,6 +3501,39 @@ paths:
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ShiftInstanceId'
+    get:
+      tags:
+      - production-shift
+      operationId: getShiftPresence
+      summary: People of the line and whether they are present
+      description: 'Requires permission `production.shift.manage` (deny by default; no role holds it before the PHASE_07
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). Only who records
+        the presence reads it (DEC-120 (c)): present yes, no, or nothing recorded; never a reason.'
+      x-aleekhan-permission: production.shift.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftPresenceBoard'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
     post:
       tags:
       - production-shift
@@ -6250,6 +6325,9 @@ components:
       description: System figures frozen at submission; counted_qty = the receiver's own count, null = not counted.
       required:
       - batch_operation_id
+      - batch_no
+      - serial_number
+      - operation_title_fa
       - ready_qty
       - rework_open_qty
       - qc_undecided_qty
@@ -6258,6 +6336,15 @@ components:
         batch_operation_id:
           type: string
           format: uuid
+        batch_no:
+          type: string
+          maxLength: 32
+        serial_number:
+          type: string
+          maxLength: 32
+        operation_title_fa:
+          type: string
+          maxLength: 200
         ready_qty:
           $ref: '#/components/schemas/PieceBalance'
         rework_open_qty:
@@ -6348,9 +6435,15 @@ components:
       additionalProperties: false
       required:
       - line_id
+      - line_code
+      - line_title_fa
       - shift_instance_id
       - work_batch_id
+      - batch_no
+      - serial_number
+      - batch_operation_id
       - opc_operation_id
+      - operation_title_fa
       - wip_ready_qty
       - out_qty
       - earned_standard_person_min
@@ -6360,6 +6453,12 @@ components:
         line_id:
           type: string
           format: uuid
+        line_code:
+          type: string
+          maxLength: 32
+        line_title_fa:
+          type: string
+          maxLength: 200
         shift_instance_id:
           type:
           - string
@@ -6370,11 +6469,31 @@ components:
           - string
           - 'null'
           format: uuid
+        batch_no:
+          type:
+          - string
+          - 'null'
+          maxLength: 32
+        serial_number:
+          type:
+          - string
+          - 'null'
+          maxLength: 32
+        batch_operation_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
         opc_operation_id:
           type:
           - string
           - 'null'
           format: uuid
+        operation_title_fa:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
         wip_ready_qty:
           $ref: '#/components/schemas/PieceBalance'
         out_qty:
@@ -7108,6 +7227,7 @@ components:
       - member_id
       - display_label
       - opc_operation_id
+      - operation_title_fa
       - good_qty
       - scrap_qty
       - rework_qty
@@ -7127,6 +7247,9 @@ components:
         opc_operation_id:
           type: string
           format: uuid
+        operation_title_fa:
+          type: string
+          maxLength: 200
         good_qty:
           $ref: '#/components/schemas/PieceBalance'
         scrap_qty:
@@ -8695,6 +8818,99 @@ components:
         row_version:
           type: integer
           minimum: 1
+    ShiftPlan:
+      type: object
+      additionalProperties: false
+      required:
+      - line_id
+      - business_date
+      - calendar_approved
+      - shifts
+      properties:
+        line_id:
+          type: string
+          format: uuid
+        business_date:
+          type: string
+          format: date
+        calendar_approved:
+          type: boolean
+        shifts:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/ShiftPlanEntry'
+    ShiftPlanEntry:
+      type: object
+      additionalProperties: false
+      description: shift_instance_id = the shift that is already opened for it today, or null.
+      required:
+      - shift_id
+      - title_fa
+      - planned_start_at
+      - planned_end_at
+      - shift_instance_id
+      properties:
+        shift_id:
+          type: string
+          format: uuid
+        title_fa:
+          type: string
+          maxLength: 200
+        planned_start_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        planned_end_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        shift_instance_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+    ShiftPresenceBoard:
+      type: object
+      additionalProperties: false
+      description: Everybody of the line on that day - home line, or assigned to it - in the order of the names. present is
+        null while nothing is recorded of the person. row_version is that of the shift. recorded_at is null before the
+        first entry.
+      required:
+      - shift_instance_id
+      - people
+      - recorded_at
+      - row_version
+      properties:
+        shift_instance_id:
+          type: string
+          format: uuid
+        people:
+          type: array
+          maxItems: 2000
+          items:
+            $ref: '#/components/schemas/ShiftPresencePerson'
+        recorded_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        row_version:
+          type: integer
+          minimum: 1
+    ShiftPresencePerson:
+      type: object
+      additionalProperties: false
+      required:
+      - member_id
+      - display_label
+      - present
+      properties:
+        member_id:
+          type: string
+          format: uuid
+        display_label:
+          type: string
+          maxLength: 64
+        present:
+          type:
+          - boolean
+          - 'null'
     ShiftPresenceEntry:
       type: object
       additionalProperties: false
@@ -9017,6 +9233,92 @@ components:
             $ref: '#/components/schemas/TerminalDevice'
         page:
           $ref: '#/components/schemas/PageMeta'
+    TerminalEntry:
+      type: object
+      additionalProperties: false
+      description: One own ledger entry. batch_operation_row_version is the If-Match of reverseProductionEntry (DEC-117 (a)).
+      required:
+      - entry_id
+      - batch_operation_id
+      - batch_operation_row_version
+      - serial_number
+      - operation_title_fa
+      - kind
+      - qty
+      - occurred_at
+      - reversed
+      properties:
+        entry_id:
+          type: string
+          format: uuid
+        batch_operation_id:
+          type: string
+          format: uuid
+        batch_operation_row_version:
+          type: integer
+          minimum: 1
+        serial_number:
+          type: string
+          maxLength: 32
+        operation_title_fa:
+          type: string
+          maxLength: 200
+        kind:
+          type: string
+          enum:
+          - OUTPUT
+          - SCRAP
+          - REWORK_OPEN
+        qty:
+          $ref: '#/components/schemas/PieceCount'
+        occurred_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        reversed:
+          type: boolean
+    TerminalLine:
+      type: object
+      additionalProperties: false
+      required:
+      - line_id
+      - code
+      - title_fa
+      properties:
+        line_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          maxLength: 32
+        title_fa:
+          type: string
+          maxLength: 200
+    TerminalShift:
+      type: object
+      additionalProperties: false
+      description: Enough to ask for the own figures of the shift (getOperatorPerformance); an operator does not read shifts.
+      required:
+      - shift_instance_id
+      - business_date
+      - planned_start_at
+      - planned_end_at
+      - status
+      properties:
+        shift_instance_id:
+          type: string
+          format: uuid
+        business_date:
+          type: string
+          format: date
+        planned_start_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        planned_end_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        status:
+          type: string
+          enum:
+          - OPEN
+          - HANDOVER_PENDING
+          - CLOSED
     TerminalWork:
       type: object
       additionalProperties: false
@@ -9024,6 +9326,10 @@ components:
         DEC-018 offline part (a), APPROVED 2026-12-23.'
       required:
       - items
+      - line
+      - shift
+      - recent_entries
+      - recent_truncated
       - server_time
       - offline_capture_allowed
       - truncated
@@ -9033,6 +9339,25 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/TerminalWorkItem'
+        line:
+          description: The home line of the caller; null without one.
+          oneOf:
+          - $ref: '#/components/schemas/TerminalLine'
+          - type: 'null'
+        shift:
+          description: The shift of that line that runs now, also while its handover waits; null when none is opened.
+          oneOf:
+          - $ref: '#/components/schemas/TerminalShift'
+          - type: 'null'
+        recent_entries:
+          type: array
+          maxItems: 100
+          description: What the caller himself recorded on his line in that shift, the latest first; empty without a shift.
+          items:
+            $ref: '#/components/schemas/TerminalEntry'
+        recent_truncated:
+          type: boolean
+          description: There are more own entries than shown.
         server_time:
           $ref: '#/components/schemas/UtcTimestamp'
         offline_capture_allowed:

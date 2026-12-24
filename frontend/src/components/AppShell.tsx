@@ -455,6 +455,8 @@ function isTower(route: string): boolean {
 function p3ShellGroup(route: string): "a" | "b" | "c" | "t" | "s" | null {
   // PHASE_06 hand pages 18 / 19 / 20 (13_20 sheet) and 24 (21_28 sheet, same bar): the 13_20 top bar
   if (route.startsWith("/supply/requirements") || route.startsWith("/warehouse/separations") || route.startsWith("/warehouse/gaps") || route.startsWith("/qa/")) return "t";
+  // PHASE_07 hand pages 22 / 23 / 28 (21_28 sheet, same bar); page 48 keeps the 45_52 shell
+  if (route.startsWith("/production/") && !route.startsWith("/production/hall-board")) return "t";
   if (route.startsWith("/supply/")) return "b";
   if (!route.startsWith("/engineering/")) return null;
   const [section, id] = route.slice("/engineering/".length).split("/");

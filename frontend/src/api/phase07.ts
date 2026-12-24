@@ -1,0 +1,333 @@
+// PHASE_07 operations (docs/api/planned/phase-07.yaml, work ahead; served since 07.4) used by the UI of step 07.5:
+// the operator terminal (page 23), the supervisor and the shift handover (page 28), the production lines (page 22) and the
+// hall board (page 48). Types mirror backend platform_core/api/phase07/serializers.py; the guards check the required
+// keys of every body. Pieces are integers; minutes are decimal TEXT. No answer carries an SWU figure:
+// `standard_state` is NOT_DECIDED and the earned minutes are null (DEC-113), so the pages show «تعیین نشده».
+import { apiRequest, type ApiResponse, type Query } from "./http";
+import { pageOf, shape } from "./phase01";
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
+const list = <T>(v: unknown, item: (x: unknown) => x is T): v is T[] => Array.isArray(v) && v.every(item);
+
+// ------------------------------------------------------------------------------------------- terminal (23)
+export interface WorkItem {
+  batch_operation_id: string;
+  batch_no: string;
+  serial_number: string;
+  operation_title_fa: string;
+  line_id: string | null;
+  done_qty: number;
+  remaining_qty: number;
+  running_activity_id: string | null;
+  start_blockers: string[];
+}
+export interface TerminalEntry {
+  entry_id: string;
+  batch_operation_id: string;
+  /** If-Match of the correction (reverseProductionEntry). */
+  batch_operation_row_version: number;
+  serial_number: string;
+  operation_title_fa: string;
+  kind: "OUTPUT" | "SCRAP" | "REWORK_OPEN";
+  qty: number;
+  occurred_at: string;
+  reversed: boolean;
+}
+export type ShiftStatus = "OPEN" | "HANDOVER_PENDING" | "CLOSED" | "WITHDRAWN";
+export interface TerminalShift {
+  shift_instance_id: string;
+  business_date: string;
+  planned_start_at: string;
+  planned_end_at: string;
+  status: ShiftStatus;
+}
+export interface TerminalWork {
+  items: WorkItem[];
+  line: { line_id: string; code: string; title_fa: string } | null;
+  shift: TerminalShift | null;
+  recent_entries: TerminalEntry[];
+  recent_truncated: boolean;
+  server_time: string;
+  offline_capture_allowed: boolean;
+  truncated: boolean;
+}
+
+// ------------------------------------------------------------------------------------------- activities
+export interface Activity {
+  activity_id: string;
+  batch_operation_id: string;
+  pass_kind: "FIRST" | "REWORK";
+  rework_order_id: string | null;
+  state: "RUNNING" | "PAUSED" | "CLOSED";
+  participants: { member_id: string; from_at: string; to_at: string | null }[];
+  station_id: string | null;
+  machine_id: string | null;
+  started_at: string;
+  closed_at: string | null;
+  overlap_flag: boolean;
+  warnings: string[];
+  row_version: number;
+}
+export interface LedgerEntry {
+  entry_id: string;
+  transaction_id: string;
+  work_batch_id: string;
+  batch_operation_id: string;
+  kind: string;
+  qty: number;
+  reverses_entry_id: string | null;
+  occurred_at: string;
+  recorded_by: string | null;
+}
+export interface PostingResult {
+  transaction_id: string;
+  entries: LedgerEntry[];
+  batch_operation: { batch_operation_id: string; row_version: number };
+}
+export interface BatchOperation {
+  batch_operation_id: string;
+  opc_operation_id: string;
+  seq_label: string;
+  title_fa: string;
+  line_id: string | null;
+  state: string;
+  row_version: number;
+}
+
+// ------------------------------------------------------------------------------------------- shifts (28)
+export interface ShiftTarget {
+  revision_no: number;
+  target_person_min: string;
+  source: "PLAN" | "ADJUSTED";
+  reason: string;
+  created_by: string | null;
+  created_at: string;
+}
+export interface ShiftInstance {
+  shift_instance_id: string;
+  line_id: string;
+  business_date: string;
+  shift_id: string;
+  planned_start_at: string;
+  planned_end_at: string;
+  status: ShiftStatus;
+  supervisor_user_id: string;
+  targets: ShiftTarget[];
+  handover_id: string | null;
+  row_version: number;
+}
+/** getShiftPlan: the shifts the approved calendar has for the line today (one, on a working day). */
+export interface ShiftPlan {
+  line_id: string;
+  business_date: string;
+  calendar_approved: boolean;
+  shifts: { shift_id: string; title_fa: string; planned_start_at: string; planned_end_at: string; shift_instance_id: string | null }[];
+}
+export interface PresenceBoard {
+  shift_instance_id: string;
+  people: { member_id: string; display_label: string; present: boolean | null }[];
+  recorded_at: string | null;
+  row_version: number;
+}
+export interface PresenceResult {
+  shift_instance_id: string;
+  entries: { member_id: string; present: boolean }[];
+  row_version: number;
+}
+export interface PerformanceRow {
+  member_id: string;
+  display_label: string;
+  opc_operation_id: string;
+  operation_title_fa: string;
+  good_qty: number;
+  scrap_qty: number;
+  rework_qty: number;
+  group_work: boolean;
+  worked_person_min: string;
+  rework_person_min: string;
+  excluded_stop_min: string;
+  earned_standard_person_min: string | null;
+  standard_state: string;
+}
+export interface Performance {
+  shift_instance_id: string;
+  rows: PerformanceRow[];
+  as_of: string;
+  truncated: boolean;
+}
+export interface HandoverLine {
+  batch_operation_id: string;
+  batch_no: string;
+  serial_number: string;
+  operation_title_fa: string;
+  ready_qty: number;
+  rework_open_qty: number;
+  qc_undecided_qty: number;
+  counted_qty: number | null;
+}
+export interface Handover {
+  handover_id: string;
+  shift_instance_id: string;
+  status: "SUBMITTED" | "ACCEPTED" | "DISPUTED";
+  wip_lines: HandoverLine[];
+  open_downtime_ids: string[];
+  open_activity_ids: string[];
+  open_offline_conflict_count: number;
+  note: string;
+  given_by: string;
+  received_by: string | null;
+  same_person: boolean;
+  submitted_at: string;
+  decided_at: string | null;
+  row_version: number;
+}
+
+// ------------------------------------------------------------------------------------------- stops, lists
+export type ReasonKind = "LINE_STOP" | "PAUSE" | "SCRAP" | "REWORK" | "MATERIAL_WASTE";
+export interface ReasonCode {
+  reason_code_id: string;
+  kind: ReasonKind;
+  code: string;
+  title_fa: string;
+  outside_operator_control: boolean;
+  needs_machine: boolean;
+  status: "PROPOSED" | "ACTIVE" | "RETIRED";
+  row_version: number;
+}
+export interface Station {
+  station_id: string;
+  line_id: string;
+  code: string;
+  title_fa: string;
+  status: "ACTIVE" | "INACTIVE";
+  row_version: number;
+}
+export interface ProductionStop {
+  production_downtime_id: string;
+  line_id: string;
+  station_id: string | null;
+  activity_id: string | null;
+  reason_code_id: string;
+  machine_downtime_id: string | null;
+  started_at: string;
+  ended_at: string | null;
+  status: "OPEN" | "RESOLVED" | "CANCELLED";
+  row_version: number;
+}
+
+// ------------------------------------------------------------------------------------------- boards (22, 48)
+export interface LineRow {
+  line_id: string;
+  line_code: string;
+  line_title_fa: string;
+  shift_instance_id: string | null;
+  work_batch_id: string | null;
+  batch_no: string | null;
+  serial_number: string | null;
+  batch_operation_id: string | null;
+  opc_operation_id: string | null;
+  operation_title_fa: string | null;
+  wip_ready_qty: number;
+  out_qty: number;
+  earned_standard_person_min: string | null;
+  standard_state: string;
+  open_downtime_count: number;
+}
+export interface LineBoard {
+  items: LineRow[];
+  as_of: string;
+  truncated: boolean;
+}
+export type HallState = "RUNNING" | "STOPPED" | "NO_SHIFT";
+export interface HallLine {
+  line_code: string;
+  line_title_fa: string;
+  state: HallState;
+  achievement_percent: null;
+  achievement_state: string;
+  alert_codes: string[];
+}
+export interface HallBoard {
+  business_date: string;
+  shift_title_fa: string | null;
+  lines: HallLine[];
+  as_of: string;
+  truncated: boolean;
+}
+
+// ------------------------------------------------------------------------------------------- guards
+const work = shape<WorkItem>("batch_operation_id", "batch_no", "serial_number", "operation_title_fa", "done_qty", "remaining_qty", "running_activity_id", "start_blockers");
+const own = shape<TerminalEntry>("entry_id", "batch_operation_row_version", "kind", "qty", "occurred_at", "reversed");
+const activity = shape<Activity>("activity_id", "batch_operation_id", "state", "participants", "station_id", "row_version");
+const entry = shape<LedgerEntry>("entry_id", "batch_operation_id", "kind", "qty", "reverses_entry_id", "occurred_at");
+const batchOp = shape<BatchOperation>("batch_operation_id", "title_fa", "seq_label", "row_version");
+const shift = shape<ShiftInstance>("shift_instance_id", "line_id", "business_date", "status", "targets", "handover_id", "row_version");
+const reason = shape<ReasonCode>("reason_code_id", "kind", "title_fa", "outside_operator_control", "needs_machine", "status");
+const station = shape<Station>("station_id", "line_id", "title_fa", "status");
+const stop = shape<ProductionStop>("production_downtime_id", "line_id", "reason_code_id", "started_at", "status", "row_version");
+const perf = shape<PerformanceRow>("member_id", "display_label", "operation_title_fa", "good_qty", "worked_person_min", "standard_state");
+const lineRow = shape<LineRow>("line_id", "line_title_fa", "shift_instance_id", "batch_operation_id", "operation_title_fa", "wip_ready_qty", "out_qty", "standard_state", "open_downtime_count");
+const hallLine = shape<HallLine>("line_code", "line_title_fa", "state", "achievement_percent", "achievement_state", "alert_codes");
+const handover = shape<Handover>("handover_id", "shift_instance_id", "status", "wip_lines", "open_downtime_ids", "open_activity_ids", "same_person", "row_version");
+
+export const g7 = {
+  terminal: (v: unknown): v is TerminalWork => isObj(v) && list(v.items, work) && list(v.recent_entries, own) && "line" in v && "shift" in v && typeof v.server_time === "string" && v.offline_capture_allowed === false,
+  activity,
+  activityPage: pageOf(activity),
+  posting: (v: unknown): v is PostingResult => isObj(v) && typeof v.transaction_id === "string" && list(v.entries, entry) && isObj(v.batch_operation),
+  entryPage: pageOf(entry),
+  /** every operation of the batch at once: this read has no pages */
+  batchOps: (v: unknown): v is { items: BatchOperation[] } => isObj(v) && list(v.items, batchOp),
+  shift,
+  shiftPage: pageOf(shift),
+  shiftPlan: (v: unknown): v is ShiftPlan => isObj(v) && Array.isArray(v.shifts) && typeof v.calendar_approved === "boolean",
+  presence: (v: unknown): v is PresenceBoard => isObj(v) && Array.isArray(v.people) && typeof v.row_version === "number",
+  presenceResult: (v: unknown): v is PresenceResult => isObj(v) && Array.isArray(v.entries) && typeof v.row_version === "number",
+  performance: (v: unknown): v is Performance => isObj(v) && list(v.rows, perf) && typeof v.as_of === "string",
+  handover,
+  reasonPage: pageOf(reason),
+  stationPage: pageOf(station),
+  stop,
+  stopPage: pageOf(stop),
+  lineBoard: (v: unknown): v is LineBoard => isObj(v) && list(v.items, lineRow) && typeof v.as_of === "string",
+  hallBoard: (v: unknown): v is HallBoard => isObj(v) && list(v.lines, hallLine) && typeof v.as_of === "string" && typeof v.business_date === "string",
+};
+
+// ------------------------------------------------------------------------------------------- requests
+export function get7<T>(path: string, guard: (v: unknown) => v is T, query?: Query, signal?: AbortSignal): Promise<ApiResponse<T>> {
+  return apiRequest(path, guard, { query, signal });
+}
+/** POST mutation: Idempotency-Key always; If-Match when a row version is given. */
+export function send7<T>(path: string, guard: (v: unknown) => v is T, body: unknown, key: string, ifMatch?: number | null): Promise<ApiResponse<T>> {
+  return apiRequest(path, guard, { method: "POST", body, idempotencyKey: key, ifMatch });
+}
+
+/** Query keys of the PHASE_07 pages (all under "p7": one invalidation refreshes them together). */
+export const K7 = {
+  all: ["p7"] as const,
+  terminal: ["p7", "terminal"] as const,
+  shift: ["p7", "shift"] as const,
+  stops: ["p7", "stops"] as const,
+  lines: ["p7", "lines"] as const,
+  hall: ["p7", "hall"] as const,
+  ref: ["p7", "ref"] as const,
+};
+
+/** Matrix v7.0 actions (DEC-112 (a) APPROVED, migration 0703). Cosmetic in the UI: the server re-checks every call. */
+export const PERM7 = {
+  activityRead: "production.activity.read",
+  activityRecord: "production.activity.record",
+  ledgerRead: "production.ledger.read",
+  ledgerReverse: "production.ledger.reverse",
+  batchRead: "production.batch.read",
+  shiftRead: "production.shift.read",
+  shiftManage: "production.shift.manage",
+  targetManage: "production.shift_target.manage",
+  performanceRead: "production.performance.read",
+  downtimeRead: "production.downtime.read",
+  downtimeRecord: "production.downtime.record",
+  reasonRead: "production.reason_code.read",
+  stationRead: "production.station.read",
+  boardRead: "production.public_board.read",
+} as const;

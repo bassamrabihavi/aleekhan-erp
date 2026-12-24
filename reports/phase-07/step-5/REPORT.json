@@ -1,0 +1,107 @@
+{
+  "phase": "PHASE_07",
+  "step": "07.5",
+  "commit_sha": "not committed yet",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK AHEAD: PHASE_07 is not formally started; authorised by the project owner",
+    "Pages 23, 28, 22, 48 (the part of 07.5 that needs no warehouse data)",
+    "Not in this part: pages 21 and 51",
+    "Mockups not approved yet by the employer (asked 2026-12-23 22:58 UTC)"
+  ],
+  "changes": [
+    "NEW frontend/src/pages/{OperatorTerminalPage,ShiftSupervisorPage,ProductionLinesPage,HallBoardPage,phase07Shared}.tsx",
+    "NEW frontend/src/api/phase07.ts, lib/{labels07,queries07,useIntent,useSaver}.ts, styles/phase07.css, styles/phase07-fit.css (generated)",
+    "CHANGED frontend/src: App.tsx, main.tsx, lib/nav.ts, components/{AppShell,ActionError}.tsx, pages/phase06Shared.tsx (chips 22, 23, 28 are links), pages/engTemplate.tsx (optional placeholder)",
+    "NEW tests: frontend/src/phase07.test.tsx, phase07.contract.test.ts, e2e/phase07-*.ts, e2e/phase07_server.py (E2E only)",
+    "CHANGED frontend/playwright.config.ts, e2e/fidelity/{config.ts,fidelity.spec.ts,README.md}; NEW specs page-22/23/28/48.json, tools/p07_hand_specs.py, tools/p07_fit_css.py",
+    "CHANGED backend, additive: production/{boards,performance,shifts}.py, api/phase07/{serializers,shift_views,urls}.py and tests",
+    "CHANGED docs/api/planned/phase-07.yaml (getShiftPresence, getShiftPlan, new fields), docs/discovery/PHASE_07_DISCOVERY.md"
+  ],
+  "migrations": [],
+  "decisions": [
+    "DEC-018 (a) nothing recorded offline",
+    "DEC-052 no display account",
+    "DEC-113 no SWU figure until its number is given",
+    "DEC-117 corrections, DEC-118 handover, DEC-119 stops, DEC-120 (c) figures of one person",
+    "DEC-121 (a) PROVISIONAL hall board"
+  ],
+  "test_evidence": [
+    {
+      "command": "npm run lint",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/lint.log"
+    },
+    {
+      "command": "npm run typecheck",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/typecheck.log"
+    },
+    {
+      "command": "npx vitest run: 20 files, 244 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/vitest.log"
+    },
+    {
+      "command": "npm run build",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/build.log"
+    },
+    {
+      "command": "python3 e2e/fidelity/tools/p07_fit_css.py --check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/fit_css_check.log"
+    },
+    {
+      "command": "E2E of the four PHASE_07 specs, real backend: 31 passed + backend-down 1 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/e2e.log"
+    },
+    {
+      "command": "E2E phase06.spec.ts: 12 passed + backend-down 1 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/e2e_phase06.log"
+    },
+    {
+      "command": "FIDELITY_ENFORCE=1: 34 pages x 4 widths >= 95",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/fidelity.log"
+    },
+    {
+      "command": "pytest, PHASE_07 API / contract / boards / shifts / people / downtimes / walk / matrix / interfaces: 191 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/backend_tests.log"
+    },
+    {
+      "command": "ruff check, ruff format --check, mypy",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/backend_lint.log"
+    },
+    {
+      "command": "python3 tools/secret_scan.py",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/secret_scan.log"
+    }
+  ],
+  "security_evidence": [
+    "E2E: operator, management, QA and the supervisor of another line are refused per page and per read (403 / 404)",
+    "E2E: the answer and the page of the hall board hold no person, serial or batch",
+    "presence and shift plan need production.shift.manage and the line scope (backend tests)",
+    "one Idempotency-Key per intended action, also for two taps and a retry after a lost answer (unit and E2E)",
+    "no private source used; seeds and fixtures synthetic and labelled"
+  ],
+  "risks": [
+    "mockups not approved yet",
+    "no approved reason code = no stop, pause or scrap; there is no page to approve reasons",
+    "starting work is refused by the real server until PHASE_06 material and PHASE_08 quality are connected; E2E uses a stand-in for named batches",
+    "harness: PHASE_07 data is seeded right before its pages; page 3 at 390 falls below 95 when two more lines exist",
+    "thin fidelity margins: page 24 at 1180, pages 22 and 23 at 390"
+  ],
+  "evidence_paths": [
+    "reports/phase-07/step-5/logs/",
+    "reports/phase-07/step-5/screenshots/",
+    "reports/phase-07/step-5/fidelity/"
+  ],
+  "review_request": "PASS",
+  "rollback": "remove the new files and revert the edited ones; no migration"
+}

@@ -1,0 +1,217 @@
+// Persian labels and pure helpers of the PHASE_07 pages (07.5; PHASE_07_DISCOVERY.md section 10). Machine values stay in
+// the API. No SWU figure, no price and no score exists here.
+import { DISPLAY_TIME_ZONE, toFaDigits } from "./format";
+import { toLatinDigits } from "./jalali";
+import type { ToneLabel } from "./labels";
+
+/** Topic of the decisions the PHASE_07 rule gates name. */
+export const DECISION7: Readonly<Record<string, string>> = {
+  "DEC-018": "کار بدون شبکه، دستگاه و برچسب",
+  "DEC-113": "عدد SWU و اعتبار کار",
+  "DEC-114": "یک سفارش در دو خط",
+  "DEC-115": "ضایعات و جایگزین",
+  "DEC-116": "شرط شروع کار",
+  "DEC-117": "اصلاح ثبت اشتباه",
+  "DEC-118": "تحویل شیفت",
+  "DEC-119": "توقف خط و علت آن",
+  "DEC-120": "حضور و کارکرد نفر",
+  "DEC-121": "تابلوی عمومی سالن",
+  "DEC-122": "مواد در کف سالن",
+  "DEC-123": "لغو دستور کار آزادشده",
+  "DEC-124": "دستور نگهداری و ابزار اندازه‌گیری",
+};
+
+/** Persian text of every refusal reason and start blocker (production/refusals.py R7; src/phase07.test.tsx pins the
+ * list against the contract). */
+export const REASON7: Readonly<Record<string, string>> = {
+  REQUIRED: "این مقدار لازم است.",
+  INVALID: "این مقدار درست نیست.",
+  QUANTITY_NOT_INTEGER: "تعداد باید عدد صحیح باشد.",
+  UOM_MISMATCH: "واحد با واحد سفارش یکی نیست.",
+  TOO_MANY_PERSONS: "تعداد نفرات از حد این عملیات بیشتر است.",
+  STATE_NOT_ALLOWED: "این اقدام در وضعیت فعلی مجاز نیست.",
+  OUTPUT_EXCEEDS_INPUT: "بیشتر از تعدادی است که از مرحله قبل رسیده است.",
+  BATCH_QTY_EXCEEDS_ORDER: "تعداد دسته از تعداد سفارش بیشتر است.",
+  NODE_QUANTITY_NOT_COUNTABLE: "تعداد این قطعه در BOM عدد صحیح نیست.",
+  CUT_QTY_MISMATCH: "تعداد برش با BOM یکی نیست.",
+  SEPARATE_PIECES_NOT_CONFIRMED: "جدا بودن قطعه‌های دو عملیات هم‌زمان تأیید نشده است.",
+  PACKAGE_NOT_RELEASED: "بسته فنی این سریال آزاد نشده است.",
+  SERIAL_NOT_RELEASED: "این سریال هنوز برای برنامه آزاد نشده است.",
+  SERIAL_CANCELLED: "سفارش مشتری این سریال لغو شده است.",
+  WORK_ORDER_EXISTS: "برای این سریال دستور کار باز وجود دارد.",
+  WORK_ORDER_ON_HOLD: "دستور کار متوقف است.",
+  MATERIAL_NOT_ACCEPTED: "تحویل مواد این دسته به تولید ثبت نشده است.",
+  TRANSFER_NOT_RECEIVED: "خط هنوز این دسته را تحویل نگرفته است.",
+  MACHINE_DOWN: "ماشین متوقف است.",
+  TOOL_NOT_READY: "ابزار این عملیات آماده نیست.",
+  BATCH_ON_QUALITY_HOLD: "دسته در توقف کیفی است.",
+  LOT_ON_QUALITY_HOLD: "مواد این دسته در توقف کیفی است.",
+  SKILL_NOT_APPROVED: "مهارت لازم این عملیات برای شما ثبت و تأیید نشده است.",
+  SKILL_NOT_VALID: "اعتبار مهارت شما برای این عملیات تمام شده است.",
+  WORK_ORDER_NOT_SETTLED: "تکلیف همه کالاهای این دستور کار روشن نیست.",
+  SCRAP_USED_BY_REPLACEMENT: "برای این ضایعات جایگزین درخواست شده است.",
+  REPLACEMENT_ALREADY_USED: "جایگزین مصرف شده است.",
+  DISPOSITION_GOODS_RECEIVED: "کالا به انبار رسیده است؛ رأی کیفیت برنمی‌گردد.",
+  DISPOSITION_REWORK_STARTED: "دوباره‌کاری شروع شده است.",
+  DISPOSITION_UNITS_MOVED: "کالا به مرحله بعد رفته است.",
+  DISPOSITION_REVERSED: "رأی کیفیت برگشت خورده است.",
+  QUALITY_ENTRY_NOT_REVERSIBLE: "این ثبت کار کنترل کیفیت است و اینجا برنمی‌گردد.",
+  WORK_ORDER_CLOSED: "دستور کار بسته است.",
+  FINAL_GATE_UNCLEAR: "کنترل نهایی در مسیر عملیات روشن نیست.",
+  RETURN_EXCEEDS_RETURNED_QTY: "از تعداد کالای برگشتی بیشتر است.",
+  RETURN_BATCH_NOT_ALLOWED: "برای کالای برگشتی مجاز نیست.",
+  RECEIPT_EXCEEDS_FINISHED: "رسید از تعداد تمام‌شده بیشتر است.",
+  RECEIPT_EXCEEDS_RELEASED: "رسید از تعداد آزادشده کیفیت بیشتر است.",
+  RECEIPT_CONTENT_DIFFERS: "این رسید قبلاً با محتوای دیگری ثبت شده است.",
+  RECEIPT_REVERSED: "رسید برگشت خورده است.",
+  QC_RELEASE_UNKNOWN: "آزادسازی کیفیت پیدا نشد.",
+  RECEIPT_GOODS_SENT_BACK: "کالای این رسید برگشت داده شده است.",
+  GOODS_ALREADY_RECEIVED: "کالا به انبار رسیده است.",
+  SPLIT_UNITS_NOT_FREE: "این تعداد برای تقسیم آزاد نیست.",
+  SPLIT_TAKES_WHOLE_BATCH: "تقسیم، همه دسته را برمی‌دارد.",
+  MERGE_BATCH_NOT_FREE: "این دسته برای ادغام آزاد نیست.",
+  ENTRY_NOT_REVERSIBLE: "این ثبت برگشت‌پذیر نیست.",
+  QUALITY_HOLD_UNKNOWN: "وضعیت توقف کیفی معلوم نیست (بخش کیفیت هنوز وصل نشده است).",
+  PARALLEL_LINE_NEEDS_SPLIT_APPROVAL: "کار هم‌زمان در دو خط تأیید لازم دارد.",
+  SPLIT_POINT_NOT_UNIFORM: "نقطه تقسیم دسته یکسان نیست.",
+  BATCH_HAS_OPEN_WORK: "روی این دسته کار باز وجود دارد.",
+  OPERATION_NOT_OPTIONAL: "این عملیات اختیاری نیست.",
+  ALREADY_REVERSED: "این ثبت قبلاً برگشت خورده است.",
+  REVERSAL_BREAKS_NEXT_OPERATION: "مرحله بعد از این تعداد استفاده کرده است.",
+  REVERSAL_WINDOW_CLOSED: "مهلت اصلاح شما تمام شده است: تا پایان شیفت با خود اپراتور یا سرپرست خط، بعد از آن با مدیر تولید.",
+  SUBMISSION_EXCEEDS_READY: "از تعداد آماده بیشتر است.",
+  DISPOSITION_EXCEEDS_UNDECIDED: "از تعداد بی‌رأی بیشتر است.",
+  DISPOSITION_CONTENT_DIFFERS: "این رأی قبلاً با محتوای دیگری ثبت شده است.",
+  REWORK_EXCEEDS_OPEN: "از دوباره‌کاری باز بیشتر است.",
+  REPLACEMENT_EXCEEDS_SCRAP: "جایگزین از ضایعات بیشتر است.",
+  ISSUE_ALREADY_ACCEPTED: "این حواله قبلاً پذیرفته شده است.",
+  CONSUMPTION_EXCEEDS_ACCEPTED: "مصرف از مواد پذیرفته‌شده بیشتر است.",
+  COMPLETE_SETS_EXCEEDED: "از تعداد دست کامل بیشتر است.",
+  UNITS_HANDED_OVER: "خط دیگری این تعداد را شمرده و تحویل گرفته است.",
+  CALENDAR_NOT_APPROVED: "تقویم کاری تأییدشده برای این خط و روز وجود ندارد.",
+  SHIFT_ALREADY_OPEN: "شیفت امروز این خط قبلاً باز شده است.",
+  SHIFT_CLOSED: "شیفت بسته شده است.",
+  SHIFT_NOT_TODAY: "شیفت فقط در روز خودش باز یا برگردانده می‌شود.",
+  HANDOVER_PENDING: "تحویل این شیفت قبلاً ثبت شده است.",
+  REASON_CODE_NOT_ACTIVE: "این علت در فهرست تأییدشده نیست.",
+  MACHINE_DOWNTIME_REQUIRED: "این علت، توقف ثبت‌شده ماشین در نگهداری را لازم دارد.",
+  WIP_NOT_DISPOSED: "تکلیف کار نیمه‌تمام روشن نیست.",
+  LABEL_VOID: "برچسب باطل است.",
+  DEVICE_REVOKED: "دستگاه باطل شده است.",
+  OFFLINE_TIME_IMPLAUSIBLE: "ساعت دستگاه درست نیست.",
+  OFFLINE_ACTIVITY_CHANGED: "کار در این فاصله تغییر کرده است.",
+  SHARED_UNIT_ROUTE_NOT_SUPPORTED: "این شکل کار هم‌زمان روی یک قطعه شمردنی نیست.",
+  OPERATION_UNIT_UNCLEAR: "معلوم نیست دو عملیات روی یک قطعه هستند یا نه.",
+  OPERATION_ON_BUILT_IN_PART: "این قطعه قبلاً در محصول سوار شده است.",
+  PART_RATIO_NOT_WHOLE: "نسبت تعداد قطعه‌ها عدد صحیح نیست.",
+  LAST_OPERATION_UNCLEAR: "آخرین عملیات مسیر روشن نیست.",
+  UNIT_POSITION_UNCLEAR: "معلوم نیست قطعه کدام عملیات هم‌زمان را گذرانده است؛ سرپرست خط آن را ثبت کند.",
+  ALTERNATIVE_NOT_CHOSEN: "از عملیات جایگزین یکی انتخاب نشده است.",
+  PLAN_NOT_COMMITTED: "برنامه تأییدشده ندارد (هشدار؛ مانع شروع نیست).",
+  OFFLINE_NOT_ALLOWED: "بدون شبکه چیزی ثبت نمی‌شود.",
+  OFFLINE_LIMITS_NOT_SET: "حد زمان کار بدون شبکه تعیین نشده است.",
+  OFFLINE_OUT_OF_ORDER: "ترتیب ثبت‌های دستگاه به هم خورده است.",
+  OFFLINE_EARLIER_CONFLICT: "ثبت قبلی همین کار منتظر تصمیم است.",
+  OPERATION_HAS_NO_LINE: "خط این عملیات تعیین نشده است.",
+  STATION_ON_OTHER_LINE: "این ایستگاه روی خط دیگری است.",
+  CODE_ALREADY_USED: "این کد قبلاً استفاده شده است.",
+  INTERFACE_NOT_CONNECTED: "بخش مربوط هنوز وصل نشده است.",
+  SCRAP_NOT_CONFIRMED: "ضایعات شدن کالای برگشتی تأیید نشده است.",
+  APPROVER_IS_REQUESTER: "تأییدکننده نباید درخواست‌کننده باشد.",
+  RECEIVER_IS_SENDER: "تحویل‌گیرنده نباید تحویل‌دهنده باشد.",
+  RESOLVER_IS_AUTHOR: "تعیین تکلیف با کسی جز ثبت‌کننده است.",
+  DECIDER_IS_SUBMITTER: "رأی کیفیت با کسی جز تحویل‌دهنده است.",
+  CANCELLER_IS_RELEASER: "لغو با کسی جز آزادکننده است.",
+  OFFLINE_ACTOR_MISMATCH: "این ثبت از شخص دیگری است.",
+  CREDIT_RULE_NOT_APPROVED: "قاعده اعتبار کار تصویب نشده است (DEC-113).",
+  LINE_SPLIT_RULE_NOT_APPROVED: "قاعده کار در دو خط تصویب نشده است (DEC-114).",
+  SCRAP_RULE_NOT_APPROVED: "قاعده ضایعات تصویب نشده است (DEC-115).",
+  START_RULE_NOT_APPROVED: "قاعده شروع کار تصویب نشده است (DEC-116).",
+  REVERSAL_RULE_NOT_APPROVED: "قاعده اصلاح ثبت تصویب نشده است (DEC-117).",
+  CANCEL_RULE_NOT_APPROVED: "قاعده لغو دستور کار تصویب نشده است (DEC-123).",
+  OFFLINE_RULE_NOT_APPROVED: "قاعده کار بدون شبکه تصویب نشده است (DEC-018).",
+  STOP_RULE_NOT_APPROVED: "قاعده توقف تصویب نشده است (DEC-119).",
+  PERSONAL_DATA_RULE_NOT_APPROVED: "قاعده حضور و کارکرد تصویب نشده است (DEC-120).",
+  BOARD_RULE_NOT_APPROVED: "قاعده تابلوی سالن تصویب نشده است (DEC-121).",
+  MATERIAL_RULE_NOT_APPROVED: "قاعده مواد در سالن تصویب نشده است (DEC-122).",
+  MAINTENANCE_RULE_NOT_APPROVED: "قاعده دستور نگهداری تصویب نشده است (DEC-124).",
+  IDEMPOTENCY_PAYLOAD_MISMATCH: "ثبت قبلی شما با مقدار دیگری به سرور رسیده است؛ فهرست ثبت‌ها را ببینید.",
+};
+export function reason7(code: string): string {
+  return REASON7[code] ?? code;
+}
+
+export const ENTRY_KIND: Record<string, ToneLabel> = {
+  OUTPUT: { label: "خروجی سالم", tone: "success" },
+  SCRAP: { label: "ضایعات", tone: "danger" },
+  REWORK_OPEN: { label: "ارجاع به دوباره‌کاری", tone: "warning" },
+};
+export const ENTRY_STATUS: Record<string, ToneLabel> = {
+  RECORDED: { label: "ثبت شده", tone: "success" },
+  REVERSED: { label: "برگشت خورده", tone: "neutral" },
+};
+export const SHIFT_STATUS: Record<string, ToneLabel> = {
+  OPEN: { label: "باز", tone: "success" },
+  HANDOVER_PENDING: { label: "منتظر تأیید تحویل", tone: "warning" },
+  CLOSED: { label: "بسته", tone: "neutral" },
+  WITHDRAWN: { label: "برگردانده شده", tone: "neutral" },
+};
+export const HALL_STATE: Record<string, ToneLabel> = {
+  RUNNING: { label: "در حال کار", tone: "success" },
+  STOPPED: { label: "متوقف", tone: "danger" },
+  NO_SHIFT: { label: "شیفت باز نشده", tone: "neutral" },
+};
+export const HALL_ALERT: Record<string, string> = {
+  STOP_OPEN: "توقف باز",
+  MACHINE_DOWN: "خرابی ماشین",
+  BATCH_ON_QUALITY_HOLD: "دسته در توقف کیفی",
+};
+
+/** Why there is no SWU figure: one text for every place that waits for it (DEC-113 (a)). */
+export const NO_SWU = "تعیین نشده";
+export const NO_SWU_WHY = "عدد SWU هنوز داده نشده است (DEC-113)؛ تا آن زمان درصد و معادل حساب نمی‌شود.";
+
+/** A whole number of pieces from what a person typed: Persian, Arabic-Indic or Latin digits. Anything else, zero, or more
+ * than the contract allows is null; nothing is rounded or guessed. */
+export function pieces(text: string, min = 1): number | null {
+  const t = toLatinDigits(text.trim());
+  if (!/^[0-9]{1,8}$/.test(t)) return null;
+  const v = Number(t);
+  return v >= min && v <= 1_000_000 ? v : null;
+}
+
+/** A decimal text of minutes as typed ("۴۵۰", "450.5", "۴۵۰٫۵"), or null. */
+export function minutesInput(text: string): string | null {
+  const t = toLatinDigits(text.trim()).replace("٫", ".");
+  return /^[0-9]{1,8}(\.[0-9]{1,4})?$/.test(t) ? t : null;
+}
+
+const clock = new Intl.DateTimeFormat("fa-IR-u-nu-arabext", { timeZone: DISPLAY_TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+/** «۰۸:۳۰» in Asia/Tehran. */
+export function clockFa(iso: string | null | undefined): string {
+  if (!iso || Number.isNaN(Date.parse(iso))) return "—";
+  return toFaDigits(clock.format(new Date(iso)));
+}
+/** Person-minutes, shortened to a tenth for reading; the exact text goes to the tooltip. */
+export function minutesFa(v: string | null | undefined): string {
+  if (!v || !/^[0-9]+(\.[0-9]+)?$/.test(v)) return "—";
+  return toFaDigits(String(Math.round(Number.parseFloat(v) * 10) / 10)).replace(".", "٫");
+}
+
+/** Minutes of the union of the stops inside [from, now]: two stops at the same time count once. */
+export function stopMinutes(stops: readonly { started_at: string; ended_at: string | null }[], from: string, now: string): number {
+  const lo = Date.parse(from);
+  const hi = Date.parse(now);
+  const spans = stops
+    .map((s) => [Math.max(lo, Date.parse(s.started_at)), Math.min(hi, s.ended_at ? Date.parse(s.ended_at) : hi)] as const)
+    .filter(([a, b]) => b > a)
+    .sort((x, y) => x[0] - y[0]);
+  let total = 0;
+  let end = lo;
+  for (const [a, b] of spans) {
+    if (b <= end) continue;
+    total += b - Math.max(a, end);
+    end = b;
+  }
+  return Math.floor(total / 60_000);
+}

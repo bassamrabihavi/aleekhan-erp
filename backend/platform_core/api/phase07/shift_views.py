@@ -14,6 +14,7 @@ from rest_framework.response import Response
 
 from platform_core.authz.policy import scope_q
 from platform_core.engine.context import db_now
+from platform_core.engine.errors import NotFound
 from platform_core.planning.calendar_windows import local_day
 from platform_core.production import boards, downtimes, lists, performance, shifts
 from platform_core.production import models as m
@@ -56,6 +57,23 @@ class ShiftsView(Phase07View):
         return command(self, shifts.open_shift, show=_shift, status=201, body="OpenShiftRequest")
 
 
+class ShiftPlanView(Phase07View):
+    """What can be opened today: ``openShift`` needs the id of the calendar shift, no other read has it."""
+
+    required_action = shifts.MANAGE
+
+    def get(self, request: Request) -> Response:
+        with one_moment():
+            mine = LineInstance.objects.filter(line_filter(self, "org_unit_id"))
+            if "line_id" not in request.query_params:
+                refuse(R7.REQUIRED, field="line_id")
+            line = by_ids(request, mine, {"line_id": "pk"}).first()
+            if line is None:
+                raise NotFound()
+            day = local_day(db_now())
+            return Response(S.shift_plan(line, day, shifts.planned_shifts(line, day)), headers=NO_STORE)
+
+
 class ShiftView(Phase07View):
     required_action = SHIFT_READ
 
@@ -95,9 +113,15 @@ class WithdrawShiftView(Phase07View):
 
 
 class PresenceView(Phase07View):
-    """Yes or no, without a reason (DEC-120 (c)). The answer is what is known of the shift by now."""
+    """Yes or no, without a reason (DEC-120 (c)). The answer is what is known of the shift by now. Only who
+    records it reads it."""
 
     required_action = shifts.MANAGE
+
+    def get(self, request: Request, shift_instance_id: uuid.UUID) -> Response:
+        with one_moment():
+            s = one(m.ShiftInstance.objects.filter(on_line(self)), shift_instance_id)
+            return etag_response(S.presence_board(s), s.row_version)
 
     def post(self, request: Request, shift_instance_id: uuid.UUID) -> Response:
         return command(
@@ -376,10 +400,12 @@ class TerminalWorkView(Phase07View):
 
     def get(self, request: Request) -> Response:
         with one_moment():
+            now = db_now()
             items, truncated = boards.my_work(self.caller())
             out = {
+                **S.own_day(boards.my_day(self.caller(), now)),
                 "items": [S.work_item(w) for w in items],
-                "server_time": utc_req(db_now()),
+                "server_time": utc_req(now),
                 "offline_capture_allowed": False,
                 "truncated": truncated,
             }

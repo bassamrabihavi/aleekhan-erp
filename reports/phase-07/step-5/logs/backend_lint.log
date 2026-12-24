@@ -1,0 +1,4 @@
+$ ruff check / ruff format --check / mypy
+All checks passed!
+590 files already formatted
+Success: no issues found in 590 source files

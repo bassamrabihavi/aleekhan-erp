@@ -14,7 +14,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 from collections.abc import Iterable, Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any, Final
 
@@ -28,6 +28,7 @@ from platform_core.engine.uow import NothingToDo, UnitOfWork
 from platform_core.planning import calendar_windows
 from platform_core.planning.calendar_windows import local_day
 from platform_core.planning.capacity import load_calendars, revision_on
+from platform_core.resources.models import CalendarShift, LineInstance
 from platform_core.workforce.models import ShiftAssignment, WorkforceMember
 
 from .batches import active_line
@@ -81,6 +82,15 @@ def _event(
 
 
 # ------------------------------------------------------------------------------------------- open
+@dataclass(frozen=True)
+class PlannedShift:
+    shift_id: uuid.UUID
+    title_fa: str
+    start: dt.datetime
+    end: dt.datetime
+    shift_instance_id: uuid.UUID | None
+
+
 def _window(calendar_id: uuid.UUID | None, day: dt.date, shift_id: uuid.UUID) -> tuple[uuid.UUID, Any, Any]:
     """Revision, start and end. A day the calendar does not work, or a shift of another day, is no shift."""
     found = None
@@ -94,6 +104,26 @@ def _window(calendar_id: uuid.UUID | None, day: dt.date, shift_id: uuid.UUID) ->
     whole = replace(found.shifts[str(shift_id)], breaks=())
     ((start, end),) = calendar_windows.shift_windows(whole, day)
     return uuid.UUID(found.revision_id), start, end
+
+
+def planned_shifts(line: LineInstance, day: dt.date) -> list[PlannedShift] | None:
+    """The shifts the approved calendar of the line has on this day, so that a supervisor can name the one he
+    opens. ``None``: no approved calendar; an empty list: the calendar does not work on this day."""
+    if line.calendar_id is None:
+        return None
+    loaded = load_calendars([line.calendar_id], day, day, approved_only=True)
+    found = revision_on(loaded.get(str(line.calendar_id), []), day)
+    if found is None:
+        return None
+    ids = [uuid.UUID(x) for x in calendar_windows.shifts_on(found, day)[0]]
+    titles = dict(CalendarShift.objects.filter(pk__in=ids).values_list("pk", "title_fa"))
+    opened = ShiftInstance.objects.filter(line=line, business_date=day).exclude(status="WITHDRAWN")
+    known = dict(opened.values_list("shift_id", "pk"))
+    out = []
+    for pk in ids:
+        _revision, start, end = _window(line.calendar_id, day, pk)
+        out.append(PlannedShift(pk, titles[pk], start, end, known.get(pk)))
+    return sorted(out, key=lambda x: (x.start, str(x.shift_id)))
 
 
 def open_shift(
@@ -254,6 +284,15 @@ def people_of(line_id: uuid.UUID, day: dt.date) -> QuerySet[WorkforceMember]:
     return WorkforceMember.objects.filter(
         Q(home_line_id=line_id) | Q(pk__in=lent.values("member_id")), status="ACTIVE"
     )
+
+
+def presence_list(shift: ShiftInstance) -> list[tuple[WorkforceMember, bool | None]]:
+    """The people of the line on that day and whoever was already marked; None: nothing is recorded of him."""
+    known = dict(ShiftPresence.objects.filter(shift_instance=shift).values_list("member_id", "present"))
+    people = WorkforceMember.objects.filter(
+        Q(pk__in=people_of(shift.line_id, shift.business_date).values("pk")) | Q(pk__in=known)
+    )
+    return [(p, known.get(p.pk)) for p in people.order_by("display_label", "pk")]
 
 
 def record_presence(

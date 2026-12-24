@@ -48,6 +48,7 @@ class PersonRow:
     member_id: uuid.UUID
     display_label: str
     opc_operation_id: uuid.UUID
+    operation_title_fa: str
     good: int
     scrap: int
     rework: int
@@ -156,7 +157,7 @@ def shift_performance(caller: Caller, shift_instance_id: Any) -> tuple[ShiftInst
                 Q(to_at__isnull=True) | Q(to_at__gt=window[0]),
                 activity__batch_operation__line_id=shift.line_id,
                 from_at__lt=window[1],
-            ).select_related("member", "activity__batch_operation")
+            ).select_related("member", "activity__batch_operation__opc_operation")
         )
     if whom and not stretches:
         raise NotFound()  # he took no part: the shift is not his
@@ -207,6 +208,7 @@ def _rows(shift: ShiftInstance, window: Span, stretches: list[ActivityParticipan
                 member_id=member,
                 display_label=mine[0].member.display_label,
                 opc_operation_id=operation,
+                operation_title_fa=mine[0].activity.batch_operation.opc_operation.title_fa,
                 good=good,
                 scrap=scrap,
                 rework=faulty,

@@ -73,6 +73,9 @@ def test_a_shift_its_targets_and_its_handover(doubles: Doubles) -> None:
     gate = str(h.p.op("gate").pk)
     assert lines[gate] == {
         "batch_operation_id": gate,
+        "batch_no": h.p.batch().batch_no,
+        "serial_number": h.p.serial.serial_number,
+        "operation_title_fa": h.p.op("gate").opc_operation.title_fa,
         "ready_qty": 2,
         "rework_open_qty": 0,
         "qc_undecided_qty": 0,
@@ -106,6 +109,31 @@ def test_a_shift_its_targets_and_its_handover(doubles: Doubles) -> None:
     ]
 
 
+def test_the_supervisor_finds_the_shift_he_opens() -> None:
+    """07.5: ``openShift`` needs the id of the calendar shift."""
+    h, plan = Hall(CHAIN), "/production/shift-plan"
+    mine = {"line_id": str(h.line.pk)}
+    assert h.sup.get(plan, line_id=mine["line_id"]) == {
+        "line_id": str(h.line.pk),
+        "business_date": today().isoformat(),
+        "calendar_approved": False,
+        "shifts": [],
+    }
+    calendar = daily_calendar()
+    give_calendar(h.line, calendar)
+    (entry,) = h.sup.get(plan, line_id=mine["line_id"])["shifts"]
+    assert (entry["shift_id"], entry["title_fa"]) == (str(calendar.pk), calendar.title_fa)
+    assert entry["shift_instance_id"] is None
+    s = h.sup.do(SHIFTS, {**mine, "business_date": today().isoformat(), "shift_id": entry["shift_id"]})
+    (entry,) = h.sup.get(plan, line_id=mine["line_id"])["shifts"]
+    assert {k: entry[k] for k in ("shift_instance_id", "planned_start_at", "planned_end_at")} == {
+        k: s[k] for k in ("shift_instance_id", "planned_start_at", "planned_end_at")
+    }
+    h.other.get(plan, 404, line_id=mine["line_id"])
+    h.op.get(plan, 403, line_id=mine["line_id"])
+    h.sup.get(plan, 400)
+
+
 def test_a_shift_opened_by_mistake_goes_back(doubles: Doubles) -> None:
     h = Hall(CHAIN).running(6)
     calendar = daily_calendar()
@@ -122,6 +150,43 @@ def test_a_shift_opened_by_mistake_goes_back(doubles: Doubles) -> None:
     h.sup.refused(R7.SHIFT_ALREADY_OPEN, SHIFTS, day)
     board = h.sup.get("/production/line-board", line_id=str(h.line.pk))
     assert {r["shift_instance_id"] for r in board["items"]} == {s["shift_instance_id"]}
+
+
+def test_the_terminal_names_the_shift_and_the_own_entries(doubles: Doubles) -> None:
+    """07.5: an operator reads neither shifts nor the ledger; his page gives him both, of himself only."""
+    h, work = Hall(CHAIN).running(6), "/production/terminal/my-work"
+    out = h.op.get(work)
+    assert out["line"] == {"line_id": str(h.line.pk), "code": h.line.code, "title_fa": h.line.title_fa}
+    assert (out["shift"], out["recent_entries"], out["recent_truncated"]) == (None, [], False)
+    calendar = daily_calendar()
+    give_calendar(h.line, calendar)
+    day = {"line_id": str(h.line.pk), "business_date": today().isoformat(), "shift_id": str(calendar.pk)}
+    s = h.sup.do(SHIFTS, day)
+    a = h.start("cut")
+    h.make(a, 2)
+    h.op.do(
+        f"/production/activities/{a['activity_id']}/scraps",
+        {"qty": 1, "reason_code_id": str(h.p.reasons["SCRAP"].pk)},
+    )
+    out = h.op.get(work)
+    assert out["shift"] == {k: s[k] for k in ("shift_instance_id", "business_date", "planned_start_at",
+                                              "planned_end_at", "status")}  # fmt: skip
+    assert [(x["kind"], x["qty"], x["reversed"]) for x in out["recent_entries"]] == [
+        ("SCRAP", 1, False),
+        ("OUTPUT", 2, False),
+    ]
+    assert h.op.get(f"{SHIFTS}/{s['shift_instance_id']}/operator-performance")["rows"][0]["good_qty"] == 2
+    wrong = out["recent_entries"][1]
+    assert wrong["operation_title_fa"] == h.p.op("cut").opc_operation.title_fa
+    h.op.do(
+        f"/production/ledger-entries/{wrong['entry_id']}/reverse",
+        {"reason": WHY},
+        v=wrong["batch_operation_row_version"],
+    )
+    assert [x["reversed"] for x in h.op.get(work)["recent_entries"]] == [False, True]
+    colleague = Person(h.p.person(h.line)[0]).get(work)
+    assert colleague["shift"] == out["shift"] and colleague["recent_entries"] == []
+    assert h.sup.get(work)["line"] is None  # nobody of the list of people
 
 
 def test_presence_and_what_a_person_did(doubles: Doubles) -> None:
@@ -141,6 +206,19 @@ def test_presence_and_what_a_person_did(doubles: Doubles) -> None:
         assert h.sup.do(f"{path}/presence", {"entries": [entry]}, v=p) == p
     assert h.sup.get(path)["row_version"] == p["row_version"]
 
+    # 07.5: who records the presence reads it again, and nobody else
+    colleague = h.p.person(h.line, display_label="ساختگی دوم")[1]
+    seen = h.sup.get(f"{path}/presence")
+    assert {x["member_id"]: x["present"] for x in seen["people"]} == {member: True, str(colleague.pk): None}
+    assert (seen["row_version"], seen["recorded_at"]) == (p["row_version"], p["recorded_at"])
+    assert h.sup.last["ETag"] == f'"{p["row_version"]}"' and h.sup.last["Cache-Control"] == "no-store"
+    left = f5.member(home_line=h.line, display_label="ساختگی رفته")
+    type(left).objects.filter(pk=left.pk).update(status="INACTIVE")
+    assert h.pm.get(f"{path}/presence") == seen
+    h.other.get(f"{path}/presence", 404)
+    for role in ("operator_terminal", "management_viewer", "planning_manager"):
+        h.person(role).get(f"{path}/presence", 403)
+
     figures = f"{path}/operator-performance"
     h.op.get(figures, 404)  # he took no part yet
     a = h.start("cut")
@@ -148,6 +226,7 @@ def test_presence_and_what_a_person_did(doubles: Doubles) -> None:
     (row,) = h.sup.get(figures)["rows"]
     assert (row["member_id"], row["good_qty"], row["scrap_qty"], row["rework_qty"]) == (member, 2, 0, 0)
     assert (row["earned_standard_person_min"], row["standard_state"]) == (None, "NOT_DECIDED")
+    assert row["operation_title_fa"] == h.p.op("cut").opc_operation.title_fa
     assert row["group_work"] is False and row["excluded_stop_min"] == "0"
     for who in (h.op, h.pm, h.person("management_viewer")):
         assert [r["good_qty"] for r in who.get(figures)["rows"]] == [2]
@@ -259,6 +338,10 @@ def test_the_line_board_and_the_cutting_board(doubles: Doubles) -> None:
     assert (cut["out_qty"], cut["wip_ready_qty"], cut["open_downtime_count"]) == (3, 1, 0)
     for x in out["items"]:
         assert (x["standard_state"], x["earned_standard_person_min"]) == ("NOT_DECIDED", None)
+    for x in out["items"]:
+        op = m.BatchOperation.objects.get(pk=x["batch_operation_id"])
+        assert (x["operation_title_fa"], x["batch_no"]) == (op.opc_operation.title_fa, op.work_batch.batch_no)
+        assert x["serial_number"] == h.p.serial.serial_number and x["line_code"] == h.line.code
     (empty,) = h.other.get("/production/line-board")["items"]
     assert (empty["line_id"], empty["work_batch_id"]) == (str(h.other_line.pk), None)
     assert h.other.get("/production/line-board", line_id=str(h.line.pk))["items"] == []

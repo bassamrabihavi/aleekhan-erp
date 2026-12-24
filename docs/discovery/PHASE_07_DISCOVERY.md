@@ -25,7 +25,7 @@ Short names: `DOMAIN`, `STATE_EVENT` = the files in `handoff/02_DOMAIN_CONTRACTS
 
 Companions: decisions `PHASE_07_DECISION_INPUTS.md` (DEC-018, DEC-112 … DEC-124; the decision register and older reports
 call them N7-1 … N7-13, N7-k = DEC-(111+k)), Persian packet
-`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (103 operations on 94 paths, 12 tags, 44
+`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (105 operations on 95 paths, 12 tags, 44
 permissions), test `backend/platform_core/tests/test_api_contract_planned_phase07.py`.
 
 ## 1. Acceptance cases and Gate trace
@@ -678,7 +678,7 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 | `production.transfer.propose` | LSUP line (sender) | `proposeBatchTransfer`, `withdrawBatchTransfer` |
 | `production.transfer.receive` | LSUP line (receiver ≠ sender) | `receiveBatchTransfer` |
 | `production.shift.read` | LSUP line, PM, PLM | `listShiftInstances`, `getShiftInstance`, `getShiftHandover` |
-| `production.shift.manage` | LSUP line, PM | `openShift`, `withdrawShift` (own opening), `recordShiftPresence`, `submitShiftHandover`, `acceptShiftHandover`, `disputeShiftHandover` |
+| `production.shift.manage` | LSUP line, PM | `getShiftPlan`, `openShift`, `withdrawShift` (own opening), `getShiftPresence`, `recordShiftPresence`, `submitShiftHandover`, `acceptShiftHandover`, `disputeShiftHandover` |
 | `production.shift_target.manage` | PM | `reviseShiftTarget` |
 | `production.performance.read` **S3** | OPT own, LSUP line, PM, MV (DEC-120 (c)) | `getOperatorPerformance` |
 | `production.downtime.read` | LSUP line, PM, PLM, MNT | `listProductionDowntimes` |
@@ -723,10 +723,10 @@ BOUND = operation exists in this contract or is served today; LATER = other phas
 | 23 | receipt number after posting | BOUND `LedgerPostingResult` |
 | 23 | connection state, waiting items | DEC-018 offline part (a) APPROVED: the page says "not saved" when the connection is lost; no waiting items |
 | 23 | tool | PHASE_03 tool of the operation with its readiness; not ready = start refused (`TOOL_NOT_READY`) |
-| 28 | people present | BOUND; DEC-120 (c): yes or no, no reason, `recordShiftPresence` |
+| 28 | people present | BOUND; DEC-120 (c): yes or no, no reason, `recordShiftPresence`, `getShiftPresence` |
 | 28 | operator table, targets | BOUND; DEC-120 (c): own row, own line, both managements; group work marked, not divided; both targets shown, no SWU until its number is given |
 | 28 | stops outside control | BOUND; DEC-119 (a); empty until the factory enters its reasons |
-| 28 | handover | BOUND `submitShiftHandover` …; DEC-118 (a) |
+| 28 | handover | BOUND `submitShiftHandover` …; DEC-118 (a); `getShiftPlan` names the calendar shift that `openShift` needs |
 | 28 | register line issue | BOUND: stop (`startProductionDowntime`) or task (`createTask`) |
 | 48 | state, percent, alerts, time | BOUND, DEC-121 (a) PROVISIONAL; percent NOT_DECIDED until the SWU number is given; alerts STOP_OPEN, MACHINE_DOWN, BATCH_ON_QUALITY_HOLD (our list) |
 | 48 | full screen | browser only |

@@ -1,0 +1,141 @@
+// Shared PHASE_07 queries (07.5): live reads of the shop floor and the short reference lists.
+import { useQuery } from "@tanstack/react-query";
+
+import { g7, get7, K7, PERM7, type Activity, type ReasonCode, type ReasonKind, type Station } from "../api/phase07";
+import { useAuth } from "../auth/context";
+import { fetchAllOptions } from "./paging";
+
+const LIVE = { refetchInterval: 30_000, refetchOnReconnect: true } as const;
+
+export function useTerminalWork() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.terminal, "work"],
+    enabled: can(PERM7.activityRead),
+    queryFn: async ({ signal }) => (await get7("/production/terminal/my-work", g7.terminal, undefined, signal)).data,
+    ...LIVE,
+  });
+}
+
+/** Open work (running and paused): an operator gets his own, a supervisor that of his line. */
+export function useOpenActivities(key: readonly unknown[], query: Record<string, string | undefined> = {}, enabled = true) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...key, "activities", query],
+    enabled: enabled && can(PERM7.activityRead),
+    queryFn: async ({ signal }): Promise<Activity[]> => {
+      const of = (state: string) => fetchAllOptions(async (p) => (await get7("/production/activities", g7.activityPage, { ...query, state, ...p }, signal)).data, 10);
+      const [running, paused] = await Promise.all([of("RUNNING"), of("PAUSED")]);
+      return [...running.items, ...paused.items];
+    },
+    ...LIVE,
+  });
+}
+
+/** Approved reasons of one kind; the factory's list is empty until the employer gives it (DEC-119). */
+export function useReasons(kind: ReasonKind) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.ref, "reasons", kind],
+    enabled: can(PERM7.reasonRead),
+    queryFn: async ({ signal }): Promise<ReasonCode[]> => (await fetchAllOptions(async (p) => (await get7("/production/reason-codes", g7.reasonPage, { kind, ...p }, signal)).data, 10)).items.filter((r) => r.status === "ACTIVE"),
+    staleTime: 60_000,
+  });
+}
+
+export function useStations(lineId?: string | null) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.ref, "stations", lineId ?? ""],
+    enabled: can(PERM7.stationRead) && lineId !== null,
+    queryFn: async ({ signal }): Promise<Station[]> => (await fetchAllOptions(async (p) => (await get7("/production/stations", g7.stationPage, { line_id: lineId, ...p }, signal)).data, 10)).items,
+    staleTime: 60_000,
+  });
+}
+
+/** What was done on a shift (DEC-120 (c)): an operator gets his own rows; 404 before he took part. */
+export function usePerformance(shiftId: string | null | undefined, enabled = true) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.shift, "performance", shiftId],
+    enabled: enabled && !!shiftId && can(PERM7.performanceRead),
+    queryFn: async ({ signal }) => (await get7(`/production/shifts/${shiftId ?? ""}/operator-performance`, g7.performance, undefined, signal)).data,
+    ...LIVE,
+  });
+}
+
+// ------------------------------------------------------------------------------------------- lines and shifts (22, 28)
+/** Running operations of the lines the person may see; a line without work has one row. */
+export function useLineBoard() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.lines, "board"],
+    enabled: can(PERM7.batchRead),
+    queryFn: async ({ signal }) => (await get7("/production/line-board", g7.lineBoard, undefined, signal)).data,
+    ...LIVE,
+  });
+}
+
+/** The newest shifts of a line. */
+export function useShifts(lineId: string) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.shift, "list", lineId],
+    enabled: lineId !== "" && can(PERM7.shiftRead),
+    queryFn: async ({ signal }) => (await get7("/production/shifts", g7.shiftPage, { line_id: lineId, page_size: 20 }, signal)).data,
+    ...LIVE,
+  });
+}
+
+/** What the calendar has for today (getShiftPlan): needed to open the shift. */
+export function useShiftPlan(lineId: string, enabled: boolean) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.shift, "plan", lineId],
+    enabled: enabled && lineId !== "" && can(PERM7.shiftManage),
+    queryFn: async ({ signal }) => (await get7("/production/shift-plan", g7.shiftPlan, { line_id: lineId }, signal)).data,
+    staleTime: 30_000,
+  });
+}
+
+/** Only who records the presence reads it (DEC-120 (c)). */
+export function usePresence(shiftId: string | null | undefined) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.shift, "presence", shiftId],
+    enabled: !!shiftId && can(PERM7.shiftManage),
+    queryFn: async ({ signal }) => (await get7(`/production/shifts/${shiftId ?? ""}/presence`, g7.presence, undefined, signal)).data,
+    ...LIVE,
+  });
+}
+
+export function useHandover(id: string | null | undefined) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.shift, "handover", id],
+    enabled: !!id && can(PERM7.shiftRead),
+    queryFn: async ({ signal }) => (await get7(`/production/shift-handovers/${id ?? ""}`, g7.handover, undefined, signal)).data,
+  });
+}
+
+/** The newest stops of a line (or of all lines the person may see). */
+export function useStops(lineId?: string) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.stops, lineId ?? "all"],
+    enabled: lineId !== "" && can(PERM7.downtimeRead),
+    queryFn: async ({ signal }) => (await get7("/production/downtimes", g7.stopPage, { line_id: lineId, page_size: 100 }, signal)).data,
+    ...LIVE,
+  });
+}
+
+/** Every reason, also a retired one: to name what is already recorded. */
+export function useReasonNames() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.ref, "reason-names"],
+    enabled: can(PERM7.reasonRead),
+    queryFn: async ({ signal }): Promise<ReadonlyMap<string, ReasonCode>> => new Map((await fetchAllOptions(async (p) => (await get7("/production/reason-codes", g7.reasonPage, p, signal)).data, 10)).items.map((r) => [r.reason_code_id, r])),
+    staleTime: 60_000,
+  });
+}
