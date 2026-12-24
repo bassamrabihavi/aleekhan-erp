@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_07 (work ahead of the formal start, authorised by the project owner)
 STEP: 07.5, part 1 of 2 (pages 21 and 51 are not part of it)
-COMMIT SHA: not committed yet (working tree on 28eae51)
+COMMIT SHA: 9ab49b2 (working tree on 28eae51)
 BRANCH/PR: claude/project-thread-w4pp16
 STATUS: COMPLETE for the four pages; not reviewed
 TIME OF REPORT (UTC): 2026-12-24
