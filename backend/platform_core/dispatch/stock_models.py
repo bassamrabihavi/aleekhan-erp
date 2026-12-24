@@ -4,13 +4,9 @@ Design: docs/discovery/PHASE_09_DISCOVERY.md sections 5, 6 and 7.4; what is buil
 chosen: docs/discovery/PHASE_09_INTEGRATION_NOTES.md section 27. Rules that one row can show are CHECKs here,
 everything else is in the guard migration (0904).
 
-**Part B2 follows** (pick, departure, delivery proof, return, closeout). What it still has to add:
-
-* ``return_id`` on the ledger and the balance. Its table does not exist yet, so B2 adds the columns, drops the
-  NOT NULL of ``FgStockBalance.qc_release``, and replaces ``uq_fg_stock_balance_place`` and the two CHECKs on
-  the ledger shape. Until then every balance belongs to a QC release.
-* the pick on a DISPATCH entry, with the UNIQUE that lets a shipment leave once.
-* the ledger kinds of :data:`CLOSED_KINDS`: listed here, refused by the database.
+Part B2 (0906, ``delivery_models``) added the returns: ``return_id`` on ledger, balance and discrepancy, the
+pick of a DISPATCH entry and the outcome of a closed return. Goods under a return have a balance of their own,
+without a QC release (INV-09-10).
 """
 
 from __future__ import annotations
@@ -21,6 +17,7 @@ from django.db import models
 from django.db.models import CheckConstraint, F, Q, UniqueConstraint
 from django.db.models.functions import Now
 
+from platform_core.dispatch.delivery_models import return_fk
 from platform_core.dispatch.models import (
     DOC_NO_MAX,
     _null,
@@ -104,7 +101,7 @@ class DiscrepancyResolution(models.TextChoices):
     GOODS_FOUND = "GOODS_FOUND", "The goods were found"
     CONFIRMED_MISSING = "CONFIRMED_MISSING", "Confirmed missing"
     SPOILED_AFTER_RELEASE = "SPOILED_AFTER_RELEASE", "Spoiled between the release and the store"
-    RECEIPT_RETURNED = "RECEIPT_RETURNED", "The receipt was sent back (system only, part B2)"
+    RECEIPT_RETURNED = "RECEIPT_RETURNED", "The receipt was sent back (system only)"
 
 
 class FgReceiptDiscrepancy(AuditColumns):
@@ -116,6 +113,8 @@ class FgReceiptDiscrepancy(AuditColumns):
     released_qty = models.IntegerField()
     counted_qty = models.IntegerField()
     counted_by = _user_fk(null=False)
+    # a short count of a GRADE_ERROR return (INV-09-14); empty = a short receipt
+    goods_return = return_fk(null=True)
     state = models.CharField(max_length=8, choices=DiscrepancyState.choices, db_default=DiscrepancyState.OPEN)
     resolution = models.CharField(max_length=21, choices=DiscrepancyResolution.choices, null=True, blank=True)
     reason = _reason()
@@ -129,6 +128,11 @@ class FgReceiptDiscrepancy(AuditColumns):
                 fields=["qc_release"],
                 condition=Q(state=DiscrepancyState.OPEN),
                 name="uq_fg_receipt_discrepancy_one_open",
+            ),
+            UniqueConstraint(
+                fields=["goods_return"],
+                condition=_set("goods_return"),
+                name="uq_fg_receipt_discrepancy_return",
             ),
             status_check("fg_receipt_discrepancy", "state", DiscrepancyState.values),
             CheckConstraint(
@@ -162,6 +166,7 @@ class FgReceiptDiscrepancy(AuditColumns):
         ]
         indexes = [
             *_ix("fgdis", "qc_release", "state", "counted_by", "resolved_by"),
+            *_ix("fgdis", "goods_return"),
             *_audit_indexes("fgdis"),
         ]
 
@@ -288,8 +293,6 @@ class FgLedgerKind(models.TextChoices):
 
 
 _K = FgLedgerKind
-OPEN_KINDS: Final = (_K.RECEIPT, _K.MOVE, _K.COUNT_IN, _K.COUNT_OUT)
-CLOSED_KINDS: Final = tuple(k for k in _K if k not in OPEN_KINDS)  # part B2 opens them
 
 _SHAPED: Final = (
     "qc_release",
@@ -298,31 +301,39 @@ _SHAPED: Final = (
     "receipt",
     "count_line",
     "shipment_line",
+    "pick",
     "blocked_disposition",
+    "goods_return",
+    "return_outcome",
 )
+_OUT_OF_RETURN: Final = ("from_location", "goods_return", "return_outcome")
 # kind -> which of these columns are set; the others are NULL. Goods under a return have no release
-# (INV-09-10); a wrong grade is sent back without a receipt, so B2 completes this shape with ``return_id``.
+# (INV-09-10): RETURN_RELEASED takes them out of the return at ``from`` and puts them under the release at
+# ``to``.
 SHAPES: Final[dict[str, tuple[str, ...]]] = {
     _K.RECEIPT: ("qc_release", "to_location", "receipt"),
     _K.MOVE: ("qc_release", "from_location", "to_location"),
     _K.COUNT_IN: ("qc_release", "to_location", "count_line"),
     _K.COUNT_OUT: ("qc_release", "from_location", "count_line"),
-    _K.RECEIPT_RETURN: ("qc_release", "from_location", "receipt"),
-    _K.DISPATCH: ("qc_release", "from_location", "shipment_line"),
+    _K.RECEIPT_RETURN: ("qc_release", "from_location", "goods_return"),
+    _K.DISPATCH: ("qc_release", "from_location", "shipment_line", "pick"),
     _K.ISSUE_REWORK: ("qc_release", "from_location", "blocked_disposition"),
     _K.ISSUE_SCRAP: ("qc_release", "from_location", "blocked_disposition"),
-    _K.RETURN_IN: ("to_location",),
-    _K.RETURN_RELEASED: ("qc_release", "from_location", "to_location"),
-    _K.RETURN_REWORK: ("from_location",),
-    _K.RETURN_SCRAP: ("from_location",),
+    _K.RETURN_IN: ("to_location", "goods_return"),
+    _K.RETURN_RELEASED: ("qc_release", "to_location", *_OUT_OF_RETURN),
+    _K.RETURN_REWORK: _OUT_OF_RETURN,
+    _K.RETURN_SCRAP: _OUT_OF_RETURN,
 }
+# kind -> columns that may be set or not: a wrong grade is sent back without a receipt
+OPTIONAL: Final[dict[str, tuple[str, ...]]] = {_K.RECEIPT_RETURN: ("receipt",)}
 NEEDS_REASON: Final = [_K.MOVE.value, _K.COUNT_IN.value, _K.COUNT_OUT.value, _K.RECEIPT_RETURN.value]
 
 
 def _shape() -> Q:
     out = Q()
     for kind, given in SHAPES.items():
-        out |= Q(kind=str(kind)) & _set(*given) & _null(*(c for c in _SHAPED if c not in given))
+        free = (*given, *OPTIONAL.get(kind, ()))
+        out |= Q(kind=str(kind)) & _set(*given) & _null(*(c for c in _SHAPED if c not in free))
     return out
 
 
@@ -341,7 +352,10 @@ class FgStockLedgerEntry(models.Model):
     receipt = _fk("platform_core.FgReceipt", null=True)
     count_line = _fk("platform_core.FgCountLine", null=True)
     shipment_line = _fk("platform_core.DispatchShipmentLine", null=True)
+    pick = _fk("platform_core.DispatchPick", null=True)
     blocked_disposition = _fk("platform_core.QualityBlockedGoodsDisposition", null=True)
+    goods_return = return_fk(null=True)
+    return_outcome = _fk("platform_core.DispatchReturnOutcome", null=True)
     reason = _reason()
     recorded_by = _user_fk(null=False)
     recorded_at = models.DateTimeField(db_default=Now())
@@ -362,7 +376,27 @@ class FgStockLedgerEntry(models.Model):
                 name="ck_fg_stock_ledger_reason",
             ),
             UniqueConstraint(
-                fields=["receipt", "kind"], condition=_set("receipt"), name="uq_fg_stock_ledger_receipt_once"
+                fields=["receipt"], condition=Q(kind=_K.RECEIPT), name="uq_fg_stock_ledger_receipt_once"
+            ),
+            # a receipt that is sent back may lie in several places
+            UniqueConstraint(
+                fields=["goods_return", "from_location"],
+                condition=Q(kind=_K.RECEIPT_RETURN),
+                name="uq_fg_stock_ledger_sent_back_once",
+            ),
+            UniqueConstraint(
+                fields=["goods_return"],
+                condition=Q(kind=_K.RETURN_IN),
+                name="uq_fg_stock_ledger_return_in_once",
+            ),
+            # a shipment leaves once (INV-09-06)
+            UniqueConstraint(
+                fields=["shipment_line", "pick"], condition=_set("pick"), name="uq_fg_stock_ledger_pick_once"
+            ),
+            UniqueConstraint(
+                fields=["return_outcome"],
+                condition=_set("return_outcome"),
+                name="uq_fg_stock_ledger_outcome_once",
             ),
             UniqueConstraint(
                 fields=["count_line"], condition=_set("count_line"), name="uq_fg_stock_ledger_count_once"
@@ -374,6 +408,7 @@ class FgStockLedgerEntry(models.Model):
             models.Index(fields=["serial", "recorded_at"], name="ix_fgled_serial_time"),
             *_ix("fgled", "transaction_id", "from_location", "to_location", "receipt", "count_line"),
             *_ix("fgled", "shipment_line", "blocked_disposition", "recorded_by"),
+            *_ix("fgled", "pick", "goods_return", "return_outcome"),
         ]
 
     def __str__(self) -> str:
@@ -381,12 +416,14 @@ class FgStockLedgerEntry(models.Model):
 
 
 class FgStockBalance(AuditColumns):
-    """What lies in a location under one QC release: always the exact sum of the ledger, written only by the
-    database. ``picked_qty`` stays 0 until part B2 brings the pick."""
+    """What lies in a location under one QC release or one return: always the exact sum of the ledger, written
+    only by the database. ``picked_qty`` is the exact sum of the living picks; goods of a return are never
+    picked."""
 
     id = _uuid()
     serial = _fk("platform_core.Serial")
-    qc_release = _fk("platform_core.QualityReleaseRecord")
+    qc_release = _fk("platform_core.QualityReleaseRecord", null=True)
+    goods_return = return_fk(null=True)
     location = _fk("platform_core.FgLocation")
     on_hand_qty = models.IntegerField()
     picked_qty = models.IntegerField(db_default=0)
@@ -395,6 +432,12 @@ class FgStockBalance(AuditColumns):
         db_table = "fg_stock_balance"
         constraints = [
             UniqueConstraint(fields=["qc_release", "location"], name="uq_fg_stock_balance_place"),
+            UniqueConstraint(fields=["goods_return", "location"], name="uq_fg_stock_balance_return_place"),
+            CheckConstraint(
+                condition=_set("qc_release") & _null("goods_return")
+                | _null("qc_release") & _set("goods_return") & Q(picked_qty=0),
+                name="ck_fg_stock_balance_release_or_return",
+            ),
             CheckConstraint(condition=Q(on_hand_qty__gte=0), name="ck_fg_stock_balance_on_hand_nonneg"),
             CheckConstraint(
                 condition=Q(picked_qty__gte=0) & Q(picked_qty__lte=F("on_hand_qty")),

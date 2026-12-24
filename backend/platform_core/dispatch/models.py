@@ -1,8 +1,8 @@
 """Dispatch tables (PHASE_09 / 09.2, part A; WORK-AHEAD: the phase is not formally started).
 
 Design: docs/discovery/PHASE_09_DISCOVERY.md sections 5, 6 and 7.1. Built here: only what needs nothing but
-PHASE_02. The stock side (part B1: receipt, ledger, balance, count) is in ``stock_models``. Part B2 (pick,
-delivery proof, return, closeout) follows.
+PHASE_02. The stock side (part B1: receipt, ledger, balance, count) is in ``stock_models``, the delivery side
+(part B2: pick, delivery proof, return, closeout) in ``delivery_models``.
 
 * A sales document is **evidence only**. It never posts stock (FG-02).
 * Quantities are whole numbers in the unit of the order line.
@@ -236,7 +236,7 @@ class DispatchSalesDocumentLine(AuditColumns):
 # ------------------------------------------------------------------------------------------- shipment
 class DispatchShipment(AuditColumns):
     """One departure plan for one customer. States and transitions: ``dispatch.rules.SHIPMENT_MACHINE``.
-    In part A the database refuses PICKED and every later state, because no pick can be proved yet."""
+    PICKED and every later state are proved by the database (part B2, 0907)."""
 
     id = _uuid()
     shipment_no = models.CharField(max_length=DOC_NO_MAX)

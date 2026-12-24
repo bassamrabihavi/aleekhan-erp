@@ -26,8 +26,8 @@ from platform_core.devtools.engine_fixtures import ensure_catalogue
 from platform_core.devtools.phase01_factories import user
 from platform_core.dispatch.models import FgLocation
 from platform_core.dispatch.stock_models import (
-    CLOSED_KINDS,
     NEEDS_REASON,
+    OPTIONAL,
     SHAPES,
     DiscrepancyResolution,
     DiscrepancyState,
@@ -559,8 +559,13 @@ def test_a_discrepancy_is_resolved_once_by_somebody_who_did_not_count(
         f.resolve(d, r.counted_by)
     with refused("ck_fg_receipt_discrepancy_resolver_is_actor"):
         f.resolve(d, by, resolved_by=user())
-    with refused("ck_fg_receipt_discrepancy_return_closed"):  # part B2
+    with refused("ck_fg_receipt_discrepancy_returned"):  # the receipt stands
         f.resolve(d, by, resolution="RECEIPT_RETURNED")
+    with refused("ck_fg_receipt_discrepancy_goods_found"):  # nothing came since it was opened
+        f.resolve(d, by, resolution="GOODS_FOUND")
+    with undone():
+        f.receive(goods, rec, 1)
+        f.resolve(d, by, resolution="GOODS_FOUND")
     with refused("ck_fg_receipt_discrepancy_resolution"):
         f.resolve(d, by, resolution="FORGOTTEN")
     for col in ("resolution", "reason", "resolved_at"):
@@ -570,7 +575,7 @@ def test_a_discrepancy_is_resolved_once_by_somebody_who_did_not_count(
         f.resolve(d, by, reason="xx")
     with refused("ck_fg_receipt_discrepancy_step_columns"):
         _set(d, by, reason=f.REASON)
-    for resolution in set(DiscrepancyResolution.values) - {"RECEIPT_RETURNED"}:
+    for resolution in set(DiscrepancyResolution.values) - {"RECEIPT_RETURNED", "GOODS_FOUND"}:
         with undone():
             f.resolve(d, by, resolution=resolution)
     with refused("ck_fg_receipt_discrepancy_state"):
@@ -582,18 +587,23 @@ def test_a_discrepancy_is_resolved_once_by_somebody_who_did_not_count(
 
 
 # ======================================================================================== ledger and balance
-def test_part_b1_refuses_every_kind_that_it_cannot_prove(goods: p.Goods, rec: QualityReleaseRecord) -> None:
+def test_goods_never_leave_without_their_reason_to_leave(goods: p.Goods, rec: QualityReleaseRecord) -> None:
+    """An entry of the delivery side names a pick, a decision of QC or a return."""
     r = f.receive(goods, rec, 6)
-    assert set(CLOSED_KINDS) | {"RECEIPT", "MOVE", "COUNT_IN", "COUNT_OUT"} == set(FgLedgerKind.values)
-    for kind in (*CLOSED_KINDS, "UNKNOWN"):
-        with refused("ck_fg_stock_ledger_kind_closed"):
+    rules = {
+        "DISPATCH": "ck_fg_stock_ledger_dispatch_fits",
+        "ISSUE_REWORK": "ck_fg_stock_ledger_issue_fits",
+        "ISSUE_SCRAP": "ck_fg_stock_ledger_issue_fits",
+    }
+    for kind in {*FgLedgerKind.values, "UNKNOWN"} - {"RECEIPT", "MOVE", "COUNT_IN", "COUNT_OUT"}:
+        with refused(rules.get(kind, "ck_fg_stock_ledger_kind")):
             f.entry(kind, rec, 1, from_location=r.location, reason=f.REASON)
 
 
 def test_the_shape_of_every_kind() -> None:
-    """The CHECK behind the guards, also for the kinds of part B2."""
+    """The CHECK behind the guards."""
     columns = {c for given in SHAPES.values() for c in given}
-    assert len(columns) == 7
+    assert len(columns) == 10
     who = user().pk
 
     def insert(kind: str, given: set[str], reason: str | None = "syn reason") -> None:
@@ -607,7 +617,11 @@ def test_the_shape_of_every_kind() -> None:
         with transaction.atomic():
             insert(kind, set(given))
             transaction.set_rollback(True)
-        for col in columns:
+        for col in OPTIONAL.get(kind, ()):
+            with transaction.atomic():
+                insert(kind, {*given, col})
+                transaction.set_rollback(True)
+        for col in columns - set(OPTIONAL.get(kind, ())):
             with pytest.raises(IntegrityError, match="ck_fg_stock_ledger_kind_shape"), transaction.atomic():
                 insert(kind, set(given) ^ {col})
         for reason in ("xx", None):
@@ -674,9 +688,9 @@ def test_nobody_writes_a_balance_directly(goods: p.Goods, rec: QualityReleaseRec
         FgStockBalance.objects.create(
             serial=rec.serial, qc_release=rec, location=f.location(), on_hand_qty=0, created_by=user()
         )
-    with refused("ck_fg_stock_balance_pick_closed"):
+    with refused("ck_fg_stock_balance_pick_exact"):
         _set(b, picked_qty=1)
-    # another trigger that writes balances (part B2 brings one) is still bound to the sum
+    # another trigger that writes balances is still bound to the sum
     _raw(
         "CREATE TEMP TABLE syn_poke (qty int);"
         "CREATE FUNCTION pg_temp.syn_poke() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "

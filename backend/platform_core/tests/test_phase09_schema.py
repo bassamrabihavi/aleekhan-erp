@@ -3,8 +3,8 @@ the empty seed. Synthetic data only (``phase09_factories``).
 
 Acceptance touched at DB level (docs/discovery/PHASE_09_DISCOVERY.md): FG-01 (one document of 10 for shipments
 of 3 and 7), FG-02 (a document is stored once and is evidence only), INV-09-05 as far as shipment plans go,
-INV-09-06. The stock tables of part B1 are in ``test_phase09_stock_schema``. Picks, departures and returns are
-part B2: the later shipment states are proved closed."""
+INV-09-06. The stock tables of part B1 are in ``test_phase09_stock_schema``, picks, departures and returns
+(part B2) in ``test_phase09_delivery_schema``; here only that no later state is reached without them."""
 
 from __future__ import annotations
 
@@ -43,7 +43,14 @@ pytestmark = pytest.mark.django_db
 GUARDS = import_module(f"platform_core.migrations.{names.GUARDS}")
 SEED = import_module(f"platform_core.migrations.{names.ROLLBACK_GUARD}")
 TABLES = list(names.CORE_TABLES)
-CLOSED = [s for s in ShipmentState if s not in ("DRAFT", "DOCUMENT_MATCHED", "CANCELLED")]
+# what a shipment without goods misses first on the way to a later state
+LATER = {
+    "PICKED": "ck_dispatch_shipment_order_released",
+    "DISPATCHED": "ck_dispatch_shipment_order_released",
+    "CUSTOMER_RECEIVED": "ck_dispatch_shipment_all_received",
+    "RETURN_PENDING": "ck_dispatch_shipment_return_exists",
+    "RECONCILED": "ck_dispatch_shipment_accounted",
+}
 
 
 @pytest.fixture(autouse=True)
@@ -148,7 +155,7 @@ def test_names_follow_the_convention_and_no_name_was_truncated() -> None:
     }
     assert declared - live == set()
     funcs = _rows("SELECT proname, proconfig, prosecdef FROM pg_proc WHERE proname LIKE 'phase09%%'")
-    assert len(funcs) == 29 and all(r[1] == ["search_path=pg_catalog, pg_temp"] for r in funcs)
+    assert len(funcs) == 50 and all(r[1] == ["search_path=pg_catalog, pg_temp"] for r in funcs)
     assert not [r for r in funcs if r[2]]  # no SECURITY DEFINER
 
 
@@ -393,22 +400,27 @@ def test_shipment_edges_are_exactly_the_state_machine() -> None:
     assert set(GUARDS.TERMINAL["dispatch_shipment"][1:]) == dead_ends
 
 
-@pytest.mark.parametrize("target", CLOSED)
-def test_part_a_refuses_every_state_that_needs_a_pick(target: str) -> None:
-    """Fails closed from every state part A can reach, also as a first state, whatever the columns say."""
+def test_every_state_after_the_match_is_tested() -> None:
+    assert set(LATER) == set(ShipmentState) - {"DRAFT", "DOCUMENT_MATCHED", "CANCELLED"}
+
+
+@pytest.mark.parametrize("target", LATER)
+def test_no_later_state_without_goods(target: str) -> None:
+    """Fails closed from every state before the pick, also as a first state, whatever the columns say."""
+    rule = LATER[target]
     (ln,) = f.order_lines()
     by = user()
     cols: dict[str, Any] = {"dispatched_by": by, "dispatched_at": Now()} if target != "PICKED" else {}
-    with refused("ck_dispatch_shipment_pick_not_provable"):
+    with refused("ck_dispatch_shipment_lifecycle"):
         f.shipment(ln.order.customer, state=target, **cols)
     sh = f.shipment_for(ln)
-    with refused("ck_dispatch_shipment_pick_not_provable"):
+    with refused(rule):
         f.step(sh, by, target, **cols)
     f.match(sh, [f.document_for(ln)])
-    with refused("ck_dispatch_shipment_pick_not_provable"):
+    with refused(rule):
         f.step(sh, by, target, **cols)
     f.cancel(sh)
-    with refused("ck_dispatch_shipment_pick_not_provable"):
+    with refused(rule):
         f.step(sh, by, target, **cols)
 
 

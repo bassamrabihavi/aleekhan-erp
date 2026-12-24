@@ -444,6 +444,7 @@ class CompensationRecord(models.Model):
 # serials) and Commercial (orders) modules the same way; PHASE_03 / 03.2 adds Engineering, Supply and the
 # toolroom (Warehouse, tools only).
 from platform_core.commercial import models as _commercial_models  # noqa: E402,F401
+from platform_core.dispatch import delivery_models as _dispatch_delivery_models  # noqa: E402,F401
 
 # PHASE_09 / 09.2 part A (work-ahead): finished goods locations, sales documents, shipments.
 from platform_core.dispatch import models as _dispatch_models  # noqa: E402,F401

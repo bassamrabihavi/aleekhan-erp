@@ -309,7 +309,7 @@ Part B connects `production/ports.py` `FinishedGoodsPort` with `ReceiptRights(re
 ## 27. Part B1 of 09.2: the stock side of finished goods, database only (2026-12-24)
 **What exists.** Migrations 0903 (six tables), 0904 (16 functions and their triggers), 0905 (rollback guard; seeds nothing). Models `dispatch/stock_models.py`,
 builders `devtools/phase09_factories.py` (`receive`, `move`, `counted`, `approve_count`, `seed_fg_stock`), tests `test_phase09_stock_schema.py`,
-`test_phase09_stock_races.py`, `test_phase09_migrations.py`. No engine, API, permission or event. In §2 the renumbering now covers 0900 – 0905.
+`test_phase09_stock_races.py`, `test_phase09_migrations.py`. No engine, API, permission or event. In §2 the renumbering now covers 0900 – 0908 (§28).
 
 ERD text:
 > ```
@@ -380,3 +380,81 @@ owner of that test decides. Indexes and constraints belong inside `CreateModel`:
 **Open questions.** (1) May one Rahkaran receipt number cover several receipts, and who corrects a wrong one? (2) A surplus is not told to Production, which still
 reports those pieces as receivable (our own sum refuses them): is a found surplus within the release to be booked as a receipt instead? (3) Does GOODS_FOUND
 need a receipt of the found pieces before the discrepancy is resolved? Today the manager's word is enough.
+
+## 28. Part B2 of 09.2: the delivery side, database only (2026-12-24)
+**What exists.** Migrations 0906 (five tables, new columns on the tables of 0903), 0907 (guards), 0908 (rollback guard; seeds nothing; refuses while a delivery row or an ISSUE
+entry exists). Models `dispatch/delivery_models.py` and the new columns in `dispatch/stock_models.py`; builders in `devtools/phase09_factories.py` (`shippable`, `in_store`,
+`pick`, `depart`, `deliver`, `authorize`, `send_receipt_back`, `send_grade_back`, `count_back`, `reinspect`, `close_return`, `seed_fg_delivery`); tests
+`test_phase09_delivery_schema.py`, `test_phase09_delivery_races.py`, `test_phase09_migrations.py`. No engine, API, permission or event.
+
+0907 replaces 13 functions of 0901 / 0904 (list `REPLACED`; the reverse brings the old texts back, a test compares them). The four `phase09_unproven_*_closed` functions keep
+their names, but **now hold the proof** of what they refused: a renaming would have needed new triggers. Rename them at the integration if that is wanted.
+
+ERD text:
+> ```
+> dispatch_shipment_line 1-N dispatch_pick -> quality_release_record, fg_location (one living pick per line, release, place;
+>     freed_at when the shipment goes back or is cancelled, never deleted)
+> dispatch_shipment 1-N dispatch_delivery_proof -> platform_document_revision NULL (one valid per shipment; superseded_at)
+> dispatch_return (return_no UNIQUE; -> identity_serial; exactly one of dispatch_shipment_line, fg_receipt (once), quality_release_record;
+>     AUTHORIZED -> RECEIVED_IN_QUARANTINE -> REINSPECTED -> CLOSED | CANCELLED)
+>     1-N dispatch_return_outcome (append-only; -> quality_release_record NULL, fg_location NULL)
+> dispatch_serial_closeout (append-only; UNIQUE serial + seq; CLOSE, REOPEN in turn)
+> fg_stock_ledger + pick_id, return_id, return_outcome_id; fg_stock_balance + return_id (exactly one of release / return)
+> fg_receipt_discrepancy + return_id (the shortfall of a wrong grade)
+> ```
+
+**Lock order.** Shipment, return, order (shared), order line, serial (shared), sales document, document line, work order and batch (Production), notice (PHASE_08), QC release, deviation
+permit, location, balance; rows of one kind in id order. A wrong order ends in a deadlock error, not in a wrong sum. All sums need READ COMMITTED. The commit checks lock the order line once more, only for shipments that have left.
+
+**Order of each command, for the engine.** One transaction each; "closeout" = compare `phase09_serial_facts` with the last row and INSERT CLOSE or REOPEN when they
+differ. The commit refuses a missing one.
+
+| Command | Order |
+|---|---|
+| Pick | INSERT the picks, then the step PICKED. A pick without the step does not survive the commit |
+| Reopen, cancel | Only the step: the database frees the picks and gives the drawn quantity back |
+| Departure | Step DISPATCHED (`dispatched_by` = actor) → one DISPATCH entry per pick → PHASE_08's USE per line and release that names a permit → closeout per serial |
+| Delivery | Supersede the old proof, INSERT the new one → totals on the lines → REFUSED return for refused pieces → step (CUSTOMER_RECEIVED only when all is accepted and nothing came back, RETURN_PENDING for a refusal or a loss) → closeout |
+| Authorise a return | INSERT → shipment to RETURN_PENDING, unless it is already or is RECONCILED → closeout |
+| Wrong receipt | `reverse_fg_receipt` first → INSERT the return → RECEIPT_RETURN entries (one per place) → notice of PHASE_08 with exactly this release → an OPEN discrepancy of that counter: RECEIPT_RETURNED |
+| Wrong grade | The release is ON_HOLD → INSERT the return over the whole stock → RECEIPT_RETURN entries → notice |
+| Count of a return | Step with `counted_qty` → RETURN_IN into QUARANTINE → notice (for the three shipment origins now) and request of PHASE_08 → short wrong grade: discrepancy with `return_id` → closeout. Nothing found: end the notice (COUNT_ZERO), step CLOSED |
+| Close of a return | Step REINSPECTED once QC has decided → Production first (`open_returned_goods_rework` for rework and scrap; for a wrong receipt `apply_fg_receipt` with **the id of the outcome** for the good part) → outcomes → step CLOSED → RETURN_* entries → closeout |
+| Blocked goods | ISSUE_* entry → PHASE_08's issued quantity |
+
+**Chosen readings** (each changed by re-creating the named function or CHECK):
+
+| Reading | Where |
+|---|---|
+| No single function of PHASE_08 answers "may this grade ship". Ours joins `phase08_required_grade`, the grade ranks and `phase08_permit_fits`. An order without a known required grade ships nothing. An expired permit stops the departure | `phase09_grade_allowed` |
+| A release that names a permit is booked on it for every shipped piece, also when the order does not need it any more | `ck_dispatch_shipment_permit_booked` |
+| Results are totals that only grow; a wrong answer of the customer is not corrected downwards | `ck_dispatch_shipment_line_results_grow` |
+| Pieces whose departure is reported as a mistake are counted before anything else is said of them | `ck_dispatch_shipment_line_waits_for_count` |
+| `refused_qty` holds refusals and counted wrong departures; the database writes the second part, together with `drawn_qty` | `phase09_return_counted` |
+| Received, refused and lost pieces need a valid proof; its day lies between the departure and today (Tehran). File: CLEAN, not S1. The name must contain `*` | `phase09_check_shipment`, `phase09_delivery_proof_guard` |
+| A loss alone also makes the shipment RETURN_PENDING, because the contract has no other state for it | `phase09_unproven_state_closed` |
+| A wrong receipt is judged by quantity (pieces cannot be told apart): enough unpicked goods of the release are here, none waits in a counted return | `phase09_return_guard` |
+| The only receipt of a release stays while more of its goods are here or were shipped; else PHASE_08 sees nothing received and could withdraw the release | `ck_dispatch_return_last_receipt` |
+| Who counted a receipt does not send it back; who sends goods of the store back does not count them | `ck_dispatch_return_by_other`, `ck_dispatch_return_counted_by_other` |
+| Goods that QC blocked and the store has not issued are not free: they lower what can be picked or sent back | `phase09_free_stock` |
+| GOODS_FOUND needs more receipts than at the opening; it is never the answer to a short wrong grade | `phase09_unproven_resolution_closed` |
+
+**What the database cannot prove; the engine must.**
+- **Serial status (PHASE_02).** Nothing here writes it. Needed there: IN_PRODUCTION → PARTIALLY_DELIVERED (first departure), → DELIVERED and → CLOSED with CLOSE, CLOSED → PARTIALLY_DELIVERED
+  with REOPEN, and the order states of C9-14. `identity_serial_guard` refuses all of them today. A pick asks for IN_PRODUCTION or PARTIALLY_DELIVERED, so **the REOPEN must
+  put the status back, or replacement goods cannot leave**. Until then the closeout table is only a history.
+- ORDER_QTY_CHANGED: a changed order quantity does not demand its closeout, because that needs a trigger on a table of PHASE_02. At the next command on the serial the commit asks for it.
+- `shipment_line_id`, `return_id` and `receipt_id` in tables of PHASE_08 are plain ids. A USE or a notice for a line or return that does not exist is not seen from here.
+- `issued_quantity` of PHASE_08 is a copy. When it is written without our ISSUE entry, the pieces stay counted as "not free".
+- The rest of a permit is checked by PHASE_08 at the USE, so at the departure, not at the pick.
+- Masking the receiver's name: the database sees only the `*`.
+
+**What part A must change in the engine.** `DB_RULES` maps the names of 0901; the names of 0907 are not mapped, so they reach the user as a generic refusal. `ck_dispatch_shipment_pick_not_provable` does
+not occur any more.
+
+**Contract gaps.** No ledger kind of its own for goods that leave because of a wrong grade (RECEIPT_RETURN without a receipt is used). `approveFgCount` has no `reason` (§27).
+
+**Time.** See §27 on the 90 s limit of the PHASE_07 rollback test: three more migrations make it slower still.
+
+**Open questions.** (1) May a result of a delivery be corrected downwards, and by whom? (2) After a loss: is there an insurance or damage step before RECONCILED? (3) A pick has no expiry: who
+frees goods that wait for a shipment that never leaves? (4) §27 questions 1 and 2 stay open; question 3 is answered (a receipt is needed).

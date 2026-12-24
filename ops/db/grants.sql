@@ -183,6 +183,10 @@ REVOKE DELETE ON fg_location, dispatch_sales_document, dispatch_sales_document_l
 REVOKE DELETE ON fg_receipt, fg_receipt_discrepancy, fg_count, fg_count_line, fg_stock_balance FROM :"app";
 -- append-only: the stock ledger (INV-09-01)
 REVOKE UPDATE, DELETE ON fg_stock_ledger FROM :"app";
+-- 09.2 part B2: picks are freed, proofs superseded and returns closed, never deleted; the outcomes of a return and the
+-- history of a serial never change.
+REVOKE DELETE ON dispatch_pick, dispatch_delivery_proof, dispatch_return FROM :"app";
+REVOKE UPDATE, DELETE ON dispatch_return_outcome, dispatch_serial_closeout FROM :"app";
 
 -- migration bookkeeping and the schema contract are owned by the deploy step, never written at runtime
 REVOKE INSERT, UPDATE, DELETE ON django_migrations FROM :"app";
