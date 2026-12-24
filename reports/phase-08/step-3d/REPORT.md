@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_08 (NOT formally started)
 STEP: 08.3, fourth part: compulsory case, DEC-153
-COMMIT SHA: PENDING (on 2a8262d4 and the merge of 3d03c126)
+COMMIT SHA: de8caf34 (on 2a8262d4 and the merge of 3d03c126)
 BRANCH/PR: claude/project-thread-30sdj2
 STATUS: services and database rules; no HTTP route, no grant
 LAST MIGRATION: still 0807_phase08_incoming_inspection. 0804, 0805 and 0807 changed in place: create every database anew
