@@ -212,3 +212,40 @@ describe("06.8 page 18: the issue is a real call against active reservations; re
     expect(screen.queryByTestId("sep-issue")).toBeNull();
   });
 });
+
+describe("REV-1323 page 24: ending a hold in the lot dialog", () => {
+  const hold = { quality_hold_id: "e8000000-0000-4000-8000-000000000001", material_lot_id: LOT, kind: "QUALITY_HOLD", status: "ACTIVE", reason: "SYN", applied_by: ME, applied_at: NOW, released_by: null, released_at: null, release_note: null, row_version: 1 };
+  async function lotDialog(extra: string[]) {
+    const calls = stub(signedIn(["qa.material_hold.read", "warehouse.stock.read", ...extra], {
+      "GET /warehouse/lots": page([{ ...lot, quality_status: "ON_HOLD" }]),
+      "GET /qa/material-holds": page([hold]),
+    }));
+    const user = userEvent.setup();
+    renderAt("#/qa/materials");
+    const table = await screen.findByTestId("qa-table");
+    await user.click(await within(table).findByTestId("qa-open"));
+    const dialog = await screen.findByTestId("qa-lot-dialog");
+    await within(dialog).findByTestId("qa-lot-holds");
+    return { calls, user, dialog };
+  }
+
+  it("the quality manager sees both ends disabled because the page has no action yet, not because of a missing right", async () => {
+    const { calls, user, dialog } = await lotDialog(["qa.material_hold.release"]);
+    for (const id of ["qa-release-withheld", "qa-reject-withheld"]) {
+      const end = within(dialog).getByTestId(id);
+      expect(end).toBeDisabled();
+      expect(end).toHaveAccessibleDescription("آزادسازی و رد لات در این صفحه هنوز ساخته نشده است.");
+      await user.click(end);
+    }
+    expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+  });
+
+  it("another role sees the same buttons disabled with the reason of the missing right", async () => {
+    const { dialog } = await lotDialog([]);
+    for (const id of ["qa-release-withheld", "qa-reject-withheld"]) {
+      const end = within(dialog).getByTestId(id);
+      expect(end).toBeDisabled();
+      expect(end).toHaveAccessibleDescription("مجوز qa.material_hold.release به نقش شما داده نشده است.");
+    }
+  });
+});

@@ -1,6 +1,7 @@
 """The conservation run of ``test_phase08_product_rework`` once more, now through the **services** and with
 Quality as the real port of Production: no sequence of commands makes pieces out of nothing, and a refusal is
-always one of ours, never a bare error of the database (WORK-AHEAD, synthetic values)."""
+always one of ours, never a bare error of the database (WORK-AHEAD, synthetic values). Every second run has a
+gate in the middle; rework of goods that came back is handed in and decided again (REV-1322)."""
 
 from __future__ import annotations
 
@@ -13,7 +14,14 @@ import pytest
 from django.db import transaction
 
 from platform_core.engine.errors import AleekhanError
-from platform_core.production.models import QcDispositionEntry, QcDispositionReversal
+from platform_core.production import store
+from platform_core.production.models import (
+    QcDispositionEntry,
+    QcDispositionReversal,
+    QcSubmission,
+    ReworkOrder,
+    WorkBatch,
+)
 from platform_core.quality import product_models as q
 from platform_core.quality.services import blocked, dispositions, holds, permit_use, records, returns
 
@@ -33,7 +41,7 @@ class Engine(Rows):
     port: Store
 
     def __init__(self, seed: int) -> None:
-        self.w = world()
+        self.w, self.mid = world(), seed % 2 == 1
         super().__init__(seed)
         self.plant = Plant(self.w, self.g)
 
@@ -45,12 +53,13 @@ class Engine(Rows):
         for source, top in (("UNDECIDED", undecided), ("HELD", held)):
             while top > 0 and self.rnd.random() < 0.8:
                 n, kind = self.some(top), self.rnd.choice(("RELEASED", "RELEASED", "HOLD", "SCRAP", "REWORK"))
-                grade, permit = self.graded() if kind == "RELEASED" else (None, None)
+                graded = kind == "RELEASED" and sub.is_final_gate
+                grade, permit = self.graded() if graded else (None, None)
                 lines += self.plant.lines((kind, source, n, grade), permit=permit)
                 top -= n
         i = self.plant.inspect(sub, undecided + held)
         out = self.w.call(dispositions.decide, self.w.a, i, lines=lines, note=NOTE)
-        self.out += sum(x["quantity"] for x in lines if x["kind"] in ("SCRAP", "REWORK"))
+        self.out += sum(x["quantity"] for x in lines if self.gone(sub, x["kind"]))
         self.done["held pieces decided"] += any(x["source"] == "HELD" for x in lines)
         made = Record.objects.filter(disposition_id=out.related["disposition_id"])
         self.new(list(made.select_related("grade")))
@@ -62,8 +71,34 @@ class Engine(Rows):
             raise Skip
         d = self.rnd.choice(rows)
         self.plant.reverse(d)
-        lines = q.QualityDispositionLine.objects.filter(disposition=d, kind__in=("SCRAP", "REWORK"))
-        self.out -= sum(x.quantity for x in lines)
+        lines = q.QualityDispositionLine.objects.filter(disposition=d)
+        self.out -= sum(x.quantity for x in lines if self.gone(d.qc_submission, x.kind))
+
+    @staticmethod
+    def gone(sub: QcSubmission, kind: str) -> bool:
+        """Out of the hands of Quality until they are handed in again. So are the good pieces of the middle
+        gate, on their way to the final one."""
+        return kind in ("SCRAP", "REWORK") or (kind == "RELEASED" and not sub.is_final_gate)
+
+    def forward(self) -> None:
+        """Good pieces of the middle gate, or more than there are, come to the final gate."""
+        if not self.mid:
+            raise Skip
+        n = self.rnd.randint(1, 8)
+        self.subs.append(self.g.submission(n))
+        self.out -= n
+
+    def rework(self) -> None:
+        """Also of goods that came back or were blocked in the store: they have a batch of their own."""
+        orders = ReworkOrder.objects.filter(batch_operation__work_batch__work_order=self.g.order)
+        todo = [r for r in orders if r.state in ("OPEN", "IN_PROGRESS") and r.qty > r.returned_qty]
+        if not todo:
+            raise Skip
+        r = self.rnd.choice(sorted(todo, key=lambda r: (r.origin, r.qty, r.returned_qty)))
+        n = self.rnd.randint(1, r.qty - r.returned_qty)
+        self.subs.append(self.g.rework(n, store.Store(self.g.order.pk).reworks.index(r.pk)))
+        self.out -= n
+        self.done["returned goods handed in"] += r.origin == "RETURNED_GOODS"
 
     def withdraw(self) -> None:
         self.w.call(records.withdraw, self.w.a, self.record("ACTIVE", "ON_HOLD"), reason=NOTE)
@@ -207,15 +242,30 @@ class Engine(Rows):
         # Production has booked the same decisions, line by line, and the same reversals (P08-INV-31)
         ours = q.QualityDispositionLine.objects.filter(disposition__qc_submission__in=self.subs)
         theirs = QcDispositionEntry.objects.filter(qc_submission__in=self.subs)
-        want = sorted((x.disposition_id, x.kind, x.source, x.quantity) for x in ours)
-        assert want == sorted((x.disposition_id, x.outcome, x.source, x.qty) for x in theirs)
+        booked = sorted((x.disposition_id, x.kind, x.source, x.quantity) for x in ours)
+        assert booked == sorted((x.disposition_id, x.outcome, x.source, x.qty) for x in theirs)
         gone = q.QualityDispositionReversal.objects.values_list("disposition_id", flat=True)
         assert set(gone) == set(QcDispositionReversal.objects.values_list("disposition_id", flat=True))
+        # rework and scrap of returned and blocked goods: exactly the decided pieces, no table checks it
+        # (REV-1321)
+        want = Counter[uuid.UUID]()
+        for x in q.QualityReturnDispositionPart.objects.exclude(outcome="RELEASED"):
+            d = x.return_disposition
+            back = d.return_reinspection
+            want[d.pk if back.origin == "RECEIPT_ENTRY_ERROR" else back.return_id] += x.quantity
+        for b in q.QualityBlockedGoodsDisposition.objects.exclude(issued_quantity=0):
+            want[b.pk] += b.issued_quantity
+        opened = Counter[uuid.UUID]()
+        for made in WorkBatch.objects.filter(source_id__isnull=False):
+            assert made.source_id is not None
+            opened[made.source_id] += made.planned_qty
+        assert opened == want
 
 
 STEPS = {
-    "decide": 5, "rework": 3, "reverse": 2, "withdraw": 1, "correct": 2, "split": 3, "receive": 7,
+    "decide": 5, "rework": 3, "reverse": 2, "withdraw": 1, "correct": 2, "split": 12, "receive": 7,
     "unreceive": 2, "ship": 5, "hold": 5, "lift": 2, "block": 2, "issue": 2, "come_back": 7,
+    "forward": 6,
 }  # fmt: skip
 
 
@@ -236,11 +286,8 @@ def test_no_sequence_of_commands_makes_pieces_out_of_nothing() -> None:
             done += run.done
             transaction.set_rollback(True)
     print(dict(done))  # for the log
-    assert {
-        *STEPS,
-        "held pieces decided",
-        "REFUSED",
-        "DISPATCH_ENTRY_ERROR",
-        "GRADE_ERROR",
-        "RECEIPT_ENTRY_ERROR",
-    } <= set(done), done
+    # the rare ones need many seeds; every one of them has its own test as well
+    rare = {"split", "withdraw", "correct", "issue", "REFUSED", "GRADE_ERROR"}
+    rare |= {"DISPATCH_ENTRY_ERROR", "RECEIPT_ENTRY_ERROR"}
+    assert {*STEPS, "held pieces decided"} - rare <= set(done), done
+    assert SEEDS < 40 or rare <= set(done), done

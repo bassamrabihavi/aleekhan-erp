@@ -17,7 +17,7 @@ from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
 from platform_core.engine.errors import NotFound
-from platform_core.production.models import QcSubmission, WorkBatch
+from platform_core.production.models import WorkBatch
 from platform_core.warehouse.models import LotQualityStatus
 from platform_core.warehouse.reads import lot_quality_status
 
@@ -50,11 +50,13 @@ def quality_hold_state(
 
     Lot: the public read of PHASE_06 (``warehouse.reads``), with its permission ``qa.material_hold.read``.
     An active hold wins over a status that says released. An unknown lot is UNKNOWN.
-    Batch: ON_HOLD while pieces of one of its submissions are held, one of its release records has an ACTIVE
-    hold, or an inspection found a critical defect that no later inspection cleared (PROVISIONAL, DEC-149);
-    otherwise CLEAR; an unknown batch is UNKNOWN. No permission of its own: Production asks after it checked
-    its caller, and an operator who starts work has no right to read batches. The answer is what is committed
-    now: a start that must not pass a decision holds the batch lock."""
+    Batch: ON_HOLD only while an inspection found a critical defect that no later inspection cleared
+    (PROVISIONAL, DEC-149); otherwise CLEAR; an unknown batch is UNKNOWN. **Held pieces stop only
+    themselves** (DEC-150): Production keeps them in a bucket of their own, from which only a decision takes
+    them. An ACTIVE product hold stops its own release record: no receipt and no shipment (``releases``,
+    0805). No permission of its own: Production asks after it checked its caller, and an operator who starts
+    work has no right to read batches. The answer is what is committed now: a start that must not pass a
+    decision holds the batch lock."""
     batch = inputs.optional_ident(work_batch_id, "work_batch_id")
     lot = inputs.optional_ident(material_lot_id, "material_lot_id")
     if (batch is None) == (lot is None):
@@ -74,14 +76,7 @@ def quality_hold_state(
 def _of_batch(work_batch_id: uuid.UUID) -> HoldState:
     if not WorkBatch.objects.filter(pk=work_batch_id).exists():
         return HoldState.UNKNOWN
-    submissions = QcSubmission.objects.filter(work_batch_id=work_batch_id).values_list("pk", flat=True)
-    held = (
-        QualityProductHold.objects.filter(
-            status="ACTIVE", release_record__work_batch_id=work_batch_id
-        ).exists()
-        or any(goods.open_quantity(s)[1] for s in submissions)
-        or goods.critical_batch(work_batch_id)
-    )
+    held = goods.critical_batch(work_batch_id)
     return HoldState.ON_HOLD if held else HoldState.CLEAR
 
 

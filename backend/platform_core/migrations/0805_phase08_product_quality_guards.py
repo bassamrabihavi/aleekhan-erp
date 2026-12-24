@@ -750,6 +750,12 @@ BEGIN
         RAISE EXCEPTION 'ck_quality_disposition_booked: Production books the same decision in the same transaction (P08-INV-31)'
             USING ERRCODE = 'check_violation';
     END IF;
+    -- a booking that Production took back already is none (REV-1320); together with our own reversal it is
+    IF EXISTS (SELECT 1 FROM public.production_qc_disposition_reversal p WHERE p.disposition_id = NEW.id
+                  AND NOT EXISTS (SELECT 1 FROM public.quality_disposition_reversal WHERE id = p.reversal_id AND disposition_id = NEW.id)) THEN
+        RAISE EXCEPTION 'ck_quality_disposition_booked: Production has taken this decision back already (P08-INV-31)'
+            USING ERRCODE = 'check_violation';
+    END IF;
     RETURN NULL;
 END;
 $fn$;

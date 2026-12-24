@@ -1,0 +1,4 @@
+$ mypy platform_core
+tree: 46fdb2e5 + rework 1320, uncommitted; database none
+Success: no issues found in 649 source files
+EXIT 0

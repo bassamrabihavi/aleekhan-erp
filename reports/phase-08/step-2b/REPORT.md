@@ -213,7 +213,7 @@ backup drill and rollback rehearsal scripts (`drill_verify_phase06.py` was edite
 | Inspection cancelled | only before its decision | nothing in Production comes from it |
 
 **Not visible to our tables**, in the hands of the port or of the other phase: a raw receipt under a held or withdrawn record (the port refuses); Production reversing a decision alone (its command asks for our
-right and only our engine calls it; the pieces are then blocked, not doubled); the quantity with which rework of returned or blocked goods is opened (our engine must pass exactly the decided part). The conservation test covers one gate
+right and only our engine calls it. Corrected by REV-1320: after the reversal alone our release record stays valid, so a permit use is still accepted under it, and with a second booking by Production alone the pieces are doubled; the earlier text "blocked, not doubled" was wrong); the quantity with which rework of returned or blocked goods is opened (our engine must pass exactly the decided part). The conservation test covers one gate
 and rework from QC decisions; the middle gate has its own test, rework of returned goods has none yet.
 
 ### Results

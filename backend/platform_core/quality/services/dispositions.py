@@ -1,6 +1,6 @@
-"""The QC decision (N8-5, employer card 2026-12-24 04:36 UTC, option (a)): quality divides the submitted
-pieces into released, rework, held and scrap, never more than there are, and takes a decision back only
-whole.
+"""The QC decision (N8-5 = DEC-150, employer card 2026-12-24 04:36 UTC, option (a)): quality divides the
+submitted pieces into released, rework, held and scrap, never more than there are, and takes a decision
+back only whole.
 
 One transaction per command: our rows and the booking of Production under the same id (P08-INV-31), audit,
 events and the stored answer. If one of them is refused, nothing remains. Locks: work order, all its batches,

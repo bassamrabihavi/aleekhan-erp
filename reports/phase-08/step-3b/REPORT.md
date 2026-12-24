@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_08 (NOT formally started)
 STEP: 08.3, second part: inspection, QC decision, release record, hold, returns, blocked goods, permit use
-COMMIT SHA: PENDING (on d1b113c0)
+COMMIT SHA: 53ee25b6 (slice 1); rework 1320 PENDING (on 46fdb2e5)
 BRANCH/PR: claude/project-thread-30sdj2
 STATUS: services inside the process, connected to Production; no HTTP route, no grant, no migration
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
@@ -14,10 +14,10 @@ MACHINE: cloud-vm — ALEEKHAN_PRIVATE_DIR NOT set (no private source read, no f
 ## 1. Decisions applied
 | Decision | State | Effect here |
 |---|---|---|
-| N8-5 (a) | **decided**, employer card 2026-12-24 04:36 UTC, no DEC number yet | its gate is open |
+| N8-5 (a) = DEC-150 | **APPROVED**, employer card 2026-12-24 04:36 UTC | its gate is open |
 | N8-2 (a) = DEC-149 | **PROVISIONAL**, default of DEC-068, no employer answer | gate open; one severity per defect; a critical defect holds the work. No defect code is shipped |
 | DEC-019 Q1, Q2 (products), Q3, Q6; DEC-143, DEC-145 | decided earlier | applied |
-| N8-4, N8-7, DEC-019 Q4, Q5 | open | no command applies them. A calibration state is recorded and refuses nothing; the inspector names the standard, the system chooses none |
+| N8-4 (asked on a card, 2026-12-24 about 07:40 UTC, recommendation (a)), N8-7, DEC-019 Q4, Q5 | open | no command applies them. A calibration state is recorded and refuses nothing; the inspector names the standard, the system chooses none |
 
 ## 2. What was built (`backend/platform_core/quality/`)
 | File | Content |
@@ -36,7 +36,7 @@ A refusal in any part leaves nothing: no row, audit, event or stored answer. Loc
 
 ## 3. Rules that are not employer decisions
 The five INTERIM rules of the notes §25 stay INTERIM. New, also INTERIM (notes §26):
-- One held piece, one active product hold or one critical finding answers ON_HOLD for the **whole work batch**; Production then starts nothing of it. This may be too strict in the shop.
+- (Gone with rework 1320: one held piece or one product hold no longer holds the whole work batch, section 11.)
 - A record of which a part was replaced and under which nothing is received any more is not withdrawn or corrected alone (0805 allows it only behind a receipt).
 
 PROVISIONAL (DEC-149): a product inspection with a critical finding releases nothing and is not cancelled; the batch is free again when its pieces are decided or a later inspection without such a finding is submitted.
@@ -79,7 +79,7 @@ The recommended option also named a case (NCR); it is **not** enforced.
 | Secret scan | no finding | 10 |
 
 The 12 mutants that stay undetected: in one (a second inspection that also finds a critical defect) the other inspection holds the batch by itself, so nothing changes. For the other 11 the named test still gets the reason it expects,
-because a second check gives it: the rules of 0805, which have their own mutations in step-2b. They were not analysed one by one, so a weakened engine rule of these 11 shows up in no test.
+because a second check gives it: the rules of 0805, which have their own mutations in step-2b. Analysed and tested in rework 1320 (section 11).
 
 ## 8. Not run, not proven
 - Not run: the full suite (DEC-083), the tests of PHASE_01 - 06 except the contract and event tests, the migration tests of PHASE_07, `roles_check.sh` and the migration round trip (no migration, grant or script changed).
@@ -88,11 +88,55 @@ because a second check gives it: the rules of 0805, which have their own mutatio
 - No golden data of the factory: every standard, grade criterion and defect is synthetic.
 
 ## 9. Questions
-1. Employer: does one held piece stop the whole work batch, or only that piece?
+1. Answered by DEC-150: a held piece stops only itself. PHASE_07 still has to change one rule (section 11).
 2. Employer: is a case (NCR) compulsory for a critical defect? DEC-149 itself still waits for his answer.
 3. PHASE_07: which source for rework and scrap after a wrong grade?
 4. PHASE_07 / PHASE_09: whose right counts when blocked goods are posted out?
-5. Register: a DEC number for N8-5.
+5. Done: N8-5 is DEC-150. In this tree the register does not list DEC-149 and DEC-150 yet.
 
 ## 10. Rollback
-Revert the commit. No migration. Rows written by these services stay and are read by the database rules of 0805.
+Revert the commit. Slice 1 has no migration; rework 1320 changed 0805 in place, so databases that applied an earlier state are recreated. Rows written by these services stay and are read by the database rules of 0805.
+
+## 11. Rework 1320 (2026-12-24, on 46fdb2e5)
+| Point | Result | Test |
+|---|---|---|
+| REV-1320 | 0805 (changed in place, no new migration) refuses a decision of ours whose booking Production has already reversed. The case "Production reverses alone" cannot be refused by our tables; it is written down in the notes §24 and §25, the sentence in the step-2b report is corrected | `test_rev1320_*` (2) |
+| REV-1321 | Notes §25: no table checks the rework or scrap quantity of returned and blocked goods. The engine passes exactly the decided part | `test_rev1321_production_gets_exactly_the_decided_parts`; the conservation run compares all opened batches |
+| REV-1322 | Source and submission of a booking; the test helper with several gates and batches; middle gate and rework of returned goods in the conservation run | `test_rev1322_*`, conservation |
+| REV-1323 | Quality manager and another role on the material QA page. `API_RUNTIME.md` line 673 is on the integration list (notes §19) | 2 new in `phase06.wiring.test.tsx` |
+| Hold scope (DEC-150) | Held pieces stop only themselves, a product hold stops its own record, a critical defect stops the batch (DEC-149, PROVISIONAL) | `test_held_pieces_stop_only_themselves`, `test_a_critical_defect_stops_the_good_pieces_as_well` |
+
+**Not reached yet: starting the next operation with the good pieces.** The port can express the rule and answers CLEAR, but Production has a rule of its own: `production/start.py` refuses every start and resume in a batch with one held piece
+(`or f.units_held > 0`). Transfer, packing and receipt of the good pieces work. PHASE_07 has to drop that condition (notes §32); not worked around. `test_production_itself_still_refuses_a_start_beside_held_pieces` pins today's behaviour.
+A limit that stays: Production does not know which packed pieces belong to a record on hold; they can be packed or handed over inside, but not received.
+
+**The 11 engine rules behind which 0805 stands.** In all 11 the database refuses with the same reason but without the field, so the user would not see what to correct. The engine names it, and the tests now check that:
+| Rule | What only the engine tells |
+|---|---|
+| defect code not approved | `defect_id` |
+| more pieces than undecided; a middle gate proposes a grade | `lines` |
+| permit for the same grade; two lines above what a permit has left | `lines[n].deviation_permit_id` |
+| grade that the standard does not name | `lines[0].grade_id` |
+| correction to a higher grade; correction quantity | `replacements[n].grade_id`; `replacements` |
+| parts of a return do not add up; record of another return | `parts`; `parts[0].original_release_record_id` |
+| who inspected decides (INV-11) | the explanation that inspector and decider are the same person |
+
+The 12th (a second inspection that also finds a critical defect does not clear the batch) stays undetected: that inspection holds the batch by itself, so the result is the same.
+
+### Results (`logs/rework1320/`)
+| Check | Result | Log |
+|---|---|---|
+| ruff, format (repo root); mypy (649 files); makemigrations --check | clean | 01, 02, 03 |
+| All PHASE_08 tests without races | 376 passed, **1 failed**: the conservation run with its 6 seeds never split a record, which it demands. No sum was wrong | 04a |
+| Conservation with 6 seeds after the edit: "split" weighs more, eight rare steps are demanded only from 40 seeds on | passed; the other 376 were not run again | 04b |
+| All PHASE_08 race tests | 53 passed | 05 |
+| Conservation, 80 seeds, after the first part of that edit (withdraw and correct joined the rare steps later; no effect from 40 seeds on) | passed, 452 decisions, 180 reworks, 7 of returned goods, 27 splits, 2449 refused commands | 06 |
+| All PHASE_07 tests except its migration tests | 910 passed | 07 |
+| Contracts, events, table list | 6037 passed | 08 |
+| Migrations back to 0057 and forward again | no difference | 09 |
+| Mutations: 48 engine rules, 3 rules of 0805 | 47 of 48 (the equivalent one above), 3 of 3 | 10, 11 |
+| Frontend type check, lint, unit tests | clean, 213 passed | 12 |
+| Secret scan | no finding | 13 |
+
+### Not run
+The full suite (DEC-083), the tests of PHASE_01 - 06 except contracts and events, the migration tests of PHASE_07, `roles_check.sh` (no grant changed), end-to-end tests of the UI. The frontend checks ran with node 22; the project asks for 24.

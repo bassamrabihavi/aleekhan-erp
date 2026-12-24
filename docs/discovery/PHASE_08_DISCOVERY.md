@@ -21,8 +21,11 @@ Abbreviations: `P08` = PHASE_08.md; `ROLES` = `handoff/05_SECURITY/ROLE_PERMISSI
 `SECURITY_BASELINE_FA.md`; `STATE_EVENT`, `DOMAIN` = the files in `handoff/02_DOMAIN_CONTRACTS/`; `ARCH` =
 `ARCHITECTURE_OVERVIEW_FA.md`; `21_28…`, `45_52…` = the two design-catalogue folders; `WH` = `backend/platform_core/warehouse/`.
 
+**Revision 15 (2026-12-24, rework 1320).** N8-5 = **DEC-150** (APPROVED, option a). Held pieces stop only themselves and an active product hold stops only its own release record; `quality_hold_state` answers ON_HOLD
+for a batch only while a critical defect holds it (DEC-149, PROVISIONAL). §4.1 is corrected. Production still refuses every start in a batch with held pieces by a rule of its own: notes §32.
+
 **Revision 14 (2026-12-24, step 08.3b).** The product part has its engine as services inside the process and Quality is connected to Production; no operation is routed and nobody holds a right.
-**N8-5 is decided** (employer card, 04:36 UTC): production submits a counted quantity, QC divides it into good, rework, held and scrap, every reworked piece is inspected again. N8-2 = DEC-149 is only PROVISIONAL (default of DEC-068).
+**N8-5 = DEC-150 is decided** (employer card, 04:36 UTC): production submits a counted quantity, QC divides it into good, rework, held and scrap, every reworked piece is inspected again. N8-2 = DEC-149 is only PROVISIONAL (default of DEC-068).
 Where a text below still calls N8-5 or N8-2 open, this note and `PHASE_08_INTEGRATION_NOTES.md` §26 - §33 count.
 
 **Revision 13 (2026-12-24, rework REV-1310 - REV-1314).** Production books our decision and its reversal in the same transaction (P08-INV-31), so Quality takes nothing back that Production has passed on. A return that was counted
@@ -202,8 +205,8 @@ RESOLVED cites a rule; PROPOSED is a technical proposal; OPEN names its decision
 - Instruments: PHASE_07 owns the register and `calibration_state` VALID | EXPIRED | NEVER_CALIBRATED | FAILED; Quality reads it (P08-C-20, -39).
 - **Read for PHASE_07 (its P07-C-29 and §18 no. 6, before every start; in their text, ebb2820):**
   `quality.services.holds.quality_hold_state(caller, *, work_batch_id=None, material_lot_id=None) -> CLEAR | ON_HOLD | UNKNOWN`, exactly one id.
-  Lot part: delegates to the quality status that PHASE_06 keeps with `warehouse_quality_hold`. Batch part (ours): ON_HOLD when a submission of the
-  batch has held units or one of its release records has an ACTIVE product hold. UNKNOWN blocks like ON_HOLD. No HTTP operation; it returns no
+  Lot part: delegates to the quality status that PHASE_06 keeps with `warehouse_quality_hold`. Batch part (ours): ON_HOLD while a critical
+  defect holds the batch (DEC-149, PROVISIONAL). Held units and an ACTIVE product hold stop only themselves (DEC-150, revision 15). UNKNOWN blocks like ON_HOLD. No HTTP operation; it returns no
   reason text.
 
 **4.2 PHASE_09. Lock protocol, shared by 07, 08 and 09: work batch → QC release record → deviation permit → stock balance** (P08-INV-27; PHASE_09: AGREED,
@@ -658,7 +661,7 @@ phase.** A decision blocks *use*, not building: gated operations are built close
 | Deviation permit | draft, submit, reject, revoke, expiry, use arithmetic | — | coverage check at release; use at dispatch (PHASE_09) | approve: none for a lower grade (Q6 decided); other kinds and effect on lots N8-8 |
 | Reversal of a disposition | — | — | ledger service `reverse_quality_disposition` | N8-5 |
 | Blocked-goods disposition | pure limit rule; table and rules built (0804 / 0805) | — | operations; also **waits for 09** | N8-5 |
-| Hold state for PHASE_07 (`quality_hold_state`) | — | lot status read | held units, product hold | — |
+| Hold state for PHASE_07 (`quality_hold_state`) | — | lot status read | critical defect of a batch | DEC-149 PROVISIONAL |
 | Return re-inspection | pure rule: parts = counted, mark inherited; tables and rules built (0804 / 0805) | — | operations; also **waits for 09** (return, shipment line) | decide: N8-5; PHASE_09 N9-5; needs the customer's approved criteria |
 | Summary / activity | NCR, CAPA, permit figures | lot figures | QC figures | — |
 

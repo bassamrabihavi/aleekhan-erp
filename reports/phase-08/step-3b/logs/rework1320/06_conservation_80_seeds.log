@@ -1,0 +1,6 @@
+$ PHASE08_CONSERVATION_SEEDS=80 python -m pytest --create-db -q -s --tb=short platform_core/tests/test_phase08_product_engine_conservation.py
+tree: 46fdb2e5 + rework 1320, uncommitted; database test_imp6
+{'held pieces decided': 54, 'decide': 452, 'refused': 2449, 'skipped': 6887, 'receive': 193, 'unreceive': 92, 'ship': 118, 'REFUSED': 13, 'come_back': 85, 'hold': 191, 'lift': 63, 'reverse': 97, 'rework': 180, 'forward': 121, 'DISPATCH_ENTRY_ERROR': 28, 'block': 39, 'RECEIPT_ENTRY_ERROR': 21, 'withdraw': 26, 'correct': 34, 'split': 27, 'issue': 12, 'GRADE_ERROR': 23, 'returned goods handed in': 7}
+.
+1 passed in 455.13s (0:07:35)
+EXIT 0

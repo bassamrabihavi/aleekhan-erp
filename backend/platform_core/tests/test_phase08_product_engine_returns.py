@@ -149,9 +149,12 @@ def test_refused_goods_get_a_new_record_and_the_old_one_stays_used(w: World, pla
     with with_store():
         rec = shipped(plant)
         back = plant.came_back([rec], 4)
-        refused(lambda: decide(plant, back, part(plant, "RELEASED", 3, rec)), R8.QUANTITY_SUM_MISMATCH)
+        less = part(plant, "RELEASED", 3, rec)
+        refused(lambda: decide(plant, back, less), R8.QUANTITY_SUM_MISMATCH, at="parts")
         stranger = Plant(w, grades=plant.g.grades).released(4)
-        refused(lambda: decide(plant, back, part(plant, "RELEASED", 4, stranger)), R8.RELEASE_NOT_OF_RETURN)
+        other = part(plant, "RELEASED", 4, stranger)
+        at = "parts[0].original_release_record_id"
+        refused(lambda: decide(plant, back, other), R8.RELEASE_NOT_OF_RETURN, at=at)
         refused(lambda: decide(plant, back, part(plant, "RELEASED", 4, rec), by=w.m), R8.APPROVER_IS_MAKER)
         refused(
             lambda: decide(plant, back, part(plant, "RELEASED", 4, rec, "B")), R8.DEVIATION_PERMIT_NOT_NAMED
@@ -383,3 +386,29 @@ def test_every_event_of_the_product_part_is_emitted_by_a_command(w: World) -> No
             seen |= set(OutboxEvent.objects.values_list("event_type", flat=True))
             transaction.set_rollback(True)
     assert product_events() <= seen, product_events() - seen
+
+
+@pytest.mark.parametrize("origin", ["REFUSED", "RECEIPT_ENTRY_ERROR"])
+def test_rev1321_production_gets_exactly_the_decided_parts(w: World, plant: Plant, origin: str) -> None:
+    """No table compares them, so the engine has to be right. Two parts of one kind are two batches."""
+    with with_store() as store:
+        rec = plant.released(9)
+        assert rec.disposition is not None
+        plant.g.tell(rec.disposition)
+        receipt = receive(rec, 9)
+        wrong = receipt if origin == "RECEIPT_ENTRY_ERROR" else None
+        back = plant.came_back([rec], 9, origin, receipt=wrong, port=store)
+        out = decide(
+            plant,
+            back,
+            part(plant, "RELEASED", 2, rec),
+            part(plant, "REWORK", 1, rec),
+            part(plant, "REWORK", 3, rec),
+            part(plant, "SCRAP", 3, rec, scrap_confirmed=True),
+        )
+        source = back.return_id if wrong is None else uuid.UUID(out.related["return_disposition_id"])
+        made = WorkBatch.objects.filter(source_id=source)
+        assert sorted(made.values_list("planned_qty", "returned_qty")) == [(1, 9), (3, 9), (3, 9)]
+        again = ReworkOrder.objects.filter(batch_operation__work_batch__in=made)
+        assert sorted(again.values_list("qty", flat=True)) == [1, 3]
+        assert WorkBatch.objects.filter(source_id__isnull=False).count() == 3

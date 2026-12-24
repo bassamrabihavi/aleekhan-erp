@@ -1,0 +1,5 @@
+$ cd .. && ruff check . && ruff format --check .
+tree: 46fdb2e5 + rework 1320, uncommitted; database none
+All checks passed!
+1004 files already formatted
+EXIT 0

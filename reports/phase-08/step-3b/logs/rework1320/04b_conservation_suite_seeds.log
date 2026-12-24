@@ -1,0 +1,6 @@
+$ python -m pytest --create-db -q -s --tb=short platform_core/tests/test_phase08_product_engine_conservation.py
+tree: 46fdb2e5 + rework 1320, uncommitted; database test_imp7
+{'held pieces decided': 6, 'decide': 46, 'refused': 190, 'skipped': 544, 'receive': 16, 'unreceive': 8, 'ship': 7, 'REFUSED': 2, 'come_back': 6, 'hold': 15, 'lift': 5, 'reverse': 11, 'rework': 14, 'forward': 12, 'DISPATCH_ENTRY_ERROR': 2, 'block': 3, 'RECEIPT_ENTRY_ERROR': 2, 'withdraw': 1, 'correct': 1, 'split': 1, 'issue': 2}
+.
+1 passed in 111.35s (0:01:51)
+EXIT 0

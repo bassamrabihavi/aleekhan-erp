@@ -129,8 +129,13 @@ def _quality_rows() -> tuple[int, int]:
     )
 
 
-def refused(fn: Callable[[], Any], reason: R8 | None = None, *, code: str | None = None) -> AleekhanError:
-    """``fn`` is refused with this reason (or top-level code) and leaves no audit row and no event."""
+def refused(
+    fn: Callable[[], Any], reason: R8 | None = None, *, code: str | None = None, at: str | None = None
+) -> AleekhanError:
+    """``fn`` is refused with this reason (or top-level code) and leaves no audit row and no event.
+
+    ``at``: the field that the engine names. The database behind it gives the same reason but cannot say which
+    input is wrong, so only this shows that the rule of the engine works."""
     before = _quality_rows()
     with pytest.raises(AleekhanError) as exc:
         fn()
@@ -138,6 +143,8 @@ def refused(fn: Callable[[], Any], reason: R8 | None = None, *, code: str | None
     assert str(exc.value.code) == expected, (exc.value.code, exc.value.errors)
     if reason is not None:
         assert [e.code for e in exc.value.errors] == [reason.value], exc.value.errors
+    if at is not None:
+        assert [e.field for e in exc.value.errors] == [at], (exc.value.errors, exc.value.detail)
     assert _quality_rows() == before
     return exc.value
 

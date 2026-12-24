@@ -331,7 +331,9 @@ def test_blocked_and_pending_sets() -> None:
     assert _marker("x-aleekhan-provisional-by") == provisional
     assert {k: set(v) for k, v in _conv()["provisional_operations"].items()} == provisional
     assert "PROVISIONAL" in _ops()["approveDefectCode"]["description"]  # DEC-068, never an approval
-    assert "2026-12-24 04:36 UTC" in _conv()["decided_proposals"]["N8-5"]
+    assert _conv()["decided_proposals"]["N8-5"].startswith(
+        "DEC-150, APPROVED by the employer (card, 2026-12-24 04:36 UTC), option (a)"
+    )
     open_questions = OPEN_QUESTIONS | {"approveQualityGrade": {"DEC-019-Q2-MATERIAL"}}
     assert _marker("x-aleekhan-open-questions") == open_questions
     assert OPEN_QUESTIONS.keys() == REQUIRED_BLOCKS.keys()
@@ -917,6 +919,8 @@ def test_reworked_returns_come_back_as_a_first_submission_without_the_return_mar
 def test_production_can_ask_whether_a_batch_or_lot_is_on_hold() -> None:
     rule = _conv()["hold_read_rule"]
     assert "quality.services.holds.quality_hold_state(caller, *" in rule and "UNKNOWN blocks" in rule
+    assert "ON_HOLD only for a critical defect" in rule  # DEC-150: good pieces do not wait for bad ones
+    assert "held units and an ACTIVE product hold stop only themselves" in rule
 
 
 def test_release_record_is_immutable_with_one_grade_and_an_integer_quantity() -> None:

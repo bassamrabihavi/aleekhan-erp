@@ -1,7 +1,7 @@
 """PHASE_08 / slice 1 (WORK-AHEAD): inspection, QC decision, release records and holds through the services,
 with the booking of Production in the same transaction. Synthetic data only.
 
-N8-5 is decided (employer card, 2026-12-24 04:36 UTC). The rule for critical defects is PROVISIONAL
+N8-5 = DEC-150 is decided (employer card, 2026-12-24 04:36 UTC). The rule for critical defects is PROVISIONAL
 (DEC-149); the rules that the module docstrings of the services call INTERIM are no employer decisions
 either."""
 
@@ -17,17 +17,23 @@ from django.db import connection
 
 from platform_core.devtools import phase08_factories as f8
 from platform_core.devtools import phase08_product_factories as p
+from platform_core.devtools.engine_fixtures import with_role
 from platform_core.devtools.phase02_engine import holder
 from platform_core.engine.errors import AleekhanError
 from platform_core.models import AuditEvent, OutboxEvent
-from platform_core.production import interfaces, ports
+from platform_core.production import batches, floor, interfaces, ports, transfers
 from platform_core.production.models import (
+    BatchOperation,
+    BatchTransfer,
     MeasuringInstrument,
+    ProductionActivity,
     QcDispositionEntry,
     QcDispositionReversal,
     ReworkOrder,
     WipBalance,
+    WorkBatch,
 )
+from platform_core.production.refusals import R7, reason_of
 from platform_core.production.start import Hold
 from platform_core.quality import gates
 from platform_core.quality import product_models as q
@@ -47,6 +53,8 @@ from platform_core.quality.services import (
     returns,
 )
 
+from .phase07_floor import new_line, supervisor
+from .phase07_plant import Plant as FloorPlant
 from .phase08_product_world import Plant, file_for, receive, unreceive, with_store
 from .phase08_world import NOTE, World, refused, world
 from .test_phase08_schema import _catalogue as _catalogue  # pytest fixture (autouse)
@@ -137,7 +145,9 @@ def test_a_middle_gate_releases_without_grade_and_record(w: World) -> None:
     i = plant.inspect(plant.g.submission(4, "mid"))
     refused(lambda: plant.decide(i, ("RELEASED", "UNDECIDED", 4, "A+")), R8.QUALITY_GATE_NOT_FINAL)
     grade = [{"grade_id": plant.g.grades["A+"].pk, "quantity": 4}]
-    refused(lambda: w.call(inspections.propose_grades, w.m, i, lines=grade), R8.QUALITY_GATE_NOT_FINAL)
+    refused(
+        lambda: w.call(inspections.propose_grades, w.m, i, lines=grade), R8.QUALITY_GATE_NOT_FINAL, at="lines"
+    )
     d = plant.decide(i, ("RELEASED", "UNDECIDED", 4, None))
     assert not Record.objects.filter(disposition=d).exists()
     plant.released(4)
@@ -147,7 +157,7 @@ def test_a_middle_gate_releases_without_grade_and_record(w: World) -> None:
 def test_nothing_remains_when_production_refuses(
     w: World, plant: Plant, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from platform_core.production.refusals import R7, refuse
+    from platform_core.production.refusals import refuse
 
     def no(*_a: Any, **_k: Any) -> None:
         refuse(R7.WORK_ORDER_CLOSED)
@@ -203,7 +213,10 @@ def test_who_inspected_never_decides(w: World, plant: Plant) -> None:
     i.refresh_from_db()
     part = ("RELEASED", "UNDECIDED", 4, "A+")
     for who in (w.a, w.a2, w.m, w.o):
-        refused(partial(plant.decide, i, part, by=who), R8.APPROVER_IS_MAKER)
+        said = refused(partial(plant.decide, i, part, by=who), R8.APPROVER_IS_MAKER)
+        assert (
+            said.detail == "who inspected the goods does not decide on them"
+        )  # not the word of the database
     d = plant.decide(i, part, by=holder("syn_quality_all", "quality_manager"))
     rec = Record.objects.get(disposition=d)
     refused(lambda: w.call(records.withdraw, w.a2, rec, reason=NOTE), R8.APPROVER_IS_MAKER)
@@ -444,8 +457,22 @@ def test_no_grade_without_all_values_or_without_a_standard(w: World, plant: Plan
     )
     w.call(inspections.submit_inspection, w.m, plain, inspected_quantity=3, note=NOTE)
     plain.refresh_from_db()
-    refused(lambda: plant.decide(plain, ("RELEASED", "HELD", 3, "A+")), R8.NO_APPROVED_SPEC)
+    at = "lines[0].grade_id"
+    refused(lambda: plant.decide(plain, ("RELEASED", "HELD", 3, "A+")), R8.NO_APPROVED_SPEC, at=at)
     plant.decide(plain, ("REWORK", "HELD", 3, None))  # needs no standard
+
+
+def test_a_grade_that_the_standard_does_not_name_is_not_given(w: World) -> None:
+    """DEC-019 Q3: no fallback."""
+    grades = f8.product_grades()
+    plant = Plant(w, required="A", grades={c: grades[c] for c in ("A+", "A")})
+    i = plant.inspect(plant.g.submission(3))
+    rows = [{"kind": "RELEASED", "source": "UNDECIDED", "quantity": 3, "grade_id": grades["B"].pk}]
+    refused(
+        lambda: w.call(dispositions.decide, w.a, i, lines=rows, note=NOTE),
+        R8.NO_APPROVED_SPEC,
+        at="lines[0].grade_id",
+    )
 
 
 def test_only_the_standard_of_the_customer_in_force_is_pinned(w: World, plant: Plant) -> None:
@@ -525,8 +552,9 @@ def test_only_approved_defects_of_products_and_the_manager_approves_them(w: Worl
     def note(d: Any) -> Any:
         return w.call(inspections.record_defect, w.m, i, defect_id=d.pk, quantity=1)
 
-    refused(lambda: note(proposed), R8.DEFECT_CODE_NOT_APPROVED)
-    refused(lambda: note(f8.defect(applies_to="MATERIAL")), R8.SUBJECT_REFERENCE_MISMATCH)
+    refused(lambda: note(proposed), R8.DEFECT_CODE_NOT_APPROVED, at="defect_id")
+    of_materials = f8.defect(applies_to="MATERIAL")
+    refused(lambda: note(of_materials), R8.SUBJECT_REFERENCE_MISMATCH, at="defect_id")
     boss = holder("quality_manager")  # the role of the shipped matrix
     w.do(defects.approve_defect, boss, proposed, note=NOTE)
     note(proposed)
@@ -548,7 +576,8 @@ def test_a_decision_never_takes_more_than_there_is(w: World, plant: Plant) -> No
         ([("SCRAP", "UNDECIDED", 1, "A+")], R8.INVALID),
     ]
     for parts, why in cases:
-        refused(partial(plant.decide, i, *parts), why)
+        exceeds = why in (R8.DISPOSITION_EXCEEDS_UNDECIDED, R8.DISPOSITION_EXCEEDS_HELD)
+        refused(partial(plant.decide, i, *parts), why, at="lines" if exceeds else None)
     refused(
         lambda: w.call(
             dispositions.decide,
@@ -571,12 +600,23 @@ def test_a_lower_grade_needs_the_named_permit_with_room(w: World, plant: Plant) 
     refused(lambda: plant.decide(i, ("RELEASED", "UNDECIDED", 3, "A")), R8.DEVIATION_PERMIT_NOT_NAMED)
     named = plant.lines(("RELEASED", "UNDECIDED", 1, "B"))
     named[0]["deviation_permit_id"] = dp.pk  # a permit for A covers no B
-    refused(lambda: w.call(dispositions.decide, w.a, i, lines=named, note=NOTE), R8.DEVIATION_DOES_NOT_MATCH)
+    at = "lines[0].deviation_permit_id"
+    refused(
+        lambda: w.call(dispositions.decide, w.a, i, lines=named, note=NOTE),
+        R8.DEVIATION_DOES_NOT_MATCH,
+        at=at,
+    )
     named = plant.lines(("RELEASED", "UNDECIDED", 1, "A+"))
     named[0]["deviation_permit_id"] = dp.pk
-    refused(lambda: w.call(dispositions.decide, w.a, i, lines=named, note=NOTE), R8.DEVIATION_DOES_NOT_MATCH)
+    at = "lines[0].deviation_permit_id"
+    refused(
+        lambda: w.call(dispositions.decide, w.a, i, lines=named, note=NOTE),
+        R8.DEVIATION_DOES_NOT_MATCH,
+        at=at,
+    )
     two = [("RELEASED", "UNDECIDED", 3, "A"), ("RELEASED", "UNDECIDED", 3, "A")]
-    refused(lambda: plant.decide(i, *two, permit=dp), R8.DEVIATION_QUANTITY_EXCEEDED)  # together 6 of 5
+    at = "lines[1].deviation_permit_id"  # together 6 of 5: the second line is one too many
+    refused(lambda: plant.decide(i, *two, permit=dp), R8.DEVIATION_QUANTITY_EXCEEDED, at=at)
     d = plant.decide(
         i,
         ("RELEASED", "UNDECIDED", 3, "A"),
@@ -643,8 +683,8 @@ def test_a_correction_replaces_exactly_the_pieces_with_the_same_or_a_lower_grade
         kw.setdefault("evidence_document_revision_ids", file_for(w.a))
         return w.call(records.correct, w.a, rec, reason=NOTE, replacements=rows, **kw)
 
-    refused(lambda: fix(rec, ("B", 5)), R8.QUANTITY_SUM_MISMATCH)
-    refused(lambda: fix(rec, ("A+", 6)), R8.CORRECTION_GRADE_HIGHER)
+    refused(lambda: fix(rec, ("B", 5)), R8.QUANTITY_SUM_MISMATCH, at="replacements")
+    refused(lambda: fix(rec, ("B", 3), ("A+", 3)), R8.CORRECTION_GRADE_HIGHER, at="replacements[1].grade_id")
     refused(lambda: fix(rec, ("C", 6)), R8.DEVIATION_PERMIT_NOT_NAMED)
     refused(lambda: fix(rec, ("B", 6), evidence_document_revision_ids=[]), R8.NCR_EVIDENCE_MISSING)
     fix(rec, ("B", 4), ("A", 2))
@@ -732,25 +772,109 @@ def test_a_hold_stops_receipt_and_start_and_is_lifted_once(w: World, plant: Plan
         plant.g.tell(rec.disposition)
         h = plant.hold(rec)
         batch = plant.g.batch.pk
-        assert ports.batch_hold(w.nobody.caller, batch) == Hold.ON_HOLD
+        other = plant.released(3)
+        assert other.disposition is not None
+        plant.g.tell(other.disposition)
+        assert ports.batch_hold(w.nobody.caller, batch) == Hold.CLEAR  # it stops its own record only
+        receive(other, 3)
         refused(lambda: plant.hold(rec), R8.PRODUCT_ON_HOLD)
         refused(lambda: receive(rec, 1), code="STATE_TRANSITION_NOT_ALLOWED")
         w.call(holds.release_hold, w.a, h, note=NOTE)
         h.refresh_from_db()
         refused(lambda: w.call(holds.release_hold, w.a, h, note=NOTE), R8.RELEASE_NOT_ON_HOLD)
-        assert ports.batch_hold(w.nobody.caller, batch) == Hold.CLEAR
         receive(rec, 1)
     w2 = plant.released(2)
     w.call(records.withdraw, w.a, w2, reason=NOTE)
     refused(lambda: plant.hold(w2), R8.RELEASE_RECORD_WITHDRAWN)
 
 
-def test_held_pieces_hold_the_batch(w: World, plant: Plant) -> None:
-    sub = plant.g.submission(3)
-    plant.decide(plant.inspect(sub), ("HOLD", "UNDECIDED", 1, None), ("RELEASED", "UNDECIDED", 2, "A+"))
-    assert ports.batch_hold(w.nobody.caller, plant.g.batch.pk) == Hold.ON_HOLD
-    plant.decide(plant.inspect(sub), ("SCRAP", "HELD", 1, None))
-    assert ports.batch_hold(w.nobody.caller, plant.g.batch.pk) == Hold.CLEAR
+class Shop:
+    """The people and lines of PHASE_07 on the order of ``plant``: gate and packing on two lines.
+    Made before the first piece, because an operation with units keeps its line."""
+
+    def __init__(self, plant: Plant) -> None:
+        g, self.near, self.far = plant.g, new_line(), new_line()
+        self.pm = with_role("production_manager")[1]
+        self.sup, self.packers = supervisor(self.near), supervisor(self.far)
+        self.packer, _member = FloorPlant.person(self.far)
+        self.batch, self.ops = g.batch.pk, g.ops
+        for line, names in ((self.near, ("cut", "gate")), (self.far, ("pack",))):
+            batches.assign_batch_line(
+                self.pm,
+                self.batch,
+                line_id=line.pk,
+                batch_operation_ids=[self.op(n).pk for n in names],
+                expected_version=WorkBatch.objects.get(pk=self.batch).row_version,
+                reason=NOTE,
+            )
+
+    def op(self, name: str) -> BatchOperation:
+        return BatchOperation.objects.get(work_batch=self.batch, opc_operation=self.ops[name])
+
+    def give(self, qty: int) -> BatchTransfer:
+        t = transfers.propose_transfer(
+            self.sup, self.batch, to_line_id=self.far.pk, qty=qty, idempotency_key=uuid.uuid4().hex
+        )
+        return transfers.receive_transfer(
+            self.packers, t.pk, received_qty=qty, expected_version=t.row_version
+        )
+
+    def start(self) -> ProductionActivity:
+        return floor.start_operation(self.packer, self.op("pack").pk, idempotency_key=uuid.uuid4().hex)
+
+    def pack(self, a: ProductionActivity, qty: int) -> Any:
+        return floor.record_output(self.packer, a.pk, good_qty=qty, idempotency_key=uuid.uuid4().hex)
+
+
+def test_held_pieces_stop_only_themselves(w: World, plant: Plant) -> None:
+    """DEC-150: 5 good pieces go on to the next line, are packed and received; the 3 held ones do not move."""
+    shop, first = Shop(plant), plant.released(2)
+    with with_store():
+        shop.give(2)
+        a = shop.start()
+        sub = plant.g.submission(6)
+        i = plant.inspect(sub)
+        d = plant.decide(i, ("HOLD", "UNDECIDED", 3, None), ("RELEASED", "UNDECIDED", 3, "A+"))
+        assert ports.batch_hold(w.nobody.caller, plant.g.batch.pk) == Hold.CLEAR
+        with pytest.raises(AleekhanError) as exc:
+            shop.give(4)
+        assert reason_of(exc.value) == R7.COMPLETE_SETS_EXCEEDED
+        shop.give(3)
+        shop.pack(a, 5)
+        with pytest.raises(AleekhanError) as exc:
+            shop.pack(a, 1)
+        assert reason_of(exc.value) == R7.OUTPUT_EXCEEDS_INPUT
+        receive(first, 2)
+        receive(Record.objects.get(disposition=d), 3)
+        assert goods.open_quantity(sub.pk) == (0, 3)
+
+
+def test_production_itself_still_refuses_a_start_beside_held_pieces(w: World, plant: Plant) -> None:
+    """GAP against DEC-150, a rule of PHASE_07 (``start.start_check``: ``units_held > 0``), not of the port:
+    Quality says CLEAR. When PHASE_07 drops that condition this test fails and is turned round."""
+    shop, sub = Shop(plant), plant.g.submission(6)
+    plant.decide(plant.inspect(sub), ("HOLD", "UNDECIDED", 3, None), ("RELEASED", "UNDECIDED", 3, "A+"))
+    with with_store():
+        shop.give(3)
+        assert ports.batch_hold(w.nobody.caller, plant.g.batch.pk) == Hold.CLEAR
+        with pytest.raises(AleekhanError) as exc:
+            shop.start()
+        assert [e.code for e in exc.value.errors] == [str(R7.BATCH_ON_QUALITY_HOLD)]
+        plant.decide(plant.inspect(sub), ("SCRAP", "HELD", 3, None))
+        shop.pack(shop.start(), 3)
+
+
+def test_a_critical_defect_stops_the_good_pieces_as_well(w: World, plant: Plant) -> None:
+    """PROVISIONAL (DEC-149)."""
+    shop = Shop(plant)
+    plant.released(2)
+    with with_store():
+        i = plant.start(plant.g.submission(3))
+        w.call(inspections.record_defect, w.m, i, defect_id=critical().pk, quantity=1)
+        for act in (lambda: shop.give(2), shop.start):
+            with pytest.raises(AleekhanError) as exc:
+                act()
+            assert R7.BATCH_ON_QUALITY_HOLD in {e.code for e in exc.value.errors}
 
 
 # ======================================================================================== reads
@@ -840,7 +964,7 @@ def test_production_keeps_the_same_pieces(w: World, plant: Plant) -> None:
 
 
 def test_an_error_of_production_without_a_translation_goes_out_as_it_is() -> None:
-    from platform_core.production.refusals import R7, reason_of, refuse
+    from platform_core.production.refusals import refuse
 
     with pytest.raises(AleekhanError) as exc, dispositions.booked_by_production():
         refuse(R7.INTERFACE_NOT_CONNECTED)

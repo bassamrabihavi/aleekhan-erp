@@ -379,7 +379,7 @@ def test_reasons_are_pinned_and_agree_with_the_planned_contract() -> None:
 
 def test_only_the_decided_gate_is_open_and_every_gate_names_one_decision() -> None:
     assert set(gates.APPROVED_GATES) == {"DEC-019-Q6", "N8-3", "N8-5", "N8-6"}
-    assert "2026-12-24 04:36 UTC" in gates.APPROVED_GATES["N8-5"]
+    assert "2026-12-24 04:36 UTC (DEC-150 APPROVED, option a)" in gates.APPROVED_GATES["N8-5"]
     # a default of DEC-068 is open, but never an approval
     assert set(gates.PROVISIONAL_GATES) == {"N8-2"} and not set(gates.PROVISIONAL_GATES) & set(
         gates.APPROVED_GATES

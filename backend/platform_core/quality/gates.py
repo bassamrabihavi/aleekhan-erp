@@ -4,7 +4,8 @@ A gate is closed unless the employer decided it. The switch is :data:`APPROVED_G
 constant that changes only by a reviewed commit (REV-0010: no environment or database toggle). It does not
 use the registry of ``engine/rules.py``, because that one knows only whole ``DEC-###`` ids: DEC-019
 consists of questions that are answered one by one, and the undecided N8 proposals have no DEC id. An entry
-"DEC-019" there opens nothing here. The keys keep the N8 names (N8-3 is DEC-145, N8-6 is DEC-147).
+"DEC-019" there opens nothing here. The keys keep the N8 names (N8-3 is DEC-145, N8-6 is DEC-147,
+N8-5 is DEC-150).
 
 Open because decided by the employer (DEC-019, no gate): Q1 (same or higher grade is free, products), Q2 for
 products (A+ > A > B > C), Q3 (a standard belongs to one customer, no fallback). Q6 (who approves a permit for
@@ -50,7 +51,7 @@ APPROVED_GATES: Mapping[str, str] = MappingProxyType(
             "is enforced), who decides when the quality manager worked on the case himself (refused)"
         ),
         "N8-5": (
-            "employer card N8-5, 2026-12-24 04:36 UTC, option (a) (no DEC number yet): production submits a "
+            "employer card, 2026-12-24 04:36 UTC (DEC-150 APPROVED, option a): production submits a "
             "counted quantity; quality divides it into released, rework, held and scrap, never more than was "
             "submitted; every reworked piece is inspected again under a new number. Interim rules of this "
             "step that the card does not name are listed in the integration notes (section 25)"
