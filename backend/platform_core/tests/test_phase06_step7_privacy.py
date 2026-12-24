@@ -4,7 +4,8 @@ DEC-060).
 
 1. Matrix v6.0 (DEC-094 APPROVED) is the seed: on the migrated database every seeded role holds exactly its
    section-14 column of the 37 PHASE_06 permissions minus the WITHHELD ones (06.8: matrix v6.1 = 0060 granted
-   warehouse.issue.post / warehouse.opening.post, three stay WITHHELD); each of the five roles
+   warehouse.issue.post / warehouse.opening.post, matrix v6.2 = 0061 warehouse.receipt.post; two stay
+   WITHHELD); each of the five roles
    created by v6.0 (``warehouse_officer``, ``warehouse_manager``, ``qa_inspector``, ``supply_manager``,
    ``data_integration_officer``) is pinned independently of migration 0054; MFA / BA / SoD flags equal
    ``0054.PERMISSIONS``.
@@ -13,9 +14,9 @@ DEC-060).
 3. HTTP allow / deny for the roles the 06.4 grid (12 roles) does not walk: every implemented PHASE_06
    operation answers 403 ``ACCESS_DENIED`` (no other role holds a PHASE_06 permission); together with 06.4:
    every seeded role x every operation.
-4. WITHHELD: every operation behind the three still WITHHELD permissions of matrix v6.1 answers 403 to every
-   role of its section-14 cell (receipt posting / requirement run: DEC-017 open; QA release: DEC-143, the
-   PHASE_08 quality_manager role).
+4. WITHHELD: every operation behind the two still WITHHELD permissions of matrix v6.2 answers 403 to every
+   role of its section-14 cell (QA release: DEC-143, the PHASE_08 quality_manager role; the requirement run
+   has no routed operation - startRequirementRun stays PLANNED).
 5. Fresh MFA over HTTP: every MFA-flagged operation answers 401 ``MFA_REQUIRED`` to every holder whose session
    has no fresh MFA verification.
 6. Four eyes over HTTP, by one person who holds both duties: the proposer of an import-profile revision who
@@ -69,13 +70,13 @@ _V30 = import_module("platform_core.migrations.0033_dec062_matrix_v30")
 _V40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")
 _V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 _V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
-_V61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
+_V62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")
 
 ROLES: tuple[str, ...] = tuple(
     sorted({*_SEED.ROLES, *_V20.ROLES, *_V30.ROLES, *_V40.ROLES, *_V50.ROLES, *_V60.ROLES})
 )
 ACTIONS = frozenset(_V60.PERMISSIONS)
-WITHHELD = frozenset(_V61.STILL_WITHHELD)  # 06.8: matrix v6.1 (0060) granted the two DEC-015-only ones
+WITHHELD = frozenset(_V62.STILL_WITHHELD)  # 06.8: v6.1 (0060) + v6.2 (0061, receipt) granted the others
 GAP_ROLES: tuple[str, ...] = tuple(r for r in ROLES if r not in GRID_ROLES)
 WH = "/warehouse"
 IN = "/integration"
@@ -189,7 +190,7 @@ def test_migrated_phase06_grants_and_flags_equal_the_seed_constant() -> None:
     assert db == expected
     for role, column in NEW_ROLE_COLUMNS.items():
         assert db[role] == column - WITHHELD, role
-    assert not {a for held in db.values() for a in held} & WITHHELD  # the three: granted to nobody
+    assert not {a for held in db.values() for a in held} & WITHHELD  # the two: granted to nobody
     flags = {
         p.action: (p.mfa_step_up, p.business_approval, p.maker_checker)
         for p in Permission.objects.filter(action__in=ACTIONS)
@@ -250,8 +251,9 @@ WITHHELD_CASES = [
 @pytest.mark.usefixtures("api_db", "clear_cache")
 def test_withheld_operations_are_refused_to_every_role_of_their_cell() -> None:
     ops = {op["operationId"] for _p, _m, op, _r in WITHHELD_CASES}
-    assert {"postMaterialReceipt", "releaseQualityHold"} <= ops
+    assert ops == {"releaseQualityHold"}  # the requirement run's only operation is PLANNED (not routed)
     assert not ops & {"postOpeningBalance", "issueSeparation", "postMaterialReturn"}  # granted by v6.1
+    assert "postMaterialReceipt" not in ops  # granted by v6.2
     clients: dict[str, Any] = {}
     for path, method, op, role in WITHHELD_CASES:
         c = clients.setdefault(role, session_client(with_roles(role)))

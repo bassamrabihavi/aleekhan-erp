@@ -446,10 +446,11 @@ if [ -z "$gap06" ]; then record "PHASE_06 guarded tables: DELETE (and UPDATE on 
 n06="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '$P06_RE' AND g.tgname ~ '_(no_delete|append_only)\$'")"
 expected06=$(( $(echo $P06_NO_DELETE | wc -w) + $(echo $P06_APPEND_ONLY | wc -w) ))
 if [ "$n06" = "$expected06" ]; then record "PHASE_06 guarded tables = the probed lists ($n06)" PASS; else record "PHASE_06 guarded tables = the probed lists" FAIL "triggers on $n06, probed $expected06"; fi
-# 0054 matrix v6.0 (DEC-094) rows are migration-only: a withheld cell (06.8 matrix v6.1 / 0060 keeps receipt
-# posting + requirement run withheld for DEC-017 and QA release for DEC-143) or a cross-duty grant needs a new
-# matrix version; the app role can neither grant it nor assign itself a seeded role silently
-expect_refused "app: grant the withheld v6.0 receipt posting to warehouse_officer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'warehouse.receipt.post', 'SCOPE', '' FROM platform_role r WHERE r.code = 'warehouse_officer'" ck_role_permission_draft_only
+# 0054 matrix v6.0 (DEC-094) rows are migration-only: a withheld cell (06.8 matrix v6.2 / 0061 keeps the
+# requirement run withheld - its operation is PLANNED - and QA release for DEC-143; receipt posting is granted
+# by 0061) or a cross-duty grant needs a new matrix version; the app role can neither grant it nor assign itself
+# a seeded role silently
+expect_refused "app: grant the withheld v6.0 requirement run to supply_officer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'supply.requirement.run', 'SCOPE', '' FROM platform_role r WHERE r.code = 'supply_officer'" ck_role_permission_draft_only
 expect_refused "app: grant the v6.0 QA release to warehouse_manager (SoD, ACTIVE role)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'qa.material_hold.release', 'SCOPE', '' FROM platform_role r WHERE r.code = 'warehouse_manager'" ck_role_permission_draft_only
 expect_denied "app: UPDATE v6.0 permission flags (catalogue is migration-only)" "$APP" "UPDATE platform_permission SET mfa_step_up = false WHERE action = 'supply.requisition.approve'"
 nv60="$(admin -d "$DB" -c "SELECT count(*) FROM platform_permission WHERE decision_id = 'DEC-094' AND matrix_version = '6.0'")"

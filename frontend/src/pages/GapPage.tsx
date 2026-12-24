@@ -1,7 +1,8 @@
 // Page 19 «کسری‌ها و پرونده GAP» (MOCK_UI_BINDING §11 / PHASE_06_DISCOVERY §9.2; the 13_20 template): the GAP cases with
 // their open quantity, state, ETA history (read only: an ETA never reduces the open quantity) and the warehouse
 // receipt allocations (WH-04: only a confirmed warehouse receipt reduces a GAP). Raise and refer-to-supply are
-// routed; close / cancel are gated by DEC-098 (409 RULE_NOT_APPROVED). «بحرانی» / «اولویت» need a priority rule that
+// routed; close / cancel follow DEC-098 (a) APPROVED: a GAP closes only at qty_open = 0 (only warehouse receipts lower
+// it; the close button is disabled with that reason before) and is cancelled with a reason. «بحرانی» / «اولویت» need a priority rule that
 // does not exist (question C): shown as not decided, never guessed. Supply orders / ETA entry are PLANNED (DEC-104).
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -32,7 +33,7 @@ export function GapPage({ gapId }: { gapId: string | null }) {
   return <GapView gapId={gapId} />;
 }
 
-const RULES = "GAP فقط با تخصیص رسید تأییدشده انبار کم می‌شود؛ وعده تأمین (ETA) هرگز مقدار باز را کم نمی‌کند. بستن فقط در مقدار باز صفر و لغو با دلیل (DEC-098، تصویب‌نشده). اولویت و «بحرانی» قاعده مصوب ندارند.";
+const RULES = "GAP فقط با تخصیص رسید تأییدشده انبار کم می‌شود؛ وعده تأمین (ETA) هرگز مقدار باز را کم نمی‌کند. بستن فقط در مقدار باز صفر و لغو با دلیل (DEC-098 مصوب). اولویت و «بحرانی» قاعده مصوب ندارند.";
 const OPEN_STATES = ["OPEN", "REFERRED_TO_SUPPLY", "SUPPLY_ANNOUNCED"];
 const PRIORITY = "قاعده اولویت تصویب نشده";
 
@@ -117,7 +118,7 @@ function GapView({ gapId }: { gapId: string | null }) {
             { label: "فقط انبار رسید واقعی را تأیید می‌کند.", ok: true },
             { label: "GAP با وعده شفاهی بسته نمی‌شود.", ok: true },
           ]}
-          note="بستن و لغو پرونده به قاعده DEC-098 بسته است؛ سرور آن را تا تصمیم کارفرما رد می‌کند."
+          note="بستن فقط وقتی رسید انبار کل کسری را پوشانده باشد (مقدار باز صفر)؛ لغو با دلیل (DEC-098 مصوب)."
           extra={
             <>
               <GateNote compact decisions={GATED6.closeGapCase ?? []} testId="gap-gate-note" />
@@ -156,7 +157,11 @@ function GapView({ gapId }: { gapId: string | null }) {
                 {mayManage && g.state === "OPEN" ? <button type="button" className="btn btn--primary btn--compact" disabled={action.pending || version === null} onClick={() => void action.run((key) => send6(`${base}/refer`, g6.gap, {}, key, version), inv)} data-testid="gap-refer">ارجاع به تأمین</button> : null}
                 {mayClose ? (
                   <>
-                    <button type="button" className="btn btn--outline btn--compact" disabled={version === null} onClick={() => { action.reset(); setDialog("close"); }} data-testid="gap-close">بستن</button>
+                    {Number(g.qty_open) > 0 ? (
+                      <DisabledAction label="بستن" reason="بستن فقط وقتی مقدار باز صفر است؛ فقط رسید انبار مقدار باز را کم می‌کند (DEC-098)." testId="gap-close-disabled" />
+                    ) : (
+                      <button type="button" className="btn btn--outline btn--compact" disabled={version === null} onClick={() => { action.reset(); setDialog("close"); }} data-testid="gap-close">بستن</button>
+                    )}
                     <button type="button" className="btn btn--danger-outline btn--compact" disabled={version === null} onClick={() => { action.reset(); setDialog("cancel"); }} data-testid="gap-cancel">لغو</button>
                   </>
                 ) : null}

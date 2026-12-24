@@ -50,11 +50,12 @@ describe("WH-01 snapshot banner", () => {
     expect(screen.getByTestId("snapshot-freshness")).toHaveTextContent("نامعلوم");
   });
   it("06.8: a decision the server still names but that is APPROVED (DEC-016 (c)) is not shown as pending", () => {
-    render(<FreshnessBanner banner={{ ...base, threshold_basis: "TECHNICAL_DEFAULT", threshold_configured: false, blocked_by_decisions: ["DEC-016", "DEC-017"] }} />);
+    render(<FreshnessBanner banner={{ ...base, threshold_basis: "TECHNICAL_DEFAULT", threshold_configured: false, blocked_by_decisions: ["DEC-016", "DEC-099"] }} />);
     const d = screen.getByTestId("snapshot-decisions");
     expect(d).toHaveTextContent("DEC-016 مصوب است");
     expect(d).toHaveTextContent("پیش‌فرض فنی");
-    expect(d).toHaveTextContent("در انتظار تصمیم DEC-017");
+    // 06.8 final wiring: every gate decision is APPROVED; an id outside the table (open P1 DEC-099) stays pending
+    expect(d).toHaveTextContent("در انتظار تصمیم DEC-099");
     expect(d).not.toHaveTextContent("در انتظار تصمیم DEC-016");
   });
   it("compact: the basis stays visible, the decisions move to the tooltip", () => {
@@ -81,16 +82,13 @@ describe("gates, PLANNED operations and refusals", () => {
     const { container } = render(<GateNote decisions={[]} />);
     expect(container).toBeEmptyDOMElement();
   });
-  it("06.8: the gates the employer opened render no note; the closed ones still name their decision", () => {
-    for (const op of ["accountSourceSnapshot", "createReconciliation", "issueSeparation", "postMaterialReturn", "postOpeningBalance"]) {
+  it("06.8 final wiring: every gate the employer opened renders no note", () => {
+    for (const op of ["accountSourceSnapshot", "createReconciliation", "issueSeparation", "postMaterialReturn", "postOpeningBalance", "postMaterialReceipt", "reserveSeparation", "setLotGrade", "closeGapCase", "cancelGapCase", "listRawCells", "startRequirementRun"]) {
       const { container, unmount } = render(<GateNote decisions={GATED6[op] ?? []} />);
       expect(container, op).toBeEmptyDOMElement();
       unmount();
     }
-    render(<GateNote decisions={GATED6.reserveSeparation ?? []} />);
-    expect(screen.getByTestId("gate-note")).toHaveTextContent("DEC-017");
-    expect(screen.getByTestId("gate-note")).toHaveTextContent("DEC-096");
-    expect(screen.getByTestId("gate-note")).not.toHaveTextContent("DEC-097");
+    expect(GATED6).toEqual({});
   });
   it("PlannedState is an honest «not available yet» with the contract's reason, no data", () => {
     render(<PlannedState title="فهرست اجراهای نیاز" reason={PLANNED6.listRequirementRuns ?? ""} />);

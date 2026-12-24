@@ -43,7 +43,7 @@ from .phase01_factories import SYN, user
 
 T0 = datetime(2026, 1, 5, 8, 0, tzinfo=UTC)  # synthetic clock, never a factory date
 APP = "platform_core"
-BEFORE = "0060_dec015_matrix_v61"  # the migration PHASE_07 builds on
+BEFORE = "0061_dec017_matrix_v62"  # the migration PHASE_07 builds on
 
 
 def _n() -> str:

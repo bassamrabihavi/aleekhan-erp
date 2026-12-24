@@ -106,15 +106,15 @@ echo "after rollback to 0041: DEC-074 permissions $p04_perms, v4.0 roles $p04_ro
 if [ "$p04_perms" != "0" ] || [ "$p04_roles" != "0" ] || [ "$owner_v4" != "3.0" ] || [ "$rel_guard" != "0" ]; then
   echo "FAIL: rollback to 0041 left PHASE_04 / 04.3 objects" >&2; exit 1
 fi
-# PHASE_07 / 07.2: rollback to the PHASE_06 head (0060) leaves no PHASE_07 table / function / permission
+# PHASE_07 / 07.2: rollback to the PHASE_06 head (0061) leaves no PHASE_07 table / function / permission
 manage migrate --noinput >/dev/null
-manage migrate platform_core 0060 --noinput
+manage migrate platform_core 0061 --noinput
 p07_tables="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND (tablename LIKE 'production\_%' OR tablename IN ('maintenance_order', 'maintenance_spare_part_need', 'maintenance_instrument', 'maintenance_calibration_record'))" | tr -d '\r\n')"
 p07_funcs="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc WHERE proname LIKE 'phase07\_%'" | tr -d '\r\n')"
 p07_perms="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM platform_permission WHERE decision_id = 'DEC-112'" | tr -d '\r\n')"
-echo "after rollback to 0060: PHASE_07 tables $p07_tables, functions $p07_funcs, DEC-112 permissions $p07_perms"
+echo "after rollback to 0061: PHASE_07 tables $p07_tables, functions $p07_funcs, DEC-112 permissions $p07_perms"
 if [ "$p07_tables" != "0" ] || [ "$p07_funcs" != "0" ] || [ "$p07_perms" != "0" ]; then
-  echo "FAIL: rollback to 0060 left PHASE_07 objects" >&2; exit 1
+  echo "FAIL: rollback to 0061 left PHASE_07 objects" >&2; exit 1
 fi
 # PHASE_06 / 06.2: rollback to the PHASE_05 head (0050) leaves no PHASE_06 table / view / function
 manage migrate --noinput >/dev/null

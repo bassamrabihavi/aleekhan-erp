@@ -1,0 +1,12 @@
+# command: npm run lint
+# cwd: ~/aleekhan-erp/frontend
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T05:12:55Z
+# ---- output
+
+> aleekhan-frontend@0.0.0 lint
+> eslint --max-warnings=0 .
+
+# exit code: 0
+# finished (UTC): 2026-12-24T05:13:52Z

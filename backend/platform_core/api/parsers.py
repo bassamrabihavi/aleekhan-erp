@@ -1,0 +1,84 @@
+"""The one JSON request-body parser of every DRF view (``DEFAULT_PARSER_CLASSES``; 06.8 hardening, REV-0956).
+
+DRF's ``JSONParser`` accepts three inputs that later fail as a 500 instead of a 400:
+
+* a lone UTF-16 surrogate escape (``"\\ud800"``): valid JSON text, but Python then holds a ``str`` that
+  cannot be encoded as UTF-8 (request hash, PostgreSQL, the JSON answer);
+* a ``"\\u0000"`` escape: PostgreSQL ``text`` / ``jsonb`` cannot store NUL;
+* very deep nesting (``[[[[...]]]]`` about 100,000 levels): ``json`` raises ``RecursionError``.
+
+Each is refused here with 400 ``VALIDATION_FAILED`` (field ``body`` or the top-level key, code ``INVALID``)
+before any view, serializer or engine code sees the body. The depth limit is a technical default, not a
+business rule.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any, Final
+
+from rest_framework.parsers import JSONParser
+
+from platform_core.engine.errors import FieldError, ValidationFailed
+
+# TECH default (06.8, REV-0956): no contract request body nests deeper than a few levels; 64 leaves room.
+MAX_JSON_DEPTH: Final = 64
+_FIELD_MAX: Final = 64  # a refused top-level key is echoed as the field name, cut to this length
+
+
+def storable(text: str) -> bool:
+    """True if ``text`` encodes as UTF-8 (no lone surrogate) and has no NUL (PostgreSQL cannot store it)."""
+    if "\x00" in text:
+        return False
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def _refused(detail: str, field: str = "body") -> ValidationFailed:
+    return ValidationFailed(detail, errors=[FieldError(field=field, code="INVALID")])
+
+
+def _too_deep() -> ValidationFailed:
+    return _refused(f"request body is nested deeper than {MAX_JSON_DEPTH} levels")
+
+
+def check_body(data: Any) -> None:
+    """Refuse unstorable text (values and keys) and nesting deeper than :data:`MAX_JSON_DEPTH` (iterative)."""
+    todo: list[tuple[str, Any, int]] = [("body", data, 1)]
+    while todo:
+        field, value, depth = todo.pop()
+        if isinstance(value, str):
+            if not storable(value):
+                raise _refused("request body contains text that cannot be stored", field)
+            continue
+        if not isinstance(value, Mapping | list):
+            continue
+        if depth > MAX_JSON_DEPTH:
+            raise _too_deep()
+        if isinstance(value, Mapping):
+            for key, item in value.items():
+                if not storable(key):
+                    raise _refused("request body contains a key that cannot be stored")
+                todo.append((key[:_FIELD_MAX] if value is data else field, item, depth + 1))
+        else:
+            todo.extend((field, item, depth + 1) for item in value)
+
+
+class AleekhanJSONParser(JSONParser):
+    """DRF ``JSONParser`` (strict: no NaN / Infinity) plus :func:`check_body`."""
+
+    def parse(
+        self,
+        stream: Any,
+        media_type: str | None = None,
+        parser_context: Mapping[str, Any] | None = None,
+    ) -> Any:
+        try:
+            data = super().parse(stream, media_type, parser_context)
+        except RecursionError:
+            raise _too_deep() from None
+        check_body(data)
+        return data

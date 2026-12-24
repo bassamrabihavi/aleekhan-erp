@@ -84,7 +84,7 @@ export function PlannedState({ title, reason, testId = "planned-state" }: { titl
   );
 }
 
-/** An action behind a WITHHELD permission of matrix v6.1 (granted to nobody): disabled with the reason. Nothing when
+/** An action behind a WITHHELD permission of matrix v6.2 (granted to nobody): disabled with the reason. Nothing when
  * the caller holds the permission (the page renders the real action instead). */
 export function WithheldAction({ label, perm, testId, primary = false }: { label: string; perm: string; testId?: string; primary?: boolean }) {
   const { can } = useAuth();

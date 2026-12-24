@@ -15,12 +15,12 @@ Source: `backend/platform_core/production/models.py` and the four migrations. Sp
 | `0703_phase07_matrix_v70` | matrix v7.0 (DEC-112): 44 permissions, 35 of them granted, eleven roles to 7.0 | removes them; roles back to their version |
 
 **The numbers are temporary.** To renumber: rename the four files, change the one dependency name in each, the first
-dependency (now `0060`), `SCHEMA_MIGRATION_HEAD` in `engine/events.py`, the head in `event_catalogue.golden.json`, `BEFORE` in
-`devtools/phase07_factories.py` and the `0060` step in `backend/scripts/db_roundtrip.sh`. Tests find the files by the part of the
+dependency (now `0061`), `SCHEMA_MIGRATION_HEAD` in `engine/events.py`, the head in `event_catalogue.golden.json`, `BEFORE` in
+`devtools/phase07_factories.py` and the `0061` step in `backend/scripts/db_roundtrip.sh`. Tests find the files by the part of the
 name after the number.
 
 **Databases that already applied 0700 to 0703** (REV-0971). Until the release these files are edited in place, and renumbering changes
-applied names. Such a database is recreated, or taken back to 0060 *with the old files* before the new ones are used. Today only
+applied names. Such a database is recreated, or taken back to 0061 *with the old files* before the new ones are used. Today only
 scratch and test databases have them; none holds data to keep.
 
 ## 2. Diagram (main lines)
