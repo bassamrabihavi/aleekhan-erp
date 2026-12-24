@@ -1,8 +1,9 @@
 """Life of a dynamic field (PHASE_11 / 11.3 part A, D8): DRAFT -> PUBLISHED -> RETIRED.
 
 Create and edit label / help: ``params/service.py`` (01.4). Here: the options of an ENUM or REFERENCE field,
-publication and retirement. Publication and retirement have the gate of DEC-136 (N11-4; employer 2026-12-23
-11:30 UTC: five forms, a second person, never an author). Key, type, scope
+publication and retirement. A retirement is a request and the decision of another person (DEC-135,
+PROVISIONAL; ``DynamicFieldRetirement``). Publication and retirement have the gate of DEC-136 (N11-4;
+employer 2026-12-23 11:30 UTC: five forms, a second person, never an author). Key, type, scope
 and security class never change after the creation; nothing is deleted, and the values of a retired field stay
 readable. A class S3 field is not published (a limit of the design, not part of
 the answer): such data belongs into a module with its own rules.
@@ -14,22 +15,31 @@ import uuid
 from collections.abc import Sequence
 from typing import Any, Final
 
+from django.db.models import QuerySet
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
-from platform_core.engine.errors import NotFound
+from platform_core.engine.errors import AccessDenied, NotFound
 from platform_core.engine.uow import UnitOfWork, unit_of_work
 from platform_core.rules import gates
 from platform_core.rules.expression import is_clean_text
-from platform_core.rules.p11common import authorize, check_version, db_guard, reason_of
+from platform_core.rules.p11common import authorize, check_version, db_guard, reason_of, record11
 from platform_core.rules.refusals import R11, refuse
 
 from .form_fields import form
+from .layout_models import DynamicFieldRetirement, RetirementStatus
 from .models import DynamicFieldDefinition
 from .service import FIELD_DEFINE
 
 FIELD_READ: Final = "platform.config.field.read"
 FIELD_PUBLISH: Final = "platform.config.field.publish"
+RETIREMENT: Final = "platform.dynamic_field_retirement"
+_R = RetirementStatus
+_CLOSING: Final = {
+    _R.APPROVED: ("approve", "approved"),
+    _R.REJECTED: ("reject", "rejected"),
+    _R.WITHDRAWN: ("withdraw", "withdrawn"),
+}
 MAX_OPTIONS: Final = 200  # = ck_dynamic_field_enum_list
 MAX_OPTION: Final = 100
 
@@ -183,6 +193,35 @@ def publish_field(
     return f
 
 
+# ---------------------------------------------------------------------------------- retirement (DEC-135)
+def retirement_view(r: DynamicFieldRetirement) -> dict[str, Any]:
+    """Contract ``DynamicFieldRetirement``. ``barred_ids``: who may not decide."""
+    return {
+        "retirement_id": str(r.pk),
+        "field_key": r.field.field_key,
+        "status": r.status,
+        "reason": r.reason,
+        "requested_by": str(r.created_by_id),
+        "requested_at": r.created_at,
+        "decided_by": None if r.decided_by_id is None else str(r.decided_by_id),
+        "decided_at": r.decided_at,
+        "decision_reason": r.decision_reason,
+        "barred_ids": sorted(_barred(r)),
+        "row_version": r.row_version,
+    }
+
+
+def _barred(r: DynamicFieldRetirement) -> set[str]:
+    return authors(r.field) | {str(r.created_by_id)}
+
+
+def retirement_rows(caller: Caller, field_key: str) -> QuerySet[DynamicFieldRetirement]:
+    authorize(caller, FIELD_READ)
+    if not DynamicFieldDefinition.objects.filter(field_key=field_key).exists():
+        raise NotFound()
+    return DynamicFieldRetirement.objects.filter(field__field_key=field_key).select_related("field")
+
+
 def retire_field(
     caller: Caller,
     field_key: str,
@@ -190,9 +229,9 @@ def retire_field(
     expected_version: int,
     reason: str,
     request_id: uuid.UUID | None = None,
-) -> DynamicFieldDefinition:
-    """PUBLISHED -> RETIRED: old values stay. Waits for DEC-135 (one person or two; two need a new
-    step). Refused while a layout in use demands the field."""
+) -> DynamicFieldRetirement:
+    """Asks for the retirement. Another person decides (DEC-135, PROVISIONAL); until then the field stays in
+    use. ``expected_version`` = version of the **field**."""
     authorize(caller, FIELD_PUBLISH)
     gates.require_operation("retireDynamicField")
     why = reason_of(reason)
@@ -200,11 +239,89 @@ def retire_field(
         f = _locked(field_key, expected_version)
         if f.status != "PUBLISHED":
             refuse(R11.STATE_NOT_ALLOWED, field="status", detail=f"{f.status} -> RETIRED is not allowed")
-        values = {
-            "status": "RETIRED",
-            "retired_by_id": caller.user_id,
-            "retired_at": Now(),
-            "updated_by_id": caller.user_id,
-        }
+        if DynamicFieldRetirement.objects.filter(field=f, status=_R.PENDING).exists():
+            refuse(R11.STATE_NOT_ALLOWED, field="status", detail="a request is waiting already")
+        with db_guard(field="field_key"):
+            r = DynamicFieldRetirement.objects.create(
+                field=f, reason=why, created_by_id=caller.user_id, updated_by_id=caller.user_id
+            )
+        r.refresh_from_db()
+        record11(uow, RETIREMENT, "request", "requested", r, _retirement_payload(r), reason=why)
+        if not gates.RETIREMENT_NEEDS_REVIEW:
+            _close(uow, caller, f, r, _R.APPROVED, why)
+    return r
+
+
+def approve_retirement(caller: Caller, field_key: str, retirement_id: uuid.UUID, **kw: Any) -> Any:
+    """PENDING -> APPROVED and the field PUBLISHED -> RETIRED, in one transaction. Old values stay. Refused
+    while a layout in use demands the field; the request then goes on waiting."""
+    return _decide(caller, field_key, retirement_id, _R.APPROVED, **kw)
+
+
+def reject_retirement(caller: Caller, field_key: str, retirement_id: uuid.UUID, **kw: Any) -> Any:
+    return _decide(caller, field_key, retirement_id, _R.REJECTED, **kw)
+
+
+def withdraw_retirement(caller: Caller, field_key: str, retirement_id: uuid.UUID, **kw: Any) -> Any:
+    """Only by the person who asked. No gate: it changes nothing in use."""
+    return _decide(caller, field_key, retirement_id, _R.WITHDRAWN, **kw)
+
+
+def _decide(
+    caller: Caller,
+    field_key: str,
+    retirement_id: uuid.UUID,
+    to: RetirementStatus,
+    *,
+    expected_version: int,
+    reason: str,
+    request_id: uuid.UUID | None = None,
+) -> DynamicFieldRetirement:
+    authorize(caller, FIELD_PUBLISH)
+    if to != _R.WITHDRAWN:
+        gates.require_operation(
+            "approveDynamicFieldRetirement" if to == _R.APPROVED else "rejectDynamicFieldRetirement"
+        )
+    why = reason_of(reason)
+    with unit_of_work(caller.context(request_id)) as uow:
+        f = _locked(field_key, None)
+        r = DynamicFieldRetirement.objects.select_for_update().filter(pk=retirement_id, field=f).first()
+        if r is None:
+            raise NotFound()
+        r.field = f
+        check_version(r, expected_version)
+        if r.status != _R.PENDING:
+            refuse(R11.STATE_NOT_ALLOWED, field="status", detail=f"{r.status} -> {to} is not allowed")
+        me = str(caller.user_id)
+        if to == _R.WITHDRAWN:
+            if me != str(r.created_by_id):
+                raise AccessDenied("only the person who asked takes a request back")
+        elif me in _barred(r):
+            refuse(R11.APPROVER_IS_AUTHOR, detail="neither who asked nor an author of the field decides")
+        _close(uow, caller, f, r, to, why)
+    return r
+
+
+def _close(
+    uow: UnitOfWork,
+    caller: Caller,
+    f: DynamicFieldDefinition,
+    r: DynamicFieldRetirement,
+    to: RetirementStatus,
+    why: str,
+) -> None:
+    who, before = caller.user_id, {"status": r.status, "row_version": r.row_version}
+    with db_guard():
+        DynamicFieldRetirement.objects.filter(pk=r.pk).update(
+            status=to, decided_by_id=who, decided_at=Now(), decision_reason=why, updated_by_id=who
+        )
+    r.refresh_from_db()
+    verb, past = _CLOSING[to]
+    record11(uow, RETIREMENT, verb, past, r, _retirement_payload(r), before=before, reason=why)
+    if to == _R.APPROVED:
+        values = {"status": "RETIRED", "retired_by_id": who, "retired_at": Now(), "updated_by_id": who}
         _write(uow, f, "retire", values, why)
-    return f
+
+
+def _retirement_payload(r: DynamicFieldRetirement) -> dict[str, Any]:
+    return {"id": str(r.pk), "field_key": r.field.field_key, "status": r.status}

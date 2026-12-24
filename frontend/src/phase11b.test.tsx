@@ -120,27 +120,66 @@ describe("page 42: form layouts and fields", () => {
     expect(screen.getByTestId("field-publish-disabled")).toBeDisabled();
   });
 
-  it("rollback and retirement stay visible and wait for DEC-135, not as an error (REV-1175)", async () => {
-    const waiting = () => prob("RULE_NOT_APPROVED", 409, "DEC-135");
-    stub(CONFIG, config(layoutRev({ status: "SUPERSEDED" }), {
-      "GET /admin/dynamic-fields": () => page([{ ...FIELD, status: "PUBLISHED" }]),
-      [`POST /admin/form-layouts/${LAY}/rollback`]: waiting,
-      "POST /admin/dynamic-fields/syn_one/retire": waiting,
-    }));
+  const ASKED = { retirement_id: "00000000-0000-4000-8000-0000000000e1", field_key: "syn_one", status: "PENDING", reason: "دیگر لازم نیست", requested_by: OTHER, requested_at: "2026-01-01T08:00:00Z", decided_by: null, decided_at: null, decision_reason: null, barred_ids: [OTHER], row_version: 1 };
+  const published = (retirements: unknown[], more: Record<string, () => Response> = {}, rev = layoutRev()) =>
+    config(rev, { "GET /admin/dynamic-fields": () => page([{ ...FIELD, status: "PUBLISHED" }]), "GET /admin/dynamic-fields/syn_one/retirements": () => page(retirements), ...more });
+
+  it("going back to a layout asks for a second person (DEC-135, provisional)", async () => {
+    const path = `/admin/form-layouts/${LAY}/rollback`;
+    const calls = stub(CONFIG, config(layoutRev({ status: "SUPERSEDED" }), { [`POST ${path}`]: () => ok(layoutRev({ status: "IN_REVIEW", restored_from_revision_id: LREV }), 201) }));
+    const one = open("#/parameters");
+    expect(await screen.findByTestId("layout-rollback-note")).toHaveTextContent("قاعده موقت تا پاسخ کارفرما (DEC-135)");
+    await userEvent.click(screen.getByTestId("layout-rollback"));
+    expect(screen.getByTestId("layout-decide-dialog")).toHaveTextContent("تا آن زمان چیدمان جاری می‌ماند");
+    await userEvent.type(screen.getByTestId("reason-input"), "دلیل ساختگی");
+    await userEvent.click(screen.getByTestId("reason-submit"));
+    await waitFor(() => { expect(screen.queryByTestId("layout-decide-dialog")).not.toBeInTheDocument(); });
+    expect(calls.find((c) => c.path === path)?.body).toEqual({ target_revision_id: LREV, reason: "دلیل ساختگی" });
+    one.unmount();
+    stub(CONFIG, config(layoutRev({ status: "IN_REVIEW", author_ids: [ME], restored_from_revision_id: LREV })), "owner_admin");
     open("#/parameters");
-    expect(await screen.findByTestId("layout-rollback-note")).toHaveTextContent("DEC-135");
-    for (const button of ["layout-rollback", "field-retire"]) {
-      if (button === "field-retire") {
-        await userEvent.click(screen.getByTestId("field-open-syn_one"));
-        expect(await screen.findByTestId("field-retire-note")).toHaveTextContent("DEC-135");
-      }
-      await userEvent.click(screen.getByTestId(button));
-      await userEvent.type(screen.getByTestId("reason-input"), "دلیل ساختگی");
-      await userEvent.click(screen.getByTestId("reason-submit"));
-      expect(await screen.findByTestId("rule-blocked")).toHaveTextContent("DEC-135");
-      expect(screen.queryByTestId("action-error")).not.toBeInTheDocument();
-      await userEvent.keyboard("{Escape}");
-    }
+    expect(await screen.findByTestId("layout-approve-disabled")).toHaveAttribute("title", expect.stringContaining("DEC-135"));
+    expect(screen.getByTestId("layout-reject-disabled")).toBeDisabled();
+  });
+
+  it("a field is retired by a request and a second person; the asker takes it back only", async () => {
+    const top = "/admin/dynamic-fields/syn_one";
+    const rows: unknown[] = [];
+    const mine = { ...ASKED, requested_by: ME, barred_ids: [ME, OTHER] };
+    const calls = stub(CONFIG, published(rows, {
+      [`POST ${top}/retire`]: () => { rows.unshift(mine); return ok(mine, 201); },
+      [`POST ${top}/retirements/${ASKED.retirement_id}/withdraw`]: () => { rows[0] = { ...mine, status: "WITHDRAWN", decided_by: ME }; return ok(rows[0]); },
+    }), "owner_admin");
+    open("#/parameters");
+    await userEvent.click(await screen.findByTestId("field-open-syn_one"));
+    expect(await screen.findByTestId("field-retire-note")).toHaveTextContent("قاعده موقت تا پاسخ کارفرما (DEC-135)");
+    await userEvent.click(await screen.findByTestId("field-retire"));
+    await userEvent.type(screen.getByTestId("reason-input"), "دلیل ساختگی");
+    await userEvent.click(screen.getByTestId("reason-submit"));
+    expect(await screen.findByTestId("retirement-status")).toHaveTextContent("منتظر نفر دوم");
+    expect(screen.getByTestId("field-status")).toHaveTextContent("منتشرشده"); // still in use
+    expect(screen.getByTestId("retirement-approve-disabled")).toHaveAttribute("title", expect.stringContaining("مالک هم استثنا نیست"));
+    expect(screen.getByTestId("retirement-reject-disabled")).toBeDisabled();
+    expect(screen.getByTestId("field-retire-disabled")).toHaveAttribute("title", expect.stringContaining("منتظر تصمیم"));
+    await userEvent.click(screen.getByTestId("retirement-withdraw"));
+    await userEvent.type(screen.getByTestId("reason-input"), "دلیل ساختگی");
+    await userEvent.click(screen.getByTestId("reason-submit"));
+    await waitFor(() => { expect(screen.getByTestId("retirement-status")).toHaveTextContent("پس‌گرفته‌شده"); });
+    expect(screen.getByTestId("field-retire")).toBeEnabled();
+    expect(calls.find((c) => c.path.endsWith("/withdraw"))?.headers.get("If-Match")).toContain("1");
+  });
+
+  it("the second person approves the retirement of a field", async () => {
+    const path = `/admin/dynamic-fields/syn_one/retirements/${ASKED.retirement_id}/approve`;
+    const calls = stub(CONFIG, published([ASKED], { [`POST ${path}`]: () => ok({ ...ASKED, status: "APPROVED", decided_by: ME }) }));
+    open("#/parameters");
+    await userEvent.click(await screen.findByTestId("field-open-syn_one"));
+    expect(await screen.findByTestId("retirement-withdraw-disabled")).toHaveAttribute("title", expect.stringContaining("فقط درخواست‌دهنده"));
+    await userEvent.click(screen.getByTestId("retirement-approve"));
+    expect(screen.getByTestId("field-move-dialog")).toHaveTextContent("برگشت ندارد");
+    await userEvent.type(screen.getByTestId("reason-input"), "دلیل ساختگی");
+    await userEvent.click(screen.getByTestId("reason-submit"));
+    await waitFor(() => { expect(calls.some((c) => c.path === path)).toBe(true); });
   });
 
   it("problems of the server are named; trial values go to the preview only when asked", async () => {

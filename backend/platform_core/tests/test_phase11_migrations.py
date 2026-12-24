@@ -1,4 +1,4 @@
-"""PHASE_11 / 11.2 migrations 1101-1103 (temporary numbers): reverse to 0060 and forward again on the test
+"""PHASE_11 / 11.2 migrations 1101-1104 (temporary numbers): reverse to 0060 and forward again on the test
 database. Without data the reverse leaves nothing of PHASE_11 and gives back the PHASE_01 draft-only CHECK,
 and forward restores an identical schema and catalogue; with data it is refused and nothing changes.
 The database is always migrated back to the leaf. Preparatory; synthetic data only."""
@@ -34,10 +34,11 @@ from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx
 from platform_core.tests.test_phase11_schema import _run as _job_run
 
 BEFORE = (APP, "0060_dec015_matrix_v61")
-HEAD = (APP, "1103_phase11_seed_rollback_guard")
+HEAD = (APP, "1104_phase11_two_people")
 GUARDS = import_module("platform_core.migrations.1102_phase11_db_guards")
 SEED = import_module("platform_core.migrations.1103_phase11_seed_rollback_guard")
 P11 = {"1101_phase11_schema", "1102_phase11_db_guards", "1103_phase11_seed_rollback_guard"}
+TWO = import_module("platform_core.migrations.1104_phase11_two_people")
 GATEWAY = "SELECT id, state, provider_kind, provider_key, row_version FROM platform_ai_gateway"
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("phase04_tx")]
@@ -56,8 +57,8 @@ def test_reverse_without_data_and_forward_restore_the_same_schema_and_keep_the_p
     schema, catalogue = _snapshot(), _catalogue()
     try:
         _migrate(BEFORE)
-        assert not P11 & _applied()
-        assert not _tables() & set(GUARDS.PHASE11_TABLES)
+        assert not {*P11, HEAD[1]} & _applied()
+        assert not _tables() & {*GUARDS.PHASE11_TABLES, TWO.TABLE}
         assert not _rows("SELECT proname FROM pg_proc WHERE proname LIKE 'phase11%%'")
         assert not _rows("SELECT 1 FROM pg_trigger WHERE tgname = 'trg_platform_job_run_retry'")
         assert not _rows(
@@ -117,6 +118,7 @@ def _draft_with_an_earlier_editor() -> None:
         ("platform_ai_gateway", _change_gateway),
         ("platform_dynamic_field_definition", f.dynamic_field),
         ("platform_job_run", _retry_run),
+        ("platform_dynamic_field_retirement", lambda: f.retirement(f.dynamic_field())),
     ],
 )
 def test_reverse_is_refused_while_phase11_is_used(table: str, use: Callable[[], Any]) -> None:

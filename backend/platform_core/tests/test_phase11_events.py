@@ -23,7 +23,7 @@ from platform_core.engine.context import db_now
 from platform_core.integration import dispatcher
 from platform_core.models import AuditEvent, InboxEvent, OutboxEvent
 from platform_core.params import fields, layouts
-from platform_core.params.layout_models import FormLayoutRevision
+from platform_core.params.layout_models import DynamicFieldRetirement, FormLayoutRevision
 from platform_core.rules import registry, simulation
 from platform_core.rules.models import RuleRevision, RuleSimulation
 
@@ -57,14 +57,7 @@ def _rules_and_layouts(monkeypatch: pytest.MonkeyPatch) -> None:
     bad = w.submitted(p.author, rule)
     call = partial(registry.reject_revision, p.checker.caller, rule.pk, bad.pk)
     call(expected_version=bad.row_version, reason="synthetic")
-    rule.refresh_from_db()
-    registry.rollback_rule(
-        p.checker.caller,
-        rule.pk,
-        target_revision_id=one.pk,
-        expected_version=rule.row_version,
-        reason="synthetic",
-    )
+    w.put_back(p, rule, one)
     _layouts(p)
 
 
@@ -74,6 +67,13 @@ def _layouts(p: w.People) -> None:
     lay = tf.layout_of(p.author)
     tf.in_force(p, lay, f.entry(d.field_key, 2))
     tf.put(p.author, f2.customer(), {d.field_key: "مقدار ساختگی"})
+    spare = f.dynamic_field()
+    for close, who in (
+        (fields.withdraw_retirement, p.checker),
+        (fields.reject_retirement, p.checker2),
+        (fields.approve_retirement, p.checker2),
+    ):
+        w.decide_retirement(close, who, spare, w.ask_retirement(p.checker, spare, "گزارش هفته"))
     rev = tf.draft(p.author, lay)
     rev = layouts.update_revision(
         p.author.caller,
@@ -159,6 +159,7 @@ def test_every_event_is_written_once_with_its_effect(written: list[OutboxEvent])
         ("platform.rule_simulation", RuleSimulation, "state"),
         (RULE_REVISION, RuleRevision, "status"),
         (LAYOUT_REVISION, FormLayoutRevision, "status"),
+        ("platform.dynamic_field_retirement", DynamicFieldRetirement, "status"),
     ):
         records = list(model._default_manager.all())
         assert records

@@ -36,13 +36,15 @@ from platform_core.params.layout_models import (
     FORM_ENTITY_SCOPES,
     DynamicFieldValue,
     DynamicFieldValueSet,
+    FormLayoutRevision,
 )
 from platform_core.rules.models import RuleRevision, RuleSimulation
 
 pytestmark = pytest.mark.django_db
 GUARDS = import_module("platform_core.migrations.1102_phase11_db_guards")
 SEED = import_module("platform_core.migrations.1103_phase11_seed_rollback_guard")
-TABLES = list(GUARDS.PHASE11_TABLES)
+TWO = import_module("platform_core.migrations.1104_phase11_two_people")
+TABLES = [*GUARDS.PHASE11_TABLES, TWO.TABLE]
 AI_TABLES = [t for t in TABLES if t.startswith("platform_ai_")]
 CONTRACT = yaml.safe_load(
     (Path(__file__).resolve().parents[3] / "docs/api/planned/phase-11.yaml").read_text(encoding="utf-8")
@@ -81,8 +83,8 @@ def _delete(obj: Any) -> None:
 # ================================================================================ structure
 def test_tables_exist_and_the_rollback_guard_covers_them() -> None:
     tables = {r[0] for r in _rows("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")}
-    assert set(TABLES) <= tables and len(TABLES) == len(set(TABLES)) == 20
-    assert {*SEED.DATA_TABLES, "platform_ai_gateway", "platform_runner_heartbeat"} == set(TABLES)
+    assert set(TABLES) <= tables and len(TABLES) == len(set(TABLES)) == 21
+    assert {*SEED.DATA_TABLES, TWO.TABLE, "platform_ai_gateway", "platform_runner_heartbeat"} == set(TABLES)
 
 
 def test_names_follow_the_convention() -> None:
@@ -394,16 +396,26 @@ def test_an_author_cannot_put_his_own_rule_back_alone() -> None:
         status="SUPERSEDED", superseded_at=Now()
     )
     first.refresh_from_db()
-    with refused("published_by_other"):
-        RuleRevision.objects.create(**f.rollback_values(first, author))
-    back = RuleRevision.objects.create(**f.rollback_values(first, other))
+    alone = {"status": "PUBLISHED", "published_by": user(), "published_at": Now()}
+    with refused("restored_needs_review"):  # DEC-135: nobody alone, whoever he is
+        RuleRevision.objects.create(**{**f.rollback_values(first, other), **alone})
+    back = RuleRevision.objects.create(**f.rollback_values(first, author))
     back.refresh_from_db()
-    assert back.author_ids == first.author_ids  # restoring is not writing
+    with refused("decided_by_other"):
+        f.approve(back, author)
+    back.refresh_from_db()
+    f.approve(back)
+    with refused("published_by_other"):
+        f.publish(back, author)
+    back.refresh_from_db()
+    f.publish(back, other)
     _update(back, status="SUPERSEDED", superseded_at=Now())
     back.refresh_from_db()
-    with refused("published_by_other"):  # also not through the restored copy
-        RuleRevision.objects.create(**f.rollback_values(back, author))
-    assert RuleRevision.objects.create(**f.rollback_values(back, other)).pk
+    again = RuleRevision.objects.create(**f.rollback_values(back, other))
+    again.refresh_from_db()
+    assert set(again.author_ids) == {str(author.pk), str(other.pk)}  # the first author stays one in the copy
+    with refused("decided_by_other"):
+        f.approve(again, author)
 
 
 def test_published_and_superseded_revisions_are_immutable(draft: Any) -> None:
@@ -472,24 +484,17 @@ def test_rollback_is_a_new_revision_with_the_same_content(make: Any) -> None:
         with refused("restores_released"):  # a released revision, but of another rule
             model.objects.create(**{**values, "restored_from": make()})
     third = model.objects.create(**values)
-    third.refresh_from_db()
+    f.approve(third)
+    f.publish(third)
     assert third.status == "PUBLISHED" and getattr(third, field) == getattr(first, field)
     second.refresh_from_db()
     assert second.status == "SUPERSEDED"  # history stays; results of the second keep pointing at it
 
 
-def test_a_rollback_may_also_pass_through_a_second_person() -> None:
-    """N11-3 (b) fits too: the restored revision starts IN_REVIEW and is decided by somebody else."""
+def test_a_rollback_passes_through_a_second_person() -> None:
+    """DEC-135 (PROVISIONAL): the restored revision starts IN_REVIEW and is decided by somebody else."""
     first, by = f.published_rule(), user()
-    values = {
-        **f.rollback_values(first, by),
-        "status": "IN_REVIEW",
-        "published_by": None,
-        "published_at": None,
-        "submitted_by": by,
-        "submitted_at": Now(),
-        "effective_from": f.later(),
-    }
+    values = {**f.rollback_values(first, by), "effective_from": f.later()}
     rev = RuleRevision.objects.create(**values)
     with refused("decided_by_other"):
         f.approve(rev, by)
@@ -590,7 +595,7 @@ def test_dynamic_field_key_is_immutable_and_a_published_field_is_frozen() -> Non
             _update(fld, **change)
     with refused("lifecycle"):
         _update(fld, status="DRAFT", published_by=None, published_at=None)
-    _update(fld, status="RETIRED", retired_by=user(), retired_at=Now())
+    f.retire(fld)
     with refused("terminal_immutable"):
         _update(fld, status="PUBLISHED", retired_by=None, retired_at=None)
 
@@ -660,7 +665,7 @@ def test_values_survive_the_retirement_and_move_the_set_version() -> None:
     vs.refresh_from_db()
     assert vs.row_version == 3
     _update(val, value="kept", updated_by=user())
-    _update(fld, status="RETIRED", retired_by=user(), retired_at=Now())
+    f.retire(fld)
     with refused("ck_dynamic_field_value_published"):
         _update(val, value="y")
     with refused("append-only"):
@@ -705,12 +710,72 @@ def test_layout_problems_are_allowed_in_a_draft_but_not_in_review() -> None:
         f.submit(rev)
 
 
+def test_a_field_is_retired_by_two_people_only() -> None:
+    """DEC-135 (PROVISIONAL), held by 1104 whatever the application does."""
+    author, asker, other = user(), user(), user()
+    fld = f.dynamic_field(author=author)
+    gone = {"status": "RETIRED", "retired_at": Now()}
+    with refused("ck_dynamic_field_retired_by_decision"):
+        _update(fld, retired_by=other, **gone)
+    r = f.retirement(fld, asker)
+    with refused("uq_dynamic_field_retirement_one_pending"):
+        f.retirement(fld, other)
+    with refused("ck_dynamic_field_retired_by_decision"):  # a waiting request is no decision
+        _update(fld, retired_by=other, **gone)
+    for who in (asker, author):
+        for status in ("APPROVED", "REJECTED"):
+            with refused("ck_dynamic_field_retirement_decided_by_other"):
+                f.close_retirement(r, status, who)
+            r.refresh_from_db()
+    with refused("ck_dynamic_field_retirement_withdrawn_by_asker"):
+        f.close_retirement(r, "WITHDRAWN", other)
+    r.refresh_from_db()
+    with refused("immutable"):
+        _update(r, created_by=other)
+    f.close_retirement(r, "APPROVED", other)
+    with refused("ck_dynamic_field_retired_by_decision"):  # only by the person who approved
+        _update(fld, retired_by=asker, **gone)
+    _update(fld, retired_by=other, **gone)
+    with refused("terminal"):
+        _update(r, status="PENDING", decided_by=None, decided_at=None, decision_reason=None)
+    with refused("append-only"):
+        _delete(r)
+    with refused("ck_dynamic_field_retirement_published"):
+        f.retirement(fld, asker)
+
+
+def test_a_restored_layout_is_not_published_by_who_put_it_back() -> None:
+    first, by = f.published_layout(), user()
+    f.published_layout(first.layout)
+    FormLayoutRevision.objects.filter(layout=first.layout, status="PUBLISHED").update(
+        status="SUPERSEDED", superseded_at=Now()
+    )
+    first.refresh_from_db()
+    alone = {"status": "PUBLISHED", "published_by": user(), "published_at": Now()}
+    with refused("restored_needs_review"):
+        FormLayoutRevision.objects.create(**{**f.rollback_values(first, by), **alone})
+    back = FormLayoutRevision.objects.create(**f.rollback_values(first, by))
+    back.refresh_from_db()
+    assert {str(by.pk), str(first.created_by_id)} <= set(back.author_ids)
+    for who in (by, first.created_by):
+        with refused("decided_by_other"):
+            f.approve(back, who)
+        back.refresh_from_db()
+    f.approve(back)
+    for who in (by, first.created_by):
+        with refused("published_by_other"):
+            f.publish(back, who)
+        back.refresh_from_db()
+    f.publish(back)
+    assert back.status == "PUBLISHED"
+
+
 def test_a_field_retired_during_the_review_stops_the_publication() -> None:
     fld = f.dynamic_field()
     rev = f.layout_draft(fields=[f.entry(fld.field_key)])
     f.submit(rev)
     f.approve(rev)
-    _update(fld, status="RETIRED", retired_by=user(), retired_at=Now())
+    f.retire(fld)
     with refused("ck_form_layout_revision_field_published"):
         f.publish(rev)
 

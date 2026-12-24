@@ -138,6 +138,12 @@ export const FIELD_STATUS: Record<string, ToneLabel> = {
   PUBLISHED: { label: "منتشرشده", tone: "success" },
   RETIRED: { label: "بازنشسته", tone: "neutral" },
 };
+export const RETIREMENT_STATUS: Record<string, ToneLabel> = {
+  PENDING: { label: "منتظر نفر دوم", tone: "warning" },
+  APPROVED: { label: "تأییدشده", tone: "success" },
+  REJECTED: { label: "ردشده", tone: "danger" },
+  WITHDRAWN: { label: "پس‌گرفته‌شده", tone: "neutral" },
+};
 export const SECURITY_CLASS: Readonly<Record<string, string>> = { S0: "S0 · عمومی", S1: "S1 · داخلی", S2: "S2 · محرمانه", S3: "S3 · شخصی و حقوقی" };
 
 // --------------------------------------------------------------------------------------------- assistant (45)

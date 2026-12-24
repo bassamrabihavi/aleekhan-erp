@@ -1,6 +1,7 @@
 // Page 42, history of one form layout (11.5): revisions, difference to the one in force and the decisions. A second person
 // approves or rejects and publishes; whoever wrote on the revision never decides, the owner included (DEC-136). A roll
-// back repeats an older released revision as a new one; it waits for DEC-135 (is one person enough?).
+// back repeats an older released revision as a new one in review; neither its authors nor who put it back decide (DEC-135,
+// PROVISIONAL).
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -15,14 +16,14 @@ import { toneLabel } from "../lib/labels";
 import { FORM_SCOPE, REVISION11 } from "../lib/labels11";
 import { useAction } from "../lib/useAction";
 import { Section } from "./phase05Shared";
-import { Action11, NOT_IN_FORMS, WaitingNote } from "./phase11Shared";
+import { Action11, NOT_IN_FORMS, RESTORED_OWN, RestoreNote } from "./phase11Shared";
 
 type Move = "approve" | "reject" | "publish" | "rollback";
 const MOVES: Record<Move, { title: string; text: string; button: string }> = {
   approve: { title: "تأیید چیدمان", text: "چیدمان تأیید می‌شود و منتظر انتشار می‌ماند.", button: "تأیید" },
   reject: { title: "رد چیدمان", text: "این نسخه بسته می‌شود؛ نویسنده پیش‌نویس تازه می‌سازد.", button: "رد" },
   publish: { title: "انتشار چیدمان", text: `این نسخه با تاریخ اثر خود «منتشرشده» ثبت می‌شود. ${NOT_IN_FORMS} این کار فرم‌ها را تغییر نمی‌دهد.`, button: "انتشار" },
-  rollback: { title: "بازگشت به این چیدمان", text: `محتوای این نسخه به‌صورت یک نسخه تازه بی‌درنگ منتشر می‌شود. اگر فیلدی از آن بازنشسته شده باشد، بازگشت رد می‌شود. ${NOT_IN_FORMS} این کار فرم‌ها را تغییر نمی‌دهد.`, button: "بازگشت" },
+  rollback: { title: "بازگشت به این چیدمان", text: `محتوای این نسخه به‌صورت یک نسخه تازه «منتظر تأیید» ثبت می‌شود و نفر دوم آن را تأیید و منتشر می‌کند؛ تا آن زمان چیدمان جاری می‌ماند. اگر فیلدی از آن بازنشسته شده باشد، بازگشت رد می‌شود. ${NOT_IN_FORMS} این کار فرم‌ها را تغییر نمی‌دهد.`, button: "ثبت بازگشت" },
 };
 const OWN = "شما در نوشتن این نسخه نقش داشته‌اید؛ نفر دوم تصمیم می‌گیرد و مالک هم استثنا نیست (DEC-136).";
 
@@ -83,7 +84,7 @@ function Decide({ layout, rev, rows, choices }: { layout: FormLayout; rev: Layou
   const action = useAction();
   const base = `/admin/form-layouts/${layout.layout_id}`;
   const path = `${base}/revisions/${rev.revision_id}`;
-  const own = me !== null && rev.author_ids.includes(me.user.user_id) ? OWN : null;
+  const own = me !== null && rev.author_ids.includes(me.user.user_id) ? (rev.restored_from_revision_id ? RESTORED_OWN : OWN) : null;
   const who = (id: string | null) => (id === null ? "—" : id === me?.user.user_id ? "شما" : <ShortId id={id} />);
   const start = (m: Move) => () => { action.reset(); setMove(m); };
   const waiting = rev.status === "IN_REVIEW" || rev.status === "APPROVED";
@@ -106,7 +107,7 @@ function Decide({ layout, rev, rows, choices }: { layout: FormLayout; rev: Layou
         <Action11 label="بازگشت به این نسخه" perm={PERM11.layoutPublish} blocked={rev.status === "SUPERSEDED" ? null : "فقط به نسخه منتشرشده پیشین می‌توان بازگشت."} onClick={start("rollback")} testId="layout-rollback" />
       </div>
       {own && waiting ? <p className="gatenote" data-testid="layout-author-note">{own}</p> : null}
-      {rev.status === "SUPERSEDED" ? <WaitingNote decision="DEC-135" testId="layout-rollback-note">تا آن زمان سرور بازگشت چیدمان را انجام نمی‌دهد.</WaitingNote> : null}
+      {rev.status === "SUPERSEDED" ? <RestoreNote testId="layout-rollback-note" /> : null}
       <Difference path={path} rev={rev} rows={rows} choices={choices} />
       {move ? (
         <ReasonDialog

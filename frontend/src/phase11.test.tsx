@@ -111,11 +111,29 @@ describe("page 47: rules and master data", () => {
     expect(note).toHaveAttribute("role", "status");
   });
 
-  it("rollback stays visible with its open decision DEC-135", async () => {
-    stub(RULE_ALL, dossier(revision({ revision_id: OLD, status: "SUPERSEDED" }), { [`POST /admin/rules/${RULE}/rollback`]: () => prob("RULE_NOT_APPROVED", 409, "DEC-135") }));
+  it("putting a version back asks for a second person (DEC-135, provisional)", async () => {
+    const one = `/admin/rules/${RULE}/rollback`;
+    const calls = stub(RULE_ALL, dossier(revision({ revision_id: OLD, status: "SUPERSEDED" }), { [`POST ${one}`]: () => ok(revision({ status: "IN_REVIEW", restored_from_revision_id: OLD }), 201) }));
     open(`#/rules/${RULE}`);
-    expect(await screen.findByTestId("rollback-note")).toHaveTextContent("DEC-135");
-    expect(screen.getByTestId("revision-rollback")).toBeEnabled();
+    expect(await screen.findByTestId("rollback-note")).toHaveTextContent("قاعده موقت تا پاسخ کارفرما (DEC-135)");
+    await userEvent.click(screen.getByTestId("revision-rollback"));
+    expect(screen.getByTestId("decide-dialog")).toHaveTextContent("نفر دوم آن را تأیید و منتشر می‌کند");
+    await userEvent.type(screen.getByTestId("reason-input"), "بازگشت ساختگی");
+    await userEvent.click(screen.getByTestId("reason-submit"));
+    await waitFor(() => { expect(screen.queryByTestId("decide-dialog")).not.toBeInTheDocument(); });
+    expect(calls.find((c) => c.path === one)?.body).toEqual({ target_revision_id: OLD, reason: "بازگشت ساختگی" });
+  });
+
+  it("who put a version back does not decide on it, the owner included", async () => {
+    for (const status of ["IN_REVIEW", "APPROVED"] as const) {
+      stub(RULE_ALL, dossier(revision({ status, author_ids: [ME], restored_from_revision_id: OLD })), "owner_admin");
+      const page = open(`#/rules/${RULE}`);
+      expect(await screen.findByTestId("author-note")).toHaveTextContent("مالک هم استثنا نیست");
+      for (const b of status === "IN_REVIEW" ? ["revision-approve", "revision-reject"] : ["revision-publish"]) {
+        expect(screen.getByTestId(`${b}-disabled`)).toHaveAttribute("title", expect.stringContaining("DEC-135"));
+      }
+      page.unmount();
+    }
   });
 
   it("a new DRAFT is sent as structured content with text figures; it cannot be sent before it is complete", async () => {

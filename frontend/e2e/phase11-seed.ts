@@ -42,18 +42,20 @@ from platform_core.devtools.factories import outbox_event as _oe11
 from platform_core.engine.context import Actor as _A11, RequestContext as _RC11
 from platform_core.jobs import service as _jobs11
 
-def _rule11(slug, label, group="PLANNING"):
-    return f11.rule(rule_key=f"syn_{slug}_${run}", label_fa=f"{label} (ساختگی)", group=group, created_by=author11)
+# TEST-ONLY: DEC-999 is in no registry, so such a rule never gets a version over HTTP; "live" names a decision that
+# is in it, because the test puts one of its versions back. The rule and its figures stay invented.
+def _rule11(slug, label, group="PLANNING", decision_id="DEC-999"):
+    return f11.rule(rule_key=f"syn_{slug}_${run}", label_fa=f"{label} (ساختگی)", group=group, decision_id=decision_id, created_by=author11)
 
 rules11 = {
-    "live": _rule11("live", "قاعده نمونه یک"),
+    "live": _rule11("live", "قاعده نمونه یک", decision_id="DEC-136"),
     "live2": _rule11("live2", "قاعده نمونه دو"),
     "review": _rule11("review", "قاعده نمونه سه"),
     "draft": _rule11("draft", "قاعده نمونه چهار"),
     "empty": _rule11("empty", "قاعده نمونه پنج"),
 }
 for _k in ("live", "live2"):
-    # two publications, so an older one exists to go back to (its rollback answers DEC-135)
+    # two publications, so an older one exists to go back to (a second person decides, DEC-135)
     for _n in ("1", "2"):
         _r = f11.rule_draft(rules11[_k], author=author11, effective_from=_tz11.now() + _dt11.timedelta(seconds=2), expression={"op": "ADD", "args": [f11.var("syn_input"), f11.lit(_n)]})
         f11.RuleGoldenCase.objects.create(revision=_r, case_no=1, inputs={"syn_input": "1"}, expected=str(1 + int(_n)), source_ref="نمونه ساختگی", created_by=author11)

@@ -9,10 +9,11 @@ only change through a reviewed commit (no environment toggle can unlock a rule).
 code/die/stock and all other business rules are locked (PHASE_00 Gate). From PHASE_06 / 06.4 a decision
 applied as ``PROVISIONAL (DEC-068 default)`` in ``control/decisions/DECISION_LOG.md`` may be opened here
 as well (the employer's 2-hour default rule; listed in every report and Gate packet, reversible, a later
-answer wins). Open so far, all APPROVED by the employer: DEC-015 (a), DEC-016 (c), DEC-095 (c) and
+answer wins). Open so far, APPROVED by the employer: DEC-015 (a), DEC-016 (c), DEC-095 (c) and
 DEC-097 (a); from PHASE_11 DEC-110 (what the assistant may send), DEC-111 (who approves and publishes a rule),
 DEC-133 (what page 47 covers), DEC-136 (dynamic fields and form layouts) and DEC-137 (how long the texts of
-the assistant are kept).
+the assistant are kept). PROVISIONAL, not answered by the employer: DEC-135 (two people for a rollback and for
+the retirement of a field).
 Governance decisions approved in ``control/`` (e.g. DEC-045 about the backup drill) are not business
 rules and do not belong here.
 """
@@ -59,7 +60,7 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # PHASE_11 / 11.3: DEC-111 (N11-3) APPROVED by the employer (card 2026-12-22 17:29 UTC, DECISION_LOG.md):
     # a rule is approved and published by a second person or the owner, never by one of its authors
     # (rules/common.py, migration 1102). A rule still needs its own decision (``decision_id``) before it is
-    # published or used, and a rollback also waits for DEC-135. Removing this line closes them.
+    # published or used, and a rollback also needs DEC-135. Removing this line closes them.
     "DEC-111": "APPROVED second person or owner, never the author (employer 2026-12-22 17:29 UTC); 11.3; "
     "reports/phase-11/step-3/REVIEW.md",
     # PHASE_11 / 11.3: DEC-110 (N11-5) APPROVED by the employer (card 2026-12-22 16:47 UTC): orders, serials,
@@ -86,6 +87,13 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # of his answer. The values of a serial also wait for DEC-134. Removing this line closes it.
     "DEC-136": "APPROVED option (a) five forms, second person approves (employer "
     "2026-12-23 11:30 UTC); 11.4; reports/phase-11/step-3/REVIEW.md",
+    # PHASE_11 / 11.6: DEC-135 (the open rest of N11-3) opened as PROVISIONAL (DEC-068 default, 2026-12-24):
+    # the employer did not answer the card within 2 hours, so the recommendation applies until he does.
+    # Putting back an earlier rule or layout and retiring a dynamic field need two people; the second is no
+    # author and not the person who asked, the owner included (rules/lifecycle.py, params/fields.py,
+    # migration 1104). A later answer wins. Removing this line closes the three operations again.
+    "DEC-135": "PROVISIONAL (DEC-068 default) two people, never an author or who asked; 11.6; "
+    "reports/phase-11/step-6/REPORT.md",
 }
 APPROVED_RULE_DECISIONS: Final[Mapping[str, str]] = MappingProxyType(_APPROVED_RULE_DECISIONS)
 

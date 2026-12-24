@@ -3,7 +3,7 @@
 // (DEC-134), the seed does so in the throw-away database only.
 //   RULE-01 (page 47): the author defines a rule, writes a DRAFT, adds a golden case and sends it; he cannot approve it
 //          (DEC-111); a second person approves with MFA; publication waits for the invented decision DEC-999
-//   RULE-02 (page 47): a module rule is read-only (DEC-133); rollback waits for DEC-135; a failed golden case is shown and
+//   RULE-02 (page 47): a module rule is read-only (DEC-133); a version put back is decided by a second person (DEC-135); a failed golden case is shown and
 //          stops the submission; the simulation is queued and shows no invented figure
 //   OPS-01 (page 36): measured parts, queues, events; force stop unavailable (DEC-024); retry and replay wait for DEC-139
 //   [simulated failure] loading, error and stale states; keyboard; denied roles; axe; screenshots 1440/1180/768/390.
@@ -117,7 +117,7 @@ test("RULE-01 (page 47): draft, golden case and submission by the author; approv
   await expect(c.getByTestId("revision-status")).toContainText("منتظر انتشار"); // nothing changed
 });
 
-test("RULE-02 (page 47): module rules read-only, rollback waits for DEC-135, failed case, simulation without figures", async ({ browser }) => {
+test("RULE-02 (page 47): module rules read-only, a version put back needs a second person, failed case, simulation without figures", async ({ browser }) => {
   const checker = await who("checker", browser);
   const p = checker.page;
   await go(p, "/rules", "rules-table");
@@ -129,11 +129,26 @@ test("RULE-02 (page 47): module rules read-only, rollback waits for DEC-135, fai
   await p.getByTestId("revision-1").getByRole("button").click();
   await expect(p.getByTestId("rollback-note")).toContainText("DEC-135");
   await decide(checker, "revision-rollback", "بازگشت ساختگی");
-  await expectWaiting(p.getByTestId("decide-dialog"), "DEC-135");
-  await p.keyboard.press("Escape");
+  await expect(p.getByTestId("revision-3")).toContainText("منتظر تأیید", { timeout: 15_000 });
+  await expect(p.getByTestId("revision-2")).toContainText("جاری"); // stays in force
   await expect(p.getByTestId("revision-diff")).toContainText("فرمول");
   await p.getByTestId("simulate-revision").click();
   await expect(p.getByTestId("simulation-state")).toContainText("در صف", { timeout: 15_000 });
+  await p.getByTestId("revision-3").getByRole("button").click();
+  await expect(p.getByTestId("author-note")).toContainText("DEC-135");
+  await expect(p.getByTestId("revision-approve-disabled")).toBeDisabled();
+  await expectNoAxeViolations(p);
+  await shots11(p, "page47-rollback-second-person", async () => { await expect(p.getByTestId("author-note")).toBeVisible(); });
+
+  const second = await who("second", browser);
+  const c2 = second.page;
+  await go(c2, `/rules/${seed.w11.rule_ids.live ?? ""}`, "revision-detail");
+  await c2.getByTestId("revision-3").getByRole("button").click();
+  await decide(second, "revision-approve", "بررسی ساختگی");
+  await expect(c2.getByTestId("revision-status")).toContainText("منتظر انتشار", { timeout: 15_000 });
+  await decide(second, "revision-publish", "انتشار ساختگی");
+  await expect(c2.getByTestId("revision-status")).toContainText("منتشرشده", { timeout: 15_000 });
+  await expect(c2.getByTestId("revision-2")).toContainText("جایگزین‌شده");
 
   const author = await who("author", browser);
   const a = author.page;

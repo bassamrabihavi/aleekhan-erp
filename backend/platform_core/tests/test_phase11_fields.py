@@ -5,16 +5,20 @@ from __future__ import annotations
 import uuid
 from datetime import timedelta
 from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
+from django.db import connection
 
+from platform_core.authz import policy
 from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase11_factories as f
 from platform_core.devtools.phase02_engine import Who, confirmed_order, draft_order, holder
-from platform_core.models import AuditEvent
+from platform_core.engine.errors import AccessDenied
+from platform_core.models import AuditEvent, OutboxEvent
 from platform_core.params import field_values, fields, form_fields, layouts, service
 from platform_core.params.layout_models import FormLayoutRevision
 from platform_core.params.models import DynamicFieldDefinition
@@ -70,10 +74,8 @@ def in_force(p: w.People, lay: Any, *own: dict[str, Any]) -> FormLayoutRevision:
     """Through a rollback, the only way to make a layout start at once."""
     one = published(p, lay, *own)
     published(p, lay, *own)
-    lay.refresh_from_db()
-    return layouts.rollback_layout(
-        p.checker.caller, lay.pk, target_revision_id=one.pk, expected_version=lay.row_version, reason="now"
-    )
+    back: FormLayoutRevision = w.put_layout_back(p, lay, one)
+    return back
 
 
 def values_of(who: Who, c: Any, scope: str = "customer") -> dict[str, Any]:
@@ -142,8 +144,8 @@ def test_life_of_a_field(p: w.People) -> None:
         ),
         STATE,
     )
-    d = step(fields.retire_field, p.checker, d)
-    assert d.status == "RETIRED"
+    w.retire(p, d)
+    assert (d.status, d.retired_by_id) == ("RETIRED", p.checker2.user.pk)
     refused(partial(step, fields.publish_field, p.checker, d), STATE, R11.STATE_NOT_ALLOWED)
 
 
@@ -192,40 +194,128 @@ def test_without_dec_136_fields_and_layouts_are_closed(p: w.People, monkeypatch:
     assert values_of(p.author, c) == {}
 
 
-def test_rev1175_rollback_and_retirement_wait_for_dec_135(
+# ---------------------------------------------------------------------------------- DEC-135: two people
+SELF = "SELF_APPROVAL_FORBIDDEN"
+RETIREMENT_EVENTS = "platform.dynamic_field_retirement."
+
+
+def _all_may_decide() -> None:
+    """The permissions do not separate the people here, so only the rule does."""
+    w.grant(w.AUTHOR, *(f"platform.config.layout.{x}" for x in ("approve", "publish")), fields.FIELD_PUBLISH)
+
+
+def test_a_layout_is_put_back_by_two_people(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Real registry. Never an author of what is restored, never who asked, the owner included."""
+    lay = layout_of(p.owner)
+    rev = draft(p.owner, lay)
+    rev = layouts.submit_revision(p.owner.caller, lay.pk, rev.pk, expected_version=rev.row_version)
+    for fn in (layouts.approve_revision, layouts.publish_revision):
+        rev = act(fn, p.checker, lay, rev)
+    live = published(p, lay)
+    lay.refresh_from_db()
+    monkeypatch.undo()
+    monkeypatch.setattr(policy, "OWNER_BA_ACTIONS", policy.OWNER_BA_ACTIONS | set(w._DECIDING))
+    _all_may_decide()
+    back = layouts.rollback_layout(
+        p.author.caller, lay.pk, target_revision_id=rev.pk, expected_version=lay.row_version, reason="back"
+    )
+    live.refresh_from_db()
+    assert (back.status, live.status) == ("IN_REVIEW", "PUBLISHED")  # the old one stays in force
+    assert set(back.author_ids) == {str(p.owner.pk), str(p.author.pk)}
+    for who in (p.owner, p.author):
+        for fn in (layouts.approve_revision, layouts.reject_revision):
+            refused(partial(act, fn, who, lay, back), SELF, R11.APPROVER_IS_AUTHOR)
+    back = act(layouts.approve_revision, p.checker, lay, back)
+    for who in (p.owner, p.author):
+        refused(partial(act, layouts.publish_revision, who, lay, back), SELF, R11.PUBLISHER_IS_AUTHOR)
+    back = act(layouts.publish_revision, p.checker, lay, back)
+    live.refresh_from_db()
+    assert (back.status, live.status) == ("PUBLISHED", "SUPERSEDED")
+    assert back.effective_from == back.published_at
+
+
+def test_a_field_is_retired_by_two_people(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
+    d = f.dynamic_field(author=p.owner.user)
+    in_force(p, layout_of(p.author), f.entry(d.field_key, 2))
+    monkeypatch.undo()  # the real registry
+    monkeypatch.setattr(policy, "OWNER_BA_ACTIONS", policy.OWNER_BA_ACTIONS | set(w._DECIDING))
+    _all_may_decide()
+    refused(partial(w.ask_retirement, p.stranger, d), "ACCESS_DENIED")
+    r = w.ask_retirement(p.author, d)
+    d.refresh_from_db()
+    assert (r.status, d.status) == ("PENDING", "PUBLISHED")
+    c = f2.customer()
+    assert put(p.author, c, {d.field_key: "still in use"})["values"]
+    refused(partial(w.ask_retirement, p.checker, d), STATE, R11.STATE_NOT_ALLOWED)  # one at a time
+    for who in (p.author, p.owner):  # who asked; the author of the field, here the owner
+        for fn in (fields.approve_retirement, fields.reject_retirement):
+            refused(partial(w.decide_retirement, fn, who, d, r), SELF, R11.APPROVER_IS_AUTHOR)
+    old = type(r)(pk=r.pk, row_version=r.row_version + 1)
+    refused(partial(w.decide_retirement, fields.approve_retirement, p.checker, d, old), "VERSION_CONFLICT")
+    w.decide_retirement(fields.approve_retirement, p.checker, d, r)
+    d.refresh_from_db()
+    r.refresh_from_db()
+    assert (r.status, d.status, d.retired_by_id) == ("APPROVED", "RETIRED", p.checker.user.pk)
+    assert values_of(p.author, c) == {d.field_key: "still in use"}
+    got = OutboxEvent.objects.filter(aggregate_id=str(r.pk)).order_by("id")
+    assert [e.event_type for e in got] == [RETIREMENT_EVENTS + x for x in ("requested", "approved")]
+    refused(partial(w.decide_retirement, fields.reject_retirement, p.checker2, d, r), STATE)
+
+
+def test_a_retirement_is_rejected_or_taken_back(p: w.People) -> None:
+    w.grant(w.AUTHOR, "platform.config.field.read")
+    d, other = f.dynamic_field(), f.dynamic_field()
+    r = w.ask_retirement(p.checker, d)
+    with pytest.raises(AccessDenied):
+        w.decide_retirement(fields.withdraw_retirement, p.checker2, d, r)
+    refused(partial(w.decide_retirement, fields.approve_retirement, p.checker2, other, r), "NOT_FOUND")
+    w.decide_retirement(fields.withdraw_retirement, p.checker, d, r)
+    second = w.ask_retirement(p.checker, d)
+    w.decide_retirement(fields.reject_retirement, p.checker2, d, second)
+    d.refresh_from_db()
+    rows = [x.status for x in fields.retirement_rows(p.author.caller, d.field_key).order_by("created_at")]
+    assert (d.status, sorted(rows)) == ("PUBLISHED", ["REJECTED", "WITHDRAWN"])
+    assert w.ask_retirement(p.checker2, d).status == "PENDING"  # a new request is possible
+
+
+def test_dec_135_closed_again_closes_the_three_operations(
     p: w.People, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Real registry (DEC-136 open, DEC-135 not): nobody changes the live form alone."""
-    d = f.dynamic_field(author=p.author.user)
-    lay = layout_of(p.author)
+    """The way back to "not decided" is one line of the registry."""
+    d, lay = f.dynamic_field(), layout_of(p.author)
+    r, one = w.ask_retirement(p.checker, d), published(p, lay)
+    published(p, lay)
+    lay.refresh_from_db()
+    w.open_gates(monkeypatch, *(g for g in w.ALL if g != "N11-3"))
+    for call in (
+        partial(w.ask_retirement, p.checker, d),
+        partial(w.decide_retirement, fields.approve_retirement, p.checker2, d, r),
+        partial(w.decide_retirement, fields.reject_retirement, p.checker2, d, r),
+        partial(w.put_layout_back, p, lay, one),
+    ):
+        assert refused(call, "RULE_NOT_APPROVED", R11.GOVERNANCE_NOT_OPEN).decision_id == "DEC-135"
+    w.decide_retirement(fields.withdraw_retirement, p.checker, d, r)  # taking back has no gate
+
+
+def test_the_way_back_to_one_person(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two flags and the three triggers of 1104 (engine notes, section 12); nothing else."""
+    monkeypatch.setattr(gates, "ROLLBACK_NEEDS_REVIEW", False)
+    monkeypatch.setattr(gates, "RETIREMENT_NEEDS_REVIEW", False)
+    two = import_module("platform_core.migrations.1104_phase11_two_people")
+    lay, d = layout_of(p.author), f.dynamic_field()
     one = published(p, lay)
     published(p, lay)
     lay.refresh_from_db()
-    monkeypatch.undo()
-    w.grant(w.AUTHOR, "platform.config.layout.publish", "platform.config.field.publish")
-    for who in (p.author, p.checker):
-        for call in (
-            partial(step, fields.retire_field, who, d),
-            partial(
-                layouts.rollback_layout,
-                who.caller,
-                lay.pk,
-                target_revision_id=one.pk,
-                expected_version=lay.row_version,
-                reason="xxx",
-            ),
-        ):
-            err = refused(call, "RULE_NOT_APPROVED", R11.GOVERNANCE_NOT_OPEN)
-            assert err.decision_id == "DEC-135"
+    with connection.cursor() as cur:  # rolled back with the test
+        cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        for name, table in two.TWO_PEOPLE:
+            cur.execute(f"DROP TRIGGER {name} ON {table}")
+    back = layouts.rollback_layout(
+        p.checker.caller, lay.pk, target_revision_id=one.pk, expected_version=lay.row_version, reason="now"
+    )
+    r = w.ask_retirement(p.checker, d)
     d.refresh_from_db()
-    one.refresh_from_db()
-    assert (d.status, one.status) == ("PUBLISHED", "SUPERSEDED")
-
-
-def test_dec_135_with_two_persons_is_one_line(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(gates, "ROLLBACK_NEEDS_REVIEW", True)
-    lay = layout_of(p.author)
-    assert in_force(p, lay).status == "IN_REVIEW"
+    assert (back.status, r.status, d.status) == ("PUBLISHED", "APPROVED", "RETIRED")
 
 
 # ------------------------------------------------------------------------------------------------ layout
@@ -300,10 +390,7 @@ def test_layout_life_diff_and_rollback(p: w.People) -> None:
     two = published(p, lay, f.entry(b.field_key, 2), f.entry(a.field_key, 3), hours=2)
     d = layouts.diff(p.author.caller, lay.pk, two.pk, base_revision_id=one.pk)
     assert {c["path"] for c in d["changes"]} >= {f"fields.{b.field_key}"}
-    lay.refresh_from_db()
-    back = layouts.rollback_layout(
-        p.checker.caller, lay.pk, target_revision_id=one.pk, expected_version=lay.row_version, reason="back"
-    )
+    back = w.put_layout_back(p, lay, one)
     assert back.fields == one.fields and back.revision_no == 3 and back.status == "PUBLISHED"
     assert layouts.get_layout(p.author.caller, lay.pk)["published_revision_id"] == str(back.pk)
     assert layouts.effective_layout(p.author.caller, "customer")["revision_id"] == str(back.pk)
@@ -332,7 +419,7 @@ def test_a_rollback_to_a_retired_field_is_refused(p: w.People) -> None:
     one = published(p, lay, f.entry(d.field_key, 2))
     published(p, lay)
     d.refresh_from_db()
-    step(fields.retire_field, p.checker, d)
+    w.retire(p, d)
     lay.refresh_from_db()
     refused(
         lambda: layouts.rollback_layout(
@@ -351,8 +438,12 @@ def test_a_mandatory_field_in_use_is_not_retired(p: w.People) -> None:
     lay = layout_of(p.author)
     d = f.dynamic_field()
     in_force(p, lay, f.entry(d.field_key, 2, required=True))
-    d.refresh_from_db()
-    refused(partial(step, fields.retire_field, p.checker, d), STATE, R11.FIELD_MANDATORY_IN_USE)
+    r = w.ask_retirement(p.checker, d)
+    decide = partial(w.decide_retirement, fields.approve_retirement, p.checker2, d, r)
+    refused(decide, STATE, R11.FIELD_MANDATORY_IN_USE)
+    for x in (r, d):
+        x.refresh_from_db()
+    assert (r.status, d.status) == ("PENDING", "PUBLISHED")  # nothing half done; the request waits on
 
 
 # --------------------------------------------------------------------------------------------- who sees what
@@ -369,7 +460,7 @@ def test_each_person_gets_the_form_narrowed_to_his_rights(p: w.People) -> None:
         f.entry(gone.field_key, 5),
     )
     gone.refresh_from_db()
-    step(fields.retire_field, p.checker, gone)
+    w.retire(p, gone)
     w.grant(w.OWNER, "identity.customer.read")
 
     def form(who: Who) -> dict[str, Any]:
@@ -507,8 +598,7 @@ def test_a_retired_field_stays_readable(p: w.People) -> None:
     in_force(p, layout_of(p.author), f.entry(d.field_key, 2))
     c = f2.customer()
     put(p.author, c, {d.field_key: "old"})
-    d.refresh_from_db()
-    step(fields.retire_field, p.checker, d)
+    w.retire(p, d)
     assert values_of(p.author, c) == {d.field_key: "old"}
     refused(partial(put, p.author, c, {d.field_key: "new"}), INPUT, R11.FIELD_NOT_EDITABLE)
 
@@ -558,10 +648,7 @@ def test_order_values_change_only_while_the_order_is_a_draft(p: w.People) -> Non
 
     one = make()
     make()
-    lay.refresh_from_db()
-    layouts.rollback_layout(
-        p.checker.caller, lay.pk, target_revision_id=one.pk, expected_version=lay.row_version, reason="now"
-    )
+    w.put_layout_back(p, lay, one)
     co, po = holder("commercial_officer"), holder("planning_officer")
     o = draft_order(co)
     put(p.author, o, {d.field_key: "x"}, "order")

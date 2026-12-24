@@ -244,15 +244,14 @@ def test_a_mandatory_field_of_a_layout_in_use_cannot_be_retired() -> None:
             f.entry(other.field_key, 3, required_if=condition),
         ]
     )
-    retire = {"status": "RETIRED", "retired_by": user(), "retired_at": Now()}
     for used in (fld, other):
         with refused("ck_dynamic_field_not_mandatory"):
-            _update(used, **retire)
-    _update(optional, **retire)
+            f.retire(used)
+    f.retire(optional)
     # the next layout has it no more, but starts later: until then the first one is still in use
     f.published_layout(first.layout, fields=[f.entry("builtin_name")])
     with refused("ck_dynamic_field_not_mandatory"):
-        _update(fld, **retire)
+        f.retire(fld)
 
 
 # ====================================================================== REV-1128 small points

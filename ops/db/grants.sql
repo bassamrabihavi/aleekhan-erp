@@ -134,7 +134,7 @@ REVOKE UPDATE, DELETE ON warehouse_stock_ledger, warehouse_receipt, integration_
 REVOKE UPDATE, DELETE ON warehouse_input_signal FROM :"app";
 REVOKE DELETE ON warehouse_input_need FROM :"app";
 
--- PHASE_11 / 11.2 (migrations 1101-1103, temporary numbers; preparatory). Defence in depth on top of the 1102
+-- PHASE_11 / 11.2 (migrations 1101-1104, temporary numbers; preparatory). Defence in depth on top of the 1102
 -- triggers. The gateway is one row, installed by the migration: the runtime role can switch it (guards and
 -- CHECKs of 1101 / 1102 decide), never add or remove it.
 REVOKE INSERT, DELETE ON platform_ai_gateway FROM :"app";
@@ -142,7 +142,8 @@ REVOKE INSERT, DELETE ON platform_ai_gateway FROM :"app";
 REVOKE DELETE ON platform_rule_definition, platform_rule_revision, platform_rule_golden_case,
     platform_rule_simulation, platform_form_layout, platform_form_layout_revision,
     platform_dynamic_field_value_set, platform_dynamic_field_value, platform_ai_conversation, platform_ai_request,
-    platform_ai_tool_permission, platform_ai_action_proposal, platform_ai_usage FROM :"app";
+    platform_ai_tool_permission, platform_ai_action_proposal, platform_ai_usage,
+    platform_dynamic_field_retirement FROM :"app";
 -- append-only: health samples, budget versions, AI trace
 REVOKE UPDATE, DELETE ON platform_health_sample, platform_ai_budget, platform_ai_tool_call,
     platform_ai_source_reference FROM :"app";

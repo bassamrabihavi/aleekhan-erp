@@ -6,6 +6,7 @@
   database never re-validates an existing record (P11-INV-11).
 * ``DynamicFieldValueSet``  one row per record; its ``row_version`` is the version of the whole set
   (contract ``DynamicFieldValueSet.row_version``) and its lock is the lock of the set.
+* ``DynamicFieldRetirement``  request to retire a published field and its decision by a second person (1104).
 * ``DynamicFieldValue``     canonical text of one published field; never deleted, NULL = cleared.
 
 Only the scopes customer, product, style, order and serial can hold values or be published (D8); warehouse
@@ -17,17 +18,20 @@ from __future__ import annotations
 import uuid
 
 from django.db import models
-from django.db.models import CheckConstraint, Q, UniqueConstraint
+from django.db.models import CheckConstraint, F, Q, UniqueConstraint
 
-from platform_core.engineering.models import _audit_indexes, _fk, _json_array, _row_version
+from platform_core.engineering.models import _audit_indexes, _fk, _json_array, _row_version, _user_fk
+from platform_core.planning.common import status_check
 from platform_core.product_identity.models import AuditColumns
 from platform_core.rules.common import (
     ConfigRevision,
     ConfigRevisionStatus,
+    pair_check,
+    reason_check,
     revision_constraints,
     revision_indexes,
 )
-from platform_core.schema_common import ENTITY_TYPE_PATTERN, trimmed_nonempty
+from platform_core.schema_common import ENTITY_TYPE_PATTERN, min_length, trimmed_nonempty
 
 FORM_ENTITY_SCOPES = ("customer", "product", "style", "order", "serial")  # = phase11_entity_table (1102)
 
@@ -107,3 +111,64 @@ class DynamicFieldValue(AuditColumns):
 
     def __str__(self) -> str:
         return f"{self.value_set_id} {self.field_id}"
+
+
+class RetirementStatus(models.TextChoices):
+    PENDING = "PENDING", "Waiting for the second person; the field stays in use"
+    APPROVED = "APPROVED", "Approved: the field is retired"
+    REJECTED = "REJECTED", "Rejected: the field stays in use"
+    WITHDRAWN = "WITHDRAWN", "Taken back by the person who asked"
+
+
+class DynamicFieldRetirement(AuditColumns):
+    """``created_by`` asked for it. Who decides is neither he nor an author of the field (1104 trigger
+    ``phase11_two_people``; DEC-135 PROVISIONAL). A decided row never changes."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    field = _fk("platform_core.DynamicFieldDefinition")
+    status = models.CharField(
+        max_length=9, choices=RetirementStatus.choices, db_default=RetirementStatus.PENDING
+    )
+    reason = models.CharField(max_length=500)
+    decided_by = _user_fk()
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_reason = models.CharField(max_length=500, null=True, blank=True)
+
+    class Meta:
+        db_table = "platform_dynamic_field_retirement"
+        constraints = [
+            status_check("dynamic_field_retirement", "status", RetirementStatus.values),
+            reason_check("dynamic_field_retirement"),
+            CheckConstraint(condition=Q(created_by__isnull=False), name="ck_dynamic_field_retirement_asker"),
+            pair_check(
+                "dynamic_field_retirement", "decided_pair", "decided_by", "decided_at", "decision_reason"
+            ),
+            CheckConstraint(
+                condition=Q(decision_reason__isnull=True)
+                | (trimmed_nonempty("decision_reason") & Q(min_length("decision_reason", 3))),
+                name="ck_dynamic_field_retirement_decision_reason",
+            ),
+            CheckConstraint(
+                condition=(Q(status=RetirementStatus.PENDING) & Q(decided_at__isnull=True))
+                | (~Q(status=RetirementStatus.PENDING) & Q(decided_at__isnull=False)),
+                name="ck_dynamic_field_retirement_decided",
+            ),
+            CheckConstraint(
+                condition=~Q(status=RetirementStatus.WITHDRAWN) | Q(decided_by=F("created_by")),
+                name="ck_dynamic_field_retirement_withdrawn_by_asker",
+            ),
+            UniqueConstraint(
+                fields=["field"],
+                condition=Q(status=RetirementStatus.PENDING),
+                name="uq_dynamic_field_retirement_one_pending",
+            ),
+            _row_version("dynamic_field_retirement"),
+        ]
+        indexes = [
+            models.Index(fields=["field", "-created_at"], name="ix_dfret_field"),
+            models.Index(fields=["decided_by"], name="ix_dfret_decided_by"),
+            *_audit_indexes("dfret"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.field_id} [{self.status}]"

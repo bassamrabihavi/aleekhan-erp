@@ -16,6 +16,8 @@ here is a decision. DEC-111 (employer, 2026-12-22: a rule is approved and publis
 owner, never by an author) and DEC-110 (which data the assistant may send) are in the registry since the
 reviews of 11.3, DEC-137 (texts are kept 90 days, read by their user only) and DEC-136 (fields and layouts)
 since 11.4.
+DEC-135 (two people put a version back or retire a field) is open as PROVISIONAL (DEC-068 default): the
+employer has not answered, a later answer wins.
 DEC-024 (force stop) has no gate: there is nothing behind it that could be opened
 (``jobs.service.force_kill``).
 """
@@ -34,7 +36,7 @@ PROPOSAL_DECISION: Final[Mapping[str, str | None]] = MappingProxyType(
     {
         "N11-1": "DEC-134",  # who may do what (the approver of rules is DEC-111)
         "N11-2": "DEC-133",  # what page 47 covers: APPROVED (a). Not which scope wins: that is N11-12
-        "N11-3": "DEC-135",  # the open rest: is one person enough for a rollback or a retirement (REV-1175)
+        "N11-3": "DEC-135",  # two people for a rollback or a retirement: PROVISIONAL (REV-1175)
         "N11-4": "DEC-136",  # dynamic fields and form layouts: APPROVED (a)
         "N11-6": "DEC-137",  # how long questions and answers are kept, and who reads them
         "N11-7": "DEC-138",  # suggestions of the assistant
@@ -55,7 +57,9 @@ OPERATION_GATES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
         "publishRuleRevision": ("DEC-111",),
         "rollbackRule": ("DEC-111", "N11-3"),
         "publishDynamicField": ("N11-4",),
-        "retireDynamicField": ("N11-4", "N11-3"),
+        "retireDynamicField": ("N11-4", "N11-3"),  # the request; the next two are its decision
+        "approveDynamicFieldRetirement": ("N11-4", "N11-3"),
+        "rejectDynamicFieldRetirement": ("N11-4", "N11-3"),
         "approveFormLayoutRevision": ("N11-4",),
         "rejectFormLayoutRevision": ("N11-4",),
         "publishFormLayoutRevision": ("N11-4",),
@@ -86,7 +90,7 @@ CONDITIONAL_GATES: Final[Mapping[str, str]] = MappingProxyType(
 IMPLEMENTED_OPTION: Final[Mapping[str, str]] = MappingProxyType(
     {
         "N11-2": "(a) catalogue of all rules, module rules read-only, new rules in the registry",
-        "N11-3": "(a) one authorised person who wrote none of it, MFA, reason; (b) by ROLLBACK_NEEDS_REVIEW",
+        "N11-3": "(b) two people: never who asked or an author, the owner included (PROVISIONAL)",
         "N11-4": "(a) five forms, second person approves, mandatory only for new records, no S3 field",
         "N11-6": "(a) encrypted, read by its user only, deleted after the period (90 days, ai/policy.py)",
         "N11-7": "(a) a note with a page number; nothing executes it",
@@ -94,9 +98,12 @@ IMPLEMENTED_OPTION: Final[Mapping[str, str]] = MappingProxyType(
         "N11-8": "(a) replay owner / IT, discard owner, retry of housekeeping jobs only",
     }
 )
-# N11-3 (b), rules and form layouts: the restored revision goes to IN_REVIEW and a second
-# person decides it. One reviewed line.
-ROLLBACK_NEEDS_REVIEW: Final[bool] = False
+# N11-3 (b), PROVISIONAL (DEC-068 default). True: a restored rule or layout goes to IN_REVIEW and a second
+# person decides it. The database demands the same (1104); docs/engine/PHASE_11_ENGINE.md section 12 says
+# how to go back to one person.
+ROLLBACK_NEEDS_REVIEW: Final[bool] = True
+# The same for the retirement of a dynamic field. False: the request is approved at once by who makes it.
+RETIREMENT_NEEDS_REVIEW: Final[bool] = True
 
 
 def decision_of(ref: str) -> str | None:

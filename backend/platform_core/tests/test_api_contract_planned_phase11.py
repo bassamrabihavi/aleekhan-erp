@@ -33,6 +33,7 @@ from typing import Any
 import yaml
 from openapi_spec_validator import validate
 
+from platform_core.engine import rules
 from platform_core.rules import gates
 from platform_core.rules.refusals import REASON_CODE
 
@@ -50,11 +51,11 @@ _LAYOUT = (
     "publishFormLayoutRevision",
     "rollbackFormLayout",
 )
-_FIELD = ("publishDynamicField", "retireDynamicField", "updateDynamicFieldValues")
+_RETIRE = ("retireDynamicField", "approveDynamicFieldRetirement", "rejectDynamicFieldRetirement")
+_FIELD = ("publishDynamicField", *_RETIRE, "updateDynamicFieldValues")
 _QUESTION = ("createAiConversation", "askAiQuestion", "confirmAiQuestion", "enableAiGateway")
 REQUIRED_BLOCKS: dict[str, set[str]] = {
     "requestJobForceCancel": {"DEC-024"},
-    **{k: {"DEC-135"} for k in ("rollbackRule", "rollbackFormLayout", "retireDynamicField")},
     "createAiActionProposal": {"DEC-138"},
     **{k: {"DEC-139"} for k in ("replayDeadLetter", "discardDeadLetter", "retryJob")},
     **{k: {"DEC-140"} for k in (*_QUESTION, "setAiBudget")},
@@ -69,6 +70,8 @@ DECIDED: dict[str, set[str]] = {
     **{k: {"DEC-136"} for k in (*_LAYOUT, *_FIELD)},
     **{k: {"DEC-137"} for k in _QUESTION},
 }
+# applied by default because nobody answered (DEC-068); never shown as decided by the employer
+PROVISIONAL: dict[str, set[str]] = {k: {"DEC-135"} for k in ("rollbackRule", "rollbackFormLayout", *_RETIRE)}
 IN_PART = {"getEffectiveRule": {"DEC-144"}, "updateDynamicFieldValues": {"DEC-134"}}
 # DEC-110: exactly what may leave the company: tool -> (category, fields, fields sent only as a placeholder)
 OUTBOUND: dict[str, tuple[str, set[str], set[str]]] = {
@@ -269,7 +272,7 @@ def _decisions() -> tuple[set[str], dict[str, str]]:
 # ------------------------------------------------------------------------------------------- document
 def test_document_is_valid_and_says_that_it_is_not_merged() -> None:
     validate(doc())
-    assert doc()["openapi"].startswith("3.1") and doc()["info"]["version"] == "0.8.0-unmerged"
+    assert doc()["openapi"].startswith("3.1") and doc()["info"]["version"] == "0.9.0-unmerged"
     for path, item in doc()["paths"].items():
         assert item["x-aleekhan-merged-into-main-contract"] is False, path
         assert not {"x-aleekhan-status", "x-aleekhan-step"} & set(item), (
@@ -363,6 +366,12 @@ def test_blocked_operations_are_refused_and_decided_ones_are_logged() -> None:
     assert blocked == REQUIRED_BLOCKS == {k: set(v) for k, v in _conv()["blocked_by_decisions"].items()}
     assert part == IN_PART == {k: set(v) for k, v in _conv()["blocked_in_part_by_decisions"].items()}
     assert decided == DECIDED
+    applied = _marks("x-aleekhan-provisional-by")
+    assert applied == PROVISIONAL == {k: set(v) for k, v in _conv()["provisional_by_decisions"].items()}
+    for op_id, numbers in applied.items():
+        assert all(f"{d} PROVISIONAL" in " ".join(_ops()[op_id]["description"].split()) for d in numbers), (
+            op_id
+        )
     for op_id in blocked.keys() | part.keys():
         op = _ops()[op_id]
         assert "409" in op["responses"] and "RULE_NOT_APPROVED" in op["description"], op_id
@@ -371,9 +380,11 @@ def test_blocked_operations_are_refused_and_decided_ones_are_logged() -> None:
     for decision in set().union(*blocked.values(), *part.values()):
         assert decision in registered and status.get(decision) != "APPROVED", decision
     assert {status.get(d) for v in decided.values() for d in v} == {"APPROVED"}
+    assert {status.get(d) for v in applied.values() for d in v} == {"PROVISIONAL"}
 
 
 def test_decision_markers_are_the_gates_of_the_engine() -> None:
+    applied = _marks("x-aleekhan-provisional-by")
     blocked, decided = _marks("x-aleekhan-blocked-by"), _marks("x-aleekhan-decided-by")
     assert _conv()["proposal_decisions"] == {
         **{k: v for k, v in gates.PROPOSAL_DECISION.items() if v is not None},
@@ -385,7 +396,9 @@ def test_decision_markers_are_the_gates_of_the_engine() -> None:
         numbers = {str(gates.decision_of(r)) for r in refs}
         shut = {str(gates.decision_of(r)) for r in gates.closed(name)}
         assert blocked.get(name, set()) == shut, name
-        assert decided.get(name, set()) == numbers - shut, name
+        label = {d: rules.APPROVED_RULE_DECISIONS[d].split(" ")[0] for d in numbers - shut}
+        assert decided.get(name, set()) == {d for d, x in label.items() if x == "APPROVED"}, name
+        assert applied.get(name, set()) == {d for d, x in label.items() if x == "PROVISIONAL"}, name
     assert set(blocked) - set(gates.OPERATION_GATES) == {"requestJobForceCancel"}
     assert set(decided) <= set(gates.OPERATION_GATES)
 

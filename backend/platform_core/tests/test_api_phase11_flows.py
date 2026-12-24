@@ -179,7 +179,7 @@ def test_a_rule_from_draft_to_publication_by_two_people(p: w.People) -> None:
     assert d["revision_id"] == rev["revision_id"]
 
 
-def test_a_rollback_waits_for_dec_135(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_rollback_needs_dec_135_and_a_second_person(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
     rule = w.new_rule(p.author)
     first = w.published(p, rule)
     w.published(p, rule, effective_from=f.later(2))
@@ -193,7 +193,15 @@ def test_a_rollback_waits_for_dec_135(p: w.People, monkeypatch: pytest.MonkeyPat
     w.open_gates(monkeypatch, *w.ALL)
     refused(post(c, path, data, **if_match(99)), tpl, "post", 412, "VERSION_CONFLICT")
     back = ok(post(c, path, data, **if_match(rule.row_version)), tpl)
-    assert back["restored_from_revision_id"] == str(first.pk) and back["status"] == "PUBLISHED"
+    assert back["restored_from_revision_id"] == str(first.pk) and back["status"] == "IN_REVIEW"
+    assert set(back["author_ids"]) == {str(p.author.pk), str(p.checker.pk)}
+    one, rev = f"{RULES}/{rule.pk}/revisions/{back['revision_id']}", back
+    mine = post(c, f"{one}/approve", WHY, **if_match(rev["row_version"]))
+    refused(mine, f"{REV}/approve", "post", 403, "SELF_APPROVAL_FORBIDDEN", "APPROVER_IS_AUTHOR")
+    second = cl(p.checker2)
+    for verb in ("approve", "publish"):
+        rev = ok(post(second, f"{one}/{verb}", WHY, **if_match(rev["row_version"])), f"{REV}/{verb}")
+    assert rev["status"] == "PUBLISHED"
 
 
 def test_golden_cases_are_read_back_with_their_result(p: w.People) -> None:
@@ -338,6 +346,49 @@ def test_options_belong_to_a_draft_field(p: w.People) -> None:
     refused(patch(c, path, data, **if_match(etag_version(r))), tpl, "patch", 412, "VERSION_CONFLICT")
     wrong = {"reference_scope": "customer", "reason": "synthetic"}
     refused(patch(c, path, wrong, **if_match(done["row_version"])), tpl, "patch", 400, "VALIDATION_FAILED")
+
+
+def test_a_retirement_over_http(p: w.People) -> None:
+    d = f.dynamic_field()
+    w.grant(w.CHECKER, "platform.config.field.read")
+    c, second = cl(p.checker), cl(p.checker2)
+    tpl = "/admin/dynamic-fields/{field_key}"
+    path = f"/admin/dynamic-fields/{d.field_key}"
+    one = f"{tpl}/retirements/{{retirement_id}}"
+    d.refresh_from_db()
+    refused(post(c, f"{path}/retire", WHY, **if_match(99)), f"{tpl}/retire", "post", 412, "VERSION_CONFLICT")
+    key = if_match(d.row_version)
+    r = ok(post(c, f"{path}/retire", WHY, **key), f"{tpl}/retire", status=201)
+    assert ok(post(c, f"{path}/retire", WHY, **key), f"{tpl}/retire", status=201) == r  # a replay
+    assert (r["status"], r["requested_by"]) == ("PENDING", str(p.checker.pk))
+    assert set(r["barred_ids"]) == {str(p.checker.pk), str(d.created_by_id)}
+    twice = post(second, f"{path}/retire", WHY, **if_match(d.row_version))
+    refused(twice, f"{tpl}/retire", "post", 409, "STATE_TRANSITION_NOT_ALLOWED", "STATE_NOT_ALLOWED")
+
+    mine, v = f"{path}/retirements/{r['retirement_id']}", r["row_version"]
+    own = post(c, f"{mine}/approve", WHY, **if_match(v))
+    refused(own, f"{one}/approve", "post", 403, "SELF_APPROVAL_FORBIDDEN", "APPROVER_IS_AUTHOR")
+    refused(
+        post(second, f"{mine}/withdraw", WHY, **if_match(v)), f"{one}/withdraw", "post", 403, "ACCESS_DENIED"
+    )
+    old = post(cl_old(p.checker2), f"{mine}/approve", WHY, **if_match(v))
+    refused(old, f"{one}/approve", "post", 401, "MFA_REQUIRED")
+    second = cl(p.checker2)  # a fresh login
+    other = f"/admin/dynamic-fields/{f.dynamic_field().field_key}/retirements/{r['retirement_id']}/approve"
+    refused(post(second, other, WHY, **if_match(v)), f"{one}/approve", "post", 404, "NOT_FOUND")
+    ok(post(c, f"{mine}/withdraw", WHY, **if_match(v)), f"{one}/withdraw")
+
+    r = ok(post(c, f"{path}/retire", WHY, **if_match(d.row_version)), f"{tpl}/retire", status=201)
+    mine = f"{path}/retirements/{r['retirement_id']}"
+    ok(post(second, f"{mine}/reject", WHY, **if_match(r["row_version"])), f"{one}/reject")
+    r = ok(post(c, f"{path}/retire", WHY, **if_match(d.row_version)), f"{tpl}/retire", status=201)
+    mine = f"{path}/retirements/{r['retirement_id']}"
+    done = ok(post(second, f"{mine}/approve", WHY, **if_match(r["row_version"])), f"{one}/approve")
+    d.refresh_from_db()
+    assert (done["status"], done["decided_by"], d.status) == ("APPROVED", str(p.checker2.pk), "RETIRED")
+    rows = ok(get(c, f"{path}/retirements"), f"{tpl}/retirements", "get")["items"]
+    assert [x["status"] for x in rows] == ["APPROVED", "REJECTED", "WITHDRAWN"]
+    refused(get(cl(p.stranger), f"{path}/retirements"), f"{tpl}/retirements", "get", 403, "ACCESS_DENIED")
 
 
 def test_a_layout_over_http(p: w.People) -> None:

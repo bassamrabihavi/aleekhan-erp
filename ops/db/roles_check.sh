@@ -504,11 +504,11 @@ for cmd in "job_status --json" "outbox_status --json"; do
   fi
 done
 echo "== app role: PHASE_11 tables (11.2 grants, preparatory)"
-# grants.sql "PHASE_11 / 11.2": probed lists = the tables with a no-delete / append-only trigger of 1102
+# grants.sql "PHASE_11 / 11.2": probed lists = the tables with a no-delete / append-only trigger of 1102 and 1104
 P11_NO_DELETE="platform_rule_definition platform_rule_revision platform_rule_golden_case platform_rule_simulation
   platform_form_layout platform_form_layout_revision platform_dynamic_field_value_set platform_dynamic_field_value
   platform_ai_gateway platform_ai_conversation platform_ai_request platform_ai_tool_permission
-  platform_ai_action_proposal platform_ai_usage"
+  platform_ai_action_proposal platform_ai_usage platform_dynamic_field_retirement"
 P11_APPEND_ONLY="platform_health_sample platform_ai_budget platform_ai_tool_call platform_ai_source_reference"
 for t in $P11_NO_DELETE; do
   expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
@@ -517,7 +517,7 @@ for t in $P11_APPEND_ONLY; do
   expect_denied "app: UPDATE $t (append-only)" "$APP" "UPDATE $t SET id = id"
   expect_denied "app: DELETE $t (append-only)" "$APP" "DELETE FROM $t"
 done
-P11_RE="^platform_(rule_|form_layout|dynamic_field_value|health_sample|ai_)"
+P11_RE="^platform_(rule_|form_layout|dynamic_field_(value|retirement)|health_sample|ai_)"
 gap11="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '$P11_RE' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
 if [ -z "$gap11" ]; then record "PHASE_11 guarded tables: privileges revoked from the app role" PASS; else record "PHASE_11 guarded tables: privileges revoked" FAIL "$gap11"; fi
 n11="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '$P11_RE' AND g.tgname ~ '_(no_delete|append_only)\$'")"
@@ -541,6 +541,7 @@ with transaction.atomic():
     f.published_rule(); fld = f.dynamic_field(); f.published_layout(fields=[f.entry(fld.field_key)])
     c = f2.customer(); vs = DynamicFieldValueSet.objects.create(entity_scope='customer', entity_id=c.pk)
     DynamicFieldValue.objects.create(value_set=vs, field=fld, value='syn')
+    f.retire(f.dynamic_field())
     req = f.running_request(); f.pseudonym(req, customer=c); f.source(req, f.tool_call(req))
     AiRequest.objects.filter(pk=req.pk).update(state='ANSWERED', answer_ciphertext=b'x', finished_at=Now())
     AiRequest.objects.filter(pk=req.pk).update(text_deleted_at=Now(), question_ciphertext=None, outbound_question_ciphertext=None, answer_ciphertext=None)

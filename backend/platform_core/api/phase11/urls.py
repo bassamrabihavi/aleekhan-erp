@@ -16,6 +16,7 @@ REV = f"{RULE}/revisions/{U('revision_id')}"
 LAYOUT = f"admin/form-layouts/{U('layout_id')}"
 LAYOUT_REV = f"{LAYOUT}/revisions/{U('revision_id')}"
 FIELD = "admin/dynamic-fields/<str:field_key>"
+RETIREMENT = f"{FIELD}/retirements/{U('retirement_id')}"
 LETTER = f"admin/dead-letters/{U('event_id')}"
 TALK = f"ai/conversations/{U('conversation_id')}"
 ASK = f"ai/requests/{U('request_id')}"
@@ -52,6 +53,10 @@ urlpatterns: list[URLPattern] = [
     path(f"{FIELD}/options", L.DynamicFieldOptionsView.as_view()),
     path(f"{FIELD}/publish", L.PublishDynamicFieldView.as_view()),
     path(f"{FIELD}/retire", L.RetireDynamicFieldView.as_view()),
+    path(f"{FIELD}/retirements", L.DynamicFieldRetirementsView.as_view()),
+    path(f"{RETIREMENT}/approve", L.ApproveRetirementView.as_view()),
+    path(f"{RETIREMENT}/reject", L.RejectRetirementView.as_view()),
+    path(f"{RETIREMENT}/withdraw", L.WithdrawRetirementView.as_view()),
     path("admin/form-layouts", L.FormLayoutsView.as_view()),
     path(LAYOUT, L.FormLayoutView.as_view()),
     path(f"{LAYOUT}/fields", L.FormLayoutFieldsView.as_view()),

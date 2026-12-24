@@ -25,6 +25,7 @@ from platform_core.devtools.engine_fixtures import ensure_catalogue
 from platform_core.devtools.phase02_engine import Who, holder
 from platform_core.engine import rules
 from platform_core.identity.models import Permission, Role, RolePermission
+from platform_core.params import fields, layouts
 from platform_core.rules import gates, registry
 from platform_core.rules.models import RuleDefinition, RuleRevision
 
@@ -204,3 +205,47 @@ def published(p: People, rule: RuleDefinition, **over: Any) -> RuleRevision:
     return registry.publish_revision(
         p.checker.caller, rule.pk, rev.pk, expected_version=rev.row_version, reason="synthetic"
     )
+
+
+# ---------------------------------------------------- two people (DEC-135): checker asks, checker2 decides
+def put_back(p: People, rule: RuleDefinition, target: RuleRevision, reason: str = "back") -> RuleRevision:
+    rule.refresh_from_db()
+    rev = registry.rollback_rule(
+        p.checker.caller,
+        rule.pk,
+        target_revision_id=target.pk,
+        expected_version=rule.row_version,
+        reason=reason,
+    )
+    for fn in (registry.approve_revision, registry.publish_revision):
+        rev = fn(p.checker2.caller, rule.pk, rev.pk, expected_version=rev.row_version, reason="agree")
+    return rev
+
+
+def put_layout_back(p: People, lay: Any, target: Any) -> Any:
+    lay.refresh_from_db()
+    rev = layouts.rollback_layout(
+        p.checker.caller,
+        lay.pk,
+        target_revision_id=target.pk,
+        expected_version=lay.row_version,
+        reason="now",
+    )
+    for fn in (layouts.approve_revision, layouts.publish_revision):
+        rev = fn(p.checker2.caller, lay.pk, rev.pk, expected_version=rev.row_version, reason="agree")
+    return rev
+
+
+def ask_retirement(who: Who, d: Any, reason: str = "synthetic") -> Any:
+    d.refresh_from_db()
+    return fields.retire_field(who.caller, d.field_key, expected_version=d.row_version, reason=reason)
+
+
+def decide_retirement(fn: Any, who: Who, d: Any, r: Any) -> Any:
+    return fn(who.caller, d.field_key, r.pk, expected_version=r.row_version, reason="synthetic")
+
+
+def retire(p: People, d: Any) -> Any:
+    done = decide_retirement(fields.approve_retirement, p.checker2, d, ask_retirement(p.checker, d))
+    d.refresh_from_db()
+    return done

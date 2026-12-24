@@ -47,8 +47,8 @@ class ConfigRevision(AuditColumns):
     Content is editable only in DRAFT. ``author_ids`` is written by the trigger only: everybody who created,
     edited or submitted the draft; none of them may decide it. For a rule the authors of its golden cases
     count too, and no author may publish it either, the owner included (DEC-111). A rollback is
-    a **new** revision with ``restored_from`` and the same content; it may start as PUBLISHED (one person,
-    content approved before) or as IN_REVIEW (a second person decides again): that part of N11-3 is open.
+    a **new** revision with ``restored_from`` and the same content; it starts as IN_REVIEW, a second
+    person decides (DEC-135, PROVISIONAL; 1104). Without that guard it could also start as PUBLISHED.
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

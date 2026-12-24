@@ -14,7 +14,9 @@ from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase11_factories as f
 from platform_core.engine import idempotency as idem
 from platform_core.engine.errors import AleekhanError
+from platform_core.models import OutboxEvent
 from platform_core.params import field_values, fields, layouts
+from platform_core.params.layout_models import DynamicFieldRetirement
 from platform_core.rules import registry, simulation
 from platform_core.rules.models import RuleDefinition, RuleRevision, RuleSimulation
 from platform_core.rules.refusals import R11
@@ -22,7 +24,7 @@ from platform_core.tests.test_phase05_db_races import _second_session_waits_for_
 
 from . import phase11_world as w
 from .test_phase11_fields import act as act_layout
-from .test_phase11_fields import in_force, layout_of, put, step
+from .test_phase11_fields import in_force, layout_of, put
 from .test_phase11_rules import act, plus
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -101,7 +103,11 @@ def test_a_rollback_loses_against_a_publication(p: w.People) -> None:
 
 def test_a_publication_loses_against_a_rollback(p: w.People) -> None:
     rule, one, three = _with_history(p)
-    result = race(lambda: _back(p, rule, one), lambda: act(registry.publish_revision, p.checker, rule, three))
+    back = act(registry.approve_revision, p.checker, rule, _back(p, rule, one))
+    result = race(
+        lambda: act(registry.publish_revision, p.checker, rule, back),
+        lambda: act(registry.publish_revision, p.checker2, rule, three),
+    )
     lost(result, R11.REVISION_OUTDATED)
     assert one_published(rule).restored_from_id == one.pk
 
@@ -200,11 +206,35 @@ def test_a_value_next_to_the_retirement_of_its_field(p: w.People) -> None:
     d = f.dynamic_field()
     in_force(p, layout_of(p.author), f.entry(d.field_key, 2))
     c = f2.customer()
-    d.refresh_from_db()
+    r = w.ask_retirement(p.checker, d)
     result = race(
-        lambda: step(fields.retire_field, p.checker, d), lambda: put(p.author, c, {d.field_key: "late"})
+        lambda: w.decide_retirement(fields.approve_retirement, p.checker2, d, r),
+        lambda: put(p.author, c, {d.field_key: "late"}),
     )
     lost(result, R11.FIELD_NOT_EDITABLE)
+
+
+def test_two_people_ask_for_the_same_retirement(p: w.People) -> None:
+    d = f.dynamic_field()
+    result = race(lambda: w.ask_retirement(p.checker, d), lambda: w.ask_retirement(p.checker2, d))
+    lost(result, R11.STATE_NOT_ALLOWED)
+    assert DynamicFieldRetirement.objects.get().created_by_id == p.checker.user.pk
+
+
+@pytest.mark.parametrize("approve_first", [True, False])
+def test_a_decision_next_to_the_withdrawal(p: w.People, approve_first: bool) -> None:
+    """One result and one event of it: either the field is retired or it stays, never something between."""
+    d = f.dynamic_field()
+    r = w.ask_retirement(p.checker, d)
+    both = [
+        lambda: w.decide_retirement(fields.approve_retirement, p.checker2, d, r),
+        lambda: w.decide_retirement(fields.withdraw_retirement, p.checker, d, r),
+    ]
+    lost(race(*(both if approve_first else both[::-1])), "VERSION_CONFLICT")
+    d.refresh_from_db()
+    state = DynamicFieldRetirement.objects.get().status
+    assert (state, d.status) == (("APPROVED", "RETIRED") if approve_first else ("WITHDRAWN", "PUBLISHED"))
+    assert OutboxEvent.objects.filter(aggregate_id=str(r.pk)).count() == 2
 
 
 def test_a_layout_next_to_the_retirement_of_its_field(p: w.People) -> None:
@@ -219,9 +249,9 @@ def test_a_layout_next_to_the_retirement_of_its_field(p: w.People) -> None:
     )
     rev = layouts.submit_revision(p.author.caller, lay.pk, rev.pk, expected_version=rev.row_version)
     rev = act_layout(layouts.approve_revision, p.checker, lay, rev)
-    d.refresh_from_db()
+    r = w.ask_retirement(p.checker, d)
     result = race(
-        lambda: step(fields.retire_field, p.checker, d),
-        lambda: act_layout(layouts.publish_revision, p.checker2, lay, rev),
+        lambda: w.decide_retirement(fields.approve_retirement, p.checker2, d, r),
+        lambda: act_layout(layouts.publish_revision, p.checker, lay, rev),
     )
     lost(result, R11.LAYOUT_FIELD_NOT_PUBLISHED)

@@ -68,29 +68,83 @@ class DynamicFieldOptionsView(Phase11View):
         return write11(self, run)
 
 
-class _MoveFieldView(Phase11View):
+class PublishDynamicFieldView(Phase11View):
     required_action = fields.FIELD_PUBLISH
-    service: Callable[..., Any]
 
     def post(self, request: Request, field_key: str) -> Response:
         expected = if_match(self)
         reason = body11(request, "ReasonRequest")["reason"]
-        service = type(self).service
 
         def run(caller: Caller, rid: uuid.UUID) -> Mapping[str, Any]:
             return fields.view(
-                service(caller, _key(field_key), expected_version=expected, reason=reason, request_id=rid)
+                fields.publish_field(
+                    caller, _key(field_key), expected_version=expected, reason=reason, request_id=rid
+                )
             )
 
         return write11(self, run)
 
 
-class PublishDynamicFieldView(_MoveFieldView):
-    service = fields.publish_field
+class RetireDynamicFieldView(Phase11View):
+    """The request; ``If-Match`` = the version of the field. Another person decides (DEC-135)."""
+
+    required_action = fields.FIELD_PUBLISH
+
+    def post(self, request: Request, field_key: str) -> Response:
+        expected = if_match(self)
+        reason = body11(request, "ReasonRequest")["reason"]
+
+        def run(caller: Caller, rid: uuid.UUID) -> Mapping[str, Any]:
+            return fields.retirement_view(
+                fields.retire_field(
+                    caller, _key(field_key), expected_version=expected, reason=reason, request_id=rid
+                )
+            )
+
+        return write11(self, run, status=201)
 
 
-class RetireDynamicFieldView(_MoveFieldView):
-    service = fields.retire_field
+class DynamicFieldRetirementsView(Phase11View):
+    required_action = fields.FIELD_READ
+
+    def get(self, request: Request, field_key: str) -> Response:
+        rows = fields.retirement_rows(self.caller(), _key(field_key))
+        return page_of(self, rows, rows_of(fields.retirement_view), "-created_at", "-id")
+
+
+class _DecideRetirementView(Phase11View):
+    required_action = fields.FIELD_PUBLISH
+    service: Callable[..., Any]
+
+    def post(self, request: Request, field_key: str, retirement_id: uuid.UUID) -> Response:
+        expected = if_match(self)
+        reason = body11(request, "ReasonRequest")["reason"]
+        service = type(self).service
+
+        def run(caller: Caller, rid: uuid.UUID) -> Mapping[str, Any]:
+            done = service(
+                caller,
+                _key(field_key),
+                retirement_id,
+                expected_version=expected,
+                reason=reason,
+                request_id=rid,
+            )
+            return fields.retirement_view(done)
+
+        return write11(self, run)
+
+
+class ApproveRetirementView(_DecideRetirementView):
+    service = fields.approve_retirement
+
+
+class RejectRetirementView(_DecideRetirementView):
+    service = fields.reject_retirement
+
+
+class WithdrawRetirementView(_DecideRetirementView):
+    service = fields.withdraw_retirement
 
 
 # ------------------------------------------------------------------------------------------------ layouts

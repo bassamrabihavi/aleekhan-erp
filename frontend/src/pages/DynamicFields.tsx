@@ -1,23 +1,25 @@
-// Page 42, dynamic fields (11.5, DEC-136): define a DRAFT, change its label and options, and publish or retire it. The key
+// Page 42, dynamic fields (11.5, DEC-136): define a DRAFT, change its label and options, and publish it; two people retire it (DEC-135,
+// PROVISIONAL): one asks, another one decides, and the field stays in use until then. The key
 // and the type never change. Whoever wrote on a field does not publish it, the owner included; personal and payroll data
 // (S3) is never a form field. A published field appears in a form only when a published layout names it.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { g11, get11, K11, PERM11, send11, type DynamicField, type FieldOptions, type FieldType } from "../api/phase11";
+import { g11, get11, K11, PERM11, send11, type DynamicField, type FieldOptions, type FieldRetirement, type FieldType } from "../api/phase11";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
 import { DataView } from "../components/DataView";
 import { Dialog } from "../components/Dialog";
-import { Field, ReasonDialog } from "../components/Form";
+import { Field, ReasonDialog, ShortId } from "../components/Form";
 import { TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
+import { formatJalaliDateTime } from "../lib/format";
 import { toneLabel } from "../lib/labels";
-import { FIELD_STATUS, FIELD_TYPE, FORM_SCOPE, SECURITY_CLASS } from "../lib/labels11";
+import { FIELD_STATUS, FIELD_TYPE, FORM_SCOPE, RETIREMENT_STATUS, SECURITY_CLASS } from "../lib/labels11";
 import { useDynamicFields } from "../lib/queries11";
 import { useAction } from "../lib/useAction";
 import { Section } from "./phase05Shared";
-import { Action11, NOT_IN_FORMS, WaitingNote } from "./phase11Shared";
+import { Action11, NOT_IN_FORMS, TWO_PEOPLE } from "./phase11Shared";
 import { ReasonField, Submit } from "./RuleEditor";
 
 const KEY = /^[a-z][a-z0-9_]{2,63}$/;
@@ -115,29 +117,52 @@ export function DefineFieldDialog({ scope, onClose }: { scope: string; onClose: 
 
 const MOVE = {
   publish: { title: "انتشار فیلد", text: `فیلد منتشر می‌شود، دیگر تغییر نمی‌کند و می‌توان آن را در چیدمان گذاشت. ${NOT_IN_FORMS} این کار فرم‌ها را تغییر نمی‌دهد.`, button: "انتشار" },
-  retire: { title: "بازنشسته کردن فیلد", text: `فیلد دیگر در چیدمان تازه نمی‌آید. مقدارهای ثبت‌شده حذف نمی‌شود. ${NOT_IN_FORMS} این کار فرم‌ها را تغییر نمی‌دهد.`, button: "بازنشسته کردن" },
+  retire: { title: "درخواست بازنشستگی فیلد", text: "درخواست ثبت می‌شود و نفر دوم تصمیم می‌گیرد. تا آن زمان فیلد در استفاده می‌ماند.", button: "ثبت درخواست" },
+  approve: { title: "تأیید بازنشستگی", text: `فیلد بازنشسته می‌شود و دیگر در چیدمان تازه نمی‌آید؛ برگشت ندارد. مقدارهای ثبت‌شده حذف نمی‌شود. ${NOT_IN_FORMS} این کار فرم‌ها را تغییر نمی‌دهد.`, button: "تأیید و بازنشستگی" },
+  reject: { title: "رد بازنشستگی", text: "درخواست بسته می‌شود و فیلد در استفاده می‌ماند.", button: "رد درخواست" },
+  withdraw: { title: "پس گرفتن درخواست", text: "درخواست شما بسته می‌شود و فیلد در استفاده می‌ماند.", button: "پس گرفتن" },
 } as const;
+const DANGER: readonly string[] = ["retire", "approve"];
 
 function FieldDialog({ field, onClose }: { field: DynamicField; onClose: () => void }) {
-  const { me } = useAuth();
+  const { me, can } = useAuth();
   const action = useAction();
   const [move, setMove] = useState<keyof typeof MOVE | null>(null);
   const q = useQuery({
     queryKey: [...K11.config, "options", field.field_key, field.row_version],
     queryFn: async ({ signal }) => (await get11(`/admin/dynamic-fields/${field.field_key}/options`, g11.fieldOptions, undefined, signal)).data,
   });
+  const asked = useQuery({
+    queryKey: [...K11.config, "retirements", field.field_key, field.row_version],
+    queryFn: async ({ signal }) => (await get11(`/admin/dynamic-fields/${field.field_key}/retirements`, g11.retirementPage, undefined, signal)).data,
+    enabled: field.status !== "DRAFT" && can(PERM11.fieldRead),
+  });
+  const last = asked.data?.items[0];
+  const open = last?.status === "PENDING" ? last : undefined;
   const own = me !== null && q.data?.author_ids.includes(me.user.user_id) === true;
   const path = `/admin/dynamic-fields/${field.field_key}`;
+  const start = (m: keyof typeof MOVE) => () => { action.reset(); setMove(m); };
   if (move) {
+    const onRequest = open !== undefined && (move === "approve" || move === "reject" || move === "withdraw");
     return (
       <ReasonDialog
         title={`${MOVE[move].title}: ${field.label_fa}`}
         description={MOVE[move].text}
         submitLabel={MOVE[move].button}
-        danger={move === "retire"}
+        danger={DANGER.includes(move)}
         action={action}
         onClose={() => { setMove(null); }}
-        onSubmit={async (reason) => (await action.run((key) => send11(`${path}/${move}`, g11.field, { reason }, key, field.row_version), [K11.config])) !== undefined}
+        onSubmit={async (reason) =>
+          (await action.run<unknown>(
+            (key) =>
+              onRequest
+                ? send11(`${path}/retirements/${open.retirement_id}/${move}`, g11.retirement, { reason }, key, open.row_version)
+                : move === "retire"
+                  ? send11(`${path}/retire`, g11.retirement, { reason }, key, field.row_version)
+                  : send11(`${path}/publish`, g11.field, { reason }, key, field.row_version),
+            [K11.config],
+          )) !== undefined
+        }
         testId="field-move-dialog"
       />
     );
@@ -158,15 +183,55 @@ function FieldDialog({ field, onClose }: { field: DynamicField; onClose: () => v
           perm={PERM11.fieldPublish}
           blocked={field.status !== "DRAFT" ? "فقط پیش‌نویس منتشر می‌شود." : !q.isSuccess ? "نویسندگان فیلد هنوز دریافت نشده است." : own ? "شما در نوشتن این فیلد نقش داشته‌اید؛ نفر دوم منتشر می‌کند و مالک هم استثنا نیست (DEC-136)." : null}
           tone="primary"
-          onClick={() => { action.reset(); setMove("publish"); }}
+          onClick={start("publish")}
           testId="field-publish"
         />
-        <Action11 label="بازنشسته کردن" perm={PERM11.fieldPublish} blocked={field.status === "PUBLISHED" ? null : "فقط فیلد منتشرشده بازنشسته می‌شود."} tone="danger" onClick={() => { action.reset(); setMove("retire"); }} testId="field-retire" />
+        <Action11
+          label="درخواست بازنشستگی"
+          perm={PERM11.fieldPublish}
+          blocked={field.status !== "PUBLISHED" ? "فقط فیلد منتشرشده بازنشسته می‌شود." : !asked.isSuccess ? "درخواست‌های این فیلد هنوز دریافت نشده است." : open ? "یک درخواست بازنشستگی منتظر تصمیم است." : null}
+          tone="danger"
+          onClick={start("retire")}
+          testId="field-retire"
+        />
       </div>
       {own && field.status === "DRAFT" ? <p className="gatenote" data-testid="field-author-note">شما در نوشتن این فیلد نقش داشته‌اید؛ نفر دوم باید آن را منتشر کند (DEC-136).</p> : null}
-      {field.status === "PUBLISHED" ? <WaitingNote decision="DEC-135" testId="field-retire-note">تا آن زمان سرور فیلد را بازنشسته نمی‌کند.</WaitingNote> : null}
+      {field.status === "PUBLISHED" ? <p className="gatenote" data-testid="field-retire-note">بازنشسته کردن دو نفر می‌خواهد: یکی درخواست می‌دهد و نفر دوم تصمیم می‌گیرد. {TWO_PEOPLE}.</p> : null}
+      {field.status === "DRAFT" ? null : (
+        <DataView query={asked} loading="در حال دریافت درخواست‌ها…" errorTitle="درخواست‌های بازنشستگی دریافت نشد">
+          {() => (last ? <Retirement r={last} start={start} /> : null)}
+        </DataView>
+      )}
       <div className="form__actions"><button type="button" className="btn btn--secondary" onClick={onClose}>بستن</button></div>
     </Dialog>
+  );
+}
+
+/** The newest request: who asked and why; approve or reject by a second person, taken back by who asked. */
+function Retirement({ r, start }: { r: FieldRetirement; start: (m: "approve" | "reject" | "withdraw") => () => void }) {
+  const { me } = useAuth();
+  const id = me?.user.user_id ?? "";
+  const who = (x: string) => (x === id ? "شما" : <ShortId id={x} />);
+  const barred = r.barred_ids.includes(id) ? `شما این درخواست را داده‌اید یا در نوشتن فیلد نقش داشته‌اید؛ نفر دوم تصمیم می‌گیرد و مالک هم استثنا نیست. ${TWO_PEOPLE}.` : null;
+  return (
+    <section aria-labelledby="field-retirement" data-testid="field-retirement">
+      <h3 id="field-retirement" className="panel__sub">درخواست بازنشستگی <StatusChip {...toneLabel(RETIREMENT_STATUS, r.status)} testId="retirement-status" /></h3>
+      <dl className="meta meta--rows">
+        <div><dt>درخواست‌دهنده</dt><dd>{who(r.requested_by)}، {formatJalaliDateTime(r.requested_at)}</dd></div>
+        <div><dt>دلیل</dt><dd>{r.reason}</dd></div>
+        {r.decided_by && r.status !== "WITHDRAWN" ? <div><dt>تصمیم‌گیرنده</dt><dd>{who(r.decided_by)}: {r.decision_reason}</dd></div> : null}
+      </dl>
+      {r.status === "PENDING" ? (
+        <>
+          <div className="actions6">
+            <Action11 label="تأیید بازنشستگی" perm={PERM11.fieldPublish} blocked={barred} tone="danger" onClick={start("approve")} testId="retirement-approve" />
+            <Action11 label="رد" perm={PERM11.fieldPublish} blocked={barred} onClick={start("reject")} testId="retirement-reject" />
+            <Action11 label="پس گرفتن" perm={PERM11.fieldPublish} blocked={r.requested_by === id ? null : "فقط درخواست‌دهنده آن را پس می‌گیرد."} onClick={start("withdraw")} testId="retirement-withdraw" />
+          </div>
+          {barred ? <p className="gatenote" data-testid="retirement-barred-note">{barred}</p> : null}
+        </>
+      ) : null}
+    </section>
   );
 }
 

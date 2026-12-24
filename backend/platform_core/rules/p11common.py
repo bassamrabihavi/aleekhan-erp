@@ -96,10 +96,11 @@ def record11(
     )
 
 
-# guard names of 1101 / 1102 -> refusal reason (first match wins). The engine checks all of them before; this
-# table keeps a lost race or a missed case from becoming a server error.
+# guard names of 1101 / 1102 / 1104 -> refusal reason (first match wins). The engine checks all of them
+# before; this table keeps a lost race or a missed case from becoming a server error.
 _DB_RULES: Final[tuple[tuple[str, R11], ...]] = (
     ("ck_platform_rule_revision_published_by_other", R11.PUBLISHER_IS_AUTHOR),
+    ("ck_platform_form_layout_revision_published_by_other", R11.PUBLISHER_IS_AUTHOR),
     ("ck_dynamic_field_published_by_other", R11.PUBLISHER_IS_AUTHOR),
     ("_decided_by_other", R11.APPROVER_IS_AUTHOR),
     ("ck_rule_revision_not_backdated", R11.RULE_EFFECTIVE_IN_PAST),
@@ -115,6 +116,8 @@ _DB_RULES: Final[tuple[tuple[str, R11], ...]] = (
     ("ck_form_layout_revision_scope_ready", R11.FORM_NOT_SUPPORTED),
     ("ck_form_layout_revision_fields", R11.INVALID),
     ("ck_dynamic_field_not_mandatory", R11.FIELD_MANDATORY_IN_USE),
+    ("ck_dynamic_field_retirement_published", R11.STATE_NOT_ALLOWED),
+    ("uq_dynamic_field_retirement_one_pending", R11.STATE_NOT_ALLOWED),
     ("ck_dynamic_field_scope_ready", R11.FORM_NOT_SUPPORTED),
     ("ck_dynamic_field_enum", R11.FIELD_OPTIONS_INVALID),
     ("ck_dynamic_field_reference", R11.FIELD_OPTIONS_INVALID),

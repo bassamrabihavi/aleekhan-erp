@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan PHASE_11 API (preparatory, not merged into the main contract)
-  version: 0.8.0-unmerged
+  version: 0.9.0-unmerged
   description: ENGINE BUILT, NOT MERGED. The operations of this file are implemented (11.4) and routed, but the
     file is not part of openapi-draft.yaml and of its CONTRACT_VERSION. PHASE_11 is not formally started (depends
     on PHASE_06, in progress, and PHASE_07, not started); no step status, PASS or Gate is claimed. Permissions marked
@@ -839,12 +839,14 @@ paths:
       summary: Republish the content of an earlier published revision as a new revision
       x-aleekhan-permission: platform.rule.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
+      x-aleekhan-provisional-by:
       - DEC-135
       x-aleekhan-decided-by:
       - DEC-111
       description: 'Requires permission `platform.rule.publish` (PROPOSED, DEC-134; not in the catalogue, nobody
-        holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-135) until it is approved.
+        holds it: 403). Fresh MFA step-up. Two people, DEC-135 PROVISIONAL (DEC-068 default; a later employer answer wins): the
+        answer is a new revision IN_REVIEW; the published one stays in force. Neither the person who asked nor an
+        author of the restored content approves or publishes it (403 SELF_APPROVAL_FORBIDDEN), the owner included.
         History is never edited.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1413,16 +1415,115 @@ paths:
       tags:
       - form-layout
       operationId: retireDynamicField
-      summary: PUBLISHED to RETIRED (values are kept)
+      summary: Ask for the retirement of a published field
       x-aleekhan-permission: platform.config.field.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
+      x-aleekhan-provisional-by:
       - DEC-135
       x-aleekhan-decided-by:
       - DEC-136
       description: 'Requires permission `platform.config.field.publish` (PROPOSED, DEC-134; not in the catalogue,
-        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED
-        (decision_id DEC-135) until it is decided whether one person is enough.'
+        nobody holds it: 403). Fresh MFA step-up. The request; If-Match = the version of the field. Another person
+        decides, DEC-135 PROVISIONAL (DEC-068 default; a later employer answer wins). Until then the field stays in use. 409
+        STATE_TRANSITION_NOT_ALLOWED while a request waits.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DynamicFieldRetirement'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/dynamic-fields/{field_key}/retirements:
+    x-aleekhan-merged-into-main-contract: false
+    parameters:
+    - $ref: '#/components/parameters/FieldKey'
+    x-aleekhan-extends-resource: /admin/dynamic-fields/{field_key}
+    get:
+      tags:
+      - form-layout
+      operationId: listDynamicFieldRetirements
+      summary: Requests to retire a field and their decisions, newest first
+      x-aleekhan-permission: platform.config.field.read
+      description: Requires the existing permission `platform.config.field.read` (deny by default).
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DynamicFieldRetirementPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/dynamic-fields/{field_key}/retirements/{retirement_id}/approve:
+    x-aleekhan-merged-into-main-contract: false
+    parameters:
+    - $ref: '#/components/parameters/FieldKey'
+    - $ref: '#/components/parameters/RetirementId'
+    x-aleekhan-extends-resource: /admin/dynamic-fields/{field_key}
+    post:
+      tags:
+      - form-layout
+      operationId: approveDynamicFieldRetirement
+      summary: Approve the request; the field becomes RETIRED
+      x-aleekhan-permission: platform.config.field.publish
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-provisional-by:
+      - DEC-135
+      x-aleekhan-decided-by:
+      - DEC-136
+      description: 'Requires permission `platform.config.field.publish` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403). Fresh MFA step-up. DEC-135 PROVISIONAL (DEC-068 default; a later employer answer wins): neither the person who
+        asked nor an author of the field decides (403 SELF_APPROVAL_FORBIDDEN), the owner included. In one
+        transaction with the field; its values are kept. 409 with FIELD_MANDATORY_IN_USE while a layout in use demands
+        the field; the request goes on waiting.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1444,7 +1545,123 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PublishedDynamicField'
+                $ref: '#/components/schemas/DynamicFieldRetirement'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/dynamic-fields/{field_key}/retirements/{retirement_id}/reject:
+    x-aleekhan-merged-into-main-contract: false
+    parameters:
+    - $ref: '#/components/parameters/FieldKey'
+    - $ref: '#/components/parameters/RetirementId'
+    x-aleekhan-extends-resource: /admin/dynamic-fields/{field_key}
+    post:
+      tags:
+      - form-layout
+      operationId: rejectDynamicFieldRetirement
+      summary: Reject the request; the field stays in use
+      x-aleekhan-permission: platform.config.field.publish
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-provisional-by:
+      - DEC-135
+      x-aleekhan-decided-by:
+      - DEC-136
+      description: 'Requires permission `platform.config.field.publish` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403). Fresh MFA step-up. DEC-135 PROVISIONAL (DEC-068 default; a later employer answer wins): neither the person who
+        asked nor an author of the field decides (403 SELF_APPROVAL_FORBIDDEN), the owner included.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DynamicFieldRetirement'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/dynamic-fields/{field_key}/retirements/{retirement_id}/withdraw:
+    x-aleekhan-merged-into-main-contract: false
+    parameters:
+    - $ref: '#/components/parameters/FieldKey'
+    - $ref: '#/components/parameters/RetirementId'
+    x-aleekhan-extends-resource: /admin/dynamic-fields/{field_key}
+    post:
+      tags:
+      - form-layout
+      operationId: withdrawDynamicFieldRetirement
+      summary: Take the own request back
+      x-aleekhan-permission: platform.config.field.publish
+      x-aleekhan-mfa-step-up: true
+      description: 'Requires permission `platform.config.field.publish` (PROPOSED, DEC-134; not in the catalogue,
+        nobody holds it: 403). Fresh MFA step-up. Only the person who asked; everybody else gets 403
+        ACCESS_DENIED. No gate: nothing in use changes.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DynamicFieldRetirement'
         '400':
           $ref: '#/components/responses/ValidationFailed'
         '401':
@@ -2125,13 +2342,14 @@ paths:
       summary: Republish an earlier published layout as a new revision
       x-aleekhan-permission: platform.config.layout.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
+      x-aleekhan-provisional-by:
       - DEC-135
       x-aleekhan-decided-by:
       - DEC-136
       description: 'Requires permission `platform.config.layout.publish` (PROPOSED, DEC-134; not in the catalogue,
-        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED
-        (decision_id DEC-135) until it is decided whether one person is enough.'
+        nobody holds it: 403). Fresh MFA step-up. Two people, DEC-135 PROVISIONAL (DEC-068 default; a later employer answer wins):
+        the answer is a new revision IN_REVIEW; the published one stays in force. Neither the person who asked nor an
+        author of the restored content approves or publishes it (403 SELF_APPROVAL_FORBIDDEN), the owner included.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3610,6 +3828,13 @@ components:
         format: uuid
     EventId:
       name: event_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RetirementId:
+      name: retirement_id
       in: path
       required: true
       schema:
@@ -5313,6 +5538,82 @@ components:
         row_version:
           type: integer
           minimum: 1
+    DynamicFieldRetirement:
+      type: object
+      additionalProperties: false
+      description: A request to retire a dynamic field and its decision. barred_ids names who may not approve or reject
+        it - the person who asked and every author of the field; the server decides again.
+      required:
+      - retirement_id
+      - field_key
+      - status
+      - reason
+      - requested_by
+      - requested_at
+      - decided_by
+      - decided_at
+      - decision_reason
+      - barred_ids
+      - row_version
+      properties:
+        retirement_id:
+          type: string
+          format: uuid
+        field_key:
+          $ref: '#/components/schemas/SystemKey'
+        status:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+          - WITHDRAWN
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+        requested_by:
+          type: string
+          format: uuid
+        requested_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        decided_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        decided_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        decision_reason:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+        barred_ids:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            format: uuid
+        row_version:
+          type: integer
+          minimum: 1
+    DynamicFieldRetirementPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/DynamicFieldRetirement'
+        page:
+          $ref: '#/components/schemas/PageMeta'
     DynamicFieldOptions:
       type: object
       additionalProperties: false
@@ -6728,12 +7029,6 @@ x-aleekhan-conventions:
   - /admin/health
   - /admin/jobs/{job_id}
   blocked_by_decisions:
-    rollbackRule:
-    - DEC-135
-    rollbackFormLayout:
-    - DEC-135
-    retireDynamicField:
-    - DEC-135
     replayDeadLetter:
     - DEC-139
     discardDeadLetter:
@@ -6754,6 +7049,17 @@ x-aleekhan-conventions:
     - DEC-140
     setAiBudget:
     - DEC-140
+  provisional_by_decisions:
+    rollbackRule:
+    - DEC-135
+    rollbackFormLayout:
+    - DEC-135
+    retireDynamicField:
+    - DEC-135
+    approveDynamicFieldRetirement:
+    - DEC-135
+    rejectDynamicFieldRetirement:
+    - DEC-135
   blocked_in_part_by_decisions:
     getEffectiveRule:
       DEC-144: 'Two scopes of one rule fit the record: which one wins is open.'

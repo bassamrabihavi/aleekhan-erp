@@ -43,7 +43,7 @@ from .errors import EngineContractError
 SOURCE_SYSTEM: Final = "aleekhan-erp"
 # Newest platform_core migration this code was written for (provenance of every outbox row). Pinned to the
 # leaf of the migration graph by test_integration_events.py::test_schema_migration_head_is_the_graph_leaf.
-SCHEMA_MIGRATION_HEAD: Final = "platform_core.1103_phase11_seed_rollback_guard"
+SCHEMA_MIGRATION_HEAD: Final = "platform_core.1104_phase11_two_people"
 SYNTHETIC_TEST_PREFIX: Final = "platform.synthetic."
 
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -1613,6 +1613,16 @@ _PHASE11: tuple[EventSpec, ...] = (
             _LREV,
         )
         for v in _REV_VERBS
+    ),
+    *(
+        _spec(
+            f"platform.dynamic_field_retirement.{v}",
+            CFG,
+            "platform.dynamic_field_retirement",
+            f"retirement of a dynamic field {v}",
+            {"id": U, "field_key": KEY, "status": CODE},
+        )
+        for v in ("requested", "approved", "rejected", "withdrawn")
     ),
     _spec(
         "platform.dynamic_field_values.changed",

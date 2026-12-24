@@ -2,7 +2,7 @@
 // layout and order come from phase11-helpers.ts (synthetic; the proposed permissions of DEC-134 exist only there).
 //   LAYOUT-01 (page 42): a field is defined, gets its options and is published by a second person; a layout is drafted,
 //          reordered by keyboard, previewed, submitted, approved and published by the second person (never by its author,
-//          DEC-136); rollback and retirement wait for DEC-135
+//          DEC-136); rollback and retirement by a request and a second person (DEC-135)
 //   AI-01 (page 45): as delivered the assistant is OFF, waits for DEC-140 and shows no sample conversation; IT and the owner
 //   AI-02 (page 45): ON with the scripted provider of a second TEST server: exact outbound text, confirmation, answer with
 //          sources, note, cost stop; only the owner switches; IT with the permission cannot
@@ -44,11 +44,6 @@ async function reason(x: Session, text: string): Promise<void> {
   await answerStepUp(x.page, x.totp);
 }
 
-async function expectWaiting(box: ReturnType<Page["getByTestId"]>): Promise<void> {
-  await expect(box.getByTestId("rule-blocked")).toContainText("DEC-135", { timeout: 15_000 });
-  await expect(box.getByTestId("action-error")).toHaveCount(0);
-}
-
 async function openForm(p: Page, scope: string): Promise<void> {
   await go(p, "/parameters", "layout-designer");
   await p.getByTestId("layout-scope").selectOption(scope);
@@ -63,7 +58,7 @@ test.afterAll(async () => {
 
 const FIELD = `syn_shelf_${RUN}`;
 
-test("LAYOUT-01 (page 42): field and layout by one person, published by another; author blocked; rollback and retirement wait for DEC-135", async ({ browser }) => {
+test("LAYOUT-01 (page 42): field and layout by one person, published by another; author blocked; going back and retiring need a second person", async ({ browser }) => {
   const designer = await who("designer", browser);
   const approver = await who("approver", browser);
   const p = designer.page;
@@ -142,23 +137,43 @@ test("LAYOUT-01 (page 42): field and layout by one person, published by another;
     await expect(c.getByTestId("layout-detail-status")).toContainText("منتشرشده", { timeout: 15_000 });
     await openForm(p, "customer");
   }
-  // going back and retiring wait for DEC-135: a state, nothing changes (REV-1175)
+  // going back and retiring need two people (DEC-135, PROVISIONAL): the approver asks, a third person decides
+  const second = await who("second", browser);
+  const d = second.page;
   await openForm(c, "customer");
   await c.getByTestId("layout-revision-1").getByRole("button").click();
+  await expect(c.getByTestId("layout-rollback-note")).toContainText("DEC-135");
   await c.getByTestId("layout-rollback").click();
   await reason(approver, "بازگشت ساختگی");
-  await expectWaiting(c.getByTestId("layout-decide-dialog"));
-  await shots11(c, "page42-rollback-waiting", async () => { await expect(c.getByTestId("rule-blocked")).toBeVisible(); });
-  await c.keyboard.press("Escape");
-  await expect(c.getByTestId("layout-rollback-note")).toContainText("DEC-135");
-  await expect(c.getByTestId("layout-revision-3")).toHaveCount(0);
+  await expect(c.getByTestId("layout-revision-3")).toContainText("منتظر تأیید", { timeout: 15_000 });
+  await expect(c.getByTestId("layout-revision-2")).toContainText("منتشرشده"); // stays in force
+  await c.getByTestId("layout-revision-3").getByRole("button").click();
+  await expect(c.getByTestId("layout-author-note")).toContainText("DEC-135");
+  await expect(c.getByTestId("layout-approve-disabled")).toBeDisabled();
+  await expectNoAxeViolations(c);
+  await shots11(c, "page42-rollback-second-person", async () => { await expect(c.getByTestId("layout-author-note")).toBeVisible(); });
+  await openForm(d, "customer");
+  await d.getByTestId("layout-revision-3").getByRole("button").click();
+  await d.getByTestId("layout-reject").click();
+  await reason(second, "رد ساختگی");
+  await expect(d.getByTestId("layout-detail-status")).toContainText("ردشده", { timeout: 15_000 });
+  await expect(d.getByTestId("layout-revision-2")).toContainText("منتشرشده");
 
+  // a field no layout in use demands: revision 2 has it as optional
   await c.getByTestId(`field-open-${FIELD}`).click();
   await c.getByTestId("field-retire").click();
   await reason(approver, "بازنشستگی ساختگی");
-  await expectWaiting(c.getByTestId("field-move-dialog"));
-  await c.keyboard.press("Escape");
-  await expect(c.getByTestId("fields-table").locator("tr", { hasText: FIELD })).toContainText("منتشرشده");
+  await expect(c.getByTestId("retirement-status")).toContainText("منتظر نفر دوم", { timeout: 15_000 });
+  await expect(c.getByTestId("field-status")).toContainText("منتشرشده");
+  await expect(c.getByTestId("retirement-approve-disabled")).toBeDisabled();
+  await expect(c.getByTestId("retirement-withdraw")).toBeEnabled();
+  await expectNoAxeViolations(c);
+  await shots11(c, "page42-retirement-second-person", async () => { await expect(c.getByTestId("field-retirement")).toBeVisible(); });
+  await d.getByTestId(`field-open-${FIELD}`).click();
+  await d.getByTestId("retirement-approve").click();
+  await reason(second, "تأیید ساختگی");
+  await expect(d.getByTestId("field-status")).toContainText("بازنشسته", { timeout: 15_000 });
+  await expect(d.getByTestId("retirement-status")).toContainText("تأییدشده");
 });
 
 test("page 42: a wrong draft is not sent; states; the reader changes nothing; axe and screenshots", async ({ browser }) => {

@@ -26,7 +26,7 @@ from platform_core.ai.models import (
     AiUsage,
 )
 from platform_core.identity.models import Role, User
-from platform_core.params.layout_models import FormLayout, FormLayoutRevision
+from platform_core.params.layout_models import DynamicFieldRetirement, FormLayout, FormLayoutRevision
 from platform_core.params.models import DynamicFieldDefinition
 from platform_core.product_identity.jalali import TEHRAN
 from platform_core.rules.models import RuleDefinition, RuleGoldenCase, RuleRevision
@@ -164,7 +164,7 @@ RULE_CONTENT = (
 
 
 def rollback_values(target: Any, by: User) -> dict[str, Any]:
-    """The values of a rollback revision: same content, published at once by one person (N11-3 (a))."""
+    """The values of a restored revision: same content, waiting for a second person (DEC-135, 1104)."""
     if isinstance(target, RuleRevision):
         content = {"rule": target.rule, **{c: getattr(target, c) for c in RULE_CONTENT}}
         count = RuleRevision.objects.filter(rule=target.rule).count()
@@ -175,13 +175,22 @@ def rollback_values(target: Any, by: User) -> dict[str, Any]:
         **content,
         "revision_no": count + 1,
         "effective_from": Now(),
-        "status": "PUBLISHED",
+        "status": "IN_REVIEW",
         "reason": "synthetic rollback",
         "restored_from": target,
         "created_by": by,
-        "published_by": by,
-        "published_at": Now(),
+        "submitted_by": by,
+        "submitted_at": Now(),
     }
+
+
+def put_back(target: Any, by: User | None = None) -> Any:
+    """``by`` puts it back, two others approve and publish."""
+    rev = type(target).objects.create(**rollback_values(target, by or user()))
+    rev.refresh_from_db()
+    approve(rev)
+    publish(rev)
+    return rev
 
 
 # ---------------------------------------------------------------------- layout, fields
@@ -200,6 +209,23 @@ def dynamic_field(
     if published:
         _set(f, status="PUBLISHED", published_by=user(), published_at=Now())
     return f
+
+
+def retirement(field: DynamicFieldDefinition, by: User | None = None) -> DynamicFieldRetirement:
+    r = DynamicFieldRetirement.objects.create(field=field, reason="synthetic", created_by=by or user())
+    r.refresh_from_db()
+    return r
+
+
+def close_retirement(r: DynamicFieldRetirement, status: str, by: User) -> None:
+    _set(r, status=status, decided_by=by, decided_at=Now(), decision_reason="synthetic")
+
+
+def retire(field: DynamicFieldDefinition, by: User | None = None) -> None:
+    """One person asks, ``by`` approves; the field follows."""
+    who = by or user()
+    close_retirement(retirement(field), "APPROVED", who)
+    _set(field, status="RETIRED", retired_by=who, retired_at=Now())
 
 
 def layout(scope: str = "customer") -> FormLayout:

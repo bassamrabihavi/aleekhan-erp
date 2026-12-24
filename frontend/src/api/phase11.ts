@@ -1,4 +1,4 @@
-// PHASE_11 operations (docs/api/planned/phase-11.yaml 0.8.0-unmerged; preparatory, not part of openapi-draft.yaml) used
+// PHASE_11 operations (docs/api/planned/phase-11.yaml 0.9.0-unmerged; preparatory, not part of openapi-draft.yaml) used
 // by the UI of step 11.5: rules (47), subsystems / queues / dead letters / retry (36), fields and layouts (42), assistant (45). Types mirror
 // the contract schemas; guards check the required keys of every body. Figures of a rule are TEXT, never JSON numbers.
 import { apiRequest, type ApiResponse, type Query } from "./http";
@@ -162,6 +162,21 @@ export interface FieldOptions {
   allowed_values: string[] | null;
   reference_scope: string | null;
   author_ids: string[];
+  row_version: number;
+}
+/** A request to retire a field and its decision by a second person (DEC-135, PROVISIONAL). */
+export interface FieldRetirement {
+  retirement_id: string;
+  field_key: string;
+  status: "PENDING" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+  reason: string;
+  requested_by: string;
+  requested_at: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  decision_reason: string | null;
+  /** Who may not approve or reject it: the person who asked and every author of the field. */
+  barred_ids: string[];
   row_version: number;
 }
 export interface FormLayout {
@@ -352,6 +367,7 @@ const list = <T extends object>(item: (v: unknown) => v is T) => (v: unknown): v
 const subsystemList = (v: unknown): v is SubsystemHealthList => list(subsystem)(v) && "checked_at" in v;
 
 const field = shape<DynamicField>("field_key", "entity_scope", "label_fa", "datatype", "status", "security_class", "row_version");
+const retirement = shape<FieldRetirement>("retirement_id", "field_key", "status", "requested_by", "barred_ids", "row_version");
 const layout = shape<FormLayout>("layout_id", "entity_scope", "label_fa", "published_revision_id", "row_version");
 const layoutRevision = shape<LayoutRevision>("revision_id", "layout_id", "revision_no", "fields", "effective_from", "status", "author_ids", "row_version");
 const conversation = shape<AiConversation>("conversation_id", "title", "status", "created_at", "row_version");
@@ -378,6 +394,8 @@ export const g11 = {
   field,
   fieldPage: pageOf(field),
   fieldOptions: shape<FieldOptions>("field_key", "datatype", "status", "author_ids", "row_version"),
+  retirement,
+  retirementPage: pageOf(retirement),
   layout,
   layoutPage: pageOf(layout),
   choicePage: pageOf(shape<FieldChoice>("field_key", "source", "label_fa", "datatype", "editable", "mandatory")),

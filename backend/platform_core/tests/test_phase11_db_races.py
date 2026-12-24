@@ -101,6 +101,8 @@ def test_a_value_next_to_the_retirement_of_its_field_is_refused() -> None:
         entity_scope="customer", entity_id=f2.customer().pk, updated_by=by
     )
 
+    f.close_retirement(f.retirement(fld), "APPROVED", by)  # the decision; the race is about the field
+
     def retire() -> None:
         DynamicFieldDefinition.objects.filter(pk=fld.pk).update(
             status="RETIRED", retired_by=by, retired_at=Now()
@@ -120,6 +122,8 @@ def test_a_mandatory_field_and_its_layout_do_not_pass_each_other(retire_first: b
     rev = f.layout_draft(fields=[f.entry(fld.field_key, required=True)])
     f.submit(rev)
     f.approve(rev)
+
+    f.close_retirement(f.retirement(fld), "APPROVED", by)  # the decision; the race is about the field
 
     def retire() -> None:
         DynamicFieldDefinition.objects.filter(pk=fld.pk).update(

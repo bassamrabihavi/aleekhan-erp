@@ -19,7 +19,7 @@ import { useGoldenCases, useRevisions } from "../lib/queries11";
 import { expressionText } from "../lib/ruleExpression";
 import { useAction } from "../lib/useAction";
 import { Section } from "./phase05Shared";
-import { Action11, WaitingNote } from "./phase11Shared";
+import { Action11, RESTORED_OWN, RestoreNote } from "./phase11Shared";
 import { GoldenCaseDialog, RevisionDialog } from "./RuleEditor";
 
 const POLL_MS = 5000;
@@ -101,7 +101,7 @@ const DECIDE: Record<Decision, { title: string; text: string; button: string }> 
   approve: { title: "تأیید نسخه", text: "نسخه تأیید می‌شود و منتظر انتشار می‌ماند.", button: "تأیید" },
   reject: { title: "رد نسخه", text: "نسخه رد می‌شود و دیگر تغییر نمی‌کند؛ نویسنده نسخه تازه می‌سازد.", button: "رد" },
   publish: { title: "انتشار نسخه", text: "نسخه از تاریخ اثر خودش جاری می‌شود. نتیجه‌های گذشته تغییر نمی‌کند.", button: "انتشار" },
-  rollback: { title: "بازگشت به این نسخه", text: "محتوای این نسخه به‌صورت یک نسخه تازه دوباره جاری می‌شود.", button: "ثبت بازگشت" },
+  rollback: { title: "بازگشت به این نسخه", text: "محتوای این نسخه به‌صورت یک نسخه تازه «منتظر تأیید» ثبت می‌شود. نفر دوم آن را تأیید و منتشر می‌کند؛ تا آن زمان نسخه جاری می‌ماند.", button: "ثبت بازگشت" },
 };
 
 function RevisionDetail({ rule, rev, rows }: { rule: Rule; rev: RuleRevision; rows: readonly RuleRevision[] }) {
@@ -111,7 +111,7 @@ function RevisionDetail({ rule, rev, rows }: { rule: Rule; rev: RuleRevision; ro
   const decide = useAction();
   const path = `/admin/rules/${rule.rule_id}/revisions/${rev.revision_id}`;
   const mine = me !== null && rev.author_ids.includes(me.user.user_id); // creator, editors and the submitter
-  const own = mine ? "شما در نوشتن این نسخه نقش داشته‌اید؛ نفر دوم یا مالک باید تصمیم بگیرد (DEC-111)." : null;
+  const own = mine ? rev.restored_from_revision_id ? RESTORED_OWN : "شما در نوشتن این نسخه نقش داشته‌اید؛ نفر دوم یا مالک باید تصمیم بگیرد (DEC-111)." : null;
   const who = (id: string | null) => (id === null ? "—" : id === me?.user.user_id ? "شما" : <ShortId id={id} />);
   const source = rows.find((r) => r.revision_id === rev.restored_from_revision_id);
   const decision = dialog === "edit" ? null : dialog;
@@ -152,7 +152,7 @@ function RevisionDetail({ rule, rev, rows }: { rule: Rule; rev: RuleRevision; ro
         {rev.status === "SUPERSEDED" ? <Action11 label="بازگشت به این نسخه" perm={PERM11.rulePublish} onClick={() => { decide.reset(); setDialog("rollback"); }} testId="revision-rollback" /> : null}
       </div>
       {own && (rev.status === "IN_REVIEW" || rev.status === "APPROVED") ? <p className="gatenote" data-testid="author-note">{own}</p> : null}
-      {rev.status === "SUPERSEDED" ? <WaitingNote decision="DEC-135" testId="rollback-note">تا آن زمان سرور بازگشت را انجام نمی‌دهد.</WaitingNote> : null}
+      {rev.status === "SUPERSEDED" ? <RestoreNote testId="rollback-note" /> : null}
       <ActionError error={submit.error} />
       <GoldenCases rev={rev} />
       <Diff rev={rev} rows={rows} />

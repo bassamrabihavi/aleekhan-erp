@@ -347,7 +347,7 @@ def test_contract_markers_equal_the_engine_rule_gates() -> None:
     ``x-aleekhan-blocked-by``."""
     opened = {"DEC-015", "DEC-016", "DEC-095", "DEC-097"}
     assert {d: gates.DECISION_STATE[d] for d in opened} == dict.fromkeys(opened, "APPROVED")
-    phase11 = {"DEC-110", "DEC-111", "DEC-133", "DEC-136", "DEC-137"}
+    phase11 = {"DEC-110", "DEC-111", "DEC-133", "DEC-135", "DEC-136", "DEC-137"}
     assert set(rules.APPROVED_RULE_DECISIONS) == opened | phase11
     assert {d: _decision_status()[d] for d in opened} == dict.fromkeys(opened, "APPROVED")
     ops = _ops()

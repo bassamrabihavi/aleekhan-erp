@@ -16,6 +16,7 @@ from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase11_factories as f
 from platform_core.devtools.engine_fixtures import caller as caller_of
 from platform_core.devtools.phase02_engine import Who, holder
+from platform_core.engine import rules
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import AleekhanError
 from platform_core.models import AuditEvent, OutboxEvent
@@ -367,8 +368,8 @@ def test_the_gates_of_a_rule_as_delivered(monkeypatch: pytest.MonkeyPatch) -> No
     assert calls["create"]().pk  # DEC-133 is in the registry
     for op in ("approve", "reject", "publish"):  # DEC-111 is in the registry; this one is still a draft
         refused(calls[op], "STATE_TRANSITION_NOT_ALLOWED")
-    err = refused(calls["rollback"], "RULE_NOT_APPROVED", R11.GOVERNANCE_NOT_OPEN)
-    assert err.decision_id == "DEC-135"
+    # DEC-135 is in the registry (PROVISIONAL); there is nothing to put back here
+    refused(calls["rollback"], "STATE_TRANSITION_NOT_ALLOWED", R11.NOTHING_TO_RESTORE)
     # drafting and testing are open
     calls["draft"]()
     calls["golden"]()
@@ -423,13 +424,8 @@ def _two(p: w.People) -> tuple[RuleDefinition, RuleRevision, RuleRevision]:
 
 def test_rollback_is_a_new_revision_from_now_on(p: w.People) -> None:
     rule, one, two = _two(p)
-    rev = registry.rollback_rule(
-        p.checker.caller,
-        rule.pk,
-        target_revision_id=one.pk,
-        expected_version=rule.row_version,
-        reason="go back",
-    )
+    old = rule.row_version
+    rev = w.put_back(p, rule, one)
     two.refresh_from_db()
     assert (rev.revision_no, rev.status, rev.restored_from_id) == (3, "PUBLISHED", one.pk)
     assert two.status == "SUPERSEDED" and rev.expression == one.expression
@@ -440,7 +436,7 @@ def test_rollback_is_a_new_revision_from_now_on(p: w.People) -> None:
             p.checker.caller,
             rule.pk,
             target_revision_id=one.pk,
-            expected_version=rule.row_version,
+            expected_version=old,
             reason="again",
         ),
         "VERSION_CONFLICT",
@@ -459,39 +455,38 @@ def test_rollback_needs_an_earlier_release_and_no_author(p: w.People) -> None:
 
     refused(lambda: back(c, two), "STATE_TRANSITION_NOT_ALLOWED", R11.NOTHING_TO_RESTORE)
     refused(lambda: back(c, w.draft(p.author, rule)), "STATE_TRANSITION_NOT_ALLOWED", R11.NOTHING_TO_RESTORE)
-    w.grant(w.AUTHOR, "platform.rule.publish")
-    me = holder(w.AUTHOR)
-    mine = w.new_rule(me)
-    first = w.published(w.People(me, me, p.checker, p.checker2, p.owner, p.stranger), mine)
-    w.published(p, mine)
-    mine.refresh_from_db()
-    refused(
-        lambda: registry.rollback_rule(
-            me.caller, mine.pk, target_revision_id=first.pk, expected_version=mine.row_version, reason="mine"
-        ),
-        "SELF_APPROVAL_FORBIDDEN",
-        R11.PUBLISHER_IS_AUTHOR,
-    )
 
 
-def test_rollback_with_a_second_person(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
-    """N11-3 (b): the restored revision waits; its start moves to the publication (1102)."""
-    monkeypatch.setattr(gates, "ROLLBACK_NEEDS_REVIEW", True)
-    rule, one, two = _two(p)
-    c, c2 = p.checker.caller, p.checker2.caller
+def test_rule_is_put_back_by_two_people(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
+    """DEC-135 (PROVISIONAL). An author may ask; neither he nor the person who asked approves, rejects or
+    publishes, the owner included. Until the publication the rule in force does not change."""
+    rule = w.new_rule(p.owner)
+    mine = w.submitted(p.owner, rule)
+    for fn in (registry.approve_revision, registry.publish_revision):
+        mine = act(fn, p.checker, rule, mine)
+    live = w.published(p, rule)
+    rule.refresh_from_db()
+    w.grant(w.AUTHOR, "platform.rule.approve", "platform.rule.publish")
     rev = registry.rollback_rule(
-        c, rule.pk, target_revision_id=one.pk, expected_version=rule.row_version, reason="back"
+        p.author2.caller,
+        rule.pk,
+        target_revision_id=mine.pk,
+        expected_version=rule.row_version,
+        reason="back",
     )
-    two.refresh_from_db()
-    assert (rev.status, two.status) == ("IN_REVIEW", "PUBLISHED")
-    v = rev.row_version
-    refused(
-        lambda: registry.approve_revision(c, rule.pk, rev.pk, expected_version=v, reason="mine"),
-        "SELF_APPROVAL_FORBIDDEN",
-    )
-    rev = registry.approve_revision(c2, rule.pk, rev.pk, expected_version=v, reason="agree")
-    rev = registry.publish_revision(c2, rule.pk, rev.pk, expected_version=rev.row_version, reason="agree")
+    live.refresh_from_db()
+    assert (rev.status, live.status) == ("IN_REVIEW", "PUBLISHED")
+    for who in (p.owner, p.author2):
+        for fn in (registry.approve_revision, registry.reject_revision):
+            refused(partial(act, fn, who, rule, rev), "SELF_APPROVAL_FORBIDDEN", R11.APPROVER_IS_AUTHOR)
+    rev = act(registry.approve_revision, p.checker2, rule, rev)
+    for who in (p.owner, p.author2):
+        again = partial(act, registry.publish_revision, who, rule, rev)
+        refused(again, "SELF_APPROVAL_FORBIDDEN", R11.PUBLISHER_IS_AUTHOR)
+    rev = act(registry.publish_revision, p.checker2, rule, rev)
+    live.refresh_from_db()
     assert rev.published_at is not None and rev.effective_from == rev.published_at
+    assert (rev.status, live.status) == ("PUBLISHED", "SUPERSEDED")
 
 
 def test_an_older_draft_is_not_published_after_a_later_one(p: w.People) -> None:
@@ -663,14 +658,11 @@ def test_simulation_against_the_rule_in_force(p: w.People) -> None:
     rev = registry.approve_revision(c, rule.pk, rev.pk, expected_version=rev.row_version, reason="xxx")
     registry.publish_revision(c, rule.pk, rev.pk, expected_version=rev.row_version, reason="xxx")
     rule.refresh_from_db()
-    # in force now: a rollback starts at once
+    # in force now: a restored revision starts at its publication
     cases = [w.case(inputs={"order_line_quantity": "0"}, expected="20")]
     second = w.published(p, rule, inputs=rev.inputs, expression=rev.expression, cases=cases)
     assert second.revision_no == 2
-    rule.refresh_from_db()
-    registry.rollback_rule(
-        c, rule.pk, target_revision_id=rev.pk, expected_version=rule.row_version, reason="now"
-    )
+    w.put_back(p, rule, rev)
     same = w.draft(p.author, rule, inputs=rev.inputs, expression=rev.expression)
     other = w.draft(p.author, rule, inputs=rev.inputs, expression=above("50"))
     counts = [_simulated(p.author, rule, r)["impacts"][0]["affected_count"] for r in (same, other)]
@@ -719,10 +711,13 @@ def test_the_numbers_of_the_proposals_are_those_of_the_decision_log() -> None:
     with (folder / "DECISIONS_ADDENDUM.csv").open(encoding="utf-8", newline="") as fh:
         topic = {row[0]: " ".join(row) for row in csv.reader(fh) if row}
     with (folder / "DECISION_LOG.csv").open(encoding="utf-8", newline="") as fh:
-        approved = {row[0] for row in csv.reader(fh) if len(row) > 1 and row[1] == "APPROVED"}
+        logged = {row[0]: row[1] for row in csv.reader(fh) if len(row) > 1}  # the last row of a decision wins
     numbers = {k: v for k, v in gates.PROPOSAL_DECISION.items() if v is not None}
     assert set(gates.PROPOSAL_DECISION) - set(numbers) == {"PHASE_06_GATE"}
     for proposal, number in numbers.items():
         assert re.search(rf"{proposal}(?![0-9])", topic[number]), (proposal, number)
-        assert gates.is_open(proposal) is (number in approved), (proposal, number)
+        # open and labelled as the log says: APPROVED by the employer, or PROVISIONAL (DEC-068 default)
+        state = logged.get(number) if logged.get(number) in ("APPROVED", "PROVISIONAL") else None
+        assert gates.is_open(proposal) is (state is not None), (proposal, number)
+        assert rules.APPROVED_RULE_DECISIONS.get(number, "").split(" ")[0] == (state or ""), number
     assert gates.is_open("N11-2") and gates.CONDITIONAL_GATES["scope_precedence"] == "N11-12"
