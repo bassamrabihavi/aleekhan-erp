@@ -42,8 +42,9 @@
       "log_path": "reports/phase-06/step-8/logs/ci_final/12_ops.log"
     },
     {
-      "command": "tools/ci_local.sh artifacts stage: no row in summary.tsv and no log in ci_final",
-      "outcome": "SKIPPED"
+      "command": "tools/ci_local.sh artifacts (batch 3 on 9e96829)",
+      "outcome": "PASS",
+      "log": "reports/phase-06/step-8/logs/ci_final/13_artifacts.log"
     },
     {
       "command": "ROLES_DB=roles_check_orch bash ops/db/roles_check.sh on the read-first fix (delta 38cac85..07013c9): passed=292 failed=0",
@@ -110,7 +111,7 @@
     "Still open touching PHASE_06: DEC-099, DEC-100, DEC-102, DEC-103, DEC-104 (P1 OPEN), DEC-105 (P2 OPEN), DEC-033 (P1 PROPOSED)"
   ],
   "risks": [
-    "full CI in two batches on two commits; 000b4cc changed the frontend afterwards (re-checked with lint, typecheck, vitest, E2E, enforced fidelity); artifacts stage not in ci_final",
+    "full CI in two batches on two commits; 000b4cc changed the frontend afterwards (re-checked with lint, typecheck, vitest, E2E, enforced fidelity); artifacts stage ran as batch 3 on 9e96829 (PASS)",
     "still PLANNED: requirement runs, 13 supply operations (DEC-104), validateImportBatch, requestErpAdjustment, updateWarehouseLocation",
     "m -> ft inverse factor not pre-filled; no material lookup for a first receipt; closeGapCase redundant; DEC-016 snapshot age value still owed",
     "qa.material_hold.release / qa.material_grade.set belong to the PHASE_08 quality manager (DEC-143, DEC-151)",

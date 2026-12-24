@@ -203,8 +203,8 @@ the golden import uses a synthetic workbook created by the test. No real Rahkara
 - **Two batches:** the delta `38cac85..07013c9` is `backend/platform_core/devtools/phase06_factories.py` (test-seed
   helper reads before it relabels, so the app role never writes `platform_permission`) plus control files.
   `ops/db/roles_check.sh` on that fix: passed=292 failed=0 (`step-8/logs/rolescheck_fix.log`).
-- **Stage count:** `summary.tsv` has 12 stage rows, all PASS. The 13th stage of `tools/ci_local.sh`, `artifacts`
-  (SBOM, commit record), has no row and no log in `ci_final/`; it is not claimed here.
+- **Stage count:** 13/13 PASS. The 13th stage, `artifacts` (SBOM, commit record), ran as batch 3 on `9e96829`
+  (PASS, `step-8/logs/ci_final/13_artifacts.log`, row in `summary.tsv`).
 - **Delta after the CI (stated openly):** `000b4cc` changes only `frontend/src/pages/MaterialQaPage.tsx`,
   `frontend/src/styles/phase06.css` and `frontend/src/styles/phase04.css` (plus reports and control files). On that
   tree: frontend lint exit 0, typecheck exit 0, vitest 18 files / 225 passed, E2E phase06 + phase04 19 passed +

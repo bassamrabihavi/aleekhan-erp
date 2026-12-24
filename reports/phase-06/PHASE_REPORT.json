@@ -181,7 +181,7 @@
       "log_path": "reports/phase-06/step-8/logs/ci_final/summary.tsv"
     },
     {
-      "command": "full CI tools/ci_local.sh batch 2 on 07013c9: authz (4631 passed), frontend (225 passed), e2e (68 + 1 passed), perf, security, ops (roles 292/0, drill PASS, rehearsal 0 failures) - all PASS; artifacts stage not in ci_final",
+      "command": "full CI tools/ci_local.sh batch 2 on 07013c9: authz (4631 passed), frontend (225 passed), e2e (68 + 1 passed), perf, security, ops (roles 292/0, drill PASS, rehearsal 0 failures) - all PASS; artifacts stage batch 3 on 9e96829 PASS (ci_final/13_artifacts.log)",
       "outcome": "PASS",
       "log_path": "reports/phase-06/step-8/logs/ci_final/summary.tsv"
     },
@@ -238,7 +238,7 @@
     "closeGapCase / warehouse.gap.close now redundant (auto-close); deprecation needs a contract and matrix decision",
     "DEC-016 allowed snapshot age still owed by the employer (24 h TECHNICAL_DEFAULT, labelled)",
     "qa.material_hold.release and qa.material_grade.set belong to the PHASE_08 quality manager (DEC-143, DEC-151)",
-    "Full CI ran in two batches (38cac85, 07013c9); 000b4cc changed the frontend after it (re-checked: lint, typecheck, vitest, E2E phase06+phase04, enforced fidelity); the artifacts stage has no log in ci_final",
+    "Full CI ran in two batches (38cac85, 07013c9); 000b4cc changed the frontend after it (re-checked: lint, typecheck, vitest, E2E phase06+phase04, enforced fidelity); the artifacts stage ran as batch 3 on 9e96829 (PASS)",
     "GAP event schemas and contract 0.20.0-draft amended in place; ERD row of 0061 does not name warehouse.gap.cancel",
     "no UI for input needs/freshness; availability list unpaged; no workbook cell bound (REV-0674)",
     "carried to staging: break-glass, TLS/CSP/encrypted backups, artifact signing, scheduler on staging, worker isolation, RPO/RTO"

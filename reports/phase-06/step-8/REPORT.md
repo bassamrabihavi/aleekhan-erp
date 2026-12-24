@@ -63,7 +63,7 @@ No code in this update. Phase-level evidence: `PHASE_REPORT.md` §3, `TRACE_MAP.
 | Full CI batch 1 on `38cac85` (`tools/ci_local.sh`: lint, type, tools, unit, migration, contract) | all PASS; unit 3486 passed, 8 skipped (each with its reason), 26 deselected | `logs/ci_final/summary.tsv`, `logs/ci_final/01_lint.log` … `06_contract.log` |
 | Full CI batch 2 on `07013c9` (authz, frontend, e2e, perf, security, ops) | all PASS; authz 4631 passed; vitest 225 passed; e2e 68 + 1 passed; roles 292 / 0; drill PASS; rehearsal failures 0 | `logs/ci_final/summary.tsv`, `logs/ci_final/07_authz.log` … `12_ops.log` |
 | Delta `38cac85..07013c9` = `devtools/phase06_factories.py` + control files: roles_check | passed=292 failed=0 | `logs/rolescheck_fix.log` |
-| CI stage count | 12 rows in `summary.tsv`, all PASS; the `artifacts` stage has no row and no log in `ci_final/` | `logs/ci_final/summary.tsv` |
+| CI stage count | 13/13 PASS; `artifacts` ran as batch 3 on `9e96829` | `logs/ci_final/summary.tsv`, `logs/ci_final/13_artifacts.log` |
 | Enforced fidelity, 30 pages, on `07013c9` | FAIL: one cell, page 24 @390 = 94.999 | `fidelity_final/BASELINE.md`, `fidelity_final/run_tail.log` |
 | `000b4cc` (frontend only, after the CI): lint / typecheck | exit 0 / exit 0 | `logs/fidfix_lint.log`, `logs/fidfix_typecheck.log` |
 | `000b4cc`: vitest | 18 files, 225 passed | `logs/fidfix_vitest.log` |
