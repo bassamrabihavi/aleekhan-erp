@@ -1,4 +1,4 @@
-"""PHASE_10: permission matrix v10.0 of migration 1004 (P10-D1 (a), PROVISIONAL by the DEC-068 default) and
+"""PHASE_10: permission matrix v10.0 of migration 1004 (P10-D1 (a), approved by the employer) and
 v10.1 of 1005 (labour rate runs for the HR officer; the approvers of a pay change, DEC-022).
 
 The expected matrix is written out here (:data:`GOLDEN`), apart from the constants of the migration. It is the
@@ -221,6 +221,39 @@ def test_maker_and_checker_are_apart_and_the_owner_approves_only_the_last_stage_
 
 # ------------------------------------------------------------------------------------------------ over HTTP
 @tx
+def test_names_and_skill_groups_are_open_and_nothing_else_of_the_roster_and_the_opc(http: None) -> None:
+    """P10-D14. ``resource.workforce.read`` would also show shifts and accounts, ``engineering.opc.read``
+    every OPC: the new roles hold neither."""
+    member, skill = f5.member(), f5.resource_class("SKILL")
+    machine = f5.resource_class("MACHINE_CLASS")
+    opens = {
+        "hr_officer": {"listHrMembers", "listHrSkillGroups"},
+        "hr_manager": {"listHrMembers", "listHrSkillGroups"},
+        "cost_officer": {"listCostSkillGroups"},
+        "finance_manager": set(),
+    }
+    for role, ops in opens.items():
+        who = Session.of(holder(role))
+        for op_id in ("listHrMembers", "listHrSkillGroups", "listCostSkillGroups"):
+            got = who.ask(op_id, status=200 if op_id in ops else 403)
+            if op_id == "listHrMembers" and op_id in ops:
+                assert got["items"] == [
+                    {"id": str(member.pk), "member_name": member.display_label, "active": True, "skills": []}
+                ]
+            elif op_id in ops:
+                assert str(machine.pk) not in str(got)
+                assert {
+                    "id": str(skill.pk),
+                    "code": skill.code,
+                    "name_fa": skill.label_fa,
+                    "active": True,
+                } in (got["items"])
+        for path in ("/resources/workforce", "/resources/shift-assignments", "/engineering/opc",
+                     "/engineering/resource-classes", "/engineering/operation-templates"):  # fmt: skip
+            assert who.client.get(f"/api/v1{path}").status_code == 403, (role, path)
+
+
+@tx
 def test_each_role_can_do_its_operations_and_no_other(http: None, settings: Any) -> None:
     settings.ALEEKHAN_THROTTLE_RATES = dict.fromkeys(settings.ALEEKHAN_THROTTLE_RATES, "9999/s")
     roles = list(Role.objects.order_by("code").values_list("code", flat=True))
@@ -390,7 +423,7 @@ def test_whoever_decides_sees_whose_pay_it_is_and_the_name_is_stored_nowhere(
         *AuditEvent.objects.values(), *OutboxEvent.objects.values(), *IdempotencyRecord.objects.values(),
         *PayAccessLog.objects.values(), *(r.getMessage() for r in caplog.records),
     ]  # fmt: skip
-    assert len(stored) > 10 and "4711" not in repr(stored)
+    assert len(stored) > 10 and "Name 4711" not in repr(stored)  # a random id can hold the digits
 
 
 @tx

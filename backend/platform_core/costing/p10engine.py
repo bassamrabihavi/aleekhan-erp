@@ -38,8 +38,11 @@ UNNUMBERED: Final = "DEC-000"
 type Command = tuple[Callable[..., Any], Callable[[Any], dict[str, Any]], str]
 
 
-def refuse_as(code: ErrorCode, reason: str, *, field: str = "", detail: str = "") -> NoReturn:
-    """``detail`` never holds a value, a name or a person."""
+def refuse_as(
+    code: ErrorCode, reason: str, *, field: str = "", detail: str = "", transient: bool = False
+) -> NoReturn:
+    """``detail`` never holds a value, a name or a person. ``transient`` = the same request may succeed a
+    moment later, so its idempotency record does not keep the refusal."""
     errors = (FieldError(field, reason),)
     exc: AleekhanError
     if code == ErrorCode.RULE_NOT_APPROVED:
@@ -51,6 +54,7 @@ def refuse_as(code: ErrorCode, reason: str, *, field: str = "", detail: str = ""
         exc = StateTransitionNotAllowed(detail, errors=errors)
     else:
         exc = SelfApprovalForbidden(detail, errors=errors)
+    exc.transient = transient
     raise exc
 
 
@@ -94,6 +98,7 @@ def run_command(
     require_event: bool = True,
     seal: Callable[[Mapping[str, Any]], Sequence[Any]] = _plain,
     guard: Callable[[], None] | None = None,
+    prepare: Callable[..., Callable[[uuid.UUID | None], Any]] | None = None,
 ) -> IdempotentResult:
     """The result keeps the HTTP status, because a replayed refusal comes back as a stored problem and not as
     an exception; ``seal`` turns the body into what may be hashed into the idempotency record, first the form
@@ -103,7 +108,8 @@ def run_command(
 
     The permission is checked before the idempotency record is looked at: a replay gives the stored answer
     only to somebody who may still do the operation (REV-1122). ``guard`` = a further check of the caller and
-    the target, also before the record."""
+    the target, also before the record. ``prepare`` = the service in two parts: called with the body before
+    the write lock, it returns the part that writes, which gets the request id (``hr.labour_runs``)."""
     service, view, permission = commands[operation]
     authorize(caller, permission)
     _check_keys(service, body)
@@ -113,7 +119,11 @@ def run_command(
     extra: dict[str, Any] = {"expected_version": expected_version} if versioned else {}
     path = () if target is None else (target,)
 
+    ready: list[Callable[[uuid.UUID | None], Any]] = []
+
     def handler(_uow: UnitOfWork) -> StoredResponse:
+        if ready:
+            return StoredResponse(200, view(ready[0](request_id)))
         return StoredResponse(200, view(service(caller, *path, request_id=request_id, **extra, **body)))
 
     endpoint = f"command:{prefix}.{operation}"
@@ -138,4 +148,5 @@ def run_command(
         body=request,
         handler=handler,
         require_event=require_event,
+        prepare=None if prepare is None else lambda: ready.append(prepare(caller, **body)),
     )

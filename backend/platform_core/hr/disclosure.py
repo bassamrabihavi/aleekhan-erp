@@ -65,7 +65,7 @@ import secrets
 import uuid
 from bisect import bisect_left, insort
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from operator import itemgetter
 from typing import Final
 
@@ -82,6 +82,7 @@ _FINE: Final = 10**12
 # one run: member -> his pay in it, in rial. A float is exact to 16 digits, far below SAME.
 type Members = Mapping[uuid.UUID, float]
 type Row = dict[uuid.UUID, int]
+type Tick = Callable[[], None]  # called again and again; raises when the time is over
 
 
 def _is_prime(n: int) -> bool:
@@ -123,13 +124,14 @@ def _scaled(row: Row, by: int, p: int) -> Row:
     return {c: v * inverse % p for c, v in row.items()}
 
 
-def _echelon(rows: Iterable[Row], p: int) -> list[Row]:
+def _echelon(rows: Iterable[Row], p: int, tick: Tick) -> list[Row]:
     """The rows of the reduced row echelon form, each without its pivot (which is 1). The person in the fewest
     rows is the pivot: that keeps the rows short."""
     todo = [dict(row) for row in rows]
     count = Counter(col for row in todo for col in row)
     form: dict[uuid.UUID, Row] = {}
     for row in todo:
+        tick()
         for col in [c for c in row if c in form]:  # a row of the form has no other pivot column
             _subtract(row, row.pop(col), form[col], p)
         if not row:
@@ -143,8 +145,8 @@ def _echelon(rows: Iterable[Row], p: int) -> list[Row]:
     return list(form.values())
 
 
-def _unsafe(rows: Iterable[Row], below: int, p: int) -> bool:
-    form = _echelon(rows, p)
+def _unsafe(rows: Iterable[Row], below: int, p: int, tick: Tick) -> bool:
+    form = _echelon(rows, p, tick)
     if any(1 + len(rest) < below for rest in form):
         return True
     if below < BUILT_UP_TO:
@@ -182,7 +184,7 @@ def _recognised(value: float, seen: Sequence[Factor], found: Sequence[Factor], p
 
 
 @sensitive_variables()
-def _changes(runs: Sequence[Members], p: int) -> list[Row]:
+def _changes(runs: Sequence[Members], p: int, tick: Tick) -> list[Row]:
     """The entries of check 2: pay / first pay of the person, modulo ``p``. They are products of the
     recognised changes from run to run, not rounded products, so 1.1 x 1.25 and 1.375 cancel exactly
     (REV-1246)."""
@@ -191,6 +193,7 @@ def _changes(runs: Sequence[Members], p: int) -> list[Row]:
     last: dict[uuid.UUID, tuple[int, float]] = {}  # the latest run of a person before, and his pay in it
     found: list[Factor] = []
     for n, run in enumerate(runs):
+        tick()
         sizes: dict[uuid.UUID, float] = {}
         row: Row = {}
         between: dict[int, list[Factor]] = {}
@@ -259,14 +262,17 @@ def _stands_out(old: Members, new: Members, below: int) -> bool:
 
 
 @sensitive_variables()
-def reveals(visible: Sequence[Members], new: Members, *, below: int) -> bool:
+def reveals(visible: Sequence[Members], new: Members, *, below: int, tick: Tick = lambda: None) -> bool:
     if below > BUILT_UP_TO:
         return True
     for run in visible:  # no generator: an error report would show its variables (REV-1248)
+        tick()
         if _stands_out(run, new, below):
             return True
     p = random_prime()
-    if _unsafe([dict.fromkeys(run, 1) for run in {frozenset(run) for run in (*visible, new)}], below, p):
+    if _unsafe(
+        [dict.fromkeys(run, 1) for run in {frozenset(run) for run in (*visible, new)}], below, p, tick
+    ):
         return True
-    rows = {frozenset(row.items()) for row in _changes([*visible, new], p)}
-    return _unsafe([dict(row) for row in rows], below, p)
+    rows = {frozenset(row.items()) for row in _changes([*visible, new], p, tick)}
+    return _unsafe([dict(row) for row in rows], below, p, tick)

@@ -1,0 +1,15 @@
+........................................................................ [ 19%]
+........................................................................ [ 38%]
+.........F.............................................................. [ 57%]
+........................................................................ [ 76%]
+........................................................................ [ 95%]
+..................                                                       [100%]
+=================================== FAILURES ===================================
+_____________ test_every_other_read_answers_when_there_is_nothing ______________
+platform_core/tests/test_phase10_known_and_empty.py:88: in test_every_other_read_answers_when_there_is_nothing
+    assert len(lists) == 10
+E   AssertionError: assert 13 == 10
+E    +  where 13 = len(['listCostRateCards', 'listCostSkillGroups', 'listLabourRateRuns', 'listMaterialPrices', 'listEstimates', 'listQuotes', ...])
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase10_known_and_empty.py::test_every_other_read_answers_when_there_is_nothing
+1 failed, 377 passed in 605.66s (0:10:05)

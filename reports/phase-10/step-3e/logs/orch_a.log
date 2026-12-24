@@ -1,0 +1,169 @@
+..............................................F......................... [ 38%]
+........................................................................ [ 77%]
+.........................................                                [100%]
+=================================== FAILURES ===================================
+___ test_whoever_decides_sees_whose_pay_it_is_and_the_name_is_stored_nowhere ___
+
+http = None
+caplog = <_pytest.logging.LogCaptureFixture object at 0x7f1f6a548550>
+
+    @tx
+    def test_whoever_decides_sees_whose_pay_it_is_and_the_name_is_stored_nowhere(
+        http: None, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """REV-1262: the HR manager has no permission for the roster, so the name is in the request itself."""
+        caplog.set_level("DEBUG")
+        makers = ("hr_officer", "production_manager", "hr_manager", "owner_admin")
+        officer, *deciders = (Session.of(holder(r)) for r in makers)
+        member = f5.member(display_label="Synthetic Name 4711")
+        req = sent(officer, member)
+        assert "member_name" not in req
+        call(deciders[1].client, "listPayChangeRequests")  # not at his stage yet
+        for who in deciders:
+            (item,) = who.ask("listPayChangeRequests")["items"]
+            shown = who.ask("getPayChangeRequest", WHY, target=req["id"])
+            assert item["member_name"] == shown["member_name"] == "Synthetic Name 4711"
+            assert "proposed_salary_value" not in item
+            req = decided(who, req)
+            assert "member_name" not in req
+        stored = [
+            *AuditEvent.objects.values(), *OutboxEvent.objects.values(), *IdempotencyRecord.objects.values(),
+            *PayAccessLog.objects.values(), *(r.getMessage() for r in caplog.records),
+        ]  # fmt: skip
+>       assert len(stored) > 10 and "4711" not in repr(stored)
+E       assert (99 > 10 and '4711' not in "[{'id': UUI..., 'request']"
+E        +  where 99 = len([{'id': UUID('df27fafc-736b-4e57-96b2-179a882dce1f'), 'occurred_at': datetime.datetime(2026, 12, 24, 10, 52, 34, 97396...me(2026, 12, 24, 10, 52, 35, 67275, tzinfo=datetime.timezone.utc), 'actor_type': 'SYSTEM', 'actor_id': None, ...}, ...])
+E         
+E         '4711' is contained here:
+E           9d11-f6a7-4711-8da3-a88d27d628d4'}, 'session_id': UUID('37ffe718-f540-478e-b93e-76bdc66bfb27'), 'network_zone': 'EXTERNAL', 'chain_seq': 13, 'prev_hash': '7c2ea8fd6cec8c96396cb733ae30d5b21a298ad9f1e2a97396679fb4a6fad991', 'event_hash': '6fbe5f544f49ccc16c7d72dda1a17532d411a6ed6a95caa0aaccee5662ae8943'}, {'id': UUID('f1ad583b-bb76-4188-b26e-59abf22ebec3'), 'occurred_at': datetime.datetime(2026, 12, 24, 10, 52, 36, 679801, tzinfo=datetime.timezone.utc), 'actor_type': 'USER', 'actor_id': UUID('350c3b46-b1d5-4e88-aed3-eb7f1f92e65f'), 'request_id': UUID('fe4195c5-8e65-4...
+E         
+E         ...Full output truncated (2 lines hidden), use '-vv' to show)
+
+platform_core/tests/test_phase10_matrix.py:426: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-24T10:52:35.141+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "321197b2-3a5b-4709-aa5a-f999ff2fb0af", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests", "status": 428, "duration_ms": 20.2, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T10:52:35.141+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/hr/pay-change-requests", "request_id": "321197b2-3a5b-4709-aa5a-f999ff2fb0af"}
+{"ts": "2026-12-24T10:52:35.161+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3793b7fc-6e2a-4578-8a49-3ffd4a89d829", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests", "status": 400, "duration_ms": 19.4, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T10:52:35.162+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/hr/pay-change-requests", "request_id": "3793b7fc-6e2a-4578-8a49-3ffd4a89d829"}
+{"ts": "2026-12-24T10:52:35.225+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "af9618da-5897-4a9f-b1ab-a59eb659814b", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests", "status": 201, "duration_ms": 62.4}
+{"ts": "2026-12-24T10:52:35.263+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "478415c3-3855-4621-8e0d-c7d937ce3432", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests", "status": 201, "duration_ms": 37.0}
+{"ts": "2026-12-24T10:52:35.284+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "54c2631f-9bae-418c-8491-991f07595e77", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/submit", "status": 428, "duration_ms": 19.7, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T10:52:35.284+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/submit", "request_id": "54c2631f-9bae-418c-8491-991f07595e77"}
+{"ts": "2026-12-24T10:52:35.304+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "13ba50ee-bb69-41ee-a709-9e007022e987", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/submit", "status": 400, "duration_ms": 19.2, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T10:52:35.305+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/submit", "request_id": "13ba50ee-bb69-41ee-a709-9e007022e987"}
+{"ts": "2026-12-24T10:52:35.325+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c93136e5-c6fa-4916-bb3b-9aa9f75f2633", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/submit", "status": 428, "duration_ms": 19.5, "error_code": "PRECONDITION_REQUIRED"}
+{"ts": "2026-12-24T10:52:35.325+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/submit", "request_id": "c93136e5-c6fa-4916-bb3b-9aa9f75f2633"}
+{"ts": "2026-12-24T10:52:35.384+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "93452f26-a72f-4392-86d2-b208c871debd", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/submit", "status": 412, "duration_ms": 57.8, "error_code": "VERSION_CONFLICT"}
+{"ts": "2026-12-24T10:52:35.384+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Failed: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/submit", "request_id": "93452f26-a72f-4392-86d2-b208c871debd"}
+{"ts": "2026-12-24T10:52:35.405+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "69155b0a-d36c-4e83-bbb7-11a76b34ce8e", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/submit", "status": 400, "duration_ms": 20.0, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T10:52:35.405+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/submit", "request_id": "69155b0a-d36c-4e83-bbb7-11a76b34ce8e"}
+{"ts": "2026-12-24T10:52:35.469+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "36914bfa-ecfa-4807-bb30-18c789b0aa5f", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/submit", "status": 200, "duration_ms": 62.7}
+{"ts": "2026-12-24T10:52:35.510+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "51dc2f7d-53e2-4fda-8ce9-8132f89e6b54", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/submit", "status": 200, "duration_ms": 40.1}
+{"ts": "2026-12-24T10:52:35.573+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "55baa625-1c98-4c3c-b45f-5706bc6c9eeb", "event": "http_request", "method": "GET", "path": "/api/v1/hr/pay-change-requests", "status": 200, "duration_ms": 62.3}
+{"ts": "2026-12-24T10:52:35.647+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0ded386e-ae88-4817-83c2-e0753479fa73", "event": "http_request", "method": "GET", "path": "/api/v1/hr/pay-change-requests", "status": 200, "duration_ms": 73.1}
+{"ts": "2026-12-24T10:52:35.749+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "454a140e-0a6f-4f5e-8908-e7d5f607ce93", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/view", "status": 200, "duration_ms": 101.1}
+{"ts": "2026-12-24T10:52:35.771+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f684354a-2641-49a5-a5ae-ea5465630d67", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 428, "duration_ms": 20.6, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T10:52:35.772+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "request_id": "f684354a-2641-49a5-a5ae-ea5465630d67"}
+{"ts": "2026-12-24T10:52:35.802+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "38ddaf63-0530-474f-9e19-3b74b2746788", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 400, "duration_ms": 29.5, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T10:52:35.802+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "request_id": "38ddaf63-0530-474f-9e19-3b74b2746788"}
+{"ts": "2026-12-24T10:52:35.822+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8e4003ea-3ddb-4949-ad0e-74f843f3f0ca", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 428, "duration_ms": 19.4, "error_code": "PRECONDITION_REQUIRED"}
+{"ts": "2026-12-24T10:52:35.822+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "request_id": "8e4003ea-3ddb-4949-ad0e-74f843f3f0ca"}
+{"ts": "2026-12-24T10:52:35.958+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a535e20d-671f-43cc-9848-1503560a12d6", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 412, "duration_ms": 134.6, "error_code": "VERSION_CONFLICT"}
+{"ts": "2026-12-24T10:52:35.958+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Failed: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "request_id": "a535e20d-671f-43cc-9848-1503560a12d6"}
+{"ts": "2026-12-24T10:52:35.978+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "62147248-849f-4092-a5dd-84a6f0c3fc07", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 400, "duration_ms": 19.5, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T10:52:35.978+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "request_id": "62147248-849f-4092-a5dd-84a6f0c3fc07"}
+{"ts": "2026-12-24T10:52:36.145+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "44b0e99b-95ac-48f5-b5e8-2abcc8bfcfda", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 200, "duration_ms": 165.8}
+{"ts": "2026-12-24T10:52:36.221+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3126ee8d-e3ad-4e14-9bb8-4bfcdb3a8759", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 200, "duration_ms": 75.0}
+{"ts": "2026-12-24T10:52:36.285+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "771b1df9-db7e-4a12-a73f-dcb176f1e7e7", "event": "http_request", "method": "GET", "path": "/api/v1/hr/pay-change-requests", "status": 200, "duration_ms": 63.1}
+{"ts": "2026-12-24T10:52:36.376+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1803f8bb-0dd4-46a7-ae61-4f1d42074600", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/view", "status": 200, "duration_ms": 90.6}
+{"ts": "2026-12-24T10:52:36.397+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5840d6b2-165a-4832-a0fc-cd6e7712815a", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 428, "duration_ms": 19.1, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T10:52:36.397+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "request_id": "5840d6b2-165a-4832-a0fc-cd6e7712815a"}
+{"ts": "2026-12-24T10:52:36.416+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b3858bde-55c6-47f3-9c2e-70813b45e6dc", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 400, "duration_ms": 18.6, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T10:52:36.417+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "request_id": "b3858bde-55c6-47f3-9c2e-70813b45e6dc"}
+{"ts": "2026-12-24T10:52:36.438+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ebe31ecf-4645-4f4f-9eca-1cd5b2ed9458", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 428, "duration_ms": 20.6, "error_code": "PRECONDITION_REQUIRED"}
+{"ts": "2026-12-24T10:52:36.438+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "request_id": "ebe31ecf-4645-4f4f-9eca-1cd5b2ed9458"}
+{"ts": "2026-12-24T10:52:36.545+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3a74821d-4411-4960-a374-4ad0bddb6d92", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 412, "duration_ms": 105.6, "error_code": "VERSION_CONFLICT"}
+{"ts": "2026-12-24T10:52:36.545+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Failed: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "request_id": "3a74821d-4411-4960-a374-4ad0bddb6d92"}
+{"ts": "2026-12-24T10:52:36.564+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c467ec4b-b432-4587-acae-a1e9c942e28c", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 400, "duration_ms": 18.1, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T10:52:36.564+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "request_id": "c467ec4b-b432-4587-acae-a1e9c942e28c"}
+{"ts": "2026-12-24T10:52:36.684+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fe4195c5-8e65-444e-823c-a343edb3ee3f", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 200, "duration_ms": 119.8}
+{"ts": "2026-12-24T10:52:36.760+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2aebb3bf-5f3b-4d48-9fcb-daec43980dbe", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 200, "duration_ms": 74.5}
+{"ts": "2026-12-24T10:52:36.820+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "9a78eb9f-ad19-44b2-b9cb-0e50f2daedb1", "event": "http_request", "method": "GET", "path": "/api/v1/hr/pay-change-requests", "status": 200, "duration_ms": 59.5}
+{"ts": "2026-12-24T10:52:36.901+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6532ac94-9c9f-42c8-98c1-fa908a29db18", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/view", "status": 200, "duration_ms": 79.9}
+{"ts": "2026-12-24T10:52:36.922+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "08f36e28-f9bb-4d49-b50b-dd7b39f9b681", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 428, "duration_ms": 19.8, "error_code": "IDEMPOTENCY_KEY_REQUIRED"}
+{"ts": "2026-12-24T10:52:36.922+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "request_id": "08f36e28-f9bb-4d49-b50b-dd7b39f9b681"}
+{"ts": "2026-12-24T10:52:36.942+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d8ae2dc4-bf91-4b52-b0ed-4fa7dc499527", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 400, "duration_ms": 18.5, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T10:52:36.942+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "request_id": "d8ae2dc4-bf91-4b52-b0ed-4fa7dc499527"}
+{"ts": "2026-12-24T10:52:36.963+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "41ad4cd4-fc0f-4bb7-af2a-7376169f73e4", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 428, "duration_ms": 20.3, "error_code": "PRECONDITION_REQUIRED"}
+{"ts": "2026-12-24T10:52:36.963+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Required: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "request_id": "41ad4cd4-fc0f-4bb7-af2a-7376169f73e4"}
+{"ts": "2026-12-24T10:52:37.063+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c3b2d62b-08b1-4bc3-9c1b-960d52f2c524", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 412, "duration_ms": 98.8, "error_code": "VERSION_CONFLICT"}
+{"ts": "2026-12-24T10:52:37.063+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Failed: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "request_id": "c3b2d62b-08b1-4bc3-9c1b-960d52f2c524"}
+{"ts": "2026-12-24T10:52:37.083+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2fc85088-33a5-49e3-b78e-2a25af543421", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 400, "duration_ms": 19.6, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T10:52:37.084+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "request_id": "2fc85088-33a5-49e3-b78e-2a25af543421"}
+{"ts": "2026-12-24T10:52:37.231+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "161b0ec1-2e36-4725-9fa3-c3b77f653e00", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 200, "duration_ms": 146.4}
+{"ts": "2026-12-24T10:52:37.310+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ad22268d-ab18-4b2d-9fce-157ee736308d", "event": "http_request", "method": "POST", "path": "/api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide", "status": 200, "duration_ms": 78.0}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/hr/pay-change-requests
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/hr/pay-change-requests
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/submit
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/submit
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/submit
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Failed: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/submit
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/submit
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Failed: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Failed: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Required: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Failed: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/hr/pay-change-requests/f33dde10-599d-4a46-904c-2b429cf25590/decide
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase10_matrix.py::test_whoever_decides_sees_whose_pay_it_is_and_the_name_is_stored_nowhere
+1 failed, 184 passed in 367.81s (0:06:07)

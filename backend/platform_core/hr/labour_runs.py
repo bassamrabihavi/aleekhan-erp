@@ -12,9 +12,14 @@ the rate is hidden, and the amount for the proposal in ``costing.rates``.
 * **A pay change that is due but not applied yet** refuses the run: its rate would rest on the old pay for
   good (REV-1282). The job of ``pay.pay_sweep`` applies it within minutes.
 * **Refusals name members** (``errors[].field`` = ``member:<id>``) only to a caller who may read pay.
-* **Hidden or not** is decided once, here, in the transaction of the run. The audit chain lock serialises
-  every run, so two runs at the same time see each other. The answer is stored in ``reveals_pay`` and never
-  changes. Every stored run that is not hidden counts as visible, also when no rate was proposed from it.
+* **Hidden or not** is decided once and stored in ``reveals_pay``, which never changes. Every stored run that
+  is not hidden counts as visible, also when no rate was proposed from it.
+* **Two parts** (REV-1336). :func:`prepare_labour_rate_run` reads, decrypts and compares, which can take
+  seconds, without the write lock of the platform. The part it returns takes that lock, reads everything
+  again except the pay itself (a pay record never changes) and stores only if it is the same: group, pay
+  records, minutes and visible runs. Otherwise ``LABOUR_DATA_CHANGED``. So of two runs at the same time the
+  second one to store has seen the first, or is refused. Only one run calculates at a time
+  (``LABOUR_RUN_BUSY``), at most ``policy.RUN_TIME_LIMIT_S`` (``LABOUR_RUN_TIME_LIMIT``).
 * No pay value leaves this module: a run stores none, and :func:`amount` gives the rate to ``propose_rate``.
   Reading pay here shows it to nobody, so it writes no ``hr_pay_access_log`` row; the inputs of the run name
   the records.
@@ -23,12 +28,15 @@ the rate is hidden, and the amount for the proposal in ``costing.rates``.
 from __future__ import annotations
 
 import datetime as dt
+import time
 import uuid
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Final
 
+from django.db import connection, transaction
 from django.db.models import Q
 from django.views.decorators.debug import sensitive_variables
 
@@ -53,10 +61,11 @@ from platform_core.product_identity.usecase import GLOBAL_RECORD
 from platform_core.workforce.models import MemberStatus, ShiftAssignment, SkillStatus, SkillValidity
 
 from . import disclosure, policy, vault, views
+from .disclosure import Tick
 from .labour import MemberInput, RunResult, attendance_minutes, calculate, period_days
 from .models import LabourRateRun, LabourRateRunInput, PayRecord
 from .pay import due_before_run
-from .refusals import H10
+from .refusals import H10, refuse
 
 RUN: Final = "hr.labour_rate.run"
 LIST: Final = "costing.rate.read"
@@ -137,37 +146,33 @@ def _minutes(caller: Caller, members: list[uuid.UUID], on: dt.date) -> dict[uuid
 
 
 @sensitive_variables()
-def _inputs(records: Iterable[tuple[PayRecord, Decimal]]) -> list[MemberInput]:
-    return [
-        MemberInput(
-            r.member_id,
-            r.pk,
-            minutes,
-            vault.unseal(
-                r.salary_value_encrypted, key_ref=r.salary_value_key_ref, request_id=r.source_request_id
-            ),
+def _inputs(records: Iterable[tuple[PayRecord, Decimal]], tick: Tick = lambda: None) -> list[MemberInput]:
+    rows = []
+    for r, minutes in records:
+        tick()
+        value = vault.unseal(
+            r.salary_value_encrypted, key_ref=r.salary_value_key_ref, request_id=r.source_request_id
         )
-        for r, minutes in records
-    ]
+        rows.append(MemberInput(r.member_id, r.pk, minutes, value))
+    return rows
 
 
 @sensitive_variables()
-def _reveals(new: list[MemberInput]) -> bool:
+def _reveals(new: list[MemberInput], visible_runs: Iterable[uuid.UUID], tick: Tick) -> bool:
     """Would the rate of this group, together with the visible ones, give somebody's pay away? The pay behind
     the visible rates is decrypted here, each record once, and kept in local variables only."""
     below = cost_policy.SMALL_GROUP_BELOW
     if below is None:
         return True
     rows = list(
-        LabourRateRunInput.objects.filter(
-            run__reveals_pay=False, run__small_group=False, run__member_count__gte=max(below, 2)
-        )
+        LabourRateRunInput.objects.filter(run_id__in=visible_runs)
         .order_by("run__pay_as_of", "run__created_at", "run_id")
         .values_list("run_id", "member_id", "pay_record_id")
     )
     paid = {m.pay_record_id: float(m.salary_value) for m in new}
     older = {record for _run, _member, record in rows} - set(paid)
     for r in PayRecord.objects.filter(pk__in=older):
+        tick()
         value = vault.unseal(
             r.salary_value_encrypted, key_ref=r.salary_value_key_ref, request_id=r.source_request_id
         )
@@ -176,72 +181,131 @@ def _reveals(new: list[MemberInput]) -> bool:
     for run_id, member_id, record in rows:
         visible[run_id][member_id] = paid[record]
     return disclosure.reveals(
-        list(visible.values()), {m.member_id: paid[m.pay_record_id] for m in new}, below=below
+        list(visible.values()), {m.member_id: paid[m.pay_record_id] for m in new}, below=below, tick=tick
     )
+
+
+@dataclass(frozen=True)
+class _Read:
+    """Everything a run depends on. Two are equal if ids and minutes are: no pay value is compared."""
+
+    resource_class: ResourceClass
+    records: dict[uuid.UUID, PayRecord]  # member -> the newest one in force
+    minutes: dict[uuid.UUID, Decimal]
+    visible: frozenset[uuid.UUID]  # the earlier runs that are not hidden
+
+
+def _visible() -> frozenset[uuid.UUID]:
+    below = cost_policy.SMALL_GROUP_BELOW
+    if below is None:
+        return frozenset()
+    runs = LabourRateRun.objects.filter(reveals_pay=False, small_group=False, member_count__gte=max(below, 2))
+    return frozenset(runs.values_list("pk", flat=True))
+
+
+def _read(caller: Caller, resource_class_id: Any, on: dt.date) -> _Read:
+    cls = one(ResourceClass.objects.all(), resource_class_id, field="resource_class_id")
+    if cls.kind != ResourceKind.SKILL:
+        refuse10(R10.RATE_CLASS_MISMATCH, field="resource_class_id")
+    members = _group(cls.pk, on)
+    if not members:
+        raise ValidationFailed(
+            "nobody has this skill on this day",
+            errors=[FieldError("resource_class_id", H10.LABOUR_GROUP_EMPTY.value)],
+        )
+    _refuse(caller, H10.LABOUR_DATA_PENDING, due_before_run(members, on))
+    newest = {
+        r.member_id: r
+        for r in PayRecord.objects.filter(member_id__in=members, effective_from__lte=on).order_by(
+            "effective_from"
+        )
+    }  # the newest one wins
+    _refuse(caller, H10.LABOUR_PAY_MISSING, set(members) - set(newest))
+    return _Read(cls, {m: newest[m] for m in members}, _minutes(caller, members, on), _visible())
+
+
+def _one_at_a_time() -> None:
+    """Until the end of this transaction. Refuses at once: a queue of long calculations would help nobody."""
+    with connection.cursor() as cur:
+        cur.execute("SELECT pg_try_advisory_xact_lock(hashtextextended(%s, 10))", [RESOURCE])
+        row = cur.fetchone()
+    if row is None or not row[0]:
+        refuse(H10.LABOUR_RUN_BUSY, detail="another labour rate run is being calculated; try again later")
+
+
+def _stopwatch() -> Tick:
+    end = time.monotonic() + policy.RUN_TIME_LIMIT_S
+
+    def tick() -> None:
+        if time.monotonic() > end:
+            refuse(H10.LABOUR_RUN_TIME_LIMIT, detail="the calculation took too long and was stopped")
+
+    return tick
+
+
+type Store = Callable[[uuid.UUID | None], LabourRateRun]
+
+
+def prepare_labour_rate_run(caller: Caller, *, resource_class_id: Any, as_of: Any) -> Store:
+    """The long part, without the write lock; writes nothing. Returns the part that stores the run, which gets
+    the request id."""
+    authorize(caller, RUN)
+    on = day(as_of, field="as_of")
+    if not dt.date(1900, 1, 1) <= on <= today():
+        refuse10(R10.INVALID, field="as_of", detail="a day up to today: a run uses real pay")
+    with transaction.atomic():
+        _one_at_a_time()
+        tick = _stopwatch()
+        read = _read(caller, resource_class_id, on)
+        tick()
+        result, reveals = _calculate(read, on, tick)
+    count, minutes, digest = result.member_count, result.total_minutes, result.input_hash
+    del result  # it holds the rate
+
+    def store(request_id: uuid.UUID | None) -> LabourRateRun:
+        with unit_of_work(caller.context(request_id)) as uow:
+            if _read(caller, resource_class_id, on) != read:
+                refuse(H10.LABOUR_DATA_CHANGED, detail="the data changed during the calculation; try again")
+            run = LabourRateRun.objects.create(
+                resource_class=read.resource_class,
+                pay_as_of=on,
+                member_count=count,
+                total_minutes=minutes,
+                rule_version=policy.LABOUR_RULE_VERSION,
+                input_hash=digest,
+                small_group=cost_policy.pay_restricted(count, flagged_small=False),
+                reveals_pay=reveals,
+                created_by_id=caller.user_id,
+            )
+            LabourRateRunInput.objects.bulk_create(
+                LabourRateRunInput(run=run, seq=n, member_id=m, pay_record=r, minutes=read.minutes[m])
+                for n, (m, r) in enumerate(read.records.items(), 1)
+            )
+            # without the outcome and the member count: neither audit readers nor consumers need them
+            write(uow, RESOURCE, "create", "created", run, resource_class_id=read.resource_class.pk)
+        return run
+
+    return store
 
 
 def create_labour_rate_run(
     caller: Caller, *, resource_class_id: Any, as_of: Any, request_id: uuid.UUID | None = None
 ) -> LabourRateRun:
     """The rate itself is not in the answer; it appears when somebody proposes a rate from the run."""
-    authorize(caller, RUN)
-    on = day(as_of, field="as_of")
-    if not dt.date(1900, 1, 1) <= on <= today():
-        refuse10(R10.INVALID, field="as_of", detail="a day up to today: a run uses real pay")
-    with unit_of_work(caller.context(request_id)) as uow:
-        cls = one(ResourceClass.objects.all(), resource_class_id, field="resource_class_id")
-        if cls.kind != ResourceKind.SKILL:
-            refuse10(R10.RATE_CLASS_MISMATCH, field="resource_class_id")
-        members = _group(cls.pk, on)
-        if not members:
-            raise ValidationFailed(
-                "nobody has this skill on this day",
-                errors=[FieldError("resource_class_id", H10.LABOUR_GROUP_EMPTY.value)],
-            )
-        _refuse(caller, H10.LABOUR_DATA_PENDING, due_before_run(members, on))
-        records = {
-            r.member_id: r
-            for r in PayRecord.objects.filter(member_id__in=members, effective_from__lte=on).order_by(
-                "effective_from"
-            )
-        }  # the newest one wins
-        _refuse(caller, H10.LABOUR_PAY_MISSING, set(members) - set(records))
-        minutes = _minutes(caller, members, on)
-        result, reveals = _calculate([(records[m], minutes[m]) for m in members], cls.pk, on)
-        small = cost_policy.pay_restricted(result.member_count, flagged_small=False)
-        run = LabourRateRun.objects.create(
-            resource_class=cls,
-            pay_as_of=on,
-            member_count=result.member_count,
-            total_minutes=result.total_minutes,
-            rule_version=policy.LABOUR_RULE_VERSION,
-            input_hash=result.input_hash,
-            small_group=small,
-            reveals_pay=reveals,
-            created_by_id=caller.user_id,
-        )
-        LabourRateRunInput.objects.bulk_create(
-            LabourRateRunInput(run=run, seq=n, member_id=m, pay_record=records[m], minutes=minutes[m])
-            for n, m in enumerate(members, 1)
-        )
-        # without the outcome and the member count: neither audit readers nor consumers need them
-        write(uow, RESOURCE, "create", "created", run, resource_class_id=cls.pk)
-    return run
+    return prepare_labour_rate_run(caller, resource_class_id=resource_class_id, as_of=as_of)(request_id)
 
 
 @sensitive_variables()
-def _calculate(
-    records: list[tuple[PayRecord, Decimal]], class_id: uuid.UUID, on: dt.date
-) -> tuple[RunResult, bool]:
+def _calculate(read: _Read, on: dt.date, tick: Tick) -> tuple[RunResult, bool]:
     """With the answer whether the rate gives pay away. The pay itself stays in this function."""
-    rows = _inputs(records)
+    rows = _inputs([(r, read.minutes[m]) for m, r in read.records.items()], tick)
     result = calculate(
-        rows, resource_class_id=class_id, pay_as_of=on, rule_version=policy.LABOUR_RULE_VERSION
+        rows, resource_class_id=read.resource_class.pk, pay_as_of=on, rule_version=policy.LABOUR_RULE_VERSION
     )
     if result.amount_rial > MAX_AMOUNT:  # told to HR here, so no later refusal depends on the amount
         refuse10(R10.INVALID, field="as_of", detail="the rate is above the technical limit")
     small = cost_policy.pay_restricted(result.member_count, flagged_small=False)
-    return result, small or _reveals(rows)
+    return result, small or _reveals(rows, read.visible, tick)
 
 
 @sensitive_variables()

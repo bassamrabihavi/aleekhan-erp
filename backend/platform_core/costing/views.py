@@ -9,6 +9,7 @@ from types import MappingProxyType
 from typing import Any
 
 from platform_core.engine.redaction import REDACTED
+from platform_core.engineering.opc_models import ResourceClass
 
 from .access import Access, run_hidden
 from .models import (
@@ -43,6 +44,10 @@ def _iso(value: Any) -> str | None:
 
 def _head(row: Any) -> dict[str, Any]:
     return {"id": str(row.pk), "row_version": row.row_version}
+
+
+def skill_group(c: ResourceClass) -> dict[str, Any]:
+    return {"id": str(c.pk), "code": c.code, "name_fa": c.label_fa, "active": c.status == "ACTIVE"}
 
 
 def rate_card(c: RateCard) -> dict[str, Any]:

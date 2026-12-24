@@ -220,6 +220,7 @@ class AleekhanError(Exception):
     """Base of every engine/API error. Subclasses bind exactly one :class:`ErrorCode`."""
 
     code: ClassVar[ErrorCode]
+    transient: bool = False  # may succeed a moment later: an idempotency record does not keep it
 
     def __init__(
         self,

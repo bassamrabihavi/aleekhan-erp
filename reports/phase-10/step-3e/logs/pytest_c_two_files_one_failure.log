@@ -1,0 +1,11 @@
+....F...............................                                     [100%]
+=================================== FAILURES ===================================
+_____________ test_every_other_read_answers_when_there_is_nothing ______________
+platform_core/tests/test_phase10_known_and_empty.py:98: in test_every_other_read_answers_when_there_is_nothing
+    assert len(services) == len(lists) and all(fn(me) == [] for fn in services)
+E   AssertionError: assert (10 == 13)
+E    +  where 10 = len([<function list_rate_cards at 0x7f83bfb94cc0>, <function list_material_prices at 0x7f83bfb94e00>, <function list_estim...at 0x7f83bfb95260>, <function list_assessments at 0x7f83bfbe1d00>, <function list_certificates at 0x7f83bfbe1da0>, ...])
+E    +  and   13 = len(['listCostRateCards', 'listCostSkillGroups', 'listLabourRateRuns', 'listMaterialPrices', 'listEstimates', 'listQuotes', ...])
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase10_known_and_empty.py::test_every_other_read_answers_when_there_is_nothing
+1 failed, 35 passed in 169.77s (0:02:49)

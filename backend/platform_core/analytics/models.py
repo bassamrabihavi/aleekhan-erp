@@ -3,7 +3,7 @@
 Design: docs/discovery/PHASE_10_DISCOVERY.md sections 5 to 7 (INV-10-12 .. -14), docs/db/PHASE_10_TABLES.md.
 No metric is seeded (P10-D7 open). A changed formula is a new revision; a snapshot keeps the revision it was
 computed with. No pay, rate, estimate or quote table is a source (INV-10-07, 1002), also with the
-PROVISIONAL threshold of P10-D8: which groups are small can change.
+threshold of P10-D8: which groups are small can change.
 """
 
 from __future__ import annotations

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from decimal import Decimal
 from typing import Any
 
@@ -13,7 +13,13 @@ from django.views.decorators.debug import sensitive_variables
 
 from platform_core.costing.policy import HiddenReason, hidden_reason
 from platform_core.costing.views import _head, _id, _iso, dec
-from platform_core.workforce.models import SkillLevel, SkillStatus, SkillValidity
+from platform_core.workforce.models import (
+    MemberStatus,
+    SkillLevel,
+    SkillStatus,
+    SkillValidity,
+    WorkforceMember,
+)
 
 from .models import (
     Certificate,
@@ -35,6 +41,17 @@ def _schedulable(v: SkillValidity, today: dt.date) -> bool:
         and v.valid_from <= today
         and (v.valid_to is None or v.valid_to > today)
     )
+
+
+def member(m: WorkforceMember, skills: Iterable[SkillValidity]) -> dict[str, Any]:
+    return {
+        "id": str(m.pk),
+        "member_name": m.display_label,
+        "active": m.status == MemberStatus.ACTIVE,
+        "skills": [
+            {"skill_validity_id": str(v.pk), "resource_class_id": str(v.resource_class_id)} for v in skills
+        ],
+    }
 
 
 def assessment(a: SkillAssessment, today: dt.date) -> dict[str, Any]:

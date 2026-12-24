@@ -1,4 +1,4 @@
-"""PHASE_10 / 10.3d: an offer needs an estimate that is still up to date (P10-D13, PROVISIONAL) and an active
+"""PHASE_10 / 10.3d: an offer needs an estimate that is still up to date (P10-D13) and an active
 customer. SYNTHETIC data only."""
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from django.db import transaction
 
-from platform_core.costing import estimates, p10common, policy, quotes, read
+from platform_core.costing import estimates, p10common, policy, pure, quotes, read
 from platform_core.costing.models import Estimate, EstimateLine, QuoteRevision
 from platform_core.costing.outdated import Outdated, outdated_kinds
 from platform_core.costing.refusals import R10
@@ -162,14 +162,18 @@ def test_another_time_standard(maker: Who) -> None:
     assert "TIME_STANDARD" in kinds(est)
 
 
-def test_another_unit_conversion(maker: Who) -> None:
-    """The price is per small unit; the approved factor is replaced."""
+@pytest.mark.parametrize(
+    ("old", "new"), [("100", "200"), ("0.0008", "0.00080004"), ("0.000001", "0.00000104")]
+)
+def test_another_unit_conversion(maker: Who, old: str, new: str) -> None:
+    """The price is per small unit; the approved factor is replaced. REV-1321: also when the 6 stored decimals
+    of the quantity stay the same."""
     world = w.world(labour=False)
     small = f4.uom("AREA")
     with w.unguarded():
         type(world.price).objects.filter(pk=world.price.pk).update(uom=small)
 
-    def factor(value: int) -> MaterialUomConversion:
+    def factor(value: str) -> MaterialUomConversion:
         row = MaterialUomConversion.objects.create(
             from_uom=world.line.qty_uom, to_uom=small, factor=D(value), basis_note="synthetic",
             created_by=user(),
@@ -180,13 +184,26 @@ def test_another_unit_conversion(maker: Who) -> None:
         return row
 
     missing = engine.estimated(maker, world)
-    first = factor(100)
+    first = factor(old)
     est = engine.estimated(maker, world)
     assert (missing.completeness, est.completeness) == ("INCOMPLETE", "COMPLETE")
     assert (kinds(missing), kinds(est)) == (["UNIT_CONVERSION"], [])
     with w.unguarded():
-        MaterialUomConversion.objects.filter(pk=first.pk).update(factor=D(200))
+        MaterialUomConversion.objects.filter(pk=first.pk).update(factor=D(new))
     assert kinds(est) == ["UNIT_CONVERSION"]
+
+
+@pytest.mark.parametrize("which", ["machine", "price"])
+def test_an_amount_above_the_technical_limit_is_missing_then_and_today(maker: Who, which: str) -> None:
+    """REV-1324. Such a row is older than the limit; the engine takes none."""
+    world = w.world(labour=False)
+    row = getattr(world, which)
+    with w.unguarded():
+        type(row).objects.filter(pk=row.pk).update(amount_rial=pure.MAX_AMOUNT + 1)
+    est = engine.estimated(maker, world)
+    assert est.completeness == "INCOMPLETE" and kinds(est) == []
+    replace_rate(world, which)
+    assert kinds(est) == ["RATE" if which == "machine" else "MATERIAL_PRICE"]
 
 
 @pytest.mark.parametrize("what", ["revision", "style", "product"])

@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from django.db import connections
+from django.db.models.functions import Now
 
 from platform_core.analytics import metrics
 from platform_core.analytics.models import MetricLineage, MetricSnapshot
@@ -18,8 +19,11 @@ from platform_core.costing import p10common
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase10_factories as f
 from platform_core.devtools.phase02_engine import Who
+from platform_core.engine.context import Actor, RequestContext
 from platform_core.engine.errors import AleekhanError, ErrorCode, VersionConflict
-from platform_core.hr import commands, pay, policy, skills
+from platform_core.engine.uow import unit_of_work
+from platform_core.engineering.opc_models import ResourceClass
+from platform_core.hr import commands, labour_runs, pay, policy, skills
 from platform_core.hr.models import (
     LabourRateRun,
     PayChangeDecision,
@@ -28,6 +32,8 @@ from platform_core.hr.models import (
     SkillAssessment,
 )
 from platform_core.hr.refusals import H10
+from platform_core.models import AuditEvent, OutboxEvent
+from platform_core.resources.models import CalendarRevision, ResourceCalendar
 from platform_core.tests import phase06_world
 from platform_core.tests import phase10_world as w
 from platform_core.tests import test_phase10_labour as labour
@@ -42,6 +48,7 @@ from platform_core.tests.test_phase10_metrics_engine import (
     publish,
     rows,
 )
+from platform_core.workforce.models import SkillValidity, WorkforceMember
 
 pytestmark = pytest.mark.django_db(transaction=True)
 STAGES = tuple(pay.STAGE_PERMISSION.values())
@@ -179,16 +186,149 @@ def test_two_jobs_with_the_same_inputs_store_one_snapshot() -> None:
     assert (MetricSnapshot.objects.count(), MetricLineage.objects.count()) == (1, 2)
 
 
-def test_two_runs_at_once_are_not_both_judged_visible() -> None:
-    """The second run has one person more. Alone each would be visible; it waits, and sees the first."""
+# --------------------------------------------------------------------- labour rate runs (REV-1336)
+def two_groups() -> tuple[ResourceClass, ResourceClass, list[WorkforceMember], ResourceCalendar]:
+    """The second group has one person more. Alone each rate would be visible."""
     cal = labour.calendar()
     one, members = labour.group("1000", "2000", "3000", cal=cal)
     two = f5.resource_class("SKILL")
     for m in members:
         labour.skilled(m, two)
     labour.person(two, cal, "4000")
+    return one, two, members, cal
+
+
+def ready(who: Who, cls: ResourceClass) -> labour_runs.Store:
+    return labour_runs.prepare_labour_rate_run(who.caller, resource_class_id=cls.pk, as_of=labour.ON)
+
+
+def not_stored(store: labour_runs.Store, reason: H10 = H10.LABOUR_DATA_CHANGED) -> None:
+    before = LabourRateRun.objects.count(), AuditEvent.objects.count(), OutboxEvent.objects.count()
+    with pytest.raises(AleekhanError) as info:
+        store(None)
+    _refused(info.value, reason)
+    assert before == (LabourRateRun.objects.count(), AuditEvent.objects.count(), OutboxEvent.objects.count())
+
+
+def test_two_runs_at_once_are_not_both_judged_visible() -> None:
+    """Both were calculated without the other. The later one is refused, and sees the first when repeated."""
+    one, two, _members, _cal = two_groups()
     a, b = labour.hr(), labour.hr()
-    second = _second_session_waits_for_first(lambda: labour.run(b, two), lambda: labour.run(a, one))
-    assert isinstance(second, LabourRateRun), second
-    first = LabourRateRun.objects.get(resource_class=one)
+    late, soon = ready(b, two), ready(a, one)
+    first = soon(None)
+    not_stored(late)
+    second = labour.run(b, two)
     assert (first.reveals_pay, second.reveals_pay, second.small_group) == (False, True, False)
+
+
+def test_a_store_waits_for_another_one_and_then_sees_it() -> None:
+    one, two, _members, _cal = two_groups()
+    late, soon = ready(labour.hr(), two), ready(labour.hr(), one)
+    _refused(_second_session_waits_for_first(lambda: late(None), lambda: soon(None)), H10.LABOUR_DATA_CHANGED)
+    assert LabourRateRun.objects.get().resource_class == one
+
+
+def test_a_hidden_run_meanwhile_changes_nothing() -> None:
+    one, _two, _members, cal = two_groups()
+    small, _ = labour.group("1000", "2000", cal=cal)
+    store = ready(labour.hr(), one)
+    assert labour.run(labour.hr(), small).small_group
+    assert store(None).reveals_pay is False
+
+
+@pytest.mark.parametrize(
+    "what", ["pay", "due", "joiner", "left", "revoked", "crew", "calendar", "same_class"]
+)
+def test_whatever_a_run_has_read_is_checked_under_the_lock(what: str) -> None:
+    one, two, members, cal = two_groups()
+    who = labour.hr()
+    store = ready(who, one)
+    reason = H10.LABOUR_DATA_CHANGED
+    if what == "pay":  # with the same amount: the record counts, never the value
+        labour.raise_pay(members[0], "1000", labour.ON)
+    elif what == "due":
+        f.approved_pay_request(members[0], labour.ON, "1000")
+        reason = H10.LABOUR_DATA_PENDING
+    elif what == "joiner":
+        labour.person(one, cal, "4000")
+    elif what == "left":
+        WorkforceMember.objects.filter(pk=members[0].pk).update(status="INACTIVE")
+    elif what == "revoked":
+        with w.unguarded():
+            SkillValidity.objects.filter(member=members[0], resource_class=one).update(
+                status="REVOKED", revoked_by=who.pk, revoked_at=Now()
+            )
+    elif what == "crew":
+        labour.rewrite(members[0], valid_to=labour.ON)
+        labour.assign(members[0], labour.calendar(exceptions=[(labour.ON, "HOLIDAY")]), valid_from=labour.ON)
+    elif what == "calendar":
+        with w.unguarded():
+            CalendarRevision.objects.filter(calendar=cal).update(status="SUPERSEDED")
+        reason = H10.LABOUR_CALENDAR_NOT_APPROVED
+    else:
+        labour.run(labour.hr(), one)
+    not_stored(store, reason)
+    assert not LabourRateRun.objects.filter(resource_class=two).exists()
+
+
+def test_another_write_does_not_wait_for_the_calculation_and_a_second_run_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    one, two, _members, _cal = two_groups()
+    a, b = labour.hr(), labour.hr()
+    calculating, go_on = threading.Event(), threading.Event()
+    original = labour_runs._calculate
+
+    def slow(*args: Any) -> Any:
+        calculating.set()
+        assert go_on.wait(timeout=30)
+        return original(*args)
+
+    def send(who: Who, cls: ResourceClass, key: uuid.UUID) -> Any:
+        body = {"resource_class_id": str(cls.pk), "as_of": labour.ON.isoformat()}
+        return commands.run(who.caller, key=key, operation="createLabourRateRun", body=body)
+
+    def first() -> Any:
+        try:
+            return send(a, one, uuid.uuid4())
+        finally:
+            connections.close_all()
+
+    key = uuid.uuid4()
+    monkeypatch.setattr(labour_runs, "_calculate", slow)
+    with ThreadPoolExecutor(1) as pool:
+        running = pool.submit(first)
+        try:
+            assert calculating.wait(timeout=30)
+            with connections["default"].cursor() as cur:  # a wait would fail and not only be slow
+                cur.execute("SET lock_timeout = '2s'")
+            with unit_of_work(RequestContext(Actor.system()), require_event=False) as uow:
+                uow.audit(action="platform.synthetic.race", resource_type="platform.synthetic")
+            with pytest.raises(AleekhanError) as info:
+                send(b, two, key)
+            _refused(info.value, H10.LABOUR_RUN_BUSY)
+            assert info.value.http_status == 409
+        finally:
+            go_on.set()
+            with connections["default"].cursor() as cur:
+                cur.execute("RESET lock_timeout")
+        assert running.result(timeout=30).response.status == 200
+    again = send(b, two, key)  # the refusal is not kept for the key
+    assert not again.replayed and again.response.body["hidden_reason"] == "COMPARISON"
+
+
+def test_a_run_over_the_time_limit_stores_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    one, _two, _members, _cal = two_groups()
+    who, key = labour.hr(), uuid.uuid4()
+    body = {"resource_class_id": str(one.pk), "as_of": labour.ON.isoformat()}
+
+    def send() -> Any:
+        return commands.run(who.caller, key=key, operation="createLabourRateRun", body=body)
+
+    with monkeypatch.context() as limit:
+        limit.setattr(policy, "RUN_TIME_LIMIT_S", -1.0)
+        with pytest.raises(AleekhanError) as info:
+            send()
+    _refused(info.value, H10.LABOUR_RUN_TIME_LIMIT)
+    assert not LabourRateRun.objects.exists()
+    assert not send().replayed and LabourRateRun.objects.count() == 1

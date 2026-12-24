@@ -12,6 +12,7 @@ from django.db import models
 
 from platform_core.authz.policy import Caller
 from platform_core.engine.errors import NotFound
+from platform_core.engineering.opc_models import ResourceClass, ResourceKind
 from platform_core.engineering.time_models import TimeStandard
 
 from . import views
@@ -30,6 +31,7 @@ from .outdated import outdated_kinds
 from .p10common import authorize, today
 
 RATE_READ: Final = "costing.rate.read"
+RATE_PROPOSE: Final = "costing.rate.propose"
 PRICE_READ: Final = "costing.material_price.read"
 ESTIMATE_READ: Final = "costing.estimate.read"
 QUOTE_READ: Final = "costing.quote.read"
@@ -55,6 +57,20 @@ def _page[M: models.Model](qs: models.QuerySet[M], after: uuid.UUID | None, limi
     size = max(1, min(limit, MAX_PAGE))
     found = list(rows[: size + 1])
     return Slice(found[:size], more=len(found) > size)
+
+
+def skill_groups(after: uuid.UUID | None, limit: int) -> Slice[dict[str, Any]]:
+    """Names of the skill groups and nothing else of the engineering catalogue (P10-D14). The caller has
+    checked the permission."""
+    return _page(ResourceClass.objects.filter(kind=ResourceKind.SKILL), after, limit).map(views.skill_group)
+
+
+def list_skill_groups(
+    caller: Caller, *, after: uuid.UUID | None = None, limit: int = 50
+) -> Slice[dict[str, Any]]:
+    """For the person who proposes a rate of a group: the cost officer (P10-D14)."""
+    authorize(caller, RATE_PROPOSE)
+    return skill_groups(after, limit)
 
 
 def list_rate_cards(

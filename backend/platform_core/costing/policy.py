@@ -3,12 +3,12 @@ here in a reviewed commit, together with :data:`RULE_VERSION` when it changes a 
 is no setting, environment variable or database toggle.
 
 Answered (docs/discovery/PHASE_10_DECISION_PACKET_DRAFT.md): DEC-021 (c), a labour rate is computed from the
-real pay of the skill group (``hr/labour_runs``), machine rates are entered; overhead is one entered rate per
-minute of labour (:data:`OVERHEAD_DRIVER`, employer card 2026-12-23 07:37 UTC); P10-D9 (a), pay is the full
-cost to the employer for one Jalali year. PROVISIONAL (DEC-068 default), a later answer wins: P10-D8
-(:data:`SMALL_GROUP_BELOW`); one set-up per order (2026-12-24 00:16 UTC); tooling, packaging, waiting time and
-fixed order cost are part of the overhead rate (2026-12-24 02:59 UTC). A
-component without a policy is a named problem, never zero and never a guess.
+real pay of the skill group (``hr/labour_runs``), machine rates are entered; overhead is one entered rate
+per minute of labour (:data:`OVERHEAD_DRIVER`, employer card 2026-12-23 07:37 UTC); P10-D9 (a), pay is the
+full cost to the employer for one Jalali year. Applied as defaults and approved by the employer 2026-12-24
+08:23 UTC: P10-D8 (:data:`SMALL_GROUP_BELOW`); one set-up per order; tooling, packaging, waiting time and
+fixed order cost are part of the overhead rate. A component without a policy is a named problem, never zero
+and never a guess.
 """
 
 from __future__ import annotations
@@ -23,8 +23,8 @@ from typing import Final
 DEC_021: Final = "DEC-021"
 RULE_VERSION: Final = "p10-standard-cost-4"
 
-# P10-D8, PROVISIONAL (DEC-068 default, 2026-12-23): a group with FEWER members than this is small, its rate
-# is pay data. A later answer of the employer wins. None would treat every labour group as small (closed).
+# P10-D8, approved by the employer 2026-12-24: a group with FEWER members than this is small, its rate is pay
+# data. None would treat every labour group as small (closed).
 # It is also the number of persons below which a combination of visible rates is hidden (hr/disclosure.py).
 SMALL_GROUP_BELOW: int | None = 3
 

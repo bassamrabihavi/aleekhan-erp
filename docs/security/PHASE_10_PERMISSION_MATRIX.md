@@ -1,6 +1,6 @@
 # Permission matrix v10.1 — PHASE_10 (costing, HR and pay, metrics)
-Status: **PROVISIONAL** — P10-D1 option (a), applied by the DEC-068 default on 2026-12-23 02:35 UTC without an answer of
-the employer. A later answer wins and becomes a new matrix version. Seeded by
+Status: P10-D1 option (a), **approved by the employer 2026-12-24 08:23 UTC** (applied since 2026-12-23 02:35 UTC as a default).
+A later answer becomes a new matrix version. Seeded by
 `backend/platform_core/migrations/1004_phase10_matrix_v100.py` (v10.0) and `1005_phase10_labour_overhead.py` (v10.1:
 `hr.labour_rate.run` for `hr_officer`, and the approvers of a pay change for `production_manager` and `owner_admin`; temporary
 numbers, reversible), pinned by
@@ -85,6 +85,25 @@ Nobody holds, on purpose:
 11. Whoever may read a pay request (requester, decider at his stage, reader of pay) sees the name of the person in it, also the HR
     manager, who has no `resource.workforce.read` (REV-1262). No new permission.
 
+## Names of employees and skill groups (P10-D14)
+Employer card 2026-12-24 07:21 UTC: HR (officer and manager) reads the names of employees and the skill groups, the cost officer
+the skill groups; nobody of them changes either. **No permission was added to a role for this**, because the two existing ones
+open much more than the answer allows:
+- `resource.workforce.read`: also the line, crew and user account of everybody, proposed and rejected skills with who decided,
+  and the shift assignments (`/resources/shift-assignments`: who works where and when).
+- `engineering.opc.read`: also every OPC with its operations, times and requirements, the operation templates and the check of an
+  OPC. Only `/engineering/resource-classes` would have been wanted.
+
+Instead three reads under permissions these roles already hold, each with names only:
+| Operation | Permission | Holders | Shows |
+|---|---|---|---|
+| `GET /hr/members` | `hr.skill.read` | HRO, HRM | name, active or not, approved skills that have not ended |
+| `GET /hr/skill-groups` | `hr.skill.read` | HRO, HRM | code, name, active or not |
+| `GET /costing/skill-groups` | `costing.rate.propose` | COST | the same |
+
+The finance manager does not get the names of the groups: he was not in the answer. The cost officer has no names of machine
+groups either, although he enters machine rates: not asked yet.
+
 ## A request about a decider himself
 Nobody decides a request about himself, and nobody decides two stages of one request.
 - About the production manager: the request does not exist for him: not in his list, and 404 when he opens or decides it. It waits at the performance stage until
@@ -100,7 +119,6 @@ Nobody decides a request about himself, and nobody decides two stages of one req
 - **Review of an offer.** The contract has one permission for drafting and reviewing (`costing.quote.manage`), so the
   commercial manager can draft too and a second commercial officer can review. The author never reviews or issues, and
   only a commercial manager issues. A separate review permission would be a change of the contract.
-- The new roles hold no permission of another module. To choose a person, a style, a BOM or a machine class on a page
-  they need existing read permissions of those modules (for example `resource.workforce.read`): to be decided before 10.5.
-  The HR officer needs one too, to choose the skill group of a labour rate run.
+- The new roles hold no permission of another module. Names of people and skill groups: P10-D14 above. To choose a style, a BOM,
+  an OPC or a machine class on a page the cost officer still needs a read of those modules: not asked yet.
 - `decision_id` of the 29 rows is DEC-068, because P10-D1 has no DEC number yet.

@@ -3,10 +3,10 @@
 Design: docs/discovery/PHASE_10_DISCOVERY.md sections 5 to 7, docs/db/PHASE_10_TABLES.md. DEC-021 (c),
 employer 2026-12-22: a labour rate is computed inside HR from the real pay of a skill group and names its
 run (``hr_labour_rate_run``, INV-10-16); machine and overhead rates are entered, overhead per minute of
-labour. P10-D9 (a): pay is the full cost to the employer. OPEN: set-up, waiting, tooling / packaging / fixed
-cost, P10-D2 .. D4. The tables hold no rate, price, margin or validity and decide no costing rule. The rate
-of a small group, or of one that differs little from another, reveals pay: hiding it is P10-D8 (PROVISIONAL,
-``policy``, ``access``).
+labour. P10-D9 (a): pay is the full cost to the employer. Set-up, waiting, tooling, packaging and fixed
+cost: ``policy``. OPEN: P10-D2 .. D4. The tables hold no rate, price, margin or validity and decide no
+costing rule. The rate of a small group, or of one that differs little from another, reveals pay: hiding it
+is P10-D8 (``policy``, ``access``).
 
 Guards of migration 1002: resource class kind of a card, no overlapping APPROVED / SUPERSEDED period per key,
 decided content frozen, estimate lines only while the estimate is DRAFT and their exact sources, the total is

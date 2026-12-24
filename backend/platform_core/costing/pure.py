@@ -12,15 +12,16 @@ quantity, half up to 4 decimals, never stored.
 line with one named problem and no amount; one problem removes the total. Nothing is replaced by zero, an
 average or an expired value, and ``None`` minutes mean "not measured", which is not zero.
 
-**Set-up** (PROVISIONAL): the set-up minutes of an operation, labour and machine, count once per order, so
-they are spread over its quantity in the unit cost.
+**Set-up** (approved by the employer 2026-12-24): the set-up minutes of an operation, labour and machine,
+count once per order, so they are spread over its quantity in the unit cost.
 
 **Overhead** (employer card 2026-12-23) is one line: the approved overhead rate x the minutes of all LABOUR
 and SETUP_LABOUR lines. If the minutes of one of them are not known, those of the overhead are not either.
 Without a rate in force the line has the problem ``RATE_MISSING``, also when the labour minutes are zero.
 
-**In the overhead rate** (PROVISIONAL): tooling, packaging, waiting time and fixed order cost have no line and
-no zero; the estimate names them (``policy.in_overhead_rate``). Packaging that is a BOM line is material.
+**In the overhead rate** (approved by the employer 2026-12-24): tooling, packaging, waiting time and fixed
+order cost have no line and no zero; the estimate names them (``policy.in_overhead_rate``). Packaging that
+is a BOM line is material.
 
 **Undecided rules** become ``COMPONENT_POLICY_MISSING``: a component without a policy, minutes of persons or
 machines measured on a WAIT operation (work and not waiting; the operation has the wrong kind), which of
@@ -630,15 +631,9 @@ def cost_lines(inp: CostInputs, policy: CostPolicy) -> list[CostLine]:
         return sorted(lines, key=lambda ln: (_ORDER[ln.component], _identity(ln)))
 
 
-def calculate(inp: CostInputs, policy: CostPolicy, *, rule_version: str) -> Calculation:
-    if inp.quantity < 1 or inp.quantity % 1:
-        raise ValueError("the quantity is a positive whole number")
-    check_limits(inp, policy)
+def input_hash(inp: CostInputs, lines: Iterable[CostLine], *, rule_version: str) -> str:
+    """Exact quantities, no amount; see "Hash"."""
     with exact():
-        lines = cost_lines(inp, policy)
-        amounts = [ln.amount for ln in lines if ln.amount is not None]
-        total = sum(amounts, ZERO) if len(amounts) == len(lines) else None
-        assert total is None or total < LIMIT  # check_limits
         doc = {
             "rule": rule_version,
             "style_revision": str(inp.style_revision_id),
@@ -648,5 +643,16 @@ def calculate(inp: CostInputs, policy: CostPolicy, *, rule_version: str) -> Calc
             "as_of": inp.as_of.isoformat(),
             "lines": [_identity(ln) for ln in lines],
         }
-    digest = hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    return Calculation(tuple(lines), total, digest)
+    return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def calculate(inp: CostInputs, policy: CostPolicy, *, rule_version: str) -> Calculation:
+    if inp.quantity < 1 or inp.quantity % 1:
+        raise ValueError("the quantity is a positive whole number")
+    check_limits(inp, policy)
+    with exact():
+        lines = cost_lines(inp, policy)
+        amounts = [ln.amount for ln in lines if ln.amount is not None]
+        total = sum(amounts, ZERO) if len(amounts) == len(lines) else None
+        assert total is None or total < LIMIT  # check_limits
+    return Calculation(tuple(lines), total, input_hash(inp, lines, rule_version=rule_version))

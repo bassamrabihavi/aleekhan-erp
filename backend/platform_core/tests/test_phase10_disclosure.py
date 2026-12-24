@@ -310,3 +310,31 @@ def test_the_primes_are_primes() -> None:
     ]
     p = disclosure.random_prime()
     assert p.bit_length() == disclosure.BITS and pow(3, p - 1, p) == 1
+
+
+def test_the_comparison_stops_wherever_the_time_ends() -> None:
+    """REV-1336: every part asks for the time again and again."""
+
+    class Over(Exception):
+        pass
+
+    runs = [group("ABCD"), group("EFGH"), group("ABCDEFGH")]
+    calls = 0
+
+    def count() -> None:
+        nonlocal calls
+        calls += 1
+
+    assert not reveals(runs[:2], runs[2], below=3, tick=count)
+    assert calls == 2 + 3 + 3 + 3  # each visible run, the rows of check 1, the runs and the rows of check 2
+    for last in range(calls):
+        left = last
+
+        def tick() -> None:
+            nonlocal left
+            if left == 0:
+                raise Over
+            left -= 1
+
+        with pytest.raises(Over):
+            reveals(runs[:2], runs[2], below=3, tick=tick)

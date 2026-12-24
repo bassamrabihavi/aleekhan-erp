@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
   title: Aleekhan Factory Platform API - PHASE_10 operations
-  version: 10.7.0-draft
+  version: 10.8.0-draft
   description: |
-    DRAFT of step 10.4, prepared ahead of the formal start of PHASE_10 and NOT approved. Routed, except getPerformanceSummary (x-aleekhan-status planned: it waits for PHASE_07). Roles and permissions are those of docs/security/PHASE_10_PERMISSION_MATRIX.md (P10-D1 (a), PROVISIONAL). No person holds one of the new roles yet; without a role every operation answers 403.
+    DRAFT of step 10.4, prepared ahead of the formal start of PHASE_10 and NOT approved. Routed, except getPerformanceSummary (x-aleekhan-status planned: it waits for PHASE_07). Roles and permissions are those of docs/security/PHASE_10_PERMISSION_MATRIX.md (P10-D1 (a), approved by the employer 2026-12-24 08:23 UTC). No person holds one of the new roles yet; without a role every operation answers 403.
     Kept apart from openapi-draft.yaml while several phases work in parallel; the merge is done with the PHASE_06 thread. No schema name collides with that file.
     Common parameters, headers and responses are references into openapi-draft.yaml. Temporary ids P10-*: docs/discovery/PHASE_10_DISCOVERY.md and PHASE_10_DECISION_PACKET_DRAFT.md.
-    DEC-021 is answered (c), overhead is charged per labour minute, and P10-D9 is answered (a) with a pay value for one whole Jalali year. Operations keep naming DEC-021 because two follow-ups are PROVISIONAL (one set-up per order; tooling, packaging, waiting and fixed order cost are part of the overhead rate), and P10-D9 because our own choices in it are not confirmed yet.
+    DEC-021 is answered (c), overhead is charged per labour minute, and P10-D9 is answered (a) with a pay value for one whole Jalali year. Operations keep naming DEC-021, P10-D8 and P10-D9 because our own choices around these answers are not confirmed yet.
     Technical limits, no business rule: at most 10000000 products in one estimate, whole numbers only; a rate or material price of at most 1000000000 rial; at most 999999999 units of material and minutes together in one estimate (400 INVALID on quantity); at most 1000 values in one metric query (400 INVALID on dimensions).
     Every answer is no-store. An operation without a request body refuses a body with fields. A permission held outside the GLOBAL scope gives an empty list and 404 everywhere else.
 security:
@@ -40,6 +40,9 @@ x-aleekhan-refusal-reasons:
   - QUOTE_EXPIRED
   - QUOTE_ISSUED_IMMUTABLE
   - PAY_REQUEST_STAGE_ORDER
+  - LABOUR_RUN_BUSY
+  - LABOUR_DATA_CHANGED
+  - LABOUR_RUN_TIME_LIMIT
   - METRIC_NOT_PUBLISHED
   RULE_NOT_APPROVED:
   - COSTING_METHOD_NOT_APPROVED
@@ -56,6 +59,7 @@ x-aleekhan-planned-refusals:
 x-aleekhan-rate-limits:
   pay_write: Pay writes per person, on top of the general limit. Technical default 30/min (ALEEKHAN_RATE_PAY_WRITE).
   pay_view: Reads of a pay value per person, on top of the general limit. Technical default 30/min (ALEEKHAN_RATE_PAY_VIEW).
+  labour_run: Labour rate runs per person, on top of the general limit. Technical default 6/min (ALEEKHAN_RATE_LABOUR_RUN).
 paths:
   /costing/rate-cards:
     get:
@@ -276,6 +280,36 @@ paths:
           $ref: openapi-draft.yaml#/components/responses/IdempotencyKeyReused
         '428':
           $ref: openapi-draft.yaml#/components/responses/PreconditionRequired
+        '429':
+          $ref: openapi-draft.yaml#/components/responses/RateLimited
+  /costing/skill-groups:
+    get:
+      tags:
+      - costing-rate
+      operationId: listCostSkillGroups
+      summary: List the names of the skill groups for a labour rate
+      description: P10-D14. Names only; the operations and times of an OPC are not in it. In the order of the ids.
+      x-aleekhan-permission: costing.rate.propose
+      parameters:
+      - $ref: openapi-draft.yaml#/components/parameters/RequestId
+      - $ref: openapi-draft.yaml#/components/parameters/Cursor
+      - $ref: openapi-draft.yaml#/components/parameters/PageSize
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: openapi-draft.yaml#/components/headers/X-Request-ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillGroupPage'
+        '400':
+          $ref: openapi-draft.yaml#/components/responses/ValidationFailed
+        '401':
+          $ref: openapi-draft.yaml#/components/responses/AuthenticationRequired
+        '403':
+          $ref: openapi-draft.yaml#/components/responses/AccessDenied
         '429':
           $ref: openapi-draft.yaml#/components/responses/RateLimited
   /costing/labour-rate-runs:
@@ -973,6 +1007,66 @@ paths:
           $ref: openapi-draft.yaml#/components/responses/RateLimited
       description: 'After its last valid day the offer has ended by itself: the answer is then EXPIRED, not WITHDRAWN,
         and the reason is kept.'
+  /hr/members:
+    get:
+      tags:
+      - hr-skill
+      operationId: listHrMembers
+      summary: List the names and skill groups of the people
+      description: P10-D14. Without line, crew, shift, account and absence. In the order of the ids.
+      x-aleekhan-permission: hr.skill.read
+      parameters:
+      - $ref: openapi-draft.yaml#/components/parameters/RequestId
+      - $ref: openapi-draft.yaml#/components/parameters/Cursor
+      - $ref: openapi-draft.yaml#/components/parameters/PageSize
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: openapi-draft.yaml#/components/headers/X-Request-ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrMemberPage'
+        '400':
+          $ref: openapi-draft.yaml#/components/responses/ValidationFailed
+        '401':
+          $ref: openapi-draft.yaml#/components/responses/AuthenticationRequired
+        '403':
+          $ref: openapi-draft.yaml#/components/responses/AccessDenied
+        '429':
+          $ref: openapi-draft.yaml#/components/responses/RateLimited
+  /hr/skill-groups:
+    get:
+      tags:
+      - hr-skill
+      operationId: listHrSkillGroups
+      summary: List the names of the skill groups
+      description: P10-D14. In the order of the ids.
+      x-aleekhan-permission: hr.skill.read
+      parameters:
+      - $ref: openapi-draft.yaml#/components/parameters/RequestId
+      - $ref: openapi-draft.yaml#/components/parameters/Cursor
+      - $ref: openapi-draft.yaml#/components/parameters/PageSize
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: openapi-draft.yaml#/components/headers/X-Request-ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillGroupPage'
+        '400':
+          $ref: openapi-draft.yaml#/components/responses/ValidationFailed
+        '401':
+          $ref: openapi-draft.yaml#/components/responses/AuthenticationRequired
+        '403':
+          $ref: openapi-draft.yaml#/components/responses/AccessDenied
+        '429':
+          $ref: openapi-draft.yaml#/components/responses/RateLimited
   /hr/skill-assessments:
     get:
       tags:
@@ -1448,7 +1542,9 @@ paths:
         an approved calendar, otherwise detail names the first missing date; a replaced calendar revision does not count. LABOUR_DATA_PENDING
         = the data of the group for this day are not processed yet, try again later; it says no more to anybody. The errors name the members (field member:<id>) only for a caller with hr.payroll.read
         and a fresh MFA. The run is stored without any pay value or amount and the answer does not contain the rate. Whether
-        the rate is hidden is decided once, with the runs that are visible at that moment (P10-D8, REV-1081).'
+        the rate is hidden is decided once, with the runs that are visible at that moment (P10-D8, REV-1081). The calculation can take seconds and does not hold up other writes. One run calculates at a time (409 LABOUR_RUN_BUSY); a
+        calculation that takes too long stops (409 LABOUR_RUN_TIME_LIMIT); data that changed meanwhile refuse the run (409 LABOUR_DATA_CHANGED).
+        Nothing is stored then, and the same request may be sent again, also with the same Idempotency-Key.'
       x-aleekhan-permission: hr.labour_rate.run
       x-aleekhan-mfa-step-up: true
       x-aleekhan-blocked-by:
@@ -1456,6 +1552,7 @@ paths:
       x-aleekhan-pending-proposal:
       - P10-D8
       - P10-D9
+      x-aleekhan-rate-limit: labour_run
       parameters:
       - $ref: openapi-draft.yaml#/components/parameters/RequestId
       - $ref: openapi-draft.yaml#/components/parameters/IdempotencyKey
@@ -2584,7 +2681,6 @@ components:
         in_overhead_rate:
           description: Components that the overhead rate pays for («در نرخ سربار»). They have no line and no amount,
             also not zero. It follows from rule_version, so an estimate of an older rule keeps an empty list.
-            PROVISIONAL.
           type: array
           uniqueItems: true
           items:
@@ -2598,7 +2694,7 @@ components:
           description: Only in the answer of getEstimate. What a calculation today would take from elsewhere; empty = up
             to date. RATE is any rate, never which one. With an entry the estimate is not reviewed and no offer is
             drafted, reviewed or issued on it (409, errors[].code ESTIMATE_OUTDATED, errors[].field = outdated:<kind>).
-            P10-D13, PROVISIONAL.
+            P10-D13, decided by the employer.
           type: array
           uniqueItems: true
           items:
@@ -2769,6 +2865,53 @@ components:
       enum:
       - SMALL_GROUP
       - COMPARISON
+    HrMember:
+      description: A person of the roster with the skill groups he has now or will have (approved skills only). P10-D14.
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - member_name
+      - active
+      - skills
+      properties:
+        id:
+          type: string
+          format: uuid
+        member_name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        active:
+          type: boolean
+        skills:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - skill_validity_id
+            - resource_class_id
+            properties:
+              skill_validity_id:
+                type: string
+                format: uuid
+              resource_class_id:
+                type: string
+                format: uuid
+    HrMemberPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HrMember'
+        page:
+          $ref: openapi-draft.yaml#/components/schemas/PageMeta
     LabourRateRunCreateRequest:
       type: object
       additionalProperties: false
@@ -3916,6 +4059,42 @@ components:
         review_due:
           type: string
           format: date
+    SkillGroup:
+      description: The name of a skill group. id = resource_class_id elsewhere.
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - code
+      - name_fa
+      - active
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          minLength: 1
+          maxLength: 32
+        name_fa:
+          type: string
+          minLength: 1
+          maxLength: 100
+        active:
+          type: boolean
+    SkillGroupPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SkillGroup'
+        page:
+          $ref: openapi-draft.yaml#/components/schemas/PageMeta
     SourceWatermark:
       type: object
       additionalProperties: false

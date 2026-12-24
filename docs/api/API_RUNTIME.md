@@ -78,6 +78,7 @@ bodies, headers or query strings. Rule for all code: no secrets or personal data
 | `ALEEKHAN_RATE_ANON` / `_PRINCIPAL` / `_HEALTH` | no | `60/min` / `600/min` / `120/min` | `<n>/<s\|m\|h\|d>` |
 | `ALEEKHAN_RATE_LOGIN_IP` / `_LOGIN_USER` | no | `20/min` / `10/min` | 01.4: `POST /auth/login` per client IP / per attempted username (technical defaults; lockout = DEC-051) |
 | `ALEEKHAN_RATE_PAY_WRITE` / `_PAY_VIEW` | no | `30/min` / `30/min` | 10.4: pay writes / reads of a pay value per person, on top of `_PRINCIPAL` (technical defaults, no business rule) |
+| `ALEEKHAN_RATE_LABOUR_RUN` | no | `6/min` | 10.3e: labour rate runs per person (technical default) |
 | `ALEEKHAN_NUM_PROXIES` | staging/prod behind the proxy: `1` | `0` | trusted reverse proxies for `X-Forwarded-For`; `0` = use `REMOTE_ADDR` only (XFF ignored). REV-0015 (00.7): staging/prod refuse to start with `ALEEKHAN_TRUST_PROXY_TLS_HEADER=1` and `NUM_PROXIES=0` (all clients would share the proxy's rate-limit bucket) |
 | `ALEEKHAN_REDIS_URL` | recommended staging/prod | unset → local memory | shared rate-limit counters (see §5) |
 | `ALEEKHAN_TRUST_PROXY_TLS_HEADER` | no | `0` | trust `X-Forwarded-Proto: https` from the proxy |
@@ -679,13 +680,13 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   operation grid), `test_api_phase06_flows.py` (DB-backed flows); successor of
   `test_api_contract_planned_phase06.py`.
 
-## PHASE_10 / 10.4, 10.3b to 10.3d (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.7.0-draft)
+## PHASE_10 / 10.4, 10.3b to 10.3e (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.8.0-draft)
 
-Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 44 of 45 operations are routed;
+Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 47 of 48 operations are routed;
 `GET /hr/performance-summary` waits for PHASE_07 and is not (404). The merge into `openapi-draft.yaml` is open.
 
 - **Roles**: matrix v10.1, seeded by migrations 1004 and 1005 ([PHASE_10_PERMISSION_MATRIX.md](../security/PHASE_10_PERMISSION_MATRIX.md);
-  P10-D1 (a), PROVISIONAL). No person is assigned to a new role; without a role every operation answers 403. A pay
+  P10-D1 (a), approved by the employer 2026-12-24). No person is assigned to a new role; without a role every operation answers 403. A pay
   request is decided by the production manager, then the HR manager, then the owner (`owner_admin`). A request about the only
   holder of the role of its stage waits there (matrix document, "A request about a decider himself").
 - **Order**: rate limit, session, permission (+ fresh MFA), `Idempotency-Key`, `If-Match`, body, engine. A
@@ -709,17 +710,25 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 44 of 45 op
   calendar, else `detail` names the first missing date. `LABOUR_DATA_PENDING` = the data for this day are not processed yet, try
   again later (a due pay change that the job has not applied; the answer does not say so). The answer has no rate. `GET /costing/labour-rate-runs` gives Finance the
   runs to propose from, without count and minutes.
+- **A run does not hold up other writes** (10.3e, REV-1336): it decrypts and compares before the write lock, then takes the lock,
+  reads group, pay records, minutes and visible runs again and stores only if they are the same. 409 with nothing stored:
+  `LABOUR_DATA_CHANGED`; `LABOUR_RUN_BUSY` (one run calculates at a time in the whole system, the second is refused at once);
+  `LABOUR_RUN_TIME_LIMIT` (20 s, technical default). These three are not kept for the `Idempotency-Key`: the same request may be
+  sent again.
+- **Names for HR and the cost officer** (10.3e, P10-D14): `GET /hr/members` (name, active, approved skills) and `GET /hr/skill-groups`
+  need `hr.skill.read`; `GET /costing/skill-groups` needs `costing.rate.propose`. The roster and OPC permissions are not given to
+  these roles, because they open far more (matrix document).
 - **Hidden labour rates**: `hidden_reason` is `SMALL_GROUP` or `COMPARISON`; then `amount_rial` is absent and `reason` masked for
   everybody without `hr.payroll.read`, and an estimate or quote that uses the rate has no total and no lines, also not the
   overhead line. Such a rate is proposed and approved without seeing the amount.
-- **Outdated estimates** (10.3d, P10-D13, PROVISIONAL; `costing/outdated.py`): `getEstimate` has `outdated_kinds`; lists and answers of writes
+- **Outdated estimates** (10.3d; P10-D13 decided by the employer 2026-12-24 04:37 UTC, the details are our own choice; `costing/outdated.py`): `getEstimate` has `outdated_kinds`; lists and answers of writes
   do not. `reviewEstimate`, `createQuote`, `createQuoteRevision`, `reviewQuoteRevision` and `issueQuoteRevision` answer 409 with one
   `ESTIMATE_OUTDATED` per kind (`errors[].field` = `outdated:<kind>`). The four quote operations answer 409 `MASTER_NOT_ACTIVE`
   (`customer_id`) for a customer who is not active; an unknown one is still 400 `INVALID`. Order: customer, validity that has ended
   (`QUOTE_EXPIRED`), outdated.
 - **Overhead**: one card with `overhead_driver` = `LABOUR_MINUTE`; its approved rate is charged on the labour minutes of an
   estimate, set-up labour included. Without a rate in force the estimate has the problem `RATE_MISSING`.
-- **Set-up and the other components** (rule `p10-standard-cost-4`, PROVISIONAL): set-up counts once per order. `Estimate.in_overhead_rate`
+- **Set-up and the other components** (rule `p10-standard-cost-4`, approved by the employer 2026-12-24): set-up counts once per order. `Estimate.in_overhead_rate`
   names what the overhead rate pays for (`WAITING`, `TOOLING`, `PACKAGING`, `FIXED_ORDER`): no line, no zero. It follows from
   `rule_version`; empty for older estimates. Everybody who may read the estimate sees it.
 - Every answer is `no-store`. Fields that the caller may not see are absent.

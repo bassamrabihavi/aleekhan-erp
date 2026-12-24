@@ -75,7 +75,9 @@ officer sees pay. No role decides the performance and management stages of a pay
 ## P10-D14 (P0) — names of employees and skill groups for HR and the cost officer
 **Answered by employer card 2026-12-24 07:21 UTC: yes, read only.** HR (officer and manager) reads the names of employees and the
 skill groups; the cost officer reads the skill groups only. Nobody of them can change either. Rejected: stay closed.
-To be built in migration 1007.
+Built in 10.3e **without** a new permission for the roles and without a migration: `resource.workforce.read` and `engineering.opc.read` would
+have opened shifts, lines and accounts of everybody and all OPC contents. Three small reads give the names only (matrix document,
+"Names of employees and skill groups").
 
 ## P10-D2 (P1) — currency
 - (a) Stored in rial; the screen can show toman, always labelled. **Recommended.** (b) Rial only.
@@ -159,8 +161,10 @@ Labour rate run (`hr/labour_runs.py`, `hr/disclosure.py`):
    too when the rise of the others follows one such rule; when fixed amounts differ per person it is **not** always hidden
    (REV-1245, limits below). The old pay is decrypted in memory for this. The answer is given when the run is made and never
    changes. For a threshold above 3 every rate would be hidden until that is built.
+9. **How a run works** (10.3e, technical): one run calculates at a time, at most 20 seconds, and 6 runs a minute per person; it does not
+   hold up other work. If pay, the group, the calendar or another run changed meanwhile, it is refused and can be started again.
 Overhead (`costing/pure.py`):
-9. Without an approved overhead rate an estimate is incomplete; it is never zero. Set-up labour: see "Built in 10.3c".
+10. Without an approved overhead rate an estimate is incomplete; it is never zero. Set-up labour: see "Built in 10.3c".
 
 Known limits, to tell the employer:
 - A calendar changed in the middle of a year: the new revision replaces the old one as a whole, so it must cover the year from its

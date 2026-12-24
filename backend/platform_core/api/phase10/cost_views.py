@@ -31,6 +31,14 @@ class RateCardsView(Phase10View):
         return write(self, "createCostRateCard")
 
 
+class CostSkillGroupsView(Phase10View):
+    required_action = read.RATE_PROPOSE
+
+    def get(self, request: Request) -> Response:
+        caller = self.caller()
+        return listing(self, lambda after, limit: read.list_skill_groups(caller, after=after, limit=limit))
+
+
 class RateRevisionsView(Phase10View):
     required_action = RATE_READ
     write_action = rates.RATE_PROPOSE

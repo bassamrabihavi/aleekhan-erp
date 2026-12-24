@@ -523,7 +523,7 @@ def test_a_small_labour_group_is_pay_restricted(maker: Who, checker: Who, paid: 
 def test_a_group_of_three_is_readable_without_the_pay_permission_and_a_smaller_one_not(
     maker: Who, checker: Who, complete: None, members: int
 ) -> None:
-    """P10-D8, PROVISIONAL (DEC-068 default): fewer than 3 members are hidden."""
+    """P10-D8: fewer than 3 members are hidden."""
     world = w.world(members=members)
     assert world.labour is not None
     est = reviewed(maker, checker, world)

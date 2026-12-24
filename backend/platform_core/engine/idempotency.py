@@ -16,7 +16,8 @@ Per (actor_id, Idempotency-Key)::
 Outcome of a failed handler in :func:`run_idempotent` (REV-0012, decided in 00.4):
 
 * a *deterministic* client error (:func:`is_replayable_client_error`: any 4xx except the transient ones
-  409 IDEMPOTENCY_IN_PROGRESS, 429 RATE_LIMITED and the session-dependent 401s) is a final outcome: the write
+  409 IDEMPOTENCY_IN_PROGRESS, 429 RATE_LIMITED, the session-dependent 401s and a refusal raised with
+  ``transient``) is a final outcome: the write
   is rolled back and the problem response is stored as COMPLETED, so a retry with the same key and the same
   request replays the same error without executing the handler again ("same key => same stored response");
 * anything else (5xx, transient 4xx, programming errors) releases the claim as FAILED_RETRYABLE, so a retry
@@ -271,6 +272,7 @@ def run_idempotent(
     ttl: timedelta = IDEMPOTENCY_TTL,
     lease: timedelta = IN_PROGRESS_LEASE,
     using: str = "default",
+    prepare: Callable[[], None] | None = None,
 ) -> IdempotentResult:
     """Execute ``handler`` at most once per (actor, key, request); replay the stored response otherwise.
 
@@ -278,6 +280,10 @@ def run_idempotent(
     completed in that same transaction. On any exception the transaction rolls back and the exception
     propagates; a deterministic client error is stored for replay, anything else releases the claim for retry
     (FAILED_RETRYABLE). See the module docstring.
+
+    ``prepare`` = long work that needs no lock (PHASE_10, REV-1336): it runs after the claim and before the
+    unit of work, so not for a replay, and its refusal is kept or released like one of the handler. It writes
+    nothing, and the handler checks under the lock that what it read is still true.
     """
     actor_id = ctx.actor.actor_id
     if actor_id is None:
@@ -301,6 +307,8 @@ def run_idempotent(
     claim = started.claim
     assert claim is not None
     try:
+        if prepare is not None:
+            prepare()
         with unit_of_work(ctx, require_event=require_event, using=using) as uow:
             response = handler(uow)
             complete(claim, response, using=using)
@@ -333,7 +341,7 @@ PROBLEM_CONTENT_TYPE = "application/problem+json"
 
 
 def is_replayable_client_error(exc: ClientError) -> bool:
-    return not isinstance(exc, TRANSIENT_CLIENT_ERRORS)
+    return not (exc.transient or isinstance(exc, TRANSIENT_CLIENT_ERRORS))
 
 
 def stored_problem(exc: ClientError, ctx: RequestContext) -> StoredResponse:

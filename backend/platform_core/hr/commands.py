@@ -84,7 +84,8 @@ def run(
         "request_id": request_id,
     }
     if operation not in _PAY:
-        return run_command(_COMMANDS, "hr", caller, **send)
+        early = labour_runs.prepare_labour_rate_run if operation == "createLabourRateRun" else None
+        return run_command(_COMMANDS, "hr", caller, **send, prepare=early)
 
     def seal(typed: Mapping[str, Any]) -> Sequence[str]:
         return vault.fingerprints(typed, actor_id=caller.user_id, key=key)

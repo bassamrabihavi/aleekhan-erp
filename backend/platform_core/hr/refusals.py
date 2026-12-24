@@ -28,6 +28,10 @@ class H10(StrEnum):
     LABOUR_CALENDAR_NOT_APPROVED = "LABOUR_CALENDAR_NOT_APPROVED"
     LABOUR_SHORT_DAY = "LABOUR_SHORT_DAY"
     LABOUR_NO_MINUTES = "LABOUR_NO_MINUTES"
+    # these three say "again a moment later"; nothing is stored (REV-1336)
+    LABOUR_RUN_BUSY = "LABOUR_RUN_BUSY"
+    LABOUR_DATA_CHANGED = "LABOUR_DATA_CHANGED"
+    LABOUR_RUN_TIME_LIMIT = "LABOUR_RUN_TIME_LIMIT"
 
 
 REASON_CODE: Final[Mapping[H10, ErrorCode]] = MappingProxyType(
@@ -45,9 +49,13 @@ REASON_CODE: Final[Mapping[H10, ErrorCode]] = MappingProxyType(
         H10.LABOUR_CALENDAR_NOT_APPROVED: ErrorCode.VALIDATION_FAILED,
         H10.LABOUR_SHORT_DAY: ErrorCode.VALIDATION_FAILED,
         H10.LABOUR_NO_MINUTES: ErrorCode.VALIDATION_FAILED,
+        H10.LABOUR_RUN_BUSY: ErrorCode.STATE_TRANSITION_NOT_ALLOWED,
+        H10.LABOUR_DATA_CHANGED: ErrorCode.STATE_TRANSITION_NOT_ALLOWED,
+        H10.LABOUR_RUN_TIME_LIMIT: ErrorCode.STATE_TRANSITION_NOT_ALLOWED,
     }
 )
+TRANSIENT: Final = frozenset({H10.LABOUR_RUN_BUSY, H10.LABOUR_DATA_CHANGED, H10.LABOUR_RUN_TIME_LIMIT})
 
 
 def refuse(reason: H10, *, field: str = "", detail: str = "") -> NoReturn:
-    refuse_as(REASON_CODE[reason], reason.value, field=field, detail=detail)
+    refuse_as(REASON_CODE[reason], reason.value, field=field, detail=detail, transient=reason in TRANSIENT)

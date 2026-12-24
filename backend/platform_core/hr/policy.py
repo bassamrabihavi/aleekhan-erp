@@ -1,5 +1,5 @@
 """HR rules that are NOT approved yet, one value each (PHASE_10 / 10.3), as in ``costing/policy``: changed
-only by a reviewed commit. The size of a small group (P10-D8, PROVISIONAL: fewer than 3 members) is
+only by a reviewed commit. The size of a small group (P10-D8: fewer than 3 members) is
 ``costing.policy.SMALL_GROUP_BELOW``."""
 
 from __future__ import annotations
@@ -21,3 +21,6 @@ class PayPeriod(StrEnum):
 # a new version here.
 PAY_PERIOD: Final = PayPeriod.JALALI_YEAR
 LABOUR_RULE_VERSION: Final = "p10-labour-rate-1"
+
+# Technical default, no business rule (REV-1336): a labour rate run that calculates longer is refused.
+RUN_TIME_LIMIT_S: Final = 20.0

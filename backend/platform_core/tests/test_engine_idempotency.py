@@ -9,6 +9,7 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+from django.db import connection
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -26,6 +27,7 @@ from platform_core.engine.errors import (
     NotFound,
     RateLimited,
     RuleNotApproved,
+    StateTransitionNotAllowed,
     ValidationFailed,
     VersionConflict,
 )
@@ -374,6 +376,37 @@ def test_run_idempotent_transient_client_error_is_retryable(exc: Exception) -> N
     assert IdempotencyRecord.objects.get(actor_id=actor, key=key).state == IdempotencyState.FAILED_RETRYABLE
     ok = idem.run_idempotent(_ctx(actor), handler=_handler(calls), **kw)
     assert ok.replayed is False and len(calls) == 2
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("audit_cleanup")
+def test_the_long_part_before_the_lock_runs_once_and_its_refusal_is_kept_or_not() -> None:
+    """``prepare`` (PHASE_10, REV-1336): outside a transaction, before the handler, not for a replay."""
+    calls: list[int] = []
+    seen: list[bool] = []
+
+    def send(key: uuid.UUID, exc: ClientError | None = None) -> idem.IdempotentResult:
+        def prepare() -> None:
+            seen.append(connection.in_atomic_block)
+            if exc is not None:
+                raise exc
+
+        return idem.run_idempotent(
+            _ctx(actor), key=key, method="POST", endpoint=ENDPOINT, body={"n": 1}, handler=_handler(calls),
+            prepare=prepare,
+        )  # fmt: skip
+
+    actor, good, final, later = (uuid.uuid4() for _ in range(4))
+    assert [send(good).replayed, send(good).replayed] == [False, True]
+    assert (len(calls), seen) == (1, [False])
+    with pytest.raises(StateTransitionNotAllowed):
+        send(final, StateTransitionNotAllowed("synthetic"))
+    assert send(final).replayed and send(final).response.status == 409
+    busy = StateTransitionNotAllowed("synthetic")
+    busy.transient = True
+    with pytest.raises(StateTransitionNotAllowed):
+        send(later, busy)
+    assert not send(later).replayed and len(calls) == 2
 
 
 def test_replayable_classification_covers_every_client_error() -> None:

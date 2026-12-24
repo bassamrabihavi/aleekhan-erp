@@ -16,8 +16,25 @@ from rest_framework.response import Response
 from platform_core.hr import labour_runs, pay, skills
 
 from ..phase01.common import query_uuid
+from ..throttling import AnonIpThrottle, LabourRunThrottle, PrincipalThrottle
 from .bodies import PHASE10_BODIES
 from .common import PayReadView, PayView, Phase10View, listing, page_size, read_body, versioned, write
+
+
+class MembersView(Phase10View):
+    required_action = skills.READ
+
+    def get(self, request: Request) -> Response:
+        caller = self.caller()
+        return listing(self, lambda after, limit: skills.list_members(caller, after=after, limit=limit))
+
+
+class SkillGroupsView(Phase10View):
+    required_action = skills.READ
+
+    def get(self, request: Request) -> Response:
+        caller = self.caller()
+        return listing(self, lambda after, limit: skills.list_skill_groups(caller, after=after, limit=limit))
 
 
 class SkillAssessmentsView(Phase10View):
@@ -88,6 +105,7 @@ class CompleteTrainingRecordView(Phase10View):
 
 class LabourRateRunsView(Phase10View):
     required_action = labour_runs.RUN
+    throttle_classes = [AnonIpThrottle, PrincipalThrottle, LabourRunThrottle]
 
     def post(self, request: Request) -> Response:
         return write(self, "createLabourRateRun")

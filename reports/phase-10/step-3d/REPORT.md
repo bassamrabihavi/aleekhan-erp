@@ -11,7 +11,7 @@
 4. MIGRATIONS: none.
 5. TEST EVIDENCE (`logs/`): table below. Not run: full suite, tests of other phases, migration tests, frontend and e2e.
 6. DEMO: none.
-7. DECISIONS: P10-D13 asked 2026-12-24 02:59 UTC, DEC-068 default from 04:59 UTC. Our own choices: packet, "Built in 10.3d".
+7. DECISIONS: P10-D13 asked 2026-12-24 02:59 UTC, answered by the employer 04:37 UTC (decided). Our own choices: packet, "Built in 10.3d".
 8. KNOWN LIMITS
    - Every replaced rate or price makes all estimates that use it outdated, also with the same amount. With monthly labour rates every
      open offer needs a new estimate each month.

@@ -6,9 +6,9 @@ every budget is a TECHNICAL DEFAULT against gross regressions, no promise. ``ALE
 writes them as JSON.
 
 1. A labour rate run for 300 people after years of monthly runs of ten groups, and how long another write of
-   the platform waits meanwhile: the run holds the audit chain lock, as every write does, but for its whole
-   calculation. Every month every sixth person gets a rise with a percentage of his own, and every earlier
-   rate counts as visible (the engine would hide some): so nothing ends the search early.
+   the platform waits meanwhile. The run calculates without the audit chain lock and only checks and stores
+   under it (REV-1336). Every month every sixth person gets a rise with a percentage of his own, and
+   every earlier rate counts as visible (the engine would hide some): so nothing ends the search early.
 2. Reads over HTTP: full pages of 100 from lists of 500 to 1,000 rows, and the logged read of a person's pay.
 3. Writes: an estimate with 200 BOM lines and 60 operations; the daily jobs with 300 pay changes and 500
    certificates.
@@ -33,7 +33,7 @@ from platform_core.devtools import phase10_factories as f
 from platform_core.devtools.engine_fixtures import network
 from platform_core.engine.context import Actor, RequestContext
 from platform_core.engine.uow import unit_of_work
-from platform_core.hr import pay, skills
+from platform_core.hr import pay, policy, skills
 from platform_core.hr.models import Certificate, PayRecord
 from platform_core.tests import phase06_world
 from platform_core.tests import phase10_world as w
@@ -45,9 +45,8 @@ from platform_core.tests.threads import run_concurrently
 pytestmark = [pytest.mark.perf]
 PEOPLE, GROUPS = 300, 10
 DAY = dt.timedelta(days=1)
-# the runtime role gives up a statement after 30 s (ops/db/roles.sql), so also a write that waits for the lock
-STATEMENT_TIMEOUT_S = 30.0
 RUN_BUDGET_S = 20.0
+WAIT_BUDGET_S = 2.0
 LIST_P95_BUDGET_MS = 5000.0
 ESTIMATE_BUDGET_S = 20.0
 JOBS_BUDGET_S = 120.0
@@ -98,8 +97,11 @@ def test_perf_labour_rate_run_and_the_wait_of_another_write(size: int, years: in
             seconds[0], made = _timed(lambda: labour.run(who, classes[0]))
             assert made.member_count == size
         else:
-            time.sleep(0.03)  # the run has the lock by now
-            seconds[1] = _timed(small_write)[0]
+            waits = []
+            while 0 not in seconds:  # all the time, so also while the run stores
+                waits.append(_timed(small_write)[0])
+                time.sleep(0.02)
+            seconds[1] = max(waits)
 
     assert run_concurrently(work, 2, timeout=300) == [None, None]
     _record(
@@ -108,12 +110,12 @@ def test_perf_labour_rate_run_and_the_wait_of_another_write(size: int, years: in
             "people": PEOPLE,
             "earlier_runs": 12 * years * GROUPS,
             "run_s": seconds[0],
-            "other_write_waited_s": seconds[1],
+            "other_write_waited_s": seconds[1],  # the longest of the writes sent meanwhile
+            "wait_budget_s": WAIT_BUDGET_S,
             "budget_s": RUN_BUDGET_S,
-            "statement_timeout_of_the_app_role_s": STATEMENT_TIMEOUT_S,
         },
     )
-    assert seconds[0] < RUN_BUDGET_S < STATEMENT_TIMEOUT_S
+    assert seconds[0] < RUN_BUDGET_S <= policy.RUN_TIME_LIMIT_S and seconds[1] < WAIT_BUDGET_S
 
 
 @pytest.mark.django_db

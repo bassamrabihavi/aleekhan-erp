@@ -3,9 +3,9 @@
 Status: built 2026-12-22 from `docs/discovery/PHASE_10_DISCOVERY.md` sections 5 to 7. PHASE_10 is NOT ACTIVE.
 Kept apart from `ERD.md` while several phases work in parallel; merged there when the migrations get their final
 numbers. **No data is seeded**: no rate, price, metric or person. Permissions and roles are seeded by 1004 (P10-D1 (a),
-PROVISIONAL: [PHASE_10_PERMISSION_MATRIX.md](../security/PHASE_10_PERMISSION_MATRIX.md)). DEC-021 is answered: (c), labour
+approved by the employer 2026-12-24: [PHASE_10_PERMISSION_MATRIX.md](../security/PHASE_10_PERMISSION_MATRIX.md)). DEC-021 is answered: (c), labour
 rates are computed from real pay; machine and overhead rates are entered, overhead per minute of labour. P10-D9 is answered:
-pay is the full cost to the employer for one whole Jalali year, divided by the attendance minutes of that year. P10-D8 is PROVISIONAL too, P10-D2 .. D7 are open; DEC-022 is
+pay is the full cost to the employer for one whole Jalali year, divided by the attendance minutes of that year. P10-D8 is approved (2026-12-24), P10-D2 .. D7 are open; DEC-022 is
 answered: the owner and HR see pay; production manager, HR manager and owner decide the stages of a pay change.
 
 ## 1. Migrations (temporary numbers, app `platform_core`)
@@ -134,7 +134,7 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
 - That the estimate of an offer is still up to date and its customer active: engine, at draft, review and issue (10.3d,
   `costing/outdated.py`).
 - `TOOLING`, `PACKAGING` and `FIXED_ORDER` lines take a rate or price of any kind. The engine writes none under the rule
-  `p10-standard-cost-4`: these and waiting are in the overhead rate (PROVISIONAL). That is not a column; it follows from
+  `p10-standard-cost-4`: these and waiting are in the overhead rate (approved 2026-12-24). That is not a column; it follows from
   `rule_version` (`costing/policy.py`).
 - That a value behind `AKE1` is really encrypted, padded and bound to its request, and that the key reference names a
   configured key: the CHECK sees only prefix and length.
@@ -162,6 +162,7 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
   and quote tables. A maximum age of a source is an open rule.
 - That a labour rate equals the result of its run, the minutes, which members belong to a group (all active ones with the
   skill on the day, LEARNER included) and whether `reveals_pay` is right: engine (`hr/labour_runs.py`, `hr/disclosure.py`).
+  It is worked out before the write lock and stored only if group, pay records, minutes and visible runs are still the same.
   A run needs an APPROVED calendar for **every day of the Jalali year**. When a new calendar revision overlaps an approved one, the
   old one becomes SUPERSEDED as a whole and counts for no day any more. So a revision that starts in the middle of the year leaves
   the first part of the year without a calendar and every run of that year is refused, with the first missing date, until
@@ -173,7 +174,7 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
 - Start day of a time standard against `as_of`, its revalidation flag and its output unit: engine, named problems
   `TIME_STANDARD_MISSING` and `UOM_CONVERSION_MISSING`. A standard that is already superseded is not used for an earlier
   `as_of`.
-- Hiding the rate of a small group (P10-D8, PROVISIONAL: fewer than 3 members) or of a run with `reveals_pay`: it is stored in clear in
+- Hiding the rate of a small group (P10-D8: fewer than 3 members) or of a run with `reveals_pay`: it is stored in clear in
   `costing_rate_revision` and `costing_estimate_line` and hidden by the engine (`costing/access.py`).
 - Source rows of `COMPONENT_POLICY` lines: their table does not exist yet (policy open). A priced overhead line names the rate
   card as its source (1005).

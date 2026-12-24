@@ -12,9 +12,10 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from collections import defaultdict
 from typing import Any, Final
 
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
@@ -30,7 +31,7 @@ from platform_core.costing.p10common import (
     today,
     write,
 )
-from platform_core.costing.read import Slice, _page
+from platform_core.costing.read import Slice, _page, skill_groups
 from platform_core.costing.refusals import R10
 from platform_core.costing.refusals import refuse as refuse10
 from platform_core.documents.models import Document
@@ -375,6 +376,29 @@ def complete_training(
 
 
 # ---------------------------------------------------------------------------------------------- reads
+def list_members(caller: Caller, *, after: uuid.UUID | None = None, limit: int = 50) -> Slice[dict[str, Any]]:
+    """Names and skill groups of the people (P10-D14). Not the rest of the roster: line, crew, shifts and
+    account stay with ``resource.workforce.read``."""
+    authorize(caller, READ)
+    rows = _page(WorkforceMember.objects.all(), after, limit)
+    held: dict[uuid.UUID, list[SkillValidity]] = defaultdict(list)
+    now = today()
+    for v in SkillValidity.objects.filter(
+        Q(valid_to__isnull=True) | Q(valid_to__gt=now),
+        member_id__in=[m.pk for m in rows],
+        status=SkillStatus.APPROVED,
+    ).order_by("pk"):
+        held[v.member_id].append(v)
+    return rows.map(lambda m: views.member(m, held[m.pk]))
+
+
+def list_skill_groups(
+    caller: Caller, *, after: uuid.UUID | None = None, limit: int = 50
+) -> Slice[dict[str, Any]]:
+    authorize(caller, READ)
+    return skill_groups(after, limit)
+
+
 def list_assessments(
     caller: Caller, *, member_id: uuid.UUID | None = None, after: uuid.UUID | None = None, limit: int = 50
 ) -> Slice[dict[str, Any]]:

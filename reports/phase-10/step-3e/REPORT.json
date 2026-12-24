@@ -1,0 +1,75 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.3",
+ "commit_sha": "working tree on 91351c5",
+ "status": "COMPLETE",
+ "scope": [
+  "10.3e: P10-D14 names for HR and cost officer",
+  "REV-1336 labour rate run without the write lock",
+  "REV-1321, 1323, 1324, 1325",
+  "Wording after the final approval of 2026-12-24 08:23 UTC"
+ ],
+ "changes": [
+  "MOD hr/labour_runs.py, disclosure.py, commands.py, refusals.py, policy.py, skills.py, views.py",
+  "MOD costing/outdated.py, pure.py, read.py, views.py, p10engine.py",
+  "MOD engine/idempotency.py (prepare), engine/errors.py (transient), api/throttling.py, settings.py, .env.example",
+  "MOD api/phase10: 3 new reads; contract 10.8.0-draft and documents"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy, makemigrations --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3e/logs/static.log"
+  },
+  {
+   "command": "pytest labour, matrix, HR, jobs, idempotency, platform (1 failed, 377 passed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3e/logs/pytest_a_labour_matrix_hr_jobs_one_failure.log"
+  },
+  {
+   "command": "pytest API, contracts, engine, schema (1 failed, 253 passed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3e/logs/pytest_b_api_engine_schema_one_failure.log"
+  },
+  {
+   "command": "pytest the two files after correcting two pinned numbers (1 failed, 35 passed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3e/logs/pytest_c_two_files_one_failure.log"
+  },
+  {
+   "command": "pytest the two files again (36 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3e/logs/pytest_d_two_corrected_files.log"
+  },
+  {
+   "command": "pytest -m perf, labour rate run and the wait of another write (3 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3e/logs/perf_after.json"
+  },
+  {
+   "command": "full suite; other phases; frontend and e2e",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "security_evidence": [
+  "No permission was added to a role; the new roles still get 403 on roster, shifts and OPC (tested)",
+  "Two runs calculated without each other are never both stored (tested, also with a waiting second session)",
+  "Every input of a run is checked again under the lock (8 kinds of change tested)",
+  "A refusal names no person and no amount"
+ ],
+ "decisions": [
+  "P10-D14 answered 2026-12-24 07:21 UTC",
+  "P10-D1, D8, set-up, overhead contents approved 2026-12-24 08:23 UTC",
+  "Own choice: limits and refusals of a run"
+ ],
+ "risks": [
+  "The frontend needs the three new reads and texts for three refusals",
+  "Other writes wait up to 0.25 s while a run is stored"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-3e/logs/"
+ ],
+ "rollback": "revert the changes; no migration",
+ "review_request": "PASS"
+}

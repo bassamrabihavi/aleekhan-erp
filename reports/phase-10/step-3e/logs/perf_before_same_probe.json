@@ -1,0 +1,38 @@
+{
+  "labour_rate_run_groups_of_30_after_3_years": {
+    "machine": "unknown",
+    "python": "3.13.18",
+    "postgres_server_version": 160016,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "people": 300,
+    "earlier_runs": 360,
+    "run_s": 0.42,
+    "other_write_waited_s": 0.39,
+    "wait_budget_s": 2.0,
+    "budget_s": 20.0
+  },
+  "labour_rate_run_groups_of_60_after_3_years": {
+    "machine": "unknown",
+    "python": "3.13.18",
+    "postgres_server_version": 160016,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "people": 300,
+    "earlier_runs": 360,
+    "run_s": 2.57,
+    "other_write_waited_s": 2.54,
+    "wait_budget_s": 2.0,
+    "budget_s": 20.0
+  },
+  "labour_rate_run_groups_of_60_after_5_years": {
+    "machine": "unknown",
+    "python": "3.13.18",
+    "postgres_server_version": 160016,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "people": 300,
+    "earlier_runs": 600,
+    "run_s": 4.6,
+    "other_write_waited_s": 4.54,
+    "wait_budget_s": 2.0,
+    "budget_s": 20.0
+  }
+}

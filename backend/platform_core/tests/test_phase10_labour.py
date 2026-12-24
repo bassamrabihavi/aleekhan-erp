@@ -783,6 +783,20 @@ def test_a_repeated_request_makes_one_run(http: None) -> None:
     assert LabourRateRun.objects.count() == 1
 
 
+@pytest.mark.django_db(transaction=True)
+def test_a_person_starts_a_few_runs_a_minute(http: None, settings: Any) -> None:
+    """REV-1336: a limit of its own, per person, and it does not touch other work."""
+    settings.ALEEKHAN_THROTTLE_RATES = {**settings.ALEEKHAN_THROTTLE_RATES, "labour_run": "2/min"}
+    cls, _members = group("1000", "1000", "1000")
+    body = {"resource_class_id": str(cls.pk), "as_of": ON.isoformat()}
+    one, two = (Session.of(role_holder("hr_officer")) for _ in range(2))
+    for status in (201, 201, 429):
+        one.ask("createLabourRateRun", body, status=status)
+    one.ask("listHrMembers")
+    two.ask("createLabourRateRun", body, status=201)
+    assert LabourRateRun.objects.count() == 3
+
+
 @db
 def test_a_run_is_computed_again_from_its_records_and_a_changed_one_is_refused() -> None:
     cls, _members = group("1000", "1000", "1000")

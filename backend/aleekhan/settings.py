@@ -228,6 +228,8 @@ ALEEKHAN_THROTTLE_RATES: dict[str, str] = {
     # down guessing and mass reading; every attempt is logged or audited besides).
     "pay_write": _env_rate("ALEEKHAN_RATE_PAY_WRITE", "30/min"),
     "pay_view": _env_rate("ALEEKHAN_RATE_PAY_VIEW", "30/min"),
+    # 10.3e labour rate runs per person: one calculates for up to some seconds (TECHNICAL DEFAULT)
+    "labour_run": _env_rate("ALEEKHAN_RATE_LABOUR_RUN", "6/min"),
 }
 
 # REV-0015: behind the DEC-042 reverse proxy every client would share the proxy's IP bucket if NUM_PROXIES

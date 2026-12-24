@@ -74,6 +74,12 @@ class PayViewThrottle(PayWriteThrottle):
     scope = "pay_view"
 
 
+class LabourRunThrottle(PayWriteThrottle):
+    """10.3e: labour rate runs per principal (REV-1336); each decrypts and compares for up to some seconds."""
+
+    scope = "labour_run"
+
+
 class HealthIpThrottle(_ConfiguredRateThrottle):
     """Probe endpoints, per client IP (separate bucket so probes and API calls do not starve each other)."""
 

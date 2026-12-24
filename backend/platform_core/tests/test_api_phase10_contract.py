@@ -9,17 +9,19 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+from django.db.models.functions import Now
 
 from platform_core.analytics import policy as metric_policy
 from platform_core.analytics.models import MetricRevision, MetricSnapshot
 from platform_core.api.phase01.common import BODIES
 from platform_core.api.phase10.bodies import PHASE10_BODIES
 from platform_core.api.phase10.common import WRITES, PayReadView, PayView, Phase10View
-from platform_core.api.throttling import PayViewThrottle, PayWriteThrottle
+from platform_core.api.throttling import LabourRunThrottle, PayViewThrottle, PayWriteThrottle
 from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase10_factories as f
 from platform_core.devtools.phase01_factories import user
+from platform_core.engineering.opc_models import ResourceClass
 from platform_core.hr import pay, policy
 from platform_core.models import IdempotencyRecord
 from platform_core.tests import openapi_contract as oc
@@ -70,7 +72,7 @@ def _routes() -> dict[str, Any]:
 def test_the_routes_are_those_of_the_contract_and_ask_for_its_permission() -> None:
     routes = _routes()
     assert set(routes) == {path for _m, path, _op in OPS.values()} == oc.phase10_paths()
-    assert WAITING == {"getPerformanceSummary"} and len(OPS) == 44
+    assert WAITING == {"getPerformanceSummary"} and len(OPS) == 47
     for path, view in routes.items():
         assert issubclass(view, Phase10View), path
         asked = {m: (op_id, op) for op_id, (m, p, op) in OPS.items() if p == path}
@@ -84,6 +86,7 @@ def test_the_routes_are_those_of_the_contract_and_ask_for_its_permission() -> No
                 limit == "pay_view")), op_id  # fmt: skip
             assert (PayViewThrottle in view.throttle_classes) is (limit == "pay_view"), op_id
             assert issubclass(view, PayReadView) is (limit == "pay_view"), op_id
+            assert (LabourRunThrottle in view.throttle_classes) is (limit == "labour_run"), op_id
 
 
 def test_the_writes_are_those_of_the_contract() -> None:
@@ -149,6 +152,11 @@ def test_every_costing_operation(http: None, monkeypatch: pytest.MonkeyPatch) ->
     assert len(found) == 2 and one.ask("listMaterialPrices", query={"material_id": str(uuid.uuid4())})[
         "items"] == []  # fmt: skip
 
+    groups = one.ask("listCostSkillGroups", query={"page_size": 100})["items"]
+    assert groups and {g["id"] for g in groups} == {
+        str(pk) for pk in ResourceClass.objects.filter(kind="SKILL").values_list("pk", flat=True)
+    }
+
     est = one.do("createEstimate", world.body)
     assert not {"lines", "total_amount_rial"} & set(est)  # the answer of a write holds no cost
     resp = call(two.client, "getEstimate", target=est["id"])
@@ -195,6 +203,16 @@ def test_every_hr_operation(http: None, monkeypatch: pytest.MonkeyPatch) -> None
     level = two.do("decideSkillAssessment", YES, target=level["id"], version=level["row_version"])
     assert one.ask("listSkillAssessments", query=mine)["items"] == [level]
 
+    assert one.ask("listHrMembers")["items"] == [
+        {"id": str(member.pk), "member_name": member.display_label, "active": True, "skills": []}
+    ]  # a proposed skill is no skill yet
+    SkillValidity.objects.filter(pk=sv.pk).update(status="APPROVED", decided_by=user(), decided_at=Now())
+    f5.resource_class("MACHINE_CLASS")
+    (shown,) = one.ask("listHrMembers")["items"]
+    assert shown["skills"] == [{"skill_validity_id": str(sv.pk), "resource_class_id": str(skill.pk)}]
+    assert str(skill.pk) in [g["id"] for g in one.ask("listHrSkillGroups")["items"]]
+    assert ResourceClass.objects.filter(kind="SKILL").count() == len(one.ask("listHrSkillGroups")["items"])
+
     cert = one.do("createCertificate", {
         **mine, "resource_class_id": str(skill.pk), "title": "گواهی ساختگی", "issued_on": "2020-01-01",
     })  # fmt: skip
@@ -209,7 +227,7 @@ def test_every_hr_operation(http: None, monkeypatch: pytest.MonkeyPatch) -> None
     assert course["result"] == "PASSED" and one.ask("listTrainingRecords", query=mine)["items"] == [course]
 
     # the runs that work are in test_phase10_labour
-    run = {"resource_class_id": str(skill.pk), "as_of": "2020-01-01"}
+    run = {"resource_class_id": str(skill.pk), "as_of": "2019-01-01"}  # before the skill
     one.fail("createLabourRateRun", run, status=400, reason="LABOUR_GROUP_EMPTY")
     assert one.fail("createLabourRateRun", {}, status=400)
 
@@ -354,7 +372,7 @@ def test_the_lists_are_paged_and_name_the_next_page(http: None) -> None:
     assert sizes == [2, 2, 1] and len(set(ids)) == 5 and ids == sorted(ids)
     assert who.ask("listCostRateCards", query={"page_size": 5})["page"]["next_cursor"] is None  # exactly full
     lists = [i for i, (_m, _p, op) in OPS.items() if "Cursor" in names_of(op)]
-    assert len(lists) == 12
+    assert len(lists) == 15
     for op_id in lists:
         for query in ({"page_size": "0"}, {"page_size": "9" * 5000}, {"page_size": "201"}, {"page_size": "x"},
                       {"cursor": "%%%"}, {"cursor": "x" * 500}, {"cursor": "حقوق"}):  # fmt: skip

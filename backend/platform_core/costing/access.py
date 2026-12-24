@@ -2,7 +2,7 @@
 
 * Total, unit cost, margin and margin basis need ``costing.margin.read``; lines need
   ``costing.breakdown.read`` too.
-* **Pay-restricted**: the rate of a small labour group (P10-D8, PROVISIONAL: fewer than 3 members), and one
+* **Pay-restricted**: the rate of a small labour group (P10-D8: fewer than 3 members), and one
   that would give somebody's pay away together with other visible rates (``reveals_pay``, decided once when
   the run is made: ``hr/disclosure.py``). Its amount needs ``hr.payroll.read`` with a fresh MFA. Whoever sees
   total and material lines can subtract, and unit cost = price - margin, so for an estimate with such a rate

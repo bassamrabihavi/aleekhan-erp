@@ -1,0 +1,16 @@
+........................................................................ [ 28%]
+........................................................................ [ 56%]
+....F................................................................... [ 85%]
+......................................                                   [100%]
+=================================== FAILURES ===================================
+________ test_outside_the_global_scope_a_list_is_empty_and_the_rest_404 ________
+platform_core/tests/test_api_phase10_access.py:127: in test_outside_the_global_scope_a_list_is_empty_and_the_rest_404
+    assert empty == 9
+E   assert 12 == 9
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase10_access.py::test_outside_the_global_scope_a_list_is_empty_and_the_rest_404
+1 failed, 253 passed in 392.48s (0:06:32)
+
+real	6m36.122s
+user	4m28.868s
+sys	0m10.892s

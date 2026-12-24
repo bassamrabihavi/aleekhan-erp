@@ -648,7 +648,7 @@ def test_state_machines_and_reasons_match_the_database_and_the_error_codes() -> 
 
 
 def test_the_group_threshold_is_one_value(monkeypatch: pytest.MonkeyPatch) -> None:
-    # P10-D8, PROVISIONAL: fewer than 3
+    # P10-D8: fewer than 3
     assert [policy.pay_restricted(n, flagged_small=False) for n in (1, 2, 3, 4)] == [True, True, False, False]
     monkeypatch.setattr(policy, "SMALL_GROUP_BELOW", None)
     assert policy.pay_restricted(1000, flagged_small=False)  # no threshold: every group

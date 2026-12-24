@@ -20,6 +20,7 @@ from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase10_factories as f
 from platform_core.devtools.phase02_engine import Who
 from platform_core.engine.errors import AleekhanError, ErrorCode, VersionConflict
+from platform_core.product_identity import master
 from platform_core.tests import phase06_world
 from platform_core.tests import phase10_world as w
 from platform_core.tests.test_phase05_db_races import _second_session_waits_for_first
@@ -135,6 +136,34 @@ def test_an_issue_waits_for_a_rate_that_is_being_approved_and_is_refused(
     newer = _proposed(maker, line.rate_revision.card, p10common.today().isoformat())
     result = _second_session_waits_for_first(lambda: _issue(b, rev), lambda: _approve(a, newer))
     _refused(result, R10.ESTIMATE_OUTDATED)
+    rev.refresh_from_db()
+    assert rev.status == "REVIEWED"
+
+
+@pytest.mark.parametrize("what", ["customer", "style"])
+def test_an_issue_waits_for_a_customer_or_style_that_is_being_closed_and_is_refused(
+    people: tuple[Who, Who, Who], what: str
+) -> None:
+    """REV-1325, by the use cases of PHASE_02."""
+    _maker, _a, b = people
+    (rev,) = _reviewed(people, 1)
+    admin = w.holder(master.CUSTOMER_MANAGE, master.PRODUCT_MANAGE)
+    close: dict[str, Any] = {"reason": "synthetic"}
+
+    def first() -> None:
+        if what == "customer":
+            c = rev.quote.customer
+            master.update_customer(
+                admin.caller, c.pk, status="INACTIVE", expected_version=c.row_version, **close
+            )
+        else:
+            s = rev.estimate.style_revision.style
+            master.set_style_status(
+                admin.caller, s.pk, status="RETIRED", expected_version=s.row_version, **close
+            )
+
+    result = _second_session_waits_for_first(lambda: _issue(b, rev), first)
+    _refused(result, R10.MASTER_NOT_ACTIVE if what == "customer" else R10.ESTIMATE_OUTDATED)
     rev.refresh_from_db()
     assert rev.status == "REVIEWED"
 

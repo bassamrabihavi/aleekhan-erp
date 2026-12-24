@@ -3,8 +3,9 @@ decides it: the review of an estimate, every step of an offer up to its issue, a
 ``read.get_estimate`` ask :func:`outdated_kinds`.
 
 The inputs of the estimate are read again for today and its lines are built again with the shipped rule. What
-differs is named by its KIND only. No amount takes part (all are replaced by zero before), so the answer
-cannot depend on one, and every rate, also a hidden labour rate, is just ``RATE``.
+differs is named by its KIND only. No amount takes part: all are replaced by zero before, except one above the
+technical limit, which stays above it and so is missing today as it was then (REV-1324). Every rate, also a
+hidden labour rate, is just ``RATE``.
 
 * ``STYLE_REVISION``: the revision, its style, product or product type is not ACTIVE, as for order lines
   (``commercial/orders``).
@@ -12,7 +13,9 @@ cannot depend on one, and every rate, also a hidden labour rate, is just ``RATE`
 * ``TIME_STANDARD``: other standards, or other minutes of them (also flagged for revalidation).
 * ``RATE``, ``MATERIAL_PRICE``: another revision is in force, or none; a price also when its last valid day is
   over. The same revision on a later day is no change.
-* ``UNIT_CONVERSION``: the same price with another factor, or a factor that came or went.
+* ``UNIT_CONVERSION``: the same price with another factor, or a factor that came or went. The lines keep 6
+  decimals of a quantity; a smaller difference is found with ``input_hash``, which covers the exact ones
+  (REV-1321).
 * ``CALCULATION_RULE``: calculated with another ``policy.RULE_VERSION``.
 
 A technical package is no input of a calculation. It pins BOM and OPC revisions, and a change of these is seen
@@ -42,7 +45,7 @@ from .models import CostComponent as C
 from .models import Estimate, EstimateLine
 from .models import EstimateProblem as P
 from .models import LineSourceKind as S
-from .pure import ZERO, CostInputs, CostLine, OutOfRange, cost_lines
+from .pure import MAX_AMOUNT, ZERO, CostInputs, CostLine, OutOfRange, cost_lines, input_hash
 from .refusals import R10
 
 
@@ -58,6 +61,10 @@ class Outdated(StrEnum):
 
 
 _UNUSUAL: Final = Decimal(-1)  # a quantity that could not be stored: different from every stored one
+
+
+def _blind(amount: Decimal) -> Decimal:
+    return MAX_AMOUNT + 1 if amount > MAX_AMOUNT else ZERO
 
 
 def _qty(ln: CostLine) -> Decimal | None:
@@ -127,11 +134,16 @@ def outdated_kinds(estimate: Estimate, today: dt.date) -> list[str]:
     inp = collect_inputs(bom, opc, quantity=estimate.quantity, as_of=max(today, estimate.as_of))
     inp = dataclasses.replace(
         inp,
-        prices=[dataclasses.replace(p, amount=ZERO) for p in inp.prices],
-        rates=[dataclasses.replace(r, amount=ZERO) for r in inp.rates],
+        prices=[dataclasses.replace(p, amount=_blind(p.amount)) for p in inp.prices],
+        rates=[dataclasses.replace(r, amount=_blind(r.amount)) for r in inp.rates],
     )
     stored = EstimateLine.objects.filter(estimate=estimate)
-    found |= _differences(stored, cost_lines(inp, policy.CURRENT), inp)
+    lines = cost_lines(inp, policy.CURRENT)
+    found |= _differences(stored, lines, inp)
+    if not found:  # same revisions, so only a factor can still give another exact quantity
+        then = dataclasses.replace(inp, as_of=estimate.as_of)
+        if input_hash(then, lines, rule_version=policy.RULE_VERSION) != estimate.input_hash:
+            found.add(Outdated.UNIT_CONVERSION)
     return [kind.value for kind in Outdated if kind in found]
 
 

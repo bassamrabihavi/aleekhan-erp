@@ -18,7 +18,7 @@ record starts (view ``hr_pay_record_period_v``) and periods cannot overlap by co
 A labour rate run (DEC-021 (c), INV-10-16) names the pay records a group rate was computed from. It stores no
 value. Pay is the full cost to the employer per Jalali year (P10-D9, ``policy.PAY_PERIOD``), divided by the
 attendance minutes of the working calendar in the Jalali year of ``pay_as_of``. The size of a small group
-is P10-D8 (PROVISIONAL: fewer than 3 members, ``costing.policy.SMALL_GROUP_BELOW``).
+is P10-D8 (fewer than 3 members, ``costing.policy.SMALL_GROUP_BELOW``).
 """
 
 from __future__ import annotations
