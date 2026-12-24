@@ -349,15 +349,17 @@ export function FactLines({ rows }: { rows: { label: string; value: ReactNode; t
  * «ارسال دوباره» and «رها کردن» are offered, so nobody types the same number twice. */
 export function StepDialog({ title, onClose, intent, testId, submit, onSubmit, disabled = false, changed: news = null, fields, goTestId = "step-go", children }: { title: string; onClose: () => void; intent: Intent; testId: string; submit: string; onSubmit: () => Promise<boolean>; disabled?: boolean; changed?: Changed | null; fields?: Readonly<Record<string, string>>; goTestId?: string; children: ReactNode }) {
   const changed = others(intent, news);
+  // the dialog of a next step may open while the lists of the step before are still read again: nothing is being sent then
+  const sending = intent.pending && !intent.settling;
   return (
     <Dialog title={title} onClose={onClose} testId={testId}>
       <form className="form p7step" onSubmit={(e) => { e.preventDefault(); if (!changed) void onSubmit(); }}>
         {intent.unsaved ? null : children}
         <Answer intent={intent} changed={changed} fields={fields} />
         <div className="form__actions">
-          {intent.unsaved || changed ? null : <button type="submit" className="btn btn--primary p7step__go" disabled={disabled || intent.pending} data-testid={goTestId}>{intent.pending ? "در حال ارسال…" : submit}</button>}
+          {intent.unsaved || changed ? null : <button type="submit" className="btn btn--primary p7step__go" disabled={disabled || intent.pending} data-testid={goTestId}>{sending ? "در حال ارسال…" : intent.settling ? "فهرست‌ها تازه می‌شود…" : submit}</button>}
           {changed ? <LookButton changed={changed} intent={intent} /> : null}
-          <button type="button" className="btn btn--secondary p7step__go" onClick={onClose} disabled={intent.pending}>بستن</button>
+          <button type="button" className="btn btn--secondary p7step__go" onClick={onClose} disabled={sending}>بستن</button>
         </div>
       </form>
     </Dialog>

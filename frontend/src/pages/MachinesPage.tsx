@@ -4,7 +4,7 @@
 // measuring instruments with their calibration (maintenanceInstruments). The maintenance officer writes orders and
 // instruments; Quality only reads instruments. Every write is one intent with one key (lib/useIntent).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useId, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 
 import { g5, get5, K5, PERM5, type Downtime, type DowntimeKind, type Machine } from "../api/phase05";
 import { PERM7, send7, type CalibrationRecord, type MaintenanceOrder, type MeasuringInstrument } from "../api/phase07";
@@ -21,7 +21,7 @@ import { toneLabel } from "../lib/labels";
 import { DOWNTIME_KIND, DOWNTIME_STATUS, faDay, faTime, localInputToUtc, MACHINE_STATUS, minutesText, tehranIsoDate, tehranMidnight } from "../lib/labels05";
 import { byUrgency, FIELD51, machineCode, nextServiceOf, ORDER_KIND, servicesAhead } from "../lib/labels07";
 import { lineName, useLines } from "../lib/queries05";
-import { useInstruments, useMachines7, useMachineStops, useOpenOrders, useServerNow } from "../lib/queries07";
+import { useInstruments, useMachines7, useMachineStops, useOpenOrders, useServerTick, useServerNow } from "../lib/queries07";
 import { useSaver } from "../lib/useSaver";
 import { moved, useSeen } from "../lib/useSeen";
 import { CalibrationChip, CalibrationDialog, CertificateDialog, HistoryDialog, InstrumentsSection, NewInstrumentDialog } from "./maintenanceInstruments";
@@ -75,7 +75,8 @@ function MachinesWorkspace() {
   const [picked, setPicked] = useState<string | null>(null);
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const close = useCallback(() => { setDlg(null); }, []);
-  const { intent, save, saved, setSaved } = useSaver(close);
+  const follow = useMemo(() => ({ page: "51", open: (step: unknown) => { setDlg(step as Dlg); } }), []);
+  const { intent, save, saved, setSaved } = useSaver(close, follow);
   const open = (d: Dlg) => { intent.reset(); setDlg(d); };
 
   const all = machines.data?.items ?? [];
@@ -327,7 +328,7 @@ function Dialogs({ d, w, machines, stops, orders, tools, today, chosen, whyOrder
   if ("instrument" in d) {
     const now = tools.find((i) => i.instrument_id === d.instrument.instrument_id) ?? d.instrument;
     if (d.k === "certificate") return <CertificateDialog key={d.record.calibration_record_id} w={w} instrument={now} record={d.record} just={d.just} />;
-    if (d.k === "calibrate") return <CalibrationDialog w={w} instrument={now} today={today} onRecorded={(record) => { open({ k: "certificate", instrument: now, record, just: true }); }} />;
+    if (d.k === "calibrate") return <CalibrationDialog w={w} instrument={now} today={today} next={(record): Dlg => ({ k: "certificate", instrument: now, record, just: true })} />;
     return <HistoryDialog instrument={now} mayWrite={mayTool} why={whyTool} onCertificate={(record) => { open({ k: "certificate", instrument: now, record, just: false }); }} onClose={w.onClose} />;
   }
   if ("stop" in d) {
@@ -357,10 +358,14 @@ function ReleaseDialog({ w, d, code }: { w: Writer; d: Downtime; code: string })
   const [note, setNote] = useState("");
   const utc = localInputToUtc(at);
   const early = utc !== null && Date.parse(utc) <= Date.parse(d.start_at);
+  // by the clock of the server, not of the device; whoever may release reads orders and instruments, which carry it. While
+  // neither has come the server alone decides.
+  const now = useServerTick(1000, [useOpenOrders().data, useInstruments().data]);
+  const future = utc !== null && now !== null && Date.parse(utc) > now;
   return (
     <StepDialog
       title="آزادسازی توقف (آماده ظرفیت)" intent={w.intent} onClose={w.onClose} testId="downtime-release-dialog" submit="آزادسازی" goTestId="release-submit" fields={FIELD51}
-      changed={changed ? { lines: changedStop(seen, d), look } : null} disabled={utc === null || early}
+      changed={changed ? { lines: changedStop(seen, d), look } : null} disabled={utc === null || early || future}
       onSubmit={() => w.save(`آزادسازی ماشین ${code}`, `ماشین ${code} آزاد شد.`, (key) => write(`/${d.downtime_id}/release`, { actual_recovery_at: utc, note }, key, seen?.row_version))}
     >
       <p className="field__hint">ماشین {code} · شروع توقف: {formatJalaliDateTime(d.start_at)} · {DOWNTIME_KIND[d.kind] ?? d.kind}</p>
@@ -368,6 +373,7 @@ function ReleaseDialog({ w, d, code }: { w: Writer; d: Downtime; code: string })
         {(id) => <input id={id} type="datetime-local" className="input p7select" value={at} onChange={(e) => { setAt(e.target.value); }} data-testid="release-at" />}
       </Field>
       {early ? <p className="p7bad" role="alert">زمان بازگشت باید بعد از شروع توقف باشد.</p> : null}
+      {future ? <p className="p7bad" role="alert" data-testid="release-future">این زمان هنوز نرسیده است؛ زمانی را بنویسید که ماشین واقعاً برگشته است.</p> : null}
       <Field label="یادداشت (اختیاری)">
         {(id) => <input id={id} className="input p7select" value={note} maxLength={500} onChange={(e) => { setNote(e.target.value); }} data-testid="release-note" />}
       </Field>

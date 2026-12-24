@@ -6,7 +6,7 @@ PHASE: PHASE_07 (work ahead of the formal start, authorised by the project owner
 STEP: 07.5, part 1 of 2 (pages 21 and 51 are not part of it)
 COMMIT SHA: round 1 = 9ab49b2; rework 1 = 6c0582fa (unfinished part saved as a179d62f)
 BRANCH/PR: claude/project-thread-w4pp16
-STATUS: review round 2 PASS; rework 2 (REV-1071 to REV-1074) complete, not reviewed yet
+STATUS: review round 3 REWORK; rework 3, pages (section 53), not reviewed yet
 TIME OF REPORT (UTC): 2026-12-24
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
 MACHINE: cloud VM — ALEEKHAN_PRIVATE_DIR not set; every value in seeds, tests and screenshots is synthetic and labelled
@@ -18,6 +18,49 @@ answered. The pages follow them as shown.
 **Section 51 (page 51) is an own part, built on `3d03c126` and not reviewed yet.**
 
 **Sections 00 and 0 are the current state, 00 is the newer one. Sections 1 to 7 describe round 1; where they differ, the newer section applies.**
+
+## 53. Rework 3, pages: REV-1161, 1162, 1164, 1165, 1166, 1167 (2026-12-24)
+Commit: not committed yet (built on 7c6fbcf0). Not reviewed. REV-1163 and the server side of REV-1165 are not part of it.
+Correction to section 52: page 48 with long names and more lines was 92.8 at 1440, not 97.3, and long names alone were enough.
+
+| REV | Now |
+|---|---|
+| 1161 | The cards share the height of the picture. With a name over 20 characters every name gets the full width of its card, smaller from 35 characters on, never cut; the state stands beside the figure. Up to 3 page buttons in one row, with more pages "previous / next". More alerts than fit scroll inside their panel, their number is in its head |
+| 1162 | Full screen has exactly the height of the screen. 4 lines and 3 alerts at a time, the next ones every 15 s, "alerts 1 to 3 of 7" is said |
+| 1164 | Display account: only the board in the menu; no search, no own sessions, no status link, no bottom bar. Every address, also `#/status`, is replaced by that of the board |
+| 1165 | A return time in the future is refused in the dialog, by the clock of the server |
+| 1166 | While only the lists are read again: "فهرست‌ها تازه می‌شود…", and "بستن" works |
+| 1167 | The certificate dialog opens on the page that is open now; on another page the message names "سابقه" |
+
+| Fidelity (enforced, 95; harness unchanged) | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| 22, usual data | 96.8 | 96.1 | 96.9 | 95.2 |
+| 23, usual data | 96.7 | 96.5 | 96.6 | 95.2 |
+| 28, usual data | 96.5 | 95.7 | 96.7 | 95.3 |
+| 51, usual data | 97.0 | 97.9 | 97.8 | 98.2 |
+| 48, usual data | 97.6 | 98.1 | 98.4 | 98.4 |
+| 48, long names | 97.4 | 97.9 | 98.4 | 98.4 |
+| 48, six more lines | 97.7 | 98.2 | 98.5 | 98.4 |
+| 48, both | 97.5 | 98.0 | 98.4 | 98.4 |
+
+| Check | Result | Log in `logs/` |
+|---|---|---|
+| Fidelity | four runs passed | `rework3_fidelity_usual`, `_long`, `_more`, `_long_more` (`.log`, `.md`) |
+| Lint, typecheck, build, CSS checks, secret scan | pass | `rework3_lint.log`, `_typecheck`, `_build`, `_css_checks`, `_secret_scan` |
+| Unit tests | 305 passed | `rework3_vitest.log` |
+| All PHASE_07 E2E specs and `phase05.spec.ts` | 72 passed, 1 failed (display account, new assertion) | `rework3_e2e_first_run.log` |
+| `phase07-hall.spec.ts` again | 7 passed, 1 failed: after the end of the session `#/status` showed no sign-in; corrected | `rework3_e2e_hall_first_run.log` |
+| `phase07-hall.spec.ts`, final tree | 8 passed | `rework3_e2e_hall.log` |
+| `phase01.spec.ts`, `system-status.spec.ts` (shell changed), final tree | 22 passed | `rework3_e2e_shell.log` |
+
+After the 73-test run and the fidelity runs only the display account's address in `App.tsx` and its tests changed; those runs were not repeated.
+Pictures: `screenshots/phase07-48-wall-1920x1080.png`, `-1366x768`, `-3840x2160` (simulated lines); the other pictures of page 48 are renewed.
+
+**Open**
+- Names near the limit of 200 characters, with all three alerts on every card, still push the lower panels down at 768 and 390 (own probe, overlap below 0.50). 95 characters with all alerts hold.
+- Full screen by F11 or a kiosk browser is not the button's full screen: the ordinary page is shown and may need scrolling.
+- `#/status` is public and may show for a moment until the page knows who is signed in.
+- An answer that arrives by itself after the page was left and opened again still brings neither message nor certificate dialog; "سابقه" has it (read in the code).
 
 ## 52. Page 51 joined with the backend, corrections, page 22, hall screen (2026-12-24)
 Commit: not committed yet (built on 6fa6ee29). Not reviewed. Where it differs from section 51, this section applies: its limits on units, certificates,
