@@ -7,7 +7,7 @@
     "PREPARATORY work: PHASE_11 is not formally started. No step status, PASS or Gate is claimed",
     "The part of 11.6 that does not depend on PHASE_06 or PHASE_07: timers, dead runs, monitoring, events, retention",
     "PARTIAL: forms of the modules do not read layouts, and nothing that needs PHASE_06/07 or an open decision is built",
-    "ADDITION (PENDING_COMMIT_SHA): DEC-135 as PROVISIONAL (DEC-068 default), and the review issues REV-1191 to REV-1194"
+    "ADDITION (e55b490): DEC-135 as PROVISIONAL (DEC-068 default), and the review issues REV-1191 to REV-1194"
   ],
   "changes": [
     "NEW ops/liveness.py, ops/assistant_health.py, jobs/recovery.py, management command run_ai_retention",

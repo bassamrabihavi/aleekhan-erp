@@ -95,7 +95,7 @@ How it works: `docs/engine/PHASE_11_ENGINE.md` section 11. Operation: `docs/ops/
 
 Revert the commit. There is no migration and no data. The units are installed nowhere.
 
-## 8. Addition: two people for going back and retiring (DEC-135), PENDING_COMMIT_SHA
+## 8. Addition: two people for going back and retiring (DEC-135), e55b490
 
 **PROVISIONAL (DEC-068 default). The employer has not answered**; his answer wins. Sections 1 to 7 describe commit 7ff3578 and
 are not changed. There is a migration now: 1104.
