@@ -1,0 +1,8 @@
+# bash -c for f in p05 p06 p07; do echo $f; ~/aleekhan-erp/.venv/bin/python e2e/fidelity/tools/${f}_fit_css.py --check || exit 1; done
+p05
+phase05-fit.css up to date
+p06
+phase06-fit.css up to date
+p07
+phase07-fit.css up to date
+# exit code: 0

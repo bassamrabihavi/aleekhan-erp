@@ -39,6 +39,7 @@ import { ShiftSupervisorPage } from "./pages/ShiftSupervisorPage";
 import { RequirementsPage } from "./pages/RequirementsPage";
 import { SeparationPage } from "./pages/SeparationPage";
 import { StockPage } from "./pages/StockPage";
+import { DISPLAY_PAGE } from "./lib/nav";
 import { useRoute } from "./lib/router";
 
 /** PHASE_00 public smoke page (public probes only; no login needed). */
@@ -154,8 +155,6 @@ function Phase07Route({ route }: { route: string }) {
 
 function Page({ route }: { route: string }) {
   const base = `/${route.split("/")[1] ?? ""}`;
-  const { me } = useAuth();
-  if (me?.user.account_kind === "DISPLAY") return <HallBoardPage />; // the hall screen has one page (DEC-121)
   if (route === "/me/sessions") return <MySessionsPage />;
   if (route.startsWith("/supply/requirements")) return <Phase06Route route={route} />;
   switch (base) {
@@ -211,8 +210,15 @@ function Page({ route }: { route: string }) {
 }
 
 function Routed() {
-  const route = useRoute();
-  const { status } = useAuth();
+  const asked = useRoute();
+  const { status, me } = useAuth();
+  // the hall screen has one page (DEC-121), whatever the address says; #/status too (REV-1164)
+  const display = status === "ready" && me?.user.account_kind === "DISPLAY";
+  const route = display ? DISPLAY_PAGE : asked;
+  useEffect(() => {
+    // the address follows: after the end of the session #/status would show the public status page instead of the sign-in
+    if (display && asked !== DISPLAY_PAGE) window.location.replace(`#${DISPLAY_PAGE}`);
+  }, [display, asked]);
   const mainRef = useRef(route);
   useEffect(() => {
     const base = `/${route.split("/")[1] ?? ""}`;

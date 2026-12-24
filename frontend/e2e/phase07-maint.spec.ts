@@ -329,6 +329,52 @@ test("[simulated: slow lists] «ثبت شد» comes at once; nothing new until t
   await p.unroute(/maintenance\/orders\?/);
 });
 
+test("[simulated: slow lists, lost answer] the certificate step: nothing is «being sent», it can be closed, and it comes back with the page", async ({ browser }) => {
+  const p = await who("mnt", browser);
+  await go7(p, URL51, "instruments-table");
+  const row = tool(p, seed.m51.instruments.expired.no);
+  const record = async () => {
+    await row.getByTestId("instrument-calibrate").click();
+    await p.getByTestId("calibration-day").fill(jalali(0));
+    await p.getByTestId("calibration-result-option").nth(1).check();
+    await p.getByTestId("step-go").click();
+  };
+  await p.route(/maintenance\/instruments\?/, async (r) => { await new Promise((ok) => { setTimeout(ok, 5_000); }); await r.continue().catch(() => undefined); });
+  await record();
+  const d = p.getByTestId("certificate-dialog");
+  await expect(d.getByTestId("step-go")).toHaveText("فهرست‌ها تازه می‌شود…", { timeout: 3_000 });
+  await d.getByRole("button", { name: "بستن" }).click();
+  await expect(d).toHaveCount(0);
+  await p.unroute(/maintenance\/instruments\?/);
+  await expect(row.getByTestId("instrument-calibrate")).toBeEnabled({ timeout: 15_000 });
+
+  const w = writes51(p);
+  await p.route("**/calibrations", async (r) => { await r.fetch(); await r.abort("connectionreset"); }, { times: 1 });
+  await record();
+  await expect(p.getByTestId("not-saved")).toContainText("نتیجه معلوم نیست");
+  await p.evaluate(() => { window.location.hash = "#/me/sessions"; });
+  await expect(p.getByTestId("page-machines")).toHaveCount(0);
+  await p.evaluate((u) => { window.location.hash = `#${u}`; }, URL51);
+  await p.getByTestId("retry-same").click();
+  await expect(d).toContainText(seed.m51.instruments.expired.no);
+  expect(new Set(w.map((x) => x.key)).size).toBe(1);
+  await p.keyboard.press("Escape");
+});
+
+test("a machine stop is not released in the future", async ({ browser }) => {
+  const p = await who("mnt", browser);
+  await go7(p, URL51, "downtime-table");
+  const local = (ms: number) => new Date(ms + 3.5 * 3_600_000).toISOString().slice(0, 16);
+  await p.getByTestId("downtime-row").filter({ hasText: seed.m51.machines[0]?.code }).getByTestId("downtime-release").click();
+  await p.getByTestId("release-at").fill(local(Date.now() + 86_400_000));
+  await expect(p.getByTestId("release-future")).toBeVisible();
+  await expect(p.getByTestId("release-submit")).toBeDisabled();
+  await p.getByTestId("release-at").fill(local(Date.now()));
+  await expect(p.getByTestId("release-future")).toHaveCount(0);
+  await expect(p.getByTestId("release-submit")).toBeEnabled();
+  await p.keyboard.press("Escape"); // later tests need the stop
+});
+
 test("without the network nothing can be recorded, and the page says so", async ({ browser }) => {
   const p = await who("mnt", browser);
   await go7(p, URL51, "orders-table");

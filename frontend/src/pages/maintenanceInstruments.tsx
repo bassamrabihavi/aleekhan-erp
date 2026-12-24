@@ -202,7 +202,7 @@ export function CertificateDialog({ w, instrument, record, just }: { w: Writer; 
 /** DEC-053, as on the documents page; the server decides. */
 const MAX_FILE = 25 * 1024 * 1024;
 
-export function CalibrationDialog({ w, instrument, today, onRecorded }: { w: Writer; instrument: MeasuringInstrument; today: string; onRecorded: (c: CalibrationRecord) => void }) {
+export function CalibrationDialog({ w, instrument, today, next }: { w: Writer; instrument: MeasuringInstrument; today: string; next: (c: CalibrationRecord) => unknown }) {
   const [dayText, setDayText] = useState("");
   const [untilText, setUntilText] = useState("");
   const [result, setResult] = useState("");
@@ -215,7 +215,7 @@ export function CalibrationDialog({ w, instrument, today, onRecorded }: { w: Wri
   return (
     <StepDialog
       title={`کالیبراسیون ابزار ${instrument.instrument_no}`} intent={w.intent} onClose={w.onClose} testId="calibration-dialog" submit="ثبت کالیبراسیون" fields={FIELD51} disabled={!ok}
-      onSubmit={() => w.save(`کالیبراسیون ابزار ${instrument.instrument_no}`, (out) => `کالیبراسیون ابزار ${instrument.instrument_no} ثبت شد${(out as { data: CalibrationRecord }).data.certificate_document_revision_id === null ? `، ${NO_CERTIFICATE}` : ""}.`, (key) => send7(`/maintenance/instruments/${instrument.instrument_id}/calibrations`, g7.calibration, body, key), (out) => { onRecorded((out as { data: CalibrationRecord }).data); })}
+      onSubmit={() => w.save(`کالیبراسیون ابزار ${instrument.instrument_no}`, (out) => `کالیبراسیون ابزار ${instrument.instrument_no} ثبت شد${(out as { data: CalibrationRecord }).data.certificate_document_revision_id === null ? `، ${NO_CERTIFICATE}` : ""}.`, (key) => send7(`/maintenance/instruments/${instrument.instrument_id}/calibrations`, g7.calibration, body, key), { page: "51", hint: `گواهی را از «سابقه» ابزار ${instrument.instrument_no} در صفحه نگهداری اضافه کنید.`, step: (out) => next((out as { data: CalibrationRecord }).data) })}
     >
       <p className="lead">{instrument.title_fa}</p>
       <DayField label="روز کالیبراسیون" hint="تاریخ شمسی، امروز یا پیش از آن." value={dayText} onChange={setDayText} testId="calibration-day" />

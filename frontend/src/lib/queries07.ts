@@ -235,11 +235,15 @@ async function readDated<T>(fetchPage: (p: { cursor: string | undefined; page_si
 /** The time of the server, moved on by the monotonic clock every minute; the newest of the given lists counts. Null before
  * the first of them has come. The clock of the device takes no part (REV-1053). */
 export function useServerNow(...reads: readonly ({ as_of: string; here: number } | undefined)[]): number | null {
+  return useServerTick(60_000, reads);
+}
+/** The same with a tick of its own, where a minute is too coarse. */
+export function useServerTick(tickMs: number, reads: readonly ({ as_of: string; here: number } | undefined)[]): number | null {
   const [here, setHere] = useState(() => performance.now());
   useEffect(() => {
-    const id = window.setInterval(() => { setHere(performance.now()); }, 60_000);
+    const id = window.setInterval(() => { setHere(performance.now()); }, tickMs);
     return () => { window.clearInterval(id); };
-  }, []);
+  }, [tickMs]);
   const last = reads.reduce((a, b) => (b && (!a || b.here > a.here) ? b : a), undefined);
   return last ? Date.parse(last.as_of) + Math.max(0, here - last.here) : null;
 }

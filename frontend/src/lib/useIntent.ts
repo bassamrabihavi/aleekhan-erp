@@ -19,13 +19,22 @@ import { newIdempotencyKey } from "../api/http";
 import { g7, send7, type CommandOutcome } from "../api/phase07";
 import { useAuth } from "../auth/context";
 
+/** The step after a write, as data: the page that made it may be gone when the answer comes, so the page that is open then
+ * takes it (REV-1167). */
+export interface Next {
+  /** The page that knows the step. */
+  page: string;
+  /** Where the person finds the step later. */
+  hint: string;
+  step: (out: unknown) => unknown;
+}
 /** What the person meant to do, in words for the messages. */
 export interface Meaning {
   what: string;
   /** Said when the server has it. */
   done: string | ((out: unknown) => string);
   /** The next step of the page, also when the write only went through on «ارسال دوباره» (lib/useSaver). */
-  then?: (out: unknown) => void;
+  next?: Next;
 }
 
 interface Open extends Meaning {
