@@ -1,6 +1,6 @@
 # Follow-up of 11.7: a key per month for the texts of the assistant
 
-Preparatory work; PHASE_11 is **not formally started** and no step status is claimed. Commit: `PENDING_COMMIT_SHA`.
+Preparatory work; PHASE_11 is **not formally started** and no step status is claimed. Commit: `e67ada95`.
 Order: employer, 2026-12-24 04:37 UTC (extension of DEC-137): «بله، با کلید جداگانه». Synthetic data only. The gateway stays OFF; there is no provider.
 No new migration: the guard of the title was changed **in place in 1102** (order of the coordinator; 1101-1104 are unmerged and hold no real data).
 A database migrated with the older 1102 must be made new. No contract, `control/`, `handoff/` or CHANGELOG file was touched.
