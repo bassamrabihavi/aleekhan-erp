@@ -2967,13 +2967,13 @@
       "gate": "Phase-6",
       "domain": "Integration",
       "issue": "نگهداری سلول‌ها و فرمول‌های خام اکسل (WH-05) — N6-8",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_06",
       "source": "06.1 2026-12-22",
-      "resolution": "card asked in PHASE_06 thread 22:51 UTC 2026-12-23, unanswered 2h; option (a); reversible",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-24T00:56:00+00:00"
+      "resolution": "card in PHASE_06 thread 04:35 UTC 2026-12-24 option (a) (replaces PROVISIONAL)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T04:35:57+00:00"
     },
     {
       "id": "DEC-102",
@@ -7681,7 +7681,15 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "card in PHASE_06 thread 04:35 UTC 2026-12-24 option (b) auto-proposed exact factors + second-person approval (replaces PROVISIONAL)"
+    },
+    {
+      "at": "2026-12-24T04:35:57+00:00",
+      "kind": "decision",
+      "id": "DEC-101",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_06 thread 04:35 UTC 2026-12-24 option (a) (replaces PROVISIONAL)"
     }
   ],
-  "updated_at": "2026-12-24T04:35:35+00:00"
+  "updated_at": "2026-12-24T04:35:57+00:00"
 }
