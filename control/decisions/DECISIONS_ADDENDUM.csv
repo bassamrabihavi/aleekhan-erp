@@ -115,3 +115,4 @@ DEC-148,P1,Phase-9,Dispatch,شماره حواله تکراری با محتوای
 DEC-149,P1,Phase-8,Quality,فهرست عیب‌ها و شدت: فهرست ثابت با تأیید مدیر کیفیت، یک شدت برای هر عیب، عیب بحرانی همیشه کار را نگه می‌دارد — N8-2,APPROVED,PHASE_08 thread 2026-12-24,کارفرما,PHASE_08
 DEC-150,P1,G08,quality,N8-5 hand-over production to QC: counted quantity split by QC into good/rework/held/scrap; reworked pieces re-inspected,APPROVED,PHASE_08 thread N8-5,Employer,PHASE_08
 DEC-151,P1,G08,quality,N8-4 every incoming material needs a recorded inspection before release from quarantine; groups may be exempted later,APPROVED,PHASE_08 thread N8-4,Employer,PHASE_08
+DEC-152,P1,G13,governance,"Employer hands-on UAT (T-005, T-006 and later) deferred to the pilot; Claude runs the UAT steps meanwhile with synthetic data, recorded as run by Claude, never as employer PASS; no Gate accepted by it",APPROVED,dashboard thread 2026-12-24,Employer,PHASE_13

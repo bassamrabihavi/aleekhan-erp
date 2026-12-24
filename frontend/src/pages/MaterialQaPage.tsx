@@ -170,7 +170,10 @@ function QaView() {
         <div className="p6qa__side">
           <section className="panel p3panel" aria-labelledby="qa-std-title" data-fid="standard" data-testid="qa-standard">
             <div className="p3panel__head">
-              <h2 id="qa-std-title">استاندارد بازرسی</h2>
+              <div>
+                <h2 id="qa-std-title">استاندارد بازرسی</h2>
+                <p className="p6sub">لات‌ها بر حسب وضعیت کیفی و قواعد گرید</p>
+              </div>
             </div>
             <ul className="p6grades" aria-label="لات‌ها بر حسب وضعیت کیفی">
               {(["RELEASED", "QUARANTINE", "ON_HOLD", "REJECTED"] as const).map((s) => (
@@ -181,6 +184,12 @@ function QaView() {
               ))}
             </ul>
             <p className="p6warn">فهرست گرید مواد و چرم هنوز تصویب نشده است؛ گرید محصول (A+ / A / B / C) به لات مواد تعمیم داده نمی‌شود.</p>
+            <dl className="p6facts" data-testid="qa-standard-facts">
+              <div><dt>فهرست گرید مواد</dt><dd>تعریف نشده</dd></div>
+              <div><dt>تطبیق گرید با سفارش</dt><dd>دقیق (DEC-096)</dd></div>
+              <div><dt>آزادسازی / رد لات</dt><dd>مدیر کیفیت فاز ۸</dd></div>
+              <div><dt>بازرسی ورودی</dt><dd>فاز ۸ (در دست ساخت)</dd></div>
+            </dl>
             <SnapshotFreshness compact />
           </section>
           <section className="panel p3panel" aria-labelledby="qa-alerts-title" data-fid="alerts" data-testid="qa-alerts">
@@ -223,11 +232,14 @@ function QaView() {
           </ul>
         </section>
         <section className="panel p3panel" aria-labelledby="qa-rules-title" data-fid="rules" data-testid="qa-rules">
-          <div className="p3panel__head"><h2 id="qa-rules-title">قواعد تخصیصی این صفحه</h2></div>
+          <div className="p3panel__head">
+            <h2 id="qa-rules-title">قواعد تخصیصی این صفحه</h2>
+            <span className="p3pill">۳ قاعده</span>
+          </div>
           <ul className="p3tasks">
             <li className="p3tasks__item"><span className="p3tasks__dot" aria-hidden="true" />لات قرنطینه / Hold در موجودی آزاد و رزرو حساب نمی‌شود.</li>
-            <li className="p3tasks__item"><span className="p3tasks__dot" aria-hidden="true" />آزادسازی یا رد لات تا نقش مدیر کیفیت فاز ۸ به هیچ نقشی داده نشده است ({RELEASE_BY}).</li>
-            <li className="p3tasks__item"><span className="p3tasks__dot" aria-hidden="true" />گرید لات فقط با گرید سفارش دقیقاً هم‌خوان رزرو می‌شود (DEC-096 مصوب).</li>
+            <li className="p3tasks__item"><span className="p3tasks__dot" aria-hidden="true" />آزادسازی / رد لات تا نقش مدیر کیفیت فاز ۸ بسته است ({RELEASE_BY}).</li>
+            <li className="p3tasks__item"><span className="p3tasks__dot" aria-hidden="true" />رزرو فقط با گرید دقیقاً هم‌خوان سفارش (DEC-096).</li>
           </ul>
         </section>
       </div>

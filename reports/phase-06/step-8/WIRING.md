@@ -674,3 +674,72 @@ touched); fidelity of other pages (only page 19 changed); `ops/` scripts.
    An optional "allocate to GAP" step after posting could be added later.
 5. A GAP cancelled after partial allocations keeps its allocations. The receipt entries stay non-reversible
    (`RECEIPT_ALLOCATED_TO_GAP`), as before.
+
+## Fidelity fix (DEC-061: every page ≥ 95 % at 1440 / 1180 / 768 / 390)
+
+Trigger: the enforced 30-page run on `07013c9` (`fidelity_final/BASELINE.md`) failed one cell, page 24 at 390 = 94.999.
+Harness weights, threshold, specs and mockups are unchanged. Only app CSS / markup changed (uncommitted, on top of
+`07013c9`).
+
+**Cause.** On page 24 every part except structure (blurred SSIM against the 21_28 contact sheet) was already 100 %.
+The wiring commit `809b72a` made the KPI note and the rule texts longer, so they wrapped more on the phone. That cost
+the last tenths. No new button or dialog changed the page 24 layout: the lot dialog is a dialog and is not counted.
+Page 18's new issue button (`actions6` in the QA gate) does sit where the render shows empty space. It was kept, because it
+is a real action.
+
+**Changes**
+- `frontend/src/pages/MaterialQaPage.tsx` (page 24):
+  - The standard panel gets a muted subtitle and four ruled-off fact rows. Every fact is an approved rule, never a value:
+    material grade list «تعریف نشده», exact grade match (DEC-096), release / reject by the PHASE_08 quality manager,
+    and incoming inspection «فاز ۸ (در دست ساخت)».
+  - The Snapshot banner moves to the end of that panel.
+  - The rules panel gets a «۳ قاعده» pill and three shorter rule lines with the same meaning (release / reject «تا نقش
+    مدیر کیفیت فاز ۸ بسته است (DEC-143)»).
+- `frontend/src/styles/phase06.css`:
+  - Page 24 at every width:
+    - KPI cards read from the start edge, with no icon tile, a 28 px value (22 px on the phone) and a toned foot rule.
+    - The cycle steps sit on one rail in the middle of their panel, and the traceability note is spaced below them.
+    - The rule rows are muted, ruled off, spread over their card and kept to the start side.
+    - The lot filters form a compact bar: 11 px muted labels and 30 px inputs. The input font size is unchanged.
+    - Four KPI cards share one row on the tablet.
+  - Page 18:
+    - The QA-gate note is an info-tint box.
+    - From 901 px up, the gate and task heads and the gate checks are ruled off.
+    - The stock diagram sits on a muted band.
+- `frontend/src/styles/phase04.css`: on the page 16 tablet, the eight page chips share one row as on pages 18 / 19 / 20.
+  Before, 6 of 8 were visible. The full title stays in the tooltip.
+- Generated fit files (`phase04-fit.css`, `phase06-fit.css`) were not touched.
+
+**Scores: before (`fidelity_final/baseline.json`, 07013c9) → after (full enforced run, `logs/fidfix_fidelity_all30_baseline.json`)**
+
+| Page | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| 24 | 95.66 → 96.43 | 95.05 → 96.03 | 95.57 → 95.84 | **95.00 → 95.94** |
+| 18 | 96.01 → 96.45 | 95.06 → 95.54 | 95.60 → 95.64 | 95.27 → 95.30 |
+| 16 | 95.64 → 95.64 | 95.78 → 95.79 | 95.04 → 95.20 | 96.09 → 96.09 |
+| 05 | 96.52 → 96.52 | 96.56 → 96.56 | 95.96 → 95.98 | 95.12 → 95.17 |
+
+All 30 pages pass (overall min 95.17 %, page 05 at 390). No other page's minimum went down
+(`logs/fidfix_fidelity_all30_BASELINE.md`).
+
+Targets that were not reached:
+- Page 16 at 768 reached 95.20, not 95.3.
+- Page 05 at 390 reached 95.17, not 95.3.
+- Page 05's presence gap is honest: «شماره پیوست», «فصل سفارش», «وضعیت WBS02» and «متریال‌های نمونه» have no contract
+  field. Its structure gap comes from the mockup's demo add / row-edit controls, which are excluded by design.
+- A cheap page 16 option was measured and not taken: four filters in one tablet row gave about +0.05 but truncated the
+  OPC select.
+
+**Verification** (logs in `logs/`, redacted)
+
+| Check | Result | Log |
+|---|---|---|
+| fidelity `FIDELITY_ENFORCE=1 FIDELITY_PAGES=24,18,16,05`, DB `e2e_068w_fid1`, out /tmp/w068w/final | 2 passed, exit 0 (24: 96.46 / 96.05 / 95.86 / 95.91) | `fidfix_fidelity_24_18_16_05.log`, `fidfix_fidelity_24_18_16_05_BASELINE.md` |
+| fidelity `FIDELITY_ENFORCE=1`, all 30 pages, DB `e2e_068w_fid3`, out /tmp/w068w/full | 2 passed (16.8 min), exit 0 | `fidfix_fidelity_all30.log`, `fidfix_fidelity_all30_BASELINE.md` / `.json` |
+| frontend lint / typecheck | exit 0 / exit 0 | `fidfix_lint.log`, `fidfix_typecheck.log` |
+| vitest | 18 files, 225 passed | `fidfix_vitest.log` |
+| E2E `E2E_SPECS="e2e/phase06.spec.ts e2e/phase04.spec.ts"`, DB `e2e_068w_fid2` | 19 passed + 1 passed (backend-down) | `fidfix_e2e_phase06_phase04.log` |
+
+Method note: the per-region SSIM was studied with a temporary local dump of the harness's built screenshot, which was
+reverted. `git diff` shows no change under `frontend/e2e/`. An offline re-scorer outside the repo used the harness's
+canvas crop. Every score above comes from the unmodified harness.
