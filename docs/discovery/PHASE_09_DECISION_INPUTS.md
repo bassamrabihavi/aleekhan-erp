@@ -144,10 +144,10 @@ Blocks nothing any more.
 Blocks nothing any more.
 
 ## N9-13 = DEC-148 (P1) — a sales document number is entered again with other content
-**PROVISIONAL (DEC-068 default): option (a).** Asked by card 2026-12-23 19:00 UTC, no answer after two hours; the card is open and a later answer wins.
+**APPROVED: option (a)** (employer, card 2026-12-24 04:38 UTC; applied by default since 2026-12-23 21:00 UTC).
 - (a) **The second entry is refused and the first document is stopped until the difference is resolved.** Recommended.
 - (b) Only the second entry is refused; the first document stays usable.
-Blocks nothing: (a) is built and reversible.
+Blocks nothing: (a) is built.
 
 ## Order of asking
-Open: N9-13 (applied provisionally) and N9-4, which waits for DEC-019 (PHASE_08).
+Open: only N9-4, which waits for DEC-019 (PHASE_08).

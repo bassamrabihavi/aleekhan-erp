@@ -46,7 +46,7 @@ Not run: full suite, PHASE_06 E2E, the full 31-page fidelity gate, real phones, 
 `reports/phase-09/step-5/screenshots/`: 16 states at 1440 / 1180 / 768 / 390, taken again after DEC-148.
 
 ## 5. Open points
-- The employer has not answered the card behind DEC-148. Known cost of (a): a typing error stops a right document until it is cancelled and entered again.
+- The employer has not answered the card behind DEC-148. Known cost of (a): a typing error stops a right document until it is cancelled and entered again. Update 2026-12-24 04:38 UTC: answered, option (a) APPROVED.
 - The planned role of the matcher (warehouse officer) cannot read customer names, so that person sees a short id. For the permission matrix.
 - The mockup of page 27 is a DRAFT, not signed off by the employer.
 

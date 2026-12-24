@@ -162,7 +162,7 @@ Nine commands and seven reads of the contract; `commands.PERMISSION` lists them.
   `dispatch.shipment.match_document`, `dispatch.shipment.read`, planned roles in the fragment. Whoever enters documents must not be the only one who matches.
 
 ## 14. Strict readings and open points of 09.3
-1. **Other content under a known number** (DEC-148 option (a), PROVISIONAL by the 2-hour rule since 2026-12-23 21:00 UTC): refused with 409
+1. **Other content under a known number** (DEC-148 option (a), APPROVED by the employer, card 2026-12-24 04:38 UTC; applied by default since 2026-12-23 21:00 UTC): refused with 409
    `ERP_DOCUMENT_CONFLICT`, and the first document goes to CONFLICT, also when it is MATCHED. It is not matched any more and the eligibility check
    names it. Way out: take matched shipments back to DRAFT, cancel the document, enter the right content. The audit row keeps the refused content
    (ids and quantities); event `dispatch.sales_document.conflicted`. The engine **returns** this refusal (`Outcome.refusal`), it does not raise it,
@@ -260,7 +260,7 @@ Part B connects `production/ports.py` `FinishedGoodsPort` with `ReceiptRights(re
 4. `planned_date` can be changed but not cleared, because the API cannot clear it. The form says so.
 5. Customer names need `identity.customer.read`. The warehouse officer of the planned roles does not have it and sees a short id. To decide with the matrix.
 6. After an answer was lost, planning exactly the same lines again repeats the first plan (same key) and does not make a second one.
-7. The same number with other content (DEC-148, provisional, §14.1): nothing is entered and the first document is stopped. The page says so.
+7. The same number with other content (DEC-148, §14.1): nothing is entered and the first document is stopped. The page says so.
 
 ## 25. After the review of 09.5 part A (REV-0960 – 0966)
 - 0960: customer, serials and their owner are checked **before** a known number is judged. Content that could never be entered stops nothing.

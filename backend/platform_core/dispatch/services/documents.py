@@ -1,7 +1,7 @@
 """Rahkaran sales issues (حواله): evidence only, they never post stock (FG-02).
 
 The same number again: identical content gives the existing record and changes nothing. Other content is
-refused with ``ERP_DOCUMENT_CONFLICT`` **and stops the first record** (state CONFLICT, DEC-148 PROVISIONAL):
+refused with ``ERP_DOCUMENT_CONFLICT`` **and stops the first record** (state CONFLICT, DEC-148):
 nobody knows which entry is right, so it is not matched or shipped any more. It ends in a cancellation; then
 the right content is entered. That refusal has to be stored, so it is not raised: see ``Outcome.refusal``."""
 
