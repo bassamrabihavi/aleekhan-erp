@@ -290,3 +290,15 @@ DEC-135,APPROVED,APPROVED (employer final approval of provisional items),2026-12
 DEC-149,APPROVED,APPROVED (employer final approval of provisional items),2026-12-24,"cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT"
 DEC-151,APPROVED,Bassam (employer),2026-12-24,card PHASE_08 thread 08:13 UTC 2026-12-24 option (a)
 DEC-151,APPROVED,APPROVED (employer card PHASE_08),2026-12-24,"N8-4 (a)"
+DEC-152,APPROVED,Bassam (employer),2026-12-24,employer message 2026-12-24 11:35 UTC cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh52cg1tJj1G1FF5NGZh6fQS
+DEC-011,APPROVED,APPROVED (signed method sheet + card),2026-12-24,"3 ops/median/unrated/allowance 5-7%/eng approves planning publishes/reuse by group/estimate labelled/re-study triggers"
+DEC-152,APPROVED,APPROVED (employer message),2026-12-24,"UAT deferred to pilot; Claude runs steps"
+DEC-119,APPROVED,APPROVED extension (employer card),2026-12-24,"six line-stop reasons"
+DEC-122,APPROVED,APPROVED extension (employer message),2026-12-24,"leather/lining/upper per item"
+DEC-121,APPROVED,APPROVED display account (employer card),2026-12-24,"exception to DEC-052"
+DEC-124,APPROVED,APPROVED extension (employer card),2026-12-24,"calibration without certificate + warning"
+DEC-134,OPEN,Bassam (employer),2026-12-24,"partial 2026-12-24 11:33 UTC card: new form layout approved by the settings approver or the owner, never its own author; other rows open"
+DEC-153,APPROVED,Bassam (employer),2026-12-24,card PHASE_08 thread 11:33 UTC 2026-12-24
+DEC-144,PROVISIONAL,DEC-068 default,2026-12-24,"card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhURRMXxaTmLrvjdw3dBiXw8 asked 12:44 UTC, no answer in 2h: option (a) more specific scope wins (style, product, line, unit, factory); card stays open"
+DEC-153,APPROVED,APPROVED (employer card PHASE_08),2026-12-24,"critical defect -> NCR compulsory"
+DEC-144,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"N11-12 (a) more specific scope wins"
