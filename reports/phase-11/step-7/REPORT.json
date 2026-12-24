@@ -14,7 +14,7 @@
     "NEW ops/backup/drill_phase11.py, drill_verify_phase11.py",
     "CHANGED ops/backup/drill.sh, drill_seed.py, rollback_rehearsal.sh (scenario M), ops/db/roles_check.sh, tools/ci_local.sh",
     "NEW docs/security/PHASE_11_SECURITY_CHECKLIST.md; CHANGED docs/ops BACKUP_RESTORE, ROLLBACK, DB_ROLES, JOB_MONITORING, CI",
-    "FOLLOW-UP (PENDING_COMMIT_SHA): REV-1201 to 1203 and 1211 to 1214; guard in 1102, deferred check in 1104, params/fields.py, page 42, ops/backup/phase11_guards.txt, drill scripts, tests, documents; contract 0.10.0-unmerged"
+    "FOLLOW-UP (485670af): REV-1201 to 1203 and 1211 to 1214; guard in 1102, deferred check in 1104, params/fields.py, page 42, ops/backup/phase11_guards.txt, drill scripts, tests, documents; contract 0.10.0-unmerged"
   ],
   "migrations": [
     "1102_phase11_db_guards (changed, unmerged temporary number)",

@@ -108,7 +108,7 @@ Revert the commit. No migration and no data. The fix changes only how often a ri
 
 ## 8. Follow-up: REV-1201, 1202, 1203 (review of 11.6, round 2) and REV-1211 to 1214 (review of 11.7)
 
-COMMIT SHA: PENDING_COMMIT_SHA (worktree on 600e3e3). Preparatory; no step status, PASS or Gate is claimed.
+COMMIT SHA: 485670af (worktree on 600e3e3). Preparatory; no step status, PASS or Gate is claimed.
 
 | Issue | What changed |
 |---|---|
