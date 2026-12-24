@@ -1,58 +1,48 @@
-VERDICT: REWORK
-PHASE/STEP: PHASE_06 / 06.8 (Report & Review: final wiring of approved decisions, full CI, fidelity, phase documents)
-COMMIT: 38e35bf (reviewed range 8e328ce..38e35bf; code head 000b4cc)
-REVIEWER: aleekhan-reviewer (independent, fresh context), machine cloud-vm, 2026-12-24; ALEEKHAN_PRIVATE_DIR not set
+VERDICT: PASS
+PHASE/STEP: PHASE_06 / 06.8 (Report & Review), review round 2, after rework 1 (REV-1100, REV-1101, REV-1102)
+COMMIT: baed6a4 (reports); code candidate 887d637; reviewed head d2fde6a (IN_REVIEW commit, adds only control/ + reports/)
+REVIEWER: aleekhan-reviewer (independent, fresh context), cloud-vm, 2026-12-24; ALEEKHAN_PRIVATE_DIR not set
 
-Re-run by the reviewer on a clean detached worktree of 38e35bf (`git worktree add --detach /tmp/rev068wt 38e35bf`,
-`PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres`, `tools/ci_local.sh <out> <stage>`):
+Reviewer re-runs on a clean detached worktree of d2fde6a (`git worktree add --detach /tmp/rev068r2wt d2fde6a`,
+`PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres`, `bash tools/ci_local.sh <out> <stage>`):
+- `git rev-parse 887d637:<dir>` == `d2fde6a:<dir>` for backend, frontend, docs, tools (d9cec76…, 20a630f…, da9b394…, dc63a75…):
+  the code is identical. Only control/ changed after 887d637 (DEC-155/156 PROVISIONAL). Round 1 showed that a control/
+  delta can break tests, so the unit stage was re-run on d2fde6a itself.
 
-| Stage | Result | Evidence (reviewer run) |
+| Stage | Result (reviewer run) | Evidence |
 |---|---|---|
-| lint | PASS (ruff check clean, 822 files formatted) | /tmp/rev068ci/01_lint.log |
-| type | PASS | /tmp/rev068ci/02_type.log |
-| tools | PASS | /tmp/rev068ci/03_tools.log |
-| migration | PASS, incl. 0061 unapply/apply round trips | /tmp/rev068ci2/05_migration.log |
-| contract | PASS (OpenAPI 3.1.0 valid, 0.20.0-draft; 18 passed) | /tmp/rev068ci2/06_contract.log |
-| authz | PASS (4631 passed) | /tmp/rev068ci2/07_authz.log |
-| security | PASS | /tmp/rev068ci2/11_security.log |
-| frontend (Node 24) | PASS (lint, typecheck, vitest 18 files / 225 tests, build) | /tmp/rev068ci3/08_frontend.log |
-| **unit** | **FAIL: 1 failed, 3485 passed, 8 skipped, 26 deselected (1:17:31)** | /tmp/rev068ci2/04_unit.log |
-| e2e, perf, ops, artifacts, fidelity | not re-run (time); the implementer's logs were read: ci_final/09,10,12,13, fidfix_* | reports/phase-06/step-8/logs/ |
+| lint | PASS | /tmp/rev068r2fe/01_lint.log |
+| type | PASS | /tmp/rev068r2fe/02_type.log |
+| unit | PASS: 3486 passed, 8 skipped (private golden / clamd), 26 deselected, 1:22:02, worktree 0/0 at d2fde6a | /tmp/rev068r2ci/04_unit.log, summary.md |
+| contract | PASS: OpenAPI 3.1.0 valid, 0.21.0-draft, 471 paths / 576 ops; 20 passed | /tmp/rev068r2ct/06_contract.log |
+| frontend (Node 24.22.3) | PASS: npm ci, lint, typecheck, vitest 19 files / 229 tests, build | /tmp/rev068r2fe2/08_frontend.log |
+| migration, authz, e2e, perf, security, ops, artifacts, fidelity | not re-run by the reviewer. The rework does not touch migrations, models, permissions, or runtime code paths (see R03/R06). I read the implementer's ci_final logs: summary.tsv 13/13 PASS, unit started 16:01:28Z after the 887d637 commit at 16:00:51Z, artifacts "commit 887d637…, modified tracked files: 0", e2e 68 + 1 passed, fidelity_final_887 rc=0 with a clean tree | reports/phase-06/step-8/logs/ci_final/*, fidelity_final_887/* |
 
 CHECKS:
-- R01 ✔ (with P3) Wiring is limited to the approved PHASE_06 P0 decisions (WIRING.md §1–§7; gates.py:113-134, rules.py:32-79). Commit 38cac85 also brings in a PHASE_05 page-3 change from PHASE_07 (PlanningTowerPage.tsx LineLoad, phase05.css, phase05.test.tsx; REV-1058) that is not listed in REPORT.md §2 or WIRING.md (REV-1101).
-- R02 ✔ Every wired option matches DECISION_LOG.md:546-570 (DEC-015 a, 016 c, 097 a, 096 a, 098 a, 017 b, 101 a, 106 a). The GAP cancel limited to warehouse manager matches the DEC-098 (a) card text (0061 docstring; gaps.py CANCEL).
-- R03 ✔ 0061 is reversible and leaves no schema diff; the migration stage PASSED at 38e35bf with 0061 unapply/apply (05_migration.log). makemigrations --check is clean.
-- R04 ✔ allocate_receipt (gaps.py) locks the GAP and the lot (REV-0611), runs the over-allocation check (used + q > e.qty, q > qty_open) under those locks, auto-closes in the same unit_of_work, and writes record6 audit and outbox for both the allocation and the close. No negative or double allocation path was found.
-- R05 ✔ No PHASE_06 rule gate closes an approved decision. Unapproved P1 items (DEC-099..105) stay NOT_YET_ASKED (gates.py:123).
-- R06 ✘ The contract still names APPROVED decisions as `x-aleekhan-provisional-by` (6 operations: approveCalendarRevision DEC-034, approveProgramVersion DEC-090, registerMachine / approveMachineSlots DEC-087, approveResourceTransfer DEC-091, approveFastTrackRequest DEC-014; docs/api/openapi-draft.yaml:19163, 20023, 20959, 21102, …). Its own contract test fails on this (REV-1100).
-- R07 ✔ UI evidence: vitest 225 passed (reviewer run). The implementer's e2e phase06+04 (19+1 passed) and enforced fidelity for 30 pages × 4 widths (min 95.17, exit 0) are in fidfix_e2e_phase06_phase04.log and fidfix_fidelity_all30.log. Screenshots are in step-5/screenshots. Not re-run by the reviewer. Stale label: CalendarsPage.tsx:71 says "DEC-034 موقت" for a decision that is now APPROVED (part of REV-1100).
-- R08 ✔ Security stage PASSED at 38e35bf (secret scan, licences, pip-audit). Reviewer grep of the step diff found no passwords, home paths, e-mails or phone numbers (the 09… hits are fidelity IoU floats).
-- R09 ✔ GAP allocation writes only warehouse-owned tables (GapReceiptAllocation, GapCase). Receipt and ledger are only read.
-- R10 ✔ DEC-101 (a) raw cells: gates opened, formula text restricted (WIRING.md; step7 privacy tests in the authz/unit suites). No change to the import hashing.
-- R11 ✔ (not re-run) The implementer's drill, rehearsal and roles_check logs report roles 292/0 (ci_final/12_ops.log, rolescheck_fix.log).
-- R12 ✘ The claim "Full CI PASS / 13/13" (REPORT.md header and §5, PHASE_REPORT, GATE_PACKET_FA) does not hold for the reviewed commit. Batch 1 (unit included) ran on 38cac85, before afacf80 changed control/PROJECT_STATUS.json. The delta was re-checked only with roles_check, so the unit suite was never run on the post-afacf80 tree. Reviewer run at 38e35bf: unit FAIL (REV-1100).
-- R13 ✘ The phase documents state "No PROVISIONAL decision left" (REPORT.md §7, GATE_PACKET_FA.md:4), but the contract and one UI label still mark 5 decisions as PROVISIONAL (REV-1100).
-- R14 n/a Left to the employer at Gate time. DEC-152 moves the employer's hands-on UAT to the pilot. REPORT.md §6 correctly says Claude's e2e runs are not employer UAT.
+- R01 ✔ Rework scope is REV-1100..1102 only. Backend non-test diff f09b305..887d637 = docstrings / comments + `CONTRACT_VERSION` 0.20.0→0.21.0-draft (git diff, reviewer). Frontend = labels / CLOSED5 reason text + new guard test. REV-1101 (PHASE_05 page-3 carry-over from 38cac85) is now listed with origin and test in REPORT.md:44-52.
+- R02 ✔ The new wording matches the register. DECISION_LOG.md:579-580 says DEC-034 "(holidays/overtime part)" is approved and "DEC-014 FastTrack limit and freeze period … still OPEN". DECISION_LOG.csv:276 says "overtime not counted until its rule is given". The docstrings mark DEC-013/084/085/086/089 APPROVED, and the CSV shows APPROVED for each (reviewer grep). The WHAT_IF-only FastTrack text matches fasttrack.py:6,44.
+- R03 ✔ No migration or model change in the rework. makemigrations --check is clean (logs/rw1_makemigrations_check.log; unit run green on d2fde6a).
+- R04 ✔ No serial / stock / ledger code changed. The round-1 R04 evidence (gaps.py allocate_receipt locks) still applies.
+- R05 ✔ The approved decisions now carry `x-aleekhan-decided-by`. `grep x-aleekhan-provisional-by` in openapi-draft.yaml gives only convention / changelog prose (lines 206, 261, 311, 329, 358, 362) and no marker key. `approveFastTrackRequest` still answers 409 RULE_NOT_APPROVED for the open DEC-014 part (test_api_phase05_flows.py:1074-1075). The status JSON and the CSV agree for DEC-013/014/015/016/017/034/084-091/094-098/101/106 (all APPROVED) and DEC-144/155/156 (PROVISIONAL) (reviewer script).
+- R06 ✔ No permission, matrix or route change (diff). The REV-1100 contract test that failed in round 1 is green in the reviewer's unit run (test_api_phase05_contract.py inside 3486 passed).
+- R07 ✔ UI change is text only. CalendarsPage.tsx no longer says «DEC-034 موقت». Page 31 / SchedulePage / CLOSED5 name «بخش باز DEC-014». Reviewer vitest 229 passed, including decisions.approved.test.ts. Implementer fidelity on 887d637: 30 pages × 4 widths, all ≥ 95, rc=0 (fidelity_final_887/BASELINE.md, header "Working tree: clean"); not re-run by the reviewer.
+- R08 ✔ Reviewer grep of `git diff f09b305 d2fde6a` added lines for home paths, passwords, e-mails and phone patterns finds only fidelity IoU floats. Security stage on 887d637: findings 0 (ci_final/11_security.log, read).
+- R09 ✔ No module boundary change (diff is docs / labels / tests).
+- R10 ✔ No import / hashing / raw-cell change in the rework.
+- R11 ✔ (read, not re-run) ci_final/12_ops.log: roles 292/0, backup drill PASS, rollback rehearsal PASS on 887d637.
+- R12 ✔ The CI evidence now names one commit. ci_final on 887d637 is 13/13 (summary.tsv; /tmp/ciJ1 and /tmp/ciJ2 summary.md "Commit 887d6371…, 0 modified tracked file(s)"). The reviewer reproduced lint / type / unit / contract / frontend on d2fde6a with the same code trees. The regression guards exist and were mutation-checked: test_api_contract.py:235 (whole document, register-driven), :249 (text), frontend/src/decisions.approved.test.ts; logs/rw1_regression_mutation.log, rw1_vitest_mutation.log. REV-1102 is resolved.
+- R13 ✔ REPORT.md §7, GATE_PACKET_FA.md:4,9 and the header now state the true status. The open parts (DEC-014 limit / freeze, DEC-088 values, DEC-034 overtime) are named as open. DEC-144/155/156 are listed as PROVISIONAL defaults from other phases. REPORT.json passes `json.tool` (reviewer).
+- R14 n/a Left to the employer at Gate time. DEC-152 moves the employer's hands-on UAT to the pilot. REPORT.md §6 correctly says Claude's e2e is not employer UAT.
 
 ISSUES:
-- REV-1100 [P1] backend/platform_core/tests/test_api_phase05_contract.py:238 + docs/api/openapi-draft.yaml (x-aleekhan-provisional-by at 19163, 20023, 20959, 21102 and 2 more) + frontend/src/pages/CalendarsPage.tsx:71
-  - Problem: afacf80 (employer final approval of all PROVISIONAL items, 2026-12-24 08:23 UTC) moved DEC-014, 034, 087, 090 and 091 to APPROVED in control/PROJECT_STATUS.json, but the contract still lists them under `x-aleekhan-provisional-by`. The unit suite is therefore red at the reviewed commit, and the "full CI PASS, 13/13" claim is not true for 38e35bf.
-  - Repro: in a worktree of 38e35bf, `cd backend && pytest -q platform_core/tests/test_api_phase05_contract.py::test_every_phase05_operation_needs_session_and_a_matrix_v5_permission` gives `AssertionError: ('approveProgramVersion', 'DEC-090') ... 'APPROVED' == 'PROVISIONAL'`. Full stage: `tools/ci_local.sh <out> unit` gives 1 failed / 3485 passed.
-  - Expected fix:
-    - Move these markers to `x-aleekhan-decided-by` and bump the contract version with a changelog entry.
-    - Update the PROVISIONAL / DECIDED tables in test_api_phase05_contract.py (and any PHASE_05 / other contract pins), the frontend "موقت" labels, and any runtime label that still says PROVISIONAL for these decisions.
-    - Sweep the whole contract for any provisional-by marker whose decision is APPROVED.
-    - Re-run the full unit stage, plus contract and frontend, on the final commit, and update REPORT.md, PHASE_REPORT.* and GATE_PACKET_FA.md so the CI evidence names the commit it ran on.
-  - Regression test required: a contract test, ideally cross-phase over all operations, asserting that no `x-aleekhan-provisional-by` names a decision whose status is APPROVED. The existing test already catches it for PHASE_05, and it must be green in a full unit run on the reviewed sha.
-- REV-1101 [P3] commit 38cac85 (frontend/src/pages/PlanningTowerPage.tsx, frontend/src/styles/phase05.css, frontend/src/phase05.test.tsx)
-  - Problem: a PHASE_05 page-3 change carried over from the PHASE_07 thread (REV-1058) is in a PHASE_06 commit but not in REPORT.md §2 or WIRING.md.
-  - Repro: `git show --stat 38cac85`.
-  - Expected fix: list it in REPORT.md §2 or WIRING.md with its origin and tests (vitest "page 3 with many lines").
-  - Regression test: already present (phase05.test.tsx).
-- REV-1102 [P3] REPORT.md §5: the CI evidence is split over 38cac85, 07013c9 and 9e96829, plus partial checks on 000b4cc. After REV-1100, run every stage on one final sha, or give an explicit per-stage justification of the delta (the afacf80 control-file delta showed that "control files only" can break tests).
+- REV-1100 [P1] RESOLVED. Markers moved to decided-by (0.21.0-draft). Cross-document guard tests added. Unit green on d2fde6a (reviewer run).
+- REV-1101 [P3] RESOLVED. Listed in REPORT.md:44-52 with origin 6c0582fa / REV-1058 and its vitest.
+- REV-1102 [P3] RESOLVED. Full CI on one sha (887d637). Reviewer re-ran the code-relevant stages on the head d2fde6a.
+- REV-1110 [P3] backend/platform_core/tests/test_api_contract.py:241 — `assert markers == []` is a hard snapshot. A future legitimate PROVISIONAL default (DEC-068) put into the contract will fail this test even though the register check above it passes. Repro: add any `x-aleekhan-provisional-by: [DEC-155]` marker. Expected fix (non-blocking): drop or scope the hard-coded emptiness assertion when the next provisional marker is introduced. Regression test: the existing register-driven `bad == []` check is enough.
+- REV-1111 [P3] control/PROJECT_STATUS.json vs control/decisions/DECISION_LOG.csv — DEC-023 is OPEN in the status file but PARTIAL in the CSV (last row). Not introduced by this step and not used by PHASE_06. The new tests read the CSV as the register, so the two sources should be reconciled through status.py. No code test is required. Fix it in the next control update.
 
 EMPLOYER ATTENTION:
-- تأیید نهایی شما (۲۴ دسامبر، ۰۸:۲۳) در فایل وضعیت ثبت شد، ولی هنوز در قرارداد API و یک برچسب صفحه وارد نشده است. ۵ تصمیم (DEC-014، 034، 087، 090، 091) هنوز «موقت» نوشته شده‌اند و یک آزمون به همین دلیل رد می‌شود. این اصلاح فنی است و تصمیم تازه‌ای از شما لازم ندارد.
-- مالک (شما) با استثنای DEC-056 تأییدکنندهٔ «مانده افتتاحیه» است (0060). طبق DEC-003 هنگام پذیرش Gate این را آگاهانه تأیید کنید.
+- اصلاح فنی انجام شد: پنج تصمیمی که تأیید کرده بودید (DEC-014، 034، 087، 090، 091) دیگر در قرارداد API و صفحه‌ها «موقت» نوشته نمی‌شوند. همه آزمون‌ها روی نسخه نهایی سبز است. تصمیم تازه‌ای لازم نیست.
+- بخش‌هایی که هنوز باز است و جواب شما را می‌خواهد: سقف و دوره فریز مسیر سریع (DEC-014). تا وقتی تعیین نشود، تأیید مسیر سریع بسته می‌ماند. مقدار پارامترهای DEC-088 و قاعده اضافه‌کاری (DEC-034) هم هنوز باز است.
+- مالک (شما) تأییدکنندهٔ «مانده افتتاحیه» است (استثنای DEC-056). هنگام پذیرش Gate این را آگاهانه تأیید کنید (DEC-003).
 - پذیرش Gate فاز ۶ فقط با خود شماست و پیش‌فرض ۲ ساعته شامل آن نمی‌شود. آزمون دستی طبق DEC-152 به پایلوت منتقل شده است.

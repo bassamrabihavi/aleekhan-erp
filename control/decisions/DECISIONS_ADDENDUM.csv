@@ -120,3 +120,4 @@ DEC-153,P1,G08,quality,Critical defect makes an NCR compulsory; no decision on t
 DEC-154,P1,G07,production,Shift not handed over: after the day ends only the production manager corrects that day entries; late handover by the supervisor stays possible,APPROVED,PHASE_07 thread,Employer,PHASE_07
 DEC-155,P1,G09,dispatch,Wrongly recorded customer delivered quantity: who corrects it,PROVISIONAL,PHASE_09 thread,Employer,PHASE_09
 DEC-156,P1,G08,quality,Material without an approved standard: may it be released,PROVISIONAL,PHASE_08 thread,Employer,PHASE_08
+DEC-157,P1,G09,dispatch,"Departure recorded on a later day: entered with real time and a reason, recorder visible",PROVISIONAL,PHASE_09 thread N9-15,Employer,PHASE_09

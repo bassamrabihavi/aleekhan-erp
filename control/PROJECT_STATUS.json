@@ -640,9 +640,9 @@
         "PHASE_04"
       ],
       "est_weeks": 4,
-      "state": "ACTIVE",
+      "state": "GATE_PENDING",
       "started_at": "2026-12-22T05:46:38+00:00",
-      "gate_pending_at": null,
+      "gate_pending_at": "2026-12-24T20:49:23+00:00",
       "accepted_at": null,
       "accepted_by": null,
       "steps": {
@@ -718,13 +718,13 @@
         },
         "06.8": {
           "name": "Report & Review",
-          "state": "IN_REVIEW",
+          "state": "PASS",
           "commit": "baed6a4",
           "report": "reports/phase-06/step-8/REPORT.md",
           "review": "reports/phase-06/step-8/REVIEW.md",
           "rework_cycles": 1,
           "started_at": "2026-12-23T11:28:29+00:00",
-          "done_at": null
+          "done_at": "2026-12-24T20:49:23+00:00"
         }
       }
     },
@@ -1879,9 +1879,9 @@
       "owner": "IT + کارفرما",
       "phase": "PHASE_11",
       "source": "AI privacy",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "partial: external cloud provider kind APPROVED (2026-12-22) and data scope DEC-110; provider, account, cost ceiling open (DEC-140)",
+      "decided_by": "orchestrator (REV-1111 reconcile)",
+      "decided_at": "2026-12-24T20:49:23+00:00"
     },
     {
       "id": "DEC-024",
@@ -3744,6 +3744,20 @@
       "resolution": "PHASE_08 card asked 13:29 UTC, no answer in 2h: option (b) release after a recorded inspection with written result, quality manager gives a reason, lot marked without standard until approved; card open",
       "decided_by": "DEC-068 default",
       "decided_at": "2026-12-24T17:20:21+00:00"
+    },
+    {
+      "id": "DEC-157",
+      "priority": "P1",
+      "gate": "G09",
+      "domain": "dispatch",
+      "issue": "Departure recorded on a later day: entered with real time and a reason, recorder visible",
+      "status": "PROVISIONAL",
+      "owner": "Employer",
+      "phase": "PHASE_09",
+      "source": "PHASE_09 thread N9-15",
+      "resolution": "PHASE_09 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhRPp2Q7Jy6SBWZ5W5bHpVAY asked 16:57 UTC, no answer: option (a) from 18:57 UTC; card open",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-24T20:49:23+00:00"
     }
   ],
   "ready_for_test": [
@@ -8081,7 +8095,43 @@
       "state": "IN_REVIEW",
       "note": null,
       "commit": "baed6a4"
+    },
+    {
+      "at": "2026-12-24T20:49:23+00:00",
+      "kind": "gate_pending",
+      "phase": "PHASE_06"
+    },
+    {
+      "at": "2026-12-24T20:49:23+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.8",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-24T20:49:23+00:00",
+      "kind": "decision",
+      "id": "DEC-023",
+      "status": "OPEN",
+      "by": "orchestrator (REV-1111 reconcile)",
+      "note": "partial: external cloud provider kind APPROVED (2026-12-22) and data scope DEC-110; provider, account, cost ceiling open (DEC-140)"
+    },
+    {
+      "at": "2026-12-24T20:49:23+00:00",
+      "kind": "decision_added",
+      "id": "DEC-157",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-24T20:49:23+00:00",
+      "kind": "decision",
+      "id": "DEC-157",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_09 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhRPp2Q7Jy6SBWZ5W5bHpVAY asked 16:57 UTC, no answer: option (a) from 18:57 UTC; card open"
     }
   ],
-  "updated_at": "2026-12-24T19:24:04+00:00"
+  "updated_at": "2026-12-24T20:49:23+00:00"
 }
