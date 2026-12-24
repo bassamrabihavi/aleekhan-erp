@@ -1559,16 +1559,20 @@ class ReasonState(StrEnum):
 
 
 class ProductionReasonCode(AuditColumns):
-    """Empty at the start: the factory proposes and approves its own list (DEC-119)."""
+    """The factory proposes and approves its own list (DEC-119). What the employer decided himself (F-3: six
+    reasons of a line stop) comes with migration 0702 and names the decision instead of two people."""
 
     id = _pk()
     kind = _state(ReasonKind)
     code = models.CharField(max_length=40)
     title_fa = models.CharField(max_length=200)
-    outside_operator_control = models.BooleanField()
+    outside_operator_control = models.BooleanField(
+        null=True, blank=True, db_comment="NULL: not decided yet (only a row that comes from a decision)."
+    )
     needs_machine = models.BooleanField()
     status = _state(ReasonState, default=ReasonState.PROPOSED)
-    proposed_by = _user_fk(null=False)
+    decision_id = models.CharField(max_length=16, blank=True, db_default="")
+    proposed_by = _user_fk()
     approved_by = _user_fk()
     approved_at = models.DateTimeField(null=True, blank=True)
 
@@ -1584,7 +1588,23 @@ class ProductionReasonCode(AuditColumns):
             _ck(
                 "production_reason_code_approved",
                 Q(status="PROPOSED", approved_by__isnull=True, approved_at__isnull=True)
-                | (~Q(status="PROPOSED") & Q(approved_by__isnull=False, approved_at__isnull=False)),
+                | (
+                    ~Q(status="PROPOSED")
+                    & Q(approved_at__isnull=False)
+                    & (Q(approved_by__isnull=False) | ~Q(decision_id=""))
+                ),
+            ),
+            _ck(
+                "production_reason_code_source",
+                Q(decision_id="", proposed_by__isnull=False, outside_operator_control__isnull=False)
+                | (
+                    Q(
+                        decision_id__regex=r"^DEC-[0-9]{3}$",
+                        proposed_by__isnull=True,
+                        approved_by__isnull=True,
+                    )
+                    & ~Q(status="PROPOSED")
+                ),
             ),
             _ck("production_reason_code_approved_by_other", _other("approved_by", "proposed_by")),
             _row_version("production_reason_code"),
@@ -1844,6 +1864,7 @@ class MaintenanceCommand(StrEnum):
     ADD_SPARE_PART_NEED = "ADD_SPARE_PART_NEED"
     REGISTER_INSTRUMENT = "REGISTER_INSTRUMENT"
     RECORD_CALIBRATION = "RECORD_CALIBRATION"
+    ATTACH_CERTIFICATE = "ATTACH_CERTIFICATE"
 
 
 class MaintenancePosting(models.Model):
@@ -1856,7 +1877,8 @@ class MaintenancePosting(models.Model):
     content_hash = models.CharField(max_length=64)
     record_id = models.UUIDField(
         db_comment="The row the command added, by command: maintenance_order, maintenance_spare_part_need,"
-        " maintenance_instrument or maintenance_calibration_record (checked by a trigger)."
+        " maintenance_instrument, maintenance_calibration_record or maintenance_calibration_certificate"
+        " (checked by a trigger)."
     )
     recorded_by = _user_fk(null=False)
     recorded_at = models.DateTimeField(db_default=Now())
@@ -2010,3 +2032,27 @@ class CalibrationRecord(models.Model):
 
     def __str__(self) -> str:
         return f"{self.instrument_id} {self.calibrated_on} {self.result}"
+
+
+class CalibrationCertificate(models.Model):
+    """The certificate that came after its calibration (N7-13b, employer 2026-12-24): append-only, so the
+    record itself stays as it was written. It counts once the virus scan passed; only after a rejected scan
+    does a record take another one (trigger)."""
+
+    id = _pk()
+    calibration_record = _fk("platform_core.CalibrationRecord")
+    document_revision = _fk("platform_core.DocumentRevision")
+    attached_by = _user_fk(null=False)
+    attached_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "maintenance_calibration_certificate"
+        constraints = [
+            UniqueConstraint(
+                fields=["document_revision"], name="uq_maintenance_calibration_certificate_document"
+            ),
+        ]
+        indexes = _ix("mcert", "calibration_record", "attached_by")
+
+    def __str__(self) -> str:
+        return f"{self.calibration_record_id} {self.document_revision_id}"

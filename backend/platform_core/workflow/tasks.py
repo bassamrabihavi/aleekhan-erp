@@ -177,11 +177,17 @@ def _lock(task_id: uuid.UUID) -> WorkTask:
 def _assignee_fields(
     kind: str, user_id: uuid.UUID | None, unit_id: uuid.UUID | None, position_id: uuid.UUID | None
 ) -> dict[str, object]:
+    from platform_core.identity.models import AccountKind, User
+
     if kind not in AssigneeKind.values:
         raise ValidationFailed(errors=[FieldError("assignee_kind", "INVALID")])
     refs = {AssigneeKind.USER: user_id, AssigneeKind.ORG_UNIT: unit_id, AssigneeKind.POSITION: position_id}
     if refs[AssigneeKind(kind)] is None or sum(v is not None for v in refs.values()) != 1:
         raise ValidationFailed(errors=[FieldError("assignee", "INVALID")])
+    if user_id is not None and User.objects.filter(pk=user_id, account_kind=AccountKind.DISPLAY).exists():
+        raise ValidationFailed(  # DEC-121: the hall screen is not a person
+            errors=[FieldError("assignee", "ACCOUNT_IS_NOT_A_PERSON")]
+        )
     return {
         "assignee_kind": kind,
         "assignee_user_id": user_id,

@@ -28,7 +28,7 @@ from platform_core.toolroom.models import ToolCondition, ToolInstance
 from platform_core.workforce.models import SkillLevel, SkillStatus, SkillValidity
 
 from . import ports
-from .book import BatchKind, Bucket
+from .book import BatchKind
 from .handed import handed_left
 from .models import BatchOperation
 from .p7common import serial_live
@@ -151,7 +151,6 @@ def read_start_facts(
         machine_up=_machine(machine, machines),
         batch_hold=ports.batch_hold(caller, batch_id),
         lot_holds=ports.lot_holds(caller, batch_id),
-        units_held=sum(b.qty(x, Bucket.QC_HELD) for x in b.route.order),
         material_accepted=ports.material_accepted(batch_id),
         transfer_received=_received(s, i, row, rework=rework is not None),
         skill=_skill(members, required_classes(o, ResourceKind.SKILL)),

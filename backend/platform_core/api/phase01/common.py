@@ -77,6 +77,7 @@ class Phase01View(AleekhanAPIView):
     write_action: str = ""
     allow_mfa_pending = False
     allow_password_change = False
+    allow_display = False  # the account of the hall screen (DEC-121), see ``session_auth``
 
     idempotent = True  # False only for the authentication ceremonies (C-27, ``idempotency_exempt``)
 
@@ -197,7 +198,7 @@ BODIES: Final[dict[str, dict[str, F]]] = {
     "UserCreateRequest": {
         "username": F("str", required=True, pattern=USERNAME_PATTERN),
         "display_name": F("str", required=True, min_len=1, max_len=200),
-        "account_kind": F("str", required=True, choices=("PERSON", "OPERATOR")),
+        "account_kind": F("str", required=True, choices=("PERSON", "OPERATOR", "DISPLAY")),
         "network_policy": F("str", required=True, choices=("INTERNAL_ONLY", "ANY_WITH_MFA_OUTSIDE")),
         "reason": REASON,
     },

@@ -6,12 +6,17 @@ DEC-124 (a) APPROVED 2026-12-24): the maintenance officer writes, Quality only r
 * A spare part need is a need only: nothing is reserved, bought or taken from stock.
 * The state of an instrument is computed from its records (:mod:`.calibration`). The end of the validity is
   typed from the certificate; the system knows no interval and proposes none.
+* A calibration is recorded without its certificate, which is shown as missing; the officer brings the file
+  later (:func:`attach_certificate`, N7-13b, employer 2026-12-24 11:33:38 UTC). It goes through the document
+  pipeline as a new document of that calibration. The officer needs and gets no right on documents: he
+  reads, lists, downloads and changes none, not even this one.
 * The commands that add a record carry a permanent key (:class:`~.models.MaintenancePosting`, P07-INV-05);
   those that end an order take its version.
 
 ASSUMPTIONS of ours, the stricter reading, listed for the employer in the report of 07.4: no order for a
 retired machine, no planned day in the past, an order ends neither before it was opened nor ahead of time, a
-calibration is recorded on its day or later, a given certificate is a document that passed the virus scan.
+calibration is recorded on its day or later, a given certificate is a document that passed the virus scan. An
+attached certificate is a document of class S2 and is not replaced; only after a rejected scan comes another.
 """
 
 from __future__ import annotations
@@ -19,14 +24,17 @@ from __future__ import annotations
 import datetime as dt
 import re
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
 from decimal import Decimal
+from enum import StrEnum
 from typing import Any, Final
 
 from django.db import models
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
+from platform_core.documents import service as documents
 from platform_core.documents.models import DocumentRevision, ScanStatus
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import NotFound
@@ -37,6 +45,7 @@ from platform_core.planning.calendar_windows import local_day
 
 from .calibration import Calibration
 from .models import (
+    CalibrationCertificate,
     CalibrationRecord,
     MaintenanceCommand,
     MaintenanceOrder,
@@ -513,3 +522,118 @@ def record_calibration(
         act=act,
         request_id=request_id,
     )
+
+
+def attach_certificate(
+    caller: Caller,
+    instrument_id: Any,
+    calibration_record_id: Any,
+    *,
+    filename: str,
+    data: bytes,
+    idempotency_key: Any,
+    request_id: uuid.UUID | None = None,
+) -> CalibrationRecord:
+    """The certificate of a calibration that has none. The record stays as written; the warning ends when the
+    virus scan has passed. Also for a retired instrument: the paper belongs to the past calibration."""
+    authorize(caller, INSTRUMENTS)  # before a byte is looked at
+    tool = uuid7(instrument_id, field="instrument_id")
+    pk = uuid7(calibration_record_id, field="calibration_record_id")
+    record = CalibrationRecord.objects.select_related("instrument").filter(pk=pk, instrument_id=tool).first()
+    if record is None:
+        raise NotFound()
+
+    with documents.received_file(filename, data) as file:
+
+        def act(uow: UnitOfWork) -> CalibrationCertificate:
+            lock(MeasuringInstrument, tool)
+            if certificates([record])[pk].state not in (CertificateState.NONE, CertificateState.REJECTED):
+                refuse(
+                    R7.STATE_NOT_ALLOWED,
+                    field="calibration_record_id",
+                    detail="the calibration has its certificate",
+                )
+            revision = documents.add_owned_document(
+                uow,
+                caller,
+                file,
+                document_type="calibration_certificate",
+                title_fa=f"گواهی کالیبراسیون {record.instrument.instrument_no}",
+                sensitivity="S2",
+                owner_entity_type="maintenance_calibration",
+                owner_entity_id=str(pk),
+            )
+            row = CalibrationCertificate.objects.create(
+                calibration_record_id=pk, document_revision=revision, attached_by_id=caller.user_id
+            )
+            record7(
+                uow,
+                "maintenance.calibration_certificate",
+                "attach",
+                "attached",
+                row,
+                {"calibration_certificate_id": row.pk, "calibration_record_id": pk, "instrument_id": tool},
+                after={"document_revision_id": str(revision.pk), "sha256": file.sha256},
+            )
+            return row
+
+        _once(
+            caller,
+            command=MaintenanceCommand.ATTACH_CERTIFICATE,
+            model=CalibrationCertificate,
+            key=idempotency_key,
+            content={
+                "calibration_record_id": str(pk),
+                "filename": file.name,
+                "sha256": file.sha256,
+                "size": file.size_bytes,
+            },
+            may=lambda: authorize(caller, INSTRUMENTS),
+            act=act,
+            request_id=request_id,
+        )
+    return record
+
+
+# ------------------------------------------------------------------------------------------- reads
+class CertificateState(StrEnum):
+    NONE = "NONE"  # «بدون گواهی»
+    CHECKING = "CHECKING"  # uploaded, the virus scan has not passed yet: still without
+    REJECTED = "REJECTED"  # the scan refused the file: still without, another file may come
+    ATTACHED = "ATTACHED"
+
+
+@dataclass(frozen=True)
+class Certificate:
+    state: CertificateState
+    document_revision_id: uuid.UUID | None  # only when ATTACHED
+
+
+def certificates(records: Iterable[CalibrationRecord]) -> dict[uuid.UUID, Certificate]:
+    """Of each record: the certificate it was written with, or the one that came later."""
+    rows = list(records)
+    out = {
+        r.pk: Certificate(CertificateState.NONE, None)
+        if r.certificate_document_revision_id is None
+        else Certificate(CertificateState.ATTACHED, r.certificate_document_revision_id)
+        for r in rows
+    }
+    later = CalibrationCertificate.objects.filter(calibration_record_id__in=[r.pk for r in rows])
+    # a rejected file never hides the one that came after it
+    for record, revision, scan in later.values_list(
+        "calibration_record_id", "document_revision_id", "document_revision__scan_status"
+    ):
+        if scan == ScanStatus.CLEAN:
+            out[record] = Certificate(CertificateState.ATTACHED, revision)
+        elif scan != ScanStatus.REJECTED:
+            out[record] = Certificate(CertificateState.CHECKING, None)
+        elif out[record].state == CertificateState.NONE:
+            out[record] = Certificate(CertificateState.REJECTED, None)
+    return out
+
+
+def units_in_use(caller: Caller) -> list[tuple[str, str]]:
+    """Code and name of the units a spare part need can be counted in; the rest of the material master (class,
+    decimals, conversions, materials) stays closed to the officer."""
+    has_action(caller, ORDERS)
+    return list(MaterialUom.objects.filter(status="ACTIVE").order_by("pk").values_list("pk", "label_fa"))

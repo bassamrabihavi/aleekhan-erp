@@ -1,0 +1,30 @@
+...................................F.                                    [100%]
+=================================== FAILURES ===================================
+__________ test_one_source_over_two_orders_is_limited_across_sessions __________
+
+case = <platform_core.tests.test_phase07_interfaces.Case object at 0x7f19d7eba2a0>
+
+    def test_one_source_over_two_orders_is_limited_across_sessions(case: Case) -> None:
+        other = in_tx(lambda: Case(case.doubles))
+        for c in (case, other):
+            in_tx(partial(c.receive, in_tx(partial(c.release, 2)), 2))
+        source = uid()
+        calls = [partial(c.back, "STORE_BLOCKED", "REWORK", 2, 2, source_id=source) for c in (case, other)]
+>       refused(race(calls[0], calls[1]), R7.RETURN_EXCEEDS_RETURNED_QTY)
+
+platform_core/tests/test_phase07_service_races.py:114: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+result = StateTransitionNotAllowed('Quality decided something else')
+reasons = (<R7.RETURN_EXCEEDS_RETURNED_QTY: 'RETURN_EXCEEDS_RETURNED_QTY'>,)
+
+    def refused(result: Any, *reasons: R7) -> None:
+        assert isinstance(result, AleekhanError), result
+>       assert reason_of(result) in [str(r) for r in reasons]
+E       AssertionError: assert 'DISPOSITION_CONTENT_DIFFERS' in ['RETURN_EXCEEDS_RETURNED_QTY']
+E        +  where 'DISPOSITION_CONTENT_DIFFERS' = reason_of(StateTransitionNotAllowed('Quality decided something else'))
+
+platform_core/tests/test_phase07_service_races.py:54: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase07_service_races.py::test_one_source_over_two_orders_is_limited_across_sessions
+1 failed, 36 passed in 195.21s (0:03:15)

@@ -1,0 +1,16 @@
+$ ruff check .
+All checks passed!
+$ ruff format --check .
+604 files already formatted
+$ mypy platform_core
+Success: no issues found in 596 source files
+$ manage.py makemigrations --check --dry-run
+No changes detected
+$ secret_scan
+secret_scan: rules=11 text_files=4438 (tracked + untracked non-ignored) env_values_checked=0
+secret_scan: history scan skipped (pass --history)
+secret_scan: findings=0 -> PASS
+exit 0
+$ tsc, eslint (frontend)
+tsc ok
+eslint ok

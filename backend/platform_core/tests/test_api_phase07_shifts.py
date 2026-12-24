@@ -285,7 +285,18 @@ def test_a_reason_is_proposed_by_one_and_approved_by_another(doubles: Doubles) -
     h.pm.refused(R7.STATE_NOT_ALLOWED, f"{path}/approve", v=r)
     own = h.pm.do(REASONS, {**new, "code": "SYN-OWN"})
     h.pm.refused(R7.APPROVER_IS_REQUESTER, f"{REASONS}/{own['reason_code_id']}/approve", v=own, status=403)
-    assert [x["code"] for x in h.op.get(REASONS, kind="LINE_STOP")["items"]] == ["SYN-OWN", "SYN-POWER"]
+    items = h.op.get(REASONS, kind="LINE_STOP")["items"]
+    ours = [x for x in items if x["decision_id"] is None]
+    assert [x["code"] for x in ours] == ["SYN-OWN", "SYN-POWER"] and all(x["proposed_by"] for x in ours)
+    decided = [x for x in items if x["decision_id"] == "DEC-119"]  # the six of the employer (F-3)
+    assert len(decided) == len(items) - 2 == 6
+    assert {(x["outside_operator_control"], x["proposed_by"], x["status"]) for x in decided} == {
+        (None, None, "ACTIVE")
+    }
+    for kind in ("PAUSE", "SCRAP", "REWORK", "MATERIAL_WASTE"):  # not answered yet: none
+        assert not [x for x in h.op.get(REASONS, kind=kind)["items"] if x["decision_id"]]
+    given = {**new, "code": "SYN-OPEN", "outside_operator_control": None}
+    h.pm.do(REASONS, given, status=400)  # only a decision may leave it open
 
 
 def test_stations_of_a_line(doubles: Doubles) -> None:
@@ -552,7 +563,7 @@ def test_other_lists_and_boards_cost_the_same_for_many_rows(doubles: Doubles) ->
 
 
 def test_the_hall_board_names_no_person_and_no_order(doubles: Doubles) -> None:
-    """DEC-121 (a), PROVISIONAL."""
+    """DEC-121 (a)."""
     h, path = Hall(CHAIN).running(6), "/production/public-board"
     code = h.line.code
 

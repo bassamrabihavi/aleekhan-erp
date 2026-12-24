@@ -39,7 +39,7 @@ def _models() -> list[Any]:
 
 def test_the_tables_are_the_models_and_the_rollback_guard_covers_them() -> None:
     tables = {r[0] for r in _rows("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")}
-    assert len(TABLES) == len(set(TABLES)) == 44
+    assert len(TABLES) == len(set(TABLES)) == 45
     assert set(TABLES) == {x._meta.db_table for x in _models()} <= tables
     assert set(f7.migration("phase07_rollback_guard").DATA_TABLES) == set(TABLES)
     assert all(t.startswith(("production_", "maintenance_")) for t in TABLES)
@@ -129,16 +129,19 @@ def test_ids_of_later_phases_are_plain_and_say_so() -> None:
     }
     own = {
         ("production_offline_event", "device_event_id"),  # made by the device
-        ("maintenance_posting", "record_id"),  # one of four tables, by the command; checked by a trigger
+        ("maintenance_posting", "record_id"),  # one of five tables, by the command; checked by a trigger
     }
     assert own < set(plain)
     assert {k: v for k, v in plain.items() if k not in own and not re.search("PHASE_0[89]", v or "")} == {}
 
 
-def test_nothing_about_the_factory_is_seeded() -> None:
-    assert {t for t in TABLES if _rows(f"SELECT 1 FROM {t} LIMIT 1")} == set()  # noqa: S608
-    roles = f7.migration("phase07_matrix_v70").PREVIOUS_VERSIONS
-    assert not RoleAssignment.objects.filter(role__code__in=list(roles)).exists()
+def test_nothing_about_the_factory_is_seeded_but_the_six_decided_reasons() -> None:
+    assert {t for t in TABLES if _rows(f"SELECT 1 FROM {t} LIMIT 1")} == {  # noqa: S608
+        "production_reason_code"
+    }
+    v70 = f7.migration("phase07_matrix_v70")
+    roles = [*v70.PREVIOUS_VERSIONS, *v70.ROLES]
+    assert not RoleAssignment.objects.filter(role__code__in=roles).exists()
 
 
 def test_the_temporary_numbers_can_be_changed_by_a_rename() -> None:

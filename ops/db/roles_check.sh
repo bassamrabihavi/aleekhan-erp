@@ -409,7 +409,7 @@ expect_denied "app: DROP committed-allocation overlap exclusion" "$APP" "ALTER T
 expect_denied "app: replace the 0047 schedule version guard function" "$APP" "CREATE OR REPLACE FUNCTION phase05_schedule_version_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
 expect_denied "app: replace the 0047 allocation resource / machine slot check (REV-0521)" "$APP" "CREATE OR REPLACE FUNCTION phase05_allocation_resource_check(text, text, uuid, integer) RETURNS void LANGUAGE plpgsql AS 'BEGIN END'"
 # the maintenance tables of PHASE_07 (07.2) are probed in their own section
-P07_MAINTENANCE='^maintenance_(order|spare_part_need|instrument|calibration_record|posting)$'
+P07_MAINTENANCE='^maintenance_(order|spare_part_need|instrument|calibration_record|calibration_certificate|posting)$'
 gap05="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(planning|resource|workforce|maintenance)_' AND c.relname !~ '$P07_MAINTENANCE' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
 if [ -z "$gap05" ]; then record "PHASE_05 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role" PASS; else record "PHASE_05 guarded tables: privileges revoked" FAIL "$gap05"; fi
 n05="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(planning|resource|workforce|maintenance)_' AND c.relname !~ '$P07_MAINTENANCE' AND g.tgname ~ '_(no_delete|append_only)\$'")"
@@ -469,7 +469,7 @@ P07_NO_DELETE="maintenance_instrument maintenance_order maintenance_spare_part_n
   production_shift_instance production_shift_presence production_station production_terminal_device
   production_wip_balance production_work_batch production_work_order"
 P07_CLOSE_ONCE="production_fg_receipt production_shift_handover_line production_bundle_label"
-P07_APPEND_ONLY="maintenance_calibration_record maintenance_posting production_batch_link production_line_split_request_operation
+P07_APPEND_ONLY="maintenance_calibration_record maintenance_calibration_certificate maintenance_posting production_batch_link production_line_split_request_operation
   production_line_split_request_share production_offline_event production_posting production_work_order_separate_pair
   production_qc_disposition_entry production_qc_disposition_reversal production_qc_submission
   production_quantity_ledger production_quantity_ledger_withdrawal

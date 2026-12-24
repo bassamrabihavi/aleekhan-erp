@@ -21,6 +21,7 @@ from platform_core.production import figures as fig
 from platform_core.production import models as m
 from platform_core.production.boards import CuttingRow, LineRow, OwnDay, PublicLine, WorkItem
 from platform_core.production.calibration import Calibration, calibration_state
+from platform_core.production.maintenance import CertificateState, certificates
 from platform_core.production.performance import READ as FIGURES_READ
 from platform_core.production.performance import PersonRow
 from platform_core.production.preview import parallel_operations, start_blockers
@@ -687,6 +688,7 @@ def person_row(r: PersonRow) -> Row:
         "worked_person_min": text(r.worked_min),
         "rework_person_min": text(r.rework_min),
         "excluded_stop_min": text(r.excluded_min),
+        "undecided_stop_min": text(r.undecided_min),
         **NO_EARNED,
     }
 
@@ -757,7 +759,8 @@ def reason_codes(rows: Sequence[m.ProductionReasonCode]) -> list[Row]:
             "outside_operator_control": r.outside_operator_control,
             "needs_machine": r.needs_machine,
             "status": r.status,
-            "proposed_by": str(r.proposed_by_id),
+            "proposed_by": sid(r.proposed_by_id),
+            "decision_id": r.decision_id or None,
             "row_version": r.row_version,
         }
         for r in rows
@@ -963,6 +966,19 @@ def _calibrations(pks: Iterable[uuid.UUID]) -> dict[uuid.UUID, list[Calibration]
     return out
 
 
+def _latest_certificates(pks: Sequence[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """Of the last calibration of each instrument: is its certificate there? With several on the last day the
+    one without counts, so the warning is not hidden. No calibration at all: no entry."""
+    last: dict[uuid.UUID, list[m.CalibrationRecord]] = {}
+    for r in m.CalibrationRecord.objects.filter(instrument_id__in=pks).order_by("-calibrated_on"):
+        same = last.setdefault(r.instrument_id, [])
+        if not same or same[0].calibrated_on == r.calibrated_on:
+            same.append(r)
+    states = certificates(r for rows in last.values() for r in rows)
+    order = list(CertificateState)
+    return {i: str(min((states[r.pk].state for r in rows), key=order.index)) for i, rows in last.items()}
+
+
 def in_calibration_state(
     rows: Iterable[m.MeasuringInstrument], state: str, today: dt.date
 ) -> list[uuid.UUID]:
@@ -973,6 +989,7 @@ def in_calibration_state(
 
 def instruments(rows: Sequence[m.MeasuringInstrument], today: dt.date) -> list[Row]:
     records = _calibrations(i.pk for i in rows)
+    papers = _latest_certificates([i.pk for i in rows])
 
     def one(i: m.MeasuringInstrument) -> Row:
         past = [r for r in records[i.pk] if r.calibrated_on <= today]
@@ -985,6 +1002,7 @@ def instruments(rows: Sequence[m.MeasuringInstrument], today: dt.date) -> list[R
             "title_fa": i.title_fa,
             "calibration_valid_until": until.isoformat() if until else None,
             "calibration_state": str(calibration_state(past, today)),
+            "certificate_state": papers.get(i.pk),
             "status": i.status,
             "row_version": i.row_version,
         }
@@ -993,13 +1011,15 @@ def instruments(rows: Sequence[m.MeasuringInstrument], today: dt.date) -> list[R
 
 
 def calibrations(rows: Sequence[m.CalibrationRecord]) -> list[Row]:
+    papers = certificates(rows)
     return [
         {
             "calibration_record_id": str(r.pk),
             "instrument_id": str(r.instrument_id),
             "calibrated_on": r.calibrated_on.isoformat(),
             "valid_until": r.valid_until.isoformat() if r.valid_until else None,
-            "certificate_document_revision_id": sid(r.certificate_document_revision_id),
+            "certificate_document_revision_id": sid(papers[r.pk].document_revision_id),
+            "certificate_state": str(papers[r.pk].state),
             "result": r.result,
             "recorded_by": str(r.recorded_by_id),
         }

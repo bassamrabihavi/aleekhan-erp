@@ -580,6 +580,17 @@ describe("page 28, line supervisor", () => {
     expect(Math.abs(sent - (server - 600_000))).toBeLessThan(60_000);
   });
 
+  it("a stop whose reason is not decided yet is counted neither way, and that is said", async () => {
+    const at = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+    stub(SUPERVISOR, supervisor({
+      "GET /production/shifts": shiftList([shiftOf({ planned_start_at: at(60) })]),
+      "GET /production/reason-codes": () => page([{ reason_code_id: REASON, kind: "LINE_STOP", code: "SYN", title_fa: "علت ساختگی", outside_operator_control: null, needs_machine: false, status: "ACTIVE", row_version: 1 }]),
+      "GET /production/downtimes": () => page([{ production_downtime_id: id(61), line_id: LINE, station_id: null, activity_id: null, reason_code_id: REASON, machine_downtime_id: null, started_at: at(30), ended_at: at(20), status: "RESOLVED", row_version: 2 }]),
+    }));
+    renderAt(PAGE28);
+    await waitFor(() => { expect(screen.getByTestId("kpi-stopped")).toHaveTextContent("۱۰ دقیقه دیگر هنوز تعیین نشده"); });
+  });
+
   it("a finished batch is found by its serial and corrected after the shift is closed (production manager)", async () => {
     const done = id(70);
     const calls = stub(SUPERVISOR, supervisor({
@@ -747,6 +758,16 @@ describe("page 48, hall board", () => {
     await user.click(within(screen.getByTestId("hall-pages")).getByRole("button", { name: "خط ۵" }));
     expect(screen.getAllByTestId("hall-line")).toHaveLength(1);
     expect(calls.filter((c) => c.path.startsWith("/production")).every((c) => c.path === "/production/public-board")).toBe(true); // REV-1064
+  });
+
+  it("the account of the hall screen opens on its board, wherever it starts, and asks for nothing else", async () => {
+    const calls = stub(["production.public_board.read"], hall([hallLine(1)], {
+      "GET /me": () => json({ user: { user_id: ME, username: "syn.hall", display_name: "نمایشگر ساختگی", status: "ACTIVE", account_kind: "DISPLAY", network_policy: "INTERNAL_ONLY", mfa_enrolled: false, created_at: NOW, created_by: null, row_version: 1 }, roles: [], positions: [] }),
+    }));
+    renderAt("#/");
+    expect(await screen.findByTestId("hall-line")).toBeInTheDocument();
+    const asked = new Set(calls.map((c) => `${c.method} ${c.path}`));
+    expect([...asked].filter((x) => !["GET /version", "GET /auth/session", "GET /me", "GET /me/permissions", "GET /production/public-board"].includes(x))).toEqual([]);
   });
 
   it("shifts that end at different times have no common end; the wall is not told one", async () => {

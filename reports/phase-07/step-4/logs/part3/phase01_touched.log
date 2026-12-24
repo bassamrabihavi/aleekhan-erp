@@ -1,0 +1,38 @@
+..........................................F............................. [ 36%]
+........................................................................ [ 72%]
+..................................................s....                  [100%]
+=================================== FAILURES ===================================
+__ test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval ___
+
+    def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() -> None:
+        roles = {r.code: r for r in Role.objects.all()}
+        phase03_roles = {"engineering_officer", "engineering_approver", "supply_officer", "toolroom_keeper"}
+        phase04_roles = {"time_study_observer", "production_manager"}
+        phase05_roles = {"planning_manager", "maintenance_officer", "line_supervisor"}
+        phase06_roles = {
+            "warehouse_officer",
+            "warehouse_manager",
+            "qa_inspector",
+            "supply_manager",
+            "data_integration_officer",
+        }
+>       assert (
+            set(roles)
+            == set(ROLE_COLUMNS.values())
+            | set(PHASE02_ROLE_COLUMNS.values())
+            | phase03_roles
+            | phase04_roles
+            | phase05_roles
+            | phase06_roles
+        )
+E       AssertionError: assert {'code_rule_a...pprover', ...} == {'code_rule_a...pprover', ...}
+E         
+E         Extra items in the left set:
+E         'hall_display'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase01_schema.py:274: AssertionError
+=========================== short test summary info ============================
+SKIPPED [1] platform_core/tests/test_phase01_documents_engine.py:276: clamd not configured/reachable (ALEEKHAN_CLAMD_HOST); real-scanner contract test skipped
+FAILED platform_core/tests/test_phase01_schema.py::test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval
+1 failed, 197 passed, 1 skipped in 135.37s (0:02:15)

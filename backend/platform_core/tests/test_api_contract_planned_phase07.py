@@ -182,7 +182,7 @@ def test_part_is_valid_openapi_and_marked_as_planned_work_ahead() -> None:
     assert part()["servers"] == oc.spec()["servers"]
     assert _conv()["formally_started"] is False and _conv()["step"] == STEP
     assert "not formally started" in part()["info"]["summary"]
-    assert (len(list(_ops())), len(part()["paths"])) == (107, 96)
+    assert (len(list(_ops())), len(part()["paths"])) == (109, 98)
     for path, item in part()["paths"].items():
         assert item[oc.PLANNED_MARKER] == oc.PLANNED_VALUE and item["x-aleekhan-step"] == STEP, path
         assert path.startswith(PREFIXES), path
@@ -316,7 +316,9 @@ def _decided() -> dict[str, str]:
         for line in path.read_text(encoding="utf-8").splitlines() if path.exists() else []:
             if not line.startswith("|"):
                 continue
-            first = line.split("|")[1]
+            first = line.split("|")[1].strip()
+            if not re.match(r"(N7|DEC)-\d+\b", first):  # F-3, N7-13b: a later part of a decision, not its row
+                continue
             if m := re.search(r"\bDEC-(\d+)\b", first):
                 out[f"DEC-{int(m[1])}"] = line
             elif m := re.search(r"\bN7-(\d+)\b", first):
@@ -326,7 +328,7 @@ def _decided() -> dict[str, str]:
 
 def test_decided_proposals_are_no_longer_pending() -> None:
     decided = _decided()
-    approved = {f"DEC-{n}" for n in (*range(112, 121), 124)}
+    approved = {f"DEC-{n}" for n in (*range(112, 122), 124)}
     for item in approved:
         option = "(c)" if item == "DEC-120" else "(a)"
         assert "APPROVED" in decided[item] and option in decided[item], item
@@ -342,6 +344,7 @@ def test_decided_proposals_are_no_longer_pending() -> None:
         "DEC-117": ("reverseProductionEntry",),
         "DEC-118": ("submitShiftHandover", "acceptShiftHandover", "disputeShiftHandover"),
         "DEC-119": ("startProductionDowntime", "approveReasonCode"),
+        "DEC-121": ("getPublicLineBoard",),
         "DEC-124": (
             *("openMaintenanceOrder", "addSparePartNeed", "completeMaintenanceOrder"),
             *("cancelMaintenanceOrder", "registerMeasuringInstrument", "recordCalibration"),

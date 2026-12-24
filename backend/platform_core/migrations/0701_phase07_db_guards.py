@@ -18,6 +18,9 @@ engine in the message.
 5. Composite foreign keys keep order, batch, operation, unit, submission and rework order together.
 6. The serial guard of 0020 gets one more step, ALLOCATED -> IN_PRODUCTION, and only when work on the serial has been
    started; the reverse puts the text of 0020 back.
+7. The account of the hall screen (``DISPLAY``, DEC-121) on tables of PHASE_01 and 05: it stays what it is, holds the role
+   ``hall_display`` and no other, nobody else holds that role, the role holds one permission; the account has no
+   position, is nobody in the roster and gets no task.
 
 Frozen data: this file must not import application code (only the frozen helpers of migration 0040).
 """
@@ -47,6 +50,7 @@ APPEND_ONLY = (
     "production_shift_target_revision",
     "production_offline_event",
     "maintenance_calibration_record",
+    "maintenance_calibration_certificate",
     "maintenance_posting",
 )
 BUMP = ("production_wip_balance",)
@@ -2500,6 +2504,36 @@ $fn$;
 CREATE TRIGGER trg_maintenance_calibration_record_guard BEFORE INSERT ON public.maintenance_calibration_record
     FOR EACH ROW EXECUTE FUNCTION phase07_calibration_guard();
 
+-- N7-13b: a certificate that came later is a new document of its calibration, brought by the person who attaches it. One
+-- that waits for the virus scan or passed it is not replaced. The instrument is locked: the record itself is append-only
+CREATE FUNCTION phase07_certificate_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    r record;
+BEGIN
+    SELECT id, instrument_id, certificate_document_revision_id INTO r
+      FROM public.maintenance_calibration_record WHERE id = NEW.calibration_record_id;
+    PERFORM 1 FROM public.maintenance_instrument WHERE id = r.instrument_id FOR UPDATE;
+    IF r.certificate_document_revision_id IS NOT NULL OR EXISTS (
+        SELECT 1 FROM public.maintenance_calibration_certificate c
+          JOIN public.platform_document_revision v ON v.id = c.document_revision_id
+         WHERE c.calibration_record_id = r.id AND v.scan_status <> 'REJECTED') THEN
+        PERFORM public.phase07_refuse('ck_maintenance_calibration_certificate_once', 'STATE_NOT_ALLOWED',
+            'the calibration has its certificate');
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.platform_document_revision v JOIN public.platform_document d ON d.id = v.document_id
+         WHERE v.id = NEW.document_revision_id AND v.revision_no = 1 AND v.uploaded_by_id = NEW.attached_by_id
+           AND d.owner_entity_type = 'maintenance_calibration' AND d.owner_entity_id = r.id::text) THEN
+        PERFORM public.phase07_refuse('ck_maintenance_calibration_certificate_own', 'INVALID',
+            'only a new document of this calibration');
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_maintenance_calibration_certificate_guard BEFORE INSERT ON public.maintenance_calibration_certificate
+    FOR EACH ROW EXECUTE FUNCTION phase07_certificate_guard();
+
 -- the key names the row its command added
 CREATE FUNCTION phase07_maintenance_posting_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
@@ -2509,6 +2543,7 @@ BEGIN
         WHEN 'ADD_SPARE_PART_NEED' THEN EXISTS (SELECT 1 FROM public.maintenance_spare_part_need WHERE id = NEW.record_id)
         WHEN 'REGISTER_INSTRUMENT' THEN EXISTS (SELECT 1 FROM public.maintenance_instrument WHERE id = NEW.record_id)
         WHEN 'RECORD_CALIBRATION' THEN EXISTS (SELECT 1 FROM public.maintenance_calibration_record WHERE id = NEW.record_id)
+        WHEN 'ATTACH_CERTIFICATE' THEN EXISTS (SELECT 1 FROM public.maintenance_calibration_certificate WHERE id = NEW.record_id)
         ELSE true END) THEN  -- an unknown command is refused by its CHECK
         PERFORM public.phase07_refuse('ck_maintenance_posting_row', 'INVALID', 'the record of the command does not exist');
     END IF;
@@ -2517,6 +2552,66 @@ END;
 $fn$;
 CREATE TRIGGER trg_maintenance_posting_guard BEFORE INSERT ON public.maintenance_posting
     FOR EACH ROW EXECUTE FUNCTION phase07_maintenance_posting_guard();
+"""
+
+
+# the account of the hall screen (DEC-121 as an exception to DEC-052): a device, not a person
+DISPLAY_SQL = r"""
+CREATE FUNCTION phase07_display_fixed() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    PERFORM public.phase07_refuse('ck_user_display_fixed', 'INVALID', 'a screen never becomes a person, nor a person a screen');
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_user_display_fixed BEFORE UPDATE ON public.platform_user
+    FOR EACH ROW WHEN ((OLD.account_kind = 'DISPLAY') <> (NEW.account_kind = 'DISPLAY'))
+    EXECUTE FUNCTION phase07_display_fixed();
+
+CREATE FUNCTION phase07_display_role() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    IF (SELECT account_kind = 'DISPLAY' FROM public.platform_user WHERE id = NEW.user_id)
+       <> (SELECT code = 'hall_display' FROM public.platform_role WHERE id = NEW.role_id) THEN
+        PERFORM public.phase07_refuse('ck_role_assignment_display', 'INVALID',
+            'the hall screen holds the role hall_display only, and nobody else holds it');
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_role_assignment_display BEFORE INSERT OR UPDATE ON public.platform_role_assignment
+    FOR EACH ROW EXECUTE FUNCTION phase07_display_role();
+
+CREATE FUNCTION phase07_display_grant() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    IF NEW.permission_action <> 'production.public_board.read'
+       AND (SELECT code = 'hall_display' FROM public.platform_role WHERE id = NEW.role_id) THEN
+        PERFORM public.phase07_refuse('ck_role_permission_display', 'INVALID', 'the hall screen reads its board and nothing else');
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_role_permission_display BEFORE INSERT OR UPDATE ON public.platform_role_permission
+    FOR EACH ROW EXECUTE FUNCTION phase07_display_grant();
+
+-- TG_ARGV: the column that names a person, the name of the rule
+CREATE FUNCTION phase07_no_display() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    IF EXISTS (SELECT 1 FROM public.platform_user
+                WHERE id = (to_jsonb(NEW) ->> TG_ARGV[0])::uuid AND account_kind = 'DISPLAY') THEN
+        PERFORM public.phase07_refuse(TG_ARGV[1], 'INVALID', 'the account of the hall screen is not a person');
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_position_assignment_no_display BEFORE INSERT OR UPDATE ON public.platform_position_assignment
+    FOR EACH ROW EXECUTE FUNCTION phase07_no_display('user_id', 'ck_position_assignment_person');
+CREATE TRIGGER trg_workforce_member_no_display BEFORE INSERT OR UPDATE ON public.workforce_member
+    FOR EACH ROW EXECUTE FUNCTION phase07_no_display('user_id', 'ck_workforce_member_person');
+CREATE TRIGGER trg_work_task_no_display BEFORE INSERT OR UPDATE ON public.platform_work_task
+    FOR EACH ROW EXECUTE FUNCTION phase07_no_display('assignee_user_id', 'ck_work_task_person');
 """
 
 
@@ -2617,7 +2712,7 @@ class Migration(migrations.Migration):
     operations = [
         *(
             migrations.RunSQL(sql=sql, reverse_sql=_reverse(sql))
-            for sql in (FIGURES_SQL, GUARDS_SQL, FLOWS_SQL, SHOP_FLOOR_SQL)
+            for sql in (FIGURES_SQL, GUARDS_SQL, FLOWS_SQL, SHOP_FLOOR_SQL, DISPLAY_SQL)
         ),
         migrations.RunSQL(sql=SERIAL_FWD, reverse_sql=SERIAL_REV),
         migrations.RunSQL(sql=GENERIC_FWD, reverse_sql=GENERIC_REV),

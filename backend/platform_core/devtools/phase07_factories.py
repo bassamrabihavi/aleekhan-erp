@@ -77,6 +77,21 @@ def ensure_phase07_catalogue() -> None:
             matrix_version=v70.MATRIX_VERSION,
             decision_id=v70.DECISION,
         )
+    for code, name in v70.ROLES.items():
+        new = Role.objects.create(
+            code=code,
+            name_fa=name,
+            kind="TECHNICAL",
+            status="DRAFT",
+            decision_id=v70.DISPLAY_DECISION,
+            provenance=v70.SEED,
+        )
+        for action in (a for a, codes in v70.GRANTS.items() if code in codes):
+            RolePermission.objects.create(role=new, permission_id=action, grant_mode=v70.SCOPE)
+        Role.objects.filter(pk=new.pk).update(status="ACTIVE", matrix_version=v70.MATRIX_VERSION)
+    if not ProductionReasonCode.objects.exclude(decision_id="").exists():  # the six of 0702
+        with connection.cursor() as cur:
+            migration("phase07_rollback_guard").seed_reasons(cur)
     roles = {r.code: r for r in Role.objects.filter(code__in=list(v70.PREVIOUS_VERSIONS))}
     if len(roles) != len(v70.PREVIOUS_VERSIONS):
         return
@@ -92,7 +107,7 @@ def ensure_phase07_catalogue() -> None:
                     Role.objects.filter(code__in=list(roles)).update(matrix_version=v70.MATRIX_VERSION)
                 else:
                     for action, codes in v70.GRANTS.items():
-                        for code in codes:
+                        for code in (c for c in codes if c in roles):
                             RolePermission.objects.create(
                                 role=roles[code],
                                 permission_id=action,

@@ -13,7 +13,8 @@ Decisions reflected in the schema (APPROVED 2026-11-04, control/decisions/DECISI
 * DEC-050: TOTP only (CHECK); recovery codes stored as hashes only.
 * DEC-051: password history (hashes only), one-time initial password with expiry, lockout fields; the numbers
   themselves are versioned parameters (platform_parameter_value), never constants here.
-* DEC-052: personal operator accounts only (``OPERATOR``), always INTERNAL_ONLY (CHECK).
+* DEC-052: personal operator accounts only (``OPERATOR``), always INTERNAL_ONLY (CHECK). The one exception is
+  DEC-121 (employer, 2026-12-24): ``DISPLAY``, the account of the hall screen. It is no person (0701 guards).
 * DEC-054: at most one sealed break-glass account (partial unique) + append-only usage record; no API.
 
 Exclusion constraints, triggers and the FK/index renaming are raw SQL in migration 0008 (see its docstring).
@@ -67,6 +68,7 @@ class UserStatus(models.TextChoices):
 class AccountKind(models.TextChoices):
     PERSON = "PERSON", "Personal account"
     OPERATOR = "OPERATOR", "Personal shop-floor operator account (internal network only, DEC-052)"
+    DISPLAY = "DISPLAY", "Hall screen, not a person: one board, internal network only (DEC-121)"
 
 
 class NetworkPolicy(models.TextChoices):
@@ -116,6 +118,11 @@ class User(models.Model):
                 condition=~Q(account_kind=AccountKind.OPERATOR)
                 | Q(network_policy=NetworkPolicy.INTERNAL_ONLY),
                 name="ck_user_operator_internal_only",
+            ),
+            CheckConstraint(
+                condition=~Q(account_kind=AccountKind.DISPLAY)
+                | Q(network_policy=NetworkPolicy.INTERNAL_ONLY),
+                name="ck_user_display_internal_only",
             ),
             CheckConstraint(
                 condition=~Q(status=UserStatus.LOCKED) | Q(locked_until__isnull=False),

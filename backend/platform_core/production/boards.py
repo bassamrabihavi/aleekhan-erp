@@ -125,10 +125,10 @@ class PublicShift:
 
 
 def public_board(lines: Sequence[LineInstance], now: dt.datetime) -> tuple[list[PublicLine], PublicShift]:
-    """DEC-121 (a), PROVISIONAL. A stop naming only the line itself stops it; that of a station, an activity
-    or a machine of a running line is an alert. The second value: the running shift; its times are given only
-    if they too are the same everywhere. The percent waits for the SWU number and is not computed, not even
-    hidden."""
+    """DEC-121 (a), APPROVED 2026-12-24. A stop naming only the line itself stops it; that of a station, an
+    activity or a machine of a running line is an alert. The second value: the running shift; its times are
+    given only if they too are the same everywhere. The percent waits for the SWU number and is not computed,
+    not even hidden."""
     policy_in_force().require("DEC-121")
     ids = [x.pk for x in lines]
     running = ShiftInstance.objects.filter(line_id__in=ids, planned_start_at__lte=now, planned_end_at__gt=now)

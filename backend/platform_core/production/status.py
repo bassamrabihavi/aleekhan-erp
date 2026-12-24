@@ -44,7 +44,7 @@ def batch_state(
     book: OrderBook, batch: int, *, material_accepted: bool = False, cutting: Collection[OpId] = ()
 ) -> BatchState:
     """The state of a batch; ``cutting`` = its cutting operations. The most restrictive state at the final
-    gate wins (HOLD, then REWORK). Units held at an earlier gate stop starts (``start``), not the state."""
+    gate wins (HOLD, then REWORK). Units held at an earlier gate change neither the state nor a start."""
     b = book.batch(batch)
     if b.merged_into is not None:
         return BatchState.MERGED

@@ -129,4 +129,9 @@ urlpatterns: list[URLPattern] = [
     path(f"{REPAIR}/cancel", T.CancelMaintenanceOrderView.as_view()),
     path(f"{M}/instruments", T.InstrumentsView.as_view()),
     path(f"{M}/instruments/{U('instrument_id')}/calibrations", T.CalibrationsView.as_view()),
+    path(
+        f"{M}/instruments/{U('instrument_id')}/calibrations/{U('calibration_record_id')}/certificates",
+        T.CalibrationCertificateView.as_view(),
+    ),
+    path(f"{M}/units", T.MaintenanceUnitsView.as_view()),
 ]

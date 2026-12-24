@@ -37,7 +37,7 @@ IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
         "DEC-117": frozenset({"a"}),  # undo; who and until when is checked by the service
         "DEC-119": frozenset({"a"}),  # the supervisor records a stop, another person approves reasons
         "DEC-120": frozenset({"c"}),  # figures of one person: himself, his supervisor, both managements
-        "DEC-121": frozenset({"a"}),  # hall board without a person; the display account is not built
+        "DEC-121": frozenset({"a"}),  # hall board without a person, with a display account
         "DEC-124": frozenset({"a"}),  # the maintenance officer owns repair orders and calibration
         "DEC-018": frozenset({"a", "b"}),  # (a) nothing offline, (b) limited offline work
     }
@@ -62,14 +62,13 @@ APPROVED: Final = Policy(  # by the employer, 2026-12-22 to 2026-12-24
         dict.fromkeys(
             (
                 *("DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117", "DEC-119"),
-                *("DEC-124", "DEC-018"),
+                *("DEC-121", "DEC-124", "DEC-018"),
             ),
             "a",
         )
         | {"DEC-120": "c"}
     )
 )
-# DEC-121 is not approved: no answer within two hours, applied on 2026-12-23 20:55 UTC; an answer replaces it
-PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType({"DEC-121": "a"})
+PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType({})  # DEC-068 default without an answer: none left
 IN_FORCE: Final = Policy(MappingProxyType({**APPROVED.options, **PROVISIONAL}))
 RECOMMENDED: Final = Policy(MappingProxyType({**IN_FORCE.options}))  # nothing is only recommended now

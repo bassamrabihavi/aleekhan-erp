@@ -1,6 +1,7 @@
 """What stops a start (discovery 8.1): ``startOperation``, ``startReworkActivity``, ``resumeActivity`` and the
-replay of an offline RESUME. A pure function over facts the service has read; every fact must be given, and
-a fact that could not be read (``None`` / UNKNOWN) blocks like a bad one."""
+replay of an offline RESUME. A piece Quality holds (QC_HELD) stops nothing but itself (DEC-150 (a)): it is
+never among ``units_waiting``. A pure function over facts the service has read; every fact must be given,
+and a fact that could not be read (``None`` / UNKNOWN) blocks like a bad one."""
 
 from __future__ import annotations
 
@@ -44,7 +45,6 @@ class StartFacts:
     machine_up: bool | None  # True when the operation needs no machine
     batch_hold: Hold
     lot_holds: Collection[Hold]
-    units_held: int  # QC_HELD units of the batch in Production's own ledger
     material_accepted: bool | None
     transfer_received: bool | None  # True when there was no handover between lines
     skill: Skill
@@ -80,7 +80,7 @@ def start_check(f: StartFacts, policy: Policy) -> StartCheck:
     stop(R7.PACKAGE_NOT_RELEASED, f.package_released is not True)
     stop(R7.TOOL_NOT_READY, any(t is not True for t in f.tools_ready))
     stop(R7.MACHINE_DOWN, f.machine_up is not True)
-    stop(R7.BATCH_ON_QUALITY_HOLD, f.batch_hold == Hold.ON_HOLD or f.units_held > 0)
+    stop(R7.BATCH_ON_QUALITY_HOLD, f.batch_hold == Hold.ON_HOLD)
     stop(R7.LOT_ON_QUALITY_HOLD, Hold.ON_HOLD in f.lot_holds)
     unclear = any(h not in (Hold.CLEAR, Hold.ON_HOLD) for h in (f.batch_hold, *f.lot_holds))
     stop(R7.QUALITY_HOLD_UNKNOWN, unclear)

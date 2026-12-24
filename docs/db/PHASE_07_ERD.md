@@ -8,11 +8,11 @@ Source: `backend/platform_core/production/models.py` and the four migrations. Sp
 
 | File | Content | Reverse |
 |---|---|---|
-| `0700_phase07_schema` | 44 tables, CHECK, UNIQUE, indexes | drops the tables |
+| `0700_phase07_schema` | 45 tables, CHECK, UNIQUE, indexes; on `platform_user` (PHASE_01) the kind DISPLAY and `ck_user_display_internal_only` (DEC-121), no row is rewritten | drops the tables; the earlier CHECK comes back |
 | `0701_phase07_db_guards` | trigger functions `phase07_*`, triggers, composite foreign keys, conventional names | drops them; names go back |
 | `0701` and the serial guard of 0020 | `identity_serial_guard` keeps every rule and gets one more step: ALLOCATED → IN_PRODUCTION, only when an activity exists on a batch of the serial | the exact text of 0020 comes back |
-| `0702_phase07_rollback_guard` | seeds nothing | **refused** (`PHASE07_ROLLBACK_REFUSED`) while any of the 44 tables has a row |
-| `0703_phase07_matrix_v70` | matrix v7.0 (DEC-112): 44 permissions, 35 of them granted, eleven roles to 7.0 | removes them; roles back to their version |
+| `0702_phase07_rollback_guard` | the six decided reasons of a line stop (F-3, DEC-119), ACTIVE, `outside_operator_control` NULL = not decided | removes the six while nobody touched them; **refused** (`PHASE07_ROLLBACK_REFUSED`) while any of the 45 tables has another row |
+| `0703_phase07_matrix_v70` | matrix v7.0 (DEC-112): 44 permissions, 39 of them granted, eleven roles to 7.0; new TECHNICAL role `hall_display` with one right (DEC-121) | removes them; roles back to their version; **refused** (`PHASE07_MATRIX_ROLLBACK_REFUSED`) while an account of a hall screen exists or anybody ever held its role |
 
 **The numbers are temporary.** To renumber: rename the four files, change the one dependency name in each, the first
 dependency (now `0061`), `SCHEMA_MIGRATION_HEAD` in `engine/events.py`, the head in `event_catalogue.golden.json`, `BEFORE` in
@@ -55,6 +55,7 @@ erDiagram
     production_offline_event ||--o| production_offline_conflict : ""
     maintenance_order ||--o{ maintenance_spare_part_need : ""
     maintenance_instrument ||--o{ maintenance_calibration_record : ""
+    maintenance_calibration_record ||--o{ maintenance_calibration_certificate : "later file"
 ```
 
 ## 3. Tables
@@ -72,9 +73,9 @@ erDiagram
 | Rework, replacement | `production_rework_order`, `..._operation`, `production_replacement_request`, `..._scrap`, `..._allowance` | progress by trigger; decision once |
 | Finished goods | `production_fg_receipt` | its reversal, once |
 | Line and shift | `production_batch_transfer`, `production_shift_instance`, `..._target_revision`, `..._presence`, `..._handover`, `..._handover_line` | decision once; the snapshot never |
-| Master data (empty) | `production_reason_code`, `production_station`, `production_station_operation`, `production_terminal_device` | status, title |
+| Master data (empty but the six decided reasons) | `production_reason_code`, `production_station`, `production_station_operation`, `production_terminal_device` | status, title |
 | Stops, offline | `production_downtime`, `production_offline_event` (none), `production_offline_conflict` | status |
-| Maintenance | `maintenance_order`, `maintenance_spare_part_need`, `maintenance_instrument`, `maintenance_calibration_record` (none), `maintenance_posting` (none: the permanent key of a command that adds one of these rows, `record_id` without a foreign key, checked by a trigger) | status |
+| Maintenance | `maintenance_order`, `maintenance_spare_part_need`, `maintenance_instrument`, `maintenance_calibration_record` (none), `maintenance_calibration_certificate` (none), `maintenance_posting` (none: the permanent key of a command that adds one of these rows, `record_id` without a foreign key, checked by a trigger) | status |
 
 Nothing is ever deleted except lists that are only the current choice (`production_station_operation`,
 `production_rework_order_operation` before the rework starts) and unused route steps while the route is open.
@@ -127,6 +128,9 @@ Errors: SQLSTATE 23514 for a broken rule, 23001 for a change of history. Text: `
 | one handover per line and shift; decided by the supervisor of the first shift opened on the line for a **later day**, never on the day of the shift itself; same person only with the marker | `uq_..._shift_handover_one`, `..._shift_handover_receiver`, `..._shift_handover_same_person` |
 | no maintenance order for a RETIRED machine or a cancelled stop, none ends before it was opened, no part need on an ended one (DEC-124) | `phase07_maintenance_order_guard`, `ck_maintenance_order_closed_after_opened`, `..._spare_part_need_open_only` |
 | no calibration ahead of time (Asia/Tehran) or for a RETIRED instrument; the key of a command names the row it added | `phase07_calibration_guard`, `..._calibration_record_open_only`, `phase07_maintenance_posting_guard` |
+| a later certificate is a new document of its calibration, brought by the person who attaches it; one, unless the scan rejected it (N7-13b) | `phase07_certificate_guard` (`ck_maintenance_calibration_certificate_once`, `..._own`), locks the instrument |
+| a reason names who proposed it or the decision it comes from; only the latter may leave `outside_operator_control` open | `ck_production_reason_code_source` |
+| the account of the hall screen (DEC-121), on tables of PHASE_01 and 05: stays a screen; its role is its own and holds one right; no position, no roster member, no task | `ck_user_display_internal_only`, `ck_user_display_fixed`, `ck_role_assignment_display`, `ck_role_permission_display`, `ck_position_assignment_person`, `ck_workforce_member_person`, `ck_work_task_person` |
 | pins, lifecycles (`machines.EDGES`), closed and cancelled orders | `*_frozen`, `*_lifecycle`, `*_order_open` |
 
 **Separate pairs** (`production_work_order_separate_pair`): "from these two operations on, the two sides never work on the same physical

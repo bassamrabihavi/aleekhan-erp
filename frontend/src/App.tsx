@@ -154,6 +154,8 @@ function Phase07Route({ route }: { route: string }) {
 
 function Page({ route }: { route: string }) {
   const base = `/${route.split("/")[1] ?? ""}`;
+  const { me } = useAuth();
+  if (me?.user.account_kind === "DISPLAY") return <HallBoardPage />; // the hall screen has one page (DEC-121)
   if (route === "/me/sessions") return <MySessionsPage />;
   if (route.startsWith("/supply/requirements")) return <Phase06Route route={route} />;
   switch (base) {

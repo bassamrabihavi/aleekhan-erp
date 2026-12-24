@@ -206,7 +206,7 @@ export interface ReasonCode {
   kind: ReasonKind;
   code: string;
   title_fa: string;
-  outside_operator_control: boolean;
+  outside_operator_control: boolean | null; // null: the factory has not decided it yet
   needs_machine: boolean;
   status: "PROPOSED" | "ACTIVE" | "RETIRED";
   row_version: number;

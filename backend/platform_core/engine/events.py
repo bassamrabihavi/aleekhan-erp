@@ -1655,6 +1655,11 @@ _REPAIR: Mapping[str, tuple[str, Mapping[str, F], tuple[str, ...]]] = {
         {"calibration_record_id": U, "instrument_id": U, "result": CODE},
         ("recorded",),
     ),
+    "maintenance.calibration_certificate": (
+        "certificate that came after its calibration; it counts once the virus scan passed",
+        {"calibration_certificate_id": U, "calibration_record_id": U, "instrument_id": U},
+        ("attached",),
+    ),
 }
 
 _PHASE07: tuple[EventSpec, ...] = (

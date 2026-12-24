@@ -111,8 +111,10 @@ function Supervisor() {
   const total = presence.data?.people.length;
   const working = new Set((acts.data ?? []).filter((a) => a.state === "RUNNING").flatMap((a) => a.participants.filter((p) => p.to_at === null).map((p) => p.member_id))).size;
   const openStops = (stops.data?.items ?? []).filter((x) => x.status === "OPEN");
-  const outside = (stops.data?.items ?? []).filter((x) => x.status !== "CANCELLED" && reasons.data?.get(x.reason_code_id)?.outside_operator_control);
-  const stopped = shift && stops.data && reasons.data && board.data ? stopMinutes(outside, shift.planned_start_at, board.data.as_of) : null;
+  const stopsWhere = (control: boolean | null) => (stops.data?.items ?? []).filter((x) => x.status !== "CANCELLED" && reasons.data?.get(x.reason_code_id)?.outside_operator_control === control);
+  const minutesOf = (control: boolean | null) => (shift && stops.data && reasons.data && board.data ? stopMinutes(stopsWhere(control), shift.planned_start_at, board.data.as_of) : null);
+  const stopped = minutesOf(true);
+  const undecided = minutesOf(null); // nobody has said yet whether these reasons are outside the control of the operator
   const elapsed = shift && board.data ? share(Date.parse(board.data.as_of) - Date.parse(shift.planned_start_at), Date.parse(shift.planned_end_at) - Date.parse(shift.planned_start_at)) : null;
   const targets = [...(shift?.targets ?? [])].sort((a, b) => a.revision_no - b.revision_no);
   const first = targets[0];
@@ -146,7 +148,7 @@ function Supervisor() {
           <Kpi7 label="نفرات حاضر" value={!manage ? "—" : presence.isLoading ? "…" : here === undefined || !presence.data?.recorded_at ? "—" : toFaDigits(here)} note={!manage ? "فقط سرپرست و مدیر تولید" : !shift ? "شیفت امروز باز نشده" : presence.data?.recorded_at ? `از ${toFaDigits(total ?? 0)} نفر خط` : "حضور هنوز ثبت نشده"} testId="kpi-present" />
           <Kpi7 label="خروجی استاندارد" value={<NoSwu />} note="منتظر عدد SWU" tone="good" testId="kpi-output" />
           <Kpi7 label="تحقق هدف" value={<NoSwu />} note="منتظر عدد SWU" tone="good" testId="kpi-achieved" />
-          <Kpi7 label="توقف خارج از کنترل" value={stops.isLoading || reasons.isLoading ? "…" : stopped === null ? "—" : toFaDigits(stopped)} note={can(PERM7.downtimeRead) ? "دقیقه از شروع شیفت" : "برای نقش شما نیست"} tone="warn" testId="kpi-stopped" />
+          <Kpi7 label="توقف خارج از کنترل" value={stops.isLoading || reasons.isLoading ? "…" : stopped === null ? "—" : toFaDigits(stopped)} note={undecided ? `دقیقه؛ ${toFaDigits(undecided)} دقیقه دیگر هنوز تعیین نشده` : can(PERM7.downtimeRead) ? "دقیقه از شروع شیفت" : "برای نقش شما نیست"} tone="warn" testId="kpi-stopped" />
         </>
       }
       side={

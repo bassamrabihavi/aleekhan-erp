@@ -7300,6 +7300,42 @@
     }
    }
   },
+  "maintenance.calibration_certificate.attached": {
+   "event_type": "maintenance.calibration_certificate.attached",
+   "producer": "platform_core.maintenance",
+   "aggregate_type": "maintenance.calibration_certificate",
+   "description": "certificate that came after its calibration; it counts once the virus scan passed: attached",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "calibration_certificate_id",
+      "calibration_record_id",
+      "instrument_id"
+     ],
+     "properties": {
+      "calibration_certificate_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "calibration_record_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "instrument_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
   "maintenance.downtime.cancelled": {
    "event_type": "maintenance.downtime.cancelled",
    "producer": "platform_core.maintenance",

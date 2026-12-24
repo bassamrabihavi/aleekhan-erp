@@ -6,6 +6,7 @@ from __future__ import annotations
 import uuid
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import replace
 from functools import partial
 from typing import Any
 
@@ -124,7 +125,25 @@ class Case:
             "qty": n,
             "idempotency_key": key(),
         }
-        return api.open_returned_goods_rework(over.pop("caller", self.qa), **{**given, **over})
+        who = over.pop("caller", self.qa if kind == "CUSTOMER_RETURN" else self.wh)
+        given |= over
+        if kind != "CUSTOMER_RETURN" and given["source_id"] not in self.doubles.goods_decisions:
+            self.quality_decided(given["source_id"], (outcome, total))
+        return api.open_returned_goods_rework(who, **given)
+
+    def quality_decided(self, source: uuid.UUID, *parts: tuple[str, int], **over: Any) -> uuid.UUID:
+        """The record of Quality on goods of this batch; ``source`` is its id."""
+        mine = {
+            "disposition_id": source,
+            "decided_by": self.qa.user_id,
+            "serial_id": self.f.order.serial_id,
+            "source_work_batch_id": self.batch.pk,
+            "in_force": True,
+        }
+        known = self.doubles.goods_decisions.get(source, ())
+        rows = tuple(ports.GoodsDecision(**{**mine, "outcome": o, "qty": n, **over}) for o, n in parts)
+        self.doubles.goods_decisions[source] = known + rows
+        return source
 
 
 @pytest.fixture
@@ -194,7 +213,8 @@ def test_the_right_of_the_deciding_phase_is_needed_too(case: Case) -> None:
     calls: list[tuple[Callable[[Caller], Any], Caller]] = [
         (lambda c: case.decide(released(1), caller=c), case.qa),
         (lambda c: case.undo(d, caller=c), case.qa),
-        (lambda c: case.back("STORE_BLOCKED", "REWORK", 1, 1, caller=c), case.qa),
+        (lambda c: case.back("STORE_BLOCKED", "REWORK", 1, 1, caller=c), case.wh),
+        (lambda c: case.back("CUSTOMER_RETURN", "REWORK", 1, 1, caller=c), case.qa),
         (lambda c: case.receive(rel, 1, caller=c), case.wh),
         (lambda c: case.unreceive(got.receipt_id, caller=c), case.wh),
     ]
@@ -222,15 +242,78 @@ def test_nobody_decides_the_units_he_submitted(case: Case) -> None:
     User.objects.filter(pk=maker.pk).update(status="ACTIVE")
     give_role(maker, "qa_inspector")
     me = as_caller(maker)
+    returned = uid()
+    case.doubles.returns[returned] = ports.CustomerReturn(returned, case.f.order.serial_id, 1)
     before = counts()
     for call in (
         lambda: case.decide(released(1), caller=me),
         lambda: case.undo(d, caller=me),
-        lambda: case.back("STORE_BLOCKED", "REWORK", 1, 1, caller=me),
+        lambda: case.back("CUSTOMER_RETURN", "REWORK", 1, 1, caller=me, source_id=returned),
     ):
         with refuses(R7.DECIDER_IS_SUBMITTER):
             call()
     assert counts() == before
+
+
+def test_goods_handed_over_ask_who_decided_not_who_carries_them(case: Case) -> None:
+    """The person who submitted the units may carry them; his own decision on them is refused."""
+    case.receive(case.release(3), 3)
+    maker = case.sub.transaction.recorded_by
+    User.objects.filter(pk=maker.pk).update(status="ACTIVE")
+    give_role(maker, "warehouse_officer")
+    me = as_caller(maker)
+    own = case.quality_decided(uid(), ("REWORK", 1), decided_by=maker.pk)
+    before = counts()
+    for who in (me, case.wh):
+        with refuses(R7.DECIDER_IS_SUBMITTER):
+            case.back("STORE_BLOCKED", "REWORK", 1, 1, source_id=own, caller=who)
+    with pytest.raises(AccessDenied):  # the right to decide is not the right to hand over
+        case.back("STORE_BLOCKED", "REWORK", 1, 1, caller=case.qa)
+    assert counts() == before
+    out = case.back("STORE_BLOCKED", "REWORK", 1, 1, caller=me)
+    told = AuditEvent.objects.get(action="production.returned_goods.open", resource_id=str(out.work_batch_id))
+    assert told.after is not None
+    assert told.after["decided_by"] == str(case.qa.user_id)
+    assert told.after["handed_over_by"] == str(maker.pk) == str(told.actor_id)
+    assert not {"decided_by", "handed_over_by"} & set(events("production.returned_goods.opened")[-1])
+
+
+def test_the_call_says_what_quality_decided(case: Case) -> None:
+    case.receive(case.release(4), 4)
+    source = case.quality_decided(uid(), ("REWORK", 2), ("SCRAP", 1), ("RELEASED", 1))
+    before = counts()
+    call = partial(case.back, "STORE_BLOCKED", source_id=source)
+    with refuses(R7.INVALID):  # an id Quality does not know
+        case.doubles.goods_decisions[other := uid()] = ()
+        case.back("STORE_BLOCKED", "REWORK", 1, 1, source_id=other)
+    with refuses(R7.RETURN_EXCEEDS_RETURNED_QTY):  # the whole decision is 4
+        call("REWORK", 2, 1)
+    with refuses(R7.RETURN_EXCEEDS_RETURNED_QTY):  # 2 of them to rework
+        call("REWORK", 4, 3)
+    for differs in ({"serial_id": uid()}, {"source_work_batch_id": uid()}, {"outcome": "SCRAP"}):
+        given = {"source_id": case.quality_decided(uid(), ("REWORK", 1), **differs)}
+        with refuses(R7.DISPOSITION_CONTENT_DIFFERS):
+            case.back("STORE_BLOCKED", "REWORK", 1, 1, **given)
+    gone = case.quality_decided(uid(), ("REWORK", 1), in_force=False)
+    with refuses(R7.DISPOSITION_REVERSED):
+        case.back("STORE_BLOCKED", "REWORK", 1, 1, source_id=gone)
+    assert counts() == before
+    call("REWORK", 4, 1)  # in parts
+    with refuses(R7.RETURN_EXCEEDS_RETURNED_QTY):
+        call("REWORK", 4, 2)
+    call("REWORK", 4, 1)
+    call("SCRAP", 4, 1, scrap_confirmed=True)
+    for outcome in ("REWORK", "SCRAP"):
+        with refuses(R7.RETURN_EXCEEDS_RETURNED_QTY):
+            call(outcome, 4, 1, scrap_confirmed=True)
+
+
+def test_no_right_to_hand_over_named_means_nobody_may(case: Case) -> None:
+    case.receive(case.release(1), 1)
+    case.doubles.rights = replace(case.doubles.rights, hand_over="")
+    for who in (case.wh, case.qa):
+        with pytest.raises(AccessDenied):
+            case.back("STORE_BLOCKED", "REWORK", 1, 1, caller=who)
 
 
 def test_a_disposition_id_of_another_order_is_refused(case: Case, doubles: Doubles) -> None:
@@ -400,7 +483,7 @@ def test_goods_blocked_in_the_store_get_a_batch_of_their_own(case: Case) -> None
     with refuses(R7.INVALID):
         case.back("STORE_BLOCKED", "REWORK", 2, 1, serial_id=uid())
     with refuses(R7.INVALID):
-        case.back("ORDER", "REWORK", 2, 1)
+        case.back("ORDER", "REWORK", 2, 1, caller=case.qa)
     with refuses(R7.INVALID):
         case.back("STORE_BLOCKED", "RELEASED", 2, 1)
     assert counts() == before
@@ -420,7 +503,8 @@ def test_one_source_id_over_two_orders_has_one_limit(case: Case, doubles: Double
     other = Case(doubles)
     for c in (case, other):
         c.receive(c.release(3), 3)
-    source = uid()
+    source = case.quality_decided(uid(), ("REWORK", 2))
+    other.quality_decided(source, ("REWORK", 1))
     case.back("STORE_BLOCKED", "REWORK", 3, 2, source_id=source)
     with refuses(R7.RETURN_EXCEEDS_RETURNED_QTY):
         other.back("STORE_BLOCKED", "REWORK", 3, 2, source_id=source)

@@ -35,6 +35,7 @@ from platform_core.production.models import BatchOperation
 from platform_core.production.refusals import R7, refuse
 from platform_core.production.waiting import not_decided_yet
 
+from ..idempotent import idempotent_response
 from ..phase01.common import body_of, if_match, query_uuid
 from ..phase02.common import GLOBAL
 from ..phase03.common import Handler, audit_noop, http_key, stored
@@ -105,10 +106,20 @@ def optional_date(request: Request, name: str) -> dt.date | None:
 
 
 # ------------------------------------------------------------------------------------------- writes
-def write(view: Phase07View, handler: Handler) -> Response:
-    """One write per key; a key its sender has closed is told apart from a key used for something else."""
+def write(view: Phase07View, handler: Handler, *, file: Mapping[str, Any] | None = None) -> Response:
+    """One write per key; a key its sender has closed is told apart from a key used for something else.
+    ``file``: name, size and hash of an upload; they stand for the body, whose bytes are kept nowhere."""
     try:
-        return write_once(view, handler)
+        if file is None:
+            return write_once(view, handler)
+        caller, rid = view.caller(), view.rid()
+        return idempotent_response(
+            view.request,
+            endpoint=view.request.path,
+            handler=lambda uow: handler(caller, rid, uow),
+            require_event=False,
+            body=file,
+        )
     except IdempotencyKeyReused:
         if is_closed(view.caller().user_id, http_key(view)):
             refuse(R7.COMMAND_CANCELLED, detail="the sender dropped this request before it arrived")

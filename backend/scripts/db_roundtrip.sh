@@ -109,7 +109,7 @@ fi
 # PHASE_07 / 07.2: rollback to the PHASE_06 head (0061) leaves no PHASE_07 table / function / permission
 manage migrate --noinput >/dev/null
 manage migrate platform_core 0061 --noinput
-p07_tables="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND (tablename LIKE 'production\_%' OR tablename IN ('maintenance_order', 'maintenance_spare_part_need', 'maintenance_instrument', 'maintenance_calibration_record', 'maintenance_posting'))" | tr -d '\r\n')"
+p07_tables="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND (tablename LIKE 'production\_%' OR tablename IN ('maintenance_order', 'maintenance_spare_part_need', 'maintenance_instrument', 'maintenance_calibration_record', 'maintenance_calibration_certificate', 'maintenance_posting'))" | tr -d '\r\n')"
 p07_funcs="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc WHERE proname LIKE 'phase07\_%'" | tr -d '\r\n')"
 p07_perms="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM platform_permission WHERE decision_id = 'DEC-112'" | tr -d '\r\n')"
 echo "after rollback to 0061: PHASE_07 tables $p07_tables, functions $p07_funcs, DEC-112 permissions $p07_perms"

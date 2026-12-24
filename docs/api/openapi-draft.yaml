@@ -31,7 +31,7 @@ info:
     `x-aleekhan-blocked-by`; no planned operation is blocked by an open decision any more (the only open PHASE_01
     item, DEC-027, is UI scope). REV-0101: `rejectDocumentRevision` declares the MFA step-up of its permission.
     Enums aligned with the 01.2 schema: `User.account_kind` = PERSON | OPERATOR (personal operator accounts only,
-    DEC-052), `PositionAssignment.kind` = PRIMARY | ACTING (DEC-048), `Parameter.classification` adds
+    DEC-052; since DEC-121 also DISPLAY, the hall screen), `PositionAssignment.kind` = PRIMARY | ACTING (DEC-048), `Parameter.classification` adds
     OWNER_POLICY (owner-approved platform/security policy, e.g. DEC-051 values). Implemented paths unchanged.
 
     0.5.2-draft (PHASE_01 / 01.3 Domain Engine): the planned error codes join `ErrorCode` together with the engine
@@ -29344,7 +29344,8 @@ components:
           enum:
           - PERSON
           - OPERATOR
-          description: 'PERSON or OPERATOR (personal operator account, internal network only); no shared terminal or service accounts (DEC-052).'
+          - DISPLAY
+          description: 'PERSON or OPERATOR (personal operator account, internal network only); no shared terminal or service accounts (DEC-052). One exception, DEC-121 (employer, 2026-12-24): DISPLAY, the account of the hall screen. It is no person, always INTERNAL_ONLY, holds only the role hall_display and reads only the public board.'
         network_policy:
           type: string
           enum:
@@ -29416,6 +29417,7 @@ components:
           enum:
           - PERSON
           - OPERATOR
+          - DISPLAY
         network_policy:
           type: string
           enum:

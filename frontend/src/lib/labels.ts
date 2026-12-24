@@ -41,6 +41,9 @@ export const FIELD_ERROR_LABELS: Record<string, string> = {
   NOT_SUPPORTED: "هنوز پشتیبانی نمی‌شود",
   SELF_ASSIGNMENT_NOT_CONFIRMED: "انتساب نقش به خودتان باید صریحاً تأیید شود",
   TYPE_NOT_ALLOWED: "نوع فایل مجاز نیست",
+  ROLE_NOT_FOR_ACCOUNT_KIND: "حساب نمایشگر سالن فقط نقش خودش را می‌گیرد و آن نقش به هیچ شخصی داده نمی‌شود",
+  DISPLAY_INTERNAL_ONLY: "حساب نمایشگر سالن فقط در شبکه کارخانه کار می‌کند",
+  ACCOUNT_IS_NOT_A_PERSON: "حساب نمایشگر سالن شخص نیست",
 };
 
 export const USER_STATUS: Record<string, ToneLabel> = {
@@ -49,7 +52,7 @@ export const USER_STATUS: Record<string, ToneLabel> = {
   LOCKED: { label: "قفل", tone: "warning" },
   DISABLED: { label: "غیرفعال", tone: "neutral" },
 };
-export const ACCOUNT_KIND: Record<string, string> = { PERSON: "شخص", OPERATOR: "اپراتور خط" };
+export const ACCOUNT_KIND: Record<string, string> = { PERSON: "شخص", OPERATOR: "اپراتور خط", DISPLAY: "نمایشگر سالن (شخص نیست)" };
 export const NETWORK_POLICY: Record<string, string> = {
   INTERNAL_ONLY: "فقط شبکه داخلی",
   ANY_WITH_MFA_OUTSIDE: "هر شبکه (بیرون با ورود دومرحله‌ای)",

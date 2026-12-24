@@ -177,9 +177,9 @@ def test_nothing_is_decided_by_default_and_unbuilt_options_are_refused() -> None
         "DEC-018"
     )
     assert dict(APPROVED.options) == dict.fromkeys(
-        ("DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117", "DEC-119", "DEC-124", "DEC-018"), "a"
+        [f"DEC-{n}" for n in ("113", "114", "115", "116", "117", "119", "121", "124", "018")], "a"
     ) | {"DEC-120": "c"}
-    assert dict(IN_FORCE.options) == {**APPROVED.options, "DEC-121": "a"}  # PROVISIONAL, not approved
+    assert dict(IN_FORCE.options) == dict(APPROVED.options)  # nothing is PROVISIONAL now
     assert dict(RECOMMENDED.options) == dict(IN_FORCE.options)  # REV-0983: equal to the register
     g = Floor(CHAIN, policy=APPROVED)
     g.undo(g.out("cut", 2))  # DEC-117 (a): the engine reverses; who and until when is checked by the service
@@ -1243,7 +1243,6 @@ READY = start.StartFacts(
     machine_up=True,
     batch_hold=start.Hold.CLEAR,
     lot_holds=(start.Hold.CLEAR,),
-    units_held=0,
     material_accepted=True,
     transfer_received=True,
     skill=start.Skill.VALID,
@@ -1266,7 +1265,6 @@ READY = start.StartFacts(
         ({"machine_up": False}, R7.MACHINE_DOWN),
         ({"machine_up": None}, R7.MACHINE_DOWN),
         ({"batch_hold": start.Hold.ON_HOLD}, R7.BATCH_ON_QUALITY_HOLD),
-        ({"units_held": 1}, R7.BATCH_ON_QUALITY_HOLD),
         ({"batch_hold": start.Hold.UNKNOWN}, R7.QUALITY_HOLD_UNKNOWN),
         ({"lot_holds": (start.Hold.CLEAR, start.Hold.ON_HOLD)}, R7.LOT_ON_QUALITY_HOLD),
         ({"lot_holds": (start.Hold.UNKNOWN,)}, R7.QUALITY_HOLD_UNKNOWN),

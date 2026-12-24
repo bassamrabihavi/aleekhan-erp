@@ -1,10 +1,10 @@
-// Page 48 «تابلوی زنده عملکرد سالن تولید» (07.5; PHASE_07_DISCOVERY.md section 10; DEC-121 (a), PROVISIONAL).
+// Page 48 «تابلوی زنده عملکرد سالن تولید» (07.5; PHASE_07_DISCOVERY.md section 10; DEC-121 (a), APPROVED).
 //   * getPublicProductionBoard answers with lines, their state and alerts: no person, serial, customer, quantity or price,
 //     and nothing else is asked for the board; the page keeps to that also where the mockup shows more;
 //   * the percent waits for the SWU number: «تعیین نشده»; «سریال‌های در خطر» has no approved definition: «تعیین نشده»;
 //   * one shift a day: the mockup's «شیفت ۱ / ۲» does not exist; the buttons of that place turn the pages of the board
 //     (four lines each, turned by themselves in full screen);
-//   * full screen is the browser's own; the session of the signed-in person stays as it is (DEC-052): no display account.
+//   * full screen is the browser's own; the hall screen signs in with an account of its own that reaches this page only.
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
@@ -103,7 +103,7 @@ function Hall() {
                 sources={[
                   { label: "وضعیت خط", detail: "شیفت باز امروز و توقف‌های باز" },
                   { label: "هشدارها", detail: "توقف‌ها، خرابی ماشین و دسته‌های در توقف کیفی" },
-                  { label: "حدود نمایش", detail: "موقت، تا تأیید کارفرما: نام، مشتری، سریال، قیمت و تعداد هرگز از سرور برای این تابلو فرستاده نمی‌شود" },
+                  { label: "حدود نمایش", detail: "نام، مشتری، سریال، قیمت و تعداد هرگز از سرور برای این تابلو فرستاده نمی‌شود" },
                 ]}
               />
             )}
