@@ -1,64 +1,131 @@
 {
   "phase": "PHASE_06",
   "step": "06.8",
-  "commit_sha": "pending-orchestrator",
+  "commit_sha": "000b4cc",
   "status": "COMPLETE",
   "scope": [
-    "PHASE_06 phase report over steps 06.1-06.8, Trace Map, Gate packet (Persian, with the employer's UAT how-to)",
+    "PHASE_06 phase report over steps 06.1-06.8, Trace Map, Gate packet (Persian), with the full CI result, final fidelity, approved decisions and DEC-152",
+    "06.8 wiring of the employer's approved decisions after the 06.7 PASS (reports/phase-06/step-8/WIRING.md): gates opened, contract 0.20.0-draft, matrix v6.1/v6.2, allocateGapReceipt with auto-close, DEC-017 (b) exact-factor proposals, REV-0956 hardening, page 24/18/16 fidelity margin",
     "Acceptance WH-01..WH-05 (P0), BOM-02 and PLAN-01 as consumers; Gate items (a)-(e); pages 18, 19, 20, 24, 43, 44, 49"
   ],
   "changes": [
-    "reports/phase-06/PHASE_REPORT.md, PHASE_REPORT.json, TRACE_MAP.md, GATE_PACKET_FA.md",
-    "reports/phase-06/step-8/REPORT.md, REPORT.json, logs/ (openapi_phase06_count.log, phase_diff.log, trace_map_path_check.log, report_schema_check.log)",
-    "no application code, no test, no migration; control/, handoff/, CHANGELOG.md and docs/ untouched"
+    "reports/phase-06/PHASE_REPORT.md, PHASE_REPORT.json, TRACE_MAP.md, GATE_PACKET_FA.md, step-8/REPORT.md, step-8/REPORT.json (documents; this update)",
+    "reports/phase-06/step-8/logs/docs_final_report_schema_check.log, docs_final_trace_map_path_check.log, docs_final_openapi_count.log (out-of-repo scripts, not committed)",
+    "code after 06.7 (WIRING.md): 90c3aa3, a987678, 9d3177b, 1cc482f, 7a48187, 809b72a, c3a92cc, 6161e15, 38cac85, 38b24a9, 000b4cc",
+    "backend: engine/rules.py, warehouse/gates.py, warehouse/gaps.py (allocate_receipt, auto-close, cancel by warehouse.gap.cancel), material/exact_factors.py + propose_exact_unit_factors command, api/phase06 allocate-receipt and receipt-candidates routes, api/parsers.py + api/pagination.py (REV-0956), integration/imports.py, devtools/phase06_factories.py",
+    "frontend: api/phase06.ts single gating table; StockPage, SeparationPage, GapPage, MaterialQaPage, ImportsPage, ReconciliationPage real calls; styles phase06.css / phase04.css (000b4cc)",
+    "docs/api/openapi-draft.yaml 0.20.0-draft (87 PHASE_06 operations, 69 implemented); docs/security PERMISSION_MATRIX_DRAFT 15-16 and PHASE_06 checklist; docs/db/ERD.md 11; CHANGELOG; ops roles_check.sh and drill_verify_phase06.py"
   ],
-  "migrations": [],
+  "migrations": [
+    "platform_core.0060_dec015_matrix_v61 (reversible; warehouse.issue.post, warehouse.opening.post granted to their DEC-094 cells)",
+    "platform_core.0061_dec017_matrix_v62 (reversible; warehouse.receipt.post granted; warehouse.gap.cancel for warehouse_manager only)"
+  ],
   "test_evidence": [
     {
-      "command": "full tools/ci_local.sh 13 stages on one commit (DEC-083): CI_RESULT_PENDING",
-      "outcome": "SKIPPED"
+      "command": "tools/ci_local.sh batch 1 on 38cac85: lint, type, tools, unit (3486 passed, 8 skipped with reason, 26 deselected), migration (ROUNDTRIP OK), contract (18 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/ci_final/summary.tsv"
     },
     {
-      "command": "read-only OpenAPI count: 0.18.0-draft, 85 PHASE_06 operations on 72 paths, 67 implemented, 18 kept PLANNED, 8 implemented operations blocked by open decisions",
+      "command": "tools/ci_local.sh batch 2 on 07013c9: authz (4631 passed), frontend (vitest 225 passed), e2e (68 + 1 passed), perf, security (secret scan 0, licences fail 0, pip-audit runtime clean, npm audit 0), ops (roles 292/0, drill PASS, rehearsal 0 failures)",
       "outcome": "PASS",
-      "log_path": "reports/phase-06/step-8/logs/openapi_phase06_count.log"
+      "log_path": "reports/phase-06/step-8/logs/ci_final/summary.tsv"
     },
     {
-      "command": "git diff 0e67a4c..HEAD backend+frontend (129 files, +47003/-1598) and git diff 8e328ce..HEAD backend/frontend/ops/tools/docs (empty: no code after 06.7)",
+      "command": "tools/ci_local.sh unit stage detail",
       "outcome": "PASS",
-      "log_path": "reports/phase-06/step-8/logs/phase_diff.log"
+      "log_path": "reports/phase-06/step-8/logs/ci_final/04_unit.log"
     },
     {
-      "command": "TRACE_MAP backticked paths, file::test names, E2E and vitest titles resolved by a script outside the repo",
+      "command": "tools/ci_local.sh ops stage detail",
       "outcome": "PASS",
-      "log_path": "reports/phase-06/step-8/logs/trace_map_path_check.log"
+      "log_path": "reports/phase-06/step-8/logs/ci_final/12_ops.log"
     },
     {
-      "command": "PHASE_REPORT.json and step-8 REPORT.json validated against handoff/04_AGENT_WORKFLOW/REPORT_SCHEMA.json",
+      "command": "tools/ci_local.sh artifacts (batch 3 on 9e96829)",
       "outcome": "PASS",
-      "log_path": "reports/phase-06/step-8/logs/report_schema_check.log"
+      "log": "reports/phase-06/step-8/logs/ci_final/13_artifacts.log"
+    },
+    {
+      "command": "ROLES_DB=roles_check_orch bash ops/db/roles_check.sh on the read-first fix (delta 38cac85..07013c9): passed=292 failed=0",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/rolescheck_fix.log"
+    },
+    {
+      "command": "FIDELITY_ENFORCE=1 fidelity 30 pages on 07013c9: page 24 @390 = 94.999",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-06/step-8/fidelity_final/run_tail.log"
+    },
+    {
+      "command": "000b4cc: npm run lint",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/fidfix_lint.log"
+    },
+    {
+      "command": "000b4cc: npm run typecheck",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/fidfix_typecheck.log"
+    },
+    {
+      "command": "000b4cc: npx vitest run (18 files, 225 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/fidfix_vitest.log"
+    },
+    {
+      "command": "000b4cc: E2E_SPECS=\"e2e/phase06.spec.ts e2e/phase04.spec.ts\" bash scripts/e2e.sh (19 passed + backend-down 1 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/fidfix_e2e_phase06_phase04.log"
+    },
+    {
+      "command": "000b4cc: FIDELITY_ENFORCE=1 bash scripts/fidelity.sh, 30 pages x 4 widths, all >= 95, min 95.17",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/fidfix_fidelity_all30.log"
+    },
+    {
+      "command": "read-only OpenAPI count on 000b4cc: 0.20.0-draft, 87 PHASE_06 operations on 74 paths, 69 implemented, 18 PLANNED, 0 blocked",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/docs_final_openapi_count.log"
+    },
+    {
+      "command": "PHASE_REPORT.json and step-8 REPORT.json against handoff/04_AGENT_WORKFLOW/REPORT_SCHEMA.json",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/docs_final_report_schema_check.log"
+    },
+    {
+      "command": "TRACE_MAP backticked paths, file::test names, E2E and vitest titles resolved",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-8/logs/docs_final_trace_map_path_check.log"
     }
   ],
   "security_evidence": [
-    "no permission, matrix or grant change in 06.8",
-    "no private source read; no password, customer, price or salary data in the documents; UAT users synthetic, passwords handed over separately",
-    "handoff/ and control/ untouched; no test run and no PostgreSQL use by the implementer (full CI running in another worktree)"
+    "full CI security stage: secret scan 0, licence fail 0 (psycopg LGPL-3.0 reviewed exception, auditor sign-off needed), pip-audit runtime lock clean, npm audit 0",
+    "roles_check passed=292 failed=0; drill invariants rahkaran_stock_source_read_only and matrix_v60_withheld_granted_to_nobody true",
+    "matrix v6.2: receipt only by warehouse officer/manager; GAP cancel only by warehouse manager; supply.requirement.run and qa.material_hold.release WITHHELD",
+    "no private source read; no password, customer, price or salary data in the documents; handoff/ and control/ untouched by this update"
   ],
   "decisions": [
-    "APPROVED P0 of PHASE_06: DEC-094 (a), DEC-095 (c), DEC-015 (a)",
-    "OPEN P0 blocking the Gate record (operations closed with 409 RULE_NOT_APPROVED): DEC-016 (being asked), DEC-017, DEC-096, DEC-097, DEC-098, DEC-101, DEC-106",
-    "Needed from the employer: matrix v6.1 decision for the WITHHELD grants; confirmation of PROVISIONAL engineering choices and DEC-095 (c) Q1-Q4; mockup sign-off pages 18/19/20/24/43/44/49; security checklist signatures"
+    "All PHASE_06 P0 APPROVED: DEC-094 (a) 2026-12-22, DEC-095 (c) 2026-12-22, DEC-015 (a) 2026-12-23, DEC-016 (c) 2026-12-23, DEC-097 (a) 2026-12-23, DEC-096 (a) 2026-12-24, DEC-098 (a) 2026-12-24, DEC-017 (b) 2026-12-24, DEC-101 (a) 2026-12-24, DEC-106 (a) 2026-12-24",
+    "No PROVISIONAL decision left in the project (employer final approval 2026-12-24 08:23 UTC)",
+    "DEC-152: employer hands-on UAT in the pilot; Claude runs the UAT steps via E2E phase06.spec, not employer UAT; the Gate needs the employer's own acceptance",
+    "Only Gate precondition left: the employer's Gate acceptance (with it: confirm 06.2 engineering choices, DEC-095 (c) Q1-Q4, mockup sign-off of 7 pages, checklist signatures)",
+    "Still open touching PHASE_06: DEC-099, DEC-100, DEC-102, DEC-103, DEC-104 (P1 OPEN), DEC-105 (P2 OPEN), DEC-033 (P1 PROPOSED)"
   ],
   "risks": [
-    "Inconsistencies listed in REPORT.md section 7: stale step-report headers, step-2 REPORT.json review_request outside the schema enum, DEC-015 still labelled PROVISIONAL in engine/rules.py and warehouse/gates.py, WITHHELD rationale overtaken by DEC-015 APPROVED, CHANGELOG without 06.5/06.6, ERD section 11 without 0055-0059",
-    "Full CI result not yet in the documents: CI_RESULT_PENDING"
+    "full CI in two batches on two commits; 000b4cc changed the frontend afterwards (re-checked with lint, typecheck, vitest, E2E, enforced fidelity); artifacts stage ran as batch 3 on 9e96829 (PASS)",
+    "still PLANNED: requirement runs, 13 supply operations (DEC-104), validateImportBatch, requestErpAdjustment, updateWarehouseLocation",
+    "m -> ft inverse factor not pre-filled; no material lookup for a first receipt; closeGapCase redundant; DEC-016 snapshot age value still owed",
+    "qa.material_hold.release / qa.material_grade.set belong to the PHASE_08 quality manager (DEC-143, DEC-151)",
+    "contract 0.20.0-draft and GAP event v1 amended in place; ERD row of 0061 does not name warehouse.gap.cancel"
   ],
   "evidence_paths": [
     "reports/phase-06/TRACE_MAP.md",
     "reports/phase-06/PHASE_REPORT.md",
     "reports/phase-06/GATE_PACKET_FA.md",
+    "reports/phase-06/step-8/WIRING.md",
+    "reports/phase-06/step-8/logs/ci_final/",
+    "reports/phase-06/step-8/fidelity_final/",
     "reports/phase-06/step-8/logs/"
   ],
-  "rollback": "revert the 06.8 report commit; no application code, no migration",
+  "rollback": "revert the 06.8 report commit (documents only); wiring code: migrate back to 0059 / 0050 before production data and revert the 06.8 code commits (PHASE_REPORT.md section 8)",
   "review_request": "PASS"
 }
