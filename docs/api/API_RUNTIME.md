@@ -696,7 +696,7 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 44 of 45 op
 - **Pay decisions**: a request that the caller's list hides is 404 like an unknown id, whatever its version or
   stage, and the attempt is audited.
 - **Pay**: `POST /hr/pay-change-requests/{id}/view` also answers a decider without `hr.payroll.read`, only while the request waits at
-  his stage and is not about himself; otherwise 404 (403 `OWN_RECORD` about himself).
+  his stage and is not about himself; otherwise 404. One about himself is not in his list either.
 - A value leaves the server only in the two `POST .../view` operations (purpose in the body, fresh
   MFA, one access-log row per answer). A refused attempt leaves one DENIED audit row, except above the rate
   limit. The body is not logged, cached or hashed without a key; the frames that hold it are marked for error

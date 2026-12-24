@@ -146,29 +146,32 @@ def _inputs(records: Iterable[tuple[PayRecord, Decimal]]) -> list[MemberInput]:
     ]
 
 
-def _reveals(new: dict[uuid.UUID, PayRecord]) -> bool:
-    """Would the rate of this group, together with the visible ones, give somebody's pay away?"""
+@sensitive_variables()
+def _reveals(new: list[MemberInput]) -> bool:
+    """Would the rate of this group, together with the visible ones, give somebody's pay away? The pay behind
+    the visible rates is decrypted here, each record once, and kept in local variables only."""
     below = cost_policy.SMALL_GROUP_BELOW
     if below is None:
         return True
-    visible: dict[uuid.UUID, dict[uuid.UUID, dt.date]] = defaultdict(dict)
-    rows = LabourRateRunInput.objects.filter(
-        run__reveals_pay=False, run__small_group=False, run__member_count__gte=max(below, 2)
+    rows = list(
+        LabourRateRunInput.objects.filter(
+            run__reveals_pay=False, run__small_group=False, run__member_count__gte=max(below, 2)
+        )
+        .order_by("run__pay_as_of", "run__created_at", "run_id")
+        .values_list("run_id", "member_id", "pay_record_id")
     )
-    for run_id, member_id, start in rows.values_list("run_id", "member_id", "pay_record__effective_from"):
-        visible[run_id][member_id] = start
-    used = [{m: r.effective_from for m, r in new.items()}, *visible.values()]
-    starts: dict[uuid.UUID, list[dt.date]] = defaultdict(list)
-    people = {m for run in used for m in run}
-    for member_id, start in (
-        PayRecord.objects.filter(member_id__in=people)
-        .order_by("effective_from")
-        .values_list("member_id", "effective_from")
-    ):
-        starts[member_id].append(start)
+    paid = {m.pay_record_id: float(m.salary_value) for m in new}
+    older = {record for _run, _member, record in rows} - set(paid)
+    for r in PayRecord.objects.filter(pk__in=older):
+        value = vault.unseal(
+            r.salary_value_encrypted, key_ref=r.salary_value_key_ref, request_id=r.source_request_id
+        )
+        paid[r.pk] = float(value)
+    visible: dict[uuid.UUID, dict[uuid.UUID, float]] = defaultdict(dict)
+    for run_id, member_id, record in rows:
+        visible[run_id][member_id] = paid[record]
     return disclosure.reveals(
-        [{m: tuple(s for s in starts[m] if s <= upto) for m, upto in run.items()} for run in used],
-        below=below,
+        list(visible.values()), {m.member_id: paid[m.pay_record_id] for m in new}, below=below
     )
 
 
@@ -198,7 +201,7 @@ def create_labour_rate_run(
         }  # the newest one wins
         _refuse(caller, H10.LABOUR_PAY_MISSING, set(members) - set(records))
         minutes = _minutes(caller, members, on)
-        result = _calculate([(records[m], minutes[m]) for m in members], cls.pk, on)
+        result, reveals = _calculate([(records[m], minutes[m]) for m in members], cls.pk, on)
         small = cost_policy.pay_restricted(result.member_count, flagged_small=False)
         run = LabourRateRun.objects.create(
             resource_class=cls,
@@ -208,7 +211,7 @@ def create_labour_rate_run(
             rule_version=policy.LABOUR_RULE_VERSION,
             input_hash=result.input_hash,
             small_group=small,
-            reveals_pay=small or _reveals(records),
+            reveals_pay=reveals,
             created_by_id=caller.user_id,
         )
         LabourRateRunInput.objects.bulk_create(
@@ -221,13 +224,18 @@ def create_labour_rate_run(
 
 
 @sensitive_variables()
-def _calculate(records: list[tuple[PayRecord, Decimal]], class_id: uuid.UUID, on: dt.date) -> RunResult:
+def _calculate(
+    records: list[tuple[PayRecord, Decimal]], class_id: uuid.UUID, on: dt.date
+) -> tuple[RunResult, bool]:
+    """With the answer whether the rate gives pay away. The pay itself stays in this function."""
+    rows = _inputs(records)
     result = calculate(
-        _inputs(records), resource_class_id=class_id, pay_as_of=on, rule_version=policy.LABOUR_RULE_VERSION
+        rows, resource_class_id=class_id, pay_as_of=on, rule_version=policy.LABOUR_RULE_VERSION
     )
     if result.amount_rial > MAX_AMOUNT:  # told to HR here, so no later refusal depends on the amount
         refuse10(R10.INVALID, field="as_of", detail="the rate is above the technical limit")
-    return result
+    small = cost_policy.pay_restricted(result.member_count, flagged_small=False)
+    return result, small or _reveals(rows)
 
 
 @sensitive_variables()

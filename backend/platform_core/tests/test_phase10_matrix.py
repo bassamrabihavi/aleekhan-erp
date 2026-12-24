@@ -418,11 +418,18 @@ def test_a_request_about_the_decider_himself_waits_for_another_holder_of_the_rol
     if role == "owner_admin":
         req = decided(manager, decided(production, req))
     waits = req["stage"]
-    mine.fail("decidePayChangeRequest", YES, status=403, reason="OWN_RECORD", target=req["id"],
-              version=req["row_version"])  # fmt: skip
-    if role == "production_manager":  # nor does he see the amount; the owner may read all pay
-        mine.fail("getPayChangeRequest", WHY, status=403, reason="OWN_RECORD", target=req["id"])
+    ask = {"target": req["id"], "version": req["row_version"]}
+    if role == "production_manager":  # it does not exist for him (REV-1243); another one is still listed
+        other_one = sent(officer, f5.member())
+        assert [i["id"] for i in mine.ask("listPayChangeRequests")["items"]] == [other_one["id"]]
+        mine.fail("decidePayChangeRequest", YES, status=404, **ask)
+        mine.fail("getPayChangeRequest", WHY, status=404, target=req["id"])
         assert not PayAccessLog.objects.exists()
+        second = Session.of(holder(role))
+        assert {i["id"] for i in second.ask("listPayChangeRequests")["items"]} == {req["id"], other_one["id"]}
+    else:  # the owner may read all pay, also his own
+        assert [i["id"] for i in mine.ask("listPayChangeRequests")["items"]] == [req["id"]]
+        mine.fail("decidePayChangeRequest", YES, status=403, reason="OWN_RECORD", **ask)
     for other in (officer, manager, owner if mine is production else production):  # nobody steps in
         got = call(other.client, "decidePayChangeRequest", YES, target=req["id"], version=req["row_version"])
         assert got.status_code in (403, 404)

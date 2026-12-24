@@ -1,0 +1,37 @@
+..........................................................F............. [ 44%]
+........................................................................ [ 89%]
+.................                                                        [100%]
+=================================== FAILURES ===================================
+_________ test_requester_writer_and_the_person_concerned_never_decide __________
+
+maker = Who(user=<User: syn.user.76e91bdb [ACTIVE]>, caller=Caller(user_id=UUID('58e8e2ae-a37b-48f3-932a-cf4b8c07948d'), sessi...rk_zone='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 23, 22, 54, 35, 513343, tzinfo=datetime.timezone.utc)))
+
+    def test_requester_writer_and_the_person_concerned_never_decide(maker: Who) -> None:
+        both = w.holder(*REQUEST, "hr.payroll_request.decide", *STAGES)
+        refused(H10.PAY_REQUEST_STAGE_ORDER, judge, both, propose_pay(both))  # the own draft is known
+        refused(R10.APPROVER_IS_MAKER, judge, both, submit(both, propose_pay(both)))
+        written = f.pay_request(requested_by=user(), created_by=both.user)
+        f.submit_pay(written)
+        refused(R10.APPROVER_IS_MAKER, judge, both, written)
+        about = submit(maker, propose_pay(maker, own_member(both)))
+>       refused(H10.OWN_RECORD, judge, both, about, "REJECT")
+
+platform_core/tests/test_phase10_hr_services.py:404: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+reason = <H10.OWN_RECORD: 'OWN_RECORD'>, fn = <function judge at 0x7f0dc6749120>
+args = (Who(user=<User: syn.user.48dcba24 [ACTIVE]>, caller=Caller(user_id=UUID('1203b838-13f4-41f2-9f25-54df9d555be2'), sess...datetime.timezone.utc))), <PayChangeRequest: PayChangeRequest object (a8b70f4c-6ead-43e4-beea-8c6bd71e1405)>, 'REJECT')
+kw = {}
+
+    def refused(reason: R10 | H10, fn: Callable[..., Any], /, *args: Any, **kw: Any) -> AleekhanError:
+        with pytest.raises(AleekhanError) as info:
+            fn(*args, **kw)
+>       assert reason.value in [e.code for e in info.value.errors], (info.value.code, info.value.errors)
+E       AssertionError: (<ErrorCode.NOT_FOUND: 'NOT_FOUND'>, ())
+E       assert 'OWN_RECORD' in []
+E        +  where 'OWN_RECORD' = <H10.OWN_RECORD: 'OWN_RECORD'>.value
+
+platform_core/tests/test_phase10_hr_services.py:68: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase10_hr_services.py::test_requester_writer_and_the_person_concerned_never_decide
+1 failed, 160 passed in 208.81s (0:03:28)

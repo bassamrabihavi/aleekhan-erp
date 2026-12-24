@@ -276,16 +276,21 @@ def _stages(caller: Caller) -> list[PayStage]:
     return [stage for stage, permission in STAGE_PERMISSION.items() if _may(caller, permission)]
 
 
+def _waiting(caller: Caller) -> Q:
+    """What waits at a stage of the caller. One about himself does not exist for him (REV-1243)."""
+    return Q(stage__in=_stages(caller)) & ~Q(member__user_id=caller.user_id)
+
+
 def _listed(caller: Caller) -> Q:
     """The rows of :func:`list_pay_requests`."""
     if _may(caller, PAY_READ):
         return Q()
-    return Q(requested_by_id=caller.user_id) | Q(stage__in=_stages(caller))
+    return Q(requested_by_id=caller.user_id) | _waiting(caller)
 
 
 def _knows(caller: Caller, pay_request_id: uuid.UUID) -> bool:
     """Is it waiting at a stage of the caller, or in the list the caller may read?"""
-    shown = _listed(caller) if _may(caller, READ) else Q(stage__in=_stages(caller))
+    shown = _listed(caller) if _may(caller, READ) else _waiting(caller)
     return PayChangeRequest.objects.filter(shown, pk=pay_request_id).exists()
 
 
@@ -425,8 +430,8 @@ def list_pay_requests(
     limit: int = 50,
     request_id: uuid.UUID | None = None,
 ) -> Slice[dict[str, Any]]:
-    """Without values. Own requests and those waiting at a stage the caller may decide; all of them for a
-    reader of pay."""
+    """Without values. Requests he made and those waiting at a stage he may decide, except about himself; all
+    of them for a reader of pay."""
     with refusal_audited(caller, f"{REQUEST}.list", REQUEST, None, request_id):
         authorize(caller, READ)
     return _page(PayChangeRequest.objects.filter(_listed(caller)), after, limit).map(
@@ -508,11 +513,11 @@ def get_pay_request(
         why = text(purpose, field="purpose")
         with unit_of_work(caller.context(request_id), require_event=False) as uow:
             req = PayChangeRequest.objects.filter(pk=pay_request_id).first()
-            if req is None or (stages and req.stage not in stages):
+            waits = PayChangeRequest.objects.filter(_waiting(caller), pk=pay_request_id)
+            if req is None or (stages and not waits.exists()):
                 raise NotFound()
             if stages:
                 authorize(caller, STAGE_PERMISSION[PayStage(req.stage)])  # its fresh MFA
-                not_own(caller, WorkforceMember.objects.get(pk=req.member_id))
                 not_maker(caller, req.requested_by_id, req.created_by_id)
             log_id = _log(uow, caller, req.member_id, why, request_id, req)
             value = vault.unseal(

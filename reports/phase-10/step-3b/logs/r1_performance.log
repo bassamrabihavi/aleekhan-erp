@@ -1,0 +1,9 @@
+300 people, 10 groups of 30, separate, 5 runs each, 2 changes a run: visible 48, hidden 2, slowest 0.01 s, last 0.01 s (pairs 0.000 s)
+300 people, 10 groups of 30, separate, 36 runs each, 1 changes a run: visible 178, hidden 182, slowest 0.13 s, last 0.14 s (pairs 0.001 s)
+300 people, 10 groups of 30, separate, 60 runs each, 1 changes a run: visible 292, hidden 308, slowest 1.25 s, last 1.08 s (pairs 0.001 s)
+300 people, 10 groups of 60, shared, 5 runs each, 3 changes a run: visible 50, hidden 0, slowest 0.01 s, last 0.01 s (pairs 0.000 s)
+300 people, 10 groups of 60, shared, 36 runs each, 3 changes a run: visible 297, hidden 63, slowest 4.47 s, last 2.37 s (pairs 0.002 s)
+300 people, 10 groups of 60, shared, 60 runs each, 3 changes a run: visible 298, hidden 302, slowest 3.79 s, last 2.71 s (pairs 0.003 s)
+
+decrypting (synthetic values):
+2000 pay records decrypted: 0.01 s

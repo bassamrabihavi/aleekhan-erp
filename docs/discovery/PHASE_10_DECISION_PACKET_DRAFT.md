@@ -29,6 +29,11 @@ pricing uses rates, not salaries. Blocks: use of every `hr.payroll*` operation. 
 - (c) Labour rates computed from real salaries. Can reveal pay in small groups.
 **Overhead, answered by employer card 2026-12-23 07:37 UTC: per labour minute.** Finance enters one overhead rate per minute
 of labour, a second person approves it. Rejected: a percentage of the material cost; per machine minute; not charged for now.
+**Set-up time.** Asked by card 2026-12-23 20:38 UTC: once per order (recommended), per production batch, or not charged.
+**PROVISIONAL (DEC-068 default), applied 2026-12-24 00:16 UTC without an answer: once per order.** A later answer wins. Not built
+yet.
+**Tooling, packaging, waiting and fixed order cost.** Asked by card 2026-12-24 00:17 UTC: part of the overhead rate
+(recommended), each separately, or not charged for now. DEC-068 default from 02:17 UTC.
 Blocks: a complete estimate. Follow-up: whether set-up and waiting time are charged;
 how tooling, packaging and the fixed cost of an order are charged (until then an estimate says it is incomplete).
 
@@ -122,9 +127,16 @@ Labour rate run (`hr/labour_runs.py`, `hr/disclosure.py`):
 6. **The HR officer starts a run**; Finance proposes and approves the rate. A hidden rate is approved without seeing the amount,
    because it is computed and never typed, and the system says so.
 7. **Finance sees the list of runs**: group, day, hidden or not and the general reason; no number of members and no minutes.
-8. **Comparison (P10-D8, way (i)):** all visible runs are looked at together, not in pairs. A new run is hidden when some
-   combination concerns fewer than 3 persons, once with pay as if it had not changed and once with known general rises. The
-   answer is given when the run is made and never changes. For a threshold above 3 every rate would be hidden until that is built.
+8. **Comparison (P10-D8, way (i)), on the real pay** (corrected after REV-1241 and REV-1242). A new run is hidden when at least one
+   and fewer than 3 persons stand out in one of these checks:
+   - all visible runs together, once as if pay had never changed and once with the real change of each person's pay;
+   - the new run against each visible run: one rule (the same percentage, or a percentage and a fixed amount) explains the pay of the
+     common members except those few; joiners and leavers count with them. When a percentage explains everybody, or a percentage
+     and a fixed amount do so for at least 4 different old pays, and nobody joined or left, the run stays visible.
+   Two pays agree within 0.02 % and 1 rial, because raised pay is rounded; the check is repeated with 0.1 % and 1 % (1 % only for a
+   percentage). So one person with another percentage, or without the general rise, hides the run. The old pay is decrypted in
+   memory for this. The answer is given when the run is made and never changes. For a threshold above 3 every rate would be hidden
+   until that is built.
 Overhead (`costing/pure.py`):
 9. **Set-up labour is not in the labour minutes** that overhead is charged on, as long as set-up itself is not charged. Without
    an approved overhead rate an estimate is incomplete; it is never zero.
@@ -135,6 +147,11 @@ Known limits, to tell the employer:
 - A Finance reader who is himself a member of a group knows his own pay. With it, a comparison that concerns 3 persons concerns
   only 2 for him.
 - After a hidden run the next runs of the same group stay hidden, until at least 3 persons differ from the visible one.
+- Not covered: a rise with a fixed amount when three or more runs must be combined; rounding coarser than 0.02 % when three or more
+  runs must be combined; a difference of one person below 0.02 % of his pay.
+- More is hidden than necessary in groups with 3 or 4 common members when pay changes without one common percentage.
+- If only one or two people of a group get a rise, or one or two join or leave, its next rates are hidden. Single rises
+  spread over the year can therefore hide a large part of the monthly rates; one run a year after the general rise hides few.
 - `COMPARISON` itself tells Finance that few persons differ from a visible run; never who or how much.
 - Finance can estimate: an average of a group of similar people is close to the pay of each.
 

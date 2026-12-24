@@ -401,7 +401,11 @@ def test_requester_writer_and_the_person_concerned_never_decide(maker: Who) -> N
     f.submit_pay(written)
     refused(R10.APPROVER_IS_MAKER, judge, both, written)
     about = submit(maker, propose_pay(maker, own_member(both)))
-    refused(H10.OWN_RECORD, judge, both, about, "REJECT")
+    with pytest.raises(NotFound):  # he is not told that it exists (REV-1243)
+        judge(both, about, "REJECT")
+    reader = w.holder(*REQUEST, "hr.payroll.read", "hr.payroll_request.decide", *STAGES)
+    about = submit(maker, propose_pay(maker, own_member(reader)))
+    refused(H10.OWN_RECORD, judge, reader, about, "REJECT")
 
 
 def test_a_rejected_or_withdrawn_request_ends(maker: Who, deciders: list[Who]) -> None:

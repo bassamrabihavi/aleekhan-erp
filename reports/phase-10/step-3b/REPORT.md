@@ -19,11 +19,14 @@
 8. KNOWN LIMITS
    - Every day of the Jalali year needs an approved calendar. A calendar revision that starts in the middle of a year supersedes
      the old one as a whole, so runs of that year are refused until a revision covers the year from its first day.
+   - The hiding rule covers what section 11 lists; what it does not cover is in the packet and in `hr/disclosure.py`.
    - After a hidden run, later runs of the group stay hidden until at least 3 persons differ from the visible one.
    - A Finance reader who is a member of a group knows his own pay; averages of similar people can be guessed; `COMPARISON` says that few
      persons differ (never who or how much). A threshold above 3 hides every rate until it is built.
-   - Time under the audit chain lock (`logs/performance.log`, comparison only): 0.2 s after 3 years of monthly runs, 2.8 s after 5 years, 5.9 s
-     in the case with much change; all other writes wait that long. One run a year per group stays far below.
+   - Time under the audit chain lock (`logs/r1_performance.log`, 300 people, 10 groups, monthly runs, comparison only, slowest run): 0.13 s
+     after 3 years and 1.3 s after 5; groups of 60 that share people 4.5 s and 3.8 s. Decrypting 2000 records adds 0.01 s. All other
+     writes wait that long. (`performance.log` is the version before the rework.)
+   - In that simulation with 6 single rises a month and 1 to 3 changed members a run, up to about half of the monthly rates are hidden.
    - A pay request about the production manager or the owner waits until a second person holds the same role. The rule needs the link
      between user and roster entry; without it the system does not know that the request is about the decider.
    - Existing holders of `production_manager` and `owner_admin` get the new rights when 1005 runs.
@@ -50,3 +53,29 @@ number of lists and events. One guard was narrowed on purpose: "no HR event name
 owner guards.
 
 Committed as `b950e0d` after the orchestrator re-ran part of the checks (`logs/*orch*`).
+
+## 11. REWORK R1 (REV-1241 to REV-1244), working tree on d90f183
+- **REV-1241, REV-1242:** the rule now uses the real pay, not start days. (1) All visible runs together, members only. (2) The same with the
+  real change of each person's pay. (3) The new run against each visible one: a common percentage, or a percentage and a fixed
+  amount, explains the common members except 1 or 2, counted with joiners and leavers: hidden. No clear rule: every candidate is tried
+  and one unsafe answer hides. The reviewer's shared-factor view is not added: check 2 uses the real factors, which include it.
+- **Tolerance:** 0.02 % and 1 rial, because twelve months rounded to 10,000 rial are 0.01 % of a yearly pay of 1.2 billion; repeated
+  with 0.1 % and 1 % (1 % for a percentage only) for coarser rounding. A wider step can only hide more.
+- **Not covered:** fixed amounts, or rounding coarser than 0.02 %, when three or more runs must be combined; a person who differs by less
+  than 0.02 %; a reader who knows some pay already; estimates from averages.
+- **Hidden without need:** pay changes without one common percentage in groups with 3 or 4 common members.
+- **REV-1243:** a request about the decider himself is not in his list and is 404 when he opens or decides it. The owner may read all
+  pay, so he sees it and gets `OWN_RECORD`. Two tests that expected 403 were changed for this.
+- **REV-1244:** `step` is "10.3b". The pattern in `REPORT_SCHEMA.json` allows only "10.3"; the review asks for "10.3b".
+- No migration, no permission change, no frontend change.
+
+| Log | Command | Result |
+|---|---|---|
+| `r1_static.log` | ruff check, ruff format --check, mypy, makemigrations --check | all clean |
+| `r1_pytest_1_labour_matrix_races_events.log` | labour, disclosure, engine and HR pure, matrix, races, integration events | 171 passed |
+| `r1_pytest_2a_services_contract_one_failure.log` | engine and HR services, known-and-empty, contract | **1 failed**, 160 passed: the old 403 of REV-1243 |
+| `r1_pytest_2b_services_contract.log` | the same after changing that test | 161 passed |
+| `r1_pytest_3_schema_api.log` | PHASE_10 schema, API access, API pay | 70 passed |
+| `r1_performance.log` | hiding rule and decrypting, synthetic | measured values |
+
+Not run again: migration tests, tests of other phases, the full suite, the frontend.

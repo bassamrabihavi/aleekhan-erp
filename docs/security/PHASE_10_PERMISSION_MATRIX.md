@@ -85,9 +85,9 @@ Nobody holds, on purpose:
 
 ## A request about a decider himself
 Nobody decides a request about himself, and nobody decides two stages of one request.
-- About the production manager: he gets 403 (`OWN_RECORD`), also when he opens it. The request waits at the performance stage until
+- About the production manager: the request does not exist for him: not in his list, and 404 when he opens or decides it. It waits at the performance stage until
   **another person with the role `production_manager`** decides. The owner, HR and the system never step in.
-- About the owner: it passes the first two stages and waits at the last one until **another person with `owner_admin`** decides.
+- About the owner: he sees it, because he may read all pay, and gets 403 (`OWN_RECORD`) when he decides. It passes the first two stages and waits at the last one until **another person with `owner_admin`** decides.
 - A submitted request cannot be withdrawn (only a draft can), so without a second holder of the role it stays open without any
   effect. Assigning the role to a second person is an ordinary, audited assignment. A person who then decides an earlier stage cannot
   decide a later one. Whether a named deputy should exist is a question for the employer.

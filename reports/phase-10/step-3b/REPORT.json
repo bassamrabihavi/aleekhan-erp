@@ -1,17 +1,19 @@
 {
  "phase": "PHASE_10",
  "step": "10.3",
- "commit_sha": "b950e0d",
+ "commit_sha": "working tree on d90f183",
  "status": "COMPLETE",
  "scope": [
   "10.3b: labour rate runs, labour rates from them, hiding by comparison",
   "Overhead per running labour minute",
-  "Approvers of a pay change (DEC-022)"
+  "Approvers of a pay change (DEC-022)",
+  "Rework R1: REV-1241 to REV-1244"
  ],
  "changes": [
   "NEW hr/labour_runs.py, hr/disclosure.py",
   "MOD hr/labour.py, hr/pay.py, costing engine, api/phase10, engine/events.py, authz/policy.py",
-  "MOD contract 10.5.0-draft, API_RUNTIME, PHASE_10 tables, events, matrix, packet, discovery"
+  "MOD contract 10.5.0-draft, API_RUNTIME, PHASE_10 tables, events, matrix, packet, discovery",
+  "R1: hr/disclosure.py (real pay), hr/labour_runs.py, hr/pay.py, tests, packet, matrix, contract text"
  ],
  "migrations": [
   "1005_phase10_labour_overhead (reversible; reverse refused while a run or a charged overhead line exists)"
@@ -63,6 +65,31 @@
    "log_path": "reports/phase-10/step-3b/logs/pytest_6_pay_path_and_1005.log"
   },
   {
+   "command": "R1: ruff, ruff format, mypy, makemigrations --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3b/logs/r1_static.log"
+  },
+  {
+   "command": "R1: pytest labour, disclosure, pure, matrix, races, events (171 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3b/logs/r1_pytest_1_labour_matrix_races_events.log"
+  },
+  {
+   "command": "R1: pytest PHASE_10 services and contract (1 failed, 160 passed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3b/logs/r1_pytest_2a_services_contract_one_failure.log"
+  },
+  {
+   "command": "R1: the same after changing the outdated test (161 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3b/logs/r1_pytest_2b_services_contract.log"
+  },
+  {
+   "command": "R1: pytest PHASE_10 schema, access, pay (70 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3b/logs/r1_pytest_3_schema_api.log"
+  },
+  {
    "command": "full test suite; frontend checks",
    "outcome": "SKIPPED"
   }
@@ -71,7 +98,9 @@
   "Attack tests as Finance: joiner, leaver, pay rise, overlapping groups, three runs, repeated run, total minus lines",
   "Two runs at once are judged one after the other",
   "No pay, rate, member or count in events, audit and stored answers of the tested path",
-  "Production manager sees only the amount waiting at his stage; every view logged"
+  "Production manager sees only the amount waiting at his stage; every view logged",
+  "R1 attack tests as Finance: general rise on one or two days, unchanged record, other percentage, fixed amount, rise with three runs",
+  "R1: each pay record decrypted once per run; no pay in audit, events and log"
  ],
  "decisions": [
   "DEC-021 (c), overhead per labour minute",
@@ -84,7 +113,9 @@
   "A calendar revision that starts in mid-year blocks all runs of that year",
   "A pay request about the only holder of a deciding role waits without end",
   "Own-request rule needs the link between user and roster entry",
-  "Comparison can hold the lock of all writes for seconds after years of monthly runs"
+  "Comparison can hold the lock of all writes for seconds after years of monthly runs",
+  "Hiding rule: uncovered cases are listed in REPORT.md section 11",
+  "Single rises spread over the year hide many monthly rates"
  ],
  "evidence_paths": [
   "reports/phase-10/step-3b/logs/"

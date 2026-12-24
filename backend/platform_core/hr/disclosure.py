@@ -1,53 +1,74 @@
 """Would one more visible labour rate let a reader work out somebody's pay? (P10-D8, employer card of
-2026-12-23 06:07 UTC; REV-1081.) Pure; decided once per run in ``labour_runs``.
+2026-12-23 06:07 UTC; REV-1081, -1241, -1242.) Pure; decided once per run in ``labour_runs``. It works on the
+real pay, which is in memory only: no message, result or log of this module holds a value or a person.
 
 **Model.** The reader knows the members, counts and minutes of every visible run, so rate x minutes gives him
-the exact sum of the pay of its members (4 decimals of the rate are far finer than one pay value). Each
-visible run is one linear equation. The runs are unsafe if some combination of them, not zero everywhere,
-involves fewer than ``below`` PERSONS: for some set S of fewer than ``below`` persons,
-rank(M) > rank(M without the columns of S). M only sums pay, so different minutes per person change nothing.
+the exact sum of the pay of its members (4 decimals of the rate are far finer than one pay value). He may also
+know how much pay was raised. The new run is unsafe if at least one and fewer than ``below`` PERSONS stand
+out in one of three checks:
 
-M is looked at in two ways, and the runs must be safe in both:
+1. **Members only** (several runs). Each run is one equation with 1 for every member, as if pay had never
+   changed. Unsafe: some combination of the runs, not zero everywhere, involves fewer than ``below`` persons:
+   rank(M) > rank(M without the columns of S) for some set S of fewer than ``below`` persons.
+2. **Real changes** (several runs). The same with the real change of the pay of each person as the entry: pay
+   in this run / his first pay. A combination that cancels the pay of everybody outside S must cancel these
+   numbers, whatever the reader knows. So start days, unchanged later records and different percentages need
+   no cases of their own. :func:`_changes` first makes equal what differs by rounding only.
+3. **The new run against each visible one** (:func:`_stands_out`), with more room for rounding. If one rule
+   explains the pay of the common members except a few, these few and the joiners and leavers stand out.
+   Rules: one ratio for all («20 %»), or a ratio and a fixed amount («10 % and 5 million»). When a rule
+   explains everybody and nobody joined or left, nobody stands out.
 
-1. **Pay as if it had not changed**: one column per person, 1 for a member. Covers members that differ, also
-   when pay changed in between.
-2. **Pay changes known in proportion**: the entry of a person is the product of one unknown factor t_d per
-   start day d of his later pay records. If somebody can know a general rise («20 % for all from day d»), the
-   one person who did not get it, or got it alone, must not stand out. This also covers every pay record as
-   an unknown of its own: an unsafe combination there has rational coefficients, and different records of a
-   person have different products of free factors, so it cannot cancel here.
+**Rounding.** A raised pay is a rounded one, and the step is not known: a whole rial, or twelve months rounded
+to 10,000 rial each, which is 0.01 % of a yearly pay of 1.2 billion. So two values agree up to 1 rial each and
+0.02 % (0.01 % on either side). Check 3 is repeated with 0.1 % and, for one ratio, 1 %: with a coarser step
+nearly everybody would seem to stand out, and the one who really does would be missed. Each width is asked on
+its own and one «unsafe» is enough, so more room only hides more.
 
-**Arithmetic.** Exact, modulo a prime of 127 bits that is drawn for every question, as are the factors t_d.
-With fractions the numbers grow: 14 s for 300 people and 600 runs, under the lock of all writes. Measured here
-(the slowest question, 300 people, monthly runs of 10 groups): 0.2 s after 3 years with groups of 30 and one
-change a month, 2.8 s after 5 years; 5.9 s after 3 years with shared groups of 60 and three changes a month.
-An unsafe case can only be missed if the prime divides one certain minor of M (at most 7 primes of this size
-do for 300 people, out of more than 2^118) or if the factors hit a zero of one polynomial: together below
-2^-100. The other error only hides a rate too much.
+**Small groups** are on the safe side: with 3 or 4 common members nearly any change without one common
+ratio is explained for all but one or two of them by some rule, so the run is hidden.
 
-**Test.** In the reduced row echelon form the coefficients of a combination stand on the pivot columns, and
-each column is one person. So a combination on fewer than 3 persons is one row with at most 2 entries, or two
-rows that are proportional outside their pivots. For a threshold above 3 more rows would have to be combined;
-that is not built, and every rate is hidden then (fail closed).
+**Arithmetic** of 1 and 2: exact, modulo a prime of 127 bits that is drawn for every question. With fractions
+the numbers grow (14 s for 300 people and 600 runs). An unsafe case is missed only if the prime divides one
+certain minor of M: below 2^-100. In the reduced row echelon form the coefficients of a combination stand on
+the pivot columns, and each column is one person. So a combination on fewer than 3 persons is one row with at
+most 2 entries, or two rows that are proportional outside their pivots. A threshold above 3 is not built:
+every rate is hidden then (fail closed).
 
-**Not covered** (packet P10-D8): a reader who knows some pay already, for example his own; guesses from
-similar pay or an average; combinations of ``below`` or more persons, as decided.
+**Time** of one question, 300 people, monthly runs of 10 groups, slowest of all, without decrypting: separate
+groups of 30, 0.13 s after 3 years and 1.3 s after 5; groups of 60 that share people, 4.5 s and 3.8 s. Check
+3 is below 0.01 s of it.
+
+**Not covered** (packet, "Built in 10.3b"):
+
+* a reader who knows some pay already, for example his own;
+* fixed amounts in a rise when three or more runs are combined: checks 1 and 2 know ratios only;
+* rounding coarser than 0.02 % when three or more runs are combined;
+* differences below 0.02 %: nobody stands out by them;
+* results that are not exact: an average, similar pay, or a combination of ``below`` or more persons of whom
+  most are known roughly.
 """
 
 from __future__ import annotations
 
-import datetime as dt
 import secrets
 import uuid
-from collections import Counter, defaultdict
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Final
 
+from django.views.decorators.debug import sensitive_variables
+
 BITS: Final = 127
 BUILT_UP_TO: Final = 3
+RIAL: Final = 1.0
+SAME: Final = 2e-4  # relative; see "Rounding"
+RATIO_WIDTHS: Final = (SAME, 1e-3, 1e-2)
+LINE_WIDTHS: Final = (SAME, 1e-3)
+_FINE: Final = 10**12
 
-# one run: member -> start days of his pay records up to the one that was used, oldest first
-type Members = Mapping[uuid.UUID, tuple[dt.date, ...]]
+# one run: member -> his pay in it, in rial. A float is exact to 16 digits, far below SAME.
+type Members = Mapping[uuid.UUID, float]
 type Row = dict[uuid.UUID, int]
 
 
@@ -120,21 +141,94 @@ def _unsafe(rows: Iterable[Row], below: int, p: int) -> bool:
     return len(set(shapes)) < len(shapes)
 
 
-def reveals(runs: Sequence[Members], *, below: int) -> bool:
-    """``runs`` = the visible runs and the new one."""
+@sensitive_variables()
+def _level(ratios: Iterable[float]) -> float:
+    """The middle of the largest group of equal ratios; 1 without any."""
+    rows = sorted(ratios)
+    best, lo = (0, 0), 0
+    for hi, value in enumerate(rows):
+        while value > rows[lo] * (1 + SAME):
+            lo += 1
+        if hi + 1 - lo > best[1] - best[0]:
+            best = lo, hi + 1
+    return rows[(best[0] + best[1]) // 2] if rows else 1.0
+
+
+@sensitive_variables()
+def _changes(runs: Sequence[Members]) -> list[Row]:
+    """The entries of check 2: pay / (level of the run x first pay of the person). Rows and columns may be
+    multiplied by any number without changing who is involved in a combination; the level, the general rise
+    since earlier runs, is taken out only so that rounding can be recognised: equal numbers get one value."""
+    first: dict[uuid.UUID, float] = {}
+    last: dict[uuid.UUID, float] = {}
+    shares: list[dict[uuid.UUID, float]] = []
+    for run in runs:
+        paid = {m: value for m, value in run.items() if value > 0}
+        level = _level(value / last[m] for m, value in paid.items() if m in last)
+        last.update({m: value / level for m, value in paid.items()})
+        for m in paid:
+            first.setdefault(m, last[m])
+        shares.append({m: last[m] / first[m] for m in paid})
+    same: dict[float, int] = {}
+    group: list[float] = []
+    for value in [*sorted({v for row in shares for v in row.values()}), float("inf")]:
+        if group and value > group[-1] * (1 + SAME):
+            whole = group[0] <= 1 + SAME and group[-1] >= 1 - SAME
+            same.update(dict.fromkeys(group, _FINE if whole else round(group[len(group) // 2] * _FINE)))
+            group = []
+        group.append(value)
+    return [{m: same[v] for m, v in row.items()} for row in shares]
+
+
+@sensitive_variables()
+def _stands_out(old: Members, new: Members, below: int) -> bool:
+    """Check 3. At most ``below`` - 1 = 2 persons may stand out for a «yes», so among any 3 common members one
+    follows the rule: 3 candidates are enough for a ratio. For a line one of the 3 lowest and one of the 3
+    highest follow it."""
+    apart = len(old.keys() ^ new.keys())
+    if apart >= below:
+        return False
+    points = sorted((old[m], new[m]) for m in old.keys() & new.keys())
+
+    def unsafe(ratio: float, fixed: float, widths: Sequence[float]) -> tuple[bool, bool]:
+        """Is it unsafe at some width; does the rule explain everything at the smallest?"""
+        off = [0] * len(widths)
+        for a, b in points:
+            rule = ratio * a + fixed
+            gap = abs(b - rule) - RIAL * (1 + abs(ratio))
+            for n, width in enumerate(widths):
+                off[n] += gap > width * max(b, abs(rule))
+        return any(1 <= apart + n < below for n in off), apart + off[0] == 0
+
+    found = False
+    # the ratio of a high pay is the least rounded one
+    raised = [(a, b) for a, b in points if a > 0][-BUILT_UP_TO:]
+    for a, b in [(1.0, 1.0), *raised]:
+        bad, all_explained = unsafe(b / a, 0.0, RATIO_WIDTHS)
+        if all_explained:
+            return False
+        found = found or bad
+    # two or three different old pays lie on some line by chance or always; four do not
+    enough = len({a for a, _b in points}) > BUILT_UP_TO
+    for a, b in points[:BUILT_UP_TO]:
+        for a2, b2 in points[-BUILT_UP_TO:]:
+            if a2 > a:
+                slope = (b2 - b) / (a2 - a)
+                bad, all_explained = unsafe(slope, b - slope * a, LINE_WIDTHS)
+                if all_explained and enough:
+                    return False
+                found = found or bad
+    return found
+
+
+@sensitive_variables()
+def reveals(visible: Sequence[Members], new: Members, *, below: int) -> bool:
     if below > BUILT_UP_TO:
         return True
-    p = random_prime()
-    if _unsafe((dict.fromkeys(run, 1) for run in {frozenset(run) for run in runs}), below, p):
+    if any(_stands_out(run, new, below) for run in visible):
         return True
-    factors: dict[dt.date, int] = defaultdict(lambda: 2 + secrets.randbelow(p - 2))
-    rows = []
-    for run in {frozenset(run.items()) for run in runs}:
-        row = {}
-        for member, starts in run:
-            value = 1
-            for day in starts[1:]:
-                value = value * factors[day] % p
-            row[member] = value
-        rows.append(row)
-    return _unsafe(rows, below, p)
+    p = random_prime()
+    if _unsafe((dict.fromkeys(run, 1) for run in {frozenset(run) for run in (*visible, new)}), below, p):
+        return True
+    rows = {frozenset(row.items()) for row in _changes([*visible, new])}
+    return _unsafe((dict(row) for row in rows), below, p)

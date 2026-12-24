@@ -1523,7 +1523,7 @@ paths:
           $ref: openapi-draft.yaml#/components/responses/Conflict
         '429':
           $ref: openapi-draft.yaml#/components/responses/RateLimited
-      description: 'Without values: the own requests and those at a stage the caller may decide; all of them with
+      description: 'Without values: the own requests and those at a stage the caller may decide, without one about himself; all of them with
         hr.payroll.read.'
     post:
       tags:
@@ -1626,7 +1626,7 @@ paths:
       - hr.payroll.read
       description: Shows a pay value, so it needs hr.payroll.read as well, or the permission of the stage the request is
         waiting at (x-aleekhan-stage-permissions of decidePayChangeRequest). Whoever has only the latter gets 404 for a
-        request at another stage, also after his own decision, and 403 for one about himself. Each answer writes one
+        request at another stage, also after his own decision, and for one about himself. Each answer writes one
         access-log row.
       x-aleekhan-rate-limit: pay_view
   /hr/pay-change-requests/{pay_request_id}/submit:

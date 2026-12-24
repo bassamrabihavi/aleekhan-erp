@@ -393,16 +393,19 @@ class Reader:
         return {pk: amount * runs[pk].total_minutes for pk, amount in amounts.items()}
 
 
-def attack(runs: Sequence[LabourRateRun], weights: Sequence[int], pay: str) -> list[LabourRateRun]:
-    """``weights`` x the runs gives ``pay``. With all amounts the attack works; with what Finance is shown
-    one of the runs it needs is missing. Returns the hidden ones."""
+def attack(
+    runs: Sequence[LabourRateRun], weights: Sequence[int | Decimal], pay: str, plus: int = 0
+) -> list[LabourRateRun]:
+    """``weights`` x the runs (and ``plus``) gives ``pay``. With all amounts the attack works; with what
+    Finance is shown one of the runs it needs is missing. Returns the hidden ones."""
     finance = Reader()
     for n, made in enumerate(runs, 1):
         rate_of(finance.who, made, f"2020-02-{n:02d}")
     stored = RateRevision.objects.filter(labour_rate_run__isnull=False)
     everything = finance.sums(dict(stored.values_list("labour_rate_run_id", "amount_rial")))
-    found = sum((k * everything[r.pk] for k, r in zip(weights, runs, strict=True)), D(0))
-    slack = sum((r.total_minutes for r in runs), D(0)) * D("0.00005")
+    found = sum((k * everything[r.pk] for k, r in zip(weights, runs, strict=True)), D(plus))
+    slack = sum((abs(k) * r.total_minutes for k, r in zip(weights, runs, strict=True)), D(0))
+    slack *= D("0.00005")
     assert abs(found - D(pay)) <= slack < D(pay) / 100, (found, pay, slack)  # the attack itself is real
     shown = finance.amounts()
     hidden = [r for r in runs if r.pk not in shown]
@@ -418,6 +421,15 @@ def attack(runs: Sequence[LabourRateRun], weights: Sequence[int], pay: str) -> l
 
 
 PAYS = ("7100000", "8200000", "9300000", "6400000")
+SEVEN = (*PAYS, "6600000", "7700000", "5500000")
+D1, D2 = dt.date(2020, 1, 10), dt.date(2020, 1, 20)
+
+
+def general_rise(
+    members: Sequence[WorkforceMember], days: Sequence[dt.date], factor: str = "1.2", fixed: int = 0
+) -> None:
+    for m, value, start in zip(members, SEVEN, days, strict=False):
+        raise_pay(m, str(int(D(value) * D(factor)) + fixed), start)
 
 
 @db
@@ -501,6 +513,99 @@ def test_attack_three_runs_where_no_two_are_enough() -> None:
     who = hr()
     runs = [run(who, c) for c in (left, right, third)]
     assert attack(runs, [1, 1, -1], "5100000") == [runs[2]]
+
+
+@db
+@pytest.mark.parametrize("days", [[D1] * 6, [D1] * 3 + [D2] * 3])
+def test_attack_a_known_general_rise_that_one_person_did_not_get(days: list[dt.date]) -> None:
+    """REV-1241: (1.2 x sum 1 - sum 2) / 0.2, also when the rise starts on different days."""
+    cls, members = group(*SEVEN)
+    who = hr()
+    before = run(who, cls, f.D0)
+    general_rise(members[:6], days)
+    after = run(who, cls)
+    assert attack([before, after], [6, -5], SEVEN[6]) == [after]
+
+
+@db
+def test_attack_a_later_record_without_a_change() -> None:
+    """REV-1242 (b): three of them have one record more, with the same pay."""
+    cls, members = group(*SEVEN)
+    who = hr()
+    before = run(who, cls, f.D0)
+    general_rise(members[:6], [D1] * 6)
+    general_rise(members[:3], [D2] * 3)
+    after = run(who, cls)
+    assert attack([before, after], [6, -5], SEVEN[6]) == [after]
+
+
+@db
+def test_attack_another_percentage_for_one_person() -> None:
+    """REV-1242 (a): everybody 20 % on one day, one person 25 %."""
+    cls, members = group(*SEVEN)
+    who = hr()
+    before = run(who, cls, f.D0)
+    general_rise(members[:6], [D1] * 6)
+    raise_pay(members[6], "6875000", D1)
+    after = run(who, cls)
+    assert attack([before, after], [-24, 20], SEVEN[6]) == [after]
+
+
+@db
+def test_attack_a_rise_with_a_fixed_amount() -> None:
+    """Six get 10 % and 500,000, one nothing."""
+    cls, members = group(*SEVEN)
+    who = hr()
+    before = run(who, cls, f.D0)
+    general_rise(members[:6], [D1] * 6, "1.1", 500_000)
+    after = run(who, cls)
+    assert attack([before, after], [11, -10], SEVEN[6], plus=30_000_000) == [after]
+
+
+@db
+def test_attack_a_general_rise_overlapping_groups_and_three_runs() -> None:
+    """a+b+c+d before the rise, e+f+g+h and a+..+g after it: only the three together give h."""
+    cal = calendar()
+    left, ms = group(*PAYS, cal=cal)
+    right, ns = group("6600000", "7700000", "5500000", "5100000", cal=cal)
+    third = f5.resource_class("SKILL")
+    for m in (*ms, *ns[:3]):
+        skilled(m, third)
+    who = hr()
+    runs = [run(who, left, f.D0)]
+    general_rise([*ms, *ns[:3]], [D1, D2] * 4)
+    raise_pay(ns[3], "6120000", D1)
+    runs += [run(who, right), run(who, third)]
+    assert attack(runs, [D("1.2"), 1, -1], "6120000") == [runs[2]]
+
+
+@db
+def test_a_general_rise_for_everybody_and_no_change_stay_visible(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The ordinary year of a group. Each pay record is decrypted once per run, and no pay is written down."""
+    caplog.set_level("DEBUG")
+    cls, members = group(*SEVEN)
+    who = hr()
+    runs = [run(who, cls, f.D0), run(who, cls, f.D0 + DAY)]
+    general_rise(members, [D1, D2] * 3 + [D1])
+    runs += [run(who, cls)]
+    opened: list[uuid.UUID] = []
+    real = vault.unseal
+
+    def unseal(sealed: Any, *, key_ref: str, request_id: uuid.UUID) -> Decimal:
+        opened.append(request_id)
+        return real(sealed, key_ref=key_ref, request_id=request_id)
+
+    monkeypatch.setattr(vault, "unseal", unseal)
+    runs += [run(who, cls)]
+    assert [r.reveals_pay for r in runs] == [False] * 4
+    assert len(opened) == len(set(opened)) == 14  # seven old and seven new records
+    written = [json.dumps(row, default=str) for row in AuditEvent.objects.values()]
+    written += [json.dumps(row, default=str) for row in OutboxEvent.objects.values()]
+    written += [r.getMessage() for r in caplog.records]
+    pays = {*SEVEN, *(str(int(D(v) * D("1.2"))) for v in SEVEN)}
+    assert not [p for p in pays if any(p in line for line in written)]
 
 
 @db
