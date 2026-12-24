@@ -60,7 +60,32 @@ midnight: the timer is stopped).
 - The logs, audit rows, events and job rows of these jobs hold ids, codes and counts, never a value or a name.
 - A run stopped between creation and start stays `QUEUED`. It blocks nothing and can be cancelled on page 36.
 
+## Lock during a labour rate run
+A run holds the audit chain lock for its whole calculation, so every other write of the platform waits. Measured with 300 people
+whose pay changes all the time (`test_perf_phase10.py`): 0.3 s with groups of 30, 3 to 4 s with groups of 60 (after 3 and 5 years of monthly runs). A write that waits longer than 30 s fails (`statement_timeout` of the application role). Start runs outside the busy hours.
+Signs of trouble: many requests that end after 30 s while one `POST /hr/labour-rate-runs` is open.
+
+## Backup and restore of pay
+- **The keys are not in the backup.** Without the key that a row names (`salary_value_key_ref`) its pay is lost for good. Keep every key of
+  `ALEEKHAN_DATA_KEYS` that a row names, old ones too, in the secret store and in a second place, apart from the database backups.
+  Names in use: `SELECT DISTINCT salary_value_key_ref FROM hr_pay_record UNION SELECT DISTINCT proposed_salary_value_key_ref FROM
+  hr_pay_change_request`.
+- After a restore, read the pay of one person on the page (it is logged). A wrong or missing key gives an error, never a wrong value.
+- Whoever has a backup **and** the keys can read all pay.
+- Rehearsal: `ops/backup/phase10_drill.sh <output-dir>` on throw-away databases (needs `PGHOST`, `PGPORT`, `PGUSER`, `PYTHON`).
+
 ## Rollback
+With PHASE_10 rows the rollback stops by itself; no row is lost and `migrate` leads back to the newest version:
+
+| Stops at | While there is | Message |
+|---|---|---|
+| 1005 (1006 is already undone: **the jobs are gone**) | a labour rate run or an overhead line | `PHASE10_LABOUR_ROLLBACK_REFUSED` |
+| 1004 | a person with a new role | `PHASE10_MATRIX_ROLLBACK_REFUSED` |
+| 1003 | any row of the phase | `PHASE10_ROLLBACK_REFUSED` |
+
+So a used PHASE_10 goes back only by restoring a backup from before. After a refused rollback run `migrate` at once: until then no approved
+pay change takes effect.
+
 Stop the timer first. `migrate platform_core 1005` removes the three job types and their runs; everything the jobs wrote stays. Without the
 jobs, approved pay changes with a later start date do not take effect, and
 labour rate runs of their groups are refused from that date on. With the new code on 1005, `run_housekeeping --all` ends with an error at

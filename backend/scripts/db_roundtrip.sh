@@ -69,7 +69,8 @@ echo "platform functions left: $("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_
 # PHASE_04 / 04.2: phase04_* and material_* functions too
 # PHASE_05 / 05.2: phase05_* functions too
 # PHASE_06 / 06.2: phase06_* functions too
-for fam in platform identity commercial phase02 engineering supply toolroom phase03 phase04 material phase05 phase06; do
+# PHASE_10 / 10.7: phase10_* functions too
+for fam in platform identity commercial phase02 engineering supply toolroom phase03 phase04 material phase05 phase06 phase10; do
   n="$("$PSQL" -d "$DB" -Atc "SELECT count(*) FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'public' AND p.proname LIKE '${fam}\_%'" | tr -d '\r')"
   echo "${fam}_% functions left: $n"
   if [ "$n" != "0" ]; then echo "FAIL: ${fam}_% functions left after rollback: $n" >&2; exit 1; fi

@@ -80,7 +80,8 @@ the current role exactly as for a login of that role, so no password is ever gen
   exclusion or replace the guard functions; the PHASE_05 runtime runs as the app role
   (`devtools.phase05_engine.seed_phase05`: roster, solver run, approval, apply, absence, downtime, input consumer;
   `run_capacity_solves`, `run_capacity_solves --status`, `job_status`);
-- PHASE_10 (10.7, `ops/db/phase10_role_checks.sh`): the scheduled jobs run as the app role; `ro` is refused on every table and
+- PHASE_10 (10.7, `ops/db/phase10_role_checks.sh`): DELETE refused to the app role on all 20 tables, UPDATE too on the 9
+  append-only ones; no trigger, guard function or column of pay can be changed by it; the engine and the scheduled jobs run as the app role; `ro` is refused on every table and
   view that holds pay, reads of pay or labour rate runs, and on the costing tables that hold a hidden labour rate;
 - the audit triggers are still enabled and the audit rows written by the app are intact.
 

@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2154  # variables and functions of roles_check.sh, which sources this file
-# PHASE_10 / 10.7: the scheduled jobs under the app role, and pay closed to the read-only role.
+# PHASE_10 / 10.7: append-only tables, the jobs and the engine under the app role, and pay closed to the read-only role.
 
 p10_manage() {  # role, then the arguments of manage.py
   local role="$1"
@@ -16,6 +16,34 @@ p10_check() {  # name command...
   fi
 }
 
+echo "== app role: PHASE_10 tables (10.7 grants)"
+P10_NO_DELETE="costing_rate_card costing_rate_revision costing_material_price_revision costing_estimate costing_quote
+  costing_quote_revision hr_skill_assessment hr_certificate hr_training_record hr_pay_change_request analytics_metric_revision"
+P10_APPEND_ONLY="costing_estimate_line hr_pay_change_decision hr_pay_record hr_pay_access_log hr_labour_rate_run
+  hr_labour_rate_run_input analytics_metric analytics_metric_snapshot analytics_metric_lineage"
+for t in $P10_NO_DELETE $P10_APPEND_ONLY; do expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"; done
+for t in $P10_APPEND_ONLY; do expect_denied "app: UPDATE $t (append-only)" "$APP" "UPDATE $t SET id = id"; done
+expect_denied "app: TRUNCATE pay access log" "$APP" "TRUNCATE hr_pay_access_log"
+expect_denied "app: DISABLE the triggers of the pay access log" "$APP" "ALTER TABLE hr_pay_access_log DISABLE TRIGGER USER"
+expect_denied "app: replace the guard of a pay record" "$APP" "CREATE OR REPLACE FUNCTION phase10_pay_record_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
+expect_denied "app: DROP the ciphertext check of pay" "$APP" "ALTER TABLE hr_pay_record DROP COLUMN salary_value_encrypted"
+# a table of a later migration too: every guarded table has the privilege revoked, and the lists above are complete
+p10_guarded="FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(costing|hr|analytics)_'"
+gap10="$(admin -d "$DB" -c "SELECT string_agg(DISTINCT c.relname, ',') $p10_guarded AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_any_column_privilege('$APP', c.oid, 'UPDATE')))")"
+if [ -z "$gap10" ]; then record "PHASE_10 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role" PASS; else record "PHASE_10 guarded tables: privileges revoked" FAIL "$gap10"; fi
+n10="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) $p10_guarded AND g.tgname ~ '_(no_delete|append_only)\$'")"
+all10="$(admin -d "$DB" -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename ~ '^(costing|hr|analytics)_'")"
+want10=$(($(echo $P10_NO_DELETE | wc -w) + $(echo $P10_APPEND_ONLY | wc -w)))
+if [ "$n10" = "$want10" ] && [ "$all10" = "$want10" ]; then record "PHASE_10 tables = guarded tables = the probed lists ($n10)" PASS; else record "PHASE_10 tables = guarded tables = the probed lists" FAIL "tables $all10, guarded $n10, probed $want10"; fi
+
+echo "== app role: the engine of PHASE_10 (pay change, labour rate run, rates, estimate, offer, jobs)"
+p10_seed() {
+  (cd "$ROOT" && env -u DATABASE_URL PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test \
+    "$PYTHON" ops/backup/phase10_seed.py full "$OUT/phase10_seed.json")
+}
+p10_check "app: phase10_seed.py full" p10_seed
+rm -f "$OUT/phase10_seed.json"
+
 echo "== app role: the scheduled jobs of PHASE_10 (10.6)"
 p10_check "app: synthetic due pay change and certificate, then the three jobs" p10_manage "$APP" shell -c "
 import datetime as dt
@@ -28,9 +56,9 @@ cert = Certificate.objects.create(member=f5.member(), resource_class=f5.resource
                                   issued_on=f.D0, valid_until=f.D0 + dt.timedelta(days=1))
 assert [j.pending for j in phase10.health().values()] == [1, 1, 0]
 got = phase10.run_due()
-assert {r['result'] for r in got.values()} == {'SUCCEEDED'}, got
+assert {r['result'] for r in got.values()} <= {'SUCCEEDED', 'NOTHING_DUE'}, got
 req.refresh_from_db(); cert.refresh_from_db()
-assert (req.stage, cert.status, PayRecord.objects.count()) == ('EFFECTIVE', 'EXPIRED', 1)
+assert (req.stage, cert.status, PayRecord.objects.filter(source_request=req).count()) == ('EFFECTIVE', 'EXPIRED', 1)
 "
 p10_check "app: a failing record is noted and the run ends FAILED" p10_manage "$APP" shell -c "
 from platform_core.devtools import phase05_factories as f5

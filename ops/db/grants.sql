@@ -129,6 +129,17 @@ REVOKE UPDATE, DELETE ON warehouse_stock_ledger, warehouse_receipt, integration_
     warehouse_source_snapshot_line, warehouse_gap_receipt_allocation, supply_eta_revision, supply_requirement_run,
     supply_requirement_row FROM :"app";
 
+-- PHASE_10 / 10.7 (migrations 1001-1003). Defence in depth on top of the 1002 triggers.
+-- no hard delete of any rate, price, estimate, offer, skill level, certificate, training, pay request or metric
+REVOKE DELETE ON costing_rate_card, costing_rate_revision, costing_material_price_revision, costing_estimate,
+    costing_quote, costing_quote_revision, hr_skill_assessment, hr_certificate, hr_training_record,
+    hr_pay_change_request, analytics_metric_revision FROM :"app";
+-- append-only: estimate lines, pay decisions, pay records, who read whose pay, labour rate runs, metric names
+-- and values
+REVOKE UPDATE, DELETE ON costing_estimate_line, hr_pay_change_decision, hr_pay_record, hr_pay_access_log,
+    hr_labour_rate_run, hr_labour_rate_run_input, analytics_metric, analytics_metric_snapshot,
+    analytics_metric_lineage FROM :"app";
+
 -- migration bookkeeping and the schema contract are owned by the deploy step, never written at runtime
 REVOKE INSERT, UPDATE, DELETE ON django_migrations FROM :"app";
 REVOKE INSERT, UPDATE, DELETE ON platform_schema_meta FROM :"app";

@@ -45,7 +45,9 @@ production").
 3. Restore into a NEW database (never over the damaged one): `createdb aleekhan_restore_<date>`;
    `pg_restore --single-transaction --exit-on-error -d aleekhan_restore_<date> <dump>`
    (PITR: restore the base backup + `recovery_target_time`).
-4. Run `ops/db/grants.sql` (privileges for the app/readonly roles) and verify:
+4. Run `ops/db/grants.sql` (privileges for the app/readonly roles), repeat the three `ALTER ROLE ... IN DATABASE` lines of
+   `ops/db/roles.sql` for the new database name (`pg_dump` does not carry these settings: without them there is no statement
+   timeout), check that every data key named in the database is configured (PHASE_10: `docs/ops/PHASE_10_JOBS.md`) and verify:
    `manage.py migrate --check`, `manage.py outbox_status`, row counts of key tables, audit triggers enabled
    (`pg_trigger.tgenabled = 'O'`), `/api/v1/health/ready` = ready.
 5. Point the application at the restored database (rename databases or change `PGDATABASE`), start, smoke

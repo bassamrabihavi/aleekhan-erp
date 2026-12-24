@@ -134,7 +134,9 @@ stage_perf() {
     && ALEEKHAN_PERF_OUT="$OUT/perf_phase04.json" "$PYTHON" -m pytest -q -s -m perf platform_core/tests/test_perf_phase04.py \
     && { [ ! -f "$OUT/perf_phase04.json" ] || cat "$OUT/perf_phase04.json"; } \
     && ALEEKHAN_PERF_OUT="$OUT/perf_phase05.json" "$PYTHON" -m pytest -q -s -m perf platform_core/tests/test_perf_phase05.py \
-    && { [ ! -f "$OUT/perf_phase05.json" ] || cat "$OUT/perf_phase05.json"; })
+    && { [ ! -f "$OUT/perf_phase05.json" ] || cat "$OUT/perf_phase05.json"; } \
+    && ALEEKHAN_PERF_OUT="$OUT/perf_phase10.json" "$PYTHON" -m pytest -q -s -m perf platform_core/tests/test_perf_phase10.py \
+    && { [ ! -f "$OUT/perf_phase10.json" ] || cat "$OUT/perf_phase10.json"; })
 }
 stage_security() {
   local rc=0
@@ -185,6 +187,8 @@ stage_ops() {
   bash ops/backup/drill.sh "$OUT/drill" || rc=1
   echo "== rollback rehearsal (01.7: down to the PHASE_01 baseline 0010 with data, forward to head)"
   bash ops/backup/rollback_rehearsal.sh "$OUT/rollback" || rc=1
+  echo "== PHASE_10 backup, restore and rollback (10.7)"
+  bash ops/backup/phase10_drill.sh "$OUT/phase10_drill" || rc=1
   echo "== outbox monitoring command (on a throw-away migrated DB is covered by the drill; here: help)"
   (cd backend && "$PYTHON" manage.py outbox_status --help >/dev/null && echo "outbox_status: available") || rc=1
   return $rc

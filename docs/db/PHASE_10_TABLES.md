@@ -131,6 +131,8 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
   (REV-1032, tested).
 - An end date of today or later that an estimate with a later `as_of` already uses.
 - `margin_amount_rial` = unit price minus unit cost: engine.
+- That the estimate of an offer is still up to date and its customer active: engine, at draft, review and issue (10.3d,
+  `costing/outdated.py`).
 - `TOOLING`, `PACKAGING` and `FIXED_ORDER` lines take a rate or price of any kind. The engine writes none under the rule
   `p10-standard-cost-4`: these and waiting are in the overhead rate (PROVISIONAL). That is not a column; it follows from
   `rule_version` (`costing/policy.py`).
@@ -178,8 +180,8 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
 - Class of a rate against the class of the operation, and the unit of a price against the stock unit: engine.
 - Audit and outbox rows, permissions, MFA, "read implies log row": engine and API (10.3, 10.4).
 - Privileges of the database roles (`ops/db/grants.sql`): since 10.7 the read-only role has no SELECT on `hr_pay_*`,
-  `hr_labour_rate_*`, `costing_rate_revision`, `costing_estimate`, `costing_estimate_line` and `costing_quote_revision`. The DELETE and
-  UPDATE rights of the application role on the PHASE_10 tables are not narrowed yet; the triggers of 1002 protect them.
+  `hr_labour_rate_*`, `costing_rate_revision`, `costing_estimate`, `costing_estimate_line` and `costing_quote_revision`. The application role
+  has no DELETE on any table of the phase and no UPDATE on the append-only ones, besides the triggers of 1002.
 
 Not in 10.2: `costing_material_cost_snapshot`, `costing_actual_snapshot`, `costing_variance` and performance targets
 (wait for PHASE_07 / 09).
