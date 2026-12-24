@@ -28,12 +28,18 @@ GOLDEN_DIR = Path(__file__).parent / "golden"
 PROVISIONAL_DEC068: set[str] = {"DEC-135"}
 # decisions APPROVED by the employer (DECISION_LOG.csv) whose implementation is in the reviewed commit, with
 # the approved option: DEC-095 (c) 2026-12-22 13:33 UTC (06.4); DEC-015 (a) 10:32 UTC and DEC-016 (c)
-# 11:30 UTC and DEC-097 (a) 11:46 UTC on 2026-12-23 (06.8)
+# 11:30 UTC and DEC-097 (a) 11:46 UTC on 2026-12-23 (06.8); DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a)
+# and DEC-106 (a) 04:34 .. 04:36 UTC on 2026-12-24 (06.8 final wiring)
 APPROVED_BY_EMPLOYER = {
     "DEC-015": "option (a)",
     "DEC-016": "option (c)",
     "DEC-095": "option (c)",
     "DEC-097": "option (a)",
+    "DEC-096": "option (a)",
+    "DEC-098": "option (a)",
+    "DEC-017": "option (b)",
+    "DEC-101": "option (a)",
+    "DEC-106": "option (a)",
     # PHASE_11
     "DEC-110": "orders, serials, plan and stock without customer names",  # 11.3: 2026-12-22 16:47 UTC
     "DEC-111": "second person or owner, never the author",  # 11.3: card 2026-12-22 17:29 UTC
@@ -46,7 +52,8 @@ APPROVED_BY_EMPLOYER = {
 def test_no_business_rule_approved_in_phase_00() -> None:
     """PHASE_00 Gate: code/die/stock and every other business rule stay locked; from 06.4 the registry opens
     only decisions APPROVED by the employer (labelled APPROVED with their option) or applied PROVISIONAL
-    (DEC-068 default, labelled as such): 06.8 = DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-097 (a);
+    (DEC-068 default, labelled as such): 06.8 = DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-097 (a) and the
+    final wiring DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a), DEC-106 (a), all APPROVED;
     11.3 / 11.4 = DEC-110, DEC-111, DEC-133, DEC-136 and DEC-137, all APPROVED; 11.6 = DEC-135,
     PROVISIONAL."""
     assert set(rules.APPROVED_RULE_DECISIONS) == PROVISIONAL_DEC068 | set(APPROVED_BY_EMPLOYER)
@@ -70,7 +77,7 @@ def test_approved_rule_registry_is_immutable_at_runtime() -> None:
     assert not rules.is_rule_approved("DEC-005")
 
 
-@pytest.mark.parametrize("decision_id", ["DEC-005", "DEC-006", "DEC-008", "DEC-017", "DEC-999"])
+@pytest.mark.parametrize("decision_id", ["DEC-005", "DEC-006", "DEC-008", "DEC-099", "DEC-999"])
 def test_require_approved_rule_blocks_unapproved(decision_id: str) -> None:
     with pytest.raises(RuleNotApproved) as exc:
         rules.require_approved_rule(decision_id, rule="synthetic.rule")

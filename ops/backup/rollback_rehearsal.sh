@@ -105,7 +105,7 @@ T48="0048_phase05_seed_catalogue"
 T50="0050_phase05_integration"
 T53="0053_phase06_rollback_guard"
 T58="0058_phase06_integration"
-T60="0060_dec015_matrix_v61"
+T61="0061_dec017_matrix_v62"
 case "$PREFIX" in test_aleekhan_drill*) ;; *) echo "REHEARSAL_PREFIX must start with test_aleekhan_drill" >&2; exit 2 ;; esac
 case "$PREFIX$ROWS" in *[!a-z0-9_]*) echo "REHEARSAL_PREFIX/REHEARSAL_ROWS: [a-z0-9_] only" >&2; exit 2 ;; esac
 DBS=("${PREFIX}_ref10" "${PREFIX}_ref11" "${PREFIX}_ref18" "${PREFIX}_ref22" "${PREFIX}_ref37" "${PREFIX}_ref43"
@@ -543,9 +543,9 @@ elif grep -q "PHASE06_INTEGRATION_ROLLBACK_REFUSED" "$OUT/rollback_K.log"; then
 else
   check "K: rollback of 0058 is refused" FAIL "unexpected error, see rollback_K.log"
 fi
-state="$(admin -d "$K" -c "SELECT string_agg(substr(name, 1, 4), ',' ORDER BY name) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^005[1-9]_'")"
+state="$(admin -d "$K" -c "SELECT string_agg(substr(name, 1, 4), ',' ORDER BY name) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^00(5[1-9]|6[01])_'")"
 if [ "$state" = "0051,0052,0053,0054,0055,0056,0057,0058" ]; then
-  check "K: stopped at a consistent state (0051-0058 applied, 0059 reversed)" PASS
+  check "K: stopped at a consistent state (0051-0058 applied, 0059-0061 reversed)" PASS
 else
   check "K: stopped at a consistent state" FAIL "applied: $state"
 fi
@@ -577,9 +577,9 @@ elif grep -q "PHASE06_ROLLBACK_REFUSED" "$OUT/rollback_L.log"; then
 else
   check "L: rollback below 0053 is refused" FAIL "unexpected error, see rollback_L.log"
 fi
-state="$(admin -d "$L" -c "SELECT string_agg(substr(name, 1, 4), ',' ORDER BY name) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^005[1-9]_'")"
+state="$(admin -d "$L" -c "SELECT string_agg(substr(name, 1, 4), ',' ORDER BY name) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^00(5[1-9]|6[01])_'")"
 if [ "$state" = "0051,0052,0053" ]; then
-  check "L: stopped at a consistent state (0053 applied, 0054-0059 reversed)" PASS
+  check "L: stopped at a consistent state (0053 applied, 0054-0061 reversed)" PASS
 else
   check "L: stopped at a consistent state" FAIL "applied: $state"
 fi
@@ -611,7 +611,7 @@ verify11() { (cd "$ROOT" && PGDATABASE="$M" "$PYTHON" ops/backup/drill_verify_ph
 { fresh "$M" && manage "$M" migrate --noinput >/dev/null && p11 prepare && p11 seed; } || { echo "FAIL: scenario M seed" >&2; exit 1; }
 verify11 before; M_BEFORE="$("$PYTHON" -c 'import json,sys; c=json.load(open(sys.argv[1]))["counts"]; print(" ".join(f"{k}={c[k]}" for k in sorted(c)))' "$OUT/phase11_M_before.json")"
 echo "M before: $M_BEFORE"
-if manage "$M" migrate platform_core "$T60" --noinput > "$OUT/rollback_M.log" 2>&1; then
+if manage "$M" migrate platform_core "$T61" --noinput > "$OUT/rollback_M.log" 2>&1; then
   check "M: rollback below 1104 is refused while PHASE_11 rows exist" FAIL "it was not refused"
 elif grep -q "PHASE11_ROLLBACK_REFUSED" "$OUT/rollback_M.log"; then
   check "M: rollback below 1104 is refused while PHASE_11 rows exist (PHASE11_ROLLBACK_REFUSED, by design)" PASS

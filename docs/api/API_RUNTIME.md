@@ -677,6 +677,12 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   snapshot accounting (`accountSourceSnapshot`) and reconciliation (`createReconciliation`, sign-off) work; the
   snapshot banner keeps the labelled 24 h `TECHNICAL_DEFAULT` (and names DEC-016 in `blocked_by_decisions`) until the
   employer gives the allowed age.
+- 06.8 final wiring (`CONTRACT_VERSION` = `0.20.0-draft`): DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a) and
+  DEC-106 (a) are APPROVED and open (`x-aleekhan-decided-by`; `blocked_by_decisions` is empty): receipt
+  (`postMaterialReceipt`, matrix v6.2 / 0061 grants `warehouse.receipt.post` to warehouse officer / manager),
+  reservation (`reserveSeparation`), lot grade (`setLotGrade`), GAP close / cancel and raw cells (`listRawCells`) are
+  served. `startRequirementRun` / `listRequirementRuns` stay PLANNED (not routed) and `supply.requirement.run` stays
+  withheld; `qa.material_hold.release` stays withheld (DEC-143).
 - Rahkaran stays import only: `createImportBatch` reads a CLEAN xlsx document revision (sha256 must match) from the
   encrypted store; raw cells are an offset page (`offset` >= 0, 1 <= `limit` <= 100, `next_offset`); the snapshot
   list and the availability carry the stale banner (`as_of`, `freshness`, `threshold_hours`, `threshold_basis`

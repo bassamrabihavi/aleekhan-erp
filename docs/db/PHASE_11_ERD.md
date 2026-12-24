@@ -1,7 +1,7 @@
 # PHASE_11 ERD: rules, form layout, monitoring, AI gateway (step 11.2, preparatory)
 
 Status: PHASE_11 is **not formally started**. The migration numbers 1101-1104 are temporary; they depend on
-`0060_dec015_matrix_v61` and are renumbered at integration. This file is separate from `ERD.md` until then.
+`0061_dec017_matrix_v62` and are renumbered at integration. This file is separate from `ERD.md` until then.
 Model source: `docs/discovery/PHASE_11_DISCOVERY.md` §5-§6. Contract to serve: `docs/api/planned/phase-11.yaml`.
 
 21 new tables, 2 extended tables, installed **empty** except one row: the AI gateway, state `OFF`. No permission, role
@@ -53,7 +53,7 @@ Which scope wins over another is DEC-144 (N11-12, open) and is not in the databa
 | `1103_phase11_seed_rollback_guard` | the gateway row, `OFF` | **refused** (`PHASE11_ROLLBACK_REFUSED`) while a PHASE_11 table has a row (runner heartbeats do not count, 11.3), the gateway was changed, a dynamic field is more than a PHASE_01 draft, a draft has an editor between its creator and its last editor (PHASE_01 would forget him), or a job run is a retry. **One health sample is enough to refuse**, and samples cannot be deleted (§5) |
 | `1104_phase11_two_people` | `platform_dynamic_field_retirement` with its guards; a field is retired only by its approved request, and an approved request without its retired field is refused at commit; two people for a restored revision and a retirement (DEC-135, PROVISIONAL) | **refused** while a request exists, and whenever 1103 would refuse, so the guards never go first; else table, triggers and functions dropped |
 
-Rollback: `python manage.py migrate platform_core 0060_dec015_matrix_v61`.
+Rollback: `python manage.py migrate platform_core 0061_dec017_matrix_v62`.
 
 ## 3. Guards
 | Requirement | How the database enforces it |

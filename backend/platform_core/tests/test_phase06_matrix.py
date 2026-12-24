@@ -1,5 +1,6 @@
 """PHASE_06 / 06.2: permission matrix v6.0 of migration 0054 (DEC-094 = N6-1 (a), APPROVED 2026-12-22) and
-06.8: matrix v6.1 of migration 0060 (DEC-015 (a) APPROVED 2026-12-23).
+06.8: matrix v6.1 of migration 0060 (DEC-015 (a) APPROVED 2026-12-23) and matrix v6.2 of migration 0061
+(DEC-017 (b) APPROVED 2026-12-24).
 
 Pins, against docs/security/PERMISSION_MATRIX_DRAFT.md section 14 and the planned PHASE_06 operations of
 docs/api/openapi-draft.yaml:
@@ -10,16 +11,18 @@ docs/api/openapi-draft.yaml:
 * five new BUSINESS roles ACTIVE at 6.0, the six re-used roles moved on to 6.0, **no user assigned**
   (DEC-003);
 * the DB grants equal the section-14 cells minus ``WITHHELD`` (0054) plus the v6.1 grants (0060):
-  ``warehouse.issue.post`` and ``warehouse.opening.post`` (withheld only for DEC-015, now APPROVED) are
-  granted to their section-14 holders; still granted to nobody: the permissions whose every planned
-  operation is blocked by DEC-017 (receipt posting, requirement run) and ``qa.material_hold.release``
-  (DEC-143: the PHASE_08 quality_manager role receives it); the three touched roles are on 6.1;
+  ``warehouse.issue.post`` and ``warehouse.opening.post`` (withheld only for DEC-015, now APPROVED) and the
+  v6.2 grant (0061): ``warehouse.receipt.post`` (DEC-017 (b) APPROVED) to their section-14 holders; still
+  granted to nobody: ``supply.requirement.run`` (its only operation stays PLANNED) and
+  ``qa.material_hold.release`` (DEC-143: the PHASE_08 quality_manager role receives it); owner_admin is on
+  6.1, the two warehouse roles on 6.2;
 * separation of duty: Supply never posts a physical receipt / move / issue (Gate d); Warehouse never
   releases a QA hold; nobody holds both receipt posting and QA release; supply_manager approves
   requisitions but does not create them; the data-integration officer holds no business approval; the
   owner decides exactly the six PHASE_06 rows of ``authz.policy.OWNER_BA_ACTIONS`` (v6.1: + the opening
   balance);
-* the reverse of 0060 restores matrix v6.0 exactly (grants, versions, the 0054 guard bodies); the reverse
+* the reverse of 0061 restores matrix v6.1 exactly (grants, versions); the reverse of 0060 restores matrix
+  v6.0 exactly (grants, versions, the 0054 guard bodies); the reverse
   of 0054 restores matrix v5.0 (no v6.0 row, the re-used roles back on their version, the 0049 guard
   bodies) and is refused while a user holds a v6.0 role.
 
@@ -48,11 +51,13 @@ from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx
 
 V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
 V61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
+V62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 APP = "platform_core"
-HEAD = (APP, "1104_phase11_two_people")  # 11.2 (temporary number) on top of 0060
+HEAD = (APP, "1104_phase11_two_people")  # 11.2 (temporary number) on top of 0061
 BEFORE = (APP, "0053_phase06_rollback_guard")
 V61_BEFORE = (APP, "0059_phase06_profile_revision_decision_guard")
+V62_BEFORE = (APP, "0060_dec015_matrix_v61")
 OWNER_GUARDS = ("platform_role_permission_guard", "platform_role_kind_guard", "platform_permission_ba_guard")
 
 SUPPLY_ROLES = ("supply_officer", "supply_manager")
@@ -71,9 +76,14 @@ OWNER_PHASE06_BA_V60 = {
     "supply.requisition.approve",
 }
 OWNER_PHASE06_BA = OWNER_PHASE06_BA_V60 | {"warehouse.opening.post"}  # v6.1 (0060)
-# the effective grants after 0060: v6.0 grants + the two v6.1 grants
-EFFECTIVE: dict[str, tuple[str, ...]] = {**V60.GRANTS, **V61.GRANTS}
-STILL_WITHHELD = {"warehouse.receipt.post", "supply.requirement.run", "qa.material_hold.release"}
+# the effective grants after 0061: v6.0 grants + the two v6.1 grants + the v6.2 receipt grant
+EFFECTIVE: dict[str, tuple[str, ...]] = {**V60.GRANTS, **V61.GRANTS, **V62.GRANTS}
+STILL_WITHHELD = {"supply.requirement.run", "qa.material_hold.release"}
+
+
+def _version(code: str) -> str:
+    """matrix_version of a PHASE_06 role after 0061."""
+    return "6.2" if code in V62.ROLES else "6.1" if code in V61.ROLES else "6.0"
 
 
 def _planned() -> dict[str, list[dict[str, Any]]]:
@@ -135,25 +145,15 @@ def test_withheld_permissions_are_exactly_those_whose_every_operation_is_blocked
     None
 ):
     """0054 withheld five permissions for DEC-015 / DEC-017 (pinned as history); 06.8: DEC-015 (a) is
-    APPROVED,
-    so matrix v6.1 (0060) grants the two withheld only for DEC-015 and keeps exactly the permissions whose
-    every operation is still blocked by an open matrix-era decision (DEC-017) withheld, plus
-    ``qa.material_hold.release`` for its own reason (DEC-143, recorded in the migration)."""
+    APPROVED, so matrix v6.1 (0060) granted the two withheld only for DEC-015; 06.8 final wiring: DEC-017 (b)
+    is APPROVED, so matrix v6.2 (0061) grants ``warehouse.receipt.post``. No matrix-era decision blocks an
+    operation any more; ``supply.requirement.run`` stays withheld because its only operation is PLANNED (not
+    routed) and ``qa.material_hold.release`` for its own reason (DEC-143), both recorded in 0061."""
     status = c06._decision_status()
-    assert status["DEC-015"] == status["DEC-016"] == "APPROVED" and status.get("DEC-017") != "APPROVED"
-    blocked_by: dict[str, set[str]] = {}
-    for action, ops in _planned().items():
-        per_op = [
-            {
-                d
-                for d in op.get("x-aleekhan-blocked-by", []) + op.get("x-aleekhan-provisional-by", [])
-                if status.get(d) != "APPROVED" and d in MATRIX_ERA_GATES
-            }
-            for op in ops
-        ]
-        if all(per_op):
-            blocked_by[action] = set().union(*per_op)
-    assert blocked_by == {"warehouse.receipt.post": {"DEC-017"}, "supply.requirement.run": {"DEC-017"}}
+    assert all(status[d] == "APPROVED" for d in MATRIX_ERA_GATES)
+    for _action, ops in _planned().items():
+        for op in ops:
+            assert not set(op.get("x-aleekhan-blocked-by", [])) & MATRIX_ERA_GATES, op["operationId"]
     # history: what 0054 withheld and why (unchanged; a later matrix version never edits 0054)
     assert {a: set(d) for a, d in V60.WITHHELD.items()} == {
         "warehouse.receipt.post": {"DEC-015", "DEC-017"},
@@ -172,10 +172,16 @@ def test_withheld_permissions_are_exactly_those_whose_every_operation_is_blocked
         "warehouse.opening.post": ("owner_admin", "warehouse_manager"),
     }
     assert all(set(V61.GRANTS[a]) == set(V60.MATRIX[a]) for a in V61.GRANTS)
-    assert set(V61.STILL_WITHHELD) == STILL_WITHHELD == set(blocked_by) | {"qa.material_hold.release"}
-    assert "DEC-017" in V61.STILL_WITHHELD["warehouse.receipt.post"]
-    assert "DEC-017" in V61.STILL_WITHHELD["supply.requirement.run"]
-    reason = V61.STILL_WITHHELD["qa.material_hold.release"]
+    # v6.2: the receipt (DEC-017 (b) APPROVED) with its section-14 holders
+    assert V62.GRANTS == {"warehouse.receipt.post": ("warehouse_officer", "warehouse_manager")}
+    assert all(set(V62.GRANTS[a]) == set(V60.MATRIX[a]) for a in V62.GRANTS)
+    assert set(V62.GRANTS) | set(V62.STILL_WITHHELD) == set(V61.STILL_WITHHELD)
+    assert set(V62.STILL_WITHHELD) == STILL_WITHHELD
+    # the requirement run: every operation of the permission is PLANNED (not routed), so nothing to grant
+    run_ops = {op["operationId"] for op in _planned()["supply.requirement.run"]}
+    assert run_ops == {"startRequirementRun"} and run_ops <= c06.KEPT_PLANNED
+    assert "PLANNED" in V62.STILL_WITHHELD["supply.requirement.run"]
+    reason = V62.STILL_WITHHELD["qa.material_hold.release"]
     assert "DEC-143" in reason and "quality_manager" in reason and "PHASE_08" in reason
     assert set(EFFECTIVE) | STILL_WITHHELD == set(V60.MATRIX)
 
@@ -213,7 +219,7 @@ def test_migrated_v60_rows_roles_and_grants_equal_the_seed_constants() -> None:
         Permission.objects.filter(decision_id="DEC-094").values_list("matrix_version", "module").distinct()
     ) == {("6.0", m) for m in ("warehouse", "integration", "qa", "supply")}
     grants = _db_grants()
-    assert grants == {a: set(codes) for a, codes in EFFECTIVE.items()}  # v6.0 + v6.1 (0060)
+    assert grants == {a: set(codes) for a, codes in EFFECTIVE.items()}  # v6.0 + v6.1 (0060) + v6.2 (0061)
     assert not set(grants) & STILL_WITHHELD
     assert set(
         RolePermission.objects.filter(permission__decision_id="DEC-094").values_list(
@@ -223,14 +229,13 @@ def test_migrated_v60_rows_roles_and_grants_equal_the_seed_constants() -> None:
     new = {r.code: r for r in Role.objects.filter(code__in=list(V60.ROLES))}
     assert set(new) == set(V60.ROLES) and len(new) == 5
     assert {c: (r.kind, r.status, r.matrix_version, r.decision_id, r.provenance) for c, r in new.items()} == {
-        c: ("BUSINESS", "ACTIVE", "6.1" if c in V61.ROLES else "6.0", "DEC-094", "MIGRATION_SEED")
-        for c in V60.ROLES
+        c: ("BUSINESS", "ACTIVE", _version(c), "DEC-094", "MIGRATION_SEED") for c in V60.ROLES
     }
     assert not RoleAssignment.objects.filter(role__code__in=list(V60.ROLES)).exists()  # DEC-003
     versions = dict(
         Role.objects.filter(code__in=list(V60.PREVIOUS_VERSIONS)).values_list("code", "matrix_version")
     )
-    assert versions == {c: "6.1" if c in V61.ROLES else "6.0" for c in V60.PREVIOUS_VERSIONS}
+    assert versions == {c: _version(c) for c in V60.PREVIOUS_VERSIONS}
     # nobody else holds a PHASE_06 permission (employee, it_ops, security_auditor, toolroom_keeper, ...)
     assert set().union(*grants.values()) == set(V60.ROLES) | set(V60.PREVIOUS_VERSIONS)
     for role in ("employee", "it_ops", "security_auditor", "toolroom_keeper"):
@@ -251,7 +256,7 @@ def test_owner_decides_exactly_the_six_phase06_approvals_and_no_other_technical_
     assert OWNER_PHASE06_BA_V60 == {
         a for a, codes in V60.GRANTS.items() if "owner_admin" in codes and V60.PERMISSIONS[a][2]
     }
-    assert len(P.OWNER_BA_ACTIONS) == 32  # 31 of v6.0 + the opening balance of v6.1
+    assert len(P.OWNER_BA_ACTIONS) == 32  # 31 of v6.0 + the opening balance of v6.1 (v6.2 adds none)
     ba_technical = set(
         RolePermission.objects.filter(role__kind="TECHNICAL", permission__business_approval=True).values_list(
             "role__code", "permission_id"
@@ -269,9 +274,9 @@ def test_owner_decides_exactly_the_six_phase06_approvals_and_no_other_technical_
         with refused("ck_role_technical_no_business_approval"):
             RolePermission.objects.create(role=tech, permission_id=action, grant_mode="SCOPE")
     # ACTIVE roles are frozen: a withheld cell is granted only by a new matrix version
-    whm = Role.objects.get(code="warehouse_manager")
+    supo = Role.objects.get(code="supply_officer")
     with refused("ck_role_permission_draft_only"):
-        RolePermission.objects.create(role=whm, permission_id="warehouse.receipt.post", grant_mode="SCOPE")
+        RolePermission.objects.create(role=supo, permission_id="supply.requirement.run", grant_mode="SCOPE")
     qai = Role.objects.get(code="qa_inspector")
     with refused("ck_role_permission_draft_only"):  # DEC-143: not the inspector's (PHASE_08 quality_manager)
         RolePermission.objects.create(role=qai, permission_id="qa.material_hold.release", grant_mode="SCOPE")
@@ -281,6 +286,33 @@ def _rows(sql: str, params: list[Any] | None = None) -> list[tuple[Any, ...]]:
     with connection.cursor() as cur:
         cur.execute(sql, params or [])
         return list(cur.fetchall())
+
+
+# ----------------------------------------------------------------------------------- reverse of 0061
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("phase04_tx")
+def test_0061_reverse_restores_matrix_v61_and_forward_restores_v62() -> None:
+    assert _leaf() == HEAD
+    _drop_synthetic_new_kind_counters()
+    schema_before, catalogue_before, grants_before = _snapshot(), _catalogue(), _db_grants()
+    assert {a: grants_before[a] for a in V62.GRANTS} == {a: set(c) for a, c in V62.GRANTS.items()}
+    try:
+        _migrate(V62_BEFORE)
+        assert "0061_dec017_matrix_v62" not in _applied() and "0060_dec015_matrix_v61" in _applied()
+        assert _db_grants() == {a: set(codes) for a, codes in {**V60.GRANTS, **V61.GRANTS}.items()}
+        assert not RolePermission.objects.filter(permission_id="warehouse.receipt.post").exists()
+        versions = dict(
+            Role.objects.filter(code__in=[*V60.ROLES, *V60.PREVIOUS_VERSIONS]).values_list(
+                "code", "matrix_version"
+            )
+        )
+        assert versions == {c: "6.1" if c in V61.ROLES else "6.0" for c in versions}
+        assert Permission.objects.filter(decision_id="DEC-094").count() == 37  # 0061 adds no row
+    finally:
+        _migrate(_leaf())
+    assert _snapshot() == schema_before
+    assert _catalogue() == catalogue_before
+    assert _db_grants() == grants_before
 
 
 # ----------------------------------------------------------------------------------- reverse of 0060

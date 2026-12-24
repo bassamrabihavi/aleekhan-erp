@@ -803,7 +803,10 @@ def test_synthetic_golden_import_keeps_raw_cells_and_formulas_and_never_the_pric
     )
     assert not again.created and again.batch.pk == res.batch.pk and again.snapshot_id == snap.pk
     assert (ImportBatch.objects.count(), SourceSnapshot.objects.count(), SourceCell.objects.count()) == before
-    # raw cells: showing them is gated by DEC-101 (06.3 R1, REV-0631), then only integration.raw_cell.read
+    # raw cells: showing them is gated by DEC-101 (06.3 R1, REV-0631; APPROVED (a) and open in the production
+    # registry since the 06.8 final wiring), then only integration.raw_cell.read
+    assert gates.is_open("DEC-101")
+    w.open_rules(monkeypatch)
     exc = refused(lambda: imp.raw_cells(p.dio.caller, res.batch.pk), R6.RAW_CELL_RULE_NOT_APPROVED)
     assert exc.decision_id == "DEC-101"
     w.open_rules(monkeypatch, "DEC-101")
@@ -1204,29 +1207,36 @@ def test_r1_opening_only_dec015_does_not_open_the_unasked_dec095_096_097_rules(
 def test_production_registry_opens_the_approved_decisions_and_keeps_the_others_closed(
     p: People,
 ) -> None:
-    """06.8: with the reviewed registry (no monkeypatch) DEC-015 (a), DEC-016 (c), DEC-095 (c) and DEC-097 (a)
-    are open; every operation gated only by them passes its rule gate; an operation that also needs a still
-    OPEN decision answers 409 RULE_NOT_APPROVED naming it (reservation: DEC-017 then DEC-096; nothing
-    written)."""
-    opened = {"DEC-015", "DEC-016", "DEC-095", "DEC-097"}
+    """06.8 final wiring: with the reviewed registry (no monkeypatch) every PHASE_06 P0 decision is open -
+    DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-097 (a), DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a),
+    DEC-106 (a); every operation and every conditional gate passes its rule gate. A graded reservation now
+    reaches the DEC-096 (a) exact-match rule: the ungraded lot never serves the graded line (no reservation),
+    and the refusal, if any, is a business one - never RULE_NOT_APPROVED."""
+    opened = {
+        "DEC-015",
+        "DEC-016",
+        "DEC-095",
+        "DEC-097",
+        "DEC-096",
+        "DEC-098",
+        "DEC-017",
+        "DEC-101",
+        "DEC-106",
+    }
     phase11 = {"DEC-110", "DEC-111", "DEC-133", "DEC-135", "DEC-136", "DEC-137"}
     assert set(rules.APPROVED_RULE_DECISIONS) == opened | phase11
-    for op, decisions in gates.OPERATION_GATES.items():
-        assert gates.closed_decisions(op) == [d for d in decisions if d not in opened], op
-        if set(decisions) <= opened:
-            gates.require_operation(op)
-    assert gates.closed_decisions("reserveSeparation") == ["DEC-017", "DEC-096"]
-    assert gates.closed_decisions("postMaterialReceipt") == ["DEC-017"]
-    assert gates.closed_decisions("startRequirementRun") == ["DEC-017", "DEC-106"]
+    for op in gates.OPERATION_GATES:
+        assert gates.closed_decisions(op) == [], op
+        gates.require_operation(op)
+    for condition in gates.CONDITIONAL_GATES:
+        gates.require_condition(condition)
     lt, _loc, _e = f6.received_lot("5", by=p.who.user)
     graded_sep, _line = _graded_demand(lt.material)
-    before = counts()
-    exc = refused(
-        lambda: separations.reserve_separation(p.who.caller, graded_sep.pk), code="RULE_NOT_APPROVED"
-    )
-    assert exc.decision_id == "DEC-017"
-    assert counts() == before
-    assert not MaterialReservation.objects.filter(separation=graded_sep).exists()
+    try:
+        separations.reserve_separation(p.who.caller, graded_sep.pk)
+    except AleekhanError as exc:
+        assert str(exc.code) != "RULE_NOT_APPROVED", exc
+    assert not MaterialReservation.objects.filter(separation=graded_sep, lot=lt).exists()
 
 
 def test_r1_packet_and_contract_pending_p0_decisions_are_all_gated() -> None:
@@ -1269,7 +1279,13 @@ def test_r1_packet_and_contract_pending_p0_decisions_are_all_gated() -> None:
     assert decided["accountSourceSnapshot"] == {"DEC-094", "DEC-016"}
     assert decided["createReconciliation"] == {"DEC-094", "DEC-015", "DEC-016"}
     assert impl["provisional_operations"] == {}
-    assert decided["reserveSeparation"] == {"DEC-094", "DEC-015", "DEC-097"}  # 06.8: DEC-097 (a) APPROVED
+    # 06.8: DEC-097 (a) APPROVED; final wiring: DEC-017 (b) and DEC-096 (a) as well
+    assert decided["reserveSeparation"] == {"DEC-094", "DEC-015", "DEC-017", "DEC-096", "DEC-097"}
+    assert decided["setLotGrade"] == {"DEC-094", "DEC-096"}
+    assert decided["closeGapCase"] == decided["cancelGapCase"] == {"DEC-094", "DEC-098"}
+    assert decided["listRawCells"] == {"DEC-094", "DEC-101"}
+    assert decided["startRequirementRun"] == {"DEC-015", "DEC-017", "DEC-106"}  # PLANNED (not routed)
+    assert impl["blocked_by_decisions"] == {}
     for decision, ops in packet.items():
         for op in ops:
             if op not in impl["planned_operations"]:

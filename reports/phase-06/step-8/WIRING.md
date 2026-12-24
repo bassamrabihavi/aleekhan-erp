@@ -314,3 +314,97 @@ written to audit or outbox.
 
 Not covered: NUL or lone surrogates in query parameters other than `cursor` (for example free-text filters), and the
 phase01 key cursor (`_decode_key_cursor`). The key cursor already refuses NUL through its UUID parse.
+
+## Final wiring (DEC-017 (b), DEC-096 (a), DEC-098 (a), DEC-101 (a), DEC-106 (a))
+
+The employer approved these five on 2026-12-24 (about 04:35 UTC, `control/decisions/DECISION_LOG.md`). This section
+follows the same pattern as 90c3aa3 / 1cc482f.
+
+### Registry, gates and contract
+
+- `engine/rules.py` `_APPROVED_RULE_DECISIONS` now has 9 entries: DEC-015, 016, 095, 097 and the five above.
+  `warehouse/gates.py` `DECISION_STATE` marks them APPROVED. The conditional gates `unit_conversion_used` (DEC-017)
+  and `grade_not_exact` (DEC-096) are open.
+- No rule gate of an implemented PHASE_06 operation is closed any more. In the contract,
+  `x-aleekhan-blocked-by` was moved to `decided-by` on listRawCells, postMaterialReceipt, setLotGrade,
+  reserveSeparation, closeGapCase and cancelGapCase. `blocked_by_decisions: {}`.
+- Contract version is 0.20.0-draft. The pins in the phase03/04/05/06 contract tests were updated.
+- No implemented operation is gated by an open P1 (DEC-099..105, DEC-033), so none answers 409 for them. Those P1s
+  are only `x-aleekhan-recommended-option`. The unapproved example in the PHASE_01 engine tests moved from DEC-017 to
+  DEC-099.
+- Still PLANNED (no route, unchanged):
+  - startRequirementRun / listRequirementRuns. Rule gates DEC-015/017/106 are all APPROVED, but the input assembly
+    is not built.
+  - The 13 supply operations under DEC-104: listSuppliers, createSupplier, listPurchaseRequisitions,
+    createPurchaseRequisition, getPurchaseRequisition, approvePurchaseRequisition, cancelPurchaseRequisition,
+    listSupplyOrders, createSupplyOrder, getSupplyOrder, recordSupplierEta, announceSupplyDelivery and
+    cancelSupplyOrder.
+  - validateImportBatch, requestErpAdjustment and updateWarehouseLocation.
+  - reverseEntry still has no route.
+
+### Matrix v6.2 (migration `0061_dec017_matrix_v62`, reversible, after 0060)
+
+- Granted: `warehouse.receipt.post` → warehouse_officer, warehouse_manager. Their `matrix_version` becomes 6.2.
+- Still WITHHELD:
+  - `supply.requirement.run`: its operation is still PLANNED, so the grant to supply_officer / procurement_officer
+    (0054 MATRIX) follows the step that implements the run.
+  - `qa.material_hold.release`: the PHASE_08 quality_manager decides it (DEC-143).
+- `qa.material_grade.set` keeps its current holder (qa_inspector) on this branch. Per DEC-143 the quality manager
+  decides; PHASE_08 matrix 8.0 moves it to quality_manager.
+- DEC-098 (a) says the warehouse manager may cancel a GAP. The single permission `warehouse.gap.close` (close or
+  cancel) is held by WHO and WHM, so the officer can still cancel. This was NOT changed. Proposal: a separate
+  `warehouse.gap.cancel` permission for WHM in a later matrix (noted in PERMISSION_MATRIX_DRAFT §16).
+- The following were updated for 0061:
+  - schema head and pins: `engine/events.py` SCHEMA_MIGRATION_HEAD + golden; the HEAD pins in the phase04/05/06
+    migration tests and the matrix test; the role version pins in phase01/03/05 schema and phase03 migrations;
+    phase03 step7 privacy `expected_matrix_versions`;
+  - ops checks: `drill_verify_phase06.py` (withheld = 2, receipt holders check) and `roles_check.sh` probe;
+  - docs: PERMISSION_MATRIX_DRAFT §16 and the PHASE_06 security checklist.
+
+### UI
+
+- `frontend/src/api/phase06.ts`: DECISIONS6 shows all 9 APPROVED, GATED6 is empty, and WITHHELD6 = holdRelease and
+  requirementRun.
+- StockPage has a real receipt dialog (`POST /warehouse/receipts`). The warehouse roles do not read the material
+  master (0042), so the dialog offers the materials of the existing lots, labelled by a short id.
+- Real calls, with no gate notes left:
+  - reserve (page 18);
+  - GAP cancel (page 19); close stays disabled while `qty_open > 0` (DEC-098 (a): only a receipt reduces it);
+  - lot grade (page 24);
+  - raw-cells table with paging (page 43).
+
+### Checks (all logs under `reports/phase-06/step-8/logs/`, redacted by `tools/run_logged.sh`)
+
+| Check | Result | Log |
+|---|---|---|
+| pytest A: rules_state, engine_pure, phase06_matrix (incl. 0061 down to v6.1 / up to v6.2), phase03/04/05/06 migrations, outer_transaction_guard | 145 passed | `final_wiring_pytest_a_rules_matrix_migrations.log` |
+| pytest B: api_phase06_flows, api_phase06_contract, phase06_step7_privacy, api_contract, api_contract_planned, api_phase03/04/05_contract | 916 passed | `final_wiring_pytest_b_contract_flows_privacy.log` |
+| pytest C: engine_services, phase06_integration, integration_imports, phase02_planning_import, step7_ops, integration_events, api_integration | 164 passed | `final_wiring_pytest_c_engine_integration.log` |
+| pytest D: phase01 params / engine / dec056 / schema / step5 / step7, authz_engine, phase02 integration access, phase02-06 schema, test_schema, phase03_step7_privacy | 333 passed | `final_wiring_pytest_d_phase01_schema.log` |
+| ruff check / ruff format --check / mypy platform_core | pass / 510 formatted / no issues in 502 files | `final_wiring_ruff_check.log`, `final_wiring_ruff_format.log`, `final_wiring_mypy.log` |
+| makemigrations --check --dry-run | No changes detected | `final_wiring_makemigrations_check.log` |
+| frontend lint / typecheck | pass | `final_wiring_lint.log`, `final_wiring_typecheck.log` |
+| vitest (18 files) | 219 passed | `final_wiring_vitest.log` |
+| phase06 E2E (`E2E_SPECS=e2e/phase06.spec.ts`, DB e2e_068z) | 12 passed (+1 backend-down) | `final_wiring_e2e_phase06.log` |
+| fidelity `FIDELITY_ENFORCE=1 FIDELITY_PAGES=18,19,20,24,43,44,49` (weights / threshold unchanged) | 2 passed | `final_wiring_fidelity_p06.log`, `final_wiring_fidelity_baseline.log` (output dir /tmp) |
+
+Fidelity minimum per page: 49 95.3, 18 95.1, 19 95.4, 20 95.4, 24 95.0 (at 1180, exactly the threshold), 43 95.4,
+44 96.8.
+
+The E2E log shows these real calls:
+- receipt 201;
+- reserve 200 (the seed has no grade-matched lot, so nothing was reserved and the issue branch did not run);
+- GAP cancel 200;
+- grade 200;
+- raw cells listed.
+
+### Gaps / proposals (not built in this step)
+
+1. DEC-017 (b): exact physical factors are not pre-filled as proposals. Approved per-material conversions
+   (PHASE_04, two people) are the only path.
+2. DEC-096 (a): colour/finish is matched only through the material identity. There is no separate colour field.
+3. DEC-098 (a): cancel is not limited to the warehouse manager (see above).
+4. Receipt dialog: the warehouse roles cannot read the material master, so a first receipt of a material that has no
+   lot yet cannot be picked. Proposal: a narrow material lookup for `warehouse.receipt.post` holders.
+5. The snapshot banner still lists DEC-016, because the allowed age is still owed.
+6. 0061 is outside the drill/rollback `^005[1-9]_` counts.

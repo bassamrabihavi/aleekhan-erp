@@ -59,14 +59,15 @@ def _n() -> str:
 
 def ensure_phase06_catalogue() -> None:
     """0053 seeds nothing; the PHASE_06 snapshot source is the 0006 ``rahkaran_excel`` row and the matrix
-    is v6.0 of 0054 + v6.1 of 0060 (frozen values). Call after ``ensure_phase05_catalogue`` (re-used roles
-    5.0 -> 6.0 -> 6.1)."""
+    is v6.0 of 0054 + v6.1 of 0060 + v6.2 of 0061 (frozen values). Call after ``ensure_phase05_catalogue``
+    (re-used roles 5.0 -> 6.0 -> 6.1 -> 6.2)."""
     from .phase03_factories import _ensure_matrix_v30
 
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
     if not Permission.objects.filter(action__in=list(v60.PERMISSIONS)).exists():
         _ensure_matrix_v30(v60)  # generic: permissions, new roles, grants (WITHHELD stays ungranted), -> 6.0
     _ensure_matrix_v61()
+    _ensure_matrix_v62()
     seed = import_module("platform_core.migrations.0006_seed_integration_sources")
     row = next(r for r in seed.SEEDED if r["code"] == "rahkaran_excel")
     IntegrationSource.objects.get_or_create(
@@ -82,7 +83,18 @@ def ensure_phase06_catalogue() -> None:
 def _ensure_matrix_v61() -> None:
     """06.8: matrix v6.1 of 0060 (DEC-015 (a) APPROVED) on top of v6.0 - the two grants and the three roles on
     6.1, same frozen values, same owner-only bypass as the migration (test DB owner). Idempotent."""
-    v61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
+    _ensure_matrix_step(import_module("platform_core.migrations.0060_dec015_matrix_v61"))
+
+
+def _ensure_matrix_v62() -> None:
+    """06.8 final wiring: matrix v6.2 of 0061 (DEC-017 (b) APPROVED) on top of v6.1 - the receipt grant and
+    the two warehouse roles on 6.2. Idempotent."""
+    _ensure_matrix_step(import_module("platform_core.migrations.0061_dec017_matrix_v62"))
+
+
+def _ensure_matrix_step(v61: Any) -> None:
+    """One additive matrix step (``GRANTS`` / ``ROLES`` / ``PREVIOUS_VERSION`` / ``MATRIX_VERSION`` of the
+    migration module ``v61``) after a transactional flush."""
     roles = {r.code: r for r in Role.objects.filter(code__in=list(v61.ROLES))}
     if len(roles) != len(v61.ROLES) or not Permission.objects.filter(action__in=list(v61.GRANTS)).exists():
         return

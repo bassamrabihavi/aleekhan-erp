@@ -9,11 +9,12 @@ only change through a reviewed commit (no environment toggle can unlock a rule).
 code/die/stock and all other business rules are locked (PHASE_00 Gate). From PHASE_06 / 06.4 a decision
 applied as ``PROVISIONAL (DEC-068 default)`` in ``control/decisions/DECISION_LOG.md`` may be opened here
 as well (the employer's 2-hour default rule; listed in every report and Gate packet, reversible, a later
-answer wins). Open so far, APPROVED by the employer: DEC-015 (a), DEC-016 (c), DEC-095 (c) and
-DEC-097 (a); from PHASE_11 DEC-110 (what the assistant may send), DEC-111 (who approves and publishes a rule),
-DEC-133 (what page 47 covers), DEC-136 (dynamic fields and form layouts) and DEC-137 (how long the texts of
-the assistant are kept). PROVISIONAL, not answered by the employer: DEC-135 (two people for a rollback and for
-the retirement of a field).
+answer wins). Open so far, APPROVED by the employer: DEC-015 (a), DEC-016 (c), DEC-095 (c),
+DEC-097 (a) and (06.8 final wiring, cards of 2026-12-24 ~04:35 UTC) DEC-096 (a), DEC-098 (a), DEC-017 (b),
+DEC-101 (a) and DEC-106 (a) - every PHASE_06 P0 decision; from PHASE_11 DEC-110 (what the assistant may
+send), DEC-111 (who approves and publishes a rule), DEC-133 (what page 47 covers), DEC-136 (dynamic fields and
+form layouts) and DEC-137 (how long the texts of the assistant are kept). PROVISIONAL, not answered by the
+employer: DEC-135 (two people for a rollback and for the retirement of a field).
 Governance decisions approved in ``control/`` (e.g. DEC-045 about the backup drill) are not business
 rules and do not belong here.
 """
@@ -57,6 +58,26 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # 13:33 UTC, DECISION_LOG.md): unlotted opening from the accounted Rahkaran totals now, physical counts in
     # waves (warehouse/postings.post_opening_balance, migration 0056). Removing this line closes the gate.
     "DEC-095": "APPROVED option (c) (employer 2026-12-22 13:33 UTC); 06.4; reports/phase-06/step-4/REPORT.md",
+    # PHASE_06 / 06.8 final wiring: the last five PHASE_06 P0 decisions APPROVED by the employer (cards in the
+    # PHASE_06 thread 2026-12-24 04:34 .. 04:36 UTC, DECISION_LOG.md), each replacing its PROVISIONAL (DEC-068
+    # default) of the same option. The engine already implements the approved option (built in 06.3 R1 behind
+    # the closed gate, reports/phase-06/step-3/REVIEW.md); removing a line closes its gates again.
+    # DEC-096 (N6-3) (a): exact match only (lot grade = order grade, an ungraded lot never serves a graded
+    # line, customer-supplied lots only for that customer) - setLotGrade, reserveSeparation.
+    "DEC-096": "APPROVED option (a) (employer 2026-12-24 04:34 UTC); 06.8; reports/phase-06/step-3/REVIEW.md",
+    # DEC-098 (N6-5) (a): a GAP falls only by warehouse receipts and closes at qty_open = 0; supply's delivery
+    # notice never closes it; cancel with a reason - closeGapCase, cancelGapCase.
+    "DEC-098": "APPROVED option (a) (employer 2026-12-24 04:35 UTC); 06.8; reports/phase-06/step-3/REVIEW.md",
+    # DEC-017 (b): units from the Rahkaran files; a conversion is used only through an APPROVED factor row
+    # (proposer != approver, PHASE_04 material/units.py); per-material factors entered by hand - receipt,
+    # reservation, requirement run and the unit_conversion_used paths.
+    "DEC-017": "APPROVED option (b) (employer 2026-12-24 04:35 UTC); 06.8; reports/phase-06/step-3/REVIEW.md",
+    # DEC-101 (N6-8) (a): every cell kept raw; formula text only for integration.raw_cell.read holders (data
+    # integration officer, warehouse manager, owner); formulas never run - listRawCells.
+    "DEC-101": "APPROVED option (a) (employer 2026-12-24 04:36 UTC); 06.8; reports/phase-06/step-3/REVIEW.md",
+    # DEC-106 (N6-13) (a): net requirement as built (warehouse/pure.py); startRequirementRun stays PLANNED
+    # (no input assembly, not routed).
+    "DEC-106": "APPROVED option (a) (employer 2026-12-24 04:36 UTC); 06.8; reports/phase-06/step-3/REVIEW.md",
     # PHASE_11 / 11.3: DEC-111 (N11-3) APPROVED by the employer (card 2026-12-22 17:29 UTC, DECISION_LOG.md):
     # a rule is approved and published by a second person or the owner, never by one of its authors
     # (rules/common.py, migration 1102). A rule still needs its own decision (``decision_id``) before it is

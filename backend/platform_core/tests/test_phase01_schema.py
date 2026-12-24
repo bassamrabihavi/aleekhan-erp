@@ -299,7 +299,7 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
     # planning_officer, production_manager, commercial_manager and supply_officer to 6.0 (PHASE_06 section
     # 14);
     # matrix v6.1 (0060, DEC-015 (a) APPROVED) moved owner_admin, warehouse_officer and warehouse_manager to
-    # 6.1
+    # 6.1; matrix v6.2 (0061, DEC-017 (b) APPROVED) the two warehouse roles to 6.2
     changed = {c: r.matrix_version for c, r in roles.items() if r.matrix_version != "1.0"}
     assert changed == {
         **{code: "2.0" for code in PHASE02_ROLE_COLUMNS.values()},
@@ -307,8 +307,8 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         **{code: "4.0" for code in phase04_roles},
         **{code: "5.0" for code in phase05_roles},
         **{code: "6.0" for code in phase06_roles},
-        "warehouse_officer": "6.1",
-        "warehouse_manager": "6.1",
+        "warehouse_officer": "6.2",
+        "warehouse_manager": "6.2",
         "engineering_officer": "4.0",
         "engineering_approver": "4.0",
         "supply_officer": "6.0",
