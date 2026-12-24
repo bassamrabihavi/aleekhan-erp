@@ -96,3 +96,5 @@ REV-1243 of the backend is followed: a request about the production manager is n
 
 ## 6. Rollback
 Revert the commit of this step (frontend, `docs/ui/PHASE_10_UI.md`, this folder, the wording in `../step-5/REPORT.md`).
+
+Committed as `4143d10`. Orchestrator, own runs on that code: lint, typecheck, npm test (257 passed), build (`logs/orch_lint_types_unit_build.log`).

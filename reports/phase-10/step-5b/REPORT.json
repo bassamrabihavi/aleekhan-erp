@@ -1,7 +1,7 @@
 {
  "phase": "PHASE_10",
  "step": "10.5",
- "commit_sha": "d90f183",
+ "commit_sha": "4143d10",
  "status": "COMPLETE",
  "scope": [
   "Step 10.5b (the schema pattern allows only 10.5): UI for labour rate runs, hidden rates, overhead, pay approvers",
@@ -53,6 +53,11 @@
    "command": "scripts/fidelity.sh: 34 pages, 47 rows x 4 widths >= 95",
    "outcome": "PASS",
    "log_path": "reports/phase-10/step-5b/logs/fidelity_all.log"
+  },
+  {
+   "command": "orchestrator: lint, typecheck, npm test (257 passed), build",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5b/logs/orch_lint_types_unit_build.log"
   }
  ],
  "security_evidence": [

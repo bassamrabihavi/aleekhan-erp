@@ -1,7 +1,7 @@
 {
  "phase": "PHASE_10",
  "step": "10.3",
- "commit_sha": "working tree on d90f183",
+ "commit_sha": "7b594a1",
  "status": "COMPLETE",
  "scope": [
   "10.3b: labour rate runs, labour rates from them, hiding by comparison",
@@ -92,6 +92,16 @@
   {
    "command": "full test suite; frontend checks",
    "outcome": "SKIPPED"
+  },
+  {
+   "command": "orchestrator: labour, disclosure, matrix, races (107 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3b/logs/orch_r1_a.log"
+  },
+  {
+   "command": "orchestrator: engine and HR services, contract (96 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3b/logs/orch_r1_b.log"
   }
  ],
  "security_evidence": [

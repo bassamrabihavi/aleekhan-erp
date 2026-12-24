@@ -79,3 +79,5 @@ Committed as `b950e0d` after the orchestrator re-ran part of the checks (`logs/*
 | `r1_performance.log` | hiding rule and decrypting, synthetic | measured values |
 
 Not run again: migration tests, tests of other phases, the full suite, the frontend.
+
+Committed as `7b594a1`. Orchestrator, own runs on that code: labour, disclosure, matrix, races (107 passed) (`logs/orch_r1_a.log`); engine and HR services, contract (96 passed) (`logs/orch_r1_b.log`).
