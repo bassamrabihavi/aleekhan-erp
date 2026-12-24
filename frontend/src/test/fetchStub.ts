@@ -2,7 +2,7 @@
 // Bodies follow docs/api/openapi-draft.yaml; values are synthetic.
 import { vi } from "vitest";
 
-export type Handler = () => Response | Promise<Response>;
+export type Handler = (url: string, init?: RequestInit) => Response | Promise<Response>;
 
 export const json = (body: unknown, status = 200, extra: Record<string, string> = {}): Response =>
   new Response(JSON.stringify(body), {
@@ -53,12 +53,12 @@ export function defaultRoutes(): Record<string, Handler> {
 
 /** Installs a fetch stub; the returned object can be mutated by the test to change later answers. */
 export function stubFetch(routes: Record<string, Handler>): Record<string, Handler> {
-  const fn = vi.fn((input: RequestInfo | URL) => {
+  const fn = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const path = url.split("?")[0] ?? url;
     const handler = routes[path];
     if (!handler) return Promise.reject(new TypeError(`unrouted ${path}`));
-    return Promise.resolve(handler());
+    return Promise.resolve(handler(url, init));
   });
   vi.stubGlobal("fetch", fn);
   return routes;

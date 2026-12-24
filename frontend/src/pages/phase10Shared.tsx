@@ -30,11 +30,13 @@ export function Money({ value, problem, testId, unit = true }: { value: string |
   return <span className="p10money" data-testid={testId}><bdi>{faNumber(value)}</bdi>{unit ? " ریال" : ""}</span>;
 }
 
-/** The refusal of an action and what to do next (409 / 412 / 422 / 429 / no answer). */
-export function ActionError10({ error, kind = "write" }: { error: unknown; kind?: RequestKind }) {
+/** The refusal of an action and what to do next (409 / 412 / 422 / 429 / no answer). `next` replaces the general advice
+ * for a reason or status that means something particular on this page. */
+export function ActionError10({ error, kind = "write", next = {} }: { error: unknown; kind?: RequestKind; next?: Readonly<Record<string, string>> }) {
   if (!error) return null;
   const e = error instanceof ApiError ? error : null;
-  const hint = nextStep(e?.status ?? null, e?.code ?? null, kind);
+  const own = [...(e?.fieldErrors ?? []).map((f) => f.code), String(e?.status ?? "")].find((k) => k in next);
+  const hint = own !== undefined ? next[own] : nextStep(e?.status ?? null, e?.code ?? null, kind);
   return (
     <div className="p10error">
       <ActionError error={error} />
@@ -50,7 +52,7 @@ const PRICING_TABS: readonly (readonly [string, string, string, readonly string[
 ];
 const HR_TABS: readonly (readonly [string, string, string, readonly string[]])[] = [
   ["performance", "#/hr/performance", "عملکرد کارکنان و خطوط (۳۷)", [PERM10.performanceRead, PERM10.skillRead]],
-  ["skills", "#/hr/skills", "مهارت، آموزش و حقوق (۳۸)", [PERM10.skillRead, PERM10.payRead]],
+  ["skills", "#/hr/skills", "مهارت، آموزش و حقوق (۳۸)", [PERM10.skillRead, PERM10.payRead, PERM10.payRequestRead, PERM10.labourRun]],
 ];
 
 export function P10Tabs({ group, current }: { group: "pricing" | "hr"; current: string }) {
@@ -132,7 +134,7 @@ export function FormButtons({ action, label, disabled = false, onClose, testId, 
 }
 
 /** Approve / reject with a mandatory note (rates, material prices, skill levels, pay stages). */
-export function DecisionDialog({ title, summary, send, invalidate, onClose, onDone, onConflict, testId = "decision-dialog" }: { title: string; summary?: ReactNode; send: (body: { decision: "APPROVE" | "REJECT"; note: string }, key: string) => Promise<ApiResponse<unknown>>; invalidate: QueryKey[]; onClose: () => void; onDone?: () => void; onConflict?: () => void; testId?: string }) {
+export function DecisionDialog({ title, summary, send, invalidate, onClose, onDone, onConflict, next, testId = "decision-dialog" }: { title: string; summary?: ReactNode; send: (body: { decision: "APPROVE" | "REJECT"; note: string }, key: string) => Promise<ApiResponse<unknown>>; invalidate: QueryKey[]; onClose: () => void; onDone?: () => void; onConflict?: () => void; next?: Readonly<Record<string, string>>; testId?: string }) {
   const action = useAction10();
   useOnConflict(action.error, onConflict);
   const [decision, setDecision] = useState<"APPROVE" | "REJECT">("APPROVE");
@@ -148,7 +150,7 @@ export function DecisionDialog({ title, summary, send, invalidate, onClose, onDo
           <label className="check"><input type="radio" name="decision" checked={decision === "REJECT"} onChange={() => { setDecision("REJECT"); }} data-testid="decision-reject" /> رد</label>
         </fieldset>
         <Field label="یادداشت (در ممیزی ثبت می‌شود)">{(id) => <textarea id={id} className="input" rows={3} maxLength={2000} value={note} onChange={(e) => { setNote(e.target.value); }} data-testid="decision-note" />}</Field>
-        <ActionError10 error={action.error} />
+        <ActionError10 error={action.error} {...(next ? { next } : {})} />
         <FormButtons action={action} label="ثبت تصمیم" disabled={body.note.length < 3} onClose={onClose} testId="decision-submit" />
       </form>
     </Dialog>

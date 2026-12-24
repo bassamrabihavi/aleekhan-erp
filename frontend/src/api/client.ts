@@ -28,6 +28,8 @@ export class ApiError extends Error {
   readonly decisionId: string | null;
   /** Field paths + machine codes of a VALIDATION_FAILED answer (values are never echoed). */
   readonly fieldErrors: readonly { field: string; code: string }[];
+  /** The ISO date a refusal ends with (10.5b: the first day without a calendar). Nothing else of `detail` is kept. */
+  readonly detailDate: string | null;
 
   constructor(init: {
     kind: ApiErrorKind;
@@ -37,6 +39,7 @@ export class ApiError extends Error {
     requestId?: string | null;
     decisionId?: string | null;
     fieldErrors?: readonly { field: string; code: string }[];
+    detailDate?: string | null;
   }) {
     super(init.code ?? init.kind);
     this.name = "ApiError";
@@ -47,6 +50,7 @@ export class ApiError extends Error {
     this.requestId = init.requestId ?? null;
     this.decisionId = init.decisionId ?? null;
     this.fieldErrors = init.fieldErrors ?? [];
+    this.detailDate = init.detailDate ?? null;
   }
 
   static fromProblem(p: Problem, headerRequestId: string | null): ApiError {
@@ -57,6 +61,7 @@ export class ApiError extends Error {
       messageFa: p.message_fa ?? null,
       requestId: p.request_id || headerRequestId,
       decisionId: p.decision_id ?? null,
+      detailDate: /: (\d{4}-\d{2}-\d{2})$/.exec(typeof p.detail === "string" ? p.detail : "")?.[1] ?? null,
       fieldErrors: (p.errors ?? []).flatMap((x) =>
         typeof x === "object" && x !== null && typeof (x as Record<string, unknown>).code === "string"
           ? [

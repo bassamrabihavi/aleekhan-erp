@@ -1,15 +1,18 @@
 // PHASE_10 / 10.5 E2E against the real stack (scripts/e2e.sh: Django runserver + throw-away PostgreSQL + Vite proxy).
-// Serial; one synthetic person per matrix v10.0 role (phase10-helpers.ts), a synthetic world (phase10-seed.ts).
+// Serial; one synthetic person per matrix v10.1 role (phase10-helpers.ts), a synthetic world (phase10-seed.ts).
 //   PRICE-01 (page 34): an estimate made through the UI is INCOMPLETE under the open cost policy: every reason is named
 //          in Persian, no total, no zero; the comparison shows only calculated quantities; a finished estimate is not
 //          reviewable while incomplete
-//   RATE-01: a machine rate proposed by the cost officer, approved by the finance manager (MFA); labour rates closed
+//   RATE-01: a machine rate proposed by the cost officer, approved by the finance manager (MFA)
+//   RATE-02: HR runs, cost proposes from the run, finance approves; a hidden rate shows its general reason and no amount;
+//          refusals of a run with the first day and the members; overhead per labour minute; an estimate with a hidden rate
 //   MAT-01: a material price proposed by supply, approved by the supply manager who has no material list (403 texts)
 //   QUOTE-01: draft -> review and issue by ANOTHER person (MFA) -> read-only -> withdrawn; no margin for the officer
 //   SKILL-01 (page 38): the level scale is refused 409 (P10-D6); certificate; training started and completed
 //   PAY-01: a value needs a purpose and a fresh MFA, one logged view, and leaves on hide, route change, page hidden,
 //          time and logout; it is never in storage, cookies, URL, title, console or another response
-//   PAY-02: a pay change request: draft, list on demand without a value, submit; the HR stage decided by the manager
+//   PAY-02: a pay change request: draft, list on demand without a value, submit; production manager, HR manager, owner
+//          decide one stage each; 404 after somebody else decided; OWN_RECORD
 //   PAY-03: Finance and the administrator never see pay: UI, every network answer, direct API calls (403)
 //   REP-01 (page 35): honest empty state; [simulated] OK / STALE / lineage on a rewritten answer (no metric can exist)
 //   PERF-01 (page 37): «PHASE_07», no figure, no request to a performance source
@@ -71,7 +74,7 @@ function forms(digits: string): string[] {
   const fa = (x: string) => x.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹".charAt(Number(d))).replace(/,/g, "٬");
   return [digits, g, fa(digits), fa(g)];
 }
-const markers = (): string[] => [...forms(seed.w.pay_marker), ...forms(seed.w.pay_request_marker)];
+const markers = (): string[] => [...forms(seed.w.pay_marker), ...forms(seed.w.pay_request_marker), ...seed.w.run_pay_markers.flatMap(forms)];
 const holds = (text: string): boolean => markers().some((m) => text.includes(m));
 
 /** Everything a browser could keep or show, except the answer of the view itself. */
@@ -170,7 +173,7 @@ test("PRICE-02: finance reviews a complete synthetic estimate (four eyes)", asyn
   await expect(p.getByTestId("estimate-status")).toContainText("بازبینی");
 });
 
-test("RATE-01: a machine rate proposed by the cost officer and approved by finance with MFA; labour rates stay closed", async ({ browser }) => {
+test("RATE-01: a machine rate proposed by the cost officer and approved by finance with MFA", async ({ browser }) => {
   const cost = await who("cost", browser);
   await go(cost.page, "/pricing/rates", "page-rates");
   await cost.page.getByTestId("rate-card").filter({ hasText: "ماشین" }).first().getByRole("link").first().click();
@@ -195,10 +198,121 @@ test("RATE-01: a machine rate proposed by the cost officer and approved by finan
   await answerStepUp(fin.page, fin.totp);
   await expect(fin.page.getByTestId("decision-dialog")).toBeHidden();
   await expect(fin.page.getByTestId("rate-row").filter({ hasText: RUN }).getByTestId("rate-status")).toContainText("تأیید");
+});
 
-  await cost.page.getByTestId("rate-card").filter({ hasText: "دستمزد" }).first().getByRole("link").first().click();
-  await expect(cost.page.getByTestId("rate-closed")).toContainText("محاسبه نرخ دستمزد هنوز فعال نشده است");
-  await expect(cost.page.getByTestId("rate-propose")).toHaveCount(0);
+test("RATE-02: HR runs, cost proposes from the run, finance approves; hidden rates, refusals, overhead", async ({ browser }) => {
+  const g = seed.w.groups;
+  const { page: h, totp } = await who("hr", browser);
+  await go(h, "/hr/skills", "page-hr-skills");
+  await expect(h.getByTestId("run-calendar")).toContainText("همه روزهای همان سال شمسی");
+  await expect(h.getByTestId("run-class-fallback")).toContainText("engineering.opc.read"); // HR cannot read the list of groups
+  const run = async (cls: string): Promise<void> => {
+    await h.getByTestId("run-class-id").fill(cls);
+    await h.getByTestId("run-submit").click();
+    await answerStepUp(h, totp, 2500);
+    await expect(h.getByTestId("run-done").or(h.getByTestId("run-refused"))).toBeVisible();
+  };
+  await run(g.empty);
+  await expect(h.getByTestId("run-refused")).toHaveAttribute("data-reason", "LABOUR_GROUP_EMPTY");
+  await run(g.gap);
+  await expect(h.getByTestId("run-refused")).toHaveAttribute("data-reason", "LABOUR_CALENDAR_NOT_APPROVED");
+  await expect(h.getByTestId("run-first-day")).toContainText("۱ فروردین");
+  await expect(h.getByTestId("run-members").locator("li")).toHaveCount(1); // HR may read pay: the server names them
+  await expectNoAxeViolations(h);
+  await shots10(h, "labour-run-refused", async () => { await expect(h.getByTestId("run-refused")).toBeVisible(); });
+  await run(g.visible);
+  await expect(h.getByTestId("run-hidden")).toContainText("دیدنی است");
+  await run(g.comparison);
+  await expect(h.getByTestId("run-hidden")).toContainText("مقایسه");
+  await run(g.small);
+  await expect(h.getByTestId("run-hidden")).toContainText("کم‌نفر");
+  await shots10(h, "labour-run-done", async () => { await expect(h.getByTestId("run-done")).toBeVisible(); });
+
+  const { page: c } = await who("cost", browser);
+  const { page: f, totp: ftotp } = await who("fin", browser);
+  let n = 0;
+  for (const [cls, why] of [[g.visible, null], [g.comparison, "مقایسه"], [g.small, "کم‌نفر"]] as const) {
+    n += 1;
+    await go(c, "/pricing/rates", "page-rates");
+    await c.getByTestId("card-new").click();
+    await c.getByTestId("card-kind").selectOption("LABOUR");
+    await c.getByTestId("card-code").fill(`LAB-${RUN.toUpperCase()}-${String(n)}`);
+    await c.getByTestId("card-name").fill(`دستمزد ساختگی ${RUN} ${String(n)}`);
+    await c.getByTestId("card-class-id").fill(cls);
+    await c.getByTestId("card-submit").click();
+    await expect(c.getByTestId("card-dialog")).toBeHidden();
+    await expect(c.getByTestId("rate-how")).toContainText("وارد نمی‌شود");
+    await c.getByTestId("rate-propose").click();
+    await expect(c.getByTestId("rate-amount")).toHaveCount(0);
+    await c.getByTestId("rate-run").selectOption({ index: 1 });
+    if (why) await expect(c.getByTestId("rate-computed")).toContainText("بدون دیدن مبلغ");
+    if (why === "مقایسه") {
+      await expectNoAxeViolations(c);
+      await shots10(c, "rate-propose-hidden", async () => { await expect(c.getByTestId("rate-computed")).toBeVisible(); });
+    }
+    await c.getByTestId("rate-reason").fill(`پیشنهاد ساختگی ${RUN}`);
+    await c.getByTestId("rate-submit").click();
+    await expect(c.getByTestId("rate-dialog")).toBeHidden();
+    await expect(c.getByTestId("rate-row")).toHaveCount(1);
+
+    await go(f, c.url().split("#")[1] ?? "", "page-rates");
+    const row = f.getByTestId("rate-row");
+    await row.getByTestId("rate-decide").click();
+    await expect(f.getByTestId("decide-computed")).toContainText("کسی آن را وارد نکرده است");
+    if (why) await expect(f.getByTestId("decide-computed")).toContainText("بدون دیدن مبلغ");
+    await f.getByTestId("decision-note").fill(`تأیید ساختگی ${RUN}`);
+    await f.getByTestId("decision-submit").click();
+    await answerStepUp(f, ftotp, 2500);
+    await expect(f.getByTestId("decision-dialog")).toBeHidden();
+    await expect(row.getByTestId("rate-status")).toContainText("تأیید");
+    if (why) {
+      await expect(row.getByTestId("rate-hidden")).toContainText(why);
+      await expect(row).not.toContainText(/ریال/);
+      await expectNoAxeViolations(f);
+      await shots10(f, n === 2 ? "rate-hidden-comparison" : "rate-hidden-small", async () => { await expect(row).toBeVisible(); });
+    } else await expect(row).toContainText(/[۰-۹]+ ریال/);
+  }
+  // what Finance got from the server: the reason, no amount, no number of members, no minutes
+  await Promise.race([Promise.all(reading), new Promise((ok) => setTimeout(ok, 3000))]);
+  const finance = seen.filter((x) => (x.who === "fin" || x.who === "cost") && /\/(revisions|labour-rate-runs)\b/.test(x.url)).map((x) => x.body);
+  expect(finance.some((b) => b.includes('"COMPARISON"'))).toBe(true);
+  expect(finance.join("")).not.toMatch(/member_count|total_minutes/);
+  for (const b of finance.filter((x) => x.includes('"items"'))) for (const it of (JSON.parse(b) as { items: Record<string, unknown>[] }).items) if (it.hidden_reason) expect(it).not.toHaveProperty("amount_rial");
+
+  // the overhead: fixed driver, one card, a normal amount
+  await go(c, "/pricing/rates", "page-rates");
+  await c.getByTestId("card-new").click();
+  await c.getByTestId("card-kind").selectOption("OVERHEAD");
+  await expect(c.getByTestId("card-driver")).toContainText("دقیقه کار");
+  await c.getByTestId("card-code").fill(`OVH-${RUN.toUpperCase()}`);
+  await c.getByTestId("card-name").fill(`سربار ساختگی ${RUN}`);
+  await c.getByTestId("card-submit").click();
+  await expect(c.getByTestId("card-dialog").getByTestId("action-error")).toContainText("کارت نرخ وجود دارد"); // one overhead card
+  await c.keyboard.press("Escape");
+  await go(c, `/pricing/rates/${seed.w.overhead_card_id}`, "page-rates");
+  await c.getByTestId("rate-propose").click();
+  await c.getByTestId("rate-amount").fill("1100");
+  await c.getByTestId("rate-from").fill(jalali(20));
+  await c.getByTestId("rate-reason").fill(`سربار ساختگی ${RUN}`);
+  await c.getByTestId("rate-submit").click();
+  await expect(c.getByTestId("rate-row").filter({ hasText: RUN })).toContainText("۱٬۱۰۰ ریال");
+
+  // the estimate: the overhead has its amount; one day earlier there was no overhead rate
+  await go(c, `/pricing/estimates/${seed.w.estimate_id}`, "page-pricing");
+  await expect(c.getByTestId("component-OVERHEAD")).toContainText(/[۰-۹]+ ریال/);
+  await c.getByTestId("calc-quantity").fill("250");
+  await c.getByTestId("calc-asof").fill(jalali(-1));
+  await c.getByTestId("calc-submit").click();
+  await expect(c.getByTestId("component-OVERHEAD")).toContainText("نرخ سربار ثبت نشده");
+  await c.getByTestId("why-summary").click();
+  await expect(c.getByTestId("why-RATE_MISSING")).toContainText("سربار");
+  await shots10(c, "pricing-overhead-missing", async () => { await expect(c.getByTestId("why-RATE_MISSING")).toBeVisible(); });
+  // an estimate with a hidden labour rate: no amount at all for Finance, and the reason
+  await go(f, `/pricing/estimates/${seed.w.hidden_estimate_id}`, "page-pricing");
+  await expect(f.getByTestId("breakdown-restricted")).toContainText("نرخ دستمزد این برآورد پنهان است");
+  await expect(f.getByTestId("kpi-total")).toContainText("دسترسی محدود");
+  await expect(f.getByTestId("breakdown-table")).not.toContainText(/[۰-۹]+ ریال/);
+  await shots10(f, "pricing-hidden-rate", async () => { await expect(f.getByTestId("breakdown-restricted")).toBeVisible(); });
 });
 
 test("MAT-01: a material price proposed by supply; the supply manager approves it without the material list (MFA)", async ({ browser }) => {
@@ -392,12 +506,13 @@ test("PAY-01: one logged view with purpose and fresh MFA; the value leaves on hi
   delete s.hr;
 });
 
-test("PAY-02: a pay change request without a value in any list; the HR stage is decided by the HR manager", async ({ browser }) => {
+test("PAY-02: a pay change request without a value in any list; production manager, HR manager and owner decide one stage each", async ({ browser }) => {
   const { page: p, totp } = await who("hr", browser);
   await go(p, "/hr/skills", "page-hr-skills");
   await expect(p.getByTestId("pay-requests-idle")).toBeVisible(); // nothing is loaded by itself
   await p.getByTestId("pay-new").click();
   await p.getByTestId("pay-new-member-known").selectOption(seed.w.member_id);
+  await expect(p.getByTestId("pay-new-dialog")).toContainText("هزینه کامل کارفرما برای یک سال کامل شمسی (ریال)");
   await p.getByTestId("pay-new-value").fill(seed.w.pay_request_marker);
   await p.getByTestId("pay-new-from").fill(jalali(60));
   await p.getByTestId("pay-new-reason").fill(`علت ساختگی ${RUN}`);
@@ -410,12 +525,74 @@ test("PAY-02: a pay change request without a value in any list; the HR stage is 
   await expect(draft).toBeVisible();
   expect(holds(await whereItCouldStay(p))).toBe(false);
   await shots10(p, "pay-requests", async () => { await expect(draft).toBeVisible(); });
+  const no = ((await draft.locator("td").first().textContent()) ?? "").trim();
+  expect(no).not.toBe("");
   await draft.getByTestId("pay-request-submit").click();
   await p.getByTestId("pay-move-submit").click();
   await answerStepUp(p, totp, 1500);
   await expect(p.getByTestId("pay-move-dialog")).toBeHidden();
-  await expect(p.locator('[data-testid="pay-request-row"][data-stage="PERFORMANCE_REVIEW"]').first()).toBeVisible();
+  await expect(p.locator('[data-testid="pay-request-row"][data-stage="PERFORMANCE_REVIEW"]').filter({ hasText: no })).toBeVisible();
 
+  // stage 1: two people with the role; both have the list open, the first one decides
+  const list = async (k: Who10): Promise<Session> => {
+    const x = await who(k, browser);
+    await go(x.page, "/hr/skills", "page-hr-skills");
+    await x.page.getByTestId("pay-list-load").click();
+    await answerStepUp(x.page, x.totp, 2500);
+    await expect(x.page.getByTestId("pay-request-row").first()).toBeVisible();
+    return x;
+  };
+  const rowOf = (x: Session, number: string) => x.page.getByTestId("pay-request-row").filter({ hasText: number });
+  const view = async (x: Session, number: string): Promise<void> => {
+    await rowOf(x, number).getByTestId("pay-request-view").click();
+    await x.page.getByTestId("pay-request-purpose").fill(`هدف ساختگی ${RUN}`);
+    await x.page.getByTestId("pay-request-show").click();
+    await answerStepUp(x.page, x.totp, 2500);
+  };
+  const decide = async (x: Session, number: string): Promise<void> => {
+    await rowOf(x, number).getByTestId("pay-request-decide").click();
+    await x.page.getByTestId("decision-note").fill(`تأیید ساختگی ${RUN}`);
+    await x.page.getByTestId("decision-submit").click();
+    await answerStepUp(x.page, x.totp, 2500);
+  };
+  const pm = await list("pm");
+  const pm2 = await list("pm2");
+  await expect(pm.page.locator('nav a[href="#/hr/skills"]').first()).toBeAttached();
+  await expect(pm.page.getByTestId("pay-restricted")).toHaveText("دسترسی محدود");
+  await expect(pm.page.getByTestId("skills-restricted")).toBeVisible();
+  await expect(pm.page.getByTestId("labour-run")).toHaveCount(0);
+  for (const stage of await pm.page.getByTestId("pay-request-row").evaluateAll((all) => all.map((x) => x.getAttribute("data-stage")))) expect(stage).toBe("PERFORMANCE_REVIEW");
+  await expect(rowOf(pm, seed.w.hr_stage_request_no)).toHaveCount(0);
+  await expectNoAxeViolations(pm.page);
+  await shots10(pm.page, "pay-production-manager", async () => { await expect(rowOf(pm, no)).toBeVisible(); });
+  // one about himself does not exist for him; another holder of the role sees it (REV-1243)
+  await expect(rowOf(pm, seed.own.pm.no)).toHaveCount(0);
+  await expect(rowOf(pm2, seed.own.pm.no)).toBeVisible();
+  await view(pm, no);
+  await expect(pm.page.getByTestId("pay-request-value")).toBeVisible();
+  await pm.page.keyboard.press("Escape");
+  expect(holds(await whereItCouldStay(pm.page))).toBe(false);
+  await decide(pm, no);
+  await expect(pm.page.getByTestId("pay-decision-dialog")).toBeHidden();
+  await expect(rowOf(pm, no)).toHaveCount(0); // not his stage any more
+  await decide(pm2, no); // his list is older than the decision
+  await expect(pm2.page.getByTestId("pay-decision-dialog").getByTestId("action-next")).toContainText("دیگر در مرحله شما نیست");
+  await pm2.page.keyboard.press("Escape");
+  await expect(rowOf(pm2, no)).toHaveCount(0); // the list was read again
+  const codes = await pm.page.evaluate(async ({ member, requests }) => {
+    const csrf = document.cookie.split("; ").find((c) => c.toLowerCase().includes("csrf"))?.split("=")[1] ?? "";
+    const call = async (path: string) => {
+      const r = await fetch(`/api/v1${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": csrf }, body: JSON.stringify({ purpose: "synthetic check" }) });
+      await r.text();
+      return r.status;
+    };
+    const all = [await call(`/hr/members/${member}/pay/view`)];
+    for (const r of requests) all.push(await call(`/hr/pay-change-requests/${r}/view`));
+    return all;
+  }, { member: seed.w.member_id, requests: [seed.w.hr_stage_request_id, seed.own.pm.id] });
+  expect(codes).toEqual([403, 404, 404]); // no pay record of anybody, no request of another stage or about himself
+
+  // stage 2
   const hrm = await who("hrm", browser);
   await go(hrm.page, "/hr/skills", "page-hr-skills");
   await hrm.page.getByTestId("pay-list-load").click();
@@ -435,7 +612,25 @@ test("PAY-02: a pay change request without a value in any list; the HR stage is 
   await answerStepUp(hrm.page, hrm.totp, 2500);
   await expect(hrm.page.getByTestId("pay-decision-dialog")).toBeHidden();
   await expect(row).toHaveAttribute("data-stage", "MANAGEMENT_APPROVAL");
-  await expect(row.getByTestId("pay-request-decide")).toHaveCount(0); // nobody holds the management stage yet
+  await expect(row.getByTestId("pay-request-decide")).toHaveCount(0); // the last stage is the owner's
+  await decide(hrm, no);
+  await expect(hrm.page.getByTestId("pay-decision-dialog")).toBeHidden();
+  await expect(rowOf(hrm, no)).toHaveAttribute("data-stage", "MANAGEMENT_APPROVAL");
+
+  // stage 3
+  const owner = await list("owner");
+  await expect(rowOf(owner, seed.w.performance_request_no).getByTestId("pay-request-decide")).toHaveCount(0); // sees it, does not decide it
+  // the owner may read all pay, so he sees the one about himself, but he does not decide it
+  await decide(owner, seed.own.owner.no);
+  await expect(owner.page.getByTestId("pay-decision-dialog").getByTestId("action-next")).toContainText("درباره خود شماست");
+  await shots10(owner.page, "pay-own-request", async () => { await expect(owner.page.getByTestId("action-next")).toBeVisible(); });
+  await owner.page.keyboard.press("Escape");
+  await expect(rowOf(owner, seed.own.owner.no)).toHaveAttribute("data-stage", "MANAGEMENT_APPROVAL");
+  await decide(owner, no);
+  await expect(owner.page.getByTestId("pay-decision-dialog")).toBeHidden();
+  await expect(rowOf(owner, no)).toHaveAttribute("data-stage", "APPROVED");
+  await expectNoAxeViolations(owner.page);
+  await shots10(owner.page, "pay-owner", async () => { await expect(rowOf(owner, no)).toBeVisible(); });
 });
 
 test("PAY-03: Finance and the administrator never see pay (UI, every answer, direct API calls)", async ({ browser }) => {
@@ -477,12 +672,14 @@ test("PAY-03: Finance and the administrator never see pay (UI, every answer, dir
   await h.unroute("**/api/v1/me/permissions");
 
   await Promise.race([Promise.all(reading), new Promise((ok) => setTimeout(ok, 5000))]); // a closed page never answers
-  expect([...unread].filter(([, k]) => !["hr", "hrm"].includes(k)).map(([u]) => u).filter((u) => /\/(hr|costing)\//.test(u)), "unread answers").toEqual([]);
+  expect([...unread].filter(([, k]) => !["hr", "hrm", "pm", "pm2", "owner"].includes(k)).map(([u]) => u).filter((u) => /\/(hr|costing)\//.test(u)), "unread answers").toEqual([]);
   const leaks = seen.filter((x) => holds(x.body));
-  expect(leaks.filter((x) => !["hr", "hrm"].includes(x.who)).map((x) => `${x.who} ${x.url}`)).toEqual([]);
+  expect(leaks.filter((x) => !["hr", "hrm", "pm", "pm2", "owner"].includes(x.who)).map((x) => `${x.who} ${x.url}`)).toEqual([]);
   // even for HR a value comes only in the logged views, never in a list or another answer
   expect(leaks.filter((x) => !/\/(pay\/view|view)$/.test(x.url)).map((x) => `${x.method} ${x.url}`)).toEqual([]);
   expect(leaks.length).toBeGreaterThan(0); // the scan does see the marker
+  const behind = seed.w.run_pay_markers.flatMap(forms);
+  expect(seen.filter((x) => behind.some((m) => x.body.includes(m))).map((x) => `${x.who} ${x.url}`), "the pay behind a run is in no answer").toEqual([]);
   expect(seen.filter((x) => holds(x.url))).toEqual([]);
   expect(consoleLines.filter(holds)).toEqual([]);
 });

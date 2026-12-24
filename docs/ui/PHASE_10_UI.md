@@ -1,6 +1,6 @@
 # PHASE_10 UI notes (step 10.5; pages 34, 35, 37, 38)
 
-Work ahead of the formal start. Design basis: `PHASE_10_DISCOVERY.md` §9, matrix v10.0, `docs/api/phase10-planned.yaml`.
+Work ahead of the formal start. Design basis: `PHASE_10_DISCOVERY.md` §9, matrix v10.1, `docs/api/phase10-planned.yaml`.
 
 ## Routes and guards
 | Page | Route | Opens with (any of) |
@@ -10,7 +10,7 @@ Work ahead of the formal start. Design basis: `PHASE_10_DISCOVERY.md` §9, matri
 | 34 material prices | `#/pricing/material-prices` | `costing.material_price.read` |
 | 35 management report | `#/reports/management` | `analytics.metric.read` |
 | 37 staff performance | `#/hr/performance` | `hr.performance.read`, `hr.skill.read` |
-| 38 skills and pay | `#/hr/skills` | `hr.skill.read`, `hr.payroll.read` |
+| 38 skills and pay | `#/hr/skills` | `hr.skill.read`, `hr.payroll.read`, `hr.payroll_request.read`, `hr.labour_rate.run` |
 
 `#/pricing` leads a role without estimates to the first page of the group that it may read (supply: material prices).
 A closed page asks the server for nothing.
@@ -22,7 +22,8 @@ A closed page asks the server for nothing.
 | 34 | curve between quantities | bars only for calculated quantities; no figure = dashed bar | no interpolation |
 | 34 | تومان | option visible and disabled; every amount says «ریال» | P10-D2 open |
 | 34 | cost rows with demo amounts | one row per contract component; a gap has a name; a component with one missing line has no partial sum | never zero |
-| 34 | «سرشکن», overhead rows | one row each, «قاعده مصوب ندارد» | DEC-021 follow-ups open |
+| 34 | «سرشکن» rows | one row each, «قاعده مصوب ندارد» | DEC-021 follow-ups open |
+| 34 | overhead row | rate per labour minute; without a rate «نرخ سربار ثبت نشده» | employer card 2026-12-23 |
 | 35 | KPI figures, trend, progress rows | «—» and «تعریف مصوب ندارد»; «فروش/وصول» is UNAVAILABLE | P10-D7; no source |
 | 35 | «ذخیره گزارش انتخابی», report tiles | disabled with the reason | no operation, no metric |
 | 37 | all figures, table, donut, lines | the form with «در دست ساخت … PHASE_07»; no request to the server | data comes with PHASE_07; P10-D5 |
@@ -44,6 +45,29 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
 - At 390 px the cost table wraps and shows its three columns; it scrolls down inside its panel. The number of lines per
   component is left out there; it is in «ردیف‌های محاسبه».
 
+## Labour rates, overhead and runs (10.5b)
+- **Run (38, `HrLabourRun.tsx`).** «محاسبه نرخ گروه مهارت» opens with `hr.labour_rate.run` alone. HR has no list of runs, so
+  the result (group, day, number of people, hidden or not, id) is shown once, in the answer. The page says before the run
+  that the calendar of the whole Jalali year must be approved.
+- **Refusals.** Each `LABOUR_*` reason has a text, what to do, the first day (the only part of `detail` the client keeps:
+  `ApiError.detailDate`) and the members when the server names them. Otherwise it says who may be told the names.
+- **Rate (34).** A labour proposal chooses a run of the card's group and has no amount field. Proposal and decision say that
+  the amount is computed, never typed, and for a hidden rate that it is decided without seeing it.
+- **Hidden.** «پنهان» with the general reason (`SMALL_GROUP`, `COMPARISON`). The amount is dropped before the query cache also
+  when the server sends it (a reader of pay): a list is no logged view.
+- **Estimate.** With a hidden rate Finance gets no line and no amount at all; the page says why.
+- **Overhead.** The driver is fixed («دقیقه کار») and there is one card.
+
+## Approval of a pay change (10.5b)
+Production manager, HR manager, owner; one stage each. The production manager opens page 38 with
+`hr.payroll_request.read`: he sees the requests at his stage and the amount of these only; skills, certificates, the pay box and the run
+stay closed. A request about himself is not in his list (404 by its id); another holder of the role decides it. The owner may read
+all pay, so he sees the one about himself; when he decides it, `OWN_RECORD` says that it waits for another holder of the role. A 404 says that
+somebody has decided in the meantime, and the list is read again.
+
+A pay value is always named: «هزینه کامل کارفرما برای یک سال کامل شمسی (ریال)، شامل مزایا، بیمه سهم کارفرما، عیدی و سنوات» (new
+request, pay box, request view).
+
 ## Pay (`src/lib/payReveal.ts`)
 - A value exists only in the state of the mounted box. It is never a query or mutation cache entry, and it has no query
   key, URL, title, storage or console line. An answer that breaks the contract gives a general error without its body.
@@ -59,12 +83,13 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
 `RefField` uses the normal picker when the caller holds the list's own read permission. Without it, or after a 403, it
 names the missing permission, offers the records the PHASE_10 answers already contain and takes the id.
 
-| Page, field | Permission | Roles without it (matrix v10.0) |
+| Page, field | Permission | Roles without it (matrix v10.1) |
 |---|---|---|
 | 34 «مبنای دیگر» BOM | `engineering.bom.read` | cost_officer |
 | 34 «مبنای دیگر» OPC; class of a new rate card | `engineering.opc.read` | cost_officer |
 | 34 material and unit of a price; material names | `material.master.read` | supply_manager, cost_officer, finance_manager (supply_officer has it) |
 | 38 person names and choice, the person's registered skills | `resource.workforce.read` | hr_officer, hr_manager (owner_admin has it) |
+| 38 skill group of a labour rate run | `engineering.opc.read` | hr_officer (the only role that starts a run) |
 | 38 skill / machine group names, group of a certificate | `engineering.opc.read` | hr_officer, hr_manager |
 | 34 customer of a quote | `identity.customer.read` | none: both commercial roles have it |
 | 35 lineage rows | read permission of each source module | rows are only counted, «قابل دیدن نیست» |
@@ -85,3 +110,7 @@ may be recorded as one more view (`RequestKind` in `labels10.ts`). After a 412 t
 5. The metric source and dimension lists are empty, so no metric can be defined: the OK / STALE / lineage views were
    tested with a rewritten answer only.
 6. No operation to save a report; `/hr/performance-summary` is not routed.
+7. HR has no list of its own runs and no list of skill groups it may read: the id of a group is typed, and a lost answer of a
+   run cannot be looked up by HR (Finance sees the run).
+8. The names of the members in a refusal are ids; HR cannot turn them into names without `resource.workforce.read`.
+9. A decided request disappears for the production manager; he has no list of his own decisions.

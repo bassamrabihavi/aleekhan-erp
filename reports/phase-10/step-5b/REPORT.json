@@ -1,0 +1,79 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.5",
+ "commit_sha": "d90f183",
+ "status": "COMPLETE",
+ "scope": [
+  "Step 10.5b (the schema pattern allows only 10.5): UI for labour rate runs, hidden rates, overhead, pay approvers",
+  "REV-1228 to REV-1231"
+ ],
+ "changes": [
+  "frontend/src: api/client.ts, api/phase10.ts, lib/{action10,labels10,nav}.ts, pages/{HrLabourRun,HrPay,HrSkillsPage,PricingPage,RatesPage,phase10Shared}.tsx, styles/phase10-fit.css, phase10.test.tsx, test/fetchStub.ts",
+  "frontend/e2e: phase10.spec.ts, phase10-helpers.ts, phase10-seed.ts, fidelity/{fidelity.spec.ts,README.md,tools/p10_fit_css.py}",
+  "docs/ui/PHASE_10_UI.md; reports/phase-10/step-5/REPORT.md (REV-1231)"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "npm run lint",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5b/logs/lint.log"
+  },
+  {
+   "command": "npm run typecheck",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5b/logs/typecheck.log"
+  },
+  {
+   "command": "npm test: 17 files, 257 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5b/logs/vitest.log"
+  },
+  {
+   "command": "npm run build",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5b/logs/build.log"
+  },
+  {
+   "command": "p10_fit_css.py --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5b/logs/fit_css_check.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts): 17 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5b/logs/e2e.log"
+  },
+  {
+   "command": "scripts/fidelity.sh: first run, page 03 below 95 because of the new seed",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-5b/logs/fidelity_first_run_page03_failed.log"
+  },
+  {
+   "command": "scripts/fidelity.sh: 34 pages, 47 rows x 4 widths >= 95",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5b/logs/fidelity_all.log"
+  }
+ ],
+ "security_evidence": [
+  "e2e PAY-01 to PAY-03 and RATE-02 in logs/e2e.log",
+  "no synthetic pay value in logs, reports or screenshots viewed"
+ ],
+ "decisions": [
+  "P10-D8, P10-D9, DEC-022 approvers and overhead per labour minute followed as recorded; no new rule"
+ ],
+ "risks": [
+  "commit_sha is the base; measured with uncommitted frontend and backend files, not on a clean commit",
+  "page 03 is below 95 with about 11 production lines",
+  "page 16 at 768 is 95.0, no reserve",
+  "HR types the skill group by id"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-5b/logs",
+  "reports/phase-10/step-5b/fidelity",
+  "reports/phase-10/step-5b/screenshots",
+  "docs/ui/PHASE_10_UI.md"
+ ],
+ "rollback": "Revert the commit of this step",
+ "review_request": "PASS"
+}

@@ -101,8 +101,8 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
       <P10Tabs group="pricing" current="pricing" />
       <ul className="kpis" data-fid="kpis" aria-label="خلاصه برآورد انتخاب‌شده">
         <Kpi label="تعداد مبنای محاسبه" value={e ? faNumber(e.quantity) : loading ? "…" : "—"} note={versionsNote} testId="kpi-quantity" />
-        <Kpi label="بهای واحد تخمینی" value={figure(e?.unit_cost_rial)} note={e?.completeness === "INCOMPLETE" ? "تا تکمیل ورودی‌ها عددی نیست" : "برای یک واحد"} testId="kpi-unit" />
-        <Kpi label="بهای کل تخمینی" value={figure(e?.total_amount_rial)} note={e?.completeness === "INCOMPLETE" ? "جمع ناقص نوشته نمی‌شود" : "برای کل تعداد"} testId="kpi-total" />
+        <Kpi label="بهای واحد تخمینی" value={figure(e?.unit_cost_rial)} note={e && e.unit_cost_rial === undefined ? "برای نقش شما بسته است" : e?.completeness === "INCOMPLETE" ? "تا تکمیل ورودی‌ها عددی نیست" : "برای یک واحد"} testId="kpi-unit" />
+        <Kpi label="بهای کل تخمینی" value={figure(e?.total_amount_rial)} note={e && e.total_amount_rial === undefined ? "برای نقش شما بسته است" : e?.completeness === "INCOMPLETE" ? "جمع ناقص نوشته نمی‌شود" : "برای کل تعداد"} testId="kpi-total" />
         <Kpi label="وضعیت قیمت منابع" value={stateText} note={!e ? "قیمت مواد این برآورد" : e.lines ? (unpriced > 0 ? `${toFaDigits(unpriced)} ردیف ماده بدون بها` : "قیمت مواد این برآورد") : "برای نقش شما بسته است"} {...(unpriced > 0 ? { tone: "critical" as const } : {})} testId="kpi-prices" />
       </ul>
       <div className="grid-main grid-main--p51">
@@ -244,10 +244,11 @@ function CostCell({ row, visible }: { row: ComponentRow; visible: boolean }) {
   if (!visible) return <Money value={undefined} />;
   if (row.lines.length === 0) return <span className="p10missing p10missing--none">در این برآورد ردیفی ندارد</span>;
   if (row.unit) return <>{row.unit.exact ? null : <span title="گردشده به ریال">≈ </span>}<Money value={row.unit.text} /></>;
-  return <span className="p10missing" data-testid="missing-input">{row.problems.map(problemName).join("، ")}</span>;
+  return <span className="p10missing" data-testid="missing-input">{row.problems.map((p) => problemName(p, row.component)).join("، ")}</span>;
 }
 
 function Breakdown({ e }: { e: Estimate }) {
+  const { can } = useAuth();
   const visible = e.lines !== undefined;
   const rows = componentRows(e);
   const problems = problemCounts(e.lines);
@@ -267,7 +268,7 @@ function Breakdown({ e }: { e: Estimate }) {
           </tbody>
         </table>
       </TableWrap>
-      {!visible ? <p className="p10hint" data-testid="breakdown-restricted">ریز بها برای نقش شما بسته است؛ وضعیت و کامل‌بودن برآورد را می‌بینید.</p> : null}
+      {!visible ? <p className="p10hint" data-testid="breakdown-restricted">{can(PERM10.breakdownRead) ? "نرخ دستمزد این برآورد پنهان است؛ برای حفظ محرمانگی حقوق همه مبلغ‌ها بسته‌اند." : "ریز بها برای نقش شما بسته است؛ وضعیت و کامل‌بودن برآورد را می‌بینید."}</p> : null}
       {e.completeness === "INCOMPLETE" ? (
         // one closed line, so that the page keeps its form for any number of reasons; the names stay in the rows above
         <details className="p10why" data-testid="why-incomplete">
@@ -295,7 +296,7 @@ function LineDetails({ e }: { e: Estimate }) {
               <tr key={`${l.component}-${l.source_id ?? ""}-${l.opc_operation_id ?? ""}-${String(i)}`}>
                 <td>{COMPONENT_FA[l.component].label}</td>
                 <td>{l.input_qty === null ? "نامعلوم" : faNumber(l.input_qty)} <bdi dir="ltr">{l.input_unit}</bdi></td>
-                <td><Money value={l.amount_rial} problem={l.problem} /></td>
+                <td>{l.amount_rial === null ? <span className="p10missing">{problemName(l.problem, l.component)}</span> : <Money value={l.amount_rial} />}</td>
                 <td>{l.source_id ? <code dir="ltr" title={l.source_id}>{shortId(l.source_id)}</code> : "—"}{l.source_revision_no ? ` · نسخه ${toFaDigits(l.source_revision_no)}` : ""}</td>
               </tr>
             ))}

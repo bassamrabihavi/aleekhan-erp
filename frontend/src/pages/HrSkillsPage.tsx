@@ -23,6 +23,7 @@ import { CERTIFICATE_STATUS, faCount, OPEN10, PERIOD_STATUS, RESTRICTED, TRAININ
 import { pickMember, pickResourceClass } from "../lib/pickers10";
 import { usePayRequests } from "../lib/payRequests";
 import { liveRow, useAll10, useClassNames, useMemberNames, useMemberSkills } from "../lib/queries10";
+import { LabourRun } from "./HrLabourRun";
 import { NewPayRequest, NewPayRequestButton, PayBox, PayRequests } from "./HrPay";
 import { Section } from "./phase05Shared";
 import { ActionError10, DecideCell, DecisionDialog, DeniedPage, FormButtons, P10Tabs, RefField, TextDialog } from "./phase10Shared";
@@ -32,7 +33,7 @@ const TITLE = "مهارت‌ها، آموزش و درخواست تغییر حق�
 
 export function HrSkillsPage() {
   const { canAny } = useAuth();
-  if (!canAny([PERM10.skillRead, PERM10.payRead])) return <DeniedPage page={PAGE} title={TITLE} text="دسترسی به مهارت و آموزش کارکنان برای نقش شما تعریف نشده است." testId="page-hr-skills" />;
+  if (!canAny([PERM10.skillRead, PERM10.payRead, PERM10.payRequestRead, PERM10.labourRun])) return <DeniedPage page={PAGE} title={TITLE} text="دسترسی به مهارت و آموزش کارکنان برای نقش شما تعریف نشده است." testId="page-hr-skills" />;
   return (
     <div className="page p5page p5fit p10fit p10fit--p38" data-testid="page-hr-skills">
       <Workspace />
@@ -91,9 +92,9 @@ function Workspace() {
         actions={
           <>
             <PageInfoButtons
-              help={<p>فرد را انتخاب کنید تا مهارت، گواهی و آموزش او را ببینید. سطح مهارت پیشنهاد و با نفر دوم تأیید می‌شود. زمان‌بندی از اعتبار مهارت استفاده می‌کند، نه از شماره سطح. مبلغ حقوق در هیچ فهرستی نیست؛ دیدن آن هدف و کد دومرحله‌ای می‌خواهد، ثبت می‌شود و پس از چند ثانیه پنهان می‌شود.</p>}
+              help={<p>فرد را انتخاب کنید تا مهارت، گواهی و آموزش او را ببینید. سطح مهارت پیشنهاد و با نفر دوم تأیید می‌شود. زمان‌بندی از اعتبار مهارت استفاده می‌کند، نه از شماره سطح. مبلغ حقوق در هیچ فهرستی نیست؛ دیدن آن هدف و کد دومرحله‌ای می‌خواهد، ثبت می‌شود و پس از چند ثانیه پنهان می‌شود. درخواست تغییر حقوق را به ترتیب مدیر تولید، مدیر منابع انسانی و مالک تأیید می‌کنند؛ هر نفر فقط یک مرحله و هیچ‌کس درباره خودش.</p>}
               owner="منابع انسانی"
-              sources={[{ label: "مهارت", detail: "ارزیابی ثبت‌شده و تأیید نفر دوم" }, { label: "نام فرد", detail: "فهرست نیروی برنامه‌ریزی؛ بدون مجوز آن، شناسه کوتاه نمایش داده می‌شود" }, { label: "حقوق", detail: "پرونده رمزگذاری‌شده؛ فقط منابع انسانی مجاز و مالک" }]}
+              sources={[{ label: "مهارت", detail: "ارزیابی ثبت‌شده و تأیید نفر دوم" }, { label: "نام فرد", detail: "فهرست نیروی برنامه‌ریزی؛ بدون مجوز آن، شناسه کوتاه نمایش داده می‌شود" }, { label: "حقوق", detail: "پرونده رمزگذاری‌شده؛ فقط منابع انسانی مجاز و مالک؛ مدیر تولید فقط مبلغ درخواستی را که در مرحله اوست" }]}
             />
             <NewPayRequestButton onOpen={() => { setDlg({ kind: "pay" }); }} />
           </>
@@ -160,6 +161,7 @@ function Workspace() {
         </Section>
       </div>
       <PayRequests state={pay} memberLabel={label} />
+      {can(PERM10.labourRun) ? <LabourRun known={[...new Set((certs.data?.items ?? []).map((c) => c.resource_class_id))].map((id) => ({ id, label: classes.get(id) ?? `گروه ${shortId(id)}` }))} className={className} memberLabel={who} /> : null}
       {may ? (
         <div className="grid-half">
           <Section title="گواهی‌ها" titleId="p38-certs" testId="certificates" extra={manage ? <button type="button" className="btn btn--outline btn--compact" onClick={() => { setDlg({ kind: "certificate" }); }} data-testid="cert-new">ثبت گواهی</button> : undefined}>

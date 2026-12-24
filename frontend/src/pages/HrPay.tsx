@@ -18,7 +18,7 @@ import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { formatJalaliDate } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { shortId } from "../lib/labels06";
-import { OPEN10, PAY_STAGE, RESTRICTED, UUID } from "../lib/labels10";
+import { PAY_MEANING, PAY_STAGE, RESTRICTED, STAGE_DECIDER, UUID } from "../lib/labels10";
 import { moneyInput, rial } from "../lib/money10";
 import { liveRow } from "../lib/queries10";
 import { pickMember } from "../lib/pickers10";
@@ -28,6 +28,12 @@ import { Section } from "./phase05Shared";
 import { ActionError10, DecisionDialog, FormButtons, RefField } from "./phase10Shared";
 
 const SECONDS = toFaDigits(PAY_VISIBLE_MS / 1000);
+/** Refusals that mean something particular on the approval path (hr/pay.py). */
+const OWN_NEXT = "این درخواست درباره خود شماست و شما درباره آن تصمیم نمی‌گیرید. تا شخص دیگری با همین نقش تصمیم بگیرد، در همین مرحله می‌ماند.";
+const STAGE_NEXT: Readonly<Record<string, string>> = {
+  OWN_RECORD: OWN_NEXT,
+  "404": "این درخواست دیگر در مرحله شما نیست: شما یا شخص دیگری درباره آن تصمیم گرفته‌اید. فهرست را به‌روز کنید.",
+};
 const HIDDEN: Record<string, string> = {
   time: `مبلغ پس از ${SECONDS} ثانیه پنهان شد.`,
   left: "مبلغ با ترک یا قفل صفحه پنهان شد.",
@@ -44,7 +50,7 @@ function Boxed({ children }: { children: React.ReactNode }) {
 }
 
 /** Purpose + button + the notice that every view is logged. */
-function PurposeForm({ reveal, disabled, onShow, testId }: { reveal: Omit<PayReveal<unknown>, "show">; disabled: boolean; onShow: (purpose: string) => void; testId: string }) {
+function PurposeForm({ reveal, disabled, onShow, testId, next = {} }: { reveal: Omit<PayReveal<unknown>, "show">; disabled: boolean; onShow: (purpose: string) => void; testId: string; next?: Readonly<Record<string, string>> }) {
   const [purpose, setPurpose] = useState("");
   const p = purpose.trim();
   return (
@@ -55,7 +61,7 @@ function PurposeForm({ reveal, disabled, onShow, testId }: { reveal: Omit<PayRev
       <button type="submit" className="btn btn--outline btn--small" disabled={reveal.pending || reveal.away || disabled || p.length < 3} data-testid={`${testId}-show`}>{reveal.pending ? "در حال دریافت…" : "نمایش مبلغ (ثبت می‌شود)"}</button>
       {reveal.away ? <p className="p10hint" role="status" data-testid={`${testId}-away`}>مبلغ آماده است؛ با بازگشت به این پنجره دیده می‌شود.</p> : null}
       {reveal.hidden ? <p className="p10hint" role="status" data-testid={`${testId}-hidden`}>{HIDDEN[reveal.hidden]}</p> : null}
-      <ActionError10 error={reveal.error} kind="logged-read" />
+      <ActionError10 error={reveal.error} kind="logged-read" next={next} />
     </form>
   );
 }
@@ -93,6 +99,7 @@ function PayView({ memberId, memberLabel }: { memberId: string | null; memberLab
         {records.length === 0 ? <p role="status">برای این فرد سابقه پرداختی ثبت نشده است.</p> : (
           <ul>{records.map((r) => <li key={r.id}><strong data-testid="pay-value">{rial(r.salary_value)}</strong> <span>از {formatJalaliDate(r.effective_from)}{r.effective_to ? ` تا ${formatJalaliDate(r.effective_to)}` : " — جاری"}</span></li>)}</ul>
         )}
+        <p className="p10hint" data-testid="pay-meaning">{PAY_MEANING}.</p>
         <p className="p10hint">ثبت مشاهده: <code dir="ltr">{shortId(reveal.data.access_log_id)}</code></p>
       </div>
     );
@@ -120,9 +127,8 @@ const PATH: readonly PayStage[] = ["PERFORMANCE_REVIEW", "HR_REVIEW", "MANAGEMEN
 const STAGE_PERM: Partial<Record<PayStage, string>> = { PERFORMANCE_REVIEW: PERM10.payPerformanceDecide, HR_REVIEW: PERM10.payHrDecide, MANAGEMENT_APPROVAL: PERM10.payManagementDecide };
 
 function pathText(stage: PayStage): string {
-  const names = ["عملکرد", "HR", "مدیریت"];
   const at = PATH.indexOf(stage);
-  return names.map((n, i) => (i === at ? `[${n}]` : n)).join(" ← ");
+  return PATH.map((s) => STAGE_DECIDER[s] ?? "").map((n, i) => (i === at ? `[${n}]` : n)).join(" ← ");
 }
 
 type Dlg = { kind: "view" | "decide" | "submit" | "withdraw"; row: PayRequestSummary } | null;
@@ -168,10 +174,10 @@ export function PayRequests({ state, memberLabel }: { state: PayRequestsState; m
         </table>
       </TableWrap>
       {may ? <ActionError10 error={state.error} kind="logged-read" /> : null}
-      {may ? <p className="p10hint" data-testid="pay-approvers">تأییدکننده مرحله «عملکرد» و «مدیریت» تعیین نشده است ({OPEN10.payApprovers.id})؛ درخواست در همان مرحله می‌ماند.</p> : null}
+      {may ? <p className="p10hint" data-testid="pay-approvers">{can(PERM10.payRead) ? "ترتیب تأیید: مدیر تولید، مدیر منابع انسانی، مالک." : "فقط درخواست‌های در مرحله شما دیده می‌شود."}</p> : null}
       {dlg?.kind === "view" ? <RequestView row={dlg.row} memberLabel={memberLabel(dlg.row.member_id)} onClose={close} /> : null}
       {dlg?.kind === "submit" || dlg?.kind === "withdraw" ? <MoveDialog row={liveRow(state.rows, dlg.row)} move={dlg.kind} onClose={close} onDone={() => void state.load()} onConflict={() => void state.load()} /> : null}
-      {dlg?.kind === "decide" ? <DecisionDialog title={`تصمیم درخواست ${dlg.row.request_no}`} summary={<p>مرحله: {PAY_STAGE[dlg.row.stage].label}. مبلغ اینجا نشان داده نمی‌شود؛ برای دیدن آن، «نمایش» را با هدف مشاهده بزنید.</p>} send={(body, key) => send10(`/hr/pay-change-requests/${dlg.row.id}/decide`, g10.paySummary, body, key, liveRow(state.rows, dlg.row).row_version)} invalidate={[]} onConflict={() => void state.load()} onClose={close} onDone={() => void state.load()} testId="pay-decision-dialog" /> : null}
+      {dlg?.kind === "decide" ? <DecisionDialog title={`تصمیم درخواست ${dlg.row.request_no}`} summary={<p>مرحله: {PAY_STAGE[dlg.row.stage].label}. تصمیم با {STAGE_DECIDER[dlg.row.stage]} است. مبلغ اینجا نشان داده نمی‌شود؛ برای دیدن آن، پیش از تصمیم «نمایش» را با هدف مشاهده بزنید.</p>} next={STAGE_NEXT} send={(body, key) => send10(`/hr/pay-change-requests/${dlg.row.id}/decide`, g10.paySummary, body, key, liveRow(state.rows, dlg.row).row_version)} invalidate={[]} onConflict={() => void state.load()} onClose={close} onDone={() => void state.load()} testId="pay-decision-dialog" /> : null}
     </Section>
   );
 }
@@ -183,7 +189,7 @@ function MoveDialog({ row, move, onClose, onDone, onConflict }: { row: PayReques
   return (
     <Dialog title={submit ? `ارسال درخواست ${row.request_no}` : `پس‌گرفتن درخواست ${row.request_no}`} onClose={onClose} testId="pay-move-dialog">
       <form className="form" onSubmit={(e) => { e.preventDefault(); void action.run((key) => send10(`/hr/pay-change-requests/${row.id}/${move}`, g10.paySummary, undefined, key, row.row_version), [], String(row.row_version)).then((r) => { if (r) { onDone(); onClose(); } }); }}>
-        <p className="lead">{submit ? "پس از ارسال، درخواست به مرحله بررسی عملکرد می‌رود و دیگر ویرایش یا پس‌گرفته نمی‌شود." : "درخواست بسته می‌شود و سابقه آن می‌ماند."}</p>
+        <p className="lead">{submit ? "پس از ارسال، درخواست نزد مدیر تولید می‌رود و دیگر ویرایش یا پس‌گرفته نمی‌شود." : "درخواست بسته می‌شود و سابقه آن می‌ماند."}</p>
         <ActionError10 error={action.error} />
         <FormButtons action={action} label={submit ? "ارسال" : "پس‌گرفتن"} onClose={onClose} testId="pay-move-submit" primary={submit} />
       </form>
@@ -201,7 +207,7 @@ function RequestView({ row, memberLabel, onClose }: { row: PayRequestSummary; me
         <div className="p10pay__values" data-testid="pay-request-values">
           <Countdown left={reveal.left} onHide={reveal.hide} testId="pay-request" />
           <dl className="meta meta--rows">
-            <div><dt>مبلغ پیشنهادی</dt><dd><strong data-testid="pay-request-value">{rial(d.proposed_salary_value)}</strong></dd></div>
+            <div><dt>مبلغ پیشنهادی</dt><dd><strong data-testid="pay-request-value">{rial(d.proposed_salary_value)}</strong><small className="cell-sub">{PAY_MEANING}</small></dd></div>
             <div><dt>اثر از</dt><dd>{formatJalaliDate(d.effective_from)}</dd></div>
             <div><dt>مرحله</dt><dd>{PAY_STAGE[d.stage].label}</dd></div>
             <div><dt>علت</dt><dd>{d.reason}</dd></div>
@@ -210,7 +216,7 @@ function RequestView({ row, memberLabel, onClose }: { row: PayRequestSummary; me
           {d.decisions.length > 0 ? <ul className="plain-list">{d.decisions.map((x) => <li key={`${x.stage}-${x.decided_at}`}>{PAY_STAGE[x.stage].label}: {x.decision === "APPROVE" ? "تأیید" : "رد"} · {formatJalaliDateTime(x.decided_at)} · {x.note}</li>)}</ul> : <p>هنوز تصمیمی ثبت نشده است.</p>}
         </div>
       ) : (
-        <PurposeForm reveal={reveal} disabled={false} testId="pay-request" onShow={(purpose) => void reveal.show((signal) => read10(`/hr/pay-change-requests/${row.id}/view`, g10.payDetail, { purpose }, signal))} />
+        <PurposeForm reveal={reveal} disabled={false} testId="pay-request" next={STAGE_NEXT} onShow={(purpose) => void reveal.show((signal) => read10(`/hr/pay-change-requests/${row.id}/view`, g10.payDetail, { purpose }, signal))} />
       )}
       <div className="form__actions"><button type="button" className="btn btn--secondary" onClick={onClose}>بستن</button></div>
     </Dialog>
@@ -262,7 +268,7 @@ export function NewPayRequest({ memberId, known, onClose, onCreated }: { memberI
       }}>
         <p className="ruleline ruleline--tight">این فرم پیش‌نویس می‌سازد؛ سامانه هیچ تغییری را خودکار پیشنهاد یا اجرا نمی‌کند. درخواست درباره خودتان پذیرفته نمی‌شود.</p>
         <RefField label="کارمند" noun="فرد" testId="pay-new-member" value={member} onChange={edited(setMember)} permission={PERM5.workforceRead} queryKey={[...K10.ref, "member"]} fetchPage={pickMember} searchable={false} known={known} />
-        <Field label="مبلغ پیشنهادی (ریال)" hint="هزینه کامل برای کارفرما، به ریال. این مبلغ در مرورگر ذخیره نمی‌شود.">
+        <Field label="مبلغ پیشنهادی (ریال)" hint={`${PAY_MEANING}. ماهانه وارد نکنید. این مبلغ در مرورگر ذخیره نمی‌شود.`}>
           {(id, h) => <input id={id} aria-describedby={h} className={away ? "input p10typed--away" : "input"} dir="ltr" inputMode="decimal" autoComplete="off" spellCheck={false} name="p10-amount" value={value} aria-invalid={value !== "" && !money} onChange={(e) => { edited(setValue)(e.target.value); }} data-testid="pay-new-value" />}
         </Field>
         <JalaliDateField label="اثر از" required value={from} onChange={edited(setFrom)} testId="pay-new-from" />

@@ -30,7 +30,7 @@ export interface RateRevision {
   row_version: number;
   card_id: string;
   revision_no: number;
-  /** Absent when the group is small and the reader may not read pay. */
+  /** Absent when `hidden_reason` is set and the reader may not read pay, and in the answer of every write. */
   amount_rial?: string;
   effective_from: string;
   effective_to: string | null;
@@ -41,6 +41,27 @@ export interface RateRevision {
   decided_at: string | null;
   labour_rate_run_id: string | null;
   small_group: boolean;
+  /** Why the amount of a labour rate is hidden (P10-D8); null = it is not. Never who or how much. */
+  hidden_reason: HiddenReason | null;
+}
+export type HiddenReason = "SMALL_GROUP" | "COMPARISON";
+/** A labour rate run as Finance may know it: no amount, no number of members, no minutes. */
+export interface LabourRunItem {
+  id: string;
+  resource_class_id: string;
+  as_of: string;
+  hidden: boolean;
+  hidden_reason: HiddenReason | null;
+}
+/** The answer to HR after a run: no amount and no member. */
+export interface LabourRunSummary {
+  id: string;
+  resource_class_id: string;
+  as_of: string;
+  member_count: number;
+  small_group: boolean;
+  hidden_reason: HiddenReason | null;
+  rule_version: string;
 }
 export type PriceBasis = "LAST_PURCHASE" | "SUPPLIER_QUOTATION" | "AGREED_STANDARD";
 export interface MaterialPrice {
@@ -219,7 +240,8 @@ export interface MetricLineage {
 }
 
 const rateCard = shape<RateCard>("id", "row_version", "code", "name_fa", "kind", "rate_unit");
-const rateRevision = shape<RateRevision>("id", "row_version", "card_id", "revision_no", "effective_from", "status", "small_group");
+const rateRevision = shape<RateRevision>("id", "row_version", "card_id", "revision_no", "effective_from", "status", "small_group", "hidden_reason");
+const labourRunItem = shape<LabourRunItem>("id", "resource_class_id", "as_of", "hidden", "hidden_reason");
 const materialPrice = shape<MaterialPrice>("id", "row_version", "material_id", "uom_id", "basis", "amount_rial", "status");
 const estimate = shape<Estimate>("id", "row_version", "estimate_no", "style_revision_id", "bom_revision_id", "opc_revision_id", "quantity", "as_of", "status", "completeness", "problem_count");
 const quoteRevision = shape<QuoteRevision>("id", "row_version", "quote_id", "revision_no", "estimate_id", "unit_price_rial", "status");
@@ -236,6 +258,8 @@ export const g10 = {
   rateCardPage: pageOf(rateCard),
   rateRevision,
   rateRevisionPage: pageOf(rateRevision),
+  labourRunPage: pageOf(labourRunItem),
+  labourRun: shape<LabourRunSummary>("id", "resource_class_id", "as_of", "member_count", "small_group", "hidden_reason"),
   materialPrice,
   materialPricePage: pageOf(materialPrice),
   estimate,
@@ -283,7 +307,7 @@ export const K10 = {
   ref: ["p10", "ref"] as const,
 };
 
-/** Matrix v10.0 actions (migration 1004). Cosmetic in the UI: the server re-checks every call. */
+/** Matrix v10.1 actions (migrations 1004, 1005). Cosmetic in the UI: the server re-checks every call. */
 export const PERM10 = {
   rateRead: "costing.rate.read",
   ratePropose: "costing.rate.propose",
@@ -302,6 +326,7 @@ export const PERM10 = {
   skillRead: "hr.skill.read",
   skillManage: "hr.skill.manage",
   skillApprove: "hr.skill.approve",
+  labourRun: "hr.labour_rate.run",
   payRead: "hr.payroll.read",
   payRequestRead: "hr.payroll_request.read",
   payRequestCreate: "hr.payroll_request.create",

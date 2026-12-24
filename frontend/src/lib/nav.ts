@@ -73,7 +73,7 @@ export const NAV: readonly NavItem[] = [
   { path: "/pricing", label: "بهای تمام‌شده و قیمت", icon: "order", page: 34, anyOf: [PERM10.estimateRead, PERM10.quoteRead, PERM10.rateRead, PERM10.priceRead] },
   { path: "/reports/management", label: "گزارش مدیریتی", icon: "chart", page: 35, anyOf: [PERM10.metricRead] },
   { path: "/hr/performance", label: "عملکرد کارکنان", icon: "history", page: 37, anyOf: [PERM10.performanceRead, PERM10.skillRead] },
-  { path: "/hr/skills", label: "مهارت، آموزش و حقوق", icon: "user", page: 38, anyOf: [PERM10.skillRead, PERM10.payRead] },
+  { path: "/hr/skills", label: "مهارت، آموزش و حقوق", icon: "user", page: 38, anyOf: [PERM10.skillRead, PERM10.payRead, PERM10.payRequestRead, PERM10.labourRun] },
   { path: "/documents", label: "اسناد", icon: "documents", page: 40, anyOf: ["platform.document.read"] },
   { path: "/org", label: "درخت سازمانی", icon: "org", anyOf: ["platform.org.read"] },
   {

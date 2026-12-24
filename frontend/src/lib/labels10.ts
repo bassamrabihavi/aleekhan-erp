@@ -3,14 +3,13 @@
 // «دسترسی محدود» - never 0 and never a sample number.
 import { toFaDigits } from "./format";
 import type { ToneLabel } from "./labels";
-import type { CostComponent, MetricState, PayStage, PriceBasis, RateKind } from "../api/phase10";
+import type { CostComponent, HiddenReason, MetricState, PayStage, PriceBasis, RateKind } from "../api/phase10";
 
 export const RESTRICTED = "دسترسی محدود";
 
 /** What is still open and closes a part of the pages. The ids are the packet's temporary ones where no DEC exists. */
 export const OPEN10 = {
-  costing: { id: "DEC-021", text: "روش محاسبه بهای استاندارد (سربار، راه‌اندازی، ابزار، بسته‌بندی، هزینه ثابت و انتظار)" },
-  payApprovers: { id: "DEC-022", text: "تأییدکنندگان مرحله‌های تغییر حقوق" },
+  costing: { id: "DEC-021", text: "روش محاسبه بهای استاندارد (راه‌اندازی، ابزار، بسته‌بندی، هزینه ثابت و انتظار)" },
   currency: { id: "P10-D2", text: "نمایش تومان" },
   skillLevels: { id: "P10-D6", text: "مقیاس سطح مهارت" },
   metrics: { id: "P10-D7", text: "شاخص‌های اول داشبورد و منبع آن‌ها" },
@@ -42,7 +41,37 @@ export const REASON10: Readonly<Record<string, string>> = {
   METRIC_SOURCE_NOT_LISTED: "فهرست منبع‌های مجاز شاخص‌ها هنوز تصویب نشده است (P10-D7).",
   PAY_STAGE_ALREADY_DECIDED: "شما در یک مرحله همین درخواست تصمیم گرفته‌اید؛ مرحله بعد با شخص دیگری است.",
   OWN_RECORD: "هیچ‌کس پرونده خودش را ثبت یا تأیید نمی‌کند.",
+  LABOUR_GROUP_EMPTY: "در این روز هیچ فرد فعالی مهارت تأییدشده این گروه را ندارد.",
+  LABOUR_PAY_MISSING: "برای یک یا چند عضو گروه در این روز حقوق ثبت‌شده‌ای نیست.",
+  LABOUR_ASSIGNMENT_MISSING: "یک یا چند عضو گروه در این روز دقیقاً یک تخصیص شیفت ندارند.",
+  LABOUR_CALENDAR_NOT_APPROVED: "تقویم کاری همه روزهای این سال شمسی تأیید نشده است.",
+  LABOUR_SHORT_DAY: "تقویم کاری این سال روز کوتاهی دارد که ساعت آن نوشته نشده است.",
+  LABOUR_NO_MINUTES: "یک یا چند عضو گروه در این سال شمسی هیچ دقیقه حضوری در تقویم ندارند.",
 };
+
+/** What to do about each refusal of a labour rate run (10.3b): the system never fills a gap with a guess. */
+export const LABOUR_FIX: Readonly<Record<string, string>> = {
+  LABOUR_GROUP_EMPTY: "مهارت افراد گروه باید ثبت و تأیید شده باشد؛ گروه و تاریخ را هم بررسی کنید.",
+  LABOUR_PAY_MISSING: "حقوق هر عضو را با درخواست بازنگری حقوق و تأیید سه مرحله ثبت کنید.",
+  LABOUR_ASSIGNMENT_MISSING: "برنامه‌ریزی باید برای هر عضو فقط یک تخصیص شیفت در این روز ثبت کند.",
+  LABOUR_CALENDAR_NOT_APPROVED: "تقویم باید از روز اول تا آخر سال شمسی تأیید شده باشد؛ نسخه‌ای که از میانه سال شروع شود کافی نیست.",
+  LABOUR_SHORT_DAY: "ساعت شروع و پایان روز کوتاه را در تقویم کاری بنویسید و دوباره تأیید کنید.",
+  LABOUR_NO_MINUTES: "تقویم و گروه شیفت این اعضا را بررسی کنید.",
+};
+
+/** P10-D8: the general reason only; the page never says who or how much. */
+export const HIDDEN_REASON: Record<HiddenReason, string> = {
+  SMALL_GROUP: "گروه کم‌نفر است و نرخ آن حقوق افراد را نشان می‌دهد",
+  COMPARISON: "مقایسه آن با نرخ‌های دیدنی، حقوق کسی را نشان می‌دهد",
+};
+export const hiddenWhy = (r: string): string => (r in HIDDEN_REASON ? HIDDEN_REASON[r as HiddenReason] : "برای حفظ محرمانگی حقوق پنهان است");
+/** The server's own mask of a free text beside a hidden rate. */
+export const MASKED = "[REDACTED]";
+
+/** P10-D9: what a pay value is, wherever one is typed or shown. */
+export const PAY_MEANING = "هزینه کامل کارفرما برای یک سال کامل شمسی (ریال)، شامل مزایا، بیمه سهم کارفرما، عیدی و سنوات";
+/** DEC-022: who decides each stage. */
+export const STAGE_DECIDER: Partial<Record<PayStage, string>> = { PERFORMANCE_REVIEW: "مدیر تولید", HR_REVIEW: "مدیر منابع انسانی", MANAGEMENT_APPROVAL: "مالک" };
 
 export const COMPONENT_FA: Record<CostComponent, { label: string; basis: string }> = {
   MATERIAL: { label: "مواد اولیه", basis: "BOM × قیمت معتبر" },
@@ -53,7 +82,7 @@ export const COMPONENT_FA: Record<CostComponent, { label: string; basis: string 
   TOOLING: { label: "ابزار", basis: "قاعده مصوب ندارد" },
   PACKAGING: { label: "بسته‌بندی", basis: "قاعده مصوب ندارد" },
   FIXED_ORDER: { label: "هزینه ثابت سفارش", basis: "قاعده مصوب ندارد" },
-  OVERHEAD: { label: "سربار", basis: "محرک سربار مصوب ندارد" },
+  OVERHEAD: { label: "سربار", basis: "دقیقه کار × نرخ سربار" },
   WAITING: { label: "انتظار", basis: "قاعده مصوب ندارد" },
 };
 
@@ -61,13 +90,13 @@ export const COMPONENT_FA: Record<CostComponent, { label: string; basis: string 
 export const PROBLEM_FA: Readonly<Record<string, { name: string; why: string }>> = {
   MATERIAL_PRICE_MISSING: { name: "قیمت ماده ثبت نشده", why: "برای یک یا چند ماده BOM قیمت تأییدشده وجود ندارد؛ تأمین باید قیمت را ثبت و مدیر تأمین تأیید کند." },
   MATERIAL_PRICE_EXPIRED: { name: "قیمت ماده منقضی", why: "اعتبار قیمت یک یا چند ماده گذشته است؛ تأمین باید قیمت تازه ثبت کند." },
-  RATE_MISSING: { name: "نرخ ثبت نشده", why: "برای گروه نفر یا ماشین این عملیات نرخ تأییدشده نیست. نرخ ماشین در صفحه نرخ‌ها ثبت می‌شود؛ محاسبه نرخ دستمزد هنوز فعال نشده است." },
+  RATE_MISSING: { name: "نرخ ثبت نشده", why: "برای دستمزد، ماشین یا سربار نرخ تأییدشده‌ای در این تاریخ نیست. نرخ ماشین و سربار در صفحه نرخ‌ها پیشنهاد می‌شود؛ نرخ دستمزد از محاسبه منابع انسانی (صفحه ۳۸) پیشنهاد می‌شود." },
   UOM_CONVERSION_MISSING: { name: "تبدیل واحد ندارد", why: "واحد BOM و واحد قیمت یکی نیست و تبدیل تأییدشده‌ای ثبت نشده است." },
   TIME_STANDARD_MISSING: { name: "زمان استاندارد ندارد", why: "عملیات OPC زمان استاندارد منتشرشده ندارد؛ زمان از فایل یا حدس گرفته نمی‌شود." },
   BOM_INCOMPLETE: { name: "BOM ناقص", why: "ردیف حل‌نشده یا مقدار نامعلوم در BOM هست؛ مهندسی باید آن را کامل کند." },
   COMPONENT_POLICY_MISSING: { name: "قاعده مصوب ندارد", why: "کارفرما هنوز تصمیم نگرفته این بخش چگونه حساب شود (DEC-021)؛ تا آن زمان هر برآورد ناقص می‌ماند." },
 };
-export const problemName = (code: string | null | undefined): string => (code ? (PROBLEM_FA[code]?.name ?? "علت دیگر") : "نامشخص");
+export const problemName = (code: string | null | undefined, component?: CostComponent): string => (code === "RATE_MISSING" && component === "OVERHEAD" ? "نرخ سربار ثبت نشده" : code ? (PROBLEM_FA[code]?.name ?? "علت دیگر") : "نامشخص");
 /** The explanation of a reason; a code this page does not know yet is shown as it came. */
 export const problemWhy = (code: string): string => PROBLEM_FA[code]?.why ?? `سرور این علت را با کد ${code} اعلام کرده است.`;
 
@@ -99,7 +128,7 @@ export const RATE_KIND: Record<RateKind, string> = { LABOUR: "دستمزد", MAC
 export const RATE_UNIT: Record<string, string> = {
   PER_PERSON_MINUTE: "ریال / نفر-دقیقه",
   PER_MACHINE_MINUTE: "ریال / ماشین-دقیقه",
-  PER_OVERHEAD_DRIVER_UNIT: "ریال / واحد محرک سربار",
+  PER_OVERHEAD_DRIVER_UNIT: "ریال / دقیقه کار",
 };
 export const PRICE_BASIS: Record<PriceBasis, string> = {
   LAST_PURCHASE: "آخرین خرید",

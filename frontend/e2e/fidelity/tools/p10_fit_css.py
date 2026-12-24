@@ -51,7 +51,7 @@ def build() -> str:
                 sel = f'.p10fit--p{page} [data-fid="{rid}"]'
                 out += [f"  {sel} {{", f"    min-height: {v}cqw;", "  }"]
                 if (page, rid) in CAP:
-                    out += [f"  {sel} .p3tablewrap {{", f"    max-height: max(128px, calc({v}cqw - {CAP[page, rid] + (60 if w == 390 and rid == "calculator" else 0)}px));", "    overflow: auto;", "  }"]
+                    out += [f"  {sel} .p3tablewrap {{", f"    max-height: max({112 if w == 390 and rid == "requests" else 128}px, calc({v}cqw - {CAP[page, rid] + (60 if w == 390 and rid == "calculator" else 0)}px));", "    overflow: auto;", "  }"]
         out.append("}")
     return "\n".join(out) + "\n"
 

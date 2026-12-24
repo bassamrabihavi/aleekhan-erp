@@ -66,13 +66,13 @@ export function useAction10(): Action10 {
   return { pending, error, run, reset };
 }
 
-/** Runs `reload` once per 412, for lists that are not in the query cache (the pay requests). */
+/** Runs `reload` once per 412 or 404 (somebody else decided in the meantime), for lists that are not in the query cache (the pay requests). */
 export function useOnConflict(error: unknown, reload: (() => void) | undefined): void {
   const ref = useRef(reload);
   useEffect(() => {
     ref.current = reload;
   }, [reload]);
   useEffect(() => {
-    if (error instanceof ApiError && error.code === "VERSION_CONFLICT") ref.current?.();
+    if (error instanceof ApiError && (error.code === "VERSION_CONFLICT" || error.status === 404)) ref.current?.();
   }, [error]);
 }

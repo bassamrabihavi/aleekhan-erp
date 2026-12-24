@@ -1,5 +1,5 @@
 // Helpers of the PHASE_10 E2E suite (10.5): console seed of the throw-away E2E database (phase10-seed.ts: synthetic
-// world, TEST-ONLY policy in the seed process), one synthetic person per matrix v10.0 role used, and screenshots.
+// world, TEST-ONLY policy in the seed process), one synthetic person per matrix v10.1 role used, and screenshots.
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +8,7 @@ import { expect, type Page } from "@playwright/test";
 
 import { SCREENSHOT_DIR, VIEWPORTS } from "./env";
 import { SYN_PW_P2, type Person } from "./phase02-helpers";
-import { GAP_WORLDS10, PERSON10, world10Py, type World10 } from "./phase10-seed";
+import { GAP_WORLDS10, LABOUR_GROUPS10, OWN_REQUEST10, PERSON10, world10Py, type World10 } from "./phase10-seed";
 
 export const ROLES10 = {
   cost: "cost_officer",
@@ -19,6 +19,8 @@ export const ROLES10 = {
   supm: "supply_manager",
   hr: "hr_officer",
   hrm: "hr_manager",
+  pm: "production_manager",
+  pm2: "production_manager",
   owner: "owner_admin",
   it: "it_ops",
   viewer: "management_viewer",
@@ -28,11 +30,13 @@ export type Who10 = keyof typeof ROLES10;
 export interface Seed10 {
   people: Record<Who10, Person>;
   w: World10;
+  /** The requests about the production manager `pm` and about the `owner` themselves. */
+  own: Record<"pm" | "owner", { id: string; no: string }>;
 }
 
 const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../backend");
 
-function seedWith(people: Record<string, { username: string; label: string; roles: readonly string[] }>, more = "gaps10 = {}"): string {
+function seedWith(people: Record<string, { username: string; label: string; roles: readonly string[] }>, more: string): string {
   const python = process.env.E2E_PYTHON;
   if (!python) throw new Error("E2E_PYTHON not set (run through scripts/e2e.sh)");
   const code = `
@@ -41,7 +45,8 @@ ${world10Py()}
 ${more}
 ${PERSON10(SYN_PW_P2)}
 people = {k: person10(p["username"], p["label"], p["roles"]) for k, p in json.loads(${JSON.stringify(JSON.stringify(people))}).items()}
-print("P10SEED:" + json.dumps({"people": people, "w": world10, "gaps": gaps10}))
+${OWN_REQUEST10}
+print("P10SEED:" + json.dumps({"people": people, "w": world10, "gaps": gaps10, "own": own10}))
 `;
   const r = spawnSync(python, ["manage.py", "shell", "-c", code], { cwd: backendDir, encoding: "utf8", env: process.env });
   if (r.status !== 0) throw new Error(`P10SEED failed (exit ${String(r.status)}): ${r.stderr.slice(-1800)}`);
@@ -52,20 +57,22 @@ print("P10SEED:" + json.dumps({"people": people, "w": world10, "gaps": gaps10}))
 
 export function seedPhase10(run: string): Seed10 {
   const people = Object.fromEntries(Object.entries(ROLES10).map(([k, role]) => [k, { username: `syn.e2e10.${k}.${run}`, label: k, roles: [role] }]));
-  return JSON.parse(seedWith(people)) as Seed10;
+  return JSON.parse(seedWith(people, LABOUR_GROUPS10)) as Seed10;
 }
 
 /** The fidelity run: the same world and ONE viewer who can open pages 34 / 35 / 37 / 38. It is a separate person, so
  * that the menu and the permissions of the earlier pages' viewer stay as they were measured before. */
 export interface SeedFidelity10 {
-  people: { viewer: Person };
-  w: World10;
-  /** Estimates of two more bases: no labour rate; no labour rate, machine rate and material price. */
-  gaps: { labour: string; inputs: string };
+  people: { viewer: Person; pm: Person; owner: Person };
+  w: Omit<World10, "groups" | "run_pay_markers" | "year_start" | "hidden_estimate_id">;
+  /** Estimates of more bases: no labour rate; no overhead rate; no labour, machine and overhead rate and material price. */
+  gaps: { labour: string; overhead: string; inputs: string };
 }
 export function seedFidelity10(run: string): SeedFidelity10 {
   const viewer = { username: `syn.fid.p10.${run}`, label: "بیننده", roles: ["cost_officer", "commercial_manager", "hr_officer", "management_viewer"] };
-  return JSON.parse(seedWith({ viewer }, GAP_WORLDS10)) as SeedFidelity10;
+  const pm = { username: `syn.fid.pm.${run}`, label: "مدیر تولید", roles: ["production_manager"] };
+  const owner = { username: `syn.fid.owner.${run}`, label: "مالک", roles: ["owner_admin"] };
+  return JSON.parse(seedWith({ viewer, pm, owner }, GAP_WORLDS10)) as SeedFidelity10;
 }
 
 /** Full-page screenshots at 1440/1180/768/390 (phase10-<name>-<size>.png); the page never scrolls sideways. */

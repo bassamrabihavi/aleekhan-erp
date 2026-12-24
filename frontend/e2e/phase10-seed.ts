@@ -4,7 +4,12 @@
 //   * a BOM and OPC with published synthetic time standards, decided prices and rates (tests/phase10_world.py);
 //   * estimates calculated by the 10.3 engine at 100 / 250 / 500 / 1000 / 2000 pieces, one of them reviewed;
 //   * people of the workforce with a skill assessment, a certificate that is valid, one that has expired, a training,
-//     a pay record and three pay change requests (a draft, one at the HR stage, one of the record).
+//     a pay record and pay change requests (one at the performance stage, one at the HR stage, one of the record);
+//   * 10.5b, not in the fidelity run: skill groups with a calendar for the whole current Jalali year, assignments and
+//     pay, for labour rate runs:
+//     three people; the same three and a fourth (hidden by comparison); two people (small); nobody; a calendar that
+//     starts in the middle of the year; an estimate with a hidden rate;
+//   * an overhead rate per labour minute from today on.
 //
 // TEST-ONLY (seed process only, never the server): a COMPLETE estimate needs the cost policy that is still open
 // (DEC-021 follow-ups), so the seed sets `costing.policy.CURRENT` in ITS OWN Python process while it calculates and
@@ -29,12 +34,23 @@ export interface World10 {
   /** The invented marker values of pay, as digits: they may appear only in the logged views. */
   pay_marker: string;
   pay_request_marker: string;
+  /** The invented pay values behind the labour rate runs: they may appear nowhere at all. */
+  run_pay_markers: string[];
+  groups: { visible: string; comparison: string; small: string; empty: string; gap: string };
+  /** First day of the current Jalali year (ISO): the first day without a calendar of `groups.gap`. */
+  year_start: string;
+  /** INCOMPLETE like every estimate of the shipped policy, with the hidden labour rate of a group of one. */
+  hidden_estimate_id: string;
+  overhead_card_id: string;
+  performance_request_id: string;
+  performance_request_no: string;
   hr_stage_request_id: string;
   hr_stage_request_no: string;
 }
 
 export const PAY_MARKER = "918273645";
 export const PAY_REQUEST_MARKER = "927364518";
+export const RUN_PAY_MARKERS = ["913572468", "924681357", "935791246", "946813579", "957924681", "968135792", "979246813"];
 
 /** Python that builds the world (it defines `world10`); `SYN` is defined here. */
 export function world10Py(): string {
@@ -45,7 +61,9 @@ from platform_core.costing import estimates as _est10, policy as _pol10
 from platform_core.devtools import phase02_factories as _f2, phase05_factories as _f5, phase10_factories as f10
 from platform_core.devtools.engine_fixtures import caller as _caller10, give_role as _role10, person as _person10
 from platform_core.hr.models import Certificate as _Cert10, TrainingRecord as _Train10
-from platform_core.tests import phase10_world as _w10
+from platform_core.tests import phase10_world as _w10, test_phase10_labour as _tl10
+from platform_core.hr.labour import period_days as _pd10
+from platform_core.hr.policy import PayPeriod as _PP10
 from platform_core.costing.p10common import today as _today10
 SYN = "(محیط آزمایشی — داده ساختگی)"
 _t = _today10()
@@ -53,8 +71,11 @@ _cost10, _fin10, _maker10 = _person10(), _person10(), _person10()
 _role10(_cost10, "cost_officer")
 _role10(_fin10, "finance_manager")
 wd = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="60000", members=3)
+_ovh = f10.rate_card("OVERHEAD", overhead_driver="LABOUR_MINUTE", name_fa=f"سربار ساختگی {SYN}")
+_by = _person10()
+f10.decide(f10.rate(_ovh, start=_t, amount="1000", by=_by, created_by=_by))
 _old = _pol10.CURRENT
-_pol10.CURRENT = _w10.POLICY  # TEST-ONLY, this process only (see the header)
+_pol10.CURRENT = _w10.with_overhead(_w10.POLICY)  # TEST-ONLY, this process only (see the header)
 try:
     _made = {}
     for _q in ("100", "250", "500", "1000", "2000"):
@@ -90,32 +111,71 @@ f10.pay_record(_paid)
 _stage = f10.pay_request(_f5.member(), start=_dt10.date(2099, 1, 1), value="${PAY_REQUEST_MARKER}", request_no="SYN-PR-H" + f10._n(), requested_by=_maker10, created_by=_maker10)  # an unknown writer is refused as a maker
 f10.submit_pay(_stage)
 f10.pay_decision(_stage, "PERFORMANCE_REVIEW")
+_perf = f10.pay_request(_f5.member(), start=_dt10.date(2099, 1, 1), value="${PAY_REQUEST_MARKER}", request_no="SYN-PR-P" + f10._n(), requested_by=_maker10, created_by=_maker10)
+f10.submit_pay(_perf)
 world10 = {
     "style_revision_id": str(wd.bom.style_revision_id), "bom_revision_id": str(wd.bom.pk), "opc_revision_id": str(wd.opc.pk),
     "material_id": str(wd.line.material_id), "uom": str(wd.line.qty_uom_id), "machine_class_id": str(_f5.resource_class("MACHINE_CLASS").pk),
     "customer_id": str(_cust.pk), "estimate_id": str(_main.pk), "estimate_no": _main.estimate_no,
     "member_id": str(_m0.pk), "member_label": _m0.display_label, "bare_member_id": str(_bare.pk), "skill_validity_id": str(_ass[0].skill_validity_id),
     "pay_marker": "${PAY_MARKER}", "pay_request_marker": "${PAY_REQUEST_MARKER}",
+    "overhead_card_id": str(_ovh.pk),
+    "performance_request_id": str(_perf.pk), "performance_request_no": _perf.request_no,
     "hr_stage_request_id": str(_stage.pk), "hr_stage_request_no": _stage.request_no,
 }
 `;
 }
 
-/** Python after world10Py(), for the fidelity run only: two more bases whose rate or price is not valid yet, one estimate
+/** Python after `world10Py`, for the e2e run only: the skill groups for labour rate runs (they add to `world10`). Each
+ *  person gets a production line, so in the fidelity run they would lengthen the line list of page 03. */
+export const LABOUR_GROUPS10 = `
+gaps10 = {}
+_days = _pd10(_PP10.JALALI_YEAR, _t)
+_pays = ${JSON.stringify(RUN_PAY_MARKERS)}
+_cal = _tl10.calendar()
+_g1, _mm = _tl10.group(*_pays[:3], cal=_cal)
+_g2 = _f5.resource_class("SKILL")
+for _m in _mm:
+    _tl10.skilled(_m, _g2)
+_tl10.person(_g2, _cal, _pays[3])
+_g3, _ = _tl10.group(*_pays[4:6], cal=_cal)
+_g4 = _f5.resource_class("SKILL")
+_g5, _ = _tl10.group(_pays[6], cal=_tl10.calendar(valid_from=_days[0] + _dt10.timedelta(days=40)))
+_wh = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="60000", members=1)
+_hid = _est10.create_estimate(_caller10(_cost10), style_revision_id=str(_wh.bom.style_revision_id), bom_revision_id=str(_wh.bom.pk), opc_revision_id=str(_wh.opc.pk), quantity="500", as_of=_t.isoformat())
+world10.update({
+    "run_pay_markers": _pays, "groups": {"visible": str(_g1.pk), "comparison": str(_g2.pk), "small": str(_g3.pk), "empty": str(_g4.pk), "gap": str(_g5.pk)},
+    "year_start": _days[0].isoformat(), "hidden_estimate_id": str(_hid.pk),
+})
+`;
+
+/** Python after world10Py(), for the fidelity run only: more bases with a rate or price that is not valid yet, one estimate
  * each, calculated by the engine with the SHIPPED open policy. Rates and prices are immutable, so the seed moves their
  * first day with the triggers off (tests/phase10_world.unguarded). */
 export const GAP_WORLDS10 = `
 from django.db import transaction as _tx10
-def _gap10(*names):
+def _gap10(*names, overhead=True):
     w = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="60000", members=3)
     with _tx10.atomic(), _w10.unguarded():
         for n in names:
             row = getattr(w, n)
             type(row).objects.filter(pk=row.pk).update(effective_from=_dt10.date(2099, 1, 1), effective_to=None)
-    e = _est10.create_estimate(_caller10(_cost10), style_revision_id=str(w.bom.style_revision_id), bom_revision_id=str(w.bom.pk), opc_revision_id=str(w.opc.pk), quantity="500", as_of=_t.isoformat())
+    e = _est10.create_estimate(_caller10(_cost10), style_revision_id=str(w.bom.style_revision_id), bom_revision_id=str(w.bom.pk), opc_revision_id=str(w.opc.pk), quantity="500", as_of=(_t - _dt10.timedelta(days=0 if overhead else 1)).isoformat())  # the overhead rate starts today
     assert e.completeness == "INCOMPLETE"
     return str(e.pk)
-gaps10 = {"labour": _gap10("labour"), "inputs": _gap10("labour", "machine", "price")}
+gaps10 = {"labour": _gap10("labour"), "overhead": _gap10(overhead=False), "inputs": _gap10("labour", "machine", "price", overhead=False)}
+`;
+
+/** Python after the people: a request about the production manager and one about the owner, each at the stage of that person. */
+export const OWN_REQUEST10 = `
+from platform_core.identity.models import User as _U10
+own10 = {}
+for _k, _done in (("pm", ()), ("owner", ("PERFORMANCE_REVIEW", "HR_REVIEW"))):
+    _own = f10.pay_request(_f5.member(user=_U10.objects.get(pk=people[_k]["user_id"])), start=_dt10.date(2099, 1, 1), value="${PAY_REQUEST_MARKER}", request_no="SYN-PR-O" + f10._n(), requested_by=_maker10, created_by=_maker10)
+    f10.submit_pay(_own)
+    for _s in _done:
+        f10.pay_decision(_own, _s)
+    own10[_k] = {"id": str(_own.pk), "no": _own.request_no}
 `;
 
 /** Python: an enrolled synthetic person with the roles; the result is `{username, secret, user_id}`. */

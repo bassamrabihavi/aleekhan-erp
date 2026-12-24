@@ -4,9 +4,9 @@
 PROJECT: Aleekhan
 PHASE: PHASE_10 (work ahead of the formal start)
 STEP: 10.5
-COMMIT SHA: 7b87dd5 (first part in WIP commit 81899d7)
+COMMIT SHA: ca4d977 (rework; first delivery 7b87dd5, WIP 81899d7)
 BRANCH/PR: claude/project-thread-nqm510
-STATUS: first review REWORK; rework REV-1221 to REV-1227 done and self-checked (section 5), waits for the orchestrator and the second review
+STATUS: second review PASS (REVIEW.md, advisory); its REV-1228 to REV-1230 are closed in step 10.5b
 TIME OF REPORT (UTC): 2026-12-23
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
 MACHINE: cloud-vm; no private source used; every demo / E2E value is synthetic and labelled
@@ -76,7 +76,9 @@ Revert the 10.5 commits. They touch the frontend, `docs/ui/PHASE_10_UI.md` and t
 **Measured tree.** A separate worktree at `e249e89` plus the uncommitted rework files of `frontend/` (sha256 of
 `git diff HEAD -- frontend`: `6ef5cea845e5…`, the same before and after the run; the file list is in `fidelity/BASELINE.md`).
 The `frontend/` files are identical to those in the main tree at hand-over. All checks below ran on that tree. The backend
-WIP commit `b16a253` is NOT in it: nothing here was tested against that backend. No clean-commit run exists yet.
+WIP commit `b16a253` is NOT in it: nothing in this table was tested against that backend. The second review then ran unit, browser and fidelity checks
+on the clean tree `7cc8dd1` (it contains `ca4d977` and the 10.3b backend); results and the one gate failure of page 34
+(REV-1228) are in `REVIEW.md`.
 
 | Command (from `frontend/`) | Outcome | Log |
 |---|---|---|
