@@ -1836,10 +1836,24 @@ class Migration(migrations.Migration):
                         to="platform_core.qualityinspection",
                     ),
                 ),
+                (
+                    "ncr",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.qualityncr",
+                    ),
+                ),
             ],
             options={
                 "db_table": "quality_return_disposition",
-                "indexes": [models.Index(fields=["decided_by"], name="ix_qrdisp_decided_by")],
+                "indexes": [
+                    models.Index(fields=["ncr"], name="ix_qrdisp_ncr"),
+                    models.Index(fields=["decided_by"], name="ix_qrdisp_decided_by"),
+                ],
                 "constraints": [
                     models.UniqueConstraint(
                         fields=("inspection",), name="uq_quality_return_disposition_inspection"

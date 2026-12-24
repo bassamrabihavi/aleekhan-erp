@@ -440,11 +440,13 @@ def test_a_critical_defect_holds_the_lot(w: World, lot: LotAndHold) -> None:
     refused(lambda: decide(w, i, h), R8.CRITICAL_DEFECT_HOLDS_WORK, at="disposition")
     refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "CRITICAL_DEFECT")
     assert out.related["lot_defect_id"]
-    decide(w, i, h, "KEEP_ON_HOLD")
+    case = lf.case(lt).pk
+    decide(w, i, h, "KEEP_ON_HOLD", ncr_id=case)
     clean = inspect(w, lt, w.o)
     refused(lambda: decide(w, clean, h, by=w.m), R8.APPROVER_IS_MAKER, at="disposition")
     refused6(lambda: release(w.m, h), R6.APPROVER_IS_MAKER)
-    decide(w, clean, h, by=w.a)
+    refused(lambda: decide(w, clean, h, by=w.a), R8.NCR_REQUIRED, at="ncr_id")  # still the same finding
+    decide(w, clean, h, by=w.a, ncr_id=case)
     assert status(lt) == "RELEASED"
 
 
@@ -466,7 +468,8 @@ def test_a_wrong_critical_entry_is_replaced_and_still_decided_by_another_person(
     seen = product_reads.replaced_criticals(w.a.caller, i.pk, kind="lot_inspection")  # REV-1344
     assert [str(pk) for pk in seen] == [wrong.related["lot_defect_id"]]
     refused(lambda: decide(w, i, h, by=w.m), R8.APPROVER_IS_MAKER)
-    decide(w, i, h, by=w.a)
+    refused(lambda: decide(w, i, h, by=w.a), R8.NCR_REQUIRED, at="ncr_id")  # INTERIM
+    decide(w, i, h, by=w.a, ncr_id=lf.case(lt).pk)
     assert status(lt) == "RELEASED"
 
 

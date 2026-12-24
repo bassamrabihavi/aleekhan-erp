@@ -62,7 +62,8 @@ def part(
 
 def decide(plant: Plant, back: q.QualityReturnReinspection, *parts: dict[str, Any], by: Any = None) -> Any:
     back.refresh_from_db()
-    return plant.w.call(returns.decide_return, by or plant.w.a, back, parts=list(parts), note=NOTE)
+    kw = {"parts": list(parts), "note": NOTE, "ncr_id": plant.case}
+    return plant.w.call(returns.decide_return, by or plant.w.a, back, **kw)
 
 
 def shipped(plant: Plant, qty: int = 6, **kw: Any) -> Record:

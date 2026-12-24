@@ -1,0 +1,7 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_ncr_required.py platform_core/tests/test_phase08_lot_inspection.py platform_core/tests/test_phase08_product_engine_review.py platform_core/tests/test_phase08_engine_pure.py platform_core/tests/test_api_contract_planned_phase08.py platform_core/tests/test_schema.py
+tree: 2a8262d4 + merge of 3d03c126 + step 3d with the number DEC-153, uncommitted; database test_imp7
+........................................................................ [ 49%]
+........................................................................ [ 98%]
+..                                                                       [100%]
+146 passed in 248.74s (0:04:08)
+EXIT 0

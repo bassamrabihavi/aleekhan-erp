@@ -295,13 +295,15 @@ def decide_return(
     *,
     parts: Any,
     note: Any,
+    ncr_id: Any = None,
     inspection_version: int | None,
     expected_version: int | None,
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
     """``expected_version`` is the version of the return, ``inspection_version`` that of its inspection:
-    values, defects, files and the proposal raise only the second one (REV-1331)."""
+    values, defects, files and the proposal raise only the second one (REV-1331). ``ncr_id``: the open case,
+    compulsory after a critical defect."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
@@ -321,6 +323,9 @@ def decide_return(
             refuse(R8.INSPECTION_NOT_SUBMITTED, field="return_reinspection_id")
         i = c.versioned(QualityInspection, i.pk, inspection_version)
         dispositions.deciding(c, i, [p.outcome for p in wanted])
+        case = goods.case_of(ncr_id, "ncr_id", i.serial_id)
+        if goods.critical_seen(i) or any(goods.critical_code(p.defect) for p in wanted):
+            goods.case_opened(case, "ncr_id", serial_id=i.serial_id)
         if sum(p.quantity for p in wanted) != q.counted_quantity:
             refuse(R8.QUANTITY_SUM_MISMATCH, field="parts", detail="the parts sum to the counted quantity")
         old = c.lock_all(QualityReleaseRecord, _named(n))
@@ -340,7 +345,12 @@ def decide_return(
         inspections.record(c, i, "decide", "decided", memo)
         dispositions.final_grades(c, i, good)
         d = c.add(
-            QualityReturnDisposition, return_reinspection=q, inspection=i, note=memo, decided_by_id=c.by
+            QualityReturnDisposition,
+            return_reinspection=q,
+            inspection=i,
+            ncr_id=case,
+            note=memo,
+            decided_by_id=c.by,
         )
         written = [
             c.add(

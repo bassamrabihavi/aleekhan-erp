@@ -1,0 +1,32 @@
+$ python ../reports/phase-08/step-3d/logs/mutation_case.py <tmp>/mut3 test_imp7
+tree: 2a8262d4 + merge of 3d03c126 + step 3d, uncommitted; a copy; database test_imp7
+passed  nothing weakened: 22 passed in 29.07s
+passed  no change: 22 passed in 28.81s
+passed  service: a closed case counts: 22 passed in 23.35s
+KILLED  service: a case of other goods counts: FAILED test_phase08_ncr_required.py::test_no_line_without_an_open_case_of_the_serial[HOLD] | 1 failed in 1.77s
+KILLED  service: no case is asked at all: FAILED test_phase08_ncr_required.py::test_no_line_without_an_open_case_of_the_serial[HOLD] | 1 failed in 1.49s
+KILLED  decision: the finding is not looked at: FAILED test_phase08_ncr_required.py::test_no_line_without_an_open_case_of_the_serial[HOLD] | 1 failed in 1.56s
+KILLED  decision: the named code is not looked at: FAILED test_phase08_ncr_required.py::test_a_critical_code_that_only_the_line_names | 1 failed, 7 passed in 10.34s
+KILLED  return: the finding is not looked at: FAILED test_phase08_ncr_required.py::test_a_return_with_a_critical_defect | 1 failed, 10 passed in 11.96s
+KILLED  return: the named code is not looked at: FAILED test_phase08_ncr_required.py::test_a_part_of_a_return_with_a_critical_code | 1 failed, 11 passed in 12.57s
+KILLED  return: the case is not stored: FAILED test_phase08_ncr_required.py::test_a_return_with_a_critical_defect | 1 failed, 10 passed in 12.50s
+KILLED  blocked goods: no case is asked: FAILED test_phase08_ncr_required.py::test_blocked_goods_with_a_critical_code | 1 failed, 12 passed in 14.79s
+KILLED  lot: no case is asked: FAILED test_phase08_ncr_required.py::test_a_lot_is_not_decided_without_a_case[KEEP_ON_HOLD] | 1 failed, 13 passed in 14.37s
+KILLED  lot: a case of another lot is named: FAILED test_phase08_ncr_required.py::test_a_lot_is_not_decided_without_a_case[KEEP_ON_HOLD] | 1 failed, 13 passed in 14.96s
+KILLED  hold page: rejected or released without a case: FAILED test_phase08_ncr_required.py::test_the_hold_page_takes_the_only_open_case | 1 failed, 16 passed in 17.39s
+KILLED  hold page: one of several cases is taken: FAILED test_phase08_ncr_required.py::test_the_hold_page_takes_the_only_open_case | 1 failed, 16 passed in 16.84s
+KILLED  hold page: the case is not recorded: FAILED test_phase08_ncr_required.py::test_the_hold_page_records_the_case | 1 failed, 17 passed in 17.58s
+KILLED  0805: a closed case counts: FAILED test_phase08_ncr_required.py::test_a_closed_case_covers_nothing | 1 failed, 21 passed in 22.99s
+KILLED  0805: a case of other goods counts: FAILED test_phase08_ncr_required.py::test_direct_writes_of_a_lot_need_the_case | 1 failed, 19 passed in 21.84s
+KILLED  0805: only this inspection: FAILED test_phase08_ncr_required.py::test_a_later_inspection_of_the_same_pieces_names_the_case_too | 1 failed, 5 passed in 8.45s
+KILLED  0805: the line: FAILED test_phase08_ncr_required.py::test_direct_writes_of_products_need_the_case | 1 failed, 20 passed in 20.48s
+KILLED  0805: the code of the line: FAILED test_phase08_ncr_required.py::test_direct_writes_of_products_need_the_case | 1 failed, 20 passed in 23.03s
+KILLED  0805: the return: FAILED test_phase08_ncr_required.py::test_direct_writes_of_products_need_the_case | 1 failed, 20 passed in 24.99s
+KILLED  0805: the code of a part: FAILED test_phase08_ncr_required.py::test_direct_writes_of_products_need_the_case | 1 failed, 20 passed in 25.58s
+KILLED  0805: blocked goods: FAILED test_phase08_ncr_required.py::test_direct_writes_of_products_need_the_case | 1 failed, 20 passed in 25.38s
+KILLED  0807: the lot: FAILED test_phase08_ncr_required.py::test_direct_writes_of_a_lot_need_the_case | 1 failed, 19 passed in 21.16s
+KILLED  0807: a rejection of the hold: FAILED test_phase08_ncr_required.py::test_direct_writes_of_a_lot_need_the_case | 1 failed, 19 passed in 21.71s
+KILLED  0807: also before the last release: FAILED test_phase08_ncr_required.py::test_the_hold_page_releases_a_replaced_entry_only_with_a_case | 1 failed, 18 passed in 21.10s
+KILLED  0807: the case is written at any time: FAILED test_phase08_ncr_required.py::test_a_lot_is_not_decided_without_a_case[KEEP_ON_HOLD] | 1 failed, 13 passed in 17.73s
+1 survived
+EXIT 0

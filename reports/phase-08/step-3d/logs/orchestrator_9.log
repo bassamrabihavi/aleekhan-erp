@@ -1,0 +1,6 @@
+.......                                                                  [100%]
+============================= slowest 3 durations ==============================
+169.69s call     platform_core/tests/test_phase07_matrix.py::test_reverse_puts_every_role_back
+128.02s setup    platform_core/tests/test_phase07_matrix.py::test_the_database_has_these_rights_and_no_other
+0.82s teardown platform_core/tests/test_phase07_matrix.py::test_reverse_puts_every_role_back
+7 passed in 300.39s (0:05:00)

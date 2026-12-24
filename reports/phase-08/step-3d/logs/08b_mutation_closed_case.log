@@ -1,0 +1,5 @@
+$ python ../reports/phase-08/step-3d/logs/mutation_case.py <tmp>/mut3 test_imp7 'service: a closed'
+tree: 2a8262d4 + merge of 3d03c126 + step 3d, uncommitted; a copy; database none
+KILLED  service: a closed case counts: FAILED test_phase08_ncr_required.py::test_a_closed_case_covers_nothing | 1 failed, 21 passed in 158.01s (0:02:38)
+0 survived
+EXIT 0

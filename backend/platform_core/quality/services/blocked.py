@@ -73,6 +73,8 @@ def decide_blocked(
         if h.status != "ACTIVE":
             refuse(R8.RELEASE_NOT_ON_HOLD, field="product_hold_id")
         goods.of_record(c, r)
+        if goods.critical_code(defect):
+            goods.case_opened(case, "ncr_id", serial_id=r.serial_id)
         if qty > goods.in_store(r.pk):
             refuse(R8.BLOCKED_GOODS_QUANTITY_EXCEEDED, field="quantity", detail="more than the store holds")
         b = c.create(

@@ -526,6 +526,7 @@ def test_a_critical_defect_always_holds_the_work(w: World, plant: Plant) -> None
         [("RELEASED", "UNDECIDED", 1, "A+")],
     ):
         refused(partial(plant.decide, i, *parts), R8.CRITICAL_DEFECT_HOLDS_WORK)
+    plant.open_case()
     # the bad piece is scrapped, the others are not held by name; the work still is
     d = plant.decide(i, ("SCRAP", "UNDECIDED", 1, None))
     assert goods.open_quantity(sub.pk) == (4, 0) and state() == Hold.ON_HOLD
@@ -552,6 +553,7 @@ def test_a_wrong_critical_entry_is_replaced_while_the_inspection_is_a_draft(w: W
     i.refresh_from_db()
     w.call(inspections.submit_inspection, w.m, i, inspected_quantity=2, note=NOTE)
     i.refresh_from_db()
+    plant.open_case()  # INTERIM: a replaced entry needs a case as well
     plant.decide(i, ("RELEASED", "UNDECIDED", 2, "A+"))
 
 

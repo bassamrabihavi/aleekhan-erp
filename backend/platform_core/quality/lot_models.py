@@ -69,6 +69,7 @@ class QualityLotInspection(EditedColumns):
     submitted_at = models.DateTimeField(null=True, blank=True)
     disposition = models.CharField(max_length=12, choices=LotDisposition.choices, null=True, blank=True)
     quality_hold = _fk("platform_core.QualityHold", null=True)  # the hold that the decision names
+    ncr = _fk("platform_core.QualityNcr", null=True)  # compulsory after a critical defect (DEC-153)
     decision_note = models.CharField(max_length=500, null=True, blank=True)
     decided_by = _user_fk()
     decided_at = models.DateTimeField(null=True, blank=True)
@@ -124,6 +125,10 @@ class QualityLotInspection(EditedColumns):
                 name="ck_quality_lot_inspection_disposition",
             ),
             CheckConstraint(
+                condition=Q(ncr__isnull=True) | Q(status=InspectionStatus.DECIDED),
+                name="ck_quality_lot_inspection_ncr",
+            ),
+            CheckConstraint(
                 condition=text_len("decision_note", 3, 500, null=True),
                 name="ck_quality_lot_inspection_decision_note",
             ),
@@ -146,7 +151,8 @@ class QualityLotInspection(EditedColumns):
         ]
         indexes = [
             models.Index(fields=["status", "created_at"], name="ix_qlins_list"),
-            *_ix("qlins", "spec_revision", "quality_hold", "inspected_by", "decided_by", "cancelled_by"),
+            *_ix("qlins", "spec_revision", "quality_hold", "ncr"),
+            *_ix("qlins", "inspected_by", "decided_by", "cancelled_by"),
             *_audit_indexes("qlins"),
         ]
 

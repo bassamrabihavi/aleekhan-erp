@@ -39,6 +39,11 @@ class Plant:
 
     def __init__(self, w: World, goods: p.Goods | None = None, **kw: Any) -> None:
         self.w, self.g = w, goods or p.Goods(**kw)
+        self.case: uuid.UUID | None = None  # the open case that every line names
+
+    def open_case(self, **over: Any) -> uuid.UUID:
+        self.case = f8.ncr(self.g.serial, **over).pk
+        return self.case
 
     def inspect(
         self,
@@ -82,6 +87,8 @@ class Plant:
                 row["grade_id"] = self.g.grades[code].pk
                 if permit is not None and code == permit.accepted_grade.code:
                     row["deviation_permit_id"] = permit.pk
+            if self.case is not None:
+                row["ncr_id"] = self.case
             out.append(row)
         return out
 

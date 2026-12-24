@@ -94,7 +94,7 @@ Today it is one free text on the whole order (P08-C-04).
 
 ### N8-2 (P0) — defect list and severity **DECIDED: (a), DEC-149**
 - **APPROVED** (employer message, 2026-12-24 08:23 UTC: what went ahead provisionally is approved). Applied before that as a default of DEC-068. The list of the factory and the meaning of the classes are still missing; no code is shipped.
-- **To confirm:** the text of (a) also says that a critical defect always needs a case (NCR). The hold is built, a compulsory case is **not** enforced.
+- **DEC-153, APPROVED (a)** (employer card, 2026-12-24 11:33 UTC): a critical defect makes a case (NCR) compulsory; until one is opened, no decision about those goods is recorded. Built in step 08.3d (integration notes §38). Do not ask again.
 - (a) **the factory supplies the list; every defect has one class (critical / major / minor), approved by the quality manager; a critical defect
   always needs a hold and a case. Recommended «فقط پیشنهاد»**. (b) free text without a list — no statistics, page 50 not possible.
   (c) the severity is chosen per inspection — the same defect is judged differently.
@@ -144,7 +144,7 @@ Today it is one free text on the whole order (P08-C-04).
 - Our method around it, not part of the answer: an ineffective action is answered by a new one that names it; an approved action that can no longer be done is cancelled with a reason by
   a second person; the plan is approved by a person who neither planned nor owns an action.
 - **Still open:** the number format (INTERIM text); how long to wait before the effect is checked (no number of days is enforced); **who verifies when the quality manager carried out the
-  action himself** (refused); when a case is compulsory; how a case opened by mistake ends; whether the person who recorded the root cause may approve the plan, and whether one person may
+  action himself** (refused); whether a case is compulsory for anything but a critical defect; how a case opened by mistake ends; whether the person who recorded the root cause may approve the plan, and whether one person may
   check, verify and close (REV-1244; both allowed today).
 
 ### N8-7 (P1) — effect of a missing or expired calibration on a measurement
@@ -153,6 +153,7 @@ Today it is one free text on the whole order (P08-C-04).
 - (a) **until that list is live, a measurement is stored as "calibration not checked" and shown so; afterwards only an instrument with a valid
   calibration is accepted (expired, failed or never calibrated = refused). Recommended «فقط پیشنهاد»**. (b) warn only, the measurement counts.
   (c) no measurement before the list exists — stops material inspection.
+- **Partly answered by N7-13b** (part of DEC-124, employer card 2026-12-24 11:33:38): a calibration without its certificate counts, with the warning «بدون گواهی». Still open: the effect of a missing, expired or failed calibration.
 - Blocks: nothing. Provisional safe? Yes, with the label visible.
 
 ### N8-8 (P1) — permits for material, appearance and process
@@ -176,7 +177,7 @@ Today it is one free text on the whole order (P08-C-04).
 | DEC-099 every receipt in quarantine | not yet asked; built with option (a) | N8-4 |
 | DEC-058 Q7 order grade is text | default applies | Q4 |
 | DEC-020 closing a serial | register PROPOSED | PHASE_09, Q7 (c) |
-| N7-13 instruments (PHASE_07 draft) | not yet asked | N8-7 |
+| N7-13 instruments = DEC-124 | APPROVED (a), 2026-12-24 04:36 UTC; N7-13b (no certificate = warning) APPROVED (a), 11:33:38 | N8-7, only the certificate |
 | N9-6 wrong dispatch or receipt | answered (employer card, 2026-12-23 04:33 UTC): through return, quarantine and QC | re-inspection, permit quantity (DISCOVERY §4.2c) |
 | N9-5 returns, N9-4 order without grade (PHASE_09 draft) | see PHASE_09 | re-inspection; Q4 sub-question |
 | DEC-053 file types and scan | APPROVED | evidence files |
@@ -192,7 +193,7 @@ Today it is one free text on the whole order (P08-C-04).
 | DEC-019 Q6 | P0 | **DECIDED: (b) quality + commercial manager, two people, with consent** | — (permits for a lower grade) | — | longest window (open) |
 | DEC-019 Q7 | P0 | (b) hold, case by case | — | yes | — |
 | N8-1 roles | P0 | **DECIDED: (a) inspectors inspect, the quality manager decides** (2026-12-23 06:06 UTC) | — | — | substitute of the manager |
-| N8-2 defects | P0 | **DECIDED: (a)** (2026-12-24 08:23 UTC), DEC-149 | — | — | list, meaning of classes; is a case compulsory? |
+| N8-2 defects | P0 | **DECIDED: (a)** (2026-12-24 08:23 UTC), DEC-149 | — | — | list, meaning of classes |
 | N8-3 sampling | P0 | (a) all pieces first, **DECIDED 2026-12-23 06:31 UTC, DEC-145** | nothing | — | own table, when wanted |
 | N8-4 incoming | P1 | **DECIDED: (a) compulsory** (2026-12-24 08:13 UTC), DEC-151 | nothing | — | exempt groups (later) |
 | N8-5 hand-over | P0 | (a) exact split, **DECIDED 2026-12-24 04:36 UTC, DEC-150** | nothing | — | — |

@@ -116,6 +116,7 @@ def test_rev1345_an_earlier_clean_decision_ends_no_later_critical_hold(w: World,
     find(w, i)
     assert state(plant) == Hold.ON_HOLD
     submit(w, i, 4)
+    plant.open_case()
     plant.decide(i, ("SCRAP", "UNDECIDED", 1, None))
     assert goods.open_quantity(sub.pk) == (3, 0) and state(plant) == Hold.ON_HOLD
     plant.decide(plant.inspect(sub), ("RELEASED", "UNDECIDED", 3, "A+"))

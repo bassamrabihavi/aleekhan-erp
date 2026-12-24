@@ -330,7 +330,7 @@ For the other registers:
 - **One sum per record** (`phase08_record_balance`, P08-INV-29): blocked goods, returned parts, permit use, wrong receipts and closed quantity. Shipping without a permit is not in our tables; the stock ledger of PHASE_09 has to stop it.
 - Who worked on an inspection (created, edited the draft, submitted, measured, recorded a defect or file, proposed a grade) does not decide it, reverse it, withdraw or correct its records, decide on its blocked goods or lift the hold of the goods (the last one INTERIM).
   Whether the person who released a record may also withdraw it is not specified; it is not refused.
-- An invalid calibration is recorded truthfully and refuses nothing (N8-7 open).
+- An invalid calibration is recorded truthfully and refuses nothing (N8-7 open; what N7-13b answers of it: §38).
 - A final grade needs a value for every characteristic and none outside its limits (INTERIM, P08-INV-30). `NOT_JUDGED` is accepted only where the standard has no limit.
 - **INTERIM = a cautious choice of this step, not an employer decision.** The list for the employer is in §25.
 
@@ -430,7 +430,7 @@ The work batch answers ON_HOLD until **another person has decided** (REV-1330): 
 was wrong, was replaced, and the inspection itself is decided. Submitting an inspection ends nothing, nor does replacing the entry. A decision that is reversed counts no more. **After a reversal in the submission only an inspection that was submitted later ends the hold** (REV-1340): the pieces that came back were covered by no inspection before it.
 The reversal also raises the version of an open inspection of the submission, so nobody decides on the old picture. Held pieces are not told apart, so every held piece of the
 submission keeps the hold. Whoever inspected with such a finding decides on no other inspection of the same pieces and takes no decision on them back (REV-1343).
-- **To confirm**: the approved option also says "a critical defect always needs a case (NCR)". That is **not enforced**.
+- A critical defect makes a case (NCR) compulsory: DEC-153, built in step 08.3d, §38.
 - **INTERIM, a question for the employer (second engine review)**: a return with a critical finding can only go to rework or scrap, the whole count, the good pieces too: a return is decided once, and its inspection releases nothing. The strict rule stays until he answers.
   The question: may the good pieces of such a return be released after a new inspection, without rework, as in production (DEC-150)?
 - Recording a critical finding takes no lock on the batch: a start at the same moment counts as earlier.
@@ -594,6 +594,7 @@ Models `quality/lot_models.py`; services `quality/services/lots.py`; reads `lot_
 | criteria = the one factory standard of the material in force at the start; the system names it | employer card 2026-12-23 04:32 UTC |
 | the decider worked neither on the inspection nor on an inspection of the lot that found a critical defect | DEC-143, DEC-149 |
 | a critical defect: not cancelled, not released on that inspection | DEC-149 |
+| after a critical defect every decision names an open case of the lot | DEC-153, §38 |
 | who applied a hold does not lift it | PHASE_06, unchanged |
 
 **INTERIM (cautious choices of this step, not decided by the employer):**
@@ -607,7 +608,7 @@ Models `quality/lot_models.py`; services `quality/services/lots.py`; reads `lot_
 8. A rejection needs no inspection, but waits while one is being written.
 9. A material standard needs at least one characteristic instead of a grade criterion, because the list of material grades is open (DEC-019 Q2).
 
-**Only noted, not built:** exempt groups of materials (no list exists, none is invented, there is no switch); a grade in the decision (the list of material grades is open, DEC-019 Q2); whether a critical defect makes a case compulsory (asked on a card on 2026-12-24); the effect of an invalid calibration (N8-7).
+**Only noted, not built:** exempt groups of materials (no list exists, none is invented, there is no switch); a grade in the decision (the list of material grades is open, DEC-019 Q2); the effect of an invalid calibration (N8-7).
 **Not covered:** a part returned from production into a lot that is RELEASED stays released (PHASE_06 rule, no quarantine is involved). A lot written RELEASED at once by a direct INSERT is only stopped when it is a remnant; the services never do that.
 
 ## 35. For PHASE_06
@@ -636,3 +637,41 @@ Models `quality/lot_models.py`; services `quality/services/lots.py`; reads `lot_
 - Five operations serve both kinds of inspection (measurement, defect, evidence, submit, cancel). The view finds the kind by the id; the ids never collide.
 - For a lot `inspected_quantity` and the quantity of a defect are decimal text, `supersedes_lot_defect_id` names the replaced row, and the answer has no serial and no required grade. The schema `Inspection` must be settled for that.
 - `actual_grade_text` stays refused while the list of material grades is open (DEC-019 Q2); the service has no such argument.
+
+---
+
+# PHASE_08 / 08.3d (compulsory case after a critical defect) — integration notes
+
+## 38. The rule, where it stands, and N8-7
+**DEC-153, APPROVED (a), employer card 2026-12-24 11:33 UTC:** a critical defect makes a case (NCR) compulsory. Until a case is opened, no decision about those goods is recorded. Opened is enough.
+
+| Decision | Names the case | Database rule |
+|---|---|---|
+| `dispositions.decide` (every line) | on the line | `ck_quality_disposition_line_case` |
+| `returns.decide_return` | once, new column `quality_return_disposition.ncr_id` | `ck_quality_return_disposition_case`, `ck_quality_return_disposition_part_case` |
+| `blocked.decide_blocked` | once | `ck_quality_blocked_goods_disposition_case` |
+| `lots.decide_incoming_inspection`, also KEEP_ON_HOLD | once, new column `quality_lot_inspection.ncr_id` | `ck_quality_lot_inspection_case` |
+| `release_quality_hold` of PHASE_06 (hold page) | cannot: the only open case of the lot is taken and recorded | the last one, and `ck_warehouse_quality_hold_case` for a rejection |
+
+- The case is not CLOSED and is of the same serial or the same lot; a case of a lot covers no pieces. The reason is `NCR_REQUIRED` (409); a case that is closed or of other goods answers `SUBJECT_REFERENCE_MISMATCH` as before.
+- It counts: a critical finding in the inspection itself; in another inspection of the same submitted pieces; in an inspection of the lot since its last release; and a critical defect code that only the decision names.
+- For blocked goods only the named code is visible: the pieces were released before, with a case if one was needed. A decider who names no defect is not asked for a case.
+- Taking a decision back, lifting a product hold and ending the rest of a blocked decision name no case: they decide nothing new about the defect.
+- The hold page refuses with `LOT_INSPECTION_REQUIRED`; the detail says `NCR_REQUIRED` (no open case) or `NCR_NOT_NAMED` (several: decide on the page of Quality).
+
+**INTERIM (cautious, not decided by the employer):**
+1. A critical entry that its inspector replaced needs a case as well. Otherwise he alone could spare the goods the case.
+2. The case need not name the defect, nor have the severity CRITICAL. An older open case of the same serial is enough.
+3. A case closed between two decisions on the same pieces covers the second one no more: a new case is needed.
+
+**Migrations:** no new one. 0804 (column), 0805 and 0807 (functions, triggers, column) are changed in place; the last migration stays `0807_phase08_incoming_inspection`. **Every database that has 0804 to 0807 must be created anew.**
+
+**Texts:**
+- `docs/engine/ERROR_CODES.md` §9: "`NCR_REQUIRED` | 409 `STATE_TRANSITION_NOT_ALLOWED` | a critical defect was found: open a case (NCR) for these goods and name it in the decision (DEC-153)".
+- `docs/db/ERD.md`: return decision n—0..1 case; lot inspection n—0..1 case.
+- `CHANGELOG.md`: "08.3d a critical defect makes a case compulsory before any decision (work-ahead, no route)."
+- UI (08.5): after a critical finding the decision page offers "open a case" before the decision, and shows the case number.
+
+**N8-7 and N7-13b.** PHASE_07's N7-13b (part of DEC-124, APPROVED (a), employer card 2026-12-24 11:33:38; `control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md`): a calibration is recorded without its certificate and the instrument shows «بدون گواهی»; the maintenance officer uploads it later.
+- It answers one part of N8-7: a missing certificate alone does not make an instrument uncalibrated and stops no measurement. Our state follows the calibration record, so nothing changes in the code; the page should show the same warning beside the measurement.
+- It does not answer what a missing, expired or failed **calibration** does to a measurement. N8-7 stays open and no gate changes.

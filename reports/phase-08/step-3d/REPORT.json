@@ -1,0 +1,110 @@
+{
+ "phase": "PHASE_08",
+ "step": "08.3",
+ "commit_sha": "PENDING",
+ "status": "PARTIAL",
+ "scope": [
+  "WORK-AHEAD: PHASE_08 not formally started",
+  "08.3d: a critical defect makes a case (NCR) compulsory (DEC-153); no route, no grant",
+  "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+ ],
+ "changes": [
+  "quality/services/{goods,dispositions,returns,blocked,lots}.py, quality/{commands,refusals,product_models,lot_models,pure}.py",
+  "tests: test_phase08_ncr_required.py (new) and the tests with critical defects; devtools/phase08_lot_factories.py",
+  "docs/api/planned/phase-08.yaml, docs/discovery/PHASE_08_{DISCOVERY,DECISION_INPUTS,INTEGRATION_NOTES}.md"
+ ],
+ "migrations": [
+  "0804, 0805, 0807 changed in place (two columns, functions, triggers); no new number, the last one stays 0807; create every database anew"
+ ],
+ "test_evidence": [
+  {
+   "command": "ruff, format, mypy (669 files), makemigrations --check: clean, no changes",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3d/logs/01_static.log"
+  },
+  {
+   "command": "the new test file, lot inspection, engine review 1, pure, planned contract, table list; final text with the number DEC-153: 146 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3d/logs/02_pytest_final.log"
+  },
+  {
+   "command": "first run of the new and changed tests: 253 passed, 2 failed: two mistakes in the new tests, corrected",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-08/step-3d/logs/00_pytest_new.log"
+  },
+  {
+   "command": "all PHASE_08 tests without races, migrations and conservation; planned contract, table list, events: 467 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3d/logs/03_pytest_phase08.log"
+  },
+  {
+   "command": "all PHASE_08 race tests: 59 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3d/logs/04_pytest_races.log"
+  },
+  {
+   "command": "migration tests of PHASE_08, 06, 05, 04 and 03: 33 passed (2 h 32 min)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3d/logs/05_pytest_migrations.log"
+  },
+  {
+   "command": "conservation, 80 seeds: passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3d/logs/06_conservation.log"
+  },
+  {
+   "command": "PHASE_06 tests without migrations, matrix and privacy (these: merge logs): 339 passed, 3 deselected by the project settings",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3d/logs/07_pytest_phase06_holds.log"
+  },
+  {
+   "command": "mutation: 26 weakened rules: 25 detected, 1 not",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-08/step-3d/logs/08_mutation.log"
+  },
+  {
+   "command": "the one that was missed, after one more assertion: detected",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3d/logs/08b_mutation_closed_case.log"
+  },
+  {
+   "command": "PHASE_07 tests without migrations: 933 passed, 1 failed: comes with the merged branch (step 3c report, section 9)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-08/step-3d/logs/09_pytest_phase07.log"
+  },
+  {
+   "command": "migrations back to 0703 and to 0057 and forward again: no difference in schema, roles, permissions, grants",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3d/logs/11_migrate_roundtrip.log"
+  },
+  {
+   "command": "ops/db/roles_check.sh: 431 passed, 0 failed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3d/logs/12_roles_check.log"
+  },
+  {
+   "command": "secret scan: no finding",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3d/logs/13_secret_scan.log"
+  }
+ ],
+ "security_evidence": [
+  "Nobody holds the rights in the shipped matrix",
+  "Refusals name no goods, person or quantity (test_phase08_ncr_required.py)",
+  "Synthetic fixtures only; logs redacted"
+ ],
+ "decisions": [
+  "DEC-153 APPROVED (a), employer card 2026-12-24 11:33 UTC",
+  "N7-13b answers only the certificate part of N8-7; N8-7 stays open",
+  "INTERIM rules, not employer decisions: REPORT.md section 3"
+ ],
+ "risks": [
+  "Blocked goods: a critical defect that the decider does not name is not seen",
+  "REV-1350 to 1358 are open"
+ ],
+ "evidence_paths": [
+  "reports/phase-08/step-3d/logs/"
+ ],
+ "rollback": "migrate back to 0803 (refused while quality rows exist), then revert the commit",
+ "review_request": "PASS"
+}

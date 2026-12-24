@@ -90,7 +90,9 @@ def inspected(lt: MaterialLot, by: User | None = None, **over: Any) -> Any:
     return submit(i, "0.000001")
 
 
-def decide(i: QualityLotInspection, h: QualityHold, by: User, disposition: str = "RELEASE") -> Any:
+def decide(
+    i: QualityLotInspection, h: QualityHold, by: User, disposition: str = "RELEASE", **over: Any
+) -> Any:
     return f8.step(
         i,
         by,
@@ -100,7 +102,13 @@ def decide(i: QualityLotInspection, h: QualityHold, by: User, disposition: str =
         decision_note=f8.NOTE,
         decided_by=by,
         decided_at=Now(),
+        **over,
     )
+
+
+def case(lt: MaterialLot, **over: Any) -> Any:
+    """An open case (NCR) of the lot."""
+    return f8.ncr(subject_kind="MATERIAL_LOT", material_lot=lt, **over)
 
 
 def lift(h: QualityHold, by: User, status: str = "RELEASED") -> Any:

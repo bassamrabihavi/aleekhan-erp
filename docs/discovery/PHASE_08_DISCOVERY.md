@@ -21,6 +21,9 @@ Abbreviations: `P08` = PHASE_08.md; `ROLES` = `handoff/05_SECURITY/ROLE_PERMISSI
 `SECURITY_BASELINE_FA.md`; `STATE_EVENT`, `DOMAIN` = the files in `handoff/02_DOMAIN_CONTRACTS/`; `ARCH` =
 `ARCHITECTURE_OVERVIEW_FA.md`; `21_28…`, `45_52…` = the two design-catalogue folders; `WH` = `backend/platform_core/warehouse/`.
 
+**Revision 19 (2026-12-24, step 08.3d).** A critical defect makes a case (NCR) compulsory (DEC-153, employer card, 11:33 UTC, option (a)): no decision on the goods, a product inspection, a return, blocked goods or a
+material lot, without an open case that it names. 0804, 0805 and 0807 changed in place. N7-13b answers only the certificate part of N8-7. Notes §38. The merge of PHASE_06 up to 0061 brings DEC-017, DEC-096, DEC-098, DEC-101 and DEC-106 as APPROVED.
+
 **Revision 18 (2026-12-24, second engine review).** The hold of a critical defect comes back when a decision of the submission is reversed: only an inspection submitted after the last reversal ends it (REV-1340). A decision on blocked goods can be **ended** by
 another person for the part that left the store before (REV-1341, INTERIM; 0804 and 0805 changed in place). Notes §26, §31 - §33.
 

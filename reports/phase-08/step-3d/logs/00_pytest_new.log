@@ -1,0 +1,42 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no -x --maxfail=30 platform_core/tests/test_phase08_ncr_required.py platform_core/tests/test_phase08_lot_inspection.py platform_core/tests/test_phase08_product_engine.py platform_core/tests/test_phase08_product_engine_returns.py platform_core/tests/test_phase08_product_engine_review.py platform_core/tests/test_phase08_product_engine_review2.py platform_core/tests/test_phase08_engine_pure.py platform_core/tests/test_phase08_product_schema.py platform_core/tests/test_api_contract_planned_phase08.py
+tree: 2a8262d4 + merge of 3d03c126 + step 3d, uncommitted; database test_imp7
+.........F........F..................................................... [ 28%]
+........................................................................ [ 56%]
+........................................................................ [ 84%]
+.......................................                                  [100%]
+=================================== FAILURES ===================================
+_______ test_the_refusal_says_nothing_about_the_goods_and_leaves_nothing _______
+platform_core/tests/test_phase08_ncr_required.py:150: in test_the_refusal_says_nothing_about_the_goods_and_leaves_nothing
+    assert plant.g.serial.code not in str(out)
+           ^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'Serial' object has no attribute 'code'
+________ test_the_hold_page_releases_a_replaced_entry_only_with_a_case _________
+platform_core/tests/test_phase08_ncr_required.py:259: in test_the_hold_page_releases_a_replaced_entry_only_with_a_case
+    decide_lot(w, clean, again)
+platform_core/tests/test_phase08_lot_inspection.py:99: in decide
+    out = w.call(
+platform_core/tests/phase08_world.py:169: in call
+    return fn(who.caller, *[a.pk if isinstance(a, models.Model) else a for a in args], **kw)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+platform_core/quality/services/lots.py:420: in decide_incoming_inspection
+    return run("decideIncomingInspection", arguments, work)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+platform_core/quality/commands.py:504: in run
+    outcome = work(Command(caller, uow, operation))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+platform_core/quality/services/lots.py:409: in work
+    warehouse_holds.release_quality_hold(
+platform_core/warehouse/holds.py:199: in release_quality_hold
+    _lot_status(uow, caller, lt, LotQualityStatus.RELEASED)
+platform_core/warehouse/holds.py:68: in _lot_status
+    edge6(LOT, lt.quality_status, dst, field="quality_status")
+platform_core/warehouse/w6common.py:105: in edge6
+    refuse(R6.STATE_NOT_ALLOWED, field=field, detail=f"{machine.name}: {src} -> {dst} is not allowed")
+platform_core/warehouse/refusals.py:263: in refuse
+    raise error(reason, field=field, detail=detail, extra=extra)
+E   platform_core.engine.errors.StateTransitionNotAllowed: warehouse_material_lot: RELEASED -> RELEASED is not allowed
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase08_ncr_required.py::test_the_refusal_says_nothing_about_the_goods_and_leaves_nothing
+FAILED platform_core/tests/test_phase08_ncr_required.py::test_the_hold_page_releases_a_replaced_entry_only_with_a_case
+2 failed, 253 passed in 387.72s (0:06:27)
+EXIT 1

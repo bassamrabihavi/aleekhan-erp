@@ -73,6 +73,7 @@ def dirty(plant: Plant, qty: int = 5) -> tuple[Any, q.QualityInspection]:
     plant.answer(i)
     find(plant.w, i)
     submit(plant.w, i, qty)
+    plant.open_case()  # compulsory: DEC-153
     return sub, i
 
 
@@ -116,6 +117,7 @@ def test_rev1330_a_replaced_entry_holds_until_the_manager_decided(w: World, plan
     refused(lambda: w.call(inspections.cancel_inspection, w.m, i, reason=NOTE), R8.CRITICAL_DEFECT_HOLDS_WORK)
     submit(w, i, 3)
     assert state(plant) == Hold.ON_HOLD
+    plant.open_case()
     plant.decide(i, ("RELEASED", "UNDECIDED", 2, "A+"))
     assert state(plant) == Hold.CLEAR
 
@@ -268,6 +270,7 @@ def test_rev1333_a_critical_finding_of_a_return_is_not_cancelled_away(w: World, 
                 submit(w, i, 2)
         refused(lambda: decide(plant, back, part(plant, "RELEASED", 2, rec)), R8.CRITICAL_DEFECT_HOLDS_WORK)
         store.returns[back.return_id] = ports.CustomerReturn(back.return_id, plant.g.serial.pk, 2)
+        plant.open_case()
         decide(plant, back, part(plant, "REWORK", 2, rec))
 
 

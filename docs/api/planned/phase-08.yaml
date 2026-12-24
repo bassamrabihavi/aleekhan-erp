@@ -7195,6 +7195,12 @@ components:
         quality_hold_row_version:
           type: integer
           minimum: 1
+        ncr_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The open case (NCR) of this lot. Compulsory after a critical defect (compulsory_case_rule); 409 NCR_REQUIRED without it.
         actual_grade_text:
           type:
           - string
@@ -7898,6 +7904,7 @@ components:
       required:
       - return_disposition_id
       - inspection_id
+      - ncr_id
       - parts
       - decided_by
       - decided_at
@@ -7914,6 +7921,12 @@ components:
           maxItems: 20
           items:
             $ref: '#/components/schemas/ReturnDispositionPart'
+        ncr_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The case that the decision names, or null.
         decided_by:
           type: string
           format: uuid
@@ -7933,6 +7946,12 @@ components:
           type: integer
           minimum: 1
           description: Row version of the inspection that the user saw; If-Match covers only the return. 412 when stale.
+        ncr_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The open case (NCR) of this serial. Compulsory after a critical defect (compulsory_case_rule); 409 NCR_REQUIRED without it.
         parts:
           type: array
           minItems: 1
@@ -8357,6 +8376,7 @@ components:
           - string
           - 'null'
           format: uuid
+          description: The open case (NCR) of this serial. Compulsory with a critical defect (compulsory_case_rule); 409 NCR_REQUIRED without it.
         reason:
           type: string
           minLength: 3
@@ -10355,6 +10375,7 @@ x-aleekhan-conventions:
       - MEASUREMENTS_INCOMPLETE
       - MEASUREMENT_OUTSIDE_LIMITS
       - CRITICAL_DEFECT_HOLDS_WORK
+      - NCR_REQUIRED
       - CORRECTION_GRADE_HIGHER
       - RETURN_QUANTITY_EXCEEDED
       - LOT_HOLD_NOT_ACTIVE
@@ -10601,6 +10622,13 @@ x-aleekhan-conventions:
       not one of a return. The batch is ON_HOLD until another person has decided: every open piece of the submission, or a later
       inspection without such a finding while no piece is held. Submitting an inspection never ends the hold, and whoever found
       the defect decides on no other inspection of the same pieces.'
+    compulsory_case_rule: 'DEC-153, APPROVED by the employer (card, 2026-12-24 11:33 UTC), option (a): a critical defect makes
+      a case (NCR) compulsory. Until one is opened, no decision on those goods is recorded (409 NCR_REQUIRED). The decision names an
+      open case of the same serial or the same lot; opened is enough. Every line of decideQcDisposition names it, also after a
+      later inspection of the same pieces; decideReturnDisposition, decideBlockedGoods and decideIncomingInspection name it once. A critical
+      defect code that only a line, a part or a blocked decision names counts as well. releaseQualityHold of PHASE_06 cannot name a case:
+      it takes the only open case of the lot and refuses with LOT_INSPECTION_REQUIRED (NCR_REQUIRED or NCR_NOT_NAMED in the detail)
+      without one or with several. INTERIM, not decided by the employer: an entry that its inspector replaced needs a case as well.'
     decided_questions:
       DEC-019-Q2: 'APPROVED by the employer (card, 2026-12-22 17:30 UTC): product grades A+ > A > B > C; materials get a separate
         list whose content is still open.'

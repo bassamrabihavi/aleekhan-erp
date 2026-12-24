@@ -15,6 +15,9 @@ merge or a new dependency.
    and has no critical finding; and by a person who worked neither on it nor on an inspection of the lot that found a
    critical defect. Without a standard of the material nothing is released (*).
    Triggers on ``warehouse_quality_hold`` and ``warehouse_material_lot`` (PHASE_06 agreed) keep it for every writer.
+   After a critical finding no decision on the lot (release, keep, reject, also from the hold page of the warehouse) is
+   recorded until a case (NCR) of this lot is opened; the decision names it (DEC-153, employer card 2026-12-24
+   11:33 UTC, option (a)).
 3. A lot that never was in quarantine is not touched by this rule, unless somebody inspected it. A remnant starts RELEASED only when its parent is.
 
 (*) INTERIM: a cautious choice of this step, not an employer decision (integration notes, section 34).
@@ -49,6 +52,7 @@ _STEPS = {  # column -> the state whose step writes it
     "covered_holds": "SUBMITTED",
     "disposition": "DECIDED",
     "quality_hold_id": "DECIDED",
+    "ncr_id": "DECIDED",
     "decision_note": "DECIDED",
     "decided_by_id": "DECIDED",
     "decided_at": "DECIDED",
@@ -105,6 +109,14 @@ $fn$;
 CREATE FUNCTION phase08_lot_quantity(p_lot uuid) RETURNS numeric
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
     SELECT coalesce(sum(on_hand_qty), 0) FROM public.warehouse_lot_balance WHERE lot_id = p_lot
+$fn$;
+
+-- A critical finding of the lot, also a replaced one (INTERIM), since the last decision that released it (0805: case_covers).
+CREATE FUNCTION phase08_lot_critical_seen(p_lot uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT EXISTS (SELECT 1 FROM public.quality_lot_inspection i JOIN public.quality_lot_defect f ON f.inspection_id = i.id
+                    WHERE i.material_lot_id = p_lot AND i.status <> 'CANCELLED' AND f.severity = 'CRITICAL' AND i.sequence_no > (
+                          SELECT coalesce(max(sequence_no), 0) FROM public.quality_lot_inspection WHERE material_lot_id = p_lot AND disposition = 'RELEASE'))
 $fn$;
 
 -- DEC-151. Why this person may not lift this hold of the lot (p_hold NULL: any); NULL = he may. A lot that never was in
@@ -206,6 +218,10 @@ BEGIN
         END IF;
         IF NOT NEW.quality_hold_id = ANY (held) THEN
             RAISE EXCEPTION 'ck_quality_lot_inspection_hold: the decision names an ACTIVE hold of this lot'
+                USING ERRCODE = 'check_violation';
+        END IF;
+        IF public.phase08_lot_critical_seen(NEW.material_lot_id) AND NOT public.phase08_case_covers(NEW.ncr_id, NULL, NEW.material_lot_id) THEN
+            RAISE EXCEPTION 'ck_quality_lot_inspection_case: after a critical defect the decision names an open case of this lot (DEC-153)'
                 USING ERRCODE = 'check_violation';
         END IF;
     ELSIF NEW.status = 'CANCELLED' AND EXISTS (SELECT 1 FROM public.quality_lot_defect WHERE inspection_id = NEW.id AND severity = 'CRITICAL') THEN
@@ -343,6 +359,21 @@ END;
 $fn$;
 CREATE TRIGGER trg_warehouse_quality_hold_p08_inspected BEFORE UPDATE ON public.warehouse_quality_hold
     FOR EACH ROW WHEN (OLD.status = 'ACTIVE' AND NEW.status = 'RELEASED') EXECUTE FUNCTION phase08_quality_hold_inspected();
+
+CREATE FUNCTION phase08_quality_hold_case() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    PERFORM 1 FROM public.warehouse_material_lot WHERE id = NEW.lot_id FOR NO KEY UPDATE;
+    IF public.phase08_lot_critical_seen(NEW.lot_id) AND NOT EXISTS (
+        SELECT 1 FROM public.quality_ncr WHERE material_lot_id = NEW.lot_id AND state <> 'CLOSED') THEN
+        RAISE EXCEPTION 'ck_warehouse_quality_hold_case: after a critical defect a lot is rejected only with an open case of this lot (DEC-153)'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_warehouse_quality_hold_p08_case BEFORE UPDATE ON public.warehouse_quality_hold
+    FOR EACH ROW WHEN (OLD.status = 'ACTIVE' AND NEW.status = 'LOT_REJECTED') EXECUTE FUNCTION phase08_quality_hold_case();
 
 CREATE FUNCTION phase08_material_lot_inspected() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
@@ -641,6 +672,17 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 (
+                    "ncr",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.qualityncr",
+                    ),
+                ),
+                (
                     "quality_hold",
                     models.ForeignKey(
                         blank=True,
@@ -874,6 +916,10 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="qualitylotinspection",
+            index=models.Index(fields=["ncr"], name="ix_qlins_ncr"),
+        ),
+        migrations.AddIndex(
+            model_name="qualitylotinspection",
             index=models.Index(fields=["inspected_by"], name="ix_qlins_inspected_by"),
         ),
         migrations.AddIndex(
@@ -1030,6 +1076,13 @@ class Migration(migrations.Migration):
                     _connector="OR",
                 ),
                 name="ck_quality_lot_inspection_disposition",
+            ),
+        ),
+        migrations.AddConstraint(
+            model_name="qualitylotinspection",
+            constraint=models.CheckConstraint(
+                condition=models.Q(("ncr__isnull", True), ("status", "DECIDED"), _connector="OR"),
+                name="ck_quality_lot_inspection_ncr",
             ),
         ),
         migrations.AddConstraint(
