@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_08 (NOT formally started)
 STEP: 08.3, third part: incoming material inspection, DEC-151
-COMMIT SHA: PENDING (on 938aacda)
+COMMIT SHA: 907585ae (on 938aacda)
 BRANCH/PR: claude/project-thread-30sdj2
 STATUS: tables, services, guard in the release of PHASE_06; no HTTP route, no grant
 LAST MIGRATION NOW: 0807_phase08_incoming_inspection (PHASE_09's 0900 depends on 0806: move it to 0807 at the merge)

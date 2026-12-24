@@ -184,7 +184,7 @@ The mutation scripts are beside the logs. The 48 mutations of rework 1320 were n
 - A critical finding takes no lock on the batch: a start at the same moment counts as earlier.
 - A return with a critical finding can only go to rework or scrap as a whole.
 
-## 13. Second engine review (`REVIEW_R2.md`, 2026-12-24, on 938aacda; commit PENDING, in one tree with step 08.3c)
+## 13. Second engine review (`REVIEW_R2.md`, 2026-12-24, on 938aacda; commit 907585ae, in one tree with step 08.3c)
 | Point | Result | Test |
 |---|---|---|
 | REV-1340 | After a reversal in the submission only an inspection that was **submitted later** ends the critical hold, so the bad piece brings the hold back. The reversal also raises the version of an open inspection (DRAFT or SUBMITTED); the reverser does not become its editor. Stricter than asked in one case: when the manager decides on the inspection from before the reversal with its new version, the hold still stays, because that inspection never covered the piece | `test_rev1340_*` (A with SCRAP and REWORK, A2 with DRAFT and SUBMITTED), one race |

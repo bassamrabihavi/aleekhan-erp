@@ -17,7 +17,7 @@
   "docs/api/planned/phase-08.yaml, docs/discovery/PHASE_08_{DISCOVERY,DECISION_INPUTS,INTEGRATION_NOTES}.md",
   "Rework 1320 (da06f6d8): 0805 in place, quality/services/holds.py, test helper and tests, one frontend test, planned contract, notes; REPORT.md section 11",
   "Rework 1330 (938aacda): 0805 in place, quality/services/*, quality gates, production/ports.py (goods_decision, hand_over), tests with test_phase08_product_engine_review.py, planned contract, notes; REPORT.md section 12",
-  "Second engine review (commit PENDING): 0804 and 0805 in place, quality/services/{goods,dispositions,blocked,holds,returns,product_reads}.py, tests with test_phase08_product_engine_review2.py, planned contract, notes; REPORT.md section 13"
+  "Second engine review (commit 907585ae): 0804 and 0805 in place, quality/services/{goods,dispositions,blocked,holds,returns,product_reads}.py, tests with test_phase08_product_engine_review2.py, planned contract, notes; REPORT.md section 13"
  ],
  "migrations": [
   "0805_phase08_product_quality_guards changed in place in reworks 1320 and 1330; databases that applied an earlier state must be recreated",
