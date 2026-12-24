@@ -1,0 +1,56 @@
+{
+  "phase": "PHASE_09",
+  "step": "09.5",
+  "commit_sha": "043be848",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK-AHEAD: PHASE_09 not formally started",
+    "Part B: page 26 and the rest of page 27"
+  ],
+  "changes": [
+    "NEW pages/FinishedGoodsPage.tsx, fgDialogs.tsx, deliveryDialogs.tsx, p9Shared.tsx, fidelity spec page-26.json",
+    "CHANGED DispatchPage, dispatchDialogs, api/phase09.ts, labels09, queries09, p9pickers, nav, styles, E2E seed and spec"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "lint, typecheck, vitest (250 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-5b/logs/11_verify_frontend.log"
+    },
+    {
+      "command": "Playwright phase09.spec.ts (21 + 1 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-5b/logs/12_verify_e2e.log"
+    },
+    {
+      "command": "fidelity 26 and 27 enforced",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-5b/logs/07_fidelity_26_27.log"
+    },
+    {
+      "command": "fidelity regression 09 and 24: page 24 is 94.8 at 1180",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-09/step-5b/logs/08_fidelity_regression_09_24.log"
+    }
+  ],
+  "security_evidence": [
+    "No permission seeded: no-access state in the product",
+    "E2E seed refuses a database not named test_",
+    "Synthetic fixtures only"
+  ],
+  "decisions": [
+    "No decision taken"
+  ],
+  "risks": [
+    "Page 24 (PHASE_06) below 95% at 1180 on this branch",
+    "DEC-019 open: pick and departure closed"
+  ],
+  "evidence_paths": [
+    "reports/phase-09/step-5b/logs/",
+    "reports/phase-09/step-5b/screenshots/",
+    "reports/phase-09/step-5b/fidelity/"
+  ],
+  "rollback": "revert 043be848",
+  "review_request": "PASS"
+}
