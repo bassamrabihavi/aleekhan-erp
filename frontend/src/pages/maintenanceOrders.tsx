@@ -1,7 +1,6 @@
 // Page 51, repair and service orders (07.5): the list, one order, and its four actions. The maintenance officer writes.
 // An order is work on a machine; it neither stops nor releases the machine. What the server does not have is said, not
-// filled in: an open order cannot be changed, a part need gets no supply reference, and the note of an ended order is
-// kept by the server but not given back to this page.
+// filled in: an open order cannot be changed, and a part need gets no supply reference.
 import { useState } from "react";
 
 import { g4 } from "../api/phase04";
@@ -137,8 +136,11 @@ export function OrderDialog({ order, machines, stops, today, why, onStep, onClos
           { label: "وضعیت", value: <StatusChip {...toneLabel(ORDER_STATUS, order.status)} />, testId: "order-status" },
           { label: "روز برنامه", value: <DueText order={order} today={today} /> },
           { label: "توقف مرتبط", value: order.machine_downtime_id === null ? "ندارد" : stop ? `${DOWNTIME_KIND[stop.kind] ?? stop.kind} از ${formatJalaliDateTime(stop.start_at)}` : "دیگر باز نیست" },
-          { label: "ثبت‌کننده", value: <ShortId id={order.opened_by} /> },
-          ...(open ? [] : [{ label: order.status === "DONE" ? "پایان" : "لغو", value: order.closed_at ? formatJalaliDateTime(order.closed_at) : "—" }]),
+          { label: "باز شدن", value: <>{formatJalaliDateTime(order.opened_at)} · <ShortId id={order.opened_by} /></>, testId: "order-opened" },
+          ...(open ? [] : [
+            { label: order.status === "DONE" ? "پایان" : "لغو", value: order.closed_at ? formatJalaliDateTime(order.closed_at) : "—" },
+            { label: order.status === "DONE" ? "نتیجه کار" : "دلیل لغو", value: (order.status === "DONE" ? order.result_note : order.cancellation_reason) ?? "—", testId: "order-result" },
+          ]),
         ]}
       />
       <h3 className="dialog__sub">قطعه‌های لازم</h3>
@@ -167,10 +169,7 @@ export function OrderDialog({ order, machines, stops, today, why, onStep, onClos
           </div>
         </>
       ) : (
-        <>
-          <p className="field__hint" data-testid="order-note-hidden">{order.status === "DONE" ? "نتیجه کار" : "دلیل لغو"} در سرور ثبت شده است، ولی سرور آن را هنوز به این صفحه نمی‌دهد.</p>
-          <div className="form__actions"><button type="button" className="btn btn--secondary" onClick={onClose}>بستن</button></div>
-        </>
+        <div className="form__actions"><button type="button" className="btn btn--secondary" onClick={onClose}>بستن</button></div>
       )}
     </Dialog>
   );

@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useId, useState } from "react";
 
 import { g5, get5, K5, PERM5, type Downtime, type DowntimeKind, type Machine } from "../api/phase05";
-import { PERM7, send7, type MaintenanceOrder, type MeasuringInstrument } from "../api/phase07";
+import { PERM7, send7, type CalibrationRecord, type MaintenanceOrder, type MeasuringInstrument } from "../api/phase07";
 import { useAuth } from "../auth/context";
 import { DataView, ForbiddenState } from "../components/DataView";
 import { Field, ShortId } from "../components/Form";
@@ -21,10 +21,10 @@ import { toneLabel } from "../lib/labels";
 import { DOWNTIME_KIND, DOWNTIME_STATUS, faDay, faTime, localInputToUtc, MACHINE_STATUS, minutesText, tehranIsoDate, tehranMidnight } from "../lib/labels05";
 import { byUrgency, FIELD51, machineCode, nextServiceOf, ORDER_KIND, servicesAhead } from "../lib/labels07";
 import { lineName, useLines } from "../lib/queries05";
-import { useInstruments, useMachines7, useMachineStops, useOpenOrders } from "../lib/queries07";
+import { useInstruments, useMachines7, useMachineStops, useOpenOrders, useServerNow } from "../lib/queries07";
 import { useSaver } from "../lib/useSaver";
 import { moved, useSeen } from "../lib/useSeen";
-import { CalibrationChip, CalibrationDialog, HistoryDialog, InstrumentsSection, NewInstrumentDialog } from "./maintenanceInstruments";
+import { CalibrationChip, CalibrationDialog, CertificateDialog, HistoryDialog, InstrumentsSection, NewInstrumentDialog } from "./maintenanceInstruments";
 import { CancelOrderDialog, DoneDialog, DueText, MachineRef, NewOrderDialog, OrderDialog, OrdersSection, PartDialog, type Writer } from "./maintenanceOrders";
 import { P5Tabs, Section } from "./phase05Shared";
 import { GoneDialog, OfflineStrip, SavedStrip, SaveState, StepDialog, WhyField, WhyLine } from "./phase07Shared";
@@ -56,6 +56,7 @@ type Dlg =
   | { k: "order-new" | "instrument-new" | "stop-new" }
   | { k: "order" | "part" | "done" | "cancel"; order: MaintenanceOrder }
   | { k: "history" | "calibrate"; instrument: MeasuringInstrument }
+  | { k: "certificate"; instrument: MeasuringInstrument; record: CalibrationRecord; just: boolean }
   | { k: "release" | "stop-cancel"; stop: Downtime };
 
 function MachinesWorkspace() {
@@ -66,7 +67,10 @@ function MachinesWorkspace() {
   const orders = useOpenOrders();
   const tools = useInstruments();
   const lines = useLines();
-  const now = useNow(60_000);
+  // «late» and «days left» follow the server. Who may read neither orders nor instruments sees only stops, whose list
+  // carries no time of the server; only there the device clock says whether a stop has begun.
+  const device = useNow(60_000);
+  const now = useServerNow(orders.data, tools.data) ?? device;
   const today = tehranIsoDate(now);
   const [picked, setPicked] = useState<string | null>(null);
   const [dlg, setDlg] = useState<Dlg | null>(null);
@@ -171,7 +175,7 @@ function MachinesWorkspace() {
         {sees.machines ? <StopsSection stops={stops} machines={all} now={now} busy={busy} onRelease={(stop) => { open({ k: "release", stop }); }} onCancel={(stop) => { open({ k: "stop-cancel", stop }); }} /> : null}
         {chosen !== null ? <MachineCapacity machine={all.find((m) => m.machine_id === chosen) ?? null} lines={lines.data?.items} now={now} /> : null}
       </div>
-      {dlg ? <Dialogs d={dlg} w={w} machines={all} stops={down} orders={jobs} tools={tools.data?.items ?? []} today={today} chosen={chosen ?? ""} whyOrder={whyOrder} open={open} /> : null}
+      {dlg ? <Dialogs d={dlg} w={w} machines={all} stops={down} orders={jobs} tools={tools.data?.items ?? []} today={today} chosen={chosen ?? ""} whyOrder={whyOrder} whyTool={whyTool} mayTool={can(PERM7.instrumentManage)} open={open} /> : null}
     </>
   );
 }
@@ -310,7 +314,7 @@ function StopsSection({ stops, machines, now, busy, onRelease, onCancel }: { sto
 }
 
 // ------------------------------------------------------------------------------------------- dialogs
-function Dialogs({ d, w, machines, stops, orders, tools, today, chosen, whyOrder, open }: { d: Dlg; w: Writer; machines: readonly Machine[]; stops: readonly Downtime[]; orders: readonly MaintenanceOrder[]; tools: readonly MeasuringInstrument[]; today: string; chosen: string; whyOrder: string | null; open: (d: Dlg) => void }) {
+function Dialogs({ d, w, machines, stops, orders, tools, today, chosen, whyOrder, whyTool, mayTool, open }: { d: Dlg; w: Writer; machines: readonly Machine[]; stops: readonly Downtime[]; orders: readonly MaintenanceOrder[]; tools: readonly MeasuringInstrument[]; today: string; chosen: string; whyOrder: string | null; whyTool: string | null; mayTool: boolean; open: (d: Dlg) => void }) {
   if ("order" in d) {
     // an ended order is shown as it was read; an open one always as it is now
     const now = d.order.status === "OPEN" ? orders.find((o) => o.maintenance_order_id === d.order.maintenance_order_id) : d.order;
@@ -322,7 +326,9 @@ function Dialogs({ d, w, machines, stops, orders, tools, today, chosen, whyOrder
   }
   if ("instrument" in d) {
     const now = tools.find((i) => i.instrument_id === d.instrument.instrument_id) ?? d.instrument;
-    return d.k === "history" ? <HistoryDialog instrument={now} onClose={w.onClose} /> : <CalibrationDialog w={w} instrument={now} today={today} />;
+    if (d.k === "certificate") return <CertificateDialog key={d.record.calibration_record_id} w={w} instrument={now} record={d.record} just={d.just} />;
+    if (d.k === "calibrate") return <CalibrationDialog w={w} instrument={now} today={today} onRecorded={(record) => { open({ k: "certificate", instrument: now, record, just: true }); }} />;
+    return <HistoryDialog instrument={now} mayWrite={mayTool} why={whyTool} onCertificate={(record) => { open({ k: "certificate", instrument: now, record, just: false }); }} onClose={w.onClose} />;
   }
   if ("stop" in d) {
     const now = stops.find((s) => s.downtime_id === d.stop.downtime_id);

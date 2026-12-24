@@ -172,7 +172,8 @@ def test_the_terminal_names_the_shift_and_the_own_entries(doubles: Doubles) -> N
     )
     out = h.op.get(work)
     assert out["shift"] == {k: s[k] for k in ("shift_instance_id", "business_date", "planned_start_at",
-                                              "planned_end_at", "status")}  # fmt: skip
+                                              "planned_end_at", "status", "corrected_by",
+                                              "line_corrects_until")}  # fmt: skip
     assert [(x["kind"], x["qty"], x["reversed"]) for x in out["recent_entries"]] == [
         ("SCRAP", 1, False),
         ("OUTPUT", 2, False),
@@ -406,7 +407,17 @@ def test_maintenance_orders_and_instruments_are_read(doubles: Doubles) -> None:
                 valid_until=None if days is None else day + dt.timedelta(days=days),
                 recorded_by=by,
             )
-    states = {x["instrument_no"]: x for x in officer.get("/maintenance/instruments")["items"]}
+    page = officer.get("/maintenance/instruments")
+    states = {x["instrument_no"]: x for x in page["items"]}
+    # one read is enough to count what has no certificate, and "today" is that of the server
+    assert {no: x["certificate_state"] for no, x in states.items()} == {
+        "SYN-NEW": None,
+        **dict.fromkeys(("SYN-OK", "SYN-OLD", "SYN-BAD"), "NONE"),
+    }
+    now = db_now()
+    for path in ("/maintenance/instruments", "/maintenance/orders"):
+        read = dt.datetime.fromisoformat(officer.get(path)["as_of"])
+        assert now <= read <= db_now(), path
     assert {no: x["calibration_state"] for no, x in states.items()} == {
         "SYN-NEW": "NEVER_CALIBRATED",
         "SYN-OK": "VALID",
@@ -436,6 +447,9 @@ def test_the_maintenance_officer_works_over_http(doubles: Doubles) -> None:
         "description": WHY,
     }
     o = officer.whole(orders, want, other=elsewhere)
+    kept = m.MaintenanceOrder.objects.get(pk=o["maintenance_order_id"])
+    assert dt.datetime.fromisoformat(o["opened_at"]) == kept.created_at
+    assert (o["result_note"], o["cancellation_reason"], o["closed_at"]) == (None, None, None)
     part = {"material_id": None, "description": "ساختگی", "qty": "2.5", "uom": f4.uom().pk}
     path = f"{orders}/{o['maintenance_order_id']}"
     more = officer.whole(f"{path}/spare-part-needs", part, other=elsewhere)
@@ -445,12 +459,16 @@ def test_the_maintenance_officer_works_over_http(doubles: Doubles) -> None:
     assert (
         done["status"] == "DONE" and done["closed_at"] and officer.get(orders, status="OPEN")["items"] == []
     )
+    assert (done["result_note"], done["cancellation_reason"]) == (WHY, None)
+    assert done["opened_at"] == o["opened_at"]
     officer.refused(R7.STATE_NOT_ALLOWED, f"{path}/spare-part-needs", part)
     second = officer.do(orders, want)
     gone = officer.whole(
         f"{orders}/{second['maintenance_order_id']}/cancel", {"reason": WHY}, v=second, other=elsewhere
     )
     assert gone["status"] == "CANCELLED"
+    assert (gone["result_note"], gone["cancellation_reason"]) == (None, WHY)
+    assert officer.get(orders, status="CANCELLED")["items"] == [gone]
     officer.refused(R7.INVALID, orders, {**want, "due_on": "2020-01-01"}, status=400)
 
     i = officer.whole(tools, {"instrument_no": "SYN-1", "title_fa": "ساختگی"}, other=elsewhere)

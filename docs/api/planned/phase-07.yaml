@@ -1971,7 +1971,7 @@ paths:
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match carries
         the version of the batch operation. DEC-117 (a) APPROVED (reversal_rule): the operator corrects his own entry while
         the shift is open and the next operation has not used the pieces, then the supervisor of the line, after the shift
-        is closed the production manager; always with a reason. A holder whose time is over gets REVERSAL_WINDOW_CLOSED;
+        is closed, or after the end of its day when nobody handed it over, only the production manager; always with a reason. A holder whose time is over gets REVERSAL_WINDOW_CLOSED;
         for everyone REVERSAL_BREAKS_NEXT_OPERATION when the next operation needs the units. QC_* entries are never
         reversed here; an entry that carries a disposition answers QUALITY_ENTRY_NOT_REVERSIBLE and is taken back only by
         Quality (reverse_quality_disposition). SPLIT_*, MERGE_*, RETURN_IN and REVERSAL entries answer ENTRY_NOT_REVERSIBLE;
@@ -4756,12 +4756,38 @@ paths:
       - production-terminal
       operationId: closeCommand
       summary: Drop an own write whose answer was lost, or learn that it is recorded
-      description: 'Requires permission `production.activity.read` (deny by default; docs/discovery/PHASE_07_DISCOVERY.md section 9,
-        DEC-112 (a) APPROVED). No body: the Idempotency-Key is the key of the write itself. In one transaction either the
+      description: 'Requires one of the permissions in x-aleekhan-permission-any-of, that is of any write of this part (deny by
+        default; docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). It opens nothing else. No body: the Idempotency-Key is the key of the write itself. In one transaction either the
         write is RECORDED, or its key is closed (NOT_RECORDED) and a request that arrives later with it books nothing and
         is refused with COMMAND_CANCELLED. Asking again gives the same answer. Only for a key the caller sent himself; the
-        key of another person is an unknown one. A closed key is kept for 24 hours, the key of a quantity for ever.'
-      x-aleekhan-permission: production.activity.read
+        key of another person is an unknown one. A closed key is kept for 24 hours, the key of a quantity and of a maintenance record for ever.'
+      x-aleekhan-permission: production.activity.record
+      x-aleekhan-permission-any-of:
+      - maintenance.instrument.manage
+      - maintenance.order.manage
+      - production.activity.record
+      - production.batch.manage
+      - production.downtime.record
+      - production.label.issue
+      - production.ledger.reverse
+      - production.line_split.approve
+      - production.line_split.request
+      - production.offline_conflict.resolve
+      - production.order.cancel
+      - production.order.manage
+      - production.order.release
+      - production.qc.submit
+      - production.reason_code.approve
+      - production.reason_code.manage
+      - production.replacement.approve
+      - production.replacement.request
+      - production.rework.manage
+      - production.shift.manage
+      - production.shift_target.manage
+      - production.station.manage
+      - production.terminal_device.manage
+      - production.transfer.propose
+      - production.transfer.receive
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -6248,6 +6274,7 @@ components:
       required:
       - items
       - page
+      - as_of
       properties:
         items:
           type: array
@@ -6256,6 +6283,8 @@ components:
             $ref: '#/components/schemas/CalibrationRecord'
         page:
           $ref: '#/components/schemas/PageMeta'
+        as_of:
+          $ref: '#/components/schemas/UtcTimestamp'
     CalibrationRecordRequest:
       type: object
       additionalProperties: false
@@ -6285,6 +6314,14 @@ components:
           enum:
           - PASS
           - FAIL
+    CorrectedBy:
+      type: string
+      enum:
+      - LINE
+      - PRODUCTION_MANAGER
+      description: 'Whose turn a correction is now (reversal_rule). LINE: the operator his own entry, the supervisor those of his
+        line. PRODUCTION_MANAGER: only he, after the handover, after the end of the day of the shift, or without an opened
+        shift. It says nothing about whether the entry can still be reversed at all.'
     CertificateState:
       type: string
       enum:
@@ -6918,7 +6955,10 @@ components:
       - status
       - spare_parts
       - opened_by
+      - opened_at
       - closed_at
+      - result_note
+      - cancellation_reason
       - row_version
       properties:
         maintenance_order_id:
@@ -6962,10 +7002,24 @@ components:
         opened_by:
           type: string
           format: uuid
+        opened_at:
+          $ref: '#/components/schemas/UtcTimestamp'
         closed_at:
           oneOf:
           - $ref: '#/components/schemas/UtcTimestamp'
           - type: 'null'
+        result_note:
+          description: What was done, written at the end; null unless DONE.
+          type:
+          - string
+          - 'null'
+          maxLength: 1000
+        cancellation_reason:
+          description: Null unless CANCELLED.
+          type:
+          - string
+          - 'null'
+          maxLength: 1000
         row_version:
           type: integer
           minimum: 1
@@ -7021,6 +7075,7 @@ components:
       required:
       - items
       - page
+      - as_of
       properties:
         items:
           type: array
@@ -7029,6 +7084,8 @@ components:
             $ref: '#/components/schemas/MaintenanceOrder'
         page:
           $ref: '#/components/schemas/PageMeta'
+        as_of:
+          $ref: '#/components/schemas/UtcTimestamp'
     MaterialReturnRequestCreate:
       type: object
       additionalProperties: false
@@ -7172,6 +7229,7 @@ components:
       required:
       - items
       - page
+      - as_of
       properties:
         items:
           type: array
@@ -7180,6 +7238,8 @@ components:
             $ref: '#/components/schemas/MeasuringInstrument'
         page:
           $ref: '#/components/schemas/PageMeta'
+        as_of:
+          $ref: '#/components/schemas/UtcTimestamp'
     MergeBatchesRequest:
       type: object
       additionalProperties: false
@@ -7898,6 +7958,7 @@ components:
       - outside_shift
       - captured_offline
       - recorded_by
+      - corrected_by
       properties:
         entry_id:
           type: string
@@ -7974,6 +8035,8 @@ components:
           - string
           - 'null'
           format: uuid
+        corrected_by:
+          $ref: '#/components/schemas/CorrectedBy'
     ProductionLedgerEntryPage:
       type: object
       additionalProperties: false
@@ -9057,6 +9120,8 @@ components:
       - targets
       - handover_id
       - receiver_user_id
+      - corrected_by
+      - line_corrects_until
       - row_version
       properties:
         shift_instance_id:
@@ -9100,6 +9165,13 @@ components:
           - string
           - 'null'
           format: uuid
+        corrected_by:
+          $ref: '#/components/schemas/CorrectedBy'
+        line_corrects_until:
+          description: End of the calendar day of the shift (Asia/Tehran), or of the shift itself when it runs past midnight. From
+            this moment on corrected_by is PRODUCTION_MANAGER also when nobody handed the shift over.
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
         row_version:
           type: integer
           minimum: 1
@@ -9632,6 +9704,8 @@ components:
       - planned_start_at
       - planned_end_at
       - status
+      - corrected_by
+      - line_corrects_until
       properties:
         shift_instance_id:
           type: string
@@ -9649,6 +9723,13 @@ components:
           - OPEN
           - HANDOVER_PENDING
           - CLOSED
+        corrected_by:
+          $ref: '#/components/schemas/CorrectedBy'
+        line_corrects_until:
+          description: End of the calendar day of the shift (Asia/Tehran), or of the shift itself when it runs past midnight. From
+            this moment on corrected_by is PRODUCTION_MANAGER also when nobody handed the shift over.
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
     TerminalWork:
       type: object
       additionalProperties: false
@@ -10302,7 +10383,9 @@ x-aleekhan-conventions:
       - DEC-113
     reversal_rule: 'DEC-117 (a) APPROVED, 2026-12-23. (1) The operator reverses his own entry while the shift is open
       and the next operation has not used the pieces. (2) Then the supervisor of the line. (3) After the shift is closed the
-      production manager. Always with a reason. The service checks who and until when; the engine and the database do not know
+      production manager. A shift nobody handed over (APPROVED, 2026-12-24 14:07:36 UTC) - with the end of its calendar day
+      (Asia/Tehran) only the production manager, the late handover stays possible; a shift that runs past midnight keeps (1) and
+      (2) until its end. corrected_by says whose turn it is. Always with a reason. The service checks who and until when; the engine and the database do not know
       it. A holder whose time is over: REVERSAL_WINDOW_CLOSED. An entry of another person (operator) or another line
       (supervisor) is outside the record scope: 404. For every holder the quantities must still hold - next operation used
       the units: REVERSAL_BREAKS_NEXT_OPERATION, its entry is reversed first; received or settled goods: GOODS_ALREADY_RECEIVED;

@@ -78,8 +78,7 @@ export function seedPhase07(run: string): Seed7 {
   return seed;
 }
 
-/** Page 51: the maintenance officer (`mnt`), one who is production manager too (`both`: may read units and ask what became of
- * a write), the supervisor of the first line, a quality inspector and a management viewer. */
+/** Page 51: the maintenance officer (`mnt`), one who is production manager too (`both`), the supervisor of the first line, a quality inspector and a management viewer. */
 export type Who51 = "mnt" | "both" | "sup" | "qa" | "viewer";
 export interface Seed51 {
   run: string;
@@ -133,6 +132,7 @@ export async function shots7(page: Page, name: string): Promise<void> {
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, `phase07-${name}-${vp.name}.png`), fullPage: true });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(400); // and slides back: its labels fade, which an axe check would read as low contrast
 }
 
 /** Every POST of the page, with its key. */

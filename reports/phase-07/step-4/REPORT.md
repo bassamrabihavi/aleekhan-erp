@@ -316,3 +316,32 @@ register, the shared contract still marks its operation as provisional. It belon
 Not run: full CI (DEC-083), the other frontend tests, browser tests with a real screen account, a real virus scanner, load.
 
 **Rollback:** revert the files. A database goes back to 0061 with these files, refused while a PHASE_07 table has rows other than the six untouched reasons, or while a screen account exists.
+
+## 15. Joining page 51, corrections after the end of the day (part 4, 2026-12-24)
+Commit: not committed yet. No migration, no new permission, table, event or operation.
+
+| Point | Built |
+|---|---|
+| `closeCommand` | open to whoever may send any write of this contract (`require_sender`, the permissions are read from the routed views; contract: `x-aleekhan-permission-any-of`), for his own keys only, without a second factor. Permission class `SessionOperation`, default policy: the guard test `test_production_views_use_allowlisted_permissions_and_default_policy` stopped a first version with a policy of its own; the test is unchanged |
+| `closed_keys._known` | looks in `maintenance_posting` too, so a recorded maintenance write is known after its idempotency record is gone |
+| Answers for page 51 | order: `opened_at`, `result_note` (DONE), `cancellation_reason` (CANCELLED). Lists of orders, instruments and calibrations: `as_of`. `certificate_state` was there already |
+| A shift nobody handed over (employer, 2026-12-24 14:07:36 UTC, "Packet part 4, question 8") | `policy.corrected_by` and `line_corrects_until`: the line corrects while the shift is OPEN and its day has not ended (24:00 Asia/Tehran), then only the production manager; the late handover works and gives no turn back. Clock of the database, behind the locks. `corrected_by` on entries and shifts, `line_corrects_until` on shifts |
+
+**Our readings, for the employer:** (1) a shift whose calendar ends after midnight stays with the line until its planned end, because DEC-117 (a) gives the operator his
+own entry during his shift. (2) The rule covers ledger entries; presence, stops and targets keep their own rules.
+
+**Limit:** complete and cancel of a maintenance order, and the PHASE_05 stop commands of page 51, take a version and have no permanent key. If their idempotency
+record were deleted, a closed key could still be reported as not recorded. No job deletes these records today, and a second attempt meets the version check.
+
+| Check (`logs/part4/`) | Result | Log |
+|---|---|---|
+| PHASE_07 services, HTTP, planned contract | 282 passed (before the last change of `closeCommand`; closed keys, shifts, corrections and display ran again after it) | `join_related.log` |
+| shared contracts, route parity, BOLA, contracts 01 to 06 | 6661 passed, 2 failed: the known DEC-090 one, and the guard test above | `join_contracts.log` |
+| after the change of `closeCommand` | 5578 passed | `join_contracts_rerun.log` |
+| privacy 01 to 06, matrices 6.x and 7.0, schema and migrations of PHASE_07 | 213 passed, 1 failed: section 9 of the discovery did not name `closeCommand` under the permission of the contract; discovery corrected, test unchanged | `join_privacy_matrix.log` |
+| matrix 7.0, planned contract, contract of PHASE_07 after that | 60 passed | `join_matrix_rerun.log` |
+| races of PHASE_07 | 24 passed | `join_races.log` |
+| ruff, format, mypy (597 files), makemigrations | pass | `join_static.txt` |
+
+`join_new.log` is the first run (92 passed, 1 failed: a wrong expectation of the test about `it_ops`, whose right on devices is withheld), corrected in `join_closed_keys.log` (16 passed).
+Not run: the engine and database rule groups (not touched), the round trip (no migration changed), full CI.

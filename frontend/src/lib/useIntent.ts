@@ -24,6 +24,8 @@ export interface Meaning {
   what: string;
   /** Said when the server has it. */
   done: string | ((out: unknown) => string);
+  /** The next step of the page, also when the write only went through on «ارسال دوباره» (lib/useSaver). */
+  then?: (out: unknown) => void;
 }
 
 interface Open extends Meaning {

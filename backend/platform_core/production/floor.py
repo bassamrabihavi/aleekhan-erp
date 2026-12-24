@@ -6,7 +6,8 @@ taking a wrong entry back (07.3 part B, discovery 7.3.2, 7.4 and 8.1).
 * A start and every resume read all facts again (``facts``); the engine decides (``start.start_check``).
 * Counting needs work that is not closed. It is allowed while the order or the batch is on hold: pieces that
   exist are facts. A caller who counts and closes counts first.
-* Reversal follows DEC-117 (a): own entry or line while the shift is OPEN, then the production manager.
+* Reversal follows DEC-117 (a): own entry or line while the shift is OPEN and its day has not ended, then the
+  production manager.
 """
 
 from __future__ import annotations
@@ -62,8 +63,9 @@ from .p7common import (
     uuid7,
     uuids7,
 )
+from .policy import CorrectedBy
 from .refusals import R7, refuse
-from .shiftread import shift_of
+from .shiftread import shift_of, turn_of
 from .start import StartCheck, start_check
 from .store import Info, Store
 from .transfers import not_on_hold
@@ -789,20 +791,22 @@ def submit_to_quality(
 
 
 # ------------------------------------------------------------------------------------------- reversal
-_ON_THE_FLOOR: Final = frozenset({"operator_terminal", "line_supervisor"})
-_AFTERWARDS: Final = frozenset({"production_manager"})
+_TURN: Final = {
+    CorrectedBy.LINE: frozenset({"operator_terminal", "line_supervisor"}),
+    CorrectedBy.PRODUCTION_MANAGER: frozenset({"production_manager"}),
+}
 
 
 def _reversal_right(caller: Caller, entry: QuantityLedgerEntry) -> None:
     """DEC-117 (a), the strict reading of discovery 7.3.2: whose turn it is depends on the shift the work was
-    done in. No opened shift counts as closed; a shift that waits for its handover too."""
+    done in. No opened shift counts as closed; a shift that waits for its handover too, and one that nobody
+    handed over by the end of its day (``policy.line_corrects_until``). Judged by the clock of the database
+    behind the locks, so an entry sent before midnight and booked after it is refused."""
     line = entry.batch_operation.line_id
     scope = RecordScope(units=units_of([line]), owners=frozenset({entry.recorded_by_id}))
     roles = {g.role_code for g in grants_on(caller, REVERSE, scope)}
     authorize(caller, REVERSE, scope)
-    shift = shift_of(line, entry.occurred_at)
-    turn = _ON_THE_FLOOR if shift is not None and shift.status == "OPEN" else _AFTERWARDS
-    if not roles & turn:
+    if not roles & _TURN[turn_of(shift_of(line, entry.occurred_at), db_now())]:
         refuse(R7.REVERSAL_WINDOW_CLOSED)
 
 

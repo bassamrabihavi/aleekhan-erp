@@ -3,7 +3,7 @@
 // What a colleague does meanwhile runs through the real services (python7).
 import { expect, test, type Page } from "@playwright/test";
 
-import { expectNoAxeViolations } from "./phase01-helpers";
+import { expectNoAxeViolations, SCAN_WITH_TEST_DOUBLE } from "./phase01-helpers";
 import { login, type Session } from "./phase02-helpers";
 import { go7, python7, seedMaint51, shots7, status, type Seed51, type Who51 } from "./phase07-helpers";
 
@@ -76,38 +76,29 @@ test("the officer opens an order with a planned day, and it ends with a result; 
   await expect(p.getByTestId("downtime-row").filter({ hasText: machine?.code })).toHaveCount(1); // not released by it
   await p.getByTestId("orders-status").selectOption("DONE");
   await openOrder(p, no);
-  await expect(p.getByTestId("order-note-hidden")).toContainText("نتیجه کار");
+  await expect(p.getByTestId("order-result")).toHaveText("نتیجه ساختگی");
+  await expect(p.getByTestId("order-opened")).toContainText("ساعت");
   await expect(p.getByTestId("order-done")).toHaveCount(0);
   await p.keyboard.press("Escape");
 });
 
-test("a part needs a unit: the officer is told why he cannot, a person who may read units records it", async ({ browser }) => {
+test("a part need in its unit: the officer gets the units and nothing else of the material master", async ({ browser }) => {
   const p = await who("mnt", browser);
   await go7(p, URL51, "orders-table");
   await openOrder(p, seed.m51.repair.no);
   await expect(p.getByTestId("order-part")).toContainText("۲٫۵");
   await expect(p.getByTestId("order-part")).toContainText("مرجع تأمین: ندارد");
   await p.getByTestId("order-part-new").click();
-  // today the role does not hold the read of units; as soon as it does, the same form works
-  const may = (await status(p, "/materials/uoms")) === 200;
-  if (!may) {
-    await expect(p.getByTestId("units-why")).toContainText("هنوز برای نقش شما باز نیست");
-    await expect(p.getByTestId("step-go")).toBeDisabled();
-  }
-  await p.keyboard.press("Escape");
-
-  const q = await who("both", browser);
-  await go7(q, URL51, "orders-table");
-  await openOrder(q, seed.m51.repair.no);
-  await q.getByTestId("order-part-new").click();
-  await q.getByTestId("part-text").fill("سوزن ساختگی");
-  await q.getByTestId("part-qty").fill("0");
-  await expect(q.getByTestId("part-dialog")).toContainText("عدد بزرگ‌تر از صفر");
-  await q.getByTestId("part-qty").fill("۱٫۲۵");
-  await q.getByTestId("part-unit").selectOption(seed.m51.unit);
-  await q.getByTestId("step-go").click();
-  await expect(q.getByTestId("saved")).toContainText("ثبت شد");
-  await expect(order(q, seed.m51.repair.no)).toContainText("۲ قلم");
+  await expect(p.getByTestId("part-material")).toHaveCount(0);
+  await p.getByTestId("part-text").fill("سوزن ساختگی");
+  await p.getByTestId("part-qty").fill("0");
+  await expect(p.getByTestId("part-dialog")).toContainText("عدد بزرگ‌تر از صفر");
+  await p.getByTestId("part-qty").fill("۱٫۲۵");
+  await p.getByTestId("part-unit").selectOption(seed.m51.unit);
+  await p.getByTestId("step-go").click();
+  await expect(p.getByTestId("saved")).toContainText("ثبت شد");
+  await expect(order(p, seed.m51.repair.no)).toContainText("۲ قلم");
+  for (const x of ["/materials/uoms", "/materials/items"]) expect(await status(p, x)).toBe(403);
 });
 
 test("answer lost: the same key again, one order; after «رها کردن» a late request books nothing", async ({ browser }) => {
@@ -147,24 +138,24 @@ test("answer lost: the same key again, one order; after «رها کردن» a la
   await expect(q.getByTestId("order-row").filter({ hasText: dropped })).toHaveCount(0);
 });
 
-test("«رها کردن» by the officer: whatever the server answers, nothing is booked twice and the page says what it is", async ({ browser }) => {
+test("«رها کردن» by the officer: the server says what it holds, whether the write arrived or not", async ({ browser }) => {
   const p = await who("mnt", browser);
   await go7(p, URL51, "orders-table");
   await p.route("**/maintenance/orders", (r) => r.abort("connectionreset"), { times: 1 });
-  const text = `پرسش ساختگی ${seed.run}`;
-  await newOrder(p, text);
+  const never = `نرسیده ساختگی ${seed.run}`;
+  await newOrder(p, never);
   await p.getByTestId("abandon").click();
-  // the question needs the read of production work; the matrix does not grant it to this role today
-  const may = await p.evaluate(async () => (await (await fetch("/api/v1/me/permissions")).text()).includes("production.activity.read"));
-  if (may) {
-    await expect(p.getByTestId("dropped")).toContainText("ثبت نشده است");
-    await expect(p.getByTestId("order-row").filter({ hasText: text })).toHaveCount(0);
-  } else {
-    await expect(p.getByTestId("stuck")).toContainText("نقش شما اجازه ندارد");
-    await p.getByTestId("retry-same").click();
-    await expect(p.getByTestId("saved")).toContainText("باز شد");
-    await expect(p.getByTestId("order-row").filter({ hasText: text })).toHaveCount(1);
-  }
+  await expect(p.getByTestId("dropped")).toContainText("ثبت نشده است");
+  await expect(p.getByTestId("order-row").filter({ hasText: never })).toHaveCount(0);
+
+  await p.route("**/maintenance/orders", async (r) => { await r.fetch(); await r.abort("connectionreset"); }, { times: 1 });
+  const arrived = `رسیده ساختگی ${seed.run}`;
+  await newOrder(p, arrived);
+  await p.getByTestId("abandon").click();
+  await expect(p.getByTestId("dropped")).toContainText("در سرور ثبت شده بود");
+  await expect(p.getByTestId("order-row").filter({ hasText: arrived })).toHaveCount(1);
+  // closing own keys opens no production data
+  for (const x of ["/production/activities", "/production/batches"]) expect(await status(p, x)).toBe(403);
 });
 
 test("a colleague adds a part meanwhile: the cancellation shows it and asks again", async ({ browser }) => {
@@ -188,6 +179,10 @@ mt.add_spare_part_need(caller(User.objects.get(pk="${seed.people.both.user_id}")
   await p.getByTestId("step-go").click();
   await expect(p.getByTestId("saved")).toContainText("لغو شد");
   await expect(order(p, seed.m51.service.no)).toHaveCount(0);
+  await p.getByTestId("orders-status").selectOption("CANCELLED");
+  await openOrder(p, seed.m51.service.no);
+  await expect(p.getByTestId("order-result")).toHaveText("دلیل ساختگی لغو");
+  await p.keyboard.press("Escape");
 });
 
 test("instruments: a number once, a calibration without a certificate carries «بدون گواهی», the history keeps all", async ({ browser }) => {
@@ -205,7 +200,7 @@ test("instruments: a number once, a calibration without a certificate carries «
 
   await tool(p, no).getByTestId("instrument-calibrate").click();
   const d = p.getByTestId("calibration-dialog");
-  await expect(d.getByTestId("certificate-why")).toContainText("بدون گواهی");
+  await expect(d).toContainText("بدون گواهی");
   await d.getByTestId("calibration-day").fill(jalali(1));
   await expect(d).toContainText("هنوز نرسیده است");
   await d.getByTestId("calibration-day").fill(jalali(0));
@@ -214,6 +209,8 @@ test("instruments: a number once, a calibration without a certificate carries «
   await d.getByTestId("calibration-until").fill(jalali(200));
   await d.getByTestId("step-go").click();
   await expect(p.getByTestId("saved")).toContainText("بدون گواهی");
+  await expect(p.getByTestId("certificate-dialog")).toContainText("کالیبراسیون ثبت شد");
+  await p.keyboard.press("Escape");
   await expect(tool(p, no)).toContainText("معتبر");
   await expect(tool(p, no)).toContainText("۲۰۰ روز مانده");
   await expect(tool(p, no).getByTestId("no-certificate")).toBeVisible();
@@ -224,11 +221,65 @@ test("instruments: a number once, a calibration without a certificate carries «
   await d.getByTestId("calibration-result-option").nth(1).check();
   await expect(d.getByTestId("calibration-until")).toHaveCount(0);
   await d.getByTestId("step-go").click();
+  await expect(p.getByTestId("certificate-dialog")).toBeVisible();
+  await p.keyboard.press("Escape");
   await expect(tool(p, no)).toContainText("مردود");
   await tool(p, no).getByTestId("instrument-history").click();
   await expect(p.getByTestId("calibration-row")).toHaveCount(2);
   await expect(p.getByTestId("history-dialog").getByTestId("no-certificate")).toHaveCount(2);
   await p.keyboard.press("Escape");
+});
+
+/** In two parts, so that no virus scanner stops at this file. */
+const MARK = ["EI", "CAR"].join("");
+/** The virus scan of the test double (no ClamAV in this run); it refuses the EICAR text. */
+const scan = () => { python7(SCAN_WITH_TEST_DOUBLE); };
+const pdf = (text: string) => ({ name: "syn-certificate.pdf", mimeType: "application/pdf", buffer: Buffer.from(`%PDF-1.4\n% ${text}\n%%EOF\n`) });
+
+test("the certificate: with the calibration and for an earlier one; the warning ends only after the virus scan", async ({ browser }) => {
+  const p = await who("mnt", browser);
+  await go7(p, URL51, "instruments-table");
+  const none = await p.getByTestId("no-certificate-count").innerText();
+  // right after a new calibration
+  const one = tool(p, seed.m51.instruments.never.no);
+  await one.getByTestId("instrument-calibrate").click();
+  await p.getByTestId("calibration-day").fill(jalali(0));
+  await p.getByTestId("calibration-result-option").first().check();
+  await p.getByTestId("calibration-until").fill(jalali(100));
+  await p.getByTestId("step-go").click();
+  await expect(p.getByTestId("certificate-dialog")).toContainText("کالیبراسیون ثبت شد");
+  await expect(p.getByTestId("step-go")).toBeDisabled();
+  await p.getByTestId("certificate-file").setInputFiles(pdf(`synthetic new ${seed.run}`));
+  await p.getByTestId("step-go").click();
+  await expect(p.getByTestId("saved")).toContainText("فایل در حال بررسی است");
+  await expect(one.getByTestId("no-certificate")).toBeVisible();
+  await expect(one.getByTestId("certificate-checking")).toBeVisible();
+  // for a calibration recorded earlier: a refused file, then a good one
+  const two = tool(p, seed.m51.instruments.valid.no);
+  const bring = async (text: string) => {
+    await two.getByTestId("instrument-history").click();
+    await p.getByTestId("certificate-open").click();
+    await p.getByTestId("certificate-file").setInputFiles(pdf(text));
+    await p.getByTestId("step-go").click();
+    await expect(p.getByTestId("saved")).toContainText("فایل در حال بررسی است");
+    await expect(two.getByTestId("certificate-checking")).toBeVisible();
+  };
+  await bring(`X5O!P%@AP[4\\PZX54(P^)7CC)7}$${MARK}-STANDARD-ANTIVIRUS-TEST-FILE!$H+H* ${seed.run}`);
+  scan();
+  await go7(p, URL51, "instruments-table");
+  await expect(one.getByTestId("no-certificate")).toHaveCount(0);
+  await expect(two.getByTestId("no-certificate")).toBeVisible();
+  await expect(two.getByTestId("certificate-rejected")).toBeVisible();
+  await bring(`synthetic later ${seed.run}`);
+  scan();
+  await go7(p, URL51, "instruments-table");
+  await expect(two.getByTestId("no-certificate")).toHaveCount(0);
+  await two.getByTestId("instrument-history").click();
+  await expect(p.getByTestId("certificate-attached")).toBeVisible();
+  await expect(p.getByTestId("certificate-open")).toHaveCount(0); // an accepted one is not replaced
+  await p.keyboard.press("Escape");
+  expect(await p.getByTestId("no-certificate-count").innerText()).not.toBe(none);
+  expect(await status(p, "/documents")).toBe(403); // the right to bring a file opens no document
 });
 
 test("a certificate that exists is shown as such, without the warning", async ({ browser }) => {
@@ -374,6 +425,11 @@ mt.open_maintenance_order(c, machine_id="${seed.m51.machines[2]?.id ?? ""}", kin
   await tool(p, "SYN-LONG").getByTestId("instrument-calibrate").click();
   await shots7(p, "maintenance-calibration");
   await expectNoAxeViolations(p);
+  await p.keyboard.press("Escape");
+  await tool(p, seed.m51.instruments.failed.no).getByTestId("instrument-history").click();
+  await p.getByTestId("certificate-open").click();
+  await expectNoAxeViolations(p); // before the pictures: the menu slides when the width changes
+  await shots7(p, "maintenance-certificate");
   await p.keyboard.press("Escape");
   await expectNoAxeViolations(p);
   // no decision number and no machine word on the page

@@ -1,0 +1,24 @@
+........................................................................ [ 33%]
+........................................................................ [ 67%]
+...................................................................F..   [100%]
+=================================== FAILURES ===================================
+_________ test_permissions_and_mfa_are_those_of_the_planned_operations _________
+
+    def test_permissions_and_mfa_are_those_of_the_planned_operations() -> None:
+        planned: dict[str, set[str]] = {}
+        for op in _operations():
+            action = op["x-aleekhan-permission"]
+            planned.setdefault(action, set()).add(op["operationId"])
+            assert bool(op.get("x-aleekhan-mfa-step-up")) == V70.PERMISSIONS[action][1], op["operationId"]
+>       assert planned == {a: ops for a, (_f, _w, ops) in _section_9().items()}
+E       AssertionError: assert {'production....kOrder'}, ...} == {'production....kOrder'}, ...}
+E         
+E         Omitting 43 identical items, use -vv to show
+E         Differing items:
+E         {'production.activity.record': {'closeActivity', 'closeCommand', 'pauseActivity', 'recordOperationOutput', 'recordScrap', 'resumeActivity', ...}} != {'production.activity.record': {'closeActivity', 'pauseActivity', 'recordOperationOutput', 'recordScrap', 'resumeActivity', 'sendToStationRework', ...}}
+E         Use -v to get more diff
+
+platform_core/tests/test_phase07_matrix.py:87: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase07_matrix.py::test_permissions_and_mfa_are_those_of_the_planned_operations
+1 failed, 213 passed in 949.55s (0:15:49)

@@ -19,6 +19,47 @@ answered. The pages follow them as shown.
 
 **Sections 00 and 0 are the current state, 00 is the newer one. Sections 1 to 7 describe round 1; where they differ, the newer section applies.**
 
+## 52. Page 51 joined with the backend, corrections, page 22, hall screen (2026-12-24)
+Commit: not committed yet (built on 6fa6ee29). Not reviewed. Where it differs from section 51, this section applies: its limits on units, certificates,
+«رها کردن», notes of an order and the device clock are solved.
+
+| Page | Now |
+|---|---|
+| 51 | units from `listMaintenanceUnits`. The certificate is a step of its own right after the calibration (also after «ارسال دوباره») or later from «سابقه»; «بدون گواهی» stays with «فایل در حال بررسی است» until the scan has passed, a refused file says so and another may come. Mark, filter and count come with the list, without a call per row. An order shows its opening, result or reason. "Late" and "days left" follow `as_of`, moved on by the monotonic clock |
+| 23, 28 | who may correct, from `corrected_by`: in the rules, in the alert, in the handover, at every entry of «اصلاح ثبت»; an entry whose turn is somebody else's cannot be chosen |
+| 22 | one long machine name made all four fact lines of a card taller; now only its own line grows. On a phone a long line name no longer pushes the other columns out of view |
+| 48 | E2E with a real display account: first sign-in, its board from every address, no person, 403 elsewhere, signed out when the owner disables it |
+| 3 | the REV-1074 test passes after the removal of the second `.caplist5__more` rule |
+
+| Fidelity (enforced, 95) | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| 03, usual data | 97.2 | 97.1 | 96.6 | 96.3 |
+| 22, usual data | 96.8 | 96.1 | 96.9 | 95.2 |
+| 23, usual data | 96.7 | 96.5 | 96.6 | 95.2 |
+| 28, usual data | 96.5 | 95.7 | 96.7 | 95.3 |
+| 48, usual data | 97.6 | 98.1 | 96.2 | 98.5 |
+| 51, usual data | 97.0 | 97.9 | 97.8 | 98.2 |
+| 03, long names, six more rows | 97.1 | 96.8 | 96.4 | 96.3 |
+| 22, long names, six more rows | 96.7 | 95.8 | 96.7 | 95.2 |
+| 23, long names, six more rows | 96.7 | 96.5 | 96.6 | 95.3 |
+| 28, long names, six more rows | 96.5 | 95.7 | 96.7 | 95.3 |
+| 48, long names, six more rows | 97.3 | 93.0 | 93.6 | 93.4 |
+| 51, long names, six more rows | 97.0 | 97.9 | 97.8 | 98.4 |
+
+Logs: `join_fidelity.md`, `join_fidelity_long_more.md` (this run ends with an error because of page 48), page 22 alone `join_p22_long_more.md`.
+
+| Check | Result | Log in `logs/` |
+|---|---|---|
+| Lint, typecheck, build, CSS checks, secret scan | pass | `join_lint.log`, `join_typecheck.log`, `join_build.log`, `join_css_checks.log`, `join_secret_scan.log` |
+| Unit tests | 296 passed | `join_vitest.log` |
+| All PHASE_07 E2E specs and `phase05.spec.ts`, final tree | 69 passed, with the backend stopped 1 passed | `join_e2e_final.log` |
+
+Earlier runs: `join_e2e_a.log` and `join_e2e_b.log` (each with failures of new test code, corrected), `join_e2e_hall.log`, `join_e2e_phase07.log` (59 passed),
+`join_e2e_final_first_run.log` (68 passed, 1 failed: the accessibility check ran while a menu was fading; the helper now waits).
+
+**Open:** who reads machines but neither orders nor instruments gets no server time, so the start of a planned stop follows the device clock there.
+**Page 48** falls below 95 with long names and the extra lines of page 3 together (12 lines: page buttons and two-line titles); not part of this task, not changed.
+
 ## 51. Page 51 — maintenance and calibration
 
 ```

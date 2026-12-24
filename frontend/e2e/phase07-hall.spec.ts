@@ -4,8 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { SCREENSHOT_DIR } from "./env";
 import { expectNoAxeViolations } from "./phase01-helpers";
-import { login, type Session } from "./phase02-helpers";
-import { go7, seedPhase07, shots7, status, writes, type Seed7, type Who7 } from "./phase07-helpers";
+import { login, SYN_PW_P2, type Session } from "./phase02-helpers";
+import { go7, python7, seedPhase07, shots7, status, writes, type Seed7, type Who7 } from "./phase07-helpers";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(240_000);
@@ -103,4 +103,78 @@ test("no network: the board stays, marked old; [simulated failure] error", async
   await p.reload();
   await expect(p.getByTestId("state-error").first()).toBeVisible({ timeout: 20_000 });
   await p.unroute("**/production/public-board");
+});
+
+test("the account of the hall screen: first sign-in, only its board, and out as soon as the owner disables it", async ({ browser }) => {
+  // the owner makes the account and gives it its one role, through the real services
+  const name = `syn.e2e7.hall.${seed.run}`;
+  const as_owner = `
+from platform_core.devtools.engine_fixtures import caller, give_role, person
+from platform_core.identity import roles, users
+from platform_core.identity.models import User
+name, why = "${name}", "دلیل ساختگی آزمون"
+`;
+  python7(`${as_owner}
+owner = person(username="syn.e2e7.owner.${seed.run}", display_name="مالک ساختگی (محیط آزمایشی — داده ساختگی)")
+give_role(owner, "owner_admin")
+o = caller(owner)
+u = users.create_user(o, username=name, display_name="نمایشگر ساختگی سالن (محیط آزمایشی — داده ساختگی)", account_kind="DISPLAY", initial_password="${SYN_PW_P2}", reason=why)
+roles.grant_role(o, user_id=u.pk, role_code="hall_display", scope_kind="GLOBAL", reason=why)
+`);
+  const ctx = await browser.newContext({ locale: "fa-IR", timezoneId: "Asia/Tehran", viewport: { width: 1440, height: 900 } });
+  try {
+    const p = await ctx.newPage();
+    const asked = new Set<string>();
+    p.on("request", (r) => { const u = new URL(r.url()); if (u.pathname.startsWith("/api/v1/")) asked.add(u.pathname.replace("/api/v1", "")); });
+    await p.goto("/#/");
+    await p.getByTestId("login-username").fill(name);
+    await p.getByTestId("login-password").fill(SYN_PW_P2);
+    await p.getByTestId("login-submit").click();
+    // the first password is for once
+    const fresh = `${SYN_PW_P2}-Hall`;
+    await p.getByTestId("pw-current").fill(SYN_PW_P2);
+    await p.getByTestId("pw-new").fill(fresh);
+    await p.getByTestId("pw-repeat").fill(fresh);
+    await p.getByTestId("pw-submit").click();
+    const board = p.getByTestId("hall-grid");
+    await expect(board.or(p.getByTestId("login-username"))).toBeVisible();
+    if (!(await board.isVisible())) {
+      await p.getByTestId("login-username").fill(name);
+      await p.getByTestId("login-password").fill(fresh);
+      await p.getByTestId("login-submit").click();
+    }
+    await expect(board).toBeVisible({ timeout: 30_000 });
+    // no person on the wall and none in the answer
+    const text = await p.locator("body").innerText();
+    const body = await p.evaluate(async () => (await fetch("/api/v1/production/public-board")).text());
+    for (const secret of ["اپراتور ساختگی", "سرپرست ساختگی", "مدیر تولید ساختگی", seed.w7.serial, "WB-"]) {
+      expect(text).not.toContain(secret);
+      expect(body).not.toContain(secret);
+    }
+    // no other page: every address shows the board, and nothing else was asked for
+    for (const hash of ["/", "/production/supervisor", "/production/terminal", "/maintenance/machines", "/org", "/me/sessions"]) {
+      await go7(p, hash, "hall-grid");
+      await expect(p.locator("main .page")).toHaveCount(1);
+      await expect(p.locator("main .page")).toHaveAttribute("data-testid", "hall-page");
+    }
+    expect([...asked].filter((x) => !["/version", "/auth/login", "/auth/password/change", "/auth/session", "/me", "/me/permissions", "/production/public-board"].includes(x))).toEqual([]);
+    for (const x of ["/production/line-board", "/production/activities", "/maintenance/machines", "/admin/users", "/materials/items", "/documents", "/me/decision-inbox"]) expect(await status(p, x), x).toBe(403);
+    await shots7(p, "48-hall-display");
+
+    python7(`${as_owner}
+o = caller(User.objects.get(username="syn.e2e7.owner.${seed.run}"))
+users.disable_user(o, User.objects.get(username=name).pk, reason=why)
+`);
+    expect(await status(p, "/production/public-board")).toBe(401);
+    // nobody touches the screen: its own next question ends it
+    await expect(p.getByTestId("login-username")).toBeVisible({ timeout: 45_000 });
+    await expect(board).toHaveCount(0);
+    await p.getByTestId("login-username").fill(name);
+    await p.getByTestId("login-password").fill(fresh);
+    await p.getByTestId("login-submit").click();
+    await expect(p.getByRole("alert").first()).toBeVisible();
+    await expect(board).toHaveCount(0);
+  } finally {
+    await ctx.close();
+  }
 });

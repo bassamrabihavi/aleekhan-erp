@@ -248,3 +248,55 @@ def test_both_at_the_same_moment(w: Work) -> None:
         assert w.pieces() == booked
         seen.add(final)
     assert w.pieces() == booked and seen == {"RECORDED", "NOT_RECORDED"}
+
+
+# ------------------------------------------------------------------- maintenance, and who may ask at all
+def _tool(who: Person, key: Any, no: str) -> tuple[int, str]:
+    r = who.send(
+        "post",
+        "/maintenance/instruments",
+        {"instrument_no": no, "title_fa": "ساختگی"},
+        HTTP_IDEMPOTENCY_KEY=str(key),
+    )
+    found = body(r)
+    return r.status_code, found["errors"][0]["code"] if r.status_code >= 400 else ""
+
+
+def test_the_maintenance_officer_closes_his_own_keys(w: Work) -> None:
+    """He holds no permission on activities; his permanent keys stand in ``maintenance_posting``."""
+    officer, colleague = (w.h.person("maintenance_officer") for _ in range(2))
+    done, dropped = uuid.uuid4(), uuid.uuid4()
+    assert _tool(officer, done, "SYN-K1") == (201, "")
+    assert w.ask(done, officer) == "RECORDED"
+    IdempotencyRecord.objects.all().delete()  # as after 24 hours
+    before = audit_and_outbox()
+    assert w.ask(done, officer) == "RECORDED" and audit_and_outbox() == before
+    assert w.ask(done, colleague) == "NOT_RECORDED"  # the key of another person is an unknown one
+    assert w.ask(dropped, officer) == "NOT_RECORDED"
+    assert _tool(officer, dropped, "SYN-K2") == LATE
+    assert list(m.MeasuringInstrument.objects.values_list("instrument_no", flat=True)) == ["SYN-K1"]
+    # it opened nothing else to him
+    for path in ("/production/activities", "/production/terminal/my-work", "/production/batches"):
+        officer.get(path, 403)
+
+
+@pytest.mark.parametrize(
+    ("role", "status"),
+    [
+        ("line_supervisor", 200),
+        ("production_manager", 200),
+        ("planning_manager", 200),  # decides line splits
+        ("planning_officer", 200),
+        ("it_ops", 403),  # the right to register devices is withheld until the rule is approved
+        ("qa_inspector", 403),
+        ("warehouse_officer", 403),
+        ("management_viewer", 403),
+        ("owner_admin", 403),
+    ],
+)
+def test_who_sends_no_write_closes_no_key(w: Work, role: str, status: int) -> None:
+    """No fresh second factor is asked for, also where the write itself needs one."""
+    key = uuid.uuid4()
+    out = w.h.person(role).do(OUTCOME, key=key, status=status)
+    assert out.get("state") == ("NOT_RECORDED" if status == 200 else None)
+    assert IdempotencyRecord.objects.filter(key=key).exists() == (status == 200)

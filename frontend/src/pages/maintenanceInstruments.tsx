@@ -1,9 +1,10 @@
 // Page 51, measuring instruments and their calibration (07.5). The maintenance officer writes, Quality reads. The end of the
 // validity is typed from the certificate; the page proposes no interval and knows no «soon». A calibration without a
-// certificate is recorded and carries «بدون گواهی» wherever it is shown (employer, 2026-12-24).
+// certificate is recorded and carries «بدون گواهی» wherever it is shown (employer, 2026-12-24). The file comes in a step
+// of its own, right after the calibration or any time later; only a file that passed the virus scan ends the warning.
 import { useState } from "react";
 
-import { g7, send7, type CalibrationRecord, type MeasuringInstrument } from "../api/phase07";
+import { g7, send7, type CalibrationRecord, type CertificateState, type MeasuringInstrument } from "../api/phase07";
 import { DataView } from "../components/DataView";
 import { Dialog } from "../components/Dialog";
 import { Field, ShortId } from "../components/Form";
@@ -22,17 +23,21 @@ export function NoCertificate() {
   return <StatusChip tone="warning" label={NO_CERTIFICATE} testId="no-certificate" />;
 }
 
-/** «بدون گواهی» of the calibrations that decide the state today. The list of instruments does not tell, so the latest
- * records are read for the rows on the screen. */
-function LatestCertificate({ instrument }: { instrument: MeasuringInstrument }) {
-  const never = instrument.calibration_state === "NEVER_CALIBRATED";
-  const q = useCalibrations(instrument.instrument_id, true, !never);
-  if (never) return null;
-  if (q.isError && !q.data) return <small className="cell-sub">گواهی: معلوم نیست</small>;
-  const items = q.data?.items ?? [];
-  const day = items[0]?.calibrated_on;
-  return items.some((c) => c.calibrated_on === day && c.certificate_document_revision_id === null) ? <NoCertificate /> : null;
+/** The warning, and where the file stands. An instrument without any calibration has no such mark (null). */
+function CertificateMark({ state }: { state: CertificateState | null }) {
+  if (!lacksCertificate(state)) return null;
+  return (
+    <>
+      <NoCertificate />
+      {state === "CHECKING" ? <small className="cell-sub" data-testid="certificate-checking">{CHECKING_TEXT}</small> : null}
+      {state === "REJECTED" ? <small className="cell-sub p51late" data-testid="certificate-rejected">فایل در بررسی رد شد</small> : null}
+    </>
+  );
 }
+const CHECKING_TEXT = "فایل در حال بررسی است";
+const lacksCertificate = (state: CertificateState | null): boolean => state !== null && state !== "ATTACHED";
+/** Instruments in use whose latest calibration has no certificate (the file may still be under check). */
+const withoutCertificate = (items: readonly MeasuringInstrument[]): MeasuringInstrument[] => items.filter((i) => i.status === "ACTIVE" && lacksCertificate(i.certificate_state));
 
 export function CalibrationChip({ instrument }: { instrument: MeasuringInstrument }) {
   return <StatusChip {...(instrument.status === "RETIRED" ? { label: "کنار گذاشته", tone: "neutral" as const } : toneLabel(CALIBRATION, instrument.calibration_state))} />;
@@ -45,21 +50,24 @@ function Validity({ instrument, today }: { instrument: MeasuringInstrument; toda
   return <>{formatJalaliDate(end)}<small className="cell-sub">{left > 0 ? `${toFaDigits(left)} روز مانده` : left === 0 ? "امروز آخرین روز" : `${toFaDigits(-left)} روز گذشته`}</small></>;
 }
 
+const BARE = "NO_CERTIFICATE";
 export function InstrumentsSection({ today, why, mayWrite, onNew, onHistory, onCalibrate }: { today: string; why: string | null; mayWrite: boolean; onNew: () => void; onHistory: (i: MeasuringInstrument) => void; onCalibrate: (i: MeasuringInstrument) => void }) {
   const q = useInstruments();
   const [state, setState] = useState("");
   const [text, setText] = useState("");
   const [rows, setRows] = useState(STEP_ROWS);
   const wanted = toLatinDigits(text.trim()).toLowerCase();
+  const bare = withoutCertificate(q.data?.items ?? []).length;
   return (
     <Section title="ابزارهای اندازه‌گیری و کالیبراسیون" titleId="p51-instruments" testId="instruments-panel" extra={<button type="button" className="btn btn--outline p51tap" disabled={why !== null} onClick={onNew} data-testid="instrument-new">ثبت ابزار</button>}>
       <WhyLine why={[why]} testId="instruments-why" />
       <div className="p51filters">
-        <Field label="وضعیت کالیبراسیون">
+        <Field label="وضعیت کالیبراسیون یا گواهی">
           {(id) => (
             <select id={id} className="input" value={state} onChange={(e) => { setState(e.target.value); setRows(STEP_ROWS); }} data-testid="instruments-state">
               <option value="">همه وضعیت‌ها</option>
               {Object.entries(CALIBRATION).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+              <option value={BARE}>{NO_CERTIFICATE}</option>
             </select>
           )}
         </Field>
@@ -69,9 +77,11 @@ export function InstrumentsSection({ today, why, mayWrite, onNew, onHistory, onC
       </div>
       <DataView query={q} loading="در حال دریافت ابزارها…" errorTitle="فهرست ابزارها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "هنوز ابزاری ثبت نشده است." }}>
         {(d) => {
-          const all = d.items.filter((i) => (state === "" || i.calibration_state === state) && (wanted === "" || toLatinDigits(`${i.instrument_no} ${i.title_fa}`).toLowerCase().includes(wanted))).sort(byUrgency);
+          const all = d.items.filter((i) => (state === "" || (state === BARE ? withoutCertificate([i]).length === 1 : i.calibration_state === state)) && (wanted === "" || toLatinDigits(`${i.instrument_no} ${i.title_fa}`).toLowerCase().includes(wanted))).sort(byUrgency);
+          const count = bare === 0 ? null : <p className="p6warn" role="status" data-testid="no-certificate-count">آخرین کالیبراسیون {toFaDigits(bare)} ابزار فعال «{NO_CERTIFICATE}» است.</p>;
           return all.length === 0 ? <p className="table__empty">ابزاری با این مشخصات نیست.</p> : (
             <>
+              {count}
               <TableWrap>
                 <table className="table table--plain p51table" data-testid="instruments-table">
                   <thead><tr><th scope="col">شماره</th><th scope="col">کالیبراسیون</th><th scope="col">نام ابزار</th><th scope="col">اعتبار تا</th><th scope="col">اقدام</th></tr></thead>
@@ -79,7 +89,7 @@ export function InstrumentsSection({ today, why, mayWrite, onNew, onHistory, onC
                     {all.slice(0, rows).map((i) => (
                       <tr key={i.instrument_id} data-testid="instrument-row">
                         <td><bdi dir="ltr">{i.instrument_no}</bdi></td>
-                        <td><span className="p51chips"><CalibrationChip instrument={i} /><LatestCertificate instrument={i} /></span></td>
+                        <td><span className="p51chips"><CalibrationChip instrument={i} /><CertificateMark state={i.certificate_state} /></span></td>
                         <td className="p51long">{i.title_fa}</td>
                         <td><Validity instrument={i} today={today} /></td>
                         <td>
@@ -103,8 +113,9 @@ export function InstrumentsSection({ today, why, mayWrite, onNew, onHistory, onC
   );
 }
 
-export function HistoryDialog({ instrument, onClose }: { instrument: MeasuringInstrument; onClose: () => void }) {
-  const q = useCalibrations(instrument.instrument_id, false);
+/** `why`: null when the person may bring a certificate now. */
+export function HistoryDialog({ instrument, mayWrite, why, onCertificate, onClose }: { instrument: MeasuringInstrument; mayWrite: boolean; why: string | null; onCertificate: (c: CalibrationRecord) => void; onClose: () => void }) {
+  const q = useCalibrations(instrument.instrument_id);
   return (
     <Dialog title={`سابقه کالیبراسیون ${instrument.instrument_no}`} onClose={onClose} testId="history-dialog">
       <p className="lead">{instrument.title_fa} <CalibrationChip instrument={instrument} /></p>
@@ -119,7 +130,12 @@ export function HistoryDialog({ instrument, onClose }: { instrument: MeasuringIn
                     <td>{formatJalaliDate(c.calibrated_on)}</td>
                     <td><ResultChip result={c.result} /></td>
                     <td>{formatJalaliDate(c.valid_until)}</td>
-                    <td>{c.certificate_document_revision_id === null ? <NoCertificate /> : <>ثبت شده <ShortId id={c.certificate_document_revision_id} /></>}</td>
+                    <td>
+                      <span className="p51chips">
+                        {c.certificate_document_revision_id === null ? <CertificateMark state={c.certificate_state} /> : <span data-testid="certificate-attached">ثبت شده <ShortId id={c.certificate_document_revision_id} /></span>}
+                        {mayWrite && (c.certificate_state === "NONE" || c.certificate_state === "REJECTED") ? <button type="button" className="btn btn--outline p51tap" disabled={why !== null} onClick={() => { onCertificate(c); }} aria-label={`بارگذاری گواهی کالیبراسیون ${formatJalaliDate(c.calibrated_on)}`} data-testid="certificate-open">بارگذاری گواهی</button> : null}
+                      </span>
+                    </td>
                     <td><ShortId id={c.recorded_by} /></td>
                   </tr>
                 ))}
@@ -128,7 +144,8 @@ export function HistoryDialog({ instrument, onClose }: { instrument: MeasuringIn
           </TableWrap>
         )}
       </DataView>
-      <p className="field__hint">ثبت کالیبراسیون پاک یا ویرایش نمی‌شود؛ ثبت درست بعد از آن اضافه می‌شود.</p>
+      <p className="field__hint">ثبت کالیبراسیون پاک یا ویرایش نمی‌شود؛ ثبت درست بعد از آن اضافه می‌شود. گواهی را بعداً هم می‌شود بارگذاری کرد؛ گواهی پذیرفته‌شده عوض نمی‌شود.</p>
+      {mayWrite ? <WhyLine why={[why]} /> : null}
       <div className="form__actions"><button type="button" className="btn btn--secondary" onClick={onClose}>بستن</button></div>
     </Dialog>
   );
@@ -158,17 +175,34 @@ export function NewInstrumentDialog({ w }: { w: Writer }) {
   );
 }
 
-/** THE ONE PLACE to connect the upload of a certificate: it gives the id of the checked document revision. Until the
- * maintenance officer may upload one, every calibration goes without. */
-function CertificateField() {
+/** The certificate of a recorded calibration, now or later: one file, one intent. The server puts it into quarantine; the
+ * warning stays until the virus scan has passed. `just`: the calibration was recorded a moment ago. */
+export function CertificateDialog({ w, instrument, record, just }: { w: Writer; instrument: MeasuringInstrument; record: CalibrationRecord; just: boolean }) {
+  const [file, setFile] = useState<File | null>(null);
+  const big = file !== null && file.size > MAX_FILE;
+  const day = formatJalaliDate(record.calibrated_on);
   return (
-    <p className="p6warn" role="status" data-testid="certificate-why">
-      <strong>{NO_CERTIFICATE}:</strong> بارگذاری گواهی از این صفحه هنوز ممکن نیست. کالیبراسیون ثبت می‌شود و هشدار «{NO_CERTIFICATE}» کنار آن می‌ماند؛ گواهی را بعداً نمی‌شود به همین ثبت اضافه کرد.
-    </p>
+    <StepDialog
+      title={`گواهی کالیبراسیون ${day}، ابزار ${instrument.instrument_no}`} intent={w.intent} onClose={w.onClose} testId="certificate-dialog" submit="بارگذاری گواهی" fields={FIELD51} disabled={file === null || big}
+      onSubmit={() => w.save(`گواهی کالیبراسیون ${day} ابزار ${instrument.instrument_no}`, (out) => `گواهی ابزار ${instrument.instrument_no} دریافت شد. ${(out as { data: CalibrationRecord }).data.certificate_state === "ATTACHED" ? "بررسی فایل تمام شده است." : `${CHECKING_TEXT}؛ تا پایان بررسی، هشدار «${NO_CERTIFICATE}» می‌ماند.`}`, (key) => {
+        const form = new FormData();
+        if (file) form.set("file", file, file.name);
+        return send7(`/maintenance/instruments/${instrument.instrument_id}/calibrations/${record.calibration_record_id}/certificates`, g7.calibration, form, key);
+      })}
+    >
+      {just ? <p className="lead" role="status">کالیبراسیون ثبت شد. اگر گواهی آماده است همین حالا بارگذاری کنید؛ وگرنه «بستن» را بزنید و بعداً از «سابقه» همین ابزار آن را اضافه کنید.</p> : <p className="lead">{instrument.title_fa}</p>}
+      <Field label="فایل گواهی" hint="PDF، PNG، JPG، DXF یا XLSX بدون ماکرو؛ حداکثر ۲۵ مگابایت.">
+        {(id, hint) => <input id={id} type="file" className="input p7select" accept=".pdf,.png,.jpg,.jpeg,.dxf,.xlsx" aria-describedby={hint} onChange={(e) => { setFile(e.target.files?.[0] ?? null); }} data-testid="certificate-file" />}
+      </Field>
+      {big ? <p className="p7bad" role="alert">این فایل از ۲۵ مگابایت بزرگ‌تر است.</p> : null}
+      <p className="p6warn" role="status">فایل را پیش از ارسال بررسی کنید: گواهی پذیرفته‌شده عوض نمی‌شود. هشدار «{NO_CERTIFICATE}» فقط وقتی برداشته می‌شود که فایل در بررسی ویروس پذیرفته شود.</p>
+    </StepDialog>
   );
 }
+/** DEC-053, as on the documents page; the server decides. */
+const MAX_FILE = 25 * 1024 * 1024;
 
-export function CalibrationDialog({ w, instrument, today }: { w: Writer; instrument: MeasuringInstrument; today: string }) {
+export function CalibrationDialog({ w, instrument, today, onRecorded }: { w: Writer; instrument: MeasuringInstrument; today: string; onRecorded: (c: CalibrationRecord) => void }) {
   const [dayText, setDayText] = useState("");
   const [untilText, setUntilText] = useState("");
   const [result, setResult] = useState("");
@@ -176,13 +210,12 @@ export function CalibrationDialog({ w, instrument, today }: { w: Writer; instrum
   const until = result === "PASS" ? jalaliInputToIso(untilText) : null;
   const future = day !== null && day > today;
   const wrongEnd = day !== null && until !== null && until < day;
-  const certificate: string | null = null;
   const ok = day !== null && !future && (result === "FAIL" || (result === "PASS" && until !== null && !wrongEnd));
-  const body = { calibrated_on: day, valid_until: until, certificate_document_revision_id: certificate, result };
+  const body = { calibrated_on: day, valid_until: until, certificate_document_revision_id: null, result };
   return (
     <StepDialog
       title={`کالیبراسیون ابزار ${instrument.instrument_no}`} intent={w.intent} onClose={w.onClose} testId="calibration-dialog" submit="ثبت کالیبراسیون" fields={FIELD51} disabled={!ok}
-      onSubmit={() => w.save(`کالیبراسیون ابزار ${instrument.instrument_no}`, (out) => `کالیبراسیون ابزار ${instrument.instrument_no} ثبت شد${(out as { data: CalibrationRecord }).data.certificate_document_revision_id === null ? `، ${NO_CERTIFICATE}` : ""}.`, (key) => send7(`/maintenance/instruments/${instrument.instrument_id}/calibrations`, g7.calibration, body, key))}
+      onSubmit={() => w.save(`کالیبراسیون ابزار ${instrument.instrument_no}`, (out) => `کالیبراسیون ابزار ${instrument.instrument_no} ثبت شد${(out as { data: CalibrationRecord }).data.certificate_document_revision_id === null ? `، ${NO_CERTIFICATE}` : ""}.`, (key) => send7(`/maintenance/instruments/${instrument.instrument_id}/calibrations`, g7.calibration, body, key), (out) => { onRecorded((out as { data: CalibrationRecord }).data); })}
     >
       <p className="lead">{instrument.title_fa}</p>
       <DayField label="روز کالیبراسیون" hint="تاریخ شمسی، امروز یا پیش از آن." value={dayText} onChange={setDayText} testId="calibration-day" />
@@ -191,7 +224,7 @@ export function CalibrationDialog({ w, instrument, today }: { w: Writer; instrum
       {result === "PASS" ? <DayField label="پایان اعتبار" hint="از روی گواهی بنویسید؛ سامانه دوره‌ای پیشنهاد نمی‌دهد." value={untilText} onChange={setUntilText} testId="calibration-until" /> : null}
       {wrongEnd ? <p className="p7bad" role="alert">پایان اعتبار پیش از روز کالیبراسیون است.</p> : null}
       {until !== null && !wrongEnd && until < today ? <p className="p6warn" role="status">این اعتبار تا امروز گذشته است.</p> : null}
-      <CertificateField />
+      <p className="field__hint">گواهی را در گام بعد بارگذاری می‌کنید. بدون گواهی هم کالیبراسیون ثبت می‌شود و هشدار «{NO_CERTIFICATE}» کنار آن می‌ماند.</p>
     </StepDialog>
   );
 }

@@ -34,15 +34,15 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": status >= 400 ? "application/problem+json" : "application/json", "X-Request-ID": id(99) } });
 }
 const problem = (status: number, code: string, reason?: string) => json({ type: "about:blank", title: code, status, code, message_fa: "خطای ساختگی", request_id: id(99), errors: reason ? [{ field: "", code: reason, message_fa: "" }] : [] }, status);
-const page = (items: unknown[]) => json({ items, page: { page_size: 100, next_cursor: null } });
+const page = (items: unknown[], as_of = new Date().toISOString()) => json({ items, page: { page_size: 100, next_cursor: null }, as_of });
 
-function stub(actions: string[], routes: Record<string, Handler>): Call[] {
+function stub(actions: string[], routes: Record<string, Handler>, viaRole = "syn_role"): Call[] {
   const calls: Call[] = [];
   const base: Record<string, Handler> = {
     "GET /version": () => json({ api_version: "v1", contract_version: "0.19.0-draft", build_commit: "abcdef1234567", environment: "dev" }),
     "GET /auth/session": () => json({ session_handle: "s1", state: "ACTIVE", user_id: ME, created_at: NOW, last_seen_at: NOW, expires_at: NOW, mfa_verified_at: NOW, network_zone: "INTERNAL" }),
     "GET /me": () => json({ user: { user_id: ME, username: "syn.op", display_name: "اپراتور ساختگی", status: "ACTIVE", account_kind: "PERSON", network_policy: "ANY_WITH_MFA_OUTSIDE", mfa_enrolled: true, created_at: NOW, created_by: null, row_version: 1 }, roles: [], positions: [] }),
-    "GET /me/permissions": () => json({ user_id: ME, computed_at: NOW, grants: actions.map((a) => ({ action: a, scope: { kind: "GLOBAL" }, via_role: "syn_role" })) }),
+    "GET /me/permissions": () => json({ user_id: ME, computed_at: NOW, grants: actions.map((a) => ({ action: a, scope: { kind: "GLOBAL" }, via_role: viaRole })) }),
     ...routes,
   };
   vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -69,7 +69,7 @@ const entry = { entry_id: ENTRY, batch_operation_id: OP, batch_operation_row_ver
 const work = (over: object = {}) => ({
   items: [item(), item({ batch_operation_id: OP2, running_activity_id: null, start_blockers: ["MATERIAL_NOT_ACCEPTED"] })],
   line: { line_id: LINE, code: "SYN-L", title_fa: "خط ساختگی" },
-  shift: { shift_instance_id: SHIFT, business_date: "2026-12-23", planned_start_at: NOW, planned_end_at: NOW, status: "OPEN" },
+  shift: { shift_instance_id: SHIFT, business_date: "2026-12-23", planned_start_at: NOW, planned_end_at: NOW, status: "OPEN", corrected_by: "LINE", line_corrects_until: NOW },
   recent_entries: [entry], recent_truncated: false, server_time: NOW, offline_capture_allowed: false, truncated: false, ...over,
 });
 const activity = (state = "RUNNING") => ({ activity_id: ACT, batch_operation_id: OP, pass_kind: "FIRST", rework_order_id: null, state, participants: [], station_id: null, machine_id: null, started_at: NOW, closed_at: null, overlap_flag: false, warnings: [], row_version: 2 });
@@ -382,6 +382,13 @@ describe("page 23, operator terminal", () => {
     expect(screen.getByTestId("step-go")).toBeDisabled();
   });
 
+  it("the day is over and nobody handed the shift over: the page says that only the production manager corrects", async () => {
+    stub(OPERATOR, terminal({}, { shift: { ...work().shift, corrected_by: "PRODUCTION_MANAGER" } }));
+    renderAt("#/production/terminal");
+    expect(await screen.findByText("روز این شیفت تمام شده و شیفت تحویل داده نشده است؛ اصلاح ثبت‌ها فقط با مدیر تولید است.")).toBeInTheDocument();
+    expect(screen.queryByTestId("recent-fix")).toBeNull();
+  });
+
   it("the own entry is reversed with its reason and version while the shift is open, not after it", async () => {
     const calls = stub(OPERATOR, terminal({ [`POST /production/ledger-entries/${ENTRY}/reverse`]: () => json(posting, 201) }));
     const user = userEvent.setup();
@@ -395,11 +402,11 @@ describe("page 23, operator terminal", () => {
     expect(posts(calls)[0]?.headers["if-match"]).toBe('"4"');
     expect(posts(calls)[0]?.body).toEqual({ reason: "اشتباه ساختگی" });
     unmount();
-    stub(OPERATOR, terminal({}, { shift: { ...work().shift, status: "CLOSED" } }));
+    stub(OPERATOR, terminal({}, { shift: { ...work().shift, status: "CLOSED", corrected_by: "PRODUCTION_MANAGER" } }));
     renderAt("#/production/terminal");
     await screen.findByTestId("recent-row");
     expect(screen.queryByTestId("recent-fix")).toBeNull();
-    expect(screen.getByTestId("alerts")).toHaveTextContent("دیگر با شما نیست");
+    expect(screen.getByTestId("alerts")).toHaveTextContent("بسته؛ اصلاح ثبت‌ها فقط با مدیر تولید است");
   });
 
   it("no reasons approved yet: scrap cannot be recorded and the page says why", async () => {
@@ -432,7 +439,7 @@ const PREV = id(11);
 const HANDOVER = id(12);
 const M = [id(21), id(22)] as const;
 const lineRow = (over: object = {}) => ({ line_id: LINE, line_code: "SYN-L", line_title_fa: "خط ساختگی", shift_instance_id: SHIFT, work_batch_id: id(13), batch_no: "SYN-1", serial_number: "63001", batch_operation_id: OP, opc_operation_id: id(14), operation_title_fa: "برش ساختگی", wip_ready_qty: 4, out_qty: 3, earned_standard_person_min: null, standard_state: "NO_STANDARD", open_downtime_count: 0, ...over });
-const shiftOf = (over: object = {}) => ({ shift_instance_id: SHIFT, line_id: LINE, business_date: TODAY, shift_id: id(15), planned_start_at: new Date(Date.now() - 3_600_000).toISOString(), planned_end_at: new Date(Date.now() + 3_600_000).toISOString(), status: "OPEN", supervisor_user_id: ME, targets: [], handover_id: null, receiver_user_id: null, row_version: 7, ...over });
+const shiftOf = (over: object = {}) => ({ shift_instance_id: SHIFT, line_id: LINE, business_date: TODAY, shift_id: id(15), planned_start_at: new Date(Date.now() - 3_600_000).toISOString(), planned_end_at: new Date(Date.now() + 3_600_000).toISOString(), status: "OPEN", supervisor_user_id: ME, targets: [], handover_id: null, receiver_user_id: null, corrected_by: "LINE", line_corrects_until: new Date(Date.now() + 3_600_000).toISOString(), row_version: 7, ...over });
 const perfRow = (n: 0 | 1, over: object = {}) => ({ member_id: M[n], display_label: `نفر ساختگی ${n === 0 ? "الف" : "ب"}`, opc_operation_id: id(14), operation_title_fa: "برش ساختگی", good_qty: n === 0 ? 1 : 9, scrap_qty: 0, rework_qty: 0, group_work: false, worked_person_min: "12.5", rework_person_min: "0", excluded_stop_min: "0", earned_standard_person_min: null, standard_state: "NO_STANDARD", ...over });
 const handover = (over: object = {}) => ({ handover_id: HANDOVER, shift_instance_id: PREV, status: "SUBMITTED", wip_lines: [{ batch_operation_id: OP, batch_no: "SYN-1", serial_number: "63001", operation_title_fa: "برش ساختگی", ready_qty: 4, rework_open_qty: 0, qc_undecided_qty: 0, counted_qty: null }], open_downtime_ids: [], open_activity_ids: [], open_offline_conflict_count: 0, note: "", given_by: id(30), received_by: null, same_person: false, submitted_at: NOW, decided_at: null, row_version: 3, ...over });
 const waitingDay = (over: object = {}) => shiftOf({ shift_instance_id: PREV, business_date: ago(1), status: "HANDOVER_PENDING", handover_id: HANDOVER, supervisor_user_id: id(30), receiver_user_id: ME, ...over });
@@ -599,10 +606,10 @@ describe("page 28, line supervisor", () => {
       "GET /production/shifts": shiftList([shiftOf({ status: "CLOSED" })]),
       "GET /production/line-board": () => json({ items: [lineRow({ work_batch_id: null, batch_operation_id: null, serial_number: null, batch_no: null, operation_title_fa: null, out_qty: 0 })], as_of: new Date().toISOString(), truncated: false }),
       "GET /production/batches": (c) => page(c.params.get("serial_number") === "777" ? [{ work_batch_id: done, batch_no: "SYN-9", serial_number: "63777", status: "PACKED" }] : []),
-      [`GET /production/batches/${done}/ledger-entries`]: () => page([{ entry_id: ENTRY, batch_operation_id: OP, kind: "OUTPUT", qty: 2, reverses_entry_id: null, occurred_at: NOW }]),
+      [`GET /production/batches/${done}/ledger-entries`]: () => page([{ entry_id: ENTRY, batch_operation_id: OP, kind: "OUTPUT", qty: 2, reverses_entry_id: null, occurred_at: NOW, corrected_by: "PRODUCTION_MANAGER" }]),
       [`GET /production/batches/${done}/operations`]: () => json({ items: [{ batch_operation_id: OP, title_fa: "بسته‌بندی ساختگی", seq_label: "4", out_qty: 2, row_version: 5 }] }),
       [`POST /production/ledger-entries/${ENTRY}/reverse`]: () => json(posting, 201),
-    }));
+    }), "production_manager");
     const user = userEvent.setup();
     renderAt(PAGE28);
     await waitFor(() => { expect(screen.getByTestId("fix-open")).toBeEnabled(); });
@@ -613,6 +620,43 @@ describe("page 28, line supervisor", () => {
     await user.click(screen.getByTestId("step-go"));
     expect(await screen.findByTestId("saved")).toHaveTextContent("برگشت خورد");
     expect(posts(calls)[0]?.headers["if-match"]).toBe('"5"');
+  });
+
+  it.each([
+    ["line_supervisor", [true, false]],
+    ["production_manager", [false, true]],
+  ])("each entry says whose turn its correction is; %s cannot choose the other's", async (role, off) => {
+    stub(SUPERVISOR, supervisor({
+      "GET /production/batches": () => page([{ work_batch_id: id(70), batch_no: "SYN-9", serial_number: "63777", status: "IN_PROGRESS" }]),
+      [`GET /production/batches/${id(70)}/ledger-entries`]: () => page([
+        { entry_id: id(71), batch_operation_id: OP, kind: "OUTPUT", qty: 2, reverses_entry_id: null, occurred_at: "2026-12-22T08:00:00Z", corrected_by: "PRODUCTION_MANAGER" },
+        { entry_id: id(72), batch_operation_id: OP, kind: "OUTPUT", qty: 3, reverses_entry_id: null, occurred_at: "2026-12-21T08:00:00Z", corrected_by: "LINE" },
+      ]),
+      [`GET /production/batches/${id(70)}/operations`]: () => json({ items: [{ batch_operation_id: OP, title_fa: "ساختگی", seq_label: "4", out_qty: 5, row_version: 5 }] }),
+    }), role);
+    const user = userEvent.setup();
+    renderAt(PAGE28);
+    await waitFor(() => { expect(screen.getByTestId("fix-open")).toBeEnabled(); });
+    await user.click(screen.getByTestId("fix-open"));
+    const options = await screen.findAllByTestId("fix-option");
+    expect(options.map((o) => (o as HTMLInputElement).disabled)).toEqual(off);
+    expect(screen.getAllByTestId("fix-who").map((x) => x.textContent)).toEqual(["اصلاح: فقط مدیر تولید", "اصلاح: اپراتور یا سرپرست خط"]);
+  });
+
+  it("a day nobody handed over: it can still be handed over, its entries are the production manager's", async () => {
+    const calls = stub(SUPERVISOR, supervisor({
+      "GET /production/shifts": shiftList([waitingDay({ status: "OPEN", handover_id: null, receiver_user_id: null, supervisor_user_id: ME, corrected_by: "PRODUCTION_MANAGER" })]),
+      [`POST /production/shifts/${PREV}/handover`]: () => json(handover(), 201),
+    }));
+    const user = userEvent.setup();
+    renderAt(PAGE28);
+    expect(await screen.findByText(/هنوز تحویل داده نشده است؛ اول آن را تحویل دهید\. ثبت‌های آن روز را فقط مدیر تولید اصلاح می‌کند/)).toBeInTheDocument();
+    await waitFor(() => { expect(screen.getByTestId("handover-open")).toBeEnabled(); });
+    await user.click(screen.getByTestId("handover-open"));
+    expect(screen.getByTestId("handover-dialog")).toHaveTextContent("ثبت‌های این شیفت را فقط مدیر تولید اصلاح می‌کند");
+    await user.click(screen.getByTestId("step-go"));
+    await screen.findByTestId("saved");
+    expect(posts(calls)).toHaveLength(1);
   });
 
   it("the page opens on a line whose shift runs, and stays on it; rework time stands apart", async () => {
@@ -807,14 +851,15 @@ const OFFICER51 = ["maintenance.machine.read", "maintenance.downtime.record", "m
 const JOB = id(61);
 const TOOL = id(62);
 const day = (n: number) => new Date(Date.parse(TODAY) + n * 86_400_000).toISOString().slice(0, 10);
-const job = (over: Partial<MaintenanceOrder> = {}): MaintenanceOrder => ({ maintenance_order_id: JOB, order_no: "MO-SYN-1", machine_id: MACHINE, kind: "REPAIR", machine_downtime_id: null, due_on: null, description: "تعمیر ساختگی", status: "OPEN", spare_parts: [], opened_by: ME, closed_at: null, row_version: 1, ...over });
+const job = (over: Partial<MaintenanceOrder> = {}): MaintenanceOrder => ({ maintenance_order_id: JOB, order_no: "MO-SYN-1", machine_id: MACHINE, kind: "REPAIR", machine_downtime_id: null, due_on: null, description: "تعمیر ساختگی", status: "OPEN", spare_parts: [], opened_by: ME, opened_at: NOW, closed_at: null, result_note: null, cancellation_reason: null, row_version: 1, ...over });
 const down51 = (over: Partial<Downtime> = {}): Downtime => ({ downtime_id: id(63), machine_id: MACHINE, kind: "PLANNED_SERVICE", reason_text: "ساختگی", reported_at: NOW, start_at: new Date(Date.now() + 2 * 86_400_000).toISOString(), estimated_recovery_at: null, actual_recovery_at: null, status: "OPEN", recorded_by: ME, row_version: 1, ...over });
-const gauge = (over: object = {}) => ({ instrument_id: TOOL, instrument_no: "SYN-K1", title_fa: "کولیس ساختگی", calibration_valid_until: day(30), calibration_state: "VALID", status: "ACTIVE", row_version: 1, ...over });
-const record = (over: object = {}) => ({ calibration_record_id: id(64), instrument_id: TOOL, calibrated_on: day(-10), valid_until: day(30), certificate_document_revision_id: null, result: "PASS", recorded_by: ME, ...over });
+const gauge = (over: object = {}) => ({ instrument_id: TOOL, instrument_no: "SYN-K1", title_fa: "کولیس ساختگی", calibration_valid_until: day(30), calibration_state: "VALID", certificate_state: "ATTACHED", status: "ACTIVE", row_version: 1, ...over });
+const record = (over: object = {}) => ({ calibration_record_id: id(64), instrument_id: TOOL, calibrated_on: day(-10), valid_until: day(30), certificate_document_revision_id: null, certificate_state: "NONE", result: "PASS", recorded_by: ME, ...over });
 const maint = (over: Record<string, Handler> = {}): Record<string, Handler> => ({
   "GET /maintenance/machines": () => page([{ machine_id: MACHINE, code: "SYN-M", title_fa: "ماشین ساختگی", resource_class_id: id(45), home_line_id: null, shared: true, slots_approved: 1, slots_proposed: null, status: "IN_SERVICE", row_version: 1 }]),
   "GET /maintenance/orders": (c) => page(c.params.get("status") === "OPEN" ? [job()] : []),
   "GET /maintenance/instruments": () => page([gauge()]),
+  "GET /maintenance/units": () => json({ items: [{ code: "SYN_M", label_fa: "متر ساختگی" }] }),
   [`GET /maintenance/instruments/${TOOL}/calibrations`]: () => page([record()]),
   ...over,
 });
@@ -852,22 +897,22 @@ describe("page 51, maintenance", () => {
     await waitFor(() => { expect(screen.getByTestId("order-new")).toHaveFocus(); });
   });
 
-  it("units closed for the role: the form says why and sends nothing", async () => {
-    const calls = stub(OFFICER51, maint());
+  it.each([
+    ["none defined", () => json({ items: [] }), "هیچ واحدی در سامانه تعریف نشده"],
+    ["not received", () => problem(403, "ACCESS_DENIED"), "از سرور نرسید"],
+  ])("no unit (%s): the form says why and sends nothing", async (_, units, text) => {
+    const calls = stub(OFFICER51, maint({ "GET /maintenance/units": units }));
     const user = userEvent.setup();
     renderAt(PAGE51);
     await user.click(await screen.findByTestId("order-open"));
     await user.click(screen.getByTestId("order-part-new"));
-    expect(screen.getByTestId("units-why")).toHaveTextContent("برای نقش شما باز نیست");
+    expect(await screen.findByTestId("units-why")).toHaveTextContent(text);
     expect(screen.getByTestId("step-go")).toBeDisabled();
-    expect(calls.some((c) => c.path === "/materials/uoms")).toBe(false);
+    expect(posts(calls)).toEqual([]);
   });
 
-  it("units open: the need goes out as decimal text", async () => {
-    const calls = stub([...OFFICER51, "material.master.read"], maint({
-      "GET /materials/uoms": () => json({ items: [{ code: "SYN_M", label_fa: "متر ساختگی", unit_group: "LENGTH", status: "ACTIVE" }, { code: "OLD", label_fa: "قدیمی", unit_group: "LENGTH", status: "RETIRED" }] }),
-      [`POST /maintenance/orders/${JOB}/spare-part-needs`]: () => json(job({ row_version: 2 }), 201),
-    }));
+  it("a part need goes out as decimal text; the officer needs the units only, never the material master", async () => {
+    const calls = stub(OFFICER51, maint({ [`POST /maintenance/orders/${JOB}/spare-part-needs`]: () => json(job({ row_version: 2 }), 201) }));
     const user = userEvent.setup();
     renderAt(PAGE51);
     await user.click(await screen.findByTestId("order-open"));
@@ -876,9 +921,33 @@ describe("page 51, maintenance", () => {
     await user.type(screen.getByTestId("part-qty"), "۲٫۵");
     await waitFor(() => { expect(within(screen.getByTestId("part-unit")).getAllByRole("option")).toHaveLength(2); });
     await user.selectOptions(screen.getByTestId("part-unit"), "SYN_M");
+    expect(screen.queryByTestId("part-material")).toBeNull();
     await user.click(screen.getByTestId("step-go"));
     await screen.findByTestId("saved");
     expect(posts(calls)[0]?.body).toEqual({ material_id: null, description: "تسمه", qty: "2.5", uom: "SYN_M" });
+    expect(calls.some((c) => c.path.startsWith("/materials"))).toBe(false);
+  });
+
+  it("an ended order says when it was opened, what was done or why it was cancelled", async () => {
+    stub(OFFICER51, maint({ "GET /maintenance/orders": (c) => page(c.params.get("status") === "OPEN" ? [] : c.params.get("status") === "DONE" ? [job({ status: "DONE", closed_at: NOW, opened_at: "2026-12-01T08:00:00Z", result_note: "تسمه عوض شد" })] : [job({ order_no: "MO-SYN-9", status: "CANCELLED", closed_at: NOW, cancellation_reason: "تکراری بود" })]) }));
+    const user = userEvent.setup();
+    renderAt(PAGE51);
+    await user.selectOptions(await screen.findByTestId("orders-status"), "DONE");
+    await user.click(await screen.findByTestId("order-open"));
+    expect(screen.getByTestId("order-opened")).toHaveTextContent("۱۰ آذر ۱۴۰۵");
+    expect(screen.getByTestId("order-result")).toHaveTextContent("تسمه عوض شد");
+    await user.keyboard("{Escape}");
+    await user.selectOptions(screen.getByTestId("orders-status"), "CANCELLED");
+    await user.click(await screen.findByText("MO-SYN-9"));
+    expect(screen.getByTestId("order-result")).toHaveTextContent("تکراری بود");
+  });
+
+  it("«late» and «days left» follow the clock of the server, not that of the device", async () => {
+    const server = new Date(Date.now() + 5 * 86_400_000).toISOString(); // the device runs five days behind
+    stub(OFFICER51, maint({ "GET /maintenance/orders": (c) => page(c.params.get("status") === "OPEN" ? [job({ due_on: day(3) })] : [], server), "GET /maintenance/instruments": () => page([gauge({ calibration_valid_until: day(7) })], server) }));
+    renderAt(PAGE51);
+    expect(await screen.findByTestId("order-row")).toHaveTextContent("گذشته");
+    expect(await screen.findByTestId("instrument-row")).toHaveTextContent("۲ روز مانده");
   });
 
   it("412: what changed is shown, and the second try carries the new version", async () => {
@@ -901,7 +970,7 @@ describe("page 51, maintenance", () => {
     expect(posts(calls)[1]?.body).toEqual({ result_note: "انجام شد" }); // no typed time: the clock of the server
   });
 
-  it("the question about a lost write is refused for the role: said as such, the entry stays open and can be sent again", async () => {
+  it("the question about a lost write is refused: said as such, the entry stays open and can be sent again", async () => {
     let n = 0;
     const calls = stub(OFFICER51, maint({ "POST /maintenance/orders": () => { n += 1; return n === 1 ? Promise.reject(new TypeError("Failed to fetch")) : json(job({ order_no: "MO-SYN-3" }), 201); }, "POST /production/command-outcome": () => problem(403, "ACCESS_DENIED") }));
     const user = userEvent.setup();
@@ -917,17 +986,89 @@ describe("page 51, maintenance", () => {
     expect(new Set(posts(calls).map((c) => c.headers["idempotency-key"])).size).toBe(1);
   });
 
-  it("«بدون گواهی» follows the calibration that counts today; without one there is no such mark", async () => {
-    stub(OFFICER51, maint({
-      "GET /maintenance/instruments": () => page([gauge(), gauge({ instrument_id: id(66), instrument_no: "SYN-K2" }), gauge({ instrument_id: id(67), instrument_no: "SYN-K3", calibration_state: "NEVER_CALIBRATED", calibration_valid_until: null })]),
-      [`GET /maintenance/instruments/${id(66)}/calibrations`]: () => page([record({ certificate_document_revision_id: id(68) }), record({ calibrated_on: day(-400) })]),
-    }));
+  it("the officer drops a lost write: the server says what it holds", async () => {
+    stub(OFFICER51, maint({ "POST /maintenance/orders": () => Promise.reject(new TypeError("Failed to fetch")), "POST /production/command-outcome": () => json({ state: "RECORDED", as_of: NOW }) }));
+    const user = userEvent.setup();
     renderAt(PAGE51);
-    await waitFor(() => { expect(screen.getAllByTestId("no-certificate")).toHaveLength(1); });
-    const rows = screen.getAllByTestId("instrument-row");
-    expect(rows[0]).toHaveTextContent("SYN-K3"); // what must not be used stands first
-    expect(within(rows[1] as HTMLElement).getByTestId("no-certificate")).toHaveTextContent("بدون گواهی");
-    expect(within(rows[2] as HTMLElement).queryByTestId("no-certificate")).toBeNull();
+    await screen.findByTestId("machines-table");
+    await user.click(screen.getByTestId("order-new"));
+    await user.type(screen.getByTestId("order-text"), "ساختگی");
+    await user.click(screen.getByTestId("step-go"));
+    await user.click(await screen.findByTestId("abandon"));
+    expect(await screen.findByTestId("dropped")).toHaveTextContent("در سرور ثبت شده بود");
+  });
+
+  it("«بدون گواهی» comes with the instrument: counted, filtered, without a call per row; a file under check does not end it", async () => {
+    const calls = stub(OFFICER51, maint({
+      "GET /maintenance/instruments": () => page([
+        gauge(), gauge({ instrument_id: id(66), instrument_no: "SYN-K2", certificate_state: "NONE" }), gauge({ instrument_id: id(68), instrument_no: "SYN-K4", certificate_state: "CHECKING" }),
+        gauge({ instrument_id: id(67), instrument_no: "SYN-K3", calibration_state: "NEVER_CALIBRATED", calibration_valid_until: null, certificate_state: null }),
+        gauge({ instrument_id: id(69), instrument_no: "SYN-K5", status: "RETIRED", certificate_state: "NONE" }),
+      ]),
+    }));
+    const user = userEvent.setup();
+    renderAt(PAGE51);
+    const rowOf = async (no: string) => (await screen.findAllByTestId("instrument-row")).find((r) => r.textContent.includes(no)) as HTMLElement;
+    expect(screen.queryByTestId("certificate-checking")).toBeNull();
+    expect(await rowOf("SYN-K2")).toHaveTextContent("بدون گواهی");
+    expect(screen.getAllByTestId("instrument-row")[0]).toHaveTextContent("SYN-K3"); // what must not be used stands first
+    expect(await rowOf("SYN-K4")).toHaveTextContent("بدون گواهیفایل در حال بررسی است");
+    for (const no of ["SYN-K1", "SYN-K3"]) expect(await rowOf(no)).not.toHaveTextContent("بدون گواهی");
+    expect(screen.getByTestId("no-certificate-count")).toHaveTextContent("۲ ابزار فعال");
+    await user.selectOptions(screen.getByTestId("instruments-state"), "NO_CERTIFICATE");
+    expect(screen.getAllByTestId("instrument-row")).toHaveLength(2);
+    expect(calls.some((c) => c.path.endsWith("/calibrations"))).toBe(false);
+  });
+
+  it("the certificate is the next step after the calibration, also after «ارسال دوباره»; the file goes out once and is under check", async () => {
+    let n = 0;
+    let state = "NONE";
+    const calls = stub(OFFICER51, maint({
+      [`POST /maintenance/instruments/${TOOL}/calibrations`]: () => { n += 1; return n === 1 ? Promise.reject(new TypeError("Failed to fetch")) : json(record(), 201); },
+      [`POST /maintenance/instruments/${TOOL}/calibrations/${id(64)}/certificates`]: () => { state = "CHECKING"; return json(record({ certificate_state: state }), 202); },
+      "GET /maintenance/instruments": () => page([gauge({ certificate_state: state })]),
+    }));
+    const user = userEvent.setup();
+    renderAt(PAGE51);
+    await user.click(await screen.findByTestId("instrument-calibrate"));
+    await user.type(screen.getByTestId("calibration-day"), "۱۴۰۵/۰۱/۱۵");
+    await user.click(screen.getAllByTestId("calibration-result-option")[1] as HTMLElement);
+    await user.click(screen.getByTestId("step-go"));
+    await user.click(await screen.findByTestId("retry-same"));
+    const dialog = await screen.findByTestId("certificate-dialog");
+    expect(dialog).toHaveTextContent("کالیبراسیون ثبت شد");
+    expect(screen.getByTestId("step-go")).toBeDisabled();
+    await user.upload(screen.getByTestId("certificate-file"), new File(["%PDF-1.4 synthetic"], "syn.pdf", { type: "application/pdf" }));
+    await waitFor(() => { expect(screen.getByTestId("step-go")).toBeEnabled(); });
+    act(() => { screen.getByTestId("step-go").click(); screen.getByTestId("step-go").click(); });
+    expect(await screen.findByTestId("saved")).toHaveTextContent("فایل در حال بررسی است");
+    const sent = posts(calls).filter((c) => c.path.endsWith("/certificates"));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.headers["content-type"]).toBeUndefined(); // the browser writes the boundary
+    expect(sent[0]?.headers["idempotency-key"]).not.toBe(posts(calls)[0]?.headers["idempotency-key"]);
+    expect(await screen.findByTestId("certificate-checking")).toBeInTheDocument();
+    expect(screen.getByTestId("no-certificate")).toBeInTheDocument();
+  });
+
+  it("the history offers the upload where a certificate is missing or was refused, and to the officer only", async () => {
+    const all = () => page([record({ calibration_record_id: id(81), certificate_state: "REJECTED" }), record({ calibration_record_id: id(82), certificate_state: "CHECKING" }), record({ calibration_record_id: id(83), certificate_state: "ATTACHED", certificate_document_revision_id: id(84) }), record({ calibration_record_id: id(85) })]);
+    const routes = maint({ [`GET /maintenance/instruments/${TOOL}/calibrations`]: all });
+    stub(OFFICER51, routes);
+    const user = userEvent.setup();
+    const { unmount } = renderAt(PAGE51);
+    await user.click(await screen.findByTestId("instrument-history"));
+    const rows = await screen.findAllByTestId("calibration-row");
+    expect(rows.map((r) => within(r).queryByTestId("certificate-open") !== null)).toEqual([true, false, false, true]);
+    expect(rows.map((r) => within(r).queryByTestId("no-certificate") !== null)).toEqual([true, true, false, true]);
+    expect(rows[0]).toHaveTextContent("فایل در بررسی رد شد");
+    await user.click(within(rows[3] as HTMLElement).getByTestId("certificate-open"));
+    expect(screen.getByTestId("certificate-dialog")).not.toHaveTextContent("کالیبراسیون ثبت شد");
+    unmount();
+    stub(["maintenance.instrument.read"], routes);
+    renderAt(PAGE51);
+    await user.click(await screen.findByTestId("instrument-history"));
+    expect(await screen.findAllByTestId("calibration-row")).toHaveLength(4);
+    expect(screen.queryByTestId("certificate-open")).toBeNull();
   });
 
   it("a failed calibration has no validity; a passed one needs its end", async () => {

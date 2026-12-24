@@ -27,7 +27,7 @@ from platform_core.engine.idempotency import IDEMPOTENCY_TTL, IN_PROGRESS_LEASE
 from platform_core.engine.uow import NothingToDo, unit_of_work_or_nothing
 from platform_core.models import HttpMethod, IdempotencyRecord, IdempotencyState
 
-from .models import ProductionPosting
+from .models import MaintenancePosting, ProductionPosting
 
 CLOSED: Final = "production:command-cancelled"
 
@@ -53,8 +53,13 @@ def _known(caller: Caller, key: uuid.UUID, rec: IdempotencyRecord | None) -> Out
     if rec is not None and rec.state == IdempotencyState.IN_PROGRESS:
         if rec.expires_at > now and rec.updated_at + IN_PROGRESS_LEASE > now:
             return Outcome.IN_PROGRESS
-    # the record of a request lives for 24 hours, the key of a posting for ever (P07-INV-05)
-    if ProductionPosting.objects.filter(posting_key=str(key), recorded_by_id=caller.user_id).exists():
+    # the record of a request lives for 24 hours, the key of a posting for ever (P07-INV-05): quantities, and
+    # what maintenance adds. The other commands take a version; their record is all that is known of them.
+    mine = {"posting_key": str(key), "recorded_by_id": caller.user_id}
+    if (
+        ProductionPosting.objects.filter(**mine).exists()
+        or MaintenancePosting.objects.filter(**mine).exists()
+    ):
         return Outcome.RECORDED
     return None
 

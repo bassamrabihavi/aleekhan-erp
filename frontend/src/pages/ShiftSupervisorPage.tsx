@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 
 import { get5, g5, PERM5, type Downtime } from "../api/phase05";
-import { g7, get7, K7, PERM7, send7, type Activity, type BatchOperation, type Handover, type LineRow, type Performance, type PerformanceRow, type PresenceBoard, type ProductionStop, type ReasonCode, type ShiftInstance, type ShiftPlan, type Station } from "../api/phase07";
+import { g7, get7, K7, PERM7, send7, type Activity, type BatchOperation, type Handover, type LedgerEntry, type LineRow, type Performance, type PerformanceRow, type PresenceBoard, type ProductionStop, type ReasonCode, type ShiftInstance, type ShiftPlan, type Station } from "../api/phase07";
 import { useAuth } from "../auth/context";
 import { DataView } from "../components/DataView";
 import { Dialog } from "../components/Dialog";
@@ -32,7 +32,7 @@ import { AlertsPanel, Answer, Bar7, CyclePanel, DataTime, EventsPanel, FactLines
 
 const TITLE = "داشبورد سرپرست خط و تحویل شیفت";
 const OWNER = "مالک: تولید. منبع: شیفت باز خط، حضور ثبت‌شده، دفتر تعداد تولید و توقف‌ها. کارکرد هر نفر را خود او، سرپرست خط، مدیر تولید و مدیریت می‌بینند.";
-const RULES = "شیفت در همان روز باز می‌شود. سرپرست، شیفت را با کار باز، توقف‌ها و یادداشت می‌بندد و سرپرست روز کاری بعد آن را می‌پذیرد یا مغایرت شمارش را ثبت می‌کند. تعداد عملیات‌های مختلف با هم جمع و نفرات با هم مقایسه نمی‌شوند. هدف اولیه و هدف اصلاح‌شده هر دو می‌مانند.";
+const RULES = "شیفت در همان روز باز می‌شود. سرپرست، شیفت را با کار باز، توقف‌ها و یادداشت می‌بندد و سرپرست روز کاری بعد آن را می‌پذیرد یا مغایرت شمارش را ثبت می‌کند. ثبت اشتباه را تا تحویل شیفت، و حداکثر تا پایان همان روز، خود اپراتور یا سرپرست خط برمی‌گرداند؛ بعد از آن فقط مدیر تولید. تعداد عملیات‌های مختلف با هم جمع و نفرات با هم مقایسه نمی‌شوند. هدف اولیه و هدف اصلاح‌شده هر دو می‌مانند.";
 const STATE: Record<string, ToneLabel> = {
   RUNNING: { label: "در حال انجام", tone: "info" },
   PAUSED: { label: "کار متوقف", tone: "warning" },
@@ -314,7 +314,7 @@ interface AlertIn {
 }
 function alertsOf(x: AlertIn): Alert7[] {
   const out: Alert7[] = [];
-  if (x.forgotten) out.push({ key: "forgotten", tone: "danger", text: `شیفت ${formatJalaliDate(x.forgotten.business_date)} هنوز تحویل داده نشده است؛ اول آن را تحویل دهید.` });
+  if (x.forgotten) out.push({ key: "forgotten", tone: "danger", text: `شیفت ${formatJalaliDate(x.forgotten.business_date)} هنوز تحویل داده نشده است؛ اول آن را تحویل دهید.${x.forgotten.corrected_by === "PRODUCTION_MANAGER" ? " ثبت‌های آن روز را فقط مدیر تولید اصلاح می‌کند." : ""}` });
   for (const p of x.pending) {
     const mine = !!x.me && p.receiver_user_id === x.me;
     out.push({
@@ -472,7 +472,7 @@ function HandoverDialog({ shift, rows, acts, stops, forgotten, intent, save, onC
   const work = rows.filter((r) => r.batch_operation_id !== null);
   return (
     <StepDialog title={`تحویل شیفت ${formatJalaliDate(shift.business_date)}`} onClose={onClose} intent={intent} changed={changed} testId="handover-dialog" submit="بستن و تحویل شیفت" onSubmit={() => save("تحویل شیفت", "شیفت تحویل داده شد. سرپرست روز کاری بعد آن را تأیید می‌کند.", (key) => send7(`/production/shifts/${shift.shift_instance_id}/handover`, g7.handover, { note: note.trim() }, key, version))}>
-      {forgotten ? <p className="p6warn" role="status">این شیفت از روز قبل باز مانده است.</p> : (
+      {forgotten ? <p className="p6warn" role="status">این شیفت از روز قبل باز مانده است؛ هنوز می‌شود آن را تحویل داد.</p> : (
         <FactLines
           rows={[
             { label: "عملیات باز روی خط", value: `${toFaDigits(work.length)} عملیات`, testId: "handover-work" },
@@ -484,7 +484,7 @@ function HandoverDialog({ shift, rows, acts, stops, forgotten, intent, save, onC
       <Field label="یادداشت برای سرپرست روز بعد (اختیاری)">
         {(id) => <textarea id={id} className="input" rows={3} maxLength={1000} value={note} onChange={(e) => { setNote(e.target.value); }} data-testid="handover-note" />}
       </Field>
-      <p className="field__hint">کار باز، توقف‌ها و تعدادها همان‌طور که هستند ثبت می‌شوند و بعداً عوض نمی‌شوند. پس از تحویل، ثبت اشتباه این شیفت را فقط مدیر تولید اصلاح می‌کند.</p>
+      <p className="field__hint">کار باز، توقف‌ها و تعدادها همان‌طور که هستند ثبت می‌شوند و بعداً عوض نمی‌شوند. {shift.corrected_by === "LINE" ? "پس از تحویل، ثبت اشتباه این شیفت را فقط مدیر تولید اصلاح می‌کند؛ بدون تحویل هم از پایان همین روز." : "ثبت‌های این شیفت را فقط مدیر تولید اصلاح می‌کند."}</p>
     </StepDialog>
   );
 }
@@ -714,6 +714,9 @@ function FixDialog({ lineId, rows, intent, save, onClose }: Act & { lineId: stri
   const [picked, setPicked] = useState<{ id: string; op: BatchOperation | undefined } | null>(null);
   const entry = picked?.id ?? null;
   const [why, setWhy] = useState("");
+  // the turn of each entry comes from the server; the roles are those of the reversal (DEC-117 (a))
+  const mine = useAuth().rolesFor(PERM7.ledgerReverse);
+  const myTurn = (e: LedgerEntry) => (e.corrected_by === "PRODUCTION_MANAGER" ? mine.has("production_manager") : mine.has("line_supervisor") || mine.has("operator_terminal"));
   const data = useQuery({
     queryKey: [...K7.lines, "ledger", batch],
     enabled: batch !== "",
@@ -732,7 +735,7 @@ function FixDialog({ lineId, rows, intent, save, onClose }: Act & { lineId: stri
   const changed = gone || (!!pick?.op && pick.op.row_version !== picked?.op?.row_version);
   const news = changed ? { lines: gone ? ["این ثبت را کس دیگری برگردانده است."] : [moved("سالم این عملیات", picked?.op?.out_qty, pick?.op?.out_qty)], look: () => { setPicked(pick ? { id: pick.e.entry_id, op: pick.op } : null); } } : null;
   return (
-    <StepDialog title="اصلاح ثبت اشتباه" onClose={onClose} intent={intent} changed={news} testId="fix-dialog" submit="برگرداندن این ثبت" disabled={!pick?.op || why.trim().length < 3} onSubmit={() => save("برگرداندن ثبت", "ثبت اشتباه برگشت خورد. تعداد درست باید دوباره ثبت شود.", (key) => send7(`/production/ledger-entries/${entry ?? ""}/reverse`, g7.posting, { reason: why.trim() }, key, picked?.op?.row_version ?? null))}>
+    <StepDialog title="اصلاح ثبت اشتباه" onClose={onClose} intent={intent} changed={news} testId="fix-dialog" submit="برگرداندن این ثبت" disabled={!pick?.op || !myTurn(pick.e) || why.trim().length < 3} onSubmit={() => save("برگرداندن ثبت", "ثبت اشتباه برگشت خورد. تعداد درست باید دوباره ثبت شود.", (key) => send7(`/production/ledger-entries/${entry ?? ""}/reverse`, g7.posting, { reason: why.trim() }, key, picked?.op?.row_version ?? null))}>
       <Field label="جستجوی سریال (سه رقم یا بیشتر)">{(id) => <input id={id} className="input p7select" inputMode="numeric" autoComplete="off" maxLength={14} value={term} onChange={(e) => { setTerm(toFaDigits(e.target.value)); setPicked(null); }} data-testid="fix-serial" />}</Field>
       <DataView query={list} loading="در حال دریافت دسته‌ها…" errorTitle="دسته‌ها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: digits.length >= 3 ? "دسته‌ای با این سریال روی این خط نیست." : "هنوز کاری به این خط نیامده است." }}>
         {(d) => (
@@ -747,7 +750,7 @@ function FixDialog({ lineId, rows, intent, save, onClose }: Act & { lineId: stri
           <fieldset className="p7choices" data-testid="fix-list">
             <legend className="field__label">کدام ثبت اشتباه است؟</legend>
             {list.slice(0, 50).map(({ e, op }) => (
-              <label key={e.entry_id} className="p7choices__item"><input type="radio" name="fix" checked={entry === e.entry_id} onChange={() => { setPicked({ id: e.entry_id, op }); }} aria-label={`${toFaDigits(e.qty)} عدد ${toneLabel(ENTRY_KIND, e.kind).label}، ${op?.title_fa ?? "—"}، ${clockFa(e.occurred_at)}`} data-testid="fix-option" /><span className="p7choices__text"><strong>{toFaDigits(e.qty)} عدد {toneLabel(ENTRY_KIND, e.kind).label}</strong><small>{op?.title_fa ?? "—"} · {formatJalaliDateTime(e.occurred_at)}</small></span></label>
+              <label key={e.entry_id} className="p7choices__item"><input type="radio" name="fix" checked={entry === e.entry_id} disabled={!myTurn(e)} onChange={() => { setPicked({ id: e.entry_id, op }); }} aria-label={`${toFaDigits(e.qty)} عدد ${toneLabel(ENTRY_KIND, e.kind).label}، ${op?.title_fa ?? "—"}، ${clockFa(e.occurred_at)}`} data-testid="fix-option" /><span className="p7choices__text"><strong>{toFaDigits(e.qty)} عدد {toneLabel(ENTRY_KIND, e.kind).label}</strong><small>{op?.title_fa ?? "—"} · {formatJalaliDateTime(e.occurred_at)}</small><small data-testid="fix-who">{e.corrected_by === "PRODUCTION_MANAGER" ? "اصلاح: فقط مدیر تولید" : "اصلاح: اپراتور یا سرپرست خط"}</small></span></label>
             ))}
           </fieldset>
         )}

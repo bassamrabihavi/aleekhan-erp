@@ -120,7 +120,7 @@ operator accounts), DEC-082 (release pins BOM and OPC), DEC-095 (c); the shift f
 | ~~DEC-114~~ line split: APPROVED (a), 2026-12-23 | P0 | nothing more | split on the same line |
 | ~~DEC-115~~ scrap, replacement: APPROVED (a), 2026-12-23 | P0 | nothing more | output, returned rework |
 | ~~DEC-116~~ start conditions: APPROVED (a), 2026-12-22 | P0 | nothing more: no skill record stops, no committed plan warns | — |
-| ~~DEC-117~~ undo: APPROVED (a), 2026-12-23 | P0 | nothing more: operator, then supervisor, then production manager (7.3.2) | — |
+| ~~DEC-117~~ undo: APPROVED (a), 2026-12-23 | P0 | nothing more: operator, then supervisor, then production manager, also when nobody hands the shift over (7.3.2) | — |
 | ~~DEC-118~~ handover: APPROVED (a), 2026-12-23 | P0 | nothing more: the supervisor of the next working day accepts or disputes (section 8) | — |
 | ~~DEC-119~~ stops: APPROVED (a), 2026-12-23 | P1 | nothing more: the supervisor records, the production manager approves reasons | machine stops (PHASE_05) |
 | ~~DEC-120~~ personal data: APPROVED (c), 2026-12-23 | P1 | nothing more; how long the figures are kept is open (F-10), nothing is deleted | recording work |
@@ -399,6 +399,14 @@ is refused by the ceiling rule. Nothing of a MERGED batch is reversed or cancell
 1. The operator: his own entry, while the shift is open and the next operation has not used the pieces.
 2. Then the supervisor of the line. 3. After the shift is closed: the production manager.
 
+**A shift nobody handed over** (employer, 2026-12-24 14:07:36 UTC, register entry "Packet part 4, question 8"): after the end
+of its day only the production manager corrects its entries. The late handover stays possible and gives nobody the turn back.
+The day ends at 24:00 of `business_date` in Asia/Tehran (`policy.line_corrects_until`), judged by the clock of the database behind the
+locks. *Our reading, for the employer:* a calendar may have a shift that ends after midnight; there the turn of the line ends with the planned end of
+the shift, because DEC-117 (a) gives the operator his own entry during his shift.
+The API names the turn: `corrected_by` (LINE, PRODUCTION_MANAGER) on the entry and on the shift, and `line_corrects_until` on the
+shift. The rule is about ledger entries; presence, stops and targets have rules of their own.
+
 The **service** checks this; engine and database know neither the person's right nor the shift. A holder whose time is over gets
 `REVERSAL_WINDOW_CLOSED`; an entry outside the record scope answers 404. The table above holds for all three: when the next
 operation needs the units, nobody reverses the entry (`REVERSAL_BREAKS_NEXT_OPERATION`); its own entry is reversed first
@@ -407,7 +415,7 @@ operation needs the units, nobody reverses the entry (`REVERSAL_BREAKS_NEXT_OPER
 **Built in 07.3 part B with the strictest reading, open for the employer: which shift does an entry belong to?** A ledger entry has no link to a shift, and it is not
 decided what applies when no shift was opened. *In force until he answers:*
 1. The shift of an entry is the shift instance of the operation's line whose planned window holds `occurred_at`.
-2. Operator and supervisor correct only while that instance is OPEN. HANDOVER_PENDING counts as closed: its figures are already
+2. Operator and supervisor correct only while that instance is OPEN and its day has not ended. HANDOVER_PENDING counts as closed: its figures are already
    frozen in the handover.
 3. No such instance (none opened, work outside the window, operation without a line): treated as closed, only the production
    manager.
@@ -670,8 +678,8 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 | `production.label.issue` | LSUP line | `issueBundleLabel` |
 | `production.ledger.read` | LSUP line, PM, QA | `listBatchLedgerEntries` |
 | `production.ledger.reverse` | OPT own, LSUP line, PM (who until when: DEC-117 (a), 7.3.2) | `reverseProductionEntry` |
-| `production.activity.read` | OPT own, LSUP line, PM | `listProductionActivities`, `getMyTerminalWork`, `lookUpBundleLabel`, `closeCommand` (own keys only) |
-| `production.activity.record` | OPT own, LSUP line | `startOperation`, `pauseActivity`, `resumeActivity`, `closeActivity`, `recordOperationOutput`, `recordScrap`, `sendToStationRework`, `startReworkActivity`, `syncOfflineEvents` |
+| `production.activity.read` | OPT own, LSUP line, PM | `listProductionActivities`, `getMyTerminalWork`, `lookUpBundleLabel` |
+| `production.activity.record` | OPT own, LSUP line | `startOperation`, `pauseActivity`, `resumeActivity`, `closeActivity`, `recordOperationOutput`, `recordScrap`, `sendToStationRework`, `startReworkActivity`, `syncOfflineEvents`, `closeCommand` (own keys; also with any other write permission, below) |
 | `production.qc.submit` | LSUP line | `submitToQuality` |
 | `production.qc.read` | LSUP line, PM, QA | `listQcSubmissions`, `getQcSubmission` |
 | `production.rework.read` | LSUP line, PM, QA | `listReworkOrders`, `getReworkOrder`, `listReplacementRequests` |
@@ -703,6 +711,10 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 | `maintenance.order.manage` | MNT | `openMaintenanceOrder`, `addSparePartNeed`, `completeMaintenanceOrder`, `cancelMaintenanceOrder`, `listMaintenanceUnits` |
 | `maintenance.instrument.read` | MNT, QA, PM | `listMeasuringInstruments`, `listCalibrationRecords` |
 | `maintenance.instrument.manage` | MNT | `registerMeasuringInstrument`, `recordCalibration`, `attachCalibrationCertificate` |
+
+`closeCommand` stands in the row of `production.activity.record`, but whoever may send any write of this contract may ask
+what became of **his own** key, with no second factor (`x-aleekhan-permission-any-of` in the contract, read from the routed
+views in the code). It opens no record and no list.
 
 **BA** = business approval: separation of duties and fresh MFA are forced by the existing DB check. Operators sign in
 without MFA on the internal network (DEC-052), therefore none of their rights is an approval. Record scope: own line via
@@ -741,10 +753,11 @@ BOUND = operation exists in this contract or is served today; LATER = other phas
 | 23 | target of this shift | BOUND `reviseShiftTarget`, person-minutes (DEC-113 (a)); no SWU |
 | 23 | receipt number after posting | BOUND `LedgerPostingResult` |
 | 23 | connection state, waiting items | DEC-018 offline part (a) APPROVED: the page says "not saved" when the connection is lost; no waiting items |
-| 23, 28 | an answer that was lost | BOUND `closeCommand` by the own `Idempotency-Key`: recorded, in progress, or not recorded and closed (a late request: `COMMAND_CANCELLED`) |
+| 23, 28, 51 | an answer that was lost | BOUND `closeCommand` by the own `Idempotency-Key`: recorded, in progress, or not recorded and closed (a late request: `COMMAND_CANCELLED`) |
 | 23 | tool | PHASE_03 tool of the operation with its readiness; not ready = start refused (`TOOL_NOT_READY`) |
 | 28 | people present | BOUND; DEC-120 (c): yes or no, no reason, `recordShiftPresence`, `getShiftPresence` |
 | 28 | operator table, targets | BOUND; DEC-120 (c): own row, own line, both managements; group work marked, not divided; both targets shown, no SWU until its number is given |
+| 23, 28 | who may correct | BOUND `corrected_by`, `line_corrects_until` (7.3.2); an entry whose turn is somebody else's cannot be chosen |
 | 28 | correction | BOUND `reverseProductionEntry`, DEC-117 (a); `listWorkBatches` finds also a finished batch by `serial_number` |
 | 28 | stops outside control | BOUND; DEC-119 (a); empty until the factory enters its reasons |
 | 28 | handover | BOUND `submitShiftHandover` …; DEC-118 (a); every waiting day by `status`, offered to its `receiver_user_id`; `getShiftPlan` names the calendar shift that `openShift` needs |
@@ -752,7 +765,7 @@ BOUND = operation exists in this contract or is served today; LATER = other phas
 | 48 | state, percent, alerts, time | BOUND, DEC-121 (a) APPROVED; the screen signs in with its own account (9.1); percent NOT_DECIDED until the SWU number is given; alerts STOP_OPEN, MACHINE_DOWN, BATCH_ON_QUALITY_HOLD (our list) |
 | 48 | full screen | browser only |
 | 51 | machine calendar, stop, release | served today (PHASE_05) |
-| 51 | maintenance orders, spare parts, calibration alerts | BOUND, DEC-124 (a): `listMaintenanceOrders` (by machine and status), `listMeasuringInstruments` (by state), `listCalibrationRecords`; a missing certificate or planned day is shown as missing (`certificate_state`), the officer brings the file later (`attachCalibrationCertificate`), units from `listMaintenanceUnits` |
+| 51 | maintenance orders, spare parts, calibration alerts | BOUND, DEC-124 (a): `listMaintenanceOrders` (by machine and status), `listMeasuringInstruments` (by state), `listCalibrationRecords`; a missing certificate or planned day is shown as missing (`certificate_state`), the officer brings the file right after the calibration or later (`attachCalibrationCertificate`), and the warning ends only with ATTACHED; an order carries `opened_at`, `result_note`, `cancellation_reason`; units from `listMaintenanceUnits`; "late" and "days left" are counted from `as_of` of the lists |
 
 Operator terminal: large touch targets, one action per step, Persian digits shown, both digit sets accepted.
 

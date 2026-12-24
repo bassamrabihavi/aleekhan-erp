@@ -25,8 +25,9 @@ from .models import (
     WorkBatch,
 )
 from .p7common import policy_in_force
+from .policy import CorrectedBy
 from .preview import start_blockers
-from .shiftread import shift_of
+from .shiftread import shift_of, turn_of
 
 MAX_ROWS: Final = 500
 MAX_WORK: Final = 100
@@ -263,6 +264,7 @@ class OwnDay:
     shift: ShiftInstance | None = None
     entries: tuple[OwnEntry, ...] = ()
     truncated: bool = False
+    corrected_by: CorrectedBy = CorrectedBy.PRODUCTION_MANAGER
 
 
 def my_day(caller: Caller, now: dt.datetime) -> OwnDay:
@@ -291,4 +293,4 @@ def my_day(caller: Caller, now: dt.datetime) -> OwnDay:
         )
     )
     shown = tuple(OwnEntry(e, e.pk in back) for e in found[:MAX_ENTRIES])
-    return OwnDay(member.home_line, shift, shown, len(found) > MAX_ENTRIES)
+    return OwnDay(member.home_line, shift, shown, len(found) > MAX_ENTRIES, turn_of(shift, now))

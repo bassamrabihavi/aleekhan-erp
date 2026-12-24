@@ -80,7 +80,7 @@ export const REASON7: Readonly<Record<string, string>> = {
   OPERATION_NOT_OPTIONAL: "این عملیات اختیاری نیست.",
   ALREADY_REVERSED: "این ثبت قبلاً برگشت خورده است.",
   REVERSAL_BREAKS_NEXT_OPERATION: "مرحله بعد از این تعداد استفاده کرده است.",
-  REVERSAL_WINDOW_CLOSED: "مهلت اصلاح شما تمام شده است: تا پایان شیفت با خود اپراتور یا سرپرست خط، بعد از آن با مدیر تولید.",
+  REVERSAL_WINDOW_CLOSED: "اصلاح این ثبت اکنون با نقش شما نیست: تا تحویل شیفت، و حداکثر تا پایان همان روز، با خود اپراتور یا سرپرست خط است؛ بعد از آن فقط با مدیر تولید.",
   SUBMISSION_EXCEEDS_READY: "از تعداد آماده بیشتر است.",
   DISPOSITION_EXCEEDS_UNDECIDED: "از تعداد بی‌رأی بیشتر است.",
   DISPOSITION_CONTENT_DIFFERS: "این رأی قبلاً با محتوای دیگری ثبت شده است.",

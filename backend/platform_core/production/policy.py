@@ -18,10 +18,14 @@ The services of 07.3 part B build the policy from the approved-rule registry.
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from enum import StrEnum
 from types import MappingProxyType
 from typing import Final
+
+from platform_core.planning.calendar_windows import TEHRAN
 
 from .refusals import GATE_REASON, refuse
 
@@ -72,3 +76,31 @@ APPROVED: Final = Policy(  # by the employer, 2026-12-22 to 2026-12-24
 PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType({})  # DEC-068 default without an answer: none left
 IN_FORCE: Final = Policy(MappingProxyType({**APPROVED.options, **PROVISIONAL}))
 RECOMMENDED: Final = Policy(MappingProxyType({**IN_FORCE.options}))  # nothing is only recommended now
+
+
+# ------------------------------------------------------------------------------------------- corrections
+class CorrectedBy(StrEnum):
+    """Whose turn a correction is. Whether the entry can be reversed at all is a rule of the engine."""
+
+    LINE = "LINE"  # the operator his own entry, the supervisor those of his line
+    PRODUCTION_MANAGER = "PRODUCTION_MANAGER"
+
+
+def line_corrects_until(business_date: dt.date, planned_end_at: dt.datetime) -> dt.datetime:
+    """The end of the calendar day of the shift in the factory (Asia/Tehran), the first moment that no longer
+    belongs to it. Employer, 2026-12-24 14:07:36 UTC (register entry "Packet part 4, question 8" (a)).
+
+    A shift that runs past midnight is still at work then, and DEC-117 (a) leaves its corrections to the line
+    until its end: for such a shift the later of the two moments counts (a reading of ours)."""
+    midnight = dt.datetime.combine(business_date + dt.timedelta(days=1), dt.time(0), tzinfo=TEHRAN)
+    return max(midnight, planned_end_at).astimezone(dt.UTC)
+
+
+def corrected_by(
+    status: str, business_date: dt.date, planned_end_at: dt.datetime, now: dt.datetime
+) -> CorrectedBy:
+    """DEC-117 (a) and the decision above: the line while its shift is open and its day has not ended.
+    Handing over ends the turn of the line at once; a late handover changes nothing in it."""
+    if status == "OPEN" and now < line_corrects_until(business_date, planned_end_at):
+        return CorrectedBy.LINE
+    return CorrectedBy.PRODUCTION_MANAGER

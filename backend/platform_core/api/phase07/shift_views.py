@@ -29,12 +29,25 @@ from platform_core.production.figures import one_moment
 from platform_core.production.refusals import R7, refuse
 from platform_core.resources.models import LineInstance
 
+from ..permissions import SessionOperation
 from ..phase01.common import NO_STORE, body_of, etag_response, query_choice, utc, utc_req
 from ..phase02.common import scoped
 from ..phase03.common import audit_noop, http_key, paginate_batch, stored
 from ..phase05.common import NEWEST, line_filter
 from . import serializers as S
-from .common import Phase07View, by_ids, command, of_batch, on_line, one, optional_date, undecided, write
+from .common import (
+    Phase07View,
+    by_ids,
+    command,
+    dated,
+    of_batch,
+    on_line,
+    one,
+    optional_date,
+    require_sender,
+    undecided,
+    write,
+)
 
 BATCH_READ = "production.batch.read"
 SHIFT_READ = "production.shift.read"
@@ -421,11 +434,14 @@ class TerminalWorkView(Phase07View):
 
 class CommandOutcomeView(Phase07View):
     """What became of an own write whose answer was lost; its key stands in ``Idempotency-Key`` as in the
-    write itself. A key that is not recorded is closed by the question (REV-1071)."""
+    write itself. A key that is not recorded is closed by the question (REV-1071). Open to everybody who may
+    send a write of PHASE_07 (:func:`require_sender`); it answers for the caller's own keys only."""
 
-    required_action = S.ACTIVITY_READ
+    permission_classes = [SessionOperation]  # an own request; the permission is one of several, asked below
+    required_action = "production.activity.record"  # the one the contract names
 
     def post(self, request: Request) -> Response:
+        require_sender(self)
         state = close_command(self.caller(), http_key(self), request_id=self.rid())
         return Response({"state": state.value, "as_of": utc_req(db_now())}, headers=NO_STORE)
 
@@ -503,7 +519,7 @@ class MaintenanceOrdersView(Phase07View):
         qs = by_ids(request, qs, {"machine_id": "machine_id"})
         if status := query_choice(request, "status", m.MaintenanceOrderState):
             qs = qs.filter(status=status)
-        return paginate_batch(request, self, qs, S.maintenance_orders, ordering=NEWEST)
+        return dated(paginate_batch(request, self, qs, S.maintenance_orders, ordering=NEWEST), db_now())
 
     def post(self, request: Request) -> Response:
         return command(
@@ -574,14 +590,15 @@ class InstrumentsView(Phase07View):
     write_action = maintenance.INSTRUMENTS
 
     def get(self, request: Request) -> Response:
-        qs, today = scoped(self, m.MeasuringInstrument.objects.all()), local_day(db_now())
+        qs, now = scoped(self, m.MeasuringInstrument.objects.all()), db_now()
+        today = local_day(now)
         if state := query_choice(request, "calibration_state", CalibrationState):
             qs = qs.filter(pk__in=S.in_calibration_state(qs, state, today))
 
         def many(rows: Any) -> list[S.Row]:
             return S.instruments(rows, today)
 
-        return paginate_batch(request, self, qs, many, ordering=NEWEST)
+        return dated(paginate_batch(request, self, qs, many, ordering=NEWEST), now)
 
     def post(self, request: Request) -> Response:
         return command(
@@ -603,7 +620,8 @@ class CalibrationsView(Phase07View):
     def get(self, request: Request, instrument_id: uuid.UUID) -> Response:
         tool = one(scoped(self, m.MeasuringInstrument.objects.all()), instrument_id)
         qs = m.CalibrationRecord.objects.filter(instrument=tool)
-        return paginate_batch(request, self, qs, S.calibrations, ordering=("-calibrated_on", "-id"))
+        page = paginate_batch(request, self, qs, S.calibrations, ordering=("-calibrated_on", "-id"))
+        return dated(page, db_now())
 
     def post(self, request: Request, instrument_id: uuid.UUID) -> Response:
         return command(
