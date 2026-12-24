@@ -1,5 +1,62 @@
 VERDICT: PASS
 
+PHASE/STEP: PHASE_07 / 07.4 parts 2 to 4: DEC-124, display account (DEC-121), stop reasons, held pieces, returned goods, closing of keys, DEC-154, merges with PHASE_06 (work ahead, not a Gate), review round 3. COMMIT: b1c741d4 (diff from 05edf0d3^)
+
+No P0 and no P1. One P2 needs a question to the employer or a small change (REV-1182); three P3. Own probes and test runs on a private copy with own databases (`test_r7n_*`); only this file was changed.
+
+## CHECKS (round 3)
+
+**1. Maintenance (DEC-124).** OK.
+- Rights: `maintenance.order.manage` and `.instrument.manage` for `maintenance_officer` only; Quality reads the instruments (matrix test).
+- State rules, versions, permanent keys, two sessions, audit and database rules: code read, `test_phase07_maintenance.py` and `test_phase07_certificates.py` rerun. A repeated upload whose request record was deleted adds no document and no file.
+- Upload: always a new document of that calibration. With a certificate attached the officer still gets 403 on the document list, the document and its revisions. Two uploads at once: one certificate, one file, the other gets `STATE_NOT_ALLOWED`. NUL and path parts in the name are removed; `a.pdf.exe` gives 415.
+- The older way, a certificate id in `recordCalibration`, takes any clean document: REV-1184.
+
+**2. Display account.** OK; no way out found.
+- Outcome of a command, HEAD and OPTIONS on batches: 403. The rerun test opens every routed operation: only the six named ones answer.
+- Session taken outside with a forged `X-Forwarded-For` of the factory: 403 `NETWORK_POLICY_DENIED`.
+- `account_kind` by PATCH: 400; by SQL refused, like the code of the role and the break-glass mark. Another role for it, its role for a person, a second permission in the role, position, roster, task: refused by service and database (tests rerun).
+- Disabling: next request 401. It stands in the list of accounts, marked DISPLAY.
+
+**3. Stop reasons.** OK. The six in the words of the employer, naming DEC-119. `outside_operator_control` stays NULL and its minutes are shown apart. `needs_machine` of the machine failure is a rule of ours and marked so. Nothing for pauses, scrap, rework or waste.
+
+**4. Held pieces.** OK. Option (b) of DEC-150, "one bad piece stops the batch", was not chosen, so (a) carries it. TC13 holds: hold or unknown hold of the batch, hold of a lot, and missing material stop start and resume with the reason (tests rerun). The register line of DEC-150 here does not say it in words; PHASE_08's decision inputs do.
+
+**5. Returned goods.** OK against test doubles. Name of the right and port agree with the PHASE_08 branch (`quality/production_port.py`). An empty right, another outcome, serial or batch, a reversed decision and more than decided are refused; the submitter is compared with the person who decided. Not tried with the real Quality module.
+
+**6. Closing a key.** OK within 24 hours: the closing and a late write never both succeeded.
+- By reading: both take the audit chain lock first; `complete` compares the version of the record, so a request that lost its lease rolls back. 24 pairs at the same moment, lease and lost claim rerun.
+- The key of another person: NOT_RECORDED, his record untouched, nothing learned.
+- After the lease: closed, or RECORDED when the write was inside its transaction. After 24 hours: REV-1183.
+- Every write of PHASE_07 goes through `write()` (all views read; the upload tried: 409 `COMMAND_CANCELLED`, no file left). An invalid body is refused before that and writes nothing. The machine stops of PHASE_05 on page 51 are refused too, with 422 `IDEMPOTENCY_KEY_REUSED`.
+
+**7. DEC-154.** OK for entries of the ledger, not for other records of the day: REV-1182. One microsecond before and at 24:00 Asia/Tehran, a shift past midnight, late handover: rerun. `reverse_entry` is the only way to reverse an entry on the floor. The moment is the clock of the database behind the locks.
+
+**8. Merges.** OK. All resolutions read with `--remerge-diff`: both sides kept, no check weaker; the double text check is gone, the remaining one still refuses. Matrix 7.0 starts from 6.2, nothing of 6.1 and 6.2 is lost, the way back gives 6.2 and 6.1 again. The open failure of DEC-090 named in the report is closed by b1c741d4.
+
+- R01 OK: changes to other phases are additive and listed in 14.5. R02 OK with REV-1182. R03 OK: 0700 to 0703 back and forward (`test_phase07_migrations.py`); round trip up, zero, up: schema difference empty (47 257 lines), nothing of PHASE_07 left at 0061. R04, R05 OK. R06 OK. R07 n/a here (second reviewer). R08 OK. R09 OK: `add_owned_document` is a door of the documents module. R10 OK, doubles only. R11: load not checked. R13: REV-1185. R14 left to the employer.
+- R12, reruns: new test files 103 passed; matrix, schema and rules 145; migrations of PHASE_07 3; HTTP, planned contract, guards, races 135; PHASE_06 flows, privacy, identity 63; contracts and authorisation 346; roles check 358 passed, 0 failed; ruff, format, mypy, makemigrations clean.
+
+## ISSUES (round 3)
+
+- REV-1182 [P2] `production/shifts.py:317`, `production/downtimes.py:211` — after the end of the day of a shift nobody handed over, the supervisor still changes its presence and cancels its stops. The answer of the employer speaks of «ثبت‌های آن روز» (the records of that day), the register of "the day's entries". The report calls it a reading of ours (section 15), but the packet does not ask it. — repro: open shift moved to yesterday (`corrected_by` = PRODUCTION_MANAGER); as supervisor POST `/presence` 200, POST `/downtimes/{id}/cancel` 200. — expected fix: ask the employer; until he answers use the stricter reading, `turn_of(shift, now)` in `record_presence` and `cancel_downtime`. Ending a stop that still runs stays with the line. — regression test required.
+- REV-1183 [P3] `production/closed_keys.py:77` — a closed key opens again after 24 hours. The code says "it never will be"; the contract does say 24 hours. — repro: close a key, let its record expire: the late request gives 201 and books the piece; the same after `purge_expired`. Also, once the record of a finished versioned command is purged, the outcome is NOT_RECORDED although it was done (named in the report; no job purges today). — expected fix: give the marker a much later `expires_at`, correct the wording, and note at `purge_expired` that it must not be scheduled before the versioned commands are solved. — regression test required.
+- REV-1184 [P3] `production/maintenance.py:447` — `recordCalibration` takes any clean document as the certificate, also one already used for another instrument. The warning «بدون گواهی» then disappears. — repro: the id of a drawing for two instruments: `certificate_state` ATTACHED twice. The page always sends null. — expected fix: refuse an id here, the upload is the way; or accept only a document of type `calibration_certificate` that is not used yet. — regression test required.
+- REV-1185 [P3] `reports/phase-07/step-4/REPORT.md:181,247,321`, `REPORT.json` — sections 13 to 15 say "not committed yet"; the JSON names commit e981e51 and DEC-121 as PROVISIONAL; the merges db05c514 and b1c741d4 are not described. — expected fix: commit ids, decisions and the two merges. — no test.
+
+NOT CHECKED: pages (second reviewer), full CI (DEC-083), realistic load, a real virus scanner, the real modules of PHASE_08 and PHASE_09, the full service and engine groups of PHASE_07, migrations of PHASE_03 to 06, the boundary of the day with a really moved server clock (the clock was replaced in the test).
+
+## EMPLOYER ATTENTION (round 3)
+
+- شیفتی که تحویل داده نشده: بعد از پایان روز، «حضور افراد» و «لغو توقف» آن روز را هم فقط مدیر تولید تغییر دهد، یا سرپرست هم بتواند؟ الان سرپرست می‌تواند. پیشنهاد: فقط مدیر تولید.
+- آیا هر یک از شش دلیل توقف، خارج از اختیار اپراتور است؟ تا پاسخ شما، دقیقه‌های آن جدا نشان داده می‌شود.
+
+---
+
+# Round 2
+
+ROUND 2 VERDICT: PASS
+
 PHASE/STEP: PHASE_07 / 07.4 HTTP API without the warehouse part, and the later changes to 07.3 (work ahead, not a Gate), review round 2. COMMIT: 36c5f07 (code e981e51)
 
 REV-1026 to REV-1032 and REV-1016 to REV-1020 are closed. No P0, P1 or P2 is open; four P3 are new. Nothing of 07.3 was reopened. Probes ran on a private copy with own databases; only this file was changed.
