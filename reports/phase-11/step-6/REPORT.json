@@ -1,0 +1,159 @@
+{
+  "phase": "PHASE_11",
+  "step": "11.6",
+  "commit_sha": "PENDING_COMMIT_SHA",
+  "status": "PARTIAL",
+  "scope": [
+    "PREPARATORY work: PHASE_11 is not formally started. No step status, PASS or Gate is claimed",
+    "The part of 11.6 that does not depend on PHASE_06 or PHASE_07: timers, dead runs, monitoring, events, retention",
+    "PARTIAL: forms of the modules do not read layouts, and nothing that needs PHASE_06/07 or an open decision is built"
+  ],
+  "changes": [
+    "NEW ops/liveness.py, ops/assistant_health.py, jobs/recovery.py, management command run_ai_retention",
+    "NEW ops/systemd: rule-simulations, ai-requests, ai-retention, housekeeping-queued, housekeeping (.service and .timer); installed nowhere",
+    "CHANGED rules/simulation.py, ai/runner.py, jobs/service.py, jobs/retry.py, ops/heartbeat.py: a slow live run is told from a dead one",
+    "CHANGED ai/gateway.py, ai/retention.py: an event for every question refused by a stop and everything closed by the retention",
+    "CHANGED ops/health.py, ops/monitoring.py, job_status, outbox_status, run_ai_requests, run_housekeeping",
+    "CHANGED frontend/src/lib/labels11.ts: four reason codes",
+    "NEW tests test_phase11_integration, test_phase11_events, helper phase11_runner_process; CHANGED test_phase11_monitoring",
+    "CHANGED docs: PHASE_11_ENGINE, PHASE_11_RUNTIME, PHASE_11_DISCOVERY, JOB_MONITORING. phase-11.yaml unchanged: no schema change"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "pytest integration: killed and slow processes, races, retention, units (24 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/pytest-integration.txt"
+    },
+    {
+      "command": "pytest monitoring and events (42 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/pytest-monitoring-events.txt"
+    },
+    {
+      "command": "pytest races, jobs, outbox, consumers (130 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/pytest-races.txt"
+    },
+    {
+      "command": "pytest assistant (1023 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/pytest-assistant.txt"
+    },
+    {
+      "command": "pytest rules, fields, schema, migrations of PHASE_11 (263 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/pytest-rules-fields.txt"
+    },
+    {
+      "command": "pytest PHASE_11 HTTP and planned contract (110 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/pytest-api-phase11.txt"
+    },
+    {
+      "command": "pytest operations and integration of phases 02 to 06 (213 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/pytest-other-phases-ops.txt"
+    },
+    {
+      "command": "vitest run (249 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/vitest.txt"
+    },
+    {
+      "command": "npm run typecheck",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/typecheck.txt"
+    },
+    {
+      "command": "eslint src/lib",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/eslint.txt"
+    },
+    {
+      "command": "ops/db/roles_check.sh (320 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/roles-check.txt"
+    },
+    {
+      "command": "nine deliberate faults: one was missed in the first round, the event test was extended, all are caught now",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/deliberate-faults.txt"
+    },
+    {
+      "command": "ruff check . && ruff format --check .",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/ruff.txt"
+    },
+    {
+      "command": "mypy . (600 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/mypy.txt"
+    },
+    {
+      "command": "manage.py check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/django-check.txt"
+    },
+    {
+      "command": "makemigrations --check --dry-run (no development database to compare with)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/makemigrations-check.txt"
+    },
+    {
+      "command": "python tools/secret_scan.py",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/secret-scan.txt"
+    },
+    {
+      "command": "openapi_spec_validator on phase-11.yaml",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/openapi-validate.txt"
+    },
+    {
+      "command": "systemd-analyze verify on copies with /bin/true as interpreter",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/systemd-verify.txt"
+    },
+    {
+      "command": "report schema",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/report-json-schema.txt"
+    },
+    {
+      "command": "full CI (DEC-083), Playwright, tests with private sources, migrations up/down (none changed)",
+      "outcome": "SKIPPED"
+    }
+  ],
+  "security_evidence": [
+    "No permission key and no grant added; the assistant stays OFF; no provider and no outbound call",
+    "Nothing stops a running job: a slow live run is left alone (tested with real processes)",
+    "A question of a dead runner is never sent again and is paid once",
+    "No free text in any event of the phase (tested over all types)",
+    "Monitoring output has states, counts, times and codes only",
+    "job_status works as the least-privilege app role (roles check); the PHASE_11 runners were not run as that role"
+  ],
+  "decisions": [
+    "DEC-137 APPROVED: run by an hourly timer template, watched by AI_TEXTS_OVERDUE",
+    "DEC-024 OPEN: no force stop; the new units have no limits",
+    "DEC-139 OPEN: repeat by a person stays closed; the repeat of a dead run by the system is a technical default",
+    "Still closed: DEC-134, 135, 138, 139, 140, 141, 142, 144, 024"
+  ],
+  "risks": [
+    "Backups keep the encrypted texts longer than 90 days",
+    "No channel tells the owner about an automatic stop",
+    "No timer runs the monitoring commands and nothing raises an alarm",
+    "Older units have limits that can end a running job by force",
+    "Drawing, solver and BOM runners judge a dead run by its start time only",
+    "The locks need direct database connections",
+    "Leases, waiting times and schedules are technical defaults"
+  ],
+  "evidence_paths": [
+    "reports/phase-11/step-6/REPORT.md",
+    "reports/phase-11/step-6/logs/",
+    "docs/engine/PHASE_11_ENGINE.md",
+    "docs/ops/JOB_MONITORING.md"
+  ],
+  "rollback": "Revert the commit. No migration, no data; the units are installed nowhere.",
+  "review_request": "PASS"
+}

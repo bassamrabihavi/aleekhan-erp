@@ -4,8 +4,9 @@
 202 after the first; the console runner (:func:`run_queued`, ``manage.py run_rule_simulations``) calls the
 second. The rule is not changed and no business record is written.
 
-**A runner that dies** leaves the run RUNNING. The next pass closes it as FAILED ``RUN_STALE`` after
-:data:`LEASE`; it is not computed again by itself. A late runner finds the run closed and changes nothing.
+**A runner that dies** leaves the run RUNNING. A later pass closes it as FAILED ``RUN_STALE`` after
+:data:`LEASE` (``ops/liveness``: a slow runner that is alive is left alone); it is not computed again by
+itself, the person asks again. A late runner finds the run closed and changes nothing.
 
 **What the figure means.** Every record in the scope of the revision is judged twice: by this revision and by
 the one in force now for the **same scope** (nothing in force: no result). ``affected_count`` = orders or
@@ -35,6 +36,7 @@ from platform_core.authz.policy import Caller, RecordScope, can
 from platform_core.engine.context import Actor, RequestContext, db_now
 from platform_core.engine.errors import AleekhanError, NotFound, StateTransitionNotAllowed
 from platform_core.engine.uow import NothingToDo, unit_of_work, unit_of_work_or_nothing
+from platform_core.ops import liveness
 
 from . import adapters, golden, lifecycle
 from . import effective as E
@@ -105,6 +107,13 @@ def get_simulation(caller: Caller, simulation_id: uuid.UUID) -> dict[str, Any]:
 
 def run_simulation(simulation_id: uuid.UUID) -> RuleSimulation:
     """Called by the system. The rights that count are those of the person who asked, at this moment."""
+    with liveness.owning(liveness.SIMULATION, simulation_id) as mine:
+        if not mine:
+            refuse(R11.STATE_NOT_ALLOWED, field="state", detail="another runner computes it")
+        return _run(simulation_id)
+
+
+def _run(simulation_id: uuid.UUID) -> RuleSimulation:
     ctx = RequestContext(Actor.system())
     with unit_of_work(ctx) as uow:
         s = lock(RuleSimulation, simulation_id)
@@ -150,7 +159,11 @@ def fail_stale(*, lease: timedelta = LEASE) -> int:
     ctx = RequestContext(Actor.system())
     before = db_now() - lease
     closed = 0
-    for s in list(RuleSimulation.objects.filter(state=Q.RUNNING, updated_at__lt=before)):
+    silent = list(RuleSimulation.objects.filter(state=Q.RUNNING, updated_at__lt=before))
+    alive = liveness.owned(liveness.SIMULATION, [s.pk for s in silent])
+    for s in silent:
+        if s.pk in alive:
+            continue
         done = _finish(ctx, s, {"state": Q.FAILED, "error_code": E_RUN_STALE}, started_before=before)
         closed += done.state == Q.FAILED
     return closed

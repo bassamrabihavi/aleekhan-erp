@@ -46,6 +46,7 @@ from platform_core.engine.uow import (
     unit_of_work_or_nothing,
 )
 from platform_core.models import AuditOutcome
+from platform_core.ops import liveness
 from platform_core.rules import refusals
 from platform_core.schema_common import ERROR_CODE_PATTERN
 
@@ -417,15 +418,23 @@ def run_job(job_type: str, *, task_key: str | None = None, max_batches: int = 10
 
 
 def execute_housekeeping(run: JobRun, *, max_batches: int = 100) -> JobRun:
-    """Execute one QUEUED housekeeping run (new, or queued by ``jobs.retry.retry_job``)."""
+    """Execute one QUEUED housekeeping run (new, or queued by ``jobs/retry.py``).
+
+    The lock of the run is held from before its start to its end: ``jobs/recovery.py`` tells a slow run from a
+    dead one by it. A run that was closed meanwhile stays as it is."""
     fn = _housekeeping()[run.job_type_id]
-    start(run.pk)
-    try:
-        for _ in range(max_batches):
-            if not checkpoint(run.pk):
-                return JobRun.objects.get(pk=run.pk)
-            if fn() == 0:
-                break
-    except Exception:
-        return finish(run.pk, ok=False, error_code="JOB_FAILED")
-    return finish(run.pk, ok=True)
+    with liveness.owning(liveness.JOB_RUN, run.pk) as mine:
+        if not mine:
+            raise StateTransitionNotAllowed("another runner has this run")
+        start(run.pk)
+        ok = True
+        try:
+            for _ in range(max_batches):
+                if not checkpoint(run.pk):
+                    return JobRun.objects.get(pk=run.pk)
+                if fn() == 0:
+                    break
+        except Exception:
+            ok = False
+        done = finish_if_open(run.pk, ok=ok, error_code="" if ok else "JOB_FAILED")
+        return done or JobRun.objects.get(pk=run.pk)

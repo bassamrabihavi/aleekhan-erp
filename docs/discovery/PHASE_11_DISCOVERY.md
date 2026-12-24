@@ -331,6 +331,8 @@ Rule of the design: **the model is treated as untrusted**. Safety does not depen
 General Gate conditions also apply: PHASE_06 and PHASE_07 accepted, matrix approved, real UI, full trace.
 
 ## 12. Out of scope / proposed
+- (11.6) D5 is done for the console runners: timers (templates only), recovery of dead runs and monitoring are in
+  `docs/engine/PHASE_11_ENGINE.md` section 11. The forms of the modules do not read layouts yet; the same section says what it takes.
 - Wiring Celery (ADR-001 D4) needs its own brief. A database-queue runner in service mode is enough for D16.
 - Console migrate / backup / restore recorded as job runs (P11-C-06).
 - Free analytics query (C-12), price and payroll tools: PHASE_10. Master-data editing: owning modules.

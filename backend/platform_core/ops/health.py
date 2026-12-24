@@ -24,14 +24,17 @@ from django.db.models import Count, Max, Min
 from platform_core.authz.policy import Caller
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import NotFound
+from platform_core.jobs import recovery
 from platform_core.jobs.models import JobRun, JobState
 from platform_core.jobs.service import HOUSEKEEPING_TYPES
 from platform_core.models import DeliveryStatus, OutboxEvent
 from platform_core.rules import gates
 from platform_core.rules.p11common import authorize
 
+from . import liveness
 from . import monitoring as M
-from .heartbeat import PASS_SILENCE, RUNNERS, RunnerState, runner_states
+from .assistant_health import COST_STOP, TEXTS_OVERDUE, assistant_health
+from .heartbeat import RUNNERS, RunnerState, runner_states
 from .models import HealthSample, SubsystemState
 
 logger = logging.getLogger(__name__)
@@ -122,14 +125,18 @@ def _run_queue(
     codes: Sequence[str] = (),
     since: str = "created_at",
     active: Sequence[str] = ("RUNNING",),
-    started: str = "",
+    silent: Any = None,
+    kind: str = "",
 ) -> Queue:
+    """``silent``: runs without a sign of life for longer than their lease; ``kind``: see ``liveness``."""
     queued = qs.filter(state="QUEUED").aggregate(n=Count("id"), t=Min(since))
     reasons = list(codes)
     if queued["t"] is not None and now - queued["t"] > QUEUE_WAIT_WARN and not reasons:
         reasons.append("QUEUE_BACKLOG")
-    if started and qs.filter(state__in=active, **{f"{started}__lt": now - PASS_SILENCE}).exists():
-        reasons.append("RUN_STALE")
+    if silent is not None:
+        ids = set(silent.values_list("pk", flat=True))
+        alive = liveness.owned(kind, ids, using=qs.db)
+        reasons += [c for c, some in (("RUN_STALE", ids - alive), ("RUN_SLOW", alive)) if some]
     return Queue(
         queue_key=key,
         name_fa=name_fa,
@@ -142,24 +149,57 @@ def _run_queue(
     )
 
 
-def _queues(now: datetime) -> list[Queue]:
+def _housekeeping_queue(now: datetime, using: str = "default") -> Queue:
+    return _run_queue(
+        "housekeeping",
+        "کارهای نگهداری",
+        JobRun.objects.using(using).filter(job_type_id__in=HOUSEKEEPING_TYPES),
+        now,
+        since="queued_at",
+        active=_JOB_ACTIVE,
+        silent=recovery.silent_since(now - recovery.LEASE, using=using),
+        kind=liveness.JOB_RUN,
+    )
+
+
+def _simulation_queue(now: datetime, using: str = "default") -> Queue:
+    from platform_core.rules.models import RuleSimulation
+    from platform_core.rules.simulation import LEASE
+
+    rows = RuleSimulation.objects.using(using)
+    return _run_queue(
+        "rule_simulation",
+        "شبیه‌سازی قانون",
+        rows.all(),
+        now,
+        silent=rows.filter(state="RUNNING", updated_at__lt=now - LEASE),
+        kind=liveness.SIMULATION,
+    )
+
+
+def _question_queue(now: datetime, using: str = "default") -> Queue:
     from platform_core.ai.models import AiRequest
+    from platform_core.ai.policy import LIMITS
+
+    rows = AiRequest.objects.using(using)
+    return _run_queue(
+        "ai_request",
+        "پرسش‌های دستیار",
+        rows.all(),
+        now,
+        since="confirmed_at",
+        silent=rows.filter(state="RUNNING", started_at__lt=now - LIMITS.lease),
+        kind=liveness.AI_REQUEST,
+    )
+
+
+def _queues(now: datetime) -> list[Queue]:
     from platform_core.engineering.models import DxfExtractionRun
     from platform_core.planning.models import ScenarioRun
-    from platform_core.rules.models import RuleSimulation
 
-    keeping = JobRun.objects.filter(job_type_id__in=HOUSEKEEPING_TYPES)
     return [
         _outbox(now),
-        _run_queue(
-            "housekeeping",
-            "کارهای نگهداری",
-            keeping,
-            now,
-            since="queued_at",
-            active=_JOB_ACTIVE,
-            started="started_at",
-        ),
+        _housekeeping_queue(now),
         _run_queue(
             "dxf_extraction",
             "خواندن نقشه",
@@ -176,11 +216,39 @@ def _queues(now: datetime) -> list[Queue]:
             since="queued_at",
             active=_JOB_ACTIVE,
         ),
-        _run_queue(
-            "rule_simulation", "شبیه‌سازی قانون", RuleSimulation.objects.all(), now, started="updated_at"
-        ),
-        _run_queue("ai_request", "پرسش‌های دستیار", AiRequest.objects.all(), now, started="started_at"),
+        _simulation_queue(now),
+        _question_queue(now),
     ]
+
+
+def runner_status(*, using: str = "default", now: datetime | None = None) -> tuple[dict[str, Any], list[str]]:
+    """For ``manage.py job_status`` (11.6): the runners, the queues of PHASE_11 and the reasons (``warn``).
+
+    A runner that was never seen is a reason too, like a housekeeping job that never ran: a timer that nobody
+    installed must not look healthy. A runner a person starts by hand is never missing."""
+    now = now or db_now(using)
+    queues = [f(now, using) for f in (_housekeeping_queue, _simulation_queue, _question_queue)]
+    readings = [(s, _runner(s)) for s in runner_states(now=now, using=using)]
+    due = [r for s, r in readings if RUNNERS[s.runner_key].silence is not None or s.lost or s.slow]
+    reasons = [c for r in due for c in r.reason_codes]
+    reasons += [f"{q.queue_key.upper()}_{c}" for q in queues for c in q.reason_codes]
+    block = {
+        "runners": {
+            s.runner_key: {
+                "state": str(r.state),
+                "reason_codes": list(r.reason_codes),
+                "last_seen_at": None if s.last_seen_at is None else s.last_seen_at.isoformat(),
+            }
+            for s, r in readings
+        },
+        "queues": {
+            q.queue_key: {
+                k: v for k, v in q.as_dict(now).items() if k not in ("queue_key", "name_fa", "as_of")
+            }
+            for q in queues
+        },
+    }
+    return block, list(dict.fromkeys(reasons))
 
 
 _JOB_ACTIVE: Final = (JobState.RUNNING, JobState.CANCEL_REQUESTED)
@@ -251,11 +319,13 @@ def _imports() -> Reading:
 
 def _assistant() -> Reading:
     """The switch, not the provider: nobody calls a provider only to see whether it is there."""
-    from platform_core.ai.models import AiGateway, AiRequest
+    from platform_core.ai.models import AiRequest
 
-    state = AiGateway.objects.values_list("state", flat=True).first()
-    if state != "ON":
-        return Reading(UNKNOWN, (f"AI_GATEWAY_{state or 'OFF'}",))
+    h = assistant_health()
+    if h.stopped_by == "COST_REPORT":  # the system stopped it; only the owner turns it on again
+        return Reading(DOWN, ("AI_GATEWAY_SUSPENDED", COST_STOP))
+    if h.state != "ON":
+        return Reading(UNKNOWN, (f"AI_GATEWAY_{h.state}",))
     finished = AiRequest.objects.filter(finished_at__isnull=False).order_by("-finished_at")
     last = finished.filter(state="ANSWERED").values_list("finished_at", flat=True).first()
     newest = finished.values_list("state", flat=True).first()
@@ -266,7 +336,17 @@ def _assistant() -> Reading:
     )
 
 
+def _assistant_texts() -> Reading:
+    """DEC-137, measured by the result: no text is older than its period."""
+    h = assistant_health()
+    if h.texts_overdue:
+        return Reading(DEGRADED, (TEXTS_OVERDUE,), h.last_text_deleted_at)
+    return Reading(UP, (), h.last_text_deleted_at)
+
+
 def _runner(s: RunnerState) -> Reading:
+    if s.slow:
+        return Reading(DEGRADED, ("RUNNER_SLOW",), s.last_seen_at)
     if s.lost:
         return Reading(DOWN, ("RUNNER_LOST",), s.last_seen_at)
     if s.last_seen_at is None:
@@ -285,6 +365,7 @@ SUBSYSTEMS: Final[tuple[tuple[str, str, Callable[[], Reading]], ...]] = (
     ("bom_dry_run", "خواندن آزمایشی BOM", _bom),
     ("capacity_solver", "حل ظرفیت", _solver),
     ("ai_assistant", "دستیار هوشمند", _assistant),
+    ("ai_text_retention", "حذف متن‌های دستیار پس از مهلت", _assistant_texts),
 )
 
 

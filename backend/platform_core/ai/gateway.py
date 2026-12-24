@@ -79,7 +79,7 @@ def _view(g: AiGateway) -> dict[str, Any]:
         "provider_health": str(SubsystemState.UNKNOWN),  # nothing measures it; a test call would cost money
         "blockers": [r for r in dict.fromkeys(refs) if _NUMBERED.fullmatch(r)],
         "budget_state": budget.state(),
-        "stopped_by": _stopped_by(g),
+        "stopped_by": stopped_by(g),
         "text_retention_days": g.text_retention_days,
         "row_version": g.row_version,
     }
@@ -91,7 +91,7 @@ def user_status() -> dict[str, Any]:
     return {k: seen[k] for k in ("state", "stopped_by", "blockers")}
 
 
-def _stopped_by(g: AiGateway) -> str | None:
+def stopped_by(g: AiGateway) -> str | None:
     if g.state != GatewayState.SUSPENDED:
         return None
     return "PERSON" if g.suspended_by_id is not None else "COST_REPORT"
@@ -197,11 +197,23 @@ def suspend_for_cost(ai_request_id: uuid.UUID, *, reported: Decimal | None, boun
 
 def _suspend(uow: Any, g: AiGateway, by: uuid.UUID | None, why: str, **more: Any) -> None:
     AiGateway.objects.filter(pk=1).update(state=GatewayState.SUSPENDED, suspended_by=by, suspended_at=Now())
-    stopped = AiRequest.objects.filter(state=AiRequestState.QUEUED).update(
-        state=AiRequestState.REFUSED, refusal_reason="PROVIDER_DISABLED", finished_at=db_now()
-    )
+    stopped = _refuse_waiting(uow)
     g.refresh_from_db()
     _record(uow, g, "disable", "suspended", GatewayState.ON, why, refused_questions=stopped, **more)
+
+
+def _refuse_waiting(uow: Any) -> int:
+    """Every waiting question ends with its own audit row and event (11.6)."""
+    from .runner import record_request  # the runner uses this module
+
+    waiting = list(AiRequest.objects.select_for_update().filter(state=AiRequestState.QUEUED).order_by("id"))
+    for r in waiting:
+        AiRequest.objects.filter(pk=r.pk).update(
+            state=AiRequestState.REFUSED, refusal_reason="PROVIDER_DISABLED", finished_at=db_now()
+        )
+        r.refresh_from_db()
+        record_request(uow, r, "finish", "finished", before=AiRequestState.QUEUED)
+    return len(waiting)
 
 
 def _record(uow: Any, g: AiGateway, verb: str, past: str, before: str, why: str, **more: Any) -> None:

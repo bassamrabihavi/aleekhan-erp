@@ -16,6 +16,7 @@ One question::
   ``TOOL_DENIED``, recorded. A wrong argument or a slow tool is answered with an error word.
 * **Only this question is sent**: its filtered text and its own tool results; no title, no earlier question.
 * **Nothing is sent twice.** A failure, a timeout or a dead runner ends the question for good (P11-INV-19).
+  A runner that is slow but alive is not dead (``ops/liveness``).
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Final
 
+from django.db.models import QuerySet
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller, RecordScope, can
@@ -37,6 +39,7 @@ from platform_core.engine.context import Actor, RequestContext, db_now
 from platform_core.engine.errors import AleekhanError
 from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work_or_nothing
 from platform_core.models import AuditOutcome
+from platform_core.ops import liveness
 from platform_core.rules.p11common import db_guard, lock
 from platform_core.rules.refusals import R11, reasons_of
 
@@ -130,7 +133,12 @@ def run_queued(*, on_step: Callable[[], None] = lambda: None) -> dict[str, int]:
     ids = waiting.order_by("created_at", "id").values_list("pk", flat=True)
     for pk in list(ids[: LIMITS.batch]):
         on_step()
-        done = run_question(pk, on_step=on_step)
+        try:
+            done = run_question(pk, on_step=on_step)
+        except Exception:  # it could not even start; the next one still runs. Type and frames only
+            logger.warning("assistant question not run", exc_info=True, extra={"ai_request_id": str(pk)})
+            stats["failed"] += 1
+            continue
         if done is None:
             continue
         stats["picked"] += 1
@@ -142,6 +150,11 @@ def run_queued(*, on_step: Callable[[], None] = lambda: None) -> dict[str, int]:
 
 def run_question(request_id: uuid.UUID, *, on_step: Callable[[], None] = lambda: None) -> AiRequest | None:
     """``None`` when another runner has it or it was cancelled."""
+    with liveness.owning(liveness.AI_REQUEST, request_id) as mine:
+        return _run_owned(request_id, on_step) if mine else None
+
+
+def _run_owned(request_id: uuid.UUID, on_step: Callable[[], None]) -> AiRequest | None:
     run = _start(request_id)
     if run is None:
         return AiRequest.objects.filter(pk=request_id, state__in=(Q_.REFUSED, Q_.FAILED)).first()
@@ -561,13 +574,11 @@ def record_request(
 # -------------------------------------------------------------------------------------------------- sweep
 def sweep(*, lease: timedelta = LIMITS.lease, queue_timeout: timedelta = LIMITS.queue_timeout) -> int:
     """Close questions whose runner died or that waited too long, and book the cost a dead runner left
-    open."""
+    open. A runner that is alive ends and books its question itself, however long it takes."""
     ctx = RequestContext(Actor.system())
     now: datetime = db_now()
     done = 0
-    for pk in list(
-        AiRequest.objects.filter(state=Q_.RUNNING, started_at__lt=now - lease).values_list("pk", flat=True)
-    ):
+    for pk in _dead(AiRequest.objects.filter(state=Q_.RUNNING, started_at__lt=now - lease)):
         done += _close(ctx, pk, (Q_.RUNNING,), error_code="RUN_STALE")
     waiting = AiRequest.objects.filter(state=Q_.QUEUED).filter(confirmed_at__lt=now - queue_timeout)
     for pk in list(waiting.values_list("pk", flat=True)):
@@ -575,9 +586,15 @@ def sweep(*, lease: timedelta = LIMITS.lease, queue_timeout: timedelta = LIMITS.
     left = AiRequest.objects.filter(
         usage__isnull=False, charged_amount__isnull=True, finished_at__lt=now - lease
     )
-    for pk in list(left.values_list("pk", flat=True)):
+    for pk in _dead(left):
         with unit_of_work_or_nothing(ctx) as uow:
             r = lock(AiRequest, pk)
             _book_late(uow, r, budget.Cost(r.reserved_amount or budget.Cost().amount, unreported=1))
             done += 1
     return done
+
+
+def _dead(rows: QuerySet[AiRequest]) -> list[uuid.UUID]:
+    ids = list(rows.values_list("pk", flat=True))
+    alive = liveness.owned(liveness.AI_REQUEST, ids)
+    return [pk for pk in ids if pk not in alive]

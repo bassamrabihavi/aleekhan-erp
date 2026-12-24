@@ -69,11 +69,14 @@ A test compares these markers with `rules/gates.py` and with the decision log.
   is old. The refusal is audited (`platform.ai_gateway.enable` / `.disable`, outcome `DENIED`). The same requests are refused before
   that, without a row, as above. The stop needs no `If-Match` and no fresh MFA.
 - **After an automatic stop** the status says `SUSPENDED` with `stopped_by = COST_REPORT`. No message is sent to the owner; he
-  sees it on the status page and in the health of `ai_assistant`.
+  sees it on the status page and in the health of `ai_assistant` (`DOWN`, `AI_GATEWAY_COST_STOP`, 11.6; a stop by the owner stays `UNKNOWN`).
 - **A refused `revokeAiToolPermission`** is audited like a refused switch (`platform.ai_tool_permission.revoke`, outcome `DENIED`).
 - **`getEffectiveFormLayout`** gives for each field `label_fa`, `datatype`, `allowed_values`, `reference_scope`, `required` and `display_order`, sorted by
   zone and order. A status or a customer of the module has type `STRING` and no options; the form of the module keeps its control.
 - **`retryJob`** answers the new run, with another id.
+- **Health and queues (11.6).** New subsystem `ai_text_retention`; new values in `reason_codes`: `RUNNER_SLOW`, `RUN_SLOW`,
+  `AI_GATEWAY_COST_STOP`, `AI_TEXTS_OVERDUE`. The schema is unchanged: subsystems and codes are open lists, so a client must show an
+  unknown one as it is. "Slow" means that the process is alive; nothing stops it.
 - **`changeRuleGoldenCases`** (PATCH) overwrites the numbers given and adds new ones. Cases are never deleted.
 - **`listRuleGoldenCases`** (11.5) gives the cases of a revision with `passed`, computed at the time of the request. A restored revision
   shows the cases of the revision it repeats. `Rule.in_review_count` is null for a rule of another module.

@@ -1,0 +1,23 @@
+# Queue of the rule simulations (PHASE_11 / 11.6).
+# TECHNICAL DEFAULT template, not installed or enabled anywhere: IT confirms user, paths and the environment file
+# on staging. It reads orders and plan and writes only the simulation.
+# Type=oneshot: the timer never starts a second pass while one runs. No time, memory or CPU limit on purpose: such
+# a limit would stop a running job by force, which is not decided (DEC-024). A pass that takes too long is
+# shown by `manage.py job_status` (RUNNER_SLOW). See docs/ops/JOB_MONITORING.md "11.6 additions".
+[Unit]
+Description=Aleekhan rule simulation pass (run_rule_simulations)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=aleekhan
+Group=aleekhan
+EnvironmentFile=/etc/aleekhan/app.env
+WorkingDirectory=/opt/aleekhan/backend
+ExecStart=/opt/aleekhan/.venv/bin/python manage.py run_rule_simulations
+TimeoutStartSec=infinity
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes

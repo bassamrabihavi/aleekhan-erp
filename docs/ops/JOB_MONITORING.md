@@ -303,3 +303,41 @@ Evidence: `backend/platform_core/tests/test_phase05_step7_ops.py`.
   not retried (one attempt, then 503); the client's retry runs at top level.
 
 Evidence: `backend/platform_core/tests/test_phase06_step7_ops.py`.
+
+## 11.6 additions (runners of PHASE_11, dead and slow runs, assistant)
+
+PHASE_11 is not formally started. The units are templates; nothing is installed or enabled.
+
+| Unit (`ops/systemd/aleekhan-*.{service,timer}`) | Command | Every |
+|---|---|---|
+| `rule-simulations` | `run_rule_simulations` | minute |
+| `ai-requests` | `run_ai_requests` (assistant OFF: sends nothing, needs no provider) | minute |
+| `ai-retention` | `run_ai_retention` (texts older than the approved 90 days, DEC-137) | hour |
+| `housekeeping-queued` | `run_housekeeping --queued` (dead runs, their repeats, waiting repeats) | minute |
+| `housekeeping` | `run_housekeeping --all` | day, 02:30 |
+
+All are `oneshot`, so a timer never starts a second pass beside the first. They have no time, memory or CPU limit, because such a limit
+would stop a running job by force (DEC-024 is open). The older units `capacity-solves` and `outbox-dispatcher` do have limits.
+
+**`job_status`** has three more blocks, all counts, times and codes only: `runners`, `queues` (`housekeeping`, `rule_simulation`,
+`ai_request`), `assistant`. `outbox_status` has `assistant` too. All reasons are `warn`; `--fail-on warn` exits 1.
+**A new server therefore warns until every timer has run once.** That is intended: a missing timer must not look healthy.
+
+| Reason code | Meaning / action |
+|---|---|
+| `RUNNER_NEVER_SEEN` | a runner never ran: install and enable its timer |
+| `RUNNER_SILENT` | no pass within its window (minute timers 15 min, retention 3 h, daily 26 h): check the timer |
+| `RUNNER_LOST` | the last pass broke off and its process is gone: read the service log; the next good pass clears it |
+| `RUNNER_SLOW` | a pass gave no sign for 30 min but its process is alive: look at it. Nothing stops it |
+| `HOUSEKEEPING_QUEUE_BACKLOG`, `RULE_SIMULATION_QUEUE_BACKLOG`, `AI_REQUEST_QUEUE_BACKLOG` | the oldest waiting run is older than 15 min: check the runner |
+| `..._RUN_STALE` | the process of a run died; the next pass ends it. If the code stays, the runner is missing |
+| `..._RUN_SLOW` | a run is over its time but alive: left alone |
+| `AI_GATEWAY_COST_STOP` | the system stopped the assistant after an impossible cost report. **Tell the owner**: only he turns it on again, and the program sends him nothing |
+| `AI_TEXTS_OVERDUE` | texts of the assistant are more than 3 h over their time: run `manage.py run_ai_retention`, check its timer |
+
+An assistant that is OFF or was stopped by the owner is no reason.
+
+**Backups.** The dumps of `BACKUP_RESTORE.md` (30 daily, 12 monthly) still hold the encrypted texts after 90 days. After a restore the
+hourly pass deletes them again. Whether the 90 days also bind the backups is a question for the employer.
+
+Evidence: `test_phase11_integration.py` (killed and slow processes), `test_phase11_monitoring.py`, `test_phase11_events.py`.

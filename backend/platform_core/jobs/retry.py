@@ -5,18 +5,24 @@
 * Only :data:`jobs.service.HOUSEKEEPING_TYPES`: these jobs are idempotent sweeps. DXF, solver and BOM jobs
   belong to their modules (``JOB_OWNED_BY_MODULE``, DEC-073).
 * Nothing runs in the request: :func:`run_queued_retries` executes the queue (``manage.py run_housekeeping
-  --queued``).
+  --queued``). It also takes a run whose process died between queueing and starting it (11.6). Runs that died
+  later are closed and repeated by ``jobs/recovery.py``.
 """
 
 from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Callable
+from datetime import timedelta
 from typing import Final
 
+from django.db.models import Q
+
 from platform_core.authz.policy import Caller
+from platform_core.engine.context import db_now
 from platform_core.engine.errors import JobProtected, StateTransitionNotAllowed
-from platform_core.engine.uow import unit_of_work
+from platform_core.engine.uow import UnitOfWork, unit_of_work
 from platform_core.rules import gates
 from platform_core.rules.p11common import authorize, check_version, reason_of
 from platform_core.rules.refusals import R11, refuse
@@ -27,6 +33,7 @@ from .models import JobRun, JobState
 logger = logging.getLogger(__name__)
 RETRY: Final = "platform.ops.job.retry"
 BATCH: Final = 20  # TECHNICAL DEFAULT: runs of one pass
+ORPHAN_AFTER: Final = timedelta(minutes=15)  # TECHNICAL DEFAULT: a run starts right after it was queued
 
 
 def retry_job(
@@ -51,24 +58,32 @@ def retry_job(
             refuse(R11.JOB_NOT_RETRYABLE, field="state", detail=f"not possible in {old.state}")
         if JobRun.objects.filter(retry_of=old).exists():
             refuse(R11.JOB_NOT_RETRYABLE, field="retry_of", detail="this run was already repeated")
-        run = JobRun.objects.create(
-            job_type_id=old.job_type_id,
-            task_key=f"{old.job_type_id}:retry:{old.pk}",
-            requested_by_id=caller.user_id,
-            retry_of=old,
-        )
-        run.refresh_from_db()
-        service._audit(uow, "retry", run, before={"retry_of": str(old.pk), "state": old.state}, reason=why)
+        return create_repeat(uow, old, requested_by=caller.user_id, reason=why)
+
+
+def create_repeat(uow: UnitOfWork, old: JobRun, *, requested_by: uuid.UUID | None, reason: str) -> JobRun:
+    """The new QUEUED run. ``old`` is locked and checked by the caller."""
+    run = JobRun.objects.create(
+        job_type_id=old.job_type_id,
+        task_key=f"{old.job_type_id}:retry:{old.pk}",
+        requested_by_id=requested_by,
+        retry_of=old,
+    )
+    run.refresh_from_db()
+    service._audit(uow, "retry", run, before={"retry_of": str(old.pk), "state": old.state}, reason=reason)
     return run
 
 
-def run_queued_retries() -> dict[str, int]:
+def run_queued_retries(*, on_step: Callable[[], None] = lambda: None) -> dict[str, int]:
     """One pass. A second runner that takes the same run loses the state check and skips it."""
     stats = {"picked": 0, "failed": 0}
     queued = JobRun.objects.filter(
-        state=JobState.QUEUED, retry_of__isnull=False, job_type_id__in=service.HOUSEKEEPING_TYPES
+        Q(retry_of__isnull=False) | Q(queued_at__lt=db_now() - ORPHAN_AFTER),
+        state=JobState.QUEUED,
+        job_type_id__in=service.HOUSEKEEPING_TYPES,
     )
     for run in list(queued.order_by("queued_at", "id")[:BATCH]):
+        on_step()
         try:
             done = service.execute_housekeeping(run)
         except StateTransitionNotAllowed:  # cancelled, or taken by another runner

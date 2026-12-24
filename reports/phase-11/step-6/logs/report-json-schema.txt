@@ -1,0 +1,3 @@
+$ jsonschema validate REPORT.json against handoff REPORT_SCHEMA.json
+valid
+exit 0

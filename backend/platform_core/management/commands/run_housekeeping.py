@@ -4,7 +4,9 @@ For a systemd timer / cron on the app host until the Celery worker (ADR-001) is 
 job-run lifecycle (``jobs.service.run_job``: QUEUED -> RUNNING -> SUCCEEDED / FAILED, checkpoint after each
 batch, a requested safe cancel stops it), so it is visible on page 36 and in ``manage.py job_status``. The
 exit code is 1 when a job ends FAILED. Prints job type and final state only.
-``--queued`` (11.3) executes the runs a person repeated from the web (``jobs/retry.py``).
+``--queued`` (11.3) executes the runs a person repeated from the web (``jobs/retry.py``). Since 11.6 it first
+closes runs whose process died and queues their repeats (``jobs/recovery.py``); it is its own runner for the
+monitoring (``run_housekeeping_queued``), because it has its own timer.
 """
 
 from __future__ import annotations
@@ -24,15 +26,15 @@ class Command(BaseCommand):
         parser.add_argument("--queued", action="store_true", help="run the queued retries")
 
     def handle(self, *args: Any, **opts: Any) -> None:
-        from platform_core.jobs.retry import run_queued_retries
+        from platform_core.jobs.recovery import run_pass
         from platform_core.jobs.service import HOUSEKEEPING_TYPES, run_job
         from platform_core.ops.heartbeat import heartbeat
 
         if [opts["all"], bool(opts["job_type"]), opts["queued"]].count(True) != 1:
             raise CommandError("give exactly one of <job_type>, --all or --queued")
         if opts["queued"]:
-            with heartbeat("run_housekeeping"):
-                stats = run_queued_retries()
+            with heartbeat("run_housekeeping_queued") as beat:
+                stats = run_pass(on_step=beat)
             self.stdout.write(json.dumps(stats, sort_keys=True))
             if stats["failed"]:
                 raise CommandError(f"failed: {stats['failed']}", returncode=1)

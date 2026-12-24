@@ -1,4 +1,4 @@
-# PHASE_11 engine notes (11.3)
+# PHASE_11 engine notes (11.3, integration 11.6)
 
 Preparatory work: PHASE_11 is not formally started. No step status, PASS or Gate is claimed here.
 Part A: rules, dynamic fields, form layouts (sections 4 to 6). Part B: monitoring, jobs, assistant (sections 8 to 10).
@@ -20,8 +20,11 @@ Part A: rules, dynamic fields, form layouts (sections 4 to 6). Part B: monitorin
 | `params/layouts.py` | layout revisions, effective layout, preview, mandatory fields |
 | `params/field_values.py` | values of one record |
 | `ops/health.py`, `ops/heartbeat.py` | queues, subsystems, stored samples; sign of life of the runners |
+| `ops/liveness.py` | is the process of a run still alive (11.6) |
+| `ops/assistant_health.py` | state of the assistant for the monitoring (11.6) |
 | `ops/dead_letters.py` | list, replay, discard for a signed-in person, next to the console command |
 | `jobs/retry.py`, `jobs/service.py` | retry of a housekeeping run; refused force stop |
+| `jobs/recovery.py` | housekeeping runs whose process died (11.6) |
 | `ai/policy.py` | closed list of tools, fields and technical limits |
 | `ai/provider.py` | interface of a provider; the list of providers is empty |
 | `ai/outbound.py`, `ai/vocabulary.py`, `ai/placeholders.py` | filter, ordinary words, placeholders |
@@ -107,7 +110,7 @@ so every call ends with `ACCESS_DENIED`. (Exception: health, queues and the opti
 ## 5. Simulation
 
 `request_simulation` stores the request; `run_simulation(id)` computes it. `manage.py run_rule_simulations`
-calls the second and closes a run whose runner died (`RUN_STALE`, 30 minutes). A closed run is not computed again.
+calls the second and closes a run whose runner died (`RUN_STALE`: 30 minutes old **and** no living process, section 11). A closed run is not computed again.
 The run is a read-only REPEATABLE READ transaction. It counts orders or serials whose outcome differs between the
 revision and the one in force for the same scope.
 
@@ -154,10 +157,10 @@ state, not evidence.
 ## 8. Monitoring and jobs
 
 - **Health.** A state, reason codes and the last success. What nothing measures is `UNKNOWN`. No percentage is shown.
-- **Heartbeat.** One row per process. An open row that is silent for 30 minutes means that the process died. A
-  heartbeat that cannot be written never stops the runner.
+- **Heartbeat.** One row per process. An open row that is silent for 30 minutes is `RUNNER_LOST` if its process is gone and
+  `RUNNER_SLOW` if it is alive (section 11). A heartbeat that cannot be written never stops the runner.
 - **Retry.** Only the housekeeping jobs, once per run, as a new run with `retry_of`. `run_housekeeping --queued`
-  executes it. DXF, solver and BOM jobs are repeated in their modules (DEC-073).
+  executes it. A person asks for it (DEC-139, closed); the system does it only for a run whose process died (section 11). DXF, solver and BOM jobs are repeated in their modules (DEC-073).
 - **Dead letters.** Permission and role are both needed: replay by owner or IT, discard by the owner.
 - **Force stop (SEC-02).** `force_kill` always refuses. Every attempt leaves an audit row `DENIED` with the refusal,
   the state and whether the job is protected. Characters of the reason that cannot be stored become a
@@ -251,9 +254,9 @@ costs its upper bound. A report above the reservation cannot be true: the reserv
 (`stopped_by = COST_REPORT`). A negative number of tokens, or 10^12 and more, does the same; its
 figures are not booked and the audit says `IMPOSSIBLE`. Only the owner turns it on again (employer, 10:41 UTC: the
 automatic stop stays and the owner is told). **Nothing tells him by itself yet.** There is the audit row, the event
-`platform.ai_gateway.suspended` in the outbox, `stopped_by` on the status page and `AI_GATEWAY_SUSPENDED` in the health of
-the subsystem `ai_assistant`. No consumer turns the event into a message, `job_status` and `outbox_status` do not look at the
-gateway, and the program has no notification channel.
+`platform.ai_gateway.suspended` in the outbox and `stopped_by` on the status page. Since 11.6 the subsystem `ai_assistant` is `DOWN`
+with `AI_GATEWAY_COST_STOP`, and `job_status` and `outbox_status` warn with the same code (exit 1 with `--fail-on warn`). No consumer
+turns the event into a message, and the program has no notification channel.
 
 **Ids and placeholders of the system.** Letters in a record id that the system knows in this question (resolved codes, tool results,
 sources), or in a placeholder, are no money word (REV-1162). The text is judged twice: once without these ids, and once with a
@@ -261,7 +264,7 @@ space in their place, so a name, an amount or a phone number that is glued to an
 Latin letter, a digit or «_» beside it is not left out in the first pass. In a note, a glued name is taken off the id and replaced like every name;
 the rest is refused. Any other id is judged as before.
 
-**Stop.** Waiting questions are refused at once, a running one before its next step. A late answer is thrown away.
+**Stop.** Waiting questions are refused at once, each with its own audit row and event (11.6), a running one before its next step. A late answer is thrown away.
 
 ## 10. Assistant: opening it later
 
@@ -269,8 +272,54 @@ the rest is refused. Any other id is judged as before.
   redirect and call one configured address. The test that forbids network clients in the package must then name this one
   file.
 - **Retention.** DEC-137: 90 days, read only by the user. The owner enters the days when he turns the assistant on
-  (`gateway.enable(retention_days=...)`); only the approved value of `policy.RETENTION_DAYS` is taken. The runner deletes older texts on each pass; state,
+  (`gateway.enable(retention_days=...)`); only the approved value of `policy.RETENTION_DAYS` is taken. `run_ai_retention` (hourly timer, section 11) deletes older texts; state,
   tools, counts and cost stay.
 - **Fake provider.** It is in `devtools`, and both its creation and every use check `ALEEKHAN_ENV = test`.
 - **Known limits.** A misspelt name is not recognised: the person sees and confirms the text. For a person who may not see
   customers, a name made only of ordinary words is replaced, so its replacement shows that such a name exists.
+
+## 11. Integration (11.6)
+
+Timers, reason codes and what to do: `docs/ops/JOB_MONITORING.md`, "11.6 additions".
+
+**Dead or slow.** A runner holds a PostgreSQL session lock from before a run is RUNNING until it has ended (`ops/liveness.owning`). The
+lock disappears with the connection, so also after `kill -9`. A sweep only reads the locks. A run is dead if its time is over **and** its
+lock is free; the state is checked again under the row lock. A run whose lock is held is never touched, however long it takes. It is
+shown as `RUN_SLOW`. Nothing ends it: DEC-024 is open. This needs direct connections: a pooler that shares sessions would
+break it (none is used).
+
+| Run | A dead one ends as | Again? |
+|---|---|---|
+| housekeeping | `FAILED / RUN_STALE`, or `CANCELLED` if a stop was asked for | by the system: 3 runs at most, 5 minutes and then 10 minutes later, within 24 hours, not if a later run exists |
+| simulation | `FAILED / RUN_STALE` | no, the person asks again |
+| question to the assistant | `FAILED / RUN_STALE`, the most it could cost is booked | never: it may have been sent |
+
+- **No double effect.** A housekeeping job commits in batches and starts from what is left. `retry_of` is unique. A process that comes back
+  after its run was closed cannot end it a second time.
+- **One bad run does not stop the queue.** A repeat that is QUEUED for 15 minutes without a runner is taken by the next pass.
+- **Assistant OFF.** `run_ai_requests` sends nothing and needs no provider, key or setting. It only closes what is dead.
+
+**Retention (DEC-137).** Every batch is one transaction, so a pass goes on where a crash stopped it. It is watched by its result: a text
+that is more than 3 hours over its time is `AI_TEXTS_OVERDUE`, whether or not a pass ran. It also works while the assistant is off.
+A title lives as long as the newest question of its conversation.
+
+**Events.** Every type of the phase in `engine/events.py` is version 1 and in the golden file. `test_phase11_events.py` produces all of
+them through the engine and checks: one event per change, next to its audit row, last event = state of the record, no free text. Two
+effects had no event before 11.6: questions refused by a stop, and questions or conversations closed by the retention.
+**The phase has no consumer**, so a repeated or late delivery changes nothing. The test fails when a consumer is added.
+
+**Layouts in the forms of the modules: not built.** Today only the values of dynamic fields follow a layout
+(`params/field_values.py`). It changes the modules, so it is described here only:
+
+| Form | Page | Write in the module | Special |
+|---|---|---|---|
+| customer | `CustomersPage.tsx`, create | `master.create_customer`, `update_customer` | names are masked for some readers |
+| product | `ProductsPage.tsx`, create | `master.create_product` | which fields apply depends on the product type |
+| style | `ProductsPage.tsx`, style | `master.create_style` | category and name only |
+| order | `OrdersPage.tsx`, wizard and edit | `commercial/orders.py`: `create_order`, `update_order` | only while DRAFT; the wizard has steps, so zones must be mapped to them |
+| serial | `SerialCenterPage.tsx` | none, the page is read-only | values wait for DEC-134; needs a form first |
+
+For each form: (1) the user may read the effective layout (a permission, DEC-134); (2) the page takes order, label and required flag
+from it, and keeps its own controls; (3) the write of the module calls `layouts.demanded`, also for optional fields of the module;
+(4) values of dynamic fields are stored in the transaction of the record, not in a second request; (5) the contract of the module
+gets these values and the refusal; (6) the sentence `NOT_IN_FORMS` of page 42 goes away for this form.

@@ -1,0 +1,13 @@
+# Every hour (TECHNICAL DEFAULT; silent for 3 h = RUNNER_SILENT, a text 3 h over its period = AI_TEXTS_OVERDUE).
+[Unit]
+Description=Aleekhan assistant text retention (run_ai_retention) timer
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=1h
+AccuracySec=10s
+Persistent=true
+Unit=aleekhan-ai-retention.service
+
+[Install]
+WantedBy=timers.target
