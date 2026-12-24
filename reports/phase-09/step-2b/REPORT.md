@@ -2,8 +2,8 @@
 
 PHASE/STEP: PHASE_09 / 09.2 part B (part A: `reports/phase-09/step-2`)
 STATUS: IN_REVIEW (advisory; PHASE_09 is not formally started)
-COMMIT SHA: 0f3b373 (B1: 17402bc, B2: 0f3b373), base e862084
-IMPLEMENTER: aleekhan-implementer subagent. VERIFICATION: orchestrator, logs 01-05 on 0f3b373.
+COMMIT SHA: becc236 (B1: 17402bc, B2: 0f3b373, rework 1: becc236), base e862084
+IMPLEMENTER: aleekhan-implementer subagent. VERIFICATION: orchestrator, logs 01-05 on 0f3b373, logs 11-15 on becc236.
 
 ## Scope
 - B1, migrations 0903-0905: receipt, discrepancy, stock ledger, balance, blind count.
@@ -45,3 +45,26 @@ redundant. These runs were before the last fix (a deadlock of the commit check, 
 ## Open for the employer
 - Correcting a recorded delivery result downwards: asked by card 2026-12-24 about 13:58 UTC, recommended: warehouse manager with a reason. Today the database refuses it.
 - Later: who corrects a wrong Rahkaran receipt number; whether a surplus found in a count is booked as a receipt; a step for insurance or damage after a loss.
+
+## Rework 1 (REV-0970 to 0976 of PHASE_09; commit becc236)
+| REV | Change |
+|---|---|
+| 0970 | `ck_fg_stock_ledger_within_return`: under the lock of the return, in every state, no entry beyond what the return names |
+| 0971 | `ck_fg_stock_ledger_surplus_restores`: a surplus only restores what counts took out before. Pieces beyond that were never received: reject the count, receive them, count again (technical decision of the orchestrator) |
+| 0972 | one function locks order lines, sorted by their own id; the draw trigger no longer runs after a departure |
+| 0973 | `ck_dispatch_return_within_release`: quantity per shipment line and release |
+| 0974 | departure on the same day (Tehran), not before the match, not in the future; cause and person of a closeout proved by the row that caused it, limits in notes section 28 |
+| 0975 | nothing of a release leaves while Production took a receipt of it back alone; asked PHASE_07 for a guard |
+| 0976 | the shortfall of a wrong-grade return is a discrepancy of its own |
+
+| Check on becc236 | Result | Log |
+|---|---|---|
+| static checks, secret scan | clean, 0 findings | logs/11_static_r1.log |
+| delivery schema and races | 95 passed | logs/12_pytest_delivery_r1.log |
+| stock schema and races, part A schema, shared schema | 95 passed | logs/13_pytest_stock_r1.log |
+| part A engine and races, events | 166 passed | logs/14_pytest_part_a_r1.log |
+| PHASE_09 migrations | 7 passed | logs/15_pytest_migrations_r1.log |
+| roles_check.sh, db_roundtrip.sh (implementer) | 452 passed; round trip OK | logs/16, 17 |
+| mutation of 0904 and 0907 (implementer) | 132 of 132 rules killed; 71 finer changes, 5 survive, listed in section D | logs/08_mutation.log |
+
+Known gap: if QC decides more pieces under a release than left under it, the return waits in quarantine. PHASE_08 is asked to refuse such a decision.

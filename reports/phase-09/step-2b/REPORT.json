@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_09",
   "step": "09.2",
-  "commit_sha": "0f3b373",
+  "commit_sha": "becc236",
   "status": "PARTIAL",
   "scope": [
     "WORK-AHEAD: PHASE_09 not formally started",
@@ -57,6 +57,36 @@
       "command": "db_roundtrip.sh (implementer)",
       "outcome": "PASS",
       "log_path": "reports/phase-09/step-2b/logs/07_db_roundtrip_tail.log"
+    },
+    {
+      "command": "static checks (rework 1)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-2b/logs/11_static_r1.log"
+    },
+    {
+      "command": "pytest delivery (95 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-2b/logs/12_pytest_delivery_r1.log"
+    },
+    {
+      "command": "pytest stock and schema (95 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-2b/logs/13_pytest_stock_r1.log"
+    },
+    {
+      "command": "pytest part A and events (166 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-2b/logs/14_pytest_part_a_r1.log"
+    },
+    {
+      "command": "pytest PHASE_09 migrations (7 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-2b/logs/15_pytest_migrations_r1.log"
+    },
+    {
+      "command": "mutation (implementer)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-2b/logs/08_mutation.log"
     }
   ],
   "security_evidence": [

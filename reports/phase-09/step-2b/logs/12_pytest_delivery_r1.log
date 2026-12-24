@@ -1,0 +1,5 @@
+# orchestrator, becc236f, 2026-12-24T16:25:31Z: pytest platform_core/tests/test_phase09_delivery_schema.py platform_core/tests/test_phase09_delivery_races.py
+........................................................................ [ 75%]
+.......................                                                  [100%]
+95 passed in 338.39s (0:05:38)
+exit=0
