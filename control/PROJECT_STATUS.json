@@ -3443,13 +3443,13 @@
       "gate": "Phase-11",
       "domain": "Admin",
       "issue": "پیشنهاد فاز ۱۱ — N11-3b: یک یا دو نفر برای برگرداندن قانون (رزرو شماره)",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "کارفرما",
       "phase": "PHASE_11",
       "source": "PHASE_11 thread 2026-12-23",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_11 card 21:54 UTC 2026-12-23 unanswered 2h: two people, the second never an author of what is restored/retired",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-24T00:25:01+00:00"
     },
     {
       "id": "DEC-136",
@@ -7605,7 +7605,15 @@
       "status": "PROVISIONAL",
       "by": "DEC-068 default",
       "note": "PHASE_07 22:56 UTC (a): an order in production is only put on hold, not cancelled"
+    },
+    {
+      "at": "2026-12-24T00:25:01+00:00",
+      "kind": "decision",
+      "id": "DEC-135",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_11 card 21:54 UTC 2026-12-23 unanswered 2h: two people, the second never an author of what is restored/retired"
     }
   ],
-  "updated_at": "2026-12-23T23:18:23+00:00"
+  "updated_at": "2026-12-24T00:25:01+00:00"
 }

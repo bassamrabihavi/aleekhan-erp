@@ -233,3 +233,5 @@ DEC-121,PROVISIONAL,DEC-068 default,2026-12-23,PHASE_07 20:55 UTC (a); separate 
 DEC-123,PROVISIONAL,DEC-068 default,2026-12-23,"PHASE_07 22:56 UTC (a): an order in production is only put on hold, not cancelled"
 DEC-121,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"N7-10 (a); display account OPEN"
 DEC-123,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"N7-12 (a)"
+DEC-135,PROVISIONAL,DEC-068 default,2026-12-24,"PHASE_11 card 21:54 UTC 2026-12-23 unanswered 2h: two people, the second never an author of what is restored/retired"
+DEC-135,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"N11-3b two people"
