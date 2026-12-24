@@ -239,8 +239,8 @@ def test_warnings_are_in_the_answer(w: World, ln: CustomerOrderLine) -> None:
     assert "warnings" not in seen and seen["similar_document_ids"] == out["similar_document_ids"]
 
 
-# ---------------------------------------------------------------------------------- nothing unknown is filled
-def test_what_part_a_does_not_know_is_named_and_absent(w: World, ln: CustomerOrderLine) -> None:
+# ---------------------------------------------------------------------------------- before anything has left
+def test_a_plan_shows_that_nothing_is_picked_or_delivered(w: World, ln: CustomerOrderLine) -> None:
     c = cl(w.wo)
     sh = matched(w, ln, 3)
     f9.cancel(f9.shipment_for(ln, 2))
@@ -248,16 +248,23 @@ def test_what_part_a_does_not_know_is_named_and_absent(w: World, ln: CustomerOrd
     assert ok(call(c, "listShipments", None, {"state": "DOCUMENT_MATCHED"}), "listShipments")["items"][0][
         "lines"
     ] == [line]
-    assert set(line["not_available"]) == {"actual_grades", "picks", "received_qty", "refused_qty", "lost_qty"}
-    assert not set(line) & set(line["not_available"]) and line["qty"] == 3
+    assert line["actual_grades"] == [] == line["picks"] and line["qty"] == 3
+    assert (line["received_qty"], line["refused_qty"], line["lost_qty"]) == (0, 0, 0)
     (row,) = ok(call(c, "listOpenCommitments"), "listOpenCommitments")["items"]
     assert (row["ordered_qty"], row["planned_qty"]) == (10, 3)
-    assert not set(row) & {*row["not_available"], "quantities"} and len(row["not_available"]) == 5
+    assert row["quantities"] == {
+        "ordered_qty": 10,
+        "in_transit_qty": 0,
+        "delivered_qty": 0,
+        "net_shipped_qty": 0,
+        "outstanding_qty": 10,
+    }
     out = ok(call(c, "checkShipmentEligibility", sh), "checkShipmentEligibility")
     assert out["eligible"] is False and out["checked_at"].endswith("Z")
-    assert set(out["not_checked"]) >= {"QC_RELEASE", "GRADE", "STOCK", "LOCATION"}
+    assert out["not_checked"] == []
     assert out["findings"] == [
-        {"shipment_line_id": line["shipment_line_id"], "reason": "SERIAL_NOT_SHIPPABLE"}
+        {"shipment_line_id": line["shipment_line_id"], "reason": reason}
+        for reason in ("SERIAL_NOT_SHIPPABLE", "STOCK_NOT_AVAILABLE")
     ]
     # the answer is the view of the engine, nothing added and nothing changed
     assert line == plain(reads.get_shipment(w.wo.caller, sh.pk))["lines"][0]

@@ -108,7 +108,7 @@ def test_operations_of_part_b_are_404_and_other_methods_405() -> None:
     w = world()
     clients = [cl(w.both), cl(w.wm), session_client(superuser())]
     later = [(p, m, op["operationId"]) for p, m, op in ops() if op["operationId"] not in PERMISSION]
-    assert len(later) == 33
+    assert len(later) == 34
     for path, method, operation in later:
         where = API + re.sub(r"\{\w+\}", lambda _m: str(uuid.uuid4()), path)
         for c in clients:

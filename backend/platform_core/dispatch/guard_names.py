@@ -45,7 +45,7 @@ STOCK: Final[Mapping[str, R9]] = {
     "ck_fg_count_line_counter_only": R9.STATE_NOT_ALLOWED,
 }
 
-# Ready for the second half (pick, departure, delivery, returns); no command raises them yet.
+# Pick, departure, delivery and returns.
 DELIVERY: Final[Mapping[str, R9]] = {
     "ck_dispatch_shipment_order_released": R9.ORDER_ON_HOLD,
     "ck_dispatch_shipment_serial_shippable": R9.SERIAL_NOT_SHIPPABLE,

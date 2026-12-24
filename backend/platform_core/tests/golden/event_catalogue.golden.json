@@ -1,5 +1,5 @@
 {
- "_note": "Golden event catalogue (PHASE_01 / 01.6). Generated from platform_core/engine/events.py and reviewed: every outbox event type of PHASE_00 + PHASE_01 (+ PHASE_02 / 02.2: identity.serial.allocated; + PHASE_02 / 02.3: the identity.* / commercial.* engine events; + 02.4: planning rejection, external references; + 02.6: batch applied / apply failed, product class imported, legacy codes registered) with producer module, aggregate type, sensitivity (S1: ids, status codes, counts only), current and accepted schema versions and the JSON Schema of each payload version. A change of this file is a contract change (new version + reviewed commit). 02.8 Gate follow-up: commercial.change_request.expired (DEC-059 amendment 2026-11-17). PHASE_03 / 03.3: the engineering.* / supply.* / toolroom.* / commercial.cliche_artwork.* domain-engine events (DEC-007/008/009/029/062/063/064). PHASE_03 / 03.6: engineering.extraction_run.requeued (DEC-073 PROVISIONAL). PHASE_04 / 04.3: the material.* / engineering.bom_revision.* / opc_revision.* / time_* / package.released|superseded / production_sheet.* domain-engine events (DEC-010/011/031/074-080 PROVISIONAL). PHASE_04 / 04.4: engineering.material_role.* / bom_attribute.* / resource_class.changed / operation_template.* / waste_rule.* / bom_import.staged / time_study.changed (reference data and DRAFT edits behind the routed operations). PHASE_04 / 04.6: engineering.bom_import.validated|failed (legacy BOM dry run) and engineering.bom_column_map.confirmed|rejected (DEC-031 (a); apply stays closed). PHASE_05 / 05.3: the planning.* / resource.calendar* domain-engine events (programs, forecast consumption, calendars, scenarios, solver runs, schedule versions, commitments, transfers, estimates, FastTrack; DEC-013/014/034/084-093 PROVISIONAL; REV-0524). PHASE_05 / 05.4: resource.line.created|changed, workforce.member|skill|absence|shift_assignment.* and maintenance.machine|downtime.* (line register, roster, machine register behind the routed operations; DEC-084 PROVISIONAL). PHASE_05 / 05.6: planning.repair_need.raised|resolved|dismissed (repair-need queue of the committed schedule raised by the planning input consumer; never an automatic repair). PHASE_06 / 06.3: the warehouse.* / qa.material_hold.* / integration.import_profile* / integration.reconciliation* / platform.integration.source_cells_stored / supply.requirement_run.computed domain-engine events (receipts, moves, returns, reversals, counts, opening, QA holds, lots, separations, reservations, GAP cases, Rahkaran snapshots, import profiles, reconciliation, requirement run; S1, never a quantity, code, name, grade or price; DEC-015/016/017/095-106 PROVISIONAL). Human-readable copy: docs/integration/EVENT_CATALOGUE.md. (+ PHASE_06 / 06.6: warehouse input-need queue, Rahkaran import give-up record.) PHASE_09 / 09.3 part A (work-ahead): fg.location.*, dispatch.sales_document.*, dispatch.shipment.created|updated|document_matched|reopened|cancelled (ids and states only; none moves stock; + PHASE_09 / 09.3 part B, first half (work ahead): receipts, discrepancies, moves, blocked issues and counts of finished goods, ids and states only, never a quantity).",
+ "_note": "Golden event catalogue (PHASE_01 / 01.6). Generated from platform_core/engine/events.py and reviewed: every outbox event type of PHASE_00 + PHASE_01 (+ PHASE_02 / 02.2: identity.serial.allocated; + PHASE_02 / 02.3: the identity.* / commercial.* engine events; + 02.4: planning rejection, external references; + 02.6: batch applied / apply failed, product class imported, legacy codes registered) with producer module, aggregate type, sensitivity (S1: ids, status codes, counts only), current and accepted schema versions and the JSON Schema of each payload version. A change of this file is a contract change (new version + reviewed commit). 02.8 Gate follow-up: commercial.change_request.expired (DEC-059 amendment 2026-11-17). PHASE_03 / 03.3: the engineering.* / supply.* / toolroom.* / commercial.cliche_artwork.* domain-engine events (DEC-007/008/009/029/062/063/064). PHASE_03 / 03.6: engineering.extraction_run.requeued (DEC-073 PROVISIONAL). PHASE_04 / 04.3: the material.* / engineering.bom_revision.* / opc_revision.* / time_* / package.released|superseded / production_sheet.* domain-engine events (DEC-010/011/031/074-080 PROVISIONAL). PHASE_04 / 04.4: engineering.material_role.* / bom_attribute.* / resource_class.changed / operation_template.* / waste_rule.* / bom_import.staged / time_study.changed (reference data and DRAFT edits behind the routed operations). PHASE_04 / 04.6: engineering.bom_import.validated|failed (legacy BOM dry run) and engineering.bom_column_map.confirmed|rejected (DEC-031 (a); apply stays closed). PHASE_05 / 05.3: the planning.* / resource.calendar* domain-engine events (programs, forecast consumption, calendars, scenarios, solver runs, schedule versions, commitments, transfers, estimates, FastTrack; DEC-013/014/034/084-093 PROVISIONAL; REV-0524). PHASE_05 / 05.4: resource.line.created|changed, workforce.member|skill|absence|shift_assignment.* and maintenance.machine|downtime.* (line register, roster, machine register behind the routed operations; DEC-084 PROVISIONAL). PHASE_05 / 05.6: planning.repair_need.raised|resolved|dismissed (repair-need queue of the committed schedule raised by the planning input consumer; never an automatic repair). PHASE_06 / 06.3: the warehouse.* / qa.material_hold.* / integration.import_profile* / integration.reconciliation* / platform.integration.source_cells_stored / supply.requirement_run.computed domain-engine events (receipts, moves, returns, reversals, counts, opening, QA holds, lots, separations, reservations, GAP cases, Rahkaran snapshots, import profiles, reconciliation, requirement run; S1, never a quantity, code, name, grade or price; DEC-015/016/017/095-106 PROVISIONAL). Human-readable copy: docs/integration/EVENT_CATALOGUE.md. (+ PHASE_06 / 06.6: warehouse input-need queue, Rahkaran import give-up record.) PHASE_09 / 09.3 part A (work-ahead): fg.location.*, dispatch.sales_document.*, dispatch.shipment.created|updated|document_matched|reopened|cancelled (ids and states only; none moves stock; + PHASE_09 / 09.3 part B, first half (work ahead): receipts, discrepancies, moves, blocked issues and counts of finished goods, ids and states only, never a quantity). + PHASE_09 / 09.3 part B, delivery side: receipt reversed, shipment from pick to reconciliation, returns, closing and re-opening of serials (ids and states only).",
  "source_system": "aleekhan-erp",
  "schema_migration_head": "platform_core.0908_phase09_delivery_rollback_guard",
  "catalogue": {
@@ -19876,6 +19876,597 @@
       "status": {
        "type": "string",
        "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "dispatch.return.authorized": {
+   "event_type": "dispatch.return.authorized",
+   "producer": "platform_core.dispatch",
+   "aggregate_type": "dispatch.return",
+   "description": "goods are expected back, or were taken out of the good stock",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "kind",
+      "serial_id",
+      "state"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "serial_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "dispatch.return.cancelled": {
+   "event_type": "dispatch.return.cancelled",
+   "producer": "platform_core.dispatch",
+   "aggregate_type": "dispatch.return",
+   "description": "the return did not take place",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "kind",
+      "serial_id",
+      "state"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "serial_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "dispatch.return.closed": {
+   "event_type": "dispatch.return.closed",
+   "producer": "platform_core.dispatch",
+   "aggregate_type": "dispatch.return",
+   "description": "the decision of QC posted, or nothing was found",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "kind",
+      "serial_id",
+      "state"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "serial_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "dispatch.return.received": {
+   "event_type": "dispatch.return.received",
+   "producer": "platform_core.dispatch",
+   "aggregate_type": "dispatch.return",
+   "description": "goods counted into quarantine, or nothing found",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "kind",
+      "serial_id",
+      "state"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "serial_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "dispatch.return.reinspection_requested": {
+   "event_type": "dispatch.return.reinspection_requested",
+   "producer": "platform_core.dispatch",
+   "aggregate_type": "dispatch.return",
+   "description": "QC is asked to inspect the counted goods again",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "kind",
+      "serial_id",
+      "state"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "serial_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "dispatch.serial.closed": {
+   "event_type": "dispatch.serial.closed",
+   "producer": "platform_core.dispatch",
+   "aggregate_type": "dispatch.serial",
+   "description": "nothing is outstanding and no return is open (INV-09-07)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "closeout_id",
+      "id"
+     ],
+     "properties": {
+      "closeout_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
+  "dispatch.serial.delivered": {
+   "event_type": "dispatch.serial.delivered",
+   "producer": "platform_core.dispatch",
+   "aggregate_type": "dispatch.serial",
+   "description": "the full quantity has left the factory; it may still be on the way (DEC-020)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "closeout_id",
+      "id"
+     ],
+     "properties": {
+      "closeout_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
+  "dispatch.serial.reopened": {
+   "event_type": "dispatch.serial.reopened",
+   "producer": "platform_core.dispatch",
+   "aggregate_type": "dispatch.serial",
+   "description": "goods are owed again, or a return is open",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "closeout_id",
+      "id"
+     ],
+     "properties": {
+      "closeout_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
+  "dispatch.shipment.customer_received": {
+   "event_type": "dispatch.shipment.customer_received",
+   "producer": "platform_core.dispatch",
+   "aggregate_type": "dispatch.shipment",
+   "description": "the customer accepted every piece",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "customer_id",
+      "id",
+      "state"
+     ],
+     "properties": {
+      "customer_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "dispatch.shipment.delivery_corrected": {
+   "event_type": "dispatch.shipment.delivery_corrected",
+   "producer": "platform_core.dispatch",
+   "aggregate_type": "dispatch.shipment",
+   "description": "a recorded delivery result was corrected by the warehouse manager",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "customer_id",
+      "id",
+      "state"
+     ],
+     "properties": {
+      "customer_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "dispatch.shipment.delivery_recorded": {
+   "event_type": "dispatch.shipment.delivery_recorded",
+   "producer": "platform_core.dispatch",
+   "aggregate_type": "dispatch.shipment",
+   "description": "what the customer received, refused or never got was recorded",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "customer_id",
+      "id",
+      "state"
+     ],
+     "properties": {
+      "customer_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "dispatch.shipment.dispatched": {
+   "event_type": "dispatch.shipment.dispatched",
+   "producer": "platform_core.dispatch",
+   "aggregate_type": "dispatch.shipment",
+   "description": "goods left the factory; the only event of a departure",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "customer_id",
+      "id",
+      "state"
+     ],
+     "properties": {
+      "customer_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "dispatch.shipment.picked": {
+   "event_type": "dispatch.shipment.picked",
+   "producer": "platform_core.dispatch",
+   "aggregate_type": "dispatch.shipment",
+   "description": "goods picked; they are still in the store",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "customer_id",
+      "id",
+      "state"
+     ],
+     "properties": {
+      "customer_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "dispatch.shipment.reconciled": {
+   "event_type": "dispatch.shipment.reconciled",
+   "producer": "platform_core.dispatch",
+   "aggregate_type": "dispatch.shipment",
+   "description": "every piece is accounted for and no return is open",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "customer_id",
+      "id",
+      "state"
+     ],
+     "properties": {
+      "customer_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "dispatch.shipment.return_pending": {
+   "event_type": "dispatch.shipment.return_pending",
+   "producer": "platform_core.dispatch",
+   "aggregate_type": "dispatch.shipment",
+   "description": "goods come back or were lost",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "customer_id",
+      "id",
+      "state"
+     ],
+     "properties": {
+      "customer_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "fg.receipt.reversed": {
+   "event_type": "fg.receipt.reversed",
+   "producer": "platform_core.dispatch",
+   "aggregate_type": "fg.receipt",
+   "description": "a receipt recorded by mistake sent back; its goods are counted again",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "qc_release_id",
+      "serial_id",
+      "work_batch_id"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "qc_release_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "serial_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "work_batch_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
       }
      }
     }

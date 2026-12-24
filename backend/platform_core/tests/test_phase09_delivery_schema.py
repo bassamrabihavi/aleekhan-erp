@@ -488,7 +488,7 @@ def test_goods_that_qc_sent_away_are_not_picked(w: World) -> None:
 def test_goods_whose_receipt_production_took_back_alone_do_not_leave(w: World) -> None:
     """REV-0975: the two books disagree, so nothing of the release goes until they are reconciled."""
     sh = w.picked(4)
-    w.g.unreceive(FgReceipt.objects.get(qc_release=w.rec).pk)
+    f.unreceived_alone(w.g, FgReceipt.objects.get(qc_release=w.rec).pk)
     with refused("ck_dispatch_pick_receipt_stands"):
         f.depart(sh)
     f.reopen(sh)
@@ -507,7 +507,7 @@ def test_a_second_booking_that_production_took_back_alone_does_not_leave(w: Worl
     with undone():  # while the second booking stands, its goods go; the first one, sent back, stops nothing
         f.depart(f.pick_all(w.matched(4), again.new_qc_release, w.loc))
     sh = f.pick_all(w.matched(4), again.new_qc_release, w.loc)
-    w.g.unreceive(again.pk)
+    f.unreceived_alone(w.g, again.pk)
     with refused("ck_dispatch_pick_receipt_stands"):
         f.depart(sh)
     f.reopen(sh)
@@ -1325,7 +1325,7 @@ def test_a_wrong_receipt_comes_back_whole(w: World) -> None:
 
     with refused("ck_dispatch_return_reversed_in_production"):
         back()
-    w.g.unreceive(receipt.pk)
+    f.unreceived_alone(w.g, receipt.pk)
     with refused("ck_dispatch_return_whole_receipt"):
         back(qty=4)
     with refused("ck_dispatch_return_by_other"):
@@ -1449,7 +1449,7 @@ def test_a_receipt_that_goes_back_closes_its_discrepancy(w: World) -> None:
     d = FgReceiptDiscrepancy.objects.get(qc_release=rec)
     by = user()
     with refused("ck_dispatch_return_closes_discrepancy"):
-        w.g.unreceive(r.pk)
+        f.unreceived(w.g, r.pk)
         back = f.goods_return("RECEIPT_ENTRY_ERROR", 6, by, receipt=r)
         f.out_of_store(back, rec, by)
         f.noticed(back, [rec], by)

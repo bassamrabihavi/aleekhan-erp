@@ -49,8 +49,7 @@ x-aleekhan-fragment:
       never posts stock (FG-02).
     quantities: Whole numbers in the unit of the order line.
     money: No price, cost, tax or invoice property.
-    not_available: A value that nothing in the system can answer yet is left out and named in not_available (or not_checked);
-      it is never sent as 0, an empty list or an OK.
+    not_checked: A condition that nothing in the system can prove is named in not_checked; it is never sent as an OK.
     rahkaran: Read only.
 paths:
   /fg/summary:
@@ -1906,15 +1905,12 @@ paths:
       operationId: pickShipment
       summary: Pick the goods
       description: 'Requires permission `dispatch.shipment.pick` (planned roles: warehouse_officer; no role holds
-        it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409 RULE_NOT_APPROVED
-        until DEC-019, N9-4 is decided; nothing is written. INV-09-04 is checked under lock.'
+        it before the matrix is seeded). A record outside the caller''s scope answers 404. INV-09-04 is
+        checked under lock. The picks of a line are exactly its quantity (PICK_INCOMPLETE). An order without a known required
+        grade ships nothing (GRADE_NOT_ELIGIBLE).'
       x-aleekhan-permission: dispatch.shipment.pick
       x-aleekhan-planned-roles:
       - warehouse_officer
-      x-aleekhan-blocked-by:
-      - DEC-019
-      x-aleekhan-pending-proposal:
-      - N9-4
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2032,16 +2028,11 @@ paths:
       operationId: dispatchShipment
       summary: Record departure; the only command that takes goods out of stock for a customer
       description: 'Requires permission `dispatch.shipment.dispatch` (planned roles: warehouse_officer; no role
-        holds it before the matrix is seeded). A record outside the caller''s scope answers 404. Answers 409 RULE_NOT_APPROVED
-        until DEC-019, N9-4 is decided; nothing is written. INV-09-04 (including a still valid sales document),
+        holds it before the matrix is seeded). A record outside the caller''s scope answers 404. INV-09-04 (including a still valid sales document),
         -05 and -06 are checked again under lock. Deviation permit use is booked in the same transaction (INV-09-11).'
       x-aleekhan-permission: dispatch.shipment.dispatch
       x-aleekhan-planned-roles:
       - warehouse_officer
-      x-aleekhan-blocked-by:
-      - DEC-019
-      x-aleekhan-pending-proposal:
-      - N9-4
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2161,7 +2152,8 @@ paths:
       description: 'Requires permission `dispatch.delivery.confirm` (planned roles: commercial_officer, commercial_manager,
         warehouse_officer; no role holds it before the matrix is seeded). A record outside the caller''s scope answers
         404. Lost goods are owed again (DEC-127). May be given for some lines only, and repeated. A refused quantity
-        opens a return with origin REFUSED at once, even while other pieces are unaccounted for.'
+        opens a return with origin REFUSED at once, even while other pieces are unaccounted for. Totals never fall here (RECEIPT_QTY_MISMATCH);
+        a wrong one is corrected by correctCustomerReceipt.'
       x-aleekhan-permission: dispatch.delivery.confirm
       x-aleekhan-planned-roles:
       - commercial_officer
@@ -2177,6 +2169,68 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CustomerReceiptRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /dispatch/shipments/{shipment_id}/correct-customer-receipt:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: shipment_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - dispatch
+      operationId: correctCustomerReceipt
+      summary: Correct a recorded delivery result
+      description: 'Requires permission `dispatch.delivery.correct` (planned roles: warehouse_manager; no role holds it before the
+        matrix is seeded). A record outside the caller''s scope answers 404. PROVISIONAL (DEC-155, N9-14): new totals, also lower
+        ones, with a reason; the old numbers and the old proof are kept. It needs an earlier delivery result and is refused after RECONCILED,
+        below what counted or authorised returns use (RETURN_EXCEEDS_DELIVERED) and when other shipments already replace the pieces
+        (SHIP_EXCEEDS_ORDER). Refused goods that nobody counted yet are cancelled when their number changes.'
+      x-aleekhan-permission: dispatch.delivery.correct
+      x-aleekhan-planned-roles:
+      - warehouse_manager
+      x-aleekhan-mfa-step-up: true
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerReceiptCorrectionRequest'
       responses:
         '200':
           description: Success
@@ -2478,7 +2532,8 @@ paths:
       summary: Post the result of the re-inspection by QC
       description: 'Requires permission `dispatch.return.receive` (planned roles: warehouse_officer; no role holds
         it before the matrix is seeded). A record outside the caller''s scope answers 404. The only way out of quarantine
-        for returned goods (INV-09-10).'
+        for returned goods (INV-09-10). The good part of a receipt recorded by mistake is received again, so the caller then also needs
+        `fg.receipt.post` (403).'
       x-aleekhan-permission: dispatch.return.receive
       x-aleekhan-planned-roles:
       - warehouse_officer
@@ -2630,10 +2685,65 @@ paths:
           $ref: '#/components/responses/RateLimited'
 components:
   schemas:
+    CustomerReceiptCorrectionRequest:
+      type: object
+      description: The right totals per line; they replace the recorded ones. Received + refused + lost is at most the shipped quantity. The rest is
+        in transit. refused_qty is the total as the shipment line shows it, so it includes counted pieces
+        of a departure recorded by mistake.
+      additionalProperties: false
+      required:
+      - received_on
+      - lines
+      - reason
+      properties:
+        received_on:
+          type: string
+          format: date
+        lines:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - shipment_line_id
+            - received_qty
+            - refused_qty
+            - lost_qty
+            properties:
+              shipment_line_id:
+                type: string
+                format: uuid
+              received_qty:
+                type: integer
+                minimum: 0
+                maximum: 1000000
+              refused_qty:
+                type: integer
+                minimum: 0
+                maximum: 1000000
+              lost_qty:
+                type: integer
+                minimum: 0
+                maximum: 1000000
+          minItems: 1
+        proof_document_revision_id:
+          type: string
+          format: uuid
+          description: A file scanned CLEAN with sensitivity S2 or higher that the caller uploaded or may read.
+        receiver_name:
+          type: string
+          maxLength: 100
+          description: Personal data, optional; only its masked form is stored, never in events or logs (N9-9).
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
     CustomerReceiptRequest:
       type: object
       description: Totals per line so far; received + refused + lost is at most the shipped quantity. The rest stays
-        in transit and the call can be repeated.
+        in transit and the call can be repeated. refused_qty is the total as the shipment line shows it, so it includes counted pieces
+        of a departure recorded by mistake.
       additionalProperties: false
       required:
       - received_on
@@ -2670,13 +2780,14 @@ components:
                 minimum: 0
                 maximum: 1000000
           minItems: 1
-        proof_document_id:
+        proof_document_revision_id:
           type: string
           format: uuid
+          description: A file scanned CLEAN with sensitivity S2 or higher that the caller uploaded or may read.
         receiver_name:
           type: string
           maxLength: 100
-          description: Personal data, optional; masked in reads, never in events or logs (N9-9).
+          description: Personal data, optional; only its masked form is stored, never in events or logs (N9-9).
     DiscrepancyResolution:
       type: string
       enum:
@@ -2714,6 +2825,7 @@ components:
       - state
       - authorized_by
       - received_by
+      - decided_parts
       - outcomes
       - row_version
       properties:
@@ -2771,6 +2883,34 @@ components:
           - string
           - 'null'
           format: uuid
+        decided_parts:
+          type: array
+          maxItems: 20
+          description: What QC decided and the store has not posted yet; closeReturn repeats it exactly. Empty before the decision
+            and after the close.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - disposition
+            - qty
+            - new_qc_release_id
+            properties:
+              disposition:
+                type: string
+                enum:
+                - RELEASED
+                - REWORK
+                - SCRAP
+              qty:
+                type: integer
+                minimum: 1
+                maximum: 1000000
+              new_qc_release_id:
+                type:
+                - string
+                - 'null'
+                format: uuid
         outcomes:
           type: array
           maxItems: 20
@@ -2824,8 +2964,9 @@ components:
     EligibilityResult:
       type: object
       description: Information only; a warning never blocks (DEC-107). It is not given for returned goods, which
-        have no Rahkaran receipt of ours; pick and dispatch check again under lock. Not eligible while the grade
-        rule (DEC-019) is undecided, and never while not_checked names a condition.
+        have no Rahkaran receipt of ours; pick and dispatch check again under lock. A picked shipment is judged
+        by its goods, an earlier plan by what the store could give now. Never eligible while not_checked names a condition; it is empty
+        since every condition can be proved.
       additionalProperties: false
       required:
       - shipment_id
@@ -3645,8 +3786,7 @@ components:
           $ref: '#/components/schemas/UtcTimestamp'
     OpenCommitment:
       type: object
-      description: 'Either quantities and dispatchable_qty are given, or not_available names what is missing: until goods can leave
-        (part B) only the ordered and the planned quantity are known.'
+      description: dispatchable_qty is what the store could give now under the rules of the pick, without a sales document.
       additionalProperties: false
       required:
       - serial_id
@@ -3658,12 +3798,8 @@ components:
       - ordered_qty
       - planned_qty
       - requested_due_date
-      oneOf:
-      - required:
-        - quantities
-        - dispatchable_qty
-      - required:
-        - not_available
+      - quantities
+      - dispatchable_qty
       properties:
         serial_id:
           type: string
@@ -3704,20 +3840,6 @@ components:
           - string
           - 'null'
           format: date
-        not_available:
-          type: array
-          description: Quantities that nobody can know yet.
-          uniqueItems: true
-          minItems: 1
-          maxItems: 5
-          items:
-            type: string
-            enum:
-            - in_transit_qty
-            - delivered_qty
-            - net_shipped_qty
-            - outstanding_qty
-            - dispatchable_qty
     OpenCommitmentPage:
       type: object
       additionalProperties: false
@@ -4183,6 +4305,8 @@ components:
       - planned_date
       - dispatched_at
       - dispatched_by
+      - late_entry_reason
+      - delivery
       - lines
       - row_version
       properties:
@@ -4211,6 +4335,17 @@ components:
           - string
           - 'null'
           format: uuid
+        late_entry_reason:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+          description: Why the departure was entered on another day.
+        delivery:
+          description: The valid delivery result, null before the first one.
+          oneOf:
+          - $ref: '#/components/schemas/ShipmentDelivery'
+          - type: 'null'
         lines:
           type: array
           maxItems: 200
@@ -4219,6 +4354,33 @@ components:
         row_version:
           type: integer
           minimum: 1
+    ShipmentDelivery:
+      type: object
+      additionalProperties: false
+      required:
+      - received_on
+      - document_revision_id
+      - receiver_name_masked
+      - corrected
+      properties:
+        received_on:
+          type: string
+          format: date
+        document_revision_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        receiver_name_masked:
+          type:
+          - string
+          - 'null'
+          maxLength: 100
+          description: Masked. Given only by getShipment and only to who may record or correct a delivery; otherwise null
+            (C9-11).
+        corrected:
+          type: boolean
+          description: The warehouse manager corrected the result (DEC-155).
     ShipmentCreateRequest:
       type: object
       additionalProperties: false
@@ -4247,10 +4409,15 @@ components:
       properties:
         left_at:
           $ref: '#/components/schemas/UtcTimestamp'
+        late_entry_reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          description: Required when left_at is on another day (Tehran) than the entry.
     ShipmentLine:
       type: object
-      description: 'Either grades, picks and the received, refused and lost quantity are given, or not_available names what is missing:
-        until goods are picked and leave (part B) nobody knows them.'
+      description: actual_grades and picks are empty until the goods are picked. refused_qty includes counted pieces of a
+        departure recorded by mistake.
       additionalProperties: false
       required:
       - shipment_line_id
@@ -4261,15 +4428,11 @@ components:
       - document_line_id
       - document_state
       - qty
-      oneOf:
-      - required:
-        - actual_grades
-        - received_qty
-        - refused_qty
-        - lost_qty
-        - picks
-      - required:
-        - not_available
+      - actual_grades
+      - picks
+      - received_qty
+      - refused_qty
+      - lost_qty
       properties:
         shipment_line_id:
           type: string
@@ -4325,19 +4488,6 @@ components:
           maxItems: 50
           items:
             $ref: '#/components/schemas/ShipmentPick'
-        not_available:
-          type: array
-          uniqueItems: true
-          minItems: 1
-          maxItems: 5
-          items:
-            type: string
-            enum:
-            - actual_grades
-            - picks
-            - received_qty
-            - refused_qty
-            - lost_qty
     ShipmentLineInput:
       type: object
       additionalProperties: false

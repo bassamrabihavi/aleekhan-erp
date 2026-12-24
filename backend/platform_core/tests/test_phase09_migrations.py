@@ -42,6 +42,10 @@ pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("
 def test_reverse_to_the_phase08_head_and_forward_restore_the_same_schema() -> None:
     assert _leaf() == names.HEAD
     before, catalogue = _snapshot(), _catalogue()
+    ours = [
+        r for r in before["triggers"] if r[1].startswith("trg_dispatch_") and not r[0].startswith("dispatch_")
+    ]
+    assert [r[:2] for r in ours] == [("production_fg_receipt", "trg_dispatch_return_follows_reversal")]
     try:
         _migrate(P08_HEAD)
         applied = _applied()
@@ -51,7 +55,7 @@ def test_reverse_to_the_phase08_head_and_forward_restore_the_same_schema() -> No
         rest = _snapshot()
         for part, rows in before.items():  # nothing outside the dispatch tables changed
             own = [r for r in rows if not str(r[0]).startswith(("dispatch_", "fg_", "phase09"))]
-            assert rest[part] == own, part
+            assert rest[part] == [r for r in own if r[1] != ours[0][1]], part
         assert _catalogue() == catalogue
     finally:
         _migrate(_leaf())

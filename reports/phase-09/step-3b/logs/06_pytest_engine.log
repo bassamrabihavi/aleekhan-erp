@@ -1,0 +1,14 @@
+# implementer, working tree on ab140dd4: pytest test_phase09_delivery_engine.py test_phase09_stock_engine.py test_phase09_engine_services.py
+........................................................................ [ 28%]
+........................................................................ [ 57%]
+........................................................................ [ 86%]
+.................................                                        [100%]
+249 passed in 282.59s (0:04:42)
+
+# implementer, working tree on ab140dd4: pure, schema, api, contract, events, test_phase08_product_engine_returns.py (two errors: ck_dispatch_return_follows_reversal, see 09; one failure: number of functions 52 -> 53, corrected, rerun below)
+ERROR platform_core/tests/test_phase08_product_engine_returns.py::test_a_wrong_receipt_goes_back_under_the_same_decision
+ERROR platform_core/tests/test_phase08_product_engine_returns.py::test_rev1321_production_gets_exactly_the_decided_parts[RECEIPT_ENTRY_ERROR]
+FAILED platform_core/tests/test_phase09_schema.py::test_names_follow_the_convention_and_no_name_was_truncated
+1 failed, 430 passed, 2 errors in 348.58s (0:05:48)
+# implementer, working tree on ab140dd4: pytest test_phase09_schema.py
+38 passed in 10.40s

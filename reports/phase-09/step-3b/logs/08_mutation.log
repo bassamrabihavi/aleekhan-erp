@@ -1,0 +1,69 @@
+# implementer, working tree on ab140dd4: delivery engine, 59 mutations (script: mutation_phase09_delivery.py.txt), each run on a copy with test_phase09_delivery_engine.py or _races.py
+KILLED   pick: line of another shipment: test_the_shape_of_a_pick
+KILLED   pick: stock not asked: test_only_goods_that_are_here_and_free_are_picked
+KILLED   departure: before the document: test_a_departure_keeps_its_real_time
+KILLED   departure: serial not closed: test_golden_the_gate_story
+KILLED   delivery: pieces that wait for a count: test_a_wrong_departure_and_the_same_document_again
+KILLED   delivery: any day: test_the_totals_of_a_delivery
+SURVIVED delivery: version stays: SURVIVED 71 passed in 185.14s (0:03:05)
+KILLED   reconcile: open return: test_refused_and_lost_goods_are_owed_again
+SURVIVED receipt: open decision of QC: SURVIVED 71 passed in 170.89s (0:02:50)
+KILLED   grade: release not held: test_wrongly_graded_goods_are_graded_again
+KILLED   count: into any place: test_the_count_of_a_return
+KILLED   close: other parts: test_the_close_repeats_the_decision
+SURVIVED closeout: cause of untouched serials: SURVIVED 71 passed in 162.44s (0:02:42)
+KILLED   read: closed serials listed: test_golden_the_gate_story
+SURVIVED return: shipment not locked (races): SURVIVED 36 passed in 218.91s (0:03:38)
+KILLED   pick: not whole: test_the_shape_of_a_pick
+KILLED   pick: quarantine not seen: test_only_goods_that_are_here_and_free_are_picked
+KILLED   departure: late without a reason: test_a_departure_keeps_its_real_time
+KILLED   delivery: below the returns: test_a_correction_keeps_what_is_used_already
+KILLED   delivery: file of anybody: test_the_file_is_clean_and_ones_own
+KILLED   correction: state does not go back: test_the_manager_corrects_a_result_and_the_old_numbers_stay
+KILLED   reconcile: pieces on the way: test_a_shipment_is_reconciled_when_every_piece_is_known
+KILLED   return: any origin cancelled: test_a_return_that_did_not_come_is_cancelled
+KILLED   receipt: goods in a counted return: test_a_receipt_is_judged_by_quantity_and_not_while_goods_wait
+KILLED   grade: picked goods: test_picked_or_blocked_goods_are_put_back_first
+KILLED   count: short grade says nothing: test_wrongly_graded_goods_are_graded_again
+SURVIVED close: good part without the right to receive: SURVIVED 71 passed in 188.82s (0:03:08)
+KILLED   closeout: status not told: test_the_serial_follows_and_its_replacement_leaves
+KILLED   partners: gone while a piece is here: test_a_receipt_goes_back_only_whole_and_while_its_goods_are_here
+KILLED   departure: release not locked (races): test_a_hold_of_quality_stops_the_departure_that_waits[chain]
+KILLED   pick: goods of another serial: test_goods_of_another_serial_are_not_given_away
+KILLED   departure: facts not asked again: test_golden_the_gate_story
+SURVIVED departure: day of UTC: SURVIVED 71 passed in 186.30s (0:03:06)
+KILLED   delivery: more than shipped: test_the_totals_of_a_delivery
+KILLED   delivery: no return for a refusal: test_golden_the_gate_story
+SURVIVED delivery: file not scanned: SURVIVED 71 passed in 182.26s (0:03:02)
+KILLED   correction: refusal stays: test_the_manager_corrects_a_result_and_the_old_numbers_stay
+KILLED   return: not departed: test_what_can_come_back_of_a_line
+KILLED   receipt: twice: test_a_wrong_receipt_goes_through_quarantine_and_comes_in_again
+KILLED   receipt: goods not here: test_a_receipt_goes_back_only_whole_and_while_its_goods_are_here
+KILLED   count: more than expected: test_the_count_of_a_return
+KILLED   count: serial stays open: test_a_count_of_zero_ends_the_return_without_quality[AFTER_ACCEPTANCE]
+KILLED   close: Production not told: test_a_wrong_receipt_goes_through_quarantine_and_comes_in_again
+KILLED   goods: replaced quantity: test_pick_and_departure_ask_the_same_facts
+KILLED   partners: quantity shipped not per release: test_the_list_for_the_next_version_of_quality
+KILLED   pick: facts not asked: test_golden_the_gate_story
+KILLED   departure: in the future: test_a_departure_keeps_its_real_time
+KILLED   departure: permit not booked: test_a_lower_grade_leaves_only_under_its_permit
+KILLED   delivery: totals may fall: test_the_totals_of_a_delivery
+KILLED   delivery: refusal twice expected: test_refused_and_lost_goods_are_owed_again
+KILLED   delivery: loss keeps the state: test_a_loss_alone_opens_the_serial
+KILLED   correction: without an earlier result: test_the_manager_corrects_a_result_and_the_old_numbers_stay
+KILLED   return: more than accepted: test_a_wrong_departure_and_the_same_document_again
+KILLED   receipt: by its counter: test_the_counter_of_a_receipt_does_not_send_it_back
+KILLED   receipt: discrepancy stays open: test_a_receipt_that_opened_a_discrepancy_takes_it_along
+KILLED   count: by who sent back: test_a_wrong_receipt_goes_through_quarantine_and_comes_in_again
+KILLED   close: without QC: test_accepted_goods_come_back_to_the_end
+KILLED   close: into quarantine: test_the_close_repeats_the_decision
+KILLED   read: name for everybody: test_the_receiver_is_stored_masked_and_named_nowhere_else
+# first run: 59 mutations, 7 survived
+# 'close: good part without the right to receive' was a double check (Production asks for fg.receipt.post itself): the line was removed from the engine, the test keeps the rule
+# the other 6 again, after tests for them were added:
+KILLED   departure: day of UTC: test_the_day_of_a_departure_is_that_of_tehran
+KILLED   receipt: open decision of QC: test_an_open_decision_stops_every_receipt_of_the_release
+KILLED   delivery: file not scanned: test_the_file_is_clean_and_ones_own
+KILLED   closeout: cause of untouched serials: test_each_serial_of_a_shipment_has_its_own_history
+KILLED   delivery: version stays: test_nobody_answers_over_an_answer_that_he_has_not_seen
+KILLED   return: shipment not locked (races): test_a_return_waits_for_the_end_of_its_shipment[rows]

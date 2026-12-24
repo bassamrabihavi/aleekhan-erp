@@ -48,6 +48,7 @@ from platform_core.product_identity.models import Customer, Serial
 from platform_core.production import models as m
 from platform_core.production import store
 from platform_core.production.book import Outcome, SourceKind
+from platform_core.production.p7common import lock_rows
 from platform_core.quality.models import QualityGrade
 from platform_core.quality.product_models import (
     QualityBlockedGoodsDisposition,
@@ -648,12 +649,32 @@ def out_of_store(r: DispatchReturn, rec: QualityReleaseRecord, by: User) -> None
             left -= qty
 
 
+def unreceived(goods: p8.Goods, receipt_id: uuid.UUID) -> None:
+    """Production takes a receipt back; the return that the commit asks for follows in the same
+    transaction."""
+    lock_rows(goods.order.pk)
+    posting, s = f7.posting(goods.order), store.Store(goods.order.pk)
+    s.book.reverse_receipt(receipt_id, uuid.uuid4(), "synthetic")
+    s.save(posting, store.Info())
+
+
+def unreceived_alone(goods: p8.Goods, receipt_id: uuid.UUID) -> None:
+    """TEST-ONLY: what ``ck_dispatch_return_follows_reversal`` refuses at the commit. The guards behind it
+    must hold on their own."""
+    rule = "TRIGGER trg_dispatch_return_follows_reversal"
+    with transaction.atomic(), connection.cursor() as cur:
+        p8.settle()
+        cur.execute(f"ALTER TABLE public.production_fg_receipt DISABLE {rule}")
+        goods.unreceive(receipt_id)
+        cur.execute(f"ALTER TABLE public.production_fg_receipt ENABLE {rule}")
+
+
 def send_receipt_back(goods: p8.Goods, receipt: FgReceipt, by: User | None = None) -> DispatchReturn:
     """A receipt recorded by mistake: Production takes it back first."""
     by = by or user()
     rec = receipt.qc_release
     with transaction.atomic():
-        goods.unreceive(receipt.pk)
+        unreceived(goods, receipt.pk)
         r = goods_return("RECEIPT_ENTRY_ERROR", receipt.counted_qty, by, receipt=receipt)
         out_of_store(r, rec, by)
         noticed(r, [rec], by)

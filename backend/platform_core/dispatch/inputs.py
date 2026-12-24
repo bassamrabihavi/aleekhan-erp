@@ -89,6 +89,19 @@ def date(value: Any, *, field: str) -> dt.date:
     refuse(R9.INVALID, field=field, detail="a date YYYY-MM-DD")
 
 
+def moment(value: Any, *, field: str) -> dt.datetime:
+    """A point in time as ISO text with its offset; UTC."""
+    if value is None:
+        refuse(R9.REQUIRED, field=field)
+    try:
+        at = dt.datetime.fromisoformat(value) if isinstance(value, str) else None
+        if at is not None and at.tzinfo is not None:
+            return at.astimezone(dt.UTC)
+    except (ValueError, OverflowError):
+        pass
+    refuse(R9.INVALID, field=field, detail="a time with its offset")
+
+
 def choice(value: Any, allowed: list[str], *, field: str) -> str:
     if value is None:
         refuse(R9.REQUIRED, field=field)
@@ -97,16 +110,30 @@ def choice(value: Any, allowed: list[str], *, field: str) -> str:
     return str(value)
 
 
-def rows(value: Any, *, keys: tuple[str, ...], field: str = "lines") -> list[Mapping[str, Any]]:
-    """1 .. MAX_LINES objects with exactly these keys."""
+def rows(
+    value: Any,
+    *,
+    keys: tuple[str, ...],
+    field: str = "lines",
+    optional: tuple[str, ...] = (),
+    high: int = MAX_LINES,
+) -> list[Mapping[str, Any]]:
+    """1 .. ``high`` objects with exactly these keys; an ``optional`` one may be missing or null."""
     if value is None or value == []:
         refuse(R9.REQUIRED, field=field)
-    if not isinstance(value, list) or len(value) > MAX_LINES:
+    if not isinstance(value, list) or len(value) > high:
         refuse(R9.INVALID, field=field)
     for i, row in enumerate(value):
-        if not isinstance(row, Mapping) or set(row) - set(keys):
+        if not isinstance(row, Mapping) or set(row) - {*keys, *optional}:
             refuse(R9.INVALID, field=f"{field}[{i}]")
         for key in keys:
             if row.get(key) is None:
                 refuse(R9.REQUIRED, field=f"{field}[{i}].{key}")
     return value
+
+
+def masked_name(value: Any, *, field: str) -> str:
+    """A person's name as it is stored (C9-11): the first letter of each word. The full name stands only in
+    the document; it is in no message and in no error."""
+    words = text(value, field=field, max_len=100).split()
+    return " ".join(f"{w[0]}***" for w in words)[:100].rstrip()

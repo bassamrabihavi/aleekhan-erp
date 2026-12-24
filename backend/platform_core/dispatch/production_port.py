@@ -1,9 +1,5 @@
 """The answers of finished goods to Production (``production.ports.FinishedGoodsPort``).
-
-NOT CONNECTED at start-up yet: a test of PHASE_08 with two cases
-(``test_refused_goods_for_rework_wait_for_the_port_of_phase_09``) expects that nobody answers. The integration
-calls :func:`connect` in ``PlatformCoreConfig.ready`` and changes that test. Until then a receipt is refused
-with INTERFACE_NOT_CONNECTED and nothing is written."""
+``PlatformCoreConfig.ready`` connects them."""
 
 from __future__ import annotations
 

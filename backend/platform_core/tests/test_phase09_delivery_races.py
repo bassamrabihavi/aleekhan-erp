@@ -87,7 +87,7 @@ def test_half_a_departure_does_not_survive_the_commit(w: World) -> None:
 def test_production_takes_a_receipt_back_in_the_same_transaction(w: World) -> None:
     """INV-09-13: neither the reversal nor the new booking of the good part may be an older one."""
     receipt = FgReceipt.objects.get()
-    w.g.unreceive(receipt.pk)  # committed alone
+    f.unreceived_alone(w.g, receipt.pk)  # committed alone
     by = user()
     with (
         pytest.raises(IntegrityError, match="ck_dispatch_return_reversed_alone"),
@@ -122,11 +122,11 @@ def test_the_good_part_is_booked_again_in_the_same_transaction(w: World) -> None
         f.receive_again(w.g, new, oid, 10)
 
     with pytest.raises(IntegrityError, match="ck_fg_stock_ledger_booked_again"):  # and taken back again
-        close(book, lambda: w.g.unreceive(oid))
+        close(book, lambda: f.unreceived_alone(w.g, oid))
     book()  # committed alone
     with pytest.raises(IntegrityError, match="ck_fg_stock_ledger_booked_again"):
         close()
-    w.g.unreceive(oid)
+    f.unreceived_alone(w.g, oid)
     f.close_return(w.g, r, w.loc)
     assert f.on_hand(new, w.loc) == 10
 

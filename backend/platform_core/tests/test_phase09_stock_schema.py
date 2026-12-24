@@ -311,7 +311,7 @@ def test_goods_of_a_return_are_never_received(goods: p.Goods, rec: QualityReleas
     would accept it."""
     rid = goods.receive(rec, 6)
     n = p.notice([rec], 6, receipt_id=rid)
-    goods.unreceive(rid)
+    f.unreceived_alone(goods, rid)
     insp = goods.inspected(p.request(n, 6, "RECEIPT_ENTRY_ERROR"), 6)
     d = goods.decide_return(insp, [("RELEASED", 6, rec, "A+", None)])
     new = QualityReleaseRecord.objects.get(return_part__return_disposition=d)
@@ -358,12 +358,12 @@ def test_production_books_the_same_receipt_first(goods: p.Goods, rec: QualityRel
         f.receive(goods, one, 2)
     with refused(rule):  # taken back already
         rid = f.book_production(goods, rec, 5)
-        goods.unreceive(rid)
+        f.unreceived_alone(goods, rid)
         f.receipt_row(rec, rid, 5)
     with refused("ck_fg_receipt_stands_in_production"):  # taken back before the commit
         r = f.receipt_row(rec, f.book_production(goods, rec, 5), 5)
         f.receipt_entry(r)
-        goods.unreceive(r.pk)
+        f.unreceived(goods, r.pk)
     f.receive(goods, rec, 5)
 
 
@@ -428,7 +428,7 @@ def _wrong_receipt_noticed(goods: p.Goods) -> tuple[QualityReleaseRecord, int]:
     rec = _released(goods, 10)
     rid = goods.receive(rec, 6)
     p.notice([rec], 6, receipt_id=rid)
-    goods.unreceive(rid)
+    f.unreceived_alone(goods, rid)
     return rec, 4
 
 

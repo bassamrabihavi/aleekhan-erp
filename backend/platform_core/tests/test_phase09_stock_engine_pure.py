@@ -1,5 +1,5 @@
-"""PHASE_09 / 09.3 part B, first half (work-ahead): contract, rule names, machines and imports of the stock
-side, without a database."""
+"""PHASE_09 / 09.3 part B (work-ahead): contract, rule names, machines and imports of the stock side and of
+the delivery side, without a database."""
 
 from __future__ import annotations
 
@@ -14,7 +14,16 @@ import pytest
 
 from platform_core.dispatch import commands, delivery_models, guard_names, stock_models
 from platform_core.dispatch import models as core_models
-from platform_core.dispatch.commands import ACTION, COUNT, DB_RULES, DISCREPANCY, PERMISSION, STOCK_PERMISSION
+from platform_core.dispatch.commands import (
+    ACTION,
+    COUNT,
+    DB_RULES,
+    DELIVERY_PERMISSION,
+    DISCREPANCY,
+    PERMISSION,
+    RETURN,
+    STOCK_PERMISSION,
+)
 from platform_core.dispatch.partners import THEIRS
 from platform_core.dispatch.refusals import R9
 from platform_core.dispatch.services import receipts, stock_reads
@@ -22,12 +31,13 @@ from platform_core.production.refusals import R7
 from platform_core.quality.refusals import R8
 
 from . import phase09_names as names
+from .phase09_delivery_world import DELIVERY_COMMANDS, DELIVERY_READS
 from .phase09_stock_world import STOCK_COMMANDS
 from .test_api_contract_planned_phase09 import by_id, fragment
 
 STOCK = import_module(f"platform_core.migrations.{names.STOCK_GUARDS}")
 DELIVERY = import_module(f"platform_core.migrations.{names.DELIVERY_GUARDS}")
-OF_THE_PATH = {"location_id", "receipt_id", "discrepancy_id", "count_id"}
+OF_THE_PATH = {"location_id", "receipt_id", "discrepancy_id", "count_id", "shipment_id", "return_id"}
 
 
 def _named(module: Any) -> set[str]:
@@ -83,8 +93,9 @@ UNREACHABLE_STOCK = {
     "ck_fg_stock_ledger_sent_back_fits",
     "ck_fg_stock_ledger_serial",
 }
-# Waits for the commands of the second half, which must map or list each of them.
-SECOND_HALF = {
+# The same for the delivery side: a command writes its rows in one transaction, in the order of the notes
+# (s.28), with the values and the person of the locked rows.
+UNREACHABLE_DELIVERY = {
     "ck_dispatch_delivery_proof_results_by_database",
     "ck_dispatch_delivery_proof_superseded_once",
     "ck_dispatch_pick_freed_by_shipment",
@@ -93,6 +104,7 @@ SECOND_HALF = {
     "ck_dispatch_return_closer_is_actor",
     "ck_dispatch_return_closes_discrepancy",
     "ck_dispatch_return_counter_is_actor",
+    "ck_dispatch_return_follows_reversal",  # Production's reversal is called by returnFgReceipt alone
     "ck_dispatch_return_in_quarantine",
     "ck_dispatch_return_nothing_found",
     "ck_dispatch_return_noticed",
@@ -124,11 +136,13 @@ SECOND_HALF = {
 
 def test_operations_permissions_and_inputs_are_those_of_the_contract() -> None:
     api, schemas = by_id(), fragment()["components"]["schemas"]
-    assert not set(PERMISSION) & set(STOCK_PERMISSION) and set(ACTION) <= set(api)
-    for operation, permission in STOCK_PERMISSION.items():
+    parts = [set(PERMISSION), set(STOCK_PERMISSION), set(DELIVERY_PERMISSION)]
+    assert sum(map(len, parts)) == len(ACTION) and set(ACTION) == set(api)
+    for operation, permission in {**STOCK_PERMISSION, **DELIVERY_PERMISSION}.items():
         assert api[operation]["x-aleekhan-permission"] == permission, operation
     assert set(STOCK_COMMANDS) == {o for o in STOCK_PERMISSION if not o.startswith(("list", "get"))}
-    for operation, fn in STOCK_COMMANDS.items():
+    assert {*DELIVERY_COMMANDS, *DELIVERY_READS} == set(DELIVERY_PERMISSION)
+    for operation, fn in {**STOCK_COMMANDS, **DELIVERY_COMMANDS}.items():
         op, given = api[operation], inspect.signature(fn).parameters
         used = set(given) - {"caller", "idempotency_key", "request_id", "expected_version"}
         body: dict[str, Any] = {"properties": {}, "required": []}
@@ -152,13 +166,17 @@ def test_every_rule_of_the_stock_side_is_mapped_or_known_as_unreachable() -> Non
     assert not set(guard_names.STOCK) & set(guard_names.DELIVERY)
     assert not mapped & set(DB_RULES)
     left = guards - mapped - set(DB_RULES)
-    assert left == UNREACHABLE_STOCK | SECOND_HALF, left ^ (UNREACHABLE_STOCK | SECOND_HALF)
+    known = UNREACHABLE_STOCK | UNREACHABLE_DELIVERY
+    assert left == known, left ^ known
 
 
 def test_machines_are_the_life_cycles_of_the_database() -> None:
     for machine, key in ((COUNT, ("fg_count", "state")), (DISCREPANCY, ("fg_receipt_discrepancy", "state"))):
         edges = {f"{a}>{b}" for a, to in machine.transitions.items() for b in to}
         assert edges == {e for e in STOCK.LIFECYCLES[key] if not e.startswith(">")}, key
+    edges = {f"{a}>{b}" for a, to in RETURN.transitions.items() for b in to}
+    of_database = DELIVERY.LIFECYCLES[("dispatch_return", "state")]
+    assert edges == {e for e in of_database if not e.startswith(">")}
 
 
 def test_the_answers_of_a_person_are_those_of_the_contract() -> None:

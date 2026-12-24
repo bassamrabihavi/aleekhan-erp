@@ -25,7 +25,7 @@ from platform_core.dispatch.rules import (
     return_refusals,
     serial_quantities,
 )
-from platform_core.engine.errors import RuleNotApproved, StateTransitionNotAllowed
+from platform_core.engine.errors import StateTransitionNotAllowed
 from platform_core.product_identity.models import SerialStatus
 
 OK = DispatchFacts(
@@ -288,15 +288,11 @@ def test_shipment_machine() -> None:
     assert SHIPMENT_MACHINE.terminal_states == {s.RECONCILED, s.CANCELLED}
 
 
-def test_open_decisions_gate_the_machine() -> None:
-    """DEC-019 (grade) for pick and dispatch; DEC-020 is approved, so the receipt is open."""
+def test_no_open_decision_gates_the_machine() -> None:
+    """DEC-019 is asked per grade, by the release and its permit; DEC-020 is approved."""
     s = ShipmentState
-    for src, dst, decision in [
-        (s.DOCUMENT_MATCHED, s.PICKED, "DEC-019"),
-        (s.PICKED, s.DISPATCHED, "DEC-019"),
-    ]:
-        assert SHIPMENT_MACHINE.rule_gates[(src, dst)] == decision
-        with pytest.raises(RuleNotApproved):
-            SHIPMENT_MACHINE.assert_transition(src, dst)
+    assert not SHIPMENT_MACHINE.rule_gates
+    SHIPMENT_MACHINE.assert_transition(s.DOCUMENT_MATCHED, s.PICKED)
+    SHIPMENT_MACHINE.assert_transition(s.PICKED, s.DISPATCHED)
     SHIPMENT_MACHINE.assert_transition(s.DISPATCHED, s.CUSTOMER_RECEIVED)
     SHIPMENT_MACHINE.assert_transition(s.DISPATCHED, s.RETURN_PENDING)

@@ -28,7 +28,6 @@ from platform_core.dispatch.commands import (
 from platform_core.dispatch.models import SalesDocumentState
 from platform_core.dispatch.refusals import R9, REASON_CODE
 from platform_core.dispatch.rules import SHIPMENT_MACHINE, ShipmentState
-from platform_core.dispatch.services import reads
 from platform_core.engine.errors import AleekhanError, EngineContractError, NotFound
 from platform_core.engine.events import CATALOGUE
 
@@ -51,15 +50,7 @@ def test_operations_and_permissions_are_those_of_the_contract() -> None:
     for operation, permission in PERMISSION.items():
         assert api[operation]["x-aleekhan-permission"] == permission, operation
     assert set(COMMANDS) == {o for o in PERMISSION if not o.startswith(("list", "get", "check"))}
-    # the delivery side of part B has no function here that could look like a working one
-    later = {
-        "pickShipment",
-        "dispatchShipment",
-        "confirmCustomerReceipt",
-        "reconcileShipment",
-        "receiveReturn",
-    }
-    assert later <= set(api) and not later & set(ACTION)
+    assert set(ACTION) == set(api)  # every operation of the contract has its function
 
 
 def test_commands_take_exactly_the_contract_input() -> None:
@@ -110,6 +101,15 @@ def test_no_step_from_or_to_a_state_of_part_b() -> None:
         ("DRAFT", "CANCELLED"),
         ("DOCUMENT_MATCHED", "DRAFT"),
         ("DOCUMENT_MATCHED", "CANCELLED"),
+        ("DOCUMENT_MATCHED", "PICKED"),
+        ("PICKED", "DRAFT"),
+        ("PICKED", "CANCELLED"),
+        ("PICKED", "DISPATCHED"),
+        ("DISPATCHED", "CUSTOMER_RECEIVED"),
+        ("DISPATCHED", "RETURN_PENDING"),
+        ("CUSTOMER_RECEIVED", "RETURN_PENDING"),
+        ("CUSTOMER_RECEIVED", "RECONCILED"),
+        ("RETURN_PENDING", "RECONCILED"),
     }
 
 
@@ -133,6 +133,7 @@ def test_every_database_rule_is_mapped_or_known_as_unreachable() -> None:
     }
     guards_only = unreachable - constraints
     assert guards_only == {
+        "ck_dispatch_shipment_pick_not_provable",  # 0907 replaces the function that raised it
         "ck_phase09_read_committed",
         "ck_dispatch_sales_document_author_only",
         "ck_dispatch_sales_document_matched_by_shipment",
@@ -151,12 +152,14 @@ def test_lock_order() -> None:
     assert names == [
         "FgCount",
         "DispatchShipment",
+        "DispatchReturn",
         "CustomerOrderLine",
         "DispatchSalesDocument",
         "DispatchSalesDocumentLine",
         "WorkOrder",
         "WorkBatch",
         "QualityReleaseRecord",
+        "QualityDeviationPermit",
         "FgReceipt",
         "FgReceiptDiscrepancy",
         "FgLocation",
@@ -203,6 +206,7 @@ def test_events_say_nothing_but_ids_and_states() -> None:
         "dispatch.shipment.cancelled",
         "fg.receipt.confirmed",
         "fg.receipt.document_matched",
+        "fg.receipt.reversed",
         "fg.discrepancy.opened",
         "fg.discrepancy.resolved",
         "fg.stock.moved",
@@ -213,18 +217,26 @@ def test_events_say_nothing_but_ids_and_states() -> None:
         "fg.count.submitted",
         "fg.count.approved",
         "fg.count.rejected",
+        "dispatch.shipment.picked",
+        "dispatch.shipment.dispatched",
+        "dispatch.shipment.delivery_recorded",
+        "dispatch.shipment.delivery_corrected",
+        "dispatch.shipment.customer_received",
+        "dispatch.shipment.return_pending",
+        "dispatch.shipment.reconciled",
+        "dispatch.return.authorized",
+        "dispatch.return.received",
+        "dispatch.return.reinspection_requested",
+        "dispatch.return.closed",
+        "dispatch.return.cancelled",
+        "dispatch.serial.delivered",
+        "dispatch.serial.closed",
+        "dispatch.serial.reopened",
     }
     for t in ours:
         spec = CATALOGUE.get(t)
         assert spec is not None
         assert all(k in {"id", "state", "kind", "status"} or k.endswith("_id") for k in spec.versions[1]), t
-
-
-def test_documented_gaps_cover_the_contract() -> None:
-    schemas = fragment()["components"]["schemas"]
-    assert set(reads.SHIPMENT_LINE_NOT_AVAILABLE) <= set(schemas["ShipmentLine"]["properties"])
-    known = set(schemas["SerialQuantities"]["properties"]) | {"dispatchable_qty"}
-    assert set(reads.COMMITMENT_NOT_AVAILABLE) == known - {"ordered_qty"}
 
 
 # ------------------------------------------------------------------------------------------- input

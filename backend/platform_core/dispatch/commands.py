@@ -11,10 +11,10 @@ work to :func:`run`:
 so a shipment refused for quantity would stay refused after the quantity became free. The key is stored under
 a derived id, because the API layer keeps the same HTTP key for its own response in the same table.
 
-**Lock order:** count, shipment, order lines, sales documents, document lines, work orders, batches, QC
-release, receipt, discrepancy, location; rows of one kind in id order (:data:`LOCK_RANK` refuses a step
-backwards). The balance is locked last, by the ledger trigger. READ COMMITTED: after a lock wait the newest
-committed row is read.
+**Lock order:** count, shipment, return, order (shared), order lines, serial (shared), sales documents,
+document lines, work orders, batches, notice (Quality), QC release, deviation permit, receipt, discrepancy,
+location; rows of one kind in id order (:data:`LOCK_RANK` refuses a step backwards). The balance is locked
+last, by the ledger trigger. READ COMMITTED: after a lock wait the newest committed row is read.
 
 **Every UPDATE names its person** (REV-0948): :meth:`Command.update` is the only place that writes one.
 The stock ledger is written only by :meth:`Command.post`.
@@ -46,9 +46,11 @@ from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work_or_no
 from platform_core.engineering.common import record
 from platform_core.product_identity.usecase import authorize, check_version
 from platform_core.production.models import WorkBatch, WorkOrder
+from platform_core.quality.models import QualityDeviationPermit
 from platform_core.quality.product_models import QualityReleaseRecord
 
 from . import inputs
+from .delivery_models import DispatchReturn, DispatchReturnState
 from .guard_names import STOCK_AND_DELIVERY
 from .models import (
     DispatchSalesDocument,
@@ -58,7 +60,7 @@ from .models import (
     SalesDocumentState,
 )
 from .refusals import R9, error, refuse
-from .rules import SHIPMENT_MACHINE, ShipmentState
+from .rules import CORRECTION_EDGES, SHIPMENT_MACHINE
 from .stock_models import (
     FgCount,
     FgCountState,
@@ -108,16 +110,36 @@ STOCK_PERMISSION: Final[Mapping[str, str]] = {
     "rejectFgCount": "fg.count.approve",
     "getFgSummary": "fg.stock.read",
 }
-ACTION: Final[Mapping[str, str]] = {**PERMISSION, **STOCK_PERMISSION}
+# the delivery side (part B, second half); no HTTP route yet
+DELIVERY_PERMISSION: Final[Mapping[str, str]] = {
+    "pickShipment": "dispatch.shipment.pick",
+    "dispatchShipment": "dispatch.shipment.dispatch",
+    "confirmCustomerReceipt": "dispatch.delivery.confirm",
+    "correctCustomerReceipt": "dispatch.delivery.correct",
+    "reconcileShipment": "dispatch.shipment.reconcile",
+    "returnFgReceipt": "fg.receipt.return",
+    "returnWronglyGradedStock": "fg.receipt.return",
+    "authorizeReturn": "dispatch.return.authorize",
+    "receiveReturn": "dispatch.return.receive",
+    "closeReturn": "dispatch.return.receive",
+    "cancelReturn": "dispatch.return.authorize",
+    "listReturns": "dispatch.shipment.read",
+    "getReturn": "dispatch.shipment.read",
+    "getSerialCloseout": "dispatch.shipment.read",
+    "getDispatchSummary": "dispatch.shipment.read",
+}
+ACTION: Final[Mapping[str, str]] = {**PERMISSION, **STOCK_PERMISSION, **DELIVERY_PERMISSION}
 LOCK_RANK: Final[Mapping[type[models.Model], int]] = {
     FgCount: 5,
     DispatchShipment: 10,
+    DispatchReturn: 15,
     CustomerOrderLine: 20,
     DispatchSalesDocument: 30,
     DispatchSalesDocumentLine: 40,
     WorkOrder: 50,
     WorkBatch: 55,
     QualityReleaseRecord: 60,
+    QualityDeviationPermit: 62,
     FgReceipt: 65,
     FgReceiptDiscrepancy: 70,
     FgLocation: 80,
@@ -143,7 +165,6 @@ DB_RULES: Final[Mapping[str, R9]] = {
     "ck_dispatch_shipment_document_usable": R9.SALES_DOCUMENT_NOT_VALID,
     "ck_dispatch_shipment_matched_by_other": R9.APPROVER_IS_MAKER,
     "ck_dispatch_shipment_document_quantity": R9.DOCUMENT_QTY_EXCEEDED,
-    "ck_dispatch_shipment_pick_not_provable": R9.STATE_NOT_ALLOWED,
 }
 
 # ------------------------------------------------------------------------------------------- machines
@@ -173,16 +194,30 @@ COUNT: Final = StateMachine(
 DISCREPANCY: Final = StateMachine(
     "fg.discrepancy", frozenset({"OPEN", "RESOLVED"}), {"OPEN": frozenset({"RESOLVED"})}
 )
-# Part B opens the other states. Until then they are refused here too: going back from PICKED frees picks
-# first.
-PART_A_STATES: Final = frozenset(
-    {ShipmentState.DRAFT, ShipmentState.DOCUMENT_MATCHED, ShipmentState.CANCELLED}
+_R = DispatchReturnState
+RETURN: Final = StateMachine(
+    "dispatch.return",
+    frozenset(_R.values),
+    {
+        _R.AUTHORIZED: frozenset({_R.RECEIVED_IN_QUARANTINE, _R.CANCELLED}),
+        # CLOSED at once only when nothing was found
+        _R.RECEIVED_IN_QUARANTINE: frozenset({_R.REINSPECTED, _R.CLOSED}),
+        _R.REINSPECTED: frozenset({_R.CLOSED}),
+    },
+)
+# a corrected delivery result (N9-14, PROVISIONAL) also takes a state back; no other command uses this one
+CORRECTED_SHIPMENT: Final = StateMachine(
+    SHIPMENT_MACHINE.name,
+    SHIPMENT_MACHINE.states,
+    {
+        src: SHIPMENT_MACHINE.transitions.get(src, frozenset()) | {b for a, b in CORRECTION_EDGES if a == src}
+        for src in SHIPMENT_MACHINE.states
+    },
 )
 
 
 def edge(machine: StateMachine, src: str, dst: str) -> None:
-    open_here = machine is not SHIPMENT_MACHINE or {src, dst} <= PART_A_STATES
-    if not (open_here and machine.can(src, dst)):
+    if not machine.can(src, dst):
         refuse(R9.STATE_NOT_ALLOWED, field="state", detail=f"{machine.name}: {src} -> {dst} is not allowed")
 
 
@@ -296,6 +331,21 @@ class Command:
         check_version(obj, expected)
         return obj
 
+    def order_lines_of(self, shipment_id: uuid.UUID) -> None:
+        """All order lines of the shipment by their own id: the one way in after a departure (REV-0972)."""
+        self._locked_by("phase09_lock_order_lines", shipment_id, LOCK_RANK[CustomerOrderLine])
+
+    def facts_of(self, shipment_id: uuid.UUID) -> None:
+        """Orders and serials (shared), order lines, sales documents and their lines of the shipment."""
+        self._locked_by("phase09_lock_shipment_facts", shipment_id, LOCK_RANK[DispatchSalesDocumentLine])
+
+    def _locked_by(self, function: str, shipment_id: uuid.UUID, rank: int) -> None:
+        if self._rank >= LOCK_RANK[CustomerOrderLine]:
+            raise EngineContractError(f"{self.operation}: {function} comes too late (lock order)")
+        self._rank = rank
+        with connection.cursor() as cur:
+            cur.execute(f"SELECT public.{function}(%s)", [shipment_id])
+
     def goods(self, *work_batch_ids: uuid.UUID) -> None:
         """The work orders of these batches, then **all** batches of these orders (``production.locks``):
         before the QC release, when Production posts in this command."""
@@ -306,19 +356,23 @@ class Command:
         self.lock_all(WorkBatch, batches)
 
     # --- writes
-    def post(self, kind: str, release: QualityReleaseRecord, qty: int, **values: Any) -> FgStockLedgerEntry:
-        """One entry of the stock ledger; the database writes the balance."""
-        with db_guard():
-            entry = FgStockLedgerEntry.objects.create(
-                kind=kind,
-                qc_release=release,
-                serial_id=release.serial_id,
-                qty=qty,
-                recorded_by_id=self.by,
-                **values,
-            )
+    def post(
+        self, kind: str, release: QualityReleaseRecord | None, qty: int, **values: Any
+    ) -> FgStockLedgerEntry:
+        """One entry of the stock ledger; the database writes the balance. Goods that wait under a return
+        have no release: ``serial_id`` is given then."""
+        if release is not None:
+            values["serial_id"] = release.serial_id
+        entry = self.add(
+            FgStockLedgerEntry, kind=kind, qc_release=release, qty=qty, recorded_by_id=self.by, **values
+        )
         entry.refresh_from_db()
         return entry
+
+    def add[M: models.Model](self, model: type[M], **values: Any) -> M:
+        """A row of an append-only table: it has no version and names its person itself."""
+        with db_guard():
+            return model._default_manager.create(**values)
 
     def settle(self) -> None:
         """The rules that wait for the commit speak now, as a refusal and not as an error at COMMIT."""
@@ -379,9 +433,13 @@ def _texts(values: Mapping[str, Any]) -> dict[str, Any]:
 def _describe(obj: Any) -> tuple[str, dict[str, Any]]:
     if isinstance(obj, FgLocation):
         return "fg.location", {"id": str(obj.pk), "kind": obj.kind, "status": obj.status}
+    ids: dict[str, Any]
     if isinstance(obj, FgCount):
-        ids: dict[str, Any] = {"id": obj.pk, "location_id": obj.location_id, "state": obj.state}
+        ids = {"id": obj.pk, "location_id": obj.location_id, "state": obj.state}
         return "fg.count", _texts(ids)
+    if isinstance(obj, DispatchReturn):
+        ids = {"id": obj.pk, "serial_id": obj.serial_id, "state": obj.state, "kind": obj.origin}
+        return "dispatch.return", _texts(ids)
     if isinstance(obj, FgReceiptDiscrepancy):
         ids = {"id": obj.pk, "qc_release_id": obj.qc_release_id, "serial_id": obj.qc_release.serial_id}
         return "fg.discrepancy", _texts({**ids, "state": obj.state})

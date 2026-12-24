@@ -3,22 +3,17 @@ come from the PHASE_07 / 08 builders; receipts go through the real ports of Prod
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from typing import Any
-
-import pytest
 
 from platform_core.devtools import phase08_product_factories as p8
 from platform_core.devtools import phase09_factories as f9
 from platform_core.devtools.phase02_engine import Who, holder
 from platform_core.dispatch.commands import Outcome
 from platform_core.dispatch.models import FgLocation
-from platform_core.dispatch.production_port import FinishedGoodsOfProduction
 from platform_core.dispatch.services import counts, receipts, stock
 from platform_core.dispatch.stock_models import FgCount, FgReceipt, FgReceiptDiscrepancy
-from platform_core.production import ports
 from platform_core.quality.product_models import QualityReleaseRecord
-from platform_core.quality.production_port import QualityOfProduction
 
 from .phase09_world import NOTE, World, grant, permission, seed_permissions
 
@@ -35,14 +30,6 @@ STOCK_COMMANDS: dict[str, Callable[..., Outcome]] = {
     "approveFgCount": counts.approve_count,
     "rejectFgCount": counts.reject_count,
 }
-
-
-@pytest.fixture
-def store_port() -> Iterator[None]:
-    """The real port of the store beside the real port of Quality, as after the integration."""
-    given = ports.Ports(quality=QualityOfProduction(), finished_goods=FinishedGoodsOfProduction())
-    with ports.connected(given):
-        yield
 
 
 class Shop(World):

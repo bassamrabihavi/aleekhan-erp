@@ -29,12 +29,11 @@ from platform_core.engine.errors import AleekhanError
 from platform_core.production.models import FgReceiptMirror, WorkBatch
 
 from .phase09_stock_world import Shop, shop
-from .phase09_stock_world import store_port as store_port  # pytest fixture
 from .phase09_world import NOTE, codes
 from .test_phase05_db_races import _second_session_waits_for_first
 from .test_phase06_db_races import phase06_race as phase06_race  # pytest fixture
 
-pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("phase06_race", "store_port")]
+pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("phase06_race")]
 
 
 @pytest.fixture(params=["chain", "rows"])

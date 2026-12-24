@@ -1929,6 +1929,7 @@ _PHASE09: tuple[EventSpec, ...] = (
         for v, text in (
             ("confirmed", "goods of a QC release counted into storage"),
             ("document_matched", "Rahkaran receipt number recorded; nothing waits for it"),
+            ("reversed", "a receipt recorded by mistake sent back; its goods are counted again"),
         )
     ),
     *(
@@ -1968,6 +1969,43 @@ _PHASE09: tuple[EventSpec, ...] = (
             {"id": U, "location_id": U, "state": CODE},
         )
         for v in ("started", "line_recorded", "submitted", "approved", "rejected")
+    ),
+    # 09.3 part B, the delivery side. No receiver, no quantity: a consumer reads the record with its own right
+    *(
+        _spec(f"dispatch.shipment.{v}", DSP, "dispatch.shipment", text, _DOCUMENT)
+        for v, text in (
+            ("picked", "goods picked; they are still in the store"),
+            ("dispatched", "goods left the factory; the only event of a departure"),
+            ("delivery_recorded", "what the customer received, refused or never got was recorded"),
+            ("delivery_corrected", "a recorded delivery result was corrected by the warehouse manager"),
+            ("customer_received", "the customer accepted every piece"),
+            ("return_pending", "goods come back or were lost"),
+            ("reconciled", "every piece is accounted for and no return is open"),
+        )
+    ),
+    *(
+        _spec(
+            f"dispatch.return.{v}",
+            DSP,
+            "dispatch.return",
+            text,
+            {"id": U, "serial_id": U, "kind": CODE, "state": CODE},
+        )
+        for v, text in (
+            ("authorized", "goods are expected back, or were taken out of the good stock"),
+            ("received", "goods counted into quarantine, or nothing found"),
+            ("reinspection_requested", "QC is asked to inspect the counted goods again"),
+            ("closed", "the decision of QC posted, or nothing was found"),
+            ("cancelled", "the return did not take place"),
+        )
+    ),
+    *(
+        _spec(f"dispatch.serial.{v}", DSP, "dispatch.serial", text, {"id": U, "closeout_id": U})
+        for v, text in (
+            ("delivered", "the full quantity has left the factory; it may still be on the way (DEC-020)"),
+            ("closed", "nothing is outstanding and no return is open (INV-09-07)"),
+            ("reopened", "goods are owed again, or a return is open"),
+        )
     ),
 )
 

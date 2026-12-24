@@ -47,7 +47,7 @@ class R9(StrEnum):
     COUNT_EMPTY = "COUNT_EMPTY"
     COUNT_STALE = "COUNT_STALE"
     COUNT_SURPLUS_NOT_RECEIVED = "COUNT_SURPLUS_NOT_RECEIVED"  # reject, receive the pieces, count again
-    # of the delivery side: only the database guards of 0907 give them until its commands exist
+    # of the delivery side
     GRADE_NOT_ELIGIBLE = "GRADE_NOT_ELIGIBLE"
     ORDER_ON_HOLD = "ORDER_ON_HOLD"
     PICK_INCOMPLETE = "PICK_INCOMPLETE"

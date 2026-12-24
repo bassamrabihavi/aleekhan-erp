@@ -524,7 +524,7 @@ It agrees with §28. The second half puts the return behind the shipment, and se
 - A receipt that was sent back is in no figure of the summary. "Today" is the day of Tehran.
 - The matching of the Rahkaran number may be done by the counter himself: no rule asks for a second person.
 
-**Ports.** The integration must call `dispatch.production_port.connect()` in `apps.py`, beside Quality. It was tried and works, but two cases of `test_phase08_product_engine_returns.py::test_refused_goods_for_rework_wait_for_the_port_of_phase_09` then fail:
+**Ports.** (Connected since §30.) The integration must call `dispatch.production_port.connect()` in `apps.py`, beside Quality. It was tried and works, but two cases of `test_phase08_product_engine_returns.py::test_refused_goods_for_rework_wait_for_the_port_of_phase_09` then fail:
 they expect INTERFACE_NOT_CONNECTED and get INVALID (no such customer return). Still refused and nothing written; the owner of that test changes it. Until then `postFgReceipt` answers INTERFACE_NOT_CONNECTED. Our tests connect the port themselves.
 `FinishedGoodsPort`: receipts need `fg.receipt.post` / `fg.receipt.return`; `customer_return` answers for a counted return of a shipment line with the counted quantity, and for nothing else. For PHASE_08 §31 ("check your own stock"):
 `dispatch.partners.free_in_store(release_id)` = in the store, not picked and in no decision, including departures without a permit. The caller holds the release record. Quality does not call it yet: to connect in `decide_blocked` and before `end_blocked`.
@@ -544,3 +544,77 @@ they expect INTERFACE_NOT_CONNECTED and get INVALID (no such customer return). S
 - The caller of a receipt also needs `production.batch.read` (both warehouse roles have it).
 - `getFgSummary` and `listReceivableReleases` ask functions of PHASE_07 / 08 per release. Measure them with real numbers of releases before the pilot.
 - For the shared registers at the merge: the 12 events above in `docs/integration/EVENT_CATALOGUE.md`, one line in `CHANGELOG.md`.
+
+## 30. The delivery side of the engine: 09.3 part B, second half (2026-12-24)
+**What exists.** Services without HTTP: `dispatch/services/deliveries.py` (pick, departure, delivery result and its correction, reconcile), `returns.py` (five return origins, count, close, cancel),
+`closeout.py` (closing history), `goods.py` (which goods may leave, one rule for commands and reads), `delivery_reads.py`; `reads.py` now answers everything that part A named in `not_available` /
+`not_checked`. `partners.py` holds all new calls into Production, Quality and Identity. The port of finished goods is connected in `PlatformCoreConfig.ready()`. One new guard in 0907.
+Tests: `test_phase09_delivery_engine.py`, `…_races.py`, world in `phase09_delivery_world.py`. `PART_A_STATES` is gone. No permission is seeded: the product answers 403 for all of them.
+
+The order of the writes is that of §28 for every command. The events carry ids and states only:
+
+| Command | Permission | Events |
+|---|---|---|
+| `pickShipment` | `dispatch.shipment.pick` | `dispatch.shipment.picked` |
+| `dispatchShipment` | `dispatch.shipment.dispatch` | `dispatch.shipment.dispatched`; with the last piece `dispatch.serial.delivered`, `…closed` |
+| `confirmCustomerReceipt` | `dispatch.delivery.confirm` | `dispatch.shipment.delivery_recorded`; then `…customer_received` or `…return_pending`, `dispatch.return.authorized` for refused goods, `dispatch.serial.reopened` |
+| `correctCustomerReceipt` | `dispatch.delivery.correct` (manager) | `dispatch.shipment.delivery_corrected`, `dispatch.return.cancelled`, and those of the delivery |
+| `reconcileShipment` | `dispatch.shipment.reconcile` | `dispatch.shipment.reconciled` |
+| `authorizeReturn`, `cancelReturn` | `dispatch.return.authorize` | `dispatch.return.authorized` / `…cancelled` |
+| `returnFgReceipt` | `fg.receipt.return` | `dispatch.return.authorized`, `fg.receipt.reversed`, `fg.discrepancy.resolved` |
+| `returnWronglyGradedStock` | `fg.receipt.return` | `dispatch.return.authorized` |
+| `receiveReturn` | `dispatch.return.receive` | `dispatch.return.received`, `…reinspection_requested`, or `…closed` when nothing was found; `fg.discrepancy.opened` for a short wrong grade |
+| `closeReturn` | `dispatch.return.receive`; the good part of a wrong receipt also `fg.receipt.post` | `dispatch.return.closed` |
+
+**PHASE_02 must offer one function (C9-6, C9-14).** The only call is `partners.serial_delivery(cmd, serial_id, status)`; it does nothing while `partners.SERIAL_STATUS` is None. The integration puts there
+`set_delivery_status(uow, serial_id, status)`:
+- `status` is `PARTIALLY_DELIVERED` or `CLOSED`. It is called at the end of every command that changes the quantities, also when nothing changes, so the function must be **idempotent**.
+- It runs in our transaction. The caller holds the order line and a shared lock of the serial; the function takes the serial for update itself. No second command can hold the shared lock, because it would need the same order line first. It checks no permission of its own: the command did.
+- Edges that `identity_serial_guard` (0020, replaced by 0701) refuses today and must allow for this function only: `IN_PRODUCTION → PARTIALLY_DELIVERED` (first departure); `IN_PRODUCTION → DELIVERED → CLOSED`
+  and `PARTIALLY_DELIVERED → DELIVERED → CLOSED` (the last piece leaves; DELIVERED is only passed, DEC-020); **`CLOSED → PARTIALLY_DELIVERED`** (re-opened).
+- **Why a REOPEN must put the status back:** the pick and the guard `phase09_prove_goods` accept only IN_PRODUCTION and PARTIALLY_DELIVERED. If a serial stayed CLOSED, the replacement for refused, lost or
+  returned goods would be refused as SERIAL_NOT_SHIPPABLE, although the pieces are owed. A test with a stand-in for the function proves both sides.
+- C9-14: the status of the order (and of its line) after the last serial is closed is not written here; PHASE_02 derives or writes it in the same function and takes it back with the REOPEN.
+  A closed order is not shippable for us (`SHIPPABLE_ORDER`), so it has to open again too.
+- Until then the serial keeps IN_PRODUCTION. `dispatch_serial_closeout` is the truth about the delivery; the open commitments use it.
+- `ORDER_QTY_CHANGED`: a changed order quantity is noticed at the next delivery command on the serial, with this command's person. PHASE_02 may call `closeout.follow` itself later.
+
+**PHASE_08.**
+- `partners.shipped_under(shipment_line_id)` gives the list for the request: release and whole pieces that left with the line, fixed because a departure never changes. `request_reinspection` has no parameter
+  for it yet, so `ask_reinspection` does not pass it. When they have built it: one argument there. Until then QC can decide more pieces under a release than left under it; `closeReturn` then refuses
+  RETURN_EXCEEDS_DELIVERED and the goods stay in quarantine.
+- `partners.blocked_pieces_gone(disposition_id)` is for `endBlockedGoodsDisposition`: True when no piece of the release of this decision lies in the store any more, also none that is picked. The caller holds the release record.
+- `returnFgReceipt` is refused (STOCK_NOT_AVAILABLE) while any decision on blocked goods of the release is open: pieces of a release cannot be told apart.
+- Our connected port changes one of their tests (`test_refused_goods_for_rework_wait_for_the_port_of_phase_09`): Production now asks our store and gets "no such return", so the reason is INVALID instead of INTERFACE_NOT_CONNECTED. Nothing is written, as before.
+
+**PHASE_07.** `trg_dispatch_return_follows_reversal` on `production_fg_receipt` (0907, deferred, dropped by the reverse): when the commit comes, a reversed receipt has a `dispatch_return` of origin RECEIPT_ENTRY_ERROR
+(`ck_dispatch_return_follows_reversal`). The good part of such a return is booked again under the id of its outcome (REV-0977). That booking is no receipt of ours, so it can never have a return and
+can never be reversed; its goods come back only as a wrong grade or from the customer. This closes the gap that REV-0975 and REV-0977 left to `ck_dispatch_pick_receipt_stands`; that guard stays as a second line.
+**Every test of PHASE_07 and PHASE_08 that reverses a receipt without our return now fails at the commit**; the exact list is in `reports/phase-09/step-3b/logs/09_partner_tests.log`; `test_phase08_migrations.py` compares the triggers of PHASE_07 tables and must leave out ours. Their owners adapt them (a builder: `phase09_factories.send_receipt_back`; TEST-ONLY past the trigger: `unreceived_alone`).
+
+**Readings.**
+- DEC-019 is no gate of the state machine any more. What a departure needs of it is answered (same or higher grade ships, order A+ > A > B > C, a lower one needs a permit). What is open stays closed: an order without a known required grade ships nothing (GRADE_NOT_ELIGIBLE).
+- The picks of a line are exactly its quantity. Pick and departure ask the same facts under their locks and name every reason at once.
+- `left_at` may not be before the match of the sales document nor in the future. A reason is needed only when the day of Tehran differs; on the same day it is allowed.
+- Results are totals per line so far. `refused_qty` in a request is the total that the read shows, so it includes counted pieces of a wrong departure.
+- Every delivery answer raises the version of the shipment, so nobody answers over an answer that he has not seen.
+- The proof file is CLEAN, not S1, and uploaded by the caller or readable for him. The name of the receiver is stored only masked (first letter of each word and `***`), and only `getShipment` shows it, only to holders of confirm or correct.
+- A correction needs an earlier result, is refused after RECONCILED, below what returns use and when a replacement has left. Refused goods that nobody counted are cancelled, and a new return is opened for the new number.
+- `cancelReturn` is for accepted goods only. Every other return has to be counted; a count of 0 closes it.
+- A smaller count is final; the rest can be authorised again.
+- `closeReturn` posts exactly the parts that QC decided. The good part may be split over several storages.
+- `getSerialCloseout` of a serial without an order line is 404. A commitment leaves the list when its last closing row is CLOSE for the ordered quantity; a serial that was delivered before this history began is judged by its status.
+
+**Contract** (fragment only). New `correctCustomerReceipt` (`/dispatch/shipments/{id}/correct-customer-receipt`) with `dispatch.delivery.correct`; `late_entry_reason` in `dispatchShipment` and in `Shipment`;
+`Shipment.delivery`; `Return.decided_parts` (what the close request has to repeat); `proof_document_revision_id` instead of `proof_document_id`; `not_available` is gone; no operation is blocked by a decision.
+
+**What the API (09.4) needs.** `getReturn.decided_parts` prefills `closeReturn`. The correction needs a fresh MFA. Page 27 reads values that part A never sent; its guard now takes an answer without `not_available` only when the values are in it.
+
+**Gaps.**
+- The serial status (above), and the list for the re-inspection request (above).
+- Nobody with the planned role alone can issue blocked goods: unchanged, §29.
+- A found tenth piece of a short wrong grade has no way back into the books (REV-0978, §28).
+- A pick has no expiry; only reopen or cancel frees it.
+- For the shared registers at the merge: the new events above in `docs/integration/EVENT_CATALOGUE.md`, one line in `CHANGELOG.md`, the permission `dispatch.delivery.correct` in the matrix.
+
+**Open questions.** (1) DEC-155: may the warehouse manager correct a result, and really not after RECONCILED? (2) After a loss, is there an insurance or damage step before RECONCILED? (3) How many days late may a departure be entered, and by whom? (4) Who frees a pick that waits for a shipment that never leaves?

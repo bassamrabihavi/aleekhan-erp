@@ -38,12 +38,11 @@ from platform_core.production.models import FgReceiptMirror, WorkBatch
 from platform_core.quality.product_models import QualityBlockedGoodsDisposition, QualityReleaseRecord
 
 from .phase09_stock_world import STOCK_COMMANDS, Shop, shop
-from .phase09_stock_world import store_port as store_port  # pytest fixture
 from .phase09_world import GUARD, NOTE, codes, refused
 from .test_api_contract_planned_phase09 import fragment
 from .test_phase09_delivery_schema import _triggers_off
 
-pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("store_port")]
+pytestmark = pytest.mark.django_db
 SCHEMAS = fragment()["components"]["schemas"]
 
 
@@ -785,7 +784,7 @@ def test_facts_of_other_phases_keep_goods_here(w: Shop) -> None:
         assert stock_reads.get_summary(w.wo.caller)["dispatchable_qty"] == 0
         rows.update(**before)
     assert _row(w, w.a) == (10, [])
-    w.goods.unreceive(FgReceipt.objects.get().pk)  # Production took it back without a return (REV-0977)
+    f9.unreceived_alone(w.goods, FgReceipt.objects.get().pk)  # only a gap of the guards (REV-0977)
     assert _row(w, w.a) == (0, ["STOCK_NOT_AVAILABLE"])
 
 

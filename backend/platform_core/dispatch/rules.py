@@ -57,10 +57,6 @@ SHIPMENT_MACHINE: Final = StateMachine(
         _S.CUSTOMER_RECEIVED: frozenset({_S.RETURN_PENDING, _S.RECONCILED}),
         _S.RETURN_PENDING: frozenset({_S.RECONCILED}),
     },
-    rule_gates={
-        (_S.DOCUMENT_MATCHED, _S.PICKED): "DEC-019",
-        (_S.PICKED, _S.DISPATCHED): "DEC-019",
-    },
 )
 
 

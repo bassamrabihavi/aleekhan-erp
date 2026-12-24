@@ -25,7 +25,7 @@ from platform_core.devtools import phase09_factories as f9
 from platform_core.devtools.engine_fixtures import caller, give_role, person
 from platform_core.devtools.phase01_factories import SYN, org_unit
 from platform_core.devtools.phase02_engine import Who, holder
-from platform_core.dispatch import stock_models
+from platform_core.dispatch import delivery_models, stock_models
 from platform_core.dispatch.commands import ACTION, Outcome
 from platform_core.dispatch.models import (
     DispatchSalesDocument,
@@ -40,7 +40,13 @@ from platform_core.engine.errors import AleekhanError, IdempotencyKeyReused
 from platform_core.identity.models import Permission, Role, RolePermission
 from platform_core.models import AuditEvent, IdempotencyRecord, OutboxEvent
 from platform_core.production.models import FgReceiptMirror, WorkBatch
-from platform_core.quality.product_models import QualityBlockedGoodsDisposition, QualityReleaseRecord
+from platform_core.quality.product_models import (
+    QualityBlockedGoodsDisposition,
+    QualityDeviationPermitUse,
+    QualityReleaseRecord,
+    QualityReturnNotice,
+    QualityReturnReinspection,
+)
 
 from .test_api_contract_planned_phase09 import by_id
 
@@ -71,10 +77,18 @@ EFFECTS: tuple[type[models.Model], ...] = (
     stock_models.FgStockBalance,
     stock_models.FgCount,
     stock_models.FgCountLine,
+    delivery_models.DispatchPick,
+    delivery_models.DispatchDeliveryProof,
+    delivery_models.DispatchReturn,
+    delivery_models.DispatchReturnOutcome,
+    delivery_models.DispatchSerialCloseout,
     FgReceiptMirror,
     WorkBatch,
     QualityReleaseRecord,
     QualityBlockedGoodsDisposition,
+    QualityDeviationPermitUse,
+    QualityReturnNotice,
+    QualityReturnReinspection,
 )
 OURS = ("fg.", "dispatch.")
 PARTNERS = ("production.", "quality.")
@@ -186,7 +200,9 @@ class World:
         with CaptureQueriesContext(connection) as seen:
             out = self.call(fn, who, *args, **kw, idempotency_key=key)
         updates = updates_name_their_person(seen.captured_queries)
-        assert updates or "expected_version" not in inspect.signature(fn).parameters
+        versioned = "expected_version" in inspect.signature(fn).parameters
+        # the return of a receipt changes no row of the store that has a version; it only adds
+        assert updates or not versioned or fn.__name__ == "return_receipt"
         with connection.cursor() as cur:  # what a real commit would check
             cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
             cur.execute("SET CONSTRAINTS ALL DEFERRED")

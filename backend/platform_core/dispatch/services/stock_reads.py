@@ -9,8 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from collections.abc import Iterable
 from typing import Any, Final
 from zoneinfo import ZoneInfo
 
@@ -38,9 +37,6 @@ from platform_core.quality.product_models import QualityReleaseRecord
 from .. import inputs, partners
 from ..commands import ACTION
 from ..delivery_models import DispatchReturn
-from ..models import FgLocationKind
-from ..refusals import R9
-from ..rules import DispatchFacts, dispatch_refusals
 from ..stock_models import (
     FgCount,
     FgCountLine,
@@ -51,6 +47,7 @@ from ..stock_models import (
     FgStockLedgerEntry,
 )
 from .counts import MAX_COUNT_LINES, not_counted
+from .goods import blocked, dispatchable, dispatchable_per_release, store_goods
 from .reads import _one, _page, _scoped
 
 RECEIPT_STATES: Final = ["RECEIVED", "ERP_MATCHED", "DISCREPANCY", "RETURNED"]
@@ -210,68 +207,6 @@ def list_discrepancies(
 
 
 # ------------------------------------------------------------------------------------------- stock
-@dataclass(frozen=True)
-class Goods:
-    """What decides whether goods of a release may leave now, apart from the shipment itself."""
-
-    release_state: str
-    grade: bool
-    serial_status: str
-    order_status: str
-    line_confirmed: bool
-    receipts_stand: bool
-    free: int
-
-
-_GOODS_SQL: Final = """
-SELECT r.id, r.state, public.phase09_grade_allowed(r), s.status, o.status, l.status = 'CONFIRMED',
-       NOT EXISTS (SELECT 1 FROM public.production_fg_receipt m
-                    WHERE m.qc_release_id = r.id AND m.reversal_id IS NOT NULL
-                      AND NOT EXISTS (SELECT 1 FROM public.dispatch_return WHERE receipt_id = m.receipt_id)),
-       public.phase09_free_stock(r.id)
-  FROM public.quality_release_record r
-  JOIN public.identity_serial s ON s.id = r.serial_id
-  JOIN public.commercial_customer_order_line l ON l.serial_id = s.id
-  JOIN public.commercial_customer_order o ON o.id = l.order_id
- WHERE r.id = ANY(%s)
-"""
-
-
-def _goods(release_ids: Iterable[Any]) -> dict[uuid.UUID, Goods]:
-    with connection.cursor() as cur:
-        cur.execute(_GOODS_SQL, [list(set(release_ids))])
-        return {row[0]: Goods(*row[1:]) for row in cur.fetchall()}
-
-
-def _blocked(b: FgStockBalance, goods: Mapping[uuid.UUID, Goods]) -> list[str]:
-    """Every reason that keeps the goods here, by the rule of the pick (INV-09-04). The sales document
-    belongs to a shipment and not to goods, so it is no reason here."""
-    if b.qc_release_id is None:
-        return [R9.RETURN_NOT_REINSPECTED.value]
-    g = goods.get(b.qc_release_id)
-    if g is None:
-        return [R9.SERIAL_NOT_SHIPPABLE.value]
-    facts = DispatchFacts(
-        release_state=g.release_state,
-        grade_eligible=g.grade,
-        serial_status=g.serial_status,
-        order_status=g.order_status if g.line_confirmed else "",
-        location_in_quarantine=b.location.kind == FgLocationKind.QUARANTINE,
-        sales_document_state="MATCHED",
-        sales_document_fits=True,
-    )
-    out = [r.value for r in dispatch_refusals(facts)]
-    if not g.receipts_stand or g.free < 0:
-        out.append(R9.STOCK_NOT_AVAILABLE.value)
-    return out
-
-
-def _dispatchable(b: FgStockBalance, goods: Mapping[uuid.UUID, Goods], blocked: list[str]) -> int:
-    if blocked or b.qc_release_id is None:
-        return 0
-    return max(min(b.on_hand_qty - b.picked_qty, goods[b.qc_release_id].free), 0)
-
-
 def query_stock(
     caller: Caller, *, serial_id: Any = None, location_id: Any = None
 ) -> QuerySet[FgStockBalance]:
@@ -288,10 +223,10 @@ def stock_views(balances: Iterable[FgStockBalance]) -> list[dict[str, Any]]:
     """``dispatchable_qty`` is what one row can give at most. Rows of one release share the free pieces of the
     release, so their sum can be higher; :func:`get_summary` counts them once."""
     given = list(balances)
-    goods = _goods(b.qc_release_id for b in given if b.qc_release_id)
+    goods = store_goods(b.qc_release_id for b in given if b.qc_release_id)
     out = []
     for b in given:
-        blocked = _blocked(b, goods)
+        why = blocked(b, goods)
         out.append(
             {
                 "serial_id": b.serial_id,
@@ -302,8 +237,8 @@ def stock_views(balances: Iterable[FgStockBalance]) -> list[dict[str, Any]]:
                 "location_id": b.location_id,
                 "on_hand_qty": b.on_hand_qty,
                 "picked_qty": b.picked_qty,
-                "dispatchable_qty": _dispatchable(b, goods, blocked),
-                "blocked_reasons": blocked,
+                "dispatchable_qty": dispatchable(b, goods, why),
+                "blocked_reasons": why,
             }
         )
     return out
@@ -439,11 +374,7 @@ def get_summary(caller: Caller) -> dict[str, Any]:
         on_hand_qty__gt=0, qc_release__isnull=False
     )
     rows = list(balances.select_related("location"))
-    goods = _goods(b.qc_release_id for b in rows)
-    per_release: dict[Any, int] = defaultdict(int)
-    for b in rows:
-        if not _blocked(b, goods):
-            per_release[b.qc_release_id] += b.on_hand_qty - b.picked_qty
+    goods = store_goods(b.qc_release_id for b in rows)
 
     start, now = _today()
     receipts = _scoped(caller, "getFgSummary", FgReceipt).filter(
@@ -451,7 +382,7 @@ def get_summary(caller: Caller) -> dict[str, Any]:
     )
     return {
         "receivable_qty": receivable,
-        "dispatchable_qty": sum(max(min(qty, goods[pk].free), 0) for pk, qty in per_release.items()),
+        "dispatchable_qty": sum(dispatchable_per_release(rows, goods).values()),
         "open_discrepancies": _scoped(caller, "getFgSummary", FgReceiptDiscrepancy)
         .filter(state="OPEN")
         .count(),

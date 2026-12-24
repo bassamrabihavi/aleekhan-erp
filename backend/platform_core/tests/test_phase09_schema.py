@@ -155,7 +155,7 @@ def test_names_follow_the_convention_and_no_name_was_truncated() -> None:
     }
     assert declared - live == set()
     funcs = _rows("SELECT proname, proconfig, prosecdef FROM pg_proc WHERE proname LIKE 'phase09%%'")
-    assert len(funcs) == 52 and all(r[1] == ["search_path=pg_catalog, pg_temp"] for r in funcs)
+    assert len(funcs) == 53 and all(r[1] == ["search_path=pg_catalog, pg_temp"] for r in funcs)
     assert not [r for r in funcs if r[2]]  # no SECURITY DEFINER
 
 

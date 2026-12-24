@@ -8,9 +8,11 @@ class PlatformCoreConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
 
     def ready(self) -> None:
-        from platform_core.quality import production_port  # needs the loaded models
+        from platform_core.dispatch import production_port as finished_goods  # needs the loaded models
+        from platform_core.quality import production_port
         from platform_core.quality.services.lots import HoldGuard
         from platform_core.warehouse import ports as warehouse
 
         production_port.connect()
+        finished_goods.connect()
         warehouse.connect(HoldGuard())

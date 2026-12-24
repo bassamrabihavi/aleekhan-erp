@@ -20,8 +20,8 @@ export interface ShipmentLine {
   /** State of the linked document now; it can be stopped after the match (DEC-148). */
   document_state: SalesDocument["state"] | null;
   qty: number;
-  /** Contract fields nobody knows before pick and departure (part B). */
-  not_available: string[];
+  /** Contract fields that the server cannot answer. Absent when all of them are in the answer. */
+  not_available?: string[];
 }
 export interface Shipment {
   shipment_id: string;
@@ -42,7 +42,7 @@ export interface OpenCommitment {
   requested_due_date: string | null;
   ordered_qty: number;
   planned_qty: number;
-  not_available: string[];
+  not_available?: string[];
 }
 export interface SalesDocumentLine {
   document_line_id: string;
@@ -86,12 +86,14 @@ export interface FgLocation {
 
 // ------------------------------------------------------------------------------------------- guards
 const texts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
+/** What is unknown is named; an answer that names nothing has to carry the value. */
+const known = (v: object, field: string): boolean => ("not_available" in v ? texts(v.not_available) : field in v);
 const shipmentLine = (v: unknown): v is ShipmentLine =>
-  shape<ShipmentLine>("shipment_line_id", "line_no", "serial_id", "serial_number", "document_line_id", "document_state", "qty")(v) && texts(v.not_available);
+  shape<ShipmentLine>("shipment_line_id", "line_no", "serial_id", "serial_number", "document_line_id", "document_state", "qty")(v) && known(v, "picks");
 const shipment = (v: unknown): v is Shipment =>
   shape<Shipment>("shipment_id", "shipment_no", "customer_id", "state", "planned_date", "lines", "row_version")(v) && Array.isArray(v.lines) && v.lines.every(shipmentLine);
 const commitment = (v: unknown): v is OpenCommitment =>
-  shape<OpenCommitment>("serial_id", "serial_number", "customer_id", "ordered_qty", "planned_qty")(v) && texts(v.not_available);
+  shape<OpenCommitment>("serial_id", "serial_number", "customer_id", "ordered_qty", "planned_qty")(v) && known(v, "quantities");
 const document = (v: unknown): v is SalesDocument =>
   shape<SalesDocument>("sales_document_id", "fiscal_year", "document_no", "document_no_raw", "similar_document_ids", "customer_id", "state", "lines", "entered_by", "row_version")(v) && Array.isArray(v.lines);
 const location = shape<FgLocation>("location_id", "code", "name_fa", "kind", "status", "row_version");

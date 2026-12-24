@@ -1,0 +1,5 @@
+# implementer, working tree on ab140dd4: pytest test_phase09_migrations.py
+7 passed in 359.84s (0:05:59)
+# implementer, working tree on ab140dd4: pytest test_phase08_migrations.py (its comparison does not know our trigger on production_fg_receipt)
+FAILED platform_core/tests/test_phase08_migrations.py::test_reverse_to_the_phase07_head_and_forward_restore_the_same_schema
+1 failed, 4 passed in 918.53s (0:15:18)

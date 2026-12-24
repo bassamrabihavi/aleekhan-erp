@@ -298,6 +298,7 @@ id, qty and unit), `fg.discrepancy.opened`, `fg.stock.adjusted`,
 `…closed` are sent when the last goods leave, so they may still be on the way.
 Consumed: PHASE_08 release / hold events, only to refresh lists; the binding check is the lock (C9-9).
 As built (09.3 part B): ids and states only, so no event carries a quantity or a unit; a consumer reads the ledger. The list of the stock side is in the notes, section 29.
+The delivery side also sends `dispatch.shipment.picked`, `…delivery_recorded`, `…delivery_corrected`, `…return_pending` and `dispatch.return.authorized`, `…closed`, `…cancelled`; the list per command is in section 30.
 
 ## 8. Refusal reasons (under existing top-level codes; `ErrorCode` unchanged)
 `QC_RELEASE_NOT_ACTIVE`, `QC_HOLD_ACTIVE`, `GRADE_NOT_ELIGIBLE`, `RECEIPT_EXCEEDS_RELEASE`, `ERP_DOCUMENT_REQUIRED`,

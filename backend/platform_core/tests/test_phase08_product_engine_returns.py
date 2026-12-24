@@ -176,15 +176,12 @@ def test_refused_goods_get_a_new_record_and_the_old_one_stays_used(w: World, pla
 
 @pytest.mark.parametrize("outcome", ["REWORK", "SCRAP"])
 def test_refused_goods_for_rework_wait_for_the_port_of_phase_09(w: World, plant: Plant, outcome: str) -> None:
-    """Nothing is written when Production cannot ask for the return."""
+    """Nothing is written when the store does not know the return that Production asks for."""
     with with_store():
         rec = shipped(plant)
         back = plant.came_back([rec], 4)
     parts = part(plant, "RELEASED", 3, rec), part(plant, outcome, 1, rec, scrap_confirmed=outcome == "SCRAP")
-    assert (
-        reason_of(refused(lambda: decide(plant, back, *parts), code="STATE_TRANSITION_NOT_ALLOWED"))
-        == R7.INTERFACE_NOT_CONNECTED
-    )
+    assert reason_of(refused(lambda: decide(plant, back, *parts), code="VALIDATION_FAILED")) == R7.INVALID
     assert not q.QualityReturnDisposition.objects.exists()
     back.refresh_from_db()
     assert back.state != "DECIDED"

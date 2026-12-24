@@ -1,9 +1,8 @@
 """Shipment plans of one customer and their match with sales documents (DISCOVERY s.7.1, INV-09-05, -06).
 
-Nothing leaves the factory here: PICKED and every later state is part B, refused by
-:data:`commands.PART_A_STATES` and by the database. A plan of an order that is on hold or not released is
-allowed: the discovery checks the order state at the pick and the departure (INV-09-04), and
-``checkShipmentEligibility`` shows it before."""
+Nothing leaves the factory here; the pick and everything after it is :mod:`.deliveries`. A plan of an order
+that is on hold or not released is allowed: the order state is checked at the pick and the departure
+(INV-09-04), and ``checkShipmentEligibility`` shows it before."""
 
 from __future__ import annotations
 
@@ -41,7 +40,7 @@ _MATCH_KEYS: Final = ("shipment_line_id", "document_line_id")
 
 def planned(serial_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, int]:
     """Quantity of each serial in all not cancelled shipments. The database function is the one definition of
-    it; part B changes it there, when refused, lost and returned goods are owed again."""
+    it; refused, lost and returned goods are owed again, so they are not in it."""
     with connection.cursor() as cur:
         cur.execute(
             "SELECT s, public.phase09_serial_planned(s, NULL) FROM unnest(%s::uuid[]) AS s",
@@ -281,7 +280,8 @@ def reopen_shipment_draft(
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
-    """Back to DRAFT; the database gives the document quantities back and clears the links."""
+    """Back to DRAFT, also from PICKED: the database frees the picks, gives the document quantities back and
+    clears the links."""
     arguments = dict(locals())
 
     def work(cmd: Command) -> Outcome:
@@ -304,7 +304,7 @@ def cancel_shipment(
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
-    """Before departure only; the quantities can be planned and drawn again."""
+    """Before departure only; the picks are freed, and the quantities can be planned and drawn again."""
     arguments = dict(locals())
 
     def work(cmd: Command) -> Outcome:

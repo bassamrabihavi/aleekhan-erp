@@ -25,11 +25,9 @@ MFA = {
     "fg.receipt.return",
     "fg.count.approve",
     "dispatch.shipment.reconcile",
+    "dispatch.delivery.correct",
 }
-BLOCKED = {
-    "pickShipment": {"DEC-019"},
-    "dispatchShipment": {"DEC-019"},
-}
+BLOCKED: dict[str, set[str]] = {}  # DEC-019 is answered: the grade rule is phase09_grade_allowed
 FORBIDDEN = re.compile(r"(^|_)(cost|price|tax|vat|invoice|amount|discount|phone|address)(_|$)")
 
 
@@ -57,7 +55,7 @@ def test_fragment_merges_into_the_shared_contract() -> None:
 
 
 def test_the_paths_of_part_a_are_routed_and_all_others_planned() -> None:
-    assert len(ops()) == 49 and len(fragment()["paths"]) == 42
+    assert len(ops()) == 50 and len(fragment()["paths"]) == 43
     routed = set()
     for path, item in fragment()["paths"].items():
         assert path.startswith(("/fg/", "/dispatch/"))
@@ -68,9 +66,8 @@ def test_the_paths_of_part_a_are_routed_and_all_others_planned() -> None:
     assert routed == set(PERMISSION) and len(routed) == 16
 
 
-def test_what_is_not_known_is_named_and_never_filled() -> None:
-    """09.4: the values of part B are either all there or named in ``not_available``. A gap without a name is
-    no valid answer."""
+def test_the_values_of_part_b_are_required_and_a_gap_has_no_form() -> None:
+    """09.4 named them in ``not_available``; since 09.3 part B everything can be answered."""
 
     def valid(schema: str, body: dict[str, Any]) -> bool:
         ref = {"$ref": f"#/components/schemas/{schema}"}
@@ -91,15 +88,13 @@ def test_what_is_not_known_is_named_and_never_filled() -> None:
         ("ShipmentLine", line, known),
         ("OpenCommitment", order, {"quantities": quantities, "dispatchable_qty": 1}),
     ):
-        names = fragment()["components"]["schemas"][schema]["properties"]["not_available"]["items"]["enum"]
-        assert valid(schema, {**record, "not_available": names}), schema
         assert valid(schema, {**record, **values}), schema
-        assert not valid(schema, record), schema
-        assert not valid(schema, {**record, "not_available": []}), schema
-        assert not valid(schema, {**record, **values, "not_available": names}), schema
+        for name in values:
+            assert not valid(schema, {**record, **{k: v for k, v in values.items() if k != name}}), name
+        assert not valid(schema, {**record, **values, "not_available": [name]}), schema
     check = {"shipment_id": some_id, "eligible": False, "checked_at": "2030-01-01T00:00:00Z"}
     check |= {"findings": [], "warnings": []}
-    assert valid("EligibilityResult", {**check, "not_checked": ["GRADE"]})
+    assert valid("EligibilityResult", {**check, "not_checked": []})
     assert not valid("EligibilityResult", check)
 
 
@@ -131,7 +126,7 @@ def test_planned_roles_keep_commercial_and_warehouse_apart() -> None:
         "dispatch.return.authorize",
     ):
         assert roles[permission] == commercial, permission
-    for permission in MFA:
+    for permission in MFA:  # the correction of a delivery result too (DEC-155)
         assert roles[permission] == {"warehouse_manager"}, permission
     assert not roles["dispatch.shipment.match_document"] & commercial
     assert set().union(*roles.values()) == commercial | {

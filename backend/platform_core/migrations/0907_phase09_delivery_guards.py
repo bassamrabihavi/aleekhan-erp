@@ -1304,6 +1304,22 @@ BEGIN
     RETURN NULL;
 END;
 $fn$;
+-- Agreed with PHASE_07 (2026-12-24): on their table, but ours. Production takes a receipt back only together with the
+-- return that brings its goods to QC. The good part of a wrong receipt is booked again under the id of the outcome; that
+-- is no receipt of the store, no return can name it, so its reversal is always refused (REV-0977).
+CREATE FUNCTION phase09_reversal_has_return() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.dispatch_return WHERE receipt_id = NEW.receipt_id AND origin = 'RECEIPT_ENTRY_ERROR') THEN
+        RAISE EXCEPTION 'ck_dispatch_return_follows_reversal: a receipt is taken back only with the return of its goods, in the same transaction (INV-09-13)'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$fn$;
+CREATE CONSTRAINT TRIGGER trg_dispatch_return_follows_reversal AFTER UPDATE ON public.production_fg_receipt
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (OLD.reversal_id IS NULL AND NEW.reversal_id IS NOT NULL)
+    EXECUTE FUNCTION phase09_reversal_has_return();
 CREATE CONSTRAINT TRIGGER trg_dispatch_shipment_complete AFTER UPDATE ON public.dispatch_shipment
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (OLD.state IS DISTINCT FROM NEW.state) EXECUTE FUNCTION phase09_delivery_complete();
 CREATE CONSTRAINT TRIGGER trg_dispatch_shipment_line_complete AFTER UPDATE ON public.dispatch_shipment_line

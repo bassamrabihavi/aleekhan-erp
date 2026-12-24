@@ -579,7 +579,7 @@ def test_gate_three_and_seven_of_ten_with_one_document(w: World, ln: CustomerOrd
     assert same.id == doc.pk and same.unchanged and f9.drawn(dl) == 10
     (row,) = reads.list_open_commitments(w.wo.caller, serial_id=ln.serial_id)
     assert (row["ordered_qty"], row["planned_qty"]) == (10, 10)
-    assert "outstanding_qty" in row["not_available"] and "outstanding_qty" not in row
+    assert row["quantities"]["outstanding_qty"] == 10  # nothing has left
     ln.serial.refresh_from_db()
     assert ln.serial.status == "ALLOCATED"  # no delivery status without a departure
     matched = OutboxEvent.objects.filter(event_type="dispatch.sales_document.matched")
@@ -767,7 +767,7 @@ def test_the_engine_leaves_the_http_key_to_the_api_layer(w: World) -> None:
 
 
 # ------------------------------------------------------------------------------------------- reads
-def test_views_are_the_contract_minus_what_is_not_available(w: World, ln: CustomerOrderLine) -> None:
+def test_views_are_those_of_the_contract(w: World, ln: CustomerOrderLine) -> None:
     dl = w.document(ln)
     sh = _matched(w, ln, 3, dl)
     f9.location()
@@ -783,33 +783,25 @@ def test_views_are_the_contract_minus_what_is_not_available(w: World, ln: Custom
     view = reads.get_shipment(who, sh.pk)
     assert view == reads.list_shipments(who)[0] and set(view) == fields("Shipment")
     line = view["lines"][0]
-    assert not set(line) & set(line["not_available"])
-    assert set(line) | set(line["not_available"]) == fields("ShipmentLine")
+    assert set(line) == fields("ShipmentLine")
     (row,) = reads.list_open_commitments(who)
-    gaps = set(row.pop("not_available"))
-    assert gaps == {
-        "in_transit_qty",
-        "delivered_qty",
-        "net_shipped_qty",
-        "outstanding_qty",
-        "dispatchable_qty",
-    }
-    assert not gaps & set(row)
-    assert set(row) == fields("OpenCommitment") - {"quantities", "dispatchable_qty", "not_available"}
+    assert set(row) == fields("OpenCommitment")
+    assert set(row["quantities"]) == fields("SerialQuantities")
     check = reads.check_shipment_eligibility(who, sh.pk)
     assert set(check) == fields("EligibilityResult")
 
 
-def test_eligibility_is_never_ok_and_names_what_it_did_not_check(w: World, ln: CustomerOrderLine) -> None:
+def test_eligibility_names_every_condition_that_fails(w: World, ln: CustomerOrderLine) -> None:
     dl, sh = w.document(ln), w.shipment((ln, 3))
     who = w.wo.caller
 
     def found() -> set[str]:
         out = reads.check_shipment_eligibility(who, sh.pk)
-        assert out["eligible"] is False and out["warnings"] == []
-        assert {"QC_RELEASE", "GRADE", "STOCK", "LOCATION"} <= set(out["not_checked"])
+        assert out["eligible"] is False and out["warnings"] == [] == out["not_checked"]
         assert all(f["shipment_line_id"] == f9.sh_lines(sh)[0].pk for f in out["findings"])
-        return {f["reason"] for f in out["findings"]}
+        why = {f["reason"] for f in out["findings"]}
+        assert "STOCK_NOT_AVAILABLE" in why  # nothing was ever received here
+        return why - {"STOCK_NOT_AVAILABLE"}
 
     # the synthetic order is confirmed, not released, and its serial not in production
     assert found() == {"SERIAL_NOT_SHIPPABLE", "ERP_DOCUMENT_REQUIRED"}

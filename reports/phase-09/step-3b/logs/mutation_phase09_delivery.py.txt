@@ -1,0 +1,102 @@
+"""Used for 08_mutation.log. Usage: python mutation_phase09_delivery.py.txt <copy of the repository> <shard> <shards> [name, ...]
+
+Works on a COPY: changes one place of the delivery engine, the delivery tests must fail, then restores the file.
+Rows marked "races" run the race tests. Needs PG* and ALEEKHAN_TEST_DB_NAME=test_... (existing database,
+--reuse-db). A mutation that only the database refuses is KILLED too: the tests ask for the engine's reason."""
+
+import os
+import pathlib
+import subprocess
+import sys
+
+ROOT, SHARD, SHARDS = pathlib.Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
+D = ROOT / "backend/platform_core/dispatch"
+T = "platform_core/tests/test_phase09_delivery_engine"
+DL, RT, CL, GD, RD, PA = ("services/" + x for x in ("deliveries.py", "returns.py", "closeout.py", "goods.py", "reads.py", "../partners.py"))
+M = [  # name, file, old, new, tests
+    ("pick: line of another shipment", DL, "        if set(wanted) - set(own):", "        if False:", ""),
+    ("pick: not whole", DL, "        if any(wanted[pk] != sl.qty for pk, sl in own.items()):", "        if False:", ""),
+    ("pick: goods of another serial", DL, "        if any(releases[p.release].serial_id != own[p.line].serial_id for p in asked):", "        if False:", ""),
+    ("pick: facts not asked", DL, "        _refuse_goods(sh, chosen)\n", "", ""),
+    ("pick: stock not asked", DL, "        _in_stock(asked)\n", "", ""),
+    ("pick: quarantine not seen", DL, "places[p.location].kind == FgLocationKind.QUARANTINE", "False", ""),
+    ("departure: facts not asked again", DL, "        _refuse_goods(sh)\n", "", ""),
+    ("departure: in the future", DL, "    if at > now:", "    if False:", ""),
+    ("departure: before the document", DL, "    if sh.document_matched_at is None or at < sh.document_matched_at:", "    if False:", ""),
+    ("departure: late without a reason", DL, "    if late is None and at", "    if False and at", ""),
+    ("departure: day of UTC", DL, "if late is None and at.astimezone(TEHRAN).date() != now.astimezone(TEHRAN).date()", "if late is None and at.date() != now.date()", ""),
+    ("departure: permit not booked", DL, "        if used:\n", "        if False:\n", ""),
+    ("departure: serial not closed", DL, "        follow(cmd, (sl.serial_id for sl in lines_of(sh)), close=CloseoutCause.DISPATCHED)\n", "", ""),
+    ("departure: release not locked (races)", DL, "    releases = cmd.lock_all(QualityReleaseRecord, release_ids)\n", "    releases = {r.pk: r for r in QualityReleaseRecord.objects.filter(pk__in=set(release_ids))}\n", "races"),
+    ("delivery: more than shipped", DL, "if total > sl.qty or", "if False or", ""),
+    ("delivery: totals may fall", DL, "(lower and not correcting)", "False", ""),
+    ("delivery: pieces that wait for a count", DL, "        if sl.qty - total < waiting:", "        if False:", ""),
+    ("delivery: below the returns", DL, "        if received < used or ln.refused < counted:", "        if False:", ""),
+    ("delivery: no return for a refusal", DL, "    if more <= 0:", "    if True:", ""),
+    ("delivery: refusal twice expected", DL, "ln.refused - sum(r.qty for r in ln.refusals if r.state != _S.CANCELLED)", "ln.refused", ""),
+    ("delivery: any day", DL, "    if not sh.dispatched_at.astimezone(TEHRAN).date() <= day <= db_now().astimezone(TEHRAN).date():", "    if False:", ""),
+    ("delivery: file of anybody", DL, "        rev.uploaded_by_id == caller.user_id\n", "        True\n", ""),
+    ("delivery: file not scanned", DL, 'rev.scan_status != "CLEAN"', "False", ""),
+    ("delivery: loss keeps the state", DL, "any(sl.lost_qty for sl in rows)", "False", ""),
+    ("delivery: version stays", DL, "    cmd.update(sh)  # always", "    # always", ""),
+    ("correction: state does not go back", DL, "    if sh.state == ShipmentState.RETURN_PENDING and not correcting:", "    if sh.state == ShipmentState.RETURN_PENDING:", ""),
+    ("correction: refusal stays", DL, "            _take_refusals_back(cmd, ln, correction)", "            pass", ""),
+    ("correction: without an earlier result", DL, "(correcting and old is None)", "False", ""),
+    ("reconcile: open return", DL, "        if mine.exclude(state__in=[_S.CLOSED, _S.CANCELLED]).exists():", "        if False:", ""),
+    ("reconcile: pieces on the way", DL, "        if any(sl.received_qty + sl.refused_qty + sl.lost_qty != sl.qty for sl in rows):", "        if False:", ""),
+    ("return: not departed", RT, "        if sh.state not in DEPARTED:", "        if False:", ""),
+    ("return: more than accepted", RT, "        if n > _can_come_back(sl, kind):", "        if False:", ""),
+    ("return: shipment not locked (races)", RT, "sh = cmd.lock_all(DispatchShipment, [shipment])[shipment]", "sh = DispatchShipment.objects.get(pk=shipment)", "races"),
+    ("return: any origin cancelled", RT, "        if r.origin != _O.AFTER_ACCEPTANCE or shipment is None:", "        if shipment is None:", ""),
+    ("receipt: twice", RT, "        if DispatchReturn.objects.filter(receipt=rec).exists():", "        if False:", ""),
+    ("receipt: by its counter", RT, "        if rec.counted_by_id == cmd.by:", "        if False:", ""),
+    ("receipt: open decision of QC", RT, "    if partners.in_open_decision(rel.pk):", "    if False:", ""),
+    ("receipt: goods in a counted return", RT, "    if waiting:\n        refuse(R9.STOCK_NOT_AVAILABLE, field=\"receipt_id\", detail=\"goods wait in", "    if False:\n        refuse(R9.STOCK_NOT_AVAILABLE, field=\"receipt_id\", detail=\"goods wait in", ""),
+    ("receipt: goods not here", RT, "    if partners.free_in_store(rel.pk) < qty:", "    if False:", ""),
+    ("receipt: discrepancy stays open", RT, "        if opened:\n            _resolve_with", "        if False:\n            _resolve_with", ""),
+    ("grade: release not held", RT, '        if rel.state != "ON_HOLD":', "        if False:", ""),
+    ("grade: picked goods", RT, "        if not store or partners.free_in_store(pk) != store:", "        if not store:", ""),
+    ("count: more than expected", RT, "        if n > r.qty:", "        if False:", ""),
+    ("count: by who sent back", RT, "        if r.origin not in LINE_ORIGINS and r.authorized_by_id == cmd.by:", "        if False:", ""),
+    ("count: into any place", RT, "        if loc.kind != FgLocationKind.QUARANTINE:", "        if False:", ""),
+    ("count: short grade says nothing", RT, "        if r.origin == _O.GRADE_ERROR and n < r.qty:", "        if False:", ""),
+    ("count: serial stays open", RT, "            follow(cmd, _serials_of(shipment), close=CloseoutCause.RETURN_CLOSED, of=[r.serial_id])\n        cmd.settle()\n        return Outcome.of(r)\n\n    return run(\"receiveReturn\"", "            pass\n        cmd.settle()\n        return Outcome.of(r)\n\n    return run(\"receiveReturn\"", ""),
+    ("close: without QC", RT, "        if not QualityReturnDisposition.objects.filter(return_reinspection__return_id=r.pk).exists():", "        if False:", ""),
+    ("close: other parts", RT, "        if _sum(given) != _sum(decided([r.pk]).get(r.pk, [])):", "        if False:", ""),
+    ("close: Production not told", RT, "                partners.book_receipt(cmd, releases[o.release], pk, o.qty)", "                pass", ""),
+    ("close: into quarantine", RT, "                _storage(places[o.location], field=f\"outcomes[{i}].to_location_id\")", "                pass", ""),
+    ("closeout: cause of untouched serials", CL, "            if touched is not None and serial_id not in touched:", "            if False:", ""),
+    ("closeout: status not told", CL, "        partners.serial_delivery(cmd, serial_id, status)\n", "", ""),
+    ("goods: replaced quantity", GD, "        if too_many:", "        if False:", ""),
+    ("read: name for everybody", RD, "named = any(", "named = True or any(", ""),
+    ("read: closed serials listed", RD, "        .exclude(Exists(done) | before)\n", "", ""),
+    ("partners: gone while a piece is here", PA, "    return not FgStockBalance.objects.filter(qc_release=release, on_hand_qty__gt=0).exists()", "    return True", ""),
+    ("partners: quantity shipped not per release", PA, '    return [{"release_record_id": r["qc_release_id"], "quantity": int(r["n"])} for r in rows]', '    return [{"release_record_id": r["qc_release_id"], "quantity": 1} for r in rows]', ""),
+]  # fmt: skip
+
+
+def tests(kind: str) -> str:
+    name = T + ("_races.py" if kind else ".py")
+    cmd = [sys.executable, "-m", "pytest", "--reuse-db", "-p", "no:cacheprovider", "-q", "-x", name]
+    out = subprocess.run(cmd, cwd=ROOT / "backend", capture_output=True, text=True).stdout
+    lines = [x for x in out.splitlines() if x.startswith(("FAILED", "ERROR"))]
+    return lines[0].split("::")[-1][:90] if lines else "SURVIVED " + (out.splitlines() or ["?"])[-1]
+
+
+survived = 0
+only = sys.argv[4:]
+mine = sorted([m for m in M if not only or m[0] in only][SHARD::SHARDS], key=lambda m: m[4])  # races last: they empty the database
+for name, file, old, _new, _kind in M:  # every place exists once
+    assert (D / file).read_text(encoding="utf-8").count(old) == 1, name
+for name, file, old, new, kind in mine:
+    path = D / file
+    source = path.read_text(encoding="utf-8")
+    path.write_text(source.replace(old, new), encoding="utf-8")
+    try:
+        verdict = tests(kind)
+    finally:
+        path.write_text(source, encoding="utf-8")
+    survived += verdict.startswith("SURVIVED")
+    print(f"{'SURVIVED' if verdict.startswith('SURVIVED') else 'KILLED  '} {name}: {verdict}", flush=True)
+print(f"shard {SHARD}: mutations {len(mine)}, survived {survived}")
+sys.exit(bool(survived))
