@@ -1,0 +1,51 @@
+{
+  "phase": "PHASE_09",
+  "step": "09.4",
+  "commit_sha": "a8bbd92a",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK-AHEAD: PHASE_09 not formally started",
+    "Part B: all 50 operations routed, no permission seeded",
+    "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+  ],
+  "changes": [
+    "NEW api/phase09/stock_views.py, delivery_views.py",
+    "CHANGED api/phase09 bodies, common, urls, views; phase-09.yaml; notes section 31",
+    "NEW tests test_api_phase09_store_flows.py, test_api_phase09_delivery_flows.py"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "pytest store flows (14 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-4b/logs/11_verify_store_flows.log"
+    },
+    {
+      "command": "pytest delivery flows (17 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-4b/logs/12_verify_delivery_flows.log"
+    },
+    {
+      "command": "pytest contracts and part A flows (161 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-4b/logs/13_verify_contract.log"
+    }
+  ],
+  "security_evidence": [
+    "No permission seeded: 403 for every operation",
+    "Permission, scope and MFA tested for each operation",
+    "Synthetic fixtures only"
+  ],
+  "decisions": [
+    "No decision taken"
+  ],
+  "risks": [
+    "REV-1901 open",
+    "Book stock readable by a counter through the stock list"
+  ],
+  "evidence_paths": [
+    "reports/phase-09/step-4b/logs/"
+  ],
+  "rollback": "revert a8bbd92a",
+  "review_request": "PASS"
+}
