@@ -1791,13 +1791,13 @@
       "gate": "Phase-6",
       "domain": "UOM",
       "issue": "جدول تبدیل واحدها فوت/متر/رول/جفت/عدد با owner",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "انبار + مهندسی",
       "phase": "PHASE_06",
       "source": "inventory includes mixed units",
-      "resolution": "card asked in PHASE_06 thread 20:46 UTC 2026-12-23, unanswered 2h; option (b); reversible, later answer wins",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-23T22:51:22+00:00"
+      "resolution": "card in PHASE_06 thread 04:35 UTC 2026-12-24 option (b) auto-proposed exact factors + second-person approval (replaces PROVISIONAL)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T04:35:35+00:00"
     },
     {
       "id": "DEC-018",
@@ -7673,7 +7673,15 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "card in PHASE_06 thread 04:34 UTC 2026-12-24 option (a) (replaces PROVISIONAL)"
+    },
+    {
+      "at": "2026-12-24T04:35:35+00:00",
+      "kind": "decision",
+      "id": "DEC-017",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_06 thread 04:35 UTC 2026-12-24 option (b) auto-proposed exact factors + second-person approval (replaces PROVISIONAL)"
     }
   ],
-  "updated_at": "2026-12-24T04:35:21+00:00"
+  "updated_at": "2026-12-24T04:35:35+00:00"
 }

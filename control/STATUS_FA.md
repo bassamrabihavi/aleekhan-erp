@@ -8,7 +8,7 @@
 - **گام جاری:** 06.8 Report & Review (در حال انجام)
 - **پیشرفت:** 55/120 گام قبول‌شده
 - **آماده تست شما:** 2 مورد
-- **تصمیم P0 باز (کل پروژه):** 8
+- **تصمیم P0 باز (کل پروژه):** 7
 - **شروع پایلوت (PHASE_13):** خوش‌بینانه ۶ بهمن ۱۴۰۵ · مبنا **۱۸ بهمن ۱۴۰۵** · بدبینانه ۱۳ اسفند ۱۴۰۵
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
@@ -23,7 +23,6 @@
 
 | شناسه | اولویت | موضوع | مالک | وضعیت |
 |---|---|---|---|---|
-| DEC-017 | P0 | جدول تبدیل واحدها فوت/متر/رول/جفت/عدد با owner | انبار + مهندسی | PROVISIONAL |
 | DEC-033 | P1 | نحوه ثبت تأمین ساخت ابزار جدا از خرید ماده | تأمین + مهندسی | PROPOSED |
 | DEC-099 | P1 | قرنطینه مواد ورودی و آزادسازی QA — N6-6 | کارفرما | OPEN |
 | DEC-100 | P1 | بارگذاری فایل از مرورگر و پروفایل‌های ورود — N6-7 | کارفرما | OPEN |
@@ -124,6 +123,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-24T04:35:35+00:00` decision id=DEC-017 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 04:35 UTC 2026-12-24 option (b) auto-proposed exact factors + second-person approval (replaces PROVISIONAL)
 - `2026-12-24T04:35:21+00:00` decision id=DEC-098 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 04:34 UTC 2026-12-24 option (a) (replaces PROVISIONAL)
 - `2026-12-24T04:34:08+00:00` decision id=DEC-096 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 04:33 UTC 2026-12-24 option (a) exact match only (replaces PROVISIONAL)
 - `2026-12-24T03:00:38+00:00` decision id=DEC-106 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread 00:56 UTC 2026-12-24, unanswered 2h; option (a); reversible
@@ -138,4 +138,3 @@ flowchart LR
 - `2026-12-23T21:13:55+00:00` decision_added id=DEC-148 status=OPEN
 - `2026-12-23T20:45:57+00:00` decision id=DEC-098 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread 18:41 UTC 2026-12-23, unanswered 2h; option (a); reversible, later answer wins
 - `2026-12-23T19:58:01+00:00` decision id=DEC-120 status=APPROVED by=Bassam (employer) note=PHASE_07 card 11:29:48 UTC 2026-12-23 option (c): person's figures seen by the person, line supervisor, production manager and management; no ranking, no export, no pay link; retention open
-- `2026-12-23T18:39:48+00:00` decision id=DEC-096 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread ~15:45 UTC 2026-12-23, unanswered 2h; option (a) exact match only; reversible, later answer wins
