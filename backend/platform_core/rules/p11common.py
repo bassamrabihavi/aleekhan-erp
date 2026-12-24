@@ -116,6 +116,7 @@ _DB_RULES: Final[tuple[tuple[str, R11], ...]] = (
     ("ck_form_layout_revision_scope_ready", R11.FORM_NOT_SUPPORTED),
     ("ck_form_layout_revision_fields", R11.INVALID),
     ("ck_dynamic_field_not_mandatory", R11.FIELD_MANDATORY_IN_USE),
+    ("ck_dynamic_field_not_in_condition", R11.FIELD_CONDITION_IN_USE),
     ("ck_dynamic_field_retirement_published", R11.STATE_NOT_ALLOWED),
     ("uq_dynamic_field_retirement_one_pending", R11.STATE_NOT_ALLOWED),
     ("ck_dynamic_field_scope_ready", R11.FORM_NOT_SUPPORTED),

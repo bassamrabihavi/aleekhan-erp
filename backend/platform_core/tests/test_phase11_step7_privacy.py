@@ -74,6 +74,18 @@ def forms(text: str) -> tuple[str, ...]:
     return text, json.dumps(text)[1:-1], raw.hex(), inner
 
 
+def key_forms(key: bytes) -> dict[str, str]:
+    """The key as a table, a log or an answer could show it. The configuration holds it as unpadded base64url
+    (``aleekhan/settings.py``); an unpadded spelling is the start of the padded one, so it finds both."""
+    return {
+        "hex": key.hex(),
+        "HEX": key.hex().upper(),
+        "base64": base64.b64encode(key).decode().rstrip("="),
+        "base64url": base64.urlsafe_b64encode(key).decode().rstrip("="),
+        "repr": repr(key)[2:-1],
+    }
+
+
 def found_in(text: str, tables: Mapping[str, str]) -> set[str]:
     return {name for name, rows in tables.items() if any(x in rows for x in forms(text))}
 
@@ -223,7 +235,7 @@ def test_no_text_of_a_person_is_readable_outside_its_place(
         ref,
         key,
     ) in settings.ALEEKHAN_DATA_KEYS.items():  # P11-R-23: the name of the key may be read, never the key
-        for shape in (key.hex(), base64.b64encode(key).decode(), repr(key)[2:-1]):
+        for shape in key_forms(key).values():
             for place, content in (*tables.items(), ("log", log), ("refusal", refusals), ("mon", monitoring)):
                 assert shape not in content, (ref, place)
 
@@ -239,6 +251,25 @@ def test_the_search_finds_a_text_that_is_there() -> None:
     assert found_in(QUESTION, _tables()) == set()
     coded = {"base64": base64.b64encode(f"xxx{NOTE}xx".encode()).decode(), "hex": NOTE.encode().hex()}
     assert found_in(NOTE, coded) == {"base64", "hex"}
+
+
+def test_the_search_finds_a_key_in_every_spelling() -> None:
+    """REV-1212: one positive control per spelling, with a key whose two base64 alphabets differ."""
+    key = b"\xfb\xff\xbe" * 10 + b"\xfb\xff"
+    std, url = base64.b64encode(key).decode(), base64.urlsafe_b64encode(key).decode()
+    assert len(key) == 32 and std != url and std.endswith("=") and url.endswith("=")
+    planted = {
+        "hex": key.hex(),
+        "HEX": key.hex().upper(),
+        "base64": std,
+        "base64 unpadded": std.rstrip("="),
+        "base64url": url,
+        "base64url unpadded": url.rstrip("="),
+        "repr": repr(key),
+    }
+    for name, text in planted.items():
+        hits = {k for k, shape in key_forms(key).items() if shape in f'{{"x": "{text}"}}'}
+        assert hits == {name.split()[0]}, name
 
 
 # ================================================================================ 2. injection in the data

@@ -205,15 +205,17 @@ archiving above and is not demonstrated by one dump. Repeat on staging with prod
 ### What the drill adds
 
 - The seed also writes one PHASE_11 life through the engine (`ops/backup/drill_phase11.py`, `DRILL_PHASE11=1`; synthetic
-  only): a rule and a form layout published and put back by a second person, field values of class S1 and S2, a
+  only): a rule and a form layout published and put back by a second person, a field retired by two people, field values of class S1 and S2, a
   simulation and a question of the assistant run by their own commands (scripted test provider, nothing is sent), a note.
   Open decisions are opened in the process of that script only, never in the program.
 - `ops/backup/drill_verify_phase11.py` runs before the dump and after the restore (read-only, counts and booleans only):
   every publication by a person who is no author, one publication per scope, golden cases, every text sealed with a named
   key, a deleted text leaves nothing, an answer has a source, spending within the ceiling, the switch ON only with its
-  decisions, all guards enabled.
+  decisions, a field retired and a tool allowed by two people, and every guard of `ops/backup/phase11_guards.txt` present and
+  enabled. A missing guard is named under `broken_guards` and the drill fails. After a change of the PHASE_11 migrations the list is
+  written again (`drill_verify_phase11.py --guards`); a test compares it with the migrated database.
 - Migrations `1101`-`1104` are recorded, row counts are identical.
-- The plain text of the dump holds **no text of the assistant and no data key** (searched as text, hex and base64).
+- The plain text of the dump holds **no text of the assistant and no data key** (searched as text, hex, base64 and base64url, with and without padding; the scan first proves that it finds each spelling).
 
 ### The data key and the backup are two things
 

@@ -19,15 +19,18 @@ from django.db.models import QuerySet
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
-from platform_core.engine.errors import AccessDenied, NotFound
+from platform_core.engine.context import db_now
+from platform_core.engine.errors import AccessDenied, FieldError, NotFound
 from platform_core.engine.uow import UnitOfWork, unit_of_work
 from platform_core.rules import gates
+from platform_core.rules.common import RELEASED
 from platform_core.rules.expression import is_clean_text
 from platform_core.rules.p11common import authorize, check_version, db_guard, reason_of, record11
 from platform_core.rules.refusals import R11, refuse
 
 from .form_fields import form
-from .layout_models import DynamicFieldRetirement, RetirementStatus
+from .layout_models import DynamicFieldRetirement, FormLayoutRevision, RetirementStatus
+from .layouts import names_of
 from .models import DynamicFieldDefinition
 from .service import FIELD_DEFINE
 
@@ -42,6 +45,7 @@ _CLOSING: Final = {
 }
 MAX_OPTIONS: Final = 200  # = ck_dynamic_field_enum_list
 MAX_OPTION: Final = 100
+MAX_USES: Final = 100
 
 
 def view(f: DynamicFieldDefinition) -> dict[str, Any]:
@@ -254,7 +258,8 @@ def retire_field(
 
 def approve_retirement(caller: Caller, field_key: str, retirement_id: uuid.UUID, **kw: Any) -> Any:
     """PENDING -> APPROVED and the field PUBLISHED -> RETIRED, in one transaction. Old values stay. Refused
-    while a layout in use demands the field; the request then goes on waiting."""
+    while a layout in force now or later demands the field or reads it in a condition; the request goes on
+    waiting."""
     return _decide(caller, field_key, retirement_id, _R.APPROVED, **kw)
 
 
@@ -302,6 +307,25 @@ def _decide(
     return r
 
 
+def _uses(f: DynamicFieldDefinition) -> list[FieldError]:
+    """Where a layout in force now or later demands the field or reads it in a condition:
+    ``<form>.revisions.<revision_no>.<field_key>``. The guard of the database (1102) refuses the same."""
+    now = db_now()
+    released = FormLayoutRevision.objects.filter(layout__entity_scope=f.entity_scope, status__in=RELEASED)
+    rows = list(released.order_by("published_at"))
+    out = []
+    for i, rev in enumerate(rows):
+        if any(s.effective_from <= now for s in rows[i + 1 :]):
+            continue  # a later layout of the form has taken over already
+        for e in rev.fields:
+            where = f"{f.entity_scope}.revisions.{rev.revision_no}.{e['field_key']}"
+            if e["field_key"] == f.field_key and (e["required"] or e["required_if"] is not None):
+                out.append(FieldError(where, R11.FIELD_MANDATORY_IN_USE.value))
+            if e["required_if"] is not None and f.field_key in names_of(e["required_if"]):
+                out.append(FieldError(f"{where}.required_if", R11.FIELD_CONDITION_IN_USE.value))
+    return out
+
+
 def _close(
     uow: UnitOfWork,
     caller: Caller,
@@ -310,6 +334,10 @@ def _close(
     to: RetirementStatus,
     why: str,
 ) -> None:
+    used = _uses(f) if to == _R.APPROVED else []
+    if used:
+        detail = "a layout in use demands the field or reads it in a condition; publish one without it first"
+        refuse(R11(used[0].code), field=used[0].field, detail=detail, extra=tuple(used[1:MAX_USES]))
     who, before = caller.user_id, {"status": r.status, "row_version": r.row_version}
     with db_guard():
         DynamicFieldRetirement.objects.filter(pk=r.pk).update(

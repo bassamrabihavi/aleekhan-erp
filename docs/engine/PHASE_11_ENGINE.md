@@ -138,7 +138,11 @@ Other codes of `NOT_AVAILABLE`: `INPUT_NOT_PROVIDED`, `UNIT_NOT_COMPARABLE`, `SC
   The owner is no exception. A rollback also needs a second person, although its content was approved before (section 12). An S3 field is not
   published (design limit).
 - **Retirement** is a request and a decision (section 12). The field stays in use until the approval. The approval is refused with
-  `FIELD_MANDATORY_IN_USE` while a layout in use demands the field; the request then stays open.
+  `FIELD_MANDATORY_IN_USE` while a layout in force now or later demands the field, and with `FIELD_CONDITION_IN_USE` while a condition
+  (`required_if`) of such a layout reads it: the condition would become undecidable and its duty would end without a word. The answer
+  names form, revision and field. The request then stays open; the way out is a layout without that use, once it is in force. The
+  database refuses the same (1102). A layout that names a retired field cannot be submitted, published or put back. A waiting request
+  stops no publication; its approval is refused afterwards.
 - **Effective layout.** Each field has label, type, options, required flag and order. The label of a module field is in
   `form_fields.py`; its choices stay with the form of the module.
 - **`required_if`.** A BOOLEAN expression over other fields of the layout. Unknown means not demanded. A condition
@@ -341,7 +345,8 @@ gets these values and the refusal; (6) the sentence `NOT_IN_FORMS` of page 42 go
 | retire a field | `retireDynamicField`: a request, PENDING; can take it back | `approveDynamicFieldRetirement` or `rejectDynamicFieldRetirement` |
 
 The second person is never the one who asked, nor an author of the restored version, of the version it repeats, or of the field. The
-owner is no exception. Persons are compared, not roles. The database holds the same rule (1104), whatever the program does.
+owner is no exception. Persons are compared, not roles. The database holds the same rule (1104), whatever the program does,
+and checks at commit that an approved request has retired its field.
 All steps use the permissions that existed before (`...publish`, `...approve`); no key was added.
 
 **If the employer wants one person:**

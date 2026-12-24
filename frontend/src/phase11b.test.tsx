@@ -182,6 +182,36 @@ describe("page 42: form layouts and fields", () => {
     await waitFor(() => { expect(calls.some((c) => c.path === path)).toBe(true); });
   });
 
+  it("a retirement refused by the condition of another field says so and names the place (REV-1201)", async () => {
+    const path = `/admin/dynamic-fields/syn_one/retirements/${ASKED.retirement_id}/approve`;
+    const place = "customer.revisions.3.syn_two.required_if";
+    stub(CONFIG, published([ASKED], { [`POST ${path}`]: () => new Response(JSON.stringify({ type: "about:blank", title: "x", status: 409, code: "STATE_TRANSITION_NOT_ALLOWED", message_fa: "پیام ساختگی", request_id: "r", errors: [{ field: place, code: "FIELD_CONDITION_IN_USE" }] }), { status: 409, headers: { "Content-Type": "application/problem+json" } }) }));
+    open("#/parameters");
+    await userEvent.click(await screen.findByTestId("field-open-syn_one"));
+    await userEvent.click(await screen.findByTestId("retirement-approve"));
+    await userEvent.type(screen.getByTestId("reason-input"), "دلیل ساختگی");
+    await userEvent.click(screen.getByTestId("reason-submit"));
+    expect(await screen.findByText(place)).toBeInTheDocument();
+    expect(screen.getByTestId("field-move-dialog")).toHaveTextContent("شرط یک فیلد دیگر در چیدمان جاری یا آینده این فیلد را می‌خواند");
+  });
+
+  it("a request list that failed is not shown as one still on its way (REV-1203)", async () => {
+    const top = "/admin/dynamic-fields/syn_one";
+    const failed = () => prob("ACCESS_DENIED", 403);
+    stub(CONFIG, published([], { [`GET ${top}/retirements`]: failed }));
+    open("#/parameters");
+    await userEvent.click(await screen.findByTestId("field-open-syn_one"));
+    await waitFor(() => { expect(screen.getByTestId("field-retire-disabled")).toHaveAttribute("title", expect.stringContaining("دریافت نشد؛ دوباره تلاش کنید")); });
+    expect(screen.getByTestId("field-dialog")).not.toHaveTextContent("هنوز دریافت نشده");
+  });
+
+  it("the same for the authors of a draft field", async () => {
+    stub(CONFIG, config(layoutRev(), { "GET /admin/dynamic-fields/syn_one/options": () => prob("ACCESS_DENIED", 403), "GET /admin/dynamic-fields": () => page([{ ...FIELD, status: "DRAFT" }]) }));
+    open("#/parameters");
+    await userEvent.click(await screen.findByTestId("field-open-syn_one"));
+    await waitFor(() => { expect(screen.getByTestId("field-publish-disabled")).toHaveAttribute("title", expect.stringContaining("نویسندگان فیلد دریافت نشد؛ دوباره تلاش کنید")); });
+  });
+
   it("problems of the server are named; trial values go to the preview only when asked", async () => {
     const path = `/admin/form-layouts/${LAY}/revisions/${LREV}/preview`;
     const calls = stub(CONFIG, config(layoutRev(), { [`POST ${path}`]: () => ok({ revision_id: LREV, fields: [{ ...entry("syn_one", 1), required_now: false }], problems: [{ field_key: "syn_two", code: "FIELD_NOT_EDITABLE" }] }) }));

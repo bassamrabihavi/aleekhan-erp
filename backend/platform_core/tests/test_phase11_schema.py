@@ -744,6 +744,19 @@ def test_a_field_is_retired_by_two_people_only() -> None:
         f.retirement(fld, asker)
 
 
+def test_an_approved_request_retires_its_field_in_the_same_transaction() -> None:
+    """REV-1202: held at commit by a deferred check of 1104."""
+    fld, by = f.dynamic_field(), user()
+    with refused("ck_dynamic_field_retirement_carried_out"):
+        f.close_retirement(f.retirement(fld), "APPROVED", by)
+        with connection.cursor() as cur:
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")  # what the commit does
+    f.retire(fld)
+    f.close_retirement(f.retirement(f.dynamic_field()), "REJECTED", by)  # nothing to carry out
+    with connection.cursor() as cur:
+        cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+
+
 def test_a_restored_layout_is_not_published_by_who_put_it_back() -> None:
     first, by = f.published_layout(), user()
     f.published_layout(first.layout)

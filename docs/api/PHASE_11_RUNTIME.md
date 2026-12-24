@@ -1,6 +1,6 @@
 # API runtime of PHASE_11 (11.4)
 
-Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.9.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
+Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.10.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
 General behaviour (request id, errors, cursors, ETag, idempotency): [API_RUNTIME.md](API_RUNTIME.md). Engine:
 [../engine/PHASE_11_ENGINE.md](../engine/PHASE_11_ENGINE.md).
 
@@ -93,6 +93,9 @@ A test compares these markers with `rules/gates.py` and with the decision log.
   `PUBLISHED`. `approve...` and `reject...` need another person: `barred_ids` names who may not, and he gets 403
   `SELF_APPROVAL_FORBIDDEN`. `withdraw...` is only for the person who asked. One waiting request per field; a second one gets 409.
   `listDynamicFieldRetirements` shows requests and decisions, newest first.
+  The approval answers 409 while a layout in force now or later demands the field (`FIELD_MANDATORY_IN_USE`) or reads it in the
+  condition of another field (`FIELD_CONDITION_IN_USE`, 0.10.0). `errors[].field` names the place, for example
+  `customer.revisions.3.syn_key.required_if`; the request stays `PENDING`.
 - **`previewFormLayout`** stores nothing and takes no `Idempotency-Key`.
 - **A body that JSON in UTF-8 cannot carry** (half of a surrogate pair, `1e999`, thousands of nested lists) is 400, and a key in the
   path that no record can have (NUL, too long) is 404. Both are refused before the `Idempotency-Key` is used.

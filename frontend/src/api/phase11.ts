@@ -1,4 +1,4 @@
-// PHASE_11 operations (docs/api/planned/phase-11.yaml 0.9.0-unmerged; preparatory, not part of openapi-draft.yaml) used
+// PHASE_11 operations (docs/api/planned/phase-11.yaml 0.10.0-unmerged; preparatory, not part of openapi-draft.yaml) used
 // by the UI of step 11.5: rules (47), subsystems / queues / dead letters / retry (36), fields and layouts (42), assistant (45). Types mirror
 // the contract schemas; guards check the required keys of every body. Figures of a rule are TEXT, never JSON numbers.
 import { apiRequest, type ApiResponse, type Query } from "./http";

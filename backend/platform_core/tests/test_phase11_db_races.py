@@ -9,7 +9,7 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models.functions import Now
 
 from platform_core.ai.models import AiBudget, AiRequest, AiUsage
@@ -101,12 +101,14 @@ def test_a_value_next_to_the_retirement_of_its_field_is_refused() -> None:
         entity_scope="customer", entity_id=f2.customer().pk, updated_by=by
     )
 
-    f.close_retirement(f.retirement(fld), "APPROVED", by)  # the decision; the race is about the field
+    asked = f.retirement(fld)
 
     def retire() -> None:
-        DynamicFieldDefinition.objects.filter(pk=fld.pk).update(
-            status="RETIRED", retired_by=by, retired_at=Now()
-        )
+        with transaction.atomic():
+            f.close_retirement(asked, "APPROVED", by)
+            DynamicFieldDefinition.objects.filter(pk=fld.pk).update(
+                status="RETIRED", retired_by=by, retired_at=Now()
+            )
 
     def write() -> None:
         DynamicFieldValue.objects.create(value_set=held, field=fld, value="syn", created_by=by)
@@ -123,12 +125,14 @@ def test_a_mandatory_field_and_its_layout_do_not_pass_each_other(retire_first: b
     f.submit(rev)
     f.approve(rev)
 
-    f.close_retirement(f.retirement(fld), "APPROVED", by)  # the decision; the race is about the field
+    asked = f.retirement(fld)
 
     def retire() -> None:
-        DynamicFieldDefinition.objects.filter(pk=fld.pk).update(
-            status="RETIRED", retired_by=by, retired_at=Now()
-        )
+        with transaction.atomic():
+            f.close_retirement(asked, "APPROVED", by)
+            DynamicFieldDefinition.objects.filter(pk=fld.pk).update(
+                status="RETIRED", retired_by=by, retired_at=Now()
+            )
 
     def publish() -> None:
         FormLayoutRevision.objects.filter(pk=rev.pk).update(
@@ -143,6 +147,41 @@ def test_a_mandatory_field_and_its_layout_do_not_pass_each_other(retire_first: b
     rev.refresh_from_db()
     assert (fld.status, rev.status) == (
         ("RETIRED", "APPROVED") if retire_first else ("PUBLISHED", "PUBLISHED")
+    )
+
+
+@pytest.mark.parametrize("retire_first", [True, False])
+def test_a_field_in_a_condition_and_its_layout_do_not_pass_each_other(retire_first: bool) -> None:
+    """REV-1201: the same for a field that only the condition of another field reads."""
+    read, by = f.dynamic_field(), user()
+    condition = {"op": "EQ", "args": [f.var(read.field_key), f.lit("x")]}
+    rev = f.layout_draft(
+        fields=[f.entry(read.field_key, 1), f.entry("builtin_name", 2, required_if=condition)]
+    )
+    f.submit(rev)
+    f.approve(rev)
+    asked = f.retirement(read)
+
+    def retire() -> None:
+        with transaction.atomic():
+            f.close_retirement(asked, "APPROVED", by)
+            DynamicFieldDefinition.objects.filter(pk=read.pk).update(
+                status="RETIRED", retired_by=by, retired_at=Now()
+            )
+
+    def publish() -> None:
+        FormLayoutRevision.objects.filter(pk=rev.pk).update(
+            status="PUBLISHED", published_by=by, published_at=Now()
+        )
+
+    if retire_first:
+        _lost(waits(publish, retire), "ck_form_layout_revision_field_published")
+    else:
+        _lost(waits(retire, publish), "ck_dynamic_field_not_in_condition")
+    for row in (read, rev, asked):
+        row.refresh_from_db()
+    assert (read.status, rev.status, asked.status) == (
+        ("RETIRED", "APPROVED", "APPROVED") if retire_first else ("PUBLISHED", "PUBLISHED", "PENDING")
     )
 
 

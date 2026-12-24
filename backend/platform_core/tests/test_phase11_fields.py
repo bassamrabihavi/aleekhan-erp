@@ -17,7 +17,7 @@ from platform_core.authz import policy
 from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase11_factories as f
 from platform_core.devtools.phase02_engine import Who, confirmed_order, draft_order, holder
-from platform_core.engine.errors import AccessDenied
+from platform_core.engine.errors import AccessDenied, AleekhanError
 from platform_core.models import AuditEvent, OutboxEvent
 from platform_core.params import field_values, fields, form_fields, layouts, service
 from platform_core.params.layout_models import FormLayoutRevision
@@ -310,12 +310,15 @@ def test_the_way_back_to_one_person(p: w.People, monkeypatch: pytest.MonkeyPatch
         cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
         for name, table in two.TWO_PEOPLE:
             cur.execute(f"DROP TRIGGER {name} ON {table}")
+        cur.execute("SET CONSTRAINTS ALL DEFERRED")  # as in a transaction of the application
     back = layouts.rollback_layout(
         p.checker.caller, lay.pk, target_revision_id=one.pk, expected_version=lay.row_version, reason="now"
     )
     r = w.ask_retirement(p.checker, d)
     d.refresh_from_db()
     assert (back.status, r.status, d.status) == ("PUBLISHED", "APPROVED", "RETIRED")
+    with connection.cursor() as cur:
+        cur.execute("SET CONSTRAINTS ALL IMMEDIATE")  # what the commit checks
 
 
 # ------------------------------------------------------------------------------------------------ layout
@@ -444,6 +447,104 @@ def test_a_mandatory_field_in_use_is_not_retired(p: w.People) -> None:
     for x in (r, d):
         x.refresh_from_db()
     assert (r.status, d.status) == ("PENDING", "PUBLISHED")  # nothing half done; the request waits on
+
+
+def reads(key: str) -> dict[str, Any]:
+    return {"op": "EQ", "args": [f.var(key), f.lit("x")]}
+
+
+def try_retire(p: w.People, d: Any, *want: tuple[str, str]) -> None:
+    """The approval is refused for ``want`` (place, reason) and the request waits on."""
+    r = w.ask_retirement(p.checker, d)
+    with pytest.raises(AleekhanError) as e:
+        w.decide_retirement(fields.approve_retirement, p.checker2, d, r)
+    assert str(e.value.code) == STATE and [(x.field, x.code) for x in e.value.errors] == list(want)
+    for x in (r, d):
+        x.refresh_from_db()
+    assert (r.status, d.status) == ("PENDING", "PUBLISHED")
+    fields.withdraw_retirement(
+        p.checker.caller, d.field_key, r.pk, expected_version=r.row_version, reason="later"
+    )
+
+
+def test_a_field_read_by_a_condition_in_use_is_not_retired(p: w.People) -> None:
+    """REV-1201: in force now and later; the answer names the layout and the field with the condition."""
+    lay, read, other = layout_of(p.author), f.dynamic_field(), f.dynamic_field()
+    with_condition = (
+        f.entry(read.field_key, 2),
+        f.entry(other.field_key, 3, required_if=reads(read.field_key)),
+    )
+    place = f"customer.revisions.{{}}.{other.field_key}"
+    published(p, lay, *with_condition, hours=2)  # starts later
+    try_retire(p, read, (place.format(1) + ".required_if", R11.FIELD_CONDITION_IN_USE))
+    try_retire(p, other, (place.format(1), R11.FIELD_MANDATORY_IN_USE))
+    now = in_force(p, lay, *with_condition).revision_no
+    try_retire(p, read, (place.format(now) + ".required_if", R11.FIELD_CONDITION_IN_USE))
+    # the next layout has no condition but starts later: the one in force still reads the field
+    without = published(p, lay, f.entry(read.field_key, 2), f.entry(other.field_key, 3), hours=3)
+    try_retire(p, read, (place.format(now) + ".required_if", R11.FIELD_CONDITION_IN_USE))
+    published(p, lay, hours=4)
+    w.put_layout_back(p, lay, without)  # in force at once: nothing reads the field any more
+    w.retire(p, read)
+    assert read.status == "RETIRED"
+
+
+def test_a_layout_whose_condition_reads_a_retired_or_retiring_field(p: w.People) -> None:
+    """REV-1201: a retired field stops submission, publication and restoring; a waiting request stops nothing,
+    but its approval is then refused."""
+    lay, read, other = layout_of(p.author), f.dynamic_field(), f.dynamic_field()
+    own = (f.entry(read.field_key, 2), f.entry(other.field_key, 3, required_if=reads(read.field_key)))
+    old = in_force(p, lay, *own)
+    plain = published(p, lay)
+    published(p, lay)
+    w.put_layout_back(p, lay, plain)
+    late = draft(p.author, lay, *own)
+    approved = draft(p.author, lay, *own, hours=5)
+    approved = layouts.submit_revision(
+        p.author.caller, lay.pk, approved.pk, expected_version=approved.row_version
+    )
+    approved = act(layouts.approve_revision, p.checker, lay, approved)
+    r = w.ask_retirement(p.checker, read)
+    w.decide_retirement(fields.approve_retirement, p.checker2, read, r)
+    lay.refresh_from_db()
+    refused(
+        lambda: layouts.submit_revision(p.author.caller, lay.pk, late.pk, expected_version=late.row_version),
+        INPUT,
+        R11.LAYOUT_FIELD_NOT_PUBLISHED,
+    )
+    refused(
+        partial(act, layouts.publish_revision, p.checker, lay, approved),
+        INPUT,
+        R11.LAYOUT_FIELD_NOT_PUBLISHED,
+    )
+    refused(partial(w.put_layout_back, p, lay, old), INPUT, R11.LAYOUT_FIELD_NOT_PUBLISHED)
+
+
+def test_a_retiring_field_may_be_published_in_a_condition_and_is_then_kept(p: w.People) -> None:
+    lay, read, other = layout_of(p.author), f.dynamic_field(), f.dynamic_field()
+    r = w.ask_retirement(p.checker, read)
+    published(
+        p, lay, f.entry(read.field_key, 2), f.entry(other.field_key, 3, required_if=reads(read.field_key))
+    )
+    refused(
+        partial(w.decide_retirement, fields.approve_retirement, p.checker2, read, r),
+        STATE,
+        R11.FIELD_CONDITION_IN_USE,
+    )
+
+
+def test_a_hidden_value_is_in_no_read_and_in_no_answer_of_a_change(p: w.People) -> None:
+    """REV-1211: a value stored before the layout hid its field."""
+    lay, secret, open_ = layout_of(p.author), f.dynamic_field(), f.dynamic_field()
+    c = f2.customer()
+    in_force(p, lay, f.entry(secret.field_key, 2), f.entry(open_.field_key, 3))
+    put(p.author, c, {secret.field_key: "syn-hidden-7", open_.field_key: "one"})
+    assert values_of(p.author, c)[secret.field_key] == "syn-hidden-7"
+    in_force(p, lay, f.entry(secret.field_key, 2, access="HIDDEN"), f.entry(open_.field_key, 3))
+    assert values_of(p.author, c) == {open_.field_key: "one"}
+    answer = put(p.author, c, {open_.field_key: "two"})
+    assert [(v["field_key"], v["value"]) for v in answer["values"]] == [(open_.field_key, "two")]
+    assert "syn-hidden-7" not in str(answer) and secret.field_key not in str(answer)
 
 
 # --------------------------------------------------------------------------------------------- who sees what

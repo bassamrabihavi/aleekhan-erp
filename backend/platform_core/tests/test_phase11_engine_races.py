@@ -255,3 +255,38 @@ def test_a_layout_next_to_the_retirement_of_its_field(p: w.People) -> None:
         lambda: act_layout(layouts.publish_revision, p.checker, lay, rev),
     )
     lost(result, R11.LAYOUT_FIELD_NOT_PUBLISHED)
+
+
+@pytest.mark.parametrize("retire_first", [True, False])
+def test_a_retirement_and_a_layout_whose_condition_reads_the_field(p: w.People, retire_first: bool) -> None:
+    """REV-1201: whoever comes second waits and is refused with the reason."""
+    read, lay = f.dynamic_field(), layout_of(p.author)
+    condition = {"op": "EQ", "args": [f.var(read.field_key), f.lit("x")]}
+    rev = layouts.draft_revision(
+        p.author.caller,
+        lay.pk,
+        fields=[
+            f.entry("display_name_fa", 1),
+            f.entry(read.field_key, 2),
+            f.entry("legal_name_fa", 3, required_if=condition),
+        ],
+        effective_from=f.later(),
+        reason="synthetic",
+    )
+    rev = layouts.submit_revision(p.author.caller, lay.pk, rev.pk, expected_version=rev.row_version)
+    rev = act_layout(layouts.approve_revision, p.checker, lay, rev)
+    r = w.ask_retirement(p.checker, read)
+
+    def retire() -> Any:
+        return w.decide_retirement(fields.approve_retirement, p.checker2, read, r)
+
+    def publish() -> Any:
+        return act_layout(layouts.publish_revision, p.checker, lay, rev)
+
+    if retire_first:
+        lost(race(retire, publish), R11.LAYOUT_FIELD_NOT_PUBLISHED)
+    else:
+        lost(race(publish, retire), R11.FIELD_CONDITION_IN_USE)
+    r.refresh_from_db()
+    read.refresh_from_db()
+    assert (r.status, read.status) == (("APPROVED", "RETIRED") if retire_first else ("PENDING", "PUBLISHED"))

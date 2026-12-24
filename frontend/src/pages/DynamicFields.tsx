@@ -181,7 +181,7 @@ function FieldDialog({ field, onClose }: { field: DynamicField; onClose: () => v
         <Action11
           label="انتشار"
           perm={PERM11.fieldPublish}
-          blocked={field.status !== "DRAFT" ? "فقط پیش‌نویس منتشر می‌شود." : !q.isSuccess ? "نویسندگان فیلد هنوز دریافت نشده است." : own ? "شما در نوشتن این فیلد نقش داشته‌اید؛ نفر دوم منتشر می‌کند و مالک هم استثنا نیست (DEC-136)." : null}
+          blocked={field.status !== "DRAFT" ? "فقط پیش‌نویس منتشر می‌شود." : q.isError ? "نویسندگان فیلد دریافت نشد؛ دوباره تلاش کنید." : !q.isSuccess ? "نویسندگان فیلد هنوز دریافت نشده است." : own ? "شما در نوشتن این فیلد نقش داشته‌اید؛ نفر دوم منتشر می‌کند و مالک هم استثنا نیست (DEC-136)." : null}
           tone="primary"
           onClick={start("publish")}
           testId="field-publish"
@@ -189,7 +189,7 @@ function FieldDialog({ field, onClose }: { field: DynamicField; onClose: () => v
         <Action11
           label="درخواست بازنشستگی"
           perm={PERM11.fieldPublish}
-          blocked={field.status !== "PUBLISHED" ? "فقط فیلد منتشرشده بازنشسته می‌شود." : !asked.isSuccess ? "درخواست‌های این فیلد هنوز دریافت نشده است." : open ? "یک درخواست بازنشستگی منتظر تصمیم است." : null}
+          blocked={field.status !== "PUBLISHED" ? "فقط فیلد منتشرشده بازنشسته می‌شود." : asked.isError ? "درخواست‌های این فیلد دریافت نشد؛ دوباره تلاش کنید." : !asked.isSuccess ? "درخواست‌های این فیلد هنوز دریافت نشده است." : open ? "یک درخواست بازنشستگی منتظر تصمیم است." : null}
           tone="danger"
           onClick={start("retire")}
           testId="field-retire"

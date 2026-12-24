@@ -556,14 +556,15 @@ def _told(e: Entry, seen: set[str]) -> Entry:
     server still checks it."""
     if e["access"] == "READ_ONLY":
         return {**e, "required": False, "required_if": None}
-    if e["required_if"] is not None and _names(e["required_if"]) - seen:
+    if e["required_if"] is not None and names_of(e["required_if"]) - seen:
         return {**e, "required_if": None}
     return e
 
 
-def _names(tree: Any) -> set[str]:
+def names_of(tree: Any) -> set[str]:
+    """The fields a stored condition reads."""
     own = {tree["variable"]} if tree.get("variable") else set()
-    return own.union(*(_names(a) for a in tree.get("args") or ()))
+    return own.union(*(names_of(a) for a in tree.get("args") or ()))
 
 
 def effective_layout(caller: Caller, entity_scope: str) -> dict[str, Any]:

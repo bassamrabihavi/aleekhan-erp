@@ -823,6 +823,18 @@ BEGIN
             RAISE EXCEPTION 'ck_dynamic_field_not_mandatory: % is mandatory in a layout in use; publish a layout without it first', NEW.field_key
                 USING ERRCODE = 'check_violation';
         END IF;
+        -- the condition of another field would name a retired field, and the duty it states would be lost
+        IF NEW.status = 'RETIRED' AND OLD.status = 'PUBLISHED' AND EXISTS (
+            SELECT 1 FROM public.platform_form_layout_revision r, jsonb_array_elements(r.fields) x,
+                          public.phase11_expr_variables(x -> 'required_if') v
+             WHERE r.status IN ('PUBLISHED', 'SUPERSEDED') AND v = NEW.field_key
+               AND NOT EXISTS (  -- a later layout of the form has taken over already
+                    SELECT 1 FROM public.platform_form_layout_revision s
+                     WHERE s.layout_id = r.layout_id AND s.published_at > r.published_at
+                       AND s.effective_from <= statement_timestamp())) THEN
+            RAISE EXCEPTION 'ck_dynamic_field_not_in_condition: a condition of a layout in use reads %; publish a layout without it first', NEW.field_key
+                USING ERRCODE = 'check_violation';
+        END IF;
         IF OLD.status = 'DRAFT' THEN
             -- drafts of PHASE_01 have an empty list: creator and last editor are added here
             FOREACH who IN ARRAY ARRAY[OLD.created_by_id, OLD.updated_by_id]

@@ -5,6 +5,7 @@ DEC-135 (N11-3) is PROVISIONAL (DEC-068 default, 2026-12-24): the employer did n
 1. ``platform_dynamic_field_retirement``: a request (PENDING) and its decision (APPROVED, REJECTED, or WITHDRAWN by the
    person who asked). One waiting request per field; a decided row never changes; nothing is deleted.
 2. ``phase11_field_retired_by_decision``: a field is retired only by its approved request, by the person who approved.
+   ``phase11_retirement_carried_out`` (at commit): no approved request without its retired field.
 3. ``phase11_two_people`` on three tables, **the only part that says "two people"**: a request is approved or rejected
    by neither the person who asked nor an author of the field; a restored revision (rule or layout) never starts as
    PUBLISHED, and no author of it, the person who put it back included, publishes it.
@@ -69,6 +70,17 @@ BEGIN
 END;
 $fn$;
 
+CREATE FUNCTION phase11_retirement_carried_out() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.platform_dynamic_field_definition WHERE id = NEW.field_id AND status = 'RETIRED') THEN
+        RAISE EXCEPTION 'ck_dynamic_field_retirement_carried_out: an approved request retires its field in the same transaction'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$fn$;
+
 -- DEC-135 PROVISIONAL (DEC-068 default): two people, the owner included
 CREATE FUNCTION phase11_two_people() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
@@ -114,6 +126,9 @@ CREATE TRIGGER trg_{TABLE}_g_guard BEFORE INSERT ON public.{TABLE}
 CREATE TRIGGER trg_platform_dynamic_field_definition_h_retired BEFORE UPDATE ON public.platform_dynamic_field_definition
     FOR EACH ROW WHEN (NEW.status = 'RETIRED' AND OLD.status <> 'RETIRED')
     EXECUTE FUNCTION phase11_field_retired_by_decision();
+CREATE CONSTRAINT TRIGGER trg_{TABLE}_z_carried_out AFTER INSERT OR UPDATE ON public.{TABLE}
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.status = 'APPROVED')
+    EXECUTE FUNCTION phase11_retirement_carried_out();
 """ + "\n".join(
     f"CREATE TRIGGER {name} BEFORE INSERT OR UPDATE ON public.{table} FOR EACH ROW EXECUTE FUNCTION phase11_two_people();"
     for name, table in TWO_PEOPLE
@@ -124,8 +139,10 @@ GUARDS_REVERSE_SQL = "\n".join(
         *(f"DROP TRIGGER IF EXISTS {name} ON public.{table};" for name, table in TWO_PEOPLE),
         "DROP TRIGGER IF EXISTS trg_platform_dynamic_field_definition_h_retired ON public.platform_dynamic_field_definition;",
         f"DROP TRIGGER IF EXISTS trg_{TABLE}_g_guard ON public.{TABLE};",
+        f"DROP TRIGGER IF EXISTS trg_{TABLE}_z_carried_out ON public.{TABLE};",
         "DROP FUNCTION IF EXISTS phase11_two_people();",
         "DROP FUNCTION IF EXISTS phase11_field_retired_by_decision();",
+        "DROP FUNCTION IF EXISTS phase11_retirement_carried_out();",
         "DROP FUNCTION IF EXISTS phase11_field_retirement_guard();",
     ]
 )

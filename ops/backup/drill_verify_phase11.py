@@ -13,7 +13,11 @@ check results only) and exits 1 if any check fails. It needs no key: whether the
 * every text of the assistant is sealed (``AKE1``) and names its key, and a deleted text leaves nothing: no
   text, no placeholder;
 * an answered question has a source, no tool left the closed list, and what was spent fits the ceiling;
-* the assistant is on only with its decisions, a provider and a ceiling.
+* the assistant is on only with its decisions, a provider and a ceiling;
+* a field was retired by the approved request of one person and the decision of another, who is no author of
+  the field; a tool of the assistant was allowed by a person who did not propose it;
+* every guard of ``phase11_guards.txt`` (trigger, check, foreign key, unique rule) is there by its name and
+  works; one that is missing is named. After a change of the migrations: ``--guards > phase11_guards.txt``.
 
 ``VERIFY_EXPECT_PHASE11=0``: no row is demanded (a database without the PHASE_11 seed).
 """
@@ -24,7 +28,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 BACKEND = Path(__file__).resolve().parents[2] / "backend"
 sys.path.insert(0, str(BACKEND))
@@ -85,11 +89,41 @@ CHECKS: dict[str, str] = {
         SELECT count(*) = 1 AND bool_and(state = 'OFF' OR (provider_key <> '' AND text_retention_days > 0
                AND provider_decision_id <> '' AND retention_decision_id <> ''
                AND EXISTS (SELECT 1 FROM platform_ai_budget))) FROM platform_ai_gateway""",
-    "guards_enabled": """
-        SELECT count(*) > 40 AND bool_and(t.tgenabled = 'O') FROM pg_trigger t
-          JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal
-           AND c.relname ~ '^platform_(rule_|form_layout|dynamic_field_|health_sample|ai_)'""",
+    "a_retirement_has_two_people": """
+        SELECT NOT EXISTS (SELECT 1 FROM platform_dynamic_field_retirement r
+           JOIN platform_dynamic_field_definition d ON d.id = r.field_id
+          WHERE r.status IN ('APPROVED', 'REJECTED')
+            AND (r.decided_by_id IS NULL OR r.decided_by_id IN (r.created_by_id, d.created_by_id)
+                 OR d.author_ids ? r.decided_by_id::text))""",
+    "a_field_is_retired_exactly_by_its_approved_request": """
+        SELECT NOT EXISTS (SELECT 1 FROM platform_dynamic_field_definition d
+           FULL JOIN (SELECT * FROM platform_dynamic_field_retirement WHERE status = 'APPROVED') r
+                  ON r.field_id = d.id
+           WHERE (d.status = 'RETIRED' OR r.id IS NOT NULL)
+             AND (d.status IS DISTINCT FROM 'RETIRED' OR r.id IS NULL
+                  OR d.retired_by_id <> r.decided_by_id))""",
+    "a_tool_permission_has_two_people": """
+        SELECT NOT EXISTS (SELECT 1 FROM platform_ai_tool_permission WHERE status <> 'PROPOSED'
+            AND (decided_by_id IS NULL OR decided_by_id = proposed_by_id))""",
 }
+GUARD_LIST: Final = Path(__file__).with_name("phase11_guards.txt")
+# name and state of every guard of the PHASE_11 tables, and of the PHASE_11 functions on other tables
+GUARDS_SQL: Final = """
+    WITH own AS (SELECT oid, relname FROM pg_class
+                  WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relname ~
+                  '^platform_(rule_|form_layout|dynamic_field_|health_sample|runner_heartbeat|ai_)')
+    SELECT 'trigger ' || c.relname || ' ' || t.tgname || ' ' || p.proname, t.tgenabled = 'O'
+      FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_proc p ON p.oid = t.tgfoid
+     WHERE NOT t.tgisinternal
+       AND (t.tgrelid IN (SELECT oid FROM own) OR p.proname LIKE 'phase11!_%' ESCAPE '!')
+    UNION ALL
+    SELECT 'constraint ' || o.relname || ' ' || k.conname, k.convalidated
+      FROM pg_constraint k JOIN own o ON o.oid = k.conrelid WHERE k.contype IN ('c', 'f', 'p', 'u', 'x')
+    UNION ALL
+    SELECT 'unique ' || o.relname || ' ' || i.relname, x.indisvalid
+      FROM pg_index x JOIN own o ON o.oid = x.indrelid JOIN pg_class i ON i.oid = x.indexrelid
+     WHERE x.indisunique AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid = x.indexrelid
+                                            AND k.contype IN ('p', 'u', 'x'))"""
 TABLES = (
     "platform_rule_definition",
     "platform_rule_revision",
@@ -98,6 +132,7 @@ TABLES = (
     "platform_form_layout",
     "platform_form_layout_revision",
     "platform_dynamic_field_definition",
+    "platform_dynamic_field_retirement",
     "platform_dynamic_field_value",
     "platform_ai_conversation",
     "platform_ai_request",
@@ -110,11 +145,26 @@ TABLES = (
 )
 
 
+def guards() -> dict[str, bool]:
+    with connection.cursor() as cur:
+        cur.execute(GUARDS_SQL)
+        return {str(name): bool(works) for name, works in cur.fetchall()}
+
+
+def broken_guards() -> list[str]:
+    """The guards of the list that are missing or switched off."""
+    wanted, found = GUARD_LIST.read_text(encoding="utf-8").split("\n"), guards()
+    return sorted(g for g in wanted if g and not found.get(g, False))
+
+
 def main() -> int:
     name = str(connection.settings_dict.get("NAME") or "")
     if not name.startswith(("aleekhan_drill_", "test_aleekhan_drill_")):
         print("drill_verify_phase11: refused (database must be [test_]aleekhan_drill_*)", file=sys.stderr)
         return 2
+    if sys.argv[1:] == ["--guards"]:
+        print("\n".join(sorted(guards())))
+        return 0
     counts: dict[str, int] = {}
     checks: dict[str, bool] = {}
     with connection.cursor() as cur:
@@ -125,10 +175,12 @@ def main() -> int:
         for key, sql in CHECKS.items():
             cur.execute(sql)
             checks[key] = bool(cur.fetchone()[0])
+    broken = broken_guards()
+    checks["guards_present_and_enabled"] = not broken
     if os.environ.get("VERIFY_EXPECT_PHASE11", "1") != "0":
         checks["every_table_has_rows"] = all(counts.values())
     status = "PASS" if all(checks.values()) else "FAIL"
-    result: dict[str, Any] = {"status": status, "counts": counts, "checks": checks}
+    result: dict[str, Any] = {"status": status, "counts": counts, "checks": checks, "broken_guards": broken}
     print(json.dumps(result, sort_keys=True))
     return 0 if status == "PASS" else 1
 

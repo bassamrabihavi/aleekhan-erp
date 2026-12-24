@@ -247,11 +247,14 @@ def test_a_mandatory_field_of_a_layout_in_use_cannot_be_retired() -> None:
     for used in (fld, other):
         with refused("ck_dynamic_field_not_mandatory"):
             f.retire(used)
-    f.retire(optional)
+    with refused("ck_dynamic_field_not_in_condition"):  # REV-1201: the condition of another field reads it
+        f.retire(optional)
     # the next layout has it no more, but starts later: until then the first one is still in use
     f.published_layout(first.layout, fields=[f.entry("builtin_name")])
     with refused("ck_dynamic_field_not_mandatory"):
         f.retire(fld)
+    with refused("ck_dynamic_field_not_in_condition"):
+        f.retire(optional)
 
 
 # ====================================================================== REV-1128 small points

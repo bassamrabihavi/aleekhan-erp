@@ -57,6 +57,7 @@ export const REASON11: Readonly<Record<string, string>> = {
   FIELD_VALUE_INVALID: "مقدار با نوع فیلد جور نیست.",
   FIELD_REQUIRED: "این فیلد لازم است.",
   FIELD_MANDATORY_IN_USE: "چیدمان جاری این فیلد را اجباری کرده است؛ نخست چیدمان تازه منتشر شود.",
+  FIELD_CONDITION_IN_USE: "شرط یک فیلد دیگر در چیدمان جاری یا آینده این فیلد را می‌خواند؛ نخست چیدمان تازه‌ای بدون آن شرط منتشر شود.",
   RECORD_NOT_EDITABLE: "این رکورد در وضعیت فعلی ویرایش نمی‌شود.",
   AI_PROVIDER_UNKNOWN: "این تأمین‌کننده در فهرست بررسی‌شده سامانه نیست.",
   AI_GATEWAY_OFF: "دستیار خاموش است.",

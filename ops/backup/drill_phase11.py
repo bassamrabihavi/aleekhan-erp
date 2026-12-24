@@ -9,7 +9,8 @@ changed. «محیط آزمایشی — داده ساختگی»
 * ``prepare``  as the administrator of the database: the proposed permission keys (DEC-134 is OPEN, no
   migration creates them), two synthetic roles and the grants of the owner;
 * ``seed``     as the login of the application: a rule published and put back by a second person, a layout,
-  values of class S1 and S2, a simulation run by its command, a question answered by its command, a note;
+  a field retired by two people, values of class S1 and S2, a simulation run by its command, a question
+  answered by its command, a note;
 * ``read``     the texts open with the configured key; ``read --closed``: they do not (no or another key);
 * ``scan``     the plain text of a dump on standard input: no text of a person and no key in it, in any
   spelling; the values of dynamic fields are in it (they are not encrypted, the backup must be);
@@ -165,6 +166,20 @@ def _decide(module: Any, who: Any, owner: Any, rev: Any) -> Any:
     return rev
 
 
+def _retired_field(maker: Any, checker: Any, second: Any) -> str:
+    """A field no layout names: one person asks, the other approves."""
+    from platform_core.devtools import phase11_factories as f
+    from platform_core.params import fields, service
+
+    d = service.create_dynamic_field(maker.caller, field_key=f.key("syn_drill"), entity_scope="customer",
+                                label_fa="فیلد ساختگی", datatype="STRING", security_class="S1")  # fmt: skip
+    d = fields.publish_field(checker.caller, d.field_key, expected_version=d.row_version, reason=WHY)
+    r = fields.retire_field(checker.caller, d.field_key, expected_version=d.row_version, reason=WHY)
+    fields.approve_retirement(second.caller, d.field_key, r.pk, expected_version=r.row_version, reason=WHY)
+    d.refresh_from_db()
+    return str(d.status)
+
+
 def _form(maker: Any, checker: Any, second: Any, customer: Any) -> None:
     from platform_core.devtools import phase11_factories as f
     from platform_core.params import field_values, fields, layouts, service
@@ -248,6 +263,7 @@ def seed() -> dict[str, Any]:
     rule, rev = _rule(maker, checker, second)
     value = evaluate_rule(rule.rule_key, {"syn_input": "1"}).value
     _form(maker, checker, second, customer)
+    retired = _retired_field(maker, checker, second)
     asked = simulation.request_simulation(maker.caller, rule.pk, rev.pk, expected_version=rev.row_version)
     simulated = _command("run_rule_simulations")
     asked.refresh_from_db()
@@ -262,6 +278,7 @@ def seed() -> dict[str, Any]:
     shown = conversations.request(maker.caller, r.pk)
     done = {
         "rule_value_after_rollback": value,
+        "field_after_two_people": retired,
         "simulation": asked.state,
         "simulations_picked": simulated["picked"],
         "question": r.state,
@@ -269,7 +286,8 @@ def seed() -> dict[str, Any]:
         "messages": len(provider.messages),
         "answer_readable": ANSWER in str(shown["answer_text"]),
     }
-    expected = {"rule_value_after_rollback": "2", "simulation": "SUCCEEDED", "simulations_picked": 1,
+    expected = {"rule_value_after_rollback": "2", "field_after_two_people": "RETIRED",
+                "simulation": "SUCCEEDED", "simulations_picked": 1,
                 "question": "ANSWERED", "questions_picked": 1, "messages": 2,
                 "answer_readable": True}  # fmt: skip
     if done != expected:
@@ -311,21 +329,58 @@ def read(closed: bool) -> dict[str, Any]:
     return found
 
 
+def spellings(raw: bytes) -> dict[str, bytes]:
+    """How these bytes may stand in a text. The last base64 group is left out, so the search finds the value
+    with and without padding, and also when more bytes follow it."""
+    whole = len(raw) // 3 * 4
+    return {
+        "raw": raw,
+        "hex": raw.hex().encode(),
+        "HEX": raw.hex().upper().encode(),
+        "base64": base64.b64encode(raw)[:whole],
+        "base64url": base64.urlsafe_b64encode(raw)[:whole],
+    }
+
+
+def times(raw: bytes, text: bytes) -> int:
+    return sum(text.count(x) for x in set(spellings(raw).values()))
+
+
+def controls(raw: bytes) -> dict[str, bytes]:
+    """A text with the value in it, per spelling: a search that misses one of them proves nothing."""
+    std, url = base64.b64encode(raw), base64.urlsafe_b64encode(raw)
+    shapes = {
+        "raw": raw,
+        "hex": raw.hex().encode(),
+        "HEX": raw.hex().upper().encode(),
+        "base64 padded": std,
+        "base64 unpadded": std.rstrip(b"="),
+        "base64url padded": url,
+        "base64url unpadded": url.rstrip(b"="),
+    }
+    return {name: b"INSERT '" + shape + b"' ;" for name, shape in shapes.items()}
+
+
+CONTROL_KEY = b"\xfb\xff\xbe" * 10 + b"\xfb\xff"  # synthetic; 32 bytes whose two base64 alphabets differ
+
+
 def scan() -> dict[str, Any]:
     dump = sys.stdin.buffer.read()
     if b"PostgreSQL database dump" not in dump[:200] or b"platform_ai_request" not in dump:
         raise SystemExit("drill_phase11: this is not the plain text of a dump")
 
-    def times(raw: bytes) -> int:
-        shapes = {raw, raw.hex().encode(), base64.b64encode(raw)[: len(raw) // 3 * 4]}
-        return sum(dump.count(x) for x in shapes)
-
     keys = list(settings.ALEEKHAN_DATA_KEYS.values())
+    missed = sorted(
+        {n for k in (*keys, CONTROL_KEY) for n, text in controls(k).items() if not times(k, text)}
+    )
+    if missed:
+        raise SystemExit(f"drill_phase11: the search misses {missed}")
     found = {
         "keys_searched": len(keys),
-        "key": sum(times(k) for k in keys),
-        "texts": sum(times(t.encode()) for t in (TITLE, QUESTION, ANSWER, NOTE)),
-        "field_values": sum(times(v.encode()) for v in (OPEN_VALUE, CLOSED_VALUE)),
+        "spellings_proven": len(controls(CONTROL_KEY)),
+        "key": sum(times(k, dump) for k in keys),
+        "texts": sum(times(t.encode(), dump) for t in (TITLE, QUESTION, ANSWER, NOTE)),
+        "field_values": sum(times(v.encode(), dump) for v in (OPEN_VALUE, CLOSED_VALUE)),
     }
     if not keys or found["key"] or found["texts"] or not found["field_values"]:
         raise SystemExit(f"drill_phase11: unexpected {json.dumps(found, sort_keys=True)}")

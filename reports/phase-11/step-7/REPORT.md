@@ -105,3 +105,41 @@ No decision was opened. The signature rows of the checklist are empty.
 ## 7. Rollback
 
 Revert the commit. No migration and no data. The fix changes only how often a right is asked, not the answer.
+
+## 8. Follow-up: REV-1201, 1202, 1203 (review of 11.6, round 2) and REV-1211 to 1214 (review of 11.7)
+
+COMMIT SHA: PENDING_COMMIT_SHA (worktree on 600e3e3). Preparatory; no step status, PASS or Gate is claimed.
+
+| Issue | What changed |
+|---|---|
+| REV-1201 (P2) | A field that a condition (`required_if`) of a layout in force now or later reads cannot be retired. Program: 409 `FIELD_CONDITION_IN_USE`, with form, revision and field in `errors[].field`; the mandatory case names its place now too. Database: guard in 1102. The request stays open. A layout whose condition reads a retired field cannot be submitted, published or put back; a waiting request stops no publication, and its approval is refused afterwards. Both orders of the race are tested, in the program and in the database. Page 42 has the text |
+| REV-1202 | Deferred check in 1104: an approved request without its retired field is refused at commit |
+| REV-1203 | Page 42 says that the list of requests (and the list of authors) could not be read; "not received yet" is only shown while it is on its way |
+| REV-1211 (P2) | Test: a value stored before its field was hidden is in no read and in no answer of a change |
+| REV-1212 (P2) | Drill and test search hex, base64 and base64url, padded and not, each with a positive control. The drill searches for every planted spelling before it reads the dump |
+| REV-1213 | `ops/backup/phase11_guards.txt` holds 373 guards by name (110 triggers, 257 constraints, 6 unique indexes); one that is missing or switched off is named and fails the drill. New checks: two people for a retirement and for a tool permission, a retired field and its approved request. The seed retires a field |
+| REV-1214 | The checklist names `test_protected_jobs_are_never_cancelled`; rows R-13 and 4.4 name the new tests |
+
+Contract of the phase: `0.10.0-unmerged` (one more reason code). No new migration number, table, permission or grant.
+
+| Check | Result | Log (`logs/`) |
+|---|---|---|
+| Fields, layouts, rules, schema, races, events | 255 passed | `followup-pytest_fields_layouts_races.log` |
+| 11.7 tests, new tests of the drill scripts, API and contract | 146 passed | `followup-pytest_step7_contract.log` |
+| Migrations 1101 to 1104 up and down | 9 passed | `followup-pytest_migrations.log` |
+| Deliberate faults in a copy | 7 of 7 caught | `followup-deliberate_faults.log` |
+| Backup and restore | PASS | `followup-drill.log`, `followup-drill_report.json`, `followup-phase11_before.json`, `followup-phase11_after.json` |
+| Rollback, scenarios A to M | 105 checks passed, 0 failed | `followup-rollback_rehearsal.log`, `followup-rehearsal_report.json` |
+| Roles of the database | 332 passed, 0 failed | `followup-roles_check.log` |
+| Frontend unit tests of the phase, types, lint | 44 passed, clean, clean | `followup-frontend_*.log` |
+| Playwright, page 42 | 5 passed (4, and 1 with the server down) | `followup-playwright_page42.log` |
+| ruff, format, mypy, missing migrations, secrets | clean | logs of the same name |
+
+- With the check in the program removed, the database still refuses, but the answer no longer names the layout; the test sees that.
+- In a first run one new test of the drill checks failed because of its own set-up, and the roles check had four failures because
+  I gave it a database name its script does not accept. Both were run again; the logs are of the second run.
+- The guard list compares names and whether a guard is switched on, not the text of a function.
+- A condition is only looked for in layouts in force now or later. For a record made under an older layout, a duty from a condition
+  that reads a field retired since is no longer stated. The same already held for a field that was itself mandatory there.
+- Not run: the full CI (DEC-083), migration tests of phases 03 to 06 (the rehearsal takes 1101 to 1104 down and up in every scenario).
+- Rollback: revert the commit. Migrations 1102 and 1104 are unmerged; a database that has them already must be built again.
