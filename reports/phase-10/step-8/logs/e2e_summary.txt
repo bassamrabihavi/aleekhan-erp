@@ -1,0 +1,6 @@
+phase06 rc=0  12 passed (1.9m); 1 passed (4.3s);
+phase05 rc=0  9 passed (1.5m); 1 passed (3.7s);
+phase04 rc=0  7 passed (1.8m); 1 passed (3.4s);
+phase03 rc=0  8 passed (1.7m); 1 passed (3.6s);
+phase02 rc=0  10 passed (1.3m); 1 passed (3.7s);
+phase01 rc=0  10 passed (1.2m); 1 passed (3.7s);

@@ -1,0 +1,61 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.8",
+ "commit_sha": "da379e0147cc20cbcb1d9620110b2ca8715fce52",
+ "status": "PARTIAL",
+ "scope": [
+  "Interim report on the parts of PHASE_10 that do not need PHASE_07 / 09",
+  "No Gate requested; PHASE_10 is NOT STARTED"
+ ],
+ "changes": [
+  "NEW reports/phase-10/step-8/REPORT.md, logs; no code"
+ ],
+ "migrations": [
+  "1001 to 1006 (temporary numbers, on top of 0061)"
+ ],
+ "test_evidence": [
+  {
+   "command": "frontend/scripts/e2e.sh, phases 01 to 06 (62 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-8/logs/e2e_summary.txt"
+  },
+  {
+   "command": "pytest PHASE_10 (396 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3g/logs/pytest_phase10.log"
+  },
+  {
+   "command": "pytest PHASE_06, ops, hardening (521 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3g/logs/pytest_phase06_ops_hardening.log"
+  },
+  {
+   "command": "ops/db/roles_check.sh (384 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3g/logs/roles_check.log"
+  },
+  {
+   "command": "ops/backup/phase10_drill.sh (32 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3g/logs/phase10_drill.log"
+  }
+ ],
+ "security_evidence": [
+  "docs/security/PHASE_10_SECURITY_CHECKLIST.md, not signed; six risks need the employer's answer"
+ ],
+ "decisions": [
+  "Provisional: P10-D3, P10-D4, P10-D15",
+  "Asked: P10-D16"
+ ],
+ "risks": [
+  "Full suite and full CI not run",
+  "Actual cost, variance, SWU and page 37 wait for PHASE_07 / 09"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-8",
+  "reports/phase-10/step-3g/logs",
+  "reports/phase-10/step-5f/logs/rework"
+ ],
+ "rollback": "Down to 0061 without rows; refused while rows exist",
+ "review_request": "PASS"
+}
