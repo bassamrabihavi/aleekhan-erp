@@ -5,7 +5,7 @@
 ## خلاصه
 
 - **فاز فعال:** PHASE_06 انبار مواد، راهکاران، تفکیک و GAP (فعال)
-- **گام جاری:** 06.8 Report & Review (در حال انجام)
+- **گام جاری:** 06.8 Report & Review (در ممیزی)
 - **پیشرفت:** 55/120 گام قبول‌شده
 - **آماده تست شما:** 2 مورد
 - **تصمیم P0 باز (کل پروژه):** 5
@@ -121,6 +121,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-24T12:53:55+00:00` step phase=PHASE_06 step=06.8 state=IN_REVIEW commit=38e35bf
+- `2026-12-24T12:53:11+00:00` decision id=DEC-134 status=OPEN by=Bassam (employer) note=partial 2026-12-24 11:33 UTC card: new form layout approved by the settings approver or the owner, never its own author; other rows open
 - `2026-12-24T12:41:21+00:00` decision id=DEC-152 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 11:35 UTC cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh52cg1tJj1G1FF5NGZh6fQS
 - `2026-12-24T12:41:21+00:00` decision_added id=DEC-152 status=OPEN
 - `2026-12-24T08:58:47+00:00` decision id=DEC-151 status=APPROVED by=Bassam (employer) note=card PHASE_08 thread 08:13 UTC 2026-12-24 option (a)
@@ -134,5 +136,3 @@ flowchart LR
 - `2026-12-24T08:32:04+00:00` decision id=DEC-123 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
 - `2026-12-24T08:32:04+00:00` decision id=DEC-093 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
 - `2026-12-24T08:32:04+00:00` decision id=DEC-092 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
-- `2026-12-24T08:32:04+00:00` decision id=DEC-091 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
-- `2026-12-24T08:32:04+00:00` decision id=DEC-090 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
