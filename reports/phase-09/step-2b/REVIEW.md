@@ -1,3 +1,72 @@
+VERDICT: PASS
+
+PHASE/STEP: PHASE_09 / 09.2 part B (work-ahead, database only), round 2 COMMIT: becc236 (diff against 0f3b373)
+SCOPE: advisory. Not a phase start, not a PASS of the whole step 09.2, not a Gate acceptance.
+No P0 or P1 is open. One P2 (REV-0977) is open: close it before the engine of part B is built.
+
+# Round 2
+
+Reviewer's own runs (own databases, dropped afterwards):
+- delivery, stock, part A schema and shared schema: 190 passed (95 + 95, as reported). PHASE_09 migrations, part A races, engine services and races, events: 173 passed (7 + 166, as reported).
+- ruff, format, mypy (688 files), `makemigrations --check`: clean.
+- All first-round reproductions again, plus new ones (below), outside the repository.
+- Stress: 8 runs with one serial (6 connections, 25 random steps each) and 3 runs with two serials of one order in crossed line order (6 connections, 16 steps). Balances, picks, drawn quantity,
+  shipped goods and closeout computed again from the rows: no difference. No deadlock (round 1: 2 in 11 runs).
+- Read, not repeated: `roles_check.sh` (452 passed, 0 failed), `db_roundtrip.sh`, the mutation log.
+
+| Issue of round 1 | Result | Evidence (own reproduction) |
+|---|---|---|
+| REV-0970 [P1] | CLOSED | The later entry is refused by `ck_fg_stock_ledger_within_return`; the return is then counted normally |
+| REV-0971 [P2] | CLOSED | The count of 10 with 6 received is refused. Reject, receive 4, count again: 10 are then counted back after a customer return and after a wrong grade |
+| REV-0972 [P2] | CLOSED | Delivery against departure: both succeed. Two serials in crossed order: no deadlock |
+| REV-0973 [P2] | CLOSED | "3 pieces of a release of which 1 left" is refused at REINSPECTED. Rest: REV-0978 |
+| REV-0974 [P3] | CLOSED | 2001, yesterday, before the match and the future are refused; a false cause with a foreign person is refused. The day rule itself: REV-0979 |
+| REV-0975 [P3] | PARTLY | Closed for a receipt of ours; not for the second booking of a returned receipt: REV-0977 |
+| REV-0976 [P3] | CLOSED | Both discrepancies stand side by side, both OPEN |
+
+What the changes could have broken:
+- Removed `ck_dispatch_return_last_receipt`: sound. A surplus only restores, so goods here plus goods shipped never exceed the receipts that stand. Tried with a shortage of 4, 2 shipped, one receipt sent back,
+  the shortage found again: the last receipt is still refused (`ck_dispatch_return_goods_in_stock`).
+- Lock order: every command takes all order lines of the shipment in one order; the draw trigger does nothing after the departure. The engine of part A locks order lines sorted before it writes lines
+  (`dispatch/services/shipments.py`, `_write_lines`). Raw line INSERTs in another order still deadlock, so a new command must do the same (notes §28 say so).
+- Count rule: a piece found in another place is accepted only after its shortage is posted, as notes §27 say.
+
+CHECKS:
+- R01 ✔ Only the seven issues; no route, permission or seed (`git diff --stat 0f3b373 becc236`).
+- R02 ✔ with REV-0979: the day rule is a chosen reading and stands as open question 4 in notes §28.
+- R03 ✔ 7 migration tests re-run: reverse and forward restore the schema and the old function texts.
+- R04 ✔ The stress runs and the reproductions above. Audit and outbox belong to the engine (not built).
+- R05 ✔ Unchanged; an order without a known grade ships nothing.
+- R06 n/a No API.
+- R07 n/a No UI.
+- R08 ✔ Log 16: 452 passed; log 11: secret scan 0 findings.
+- R09 ✔ The guards write only `dispatch_*` and `fg_*`.
+- R10 n/a No import.
+- R11 ✔ The reverse is refused while a row exists (test re-run).
+- R12 ✔ Counts reproduced; the mutation claim has a log now (08_mutation.log), survivors named with reasons.
+- R13 ✔ Notes §27 and §28 follow the code, except the sentence named in REV-0977.
+- R14 n/a Left to the employer at the Gate.
+
+ISSUES:
+- REV-0977 [P2] backend/platform_core/migrations/0907_phase09_delivery_guards.py:390 (`ck_dispatch_pick_receipt_stands`) — The rule joins `fg_receipt`, so it does not see the second booking of a returned receipt (its id is
+  the id of the outcome, there is no `fg_receipt` row).
+  Repro (done, committed): receipt sent back, counted, released again, closed; Production takes that second booking back alone; 4 pieces are picked and leave; QC withdraws the new release. Result: release WITHDRAWN,
+  goods shipped under it, 6 left in stock. The notes say that nothing of such a release is picked or leaves.
+  Why not P1: it needs a reversal by Production alone, for which no command exists. Expected fix: look at `production_fg_receipt` by `qc_release_id`: reversed and no `dispatch_return` names its receipt id.
+  Regression test required: yes.
+- REV-0978 [P3] 0907:633 and notes §28 — Two ends without a way out, both failing closed. (a) QC decides more pieces under a release than left: the return stays in quarantine for ever, because the decision of PHASE_08 stands
+  (named in the notes; PHASE_08 is asked). (b) Not named: a wrong grade is counted 9 of 10, later the tenth piece is found. It cannot be counted in (`ck_fg_stock_ledger_surplus_restores`) nor received (receivable is 0,
+  entered is 10). (b) was refused before the rework too. Expected fix: keep (a) open until PHASE_08 answers, add (b) to the notes. Regression test required: with the solution.
+- REV-0979 [P3] 0907:474 (`ck_dispatch_shipment_departure_time`) — The contract has the field `left_at` (`ShipmentDispatchRequest`), but the database accepts only today. A lorry that leaves at 23:50 and is entered at 00:10 can be
+  recorded only with a false time. This is stricter than round 1 asked. It fails closed and is written down as open question 4. Expected fix: ask the employer before the engine is built, then follow the answer in rule
+  and contract text. Regression test required: yes, with the answer.
+
+EMPLOYER ATTENTION:
+- این PASS مشورتی و فقط برای بخش پایگاه داده است؛ شروع رسمی فاز ۹ نیست و فعلاً چیزی برای تست شما وجود ندارد.
+- یک پرسش (فوری نیست): اگر خروج کامیون همان روز ثبت نشد (مثلاً خروج ۲۳:۵۰ و ثبت ۰۰:۱۰)، ثبت با ساعت واقعی مجاز باشد؟ پیشنهاد: بله، با نام ثبت‌کننده و دلیل. الان سیستم آن را نمی‌پذیرد.
+
+# Round 1 (0f3b373): REWORK
+
 VERDICT: REWORK
 
 PHASE/STEP: PHASE_09 / 09.2 part B (work-ahead, database only) COMMIT: 0f3b373 (B1 17402bc, B2 0f3b373), diff against e862084
