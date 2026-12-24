@@ -1,0 +1,5 @@
+$ cd .. && ruff check . && ruff format --check .
+tree: 938aacda + step 08.3c + fixes of REVIEW_R2, uncommitted; database none
+All checks passed!
+1020 files already formatted
+EXIT 0

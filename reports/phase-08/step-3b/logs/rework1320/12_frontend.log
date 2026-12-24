@@ -1,0 +1,22 @@
+# typecheck, lint, vitest on a copy of frontend/ and docs/ outside the repository (npm ci --engine-strict=false: node v22.24.0, the project asks for 24)
+# tree: 46fdb2e5 + rework 1320; 2026-12-24T08:14:32Z
+# npm run -s typecheck
+# exit 0
+# npm run -s lint
+# exit 0
+# npx vitest run --no-color
+
+ RUN  v5.0.5 /tmp/p08/fe/frontend
+
+Not implemented: navigation to another Document
+
+ Test Files  18 passed (18)
+      Tests  213 passed (213)
+   Start at  08:15:35
+   Duration  9.58s (tests 44%, environment 29%, transform 14%, import 8%, setup 4%)
+
+Environment  jsdom was created 18 times · 7.75s total, 29% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+# exit 0

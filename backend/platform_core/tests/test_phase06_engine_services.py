@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 
 from platform_core.devtools import phase06_factories as f6
+from platform_core.devtools import phase08_lot_factories as lf
 from platform_core.devtools.phase01_factories import user as p6user
 from platform_core.engine import rules
 from platform_core.engine.context import db_now
@@ -132,6 +133,7 @@ def receive(p: People, mat: MaterialItem, q: str, loc: WarehouseLocation, **line
 
 def release_lot(p: People, lt: MaterialLot) -> None:
     h = QualityHold.objects.get(lot=lt, status="ACTIVE")
+    lf.inspected(lt)  # DEC-151
     holds.release_quality_hold(
         p.qm.caller, h.pk, disposition="RELEASE", note="آزادسازی ساختگی", expected_version=h.row_version
     )
@@ -557,6 +559,19 @@ def test_separation_reserve_issue_return_without_double_reservation(p: People, g
         and remnant.parent_lot_id == lt1.pk
         and bal(remnant, a) == (D("0.5"), D(0))
     )
+    assert remnant.quality_status == "RELEASED"  # as its parent
+    holds.apply_quality_hold(p.qa.caller, lot_id=lt1.pk, reason="توقف ساختگی")
+    held = postings.post_return(
+        p.who.caller, lot_id=lt1.pk, serial_id=ser.pk, qty_="0.25", uom=lt1.uom_id, to_location_id=a.pk,
+        as_remnant=True, reason="باقیمانده ساختگی", remnant_usable_qty="0.2",
+    ).lots[0]  # fmt: skip
+    h = QualityHold.objects.get(lot=held)
+    refused(  # DEC-151: a remnant of a held lot is no way round the inspection
+        lambda: holds.release_quality_hold(
+            p.qm.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
+        ),
+        R6.LOT_INSPECTION_REQUIRED,
+    )
     emitted("warehouse.stock_transaction.returned", id=str(ret.transaction_id))
     refused(
         lambda: postings.post_return(
@@ -602,6 +617,7 @@ def test_reservation_refuses_held_ineligible_lots_and_holds_suspend_reservations
         ),
         R6.RESERVATION_SUSPENDED,
     )
+    lf.inspected(lt)  # DEC-151: the lot came through the quarantine
     holds.release_quality_hold(
         p.qm.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
     )
@@ -1559,6 +1575,13 @@ def test_dec095c_unlotted_lot_never_serves_a_graded_line(p: People, gates_open: 
     x = _unlotted_world(p)
     (lt,) = _unlotted(p, x).lots
     h = QualityHold.objects.get(lot=lt)
+    refused(  # DEC-151: the opening stock is no exception
+        lambda: holds.release_quality_hold(
+            p.qm.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
+        ),
+        R6.LOT_INSPECTION_REQUIRED,
+    )
+    lf.inspected(lt)
     holds.release_quality_hold(
         p.qm.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
     )
@@ -1685,6 +1708,7 @@ def test_dec095c_replacement_never_uncovers_reserved_unlotted_stock(p: People, g
     m1, root = x["m1"], x["root"]
     (unl,) = _unlotted(p, x).lots
     h = QualityHold.objects.get(lot=unl)
+    lf.inspected(unl)  # DEC-151
     holds.release_quality_hold(
         p.qm.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
     )

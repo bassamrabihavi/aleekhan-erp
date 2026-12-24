@@ -4,8 +4,8 @@ Nothing is connected in this step. A read that decides about goods then refuses
 (``INTERFACE_NOT_CONNECTED``); a fact of the start check is answered with "not known", which blocks the start
 (discovery 8.1). The owning phase connects its port when it is integrated; test doubles exist only in tests.
 
-* :class:`QualityPort` (PHASE_08): the release record behind a receipt, the hold state of a batch or lot, and
-  the names of its rights to decide.
+* :class:`QualityPort` (PHASE_08): the release record behind a receipt, the hold state of a batch or lot, the
+  recorded decision on returned or blocked goods, and the names of its rights.
 * :class:`FinishedGoodsPort` (PHASE_09): the case of a customer return, and the names of its rights
   to receive.
 * :class:`MaterialPort` (07.6, needs the accepted PHASE_06): is the material of a batch accepted, which lots.
@@ -51,6 +51,21 @@ class QualityRights:
 
     decide: str  # apply_quality_disposition, open_returned_goods_rework
     reverse: str  # reverse_quality_disposition
+    # who hands blocked goods over after the decision (agreed 2026-12-24); empty = nobody may
+    hand_over: str = ""
+
+
+@dataclass(frozen=True)
+class GoodsDecision:
+    """What Quality decided on goods that were in the store: one row per outcome and source batch."""
+
+    disposition_id: uuid.UUID
+    decided_by: uuid.UUID
+    outcome: str  # REWORK, SCRAP or RELEASED
+    serial_id: uuid.UUID
+    source_work_batch_id: uuid.UUID
+    qty: int
+    in_force: bool
 
 
 @dataclass(frozen=True)
@@ -74,6 +89,8 @@ class QualityPort(Protocol):
         work_batch_id: uuid.UUID | None = None,
         material_lot_id: uuid.UUID | None = None,
     ) -> Hold: ...
+
+    def goods_decision(self, disposition_id: uuid.UUID) -> tuple[GoodsDecision, ...]: ...
 
 
 class FinishedGoodsPort(Protocol):
@@ -140,6 +157,13 @@ def qc_release(qc_release_id: uuid.UUID) -> QcRelease | None:
     if _connected.quality is None:
         refuse(R7.INTERFACE_NOT_CONNECTED, field="qc_release_id", detail="Quality is not connected")
     return _connected.quality.qc_release(qc_release_id)
+
+
+def goods_decision(disposition_id: uuid.UUID) -> tuple[GoodsDecision, ...]:
+    """The decision behind STORE_BLOCKED or RECEIPT_REVERSED; empty when Quality knows no such decision."""
+    if _connected.quality is None:
+        refuse(R7.INTERFACE_NOT_CONNECTED, field="source_id", detail="Quality is not connected")
+    return _connected.quality.goods_decision(disposition_id)
 
 
 def customer_return(return_id: uuid.UUID) -> CustomerReturn | None:

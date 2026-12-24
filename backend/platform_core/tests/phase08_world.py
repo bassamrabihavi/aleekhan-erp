@@ -33,6 +33,8 @@ from platform_core.identity.models import Permission, Role, RolePermission
 from platform_core.models import AuditEvent, OutboxEvent
 from platform_core.quality import gates
 from platform_core.quality.commands import Outcome
+from platform_core.quality.models import QualityNcr
+from platform_core.quality.product_models import QualityInspection, QualityProductHold
 from platform_core.quality.refusals import GATE_REASON, R8, REASON_CODE
 
 from .openapi_contract import REPO_ROOT
@@ -129,8 +131,13 @@ def _quality_rows() -> tuple[int, int]:
     )
 
 
-def refused(fn: Callable[[], Any], reason: R8 | None = None, *, code: str | None = None) -> AleekhanError:
-    """``fn`` is refused with this reason (or top-level code) and leaves no audit row and no event."""
+def refused(
+    fn: Callable[[], Any], reason: R8 | None = None, *, code: str | None = None, at: str | None = None
+) -> AleekhanError:
+    """``fn`` is refused with this reason (or top-level code) and leaves no audit row and no event.
+
+    ``at``: the field that the engine names. The database behind it gives the same reason but cannot say which
+    input is wrong, so only this shows that the rule of the engine works."""
     before = _quality_rows()
     with pytest.raises(AleekhanError) as exc:
         fn()
@@ -138,6 +145,8 @@ def refused(fn: Callable[[], Any], reason: R8 | None = None, *, code: str | None
     assert str(exc.value.code) == expected, (exc.value.code, exc.value.errors)
     if reason is not None:
         assert [e.code for e in exc.value.errors] == [reason.value], exc.value.errors
+    if at is not None:
+        assert [e.field for e in exc.value.errors] == [at], (exc.value.errors, exc.value.detail)
     assert _quality_rows() == before
     return exc.value
 
@@ -156,14 +165,27 @@ class World:
     def call(self, fn: Callable[..., Outcome], who: Who, *args: Any, **kw: Any) -> Outcome:
         """Run ``fn`` with a new key and, where it takes one, the current version of its record."""
         kw.setdefault("idempotency_key", uuid.uuid4())
-        if "expected_version" in inspect.signature(fn).parameters and "expected_version" not in kw:
-            kw["expected_version"] = args[0].row_version
+        self.versions(fn, args, kw)
         return fn(who.caller, *[a.pk if isinstance(a, models.Model) else a for a in args], **kw)
+
+    @staticmethod
+    def versions(fn: Callable[..., Outcome], args: tuple[Any, ...], kw: dict[str, Any]) -> None:
+        """The versions that somebody who looked just now would send."""
+        wanted = inspect.signature(fn).parameters
+        if "expected_version" in wanted and "expected_version" not in kw:
+            if args and isinstance(args[0], QualityNcr):
+                args[0].refresh_from_db()  # the writes of its actions raise the version of a case
+            hold = kw.get("product_hold_id", "")  # a decision on blocked goods names its hold
+            kw["expected_version"] = (
+                args[0] if args else QualityProductHold.objects.get(pk=hold)
+            ).row_version
+        if "inspection_version" in wanted and "inspection_version" not in kw:
+            seen = QualityInspection.objects.filter(return_reinspection_id=args[0].pk).order_by("-created_at")
+            kw["inspection_version"] = next((i.row_version for i in seen if i.status != "CANCELLED"), 1)
 
     def do(self, fn: Callable[..., Outcome], who: Who, *args: Any, **kw: Any) -> Outcome:
         key = uuid.uuid4()
-        if "expected_version" in inspect.signature(fn).parameters:
-            kw.setdefault("expected_version", args[0].row_version)
+        self.versions(fn, args, kw)
         events = OutboxEvent.objects.count()
         audit = AuditEvent.objects.count()
         out = self.call(fn, who, *args, **kw, idempotency_key=key)

@@ -1,0 +1,6 @@
+$ python ~/aleekhan-erp/reports/phase-08/step-3b/logs/rework1330/mutation_0805_rework1330.py <copy> test_imp5
+tree: da06f6d8 + rework 1330, uncommitted; database test_imp5
+passed  nothing weakened: 4 passed, 86 deselected in 2.76s
+KILLED  REV-1332 blocked goods beyond the store: 3 failed, 1 passed, 86 deselected in 2.57s
+KILLED  REV-1335 defect of blocked goods: 1 failed, 89 deselected in 1.22s
+EXIT 0

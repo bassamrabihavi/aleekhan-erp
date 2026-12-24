@@ -1,0 +1,4 @@
+$ mypy platform_core
+tree: 938aacda + step 08.3c + fixes of REVIEW_R2, uncommitted; database none
+Success: no issues found in 658 source files
+EXIT 0

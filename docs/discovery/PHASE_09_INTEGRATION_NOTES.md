@@ -12,7 +12,7 @@ Five tables (`fg_location`, `dispatch_sales_document`, `dispatch_sales_document_
 1. Rename `0900_phase09_dispatch_core`, `0901_phase09_dispatch_core_guards` and `0902_phase09_dispatch_core_rollback_guard` in
    `backend/platform_core/migrations/` to the next free numbers. Keep the form `NNNN_name`:
    `ck_outbox_event_schema_migration_fmt` refuses an outbox row that names a head in another form.
-2. `dependencies`: 0900 → the head at that time (now `0806_phase08_product_quality_rollback_guard`), 0901 → 0900, 0902 → 0901.
+2. `dependencies`: 0900 → the head at that time (now `0807_phase08_incoming_inspection`), 0901 → 0900, 0902 → 0901.
    If another branch (PHASE_07, PHASE_08) also adds a migration after 0059, Django reports two leaves until 0900 is re-pointed.
 3. `backend/platform_core/tests/phase09_names.py`: `CORE`, `GUARDS`, `ROLLBACK_GUARD` (`BEFORE` follows from the dependency). All tests read these.
 4. `backend/platform_core/engine/events.py` `SCHEMA_MIGRATION_HEAD` and `tests/golden/event_catalogue.golden.json`: the new name of 0902,
@@ -305,6 +305,9 @@ Part B connects `production/ports.py` `FinishedGoodsPort` with `ReceiptRights(re
   its `$ref`s need the shared contract. One guard in 0805 will still change (a decision whose booking Production has reversed is refused); names, keys and columns stay.
 - Two more duties of part B: book a permit use for every shipped piece of a release that names a permit, also when the order does not need it any more
   (technical choice of PHASE_08); refuse to take back a receipt whose goods wait in a counted return.
+
+- **Third merge, 2026-12-24:** PHASE_08 at 2a8262d (engine of the product part, reviewed: PASS, advisory; new last migration 0807). 0900 depends on 0807 now. Quality is
+  connected to `production.ports` at start-up. What we call and what PHASE_08 expects of us: its notes section 31. Only received goods can be blocked now.
 
 ## 27. Part B1 of 09.2: the stock side of finished goods, database only (2026-12-24)
 **What exists.** Migrations 0903 (six tables), 0904 (16 functions and their triggers), 0905 (rollback guard; seeds nothing). Models `dispatch/stock_models.py`,

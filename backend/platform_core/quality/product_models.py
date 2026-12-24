@@ -10,8 +10,9 @@ triggers of the guard migration.
   (except for goods that a customer sent back) the disposition, also after a recount or a correction.
 * **Lock order** (P08-INV-27): work order, work batch, QC release record, deviation permit, stock balance;
   several rows of one kind in ascending id.
-* Incoming inspection of a lot is not built (N8-4 open); the effect of an invalid calibration is N8-7 (open):
-  the state is recorded truthfully and nothing is refused because of it.
+* The inspection of a material lot has its own tables (``lot_models``).
+* The effect of an invalid calibration is N8-7 (open): the state is recorded truthfully and nothing
+  is refused because of it.
 """
 
 from __future__ import annotations
@@ -945,11 +946,13 @@ class BlockedGoodsKind(models.TextChoices):
 class BlockedGoodsState(models.TextChoices):
     OPEN = "OPEN", "Not (completely) posted out"
     ISSUED = "ISSUED", "Posted out completely"
+    ENDED = "ENDED", "The rest cannot be posted out"
 
 
 class QualityBlockedGoodsDisposition(AuditColumns):
     """Goods in the store under a held release leave it only on this decision (P08-INV-25).
-    ``issued_quantity`` is a copy; the ledger of PHASE_09 is the truth."""
+    ``issued_quantity`` is a copy; the ledger of PHASE_09 is the truth. Pieces that are not there any more
+    cannot be posted out: another person ends that part (REV-1341), and only the posted ones then count."""
 
     id = _uuid()
     release_record = _fk("platform_core.QualityReleaseRecord")
@@ -966,6 +969,9 @@ class QualityBlockedGoodsDisposition(AuditColumns):
     scrap_confirmed = models.BooleanField(db_default=False)
     decided_by = _user_fk(null=False)
     decided_at = models.DateTimeField(db_default=Now())
+    ended_by = _user_fk()
+    ended_at = models.DateTimeField(null=True, blank=True)
+    end_reason = models.CharField(max_length=500, null=True, blank=True)
 
     class Meta:
         db_table = "quality_blocked_goods_disposition"
@@ -976,7 +982,10 @@ class QualityBlockedGoodsDisposition(AuditColumns):
             CheckConstraint(
                 condition=Q(issued_quantity__gte=0)
                 & (
-                    Q(state=BlockedGoodsState.OPEN, issued_quantity__lt=F("quantity"))
+                    Q(
+                        state__in=[BlockedGoodsState.OPEN, BlockedGoodsState.ENDED],
+                        issued_quantity__lt=F("quantity"),
+                    )
                     | Q(state=BlockedGoodsState.ISSUED, issued_quantity=F("quantity"))
                 ),
                 name="ck_quality_blocked_goods_disposition_issued",
@@ -989,10 +998,31 @@ class QualityBlockedGoodsDisposition(AuditColumns):
             CheckConstraint(
                 condition=text_len("reason", 3, 500), name="ck_quality_blocked_goods_disposition_reason"
             ),
+            CheckConstraint(
+                condition=Q(
+                    state=BlockedGoodsState.ENDED,
+                    ended_by__isnull=False,
+                    ended_at__isnull=False,
+                    end_reason__isnull=False,
+                )
+                | (
+                    ~Q(state=BlockedGoodsState.ENDED)
+                    & Q(ended_by__isnull=True, ended_at__isnull=True, end_reason__isnull=True)
+                ),
+                name="ck_quality_blocked_goods_disposition_ended",
+            ),
+            CheckConstraint(
+                condition=Q(ended_by__isnull=True) | ~Q(ended_by=F("decided_by")),
+                name="ck_quality_blocked_goods_disposition_ended_by_other",
+            ),
+            CheckConstraint(
+                condition=Q(end_reason__isnull=True) | text_len("end_reason", 3, 500),
+                name="ck_quality_blocked_goods_disposition_end_reason",
+            ),
             _row_version("quality_blocked_goods_disposition"),
         ]
         indexes = [
-            *_ix("qblk", "release_record", "product_hold", "defect", "ncr", "decided_by"),
+            *_ix("qblk", "release_record", "product_hold", "defect", "ncr", "decided_by", "ended_by"),
             *_audit_indexes("qblk"),
         ]
 

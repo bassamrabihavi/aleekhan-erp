@@ -1,8 +1,9 @@
 """Defect master (6.2) and defect reports from the shop floor.
 
-The list and the meaning of the severity classes come from the factory (N8-2, open): codes can be proposed
-and edited, approving one is closed. A report is raw information: it changes no quantity and is no QC result.
-Its batch reference follows with PHASE_07."""
+The list and the meaning of the severity classes come from the factory; no code is shipped. DEC-149
+(APPROVED, option a, employer 2026-12-24 08:23 UTC): the quality manager approves each code with one
+severity. A report is raw information: it changes no quantity and is no QC result. Its batch reference
+follows with PHASE_07."""
 
 from __future__ import annotations
 
@@ -28,6 +29,7 @@ from ..models import (
     QualityNcr,
 )
 from ..refusals import R8, refuse
+from .ncr import seen_anew
 
 RES: Final = "quality.defect"
 REPORT: Final = "quality.defect_report"
@@ -102,7 +104,7 @@ def approve_defect(
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
-    """Closed until N8-2 is decided."""
+    """By a second person. N8-2 = DEC-149."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
@@ -216,6 +218,8 @@ def triage_defect_report(
             triaged_by_id=c.by,
             triaged_at=Now(),
         )
+        if case is not None:
+            seen_anew(c, case)
         return _record_report(c, r, "triage", "linked" if link else "dismissed")
 
     return run("triageDefectReport", arguments, work)

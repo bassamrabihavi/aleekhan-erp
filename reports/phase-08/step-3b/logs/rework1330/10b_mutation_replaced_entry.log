@@ -1,0 +1,5 @@
+$ python ~/aleekhan-erp/reports/phase-08/step-3b/logs/rework1330/mutation_rework1330.py <copy> test_imp5 'replaced entry'
+tree: da06f6d8 + rework 1330, uncommitted; database test_imp5
+KILLED    REV-1330 a replaced entry ends the hold: 1 failed, 3 passed, 12 deselected in 4.63s
+survived: 0 []
+EXIT 0

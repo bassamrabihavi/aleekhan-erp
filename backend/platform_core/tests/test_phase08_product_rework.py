@@ -20,6 +20,7 @@ from django.db import IntegrityError, connection, transaction
 from django.test.utils import CaptureQueriesContext
 
 from platform_core.commercial.models import CustomerOrder
+from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools import phase08_factories as f
 from platform_core.devtools import phase08_product_factories as p
 from platform_core.devtools.engine_fixtures import with_role
@@ -140,8 +141,12 @@ def test_rev1290_a_shipped_record_keeps_its_part_of_the_permit(goods: p.Goods) -
 
 def test_rev1290_a_record_with_blocked_goods_is_not_withdrawn(goods: p.Goods) -> None:
     rec = goods.released(6)
+    receipt = goods.receive(rec, 2)
     h = p.hold(rec)
+    with refused("ck_quality_blocked_goods_disposition_quantity"):  # four are not in the store (REV-1332)
+        p.blocked(h, 3)
     p.issue(p.blocked(h, 2), 2)
+    goods.unreceive(receipt)  # Production takes it back, although the pieces have gone
     with refused("ck_quality_release_record_named"):
         p.withdraw(rec)
 
@@ -621,6 +626,63 @@ def test_rev1310_a_decision_is_booked_in_its_own_transaction(goods: p.Goods) -> 
     goods.decide(insp, parts)
 
 
+def test_rev1322_the_booking_has_the_same_source_and_the_same_submission(goods: p.Goods) -> None:
+    sub, other = goods.submission(10), goods.submission(4)
+    goods.decide(goods.inspected(sub, 10), [("HOLD", "UNDECIDED", 5, None, None)])
+    insp = goods.inspected(sub, 10)
+    parts: list[p.Part] = [("SCRAP", "HELD", 3, None, None)]
+    with refused("ck_quality_disposition_booked"):
+        goods.decide(insp, parts, booked_as=Line(Outcome.SCRAP, Source.UNDECIDED, 3, None))
+
+    def elsewhere(d: q.QualityDisposition, **_kw: Any) -> None:
+        at = store.Store(goods.order.pk).submissions.index(other.pk)
+        line = Line(Outcome.REWORK, Source.UNDECIDED, 3, None)
+        goods.book(lambda b: b.apply_disposition(at, d.pk, [line]))
+
+    with pytest.MonkeyPatch.context() as patch, refused("ck_quality_disposition_booked"):
+        patch.setattr(goods, "tell", elsewhere)
+        goods.decide(insp, [("REWORK", "UNDECIDED", 3, None, None)])
+    goods.decide(insp, parts)
+
+
+def _alone(goods: p.Goods, d: q.QualityDisposition, reversal: uuid.UUID) -> None:
+    p.book(goods.order, lambda b: b.reverse_disposition(d.pk, reversal, f.NOTE))
+
+
+def test_rev1320_a_decision_that_production_took_back_is_not_accepted(goods: p.Goods) -> None:
+    """C1 of the review: booked and taken back by Production before our decision is complete."""
+
+    def taken_back(d: q.QualityDisposition, **_kw: Any) -> None:
+        """Two postings, and no rule that waits for the commit runs between them."""
+        line = Line(Outcome.RELEASED, Source.UNDECIDED, 5, None)
+        for step in ("apply", "reverse"):
+            s = store.Store(goods.order.pk)
+            if step == "apply":
+                s.book.apply_disposition(s.submissions.index(d.qc_submission_id), d.pk, [line])
+            else:
+                s.book.reverse_disposition(d.pk, uuid.uuid4(), f.NOTE)
+            s.save(f7.posting(goods.order), store.Info())
+
+    insp = goods.inspected(goods.submission(5), 5)
+    parts: list[p.Part] = [("RELEASED", "UNDECIDED", 5, "A+", None)]
+    with pytest.MonkeyPatch.context() as patch, refused("ck_quality_disposition_booked"):
+        patch.setattr(goods, "tell", taken_back)
+        goods.decide(insp, parts)
+    goods.decide(insp, parts)
+
+
+def test_rev1320_a_reversal_by_production_alone_is_repaired_with_its_id(goods: p.Goods) -> None:
+    """No table of ours sees it: the record stays ACTIVE. Never done by our engine; notes, section 24."""
+    d = goods.decide(goods.inspected(goods.submission(5), 5), [("RELEASED", "UNDECIDED", 5, "A+", None)])
+    own = uuid.uuid4()
+    _alone(goods, d, own)
+    assert Record.objects.get(disposition=d).state == "ACTIVE"
+    with refused("ck_quality_disposition_reversal_booked"):
+        p.reverse(d, booked=False)
+    p.reverse(d, booked=False, pk=own)
+    assert Record.objects.get(disposition=d).state == "WITHDRAWN"
+
+
 # ======================================================================================== REV-1313
 @pytest.mark.parametrize("origin", ["GRADE_ERROR", "REFUSED"])
 def test_rev1313_a_counted_return_is_decided_after_its_receipt_was_taken_back(
@@ -658,16 +720,22 @@ def test_rev1313_a_shipment_is_booked_when_the_order_needs_no_permit_any_more() 
 
 
 # ======================================================================================== conservation
+class Skip(Exception):
+    """Nothing to do for this step now."""
+
+
 class World:
     """Random steps, most of them with quantities nobody checked. The world counts the pieces itself: where
     they lie, what was shipped, what is out of the good stock. A step that the database refuses changes
     nothing. Shipping without a permit is not in our tables: there the world plays the store of PHASE_09."""
 
     SUBMITTED = 24
+    mid = False  # a gate in the middle as well; only the run through the engine uses it
+    REFUSAL: tuple[type[Exception], ...] = (IntegrityError, AleekhanError, Skip)
 
     def __init__(self, seed: int) -> None:
         self.rnd = random.Random(seed)  # noqa: S311 - a repeatable test, no secret
-        self.g = p.Goods(quantity=self.SUBMITTED)
+        self.g = p.Goods(quantity=self.SUBMITTED, mid_gate=self.mid)
         self.permits = [self.g.permit("A", n) for n in (9, 14)]
         self.records: list[uuid.UUID] = []
         self.store: Counter[uuid.UUID] = Counter()
@@ -678,7 +746,7 @@ class World:
         self.receipts: list[tuple[uuid.UUID, uuid.UUID, int]] = []
         self.taken_back: list[tuple[uuid.UUID, uuid.UUID, int]] = []
         self.done: Counter[str] = Counter()
-        self.subs = [self.g.submission(n) for n in (14, 10)]
+        self.subs = [self.g.submission(n, "mid" if self.mid else "gate") for n in (14, 10)]
 
     # ---- helpers
     def record(self, *states: str, likely: Counter[uuid.UUID] | None = None) -> q.QualityReleaseRecord:
@@ -919,10 +987,13 @@ class World:
             with transaction.atomic():
                 act()
                 p.settle()
-        except (IntegrityError, AleekhanError, Skip) as exc:
+        except self.REFUSAL as exc:
             self.records, self.store, self.shipped, self.out = kept
             self.receipts, self.taken_back, self.subs, self.g.packed = lists
             self.left, self.wrong, self.done = counts
+            assert not str(getattr(exc, "errors", "")).count("code='CK_"), (
+                exc
+            )  # a reason, not a name of a rule
             self.done["skipped" if isinstance(exc, Skip) else "refused"] += 1
             return
         self.done[name] += 1
@@ -932,10 +1003,6 @@ class World:
 def _same_order(r: q.QualityReleaseRecord) -> tuple[int, str, int]:
     """New ids are random; the order of the records must not be."""
     return r.quantity, r.grade.code, r.deviation_permit.quantity if r.deviation_permit else 0
-
-
-class Skip(Exception):
-    """Nothing to do for this step now."""
 
 
 STEPS = {

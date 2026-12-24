@@ -1,0 +1,52 @@
+$ mutation_phase08_engine.py <copy> test_imp5
+tree: 46fdb2e5 + rework 1320
+KILLED    DEC-149 a critical defect releases: 1 failed, 2 passed, 35 deselected in 3.52s
+KILLED    DEC-149 a critical inspection is cancelled: 1 failed, 2 passed, 35 deselected in 2.90s
+KILLED    DEC-149 the batch is not held: 2 failed, 1 passed, 35 deselected in 2.98s
+KILLED    DEC-149 a draft clears the batch: 1 failed, 2 passed, 35 deselected in 3.40s
+survived  DEC-149 a dirty inspection clears the batch: 3 passed, 35 deselected in 3.60s
+KILLED    DEC-149 a replaced finding still counts: 1 failed, 37 deselected in 1.27s
+KILLED    a defect that is not approved: 1 failed, 37 deselected in 1.18s
+KILLED    DEC-150 held pieces stop the batch again: 1 failed, 37 deselected in 2.17s
+KILLED    DEC-150 a product hold stops the batch again: 1 failed, 37 deselected in 1.61s
+KILLED    N8-5 gate removed: 1 failed, 37 deselected in 1.11s
+KILLED    INV-11 who inspected decides: 1 failed, 37 deselected in 1.11s
+KILLED    who submitted decides (Production's reason lost): 1 failed, 37 deselected in 1.16s
+KILLED    INV-31 seen only at commit: 1 failed, 37 deselected, 1 error in 1.09s
+KILLED    INV-31 other quantity to Production: 1 failed, 37 deselected in 1.86s
+KILLED    INV-24 records stay after a reversal: 1 failed, 37 deselected in 1.29s
+KILLED    INV-06 more than undecided: 1 failed, 37 deselected in 1.16s
+KILLED    INV-06 more than held: 1 failed, 37 deselected in 1.12s
+KILLED    held again: 1 failed, 37 deselected in 1.15s
+KILLED    Q1 permit named for the same grade: 1 failed, 37 deselected in 1.26s
+KILLED    Q1 lines of one decision do not add up: 1 failed, 37 deselected in 1.27s
+KILLED    Q3 grade not in the standard: 1 failed, 37 deselected in 1.21s
+KILLED    Q3 grade that the standard does not name: 1 failed, 37 deselected in 1.12s
+KILLED    a middle gate gives a grade: 1 failed, 37 deselected in 1.07s
+KILLED    a middle gate proposes: 1 failed, 37 deselected in 1.06s
+KILLED    a higher grade by correction: 1 failed, 37 deselected in 1.28s
+KILLED    correction of another quantity: 1 failed, 37 deselected in 1.22s
+KILLED    correction after a reversal: 1 failed, 37 deselected in 1.36s
+KILLED    a split record is withdrawn: 1 failed, 37 deselected in 1.31s
+KILLED    hold on a held record: 1 failed, 37 deselected in 1.45s
+KILLED    a quantity leaves in an event: 1 failed, 37 deselected in 1.04s
+KILLED    return: parts do not sum up: 1 failed, 14 deselected in 1.62s
+KILLED    return: record of another return: 1 failed, 14 deselected in 1.71s
+KILLED    return: scrap not confirmed: 1 failed, 14 deselected in 1.76s
+KILLED    return: other content under one id: 1 failed, 14 deselected in 1.30s
+KILLED    return: other notice under one id: 1 failed, 14 deselected in 1.21s
+KILLED    return: not in one transaction: 1 failed, 14 deselected, 1 error in 1.21s
+KILLED    return: new record of a wrong receipt without its decision: 1 failed, 14 deselected in 1.39s
+KILLED    return: room of a wrong dispatch not given back: 1 failed, 14 deselected in 1.58s
+KILLED    return: whole count to Production: 1 failed, 1 passed, 13 deselected in 2.55s
+KILLED    REV-1321 return: first part only: 2 failed, 13 deselected in 2.48s
+KILLED    return: wrong grade goes to rework: 1 failed, 14 deselected in 1.52s
+KILLED    blocked: all pieces sent each time: 1 failed, 14 deselected in 1.60s
+KILLED    blocked: told twice, sent twice: 1 failed, 14 deselected in 1.48s
+KILLED    blocked: scrap not confirmed: 1 failed, 14 deselected in 1.29s
+KILLED    permit: other quantity of a shipment line: 1 failed, 14 deselected in 1.66s
+KILLED    permit: records without one: 1 failed, 14 deselected in 1.61s
+KILLED    the port says always clear: 2 failed, 1 passed, 35 deselected in 2.79s
+KILLED    INV-31 held pieces booked as undecided: 1 failed in 26.94s
+survived: 1 ['DEC-149 a dirty inspection clears the batch']
+EXIT 0

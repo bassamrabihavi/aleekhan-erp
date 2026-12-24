@@ -1,0 +1,6 @@
+$ PHASE08_CONSERVATION_SEEDS=80 python -m pytest --create-db -q -s --tb=short platform_core/tests/test_phase08_product_engine_conservation.py
+tree: 938aacda + step 08.3c + fixes of REVIEW_R2, uncommitted; database test_imp6
+{'held pieces decided': 64, 'decide': 459, 'refused': 2318, 'skipped': 6635, 'receive': 210, 'unreceive': 69, 'ship': 150, 'correct': 43, 'returned goods handed in': 25, 'rework': 193, 'DISPATCH_ENTRY_ERROR': 43, 'come_back': 117, 'hold': 185, 'block': 38, 'end': 13, 'RECEIPT_ENTRY_ERROR': 14, 'lift': 63, 'reverse': 85, 'forward': 131, 'withdraw': 27, 'split': 33, 'REFUSED': 34, 'GRADE_ERROR': 26, 'issue': 9}
+.
+1 passed in 346.82s (0:05:46)
+EXIT 0

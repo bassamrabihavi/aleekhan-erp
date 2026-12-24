@@ -1,0 +1,21 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no $(ls platform_core/tests/test_phase08*.py platform_core/tests/test_api_phase08*.py platform_core/tests/test_api_contract_planned_phase08.py | grep -v races)
+tree: 46fdb2e5 + rework 1320, uncommitted; database test_imp7
+........................................................................ [ 19%]
+..........................F............................................. [ 38%]
+........................................................................ [ 57%]
+........................................................................ [ 76%]
+........................................................................ [ 95%]
+.................                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_no_sequence_of_commands_makes_pieces_out_of_nothing ___________
+platform_core/tests/test_phase08_product_engine_conservation.py:289: in test_no_sequence_of_commands_makes_pieces_out_of_nothing
+    assert {
+E   AssertionError: Counter({'skipped': 461, 'refused': 197, 'decide': 39, 'hold': 15, 'receive': 14, 'rework': 14, 'reverse': 11, 'ship':...draw': 2, 'REFUSED': 2, 'block': 2, 'issue': 2, 'GRADE_ERROR': 2, 'DISPATCH_ENTRY_ERROR': 1, 'RECEIPT_ENTRY_ERROR': 1})
+E   assert {'DISPATCH_EN...me_back', ...} <= {'DISPATCH_EN...me_back', ...}
+E     
+E     Extra items in the left set:
+E     'split'
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase08_product_engine_conservation.py::test_no_sequence_of_commands_makes_pieces_out_of_nothing
+1 failed, 376 passed in 738.91s (0:12:18)
+EXIT 1

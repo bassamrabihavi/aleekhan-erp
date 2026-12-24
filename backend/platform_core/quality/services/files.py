@@ -27,18 +27,39 @@ from platform_core.documents.models import DocumentRevision
 from platform_core.engine.errors import FileNotReleased, NotFound
 
 from .. import inputs
+from ..lot_models import QualityLotEvidence
 from ..models import QualityNcrEvidence
+from ..product_models import QualityProductEvidence
 from .reads import get_record
 
 SENSITIVITIES: Final = ("S1", "S2")
 # kind of record (services.reads) -> owner entity type of a document
-OWNER_TYPE: Final = {"ncr": inputs.CASE, "deviation_permit": inputs.PERMIT}
+OWNER_TYPE: Final = {
+    "ncr": inputs.CASE,
+    "deviation_permit": inputs.PERMIT,
+    "inspection": "quality_inspection",
+    "lot_inspection": "quality_lot_inspection",
+    "release_record": "quality_release_record",
+    "product_hold": "quality_product_hold",
+}
 
 
 def _attached(kind: str, record: Any) -> Q:
     if kind == "ncr":
         return Q(pk__in=QualityNcrEvidence.objects.filter(ncr=record).values("document_revision_id"))
+    if kind != "deviation_permit":
+        return Q(pk__in=_product_files(kind, record.pk).values("document_revision_id"))
     return Q(pk=record.customer_consent_document_revision_id)
+
+
+def _product_files(kind: str, record_id: Any) -> models.QuerySet[Any]:
+    """Files of an inspection include those of its defects."""
+    if kind == "lot_inspection":
+        return QualityLotEvidence.objects.filter(inspection_id=record_id)
+    of = Q(**{f"{kind}_id": record_id})
+    if kind == "inspection":
+        of |= Q(inspection_defect__inspection_id=record_id)
+    return QualityProductEvidence.objects.filter(of)
 
 
 def files(caller: Caller, kind: str, record_id: Any) -> models.QuerySet[DocumentRevision]:
@@ -55,6 +76,8 @@ def attached_ids(kind: str, record_id: Any) -> set[uuid.UUID]:
     if kind == "ncr":
         rows = QualityNcrEvidence.objects.filter(ncr_id=record_id)
         return set(rows.values_list("document_revision_id", flat=True))
+    if kind != "deviation_permit":
+        return set(_product_files(kind, record_id).values_list("document_revision_id", flat=True))
     from ..models import QualityDeviationPermit
 
     permits = QualityDeviationPermit.objects.filter(pk=record_id)

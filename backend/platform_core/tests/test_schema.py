@@ -148,6 +148,7 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
         *phase07,
         *phase08,
         *phase08b,
+        *phase08_names.LOT_TABLES,  # 08.3c
         *phase09,
         "platform_number_counter",
         "django_migrations",

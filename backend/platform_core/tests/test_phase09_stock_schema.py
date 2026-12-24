@@ -404,6 +404,7 @@ def _part_received(goods: p.Goods) -> tuple[QualityReleaseRecord, int]:
 
 def _blocked_and_issued(goods: p.Goods) -> tuple[QualityReleaseRecord, int]:
     rec = _released(goods, 10)
+    f.receive(goods, rec, 8)  # only received goods can be blocked
     h = p.hold(rec)
     p.issue(p.blocked(h, 8), 8)
     p.lift(h)
@@ -441,7 +442,7 @@ def test_a_receipt_stays_within_what_phase08_reports_receivable(
     both give the same number. Where Production alone sees the limit it refuses first."""
     rec, left = scene(goods)
     assert _receivable(rec) == left
-    if scene in (_plain, _part_received):
+    if scene in (_plain, _part_received, _blocked_and_issued):
         with pytest.raises(AleekhanError) as exc, transaction.atomic():
             f.receive(goods, rec, left + 1)
         assert reason_of(exc.value) == "RECEIPT_EXCEEDS_RELEASED"
@@ -539,9 +540,7 @@ def test_a_discrepancy_states_the_facts(goods: p.Goods, rec: QualityReleaseRecor
         f.discrepancy(rec, by, created_by=user())
     with refused("ck_fg_receipt_discrepancy_lifecycle"):
         f.discrepancy(rec, by, state="RESOLVED")
-    h = p.hold(rec)
-    p.issue(p.blocked(h, 10), 10)  # the four missing pieces are explained by QC
-    p.lift(h)
+    f.receive(goods, rec, 4)  # the missing pieces came
     with refused("ck_fg_receipt_discrepancy_needed"):
         f.discrepancy(rec, by)
     with refused("ck_fg_receipt_discrepancy_fewer_counted"):

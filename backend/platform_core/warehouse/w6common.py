@@ -203,6 +203,10 @@ _DB_RULES: Final[tuple[tuple[str, R6], ...]] = (
     ("uq_warehouse_material_lot_one_unlotted", R6.OPENING_BALANCE_EXISTS),
     ("ck_warehouse_stock_ledger_unlotted_opening_once", R6.OPENING_BALANCE_EXISTS),
     ("ck_warehouse_stock_ledger_unlotted", R6.STATE_NOT_ALLOWED),
+    # 0807 (DEC-151)
+    ("ck_warehouse_quality_hold_inspected", R6.LOT_INSPECTION_REQUIRED),
+    ("ck_warehouse_material_lot_inspected", R6.LOT_INSPECTION_REQUIRED),
+    ("ck_warehouse_material_lot_remnant_of_released", R6.LOT_INSPECTION_REQUIRED),
 )
 
 

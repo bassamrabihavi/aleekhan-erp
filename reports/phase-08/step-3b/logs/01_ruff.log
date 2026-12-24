@@ -1,0 +1,4 @@
+$ ruff check . ; ruff format --check .   (repo root)
+tree: HEAD d1b113c0 + working tree of slice 1
+All checks passed!
+1000 files already formatted

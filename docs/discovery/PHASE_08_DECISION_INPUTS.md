@@ -92,12 +92,14 @@ Today it is one free text on the whole order (P08-C-04).
 - `qa.material_hold.release` is granted to the quality manager by matrix 8.0 (REV-1286, after the merge of 0060).
 - Blocks: nothing any more. Nobody is assigned by a migration.
 
-### N8-2 (P0) — defect list and severity
+### N8-2 (P0) — defect list and severity **DECIDED: (a), DEC-149**
+- **APPROVED** (employer message, 2026-12-24 08:23 UTC: what went ahead provisionally is approved). Applied before that as a default of DEC-068. The list of the factory and the meaning of the classes are still missing; no code is shipped.
+- **To confirm:** the text of (a) also says that a critical defect always needs a case (NCR). The hold is built, a compulsory case is **not** enforced.
 - (a) **the factory supplies the list; every defect has one class (critical / major / minor), approved by the quality manager; a critical defect
   always needs a hold and a case. Recommended «فقط پیشنهاد»**. (b) free text without a list — no statistics, page 50 not possible.
   (c) the severity is chosen per inspection — the same defect is judged differently.
 - Factory must supply: the list, and in its own words what critical, major and minor mean.
-- Blocks: `approveDefectCode` (and so recording defects). Provisional safe? Method yes; **list no**.
+- Blocks: nothing any more; without the list of the factory no defect can be recorded.
 
 ### N8-3 (P0) — how many pieces are inspected **DECIDED: (a), DEC-145**
 - **Answer of the employer (card, 2026-12-23 06:31 UTC):** every product is inspected until a sampling table of the factory is registered and approved. Do not ask again.
@@ -108,12 +110,16 @@ Today it is one free text on the whole order (P08-C-04).
 - Blocks: nothing any more.
 
 ### N8-4 (P1) — material: is an inspection record compulsory before release?
+- **DECIDED: (a)** = **DEC-151 APPROVED** (employer card, 2026-12-24 08:13 UTC): every material needs a recorded inspection before its release; groups may be exempted later. Do not ask again.
+- Built as services in step 08.3c, with the guard in PHASE_06 (integration notes §34 - §37). No list of exempt groups exists.
 - (a) **yes for a lot in quarantine: release only from a submitted inspection by another person; QA can later exempt material groups (same list as
   DEC-099). Recommended «فقط پیشنهاد»**. (b) optional; release stays a single PHASE_06 action. (c) only for leather.
 - Consequence: under (a) the direct PHASE_06 release needs an agreed guard in PHASE_06; without it the rule could be bypassed.
-- Depends on: DEC-015 (PROVISIONAL), DEC-096 and DEC-099 (open). Blocks: `decideIncomingInspection`. Provisional safe? Yes.
+- Depends on: DEC-015 (APPROVED (a), 2026-12-23 10:32 UTC), DEC-096 and DEC-099 (open). Blocks: nothing any more, except the grade of a lot (DEC-096).
 
-### N8-5 (P0) — hand-over with production
+### N8-5 (P0) = DEC-150 — hand-over with production **DECIDED: (a)**
+- **Answer of the employer (card, 2026-12-24 04:36 UTC):** production submits a counted quantity; QC divides it into good, rework, held and scrap; every reworked piece is inspected again. Do not ask again.
+- Follows from it: good pieces do not wait for bad ones. Held pieces stop only themselves, a hold on a release record stops that record; only a critical defect stops the whole batch (DEC-149).
 - (a) **production submits a counted quantity; QC divides it into released / rework / hold / scrap so that the parts never exceed it; reworked pieces come
   back under a new number and are inspected again; production books scrap and rework. Recommended «فقط پیشنهاد»**. (b) one result for the whole
   batch — one bad piece stops the batch. (c) QC books production quantities — two owners of one ledger.
@@ -165,7 +171,7 @@ Today it is one free text on the whole order (P08-C-04).
 ## 3. Decisions of other phases that touch PHASE_08
 | Decision | State (`DECISION_LOG.csv`) | Effect |
 |---|---|---|
-| DEC-015 stock meaning | PROVISIONAL (a), 2026-12-22 | release of a lot |
+| DEC-015 stock meaning | APPROVED (a), employer card 2026-12-23 10:32 UTC | release of a lot |
 | DEC-096 exact grade of a lot | not yet asked; gate closed | recording a lot grade; permit effect on lots |
 | DEC-099 every receipt in quarantine | not yet asked; built with option (a) | N8-4 |
 | DEC-058 Q7 order grade is text | default applies | Q4 |
@@ -186,10 +192,10 @@ Today it is one free text on the whole order (P08-C-04).
 | DEC-019 Q6 | P0 | **DECIDED: (b) quality + commercial manager, two people, with consent** | — (permits for a lower grade) | — | longest window (open) |
 | DEC-019 Q7 | P0 | (b) hold, case by case | — | yes | — |
 | N8-1 roles | P0 | **DECIDED: (a) inspectors inspect, the quality manager decides** (2026-12-23 06:06 UTC) | — | — | substitute of the manager |
-| N8-2 defects | P0 | (a) | defect codes | method only | list, meaning of classes |
+| N8-2 defects | P0 | **DECIDED: (a)** (2026-12-24 08:23 UTC), DEC-149 | — | — | list, meaning of classes; is a case compulsory? |
 | N8-3 sampling | P0 | (a) all pieces first, **DECIDED 2026-12-23 06:31 UTC, DEC-145** | nothing | — | own table, when wanted |
-| N8-4 incoming | P1 | (a) compulsory | lot decision | yes | exempt groups |
-| N8-5 hand-over | P0 | (a) exact split | product QC | after the 07.1 review | — |
+| N8-4 incoming | P1 | **DECIDED: (a) compulsory** (2026-12-24 08:13 UTC), DEC-151 | nothing | — | exempt groups (later) |
+| N8-5 hand-over | P0 | (a) exact split, **DECIDED 2026-12-24 04:36 UTC, DEC-150** | nothing | — | — |
 | N8-6 cases | P1 | **DECIDED 2026-12-23 10:32 UTC, DEC-147** | nothing | — | substitute of the manager, number format, waiting period |
 | N8-7 effect of calibration | P1 | (a) label, later refuse | — | yes | — (instrument list: N7-13) |
 | N8-8 other permits | P1 | (a) one form | those permits | yes | — |

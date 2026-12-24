@@ -31,8 +31,8 @@ from . import openapi_contract as oc
 
 PLANNED_PATH: Path = oc.REPO_ROOT / "docs" / "api" / "planned" / "phase-08.yaml"
 STEP = "08.4"
-OPERATION_COUNT = 101
-PATH_COUNT = 82
+OPERATION_COUNT = 102
+PATH_COUNT = 83
 ROUTED_OPERATION_COUNT = 62  # step 08.4, independent part
 ROUTED_PATH_COUNT = 47
 # independent by table, but without a service or table to answer them
@@ -76,17 +76,6 @@ NEEDS_CUSTOMER_STANDARD = {
 }
 USES_Q3 = NEEDS_CUSTOMER_STANDARD | {"approveQualitySpecRevision", "getEffectiveQualitySpec"}
 REQUIRED_PENDING = {
-    "approveDefectCode": {"N8-2"},
-    "decideIncomingInspection": {"N8-4"},
-    "startProductInspection": {"N8-5"},
-    "decideQcDisposition": {"N8-5"},
-    "releaseProductHold": {"N8-5"},
-    "withdrawReleaseRecord": {"N8-5"},
-    "correctReleaseRecord": {"N8-5"},
-    "startReturnInspection": {"N8-5"},
-    "decideReturnDisposition": {"N8-5"},
-    "reverseQcDisposition": {"N8-5"},
-    "decideBlockedGoods": {"N8-5"},
     "approveDeviationPermit": {"N8-8"},
 }
 WAITS_PHASE_07 = {
@@ -116,6 +105,7 @@ WAITS_PHASE_09 = {
     "listBlockedGoodsDispositions",
     "decideBlockedGoods",
     "getBlockedGoodsDisposition",
+    "endBlockedGoodsDisposition",
 }
 # the inspection table itself is created by the migration that needs the PHASE_06 lots (REV-1203)
 WAITS_PHASE_06 = {
@@ -337,7 +327,18 @@ def test_blocked_and_pending_sets() -> None:
         "decideIncomingInspection": {"DEC-096"},
         "approveQualityGrade": DEC_019,  # only the material list
     }
-    assert _marker("x-aleekhan-provisional-by") == {"decideIncomingInspection": {"DEC-015"}}
+    # DEC-015 is APPROVED since 2026-12-23 10:32 UTC
+    assert _marker("x-aleekhan-provisional-by") == {} == _conv()["provisional_operations"]
+    assert _conv()["decided_proposals"]["N8-4"].startswith("DEC-151, APPROVED by the employer")
+    assert _conv()["incoming_inspection_rule"].startswith(
+        "DEC-151, APPROVED by the employer (card, 2026-12-24"
+    )
+    assert "sample_size" not in _schemas()["IncomingInspectionCreateRequest"]["properties"]
+    assert "PROVISIONAL" not in _ops()["approveDefectCode"]["description"]  # DEC-149 is APPROVED
+    assert _conv()["decided_proposals"]["N8-2"].startswith("DEC-149, APPROVED by the employer")
+    assert _conv()["decided_proposals"]["N8-5"].startswith(
+        "DEC-150, APPROVED by the employer (card, 2026-12-24 04:36 UTC), option (a)"
+    )
     open_questions = OPEN_QUESTIONS | {"approveQualityGrade": {"DEC-019-Q2-MATERIAL"}}
     assert _marker("x-aleekhan-open-questions") == open_questions
     assert OPEN_QUESTIONS.keys() == REQUIRED_BLOCKS.keys()
@@ -712,7 +713,9 @@ def test_customer_returns_are_inspected_again_into_a_new_marked_release() -> Non
     assert [m for p, m, _o in operations() if "/return-reinspections" in p] == ["get", "get"]
     part = {"outcome": "SCRAP", "quantity": 1, "original_release_record_id": UUID_A}
     released = {**part, "outcome": "RELEASED", "grade_id": UUID_B}
-    assert _valid("ReturnDispositionRequest", {"parts": [part, released], "note": "synthetic"})
+    seen = {"note": "synthetic", "inspection_row_version": 1}  # the version of the inspection that was seen
+    assert _valid("ReturnDispositionRequest", {"parts": [part, released], **seen})
+    assert not _valid("ReturnDispositionRequest", {"parts": [part, released], "note": "synthetic"})
     for bad in (
         {**part, "outcome": "HOLD"},
         {**part, "outcome": "RELEASED"},  # no grade
@@ -720,7 +723,7 @@ def test_customer_returns_are_inspected_again_into_a_new_marked_release() -> Non
         {**part, "grade_id": UUID_B},  # a grade on scrap
         {"outcome": "SCRAP", "quantity": 1},
     ):
-        assert not _valid("ReturnDispositionRequest", {"parts": [bad], "note": "synthetic"})
+        assert not _valid("ReturnDispositionRequest", {"parts": [bad], **seen})
 
 
 class _PermitBook:
@@ -807,9 +810,10 @@ def test_a_release_names_its_permit_and_the_system_never_chooses() -> None:
     assert not _valid("QcDispositionRequest", {"lines": [scrap], "note": "synthetic"})
     part = {"outcome": "SCRAP", "quantity": 1, "original_release_record_id": UUID_A}
     released = {**part, "outcome": "RELEASED", "grade_id": UUID_B, "deviation_permit_id": UUID_A}
-    assert _valid("ReturnDispositionRequest", {"parts": [released], "note": "synthetic"})
+    seen = {"note": "synthetic", "inspection_row_version": 1}
+    assert _valid("ReturnDispositionRequest", {"parts": [released], **seen})
     scrapped = {**part, "deviation_permit_id": UUID_A}
-    assert not _valid("ReturnDispositionRequest", {"parts": [scrapped], "note": "synthetic"})
+    assert not _valid("ReturnDispositionRequest", {"parts": [scrapped], **seen})
 
 
 def test_every_release_has_a_work_batch_and_a_submission_names_its_source() -> None:
@@ -891,7 +895,7 @@ def test_goods_of_a_wrong_receipt_or_a_wrong_grade_follow_the_agreed_way() -> No
     assert "RECEIPT_REVERSED" in _ops()["decideReturnDisposition"]["description"]
     grade = conv["grade_error_rule"]
     assert "the receipt is not taken back" in grade and "ON_HOLD" in grade
-    assert len(conv["wrong_receipt_open_points"]) == 2  # the only points still open
+    assert len(conv["wrong_receipt_open_points"]) == 1  # the only point still open
 
 
 def test_blocked_goods_leave_the_store_only_on_a_quality_disposition() -> None:
@@ -908,6 +912,15 @@ def test_blocked_goods_leave_the_store_only_on_a_quality_disposition() -> None:
     assert _valid("BlockedGoodsDecisionRequest", body)
     for bad in ({**body, "quantity": 0}, {**body, "kind": "RELEASED"}):
         assert not _valid("BlockedGoodsDecisionRequest", bad)
+    # REV-1341: another person ends the rest, with a reason, and nothing becomes usable by that
+    end = _ops()["endBlockedGoodsDisposition"]["description"]
+    assert "Nothing is booked" in end and "stays ON_HOLD" in end and "INTERIM" in end
+    assert not _valid("BlockedGoodsEndRequest", {}) and _valid(
+        "BlockedGoodsEndRequest", {"reason": "synthetic"}
+    )
+    assert schemas["BlockedGoodsState"]["enum"] == ["OPEN", "ISSUED", "ENDED"]
+    # REV-1344
+    assert "replaced_critical_defect_ids" in schemas["Inspection"]["required"]
 
 
 def test_reworked_returns_come_back_as_a_first_submission_without_the_return_mark() -> None:
@@ -923,6 +936,8 @@ def test_reworked_returns_come_back_as_a_first_submission_without_the_return_mar
 def test_production_can_ask_whether_a_batch_or_lot_is_on_hold() -> None:
     rule = _conv()["hold_read_rule"]
     assert "quality.services.holds.quality_hold_state(caller, *" in rule and "UNKNOWN blocks" in rule
+    assert "ON_HOLD only for a critical defect" in rule  # DEC-150: good pieces do not wait for bad ones
+    assert "held units and an ACTIVE product hold stop only themselves" in rule
 
 
 def test_release_record_is_immutable_with_one_grade_and_an_integer_quantity() -> None:

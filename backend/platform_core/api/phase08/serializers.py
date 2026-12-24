@@ -38,7 +38,9 @@ from platform_core.quality.models import (
     QualitySpecGradeCriterion,
     QualitySpecRevision,
 )
+from platform_core.quality.product_models import QualityDeviationPermitUse
 from platform_core.quality.pure import remaining_quantity
+from platform_core.quality.services.goods import permit_releases
 from platform_core.quality.services.permits import needed_capacities
 from platform_core.warehouse.pure import text6
 
@@ -368,15 +370,17 @@ def capa_actions(items: Sequence[QualityCapaAction]) -> list[Row]:
 
 # ------------------------------------------------------------------------------------------ deviation permits
 def permits(items: Sequence[QualityDeviationPermit]) -> list[Row]:
-    """No release record exists before PHASE_07 and nothing can use a permit, so the reserved and dispatched
-    quantities are really 0. ``missing_capacities``: DEC-019 Q6 for a lower grade, a
-    proposal (N8-8) for other kinds."""
+    """Reserved: what the release records take from the permit; dispatched: what was booked at dispatch
+    and not given back.
+    ``missing_capacities``: DEC-019 Q6 for a lower grade, a proposal (N8-8) for other kinds."""
     given = _by(
         QualityDeviationPermitApproval.objects.filter(permit__in=items).order_by("approved_at"), "permit_id"
     )
+    booked = _by(QualityDeviationPermitUse.objects.filter(permit__in=items), "permit_id")
     out = []
     for p in items:
-        left = remaining_quantity(p.quantity, ())
+        left = remaining_quantity(p.quantity, permit_releases(p.pk))
+        gone = sum(u.quantity if u.entry_kind == "USE" else -u.quantity for u in booked[p.pk])
         waiting = p.state in (DeviationState.DRAFT, DeviationState.SUBMITTED)
         missing = needed_capacities(p.kind) - {a.capacity for a in given[p.pk]} if waiting else frozenset()
         out.append(
@@ -394,7 +398,7 @@ def permits(items: Sequence[QualityDeviationPermit]) -> list[Row]:
                 "quantity": p.quantity,
                 "reserved_quantity": p.quantity - left,
                 "remaining_quantity": left,
-                "dispatched_quantity": 0,
+                "dispatched_quantity": max(gone, 0),
                 "unit": p.unit_id,
                 "valid_from": utc(p.valid_from),
                 "valid_to": utc(p.valid_to),

@@ -1,0 +1,114 @@
+{
+ "phase": "PHASE_08",
+ "step": "08.3",
+ "commit_sha": "907585ae",
+ "status": "PARTIAL",
+ "scope": [
+  "WORK-AHEAD: PHASE_08 not formally started",
+  "08.3c: inspection of a material lot before its release (DEC-151); no route, no grant",
+  "Not built: exempt groups, material grade, compulsory NCR, HTTP operations",
+  "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+ ],
+ "changes": [
+  "quality/lot_models.py, quality/services/lots.py, warehouse/ports.py, devtools/phase08_lot_factories.py, tests test_phase08_lot_inspection{,_races}.py (new)",
+  "quality/{commands,gates,machines,refusals}.py, quality/services/{__init__,files,inspections,product_reads,reads,standards}.py, engine/events.py, apps.py, models.py",
+  "PHASE_06: warehouse/{holds,reads,refusals,w6common}.py and five of its test files; reasons in REPORT.md section 4",
+  "ops/db/grants.sql, ops/db/roles_check.sh, ruff.toml, tests/test_schema.py, three golden files",
+  "docs/api/planned/phase-08.yaml, docs/discovery/PHASE_08_{DISCOVERY,DECISION_INPUTS,INTEGRATION_NOTES}.md"
+ ],
+ "migrations": [
+  "0807_phase08_incoming_inspection: four tables and the guards; the last migration of PHASE_08 now; PHASE_09's 0900 must depend on it"
+ ],
+ "test_evidence": [
+  {
+   "command": "ruff, format (repo root): clean",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/01_ruff.log"
+  },
+  {
+   "command": "mypy (658 files): clean",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/02_mypy.log"
+  },
+  {
+   "command": "makemigrations --check: no changes",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/03_makemigrations_check.log"
+  },
+  {
+   "command": "all PHASE_08 tests without races: 431 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/04_pytest_phase08.log"
+  },
+  {
+   "command": "all PHASE_08 race tests: 59 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/05_pytest_races.log"
+  },
+  {
+   "command": "all PHASE_06 tests, with migrations and races: 383 passed, 3 deselected by the project settings",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/14_pytest_phase06.log"
+  },
+  {
+   "command": "all PHASE_07 tests except its migration tests: 910 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/07_pytest_phase07.log"
+  },
+  {
+   "command": "contracts, events, table list: 6036 passed, 1 failed: the table list did not know the four new tables",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-08/step-3c/logs/08a_pytest_contracts_first.log"
+  },
+  {
+   "command": "the table list test file after its edit (only this file was repeated): 5 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/08b_pytest_table_list.log"
+  },
+  {
+   "command": "migrations back to 0057 and forward again: no difference",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/09_migrate_roundtrip.log"
+  },
+  {
+   "command": "mutation of DEC-151: 35 rules: all 35 detected, in two runs",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/10_mutation.log"
+  },
+  {
+   "command": "mutation of DEC-151, second part (14 rules)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/10b_mutation_rest.log"
+  },
+  {
+   "command": "roles_check.sh: 427 passed, 0 failed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/12_roles_check.log"
+  },
+  {
+   "command": "secret scan: no finding",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/13_secret_scan.log"
+  }
+ ],
+ "security_evidence": [
+  "Nobody holds the rights in the shipped matrix; every command answers ACCESS_DENIED (test_phase08_lot_inspection.py)",
+  "Inspector and decider are different people, kept by the database too",
+  "Synthetic fixtures only; logs redacted"
+ ],
+ "decisions": [
+  "DEC-151 (N8-4) APPROVED (a), employer card 2026-12-24 08:13 UTC",
+  "DEC-015 APPROVED (a), 2026-12-23 10:32 UTC",
+  "INTERIM rules, not employer decisions: PHASE_08_INTEGRATION_NOTES.md section 34"
+ ],
+ "risks": [
+  "No material is released until its standard is approved (INTERIM)",
+  "No received lot can be released over HTTP on this branch before step 08.4",
+  "LOT_INSPECTION_REQUIRED is missing in openapi-draft.yaml and ERROR_CODES.md until the texts are merged"
+ ],
+ "evidence_paths": [
+  "reports/phase-08/step-3c/logs/"
+ ],
+ "rollback": "migrate back to 0806, then revert the commit; refused while an inspection of a lot exists",
+ "review_request": "PASS"
+}

@@ -12,9 +12,11 @@ to :func:`run`, which always does the same steps in the same order:
    own response, and both live in ``platform_idempotency_record`` (24 h, engine default);
 5. ``If-Match``: :meth:`Command.versioned` locks the row and compares ``row_version`` (428 / 412).
 
-Lock order: agreed with PHASE_07 / 09 as work batch, QC release record, deviation permit, stock balance
-(P08-INV-27). This step touches only quality rows; :data:`LOCK_RANK` keeps them in one
-order (case before action, header before revision) and refuses a step backwards as a programming error.
+Lock order: agreed with PHASE_07 / 09 as work order, work batch, QC release record, deviation permit, stock
+balance (P08-INV-27); :data:`LOCK_RANK` keeps it, with the quality rows in one order (case before action,
+header before revision), and refuses a step backwards as a programming error. :meth:`Command.goods` takes the
+first two exactly as Production does, so a call into Production inside the command never waits for a lock out
+of order.
 
 Isolation is READ COMMITTED (project default): after a lock wait the newest committed row is read.
 """
@@ -23,13 +25,14 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from decimal import Decimal
+from functools import lru_cache
 from typing import Any, Final
 
-from django.db import IntegrityError, models, transaction
+from django.db import IntegrityError, connection, models, transaction
 
 from platform_core.authz.policy import Caller, RecordScope, require_permission
 from platform_core.engine.dbrules import db_rules
@@ -44,8 +47,10 @@ from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work_or_no
 from platform_core.engineering.common import record
 from platform_core.product_identity.usecase import authorize, check_version
 from platform_core.product_identity.usecase import lock as lock_row
+from platform_core.production.models import WorkBatch, WorkOrder
 
 from . import gates, inputs
+from .lot_models import QualityLotInspection
 from .models import (
     QualityCapaAction,
     QualityDefect,
@@ -57,6 +62,14 @@ from .models import (
     QualitySamplePlanRevision,
     QualitySpec,
     QualitySpecRevision,
+)
+from .product_models import (
+    QualityBlockedGoodsDisposition,
+    QualityInspection,
+    QualityProductHold,
+    QualityReleaseRecord,
+    QualityReturnNotice,
+    QualityReturnReinspection,
 )
 from .refusals import R8, error, refuse
 
@@ -105,6 +118,26 @@ PERMISSION: Final[Mapping[str, str]] = {
     "approveDeviationPermit": "quality.deviation.approve",
     "rejectDeviationPermit": "quality.deviation.approve",
     "revokeDeviationPermit": "quality.deviation.revoke",
+    # product part: seeded and granted by a later matrix version (0803 ``LATER``), so nobody holds them yet
+    "startProductInspection": "quality.inspection.record",
+    "startReturnInspection": "quality.inspection.record",
+    "startIncomingInspection": "quality.inspection.record",
+    "recordInspectionMeasurement": "quality.inspection.record",
+    "recordInspectionDefect": "quality.inspection.record",
+    "attachInspectionEvidence": "quality.inspection.record",
+    "submitInspection": "quality.inspection.record",
+    "cancelInspection": "quality.inspection.record",
+    "proposeActualGrades": "quality.actual_grade.propose",
+    "decideQcDisposition": "quality.qc_disposition.decide",
+    "reverseQcDisposition": "quality.qc_disposition.reverse",
+    "withdrawReleaseRecord": "quality.release_record.withdraw",
+    "correctReleaseRecord": "quality.release_record.correct",
+    "applyProductHold": "quality.product_hold.apply",
+    "releaseProductHold": "quality.product_hold.release",
+    "decideReturnDisposition": "quality.qc_disposition.decide",
+    "decideBlockedGoods": "quality.qc_disposition.decide",
+    "endBlockedGoodsDisposition": "quality.qc_disposition.decide",
+    "decideIncomingInspection": "quality.incoming_inspection.decide",
 }
 LOCK_RANK: Final[Mapping[type[models.Model], int]] = {
     QualityGrade: 10,
@@ -116,8 +149,19 @@ LOCK_RANK: Final[Mapping[type[models.Model], int]] = {
     QualityNcr: 20,
     QualityCapaAction: 21,
     QualityDefectReport: 22,
-    # work batch and QC release record come before it (PHASE_07 / product quality step)
+    # after the hold and the lot of the warehouse, which its own functions lock
+    QualityLotInspection: 23,
+    # P08-INV-27: work order, all its batches, QC release record, deviation permit (then the stock of
+    # PHASE_09). The rows of an inspection or a return stand between the batches and the release record.
+    WorkOrder: 23,
+    WorkBatch: 24,
+    QualityReturnNotice: 25,
+    QualityReturnReinspection: 26,
+    QualityInspection: 27,
+    QualityReleaseRecord: 28,
+    QualityProductHold: 29,
     QualityDeviationPermit: 30,
+    QualityBlockedGoodsDisposition: 31,
 }
 # rule name of the 08.2 guards -> reason; any other named rule goes through ``engine.dbrules``
 _DB_RULES: Final[tuple[tuple[str, R8], ...]] = (
@@ -150,7 +194,84 @@ _DB_RULES: Final[tuple[tuple[str, R8], ...]] = (
     ("ck_quality_ncr_hold_released", R8.NCR_HOLD_STILL_ACTIVE),
     ("ck_quality_ncr_decided_by_outsider", R8.VERIFIER_WORKED_ON_CASE),
     ("ck_quality_capa_check_by_outsider", R8.VERIFIER_WORKED_ON_CASE),
+    # product part (0805)
+    ("uq_quality_inspection_one_open", R8.INSPECTION_ALREADY_OPEN),
+    ("ck_quality_inspection_standard_in_force", R8.NO_APPROVED_SPEC),
+    ("ck_quality_inspection_quantity", R8.INSPECTED_QUANTITY_INVALID),
+    ("ck_quality_measurement_draft_only", R8.INSPECTION_NOT_DRAFT),
+    ("ck_quality_inspection_defect_draft_only", R8.INSPECTION_NOT_DRAFT),
+    ("ck_quality_product_evidence_draft_only", R8.INSPECTION_NOT_DRAFT),
+    ("ck_quality_inspection_defect_code", R8.DEFECT_CODE_NOT_APPROVED),
+    ("ck_quality_disposition_line_defect", R8.DEFECT_CODE_NOT_APPROVED),
+    ("ck_quality_return_disposition_part_defect", R8.DEFECT_CODE_NOT_APPROVED),
+    ("ck_quality_blocked_goods_disposition_defect", R8.DEFECT_CODE_NOT_APPROVED),
+    ("ck_quality_grade_result_standard", R8.NO_APPROVED_SPEC),
+    ("ck_quality_grade_result_values_complete", R8.MEASUREMENTS_INCOMPLETE),
+    ("ck_quality_grade_result_conforming", R8.MEASUREMENT_OUTSIDE_LIMITS),
+    ("ck_quality_grade_result_quantity", R8.QUANTITY_SUM_MISMATCH),
+    ("ck_quality_grade_result_final_gate", R8.QUALITY_GATE_NOT_FINAL),
+    ("ck_quality_disposition_line_quantity", R8.DISPOSITION_EXCEEDS_UNDECIDED),
+    ("ck_quality_disposition_line_inspected", R8.DISPOSITION_EXCEEDS_UNDECIDED),
+    ("uq_quality_disposition_reversal_once", R8.DISPOSITION_ALREADY_REVERSED),
+    ("ck_quality_disposition_reversal_held_decided", R8.DISPOSITION_IN_USE),
+    ("ck_quality_disposition_reversal_evidence", R8.NCR_EVIDENCE_MISSING),
+    ("ck_quality_release_record_correction_evidence", R8.NCR_EVIDENCE_MISSING),
+    ("ck_quality_release_record_in_use", R8.RELEASE_RECORD_IN_USE),
+    ("ck_quality_release_record_named", R8.RELEASE_RECORD_IN_USE),
+    ("ck_quality_release_record_receipt_unseen", R8.RELEASE_RECORD_IN_USE),
+    ("ck_quality_release_record_closed_for_receipt", R8.RELEASE_RECORD_IN_USE),
+    ("ck_quality_release_record_standard", R8.NO_APPROVED_SPEC),
+    ("ck_quality_release_record_correction_not_higher", R8.CORRECTION_GRADE_HIGHER),
+    ("ck_quality_release_record_correction_quantity", R8.QUANTITY_SUM_MISMATCH),
+    ("ck_quality_release_record_correction_whole", R8.QUANTITY_SUM_MISMATCH),
+    ("ck_quality_release_record_required_grade", R8.REQUIRED_GRADE_NOT_MAPPED),
+    ("ck_quality_release_record_permit_named", R8.DEVIATION_PERMIT_NOT_NAMED),
+    ("ck_quality_release_record_permit_matches", R8.DEVIATION_DOES_NOT_MATCH),
+    ("ck_quality_release_record_permit_not_needed", R8.DEVIATION_DOES_NOT_MATCH),
+    ("ck_quality_release_record_permit_quantity", R8.DEVIATION_QUANTITY_EXCEEDED),
+    ("uq_quality_product_hold_one_active", R8.PRODUCT_ON_HOLD),
+    ("ck_quality_product_hold_record_open", R8.RELEASE_RECORD_WITHDRAWN),
+    ("ck_quality_product_hold_blocked_open", R8.BLOCKED_GOODS_STILL_OPEN),
+    ("ck_quality_product_hold_released_by_ender", R8.APPROVER_IS_MAKER),
+    ("ck_quality_blocked_goods_disposition_ended_by_other", R8.APPROVER_IS_MAKER),
+    ("ck_quality_product_hold_released_by_other", R8.HOLD_RELEASED_BY_APPLIER),
+    ("ck_quality_deviation_permit_use_in_force", R8.DEVIATION_NOT_VALID),
+    ("ck_quality_deviation_permit_use_named", R8.DEVIATION_DOES_NOT_MATCH),
+    ("ck_quality_deviation_permit_use_quantity", R8.DEVIATION_QUANTITY_EXCEEDED),
+    ("ck_quality_return_reinspection_as_noticed", R8.RETURN_REQUEST_CONTENT_DIFFERS),
+    ("ck_quality_return_reinspection_noticed", R8.RETURN_QUANTITY_EXCEEDED),
+    ("ck_quality_return_reinspection_counted", R8.RETURN_QUANTITY_EXCEEDED),
+    ("ck_quality_return_reinspection_receipt", R8.RETURN_QUANTITY_EXCEEDED),
+    ("uq_quality_return_reinspection_receipt", R8.RETURN_ALREADY_DECIDED),
+    ("ck_quality_return_reinspection_grade_error", R8.RELEASE_NOT_ON_HOLD),
+    ("ck_quality_return_disposition_part_of_record", R8.RETURN_QUANTITY_EXCEEDED),
+    ("ck_quality_return_disposition_part_original", R8.RELEASE_NOT_OF_RETURN),
+    ("ck_quality_return_disposition_sum", R8.QUANTITY_SUM_MISMATCH),
+    ("ck_quality_blocked_goods_disposition_quantity", R8.BLOCKED_GOODS_QUANTITY_EXCEEDED),
+    ("ck_quality_blocked_goods_disposition_held", R8.RELEASE_NOT_ON_HOLD),
+    # inspection of a lot (0807)
+    ("uq_quality_lot_inspection_one_open", R8.INSPECTION_ALREADY_OPEN),
+    ("ck_quality_lot_inspection_lot_held", R8.LOT_HOLD_NOT_ACTIVE),
+    ("ck_quality_lot_inspection_hold", R8.LOT_HOLD_NOT_ACTIVE),
+    ("ck_quality_lot_inspection_standard", R8.NO_APPROVED_SPEC),
+    ("ck_quality_lot_inspection_quantity", R8.INSPECTED_QUANTITY_INVALID),
+    ("ck_quality_lot_inspection_critical_stays", R8.CRITICAL_DEFECT_HOLDS_WORK),
+    ("ck_quality_lot_measurement_draft_only", R8.INSPECTION_NOT_DRAFT),
+    ("ck_quality_lot_defect_draft_only", R8.INSPECTION_NOT_DRAFT),
+    ("ck_quality_lot_evidence_draft_only", R8.INSPECTION_NOT_DRAFT),
+    ("ck_quality_lot_defect_code", R8.DEFECT_CODE_NOT_APPROVED),
+    ("_by_outsider", R8.APPROVER_IS_MAKER),
 )
+
+
+@lru_cache(maxsize=1)
+def _deferred_rules() -> str:
+    with connection.cursor() as cur:
+        cur.execute(
+            "SELECT string_agg('public.' || quote_ident(tgname), ', ' ORDER BY tgname) FROM pg_trigger "
+            "WHERE tgdeferrable AND NOT tgisinternal AND tgname LIKE 'trg\\_quality\\_%'"
+        )
+        return str(cur.fetchone()[0])
 
 
 @contextmanager
@@ -244,6 +365,19 @@ class Command:
         self._rank = rank
         return lock_row(model, pk)
 
+    def lock_all[M: models.Model](self, model: type[M], pks: Iterable[uuid.UUID]) -> dict[uuid.UUID, M]:
+        """Several rows of one kind, ascending id."""
+        return {pk: self.lock(model, pk) for pk in sorted(set(pks))}
+
+    def goods(self, work_batch_ids: Iterable[uuid.UUID]) -> None:
+        """The work orders of these batches, then **all** batches of these orders (``production.locks``)."""
+        of = WorkBatch.objects.filter(pk__in=set(work_batch_ids)).values_list("work_order_id", flat=True)
+        orders = set(of)
+        self.lock_all(WorkOrder, orders)
+        self.lock_all(
+            WorkBatch, WorkBatch.objects.filter(work_order_id__in=orders).values_list("pk", flat=True)
+        )
+
     def versioned[M: models.Model](self, model: type[M], pk: Any, expected: int | None) -> M:
         """Lock the row and compare the ``If-Match`` version."""
         if expected is None:
@@ -260,6 +394,20 @@ class Command:
             obj = model._default_manager.create(**values, created_by_id=self.by, updated_by_id=self.by)
         obj.refresh_from_db()
         return obj
+
+    def add[M: models.Model](self, model: type[M], **values: Any) -> M:
+        """A row of an append-only table: it has no version and names its person itself."""
+        with db_guard():
+            obj = model._default_manager.create(**values)
+        return obj
+
+    def settle(self) -> None:
+        """The rules of quality that wait for the commit speak now, as a refusal and not as an error at
+        COMMIT. The deferred rules of other phases are not judged early."""
+        with db_guard(), connection.cursor() as cur:
+            names = _deferred_rules()
+            cur.execute(f"SET CONSTRAINTS {names} IMMEDIATE")
+            cur.execute(f"SET CONSTRAINTS {names} DEFERRED")
 
     def update(self, obj: Any, **values: Any) -> None:
         """One UPDATE with the actor; the trigger raises ``row_version``."""

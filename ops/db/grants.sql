@@ -172,6 +172,9 @@ REVOKE UPDATE, DELETE ON quality_measurement, quality_inspection_defect, quality
     quality_disposition_line, quality_disposition_reversal, quality_deviation_permit_use,
     quality_return_notice_record, quality_return_disposition, quality_return_disposition_part,
     quality_product_evidence FROM :"app";
+-- 08.3c: inspection of a material lot (DEC-151)
+REVOKE DELETE ON quality_lot_inspection FROM :"app";
+REVOKE UPDATE, DELETE ON quality_lot_measurement, quality_lot_defect, quality_lot_evidence FROM :"app";
 
 -- PHASE_09 / 09.2 part A (work-ahead, dispatch core). Defence in depth on top of the phase09_* triggers.
 -- no hard delete (status ends instead). Only the lines of a DRAFT shipment keep DELETE: the triggers refuse every other

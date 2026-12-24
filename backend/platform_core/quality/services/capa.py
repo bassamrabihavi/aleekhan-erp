@@ -29,7 +29,15 @@ from ..models import (
 )
 from ..pure import may_answer, may_reopen_plan
 from ..refusals import R8, refuse
-from .ncr import action_facts, add_evidence, locked_actions, record_action, record_case, refuse_who_worked
+from .ncr import (
+    action_facts,
+    add_evidence,
+    locked_actions,
+    record_action,
+    record_case,
+    refuse_who_worked,
+    seen_anew,
+)
 
 
 def _outcome(a: QualityCapaAction, case: QualityNcr) -> Outcome:
@@ -119,6 +127,7 @@ def create_action(
             **values,
         )
         record_action(c, a, "create", "planned")
+        seen_anew(c, case)
         return _outcome(a, case)
 
     return run("createCapaAction", arguments, work)
@@ -143,6 +152,7 @@ def update_action(
             refuse(R8.STATE_NOT_ALLOWED, field="state", detail="an approved action does not change")
         c.update(a, **{_FIELDS[k][0]: _FIELDS[k][1](v) for k, v in new.items()})
         record_action(c, a, "update", "changed", changed=sorted(new))
+        seen_anew(c, case)
         return _outcome(a, case)
 
     return run("updateCapaAction", arguments, work)
@@ -151,6 +161,7 @@ def update_action(
 def _cancel(c: Command, case: QualityNcr, a: QualityCapaAction, why: str) -> Outcome:
     c.step(machines.CAPA, a, "CANCELLED", cancelled_by_id=c.by, cancelled_at=Now(), cancel_reason=why)
     record_action(c, a, "cancel", "cancelled", why)
+    seen_anew(c, case)
     return _outcome(a, case)
 
 
@@ -230,6 +241,7 @@ def complete_action(
         add_evidence(c, case, EvidenceStage.ACTION_COMPLETION, files, capa_action=a)
         c.step(machines.CAPA, a, "DONE", completed_by_id=c.by, completed_at=Now(), completion_note=memo)
         record_action(c, a, "complete", "done")
+        seen_anew(c, case)
         return _outcome(a, case)
 
     return run("completeCapaAction", arguments, work, record_scope=owner_scope)
@@ -267,6 +279,7 @@ def check_effectiveness(
         add_evidence(c, case, EvidenceStage.EFFECTIVENESS, files, capa_check=check)
         c.step(machines.CAPA, a, verdict)
         record_action(c, a, "check_effectiveness", verdict.lower())
+        seen_anew(c, case)
         return _outcome(a, case)
 
     return run("recordCapaEffectiveness", arguments, work)

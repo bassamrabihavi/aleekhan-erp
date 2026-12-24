@@ -1,0 +1,5 @@
+$ ALEEKHAN_TEST_DB_NAME=test_imp6 python -m pytest --create-db -q platform_core/tests/test_phase07_floor_services.py (after the edit of the one test)
+tree: HEAD d1b113c0 + working tree of slice 1
+..............................                                           [100%]
+30 passed in 94.87s (0:01:34)
+EXIT 0

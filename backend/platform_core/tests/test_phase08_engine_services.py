@@ -139,25 +139,25 @@ def _attempts(w: World, who: Who) -> dict[str, Callable[[], Any]]:
 
 GATE_OF = {
     "approveQualityGrade": "DEC-019-Q2-MATERIAL",
-    "approveDefectCode": "N8-2",
     "approveDeviationPermit/kind": "N8-8",
 }
-# decided (N8-3, N8-6): a second person acts, no gate is in the way
-DECIDED = {"approveSamplePlanRevision", "approveNcrAction", "verifyNcr", "closeNcr",
+# decided (N8-2, N8-3, N8-6): a second person acts, no gate is in the way
+DECIDED = {"approveDefectCode", "approveSamplePlanRevision", "approveNcrAction", "verifyNcr", "closeNcr",
            "cancelApprovedCapaAction", "recordCapaEffectiveness"}  # fmt: skip
-CLOSED_GATES = sorted(set(ALL_GATES) - set(gates.APPROVED_GATES))
+CLOSED_GATES = sorted(set(ALL_GATES) - set(gates.APPROVED_GATES) - set(gates.PROVISIONAL_GATES))
+# test_phase08_product_engine.py
+PRODUCT = {op for op, names in gates.OPERATION_GATES.items() if names == ("N8-5",)}
+# test_phase08_lot_inspection.py
+LOTS = {op for op, names in gates.OPERATION_GATES.items() if names == ("N8-4",)}
 
 
 def test_closed_gates_refuse_with_their_own_decision_and_write_nothing(w: World) -> None:
     gated = set(gates.OPERATION_GATES) | {op for op, _c in gates.CONDITIONAL_GATES}
-    assert {name.partition("/")[0] for name in GATE_OF} == gated - DECIDED
+    assert {name.partition("/")[0] for name in GATE_OF} == gated - DECIDED - PRODUCT - LOTS
     assert set(GATE_OF.values()) == set(CLOSED_GATES)
     for name, attempt in _attempts(w, w.a).items():
         if name == "approveDeviationPermit":  # decided (DEC-019 Q6): past the gate, the file is missing
             refused(attempt, R8.DEVIATION_CONSENT_MISSING)
-            continue
-        if name == "closeNcr":  # verifyNcr ran just before on the same object: past the gate, old version
-            refused(attempt, code="VERSION_CONFLICT")
             continue
         if name in DECIDED:
             attempt()
@@ -173,8 +173,6 @@ def test_an_open_gate_opens_no_other(w: World, monkeypatch: pytest.MonkeyPatch, 
     for name, attempt in _attempts(w, w.a).items():
         if name == "approveDeviationPermit":
             refused(attempt, R8.DEVIATION_CONSENT_MISSING)  # its own decision is made (DEC-019 Q6)
-        elif name == "closeNcr":  # verifyNcr ran just before on the same object: past the gate, old version
-            refused(attempt, code="VERSION_CONFLICT")
         elif name in DECIDED:
             attempt()
         elif GATE_OF[name] != gate:
@@ -1157,8 +1155,17 @@ def test_every_quality_event_is_emitted_by_a_command(opened: World) -> None:
     _standard_events(w, rest["A"])
     _permit_events(w, rest)
     seen = set(OutboxEvent.objects.values_list("event_type", flat=True))
-    want = {t for t in CATALOGUE.as_dict() if t.startswith("quality.")}
+    want = {t for t in CATALOGUE.as_dict() if t.startswith("quality.")} - product_events()
     assert want <= seen, want - seen
+
+
+def product_events() -> set[str]:
+    """Emitted by the product part (``test_phase08_product_engine_returns``) and by the inspection of a lot
+    (``test_phase08_lot_inspection``)."""
+    kinds = ["inspection", "lot_inspection", "disposition", "release_record", "product_hold", "return_notice"]
+    kinds += ["return_reinspection", "blocked_goods_disposition"]
+    names = {t for t in CATALOGUE.as_dict() if t.startswith(tuple(f"quality.{k}." for k in kinds))}
+    return names | {"quality.deviation_permit.use_booked"}
 
 
 def _standard_events(w: World, g: QualityGrade) -> None:
@@ -1229,9 +1236,8 @@ def test_hold_state(w: World) -> None:
     assert ask(material_lot_id=held.pk) == "ON_HOLD"
     refused(ask, R8.INVALID)
     refused(lambda: ask(work_batch_id=uuid.uuid4(), material_lot_id=uuid.uuid4()), R8.INVALID)
-    refused(
-        lambda: holds.quality_hold_state(w.nobody.caller, material_lot_id=uuid.uuid4()), code="ACCESS_DENIED"
-    )
+    # without the right to read lots the answer blocks, it does not fail (REV-1338)
+    assert holds.quality_hold_state(w.nobody.caller, material_lot_id=held.pk) == "UNKNOWN"
 
 
 def test_reads_scope_and_paging(w: World) -> None:

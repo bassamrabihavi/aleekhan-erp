@@ -1,0 +1,4 @@
+$ manage.py makemigrations --check --dry-run
+tree: HEAD d1b113c0 + working tree of slice 1
+No changes detected
+EXIT 0

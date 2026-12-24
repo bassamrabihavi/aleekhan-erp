@@ -19,10 +19,21 @@ MATRIX: Final = "0803_phase08_matrix_v80"
 PRODUCT: Final = "0804_phase08_product_quality"  # 08.2b: inspection, decision, release, returns
 PRODUCT_GUARDS: Final = "0805_phase08_product_quality_guards"
 PRODUCT_ROLLBACK_GUARD: Final = "0806_phase08_product_quality_rollback_guard"
-MIGRATIONS: Final = (CORE, GUARDS, ROLLBACK_GUARD, MATRIX, PRODUCT, PRODUCT_GUARDS, PRODUCT_ROLLBACK_GUARD)
-HEAD: Final = (APP, PRODUCT_ROLLBACK_GUARD)
+INCOMING: Final = "0807_phase08_incoming_inspection"  # 08.3c: inspection of a material lot (DEC-151)
+MIGRATIONS: Final = (
+    CORE,
+    GUARDS,
+    ROLLBACK_GUARD,
+    MATRIX,
+    PRODUCT,
+    PRODUCT_GUARDS,
+    PRODUCT_ROLLBACK_GUARD,
+    INCOMING,
+)
+HEAD: Final = (APP, INCOMING)
 TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{GUARDS}").PHASE08_TABLES
 PRODUCT_TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{PRODUCT_GUARDS}").PRODUCT_TABLES
+LOT_TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{INCOMING}").LOT_TABLES
 V80: Final = import_module(f"{APP}.migrations.{MATRIX}")
 MOVED_ON: Final[dict[str, str]] = dict.fromkeys(V80.PREVIOUS_VERSIONS, V80.MATRIX_VERSION)
 

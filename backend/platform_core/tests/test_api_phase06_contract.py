@@ -40,6 +40,7 @@ from platform_core.api.phase01.common import BODIES, F
 from platform_core.api.phase06.bodies import PHASE06_BODIES
 from platform_core.engine import rules
 from platform_core.identity.models import Permission, RolePermission
+from platform_core.tests.phase08_world import planned_block
 from platform_core.warehouse import gates
 from platform_core.warehouse.refusals import REASON_CODE
 
@@ -297,7 +298,10 @@ def test_contract_conventions_name_the_phase06_rules() -> None:
     assert {k: set(v) for k, v in impl["provisional_operations"].items()} == PROVISIONAL
     assert {k: set(v) for k, v in impl["decided_operations"].items()} == DECIDED
     assert {k: set(v) for k, v in impl["recommended_option_operations"].items()} == RECOMMENDED
-    assert conv["phase06_refusal_reasons"] == {r.value: c.value for r, c in REASON_CODE.items()}
+    # 08.3c (DEC-151): one reason waits in the planned contract of PHASE_08 until the integration
+    waiting = planned_block()["refusal_reasons_added_to_phase06"]
+    assert conv["phase06_refusal_reasons"] | waiting == {r.value: c.value for r, c in REASON_CODE.items()}
+    assert set(waiting) == {"LOT_INSPECTION_REQUIRED"}
     implemented = set(_schema("ErrorCode")["enum"])
     assert set(conv["phase06_refusal_reasons"].values()) <= implemented
     assert not set(conv["phase06_refusal_reasons"]) & implemented  # reasons live in errors[].code

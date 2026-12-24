@@ -1,0 +1,7 @@
+$ mutation_0805.py <copy> test_imp3
+tree: 46fdb2e5 + rework 1320
+passed  nothing weakened: 3 passed, 33 deselected in 1.72s
+KILLED  REV-1320 taken back by Production already: 1 failed, 1 passed, 34 deselected in 1.16s
+KILLED  REV-1322 source of the booking: 1 failed, 35 deselected in 0.94s
+KILLED  REV-1322 submission of the booking: 1 failed, 35 deselected in 1.00s
+EXIT 0

@@ -1,0 +1,23 @@
+$ python <repo>/reports/phase-08/step-3b/logs/rework_r2/mutation_r2.py <tmp>/mut test_imp5
+tree: 938aacda + step 08.3c + fixes of REVIEW_R2, uncommitted; database none
+passed  nothing weakened: 94 passed in 140.65s (0:02:20)
+KILLED  1340: a reversal changes nothing for the hold: FAILED test_phase08_product_engine_review2.py::test_rev1340_the_hold_comes_back_with_the_bad_piece[SCRAP] | 1 failed in 79.83s (0:01:19)
+KILLED  1340: the version of an open inspection stays: FAILED test_phase08_product_engine_review2.py::test_rev1340_an_open_inspection_does_not_cover_what_came_back[F | 1 failed, 2 passed in 3.65s
+KILLED  1340: only a submitted inspection is raised: FAILED test_phase08_product_engine_review2.py::test_rev1340_an_open_inspection_does_not_cover_what_came_back[F | 1 failed, 2 passed in 3.64s
+KILLED  1340: the reverser becomes an editor: FAILED test_phase08_product_engine_review2.py::test_rev1340_an_open_inspection_does_not_cover_what_came_back[F | 1 failed, 2 passed in 4.05s
+KILLED  1343: the finder reverses: FAILED test_phase08_product_engine_review2.py::test_rev1343_who_found_the_defect_takes_back_no_decision_on_the | 1 failed, 4 passed in 6.39s
+KILLED  1344: a replaced critical entry is not told: FAILED test_phase08_product_engine_review2.py::test_rev1344_the_decider_sees_a_critical_entry_that_was_replace | 1 failed, 5 passed in 7.09s
+KILLED  1344: every replaced entry is told: FAILED test_phase08_product_engine_review2.py::test_rev1344_the_decider_sees_a_critical_entry_that_was_replace | 1 failed, 5 passed in 7.32s
+KILLED  1345: an earlier clean decision counts: FAILED test_phase08_product_engine_review2.py::test_rev1345_an_earlier_clean_decision_ends_no_later_critical_h | 1 failed, 6 passed in 7.91s
+KILLED  1341 service: the decider ends: FAILED test_phase08_product_engine_returns.py::test_rev1341_the_part_that_left_before_is_ended_by_another_pers | 1 failed, 33 passed in 35.35s
+KILLED  1341 service: who ended lifts the hold: FAILED test_phase08_product_engine_returns.py::test_rev1341_the_part_that_left_before_is_ended_by_another_pers | 1 failed, 33 passed in 32.98s
+KILLED  1341 service: posted out after the end: FAILED test_phase08_product_engine_returns.py::test_rev1341_the_part_that_left_before_is_ended_by_another_pers | 1 failed, 33 passed in 31.93s
+KILLED  1341 service: the hold keeps its version: FAILED test_phase08_product_engine_returns.py::test_rev1341_the_part_that_left_before_is_ended_by_another_pers | 1 failed, 33 passed in 30.96s
+KILLED  1341 service: the port tells the whole quantity: FAILED test_phase08_product_engine_returns.py::test_rev1341_the_part_that_left_before_is_ended_by_another_pers | 1 failed, 33 passed in 34.73s
+KILLED  1341 0805: the ended part still counts as blocked: FAILED test_phase08_product_engine_returns.py::test_rev1341_the_part_that_left_before_is_ended_by_another_pers | 1 failed, 33 passed in 113.88s (0:01:53)
+KILLED  1341 0805: the end posts goods: FAILED test_phase08_product_schema.py::test_rev1341_the_end_of_a_decision_on_blocked_goods | 1 failed, 93 passed in 148.23s (0:02:28)
+KILLED  1341 0805: the inspector ends: FAILED test_phase08_product_schema.py::test_rev1341_the_end_of_a_decision_on_blocked_goods | 1 failed, 93 passed in 138.76s (0:02:18)
+KILLED  1341 0805: who ended lifts the hold: FAILED test_phase08_product_schema.py::test_rev1341_the_end_of_a_decision_on_blocked_goods | 1 failed, 93 passed in 139.77s (0:02:19)
+KILLED  1341 0805: an ended decision opens again: FAILED test_phase08_product_schema.py::test_rev1341_the_end_of_a_decision_on_blocked_goods | 1 failed, 93 passed in 133.20s (0:02:13)
+0 survived
+EXIT 0

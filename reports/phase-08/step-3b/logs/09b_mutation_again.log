@@ -1,0 +1,6 @@
+$ mutation_phase08_engine.py <copy> test_imp5 INV-31   (after the conservation run demands decided held pieces)
+tree: HEAD d1b113c0 + working tree of slice 1
+KILLED    INV-31 seen only at commit: 1 failed, 34 deselected, 1 error in 1.81s
+KILLED    INV-31 other quantity to Production: 1 failed, 34 deselected in 2.25s
+KILLED    INV-31 held pieces booked as undecided: 1 failed in 30.97s
+survived: 0 []

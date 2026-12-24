@@ -6,3 +6,11 @@ class PlatformCoreConfig(AppConfig):
     label = "platform_core"
     verbose_name = "Platform core"
     default_auto_field = "django.db.models.BigAutoField"
+
+    def ready(self) -> None:
+        from platform_core.quality import production_port  # needs the loaded models
+        from platform_core.quality.services.lots import HoldGuard
+        from platform_core.warehouse import ports as warehouse
+
+        production_port.connect()
+        warehouse.connect(HoldGuard())

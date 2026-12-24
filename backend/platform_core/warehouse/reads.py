@@ -8,6 +8,10 @@ permission itself and returns plain values, never a model instance.
 a quality hold). Permission ``qa.material_hold.read`` (matrix v6.0, granted; the same permission as the hold
 list). It decides nothing and changes nothing: whether a held lot may be used stays with the caller's own
 rules and gates.
+
+``lock_lot`` / ``lock_hold`` (PHASE_08 / 08.3c, DEC-151; same permission): the same facts under the row locks
+of the running transaction, always the hold before its lot, as ``release_quality_hold`` does. For the
+inspection of a lot and the decision on it.
 """
 
 from __future__ import annotations
@@ -20,7 +24,7 @@ from platform_core.authz.policy import Caller
 from platform_core.engine.errors import NotFound
 
 from .models import MaterialLot, QualityHold, QualityHoldStatus
-from .w6common import authorize, uuid6
+from .w6common import authorize, check_version, lock, uuid6
 
 HOLD_READ: Final = "qa.material_hold.read"
 
@@ -54,4 +58,42 @@ def lot_quality_status(caller: Caller, *, material_lot_id: Any) -> LotQualitySta
     )
 
 
-__all__ = ["HOLD_READ", "LotQualityStatus", "lot_quality_status"]
+@dataclass(frozen=True, slots=True)
+class LockedLot:
+    material_lot_id: uuid.UUID
+    material_id: uuid.UUID
+    quality_status: str
+    active_hold_ids: tuple[uuid.UUID, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class LockedHold:
+    quality_hold_id: uuid.UUID
+    row_version: int
+    lot: LockedLot
+
+
+def lock_lot(caller: Caller, *, material_lot_id: Any) -> LockedLot:
+    authorize(caller, HOLD_READ)
+    lt = lock(MaterialLot, uuid6(material_lot_id, field="material_lot_id"))
+    holds = QualityHold.objects.filter(lot=lt, status=QualityHoldStatus.ACTIVE).order_by("pk")
+    return LockedLot(lt.pk, lt.material_id, lt.quality_status, tuple(holds.values_list("pk", flat=True)))
+
+
+def lock_hold(caller: Caller, *, quality_hold_id: Any, expected_version: int) -> LockedHold:
+    """412 when the hold is not the one that the caller saw."""
+    authorize(caller, HOLD_READ)
+    h = lock(QualityHold, uuid6(quality_hold_id, field="quality_hold_id"))
+    check_version(h, expected_version)
+    return LockedHold(h.pk, h.row_version, lock_lot(caller, material_lot_id=h.lot_id))
+
+
+__all__ = [
+    "HOLD_READ",
+    "LockedHold",
+    "LockedLot",
+    "LotQualityStatus",
+    "lock_hold",
+    "lock_lot",
+    "lot_quality_status",
+]

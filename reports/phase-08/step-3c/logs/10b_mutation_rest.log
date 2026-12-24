@@ -1,0 +1,19 @@
+$ python <repo>/reports/phase-08/step-3c/logs/mutation_lot_inspection.py <tmp>/mut test_imp5 'weakened|grow|standard needed|missing|outside|free without|trigger|remnant|carried|decided by the|critical inspection|more inspected|another standard|judged'
+tree: 938aacda + step 08.3c, uncommitted; database test_imp5
+passed  nothing weakened: 28 passed in 10.40s
+KILLED  0807: the lot may grow: FAILED test_phase08_lot_inspection.py::test_a_lot_that_grew_is_inspected_again | 1 failed, 21 passed in 9.58s
+KILLED  0807: no standard needed: FAILED test_phase08_lot_inspection.py::test_without_a_standard_a_lot_is_kept_or_rejected_and_never_released | 1 failed, 4 passed in 2.93s
+KILLED  0807: values may be missing: FAILED test_phase08_lot_inspection.py::test_values_are_judged_and_replaced_not_changed | 1 failed, 6 passed in 4.43s
+KILLED  0807: values may lie outside: FAILED test_phase08_lot_inspection.py::test_a_lot_stays_on_hold_and_is_inspected_again | 1 failed, 1 passed in 1.91s
+KILLED  0807: an inspected lot is free without quarantine: FAILED test_phase08_lot_inspection.py::test_a_lot_that_never_was_in_quarantine_is_free_until_somebody_inspects | 1 failed, 23 passed in 11.67s
+KILLED  0807: the hold trigger: FAILED test_phase08_lot_inspection.py::test_direct_writes_do_not_open_a_lot | 1 failed, 26 passed in 13.52s
+KILLED  0807: the lot trigger: FAILED test_phase08_lot_inspection.py::test_direct_writes_do_not_open_a_lot | 1 failed, 26 passed in 11.79s
+KILLED  0807: a remnant of a closed lot starts released: FAILED test_phase08_lot_inspection.py::test_a_remnant_starts_released_only_when_its_parent_is | 1 failed, 25 passed in 11.87s
+KILLED  0807: decided and not carried out: FAILED test_phase08_lot_inspection.py::test_direct_writes_do_not_open_a_lot | 1 failed, 26 passed in 12.17s
+KILLED  0807: decided by the inspector: FAILED test_phase08_lot_inspection.py::test_direct_writes_do_not_open_a_lot | 1 failed, 26 passed in 10.74s
+KILLED  0807: a critical inspection is cancelled: FAILED test_phase08_lot_inspection.py::test_direct_writes_do_not_change_an_inspection | 1 failed, 27 passed in 11.55s
+KILLED  0807: more inspected than there is: FAILED test_phase08_lot_inspection.py::test_the_inspected_quantity_is_recorded_and_no_sample_size_is_asked | 1 failed, 8 passed in 4.34s
+KILLED  0807: another standard, or none: FAILED test_phase08_lot_inspection.py::test_the_standard_is_the_one_of_the_material_and_is_never_chosen | 1 failed, 3 passed in 2.44s
+KILLED  0807: judged against the limits: FAILED test_phase08_lot_inspection.py::test_direct_writes_do_not_change_an_inspection | 1 failed, 27 passed in 12.56s
+0 survived
+EXIT 0

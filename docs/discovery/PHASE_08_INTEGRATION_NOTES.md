@@ -118,7 +118,8 @@ The engine: `backend/platform_core/quality/{commands,gates,inputs,machines,pure,
 no permission, no route. Nothing outside `quality/` calls it.
 
 ## 8. Rule gates and their names
-`quality/gates.py`; `APPROVED_GATES` holds DEC-019-Q6 (employer card, 2026-12-23 04:34 UTC), N8-3 = DEC-145 (card, 06:31 UTC) and N8-6 = DEC-147 (card, 10:32 UTC). Opening one = one reviewed commit that adds its key; before that, compare the code behind it with
+`quality/gates.py`; `APPROVED_GATES` holds DEC-019-Q6 (employer card, 2026-12-23 04:34 UTC), N8-3 = DEC-145 (card, 06:31 UTC), N8-6 = DEC-147 (card, 10:32 UTC), N8-5 = DEC-150 (card, 2026-12-24 04:36 UTC) and N8-2 = DEC-149 (employer message, 2026-12-24 08:23 UTC: what went ahead provisionally is approved).
+`PROVISIONAL_GATES` is empty. Opening one = one reviewed commit that adds its key; before that, compare the code behind it with
 the decision (`gates.IMPLEMENTED` = the recommended option, **not approved**). When the N8 proposals get DEC ids: rename the keys in
 `GATE_REASON`, `OPERATION_GATES`, `CONDITIONAL_GATES`, `IMPLEMENTED`; the refusal then carries `decision_id`.
 
@@ -126,7 +127,8 @@ the decision (`gates.IMPLEMENTED` = the recommended option, **not approved**). W
 |---|---|---|
 | DEC-019-Q2-MATERIAL | `approveQualityGrade` (material_grade) | `GRADE_POLICY_NOT_DECIDED` |
 | DEC-019-Q6 (**open**, decided) | nothing any more; `approveDeviationPermit` if the entry is removed | `DEVIATION_POLICY_NOT_DECIDED` |
-| N8-2 | `approveDefectCode` | `DEFECT_MASTER_NOT_DECIDED` |
+| N8-2 (**open**, decided, DEC-149) | nothing any more; `approveDefectCode` if the entry is removed | `DEFECT_MASTER_NOT_DECIDED` |
+| N8-5 (**open**, decided) | nothing any more; the nine operations of the QC hand-over if the entry is removed | `QC_HANDOVER_NOT_DECIDED` |
 | N8-3 (**open**, decided) | nothing any more; `approveSamplePlanRevision` if the entry is removed | `SAMPLING_NOT_DECIDED` |
 | N8-6 (**open**, decided) | nothing any more; `approveNcrAction`, `verifyNcr`, `closeNcr`, `cancelApprovedCapaAction`, `recordCapaEffectiveness` if the entry is removed | `NCR_POLICY_NOT_DECIDED` |
 | N8-8 | `approveDeviationPermit` (kind_not_grade) | `DEVIATION_KIND_NOT_DECIDED` |
@@ -302,7 +304,7 @@ For the other registers:
   Text of `openapi-draft.yaml` ("matrix v6.0" of `setLotGrade` and `releaseQualityHold`) and of `PERMISSION_MATRIX_DRAFT.md` section 14 to be updated by the orchestrator:
   replace every "WITHHELD / granted to nobody" for `qa.material_hold.release` by "granted to `quality_manager` alone (matrix 8.0, DEC-143); whoever applied the hold may not release it".
   The same text stands in `frontend/src/api/phase06.ts` (`WITHHELD6`), `MaterialQaPage.tsx`, `phase06.gating.test.ts` and `PHASE_06_SECURITY_CHECKLIST.md` line 31. The UI test compares it with
-  `openapi-draft.yaml`, so the four change together; the three frontend files are corrected (REV-1314), together with the test text and the QA-01 step of `e2e/phase06.spec.ts`. **Left for the integration: `openapi-draft.yaml` and the PHASE_06 checklist.** Until then the
+  `openapi-draft.yaml`, so the four change together; the three frontend files are corrected (REV-1314), together with the test text and the QA-01 step of `e2e/phase06.spec.ts`. **Left for the integration: `openapi-draft.yaml`, the PHASE_06 checklist and `docs/api/API_RUNTIME.md` line 673 ("`qa.material_hold.release` (DEC-143: the PHASE_08 `quality_manager` role) stay withheld").** Until then the
   contract text and the UI differ in this point. The page has no release action yet; the quality manager sees the disabled button with that reason.
 - PHASE_07: matrix 8.0 gives `production.batch.read` to `quality_manager` as well (its disposition port asks for it); `PERMISSION_MATRIX_DRAFT.md`, row `production.batch.read`: add him. Not given to `qc_inspector` (DISCOVERY §10).
 - PHASE_06 UI: the refusal text of the grade form names the quality manager; the end-to-end spec QA-01 sets the grade as `quality_manager` (edited, not run here).
@@ -316,7 +318,7 @@ For the other registers:
 17 tables (0804), 36 `phase08_*` functions with their triggers (0805), a rollback guard (0806); models `quality/product_models.py`; factories
 `devtools/phase08_product_factories.py`. **No engine, no operation, no event, no connected port**: `quality_hold_state` still answers UNKNOWN for a batch. Seeds nothing.
 
-- **Incoming (lot) inspection is not built** (N8-4 open).
+- Incoming (lot) inspection has its own tables since 08.3c (migration 0807, §34).
 - A return names its original records through its notice; there is one list, not two. Every return needs a notice.
 - An inspection copies the required grade of the order, the order version, the standard in force and the sampling table when it is created. The database compares them with the source.
 - The required grade that a permit is compared with is the one that the order asks for at the release, not the copied one.
@@ -341,7 +343,7 @@ For the other registers:
 >         1-1 quality_disposition_reversal (whole, once)
 > quality_release_record (one grade, one whole quantity, never changes; ACTIVE <-> ON_HOLD -> WITHDRAWN; -> work batch, submission, disposition, inspection,
 >     deviation permit NULL, replaced record NULL; customer_return_id without FK)
->     1-N quality_product_hold (one ACTIVE)      1-N quality_blocked_goods_disposition (OPEN -> ISSUED)
+>     1-N quality_product_hold (one ACTIVE)      1-N quality_blocked_goods_disposition (OPEN -> ISSUED | ENDED)
 >     1-N quality_deviation_permit_use (USE per shipment line | GIVE_BACK per return; append-only; shipment_line_id without FK)
 > quality_return_notice 1-N quality_return_notice_record -> quality_release_record
 > quality_return_reinspection (REQUESTED <-> IN_INSPECTION -> DECIDED; one per return) 1-1 quality_return_disposition 1-N quality_return_disposition_part
@@ -378,19 +380,257 @@ For the other registers:
 - **A receipt of goods that wait in a counted return** (REV-1313): `returnFgReceipt` should be refused, the goods are in quarantine and not in stock. If it happens all the same, our decision stays possible.
 - **QC decision and Production (REV-1310, P08-INV-31)**: the engine calls `apply_quality_disposition` / `reverse_quality_disposition` in the same transaction with the ids of our rows; at commit the database refuses
   a decision that is not booked with the same pieces, and a reversal that Production did not take back under the same id.
+- **Never alone (REV-1320), for PHASE_07 to confirm**: only the engine of Quality calls `apply_quality_disposition` and `reverse_quality_disposition`, always with its own row in the same transaction. Both check a right, not the caller,
+  so another caller could do it. A reversal by Production alone leaves our decision and its release records valid while the pieces are undecided again: a permit use is still accepted under them, and with a second lone booking the pieces count
+  twice. 0805 refuses a new decision of ours whose booking Production has already reversed; it cannot refuse a reversal that touches no table of ours. Repair: our own reversal with the same id. Question to PHASE_07: a rule on its side that
+  refuses a booking or a reversal without our row, or is this sentence enough? 0805 changed in place once more: databases that merged an earlier state must be created again. 0806 is still the last migration.
+- **0805 changed in place again (rework 1330: quantity and defect code of blocked goods)**: databases that applied an earlier state must be created again.
+- **0804 and 0805 changed in place once more (second engine review, REV-1341: a decision on blocked goods can be ended)**: three columns and the state ENDED in `quality_blocked_goods_disposition`. Databases that applied an earlier 0804 or 0805 must be created again.
 - A raw UPDATE of a release record locks the record before the trigger can lock its batch. Two such statements may deadlock; they never give a wrong sum. The engine locks the batch first.
 - The reversal of a disposition has its own UUID; it is the id that the PHASE_07 reversal stores.
 
 ## 25. For the later steps
 - Engine: write a disposition, its lines and its records in one transaction; the same for a reversal with its withdrawals and a return decision with its parts. The database refuses anything later.
+- **Never call Production alone** (REV-1320, §24): a job, an import or a repair script goes through the services of Quality.
+- **No table checks the quantity of rework and scrap for returned and blocked goods (REV-1321)**: `decideReturnDisposition` and `blocked.goods_issued` hand a number to Production, and nothing compares it with the decided part. The engine passes exactly
+  the decided part (`test_rev1321_production_gets_exactly_the_decided_parts`, the check of the opened batches in the conservation test). Whoever changes these two calls keeps those tests.
+- **Long conservation run (REV-1345), a rule for every phase that touches it.** `test_phase08_product_engine_conservation.py` runs 6 seeds in the suite and then does **not** demand that the rare steps occur. Whoever changes `quality/services/`,
+  0804, 0805 or the QC, receipt and rework postings of Production runs it with **80 seeds, never fewer than 40**, before the review, and puts the log into the report:
+  `PHASE08_CONSERVATION_SEEDS=80 python -m pytest -q -s platform_core/tests/test_phase08_product_engine_conservation.py`. From 40 seeds on it fails when one of these steps did not occur: split, withdraw, correct, issue, end, every kind of return, returned goods handed in.
+  A report without this log says "long run NOT RUN".
+  Text for the Gate list of PHASE_08 (and of PHASE_07 and PHASE_09 when they are merged): "[ ] Conservation run with at least 40 seeds on the Gate commit: passed, log attached. The short run of the test suite does not count."
 - Engine: a record withdrawn without its correction leaves its pieces without a release until the correction comes; show such records.
-- `reserved_quantity` and `dispatched_quantity` of a permit (§18) can now be read from `quality_release_record` and `quality_deviation_permit_use`; not done here.
-- `quality.pure.remaining_quantity` must take the given-back quantity (the database already does).
+- Done in 08.3b: `reserved_quantity` and `dispatched_quantity` of a permit (§18), and the given-back quantity in `quality.pure.remaining_quantity`.
 - Open for the employer or PHASE_09: does a closed quantity give room back to a permit; may the releaser withdraw his own release.
-- N8-2, PROVISIONAL (DEC-068 default, option a, 2026-12-23 22:38 UTC, no DEC number yet): fixed defect list approved by the quality manager, one severity per defect, a critical defect always holds the work. For the next step; the gate is still closed.
+- N8-2 = DEC-149, APPROVED (option a): fixed defect list approved by the quality manager, one severity per defect, a critical defect always holds the work. Applied since step 08.3b (§26).
 - **INTERIM rules to confirm** (applied now, none is an employer decision):
   1. a count above the notice is refused until the difference is settled;
   2. a correction never gives a higher grade; that needs a new inspection;
   3. who inspected the goods does not lift their hold;
   4. no final grade without a value for every characteristic of the customer's standard, nor with a value outside its limits; the number of values per characteristic and the effect of a found defect are open;
   5. a record of goods that a customer sent back is never withdrawn; one receipt is corrected by one return.
+
+---
+
+# PHASE_08 / 08.3b (engine of the product part) — integration notes
+
+## 26. What exists
+Services in `backend/platform_core/quality/services/`, no HTTP route: `inspections.py`, `dispositions.py`, `records.py`, `holds.py`, `returns.py`, `blocked.py`, `permit_use.py`, reads in `product_reads.py`.
+`quality/production_port.py` is connected to `production.ports` by `PlatformCoreConfig.ready()`. No migration. No permission is seeded or granted: outside tests every command and read answers `ACCESS_DENIED`.
+
+| Decision | What it opens here |
+|---|---|
+| N8-5 **decided**, option (a), employer card 2026-12-24 04:36 UTC, DEC-150 | product inspection, QC decision and its reversal, release record, lifting a hold, returns, blocked goods |
+| N8-2 = DEC-149, **APPROVED (a)** (employer message, 2026-12-24 08:23 UTC: what went ahead provisionally is approved) | `approveDefectCode`; one severity per defect code; a critical defect holds the work. No defect code is shipped |
+| N8-4 = **DEC-151 APPROVED (a)**, employer card 2026-12-24 08:13 UTC: every material needs a recorded inspection before its release, groups may be exempted later | the inspection of a material lot and the release guard in PHASE_06: step 08.3c, §34 |
+| N8-7, DEC-019 Q4 and Q5 | nothing: a calibration state is recorded and refuses nothing, no accreditation, **the system chooses no standard** (the inspector names the revision) |
+
+What "a critical defect holds the work" does (DEC-149, `pure.critical_refusal`, `goods.critical_batch`): no piece is released on that inspection, and an inspection with such a finding is not cancelled, of a product or of a return.
+The work batch answers ON_HOLD until **another person has decided** (REV-1330): no piece of that submission is open any more; or a later inspection without a critical finding is decided and no piece of the submission is held; or the entry
+was wrong, was replaced, and the inspection itself is decided. Submitting an inspection ends nothing, nor does replacing the entry. A decision that is reversed counts no more. **After a reversal in the submission only an inspection that was submitted later ends the hold** (REV-1340): the pieces that came back were covered by no inspection before it.
+The reversal also raises the version of an open inspection of the submission, so nobody decides on the old picture. Held pieces are not told apart, so every held piece of the
+submission keeps the hold. Whoever inspected with such a finding decides on no other inspection of the same pieces and takes no decision on them back (REV-1343).
+- **To confirm**: the approved option also says "a critical defect always needs a case (NCR)". That is **not enforced**.
+- **INTERIM, a question for the employer (second engine review)**: a return with a critical finding can only go to rework or scrap, the whole count, the good pieces too: a return is decided once, and its inspection releases nothing. The strict rule stays until he answers.
+  The question: may the good pieces of such a return be released after a new inspection, without rework, as in production (DEC-150)?
+- Recording a critical finding takes no lock on the batch: a start at the same moment counts as earlier.
+
+**What a hold stops (DEC-150, rework 1320):** held pieces stop only themselves, an active product hold stops its own release record, a critical defect stops the whole work batch. The former INTERIM rule 6 (any of the three stops the batch) is gone.
+
+**One more INTERIM rule (cautious, no employer decision)**, added to the five of §25:
+  6. a record of which a part was replaced, and under which nothing is received any more, is neither withdrawn nor corrected alone (0805 closes a part only behind a receipt). The rest is received first, or the decision is reversed.
+
+**Who decides (REV-1337, follows the rule of Production for the first decision, no employer decision):** whoever handed the pieces in to Quality decides nothing about them later: withdrawal, correction, lifting a hold, blocked goods, return.
+
+**What a decision has seen (REV-1331).** `If-Match` is the version of the row that carries everything the decider looks at:
+| Command | Version | Result |
+|---|---|---|
+| `decideReturnDisposition` | return **and** its inspection (`inspection_version`) | fixed |
+| `decideBlockedGoods` | the hold; every decision raises it | fixed |
+| `approveNcrAction`, `verifyNcr`, `closeNcr` | the case; every write of an action, a check and a linked report raises it | fixed |
+| `decideQcDisposition`, `reverseQcDisposition` | the inspection; every write of its content raises it, and a reversal in the same submission (REV-1340) | fixed |
+| `withdrawReleaseRecord`, `correctReleaseRecord` | the record; holds and the closed part raise it | was right |
+| `releaseProductHold` | the hold | was right |
+| `endBlockedGoodsDisposition` | the decision; every posting raises it | new |
+| approve, reject, revoke a permit | the permit; each approval raises it, the consent is a fixed document revision, standard and window are read live | was right |
+| approve, reject, retire standards and sampling tables; grades, defect codes, reports, actions | their own version; edits of rows raise it | was right |
+| `applyProductHold` | none on purpose: stopping is always possible | - |
+| calls of PHASE_09 (§31) | idempotent on their own ids, they decide nothing | - |
+
+## 27. Text for `docs/engine/ERROR_CODES.md` (add to the rows of §9)
+> | Top-level code | Reasons |
+> |---|---|
+> | `VALIDATION_FAILED` | `QUANTITY_SUM_MISMATCH`, `HELD_UNITS_ALREADY_HELD`, `RELEASE_NOT_OF_RETURN`, `SCRAP_NOT_CONFIRMED` |
+> | `STATE_TRANSITION_NOT_ALLOWED` | `INSPECTION_NOT_DRAFT`, `INSPECTION_NOT_SUBMITTED`, `INSPECTION_ALREADY_OPEN`, `INSPECTED_QUANTITY_INVALID`, `SUBMISSION_NOTHING_OPEN`, `MEASUREMENTS_INCOMPLETE`, `MEASUREMENT_OUTSIDE_LIMITS`, `CRITICAL_DEFECT_HOLDS_WORK`, `QUALITY_GATE_NOT_FINAL`, `DISPOSITION_EXCEEDS_UNDECIDED`, `DISPOSITION_EXCEEDS_HELD`, `DISPOSITION_ALREADY_REVERSED`, `DISPOSITION_IN_USE`, `RELEASE_RECORD_WITHDRAWN`, `RELEASE_RECORD_IN_USE`, `CORRECTION_GRADE_HIGHER`, `PRODUCT_ON_HOLD`, `RELEASE_NOT_ON_HOLD`, `BLOCKED_GOODS_STILL_OPEN`, `BLOCKED_GOODS_QUANTITY_EXCEEDED`, `RETURN_ALREADY_DECIDED`, `RETURN_REQUEST_CONTENT_DIFFERS`, `RETURN_QUANTITY_EXCEEDED` |
+> | `SELF_APPROVAL_FORBIDDEN` | `HOLD_RELEASED_BY_APPLIER` |
+> | `RULE_NOT_APPROVED` | `QC_HANDOVER_NOT_DECIDED` (only while the gate of N8-5 is closed) |
+>
+> A refusal of Production inside a quality command keeps its own reason, except those with the same meaning here: `DECIDER_IS_SUBMITTER` becomes `APPROVER_IS_MAKER`; goods that moved on become `DISPOSITION_IN_USE`.
+
+## 28. Text for `docs/integration/EVENT_CATALOGUE.md` (add to the table of §10)
+> Ids and states only; no quantity, grade, measured value or text.
+>
+> | Event | Payload | Meaning |
+> |---|---|---|
+> | `quality.blocked_goods_disposition.decided` | id, release_record_id, state | blocked goods go to rework or scrap |
+> | `quality.blocked_goods_disposition.issued` | id, release_record_id, state | blocked goods posted out and handed to production |
+> | `quality.blocked_goods_disposition.ended` | id, release_record_id, state | the part that cannot be posted out ended by another person, nothing is booked |
+> | `quality.deviation_permit.use_booked` | id, serial_id, state | shipped pieces booked on the permit (PHASE_09 calls) |
+> | `quality.disposition.recorded` | id, inspection_id, qc_submission_id | QC decision recorded and booked by production (QualityDispositionRecorded) |
+> | `quality.disposition.reversed` | id, inspection_id, qc_submission_id | QC decision taken back whole, with its release records |
+> | `quality.inspection.cancelled` | id, serial_id, status | inspection cancelled |
+> | `quality.inspection.decided` | id, serial_id, status | inspection decided by another person |
+> | `quality.inspection.defect_found` | id, serial_id, status | defect recorded |
+> | `quality.inspection.evidence_attached` | id, serial_id, status | file attached |
+> | `quality.inspection.grades_proposed` | id, serial_id, status | actual grades proposed |
+> | `quality.inspection.measured` | id, serial_id, status | value recorded |
+> | `quality.inspection.started` | id, serial_id, status | inspection of a submission or of a return started |
+> | `quality.inspection.submitted` | id, serial_id, status | inspection submitted, content frozen |
+> | `quality.product_hold.applied` | id, release_record_id, status | product hold applied |
+> | `quality.product_hold.ended_with_record` | id, release_record_id, status | product hold ended with its release record |
+> | `quality.product_hold.released` | id, release_record_id, status | product hold lifted by another person |
+> | `quality.release_record.created` | id, serial_id, state | release record created |
+> | `quality.release_record.held` | id, serial_id, state | release record held |
+> | `quality.release_record.hold_released` | id, serial_id, state | hold of the release record lifted |
+> | `quality.release_record.part_closed` | id, serial_id, state | part that is not received closed for receipt, because its grade was wrong |
+> | `quality.release_record.withdrawn` | id, serial_id, state | release record withdrawn |
+> | `quality.return_notice.announced` | id, serial_id | goods came back: their release records stay as they are |
+> | `quality.return_notice.ended` | id, serial_id | nothing was counted, the notice ended |
+> | `quality.return_reinspection.decided` | id, serial_id, state | return decided by the quality manager |
+> | `quality.return_reinspection.inspection_cancelled` | id, serial_id, state | inspection of a return cancelled, the request waits again |
+> | `quality.return_reinspection.requested` | id, serial_id, state | counted goods of a return wait for their inspection |
+> | `quality.return_reinspection.started` | id, serial_id, state | inspection of a return started |
+
+## 29. Text for `CHANGELOG.md` and the decision register
+- CHANGELOG: "08.3b engine of the product part (work-ahead, no route): inspection, QC decision booked by Production in the same transaction, release records, product holds, returns, blocked goods and permit use as services; Quality connected to `production.ports`."
+- Decisions: N8-5 = **DEC-150 APPROVED** (employer card, 2026-12-24 04:36 UTC, option (a)): production submits a counted quantity; QC divides it into good, rework, held and scrap; every reworked piece is inspected again. DEC-149 = N8-2, **APPROVED (a)** (employer message, 2026-12-24 08:23 UTC: what went ahead provisionally is approved). N8-4 = **DEC-151 APPROVED (a)** (employer card, 2026-12-24 08:13 UTC).
+- `RISKS.md`: "Until PHASE_09 is connected, rework and scrap of goods that a customer sent back answer `INTERFACE_NOT_CONNECTED`."
+
+## 30. Proposal of the later grants (**not built, not granted**; for the matrix of the step that routes the operations)
+Follows DEC-143 (inspectors inspect, the quality manager decides) and DEC-003 (the owner reads).
+
+| Permission | Proposed holder |
+|---|---|
+| `quality.inspection.read` | `qc_inspector`, `qa_inspector`, `quality_manager`, `owner_admin` |
+| `quality.inspection.record` | `qc_inspector` (products), `qa_inspector` (materials) |
+| `quality.actual_grade.propose` | `qc_inspector` |
+| `quality.product_hold.apply` | `qc_inspector`, `quality_manager` (stopping is always possible) |
+| `quality.product_hold.read`, `quality.release_status.read` | `qc_inspector`, `quality_manager`, `commercial_manager`, `owner_admin` |
+| `quality.product_hold.release`, `quality.qc_disposition.decide`, `quality.qc_disposition.reverse`, `quality.release_record.withdraw`, `quality.release_record.correct` (all with MFA) | `quality_manager` alone |
+| `quality.incoming_inspection.decide` (MFA) | `quality_manager` alone (§36) |
+| `quality.blocked_goods.hand_over` (new, no MFA proposed) | `warehouse_officer`, `warehouse_manager` |
+| `quality.summary.read` | with its operation |
+
+- The engine needs no `production.batch.read` for an inspector. Whether `qc_inspector` sees the work batch is open.
+- **Who hands blocked goods over (agreed with PHASE_07, 2026-12-24)**: the officer who posts them out, with `quality.blocked_goods.hand_over`. Production checks the recorded decision (`ports.goods_decision`) instead of a right to decide.
+  Until PHASE_07 has built that, its command still asks the caller of `blocked.goods_issued` for `quality.qc_disposition.decide` and `production.batch.read`.
+- With one quality manager, an inspection that he worked on himself cannot be decided (open part of N8-1).
+
+## 31. What PHASE_09 calls (inside its own transaction, no permission of our own)
+| Call | Rule |
+|---|---|
+| `returns.announce(caller, return_id, release_record_ids, received_quantity, receipt_id=None)` | before a wrong receipt is taken back. Same id and content: same answer |
+| `returns.request_reinspection(caller, return_id, origin, counted_quantity, reason, received_at, shipment_line_id=None)` | after the count; a wrong receipt is taken back by then; a wrongly graded record is held by then |
+| `returns.counted_zero(caller, return_id)` | nothing was there: the records are free again |
+| `blocked.goods_issued(caller, blocked_goods_disposition_id, issued_quantity)` | `issued_quantity` is the **total** posted out so far; Production gets exactly the difference |
+| `permit_use.book_use(caller, lines)` | once per shipment, all lines, before the stock balance is locked |
+
+Not connected yet, so refused and nothing written: rework and scrap of `CUSTOMER_RETURN` (`INTERFACE_NOT_CONNECTED`, the finished-goods port). A wrong receipt goes to Production with source RECEIPT_REVERSED, the decision as its id and the receipt.
+A wrong grade goes with source STORE_BLOCKED and the decision as its id; the receipt of the source batch stays (agreed with PHASE_07; works with its code on this branch).
+
+**Blocked goods, for PHASE_09 (REV-1332).** A decision takes at most what Quality can see in the store: received, and not blocked, returned or shipped under a permit. 0805 checks the same. Two duties stay with PHASE_09:
+- **Check your own stock when the decision is made, and again before posting out**: shipments without a permit are not in our tables. A port for the first check is still to build with PHASE_09; until then a decision can name pieces that are gone.
+- **Refuse to take a receipt back while pieces of it are in an open decision on blocked goods.**
+
+**The way out when pieces are not there any more (REV-1341, INTERIM, no employer decision):** `blocked.end_blocked` (`endBlockedGoodsDisposition`, right `quality.qc_disposition.decide` with MFA) ends the part that is not posted out, with a reason.
+- Not the person who decided, nor who inspected or handed in the pieces. Whoever ended it does not lift the hold of these goods. So with an own inspector and one who applies the hold, two people with the right to decide are enough.
+- It books nothing: posted pieces stay posted, the ended ones get no release, no room and no rework. The release record stays ON_HOLD until its hold is lifted as its own step. From then on `blocked` in the balance counts only what was posted out,
+  so shipped pieces can come back from the customer.
+- After it `goods_issued` with a higher total is refused (`STATE_NOT_ALLOWED`); PHASE_09 then rolls its posting back. `ports.goods_decision` answers only the posted quantity.
+- Quality cannot see whether the pieces are really gone. **PHASE_09, once connected, must confirm that before the command is served**: pieces that still lie in the store are posted out, not ended.
+
+## 32. For PHASE_07
+- Quality is connected at start-up. `quality_hold_state` answers for a work batch without a permission of its own, because the operator who starts work has none for quality. The lot part needs `qa.material_hold.read`; without it the answer is UNKNOWN, which blocks (REV-1338). To agree before the material port is connected: whose right counts at the start of an operator.
+- **To change in PHASE_07 for DEC-150 (good pieces do not wait for bad ones).** The port is enough: Quality answers CLEAR for a batch with held pieces. What stops the good pieces is a rule of Production itself:
+  `production/start.py`, `stop(R7.BATCH_ON_QUALITY_HOLD, f.batch_hold == Hold.ON_HOLD or f.units_held > 0)` refuses every start and resume in a batch that has one piece in QC_HELD. Proposal: drop `or f.units_held > 0`. The bucket
+  QC_HELD keeps held pieces out of `units_waiting` already, and a batch with nothing but held pieces is refused by that. Also to change: `PHASE_07_DISCOVERY.md` §8.1, the case in `test_phase07_engine_pure.py`; display only: batch
+  status HOLD in `status.py`, the alert in `boards.py`. Not edited from here. `test_production_itself_still_refuses_a_start_beside_held_pieces` pins today's behaviour and must be turned round with the change.
+  Transfer, packing and receipt of the good pieces work today beside held ones (`test_held_pieces_stop_only_themselves`).
+  PHASE_07 has been asked to drop the condition (REV-1334); `start.py` is not edited from here.
+- **Packing or handing over pieces of a held release record is not wanted**, but Production cannot tell these pieces from the good ones of the batch, so nothing stops it inside the factory. The safe answer stays: their receipt into the
+  finished-goods store is refused, and withdrawal and correction stay possible. Packed pieces can no longer be taken back into QC (`DISPOSITION_IN_USE`).
+- **New in the port, for `open_returned_goods_rework`**: `ports.goods_decision(disposition_id)` returns the recorded decision: `disposition_id`, `decided_by`, `outcome`, `serial_id`, `source_work_batch_id`, `qty`, `in_force`.
+  It is a tuple with **one row per outcome and source batch**, because a decision on a return can have several; empty when the id is not ours. `in_force` is always true today: decisions of these two kinds are never taken back.
+  `quality_rights().hand_over` = `quality.blocked_goods.hand_over`.
+- **To build in `open_returned_goods_rework`, with a test (REV-1342)**: compare with `goods_decision` **per outcome and source batch**, not with the whole counted quantity. **RELEASED rows open nothing.** Example: counted 4, of them rework 2, released 1, scrap 1: at most 2 pieces of rework and 1 of scrap
+  may be opened for this decision and batch, over all calls together. Today a lone call opens one more piece of rework and the released piece counts twice; our commands never do that.
+- **Two kinds of caller**: for blocked goods the officer of PHASE_09; for a return (GRADE_ERROR, RECEIPT_ENTRY_ERROR) the quality manager inside `decideReturnDisposition`, who holds `quality.qc_disposition.decide`. Please accept both.
+- Production's own commands still ask for `production.batch.read` when a decision is booked.
+
+## 33. Contract points for step 08.4 (`docs/api/planned/phase-08.yaml`)
+- `submitInspection` needs `inspected_quantity`; the bodies of a return part and of blocked goods need `scrap_confirmed`.
+- `decideReturnDisposition`: `If-Match` is the version of the return, `inspection_row_version` in the body that of its inspection. `decideBlockedGoods`: `If-Match` is the version of the **hold** (REV-1331).
+- A decision has no version: `If-Match` of `reverseQcDisposition` is the version of its inspection. A measurement and a defect row return the version of the inspection and their own id.
+- **The decision page shows a critical entry that its inspector replaced (REV-1344)**: `Inspection.replaced_critical_defect_ids` (service `product_reads.replaced_criticals`, for a lot with `kind="lot_inspection"`), next to both rows of `listInspectionDefects`.
+  The decision confirms the replacement and ends the hold, so the decider must have seen it; a warning in the page, not only a row in the list.
+- `endBlockedGoodsDisposition`: `If-Match` is the version of the **decision** (§31).
+- The contract names `INSTRUMENT_NOT_CALIBRATED`; it is never given while N8-7 is open.
+- `correctReleaseRecord` also covers the part of a held record that is not received yet.
+
+---
+
+# PHASE_08 / 08.3c (inspection of a material lot) — integration notes
+
+## 34. What exists, and which rules are INTERIM
+DEC-151 APPROVED (a), employer card 2026-12-24 08:13 UTC: every material needs a recorded inspection before it is released from the quarantine; he may exempt groups later.
+**New last migration of PHASE_08: `0807_phase08_incoming_inspection`.** PHASE_09's 0900 depends on 0806: move its dependency to 0807 at the merge, otherwise the graph has two leaves.
+
+Four new tables, because `quality_inspection` (0804) needs a serial, an order version, the grade of a customer and whole pieces: `quality_lot_inspection`, `quality_lot_measurement`, `quality_lot_defect`, `quality_lot_evidence`.
+Models `quality/lot_models.py`; services `quality/services/lots.py`; reads `lot_inspection` in `reads.py` / `product_reads.py` / `files.py`; builders `devtools/phase08_lot_factories.py`. No route, no seed, nothing granted.
+
+| Rule | Source |
+|---|---|
+| no release without a recorded inspection of this very lot | DEC-151 |
+| criteria = the one factory standard of the material in force at the start; the system names it | employer card 2026-12-23 04:32 UTC |
+| the decider worked neither on the inspection nor on an inspection of the lot that found a critical defect | DEC-143, DEC-149 |
+| a critical defect: not cancelled, not released on that inspection | DEC-149 |
+| who applied a hold does not lift it | PHASE_06, unchanged |
+
+**INTERIM (cautious choices of this step, not decided by the employer):**
+1. Without an approved standard of the material a lot is kept or rejected, never released. *This stops every material until its standard is registered.*
+2. Every characteristic of the standard has a value and none lies outside its limits. There is no permit for a material yet.
+3. The inspected quantity is recorded: more than zero, at most what lies in the lot. No sample size; DEC-145 speaks of products only.
+4. An inspection covers the holds that were ACTIVE when it was submitted. A hold that came later needs a new inspection, also on a lot that was released before.
+5. More stock in the lot than at the submission needs a new inspection.
+6. A submitted inspection is decided, never cancelled. KEEP_ON_HOLD ends it; the lot then needs a new one.
+7. A lot that never was in quarantine is free, until somebody inspects it: then the result counts.
+8. A rejection needs no inspection, but waits while one is being written.
+9. A material standard needs at least one characteristic instead of a grade criterion, because the list of material grades is open (DEC-019 Q2, DEC-096).
+
+**Only noted, not built:** exempt groups of materials (no list exists, none is invented, there is no switch); a grade in the decision (DEC-096); whether a critical defect makes a case compulsory (asked on a card on 2026-12-24); the effect of an invalid calibration (N8-7).
+**Not covered:** a part returned from production into a lot that is RELEASED stays released (PHASE_06 rule, no quarantine is involved). A lot written RELEASED at once by a direct INSERT is only stopped when it is a remnant; the services never do that.
+
+## 35. For PHASE_06
+- `release_quality_hold` asks Quality through `warehouse/ports.py`, after it locked the hold and the lot. Without Quality nothing is released or rejected. The refusal is `LOT_INSPECTION_REQUIRED` (409) and its detail names DEC-151 and the exact cause; a person who inspected gets `APPROVER_IS_MAKER` (403).
+- A release or rejection on the hold page also records the decision of the inspection that was waiting. `decideIncomingInspection` calls the same `release_quality_hold`.
+- `warehouse/reads.py` has `lock_lot` and `lock_hold` (right `qa.material_hold.read`).
+- The database keeps the rule for every other writer: `ck_warehouse_quality_hold_inspected`, `ck_warehouse_material_lot_inspected`, `ck_warehouse_material_lot_remnant_of_released`.
+- Text for `docs/engine/ERROR_CODES.md` (§ PHASE_06 refusal reasons) and `phase06_refusal_reasons` of `openapi-draft.yaml`: "`LOT_INSPECTION_REQUIRED` | 409 `STATE_TRANSITION_NOT_ALLOWED` | the lot is or was in quarantine and has no recorded inspection that allows its release (DEC-151); `releaseQualityHold`".
+  Until then two PHASE_06 tests read it from `docs/api/planned/phase-08.yaml` (`refusal_reasons_added_to_phase06`); remove that when the texts are in.
+- `openapi-draft.yaml`, `releaseQualityHold`: add "a lot of the quarantine needs a recorded inspection (DEC-151)".
+- **UI and seeds:** releasing a lot in a demonstration or an end-to-end test now needs an inspection first. There is no route for one before step 08.4, so on this branch no received lot can be released through HTTP.
+
+## 36. Texts and proposals
+- Grants (proposal, **not granted**): `quality.incoming_inspection.decide` to `quality_manager` alone, with MFA; `quality.inspection.record` and `quality.inspection.read` to `qa_inspector` as well. `qa.material_hold.release` already belongs to `quality_manager` (matrix 8.0); RELEASE and REJECT_LOT need both.
+  Starting, ending and deciding an inspection also needs `qa.material_hold.read`, which `qa_inspector` and `quality_manager` have and `qc_inspector` has not: he stays with products.
+- `docs/engine/ERROR_CODES.md` §9: "`INSPECTION_OUTDATED` | 409 | the inspection does not cover this hold or the lot grew"; "`INCOMING_POLICY_NOT_DECIDED` | 409 `RULE_NOT_APPROVED` | gate N8-4, open since DEC-151".
+- `docs/integration/EVENT_CATALOGUE.md` §10: `quality.lot_inspection.started`, `.measured`, `.defect_found`, `.evidence_attached`, `.submitted`, `.decided`, `.cancelled`; payload id, material_lot_id, status.
+- `docs/db/ERD.md`: material lot 1—n lot inspection 1—n measurement / defect / evidence; lot inspection n—1 standard revision; the decision names one hold.
+- `CHANGELOG.md`: "08.3c inspection of a material lot (work-ahead, no route): migration 0807, services, and the guard of DEC-151 in `release_quality_hold`."
+- DEC-015 is APPROVED (a) since 2026-12-23 10:32 UTC: corrected in our documents and in the planned contract.
+
+## 37. Contract points for step 08.4
+- `IncomingInspectionCreateRequest` has no `sample_size` any more; `spec_revision_id` only confirms the standard.
+- Five operations serve both kinds of inspection (measurement, defect, evidence, submit, cancel). The view finds the kind by the id; the ids never collide.
+- For a lot `inspected_quantity` and the quantity of a defect are decimal text, `supersedes_lot_defect_id` names the replaced row, and the answer has no serial and no required grade. The schema `Inspection` must be settled for that.
+- `actual_grade_text` stays refused (DEC-096); the service has no such argument.

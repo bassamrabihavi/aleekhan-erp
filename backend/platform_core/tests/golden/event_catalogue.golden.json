@@ -18148,6 +18148,1256 @@
      }
     }
    }
+  },
+  "quality.blocked_goods_disposition.decided": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.blocked_goods_disposition",
+   "current_version": 1,
+   "description": "blocked goods go to rework or scrap",
+   "event_type": "quality.blocked_goods_disposition.decided",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "release_record_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "state": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "release_record_id",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.blocked_goods_disposition.issued": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.blocked_goods_disposition",
+   "current_version": 1,
+   "description": "blocked goods posted out and handed to production",
+   "event_type": "quality.blocked_goods_disposition.issued",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "release_record_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "state": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "release_record_id",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.blocked_goods_disposition.ended": {
+   "event_type": "quality.blocked_goods_disposition.ended",
+   "producer": "platform_core.quality",
+   "aggregate_type": "quality.blocked_goods_disposition",
+   "description": "the part that cannot be posted out ended by another person, nothing is booked",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "release_record_id",
+      "state"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "release_record_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "quality.deviation_permit.use_booked": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.deviation_permit",
+   "current_version": 1,
+   "description": "shipped pieces booked on the permit (PHASE_09 calls)",
+   "event_type": "quality.deviation_permit.use_booked",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "state": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.disposition.recorded": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.disposition",
+   "current_version": 1,
+   "description": "QC decision recorded and booked by production (QualityDispositionRecorded)",
+   "event_type": "quality.disposition.recorded",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "inspection_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "qc_submission_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "inspection_id",
+      "qc_submission_id"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.disposition.reversed": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.disposition",
+   "current_version": 1,
+   "description": "QC decision taken back whole, with its release records",
+   "event_type": "quality.disposition.reversed",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "inspection_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "qc_submission_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "inspection_id",
+      "qc_submission_id"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.inspection.cancelled": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.inspection",
+   "current_version": 1,
+   "description": "inspection cancelled",
+   "event_type": "quality.inspection.cancelled",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "status": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id",
+      "status"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.inspection.decided": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.inspection",
+   "current_version": 1,
+   "description": "inspection decided by another person",
+   "event_type": "quality.inspection.decided",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "status": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id",
+      "status"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.inspection.defect_found": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.inspection",
+   "current_version": 1,
+   "description": "defect recorded",
+   "event_type": "quality.inspection.defect_found",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "status": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id",
+      "status"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.inspection.evidence_attached": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.inspection",
+   "current_version": 1,
+   "description": "file attached",
+   "event_type": "quality.inspection.evidence_attached",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "status": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id",
+      "status"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.inspection.grades_proposed": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.inspection",
+   "current_version": 1,
+   "description": "actual grades proposed",
+   "event_type": "quality.inspection.grades_proposed",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "status": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id",
+      "status"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.inspection.measured": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.inspection",
+   "current_version": 1,
+   "description": "value recorded",
+   "event_type": "quality.inspection.measured",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "status": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id",
+      "status"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.inspection.started": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.inspection",
+   "current_version": 1,
+   "description": "inspection of a submission or of a return started",
+   "event_type": "quality.inspection.started",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "status": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id",
+      "status"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.inspection.submitted": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.inspection",
+   "current_version": 1,
+   "description": "inspection submitted, content frozen",
+   "event_type": "quality.inspection.submitted",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "status": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id",
+      "status"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.product_hold.applied": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.product_hold",
+   "current_version": 1,
+   "description": "product hold applied",
+   "event_type": "quality.product_hold.applied",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "release_record_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "status": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "release_record_id",
+      "status"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.product_hold.ended_with_record": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.product_hold",
+   "current_version": 1,
+   "description": "product hold ended with its release record",
+   "event_type": "quality.product_hold.ended_with_record",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "release_record_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "status": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "release_record_id",
+      "status"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.product_hold.released": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.product_hold",
+   "current_version": 1,
+   "description": "product hold lifted by another person",
+   "event_type": "quality.product_hold.released",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "release_record_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "status": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "release_record_id",
+      "status"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.release_record.created": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.release_record",
+   "current_version": 1,
+   "description": "release record created",
+   "event_type": "quality.release_record.created",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "state": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.release_record.held": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.release_record",
+   "current_version": 1,
+   "description": "release record held",
+   "event_type": "quality.release_record.held",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "state": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.release_record.hold_released": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.release_record",
+   "current_version": 1,
+   "description": "hold of the release record lifted",
+   "event_type": "quality.release_record.hold_released",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "state": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.release_record.part_closed": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.release_record",
+   "current_version": 1,
+   "description": "part that is not received closed for receipt, because its grade was wrong",
+   "event_type": "quality.release_record.part_closed",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "state": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.release_record.withdrawn": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.release_record",
+   "current_version": 1,
+   "description": "release record withdrawn",
+   "event_type": "quality.release_record.withdrawn",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "state": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.return_notice.announced": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.return_notice",
+   "current_version": 1,
+   "description": "goods came back: their release records stay as they are",
+   "event_type": "quality.return_notice.announced",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.return_notice.ended": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.return_notice",
+   "current_version": 1,
+   "description": "nothing was counted, the notice ended",
+   "event_type": "quality.return_notice.ended",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.return_reinspection.decided": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.return_reinspection",
+   "current_version": 1,
+   "description": "return decided by the quality manager",
+   "event_type": "quality.return_reinspection.decided",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "state": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.return_reinspection.inspection_cancelled": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.return_reinspection",
+   "current_version": 1,
+   "description": "inspection of a return cancelled, the request waits again",
+   "event_type": "quality.return_reinspection.inspection_cancelled",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "state": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.return_reinspection.requested": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.return_reinspection",
+   "current_version": 1,
+   "description": "counted goods of a return wait for their inspection",
+   "event_type": "quality.return_reinspection.requested",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "state": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.return_reinspection.started": {
+   "accepted_versions": [
+    1
+   ],
+   "aggregate_type": "quality.return_reinspection",
+   "current_version": 1,
+   "description": "inspection of a return started",
+   "event_type": "quality.return_reinspection.started",
+   "producer": "platform_core.quality",
+   "sensitivity": "S1",
+   "versions": {
+    "1": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "serial_id": {
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+       "type": "string"
+      },
+      "state": {
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "serial_id",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "quality.lot_inspection.cancelled": {
+   "event_type": "quality.lot_inspection.cancelled",
+   "producer": "platform_core.quality",
+   "aggregate_type": "quality.lot_inspection",
+   "description": "inspection cancelled",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "material_lot_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "material_lot_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "quality.lot_inspection.decided": {
+   "event_type": "quality.lot_inspection.decided",
+   "producer": "platform_core.quality",
+   "aggregate_type": "quality.lot_inspection",
+   "description": "another person released, kept or rejected the lot (DEC-151)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "material_lot_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "material_lot_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "quality.lot_inspection.defect_found": {
+   "event_type": "quality.lot_inspection.defect_found",
+   "producer": "platform_core.quality",
+   "aggregate_type": "quality.lot_inspection",
+   "description": "defect recorded",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "material_lot_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "material_lot_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "quality.lot_inspection.evidence_attached": {
+   "event_type": "quality.lot_inspection.evidence_attached",
+   "producer": "platform_core.quality",
+   "aggregate_type": "quality.lot_inspection",
+   "description": "file attached",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "material_lot_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "material_lot_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "quality.lot_inspection.measured": {
+   "event_type": "quality.lot_inspection.measured",
+   "producer": "platform_core.quality",
+   "aggregate_type": "quality.lot_inspection",
+   "description": "value recorded",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "material_lot_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "material_lot_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "quality.lot_inspection.started": {
+   "event_type": "quality.lot_inspection.started",
+   "producer": "platform_core.quality",
+   "aggregate_type": "quality.lot_inspection",
+   "description": "inspection of a material lot started",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "material_lot_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "material_lot_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "quality.lot_inspection.submitted": {
+   "event_type": "quality.lot_inspection.submitted",
+   "producer": "platform_core.quality",
+   "aggregate_type": "quality.lot_inspection",
+   "description": "inspection submitted, content frozen",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "material_lot_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "material_lot_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
   }
  }
 }

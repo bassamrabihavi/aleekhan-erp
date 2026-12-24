@@ -30,6 +30,7 @@ from platform_core.devtools import phase03_factories as f3
 from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase06_factories as f
+from platform_core.devtools import phase08_lot_factories as lf
 from platform_core.devtools.engine_fixtures import ensure_catalogue
 from platform_core.devtools.phase01_factories import user
 from platform_core.identity.models import Permission, Role, RoleAssignment
@@ -437,7 +438,8 @@ def test_lot_unit_owner_remnant_and_quality_lifecycle() -> None:
         other, _u = f.material()
         f.lot(other, by, lot_kind="REMNANT", parent_lot=parent)
     f.lot(mat, by, lot_kind="REMNANT", parent_lot=parent)
-    q = f.lot(mat, by, quality="QUARANTINE")
+    came = f.receipt(by)
+    q = f.lot(mat, by, quality="QUARANTINE", receipt=came)
     with refused("ck_warehouse_material_lot_lifecycle"):
         MaterialLot.objects.filter(pk=q.pk).update(quality_status="ON_HOLD")
     hold = QualityHold.objects.create(
@@ -447,12 +449,23 @@ def test_lot_unit_owner_remnant_and_quality_lifecycle() -> None:
         MaterialLot.objects.filter(pk=q.pk).update(quality_status="RELEASED")
     with refused("uq_warehouse_quality_hold_one_active"):
         QualityHold.objects.create(lot=q, kind="INCOMING_QUARANTINE", reason="twice", applied_by=by)
-    with refused("ck_warehouse_quality_hold_released_pair"):
-        QualityHold.objects.filter(pk=hold.pk).update(status="RELEASED")
-    QualityHold.objects.filter(pk=hold.pk).update(
-        status="RELEASED", released_by=user(), released_at=Now(), release_note="synthetic QA release"
+    free = QualityHold.objects.create(
+        lot=parent, kind="QUALITY_HOLD", reason="never in quarantine", applied_by=by
     )
-    MaterialLot.objects.filter(pk=q.pk).update(quality_status="RELEASED")
+    with refused("ck_warehouse_quality_hold_released_pair"):
+        QualityHold.objects.filter(pk=free.pk).update(status="RELEASED")
+    with refused("ck_warehouse_quality_hold_inspected"):  # 0807 (DEC-151)
+        QualityHold.objects.filter(pk=hold.pk).update(
+            status="RELEASED", released_by=user(), released_at=Now(), release_note="not inspected"
+        )
+    f.post("RECEIPT", q, "1", by, to_location=f.bin_location(), receipt=came)
+    checked = lf.inspected(q)
+    releaser = user()
+    lf.decide(checked, hold, releaser)
+    QualityHold.objects.filter(pk=hold.pk).update(
+        status="RELEASED", released_by=releaser, released_at=Now(), release_note="synthetic QA release"
+    )
+    MaterialLot.objects.filter(pk=q.pk).update(quality_status="RELEASED", updated_by=releaser)
     MaterialLot.objects.filter(pk=q.pk).update(quality_status="ON_HOLD")
     MaterialLot.objects.filter(pk=q.pk).update(quality_status="REJECTED")
     with refused("terminal_immutable"):

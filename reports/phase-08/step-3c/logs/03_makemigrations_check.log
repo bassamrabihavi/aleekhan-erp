@@ -1,0 +1,6 @@
+$ python manage.py makemigrations --check --dry-run
+tree: 938aacda + step 08.3c + fixes of REVIEW_R2, uncommitted; database none
+<tmp>/venv/lib/python3.13/site-packages/django/core/management/commands/makemigrations.py:161: RuntimeWarning: Got an error checking a consistent migration history performed for database connection 'default': connection failed: connection to server on socket "/tmp/.s.PGSQL.55438" failed: FATAL:  database "aleekhan_dev" does not exist
+  warnings.warn(
+No changes detected
+EXIT 0
