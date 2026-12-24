@@ -3,10 +3,10 @@
 THE NUMBERS 0700 - 0703 ARE TEMPORARY: PHASE_07 is work ahead and is renumbered when PHASE_06 is accepted. That is a
 rename of the files plus the ``dependencies`` of each; no other file names them (tests and fixtures look a migration up by
 the part after the number, ``platform_core.devtools.phase07_factories.migration``).
-Until then the four files are also edited in place: a database that applied them is recreated, or goes back to 0060 first
+Until then the four files are also edited in place: a database that applied them is recreated, or goes back to 0061 first
 (REV-0971; today only scratch databases did).
 
-43 tables (docs/discovery/PHASE_07_DISCOVERY.md section 6, docs/db/PHASE_07_ERD.md). Not here, because they reference the
+44 tables (docs/discovery/PHASE_07_DISCOVERY.md section 6, docs/db/PHASE_07_ERD.md). Not here, because they reference the
 warehouse tables of the not yet accepted PHASE_06 (part B): ``production_material_receipt`` with its batches,
 ``production_material_consumption``, ``production_material_return_request``. Ids of PHASE_08 / PHASE_09 are UUID columns
 without a foreign key; their comment says so.
@@ -31,7 +31,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("platform_core", "0060_dec015_matrix_v61"),
+        ("platform_core", "0061_dec017_matrix_v62"),
     ]
 
     operations = [
@@ -5093,6 +5093,14 @@ class Migration(migrations.Migration):
                         name="ck_maintenance_order_closed",
                     ),
                     models.CheckConstraint(
+                        condition=models.Q(
+                            ("closed_at__isnull", True),
+                            ("closed_at__gte", models.F("created_at")),
+                            _connector="OR",
+                        ),
+                        name="ck_maintenance_order_closed_after_opened",
+                    ),
+                    models.CheckConstraint(
                         condition=models.Q(("row_version__gte", 1)),
                         name="ck_maintenance_order_row_version_pos",
                     ),
@@ -5333,6 +5341,80 @@ class Migration(migrations.Migration):
                             _connector="OR",
                         ),
                         name="ck_maintenance_calibration_record_validity",
+                    ),
+                ],
+            },
+        ),
+        migrations.CreateModel(
+            name="MaintenancePosting",
+            fields=[
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
+                ("posting_key", models.CharField(max_length=128)),
+                (
+                    "command",
+                    models.CharField(
+                        choices=[
+                            ("OPEN_ORDER", "OPEN_ORDER"),
+                            ("ADD_SPARE_PART_NEED", "ADD_SPARE_PART_NEED"),
+                            ("REGISTER_INSTRUMENT", "REGISTER_INSTRUMENT"),
+                            ("RECORD_CALIBRATION", "RECORD_CALIBRATION"),
+                        ],
+                        max_length=32,
+                    ),
+                ),
+                ("content_hash", models.CharField(max_length=64)),
+                (
+                    "record_id",
+                    models.UUIDField(
+                        db_comment="The row the command added, by command: maintenance_order, maintenance_spare_part_need, maintenance_instrument or maintenance_calibration_record (checked by a trigger)."
+                    ),
+                ),
+                (
+                    "recorded_by",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                ("recorded_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+            ],
+            options={
+                "db_table": "maintenance_posting",
+                "indexes": [
+                    models.Index(fields=["recorded_by"], name="ix_mpost_recorded_by"),
+                ],
+                "constraints": [
+                    models.UniqueConstraint(fields=("posting_key",), name="uq_maintenance_posting_key"),
+                    models.UniqueConstraint(fields=("record_id",), name="uq_maintenance_posting_record"),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(("posting_key", ""), _negated=True),
+                            ("posting_key", django.db.models.functions.text.Trim("posting_key")),
+                        ),
+                        name="ck_maintenance_posting_key",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            (
+                                "command__in",
+                                [
+                                    "OPEN_ORDER",
+                                    "ADD_SPARE_PART_NEED",
+                                    "REGISTER_INSTRUMENT",
+                                    "RECORD_CALIBRATION",
+                                ],
+                            )
+                        ),
+                        name="ck_maintenance_posting_command",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("content_hash__regex", "^[0-9a-f]{64}$")),
+                        name="ck_maintenance_posting_content_hash",
                     ),
                 ],
             },

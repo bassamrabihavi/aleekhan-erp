@@ -1,0 +1,18 @@
+# command: ../.venv/bin/python -m pytest --create-db -q -p no:cacheprovider platform_core/tests/test_engine_rules_state.py platform_core/tests/test_phase06_engine_pure.py platform_core/tests/test_phase06_matrix.py platform_core/tests/test_phase03_migrations.py platform_core/tests/test_phase04_migrations.py platform_core/tests/test_phase05_migrations.py platform_core/tests/test_phase06_migrations.py platform_core/tests/test_phase06_outer_transaction_guard.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_068z_a_rules_matrix_migrations
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T04:49:52Z
+# ---- output
+........................................................................ [ 49%]
+........................................................................ [ 99%]
+.                                                                        [100%]
+145 passed in 1980.20s (0:33:00)
+# exit code: 0
+# finished (UTC): 2026-12-24T05:22:54Z

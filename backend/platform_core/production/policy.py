@@ -38,6 +38,7 @@ IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
         "DEC-119": frozenset({"a"}),  # the supervisor records a stop, another person approves reasons
         "DEC-120": frozenset({"c"}),  # figures of one person: himself, his supervisor, both managements
         "DEC-121": frozenset({"a"}),  # hall board without a person; the display account is not built
+        "DEC-124": frozenset({"a"}),  # the maintenance officer owns repair orders and calibration
         "DEC-018": frozenset({"a", "b"}),  # (a) nothing offline, (b) limited offline work
     }
 )
@@ -56,9 +57,15 @@ class Policy:
 
 
 NOTHING_DECIDED: Final = Policy()
-APPROVED: Final = Policy(  # by the employer, 2026-12-22 and 2026-12-23
+APPROVED: Final = Policy(  # by the employer, 2026-12-22 to 2026-12-24
     MappingProxyType(
-        dict.fromkeys(("DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117", "DEC-119", "DEC-018"), "a")
+        dict.fromkeys(
+            (
+                *("DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117", "DEC-119"),
+                *("DEC-124", "DEC-018"),
+            ),
+            "a",
+        )
         | {"DEC-120": "c"}
     )
 )

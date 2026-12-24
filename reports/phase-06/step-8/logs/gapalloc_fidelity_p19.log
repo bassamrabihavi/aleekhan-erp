@@ -1,0 +1,164 @@
+# command: bash scripts/fidelity.sh
+# cwd: ~/aleekhan-erp/frontend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: PLAYWRIGHT_BROWSERS_PATH=/tmp/pwb
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T08:02:38Z
+# ---- output
+== e2e environment
+PGHOST=127.0.0.1 PGPORT=5432 PGPASSWORD set: no (value never printed)
+PG_BIN set: no | E2E_DB=e2e_068x_fid | E2E_PYTHON: python
+E2E_BROWSER_CHANNEL=(unset: bundled chromium)
+E2E_SCREENSHOT_DIR set: no | E2E_HTML_REPORT set: no | E2E_OUTPUT_DIR set: no
+playwright: 1.64.1
+node: v24.22.3 (linux/x64)
+browser channel: (bundled chromium)
+PLAYWRIGHT_BROWSERS_PATH set: yes
+browser version: 158.0.8127.88
+== server: 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+== create throw-away database e2e_068x_fid
+NOTICE:  database "e2e_068x_fid" does not exist, skipping
+== migrate (ALEEKHAN_ENV=dev, db=e2e_068x_fid)
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+  Applying platform_core.0001_initial... OK
+  Applying platform_core.0002_db_triggers... OK
+  Applying platform_core.0003_seed_schema_meta... OK
+  Applying platform_core.0004_integration... OK
+  Applying platform_core.0005_integration_triggers... OK
+  Applying platform_core.0006_seed_integration_sources... OK
+  Applying platform_core.0007_phase01_platform_schema... OK
+  Applying platform_core.0008_phase01_db_guards... OK
+  Applying platform_core.0009_phase01_constraint_names... OK
+  Applying platform_core.0010_seed_phase01_catalogue... OK
+  Applying platform_core.0011_phase01_engine... OK
+  Applying platform_core.0012_phase01_engine_rework... OK
+  Applying platform_core.0013_dec055_bootstrap_self_approval... OK
+  Applying platform_core.0014_dec056_owner_approval_rights... OK
+  Applying platform_core.0015_dec056_matrix_v12... OK
+  Applying platform_core.0016_outbox_provenance_and_order... OK
+  Applying platform_core.0017_dec056_matrix_v13... OK
+  Applying platform_core.0018_outbox_discard_and_orphan_job... OK
+  Applying platform_core.0019_phase02_identity_commercial_schema... OK
+  Applying platform_core.0020_phase02_db_guards... OK
+  Applying platform_core.0021_phase02_seed_catalogue... OK
+  Applying platform_core.0022_dec057_matrix_v20... OK
+  Applying platform_core.0023_phase02_engine... OK
+  Applying platform_core.0024_dec057_dec059_matrix_v21... OK
+  Applying platform_core.0025_phase02_api_numbers... OK
+  Applying platform_core.0026_phase02_planning_catalogue_source... OK
+  Applying platform_core.0027_dec057_matrix_v22... OK
+  Applying platform_core.0028_phase02_golden_summary... OK
+  Applying platform_core.0029_dec059_cr_open_expiry... OK
+  Applying platform_core.0030_phase03_engineering_schema... OK
+  Applying platform_core.0031_phase03_db_guards... OK
+  Applying platform_core.0032_phase03_seed_sources... OK
+  Applying platform_core.0033_dec062_matrix_v30... OK
+  Applying platform_core.0034_phase03_engine_numbers... OK
+  Applying platform_core.0035_dec008_die_code_reissue... OK
+  Applying platform_core.0036_dec062_engineering_read_rights... OK
+  Applying platform_core.0037_phase03_integration... OK
+  Applying platform_core.0038_dec073_dxf_run_retry... OK
+  Applying platform_core.0039_phase04_schema... OK
+  Applying platform_core.0040_phase04_db_guards... OK
+  Applying platform_core.0041_phase04_seed_catalogue... OK
+  Applying platform_core.0042_dec074_matrix_v40... OK
+  Applying platform_core.0043_phase04_engine_guards... OK
+  Applying platform_core.0044_package_release_pins... OK
+  Applying platform_core.0045_phase04_integration... OK
+  Applying platform_core.0046_phase05_schema... OK
+  Applying platform_core.0047_phase05_db_guards... OK
+  Applying platform_core.0048_phase05_seed_catalogue... OK
+  Applying platform_core.0049_dec084_matrix_v50... OK
+  Applying platform_core.0050_phase05_integration... OK
+  Applying platform_core.0051_phase06_schema... OK
+  Applying platform_core.0052_phase06_db_guards... OK
+  Applying platform_core.0053_phase06_rollback_guard... OK
+  Applying platform_core.0054_dec094_matrix_v60... OK
+  Applying platform_core.0055_phase06_snapshot_same_as_of... OK
+  Applying platform_core.0056_phase06_unlotted_opening... OK
+  Applying platform_core.0057_phase06_count_entry_mark... OK
+  Applying platform_core.0058_phase06_integration... OK
+  Applying platform_core.0059_phase06_profile_revision_decision_guard... OK
+  Applying platform_core.0060_dec015_matrix_v61... OK
+  Applying platform_core.0061_dec017_matrix_v62... OK
+== playwright: fidelity harness (build commit 6161e15e89e4)
+[WebServer] {"ts": "2026-12-24T08:03:48.557+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e9fd4414-6574-49ac-b14d-d1db1ce8f8c3", "event": "http_request", "method": "GET", "path": "/api/v1/health/live", "status": 200, "duration_ms": 1.6}
+[WebServer] [24/Dec/2026 08:03:48] "GET /api/v1/health/live HTTP/1.1" 200 15
+
+Running 2 tests using 1 worker
+
+  ✓  1 [chromium] › e2e/fidelity/fidelity.spec.ts:525:1 › @fidelity mockup specs: extracted (FIDELITY_EXTRACT=1) or verified against the mockup sha256 (1.3s)
+[WebServer] {"ts": "2026-12-24T08:04:14.974+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "58dd1422-c405-43b6-8344-cb8c4348226e", "event": "http_request", "method": "GET", "path": "/api/v1/version", "status": 200, "duration_ms": 0.9}
+[WebServer] [24/Dec/2026 08:04:14] "GET /api/v1/version HTTP/1.1" 200 104
+[WebServer] {"ts": "2026-12-24T08:04:14.982+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f4f3587f-6d59-490b-8957-ad3ccc2ff431", "event": "http_request", "method": "GET", "path": "/api/v1/version", "status": 200, "duration_ms": 0.7}
+[WebServer] [24/Dec/2026 08:04:14] "GET /api/v1/version HTTP/1.1" 200 104
+[WebServer] {"ts": "2026-12-24T08:04:15.005+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "84b87017-2264-43c0-88cd-628d44321c1b", "event": "http_request", "method": "GET", "path": "/api/v1/auth/session", "status": 401, "duration_ms": 1.7, "error_code": "AUTHENTICATION_REQUIRED"}
+[WebServer] {"ts": "2026-12-24T08:04:15.007+00:00", "level": "WARNING", "logger": "django.request", "msg": "Unauthorized: /api/v1/auth/session", "request_id": "84b87017-2264-43c0-88cd-628d44321c1b"}
+[WebServer] [24/Dec/2026 08:04:15] "GET /api/v1/auth/session HTTP/1.1" 401 277
+[WebServer] {"ts": "2026-12-24T08:04:15.067+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1f8e4d1d-b976-4db5-a0f1-92320f2493c9", "event": "http_request", "method": "GET", "path": "/api/v1/auth/login", "status": 200, "duration_ms": 0.8}
+[WebServer] {"ts": "2026-12-24T08:04:15.070+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "39bf7f0a-066c-40b0-8c34-74b774706ddd", "event": "http_request", "method": "GET", "path": "/api/v1/auth/login", "status": 200, "duration_ms": 0.9}
+[WebServer] [24/Dec/2026 08:04:15] "GET /api/v1/auth/login HTTP/1.1" 200 15
+[WebServer] [24/Dec/2026 08:04:15] "GET /api/v1/auth/login HTTP/1.1" 200 15
+[WebServer] {"ts": "2026-12-24T08:04:15.659+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3cd8e892-2b7c-4fb2-801f-95744fe89b46", "event": "http_request", "method": "POST", "path": "/api/v1/auth/login", "status": 200, "duration_ms": 469.7}
+[WebServer] [24/Dec/2026 08:04:15] "POST /api/v1/auth/login HTTP/1.1" 200 390
+[WebServer] {"ts": "2026-12-24T08:04:15.679+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5a690c49-311f-4ca6-bdc9-d6641a0eb04f", "event": "http_request", "method": "GET", "path": "/api/v1/auth/session", "status": 401, "duration_ms": 10.0, "error_code": "MFA_REQUIRED"}
+[WebServer] {"ts": "2026-12-24T08:04:15.679+00:00", "level": "WARNING", "logger": "django.request", "msg": "Unauthorized: /api/v1/auth/session", "request_id": "5a690c49-311f-4ca6-bdc9-d6641a0eb04f"}
+[WebServer] [24/Dec/2026 08:04:15] "GET /api/v1/auth/session HTTP/1.1" 401 309
+[WebServer] {"ts": "2026-12-24T08:04:16.199+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b2af0b0b-b314-46c7-ae39-b81e44e27a1c", "event": "http_request", "method": "POST", "path": "/api/v1/auth/mfa/verify", "status": 200, "duration_ms": 70.4}
+[WebServer] [24/Dec/2026 08:04:16] "POST /api/v1/auth/mfa/verify HTTP/1.1" 200 379
+[WebServer] {"ts": "2026-12-24T08:04:16.227+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5f6a3007-29c4-4c0c-bd07-d8b33295d53e", "event": "http_request", "method": "GET", "path": "/api/v1/auth/session", "status": 200, "duration_ms": 20.7}
+[WebServer] [24/Dec/2026 08:04:16] "GET /api/v1/auth/session HTTP/1.1" 200 346
+[WebServer] {"ts": "2026-12-24T08:04:16.274+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a65b6f96-b123-40a8-9d0b-78bf7426dbd6", "event": "http_request", "method": "GET", "path": "/api/v1/me", "status": 200, "duration_ms": 40.0}
+[WebServer] [24/Dec/2026 08:04:16] "GET /api/v1/me HTTP/1.1" 200 2567
+[WebServer] {"ts": "2026-12-24T08:04:16.327+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f245194c-d824-427e-ada6-41bdc92f1b84", "event": "http_request", "method": "GET", "path": "/api/v1/me/permissions", "status": 200, "duration_ms": 42.6}
+[WebServer] [24/Dec/2026 08:04:16] "GET /api/v1/me/permissions HTTP/1.1" 200 22034
+[WebServer] {"ts": "2026-12-24T08:04:16.969+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0c6d6176-456a-4279-af3e-4b1694b116b0", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps", "status": 200, "duration_ms": 154.8}
+[WebServer] {"ts": "2026-12-24T08:04:16.982+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "09ac53e5-4e16-447c-b059-7d0560a900f4", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps", "status": 200, "duration_ms": 195.9}
+[WebServer] [24/Dec/2026 08:04:16] "GET /api/v1/warehouse/gaps?page_size=100 HTTP/1.1" 200 1125
+[WebServer] [24/Dec/2026 08:04:16] "GET /api/v1/warehouse/gaps?page_size=50 HTTP/1.1" 200 1124
+[WebServer] {"ts": "2026-12-24T08:04:17.024+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b7ed724c-e05b-427c-8753-a01c6c65f69f", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps", "status": 200, "duration_ms": 289.1}
+[WebServer] {"ts": "2026-12-24T08:04:17.030+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2fc4dd1c-a31e-4cb2-8547-563627983a01", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps", "status": 200, "duration_ms": 306.2}
+[WebServer] {"ts": "2026-12-24T08:04:17.044+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1f3dbbae-3bff-4860-81b4-98ff6f5caea0", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps/250605a3-5055-43d4-bcb0-3535d434b8b6", "status": 200, "duration_ms": 224.8}
+[WebServer] [24/Dec/2026 08:04:17] "GET /api/v1/warehouse/gaps/250605a3-5055-43d4-bcb0-3535d434b8b6 HTTP/1.1" 200 524
+[WebServer] {"ts": "2026-12-24T08:04:17.049+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c1492fe7-729c-4c4c-a3e0-ef1e0e90b0db", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps/250605a3-5055-43d4-bcb0-3535d434b8b6", "status": 200, "duration_ms": 300.8}
+[WebServer] {"ts": "2026-12-24T08:04:17.135+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8aa38395-eb79-4ba0-b27e-965e3aabc0a5", "event": "http_request", "method": "GET", "path": "/api/v1/materials/items", "status": 200, "duration_ms": 75.6}
+[WebServer] {"ts": "2026-12-24T08:04:17.138+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d9480092-cdcc-4fb0-900b-d945b2245e11", "event": "http_request", "method": "GET", "path": "/api/v1/materials/items", "status": 200, "duration_ms": 75.1}
+[WebServer] [24/Dec/2026 08:04:17] "GET /api/v1/materials/items?page_size=100 HTTP/1.1" 200 2038
+[WebServer] {"ts": "2026-12-24T08:04:26.033+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "43ca436f-e236-489d-b949-52766a807c28", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps", "status": 200, "duration_ms": 158.3}
+[WebServer] {"ts": "2026-12-24T08:04:26.067+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f185a3f5-65c4-4ac6-8e72-5defa5e06489", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps", "status": 200, "duration_ms": 200.5}
+[WebServer] {"ts": "2026-12-24T08:04:26.082+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "20ee3f3e-6d43-43fc-99d1-0946ccbe1834", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps", "status": 200, "duration_ms": 200.1}
+[WebServer] [24/Dec/2026 08:04:26] "GET /api/v1/warehouse/gaps?page_size=100 HTTP/1.1" 200 1125
+[WebServer] {"ts": "2026-12-24T08:04:26.110+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "9169e946-9af6-46b6-9313-62627fba4ad2", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps", "status": 200, "duration_ms": 232.8}
+[WebServer] {"ts": "2026-12-24T08:04:26.112+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0424cce7-613f-44e9-8a3e-2327355fc47f", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps/250605a3-5055-43d4-bcb0-3535d434b8b6", "status": 200, "duration_ms": 240.4}
+[WebServer] {"ts": "2026-12-24T08:04:26.113+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e350cdd8-129c-4e78-8f0a-25c0608688fc", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps/250605a3-5055-43d4-bcb0-3535d434b8b6", "status": 200, "duration_ms": 222.9}
+[WebServer] [24/Dec/2026 08:04:26] "GET /api/v1/warehouse/gaps/250605a3-5055-43d4-bcb0-3535d434b8b6 HTTP/1.1" 200 524
+[WebServer] [24/Dec/2026 08:04:26] "GET /api/v1/warehouse/gaps?page_size=50 HTTP/1.1" 200 1124
+[WebServer] {"ts": "2026-12-24T08:04:33.553+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8ffb26a9-e68b-4aeb-a4cf-ba828f5311b7", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps", "status": 200, "duration_ms": 314.7}
+[WebServer] {"ts": "2026-12-24T08:04:33.569+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b334402a-bdc6-425e-bb1a-b3772fdb99e0", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps", "status": 200, "duration_ms": 334.1}
+[WebServer] {"ts": "2026-12-24T08:04:33.571+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1237d1ce-cb54-4fc4-a0b0-014667f4f1a6", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps", "status": 200, "duration_ms": 316.4}
+[WebServer] [24/Dec/2026 08:04:33] "GET /api/v1/warehouse/gaps?page_size=50 HTTP/1.1" 200 1124
+[WebServer] {"ts": "2026-12-24T08:04:33.573+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "614d5d46-45cb-4218-a01d-550c9a3173c2", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps", "status": 200, "duration_ms": 209.9}
+[WebServer] [24/Dec/2026 08:04:33] "GET /api/v1/warehouse/gaps?page_size=100 HTTP/1.1" 200 1125
+[WebServer] {"ts": "2026-12-24T08:04:33.592+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c34e8759-6889-43a8-afd3-0d43c477d1df", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps/250605a3-5055-43d4-bcb0-3535d434b8b6", "status": 200, "duration_ms": 345.3}
+[WebServer] {"ts": "2026-12-24T08:04:33.593+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b302e9a6-a14f-4f72-9827-d1198b3c831f", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps/250605a3-5055-43d4-bcb0-3535d434b8b6", "status": 200, "duration_ms": 227.5}
+[WebServer] [24/Dec/2026 08:04:33] "GET /api/v1/warehouse/gaps/250605a3-5055-43d4-bcb0-3535d434b8b6 HTTP/1.1" 200 524
+[WebServer] {"ts": "2026-12-24T08:04:38.162+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "cd9c24a0-a662-480e-a6ee-97348b505f61", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps", "status": 200, "duration_ms": 157.2}
+[WebServer] {"ts": "2026-12-24T08:04:38.206+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "83ade171-fd63-4934-9549-22751d0dd395", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps", "status": 200, "duration_ms": 192.9}
+[WebServer] {"ts": "2026-12-24T08:04:38.231+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c7fa7a89-08e3-414b-b98f-04832c0286a1", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps/250605a3-5055-43d4-bcb0-3535d434b8b6", "status": 200, "duration_ms": 209.2}
+[WebServer] {"ts": "2026-12-24T08:04:38.240+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "cdb3cef7-d5ac-43cf-b0a6-17e1d6d346c2", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps/250605a3-5055-43d4-bcb0-3535d434b8b6", "status": 200, "duration_ms": 201.3}
+[WebServer] [24/Dec/2026 08:04:38] "GET /api/v1/warehouse/gaps/250605a3-5055-43d4-bcb0-3535d434b8b6 HTTP/1.1" 200 524
+[WebServer] {"ts": "2026-12-24T08:04:38.244+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "427aefd4-c771-4679-a93f-434852999fb0", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps", "status": 200, "duration_ms": 218.1}
+[WebServer] [24/Dec/2026 08:04:38] "GET /api/v1/warehouse/gaps?page_size=50 HTTP/1.1" 200 1124
+[WebServer] {"ts": "2026-12-24T08:04:38.255+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d7eabeda-ad99-481f-9933-a231dde40255", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps", "status": 200, "duration_ms": 208.4}
+[WebServer] [24/Dec/2026 08:04:38] "GET /api/v1/warehouse/gaps?page_size=100 HTTP/1.1" 200 1125
+  ✓  2 [chromium] › e2e/fidelity/fidelity.spec.ts:542:1 › @fidelity built pages: score per page per width, baseline + side-by-side screenshots (48.6s)
+
+  2 passed (57.3s)
+== results: fidelity rc=0
+== drop throw-away database e2e_068x_fid
+# exit code: 0
+# finished (UTC): 2026-12-24T08:04:44Z

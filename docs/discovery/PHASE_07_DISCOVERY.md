@@ -25,7 +25,7 @@ Short names: `DOMAIN`, `STATE_EVENT` = the files in `handoff/02_DOMAIN_CONTRACTS
 
 Companions: decisions `PHASE_07_DECISION_INPUTS.md` (DEC-018, DEC-112 … DEC-124; the decision register and older reports
 call them N7-1 … N7-13, N7-k = DEC-(111+k)), Persian packet
-`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (103 operations on 94 paths, 12 tags, 44
+`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (107 operations on 96 paths, 12 tags, 44
 permissions), test `backend/platform_core/tests/test_api_contract_planned_phase07.py`.
 
 ## 1. Acceptance cases and Gate trace
@@ -66,7 +66,7 @@ matrix, real screens.
 | Shift → `production_shift_instance`, `…_target_revision`, `…_presence`, `production_shift_handover` | one shift 07:50–17:30, Sun–Thu, three breaks, 520 min (employer) | window from the APPROVED calendar, never typed | DEC-118, DEC-120 |
 | Stops → `production_downtime`, `production_reason_code` | machine stops exist: `maintenance_downtime` (PHASE_05) | line / station / activity stops only; reference to the machine stop | — (DEC-119 (a) APPROVED) |
 | Station, device, offline event → `production_station`, `production_terminal_device`, `production_offline_event` | personal operator accounts, internal network (DEC-052) | nothing seeded | DEC-018 |
-| Maintenance order, instrument, calibration → `maintenance_order`, `maintenance_spare_part_need`, `maintenance_instrument`, `maintenance_calibration_record` | C-157, C-158 | needs and dates only, no stock or purchase | DEC-124 |
+| Maintenance order, instrument, calibration → `maintenance_order`, `maintenance_spare_part_need`, `maintenance_instrument`, `maintenance_calibration_record` | C-157, C-158 | needs and dates only, no stock or purchase | — (DEC-124 (a) APPROVED: the maintenance officer) |
 | SWU credit | value not fixed (DEC-012 (b)); DEC-113 (a) APPROVED: only first-pass good work earns | not in the contract | the SWU number |
 
 Not in PHASE_07: inspection, defect master, grade, hold, NCR, CAPA, deviation (PHASE_08); finished goods (09); payroll,
@@ -127,7 +127,7 @@ operator accounts), DEC-082 (release pins BOM and OPC), DEC-095 (c); the shift f
 | DEC-121 hall board: PROVISIONAL (a) by the 2-hour default, 2026-12-23 20:55 UTC | P1 | the display account of page 48; the percent (SWU number) | `getPublicLineBoard` |
 | DEC-122 material | P1 | `acceptIssuedMaterial`, `recordMaterialConsumption` | — |
 | DEC-123 cancelling | P1 | `cancelWorkOrder` | hold / resume |
-| DEC-124 maintenance | P2 | `openMaintenanceOrder`, `registerMeasuringInstrument`, `recordCalibration` | — |
+| ~~DEC-124~~ maintenance: APPROVED (a), 2026-12-24 | P2 | nothing more: the maintenance officer opens and ends repair orders and records calibrations, Quality reads the instruments; the list of instruments with their certificates (F-11) comes from the factory | machine stops (PHASE_05) |
 | DEC-018 labels, devices, limits. Its offline part is APPROVED (a), 2026-12-23 06:40 UTC: for now nothing is recorded while the hall network is down | P1 | `registerTerminalDevice`, `revokeTerminalDevice`, `issueBundleLabel`, `lookUpBundleLabel`, `syncOfflineEvents`, `resolveOfflineConflict` | online terminal |
 
 ## 5. Reuse of PHASE_02 – 06
@@ -177,10 +177,11 @@ this branch ends at 0056 and other branches also add migrations.
 | `production_shift_target_revision`, `production_shift_presence` | revision_no, target, source, reason; member_id, present | append-only targets; UNIQUE(shift, member) |
 | `production_shift_handover`, `…_line` | snapshot figures, given_by, received_by, same_person, status; counted_qty? | one per shift instance; snapshot immutable |
 | `production_reason_code` | kind, code, title_fa, outside_operator_control, needs_machine, status | UNIQUE(kind, code); approver ≠ proposer; empty at start |
-| `production_downtime` | line_id, station_id?, activity_id?, reason_code_id, machine_downtime_id?, started_at, ended_at?, status | ended > started; machine reference NOT NULL when the reason needs a machine; the service refuses a start before the day of the last shift of the line, or of an older open one (without a shift: today), unless the machine stop began earlier (REV-1031, assumption, open for the employer) |
+| `production_downtime` | line_id, station_id?, activity_id?, reason_code_id, machine_downtime_id?, started_at, ended_at?, status | ended > started; machine reference NOT NULL when the reason needs a machine; the service refuses a start before the day of the last shift of the line, or of an older open one (without a shift: today), unless the machine stop began earlier (REV-1031, assumption, open for the employer: packet part 4, question 10; yesterday's stop is refused once yesterday is handed over and today's shift is open) |
 | `production_station`, `production_terminal_device` | line_id, code, title; device_no, title, status, last_seen_at | UNIQUE(line, code); empty at start |
 | `production_offline_event` | device_event_id, device_id, device_seq, captured_by, kind, payload, payload_hash, device_time, received_at, clock_offset, result, transaction_id? | UNIQUE(device_event_id); UNIQUE(device, device_seq) among APPLIED ones; an APPLIED output or scrap has its own posting (UNIQUE), other kinds none; payload immutable |
-| `maintenance_order`, `maintenance_spare_part_need`, `maintenance_instrument`, `maintenance_calibration_record` | machine_id, kind, due_on, status; description, qty; instrument_no; calibrated_on, valid_until, certificate, result | valid_until ≥ calibrated_on, NOT NULL for PASS and NULL for FAIL; calibration records append-only |
+| `maintenance_order`, `maintenance_spare_part_need`, `maintenance_instrument`, `maintenance_calibration_record` | machine_id, kind, due_on, status; description, qty; instrument_no; calibrated_on, valid_until, certificate, result | valid_until ≥ calibrated_on, NOT NULL for PASS and NULL for FAIL; calibration records append-only; none ahead of time and none for a RETIRED instrument; no order for a RETIRED machine or a cancelled stop; `closed_at` not before the opening |
+| `maintenance_posting` | posting_key, command, content_hash, record_id, recorded_by | UNIQUE(posting_key) for ever (P07-INV-05), UNIQUE(record_id); append-only. `production_posting` belongs to a work order and cannot hold these keys |
 
 ## 7. Quantity model and invariants
 
@@ -572,7 +573,9 @@ Not proven here: concurrency, the DB triggers, transfers between lines.
   line, and Quality does not take its release back (`UNITS_HANDED_OVER`). While a handover is PROPOSED the lines of the
   batch do not change and it is not merged. A set the receiving line spoiled in a shared section stays counted as
   handed over, so that its approved replacement can follow. After an accepted count neither end of a step between the two
-  lines moves to another line (REV-1017, `UNITS_HANDED_OVER`); steps inside one line stay free. Consequence: a wrong count that both sides confirmed has no
+  lines moves to another line (REV-1017, `UNITS_HANDED_OVER`); steps inside one line stay free.
+  **Known limit (REV-1043):** after a split the count holds for all parts, so a part whose units were never handed over cannot
+  move to a third line either. Quantities stay right; the part is handed over to the line that counted before, or finished there. Consequence: a wrong count that both sides confirmed has no
   correction command yet (employer question, packet part 4).
 - **Material receipt:** PENDING → ACCEPTED | DISPUTED.
 - **Shift:** OPEN → HANDOVER_PENDING → CLOSED; OPEN → WITHDRAWN. **Handover:** SUBMITTED → ACCEPTED | DISPUTED. A dispute closes the shift
@@ -662,7 +665,7 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 | `production.label.issue` | LSUP line | `issueBundleLabel` |
 | `production.ledger.read` | LSUP line, PM, QA | `listBatchLedgerEntries` |
 | `production.ledger.reverse` | OPT own, LSUP line, PM (who until when: DEC-117 (a), 7.3.2) | `reverseProductionEntry` |
-| `production.activity.read` | OPT own, LSUP line, PM | `listProductionActivities`, `getMyTerminalWork`, `lookUpBundleLabel` |
+| `production.activity.read` | OPT own, LSUP line, PM | `listProductionActivities`, `getMyTerminalWork`, `lookUpBundleLabel`, `closeCommand` (own keys only) |
 | `production.activity.record` | OPT own, LSUP line | `startOperation`, `pauseActivity`, `resumeActivity`, `closeActivity`, `recordOperationOutput`, `recordScrap`, `sendToStationRework`, `startReworkActivity`, `syncOfflineEvents` |
 | `production.qc.submit` | LSUP line | `submitToQuality` |
 | `production.qc.read` | LSUP line, PM, QA | `listQcSubmissions`, `getQcSubmission` |
@@ -676,7 +679,7 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 | `production.transfer.propose` | LSUP line (sender) | `proposeBatchTransfer`, `withdrawBatchTransfer` |
 | `production.transfer.receive` | LSUP line (receiver ≠ sender) | `receiveBatchTransfer` |
 | `production.shift.read` | LSUP line, PM, PLM | `listShiftInstances`, `getShiftInstance`, `getShiftHandover` |
-| `production.shift.manage` | LSUP line, PM | `openShift`, `withdrawShift` (own opening), `recordShiftPresence`, `submitShiftHandover`, `acceptShiftHandover`, `disputeShiftHandover` |
+| `production.shift.manage` | LSUP line, PM | `getShiftPlan`, `openShift`, `withdrawShift` (own opening), `getShiftPresence`, `recordShiftPresence`, `submitShiftHandover`, `acceptShiftHandover`, `disputeShiftHandover` |
 | `production.shift_target.manage` | PM | `reviseShiftTarget` |
 | `production.performance.read` **S3** | OPT own, LSUP line, PM, MV (DEC-120 (c)) | `getOperatorPerformance` |
 | `production.downtime.read` | LSUP line, PM, PLM, MNT | `listProductionDowntimes` |
@@ -693,7 +696,7 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 | `production.public_board.read` | display account (DEC-121), PM, LSUP | `getPublicLineBoard` |
 | `maintenance.order.read` | MNT, PM, LSUP line | `listMaintenanceOrders`, `getMaintenanceOrder` |
 | `maintenance.order.manage` | MNT | `openMaintenanceOrder`, `addSparePartNeed`, `completeMaintenanceOrder`, `cancelMaintenanceOrder` |
-| `maintenance.instrument.read` | MNT, QA, PM | `listMeasuringInstruments` |
+| `maintenance.instrument.read` | MNT, QA, PM | `listMeasuringInstruments`, `listCalibrationRecords` |
 | `maintenance.instrument.manage` | MNT | `registerMeasuringInstrument`, `recordCalibration` |
 
 **BA** = business approval: separation of duties and fresh MFA are forced by the existing DB check. Operators sign in
@@ -720,16 +723,18 @@ BOUND = operation exists in this contract or is served today; LATER = other phas
 | 23 | target of this shift | BOUND `reviseShiftTarget`, person-minutes (DEC-113 (a)); no SWU |
 | 23 | receipt number after posting | BOUND `LedgerPostingResult` |
 | 23 | connection state, waiting items | DEC-018 offline part (a) APPROVED: the page says "not saved" when the connection is lost; no waiting items |
+| 23, 28 | an answer that was lost | BOUND `closeCommand` by the own `Idempotency-Key`: recorded, in progress, or not recorded and closed (a late request: `COMMAND_CANCELLED`) |
 | 23 | tool | PHASE_03 tool of the operation with its readiness; not ready = start refused (`TOOL_NOT_READY`) |
-| 28 | people present | BOUND; DEC-120 (c): yes or no, no reason, `recordShiftPresence` |
+| 28 | people present | BOUND; DEC-120 (c): yes or no, no reason, `recordShiftPresence`, `getShiftPresence` |
 | 28 | operator table, targets | BOUND; DEC-120 (c): own row, own line, both managements; group work marked, not divided; both targets shown, no SWU until its number is given |
+| 28 | correction | BOUND `reverseProductionEntry`, DEC-117 (a); `listWorkBatches` finds also a finished batch by `serial_number` |
 | 28 | stops outside control | BOUND; DEC-119 (a); empty until the factory enters its reasons |
-| 28 | handover | BOUND `submitShiftHandover` …; DEC-118 (a) |
+| 28 | handover | BOUND `submitShiftHandover` …; DEC-118 (a); every waiting day by `status`, offered to its `receiver_user_id`; `getShiftPlan` names the calendar shift that `openShift` needs |
 | 28 | register line issue | BOUND: stop (`startProductionDowntime`) or task (`createTask`) |
 | 48 | state, percent, alerts, time | BOUND, DEC-121 (a) PROVISIONAL; percent NOT_DECIDED until the SWU number is given; alerts STOP_OPEN, MACHINE_DOWN, BATCH_ON_QUALITY_HOLD (our list) |
 | 48 | full screen | browser only |
 | 51 | machine calendar, stop, release | served today (PHASE_05) |
-| 51 | maintenance orders, spare parts, calibration alerts | BOUND; writes blocked DEC-124 |
+| 51 | maintenance orders, spare parts, calibration alerts | BOUND, DEC-124 (a): `listMaintenanceOrders` (by machine and status), `listMeasuringInstruments` (by state), `listCalibrationRecords`; a missing certificate or planned day is shown as missing |
 
 Operator terminal: large touch targets, one action per step, Persian digits shown, both digit sets accepted.
 
@@ -737,13 +742,13 @@ Operator terminal: large touch targets, one action per step, Persian digits show
 
 `docs/api/planned/phase-07.yaml`: valid OpenAPI 3.1; all operations `planned`, step 07.4, session required,
 `Idempotency-Key` on every mutation, `If-Match` on every action on an existing record, no DELETE. 6 operations blocked by
-DEC-018, 9 wait for open proposals (DEC-122 … DEC-124), 93 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
+DEC-018, 3 wait for open proposals (DEC-122, DEC-123), 94 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
 are exact copies of the shared contract (listed in the file, dropped at the merge); the test proves equality and that
 nothing else collides.
 
 **Served since 07.4 (work ahead):** every operation except the 6 about material, marked `x-aleekhan-served: work-ahead` in
 the file; `openapi-draft.yaml` and its version are unchanged. As in PHASE_05 and PHASE_06, an operation whose rule is undecided is
-routed and answers 409 `RULE_NOT_APPROVED` with `decision_id` (DEC-018, 121, 123, 124);
+routed and answers 409 `RULE_NOT_APPROVED` with `decision_id` (DEC-018, 123);
 `syncOfflineEvents` answers 409 `OFFLINE_NOT_ALLOWED`. An operation without an engine (material) is not routed. No answer carries an SWU figure:
 `standard_state` is always NOT_DECIDED and the earned minutes are null. Bundles are served without labels and
 devices: the active bundles of a batch hold no more than its planned units. Changed against the first draft of the
@@ -808,6 +813,9 @@ the other commands: `work_order.created/.held/.resumed/.closed`, `batch.created/
 `shift.opened/.withdrawn/.target_revised/.handover_submitted`, `reason_code.proposed/.retired`, `station.created/.updated`.
 Added in 07.4: `downtime.started/.resolved/.cancelled`, `reason_code.approved`,
 `bundle.created/.voided` and, by the owner of the serial, `identity.serial.in_production`.
+
+Added with DEC-124: `maintenance.order.opened/.completed/.cancelled`, `maintenance.spare_part_need.added` (a need; Supply may
+read it, nothing is ordered), `maintenance.instrument.registered`, `maintenance.calibration.recorded` (`result`). Ids and codes only.
 
 Consumed: `warehouse.stock_transaction.issued` / `.returned`, `maintenance.downtime.*`, package release, and Quality's
 `quality.disposition.recorded` (QualityDispositionRecorded; for notification only, the effect comes through the

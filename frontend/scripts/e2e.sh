@@ -103,6 +103,13 @@ else
   export ALEEKHAN_DOCUMENT_STORAGE_ROOT="$E2E_STORAGE"
 fi
 
+# 07.5 / REV-1057: the shop-floor specs need Quality and Warehouse to answer for their seeded batches; nothing of them is
+# connected in the application. With this variable playwright.config.ts starts e2e/phase07_server.py, a launcher outside
+# the application, which adds a test double for the batches listed in the file. Not in the fidelity run.
+if [ "${E2E_FIDELITY:-0}" != "1" ]; then
+  export E2E_P07_PORTS_FILE="${E2E_P07_PORTS_FILE:-$ALEEKHAN_DOCUMENT_STORAGE_ROOT/p07_ports.json}"
+fi
+
 echo "== migrate (ALEEKHAN_ENV=dev, db=$DB)"
 (cd "$ROOT/backend" && "$E2E_PYTHON" manage.py migrate --noinput) || exit 1
 

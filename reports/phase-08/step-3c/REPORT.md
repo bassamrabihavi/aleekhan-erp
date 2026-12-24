@@ -80,8 +80,30 @@ All runs were made on the final tree with the fixes of the second engine review,
 1. Employer: must every material have an approved standard before it can be released (INTERIM rule 1)?
 2. Employer: does a hold that is put on a released lot later need a new inspection (INTERIM rule 4)?
 3. Employer: which groups of materials are exempt, if any?
-4. Employer: is a case (NCR) compulsory for a critical defect? Asked on a card on 2026-12-24; not built.
+4. Is a case (NCR) compulsory for a critical defect? Answered on 2026-12-24 11:33 UTC: yes. Built in step 08.3d (DEC-153).
 5. With one quality manager who inspects himself, nobody can decide on that lot. Who is the second person?
 
 ## 8. Rollback
 Revert the commit after migrating back to 0806. 0807 refuses its reverse while an inspection of a lot exists.
+
+## 9. Merge of origin/claude/project-thread-w4pp16 (3d03c126), 2026-12-24
+PHASE_06 up to its final `0061_dec017_matrix_v62`, PHASE_07 up to 07.5 and N7-13b, contract 0.20.0-draft. 18 conflicts, both sides kept. The last migration stays 0807.
+- Matrix 8.0 builds on 6.2 and 7.0: it still moves `qa.material_grade.set`, grants `qa.material_hold.release` to the quality manager alone, and its reverse puts exactly these versions back.
+- Page 23 (`MaterialQaPage.tsx`): the inspector sees the grade read-only and no release; the quality manager sets the grade. The release form is not built, because a release needs an inspection first (DEC-151).
+- DEC-096, DEC-017, DEC-098, DEC-101 and DEC-106 are APPROVED now. The grade of a lot still waits, for the list of material grades (DEC-019 Q2); the planned contract and the documents say so.
+- PHASE_07 refuses a calibration of a day to come: two cases of our calibration test were removed.
+- **One red test comes with the merged branch**: `test_api_contract_planned_phase07.py::test_decided_proposals_are_no_longer_pending` expects "(a)" in the row of DEC-119, whose option is written "the six listed". Test and row are identical to 3d03c126. Not changed here; it belongs to PHASE_07.
+- Not in this merge: the changed `start.py` and `open_returned_goods_rework` of PHASE_07.
+
+Results (`logs/merge0061/`, on the staged merge alone):
+| Check | Result | Log |
+|---|---|---|
+| ruff, format, mypy (668 files), makemigrations --check | clean, no changes | 01 |
+| matrices of PHASE_06 to 08, schema of PHASE_01, table list, all API contracts, privacy, pure tests, events | 469 passed, 2 failed: the test of PHASE_07 above, and our planned contract test, whose file was edited while the run was going | 04 |
+| PHASE_06 tests without migrations, matrix, privacy, pure and contract | 133 passed, 3 deselected | 05 |
+| PHASE_08 tests without migrations, matrix and pure | 384 passed, 2 failed: calibration of a day to come, corrected | 06 |
+| product schema and planned contract after the two corrections, on an export of the staged merge | 88 passed | 06b |
+| frontend copy: typecheck, lint, vitest (node 24) | clean; 275 passed | 08 |
+| secret scan | no finding | 09 |
+
+Migration tests, the round trip, `roles_check.sh`, the conservation run and the PHASE_07 tests were run once, on the merge together with step 08.3d: `../step-3d/logs/` 05, 11, 12, 06, 09. End-to-end tests were not run.

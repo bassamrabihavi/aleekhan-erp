@@ -150,11 +150,11 @@ PHASE07_BODIES: Final[dict[str, dict[str, F]]] = {
         "activity_id": F("uuid", required=True, nullable=True),
         "reason_code_id": F("uuid", required=True),
         "machine_downtime_id": F("uuid", required=True, nullable=True),
-        "started_at": F("ts", required=True),
+        "started_at": F("ts"),
         "note": F("str", max_len=500),
     },
     "ProductionDowntimeResolveRequest": {
-        "ended_at": F("ts", required=True),
+        "ended_at": F("ts"),
         "note": F("str", max_len=500),
     },
     "ReasonCodeCreateRequest": {
@@ -213,7 +213,7 @@ PHASE07_BODIES: Final[dict[str, dict[str, F]]] = {
         "uom": F("str", required=True, pattern=r"^[A-Z][A-Z0-9_]{0,15}$"),
     },
     "MaintenanceOrderCompleteRequest": {
-        "completed_at": F("ts", required=True),
+        "completed_at": F("ts"),
         "result_note": F("str", required=True, min_len=3, max_len=1000),
     },
     "InstrumentCreateRequest": {

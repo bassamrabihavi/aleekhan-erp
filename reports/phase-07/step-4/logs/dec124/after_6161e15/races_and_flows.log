@@ -1,0 +1,4 @@
+$ pytest -q --reuse-db phase07_maintenance phase06_engine_services api_phase06_flows
+.................................................................        [100%]
+65 passed in 74.31s (0:01:14)
+exit 0

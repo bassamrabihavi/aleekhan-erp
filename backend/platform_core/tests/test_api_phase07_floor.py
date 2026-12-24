@@ -368,7 +368,7 @@ def test_who_recorded_an_entry_is_not_shown_to_everybody(doubles: Doubles) -> No
 
 @pytest.mark.parametrize("bad", ["\x00", "\ud800", "x\udfffy"])
 def test_a_text_the_database_cannot_keep_is_refused(doubles: Doubles, bad: str) -> None:
-    """REV-1028."""
+    """REV-1028: refused by the one body parser (REV-0956)."""
     h = Hall(CHAIN).running(6)
     a, broken = h.start("cut"), f"synthetic {bad} text"
     lost = {"qty": 1, "reason_code_id": str(h.p.reasons["SCRAP"].pk)}
@@ -378,4 +378,4 @@ def test_a_text_the_database_cannot_keep_is_refused(doubles: Doubles, bad: str) 
         (h.op, of(a, "scraps"), {**lost, "defect_code": broken}, None, "defect_code"),
     ):
         out = who.do(path, data, v=v, status=400)
-        assert [(e["field"], e["code"]) for e in out["errors"]] == [(field, "INVALID_CHARACTER")]
+        assert [(e["field"], e["code"]) for e in out["errors"]] == [(field, "INVALID")]

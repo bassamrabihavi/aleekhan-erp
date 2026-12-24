@@ -286,3 +286,391 @@ and gained DEC-143. That text is shown only on a 409 refusal.
    APPROVER_IS_MAKER, which is shown inline.
 6. REASON6 `COUNT_EMPTY` reads "شمارش ردیف ندارد", which is misleading for the opening refusal ("no material can open").
    Proposal: a separate reason code or text.
+
+## Hardening (REV-0956)
+The PHASE_09 review (REV-0956) found three inputs that made the shared API answer 500. They are now fixed once, in
+shared code, so every phase gets the fix:
+
+| Input | Before | Now | Where |
+|---|---|---|---|
+| lone surrogate (`"\ud800"`) or NUL (`"\u0000"`) anywhere in a JSON body (values or keys) | 500 `INTERNAL_ERROR` | 400 `VALIDATION_FAILED`, `errors[] = {field: <top-level key or "body">, code: "INVALID"}` | `backend/platform_core/api/parsers.py` (`AleekhanJSONParser`, now `DEFAULT_PARSER_CLASSES`) |
+| JSON nested deeper than `MAX_JSON_DEPTH` = 64 (TECH default, not a business rule; 100,000 levels used to raise `RecursionError`) | 500 | 400 `VALIDATION_FAILED`, `{field: "body", code: "INVALID"}` | same parser (iterative depth walk + `RecursionError` caught) |
+| list cursor whose decoded position contains NUL | 500 | 400 `VALIDATION_FAILED`, `{field: "cursor", code: "INVALID_CURSOR"}` | `backend/platform_core/api/pagination.py` (`decode_cursor`) |
+
+No new error code was added. The parser keeps DRF's behaviour otherwise (STRICT_JSON, `ParseError` for broken JSON).
+The multipart upload view keeps its own `MultiPartParser`.
+
+Tests: `backend/platform_core/tests/test_api_hardening_rev0956.py` (30 tests). It has unit tests for the parser and the
+cursor decoder, and HTTP tests on PHASE_06 `createWarehouseLocation` (POST `/warehouse/locations`) and on the cursor of
+`listWarehouseLocations`. The HTTP tests check the problem+json envelope, the OpenAPI response, and that nothing is
+written to audit or outbox.
+
+| Check | Result | Log |
+|---|---|---|
+| new tests, fix in place (`--create-db`, DB `test_068h_d`) | 30 passed | `logs/hardening_new_tests.log` |
+| same HTTP tests with the settings/pagination change stashed (shows the bug) | 8 failed (5 answered 500) | `logs/hardening_before_fix.log` |
+| error-envelope + contract tests: test_api_platform, test_api_utilities, test_engine_errors, test_api_contract(_planned), test_api_phase01..06_contract, phase06 locations flow (DB `test_068h_c`) | 1314 passed | `logs/hardening_envelope_contract.log` |
+| `ruff check .`, `ruff format --check .`, `mypy platform_core` (backend/) | pass | `logs/hardening_ruff.log`, `logs/hardening_ruff_format.log`, `logs/hardening_mypy.log` |
+
+Not covered: NUL or lone surrogates in query parameters other than `cursor` (for example free-text filters), and the
+phase01 key cursor (`_decode_key_cursor`). The key cursor already refuses NUL through its UUID parse.
+
+## Final wiring (DEC-017 (b), DEC-096 (a), DEC-098 (a), DEC-101 (a), DEC-106 (a))
+
+The employer approved these five on 2026-12-24 (about 04:35 UTC, `control/decisions/DECISION_LOG.md`). This section
+follows the same pattern as 90c3aa3 / 1cc482f.
+
+### Registry, gates and contract
+
+- `engine/rules.py` `_APPROVED_RULE_DECISIONS` now has 9 entries: DEC-015, 016, 095, 097 and the five above.
+  `warehouse/gates.py` `DECISION_STATE` marks them APPROVED. The conditional gates `unit_conversion_used` (DEC-017)
+  and `grade_not_exact` (DEC-096) are open.
+- No rule gate of an implemented PHASE_06 operation is closed any more. In the contract,
+  `x-aleekhan-blocked-by` was moved to `decided-by` on listRawCells, postMaterialReceipt, setLotGrade,
+  reserveSeparation, closeGapCase and cancelGapCase. `blocked_by_decisions: {}`.
+- Contract version is 0.20.0-draft. The pins in the phase03/04/05/06 contract tests were updated.
+- No implemented operation is gated by an open P1 (DEC-099..105, DEC-033), so none answers 409 for them. Those P1s
+  are only `x-aleekhan-recommended-option`. The unapproved example in the PHASE_01 engine tests moved from DEC-017 to
+  DEC-099.
+- Still PLANNED (no route, unchanged):
+  - startRequirementRun / listRequirementRuns. Rule gates DEC-015/017/106 are all APPROVED, but the input assembly
+    is not built.
+  - The 13 supply operations under DEC-104: listSuppliers, createSupplier, listPurchaseRequisitions,
+    createPurchaseRequisition, getPurchaseRequisition, approvePurchaseRequisition, cancelPurchaseRequisition,
+    listSupplyOrders, createSupplyOrder, getSupplyOrder, recordSupplierEta, announceSupplyDelivery and
+    cancelSupplyOrder.
+  - validateImportBatch, requestErpAdjustment and updateWarehouseLocation.
+  - reverseEntry still has no route.
+
+### Matrix v6.2 (migration `0061_dec017_matrix_v62`, reversible, after 0060)
+
+- Granted: `warehouse.receipt.post` → warehouse_officer, warehouse_manager. Their `matrix_version` becomes 6.2.
+- Still WITHHELD:
+  - `supply.requirement.run`: its operation is still PLANNED, so the grant to supply_officer / procurement_officer
+    (0054 MATRIX) follows the step that implements the run.
+  - `qa.material_hold.release`: the PHASE_08 quality_manager decides it (DEC-143).
+- `qa.material_grade.set` keeps its current holder (qa_inspector) on this branch. Per DEC-143 the quality manager
+  decides; PHASE_08 matrix 8.0 moves it to quality_manager.
+- DEC-098 (a) says the warehouse manager may cancel a GAP. The single permission `warehouse.gap.close` (close or
+  cancel) is held by WHO and WHM, so the officer can still cancel. This was NOT changed. Proposal: a separate
+  `warehouse.gap.cancel` permission for WHM in a later matrix (noted in PERMISSION_MATRIX_DRAFT §16).
+- The following were updated for 0061:
+  - schema head and pins: `engine/events.py` SCHEMA_MIGRATION_HEAD + golden; the HEAD pins in the phase04/05/06
+    migration tests and the matrix test; the role version pins in phase01/03/05 schema and phase03 migrations;
+    phase03 step7 privacy `expected_matrix_versions`;
+  - ops checks: `drill_verify_phase06.py` (withheld = 2, receipt holders check) and `roles_check.sh` probe;
+  - docs: PERMISSION_MATRIX_DRAFT §16 and the PHASE_06 security checklist.
+
+### UI
+
+- `frontend/src/api/phase06.ts`: DECISIONS6 shows all 9 APPROVED, GATED6 is empty, and WITHHELD6 = holdRelease and
+  requirementRun.
+- StockPage has a real receipt dialog (`POST /warehouse/receipts`). The warehouse roles do not read the material
+  master (0042), so the dialog offers the materials of the existing lots, labelled by a short id.
+- Real calls, with no gate notes left:
+  - reserve (page 18);
+  - GAP cancel (page 19); close stays disabled while `qty_open > 0` (DEC-098 (a): only a receipt reduces it);
+  - lot grade (page 24);
+  - raw-cells table with paging (page 43).
+
+### Checks (all logs under `reports/phase-06/step-8/logs/`, redacted by `tools/run_logged.sh`)
+
+| Check | Result | Log |
+|---|---|---|
+| pytest A: rules_state, engine_pure, phase06_matrix (incl. 0061 down to v6.1 / up to v6.2), phase03/04/05/06 migrations, outer_transaction_guard | 145 passed | `final_wiring_pytest_a_rules_matrix_migrations.log` |
+| pytest B: api_phase06_flows, api_phase06_contract, phase06_step7_privacy, api_contract, api_contract_planned, api_phase03/04/05_contract | 916 passed | `final_wiring_pytest_b_contract_flows_privacy.log` |
+| pytest C: engine_services, phase06_integration, integration_imports, phase02_planning_import, step7_ops, integration_events, api_integration | 164 passed | `final_wiring_pytest_c_engine_integration.log` |
+| pytest D: phase01 params / engine / dec056 / schema / step5 / step7, authz_engine, phase02 integration access, phase02-06 schema, test_schema, phase03_step7_privacy | 333 passed | `final_wiring_pytest_d_phase01_schema.log` |
+| ruff check / ruff format --check / mypy platform_core | pass / 510 formatted / no issues in 502 files | `final_wiring_ruff_check.log`, `final_wiring_ruff_format.log`, `final_wiring_mypy.log` |
+| makemigrations --check --dry-run | No changes detected | `final_wiring_makemigrations_check.log` |
+| frontend lint / typecheck | pass | `final_wiring_lint.log`, `final_wiring_typecheck.log` |
+| vitest (18 files) | 219 passed | `final_wiring_vitest.log` |
+| phase06 E2E (`E2E_SPECS=e2e/phase06.spec.ts`, DB e2e_068z) | 12 passed (+1 backend-down) | `final_wiring_e2e_phase06.log` |
+| fidelity `FIDELITY_ENFORCE=1 FIDELITY_PAGES=18,19,20,24,43,44,49` (weights / threshold unchanged) | 2 passed | `final_wiring_fidelity_p06.log`, `final_wiring_fidelity_baseline.log` (output dir /tmp) |
+
+Fidelity minimum per page: 49 95.3, 18 95.1, 19 95.4, 20 95.4, 24 95.0 (at 1180, exactly the threshold), 43 95.4,
+44 96.8.
+
+The E2E log shows these real calls:
+- receipt 201;
+- reserve 200 (the seed has no grade-matched lot, so nothing was reserved and the issue branch did not run);
+- GAP cancel 200;
+- grade 200;
+- raw cells listed.
+
+### Gaps / proposals (not built in this step)
+
+1. DEC-017 (b): exact physical factors are not pre-filled as proposals. Approved per-material conversions
+   (PHASE_04, two people) are the only path.
+2. DEC-096 (a): colour/finish is matched only through the material identity. There is no separate colour field.
+3. DEC-098 (a): cancel is not limited to the warehouse manager (see above).
+4. Receipt dialog: the warehouse roles cannot read the material master, so a first receipt of a material that has no
+   lot yet cannot be picked. Proposal: a narrow material lookup for `warehouse.receipt.post` holders.
+5. The snapshot banner still lists DEC-016, because the allowed age is still owed.
+6. 0061 is outside the drill/rollback `^005[1-9]_` counts.
+
+## Gap fixes (DEC-098 (a) cancel permission, DEC-017 (b) exact factor proposals)
+
+Implementer, cloud-vm, working tree on top of c3a92cc, **not committed**. `control/` and `handoff/` not touched.
+Closes gaps 1 and 3 of "Final wiring / Gaps / proposals" above.
+
+### 1. DEC-098 (a): `warehouse.gap.cancel` (warehouse manager only)
+
+- Migration `0061_dec017_matrix_v62` (edited in place; not consumed by any deployment):
+  - new catalogue row `warehouse.gap.cancel` (`NEW_PERMISSIONS`): label «لغو پرونده GAP», module `warehouse`,
+    no MFA / BA / SoD flag, `matrix_version` 6.2, `decision_id` DEC-098;
+  - granted to `warehouse_manager` only (`NEW_GRANTS`), with the same owner-only trigger bypass as the receipt
+    grant;
+  - `RELABEL`: `warehouse.gap.close` «بستن یا لغو پرونده GAP» -> «بستن پرونده GAP» (flags untouched);
+  - reverse: deletes the grant and the row (raw DELETE limited to action + DEC-098 + 6.2) and restores the v6.0
+    label. Module asserts pin the shape (new row not in 0054, no flag, holders within ROLES, old label = 0054).
+  - Docstring updated (no longer "no new permission").
+- Labels: the PHASE_06 catalogue labels are the `description_fa` of the 0054 `PERMISSIONS` dict; 0061 adds and
+  relabels through its own dicts (0054 stays frozen). `frontend/src/lib/labels06.ts` `DECISION_FA["DEC-098"]` is the
+  *decision topic* («بستن یا لغو پرونده GAP»), not a permission label, so it was left unchanged.
+- Engine and API: `warehouse/gaps.py` `cancel_gap` authorizes `warehouse.gap.cancel` (`CANCEL`); the reason stays
+  mandatory (`reason6`: 3..500 characters after trimming). `api/phase06/reservation_views.CancelGapView.required_action`
+  = `warehouse.gap.cancel`; its body is `ReasonRequest` (`reason` required, minLength 3), so a missing / empty / short
+  reason is 400 `VALIDATION_FAILED` before the engine runs.
+- Manual close outside a receipt (verified, no code change needed):
+  - `close_gap` refuses `GAP_UNCONFIRMED_RECEIPT` (409) while `qty_open > 0`;
+  - `qty_open` falls only through `GapReceiptAllocation` rows (0052 trigger
+    `ck_warehouse_gap_case_qty_open_by_receipt` refuses any other change), and `allocate_receipt` only accepts a
+    warehouse RECEIPT ledger entry of the same material, not reversed;
+  - finding: `allocate_receipt` has **no API route** (engine function + test factory only), and closing is a
+    separate manual step after the receipts brought `qty_open` to 0 (no automatic close on the receipt). So through
+    the API a GAP can today only be cancelled, never closed. Proposal (not built): an allocation route or an
+    allocation field on `postMaterialReceipt`, and possibly auto-close at 0.
+- Contract `docs/api/openapi-draft.yaml` (version kept 0.20.0-draft, which is not consumed either; the 0.20.0
+  changelog paragraph and `implemented_phase06.permissions` text now name the split): `cancelGapCase`
+  `x-aleekhan-permission: warehouse.gap.cancel`, summary/description "warehouse manager only, 400 without a reason";
+  `closeGapCase` description points to the separate cancel.
+- Tests:
+  - `test_api_phase06_flows.py::test_reserve_is_gated_and_a_gap_can_be_raised_but_not_closed`: officer cancel 403,
+    manager with `{}` / `""` / `"ab"` 400 (nothing written), manager with a reason 200 + `warehouse.gap_case.cancelled`;
+  - `test_phase06_engine_services.py`: officer `ACCESS_DENIED`, manager blank / short reason `VALIDATION_FAILED`,
+    manager cancels; the gated-operation packet now calls cancel as the manager;
+  - `test_phase06_matrix.py`: planned permissions = v6.0 + the new row (MFA flags), relabelled v6.0 rows, new
+    `test_v62_splits_the_gap_cancel_off_the_close_for_the_warehouse_manager_only` and
+    `test_migrated_v62_gap_cancel_row_and_grant` (incl. `ck_role_permission_draft_only` for an officer grant), 0061
+    round trip (row and grant gone, old label back; then back again);
+  - `test_api_phase06_contract.py` GRANTS + seeded catalogue (37 DEC-094 rows + exactly one DEC-098 row);
+  - `test_phase06_step7_privacy.py` ACTIONS / `_column` / manager column / flags include the new row;
+  - `test_phase06_schema.py`: the PHASE_06 permissions are DEC-094 rows plus the one DEC-098 row.
+  - route parity (`test_authz_route_parity.py`, `test_phase06_step7_privacy` route test,
+    `test_every_phase06_operation_is_routed_with_its_contract_permission`) runs unchanged against the new value.
+- Test support: `devtools/phase06_factories._ensure_matrix_v62` re-creates the new row, the relabel and the
+  manager grant after a transactional flush (`_ensure_matrix_step(..., extra=NEW_GRANTS)`). Without it the 0060 /
+  0054 round-trip tests saw a catalogue difference (found by a failing run).
+- Ops: `ops/db/roles_check.sh`: new `expect_refused` (app role grants the cancel to warehouse_officer ->
+  `ck_role_permission_draft_only`) and a check "warehouse.gap.cancel held by warehouse_manager only" (`bash -n` OK;
+  the script itself was not run). `ops/backup/drill_verify_phase06.py` invariant
+  `matrix_v60_withheld_granted_to_nobody`: the cancel row exists and is held by warehouse_manager only once 0061 is
+  applied, neither before it.
+- Docs: PERMISSION_MATRIX_DRAFT §14 row note and §16 (new table row, split paragraph), PHASE_06 security checklist
+  3.4.
+- UI: `api/phase06.ts` `PERM6.gapCancel`; `GapPage.tsx` shows «لغو» (and opens its dialog) only with
+  `warehouse.gap.cancel`; «بستن» stays tied to `warehouse.gap.close`; gate note text "لغو فقط مدیر انبار با دلیل".
+  vitest: the cancel test now signs in with the cancel permission; new tests "officer sees no «لغو»" and "cancel
+  alone: «لغو» shows, «بستن» does not". E2E GAP-01: the officer sees the disabled close and no cancel; the manager
+  cancels with a reason (log: one `POST .../cancel` 200).
+
+### 2. DEC-017 (b): exact physical factors pre-filled as proposals
+
+- Existing model / workflow (PHASE_04): `material.models.MaterialUomConversion` PROPOSED -> APPROVED / RETIRED;
+  `material/units.py` `propose_conversion` (`material.uom_conversion.propose`) and `decide_conversion`
+  (`material.uom_conversion.approve`, fresh MFA, `DECIDER_IS_PROPOSER`), DB CHECK
+  `ck_material_uom_conversion_decided_by_other` (decided rows need a non-null proposer other than the decider). API:
+  `UomConversionsView` / `ApproveUomConversionView`.
+- Choice: a **management command**, not a data migration, because
+  1. no unit is seeded: units come from the Rahkaran item list, with codes the operator declares in the import
+     layout, so a migration has no unit rows to point to (and does not know the codes);
+  2. an approvable row needs a human proposer (`created_by` NOT NULL by the CHECK above); there is no system user,
+     and users are created only by the owner (DEC-003);
+  3. the proposal should go through the engine (permission, audit + outbox), which a frozen migration must not
+     import.
+- New `backend/platform_core/material/exact_factors.py` + `manage.py propose_exact_unit_factors --proposer <own
+  username> --unit ft=<CODE> --unit m=<CODE> --unit ft2=<CODE> --unit m2=<CODE> [--dry-run]`:
+  - `EXACT_FACTORS`: only `ft -> m` 0.3048 (LENGTH) and `ft2 -> m2` 0.09290304 (AREA), with `0.3048^2 = 0.09290304`
+    asserted. No leather / roll / weight / per-material factor.
+  - Direction: only ft -> m and ft2 -> m2. The inverses (1/0.3048 = 3.2808398950...) are not finite decimals, and the
+    unit engine never derives an inverse; an inverse row is entered by hand (open point below).
+  - Each mapped pair: unit group checked (`UOM_GROUP_MISMATCH`), then `units.propose_conversion` (generic row,
+    PROPOSED, proposer = the named ACTIVE user, basis note "DEC-017 (b) pre-filled exact factor ..."). Never approved.
+  - Idempotent: a generic row with the same factor (PROPOSED / APPROVED / RETIRED) is reported and skipped (a
+    rejection is never re-proposed); an open or approved row with a different factor is `conflict`, never overridden;
+    an unmapped pair is `not_mapped`; `--dry-run` writes nothing. Output: counts + row ids only.
+- Tests `backend/platform_core/tests/test_dec017_exact_factor_proposals.py` (6): only the exact factors exist; a
+  run creates 2 PROPOSED rows (not approved, no conversion possible yet, no inverse row, audit + outbox written);
+  dry run and rerun are idempotent; a second person (engineering_approver) approves and conversion works; the
+  proposer (holding both roles) gets `DECIDER_IS_PROPOSER`, a steward without the approval `ACCESS_DENIED`; rejection
+  and a different factor are never overridden; refusals (unmapped, wrong group, no propose permission, unknown or
+  inactive proposer, bad `--unit`, unknown physical name).
+
+### Checks (logs under `reports/phase-06/step-8/logs/`, written by `tools/run_logged.sh`, redacted)
+
+| Check | Result | Log |
+|---|---|---|
+| A: exact-factor proposals, phase06_matrix (incl. 0061 down/up), rules_state, engine_pure, phase03/04/05/06 migrations, outer-tx guard, phase04_engine_services (DB `test_068y_a`) | 181 passed, 5 failed (round-trip tests of phase03/04/05/06 migrations: their expected catalogue did not know the new row) | `gapfix_pytest_a_matrix_migrations_units.log` |
+| A2: after the fix - phase03/04/05/06 migrations + phase06_matrix (DB `test_068y_a2`) | 41 passed | `gapfix_pytest_a2_migrations_rerun.log` |
+| B: api_phase06_flows, api_phase06_contract, phase06_step7_privacy, authz_route_parity, api_contract, api_contract_planned, api_phase03/04/05_contract, phase03_step7_privacy (DB `test_068y_b`) | 5456 passed, 1 failed (flows: my "nothing written" check also covered the 403, which is itself audited) | `gapfix_pytest_b_contract_flows_privacy.log` |
+| B2: api_phase06_flows after the fix (DB `test_068y_b2`) | 10 passed | `gapfix_pytest_b2_flows_rerun.log` |
+| C: phase06_engine_services, phase06_integration, phase06_schema (DB `test_068y_c`) | 86 passed, 1 failed (schema: PHASE_06 rows all DEC-094) | `gapfix_pytest_c_engine_integration.log` |
+| C2: same files after the fix (DB `test_068y_c2`) | 87 passed | `gapfix_pytest_c2_engine_integration_rerun.log` |
+| ruff check / ruff format --check (backend/) | pass / 513 formatted | `gapfix_ruff_check.log`, `gapfix_ruff_format.log` |
+| mypy platform_core | no issues, 505 files | `gapfix_mypy.log` |
+| makemigrations --check --dry-run | No changes detected | `gapfix_makemigrations_check.log` |
+| frontend lint / typecheck | exit 0 / exit 0 | `gapfix_lint.log`, `gapfix_typecheck.log` |
+| vitest | 18 files, 221 passed | `gapfix_vitest.log` |
+| E2E `E2E_SPECS=e2e/phase06.spec.ts`, DB `e2e_068y` | 12 passed + 1 passed (backend-down); one `POST .../cancel` 200 (manager) | `gapfix_e2e_phase06.log` |
+| fidelity `FIDELITY_ENFORCE=1 FIDELITY_PAGES=19`, DB `e2e_068y_fid` (weights / threshold unchanged) | 2 passed; page 19: 95.8 / 95.5 / 96.0 / 95.4 (1440 / 1180 / 768 / 390) | `gapfix_fidelity_p19.log`, `gapfix_fidelity_baseline.log` (output dir /tmp/w068y/fid) |
+| drill invariant `matrix_v60_withheld_granted_to_nobody` on `e2e_068y` (freshly migrated) | true at head; false with the cancel grant deleted (rolled back) | `gapfix_drill_invariant_probe.log` |
+
+A, B and C ran before the fixes. A2, B2 and C2 rerun only the files that were changed. The lint, mypy and ruff logs
+were taken after the last edit.
+
+Not run: the whole suite; `ops/db/roles_check.sh`, `drill.sh` and `rollback_rehearsal.sh` end to end; fidelity of
+other pages (only page 19 changed).
+
+### Open points / proposals
+
+1. GAP allocation has no API route, so the API cannot close a GAP today (see section 1). Proposal: a receipt-to-GAP
+   allocation route, or an allocation on the receipt, plus an optional auto-close at `qty_open = 0`.
+2. DEC-017 (b) direction: only ft -> m and ft2 -> m2 are pre-filled, because the inverses are not exact decimals.
+   If the factory needs m -> ft, the employer must choose: enter those rows by hand, or accept a rounded factor
+   (which is not "exact").
+3. The command records the operator named in `--proposer` as the proposer without a login, like the other console
+   commands. It must be the operator's own account; this is stated in the help and docstring. A system proposer
+   would need a change to the DB CHECK `ck_material_uom_conversion_decided_by_other`.
+4. Contract version stays 0.20.0-draft (amended in place, like 0061). If 0.20.0 was already shared, a bump to
+   0.20.1 is needed.
+5. The officer no longer sees «لغو» at all (no disabled button with a reason), as briefed.
+
+## GAP allocation (DEC-098 (a): "a GAP closes only by a warehouse receipt")
+
+Implementer, cloud-vm, working tree on top of 6161e15, **not committed**. `control/` and `handoff/` not touched.
+Closes open point 1 of "Gap fixes" above.
+
+### Choices
+
+- **Separate route, not a field on `postMaterialReceipt`.** The receipt engine replays by comparing a canonical
+  document of the receipt (`receipt_doc` / `stored_doc` built from the ledger entries); an allocation inside the
+  receipt body would have to enter that document and its replay check. A separate action on the GAP reuses the
+  existing engine function, the HTTP idempotency of every phase06 write and the GAP's If-Match, and also serves
+  receipts posted earlier.
+- **Permission: `warehouse.receipt.post`** (WHO, WHM), as briefed; no new permission. The engine
+  `allocate_receipt` previously authorized `warehouse.gap.manage` (same holders); it now authorizes
+  `warehouse.receipt.post`. The candidate list uses the same permission: only an allocator needs it, and with
+  `warehouse.stock.read` (held by almost every role, QA included) a role without GAP access could have probed GAP
+  ids (found by the first HTTP test run: QA got 200).
+- **Auto-close** at `qty_open = 0` in the same transaction: state CLOSED, `closed_by` = allocator, `closed_at`,
+  `close_reason` = «بسته شد با رسید انبار <receipt_no>».
+- **Manual close (`closeGapCase`)**: kept routed and in the contract (no route / matrix change), documented as
+  redundant: a GAP covered by receipts is already CLOSED -> 409 `GAP_ALREADY_CLOSED`; an open GAP has
+  `qty_open > 0` -> 409 `GAP_UNCONFIRMED_RECEIPT`. **Removed from the page-19 UI** («بستن» and its disabled
+  variant are gone; «تخصیص رسید» takes the slot).
+- **Rule gate**: `OPERATION_GATES["allocateGapReceipt"] = ("DEC-098", "DEC-096")`. DEC-096 (a) because the
+  receipt's lot must match the GAP's demand exactly: the new pure `lot_match_refusal` is the material / owner /
+  grade part of `lot_refusal` (factored out, same order and result for the reservation path); quality status and
+  expiry are not checked (a received lot is normally still in QUARANTINE). Grade = the separation's
+  `required_grade_text` when the GAP has a separation line, none otherwise; owner = the serial's customer.
+
+### Backend
+
+- `warehouse/gaps.py`: `allocate_receipt(caller, gap_id, *, receipt_entry_id, qty_, uom=None,
+  expected_version=None, request_id=None)`; refusals: not a RECEIPT entry `GAP_UNCONFIRMED_RECEIPT`, other
+  material `LOT_MATERIAL_MISMATCH` (was `GAP_UNCONFIRMED_RECEIPT`), other unit `UOM_MISMATCH` (400; body `uom`
+  or the entry's unit), reversed `ENTRY_ALREADY_REVERSED`, DEC-096 `LOT_GRADE_INELIGIBLE` /
+  `LOT_OWNER_INELIGIBLE`, more than `qty_open` or the entry's unallocated rest `GAP_ALLOCATION_EXCEEDS`, the same
+  entry twice on one GAP `STATE_NOT_ALLOWED`, closed / cancelled `GAP_ALREADY_CLOSED`, stale version 412. The 0052
+  trigger still re-checks under the GAP and lot locks. Audit `warehouse.gap_case.allocate_receipt` (after:
+  receipt_id, receipt_entry_id, qty, qty_open) + event `receipt_allocated`; on close a second audit
+  `warehouse.gap_case.close` (after names the receipt, reason = the close reason) + event `closed`.
+  New read helper `receipt_candidates(g)` (same material and unit, not reversed, rest > 0, not yet on this GAP,
+  newest first, max 100, with the DEC-096 `refusal`). `close_gap` emits `receipt_id: null`.
+- `engine/events.py` + golden `tests/golden/event_catalogue.golden.json` + `docs/integration/EVENT_CATALOGUE.md`:
+  `warehouse.gap_case.receipt_allocated` v1 gains `receipt_id`, `receipt_entry_id` (required);
+  `warehouse.gap_case.closed` v1 gains `receipt_id` (uuid or null). **Amended in v1 in place**, not v2: neither type
+  had been emitted outside the test suite (no route allocated before; a close needed `qty_open = 0`, which no
+  route could reach). If any consumer outside this repo already stores these events, this needs a v2 instead.
+- API: `POST /warehouse/gaps/{id}/allocate-receipt` (`AllocateGapReceiptView`, body
+  `GapReceiptAllocationRequest` {receipt_entry_id, qty, uom}, If-Match, Idempotency-Key, response = GapCase + ETag);
+  `GET /warehouse/gaps/{id}/receipt-candidates` (`GapReceiptCandidatesView`, `{items: [...]}`, no-store).
+- No migration (no schema change; `makemigrations --check`: No changes detected).
+
+### Contract (0.20.0-draft, amended in place)
+
+`allocateGapReceipt` (`x-aleekhan-permission: warehouse.receipt.post`, decided-by DEC-094 / DEC-096 / DEC-098,
+400/401/403/404/409/412/422/428/429 with the refusal reasons named) and `listGapReceiptCandidates`
+(`warehouse.receipt.post`, decided-by DEC-094); schemas `GapReceiptAllocationRequest`, `GapReceiptCandidate`,
+`GapReceiptCandidateList`; `implemented_phase06.decided_operations.allocateGapReceipt = [DEC-096, DEC-098]`;
+permissions text and the 0.20.0 changelog paragraph; `closeGapCase` description says it is redundant. No new error
+code, no new permission. Tests: PHASE_06 operations 85 -> 87 (implemented 67 -> 69) in
+`test_api_phase06_contract.py` and `test_phase06_step7_privacy.py`; `DECIDED`, `USABLE_WITH_DEC015`;
+`test_phase06_engine_services` decided assertion. Route parity runs unchanged against the two new routes.
+
+### UI (page 19)
+
+- `api/phase06.ts`: `GapReceiptCandidate`, `g6.gapCandidates`, `OPERATION_GATES6.allocateGapReceipt`.
+- `GapPage.tsx`: «تخصیص رسید» (`gap-allocate`) for `warehouse.receipt.post` holders on an open GAP; dialog
+  `gap-allocate-dialog`: candidates table (radio per receipt entry; a DEC-096-refused one is disabled with its
+  Persian reason), quantity pre-filled with min(open, rest) and limited to it, honest empty state; POST with
+  If-Match + Idempotency-Key. After success a status line `gap-alloc-result` «تخصیص رسید ثبت شد · وضعیت: باز ←
+  بسته · … · پرونده خودکار بسته شد (DEC-098)». Gate note, rules text and tasks text updated; «بستن» removed.
+- vitest (`phase06.wiring.test.tsx`, page-19 block rewritten, 6 tests): manager sees allocate + cancel and no
+  close; officer allocates, no cancel; no receipt permission -> no allocate; dialog lists candidates, refused one
+  disabled, quantity capped, POST body / If-Match / key, CLOSED result text; partial keeps OPEN; empty state.
+  `phase06.gating.test.ts`: decided + permissions of the two new operations; `phase06.test.tsx` op list.
+- E2E GAP-01 extended: the officer opens the referred GAP (2 open), picks the receipt the manager posted in
+  STOCK-01 (`SYN-RCV-<run>`, 2 units), allocates 2 -> POST 200 with state CLOSED, result line shows «خودکار بسته
+  شد», no actions left; the manager still cancels the other GAP with a reason. Denied viewer: no `gap-allocate`.
+
+### Tests added (HTTP, `test_api_phase06_flows.py`)
+
+- `test_receipt_allocation_lowers_a_gap_and_closes_it_at_zero`: candidates (only the GAP's material, rests,
+  QA 403, unknown 404); 403 for supply officer / planning officer / QA; wrong material 409
+  `LOT_MATERIAL_MISMATCH`; over the open quantity and over the receipt 409 `GAP_ALLOCATION_EXCEEDS`; wrong unit /
+  bad body / negative 400; stale If-Match 412; nothing written by those; partial 2 of 5 -> OPEN, qty_open 3, audit
+  + outbox naming the receipt; replay with the same key -> same body, `Idempotent-Replayed`, one allocation, no new
+  rows; other body same key 422; same entry twice 409 `STATE_NOT_ALLOWED`; second GAP sees the rest and is refused
+  above it; manager allocates the rest -> CLOSED, closed_by, close_reason with the receipt no, `closed` event payload
+  with receipt_id, close audit naming the receipt; closed GAP: no candidates, allocate 409 and manual close 409
+  `GAP_ALREADY_CLOSED`.
+- `test_receipt_allocation_follows_the_dec096_exact_match_of_the_gap_demand`: graded line, ungraded lot refused
+  `LOT_GRADE_INELIGIBLE` (also shown as candidate refusal), graded lot closes the GAP.
+- Engine test `test_gap_closes_only_by_receipts_and_is_never_reopened` adjusted: QA cannot allocate, the second
+  allocation auto-closes (event names the receipt), manual close then `GAP_ALREADY_CLOSED`. Race test
+  `test_two_gap_allocations_of_one_receipt` unchanged and passing.
+
+### Checks (logs under `reports/phase-06/step-8/logs/`, `tools/run_logged.sh`, then `tools/redact_paths.py --in-place`)
+
+| Check | Result | Log |
+|---|---|---|
+| A: api_phase06_flows, api_phase06_contract, phase06_step7_privacy, authz_route_parity, api_contract, api_contract_planned, api_phase03/04/05_contract, phase03_step7_privacy (DB `test_068x_a`) | 5483 passed | `gapalloc_pytest_a_flows_contract_privacy.log` |
+| A2: api_phase06_flows on the final code (after ruff format / mypy fix of a test helper) (DB `test_068x_a2`) | 12 passed | `gapalloc_pytest_a2_flows_rerun.log` |
+| B: phase06_engine_services, engine_races, engine_pure, integration_events (golden), phase06_integration, phase06_schema (DB `test_068x_b`) | 200 passed, 1 failed (`test_every_catalogued_phase06_event_is_asserted_in_this_file`: ruff format had split my `emitted("warehouse.gap_case.closed", ...)` call over lines; the test greps for it on one line) | `gapalloc_pytest_b_engine_events.log` |
+| B2: phase06_engine_services after the fix (DB `test_068x_b2`) | 44 passed | `gapalloc_pytest_b2_engine_services_rerun.log` |
+| ruff check / ruff format --check (backend/) | pass / 513 formatted | `gapalloc_ruff_check.log`, `gapalloc_ruff_format.log` |
+| mypy platform_core | no issues, 505 files | `gapalloc_mypy.log` |
+| makemigrations --check --dry-run | No changes detected | `gapalloc_makemigrations_check.log` |
+| frontend lint / typecheck | exit 0 / exit 0 | `gapalloc_lint.log`, `gapalloc_typecheck.log` |
+| vitest | 18 files, 223 passed | `gapalloc_vitest.log` |
+| E2E `E2E_SPECS=e2e/phase06.spec.ts`, DB `e2e_068x` | 12 passed + 1 passed (backend-down); one `POST .../allocate-receipt` 200 | `gapalloc_e2e_phase06.log` |
+| fidelity `FIDELITY_ENFORCE=1 FIDELITY_PAGES=19`, DB `e2e_068x_fid`, weights / threshold unchanged | 2 passed; page 19: 95.8 / 95.5 / 95.9 / 95.4 (1440 / 1180 / 768 / 390) | `gapalloc_fidelity_p19.log`, `gapalloc_fidelity_baseline.log` (output dir /tmp/w068x/fid) |
+
+Test databases dropped at the end. Not run: the whole suite; phase06 matrix / migrations tests (no migration
+touched); fidelity of other pages (only page 19 changed); `ops/` scripts.
+
+### Open points / proposals
+
+1. Event schema amended in v1 in place (see Backend). A v2 with an upcaster would be needed if these events were
+   already consumed anywhere.
+2. `closeGapCase` and `warehouse.gap.close` are now dead in practice. Proposal: mark `closeGapCase` deprecated (or
+   PLANNED-remove it) and drop the permission in a later matrix version. That needs a contract and matrix
+   decision, so it was not done here.
+3. `warehouse.gap.manage` no longer guards the allocation (`warehouse.receipt.post` does). Today both have the same
+   holders (WHO, WHM), so nothing changes for any seeded role.
+4. Allocation is not offered from the receipt dialog on page 49. Receipts are allocated afterwards from page 19.
+   An optional "allocate to GAP" step after posting could be added later.
+5. A GAP cancelled after partial allocations keeps its allocations. The receipt entries stay non-reversible
+   (`RECEIPT_ALLOCATED_TO_GAP`), as before.

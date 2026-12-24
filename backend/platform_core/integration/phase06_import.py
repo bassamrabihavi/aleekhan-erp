@@ -836,7 +836,7 @@ def _normalized(c: CellIn | None, layout: Layout) -> str | None:
 
 
 def raw_cells(caller: Caller, batch_id: Any, *, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
-    """DEC-101 (N6-8) recommended option (a), behind its closed gate (not yet asked): raw cells incl.
+    """DEC-101 (N6-8) option (a), APPROVED 06.8 (gate open): raw cells incl.
     formula text only with ``integration.raw_cell.read``. ``offset`` >= 0 and 1 <= ``limit`` <= 100
     (400 VALIDATION_FAILED otherwise, REV-0635)."""
     authorize(caller, RAW_READ)

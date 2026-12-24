@@ -1,0 +1,29 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase06_matrix.py platform_core/tests/test_phase07_matrix.py platform_core/tests/test_phase08_matrix.py platform_core/tests/test_phase01_schema.py platform_core/tests/test_schema.py platform_core/tests/test_api_phase06_contract.py platform_core/tests/test_api_contract*.py platform_core/tests/test_phase06_step7_privacy.py platform_core/tests/test_phase06_engine_pure.py platform_core/tests/test_phase08_engine_pure.py platform_core/tests/test_integration_events.py
+tree: 2a8262d4 + merge of 3d03c126, uncommitted; database test_imp5
+........................................................................ [ 15%]
+........................................................................ [ 30%]
+........................................................................ [ 45%]
+............................................................F........... [ 61%]
+.....................F.................................................. [ 76%]
+........................................................................ [ 91%]
+.......................................                                  [100%]
+=================================== FAILURES ===================================
+_________________ test_decided_proposals_are_no_longer_pending _________________
+platform_core/tests/test_api_contract_planned_phase07.py:332: in test_decided_proposals_are_no_longer_pending
+    assert "APPROVED" in decided[item] and option in decided[item], item
+E   AssertionError: DEC-119
+E   assert ('APPROVED' in '| F-3, line stops (DEC-119) | P1 | 2026-12-24 (card, dashboard thread) | **APPROVED** (employer card, 2026-12-24 08:2...ل کیفیت، تعویض قالب یا مدل. Only line stops: reasons for pauses, scrap and rework are still open and never defaulted |' and '(a)' in '| F-3, line stops (DEC-119) | P1 | 2026-12-24 (card, dashboard thread) | **APPROVED** (employer card, 2026-12-24 08:2...ل کیفیت، تعویض قالب یا مدل. Only line stops: reasons for pauses, scrap and rework are still open and never defaulted |')
+________________________ test_blocked_and_pending_sets _________________________
+platform_core/tests/test_api_contract_planned_phase08.py:326: in test_blocked_and_pending_sets
+    assert _marker("x-aleekhan-conditionally-blocked-by") == {
+E   AssertionError: assert {'approveQual...: {'DEC-019'}} == {'decideIncom...: {'DEC-019'}}
+E     
+E     Omitting 1 identical items, use -vv to show
+E     Differing items:
+E     {'decideIncomingInspection': {'DEC-019'}} != {'decideIncomingInspection': {'DEC-096'}}
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_contract_planned_phase07.py::test_decided_proposals_are_no_longer_pending
+FAILED platform_core/tests/test_api_contract_planned_phase08.py::test_blocked_and_pending_sets
+2 failed, 469 passed in 2282.50s (0:38:02)
+EXIT 1

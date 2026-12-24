@@ -1,9 +1,11 @@
 // Page 24 «تضمین کیفیت مواد و قرنطینه (QA)» — PHASE_06 part only (MOCK_UI_BINDING §11 / PHASE_06_DISCOVERY §9.4; the
 // 21_28 production / quality template): lots by quality status, quality holds (quarantine / hold), applying a hold,
 // releasing / rejecting (permission qa.material_hold.release: matrix v8.0 grants it to the quality manager only,
-// DEC-143, and whoever applied a hold does not release it; the action itself is not built on this page yet) and the
-// lot grade (gated by DEC-096: 409 RULE_NOT_APPROVED). Incoming inspections, sampling plans and inspection results are
-// PHASE_08: shown as «در دست ساخت», never as sample data. The product grade scale (A+ / A / B / C) is decided for
+// DEC-143, and whoever applied a hold does not release it; a lot also needs a recorded inspection first, DEC-151; the
+// action itself is not built on this page yet) and the lot grade (DEC-096 (a) APPROVED: exact-match grade text, a real
+// call with MFA for qa.material_grade.set, which matrix v8.0 moved to the quality manager). Incoming inspections,
+// sampling plans and inspection results
+// are PHASE_08: shown as «در دست ساخت», never as sample data. The product grade scale (A+ / A / B / C) is decided for
 // products only; the material grade list is NOT decided, so no grade scale is drawn here.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -35,7 +37,7 @@ export function MaterialQaPage() {
 }
 
 const RELEASE_LATER = "آزادسازی و رد لات در این صفحه هنوز ساخته نشده است.";
-const RULES = `لات قرنطینه یا Hold در موجودی آزاد، رزرو و نیازسنجی حساب نمی‌شود. آزادسازی یا رد لات مجوز qa.material_hold.release می‌خواهد که فقط مدیر کیفیت دارد (DEC-143)؛ هرکس توقف را ثبت کرده، خودش آن را برنمی‌دارد. گرید لات به قاعده ${(GATED6.setLotGrade ?? []).join("، ")} بسته است. بازرسی ورودی و نمونه‌برداری در فاز ۸ ساخته می‌شود.`;
+const RULES = "لات قرنطینه یا Hold در موجودی آزاد، رزرو و نیازسنجی حساب نمی‌شود. آزادسازی یا رد لات مجوز qa.material_hold.release می‌خواهد که فقط مدیر کیفیت دارد (DEC-143)؛ هرکس توقف را ثبت کرده، خودش آن را برنمی‌دارد و پیش از آزادسازی، بازرسی ثبت‌شده لازم است (DEC-151). گرید لات متن آزاد است و فقط با گرید سفارش دقیقاً هم‌خوان رزرو می‌شود (DEC-096 مصوب). بازرسی ورودی و نمونه‌برداری در فاز ۸ ساخته می‌شود.";
 const LATER = "بازرسی ورودی، نمونه‌برداری و ثبت نتیجه بازرسی در فاز ۸ ساخته می‌شود.";
 const FLOW: readonly (readonly [string, IconName, string])[] = [
   ["ثبت رسید", "inbox", "رسید انبار؛ لات در قرنطینه"],
@@ -110,7 +112,7 @@ function QaView() {
         <IconKpi icon="clock" label="کالا در انتظار بازرسی" value={statusCount("QUARANTINE")} note="لات در وضعیت قرنطینه (همه صفحه‌ها)" tone="warn" testId="kpi-qa-waiting" />
         <IconKpi icon="alert" label="کالا قرنطینه · Hold فعال" value={holdFig(active.length)} note="Hold کیفی فعال روی لات" tone={active.length > 0 ? "critical" : undefined} testId="kpi-qa-holds" />
         <IconKpi icon="check" label="قبول‌شده امروز" value={holdFig(releasedToday)} note="Hold آزادشده از ۰۰:۰۰ امروز (تهران)" tone="good" testId="kpi-qa-released" />
-        <IconKpi icon="quality" label="استاندارد فعال" value="—" note="فهرست گرید مواد تصویب نشده (DEC-096)" tone="later" testId="kpi-qa-standard" />
+        <IconKpi icon="quality" label="استاندارد فعال" value="—" note="فهرست گرید مواد هنوز تعریف نشده؛ تطبیق دقیق (DEC-096)" tone="later" testId="kpi-qa-standard" />
       </Kpis>
       <div className="p6qa__grid">
         <div className="p6qa__main">
@@ -232,7 +234,7 @@ function QaView() {
           <ul className="p3tasks">
             <li className="p3tasks__item"><span className="p3tasks__dot" aria-hidden="true" />لات قرنطینه / Hold در موجودی آزاد و رزرو حساب نمی‌شود.</li>
             <li className="p3tasks__item"><span className="p3tasks__dot" aria-hidden="true" />آزادسازی یا رد لات فقط با مدیر کیفیت است (DEC-143)؛ دکمه آن در این صفحه هنوز ساخته نشده است.</li>
-            <li className="p3tasks__item"><span className="p3tasks__dot" aria-hidden="true" />گرید لات به قاعده DEC-096 بسته است.</li>
+            <li className="p3tasks__item"><span className="p3tasks__dot" aria-hidden="true" />گرید لات فقط با گرید سفارش دقیقاً هم‌خوان رزرو می‌شود (DEC-096 مصوب).</li>
           </ul>
         </section>
       </div>

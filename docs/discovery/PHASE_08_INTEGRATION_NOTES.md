@@ -9,7 +9,7 @@ orchestrator when PHASE_06 is accepted and PHASE_08 is started. Evidence: `repor
 Since 08.2b also the 17 tables of the product part (0804 - 0806), without engine and operations: §20 - §25.
 
 ## 2. Numbers (integrated on 2026-12-23)
-The branch holds PHASE_06 up to 0060 and PHASE_07 with 0700 - 0703. PHASE_08 follows the same convention (hundreds = phase):
+The branch holds PHASE_06 up to 0061 and PHASE_07 with 0700 - 0703. PHASE_08 follows the same convention (hundreds = phase):
 `0800_phase08_quality_core` (depends on `0703_phase07_matrix_v70`), `0801_phase08_quality_core_guards`, `0802_phase08_rollback_guard`,
 `0803_phase08_matrix_v80`, `0804_phase08_product_quality`, `0805_phase08_product_quality_guards`, `0806_phase08_product_quality_rollback_guard`. The former names 0057_wa08a - d appear only in old logs and reports.
 
@@ -605,12 +605,14 @@ Models `quality/lot_models.py`; services `quality/services/lots.py`; reads `lot_
 6. A submitted inspection is decided, never cancelled. KEEP_ON_HOLD ends it; the lot then needs a new one.
 7. A lot that never was in quarantine is free, until somebody inspects it: then the result counts.
 8. A rejection needs no inspection, but waits while one is being written.
-9. A material standard needs at least one characteristic instead of a grade criterion, because the list of material grades is open (DEC-019 Q2, DEC-096).
+9. A material standard needs at least one characteristic instead of a grade criterion, because the list of material grades is open (DEC-019 Q2).
 
-**Only noted, not built:** exempt groups of materials (no list exists, none is invented, there is no switch); a grade in the decision (DEC-096); whether a critical defect makes a case compulsory (asked on a card on 2026-12-24); the effect of an invalid calibration (N8-7).
+**Only noted, not built:** exempt groups of materials (no list exists, none is invented, there is no switch); a grade in the decision (the list of material grades is open, DEC-019 Q2); whether a critical defect makes a case compulsory (asked on a card on 2026-12-24); the effect of an invalid calibration (N8-7).
 **Not covered:** a part returned from production into a lot that is RELEASED stays released (PHASE_06 rule, no quarantine is involved). A lot written RELEASED at once by a direct INSERT is only stopped when it is a remnant; the services never do that.
 
 ## 35. For PHASE_06
+- Merge of 2026-12-24 (final `0061_dec017_matrix_v62`, contract 0.20.0-draft): DEC-017, DEC-096, DEC-098, DEC-101 and DEC-106 are APPROVED. 0803 still replaces the newest version of every role it touches (6.2 and 7.0) and its reverse puts exactly these back.
+  Page 23 (`MaterialQaPage.tsx`): the inspector sees the grade read-only and no release; the quality manager sets the grade. Its release form is not built, because a release needs an inspection first (DEC-151).
 - `release_quality_hold` asks Quality through `warehouse/ports.py`, after it locked the hold and the lot. Without Quality nothing is released or rejected. The refusal is `LOT_INSPECTION_REQUIRED` (409) and its detail names DEC-151 and the exact cause; a person who inspected gets `APPROVER_IS_MAKER` (403).
 - A release or rejection on the hold page also records the decision of the inspection that was waiting. `decideIncomingInspection` calls the same `release_quality_hold`.
 - `warehouse/reads.py` has `lock_lot` and `lock_hold` (right `qa.material_hold.read`).
@@ -633,4 +635,4 @@ Models `quality/lot_models.py`; services `quality/services/lots.py`; reads `lot_
 - `IncomingInspectionCreateRequest` has no `sample_size` any more; `spec_revision_id` only confirms the standard.
 - Five operations serve both kinds of inspection (measurement, defect, evidence, submit, cancel). The view finds the kind by the id; the ids never collide.
 - For a lot `inspected_quantity` and the quantity of a defect are decimal text, `supersedes_lot_defect_id` names the replaced row, and the answer has no serial and no required grade. The schema `Inspection` must be settled for that.
-- `actual_grade_text` stays refused (DEC-096); the service has no such argument.
+- `actual_grade_text` stays refused while the list of material grades is open (DEC-019 Q2); the service has no such argument.

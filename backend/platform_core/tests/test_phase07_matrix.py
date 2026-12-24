@@ -23,6 +23,7 @@ from ..devtools import phase07_factories as f7
 DOCS = Path(__file__).resolve().parents[3] / "docs"
 V70 = f7.migration("phase07_matrix_v70")
 V61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
+V62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")
 SHORT = {
     "OPT": ("operator_terminal",),
     "LSUP": ("line_supervisor",),
@@ -36,7 +37,7 @@ SHORT = {
     "IT": ("it_ops",),
 }
 # APPROVED (a) by the employer (control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md, 2026-12-22 and 2026-12-23)
-DECIDED = {"DEC-112", "DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117", "DEC-118", "DEC-119", "DEC-120"}
+DECIDED = {f"DEC-{n}" for n in (*range(112, 121), 124)}
 
 
 def _section_9() -> dict[str, tuple[str, str, set[str]]]:
@@ -126,13 +127,15 @@ def test_the_database_has_these_rights_and_no_other() -> None:
         (a, r, V70.grant_mode(a, r), "") for a, codes in V70.GRANTS.items() for r in codes
     }
     assert not {a for a, *_ in grants} & set(V70.WITHHELD)
-    assert (len({a for a, *_ in grants}), len(V70.WITHHELD)) == (37, 7)
+    assert (len({a for a, *_ in grants}), len(V70.WITHHELD)) == (39, 5)
     assert {(r, mode) for a, r, mode, _ in grants if a == "production.ledger.reverse"} == {  # DEC-117 (a)
         ("operator_terminal", "OWN"),
         ("line_supervisor", "SCOPE"),
         ("production_manager", "SCOPE"),
     }
     assert {r for a, r, *_ in grants if a == "production.reason_code.approve"} == {"production_manager"}
+    for action in ("maintenance.order.manage", "maintenance.instrument.manage"):  # DEC-124 (a)
+        assert {(r, mode) for a, r, mode, _ in grants if a == action} == {("maintenance_officer", "SCOPE")}
     assert {(r, mode) for a, r, mode, _ in grants if a == "production.performance.read"} == {  # DEC-120 (c)
         ("operator_terminal", "OWN"),
         ("line_supervisor", "SCOPE"),
@@ -162,15 +165,16 @@ def _grants() -> set[tuple[str, str, str, str]]:
 
 
 @pytest.mark.django_db
-def test_nothing_of_v61_is_lost() -> None:
-    """0060 (DEC-015 (a)): what it granted stays granted, what it withheld stays withheld, except the
-    release of a hold, which it left to the quality matrix (DEC-143)."""
+def test_nothing_of_v61_and_v62_is_lost() -> None:
+    """0060 (DEC-015 (a)) and 0061 (DEC-017 (b), DEC-098 (a)): what they granted stays granted, what 0061
+    still withholds stays withheld, except the release of a hold, which it left to the quality matrix
+    (DEC-143)."""
     held = {(a, r) for r, a, *_ in _grants()}
-    assert {(a, r) for a, codes in V61.GRANTS.items() for r in codes} <= held
-    withheld = {(a, r) for a, r in held if a in V61.STILL_WITHHELD}
+    assert {(a, r) for a, codes in (V61.GRANTS | V62.GRANTS | V62.NEW_GRANTS).items() for r in codes} <= held
+    withheld = {(a, r) for a, r in held if a in V62.STILL_WITHHELD}
     assert withheld == {("qa.material_hold.release", "quality_manager")}
     assert {c: v for c, v in V70.PREVIOUS_VERSIONS.items() if c in V61.ROLES} == dict.fromkeys(
-        ("warehouse_officer", "warehouse_manager"), "6.1"
+        V62.ROLES, V62.MATRIX_VERSION
     )
     for role in ("warehouse_officer", "warehouse_manager"):  # they book receipts for PHASE_09
         assert ("production.batch.read", role) in {(a, c) for a, cs in V70.GRANTS.items() for c in cs}
@@ -187,12 +191,14 @@ def test_reverse_puts_every_role_back() -> None:
         assert not Permission.objects.filter(action__in=list(V70.PERMISSIONS)).exists()
         versions = Role.objects.filter(code__in=list(V70.PREVIOUS_VERSIONS))
         assert dict(versions.values_list("code", "matrix_version")) == V70.PREVIOUS_VERSIONS
-        # v7.0 only adds: v6.1 before it is v6.1 after it. The quality matrix above it is gone as well
+        assert Permission.objects.get(action="warehouse.gap.cancel").matrix_version == "6.2"  # DEC-098 (a)
+        # v7.0 only adds: v6.2 before it is v6.2 after it. The quality matrix above it is gone as well
         given = {(role, action) for role, action in p08.V80.EXTRA_GRANTS}
         kept = {g for g in others if g[1] not in p08.V80.PERMISSIONS and g[:2] not in given}
         assert _grants() == kept | {(role, action, "SCOPE", "") for role, action in p08.V80.TAKEN}
-        v61 = {c for c, v in Role.objects.values_list("code", "matrix_version") if v == "6.1"}
-        assert v61 == set(V61.ROLES)
+        now = dict(Role.objects.values_list("code", "matrix_version"))
+        assert {c for c, v in now.items() if v == "6.2"} == set(V62.ROLES)
+        assert {c for c, v in now.items() if v == "6.1"} == set(V61.ROLES) - set(V62.ROLES)
     finally:
         _migrate(leaf)
     assert _grants() == others

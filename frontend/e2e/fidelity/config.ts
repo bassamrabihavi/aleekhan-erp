@@ -706,6 +706,32 @@ export const MOCKUPS_P06: MockupDef[] = [
 ];
 MOCKUPS.push(...MOCKUPS_P06);
 
+// ------------------------------------------------------------------------------------------------ PHASE_07 (07.5)
+// 48 renders (45_52/index.html). Not required: «شیفت ۱ / شیفت ۲» (the factory works one shift a day, DEC-118; the two
+// buttons of that place are the view of the board), the demo lines, percents and alerts. The line cards and the alerts
+// repeat data.
+export const MOCKUPS_P07: MockupDef[] = [
+  {
+    page: "48",
+    title_fa: "تابلوی زنده عملکرد سالن تولید",
+    route: "/production/hall-board",
+    ready_testid: "hall-grid",
+    html: `${P45_52}/index.html`,
+    query: "?page=48",
+    files: [...P45_52_FILES, ...pv6(P45_52, "48")],
+    content_selector: "main.content",
+    excluded: [...P6_EXCLUDED, "«شیفت ۱ / شیفت ۲» as texts: one shift a day, the second shift does not exist"],
+    regions: [
+      ...SHELL_29_36,
+      ...INTRO_29_36,
+      { id: "wall", label_fa: "تابلوی خوانا از فاصله دور", kind: "panel", frame: "content", selector: "#dashboard > section.panel", children: [".panelhead h2", ".linekey span"], data_rows: true },
+      { id: "hall-alerts", label_fa: "هشدارهای مهم سالن", kind: "events", frame: "content", selector: "#dashboard > .grid.g22 > section.panel:nth-of-type(1)", children: [".panelhead h2"] },
+      { id: "public-data", label_fa: "داده مجاز برای نمایشگر عمومی", kind: "panel", frame: "content", selector: "#dashboard > .grid.g22 > section.panel:nth-of-type(2)", children: [".panelhead h2", ".bullet strong"] },
+    ],
+  },
+];
+MOCKUPS.push(...MOCKUPS_P07);
+
 /** Hand-authored pages (concept PNGs / contact sheets only). Their spec files are never overwritten by the extractor. */
 export const HAND_PAGES = [
   { page: "01", title_fa: "مرکز کنترل سریال — نمای خلاصه", route: "/serials/{serial_id}", ready_testid: "serial-summary" },
@@ -725,6 +751,10 @@ export const HAND_PAGES = [
   { page: "19", title_fa: "کسری‌ها و پرونده GAP", route: "/warehouse/gaps/{gap_case_id}", ready_testid: "gap-page" },
   { page: "20", title_fa: "نیازسنجی و تأمین تجمیعی", route: "/supply/requirements", ready_testid: "requirements-page" },
   { page: "24", title_fa: "تضمین کیفیت مواد و قرنطینه (QA)", route: "/qa/materials", ready_testid: "qa-page" },
+  // PHASE_07 (07.5): 22 / 23 / 28 of the same 21_28 contact sheets (tools/p07_hand_specs.py)
+  { page: "22", title_fa: "مدیریت اجرای خطوط تولید", route: "/production/lines", ready_testid: "lines-table" },
+  { page: "23", title_fa: "ترمینال اپراتور — ثبت سریع عملیات", route: "/production/terminal", ready_testid: "recent-table" },
+  { page: "28", title_fa: "داشبورد سرپرست خط و تحویل شیفت", route: "/production/supervisor", ready_testid: "people-table" },
 ] as const;
 
 /**
@@ -754,4 +784,8 @@ export const SHEET_FRAMES: Record<string, SheetFrame> = {
   "19": { file: `${SHEETS}/contact_release_warehouse_supply.jpg`, content: { x: 53, y: 1250, w: 984 }, origin: { x: 53, y: 1193 }, page_w: 1032 },
   "20": { file: `${SHEETS}/contact_release_warehouse_supply.jpg`, content: { x: 1293, y: 1248, w: 984 }, origin: { x: 1293, y: 1193 }, page_w: 1032 },
   "24": { file: `${CATALOG}/21_28_production_quality/previews/contact_21_24.jpg`, content: { x: 866, y: 621, w: 557.5 }, origin: { x: 866, y: 601 }, page_w: 578 },
+  // PHASE_07 (07.5): 22 the top-right, 23 the bottom-left render of contact_21_24.jpg, 28 the bottom-right of contact_25_28.jpg (tools/p07_hand_specs.py)
+  "22": { file: `${CATALOG}/21_28_production_quality/previews/contact_21_24.jpg`, content: { x: 866, y: 42, w: 557 }, origin: { x: 866, y: 20 }, page_w: 579 },
+  "23": { file: `${CATALOG}/21_28_production_quality/previews/contact_21_24.jpg`, content: { x: 16, y: 620.5, w: 513.7 }, origin: { x: 16, y: 600 }, page_w: 534 },
+  "28": { file: `${CATALOG}/21_28_production_quality/previews/contact_25_28.jpg`, content: { x: 866, y: 622, w: 557 }, origin: { x: 866, y: 600 }, page_w: 579 },
 };

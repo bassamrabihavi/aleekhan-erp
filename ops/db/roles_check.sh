@@ -411,7 +411,7 @@ expect_denied "app: DROP committed-allocation overlap exclusion" "$APP" "ALTER T
 expect_denied "app: replace the 0047 schedule version guard function" "$APP" "CREATE OR REPLACE FUNCTION phase05_schedule_version_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
 expect_denied "app: replace the 0047 allocation resource / machine slot check (REV-0521)" "$APP" "CREATE OR REPLACE FUNCTION phase05_allocation_resource_check(text, text, uuid, integer) RETURNS void LANGUAGE plpgsql AS 'BEGIN END'"
 # the maintenance tables of PHASE_07 (07.2) are probed in their own section
-P07_MAINTENANCE='^maintenance_(order|spare_part_need|instrument|calibration_record)$'
+P07_MAINTENANCE='^maintenance_(order|spare_part_need|instrument|calibration_record|posting)$'
 gap05="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(planning|resource|workforce|maintenance)_' AND c.relname !~ '$P07_MAINTENANCE' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
 if [ -z "$gap05" ]; then record "PHASE_05 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role" PASS; else record "PHASE_05 guarded tables: privileges revoked" FAIL "$gap05"; fi
 n05="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(planning|resource|workforce|maintenance)_' AND c.relname !~ '$P07_MAINTENANCE' AND g.tgname ~ '_(no_delete|append_only)\$'")"
@@ -527,15 +527,21 @@ with transaction.atomic():
 assert counts == {'records': 4, 'withdrawn': 1, 'given_back': 1, 'issued': 1}, counts
 " >/dev/null 2>"$OUT/app_phase08_product_runtime.err"
 ); then record "app: PHASE_08 inspection, decision, release, hold, return and reversal as the app role" PASS; else record "app: PHASE_08 product quality rows as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase08_product_runtime.err" | tail -n1 | cut -c1-200)"; fi
-# 0054 matrix v6.0 (DEC-094) rows are migration-only: a withheld cell (06.8 matrix v6.1 / 0060 keeps receipt
-# posting + requirement run withheld for DEC-017) or a cross-duty grant (the QA release belongs to the quality manager
-# alone, matrix v8.0) needs a new matrix version; the app role can neither grant it nor assign itself a role silently
-expect_refused "app: grant the withheld v6.0 receipt posting to warehouse_officer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'warehouse.receipt.post', 'SCOPE', '' FROM platform_role r WHERE r.code = 'warehouse_officer'" ck_role_permission_draft_only
+# 0054 matrix v6.0 (DEC-094) rows are migration-only: a withheld cell (06.8 matrix v6.2 / 0061 keeps the
+# requirement run withheld - its operation is PLANNED; the QA release belongs to the quality manager alone, matrix v8.0; receipt posting is granted
+# by 0061, which also adds warehouse.gap.cancel for warehouse_manager only, DEC-098 (a)) or a cross-duty grant needs a new matrix version; the app role can neither grant it nor assign itself
+# a seeded role silently
+expect_refused "app: grant the withheld v6.0 requirement run to supply_officer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'supply.requirement.run', 'SCOPE', '' FROM platform_role r WHERE r.code = 'supply_officer'" ck_role_permission_draft_only
 expect_refused "app: grant the v6.0 QA release to warehouse_manager (SoD, ACTIVE role)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'qa.material_hold.release', 'SCOPE', '' FROM platform_role r WHERE r.code = 'warehouse_manager'" ck_role_permission_draft_only
+expect_refused "app: grant the v6.2 GAP cancel to warehouse_officer (DEC-098 (a): manager only; ACTIVE role)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'warehouse.gap.cancel', 'SCOPE', '' FROM platform_role r WHERE r.code = 'warehouse_officer'" ck_role_permission_draft_only
 expect_denied "app: UPDATE v6.0 permission flags (catalogue is migration-only)" "$APP" "UPDATE platform_permission SET mfa_step_up = false WHERE action = 'supply.requisition.approve'"
 nv60="$(admin -d "$DB" -c "SELECT count(*) FROM platform_permission WHERE decision_id = 'DEC-094' AND matrix_version = '6.0'")"
 na60="$(admin -d "$DB" -c "SELECT count(*) FROM platform_role_assignment a JOIN platform_role r ON r.id = a.role_id WHERE r.decision_id = 'DEC-094'")"
 if [ "$nv60" = "37" ] && [ "$na60" = "0" ]; then record "0054 matrix v6.0: 37 permissions, no user assigned to a v6.0 role" PASS; else record "0054 matrix v6.0 catalogue" FAIL "permissions $nv60, assignments $na60"; fi
+# 0061 matrix v6.2 (DEC-098 (a)): the one new catalogue row, held by warehouse_manager only
+nc62="$(admin -d "$DB" -c "SELECT count(*) FROM platform_permission WHERE action = 'warehouse.gap.cancel' AND decision_id = 'DEC-098' AND matrix_version = '6.2'")"
+hc62="$(admin -d "$DB" -c "SELECT coalesce(string_agg(r.code, ',' ORDER BY r.code), '') FROM platform_role_permission rp JOIN platform_role r ON r.id = rp.role_id WHERE rp.permission_action = 'warehouse.gap.cancel'")"
+if [ "$nc62" = "1" ] && [ "$hc62" = "warehouse_manager" ]; then record "0061 matrix v6.2: warehouse.gap.cancel held by warehouse_manager only" PASS; else record "0061 matrix v6.2 GAP cancel" FAIL "rows $nc62, holders $hc62"; fi
 echo "== app role: PHASE_07 tables (07.2 part A grants)"
 P07_NO_DELETE="maintenance_instrument maintenance_order maintenance_spare_part_need production_activity
   production_activity_participant production_batch_operation production_batch_transfer production_bundle
@@ -544,7 +550,7 @@ P07_NO_DELETE="maintenance_instrument maintenance_order maintenance_spare_part_n
   production_shift_instance production_shift_presence production_station production_terminal_device
   production_wip_balance production_work_batch production_work_order"
 P07_CLOSE_ONCE="production_fg_receipt production_shift_handover_line production_bundle_label"
-P07_APPEND_ONLY="maintenance_calibration_record production_batch_link production_line_split_request_operation
+P07_APPEND_ONLY="maintenance_calibration_record maintenance_posting production_batch_link production_line_split_request_operation
   production_line_split_request_share production_offline_event production_posting production_work_order_separate_pair
   production_qc_disposition_entry production_qc_disposition_reversal production_qc_submission
   production_quantity_ledger production_quantity_ledger_withdrawal

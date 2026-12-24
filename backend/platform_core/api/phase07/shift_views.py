@@ -1,7 +1,7 @@
 """Shifts, stops, reasons, stations, devices, boards and the PHASE_07 part of maintenance (PHASE_07 / 07.4,
 pages 21 - 23, 27, 28, 50, 51). Presence and personal figures follow DEC-120 (c), the public board
-DEC-121 (a), PROVISIONAL. Maintenance orders and instruments wait for DEC-124, devices and their limits for
-DEC-018."""
+DEC-121 (a), PROVISIONAL. Maintenance orders and instruments belong to the maintenance officer, DEC-124 (a);
+devices and their limits wait for DEC-018."""
 
 from __future__ import annotations
 
@@ -14,27 +14,28 @@ from rest_framework.response import Response
 
 from platform_core.authz.policy import scope_q
 from platform_core.engine.context import db_now
+from platform_core.engine.errors import NotFound
 from platform_core.planning.calendar_windows import local_day
-from platform_core.production import boards, downtimes, lists, performance, shifts
+from platform_core.production import boards, downtimes, lists, maintenance, performance, shifts
 from platform_core.production import models as m
 from platform_core.production.calibration import CalibrationState
+from platform_core.production.closed_keys import close_command
 from platform_core.production.figures import one_moment
 from platform_core.production.refusals import R7, refuse
 from platform_core.resources.models import LineInstance
 
-from ..phase01.common import NO_STORE, body_of, etag_response, query_choice, utc_req
+from ..phase01.common import NO_STORE, body_of, etag_response, query_choice, utc, utc_req
 from ..phase02.common import scoped
-from ..phase03.common import paginate_batch, write
+from ..phase03.common import http_key, paginate_batch
 from ..phase05.common import NEWEST, line_filter
 from . import serializers as S
-from .common import Phase07View, by_ids, command, of_batch, on_line, one, optional_date, undecided
+from .common import Phase07View, by_ids, command, of_batch, on_line, one, optional_date, undecided, write
 
 BATCH_READ = "production.batch.read"
 SHIFT_READ = "production.shift.read"
 DEVICE_MANAGE = "production.terminal_device.manage"
 CONFLICT_READ = "production.offline_conflict.read"
-ORDER_READ, ORDER_MANAGE = "maintenance.order.read", "maintenance.order.manage"
-INSTRUMENT_READ, INSTRUMENT_MANAGE = "maintenance.instrument.read", "maintenance.instrument.manage"
+ORDER_READ, INSTRUMENT_READ = "maintenance.order.read", "maintenance.instrument.read"
 
 
 # =============================================================================================== shifts
@@ -50,10 +51,29 @@ class ShiftsView(Phase07View):
         qs = by_ids(request, m.ShiftInstance.objects.filter(on_line(self)), {"line_id": "line_id"})
         if day := optional_date(request, "business_date"):
             qs = qs.filter(business_date=day)
+        if status := query_choice(request, "status", m.ShiftState):
+            qs = qs.filter(status=status)
         return paginate_batch(request, self, qs, S.shifts, ordering=("-planned_start_at", "-id"))
 
     def post(self, request: Request) -> Response:
         return command(self, shifts.open_shift, show=_shift, status=201, body="OpenShiftRequest")
+
+
+class ShiftPlanView(Phase07View):
+    """What can be opened today: ``openShift`` needs the id of the calendar shift, no other read has it."""
+
+    required_action = shifts.MANAGE
+
+    def get(self, request: Request) -> Response:
+        with one_moment():
+            mine = LineInstance.objects.filter(line_filter(self, "org_unit_id"))
+            if "line_id" not in request.query_params:
+                refuse(R7.REQUIRED, field="line_id")
+            line = by_ids(request, mine, {"line_id": "pk"}).first()
+            if line is None:
+                raise NotFound()
+            day = local_day(db_now())
+            return Response(S.shift_plan(line, day, shifts.planned_shifts(line, day)), headers=NO_STORE)
 
 
 class ShiftView(Phase07View):
@@ -95,9 +115,15 @@ class WithdrawShiftView(Phase07View):
 
 
 class PresenceView(Phase07View):
-    """Yes or no, without a reason (DEC-120 (c)). The answer is what is known of the shift by now."""
+    """Yes or no, without a reason (DEC-120 (c)). The answer is what is known of the shift by now. Only who
+    records it reads it."""
 
     required_action = shifts.MANAGE
+
+    def get(self, request: Request, shift_instance_id: uuid.UUID) -> Response:
+        with one_moment():
+            s = one(m.ShiftInstance.objects.filter(on_line(self)), shift_instance_id)
+            return etag_response(S.presence_board(s), s.row_version)
 
     def post(self, request: Request, shift_instance_id: uuid.UUID) -> Response:
         return command(
@@ -376,14 +402,27 @@ class TerminalWorkView(Phase07View):
 
     def get(self, request: Request) -> Response:
         with one_moment():
+            now = db_now()
             items, truncated = boards.my_work(self.caller())
             out = {
+                **S.own_day(boards.my_day(self.caller(), now)),
                 "items": [S.work_item(w) for w in items],
-                "server_time": utc_req(db_now()),
+                "server_time": utc_req(now),
                 "offline_capture_allowed": False,
                 "truncated": truncated,
             }
         return Response(out, headers=NO_STORE)
+
+
+class CommandOutcomeView(Phase07View):
+    """What became of an own write whose answer was lost; its key stands in ``Idempotency-Key`` as in the
+    write itself. A key that is not recorded is closed by the question (REV-1071)."""
+
+    required_action = S.ACTIVITY_READ
+
+    def post(self, request: Request) -> Response:
+        state = close_command(self.caller(), http_key(self), request_id=self.rid())
+        return Response({"state": state.value, "as_of": utc_req(db_now())}, headers=NO_STORE)
 
 
 class LineBoardView(Phase07View):
@@ -431,7 +470,9 @@ class PublicBoardView(Phase07View):
             rows, shift = boards.public_board(some[: boards.MAX_LINES], now)
         out = {
             "business_date": local_day(now).isoformat(),
-            "shift_title_fa": shift,
+            "shift_title_fa": shift.title_fa,
+            "shift_start_at": utc(shift.start_at),
+            "shift_end_at": utc(shift.end_at),
             "lines": [S.public_line(r) for r in rows],
             "as_of": utc_req(now),
             "truncated": len(some) > boards.MAX_LINES,
@@ -440,17 +481,34 @@ class PublicBoardView(Phase07View):
 
 
 # =============================================================================================== maintenance
+def _repair(o: m.MaintenanceOrder) -> S.Row:
+    return S.maintenance_orders([m.MaintenanceOrder.objects.get(pk=o.pk)])[0]
+
+
+def _instrument(i: m.MeasuringInstrument) -> S.Row:
+    return S.instruments([i], local_day(db_now()))[0]
+
+
 class MaintenanceOrdersView(Phase07View):
     required_action = ORDER_READ
-    write_action = ORDER_MANAGE
+    write_action = maintenance.ORDERS
 
     def get(self, request: Request) -> Response:
         qs = m.MaintenanceOrder.objects.filter(on_line(self, "machine__home_line"))
         qs = by_ids(request, qs, {"machine_id": "machine_id"})
+        if status := query_choice(request, "status", m.MaintenanceOrderState):
+            qs = qs.filter(status=status)
         return paginate_batch(request, self, qs, S.maintenance_orders, ordering=NEWEST)
 
     def post(self, request: Request) -> Response:
-        return undecided(self, "openMaintenanceOrder", body="MaintenanceOrderCreateRequest")
+        return command(
+            self,
+            maintenance.open_maintenance_order,
+            show=_repair,
+            status=201,
+            body="MaintenanceOrderCreateRequest",
+            keyed=True,
+        )
 
 
 class MaintenanceOrderView(Phase07View):
@@ -462,33 +520,53 @@ class MaintenanceOrderView(Phase07View):
 
 
 class SparePartNeedsView(Phase07View):
-    required_action = ORDER_MANAGE
+    required_action = maintenance.ORDERS
 
     def post(self, request: Request, maintenance_order_id: uuid.UUID) -> Response:
-        return undecided(self, "addSparePartNeed", body="SparePartNeedRequest")
+        return command(
+            self,
+            maintenance.add_spare_part_need,
+            maintenance_order_id,
+            show=_repair,
+            status=201,
+            body="SparePartNeedRequest",
+            keyed=True,
+        )
 
 
 class CompleteMaintenanceOrderView(Phase07View):
-    required_action = ORDER_MANAGE
+    required_action = maintenance.ORDERS
 
     def post(self, request: Request, maintenance_order_id: uuid.UUID) -> Response:
-        return undecided(
-            self, "completeMaintenanceOrder", body="MaintenanceOrderCompleteRequest", versioned=True
+        return command(
+            self,
+            maintenance.complete_maintenance_order,
+            maintenance_order_id,
+            show=_repair,
+            body="MaintenanceOrderCompleteRequest",
+            versioned=True,
         )
 
 
 class CancelMaintenanceOrderView(Phase07View):
-    required_action = ORDER_MANAGE
+    required_action = maintenance.ORDERS
 
     def post(self, request: Request, maintenance_order_id: uuid.UUID) -> Response:
-        return undecided(self, "cancelMaintenanceOrder", body="ReasonRequest", versioned=True)
+        return command(
+            self,
+            maintenance.cancel_maintenance_order,
+            maintenance_order_id,
+            show=_repair,
+            body="ReasonRequest",
+            versioned=True,
+        )
 
 
 class InstrumentsView(Phase07View):
     """Instruments belong to no line: a factory-wide grant sees them all."""
 
     required_action = INSTRUMENT_READ
-    write_action = INSTRUMENT_MANAGE
+    write_action = maintenance.INSTRUMENTS
 
     def get(self, request: Request) -> Response:
         qs, today = scoped(self, m.MeasuringInstrument.objects.all()), local_day(db_now())
@@ -501,11 +579,34 @@ class InstrumentsView(Phase07View):
         return paginate_batch(request, self, qs, many, ordering=NEWEST)
 
     def post(self, request: Request) -> Response:
-        return undecided(self, "registerMeasuringInstrument", body="InstrumentCreateRequest")
+        return command(
+            self,
+            maintenance.register_measuring_instrument,
+            show=_instrument,
+            status=201,
+            body="InstrumentCreateRequest",
+            keyed=True,
+        )
 
 
 class CalibrationsView(Phase07View):
-    required_action = INSTRUMENT_MANAGE
+    """The history behind the state of an instrument; a missing certificate is null."""
+
+    required_action = INSTRUMENT_READ
+    write_action = maintenance.INSTRUMENTS
+
+    def get(self, request: Request, instrument_id: uuid.UUID) -> Response:
+        tool = one(scoped(self, m.MeasuringInstrument.objects.all()), instrument_id)
+        qs = m.CalibrationRecord.objects.filter(instrument=tool)
+        return paginate_batch(request, self, qs, S.calibrations, ordering=("-calibrated_on", "-id"))
 
     def post(self, request: Request, instrument_id: uuid.UUID) -> Response:
-        return undecided(self, "recordCalibration", body="CalibrationRecordRequest")
+        return command(
+            self,
+            maintenance.record_calibration,
+            instrument_id,
+            show=lambda r: S.calibrations([r])[0],
+            status=201,
+            body="CalibrationRecordRequest",
+            keyed=True,
+        )

@@ -11,7 +11,7 @@ quarantine without a recorded inspection).
   right ``qa.material_hold.release`` and another person than the one who applied the hold.
   :class:`HoldGuard` is what that service asks before it lifts any hold, also one that nobody released from
   here; the database (0807) says the same to every other writer.
-* A grade is not recorded: the list of material grades is open (DEC-019 Q2, DEC-096).
+* A grade is not recorded: the list of material grades is open (DEC-019 Q2).
 
 Lock order: hold, lot, inspection. Whoever starts, ends or decides an inspection also needs the right to
 see the holds of a lot (``qa.material_hold.read``), because the warehouse checks it itself."""

@@ -1,0 +1,1363 @@
+{
+  "schema": 1,
+  "page": "48",
+  "title_fa": "تابلوی زنده عملکرد سالن تولید",
+  "route": "/production/hall-board",
+  "ready_testid": "hall-grid",
+  "authored": "extracted",
+  "source_note": "Extracted by fidelity.spec.ts (FIDELITY_EXTRACT=1) from handoff/08_UI_AND_UX/DESIGN_CATALOG_52/45_52_ai_security_pilot/index.html?page=48 rendered at 1440/1180/768/390 (Playwright, channel chromium). Region selectors: config.ts.",
+  "mockup": {
+    "html": "handoff/08_UI_AND_UX/DESIGN_CATALOG_52/45_52_ai_security_pilot/index.html",
+    "query": "?page=48",
+    "files": [
+      {
+        "path": "handoff/08_UI_AND_UX/DESIGN_CATALOG_52/45_52_ai_security_pilot/index.html",
+        "sha256": "7c7588ef2737170c4c3447d430f6f4139ed915a4d7bf0cb16810a525bc5dbbdb"
+      },
+      {
+        "path": "handoff/08_UI_AND_UX/DESIGN_CATALOG_52/45_52_ai_security_pilot/assets/styles.css",
+        "sha256": "dfa92a8d6b2fc7e4e0fc1701491cb346b76349fd46bf5c1e2ee5453c1f3a919d"
+      },
+      {
+        "path": "handoff/08_UI_AND_UX/DESIGN_CATALOG_52/45_52_ai_security_pilot/assets/app.js",
+        "sha256": "4c53007084bc63dec14505ae1b0be983a8b9150c33a5a956cc609730e7a69c5c"
+      },
+      {
+        "path": "handoff/08_UI_AND_UX/DESIGN_CATALOG_52/45_52_ai_security_pilot/previews/page48_desktop.png",
+        "sha256": "ae058ce55a8c5d44988a74c154177b252f4b52e682119d0091dd371e3a23af62"
+      },
+      {
+        "path": "handoff/08_UI_AND_UX/DESIGN_CATALOG_52/45_52_ai_security_pilot/previews/page48_laptop.png",
+        "sha256": "8cf59d3196c74fe759b04a19ac2508381b307d272cce38e0e594ef5aaa5666bb"
+      },
+      {
+        "path": "handoff/08_UI_AND_UX/DESIGN_CATALOG_52/45_52_ai_security_pilot/previews/page48_tablet.png",
+        "sha256": "5b7be914dab5a2133edf5a7ea22b033a9a9d02df8233605158e60e99088bd4a2"
+      },
+      {
+        "path": "handoff/08_UI_AND_UX/DESIGN_CATALOG_52/45_52_ai_security_pilot/previews/page48_mobile.png",
+        "sha256": "e9f3b0358a9d733c65e4a6c5ddaf55338e2fb6741644425c3c5bc12b6d257049"
+      }
+    ]
+  },
+  "excluded": [
+    "nav.pagechips (catalogue navigation between mockup pages), .captionline / footer / .demo badge, #modal / .toast",
+    "demo records of every table / list and the demo numbers of the KPI cards (only headings and labels are required)",
+    "«شیفت ۱ / شیفت ۲» as texts: one shift a day, the second shift does not exist"
+  ],
+  "widths": {
+    "390": {
+      "content_pad_px": 9
+    },
+    "768": {
+      "content_pad_px": 12
+    },
+    "1180": {
+      "content_pad_px": 15
+    },
+    "1440": {
+      "content_pad_px": 20
+    }
+  },
+  "regions": [
+    {
+      "id": "side-menu",
+      "label_fa": "منوی کناری (آیکون‌دار)",
+      "kind": "side-menu",
+      "frame": "viewport",
+      "children": [],
+      "widths": {
+        "390": null,
+        "768": null,
+        "1180": {
+          "box": {
+            "x": 0.9441,
+            "y": 0,
+            "w": 0.0559,
+            "h": 0.6949
+          },
+          "items": 8,
+          "radius": 0,
+          "border": 0,
+          "shadow": true,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 1,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 8,
+              "tables": 0,
+              "row_controls": 1,
+              "big_px": null,
+              "image": null
+            }
+          }
+        },
+        "1440": {
+          "box": {
+            "x": 0.9542,
+            "y": 0,
+            "w": 0.0458,
+            "h": 0.625
+          },
+          "items": 8,
+          "radius": 0,
+          "border": 0,
+          "shadow": true,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 1,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 8,
+              "tables": 0,
+              "row_controls": 1,
+              "big_px": null,
+              "image": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "topbar",
+      "label_fa": "نوار بالا",
+      "kind": "topbar",
+      "frame": "viewport",
+      "children": [],
+      "widths": {
+        "390": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 0.1359
+          },
+          "radius": 9,
+          "border": 1,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 2,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 2,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": 9,
+              "image": null
+            }
+          }
+        },
+        "768": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 0.0781
+          },
+          "radius": 9,
+          "border": 1,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 2,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 2,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": 9,
+              "image": null
+            }
+          }
+        },
+        "1180": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0.9441,
+            "h": 0.0508
+          },
+          "radius": 10,
+          "border": 1,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 1,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 1,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": 9,
+              "image": null
+            }
+          }
+        },
+        "1440": {
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0.9542,
+            "h": 0.0417
+          },
+          "radius": 10,
+          "border": 1,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 1,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 1,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": 11,
+              "image": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "topbar-search",
+      "label_fa": "جستجوی سراسری",
+      "kind": "topbar-search",
+      "frame": "viewport",
+      "children": [],
+      "widths": {
+        "390": {
+          "box": {
+            "x": 0.2205,
+            "y": 0.0231,
+            "w": 0.6487,
+            "h": 0.0872
+          },
+          "radius": 10,
+          "border": 1,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 1,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": null,
+              "image": null
+            }
+          }
+        },
+        "768": {
+          "box": {
+            "x": 0.2753,
+            "y": 0.015,
+            "w": 0.4371,
+            "h": 0.0469
+          },
+          "radius": 10,
+          "border": 1,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 1,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": null,
+              "image": null
+            }
+          }
+        },
+        "1180": {
+          "box": {
+            "x": 0.2713,
+            "y": 0.0097,
+            "w": 0.3174,
+            "h": 0.0305
+          },
+          "radius": 10,
+          "border": 1,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 1,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": null,
+              "image": null
+            }
+          }
+        },
+        "1440": {
+          "box": {
+            "x": 0.2991,
+            "y": 0.008,
+            "w": 0.351,
+            "h": 0.025
+          },
+          "radius": 10,
+          "border": 1,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 1,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": null,
+              "image": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "topbar-date",
+      "label_fa": "تاریخ امروز",
+      "kind": "topbar-date",
+      "frame": "viewport",
+      "children": [],
+      "widths": {
+        "390": null,
+        "768": null,
+        "1180": null,
+        "1440": {
+          "box": {
+            "x": 0.0799,
+            "y": 0.016,
+            "w": 0.0542,
+            "h": 0.009
+          },
+          "radius": 0,
+          "border": 0,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": 11,
+              "image": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "topbar-user",
+      "label_fa": "کاربر",
+      "kind": "topbar-user",
+      "frame": "viewport",
+      "children": [],
+      "widths": {
+        "390": {
+          "box": {
+            "x": 0.0282,
+            "y": 0.0295,
+            "w": 0.0744,
+            "h": 0.0744
+          },
+          "radius": 50,
+          "border": 0,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": null,
+              "image": null
+            }
+          }
+        },
+        "768": {
+          "box": {
+            "x": 0.0143,
+            "y": 0.0176,
+            "w": 0.0417,
+            "h": 0.0417
+          },
+          "radius": 50,
+          "border": 0,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": null,
+              "image": null
+            }
+          }
+        },
+        "1180": {
+          "box": {
+            "x": 0.0186,
+            "y": 0.0114,
+            "w": 0.0271,
+            "h": 0.0271
+          },
+          "radius": 50,
+          "border": 0,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": null,
+              "image": null
+            }
+          }
+        },
+        "1440": {
+          "box": {
+            "x": 0.0153,
+            "y": 0.0094,
+            "w": 0.0222,
+            "h": 0.0222
+          },
+          "radius": 50,
+          "border": 0,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": null,
+              "image": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "menu-toggle",
+      "label_fa": "دکمه باز کردن منو (موبایل)",
+      "kind": "menu-toggle",
+      "frame": "viewport",
+      "children": [],
+      "widths": {
+        "390": {
+          "box": {
+            "x": 0.8872,
+            "y": 0.0244,
+            "w": 0.0846,
+            "h": 0.0846
+          },
+          "radius": 9,
+          "border": 1,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 1,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 1,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": null,
+              "image": null
+            }
+          }
+        },
+        "768": {
+          "box": {
+            "x": 0.9427,
+            "y": 0.0169,
+            "w": 0.043,
+            "h": 0.043
+          },
+          "radius": 9,
+          "border": 1,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 1,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 1,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": null,
+              "image": null
+            }
+          }
+        },
+        "1180": null,
+        "1440": null
+      }
+    },
+    {
+      "id": "page-header",
+      "label_fa": "سربرگ و عنوان صفحه",
+      "kind": "header",
+      "frame": "content",
+      "children": [
+        "تابلوی زنده عملکرد سالن تولید"
+      ],
+      "widths": {
+        "390": {
+          "box": {
+            "x": 0.0231,
+            "y": 0.0744,
+            "w": 0.9538,
+            "h": 0.2154
+          },
+          "radius": 6,
+          "border": 0,
+          "shadow": false,
+          "heading_px": 18,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": null,
+              "image": null
+            }
+          }
+        },
+        "768": {
+          "box": {
+            "x": 0.4015,
+            "y": 0.0404,
+            "w": 0.5829,
+            "h": 0.0846
+          },
+          "radius": 6,
+          "border": 0,
+          "shadow": false,
+          "heading_px": 20,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": null,
+              "image": null
+            }
+          }
+        },
+        "1180": {
+          "box": {
+            "x": 0.5847,
+            "y": 0.0305,
+            "w": 0.4019,
+            "h": 0.061
+          },
+          "radius": 6,
+          "border": 0,
+          "shadow": false,
+          "heading_px": 23,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": null,
+              "image": null
+            }
+          }
+        },
+        "1440": {
+          "box": {
+            "x": 0.6596,
+            "y": 0.0262,
+            "w": 0.3258,
+            "h": 0.0495
+          },
+          "radius": 6,
+          "border": 0,
+          "shadow": false,
+          "heading_px": 23,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": null,
+              "image": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "header-actions",
+      "label_fa": "دکمه‌های اقدام صفحه",
+      "kind": "actions",
+      "frame": "content",
+      "children": [
+        "راهنمای صفحه",
+        "مالکیت و منبع داده",
+        "نمایش تمام‌صفحه آزمایشی"
+      ],
+      "widths": {
+        "390": {
+          "box": {
+            "x": 0.0231,
+            "y": 0.341,
+            "w": 0.9538,
+            "h": 0.0897
+          },
+          "radius": 8,
+          "border": 1,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 3,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 3,
+              "big_px": null,
+              "image": null
+            }
+          }
+        },
+        "768": {
+          "box": {
+            "x": 0.4647,
+            "y": 0.151,
+            "w": 0.5197,
+            "h": 0.0456
+          },
+          "radius": 8,
+          "border": 1,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 3,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 3,
+              "big_px": null,
+              "image": null
+            }
+          }
+        },
+        "1180": {
+          "box": {
+            "x": 0.0135,
+            "y": 0.0453,
+            "w": 0.3583,
+            "h": 0.0314
+          },
+          "radius": 8,
+          "border": 1,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 3,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 3,
+              "big_px": null,
+              "image": null
+            }
+          }
+        },
+        "1440": {
+          "box": {
+            "x": 0.0146,
+            "y": 0.0382,
+            "w": 0.2905,
+            "h": 0.0255
+          },
+          "radius": 8,
+          "border": 1,
+          "shadow": false,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 3,
+              "cards": 0,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 3,
+              "big_px": null,
+              "image": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "kpis",
+      "label_fa": "کارت‌های شاخص (KPI)",
+      "kind": "kpis",
+      "frame": "content",
+      "children": [
+        "شیفت فعلی",
+        "تحقق کل خروجی",
+        "سریال‌های در خطر",
+        "مانده شیفت"
+      ],
+      "widths": {
+        "390": {
+          "box": {
+            "x": 0.0231,
+            "y": 0.5821,
+            "w": 0.9538,
+            "h": 0.4205
+          },
+          "items": 4,
+          "radius": 12,
+          "border": 1,
+          "shadow": true,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 4,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": 20,
+              "image": null
+            }
+          }
+        },
+        "768": {
+          "box": {
+            "x": 0.0156,
+            "y": 0.2721,
+            "w": 0.9688,
+            "h": 0.2357
+          },
+          "items": 4,
+          "radius": 12,
+          "border": 1,
+          "shadow": true,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 4,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": 23,
+              "image": null
+            }
+          }
+        },
+        "1180": {
+          "box": {
+            "x": 0.0135,
+            "y": 0.1436,
+            "w": 0.9731,
+            "h": 0.0763
+          },
+          "items": 4,
+          "radius": 12,
+          "border": 1,
+          "shadow": true,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 4,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": 23,
+              "image": null
+            }
+          }
+        },
+        "1440": {
+          "box": {
+            "x": 0.0146,
+            "y": 0.1179,
+            "w": 0.9709,
+            "h": 0.0619
+          },
+          "items": 4,
+          "radius": 12,
+          "border": 1,
+          "shadow": true,
+          "heading_px": null,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 4,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": 23,
+              "image": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "wall",
+      "label_fa": "تابلوی خوانا از فاصله دور",
+      "kind": "panel",
+      "frame": "content",
+      "children": [
+        "تابلوی خوانا از فاصله دور",
+        "طبق برنامه",
+        "در جریان",
+        "ریسک"
+      ],
+      "widths": {
+        "390": {
+          "box": {
+            "x": 0.0231,
+            "y": 1.0333,
+            "w": 0.9538,
+            "h": 1.1744
+          },
+          "radius": 13,
+          "border": 1,
+          "shadow": true,
+          "heading_px": 18,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 4,
+              "buttons": 0,
+              "cards": 5,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": 40,
+              "image": null
+            },
+            "data_rows": true
+          }
+        },
+        "768": {
+          "box": {
+            "x": 0.0156,
+            "y": 0.5234,
+            "w": 0.9688,
+            "h": 0.5365
+          },
+          "radius": 13,
+          "border": 1,
+          "shadow": true,
+          "heading_px": 18,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 4,
+              "buttons": 0,
+              "cards": 5,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": 40,
+              "image": null
+            },
+            "data_rows": true
+          }
+        },
+        "1180": {
+          "box": {
+            "x": 0.0135,
+            "y": 0.2307,
+            "w": 0.9731,
+            "h": 0.3698
+          },
+          "radius": 13,
+          "border": 1,
+          "shadow": true,
+          "heading_px": 18,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 4,
+              "buttons": 0,
+              "cards": 5,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": 40,
+              "image": null
+            },
+            "data_rows": true
+          }
+        },
+        "1440": {
+          "box": {
+            "x": 0.0146,
+            "y": 0.1885,
+            "w": 0.9709,
+            "h": 0.2999
+          },
+          "radius": 13,
+          "border": 1,
+          "shadow": true,
+          "heading_px": 18,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 4,
+              "buttons": 0,
+              "cards": 5,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": 40,
+              "image": null
+            },
+            "data_rows": true
+          }
+        }
+      }
+    },
+    {
+      "id": "hall-alerts",
+      "label_fa": "هشدارهای مهم سالن",
+      "kind": "events",
+      "frame": "content",
+      "children": [
+        "هشدارهای مهم سالن"
+      ],
+      "widths": {
+        "390": {
+          "box": {
+            "x": 0.0231,
+            "y": 2.2077,
+            "w": 0.9538,
+            "h": 0.4
+          },
+          "radius": 13,
+          "border": 1,
+          "shadow": true,
+          "heading_px": 13,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 3,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": 11,
+              "image": null
+            },
+            "data_rows": true
+          }
+        },
+        "768": {
+          "box": {
+            "x": 0.0156,
+            "y": 1.0599,
+            "w": 0.9688,
+            "h": 0.2109
+          },
+          "radius": 13,
+          "border": 1,
+          "shadow": true,
+          "heading_px": 13,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 3,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": 11,
+              "image": null
+            },
+            "data_rows": true
+          }
+        },
+        "1180": {
+          "box": {
+            "x": 0.5054,
+            "y": 0.6005,
+            "w": 0.4811,
+            "h": 0.1454
+          },
+          "radius": 13,
+          "border": 1,
+          "shadow": true,
+          "heading_px": 13,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 3,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": 11,
+              "image": null
+            },
+            "data_rows": true
+          }
+        },
+        "1440": {
+          "box": {
+            "x": 0.5044,
+            "y": 0.4884,
+            "w": 0.4811,
+            "h": 0.1179
+          },
+          "radius": 13,
+          "border": 1,
+          "shadow": true,
+          "heading_px": 13,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 3,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": 11,
+              "image": null
+            },
+            "data_rows": true
+          }
+        }
+      }
+    },
+    {
+      "id": "public-data",
+      "label_fa": "داده مجاز برای نمایشگر عمومی",
+      "kind": "panel",
+      "frame": "content",
+      "children": [
+        "داده مجاز برای نمایشگر عمومی",
+        "مجاز",
+        "غیرمجاز"
+      ],
+      "widths": {
+        "390": {
+          "box": {
+            "x": 0.0231,
+            "y": 2.6385,
+            "w": 0.9538,
+            "h": 0.4564
+          },
+          "radius": 13,
+          "border": 1,
+          "shadow": true,
+          "heading_px": 13,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 3,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": null,
+              "image": null
+            }
+          }
+        },
+        "768": {
+          "box": {
+            "x": 0.0156,
+            "y": 1.2865,
+            "w": 0.9688,
+            "h": 0.2109
+          },
+          "radius": 13,
+          "border": 1,
+          "shadow": true,
+          "heading_px": 13,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 3,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": null,
+              "image": null
+            }
+          }
+        },
+        "1180": {
+          "box": {
+            "x": 0.0135,
+            "y": 0.6005,
+            "w": 0.4811,
+            "h": 0.1454
+          },
+          "radius": 13,
+          "border": 1,
+          "shadow": true,
+          "heading_px": 13,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 3,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": null,
+              "image": null
+            }
+          }
+        },
+        "1440": {
+          "box": {
+            "x": 0.0146,
+            "y": 0.4884,
+            "w": 0.4811,
+            "h": 0.1179
+          },
+          "radius": 13,
+          "border": 1,
+          "shadow": true,
+          "heading_px": 13,
+          "form": {
+            "features": {
+              "circles": 0,
+              "dots": 0,
+              "pills": 0,
+              "bars": 0,
+              "buttons": 0,
+              "cards": 3,
+              "icon_cards": 0,
+              "icons": 0,
+              "tables": 0,
+              "row_controls": 0,
+              "big_px": null,
+              "image": null
+            }
+          }
+        }
+      }
+    }
+  ]
+}

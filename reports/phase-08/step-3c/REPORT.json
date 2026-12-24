@@ -7,7 +7,8 @@
   "WORK-AHEAD: PHASE_08 not formally started",
   "08.3c: inspection of a material lot before its release (DEC-151); no route, no grant",
   "Not built: exempt groups, material grade, compulsory NCR, HTTP operations",
-  "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+  "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set",
+  "Merge of 3d03c126 (PHASE_06 to 0061, PHASE_07 to 07.5): REPORT.md section 9"
  ],
  "changes": [
   "quality/lot_models.py, quality/services/lots.py, warehouse/ports.py, devtools/phase08_lot_factories.py, tests test_phase08_lot_inspection{,_races}.py (new)",
@@ -89,6 +90,41 @@
    "command": "secret scan: no finding",
    "outcome": "PASS",
    "log_path": "reports/phase-08/step-3c/logs/13_secret_scan.log"
+  },
+  {
+   "command": "ruff, format, mypy (668 files), makemigrations --check: clean, no changes",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/merge0061/01_static.log"
+  },
+  {
+   "command": "matrices of PHASE_06 to 08, schema of PHASE_01, table list, all API contracts, privacy, pure tests, events: 469 passed, 2 failed: the test of PHASE_07 above, and our planned contract test, whose file was edited while the run was going",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-08/step-3c/logs/merge0061/04_matrix_schema_contract.log"
+  },
+  {
+   "command": "PHASE_06 tests without migrations, matrix, privacy, pure and contract: 133 passed, 3 deselected",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/merge0061/05_pytest_phase06.log"
+  },
+  {
+   "command": "PHASE_08 tests without migrations, matrix and pure: 384 passed, 2 failed: calibration of a day to come, corrected",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-08/step-3c/logs/merge0061/06_pytest_phase08.log"
+  },
+  {
+   "command": "product schema and planned contract after the two corrections, on an export of the staged merge: 88 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/merge0061/06b_pytest_after_edits.log"
+  },
+  {
+   "command": "frontend copy: typecheck, lint, vitest (node 24): clean; 275 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/merge0061/08_frontend.log"
+  },
+  {
+   "command": "secret scan: no finding",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/merge0061/09_secret_scan.log"
   }
  ],
  "security_evidence": [
@@ -104,7 +140,8 @@
  "risks": [
   "No material is released until its standard is approved (INTERIM)",
   "No received lot can be released over HTTP on this branch before step 08.4",
-  "LOT_INSPECTION_REQUIRED is missing in openapi-draft.yaml and ERROR_CODES.md until the texts are merged"
+  "LOT_INSPECTION_REQUIRED is missing in openapi-draft.yaml and ERROR_CODES.md until the texts are merged",
+  "One red PHASE_07 contract test comes with the merged branch (DEC-119 row without '(a)')"
  ],
  "evidence_paths": [
   "reports/phase-08/step-3c/logs/"

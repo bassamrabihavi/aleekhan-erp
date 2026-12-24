@@ -1,0 +1,5 @@
+$ ruff check . ; ruff format --check . ; mypy . ; makemigrations --check --dry-run   (index tree of the merge)
+All checks passed!
+593 files already formatted
+Success: no issues found in 593 source files
+No changes detected

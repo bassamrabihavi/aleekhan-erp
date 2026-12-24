@@ -2260,8 +2260,8 @@ paths:
         step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Decided: N8-4 = DEC-151 (employer card, 2026-12-24 08:13 UTC), see incoming_inspection_rule. RELEASE and REJECT_LOT also need
-        qa.material_hold.release. The part that records a material grade answers 409 RULE_NOT_APPROVED until DEC-096 is
-        decided. Writes no warehouse table: the PHASE_06 service release_quality_hold decides and posts.'
+        qa.material_hold.release. The part that records a material grade answers 409 RULE_NOT_APPROVED while the
+        list of material grades is open (DEC-019 Q2). Writes no warehouse table: the PHASE_06 service release_quality_hold decides and posts.'
       x-aleekhan-permission: quality.incoming_inspection.decide
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -2305,7 +2305,7 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-conditionally-blocked-by:
-      - DEC-096
+      - DEC-019
       x-aleekhan-build-order: WAITS_PHASE_06
   /quality/inspections/{inspection_id}/actual-grades:
     x-aleekhan-status: planned
@@ -10328,7 +10328,7 @@ x-aleekhan-conventions:
       employer card, 2026-12-23). With one, at least the sample size of its row.
     conditionally_blocked:
       decideIncomingInspection:
-      - DEC-096
+      - DEC-019
       approveQualityGrade:
       - DEC-019
     refusal_reasons:

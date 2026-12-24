@@ -1,0 +1,9 @@
+# command: ../.venv/bin/ruff check .
+# cwd: ~/aleekhan-erp/backend
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T06:48:49Z
+# ---- output
+All checks passed!
+# exit code: 0
+# finished (UTC): 2026-12-24T06:48:49Z

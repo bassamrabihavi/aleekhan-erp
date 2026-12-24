@@ -3,9 +3,10 @@ only («محیط آزمایشی — داده ساختگی»: locations, lots, qu
 test inputs, never a factory value). Every response is validated against ``docs/api/openapi-draft.yaml``.
 
 Covers: matrix v6.0 permissions (403; 401 without a session / without fresh MFA), the engine rule gates
-through HTTP (409 ``RULE_NOT_APPROVED`` naming the closed decision; 06.8: DEC-015 (a), DEC-016 (c) and
-DEC-097 (a) are APPROVED and open in the registry, so operations gated by them alone are usable - snapshot
-accounting and reconciliation run on the reviewed registry), the WITHHELD permissions
+through HTTP (409 ``RULE_NOT_APPROVED`` naming the closed decision; 06.8 final wiring: every PHASE_06 P0
+decision is APPROVED and open in the registry - receipt, reservation, lot grade, GAP close / cancel, raw
+cells, snapshot accounting and reconciliation run on the reviewed registry; a gate closes again only when its
+line is removed, shown here by a monkeypatched registry), the WITHHELD permissions
 (granted only on the throw-away test database by ``phase06_world.grant_withheld``), maker != checker (QA
 release; a counter or a data officer without the approval permission is 403), ETag / If-Match 412 on real
 records, idempotent replay (same response, ``Idempotent-Replayed``, one effect; another body under the same
@@ -31,7 +32,12 @@ from platform_core.engine import rules
 from platform_core.material.models import MaterialItem
 from platform_core.models import AuditEvent, OutboxEvent
 from platform_core.warehouse import postings
-from platform_core.warehouse.models import LotBalance, MaterialLot, StockLedgerEntry
+from platform_core.warehouse.models import (
+    GapReceiptAllocation,
+    LotBalance,
+    MaterialLot,
+    StockLedgerEntry,
+)
 
 from . import openapi_contract as oc
 from . import phase06_world as w
@@ -169,7 +175,11 @@ def test_receipt_is_gated_by_dec017_then_posts_once_and_only_by_warehouse(
     data = receipt_body(mat, loc, "SYN-L-API1")
     c = cl(p.who)
     before = counts()
-    # DEC-015 is open (APPROVED (a), 06.8); DEC-017 (unit conversion) is the next closed gate
+    # 06.8 final wiring: DEC-015 (a) and DEC-017 (b) are APPROVED and open; without the DEC-017 line of the
+    # reviewed registry the receipt is refused naming it, nothing written
+    production = dict(rules.APPROVED_RULE_DECISIONS)
+    assert {"DEC-015", "DEC-017"} <= set(production)
+    w.open_rules(monkeypatch, *(d for d in production if d != "DEC-017"))
     gated(post(c, R, data, **idem()), R, "post", "DEC-017")
     assert counts() == before
     # Supply never posts a receipt (403 even with the rule open)
@@ -248,10 +258,10 @@ def test_quality_hold_release_needs_the_quality_manager_with_fresh_mfa(p: People
     assert ok(g, HG, "get")["status"] == "RELEASED"
     # an unknown hold is 404
     refused(get(cl(p.who), f"{QA}/material-holds/{uuid.uuid4()}"), HG, "get", 404, "NOT_FOUND")
-    # setting a grade is gated by DEC-096
+    # setting a grade: DEC-096 (a) APPROVED (06.8 final wiring) - a real call on the reviewed registry
     GR = f"{QA}/material-lots/{{material_lot_id}}/grade"
     lot_now = MaterialLot.objects.get(pk=lt.pk)
-    gated(
+    graded = ok(
         post(
             cl(p.qm),
             f"{QA}/material-lots/{lt.pk}/grade",
@@ -259,9 +269,9 @@ def test_quality_hold_release_needs_the_quality_manager_with_fresh_mfa(p: People
             **if_match(lot_now.row_version),
         ),
         GR,
-        "post",
-        "DEC-096",
     )
+    assert graded["grade_text"] == "SYN-A"
+    assert MaterialLot.objects.get(pk=lt.pk).grade_text == "SYN-A"
 
 
 # ======================================================================== moves: idempotency, refusals
@@ -421,14 +431,16 @@ def test_rahkaran_import_snapshot_and_reconciliation_through_http(
     ok(get(dio, f"{B}/{bid}/findings"), f"{BG}/findings", "get")
     rows = ok(get(dio, f"{B}/{bid}/staging-rows"), f"{BG}/staging-rows", "get")
     assert len(rows["items"]) == 2 and all("1234" not in str(x) for x in rows["items"])
-    # raw cells: gated by DEC-101; then bounds 400 and an offset page
+    # raw cells: DEC-101 (a) APPROVED (06.8 final wiring); without its registry line they are refused naming
+    # it; then bounds 400 and an offset page
     RC = f"{BG}/raw-cells"
+    production = dict(rules.APPROVED_RULE_DECISIONS)
+    assert {"DEC-015", "DEC-016", "DEC-101"} <= set(production)
+    w.open_rules(monkeypatch, *(d for d in production if d != "DEC-101"))
     gated(get(dio, f"{B}/{bid}/raw-cells"), RC, "get", "DEC-101")
     # 06.8: DEC-016 (c) is APPROVED and open in the reviewed registry; here its line is removed to show the
-    # gate still closes (409 naming DEC-016), then the reviewed registry (+ DEC-101) is used as is
-    production = dict(rules.APPROVED_RULE_DECISIONS)
-    assert "DEC-016" in production and "DEC-015" in production
-    w.open_rules(monkeypatch, *(d for d in production if d != "DEC-016"), "DEC-101")
+    # gate still closes (409 naming DEC-016), then the reviewed registry is used as is
+    w.open_rules(monkeypatch, *(d for d in production if d != "DEC-016"))
     for bad in ({"limit": 0}, {"limit": 101}, {"offset": -1}, {"limit": "x"}):
         refused(get(dio, f"{B}/{bid}/raw-cells", bad), RC, "get", 400, "VALIDATION_FAILED")
     cells = ok(get(dio, f"{B}/{bid}/raw-cells", {"limit": 5, "offset": 2}), RC, "get")
@@ -481,7 +493,14 @@ def test_rahkaran_import_snapshot_and_reconciliation_through_http(
 
 
 # ======================================================================== separation / reservation / GAP
-def test_reserve_is_gated_and_a_gap_can_be_raised_but_not_closed(p: People) -> None:
+def test_reserve_is_gated_and_a_gap_can_be_raised_but_not_closed(
+    p: People, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """06.8 final wiring: reserving (DEC-017 (b), DEC-096 (a), DEC-097 (a)) and closing / cancelling a GAP
+    (DEC-098 (a)) are open; without stock the reservation leaves the line SHORTAGE, the GAP cannot close while
+    qty_open > 0 (GAP_UNCONFIRMED_RECEIPT; only a warehouse receipt lowers it) and is cancelled with a reason
+    by the warehouse manager only (matrix v6.2 ``warehouse.gap.cancel``: officer 403, no reason 400).
+    Removing a registry line closes its gate again (409 naming it)."""
     mat, _u = w.stock_material()
     sep, line = f6.demand(mat, "10")
     c = cl(p.who)
@@ -490,9 +509,14 @@ def test_reserve_is_gated_and_a_gap_can_be_raised_but_not_closed(p: People) -> N
     assert s["lines"][0]["separation_line_id"] == str(line.pk)
     RS = f"{SG}/reserve"
     sep.refresh_from_db()
+    production = dict(rules.APPROVED_RULE_DECISIONS)
+    w.open_rules(monkeypatch, *(d for d in production if d != "DEC-017"))
     gated(
         post(c, f"{WH}/separations/{sep.pk}/reserve", {}, **if_match(sep.row_version)), RS, "post", "DEC-017"
     )
+    w.open_rules(monkeypatch, *production)  # the reviewed registry as is
+    reserved = ok(post(c, f"{WH}/separations/{sep.pk}/reserve", {}, **if_match(sep.row_version)), RS)
+    assert [ln["state"] for ln in reserved["lines"]] == ["SHORTAGE"]  # no stock: nothing reserved
     G = f"{WH}/gaps"
     gap_body = {
         "separation_line_id": str(line.pk),
@@ -507,16 +531,202 @@ def test_reserve_is_gated_and_a_gap_can_be_raised_but_not_closed(p: People) -> N
     wrote("warehouse.gap_case.raised")
     GG = f"{WH}/gaps/{{gap_case_id}}"
     assert ok(get(cl(p.supo), f"{G}/{gap['gap_case_id']}"), GG, "get")["gap_case_id"] == gap["gap_case_id"]
+    close = f"{G}/{gap['gap_case_id']}/close"
+    w.open_rules(monkeypatch, *(d for d in production if d != "DEC-098"))
     gated(
-        post(c, f"{G}/{gap['gap_case_id']}/close", {"note": "بستن ساختگی"}, **if_match(gap["row_version"])),
+        post(c, close, {"note": "بستن ساختگی"}, **if_match(gap["row_version"])),
         f"{GG}/close",
         "post",
         "DEC-098",
     )
+    w.open_rules(monkeypatch, *production)
+    # DEC-098 (a): a GAP closes only when warehouse receipts covered it (qty_open = 0)
+    refused(
+        post(c, close, {"note": "بستن ساختگی"}, **if_match(gap["row_version"])),
+        f"{GG}/close",
+        "post",
+        409,
+        "STATE_TRANSITION_NOT_ALLOWED",
+        "GAP_UNCONFIRMED_RECEIPT",
+    )
+    cancel = f"{G}/{gap['gap_case_id']}/cancel"
+    refused(post(cl(p.supo), cancel, {"reason": "لغو ساختگی"}, **if_match(gap["row_version"])),
+            f"{GG}/cancel", "post", 403, "ACCESS_DENIED")  # fmt: skip
+    # DEC-098 (a), matrix v6.2: the officer closes but never cancels (warehouse.gap.cancel = manager only)
+    refused(post(c, cancel, {"reason": "لغو ساختگی"}, **if_match(gap["row_version"])),
+            f"{GG}/cancel", "post", 403, "ACCESS_DENIED")  # fmt: skip
+    m = cl(p.whm)
+    before = counts()  # (a 403 is itself audited as a denial; the 400s below write nothing)
+    for no_reason in ({}, {"reason": ""}, {"reason": "ab"}):  # the manager without a reason: 400
+        refused(post(m, cancel, no_reason, **if_match(gap["row_version"])),
+                f"{GG}/cancel", "post", 400, "VALIDATION_FAILED")  # fmt: skip
+    assert counts() == before  # nothing written by the validation refusals
+    cancelled = ok(post(m, cancel, {"reason": "لغو ساختگی"}, **if_match(gap["row_version"])), f"{GG}/cancel")
+    assert cancelled["state"] == "CANCELLED"
+    wrote("warehouse.gap_case.cancelled")
     refused(get(c, f"{G}/{uuid.uuid4()}"), GG, "get", 404, "NOT_FOUND")
     RV = f"{WH}/reservations"
     assert ok(get(c, RV), RV, "get")["items"] == []
     refused(get(cl(p.qa), RV), RV, "get", 403, "ACCESS_DENIED")
+
+
+# ======================================================================== GAP allocation (DEC-098 (a))
+def _allocations(gap_id: str) -> int:
+    return GapReceiptAllocation.objects.filter(gap_case_id=uuid.UUID(gap_id)).count()
+
+
+def test_receipt_allocation_lowers_a_gap_and_closes_it_at_zero(p: People) -> None:
+    """06.8 GAP allocation: ``allocateGapReceipt`` (``warehouse.receipt.post``: WHO / WHM) allocates part of a
+    posted receipt entry to an open GAP; partial -> still open, the rest -> CLOSED automatically (audit +
+    outbox naming the receipt). Never more than the GAP's open quantity or the entry's unallocated rest,
+    same material / unit, idempotent replay (one allocation), 403 without the permission; the manual close
+    answers 409 for the closed GAP."""
+    mat, _u = w.stock_material()
+    sep, _line = f6.demand(mat, "10")
+    c = cl(p.who)
+    G = f"{WH}/gaps"
+    GG = f"{G}/{{gap_case_id}}"
+    AL = f"{GG}/allocate-receipt"
+    CA = f"{GG}/receipt-candidates"
+    free = {"separation_line_id": None, "serial_id": str(sep.serial_id), "material_id": str(mat.pk),
+            "qty": "5", "uom": mat.base_uom_id, "note": "کمبود ساختگی"}  # fmt: skip
+    gap = ok(post(c, G, free, **idem()), G, status=201)
+    gid = gap["gap_case_id"]
+    url = f"{G}/{gid}/allocate-receipt"
+    _l1, _w1, e1 = f6.received_lot("3", by=p.who.user, material=mat)
+    _l2, _w2, e2 = f6.received_lot("4", by=p.who.user, material=mat)
+    other, _u2 = w.stock_material()
+    _l3, _w3, e3 = f6.received_lot("9", by=p.who.user, material=other)
+    # the dialog's candidates: the two receipts of the GAP's material, newest first; never the other material
+    cand = ok(get(c, f"{G}/{gid}/receipt-candidates"), CA, "get")
+    assert {x["receipt_entry_id"] for x in cand["items"]} == {str(e1.pk), str(e2.pk)}
+    assert all(x["refusal"] is None and x["uom"] == mat.base_uom_id for x in cand["items"])
+    one = next(x for x in cand["items"] if x["receipt_entry_id"] == str(e1.pk))
+    assert (one["qty_received"], one["qty_allocated"], one["qty_unallocated"]) == ("3", "0", "3")
+    assert one["receipt_id"] == str(e1.receipt_id)
+    refused(get(cl(p.qa), f"{G}/{gid}/receipt-candidates"), CA, "get", 403, "ACCESS_DENIED")
+    refused(get(c, f"{G}/{uuid.uuid4()}/receipt-candidates"), CA, "get", 404, "NOT_FOUND")
+
+    def alloc(entry: Any, q: str, version: int, **over: Any) -> dict[str, Any]:
+        return {"receipt_entry_id": str(entry.pk), "qty": q, "uom": mat.base_uom_id, **over}
+
+    v = gap["row_version"]
+    # a role without warehouse.receipt.post: 403, nothing allocated
+    for who in (p.supo, p.po, p.qa):
+        refused(post(cl(who), url, alloc(e1, "2", v), **if_match(v)), AL, "post", 403, "ACCESS_DENIED")
+    assert _allocations(gid) == 0
+    before = counts()
+    # wrong material, over the open quantity, wrong unit, bad body, stale version: refused, nothing written
+    refused(post(c, url, alloc(e3, "1", v), **if_match(v)), AL, "post", 409,
+            "STATE_TRANSITION_NOT_ALLOWED", "LOT_MATERIAL_MISMATCH")  # fmt: skip
+    refused(post(c, url, alloc(e2, "6", v), **if_match(v)), AL, "post", 409,
+            "STATE_TRANSITION_NOT_ALLOWED", "GAP_ALLOCATION_EXCEEDS")  # fmt: skip
+    refused(
+        post(c, url, alloc(e1, "4", v), **if_match(v)),
+        AL,
+        "post",
+        409,
+        "STATE_TRANSITION_NOT_ALLOWED",
+        "GAP_ALLOCATION_EXCEEDS",
+    )  # fmt: skip  (> the receipt)
+    refused(post(c, url, alloc(e1, "1", v, uom="SYN_OTHER"), **if_match(v)), AL, "post", 400,
+            "VALIDATION_FAILED", "UOM_MISMATCH")  # fmt: skip
+    refused(post(c, url, {"receipt_entry_id": str(e1.pk)}, **if_match(v)), AL, "post", 400,
+            "VALIDATION_FAILED")  # fmt: skip
+    refused(post(c, url, alloc(e1, "-1", v), **if_match(v)), AL, "post", 400, "VALIDATION_FAILED")
+    refused(post(c, url, alloc(e1, "1", v), **if_match(v + 7)), AL, "post", 412, "VERSION_CONFLICT")
+    assert _allocations(gid) == 0 and counts()[1:] == before[1:]  # no outbox event, no ledger entry
+    # partial allocation: still open, qty_open 5 - 2 = 3, audit + outbox naming the receipt
+    h = if_match(v)  # one Idempotency-Key + If-Match for the call and its replays
+    r = post(c, url, alloc(e1, "2", v), **h)
+    part = ok(r, AL)
+    assert part["state"] == "OPEN" and part["qty_open"] == "3" and etag(r) == part["row_version"]
+    assert part["receipt_allocations"] == [{"gap_case_id": gid, "receipt_id": str(e1.receipt_id), "qty": "2"}]
+    ev = OutboxEvent.objects.get(event_type="warehouse.gap_case.receipt_allocated", aggregate_id=gid)
+    assert ev.payload["receipt_id"] == str(e1.receipt_id) and ev.payload["receipt_entry_id"] == str(e1.pk)
+    au = AuditEvent.objects.get(action="warehouse.gap_case.allocate_receipt", resource_id=gid)
+    assert au.after is not None and au.after["receipt_id"] == str(e1.receipt_id) and au.after["qty"] == "2"
+    mid = counts()
+    # replay: the same response, nothing allocated again; another body under the same key: 422
+    again = post(c, url, alloc(e1, "2", v), **h)
+    assert ok(again, AL) == part and again["Idempotent-Replayed"] == "true"
+    assert _allocations(gid) == 1 and counts() == mid
+    refused(post(c, url, alloc(e1, "1", v), **h), AL, "post", 422, "IDEMPOTENCY_KEY_REUSED")
+    assert _allocations(gid) == 1
+    # the same entry again on this GAP is refused; its unallocated rest (1) shows on the candidates of another
+    v = part["row_version"]
+    refused(post(c, url, alloc(e1, "1", v), **if_match(v)), AL, "post", 409,
+            "STATE_TRANSITION_NOT_ALLOWED", "STATE_NOT_ALLOWED")  # fmt: skip
+    gap2 = ok(post(c, G, {**free, "qty": "2"}, **idem()), G, status=201)
+    url2 = f"{G}/{gap2['gap_case_id']}/allocate-receipt"
+    c2 = ok(get(c, f"{G}/{gap2['gap_case_id']}/receipt-candidates"), CA, "get")["items"]
+    assert {x["receipt_entry_id"]: x["qty_unallocated"] for x in c2} == {str(e1.pk): "1", str(e2.pk): "4"}
+    v2 = gap2["row_version"]
+    refused(
+        post(c, url2, alloc(e1, "2", v2), **if_match(v2)),
+        AL,
+        "post",
+        409,
+        "STATE_TRANSITION_NOT_ALLOWED",
+        "GAP_ALLOCATION_EXCEEDS",
+    )  # fmt: skip  (rest of e1 = 1)
+    # the rest of the first GAP by the manager: qty_open 0 -> CLOSED automatically, naming the receipt
+    r = post(cl(p.whm), url, alloc(e2, "3", v), **if_match(v))
+    done = ok(r, AL)
+    assert done["state"] == "CLOSED" and done["qty_open"] == "0" and done["closed_by"] == str(p.whm.user.pk)
+    assert done["closed_at"] is not None and e2.receipt.receipt_no in (done["close_reason"] or "")
+    assert len(done["receipt_allocations"]) == 2
+    closed = OutboxEvent.objects.get(event_type="warehouse.gap_case.closed", aggregate_id=gid)
+    assert closed.payload == {"id": gid, "serial_id": str(sep.serial_id), "material_id": str(mat.pk),
+                              "state": "CLOSED", "receipt_id": str(e2.receipt_id)}  # fmt: skip
+    au = AuditEvent.objects.get(action="warehouse.gap_case.close", resource_id=gid)
+    assert au.after is not None and au.after["receipt_id"] == str(e2.receipt_id)
+    assert e2.receipt.receipt_no in au.reason
+    assert (
+        OutboxEvent.objects.filter(
+            event_type="warehouse.gap_case.receipt_allocated", aggregate_id=gid
+        ).count()
+        == 2
+    )
+    # closed: no candidates, no further allocation, the (redundant) manual close is 409 GAP_ALREADY_CLOSED
+    assert ok(get(c, f"{G}/{gid}/receipt-candidates"), CA, "get")["items"] == []
+    vd = done["row_version"]
+    refused(post(c, url, alloc(e2, "1", vd), **if_match(vd)), AL, "post", 409,
+            "STATE_TRANSITION_NOT_ALLOWED", "GAP_ALREADY_CLOSED")  # fmt: skip
+    refused(post(c, f"{G}/{gid}/close", {"note": "بستن ساختگی"}, **if_match(vd)), f"{GG}/close", "post", 409,
+            "STATE_TRANSITION_NOT_ALLOWED", "GAP_ALREADY_CLOSED")  # fmt: skip
+    assert _allocations(gid) == 2
+
+
+def test_receipt_allocation_follows_the_dec096_exact_match_of_the_gap_demand(p: People) -> None:
+    """DEC-096 (a): a GAP of a graded separation line takes only a receipt whose lot carries exactly that
+    grade (an ungraded lot never); the candidates name the refusal."""
+    mat, _u = w.stock_material()
+    ser, pkg = f6.serial_with_package()
+    sep = f6.separation(ser, pkg, p.who.user, required_grade_text="SYN-GRADE-A")
+    line = f6.separation_line(sep, mat, "4")
+    c = cl(p.who)
+    G = f"{WH}/gaps"
+    graded = {"separation_line_id": str(line.pk), "serial_id": str(ser.pk), "material_id": str(mat.pk),
+              "qty": "2", "uom": mat.base_uom_id, "note": ""}  # fmt: skip
+    gap = ok(post(c, G, graded, **idem()), G, status=201)
+    gid, v = gap["gap_case_id"], gap["row_version"]
+    _plain, _w1, e1 = f6.received_lot("3", by=p.who.user, material=mat)
+    _graded, _w2, e2 = f6.received_lot("3", by=p.who.user, material=mat, grade_text="SYN-GRADE-A")
+    CA = f"{G}/{{gap_case_id}}/receipt-candidates"
+    cand = {
+        x["receipt_entry_id"]: x["refusal"]
+        for x in ok(get(c, f"{G}/{gid}/receipt-candidates"), CA, "get")["items"]
+    }
+    assert cand == {str(e1.pk): "LOT_GRADE_INELIGIBLE", str(e2.pk): None}
+    AL = f"{G}/{{gap_case_id}}/allocate-receipt"
+    url = f"{G}/{gid}/allocate-receipt"
+    body_ = {"receipt_entry_id": str(e1.pk), "qty": "2", "uom": mat.base_uom_id}
+    refused(post(c, url, body_, **if_match(v)), AL, "post", 409,
+            "STATE_TRANSITION_NOT_ALLOWED", "LOT_GRADE_INELIGIBLE")  # fmt: skip
+    assert _allocations(gid) == 0
+    done = ok(post(c, url, {**body_, "receipt_entry_id": str(e2.pk)}, **if_match(v)), AL)
+    assert done["state"] == "CLOSED"
 
 
 # ================================================================ cross-cutting: rate limit, request id

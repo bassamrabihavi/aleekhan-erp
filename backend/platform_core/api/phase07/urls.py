@@ -91,6 +91,7 @@ urlpatterns: list[URLPattern] = [
     path(f"{TRANSFER}/withdraw", L.WithdrawTransferView.as_view()),
     # shifts and stops
     path(f"{P}/shifts", T.ShiftsView.as_view()),
+    path(f"{P}/shift-plan", T.ShiftPlanView.as_view()),
     path(SHIFT, T.ShiftView.as_view()),
     path(f"{SHIFT}/targets", T.ShiftTargetsView.as_view()),
     path(f"{SHIFT}/withdraw", T.WithdrawShiftView.as_view()),
@@ -118,6 +119,7 @@ urlpatterns: list[URLPattern] = [
     path(f"{P}/terminal/my-work", T.TerminalWorkView.as_view()),
     path(f"{P}/line-board", T.LineBoardView.as_view()),
     path(f"{P}/cutting-board", T.CuttingBoardView.as_view()),
+    path(f"{P}/command-outcome", T.CommandOutcomeView.as_view()),
     path(f"{P}/public-board", T.PublicBoardView.as_view()),
     # maintenance, part of PHASE_07
     path(f"{M}/orders", T.MaintenanceOrdersView.as_view()),

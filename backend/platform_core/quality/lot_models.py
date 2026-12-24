@@ -8,7 +8,7 @@ these.
 
 ``covered_holds`` are the ACTIVE holds of the lot at the moment of the submission, written by the database: an
 inspection says nothing about a hold that came after it. ``lot_quantity`` is what lay in the lot then.
-No grade: the list of material grades is open (DEC-019 Q2, DEC-096)."""
+No grade: the list of material grades is open (DEC-019 Q2)."""
 
 from __future__ import annotations
 

@@ -136,10 +136,10 @@ export function TablePanel({ title, id, actions, children }: { title: string; id
   );
 }
 
-export function SearchField({ value, onChange, label = "جستجو در جدول" }: { value: string; onChange: (v: string) => void; label?: string }) {
+export function SearchField({ value, onChange, label = "جستجو در جدول", placeholder = "نام، کد، Revision…" }: { value: string; onChange: (v: string) => void; label?: string; placeholder?: string }) {
   return (
     <Field label={label}>
-      {(id) => <input id={id} className="input" value={value} placeholder="نام، کد، Revision…" onChange={(e) => { onChange(e.target.value); }} data-testid="table-search" />}
+      {(id) => <input id={id} className="input" value={value} placeholder={placeholder} onChange={(e) => { onChange(e.target.value); }} data-testid="table-search" />}
     </Field>
   );
 }

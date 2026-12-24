@@ -298,11 +298,12 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
     # added three BUSINESS roles at 5.0 and moved owner_admin, management_viewer, planning_officer,
     # production_manager and commercial_manager to 5.0 (PHASE_05 section 13); matrix v6.0 (0054, DEC-094 =
     # N6-1 (a) APPROVED) added five BUSINESS roles at 6.0 and moved owner_admin, management_viewer,
-    # planning_officer, production_manager, commercial_manager and supply_officer
-    # to 6.0 (section 14); v6.1 (0060, DEC-015 (a) APPROVED) moved owner_admin, warehouse_officer and
-    # warehouse_manager to 6.1; v7.0 (07.2, DEC-112 APPROVED) added no role and moved eleven roles to 7.0, the
-    # two warehouse roles among them (PHASE_07 section 9); v8.0 (DEC-143) added two BUSINESS roles and moved
-    # owner_admin, commercial_manager, qa_inspector and operator_terminal to 8.0
+    # planning_officer, production_manager, commercial_manager and supply_officer to 6.0 (PHASE_06 section
+    # 14); matrix v6.1 (0060, DEC-015 (a) APPROVED) moved owner_admin, warehouse_officer and
+    # warehouse_manager to 6.1; matrix v6.2 (0061, DEC-017 (b) APPROVED) the two warehouse roles to 6.2;
+    # matrix v7.0 (07.2, DEC-112 APPROVED) added no role and moved eleven roles to 7.0, the two warehouse
+    # roles among them (PHASE_07 section 9); v8.0 (DEC-143) added two BUSINESS roles and
+    # moved owner_admin, commercial_manager, qa_inspector and operator_terminal to 8.0
     changed = {c: r.matrix_version for c, r in roles.items() if r.matrix_version != "1.0"}
     assert changed == {
         **{code: "2.0" for code in PHASE02_ROLE_COLUMNS.values()},

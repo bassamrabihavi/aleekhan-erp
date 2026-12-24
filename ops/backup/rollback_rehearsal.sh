@@ -539,9 +539,9 @@ elif grep -q "PHASE06_INTEGRATION_ROLLBACK_REFUSED" "$OUT/rollback_K.log"; then
 else
   check "K: rollback of 0058 is refused" FAIL "unexpected error, see rollback_K.log"
 fi
-state="$(admin -d "$K" -c "SELECT string_agg(substr(name, 1, 4), ',' ORDER BY name) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^005[1-9]_'")"
+state="$(admin -d "$K" -c "SELECT string_agg(substr(name, 1, 4), ',' ORDER BY name) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^00(5[1-9]|6[01])_'")"
 if [ "$state" = "0051,0052,0053,0054,0055,0056,0057,0058" ]; then
-  check "K: stopped at a consistent state (0051-0058 applied, 0059 reversed)" PASS
+  check "K: stopped at a consistent state (0051-0058 applied, 0059-0061 reversed)" PASS
 else
   check "K: stopped at a consistent state" FAIL "applied: $state"
 fi
@@ -573,9 +573,9 @@ elif grep -q "PHASE06_ROLLBACK_REFUSED" "$OUT/rollback_L.log"; then
 else
   check "L: rollback below 0053 is refused" FAIL "unexpected error, see rollback_L.log"
 fi
-state="$(admin -d "$L" -c "SELECT string_agg(substr(name, 1, 4), ',' ORDER BY name) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^005[1-9]_'")"
+state="$(admin -d "$L" -c "SELECT string_agg(substr(name, 1, 4), ',' ORDER BY name) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^00(5[1-9]|6[01])_'")"
 if [ "$state" = "0051,0052,0053" ]; then
-  check "L: stopped at a consistent state (0053 applied, 0054-0059 reversed)" PASS
+  check "L: stopped at a consistent state (0053 applied, 0054-0061 reversed)" PASS
 else
   check "L: stopped at a consistent state" FAIL "applied: $state"
 fi

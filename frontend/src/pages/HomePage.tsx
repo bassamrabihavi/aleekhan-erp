@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { auth, guards, read, write } from "../api/phase01";
 import { useAuth } from "../auth/context";
-import { NAV } from "../lib/nav";
+import { NAV, navAllowed } from "../lib/nav";
 import { DataView } from "../components/DataView";
 import { ReasonDialog } from "../components/Form";
 import { StatusChip } from "../components/StatusChip";
@@ -16,8 +16,8 @@ import { useAction } from "../lib/useAction";
 import { fetchAllOptions } from "../lib/paging";
 
 export function HomePage() {
-  const { me, canAny, permissions } = useAuth();
-  const items = NAV.filter((n) => n.path !== "/" && n.anyOf && canAny(n.anyOf));
+  const { me, can, permissions } = useAuth();
+  const items = NAV.filter((n) => n.path !== "/" && n.anyOf && navAllowed(n, can));
   return (
     <div className="page" data-testid="page-home">
       <div className="page__head">

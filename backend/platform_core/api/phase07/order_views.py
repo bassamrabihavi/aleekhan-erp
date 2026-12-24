@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from typing import Any
 
@@ -14,6 +15,7 @@ from platform_core.production import approvals, batches, bundles, orders
 from platform_core.production import models as m
 from platform_core.production.book import BatchKind
 from platform_core.production.figures import one_moment
+from platform_core.production.refusals import R7, refuse
 from platform_core.production.routereport import route_report
 from platform_core.production.status import BatchState, OrderState
 
@@ -25,7 +27,7 @@ from .common import Phase07View, by_ids, command, of_batch, of_order, one, undec
 
 BATCH_READ = "production.batch.read"
 ORDERS = m.WorkOrder.objects.all()
-BATCHES = m.WorkBatch.objects.select_related("work_order")
+BATCHES = m.WorkBatch.objects.select_related("work_order", "serial")
 
 
 # =============================================================================================== orders
@@ -132,6 +134,10 @@ class BatchesView(Phase07View):
         if "line_id" in request.query_params:
             there = by_ids(request, m.BatchOperation.objects.all(), {"line_id": "line_id"})
             qs = qs.filter(pk__in=there.values("work_batch_id"))
+        if (part := request.query_params.get("serial_number")) is not None:
+            if not re.fullmatch(r"[0-9]{3,14}", part):
+                refuse(R7.INVALID, field="serial_number", detail="3 to 14 digits")
+            qs = qs.filter(serial__serial_number__contains=part)
         with one_moment():
             return paginate_batch(request, self, qs, S.work_batches, ordering=NEWEST)
 

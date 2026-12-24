@@ -600,19 +600,60 @@ tr[aria-selected="true"] > td {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 10px;
+  /* the names take the room they need, up to 62 %; longer ones wrap, nothing is cut (REV-1074). A row of one line keeps
+     its step, a second line makes the list hardly longer */
+  grid-template-columns: fit-content(62%) minmax(0, 1fr) auto;
+  gap: 4px 8px;
+}
+/* page 3 with more lines than rows (REV-1058): the button stands in the head and adds no height,
+   44 px for a finger (REV-1074) */
+.caplist5__more {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  margin-block: -14px;
+  margin-inline-end: auto;
+  padding: 0 6px;
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .card5__head--more {
+    flex-wrap: nowrap;
+  }
+  .card5__head--more .card5__unit {
+    display: none;
+  }
+}
+/* page 3 with more lines than rows (REV-1058): the button stands in the head and adds no height */
+.caplist5__more {
+  min-height: 24px;
+  margin-block: -4px;
+  margin-inline-end: auto;
+  padding: 0 6px;
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .card5__head--more {
+    flex-wrap: nowrap;
+  }
+  .card5__head--more .card5__unit {
+    display: none;
+  }
 }
 .caprow5 {
   display: grid;
-  grid-template-columns: 70px minmax(0, 1fr) 56px;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  min-block-size: 24px;
   align-items: center;
   gap: 4px 8px;
   font-size: var(--font-size-xs);
 }
 .caprow5 strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-inline-size: 70px;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
 }
 .caprow5__count {
   text-align: end;

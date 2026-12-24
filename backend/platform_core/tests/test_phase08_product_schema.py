@@ -278,9 +278,7 @@ DAYS: list[list[tuple[int, int | None]]] = [
     [(-1, None), (0, 9)],
     [(-1, 9), (-1, None)],
     [(-2, 9), (-2, -1)],
-    [(3, 9)],
-    [(-9, 2), (3, None)],
-]
+]  # no day to come: PHASE_07 refuses such a record (0701, ck_maintenance_calibration_record_not_ahead)
 
 
 @pytest.mark.parametrize("days", DAYS)

@@ -324,8 +324,9 @@ def test_blocked_and_pending_sets() -> None:
     assert _marker("x-aleekhan-blocked-by") == REQUIRED_BLOCKS
     assert _marker("x-aleekhan-pending-proposal") == REQUIRED_PENDING
     assert _marker("x-aleekhan-conditionally-blocked-by") == {
-        "decideIncomingInspection": {"DEC-096"},
-        "approveQualityGrade": DEC_019,  # only the material list
+        # only the material list; DEC-096 (exact match) is APPROVED since 2026-12-24 04:33 UTC
+        "decideIncomingInspection": DEC_019,
+        "approveQualityGrade": DEC_019,
     }
     # DEC-015 is APPROVED since 2026-12-23 10:32 UTC
     assert _marker("x-aleekhan-provisional-by") == {} == _conv()["provisional_operations"]

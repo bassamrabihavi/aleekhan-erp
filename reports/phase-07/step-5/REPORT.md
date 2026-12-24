@@ -1,0 +1,241 @@
+# PHASE_07 step 07.5 — UI, the part that needs no warehouse data (pages 23, 28, 22, 48)
+
+```
+PROJECT: Aleekhan
+PHASE: PHASE_07 (work ahead of the formal start, authorised by the project owner)
+STEP: 07.5, part 1 of 2 (pages 21 and 51 are not part of it)
+COMMIT SHA: round 1 = 9ab49b2; rework 1 = 6c0582fa (unfinished part saved as a179d62f)
+BRANCH/PR: claude/project-thread-w4pp16
+STATUS: review round 2 PASS; rework 2 (REV-1071 to REV-1074) complete, not reviewed yet
+TIME OF REPORT (UTC): 2026-12-24
+IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
+MACHINE: cloud VM — ALEEKHAN_PRIVATE_DIR not set; every value in seeds, tests and screenshots is synthetic and labelled
+```
+
+The mockups are PROVISIONAL (DEC-068 default, `control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md`); the employer has not
+answered. The pages follow them as shown.
+
+**Sections 00 and 0 are the current state, 00 is the newer one. Sections 1 to 7 describe round 1; where they differ, the newer section applies.**
+
+## 00. Rework 2 (REV-1071 to REV-1074)
+
+Commit sha: not committed yet (worktree branch `claude/tmp-ui07`, on 05edf0d3). REV-1075 is left to the older phases.
+Where section 0 speaks of `getCommandOutcome`, this section applies.
+
+| REV | Change | Proof |
+|---|---|---|
+| 1071 | «رها کردن» now closes the key on the server. `POST /production/command-outcome` (`closeCommand`) replaces the read `getCommandOutcome`; the `Idempotency-Key` header is the key of the write itself, there is no body. In one transaction either the write is RECORDED, or the key is taken by a marker and the answer is NOT_RECORDED. A late request books nothing and gets 409 with the new reason `COMMAND_CANCELLED`, also for writes without a quantity. The closing is audited once (`production.command.cancel`) | `test_api_phase07_closed_keys.py`: a late request waits for the uncommitted marker and is refused; a request without its lease cannot finish; a request inside its transaction is not dropped; both at the same moment, 24 rounds on two sessions. E2E `phase07-late.spec.ts`, tests 1 and 2 |
+| 1072 | «ثبت شد» is said directly after the 2xx and the dialog closes. New entries stay off until the lists are read again («ثبت شد؛ فهرست‌ها تازه می‌شود»). While the own action is open, neither «changed meanwhile» nor «no longer there» is shown. The keyboard focus returns to the button of the action | E2E: pause, reversal and handover with a list slowed by 6 s, watched for every appearance of the two messages; 3 unit tests |
+| 1073 | IN_PROGRESS only while the lease (5 min) runs; afterwards the key can be closed. A quantity stays RECORDED when its request record has expired or is deleted, by its permanent key | `test_lease_and_expiry_of_a_key` |
+| 1074 | The button has a real target of at least 44 x 44 px without more height. Line names are never cut: they take up to 62 % of the row, longer ones wrap | `phase05.spec.ts`, new test at 390 with a simulated answer (size, both edges tapped, names whole); fidelity below |
+
+**Where the marker lives.** In the existing `platform_idempotency_record`: a finished record with an endpoint no request can
+have. No migration, no change of the engine or of a table (`production/closed_keys.py`).
+
+**Page 3, files:** `frontend/src/styles/phase05.css`, test in `frontend/e2e/phase05.spec.ts`. Measuring aid, off by default:
+`FIDELITY_LONG_NAMES=1` in `e2e/fidelity/fidelity.spec.ts` with its README line. Weights, thresholds and page specs are unchanged.
+
+| Page | 1440 | 1180 | 768 | 390 | Record |
+|---|---|---|---|---|---|
+| 03 | 97.1 | 97.1 | 96.6 | 96.2 | `logs/rework2_fidelity.md` |
+| 03, six more lines, names of 35 to 60 characters | 97.1 | 96.8 | 96.4 | 96.4 | `logs/rework2_page03_long_names.md` |
+| 22 | 96.8 | 96.1 | 96.9 | 95.0 | `logs/rework2_fidelity.md` |
+| 23 | 96.7 | 96.6 | 96.7 | 95.1 | same |
+| 28 | 96.5 | 95.7 | 96.8 | 95.4 | same |
+| 48 | 97.6 | 98.1 | 96.2 | 98.5 | same |
+
+The first tries with long names failed (page 3: 90.0 at 390, then 94.9 at 1180 and 94.2 at 768); the page was changed, not the
+harness. `fidelity/` still holds the last run of all 34 pages (rework 1).
+
+| Check | Outcome | Log |
+|---|---|---|
+| lint, typecheck, build | PASS | `rework2_lint.log`, `rework2_typecheck.log`, `rework2_build.log` |
+| vitest, whole frontend: 269 passed | PASS | `rework2_vitest.log` |
+| E2E, six PHASE_07 specs: 45 passed, backend-down 1 passed | PASS | `rework2_e2e_phase07.log` |
+| E2E `phase05.spec.ts` (page 3): 10 passed, backend-down 1 passed | PASS | `rework2_e2e_page3.log` |
+| Fidelity, enforced ≥ 95, pages 03, 22, 23, 28, 48 | PASS | `rework2_fidelity.log` |
+| Backend, PHASE_07 set, contract, idempotency engine, route parity: 5803 passed (most of them are the generated cases of the route parity) | PASS | `rework2_backend_tests.log` |
+| ruff check, ruff format, mypy | PASS | `rework2_backend_lint.log` |
+| `p05_fit_css.py --check`, `p07_fit_css.py --check` | PASS | `rework2_fit_css_check.log` |
+| Secret scan | PASS, 0 findings | `rework2_secret_scan.log` |
+
+The first E2E run had one failure: the keyboard test of page 23 pressed a button that is off until the lists are fresh. The
+test now waits for it. The run also led to the focus fix in the row of REV-1072. The fidelity run is older than that fix, which
+changes no layout.
+
+**Limits that remain.** A closed key is kept for 24 hours; a request that arrives even later is stopped by the permanent key only
+if its quantity was recorded. If the server crashed in the middle of a write, the person waits up to 5 minutes until the key can
+be closed. Page 22 at 390 has almost no margin (95.04).
+
+## 0. Rework 1 (REV-1051 to REV-1065)
+
+### What changed
+| REV | Change | Proof |
+|---|---|---|
+| 1051, 1052, 1055 | One design for all writes (`lib/useIntent.ts`, `lib/useSaver.ts`). An entry keeps its key until the server gave a final answer to that key; no answer, time-out, 429, 5xx, 401 and a CSRF 403 are not final. A write waits 15 s, then the dialog says the result is unknown and offers the same entry again. «رها کردن» asks the server what it recorded under the key (new read `getCommandOutcome`), reloads the lists and shows the answer; until both succeeded no new entry is possible, also on the other shop-floor pages of the same person | `phase07-writes.spec.ts` tests 1 to 3; unit tests |
+| 1053 | A stop without a typed time sends no time; the server uses its own clock. A typed time stays possible within the existing limits | same file, device 10 min fast and 10 min slow; backend tests |
+| 1054 | Every waiting handover is listed, oldest first; each one can be decided only by the person the server allows (`receiver_user_id`) | same file, two days with the same and with different supervisors |
+| 1056 | After a 412 the current version is loaded, the dialog shows the figures before and now, and the person confirms again | same file, a colleague's change in between |
+| 1057 | `scripts/e2e.sh` sets the stand-in file itself, in its throw-away directory. The specs find their own lines, so their order does not matter | complete run as CI calls it; a second run in reversed order |
+| 1058 | Page 3 shows four lines, the fullest first; the button «N خط دیگر» in the panel head opens the rest | see "Page 3" below |
+| 1059 | Correction on page 28 also finds a batch by its serial (3 to 14 digits), finished batches included, also for the production manager after the shift was handed over | same file, finished batch |
+| 1060 | The harness opens page 28 on the line with the running shift, so the filled table is measured; README corrected. The page itself opens the line with a running shift first | fidelity table |
+| 1061 | The menu shows page 28 to management | unit test |
+| 1062 | The data exists (`rework_person_min`). Rework minutes are shown apart from the other working minutes | unit test |
+| 1063 | A disabled button has its reason as text next to it | unit test |
+| 1064 | Page 48 reads the board only; the board's own answer has the start and end of the shift, no persons | unit and backend tests |
+| 1065 | Long names and titles wrap; decision numbers and English terms removed from the shop-floor texts | `phase07-writes.spec.ts`, long texts |
+
+In the E2E file the 429, the hang and the long texts are simulated in the browser and named so. The lost answer (the request
+reached the server), the ended session, the 412 and the clock tests run against the real server.
+
+### Page 3 (REV-1058), can be taken over alone
+Files: `frontend/src/pages/PlanningTowerPage.tsx`, `frontend/src/styles/phase05.css`, `frontend/src/phase05.test.tsx` (two
+tests). Measuring aid, not needed by the page: `FIDELITY_MORE_LINES=n` in `e2e/fidelity/fidelity.spec.ts` with one README
+line; the default is 0 and leaves the harness data as it was. Weights, thresholds and page specs are unchanged.
+
+| Page 3 | 1440 | 1180 | 768 | 390 | Record |
+|---|---|---|---|---|---|
+| usual data | 97.1 | 97.1 | 96.7 | 96.2 | `fidelity/BASELINE.md` |
+| two more lines | 97.0 | 96.9 | 96.4 | 96.2 | `logs/rework1_page03_plus2.md` |
+| six more lines | 97.0 | 96.9 | 96.4 | 96.2 | `logs/rework1_page03_plus6.md` |
+
+### API changes (additive; no migration, no permission change)
+- New read `getCommandOutcome` GET `/production/command-outcome?idempotency_key=`: RECORDED, NOT_RECORDED or IN_PROGRESS,
+  for the caller's own keys only (`production.activity.read`).
+- `started_at` and `ended_at` of a stop are optional; without them the server's time counts.
+- `GET /production/shifts?status=`, field `receiver_user_id`; `GET /production/batches?serial_number=`, field
+  `serial_number`; `shift_start_at` and `shift_end_at` in the public board.
+- `docs/api/planned/phase-07.yaml` now has 106 operations on 96 paths. `production/ports.py` and `apply_fg_receipt` untouched.
+
+### Verification of the final tree
+Logs in `logs/`, prefix `rework1_`.
+
+| Check | Outcome | Log |
+|---|---|---|
+| lint, typecheck, build | PASS | `rework1_lint.log`, `rework1_typecheck.log`, `rework1_build.log` |
+| vitest, whole frontend: 258 passed | PASS | `rework1_vitest.log` |
+| **Complete E2E as CI calls it** (`tools/ci_local.sh <out> e2e`): 109 passed, backend-down 1 passed. It contains `phase06.spec.ts` and the five PHASE_07 specs | PASS | `rework1_e2e_ci.log` |
+| All spec files in reversed order on one database: 86 passed, 3 failed, 20 did not run. PHASE_07 and PHASE_06 specs all passed | **FAIL in three older specs**, see below | `rework1_e2e_reversed.log` |
+| Fidelity, enforced ≥ 95, 34 pages × 4 widths | PASS (lowest: page 24 at 1180, 95.02) | `rework1_fidelity.log`, `fidelity/BASELINE.md` |
+| Backend, PHASE_07 API, contract, planned contract, boards, shifts, people, downtimes, walk, matrix, interfaces: 195 passed | PASS | `rework1_backend_tests.log` |
+| ruff check, ruff format, mypy | PASS | `rework1_backend_lint.log` |
+| `p05_fit_css.py --check`, `p07_fit_css.py --check` | PASS | `rework1_fit_css_check.log` |
+| Secret scan | PASS, 0 findings | `rework1_secret_scan.log` |
+
+| Page | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| 23 | 96.7 | 96.6 | 96.6 | 95.1 |
+| 28 (filled) | 96.5 | 95.7 | 96.7 | 95.3 |
+| 22 | 96.8 | 96.1 | 96.9 | 95.1 |
+| 48 | 97.6 | 98.1 | 96.2 | 98.5 |
+
+**Order of the spec files.** The PHASE_07 specs pass before and after the others. Three older specs do not run after later
+ones: `phase04` (expects that no time policy is approved, `phase05` approves one), `phase02` (its product type segment 97 is
+taken) and `phase01` (expects an empty organisation). The same three fail in the same way without any PHASE_07 spec (`rework1_e2e_reversed_without_phase07.log`), so this step does not cause it. They were not changed: they belong
+to other phases, and CI runs the files in name order, where they pass. The reversed run used a temporary Playwright config
+that is not in the repository.
+
+
+### Limits that remain
+- A reload of the browser drops the open entry from memory. The page then shows the fresh lists. The server knows a key for
+  24 hours.
+- A stop entered as "now" and sent again later begins when it reaches the server; the message shows that time.
+- `ActionError`, shared with other phases, still prints the decision number of a rule that is not approved.
+- Margins stay thin on the phone, mostly page 22, and page 24 at 1180.
+
+
+## 1. What is built
+| Page | Route | Permission | Built |
+|---|---|---|---|
+| 23 operator terminal | `#/production/terminal` | `production.activity.record` | own work, start / output / pause / resume / scrap / end, correction of an own entry (DEC-117), last entries of the shift |
+| 28 line supervisor | `#/production/supervisor` | `production.shift.read`, or `performance.read` + `batch.read` (management) | open today's shift and take a wrongly opened one back, presence yes / no, handover and its acceptance or dispute on the next working day (DEC-118), line stops (DEC-119), correction (DEC-117), target (production manager), figures per person (DEC-120 (c)) |
+| 22 production lines | `#/production/lines` | `production.batch.read` | lines with running operations, stations, people and machines, open stops, busy stations per line, minutes of today; read only |
+| 48 hall board | `#/production/hall-board` | `production.public_board.read` | state and alerts per line, four lines a page, browser full screen with automatic page turn; read only |
+
+Behaviour shared by the pages:
+- **No network (DEC-018 (a))**: recording is disabled and nothing is kept on the device. A request without an answer is
+  «ذخیره نشد»; «ارسال دوباره همین ثبت» sends the same body with the same Idempotency-Key. Two taps are one request.
+- **Figures that wait** keep their place: SWU, percent, plan achieved = «تعیین نشده» (DEC-113). «سریال‌های در خطر» (48)
+  = «تعیین نشده», because "at risk" has no approved definition. Quality steps = «در دست ساخت».
+- Loading, empty, error, no-permission, offline and stale states; the time of the data by the server's clock; refusals
+  with the reason in Persian (a unit test checks that every refusal reason of the contract has a Persian text).
+
+### Differences from the mockups (content that would not be true)
+- 28: the bars «بار خط» of the picture have no source. Shown instead: presence, busy people, elapsed shift, and target
+  achieved («تعیین نشده»).
+- 22: a load in percent of time does not exist anywhere. The bars show busy stations of a line at this moment (said in the
+  panel) and machines in service; «درصد بار زمانی» = «تعیین نشده». «درخواست جابه‌جایی منبع» opens page 32 (PHASE_05).
+- 48: no second shift. The two buttons of that place turn the pages of the board. The «شیفت ۱ / ۲» texts are not required
+  by the spec.
+- 23: the card scanner is «در دست ساخت»; the stop minutes per entry are not stored by the server and show «—».
+
+## 2. API changes (additive; no migration, no permission change)
+- `getShiftPresence` GET `/production/shifts/{id}/presence` (`production.shift.manage`).
+- `getShiftPlan` GET `/production/shift-plan?line_id=` (`production.shift.manage`): the calendar shift of today, whose id
+  `openShift` needs and no other read has.
+- `getMyTerminalWork` also answers the operator's line, the open shift with its id, and his own entries of the shift.
+- New fields for names: `operation_title_fa` (performance rows, handover lines), serial / batch / operation titles (board).
+- Contract text in `docs/api/planned/phase-07.yaml` (105 operations on 95 paths), discovery sections 9 to 11.
+
+## 3. Verification
+Logs in `logs/`, redacted with `tools/redact_paths.py --in-place`.
+
+| Check | Outcome | Log |
+|---|---|---|
+| `npm run lint`, `npm run typecheck`, `npm run build` | PASS | `lint.log`, `typecheck.log`, `build.log` |
+| vitest, whole frontend: 244 passed (33 for PHASE_07) | PASS | `vitest.log` |
+| E2E, four PHASE_07 specs against the real backend: 31 passed, backend-down 1 passed | PASS | `e2e.log` |
+| E2E `phase06.spec.ts` (shared chips and error texts changed): 12 passed | PASS | `e2e_phase06.log` |
+| Backend: PHASE_07 API, contract, boards, shifts, people, downtimes, walk, matrix, interfaces: 191 passed | PASS | `backend_tests.log` |
+| ruff check, ruff format, mypy | PASS | `backend_lint.log` |
+| `p07_fit_css.py --check` | PASS | `fit_css_check.log` |
+| Fidelity, enforced ≥ 95, all 34 pages × 4 widths | PASS (lowest: page 24, 95.03) | `fidelity.log`, `../fidelity/BASELINE.md` |
+| Secret scan | PASS, 0 findings | `secret_scan.log` |
+
+Fidelity of the new pages (`fidelity/baseline.json`):
+
+| Page | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| 23 | 96.7 | 96.6 | 96.6 | 95.2 |
+| 28 | 96.7 | 96.2 | 96.9 | 96.1 |
+| 22 | 96.8 | 96.0 | 96.8 | 95.2 |
+| 48 | 97.5 | 98.0 | 96.2 | 98.5 |
+
+Found and fixed during verification:
+- Page 28, correction dialog: the client expected a paged list of operations, the server sends one list; the dialog
+  showed an error. Found by E2E.
+- A linked page chip held its text at the top of the box. It lowered page 24; fixed for pages 22, 23, 24 and 28.
+- First complete fidelity run: page 3 at 390 (89.9) and page 24 at 1180 (94.9) were below 95. Page 3 showed the shop
+  floor lines of this step's seed. See the first judgement below.
+- First complete E2E run: one page-22 test failed because it assumed an empty database; it now looks for its own serial.
+
+## 4. Judgements to review
+1. **Harness seed order.** `fidelity.spec.ts` seeds the PHASE_07 floor right before the PHASE_07 pages, so pages 1 to 44
+   keep the data they were measured with. Weights, thresholds, tolerances and the existing specs are unchanged. What it
+   hides: page 3 on the phone falls below 95 when two more lines exist, because its line list grows (89.9 in the first
+   run). That is a property of page 3, not of this step.
+2. Page 24 at 1180 has almost no margin (95.03). Its texts became longer in 06.8 after its last baseline.
+3. Hand specs of 22, 23 and 28: method and assumptions are in `e2e/fidelity/tools/p07_hand_specs.py` and the harness
+   README («PHASE_07 pages»). 22 and 28 have no phone render; they use the order of the phone render of 23.
+4. **E2E stand-ins.** The real server refuses every start of work until Warehouse (PHASE_06) and Quality (PHASE_08) are
+   connected. `e2e/phase07_server.py` answers for the batches named by the test only; a test shows the real refusal for
+   another batch. The shift "of yesterday" is moved back by a test helper that writes to the throw-away database directly
+   (triggers off). Neither is reachable from the application.
+
+## 5. Not built, and why
+- Pages 21 and 51: not in this part.
+- Screens to propose and approve reasons, to create stations and to link people to users: no page in the catalogue for
+  them (the API exists). **Without an approved reason nobody can record a stop, a pause or scrap.**
+- Page 23: scrap taken from already good pieces, and rework at a station.
+- Page 28: a line issue as a task; per-person targets (no figure exists). Management does not see targets, stops and the
+  handover, because the matrix gives it no `production.shift.read`.
+- Page 48: a separate display account (contradicts DEC-052). The session of the signed-in person ends as usual, so a wall
+  screen must be signed in again.
+
+## 6. Risks
+- Fidelity margins are thin on the phone (22 and 23).
+- (Solved in rework 1) Finished batches can be corrected, see REV-1059.
+
+## 7. Rollback
+Remove the new files and revert the edited ones; no migration and no data change.

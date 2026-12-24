@@ -39,7 +39,7 @@ def _models() -> list[Any]:
 
 def test_the_tables_are_the_models_and_the_rollback_guard_covers_them() -> None:
     tables = {r[0] for r in _rows("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")}
-    assert len(TABLES) == len(set(TABLES)) == 43
+    assert len(TABLES) == len(set(TABLES)) == 44
     assert set(TABLES) == {x._meta.db_table for x in _models()} <= tables
     assert set(f7.migration("phase07_rollback_guard").DATA_TABLES) == set(TABLES)
     assert all(t.startswith(("production_", "maintenance_")) for t in TABLES)
@@ -127,7 +127,10 @@ def test_ids_of_later_phases_are_plain_and_say_so() -> None:
         )
         if (t, c) not in linked
     }
-    own = {("production_offline_event", "device_event_id")}  # made by the device
+    own = {
+        ("production_offline_event", "device_event_id"),  # made by the device
+        ("maintenance_posting", "record_id"),  # one of four tables, by the command; checked by a trigger
+    }
     assert own < set(plain)
     assert {k: v for k, v in plain.items() if k not in own and not re.search("PHASE_0[89]", v or "")} == {}
 

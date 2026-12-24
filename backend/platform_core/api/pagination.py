@@ -6,8 +6,8 @@ Response shape::
 
 * ``page_size`` must be an integer 1..100; anything else is 400 ``VALIDATION_FAILED`` (no silent clamping, so
   clients notice contract violations).
-* ``cursor`` is opaque (DRF base64 cursor), at most 512 characters; a malformed or tampered cursor is 400
-  ``VALIDATION_FAILED`` - never a 404 or a 500.
+* ``cursor`` is opaque (DRF base64 cursor), at most 512 characters; a malformed or tampered cursor (incl. a
+  position with NUL, 06.8) is 400 ``VALIDATION_FAILED`` - never a 404 or a 500.
 * Views must define a stable, unique ``ordering`` (e.g. ``("id",)``); there are no unbounded lists.
 """
 
@@ -55,9 +55,13 @@ class AleekhanCursorPagination(CursorPagination):
         if raw is not None and len(raw) > MAX_CURSOR_LEN:
             raise _invalid_cursor()
         try:
-            return super().decode_cursor(request)
+            cursor = super().decode_cursor(request)
         except DrfNotFound:
             raise _invalid_cursor() from None
+        # 06.8 (REV-0956): a decoded position with NUL would reach PostgreSQL (which refuses NUL) -> 500
+        if cursor is not None and isinstance(cursor.position, str) and "\x00" in cursor.position:
+            raise _invalid_cursor()
+        return cursor
 
     def encode_cursor(self, cursor: Cursor) -> str:
         """Return only the opaque token (``next_cursor``), not a full URL."""

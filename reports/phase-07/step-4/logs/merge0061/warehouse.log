@@ -1,0 +1,47 @@
+$ pytest -q --reuse-db api_hardening_rev0956 api_phase06_flows phase06_engine_pure phase06_engine_services phase01_step6_dec056 phase01_params_jobs phase01_step5_backend phase01_step7_dec056_v13 phase01_authz_engine api_contract api_contract_planned api_contract_planned_phase07 phase06_step7_privacy phase05_step7_privacy
+............................F........................................... [ 20%]
+........................................................................ [ 40%]
+........................................................................ [ 61%]
+........................................................................ [ 81%]
+.................................................................        [100%]
+=================================== FAILURES ===================================
+_ test_production_registry_opens_the_approved_decisions_and_keeps_the_others_closed _
+
+p = People(who=Who(user=<User: syn.user.4b6cb764 [ACTIVE]>, caller=Caller(user_id=UUID('e101edac-b533-49b0-8d37-52a65c300d...ork_zone='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 24, 6, 23, 0, 385327, tzinfo=datetime.timezone.utc))))
+
+    def test_production_registry_opens_the_approved_decisions_and_keeps_the_others_closed(
+        p: People,
+    ) -> None:
+        """06.8 final wiring: with the reviewed registry (no monkeypatch) every PHASE_06 P0 decision is open -
+        DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-097 (a), DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a),
+        DEC-106 (a); every operation and every conditional gate passes its rule gate. A graded reservation now
+        reaches the DEC-096 (a) exact-match rule: the ungraded lot never serves the graded line (no reservation),
+        and the refusal, if any, is a business one - never RULE_NOT_APPROVED."""
+        opened = {
+            "DEC-015",
+            "DEC-016",
+            "DEC-095",
+            "DEC-097",
+            "DEC-096",
+            "DEC-098",
+            "DEC-017",
+            "DEC-101",
+            "DEC-106",
+        }
+>       assert set(rules.APPROVED_RULE_DECISIONS) == opened
+E       AssertionError: assert {'DEC-015', '...DEC-097', ...} == {'DEC-015', '...DEC-097', ...}
+E         
+E         Extra items in the left set:
+E         'DEC-119'
+E         'DEC-120'
+E         'DEC-116'
+E         'DEC-113'
+E         'DEC-114'...
+E         
+E         ...Full output truncated (4 lines hidden), use '-vv' to show
+
+platform_core/tests/test_phase06_engine_services.py:1226: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase06_engine_services.py::test_production_registry_opens_the_approved_decisions_and_keeps_the_others_closed
+1 failed, 352 passed in 217.88s (0:03:37)
+exit 1

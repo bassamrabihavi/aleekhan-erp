@@ -622,6 +622,13 @@ paths:
         required: false
         schema:
           $ref: '#/components/schemas/WorkBatchStatus'
+      - name: serial_number
+        in: query
+        required: false
+        description: Part of the serial, to find also a finished batch (DEC-117 (a)).
+        schema:
+          type: string
+          pattern: ^[0-9]{3,14}$
       responses:
         '200':
           description: Success
@@ -3298,6 +3305,11 @@ paths:
         schema:
           type: string
           format: date
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/ShiftInstanceStatus'
       responses:
         '200':
           description: Success
@@ -3359,6 +3371,48 @@ paths:
           $ref: '#/components/responses/IdempotencyKeyReused'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /production/shift-plan:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    get:
+      tags:
+      - production-shift
+      operationId: getShiftPlan
+      summary: Shifts of the approved calendar of a line today
+      description: 'Requires permission `production.shift.manage` (deny by default; no role holds it before the PHASE_07
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). Gives the
+        shift_id that openShift needs. The factory works one shift a day, so the list has one entry on a working day and
+        none on a day off; calendar_approved false = the line has no approved calendar and no shift can be opened.'
+      x-aleekhan-permission: production.shift.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: line_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftPlan'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
   /production/shifts/{shift_instance_id}:
@@ -3459,6 +3513,39 @@ paths:
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ShiftInstanceId'
+    get:
+      tags:
+      - production-shift
+      operationId: getShiftPresence
+      summary: People of the line and whether they are present
+      description: 'Requires permission `production.shift.manage` (deny by default; no role holds it before the PHASE_07
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). Only who records
+        the presence reads it (DEC-120 (c)): present yes, no, or nothing recorded; never a reason.'
+      x-aleekhan-permission: production.shift.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftPresenceBoard'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
     post:
       tags:
       - production-shift
@@ -4660,6 +4747,48 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /production/command-outcome:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    post:
+      tags:
+      - production-terminal
+      operationId: closeCommand
+      summary: Drop an own write whose answer was lost, or learn that it is recorded
+      description: 'Requires permission `production.activity.read` (deny by default; docs/discovery/PHASE_07_DISCOVERY.md section 9,
+        DEC-112 (a) APPROVED). No body: the Idempotency-Key is the key of the write itself. In one transaction either the
+        write is RECORDED, or its key is closed (NOT_RECORDED) and a request that arrives later with it books nothing and
+        is refused with COMMAND_CANCELLED. Asking again gives the same answer. Only for a key the caller sent himself; the
+        key of another person is an unknown one. A closed key is kept for 24 hours, the key of a quantity for ever.'
+      x-aleekhan-permission: production.activity.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandOutcome'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /production/public-board:
     x-aleekhan-status: planned
     x-aleekhan-served: work-ahead
@@ -4669,8 +4798,8 @@ paths:
       - production-board
       operationId: getPublicLineBoard
       summary: Hall board without personal data (page 48)
-      description: 'Requires permission `production.public_board.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-121 (a)
+      description: 'Requires permission `production.public_board.read` (deny by default). Matrix v7.0 grants it to production_manager
+        and, for his own lines, to line_supervisor (docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-121 (a)
         PROVISIONAL (DEC-068 default), not approved. Every ACTIVE line the caller may see, by code. The percent waits for the
         SWU number (NOT_DECIDED). The display account of the hall screen does not exist yet.'
       x-aleekhan-permission: production.public_board.read
@@ -4720,6 +4849,15 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - OPEN
+          - DONE
+          - CANCELLED
       responses:
         '200':
           description: Success
@@ -4744,11 +4882,11 @@ paths:
       operationId: openMaintenanceOrder
       summary: Open a repair or planned service
       description: 'Requires permission `maintenance.order.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
-        DEC-124: 409 RULE_NOT_APPROVED until the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-124 (a) APPROVED:
+        the maintenance officer. The machine is neither stopped nor released by it. An unknown machine and one of another
+        line are 404, a retired one STATE_NOT_ALLOWED; machine_downtime_id is a stop of this machine that is not cancelled; due_on is
+        today or later, or null when it is not known. The key is permanent.'
       x-aleekhan-permission: maintenance.order.manage
-      x-aleekhan-pending-proposal:
-      - DEC-124
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4778,6 +4916,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -4836,11 +4976,10 @@ paths:
       operationId: addSparePartNeed
       summary: Add a spare part need
       description: 'Requires permission `maintenance.order.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION DEC-124:
-        409 RULE_NOT_APPROVED until the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-124 (a) APPROVED.
+        A need only - no reservation, no purchase, no stock movement. The order must be open; its version rises. For a listed
+        material uom is its stock unit (UOM_MISMATCH). The key is permanent.'
       x-aleekhan-permission: maintenance.order.manage
-      x-aleekhan-pending-proposal:
-      - DEC-124
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4893,11 +5032,10 @@ paths:
       summary: Complete
       description: 'Requires permission `maintenance.order.manage` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource. PENDING DECISION DEC-124:
-        409 RULE_NOT_APPROVED until the employer decides it.'
+        version (ETag) of the resource. DEC-124 (a) APPROVED.
+        Without completed_at it is now, by the clock of the server; a given time is neither before the order was
+        opened nor ahead of time. The machine is not released.'
       x-aleekhan-permission: maintenance.order.manage
-      x-aleekhan-pending-proposal:
-      - DEC-124
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4953,11 +5091,9 @@ paths:
       summary: Cancel
       description: 'Requires permission `maintenance.order.manage` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource. PENDING DECISION DEC-124:
-        409 RULE_NOT_APPROVED until the employer decides it.'
+        version (ETag) of the resource. DEC-124 (a) APPROVED.
+        Only an open order.'
       x-aleekhan-permission: maintenance.order.manage
-      x-aleekhan-pending-proposal:
-      - DEC-124
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5045,11 +5181,10 @@ paths:
       operationId: registerMeasuringInstrument
       summary: Register an instrument
       description: 'Requires permission `maintenance.instrument.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
-        DEC-124: 409 RULE_NOT_APPROVED until the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-124 (a) APPROVED:
+        the maintenance officer, factory-wide. A number is used once (CODE_ALREADY_USED). Without a calibration the
+        instrument is NEVER_CALIBRATED. The key is permanent.'
       x-aleekhan-permission: maintenance.instrument.manage
-      x-aleekhan-pending-proposal:
-      - DEC-124
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5079,6 +5214,8 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -5093,17 +5230,48 @@ paths:
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/InstrumentId'
+    get:
+      tags:
+      - maintenance-work
+      operationId: listCalibrationRecords
+      summary: List the calibrations of an instrument, the latest first
+      description: Requires permission `maintenance.instrument.read` (deny by default; no role holds it before the PHASE_07 permission
+        matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
+      x-aleekhan-permission: maintenance.instrument.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalibrationRecordPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
     post:
       tags:
       - maintenance-work
       operationId: recordCalibration
       summary: Record a calibration with its certificate
       description: 'Requires permission `maintenance.instrument.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
-        DEC-124: 409 RULE_NOT_APPROVED until the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-124 (a) APPROVED:
+        the maintenance officer; Quality reads. The day is not ahead of time. The system knows no interval. Append-only: a wrong
+        record is followed by another one. A missing certificate is accepted and shown as null. The key is permanent.'
       x-aleekhan-permission: maintenance.instrument.manage
-      x-aleekhan-pending-proposal:
-      - DEC-124
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -5942,6 +6110,20 @@ components:
         recorded_by:
           type: string
           format: uuid
+    CalibrationRecordPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/CalibrationRecord'
+        page:
+          $ref: '#/components/schemas/PageMeta'
     CalibrationRecordRequest:
       type: object
       additionalProperties: false
@@ -5982,6 +6164,23 @@ components:
         above EXPIRED, whatever the dates say, and ends only with a PASS of a later day; PASS and FAIL on the same day
         are FAILED. EXPIRED: PASS but the validity is over. VALID: PASS and in force; two PASS on one day count with
         the shorter validity. Only VALID may be used for a measurement.'
+    CommandOutcome:
+      type: object
+      additionalProperties: false
+      required:
+      - state
+      - as_of
+      properties:
+        state:
+          type: string
+          enum:
+          - RECORDED
+          - NOT_RECORDED
+          - IN_PROGRESS
+          description: NOT_RECORDED - refused, rolled back or never received, and it will not be recorded any more. IN_PROGRESS -
+            the server still works on it (at most 5 minutes); ask again.
+        as_of:
+          $ref: '#/components/schemas/UtcTimestamp'
     ConsumptionRequest:
       type: object
       additionalProperties: false
@@ -6250,6 +6449,9 @@ components:
       description: System figures frozen at submission; counted_qty = the receiver's own count, null = not counted.
       required:
       - batch_operation_id
+      - batch_no
+      - serial_number
+      - operation_title_fa
       - ready_qty
       - rework_open_qty
       - qc_undecided_qty
@@ -6258,6 +6460,15 @@ components:
         batch_operation_id:
           type: string
           format: uuid
+        batch_no:
+          type: string
+          maxLength: 32
+        serial_number:
+          type: string
+          maxLength: 32
+        operation_title_fa:
+          type: string
+          maxLength: 200
         ready_qty:
           $ref: '#/components/schemas/PieceBalance'
         rework_open_qty:
@@ -6348,9 +6559,15 @@ components:
       additionalProperties: false
       required:
       - line_id
+      - line_code
+      - line_title_fa
       - shift_instance_id
       - work_batch_id
+      - batch_no
+      - serial_number
+      - batch_operation_id
       - opc_operation_id
+      - operation_title_fa
       - wip_ready_qty
       - out_qty
       - earned_standard_person_min
@@ -6360,6 +6577,12 @@ components:
         line_id:
           type: string
           format: uuid
+        line_code:
+          type: string
+          maxLength: 32
+        line_title_fa:
+          type: string
+          maxLength: 200
         shift_instance_id:
           type:
           - string
@@ -6370,11 +6593,31 @@ components:
           - string
           - 'null'
           format: uuid
+        batch_no:
+          type:
+          - string
+          - 'null'
+          maxLength: 32
+        serial_number:
+          type:
+          - string
+          - 'null'
+          maxLength: 32
+        batch_operation_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
         opc_operation_id:
           type:
           - string
           - 'null'
           format: uuid
+        operation_title_fa:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
         wip_ready_qty:
           $ref: '#/components/schemas/PieceBalance'
         out_qty:
@@ -6588,9 +6831,9 @@ components:
     MaintenanceOrderCompleteRequest:
       type: object
       additionalProperties: false
-      description: Does not release the machine; that stays releaseMachineToProduction.
+      description: Does not release the machine; that stays releaseMachineToProduction. Without completed_at the work ends now,
+        by the clock of the server.
       required:
-      - completed_at
       - result_note
       properties:
         completed_at:
@@ -7108,6 +7351,7 @@ components:
       - member_id
       - display_label
       - opc_operation_id
+      - operation_title_fa
       - good_qty
       - scrap_qty
       - rework_qty
@@ -7127,6 +7371,9 @@ components:
         opc_operation_id:
           type: string
           format: uuid
+        operation_title_fa:
+          type: string
+          maxLength: 200
         good_qty:
           $ref: '#/components/schemas/PieceBalance'
         scrap_qty:
@@ -7398,7 +7645,7 @@ components:
       - activity_id
       - reason_code_id
       - machine_downtime_id
-      - started_at
+      description: Without started_at the stop begins now, by the clock of the server (REV-1053).
       properties:
         line_id:
           type: string
@@ -7443,8 +7690,7 @@ components:
     ProductionDowntimeResolveRequest:
       type: object
       additionalProperties: false
-      required:
-      - ended_at
+      description: Without ended_at the stop ends now, by the clock of the server (REV-1053).
       properties:
         ended_at:
           $ref: '#/components/schemas/UtcTimestamp'
@@ -7755,7 +8001,7 @@ components:
           type: string
           maxLength: 200
         state:
-          description: STOPPED - an open stop names the line as a whole. A stop of a station, a work or a machine is an alert.
+          description: STOPPED - an open stop names nothing but the line. A stop of a station, a work or a machine is an alert.
           type: string
           enum:
           - RUNNING
@@ -7786,6 +8032,8 @@ components:
       required:
       - business_date
       - shift_title_fa
+      - shift_start_at
+      - shift_end_at
       - lines
       - as_of
       - truncated
@@ -7799,6 +8047,16 @@ components:
           - string
           - 'null'
           maxLength: 100
+        shift_start_at:
+          description: Null when shift_title_fa is null, or when the lines start or end at different times.
+          anyOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        shift_end_at:
+          description: As shift_start_at.
+          anyOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
         lines:
           type: array
           maxItems: 50
@@ -8611,6 +8869,7 @@ components:
       - supervisor_user_id
       - targets
       - handover_id
+      - receiver_user_id
       - row_version
       properties:
         shift_instance_id:
@@ -8643,6 +8902,13 @@ components:
           items:
             $ref: '#/components/schemas/ShiftTargetRevision'
         handover_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        receiver_user_id:
+          description: While HANDOVER_PENDING the supervisor of the next opened day, who alone decides the handover
+            (DEC-118 (a)); null until that day is opened and in every other status.
           type:
           - string
           - 'null'
@@ -8695,6 +8961,99 @@ components:
         row_version:
           type: integer
           minimum: 1
+    ShiftPlan:
+      type: object
+      additionalProperties: false
+      required:
+      - line_id
+      - business_date
+      - calendar_approved
+      - shifts
+      properties:
+        line_id:
+          type: string
+          format: uuid
+        business_date:
+          type: string
+          format: date
+        calendar_approved:
+          type: boolean
+        shifts:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/ShiftPlanEntry'
+    ShiftPlanEntry:
+      type: object
+      additionalProperties: false
+      description: shift_instance_id = the shift that is already opened for it today, or null.
+      required:
+      - shift_id
+      - title_fa
+      - planned_start_at
+      - planned_end_at
+      - shift_instance_id
+      properties:
+        shift_id:
+          type: string
+          format: uuid
+        title_fa:
+          type: string
+          maxLength: 200
+        planned_start_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        planned_end_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        shift_instance_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+    ShiftPresenceBoard:
+      type: object
+      additionalProperties: false
+      description: Everybody of the line on that day - home line, or assigned to it - in the order of the names. present is
+        null while nothing is recorded of the person. row_version is that of the shift. recorded_at is null before the
+        first entry.
+      required:
+      - shift_instance_id
+      - people
+      - recorded_at
+      - row_version
+      properties:
+        shift_instance_id:
+          type: string
+          format: uuid
+        people:
+          type: array
+          maxItems: 2000
+          items:
+            $ref: '#/components/schemas/ShiftPresencePerson'
+        recorded_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        row_version:
+          type: integer
+          minimum: 1
+    ShiftPresencePerson:
+      type: object
+      additionalProperties: false
+      required:
+      - member_id
+      - display_label
+      - present
+      properties:
+        member_id:
+          type: string
+          format: uuid
+        display_label:
+          type: string
+          maxLength: 64
+        present:
+          type:
+          - boolean
+          - 'null'
     ShiftPresenceEntry:
       type: object
       additionalProperties: false
@@ -9017,6 +9376,92 @@ components:
             $ref: '#/components/schemas/TerminalDevice'
         page:
           $ref: '#/components/schemas/PageMeta'
+    TerminalEntry:
+      type: object
+      additionalProperties: false
+      description: One own ledger entry. batch_operation_row_version is the If-Match of reverseProductionEntry (DEC-117 (a)).
+      required:
+      - entry_id
+      - batch_operation_id
+      - batch_operation_row_version
+      - serial_number
+      - operation_title_fa
+      - kind
+      - qty
+      - occurred_at
+      - reversed
+      properties:
+        entry_id:
+          type: string
+          format: uuid
+        batch_operation_id:
+          type: string
+          format: uuid
+        batch_operation_row_version:
+          type: integer
+          minimum: 1
+        serial_number:
+          type: string
+          maxLength: 32
+        operation_title_fa:
+          type: string
+          maxLength: 200
+        kind:
+          type: string
+          enum:
+          - OUTPUT
+          - SCRAP
+          - REWORK_OPEN
+        qty:
+          $ref: '#/components/schemas/PieceCount'
+        occurred_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        reversed:
+          type: boolean
+    TerminalLine:
+      type: object
+      additionalProperties: false
+      required:
+      - line_id
+      - code
+      - title_fa
+      properties:
+        line_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          maxLength: 32
+        title_fa:
+          type: string
+          maxLength: 200
+    TerminalShift:
+      type: object
+      additionalProperties: false
+      description: Enough to ask for the own figures of the shift (getOperatorPerformance); an operator does not read shifts.
+      required:
+      - shift_instance_id
+      - business_date
+      - planned_start_at
+      - planned_end_at
+      - status
+      properties:
+        shift_instance_id:
+          type: string
+          format: uuid
+        business_date:
+          type: string
+          format: date
+        planned_start_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        planned_end_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        status:
+          type: string
+          enum:
+          - OPEN
+          - HANDOVER_PENDING
+          - CLOSED
     TerminalWork:
       type: object
       additionalProperties: false
@@ -9024,6 +9469,10 @@ components:
         DEC-018 offline part (a), APPROVED 2026-12-23.'
       required:
       - items
+      - line
+      - shift
+      - recent_entries
+      - recent_truncated
       - server_time
       - offline_capture_allowed
       - truncated
@@ -9033,6 +9482,25 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/TerminalWorkItem'
+        line:
+          description: The home line of the caller; null without one.
+          oneOf:
+          - $ref: '#/components/schemas/TerminalLine'
+          - type: 'null'
+        shift:
+          description: The shift of that line that runs now, also while its handover waits; null when none is opened.
+          oneOf:
+          - $ref: '#/components/schemas/TerminalShift'
+          - type: 'null'
+        recent_entries:
+          type: array
+          maxItems: 100
+          description: What the caller himself recorded on his line in that shift, the latest first; empty without a shift.
+          items:
+            $ref: '#/components/schemas/TerminalEntry'
+        recent_truncated:
+          type: boolean
+          description: There are more own entries than shown.
         server_time:
           $ref: '#/components/schemas/UtcTimestamp'
         offline_capture_allowed:
@@ -9149,6 +9617,7 @@ components:
       - batch_no
       - work_order_id
       - serial_id
+      - serial_number
       - opc_revision_id
       - planned_qty
       - uom
@@ -9194,6 +9663,9 @@ components:
         serial_id:
           type: string
           format: uuid
+        serial_number:
+          type: string
+          maxLength: 32
         opc_revision_id:
           type: string
           format: uuid
@@ -9625,18 +10097,6 @@ x-aleekhan-conventions:
       - DEC-122
       recordMaterialConsumption:
       - DEC-122
-      openMaintenanceOrder:
-      - DEC-124
-      registerMeasuringInstrument:
-      - DEC-124
-      recordCalibration:
-      - DEC-124
-      addSparePartNeed:
-      - DEC-124
-      completeMaintenanceOrder:
-      - DEC-124
-      cancelMaintenanceOrder:
-      - DEC-124
     offline_rule: 'DEC-018, offline part (a) APPROVED, 2026-12-23, for now: nothing is recorded while the network of the hall
       is down; the screen says "not saved". syncOfflineEvents answers OFFLINE_NOT_ALLOWED. Labels, devices and limits are still
       open, therefore six operations keep DEC-018 as a block.'
@@ -9804,6 +10264,7 @@ x-aleekhan-conventions:
       HANDOVER_PENDING: STATE_TRANSITION_NOT_ALLOWED
       REASON_CODE_NOT_ACTIVE: STATE_TRANSITION_NOT_ALLOWED
       MACHINE_DOWNTIME_REQUIRED: STATE_TRANSITION_NOT_ALLOWED
+      COMMAND_CANCELLED: STATE_TRANSITION_NOT_ALLOWED
       WIP_NOT_DISPOSED: STATE_TRANSITION_NOT_ALLOWED
       LABEL_VOID: STATE_TRANSITION_NOT_ALLOWED
       DEVICE_REVOKED: STATE_TRANSITION_NOT_ALLOWED

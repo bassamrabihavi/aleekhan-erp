@@ -291,6 +291,9 @@ def test_matrix_v30_seed_equals_section_9_of_the_matrix_document_cell_by_cell() 
     # 0060, DEC-015 (a) APPROVED (matrix v6.1): owner_admin (+ the two warehouse roles) moved to 6.1
     v61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
     later.update({c: v61.MATRIX_VERSION for c in v61.ROLES})
+    # 0061, DEC-017 (b) APPROVED (matrix v6.2): the two warehouse roles moved to 6.2
+    v62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")
+    later.update({c: v62.MATRIX_VERSION for c in v62.ROLES})
     # 07.2, DEC-112 (a) APPROVED: matrix v7.0 moved eleven roles on
     v70 = f7.migration("phase07_matrix_v70")
     later.update({c: v70.MATRIX_VERSION for c in v70.PREVIOUS_VERSIONS})

@@ -1,4 +1,4 @@
-# وضعیت پروژه عالیخان — ۲ دی ۱۴۰۵
+# وضعیت پروژه عالیخان — ۳ دی ۱۴۰۵
 
 > تاریخ‌ها برآورد برنامه‌ریزی‌اند، نه تعهد. با هر گام قبول‌شده، ضریب سرعت واقعی جایگزین فرض می‌شود.
 
@@ -8,8 +8,8 @@
 - **گام جاری:** 06.8 Report & Review (در حال انجام)
 - **پیشرفت:** 55/120 گام قبول‌شده
 - **آماده تست شما:** 2 مورد
-- **تصمیم P0 باز (کل پروژه):** 10
-- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۵ بهمن ۱۴۰۵ · مبنا **۱۷ بهمن ۱۴۰۵** · بدبینانه ۱۲ اسفند ۱۴۰۵
+- **تصمیم P0 باز (کل پروژه):** 5
+- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۶ بهمن ۱۴۰۵ · مبنا **۱۸ بهمن ۱۴۰۵** · بدبینانه ۱۳ اسفند ۱۴۰۵
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
 ## آماده تست
@@ -23,18 +23,13 @@
 
 | شناسه | اولویت | موضوع | مالک | وضعیت |
 |---|---|---|---|---|
-| DEC-017 | P0 | جدول تبدیل واحدها فوت/متر/رول/جفت/عدد با owner | انبار + مهندسی | OPEN |
 | DEC-033 | P1 | نحوه ثبت تأمین ساخت ابزار جدا از خرید ماده | تأمین + مهندسی | PROPOSED |
-| DEC-096 | P0 | شرایط مجاز بودن لات برای سفارش (گرید، مالک، ویژگی) پیش از DEC-019 — N6-3 | کارفرما | PROVISIONAL |
-| DEC-098 | P0 | چرخه عمر و بستن پرونده GAP (WH-04) — N6-5 | کارفرما | PROVISIONAL |
 | DEC-099 | P1 | قرنطینه مواد ورودی و آزادسازی QA — N6-6 | کارفرما | OPEN |
 | DEC-100 | P1 | بارگذاری فایل از مرورگر و پروفایل‌های ورود — N6-7 | کارفرما | OPEN |
-| DEC-101 | P0 | نگهداری سلول‌ها و فرمول‌های خام اکسل (WH-05) — N6-8 | کارفرما | OPEN |
 | DEC-102 | P1 | بستن اختلاف‌ها: اصلاح شمارش، امضای تطبیق، درخواست اصلاح در ERP — N6-9 | کارفرما | OPEN |
 | DEC-103 | P1 | محرمانگی قیمت و مالیات (بدون قیمت در فاز ۶) — N6-10 | کارفرما | OPEN |
 | DEC-104 | P1 | ثبت تأمین‌کننده و پیگیری خرید — N6-11 | کارفرما | OPEN |
 | DEC-105 | P2 | رول چرم، پرت، سطح قابل‌استفاده، انقضا/FEFO — N6-12 | کارفرما | OPEN |
-| DEC-106 | P0 | قانون نیاز خالص (صفحه ۲۰، PLAN-01) — N6-13 | کارفرما | OPEN |
 
 ## گراف وابستگی فازها
 
@@ -114,30 +109,30 @@ flowchart LR
 | PHASE_03 | تیغه، کلیشه، مقر، لیویس و بسته فنی | 01, 02 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۱۲ | ۱۴۰۵/۰۹/۲۶ |
 | PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۲۶ | ۱۴۰۵/۰۹/۲۷ |
 | PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۲۸ | ۱۴۰۵/۱۰/۰۱ |
-| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | فعال | 7/8 | 4 | ۱۴۰۵/۱۰/۰۱ | ۱۴۰۵/۱۰/۰۳ |
-| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۰۳ | ۱۴۰۵/۱۰/۱۷ |
-| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۱۷ | ۱۴۰۵/۱۰/۲۵ |
-| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۰/۲۵ | ۱۴۰۵/۱۱/۰۱ |
-| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۰۱ | ۱۴۰۵/۱۱/۰۹ |
-| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۱۷ | ۱۴۰۵/۱۰/۲۵ |
-| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۰۹ | ۱۴۰۵/۱۱/۱۷ |
-| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۱/۱۷ | ۱۴۰۵/۱۱/۲۸ |
-| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۱/۲۸ | ۱۴۰۵/۱۲/۰۹ |
+| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | فعال | 7/8 | 4 | ۱۴۰۵/۱۰/۰۱ | ۱۴۰۵/۱۰/۰۴ |
+| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۰۴ | ۱۴۰۵/۱۰/۱۸ |
+| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۱۸ | ۱۴۰۵/۱۰/۲۶ |
+| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۰/۲۶ | ۱۴۰۵/۱۱/۰۲ |
+| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۰۲ | ۱۴۰۵/۱۱/۱۰ |
+| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۱۸ | ۱۴۰۵/۱۰/۲۶ |
+| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۰ | ۱۴۰۵/۱۱/۱۸ |
+| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۱/۱۸ | ۱۴۰۵/۱۱/۲۹ |
+| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۱/۲۹ | ۱۴۰۵/۱۲/۱۰ |
 
 ## آخرین رویدادها
 
-- `2026-12-23T20:45:57+00:00` decision id=DEC-098 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread 18:41 UTC 2026-12-23, unanswered 2h; option (a); reversible, later answer wins
-- `2026-12-23T19:58:01+00:00` decision id=DEC-120 status=APPROVED by=Bassam (employer) note=PHASE_07 card 11:29:48 UTC 2026-12-23 option (c): person's figures seen by the person, line supervisor, production manager and management; no ranking, no export, no pay link; retention open
-- `2026-12-23T18:39:48+00:00` decision id=DEC-096 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread ~15:45 UTC 2026-12-23, unanswered 2h; option (a) exact match only; reversible, later answer wins
-- `2026-12-23T18:39:48+00:00` decision id=DEC-136 status=APPROVED by=Bassam (employer) note=PHASE_11 card 11:30 UTC 2026-12-23 (a): base forms first (customer, product, style, order, serial), second-person approval, mandatory field only for new records
-- `2026-12-23T15:19:25+00:00` decision id=DEC-097 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 11:46 UTC 2026-12-23 option (a): warehouse reserves specific rolls/lots per serial (system suggests nearest expiry then oldest); missing = shortage; order of two serials as warehouse confirms; release needs a reason
-- `2026-12-23T11:41:34+00:00` decision id=DEC-016 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 11:30 UTC 2026-12-23 option (c): warehouse manager accepts each export after checking totals; same-date files flagged; missing items only counted; age limit = technical default 24h (labelled)
-- `2026-12-23T11:28:29+00:00` step phase=PHASE_06 step=06.8 state=IN_PROGRESS
-- `2026-12-23T11:28:29+00:00` step phase=PHASE_06 step=06.7 state=PASS
-- `2026-12-23T11:28:29+00:00` decision id=DEC-119 status=APPROVED by=Bassam (employer) note=PHASE_07 card 10:34:20 UTC (a); reason list still open
-- `2026-12-23T11:28:29+00:00` decision id=DEC-146 status=APPROVED by=Bassam (employer) note=PHASE_07 card 08:14:08 UTC (a): order closes as short with a reason
-- `2026-12-23T11:28:29+00:00` decision id=DEC-147 status=APPROVED by=Bassam (employer) note=PHASE_08 card 10:32 UTC (a)
-- `2026-12-23T11:28:29+00:00` decision_added id=DEC-147 status=OPEN
-- `2026-12-23T11:28:29+00:00` decision id=DEC-015 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 10:32 UTC 2026-12-23 option (a): two separate figures, ledger is lots/places/holds/reservations, no negative stock (confirms PROVISIONAL)
-- `2026-12-23T08:33:41+00:00` step phase=PHASE_06 step=06.7 state=IN_REVIEW commit=8e328ce
-- `2026-12-23T08:33:09+00:00` decision id=DEC-118 status=APPROVED by=Bassam (employer) note=PHASE_07 card 06:31:49 UTC (a)
+- `2026-12-24T08:58:47+00:00` decision id=DEC-151 status=APPROVED by=Bassam (employer) note=card PHASE_08 thread 08:13 UTC 2026-12-24 option (a)
+- `2026-12-24T08:58:47+00:00` decision_added id=DEC-151 status=OPEN
+- `2026-12-24T08:32:05+00:00` decision id=DEC-034 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; holidays entered by production + second-person approval, overtime not counted until its rule is given
+- `2026-12-24T08:32:04+00:00` decision id=DEC-121 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; hall-board display account still OPEN (conflict with DEC-052)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-088 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; parameter values still OPEN (never defaulted)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-014 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; FastTrack limit and freeze period still OPEN (never defaulted)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-149 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-135 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-123 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-093 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-092 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-091 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-090 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-087 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-082 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)

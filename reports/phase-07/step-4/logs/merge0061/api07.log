@@ -1,0 +1,4 @@
+$ pytest -q --reuse-db api_phase07_contract api_phase07_orders api_phase07_floor api_phase07_shifts
+.........................................................                [100%]
+57 passed in 187.49s (0:03:07)
+exit 0

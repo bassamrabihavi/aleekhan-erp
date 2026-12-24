@@ -9,15 +9,17 @@ import { FIELD_ERROR_LABELS } from "../lib/labels";
 import { REASON_LABELS } from "../lib/labels02";
 import { REASON4 } from "../lib/labels04";
 import { DECISION_FA, REASON6 } from "../lib/labels06";
+import { DECISION7, REASON7 } from "../lib/labels07";
 
 export function ActionError({ error }: { error: unknown }) {
   if (!error) return null;
   const e = error instanceof ApiError ? error : new ApiError({ kind: "network", status: null });
   if (e.code === "RULE_NOT_APPROVED") {
+    const topic = e.decisionId ? (DECISION_FA[e.decisionId] ?? DECISION7[e.decisionId]) : undefined;
     return (
       <div className="notice notice--blocked" role="alert" data-testid="rule-blocked">
         <strong>این قاعده هنوز تصویب نشده است{e.decisionId ? ` (${e.decisionId})` : ""}.</strong>{" "}
-        {e.decisionId && DECISION_FA[e.decisionId] ? <span data-testid="rule-blocked-topic">موضوع تصمیم: {DECISION_FA[e.decisionId]}. </span> : null}
+        {topic ? <span data-testid="rule-blocked-topic">موضوع تصمیم: {topic}. </span> : null}
         <span>اقدام تا تصمیم کارفرما مسدود است؛ سامانه آن را حدس نمی‌زند.</span>
         <FieldList e={e} />
         <RequestRef e={e} />
@@ -62,7 +64,7 @@ function FieldList({ e }: { e: ApiError }) {
       {e.fieldErrors.map((f) => (
         <li key={`${f.field}:${f.code}`}>
           <code dir="ltr">{f.field || "—"}</code>:{" "}
-          {FIELD_ERROR_LABELS[f.code] ?? REASON_LABELS[f.code] ?? REASON4[f.code] ?? REASON6[f.code] ?? <code dir="ltr">{f.code}</code>}
+          {FIELD_ERROR_LABELS[f.code] ?? REASON_LABELS[f.code] ?? REASON4[f.code] ?? REASON6[f.code] ?? REASON7[f.code] ?? <code dir="ltr">{f.code}</code>}
         </li>
       ))}
     </ul>

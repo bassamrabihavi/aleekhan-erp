@@ -84,7 +84,7 @@ export function PlannedState({ title, reason, testId = "planned-state" }: { titl
   );
 }
 
-/** An action behind a WITHHELD permission of matrix v6.1 (granted to nobody): disabled with the reason. Nothing when
+/** An action behind a WITHHELD permission of matrix v6.2 (granted to nobody): disabled with the reason. Nothing when
  * the caller holds the permission (the page renders the real action instead). */
 export function WithheldAction({ label, perm, testId, primary = false }: { label: string; perm: string; testId?: string; primary?: boolean }) {
   const { can } = useAuth();
@@ -133,17 +133,17 @@ export function P6Tabs({ current }: { current: "stock" | "qa" | "imports" | "rec
 
 const PROD_CHIPS: readonly (readonly [string, string, string | null, string])[] = [
   ["21", "مدیریت برش و تحویل دسته‌های تولید", null, "فاز ۷"],
-  ["22", "مدیریت اجرای خطوط تولید", null, "فاز ۷"],
-  ["23", "ترمینال اپراتور — ثبت سریع عملیات", null, "فاز ۷"],
+  ["22", "مدیریت اجرای خطوط تولید", "#/production/lines", ""],
+  ["23", "ترمینال اپراتور — ثبت سریع عملیات", "#/production/terminal", ""],
   ["24", "تضمین کیفیت مواد و قرنطینه (QA)", "#/qa/materials", ""],
   ["25", "کنترل کیفیت نهایی و درجه‌بندی (QC)", null, "فاز ۸"],
   ["26", "انبار محصول نهایی و تحویل از تولید", null, "فاز ۹"],
   ["27", "ارسال، حواله و تحویل مشتری", null, "فاز ۹"],
-  ["28", "نمای سرپرست", null, "فاز ۷"],
+  ["28", "نمای سرپرست", "#/production/supervisor", ""],
 ];
 
 /** Page chips 21-28 (catalogue «pagechips» of 21_28): pages of later phases are visibly disabled with their phase. */
-export function ProductionChips({ active }: { active: "24" }) {
+export function ProductionChips({ active }: { active: "22" | "23" | "24" | "28" }) {
   return (
     <nav className="p3chips" aria-label="صفحات ۲۱ تا ۲۸" data-fid="page-chips">
       {PROD_CHIPS.map(([n, label, href, phase]) =>

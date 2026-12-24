@@ -177,7 +177,7 @@ def test_nothing_is_decided_by_default_and_unbuilt_options_are_refused() -> None
         "DEC-018"
     )
     assert dict(APPROVED.options) == dict.fromkeys(
-        ("DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117", "DEC-119", "DEC-018"), "a"
+        ("DEC-113", "DEC-114", "DEC-115", "DEC-116", "DEC-117", "DEC-119", "DEC-124", "DEC-018"), "a"
     ) | {"DEC-120": "c"}
     assert dict(IN_FORCE.options) == {**APPROVED.options, "DEC-121": "a"}  # PROVISIONAL, not approved
     assert dict(RECOMMENDED.options) == dict(IN_FORCE.options)  # REV-0983: equal to the register

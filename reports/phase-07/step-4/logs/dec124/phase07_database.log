@@ -1,0 +1,6 @@
+$ pytest -q --reuse-db phase07_guards phase07_guards_flows phase07_schema phase07_matrix phase07_migrations phase07_db_equivalence
+........................................................................ [ 43%]
+........................................................................ [ 87%]
+....................                                                     [100%]
+164 passed in 185.48s (0:03:05)
+exit 0

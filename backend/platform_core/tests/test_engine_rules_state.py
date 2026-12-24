@@ -27,23 +27,31 @@ GOLDEN_DIR = Path(__file__).parent / "golden"
 PROVISIONAL_DEC068: set[str] = {"DEC-121"}  # 07.4: N7-10 (a), applied 2026-12-23 20:55 UTC
 # decisions APPROVED by the employer (DECISION_LOG.csv) whose implementation is in the reviewed commit, with
 # the approved option: DEC-095 (c) 2026-12-22 13:33 UTC (06.4); DEC-015 (a) 10:32 UTC and DEC-016 (c)
-# 11:30 UTC and DEC-097 (a) 11:46 UTC on 2026-12-23 (06.8)
+# 11:30 UTC and DEC-097 (a) 11:46 UTC on 2026-12-23 (06.8); DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a)
+# and DEC-106 (a) 04:34 .. 04:36 UTC on 2026-12-24 (06.8 final wiring)
 APPROVED_BY_EMPLOYER = {
     "DEC-015": "(a)",
     "DEC-016": "(c)",
     "DEC-095": "(c)",
     "DEC-097": "(a)",
+    "DEC-096": "(a)",
+    "DEC-098": "(a)",
+    "DEC-017": "(b)",
+    "DEC-101": "(a)",
+    "DEC-106": "(a)",
     # 07.3 / 07.4: N7-2 to N7-6, N7-8; N7-9
     **dict.fromkeys((f"DEC-{n}" for n in (113, 114, 115, 116, 117, 119)), "(a)"),
     "DEC-120": "(c)",
+    "DEC-124": "(a)",
 }
 
 
 def test_no_business_rule_approved_in_phase_00() -> None:
     """PHASE_00 Gate: code/die/stock and every other business rule stay locked; from 06.4 the registry opens
     only decisions APPROVED by the employer (labelled APPROVED with their option) or applied PROVISIONAL
-    (DEC-068 default, labelled as such): 06.8 = DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-097 (a); 07.3 =
-    DEC-113 to DEC-117 (a); 07.4 = DEC-119 (a), DEC-120 (c); all APPROVED; DEC-121 (a) is PROVISIONAL."""
+    (DEC-068 default, labelled as such): 06.8 = DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-097 (a) and the
+    final wiring DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a), DEC-106 (a); 07.3 = DEC-113 to DEC-117
+    (a); 07.4 = DEC-119 (a), DEC-120 (c), DEC-124 (a); all APPROVED; DEC-121 (a) is PROVISIONAL."""
     assert set(rules.APPROVED_RULE_DECISIONS) == PROVISIONAL_DEC068 | set(APPROVED_BY_EMPLOYER)
     for decision in PROVISIONAL_DEC068:
         assert rules.APPROVED_RULE_DECISIONS[decision].startswith("PROVISIONAL (DEC-068 default)"), decision
@@ -65,7 +73,7 @@ def test_approved_rule_registry_is_immutable_at_runtime() -> None:
     assert not rules.is_rule_approved("DEC-005")
 
 
-@pytest.mark.parametrize("decision_id", ["DEC-005", "DEC-006", "DEC-008", "DEC-017", "DEC-999"])
+@pytest.mark.parametrize("decision_id", ["DEC-005", "DEC-006", "DEC-008", "DEC-099", "DEC-999"])
 def test_require_approved_rule_blocks_unapproved(decision_id: str) -> None:
     with pytest.raises(RuleNotApproved) as exc:
         rules.require_approved_rule(decision_id, rule="synthetic.rule")

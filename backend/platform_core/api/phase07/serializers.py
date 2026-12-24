@@ -19,13 +19,15 @@ from platform_core.authz import policy as P
 from platform_core.authz.policy import Caller
 from platform_core.production import figures as fig
 from platform_core.production import models as m
-from platform_core.production.boards import CuttingRow, LineRow, PublicLine, WorkItem
+from platform_core.production.boards import CuttingRow, LineRow, OwnDay, PublicLine, WorkItem
 from platform_core.production.calibration import Calibration, calibration_state
 from platform_core.production.performance import READ as FIGURES_READ
 from platform_core.production.performance import PersonRow
 from platform_core.production.preview import parallel_operations, start_blockers
 from platform_core.production.refusals import R7
 from platform_core.production.routereport import Named, RouteReport, route_warnings
+from platform_core.production.shifts import PlannedShift, next_shift, presence_list
+from platform_core.resources.models import LineInstance
 from platform_core.warehouse.pure import text6
 
 from ..phase01.common import sid, utc, utc_req
@@ -229,6 +231,7 @@ def work_batches(rows: Sequence[m.WorkBatch]) -> list[Row]:
             "batch_no": b.batch_no,
             "work_order_id": str(b.work_order_id),
             "serial_id": str(b.serial_id),
+            "serial_number": b.serial.serial_number,
             "opc_revision_id": str(b.opc_revision_id),
             "planned_qty": b.planned_qty,
             "uom": b.work_order.uom_id,
@@ -593,6 +596,9 @@ def shifts(rows: Sequence[m.ShiftInstance]) -> list[Row]:
     handed = dict(
         m.ShiftHandover.objects.filter(shift_instance_id__in=pks).values_list("shift_instance_id", "pk")
     )
+    # DEC-118 (a): the supervisor of the next opened day receives, nobody else (REV-1054)
+    receiver = {s.pk: following.supervisor_id for s in rows
+                if s.status == "HANDOVER_PENDING" and (following := next_shift(s))}  # fmt: skip
     return [
         {
             "shift_instance_id": str(s.pk),
@@ -616,10 +622,29 @@ def shifts(rows: Sequence[m.ShiftInstance]) -> list[Row]:
                 for t in reversed(targets[s.pk][:50])  # the latest ones, oldest first
             ],
             "handover_id": sid(handed.get(s.pk)),
+            "receiver_user_id": sid(receiver.get(s.pk)),
             "row_version": s.row_version,
         }
         for s in rows
     ]
+
+
+def shift_plan(line: LineInstance, day: dt.date, planned: list[PlannedShift] | None) -> Row:
+    return {
+        "line_id": str(line.pk),
+        "business_date": day.isoformat(),
+        "calendar_approved": planned is not None,
+        "shifts": [
+            {
+                "shift_id": str(x.shift_id),
+                "title_fa": x.title_fa,
+                "planned_start_at": utc_req(x.start),
+                "planned_end_at": utc_req(x.end),
+                "shift_instance_id": sid(x.shift_instance_id),
+            }
+            for x in planned or []
+        ],
+    }
 
 
 def presence(s: m.ShiftInstance) -> Row:
@@ -633,12 +658,28 @@ def presence(s: m.ShiftInstance) -> Row:
     }
 
 
+def presence_board(s: m.ShiftInstance) -> Row:
+    """For who records the presence: every person of the line, also the one nothing is recorded of."""
+    return {
+        "shift_instance_id": str(s.pk),
+        "people": [
+            {"member_id": str(p.pk), "display_label": p.display_label, "present": present}
+            for p, present in presence_list(s)
+        ],
+        "recorded_at": utc(
+            m.ShiftPresence.objects.filter(shift_instance=s).aggregate(at=Max("updated_at"))["at"]
+        ),
+        "row_version": s.row_version,
+    }
+
+
 def person_row(r: PersonRow) -> Row:
     """No SWU and no earned figure: the number is not given."""
     return {
         "member_id": str(r.member_id),
         "display_label": r.display_label,
         "opc_operation_id": str(r.opc_operation_id),
+        "operation_title_fa": r.operation_title_fa,
         "good_qty": r.good,
         "scrap_qty": r.scrap,
         "rework_qty": r.rework,
@@ -651,8 +692,10 @@ def person_row(r: PersonRow) -> Row:
 
 
 def handover(h: m.ShiftHandover) -> Row:
-    lines = m.ShiftHandoverLine.objects.filter(handover=h).order_by(
-        "batch_operation__work_batch_id", "batch_operation__route_position"
+    lines = (
+        m.ShiftHandoverLine.objects.filter(handover=h)
+        .select_related("batch_operation__opc_operation", "batch_operation__work_batch__serial")
+        .order_by("batch_operation__work_batch_id", "batch_operation__route_position")
     )
     return {
         "handover_id": str(h.pk),
@@ -661,6 +704,9 @@ def handover(h: m.ShiftHandover) -> Row:
         "wip_lines": [
             {
                 "batch_operation_id": str(x.batch_operation_id),
+                "batch_no": x.batch_operation.work_batch.batch_no,
+                "serial_number": x.batch_operation.work_batch.serial.serial_number,
+                "operation_title_fa": x.batch_operation.opc_operation.title_fa,
                 "ready_qty": x.ready_qty,
                 "rework_open_qty": x.rework_open_qty,
                 "qc_undecided_qty": x.qc_undecided_qty,
@@ -781,11 +827,18 @@ def offline_conflicts(rows: Sequence[m.OfflineConflict]) -> list[Row]:
 
 # =============================================================================================== boards
 def line_row(r: LineRow) -> Row:
+    o = r.operation
     return {
-        "line_id": str(r.line_id),
+        "line_id": str(r.line.pk),
+        "line_code": r.line.code,
+        "line_title_fa": r.line.title_fa,
         "shift_instance_id": sid(r.shift_instance_id),
-        "work_batch_id": sid(r.work_batch_id),
-        "opc_operation_id": sid(r.opc_operation_id),
+        "work_batch_id": sid(o.work_batch_id if o else None),
+        "batch_no": o.work_batch.batch_no if o else None,
+        "serial_number": o.work_batch.serial.serial_number if o else None,
+        "batch_operation_id": sid(o.pk if o else None),
+        "opc_operation_id": sid(o.opc_operation_id if o else None),
+        "operation_title_fa": o.opc_operation.title_fa if o else None,
         "wip_ready_qty": r.ready,
         "out_qty": r.out,
         **NO_EARNED,
@@ -815,6 +868,39 @@ def cutting_row(r: CuttingRow) -> Row:
         "status": r.batch.status,
         "limiting_bom_node_id": sid(r.limiting_bom_node_id),
         "start_blockers": list(r.blockers),
+    }
+
+
+def own_day(d: OwnDay) -> Row:
+    line, s = d.line, d.shift
+    return {
+        "line": None
+        if line is None
+        else {"line_id": str(line.pk), "code": line.code, "title_fa": line.title_fa},
+        "shift": None
+        if s is None
+        else {
+            "shift_instance_id": str(s.pk),
+            "business_date": s.business_date.isoformat(),
+            "planned_start_at": utc_req(s.planned_start_at),
+            "planned_end_at": utc_req(s.planned_end_at),
+            "status": s.status,
+        },
+        "recent_entries": [
+            {
+                "entry_id": str(x.entry.pk),
+                "batch_operation_id": str(x.entry.batch_operation_id),
+                "batch_operation_row_version": x.entry.batch_operation.row_version,
+                "serial_number": x.entry.work_batch.serial.serial_number,
+                "operation_title_fa": x.entry.batch_operation.opc_operation.title_fa,
+                "kind": x.entry.kind,
+                "qty": x.entry.qty,
+                "occurred_at": utc_req(x.entry.occurred_at),
+                "reversed": x.reversed,
+            }
+            for x in d.entries
+        ],
+        "recent_truncated": d.truncated,
     }
 
 
@@ -904,3 +990,18 @@ def instruments(rows: Sequence[m.MeasuringInstrument], today: dt.date) -> list[R
         }
 
     return [one(i) for i in rows]
+
+
+def calibrations(rows: Sequence[m.CalibrationRecord]) -> list[Row]:
+    return [
+        {
+            "calibration_record_id": str(r.pk),
+            "instrument_id": str(r.instrument_id),
+            "calibrated_on": r.calibrated_on.isoformat(),
+            "valid_until": r.valid_until.isoformat() if r.valid_until else None,
+            "certificate_document_revision_id": sid(r.certificate_document_revision_id),
+            "result": r.result,
+            "recorded_by": str(r.recorded_by_id),
+        }
+        for r in rows
+    ]

@@ -338,11 +338,6 @@ def parse_uuid(raw: Any, field: str) -> uuid.UUID:
     return uuid.UUID(raw)
 
 
-def storable(text: str) -> bool:
-    """PostgreSQL keeps neither NUL nor half of a surrogate pair (REV-1028)."""
-    return "\x00" not in text and not any("\ud800" <= c <= "\udfff" for c in text)
-
-
 def _check(spec: F, raw: Any, path: str, errors: list[FieldError]) -> Any:
     if raw is None:
         if spec.nullable:
@@ -353,8 +348,6 @@ def _check(spec: F, raw: Any, path: str, errors: list[FieldError]) -> Any:
     if kind == "str":
         if not isinstance(raw, str):
             errors.append(FieldError(path, "INVALID_TYPE"))
-        elif not storable(raw):
-            errors.append(FieldError(path, "INVALID_CHARACTER"))
         elif len(raw) < spec.min_len:
             errors.append(FieldError(path, "TOO_SHORT"))
         elif spec.max_len is not None and len(raw) > spec.max_len:

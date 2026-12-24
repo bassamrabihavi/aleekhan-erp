@@ -15,8 +15,10 @@ from django.test.utils import CaptureQueriesContext
 from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase07_factories as f7
+from platform_core.devtools.engine_fixtures import with_role
 from platform_core.devtools.phase01_factories import user
 from platform_core.engine.context import db_now
+from platform_core.maintenance.models import Downtime
 from platform_core.production import models as m
 from platform_core.production.refusals import R7
 
@@ -34,6 +36,7 @@ SHIFTS, STOPS, REASONS, STATIONS = (
     f"/production/{x}" for x in ("shifts", "downtimes", "reason-codes", "stations")
 )
 ZERO_HASH = "0" * 64
+HOUR = dt.timedelta(hours=1)
 
 
 def text(at: dt.datetime) -> str:
@@ -72,6 +75,9 @@ def test_a_shift_its_targets_and_its_handover(doubles: Doubles) -> None:
     gate = str(h.p.op("gate").pk)
     assert lines[gate] == {
         "batch_operation_id": gate,
+        "batch_no": h.p.batch().batch_no,
+        "serial_number": h.p.serial.serial_number,
+        "operation_title_fa": h.p.op("gate").opc_operation.title_fa,
         "ready_qty": 2,
         "rework_open_qty": 0,
         "qc_undecided_qty": 0,
@@ -105,6 +111,31 @@ def test_a_shift_its_targets_and_its_handover(doubles: Doubles) -> None:
     ]
 
 
+def test_the_supervisor_finds_the_shift_he_opens() -> None:
+    """07.5: ``openShift`` needs the id of the calendar shift."""
+    h, plan = Hall(CHAIN), "/production/shift-plan"
+    mine = {"line_id": str(h.line.pk)}
+    assert h.sup.get(plan, line_id=mine["line_id"]) == {
+        "line_id": str(h.line.pk),
+        "business_date": today().isoformat(),
+        "calendar_approved": False,
+        "shifts": [],
+    }
+    calendar = daily_calendar()
+    give_calendar(h.line, calendar)
+    (entry,) = h.sup.get(plan, line_id=mine["line_id"])["shifts"]
+    assert (entry["shift_id"], entry["title_fa"]) == (str(calendar.pk), calendar.title_fa)
+    assert entry["shift_instance_id"] is None
+    s = h.sup.do(SHIFTS, {**mine, "business_date": today().isoformat(), "shift_id": entry["shift_id"]})
+    (entry,) = h.sup.get(plan, line_id=mine["line_id"])["shifts"]
+    assert {k: entry[k] for k in ("shift_instance_id", "planned_start_at", "planned_end_at")} == {
+        k: s[k] for k in ("shift_instance_id", "planned_start_at", "planned_end_at")
+    }
+    h.other.get(plan, 404, line_id=mine["line_id"])
+    h.op.get(plan, 403, line_id=mine["line_id"])
+    h.sup.get(plan, 400)
+
+
 def test_a_shift_opened_by_mistake_goes_back(doubles: Doubles) -> None:
     h = Hall(CHAIN).running(6)
     calendar = daily_calendar()
@@ -121,6 +152,43 @@ def test_a_shift_opened_by_mistake_goes_back(doubles: Doubles) -> None:
     h.sup.refused(R7.SHIFT_ALREADY_OPEN, SHIFTS, day)
     board = h.sup.get("/production/line-board", line_id=str(h.line.pk))
     assert {r["shift_instance_id"] for r in board["items"]} == {s["shift_instance_id"]}
+
+
+def test_the_terminal_names_the_shift_and_the_own_entries(doubles: Doubles) -> None:
+    """07.5: an operator reads neither shifts nor the ledger; his page gives him both, of himself only."""
+    h, work = Hall(CHAIN).running(6), "/production/terminal/my-work"
+    out = h.op.get(work)
+    assert out["line"] == {"line_id": str(h.line.pk), "code": h.line.code, "title_fa": h.line.title_fa}
+    assert (out["shift"], out["recent_entries"], out["recent_truncated"]) == (None, [], False)
+    calendar = daily_calendar()
+    give_calendar(h.line, calendar)
+    day = {"line_id": str(h.line.pk), "business_date": today().isoformat(), "shift_id": str(calendar.pk)}
+    s = h.sup.do(SHIFTS, day)
+    a = h.start("cut")
+    h.make(a, 2)
+    h.op.do(
+        f"/production/activities/{a['activity_id']}/scraps",
+        {"qty": 1, "reason_code_id": str(h.p.reasons["SCRAP"].pk)},
+    )
+    out = h.op.get(work)
+    assert out["shift"] == {k: s[k] for k in ("shift_instance_id", "business_date", "planned_start_at",
+                                              "planned_end_at", "status")}  # fmt: skip
+    assert [(x["kind"], x["qty"], x["reversed"]) for x in out["recent_entries"]] == [
+        ("SCRAP", 1, False),
+        ("OUTPUT", 2, False),
+    ]
+    assert h.op.get(f"{SHIFTS}/{s['shift_instance_id']}/operator-performance")["rows"][0]["good_qty"] == 2
+    wrong = out["recent_entries"][1]
+    assert wrong["operation_title_fa"] == h.p.op("cut").opc_operation.title_fa
+    h.op.do(
+        f"/production/ledger-entries/{wrong['entry_id']}/reverse",
+        {"reason": WHY},
+        v=wrong["batch_operation_row_version"],
+    )
+    assert [x["reversed"] for x in h.op.get(work)["recent_entries"]] == [False, True]
+    colleague = Person(h.p.person(h.line)[0]).get(work)
+    assert colleague["shift"] == out["shift"] and colleague["recent_entries"] == []
+    assert h.sup.get(work)["line"] is None  # nobody of the list of people
 
 
 def test_presence_and_what_a_person_did(doubles: Doubles) -> None:
@@ -140,6 +208,19 @@ def test_presence_and_what_a_person_did(doubles: Doubles) -> None:
         assert h.sup.do(f"{path}/presence", {"entries": [entry]}, v=p) == p
     assert h.sup.get(path)["row_version"] == p["row_version"]
 
+    # 07.5: who records the presence reads it again, and nobody else
+    colleague = h.p.person(h.line, display_label="ساختگی دوم")[1]
+    seen = h.sup.get(f"{path}/presence")
+    assert {x["member_id"]: x["present"] for x in seen["people"]} == {member: True, str(colleague.pk): None}
+    assert (seen["row_version"], seen["recorded_at"]) == (p["row_version"], p["recorded_at"])
+    assert h.sup.last["ETag"] == f'"{p["row_version"]}"' and h.sup.last["Cache-Control"] == "no-store"
+    left = f5.member(home_line=h.line, display_label="ساختگی رفته")
+    type(left).objects.filter(pk=left.pk).update(status="INACTIVE")
+    assert h.pm.get(f"{path}/presence") == seen
+    h.other.get(f"{path}/presence", 404)
+    for role in ("operator_terminal", "management_viewer", "planning_manager"):
+        h.person(role).get(f"{path}/presence", 403)
+
     figures = f"{path}/operator-performance"
     h.op.get(figures, 404)  # he took no part yet
     a = h.start("cut")
@@ -147,6 +228,7 @@ def test_presence_and_what_a_person_did(doubles: Doubles) -> None:
     (row,) = h.sup.get(figures)["rows"]
     assert (row["member_id"], row["good_qty"], row["scrap_qty"], row["rework_qty"]) == (member, 2, 0, 0)
     assert (row["earned_standard_person_min"], row["standard_state"]) == (None, "NOT_DECIDED")
+    assert row["operation_title_fa"] == h.p.op("cut").opc_operation.title_fa
     assert row["group_work"] is False and row["excluded_stop_min"] == "0"
     for who in (h.op, h.pm, h.person("management_viewer")):
         assert [r["good_qty"] for r in who.get(figures)["rows"]] == [2]
@@ -258,6 +340,10 @@ def test_the_line_board_and_the_cutting_board(doubles: Doubles) -> None:
     assert (cut["out_qty"], cut["wip_ready_qty"], cut["open_downtime_count"]) == (3, 1, 0)
     for x in out["items"]:
         assert (x["standard_state"], x["earned_standard_person_min"]) == ("NOT_DECIDED", None)
+    for x in out["items"]:
+        op = m.BatchOperation.objects.get(pk=x["batch_operation_id"])
+        assert (x["operation_title_fa"], x["batch_no"]) == (op.opc_operation.title_fa, op.work_batch.batch_no)
+        assert x["serial_number"] == h.p.serial.serial_number and x["line_code"] == h.line.code
     (empty,) = h.other.get("/production/line-board")["items"]
     assert (empty["line_id"], empty["work_batch_id"]) == (str(h.other_line.pk), None)
     assert h.other.get("/production/line-board", line_id=str(h.line.pk))["items"] == []
@@ -322,6 +408,64 @@ def test_maintenance_orders_and_instruments_are_read(doubles: Doubles) -> None:
     assert states["SYN-OK"]["calibration_valid_until"] == (day + dt.timedelta(days=30)).isoformat()
     failed = officer.get("/maintenance/instruments", calibration_state="FAILED")["items"]
     assert [x["instrument_no"] for x in failed] == ["SYN-BAD"]
+
+
+def test_the_maintenance_officer_works_over_http(doubles: Doubles) -> None:
+    """DEC-124 (a): the six writes of page 51; Quality reads the instruments and writes nothing."""
+    h, by, orders, tools = Hall(CHAIN), user(), "/maintenance/orders", "/maintenance/instruments"
+    officer, quality = h.person("maintenance_officer"), h.person("qa_inspector")
+    unit = {"scope_kind": "ORG_UNIT", "scope_unit": h.other_line.org_unit}
+    elsewhere = Person(with_role("maintenance_officer", **unit)[1])
+    machine = f5.machine(by, home_line=h.line)
+    want = {
+        "machine_id": str(machine.pk),
+        "kind": "REPAIR",
+        "machine_downtime_id": None,
+        "due_on": None,
+        "description": WHY,
+    }
+    o = officer.whole(orders, want, other=elsewhere)
+    part = {"material_id": None, "description": "ساختگی", "qty": "2.5", "uom": f4.uom().pk}
+    path = f"{orders}/{o['maintenance_order_id']}"
+    more = officer.whole(f"{path}/spare-part-needs", part, other=elsewhere)
+    assert [x["qty"] for x in more["spare_parts"]] == ["2.5"] and more["row_version"] > o["row_version"]
+    assert officer.get(orders, status="OPEN")["items"] == [more] == h.sup.get(orders)["items"]
+    done = officer.whole(f"{path}/complete", {"result_note": WHY}, v=more, other=elsewhere)
+    assert (
+        done["status"] == "DONE" and done["closed_at"] and officer.get(orders, status="OPEN")["items"] == []
+    )
+    officer.refused(R7.STATE_NOT_ALLOWED, f"{path}/spare-part-needs", part)
+    second = officer.do(orders, want)
+    gone = officer.whole(
+        f"{orders}/{second['maintenance_order_id']}/cancel", {"reason": WHY}, v=second, other=elsewhere
+    )
+    assert gone["status"] == "CANCELLED"
+    officer.refused(R7.INVALID, orders, {**want, "due_on": "2020-01-01"}, status=400)
+
+    i = officer.whole(tools, {"instrument_no": "SYN-1", "title_fa": "ساختگی"}, other=elsewhere)
+    assert (i["calibration_state"], i["calibration_valid_until"]) == ("NEVER_CALIBRATED", None)
+    officer.refused(R7.CODE_ALREADY_USED, tools, {"instrument_no": "SYN-1", "title_fa": "ساختگی"})
+    history = f"{tools}/{i['instrument_id']}/calibrations"
+    day = today()
+    paper = {
+        "calibrated_on": day.isoformat(),
+        "valid_until": (day + dt.timedelta(days=9)).isoformat(),
+        "certificate_document_revision_id": None,
+        "result": "PASS",
+    }
+    officer.refused(R7.INVALID, history, {**paper, "valid_until": None}, status=400)
+    record = officer.whole(history, paper, other=elsewhere)
+    for who in (officer, quality):
+        assert who.get(history)["items"] == [record]
+        assert who.get(tools, calibration_state="VALID")["items"][0]["instrument_id"] == i["instrument_id"]
+    elsewhere.get(history, 404)
+    h.sup.get(history, 403)
+    for where, data in (
+        (orders, want),
+        (tools, {"instrument_no": "SYN-2", "title_fa": "x"}),
+        (history, paper),
+    ):
+        quality.do(where, data, status=403)
 
 
 def test_devices_and_waiting_entries_are_read_and_nothing_is_taken_offline(doubles: Doubles) -> None:
@@ -416,7 +560,10 @@ def test_the_hall_board_names_no_person_and_no_order(doubles: Doubles) -> None:
         out: dict[str, Any] = next(x for x in who.get(path)["lines"] if x["line_code"] == code)
         return out
 
-    assert set(h.pm.get(path)) == {"business_date", "shift_title_fa", "lines", "as_of", "truncated"}
+    empty = h.pm.get(path)
+    assert set(empty) == {"business_date", "shift_title_fa", "shift_start_at", "shift_end_at", "lines",
+                          "as_of", "truncated"}  # fmt: skip
+    assert (empty["shift_start_at"], empty["shift_end_at"]) == (None, None)
     assert h.pm.last["Cache-Control"] == "no-store"
     assert line() == {
         "line_code": code,
@@ -428,6 +575,9 @@ def test_the_hall_board_names_no_person_and_no_order(doubles: Doubles) -> None:
     }
     shift = open_shift(h.p)
     assert line()["state"] == "RUNNING" and h.pm.get(path)["shift_title_fa"] == shift.shift.title_fa
+    on = h.pm.get(path)  # REV-1064: the page needs no second read for the end of the shift
+    assert on["shift_start_at"] == text(shift.planned_start_at)
+    assert on["shift_end_at"] == text(shift.planned_end_at)
     stop = {
         "line_id": str(h.line.pk),
         "station_id": None,
@@ -439,6 +589,15 @@ def test_the_hall_board_names_no_person_and_no_order(doubles: Doubles) -> None:
     a = h.start("cut")
     d = h.sup.do(STOPS, {**stop, "activity_id": a["activity_id"]})
     assert (line()["state"], line()["alert_codes"]) == ("RUNNING", ["STOP_OPEN"])
+    broken = Downtime.objects.create(
+        machine=f5.machine(user(), home_line=h.line),
+        kind="BREAKDOWN",
+        reason_text=WHY,
+        start_at=db_now(),
+        recorded_by=user(),
+    )
+    h.sup.do(STOPS, {**stop, "machine_downtime_id": str(broken.pk)})  # REV-1041: the line itself runs
+    assert (line()["state"], line()["alert_codes"]) == ("RUNNING", ["STOP_OPEN", "MACHINE_DOWN"])
     h.sup.do(STOPS, stop)
     assert line(h.sup)["state"] == "STOPPED"
     whole = json.dumps(h.pm.get(path))
@@ -452,3 +611,63 @@ def test_the_hall_board_names_no_person_and_no_order(doubles: Doubles) -> None:
     assert code not in {x["line_code"] for x in h.other.get(path)["lines"]}  # a supervisor: his lines
     for role in ("operator_terminal", "qa_inspector", "management_viewer", "owner_admin"):
         h.person(role).get(path, 403)
+
+
+# ============================================================================================ rework of 07.5
+def test_now_is_the_clock_of_the_server(doubles: Doubles) -> None:
+    """REV-1053: a device never sends its own time for a stop that begins or ends now."""
+    h = Hall(CHAIN).running(6)
+    open_shift(h.p)
+    body = {"line_id": str(h.line.pk), "station_id": None, "activity_id": None,
+            "reason_code_id": str(f7.reason("LINE_STOP").pk), "machine_downtime_id": None}  # fmt: skip
+    before = db_now()
+    d = h.sup.whole(STOPS, body, other=h.other)
+    assert text(before) <= d["started_at"] <= text(db_now())
+    done = h.sup.whole(f"{STOPS}/{d['production_downtime_id']}/resolve", {}, v=d, other=h.other)
+    assert d["started_at"] < done["ended_at"] <= text(db_now()) and done["status"] == "RESOLVED"
+    by_hand = {**body, "started_at": text(before - dt.timedelta(seconds=1))}
+    assert h.sup.do(STOPS, by_hand)["started_at"] == by_hand["started_at"]
+    h.sup.refused(R7.INVALID, STOPS, {**body, "started_at": text(db_now() + HOUR)}, status=400)
+
+
+def test_every_waiting_handover_names_its_receiver(doubles: Doubles) -> None:
+    """REV-1054: two days wait, with different receivers; each is offered to the right person only."""
+    h = Hall(CHAIN).running(6)
+    calendar = daily_calendar()
+    give_calendar(h.line, calendar)
+    day = {"line_id": str(h.line.pk), "business_date": today().isoformat(), "shift_id": str(calendar.pk)}
+    ids = []
+    for ago in (2, 1):
+        s = h.sup.do(SHIFTS, day)
+        h.sup.do(f"{SHIFTS}/{s['shift_instance_id']}/handover", {"note": ""}, v=s)
+        days_ago(m.ShiftInstance.objects.get(pk=s["shift_instance_id"]), ago)
+        ids.append(s["shift_instance_id"])
+
+    def waiting() -> dict[str, Any]:
+        rows = h.pm.get(SHIFTS, line_id=day["line_id"], status="HANDOVER_PENDING")["items"]
+        return {x["shift_instance_id"]: x["receiver_user_id"] for x in rows}
+
+    me = str(h.sup.caller.user_id)
+    assert waiting() == {ids[0]: me, ids[1]: None}  # the next day is not opened yet
+    h.pm.do(SHIFTS, day)
+    assert waiting() == {ids[0]: me, ids[1]: str(h.pm.caller.user_id)}
+    old = h.sup.get(f"{SHIFTS}/{ids[0]}")
+    given = h.sup.get(f"/production/shift-handovers/{old['handover_id']}")
+    at = f"/production/shift-handovers/{old['handover_id']}/accept"
+    h.pm.do(at, {"counts": [], "note": ""}, v=given, status=403)
+    h.sup.do(at, {"counts": [], "note": ""}, v=given)
+    assert list(waiting()) == [ids[1]]
+    assert h.sup.get(f"{SHIFTS}/{ids[0]}")["receiver_user_id"] is None
+    h.pm.get(SHIFTS, 400, status="NO")
+
+
+def test_a_finished_batch_is_found_by_its_serial(doubles: Doubles) -> None:
+    """REV-1059: the wrong last count of a finished batch stays correctable (DEC-117 (a))."""
+    h, path = Hall(CHAIN).running(6), "/production/batches"
+    serial = h.p.serial.serial_number
+    found = h.pm.get(path, serial_number=serial[-6:])["items"]
+    assert [(x["work_batch_id"], x["serial_number"]) for x in found] == [(str(h.p.batch().pk), serial)]
+    assert h.pm.get(path, serial_number="999999999")["items"] == []
+    assert h.other.get(path, serial_number=serial)["items"] == []
+    for bad in ("12", "12a4", "۱۲۳۴", "1" * 15):
+        h.pm.get(path, 400, serial_number=bad)

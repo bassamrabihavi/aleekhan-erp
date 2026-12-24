@@ -8,19 +8,19 @@ Source: `backend/platform_core/production/models.py` and the four migrations. Sp
 
 | File | Content | Reverse |
 |---|---|---|
-| `0700_phase07_schema` | 43 tables, CHECK, UNIQUE, indexes | drops the tables |
+| `0700_phase07_schema` | 44 tables, CHECK, UNIQUE, indexes | drops the tables |
 | `0701_phase07_db_guards` | trigger functions `phase07_*`, triggers, composite foreign keys, conventional names | drops them; names go back |
 | `0701` and the serial guard of 0020 | `identity_serial_guard` keeps every rule and gets one more step: ALLOCATED → IN_PRODUCTION, only when an activity exists on a batch of the serial | the exact text of 0020 comes back |
-| `0702_phase07_rollback_guard` | seeds nothing | **refused** (`PHASE07_ROLLBACK_REFUSED`) while any of the 43 tables has a row |
+| `0702_phase07_rollback_guard` | seeds nothing | **refused** (`PHASE07_ROLLBACK_REFUSED`) while any of the 44 tables has a row |
 | `0703_phase07_matrix_v70` | matrix v7.0 (DEC-112): 44 permissions, 35 of them granted, eleven roles to 7.0 | removes them; roles back to their version |
 
 **The numbers are temporary.** To renumber: rename the four files, change the one dependency name in each, the first
-dependency (now `0060`), `SCHEMA_MIGRATION_HEAD` in `engine/events.py`, the head in `event_catalogue.golden.json`, `BEFORE` in
-`devtools/phase07_factories.py` and the `0060` step in `backend/scripts/db_roundtrip.sh`. Tests find the files by the part of the
+dependency (now `0061`), `SCHEMA_MIGRATION_HEAD` in `engine/events.py`, the head in `event_catalogue.golden.json`, `BEFORE` in
+`devtools/phase07_factories.py` and the `0061` step in `backend/scripts/db_roundtrip.sh`. Tests find the files by the part of the
 name after the number.
 
 **Databases that already applied 0700 to 0703** (REV-0971). Until the release these files are edited in place, and renumbering changes
-applied names. Such a database is recreated, or taken back to 0060 *with the old files* before the new ones are used. Today only
+applied names. Such a database is recreated, or taken back to 0061 *with the old files* before the new ones are used. Today only
 scratch and test databases have them; none holds data to keep.
 
 ## 2. Diagram (main lines)
@@ -74,7 +74,7 @@ erDiagram
 | Line and shift | `production_batch_transfer`, `production_shift_instance`, `..._target_revision`, `..._presence`, `..._handover`, `..._handover_line` | decision once; the snapshot never |
 | Master data (empty) | `production_reason_code`, `production_station`, `production_station_operation`, `production_terminal_device` | status, title |
 | Stops, offline | `production_downtime`, `production_offline_event` (none), `production_offline_conflict` | status |
-| Maintenance | `maintenance_order`, `maintenance_spare_part_need`, `maintenance_instrument`, `maintenance_calibration_record` (none) | status |
+| Maintenance | `maintenance_order`, `maintenance_spare_part_need`, `maintenance_instrument`, `maintenance_calibration_record` (none), `maintenance_posting` (none: the permanent key of a command that adds one of these rows, `record_id` without a foreign key, checked by a trigger) | status |
 
 Nothing is ever deleted except lists that are only the current choice (`production_station_operation`,
 `production_rework_order_operation` before the rework starts) and unused route steps while the route is open.
@@ -125,6 +125,8 @@ Errors: SQLSTATE 23514 for a broken rule, 23001 for a change of history. Text: `
 | no order is released and no work on a STANDARD batch starts while the serial is CANCELLED (REV-1016) | `phase07_work_order_guard` (`ck_production_work_order_serial`), `phase07_activity_guard` (`ck_production_activity_serial`) |
 | a shift is withdrawn on its day, by who opened it, while no target, presence or handover hangs on it and no handover of the line was decided since (REV-1001) | `phase07_shift_withdraw_guard` |
 | one handover per line and shift; decided by the supervisor of the first shift opened on the line for a **later day**, never on the day of the shift itself; same person only with the marker | `uq_..._shift_handover_one`, `..._shift_handover_receiver`, `..._shift_handover_same_person` |
+| no maintenance order for a RETIRED machine or a cancelled stop, none ends before it was opened, no part need on an ended one (DEC-124) | `phase07_maintenance_order_guard`, `ck_maintenance_order_closed_after_opened`, `..._spare_part_need_open_only` |
+| no calibration ahead of time (Asia/Tehran) or for a RETIRED instrument; the key of a command names the row it added | `phase07_calibration_guard`, `..._calibration_record_open_only`, `phase07_maintenance_posting_guard` |
 | pins, lifecycles (`machines.EDGES`), closed and cancelled orders | `*_frozen`, `*_lifecycle`, `*_order_open` |
 
 **Separate pairs** (`production_work_order_separate_pair`): "from these two operations on, the two sides never work on the same physical

@@ -1,4 +1,62 @@
-VERDICT: REWORK
+VERDICT: PASS
+
+PHASE/STEP: PHASE_07 / 07.4 HTTP API without the warehouse part, and the later changes to 07.3 (work ahead, not a Gate), review round 2. COMMIT: 36c5f07 (code e981e51)
+
+REV-1026 to REV-1032 and REV-1016 to REV-1020 are closed. No P0, P1 or P2 is open; four P3 are new. Nothing of 07.3 was reopened. Probes ran on a private copy with own databases; only this file was changed.
+
+## CHECKS (round 2)
+
+**REV-1026 to REV-1032**
+- REV-1026 closed. All 14 keyed operations repeated over HTTP after every stored answer was deleted: same status, same record, one audit row, no new ledger, posting, batch, activity, transfer, submission, rework, replacement, split or outbox row. The same after the transfer was received, the works closed and the order put on hold, with the old If-Match. Other content gives 422; another person 422, or 403/400 where he may not do it at all. Presence, target and station (same title, `{}`, same status) again without a change: 200, 201, 200. The audit row is `production.<command>.no_change` with the id of the record.
+- REV-1027/1020 closed. `recorded_by` on a batch on two lines: null for Quality and for the supervisor of the other line; shown to the own supervisor, the production manager and the person himself.
+- REV-1028 closed. NUL and lone surrogate: 400 in hold reason, stop note, handover note, station title; ids in lists 400; query parameters no 500. Free JSON objects and lists of texts are declared as not covered.
+- REV-1029 closed (read). REV-1030 closed: figures are read 50 at a time (read; test rerun; times not measured again).
+- REV-1031 closed for the reported case. Safe for the data: the limit comes from records and only refuses. It is marked as an assumption in the discovery and in the report, but not in the code and not as a question to the employer, and it refuses a real case: REV-1042.
+- REV-1032 closed: `roles_check.sh` rerun, 352 passed, 0 failed.
+
+**REV-1016 to REV-1019 (07.3)**
+- REV-1016 closed. With a cancelled serial, release, new batch and start answer 409 `SERIAL_CANCELLED`, and `start_blockers` shows it. The claim of the implementer is right: on a released order both cancel kinds give `CANCEL_AFTER_RELEASE`; by direct SQL the order, the line and the serial were each refused by the guards of 0023; `cancel_serial` has one caller, behind the same check.
+- REV-1017 closed. Before a count the steps move freely; after it neither end moves to a third line (409 `UNITS_HANDED_OVER`), and the sender cannot reverse the counted units. The report states openly that a split part that was never handed over stays too: REV-1043.
+- REV-1018 closed: two works at once for 6 minutes count 6, not 12. REV-1019 closed (read): both items are questions with options.
+- `production/handed.py`: same rules as before in `transfers.py`, plus the new check (diff read).
+
+**Merge 5ae5512.** Own comparison on one database at 0060 and at 0703: all 656 role grants and all 199 permissions of v6.1 are there unchanged; 94 grants and 44 permissions are new, all `production.*` or `maintenance.*`; 7 of the 44 are granted to nobody. Back to 0060: both lists equal to the start. The diff against the PHASE_06 side changes tests and scripts of other phases only by additions; no check is weaker.
+
+**DEC-121.** PROVISIONAL everywhere (code, contract, decisions, reports); in no place APPROVED. `policy.PROVISIONAL`, not `APPROVED`. The board shows line, state, alerts, shift title and time; the percent is null and `NOT_DECIDED`; no person, serial, batch, order or customer in the answer. Seen by production manager and line supervisor (own lines) only; operator, Quality, management, owner, IT and employee get 403. Not building a display account is right: DEC-052 is approved.
+
+- R01 OK: PHASE_07 files, the shared text check, `rules.py` and additive test changes; the rest came with the merge.
+- R02 OK with REV-1042: percent, SWU and reasons are not invented.
+- R03 OK, R04 OK: probes above.
+- R05 OK: REV-1026 closed; a changed payload is refused.
+- R06 OK: matrix comparison; route parity and BOLA rerun. The full write grid of round 1 was not repeated.
+- R07 n/a: no screen in this step.
+- R08 OK: `recorded_by` and the board.
+- R09 OK: module ownership unchanged; `handed.py` stays inside production.
+- R10 OK, rerun: HTTP, planned contract, rule state 131 passed; PHASE_07 services, floor, races, guards, engine, migrations, matrix 826; contracts 1253; PHASE_06 matrix and API, privacy, parity, BOLA 5717. ruff, format, mypy clean (590 files).
+- R11 OK: round trip up, to zero, up: equal, 46 856 lines.
+- R12 OK: roles check above.
+- R13 OK: no personal or factory data seen in the diff; the secret scan was not repeated.
+- R14 left to the employer at Gate time.
+
+## ISSUES (round 2)
+
+- REV-1041 [P3] `backend/platform_core/production/boards.py:134` — a stop that names only a machine (no station, no activity) shows the whole line as STOPPED. The text of the same function and the report say that a stopped machine of a running line is only an alert. — repro: open shift, stop with `machine_downtime_id`, station and activity null: state STOPPED, alerts STOP_OPEN and MACHINE_DOWN. — expected fix: count a stop as one of the line only if it names no machine either, or correct the text and ask it with DEC-121. — regression test required.
+- REV-1042 [P3] `production/downtimes.py:69` — a real stop of yesterday cannot be recorded once today's shift is open and yesterday's is handed over (tried with a pending handover; closed by reading). — repro: hand over yesterday, open today, stop from yesterday noon: 400 `INVALID`; before today's shift is opened it is 201. The docstring does not call the limit an assumption, and part 4 of `PHASE_07_DECISION_PACKET_DRAFT.md` does not ask it. — expected fix: add the question to the packet with a recommendation and mark the code. — regression test: after the answer.
+- REV-1043 [P3] `production/handed.py:113` — after a split, a part whose units were never handed over cannot move to a third line, because the count of its sister part holds for all parts. Quantities stay safe; a supervisor may be stuck in practice. — repro: 4 units, 1 counted by the other line, split 1 uncut unit, move its last steps: 409 `UNITS_HANDED_OVER`. — expected fix: tie the count to the part that holds the units, or describe the way out in the operating text. — regression test required if changed.
+- REV-1044 [P3] `docs/api/planned/phase-07.yaml:4672` — the description of `getPublicLineBoard` says "no role holds it before the PHASE_07 permission matrix is seeded"; v7.0 grants it to two roles. — expected fix: correct the text when the contract is next touched. — no test.
+
+NOT CHECKED: full CI (DEC-083), screens, realistic load and board times, the race of a cancellation against a release (closed in Commercial today), the full write grid of round 1, golden figures, the exact point at which the renumbered migrations will be merged, text inside free JSON objects.
+
+## EMPLOYER ATTENTION (round 2)
+
+- تابلوی سالن (DEC-121) فقط موقت اجرا شده و هنوز تأیید شما را ندارد. برای نمایش روی تلویزیون سالن، حساب جدا لازم است که با DEC-052 (نبود حساب مشترک) نمی‌خواند؛ تصمیم با شماست.
+- توقفی که دیروز رخ داده و ثبت نشده، بعد از باز شدن شیفت امروز قابل ثبت نیست. آیا مدیر تولید بتواند آن را دیرتر ثبت کند؟
+
+---
+
+# Round 1
+
+ROUND 1 VERDICT: REWORK
 
 PHASE/STEP: PHASE_07 / 07.4 HTTP API without the warehouse part (work ahead, not a Gate), review round 1. COMMIT: 4407f21
 

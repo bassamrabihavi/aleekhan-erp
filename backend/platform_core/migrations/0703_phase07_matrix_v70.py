@@ -6,9 +6,9 @@ section 9, cell by cell. A later answer is a new matrix version, never an edit.
 THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = rename + ``dependencies``.
 
 * No new role, no user assigned (DEC-003). ``owner_admin`` gets nothing: section 9 gives him no cell, so the guard
-  functions stay as 0060 left them (32 pairs).
-* Built on v6.1 (0060, DEC-015 (a)): this file only adds grants of its own permissions, so every grant of v6.1 stays. The
-  reverse puts the two warehouse roles back on 6.1.
+  functions stay as 0060 left them, 0061 did not touch them (32 pairs).
+* Built on v6.2 (0061, DEC-017 (b), DEC-098 (a)): this file only adds grants of its own permissions, so every grant of v6.1 and v6.2
+  stays. The reverse puts the two warehouse roles back on 6.2.
 * ``own`` cells of the operator are grant mode OWN; all others SCOPE (the own line is the record scope of 07.4).
 * BA permissions are maker != checker with fresh MFA; ``production.terminal_device.manage`` needs MFA only.
 * ``WITHHELD``: permissions whose every planned operation waits for an undecided item exist without a grant. A
@@ -21,8 +21,9 @@ THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = re
   granted before because ``openShift`` did not wait for it.
   DEC-119 (N7-8, stops) is APPROVED (a) since 2026-12-23 10:34 UTC, therefore ``production.reason_code.approve`` is granted.
   DEC-120 (N7-9, figures of one person) is APPROVED (c) since 2026-12-23 11:29 UTC, therefore ``production.performance.read``
-  is granted, and to ``management_viewer`` too. ``maintenance.order.manage`` is withheld: while nobody can open
-  a maintenance order (DEC-124), adding to it, completing and cancelling it wait as well.
+  is granted, and to ``management_viewer`` too.
+  DEC-124 (N7-13, repair orders and calibration) is APPROVED (a) since 2026-12-24 04:36 UTC, therefore
+  ``maintenance.order.manage`` and ``maintenance.instrument.manage`` are granted, to ``maintenance_officer`` only.
 
 Reverse: removes grants and permissions and puts each role back to its earlier version. No role is new, so nobody can lose
 a role by it. Frozen data: this file must not import application code.
@@ -57,8 +58,8 @@ PREVIOUS_VERSIONS: dict[str, str] = {
     PLM: "5.0",
     PO: "6.0",
     MNT: "5.0",
-    WHO: "6.1",  # 0060
-    WHM: "6.1",
+    WHO: "6.2",  # 0061
+    WHM: "6.2",
     QA: "6.0",
     MV: "6.0",
     IT: "1.0",
@@ -180,8 +181,6 @@ WITHHELD: dict[str, tuple[str, ...]] = {
     "production.material.consume": ("DEC-122",),
     "production.terminal_device.manage": ("DEC-018",),
     "production.offline_conflict.resolve": ("DEC-018",),
-    "maintenance.order.manage": ("DEC-124",),
-    "maintenance.instrument.manage": ("DEC-124",),
 }
 GRANTS: dict[str, tuple[str, ...]] = {a: codes for a, codes in MATRIX.items() if a not in WITHHELD}
 assert set(MATRIX) == set(PERMISSIONS)

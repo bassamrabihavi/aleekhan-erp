@@ -115,7 +115,7 @@ Today it is one free text on the whole order (P08-C-04).
 - (a) **yes for a lot in quarantine: release only from a submitted inspection by another person; QA can later exempt material groups (same list as
   DEC-099). Recommended «فقط پیشنهاد»**. (b) optional; release stays a single PHASE_06 action. (c) only for leather.
 - Consequence: under (a) the direct PHASE_06 release needs an agreed guard in PHASE_06; without it the rule could be bypassed.
-- Depends on: DEC-015 (APPROVED (a), 2026-12-23 10:32 UTC), DEC-096 and DEC-099 (open). Blocks: nothing any more, except the grade of a lot (DEC-096).
+- Depends on: DEC-015 (APPROVED (a), 2026-12-23 10:32 UTC), DEC-096 (APPROVED (a), 2026-12-24 04:33 UTC) and DEC-099. Blocks: nothing any more, except the grade of a lot (material list, DEC-019 Q2).
 
 ### N8-5 (P0) = DEC-150 — hand-over with production **DECIDED: (a)**
 - **Answer of the employer (card, 2026-12-24 04:36 UTC):** production submits a counted quantity; QC divides it into good, rework, held and scrap; every reworked piece is inspected again. Do not ask again.
@@ -172,7 +172,7 @@ Today it is one free text on the whole order (P08-C-04).
 | Decision | State (`DECISION_LOG.csv`) | Effect |
 |---|---|---|
 | DEC-015 stock meaning | APPROVED (a), employer card 2026-12-23 10:32 UTC | release of a lot |
-| DEC-096 exact grade of a lot | not yet asked; gate closed | recording a lot grade; permit effect on lots |
+| DEC-096 exact grade of a lot | APPROVED (a), employer card 2026-12-24 04:33 UTC: exact match only until the material list exists | a permit opens no lot of another grade (N8-8); recording a lot grade waits for the list (DEC-019 Q2) |
 | DEC-099 every receipt in quarantine | not yet asked; built with option (a) | N8-4 |
 | DEC-058 Q7 order grade is text | default applies | Q4 |
 | DEC-020 closing a serial | register PROPOSED | PHASE_09, Q7 (c) |

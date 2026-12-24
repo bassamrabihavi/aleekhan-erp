@@ -7264,6 +7264,42 @@
     }
    }
   },
+  "maintenance.calibration.recorded": {
+   "event_type": "maintenance.calibration.recorded",
+   "producer": "platform_core.maintenance",
+   "aggregate_type": "maintenance.calibration",
+   "description": "calibration of a measuring instrument: recorded",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "calibration_record_id",
+      "instrument_id",
+      "result"
+     ],
+     "properties": {
+      "calibration_record_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "instrument_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "result": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
   "maintenance.downtime.cancelled": {
    "event_type": "maintenance.downtime.cancelled",
    "producer": "platform_core.maintenance",
@@ -7428,6 +7464,32 @@
     }
    }
   },
+  "maintenance.instrument.registered": {
+   "event_type": "maintenance.instrument.registered",
+   "producer": "platform_core.maintenance",
+   "aggregate_type": "maintenance.instrument",
+   "description": "measuring instrument: registered",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "instrument_id"
+     ],
+     "properties": {
+      "instrument_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
   "maintenance.machine.changed": {
    "event_type": "maintenance.machine.changed",
    "producer": "platform_core.maintenance",
@@ -7547,6 +7609,145 @@
       "status": {
        "type": "string",
        "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "maintenance.order.cancelled": {
+   "event_type": "maintenance.order.cancelled",
+   "producer": "platform_core.maintenance",
+   "aggregate_type": "maintenance.order",
+   "description": "repair or planned service of one machine: cancelled",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "kind",
+      "machine_id",
+      "maintenance_order_id"
+     ],
+     "properties": {
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "machine_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "maintenance_order_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
+  "maintenance.order.completed": {
+   "event_type": "maintenance.order.completed",
+   "producer": "platform_core.maintenance",
+   "aggregate_type": "maintenance.order",
+   "description": "repair or planned service of one machine: completed",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "kind",
+      "machine_id",
+      "maintenance_order_id"
+     ],
+     "properties": {
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "machine_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "maintenance_order_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
+  "maintenance.order.opened": {
+   "event_type": "maintenance.order.opened",
+   "producer": "platform_core.maintenance",
+   "aggregate_type": "maintenance.order",
+   "description": "repair or planned service of one machine: opened",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "kind",
+      "machine_id",
+      "maintenance_order_id"
+     ],
+     "properties": {
+      "kind": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "machine_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "maintenance_order_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
+  "maintenance.spare_part_need.added": {
+   "event_type": "maintenance.spare_part_need.added",
+   "producer": "platform_core.maintenance",
+   "aggregate_type": "maintenance.spare_part_need",
+   "description": "part needed for a maintenance order; no reservation and no purchase: added",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "maintenance_order_id",
+      "spare_part_need_id"
+     ],
+     "properties": {
+      "maintenance_order_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "spare_part_need_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
       }
      }
     }
@@ -15956,7 +16157,7 @@
    "event_type": "warehouse.gap_case.closed",
    "producer": "platform_core.warehouse",
    "aggregate_type": "warehouse.gap_case",
-   "description": "GAP case closed (closed only by receipts, DEC-098)",
+   "description": "GAP case closed (closed only by receipts, DEC-098; automatically by the allocation that brought qty_open to 0 - receipt_id names it)",
    "sensitivity": "S1",
    "current_version": 1,
    "accepted_versions": [
@@ -15969,6 +16170,7 @@
      "required": [
       "id",
       "material_id",
+      "receipt_id",
       "serial_id",
       "state"
      ],
@@ -15980,6 +16182,17 @@
       "material_id": {
        "type": "string",
        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "receipt_id": {
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
       },
       "serial_id": {
        "type": "string",
@@ -16051,6 +16264,8 @@
      "required": [
       "id",
       "material_id",
+      "receipt_entry_id",
+      "receipt_id",
       "serial_id",
       "state"
      ],
@@ -16060,6 +16275,14 @@
        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
       },
       "material_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "receipt_entry_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "receipt_id": {
        "type": "string",
        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
       },
