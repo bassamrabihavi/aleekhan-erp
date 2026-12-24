@@ -46,7 +46,7 @@ failed, so it can see it. In faults 6 and 11 one layer was removed and the next 
 | R-20 | cost runs away | DONE / the ceiling itself is OPEN (DEC-140) | `test_many_runners_never_pass_the_ceiling`, `test_a_reached_or_missing_ceiling_refuses_before_sending`, `test_rev1149_*`, `test_rev1153_*` |
 | R-21 | provider or internet down | DONE | `test_a_failure_ends_the_question_for_good`, `test_a_provider_that_answers_too_late`, `test_no_internet_is_needed` |
 | R-22 | the provider may not be used here | OPEN - employer, in writing (DEC-140) | none possible |
-| R-23 | the account key leaks | DONE for the data key; no provider key exists yet | P `::test_no_text_of_a_person_is_readable_outside_its_place` (key searched in every table, log, answer, health page); drill (key not in the dump); secret scan with history. To repeat with the first real key |
+| R-23 | the account key leaks | DONE for the data key; no provider key exists yet | P `::test_no_text_of_a_person_is_readable_outside_its_place` (data key and key of the month searched in every table, log, answer, health page); `test_phase11_text_keys.py::test_no_key_leaves_its_file`; drill (key not in the dump); secret scan with history. To repeat with the first real key |
 | SEC-02 | force stop | DONE | section 1 |
 
 ## 3. Confidentiality
@@ -54,12 +54,14 @@ failed, so it can see it. In faults 6 and 11 one layer was removed and the next 
 | # | Requirement | Status | Evidence |
 |---|---|---|---|
 | 3.1 | No title, question, answer, note, refused question or crash text readable in any table, log, refusal, health page or monitoring command | DONE | P test 1 (every public table, as text, hex and base64) with the control P test 2; faults 1, 2 |
-| 3.2 | The same for backups | DONE for the texts of the assistant and the data key | drill, `scan` of the plain dump (`logs/drill.log`) |
+| 3.2 | The same for backups | DONE for the texts of the assistant, the data key and the keys of the months | drill, `scan` of the plain dump (`logs/keys-drill.log`) |
 | 3.3 | Values of S2 fields: not in audit, outbox, log, refusals; hidden from a person without the class | DONE | P test 1 |
 | 3.4 | Values of dynamic fields and customer data in the database and its dumps | **OPEN**: stored in readable form. Encryption of disk and backup files is not set up (CARRIED 2.6) - IT | `docs/ops/BACKUP_RESTORE.md` 12 |
 | 3.5 | Log of the PostgreSQL server | **OPEN - IT, before real data**: default settings write a refused statement with its value | `logs/pg_server_log.log`; settings in `docs/ops/JOB_MONITORING.md` 11.7 |
-| 3.6 | Texts are deleted after 90 days (DEC-137) | DONE in the running system; **OPEN in older backups** - employer | drill (`purge`); options in `BACKUP_RESTORE.md` 12 |
+| 3.6 | Texts are deleted after 90 days (DEC-137) | DONE in the running system; **PARTIAL in older backups**: closed 90 days after the end of their month (employer, 2026-12-24, option B). OPEN: the title of a conversation in use keeps the key of its first month (needs a migration) | drill (`purge`, `destroy`, the same dump restored twice); `test_phase11_text_keys.py`; `logs/keys-deliberate_faults.log` |
 | 3.7 | The data key is kept apart from the dumps | DONE as a property of the program; the place of its backup is OPEN - IT | drill: closed without the key, closed with another, open with it |
+| 3.8 | The key directory of the assistant: private, never with the dumps, one copy without history, encrypted volume | DONE in the program (refused if open to others or inside the stored files); place, copy and volume are **OPEN - IT, before real data** | `test_without_a_safe_directory_nothing_is_stored_and_nothing_is_turned_on`; procedure in `BACKUP_RESTORE.md` 12 |
+| 3.9 | A destroyed key cannot be recovered from the disk | **OPEN - IT**: the program removes a file, it does not overwrite blocks | `BACKUP_RESTORE.md` 12, «What destroyed does not mean» |
 
 ## 4. Permissions
 
@@ -100,7 +102,7 @@ failed, so it can see it. In faults 6 and 11 one layer was removed and the next 
 | DEC-144 | two scopes of one rule fit | the evaluation stops |
 | DEC-024 | stop by force | always refused and audited |
 | PHASE_06 Gate | stock for the assistant | that tool never answers |
-| new question | do the 90 days bind the backups | options in `BACKUP_RESTORE.md` 12, nothing built |
+| migration for the title guard | seal a living title with a new key | the title of a long conversation keeps its old key (reported as `AI_KEYS_OVERDUE`) |
 
 ## Sign-off (each row is filled only from the signer's own statement at the Gate)
 

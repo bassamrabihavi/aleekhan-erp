@@ -178,6 +178,8 @@ export const AI_ERROR: Readonly<Record<string, string>> = {
   PROVIDER_UNREACHABLE: "تأمین‌کننده در دسترس نبود.",
   PROVIDER_TIMEOUT: "تأمین‌کننده در زمان مجاز پاسخ نداد.",
   PROVIDER_FAILED: "تأمین‌کننده خطا داد.",
+  AI_TEXT_KEY_MISSING: "کلید متن این پرسش دیگر وجود ندارد.",
+  AI_KEY_STORE_UNUSABLE: "محل نگهداری کلیدهای دستیار در دسترس نبود.",
   COST_REPORT_ABOVE_BOUND: "هزینه گزارش‌شده بیش از حد ممکن بود؛ دستیار خودش متوقف شد.",
 };
 export const TOOL_CLOSED: Readonly<Record<string, string>> = {
@@ -224,6 +226,8 @@ export const HEALTH_REASON: Readonly<Record<string, string>> = {
   AI_GATEWAY_SUSPENDED: "دستیار متوقف شده است",
   AI_GATEWAY_COST_STOP: "سیستم به‌خاطر گزارش هزینه غیرعادی آن را متوقف کرد؛ فقط مالک دوباره روشن می‌کند",
   AI_TEXTS_OVERDUE: "متن‌های قدیمی پس از مهلت حذف نشده‌اند",
+  AI_KEYS_OVERDUE: "کلید ماهانه متن‌های قدیمی پس از مهلت نابود نشده است",
+  AI_KEY_STORE_UNUSABLE: "محل نگهداری کلیدهای دستیار در دسترس نیست",
   AI_LAST_REQUEST_FAILED: "آخرین پرسش ناموفق بود",
   DEAD_LETTER_PRESENT: "رویداد شکست‌خورده نهایی دارد",
   STALE_DISPATCHED: "رویداد ارسال‌شده بی‌پاسخ مانده",

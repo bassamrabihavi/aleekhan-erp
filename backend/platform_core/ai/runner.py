@@ -43,7 +43,7 @@ from platform_core.ops import liveness
 from platform_core.rules.p11common import db_guard, lock
 from platform_core.rules.refusals import R11, reasons_of
 
-from . import budget, gateway, placeholders, texts, tools
+from . import budget, gateway, placeholders, text_keys, texts, tools
 from .models import (
     AiBudget,
     AiGateway,
@@ -85,6 +85,8 @@ from .provider import (
 logger = logging.getLogger(__name__)
 RESOURCE: Final = "platform.ai_request"
 COST_ABOVE_BOUND: Final = budget.COST_ABOVE_BOUND
+KEY_MISSING: Final = "AI_TEXT_KEY_MISSING"
+STORE_UNUSABLE: Final = "AI_KEY_STORE_UNUSABLE"
 Q_ = AiRequestState
 Reason = AiRefusalReason
 _TOOL_NAME = re.compile(r"[a-z][a-z0-9_]{0,40}")
@@ -194,6 +196,13 @@ def _start(request_id: uuid.UUID) -> _Run | None:
                 raise _End(refusal=Reason.PROVIDER_DISABLED)
             if not can(caller, USE, RecordScope()):
                 raise _End(refusal=Reason.TOOL_DENIED)
+            try:  # before anything is reserved; a store that cannot be used leaves the question waiting
+                question = (
+                    texts.reveal(r.outbound_question_ciphertext, r.pk, "outbound_question", r.key_ref) or ""
+                )
+                known = tools.KnownRecords.of(load_lookup(r)[0])
+            except text_keys.KeyMissing:
+                raise _End(error_code=KEY_MISSING) from None
             try:
                 usage, amount, tariff = budget.reserve(provider.key)
             except AleekhanError as exc:
@@ -214,11 +223,10 @@ def _start(request_id: uuid.UUID) -> _Run | None:
             record_request(uow, r, "start", "started", before=Q_.QUEUED)
             mine = True
     except _End as end:
-        _close(ctx, request_id, (Q_.QUEUED,), refusal=end.refusal)
+        _close(ctx, request_id, (Q_.QUEUED,), refusal=end.refusal, error_code=end.error_code)
         return None
     if not mine:  # cancelled, or taken by another runner
         return None
-    question = texts.reveal(r.outbound_question_ciphertext, r.pk, "outbound_question", r.key_ref) or ""
     return _Run(
         request=r,
         caller=caller,
@@ -226,7 +234,7 @@ def _start(request_id: uuid.UUID) -> _Run | None:
         tariff=tariff,
         names=load_names(),
         question=question,
-        known=tools.KnownRecords.of(load_lookup(r)[0]),
+        known=known,
         issuer=placeholders.Issuer(placeholders.of_request(r.pk)),
         deadline=time.monotonic() + LIMITS.question_timeout_s,
     )
@@ -463,6 +471,15 @@ def _finish(
             answer, refusal = None, Reason.PROVIDER_DISABLED  # stopped while the answer was on its way
         elif answer is not None and not _rights_left(run):
             answer, refusal = None, Reason.TOOL_DENIED
+        blob = b""
+        if answer is not None:
+            stored = json.dumps({"text": answer, "rights": sorted(run.rights)}, ensure_ascii=False)
+            try:
+                _ref, blob = texts.seal(stored, r.pk, "answer", r.key_ref)
+            except text_keys.KeyMissing:  # never under another key, never readable
+                answer, error_code = None, KEY_MISSING
+            except text_keys.KeyStoreUnusable:
+                answer, error_code = None, STORE_UNUSABLE
         values: dict[str, Any] = {"state": Q_.FAILED, "error_code": error_code}
         if answer is not None:
             for no in cited or []:
@@ -477,12 +494,6 @@ def _finish(
                     as_of=s.as_of,
                     stale=s.stale,
                 )
-            _ref, blob = texts.seal(
-                json.dumps({"text": answer, "rights": sorted(run.rights)}, ensure_ascii=False),
-                r.pk,
-                "answer",
-                r.key_ref,
-            )
             values = {"state": Q_.ANSWERED, "answer_ciphertext": blob}
         elif refusal is not None:
             values = {"state": Q_.REFUSED, "refusal_reason": refusal}

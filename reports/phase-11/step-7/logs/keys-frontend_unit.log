@@ -1,0 +1,21 @@
+# command: npx vitest run
+# cwd: /home/user/aleekhan-erp/frontend
+# env: ALEEKHAN_TEST_DB_NAME= PGPORT=5433
+# started (UTC): 2026-12-24T06:32:04Z
+# ---- output
+
+ RUN  v5.0.5 /home/user/aleekhan-erp/frontend
+
+Not implemented: navigation to another Document
+
+ Test Files  20 passed (20)
+      Tests  264 passed (264)
+   Start at  06:32:05
+   Duration  21.99s (tests 54%, environment 28%, import 9%, transform 5%, setup 3%)
+
+Environment  jsdom was created 20 times · 17.30s total, 28% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+# ---- exit code: 0
+# finished (UTC): 2026-12-24T06:32:27Z

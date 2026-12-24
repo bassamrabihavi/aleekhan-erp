@@ -61,6 +61,7 @@ RESULTS=()
 admin() { "$PSQL" -X -v ON_ERROR_STOP=1 -qAt "$@" | tr -d '\015'; }
 
 cleanup() {
+  [ -z "${AI_KEYS:-}" ] || rm -rf "$AI_KEYS"
   echo "== cleanup: drop $DB and roles *_$SUFFIX"
   admin -d postgres -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null 2>&1 || echo "WARN: drop database failed" >&2
   for r in "$APP" "$RO" "$OWNER"; do
@@ -560,6 +561,10 @@ echo "== app role: the PHASE_11 runtime (11.7, preparatory)"
 # assistant run by their commands (scripted provider, nothing is sent), a note, the retention, the health commands.
 export ALEEKHAN_DATA_KEYS="roles-1:$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')"
 export ALEEKHAN_DATA_KEY_CURRENT="roles-1"  # random, only in the environment of this run
+# the keys of a month (11.7) in a directory of this run, deleted at the end
+AI_KEYS="$(mktemp -d)" || exit 1  # mode 0700
+export ALEEKHAN_AI_KEY_DIR="$AI_KEYS"
+unset ALEEKHAN_DOCUMENT_STORAGE_ROOT || true
 p11() {  # role action...
   local role="$1"; shift
   (cd "$ROOT" && PGDATABASE="$DB" PGOPTIONS="${role:+-c role=$role}" ALEEKHAN_ENV=test "$PYTHON" ops/backup/drill_phase11.py "$@" 2>"$OUT/app_phase11_runtime.err")
@@ -570,6 +575,7 @@ p11 "" prepare || record "administrator: synthetic permission rows" FAIL "$(p11_
 if p11 "$APP" seed; then record "app: rule publish + rollback, layout, values, a simulation and a question run by their commands (11.7) as the app role" PASS; else record "app: PHASE_11 runtime as the app role" FAIL "$(p11_reason)"; fi
 if p11 "$APP" read; then record "app: the texts open for the program" PASS; else record "app: the texts open for the program" FAIL "$(p11_reason)"; fi
 if p11 "$APP" purge; then record "app: run_ai_retention deletes the texts (clock 91 days ahead) as the app role" PASS; else record "app: run_ai_retention as the app role" FAIL "$(p11_reason)"; fi
+if p11 "$APP" destroy; then record "app: run_ai_retention destroys the key of the month and records it (clock after its 90 days)" PASS; else record "app: the key of the month" FAIL "$(p11_reason)"; fi
 if p11 "$RO" purge; then record "ro: run_ai_retention" FAIL "it was ALLOWED"; else record "ro: cannot run the retention" PASS "$(p11_reason)"; fi
 for cmd in "run_ai_requests" "run_rule_simulations" "run_ai_retention" "run_housekeeping --queued" "job_status --json" "outbox_status --json"; do
   # shellcheck disable=SC2086

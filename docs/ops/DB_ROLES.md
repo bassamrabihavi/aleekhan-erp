@@ -88,7 +88,8 @@ the current role exactly as for a login of that role, so no password is ever gen
   append-only trace (health samples, ceilings, tool calls, sources); the app role cannot insert a second gateway, switch it on without its
   conditions, replace or disable its guards, or write the permission catalogue. **11.7: the whole runtime runs as the app role**
   (`ops/backup/drill_phase11.py`): a rule and a layout published and put back by a second person, field values, a simulation by
-  `run_rule_simulations`, a question by `run_ai_requests` (scripted provider), a note, `run_ai_retention`; then every runner command,
+  `run_rule_simulations`, a question by `run_ai_requests` (scripted provider), a note, `run_ai_retention` with the destruction
+  of the key of a month (no grant is needed: keys are files, the record is an audit row and an event); then every runner command,
   `job_status` and `outbox_status`. No grant was missing. The permission rows for it are written by the administrator of the throw-away
   database, because DEC-134 is open and no migration creates them. The read-only role cannot run the retention;
 - the audit triggers are still enabled and the audit rows written by the app are intact.

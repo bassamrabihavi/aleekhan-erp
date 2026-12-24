@@ -131,6 +131,7 @@ check() {
   CHECKS+=("{\"check\": \"$1\", \"result\": \"$2\"}")
 }
 cleanup() {
+  [ -z "${AI_KEYS:-}" ] || rm -rf "$AI_KEYS"
   echo "== cleanup: drop ${DBS[*]}"
   for d in "${DBS[@]}"; do
     admin -d postgres -c "DROP DATABASE IF EXISTS $d WITH (FORCE)" >/dev/null 2>&1 || echo "WARN: drop $d failed" >&2
@@ -606,6 +607,10 @@ M="${PREFIX}_m"
 echo "== [M] PHASE_11 rows (rule and layout put back, values, a question): 1104 refuses the reverse, nothing is lost"
 export ALEEKHAN_DATA_KEYS="rehearsal-1:$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')"
 export ALEEKHAN_DATA_KEY_CURRENT="rehearsal-1"  # random, only in the environment of this run
+# the keys of a month (11.7) in a directory of this run, deleted at the end
+AI_KEYS="$(mktemp -d)" || exit 1  # mode 0700
+export ALEEKHAN_AI_KEY_DIR="$AI_KEYS"
+unset ALEEKHAN_DOCUMENT_STORAGE_ROOT || true
 p11() { (cd "$ROOT" && PGDATABASE="$M" "$PYTHON" ops/backup/drill_phase11.py "$@"); }
 verify11() { (cd "$ROOT" && PGDATABASE="$M" "$PYTHON" ops/backup/drill_verify_phase11.py) > "$OUT/phase11_M_$1.json" 2>&1; }
 { fresh "$M" && manage "$M" migrate --noinput >/dev/null && p11 prepare && p11 seed; } || { echo "FAIL: scenario M seed" >&2; exit 1; }

@@ -116,6 +116,8 @@ def _assistant(monkeypatch: pytest.MonkeyPatch) -> None:
     conversations.archive(aw.seer.caller, c.pk, expected_version=c.row_version)
     monkeypatch.setattr(retention, "db_now", lambda using="default": db_now(using) + timedelta(days=91))
     retention.purge_all()
+    monkeypatch.setattr(retention, "db_now", lambda using="default": db_now(using) + timedelta(days=130))
+    assert retention.purge_all()["keys_destroyed"] == 1  # the month is over, and 90 days after its end
     never.refresh_from_db()
     assert never.state == "CANCELLED"  # by the retention, as nobody confirmed it
     assert budget.newest() is not None

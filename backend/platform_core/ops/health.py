@@ -33,7 +33,7 @@ from platform_core.rules.p11common import authorize
 
 from . import liveness
 from . import monitoring as M
-from .assistant_health import COST_STOP, TEXTS_OVERDUE, assistant_health
+from .assistant_health import COST_STOP, STORE_UNUSABLE, assistant_health, retention_reasons
 from .heartbeat import RUNNERS, RunnerState, runner_states
 from .models import HealthSample, SubsystemState
 
@@ -337,11 +337,11 @@ def _assistant() -> Reading:
 
 
 def _assistant_texts() -> Reading:
-    """DEC-137, measured by the result: no text is older than its period."""
+    """DEC-137, measured by the result: no text and no key is older than its period; keys are there."""
     h = assistant_health()
-    if h.texts_overdue:
-        return Reading(DEGRADED, (TEXTS_OVERDUE,), h.last_text_deleted_at)
-    return Reading(UP, (), h.last_text_deleted_at)
+    reasons = tuple(retention_reasons(h))
+    state = DOWN if STORE_UNUSABLE in reasons else DEGRADED if reasons else UP
+    return Reading(state, reasons, h.last_text_deleted_at)
 
 
 def _runner(s: RunnerState) -> Reading:

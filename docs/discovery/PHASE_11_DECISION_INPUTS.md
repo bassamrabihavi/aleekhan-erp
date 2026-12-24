@@ -137,6 +137,11 @@ never". Not chosen: the same with customer names; help about the program only.
 **Answer (employer, 2026-12-23 06:07 UTC).** Text is kept 90 days, then deleted, and only the user reads it. The owner enters the
 days when he turns the assistant on; 90 is the approved value. The gate stays closed until the decision log shows APPROVED.
 
+**Extension: backups (employer, 2026-12-24 04:37 UTC): APPROVED, a key of its own.** Question: may texts older than 90 days stay readable in older
+backups? Answer: «بله، با کلید جداگانه». Each month has a new key; when the key is destroyed, the old texts in backups can no longer be
+read either. Built in 11.7. A key goes 90 days after the end of its month (UTC), so a text in a backup can be opened up to 31 days
+longer than in the system (`docs/ops/BACKUP_RESTORE.md`, section 12).
+
 **Question.** How long, and who may read them?
 - (a) **Text encrypted and readable only by the user; the auditor sees who, when, which tool and the result; text is
   deleted after a period the employer states. Recommended.**
@@ -224,7 +229,7 @@ monitoring limits stay as they are in `docs/ops/JOB_MONITORING.md`. No value is 
 | N11-3 = DEC-135 | P0 | approver answered (DEC-111); rest PROVISIONAL (DEC-068): two people, not answered | applied | everything; permissions wait for DEC-134 |
 | N11-4 = DEC-136 | P1 | answered: (a) | not applicable | everything; values of a serial wait for DEC-134 |
 | N11-5 = DEC-110 | P0 | answered: option 1, without customer names | not applicable | gateway frame, filter, order / serial / plan tools |
-| N11-6 = DEC-137 | P1 | answered: (a), 90 days | not applicable | gateway frame |
+| N11-6 = DEC-137 | P1 | answered: (a), 90 days; backups: a key per month, destroyed | not applicable | gateway frame |
 | N11-7 = DEC-138 | P1 | (a) | yes | all |
 | N11-8 = DEC-139 | P1 | (a) | yes | read views |
 | N11-9 = DEC-140 | P0 | none; employer input | **no** | gateway frame |

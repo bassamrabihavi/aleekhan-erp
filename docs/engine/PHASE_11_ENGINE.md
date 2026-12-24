@@ -281,7 +281,7 @@ the rest is refused. Any other id is judged as before.
   file.
 - **Retention.** DEC-137: 90 days, read only by the user. The owner enters the days when he turns the assistant on
   (`gateway.enable(retention_days=...)`); only the approved value of `policy.RETENTION_DAYS` is taken. `run_ai_retention` (hourly timer, section 11) deletes older texts; state,
-  tools, counts and cost stay.
+  tools, counts and cost stay. The key directory must exist before he turns it on.
 - **Fake provider.** It is in `devtools`, and both its creation and every use check `ALEEKHAN_ENV = test`.
 - **Known limits.** A misspelt name is not recognised: the person sees and confirms the text. For a person who may not see
   customers, a name made only of ordinary words is replaced, so its replacement shows that such a name exists.
@@ -313,6 +313,26 @@ break it (none is used).
 **Retention (DEC-137).** Every batch is one transaction, so a pass goes on where a crash stopped it. It is watched by its result: a text
 that is more than 3 hours over its time is `AI_TEXTS_OVERDUE`, whether or not a pass ran. It also works while the assistant is off.
 A title lives as long as the newest question of its conversation.
+
+**A key per month (11.7; DEC-137, employer 2026-12-24).** The texts of the assistant have keys of their own, not the data keys of the server
+(those stay for MFA and files). `identity/key_store.py` keeps one file per key in `ALEEKHAN_AI_KEY_DIR`; `ai/text_keys.py` says which month
+(UTC, `ai-YYYY-MM`) and when a new key may be made; `ai/texts.py` seals and opens; `ai/retention.destroy_keys` destroys.
+
+- **Making.** A finished, synced temporary file gets its name by a hard link. So nobody sees half a key, an existing one is never
+  replaced, and all processes that start together get the same one. A name that rows know but whose file is missing gets no new key.
+- **One key per row**, chosen when the row is made. An answer of the next month stays under it. A note has the key of its own day.
+- **Writer against destruction.** Every unit of work takes the audit chain lock first. A writer looks inside it whether its key is still
+  there (`texts.hold`); the destruction asks the rows inside it. One of them sees the other.
+- **Order at a destruction:** `.destroyed` file, key file, record, commit. A crash leaves a key that is gone without a record, never a
+  record of a key that is still there. The next pass adds the record (`late: true`).
+- **No key, no text:** a directory that is not there or not safe is `DEPENDENCY_UNAVAILABLE` (503); nothing is stored and the switch stays off.
+  A question that waits while the directory fails keeps waiting (15 minutes, then `QUEUE_TIMEOUT`). A question whose key was destroyed ends as
+  `FAILED / AI_TEXT_KEY_MISSING`, without a call and without cost. If the key goes while the provider works, the answer is thrown
+  away and the cost booked.
+- **Open: a title is not sealed again.** Guard `phase11_ai_title_guard` (1102) allows a stored title only to be deleted, so a living title keeps
+  the key of its first month. A change needs a migration. `test_a_living_title_keeps_its_old_key_...` holds the present state.
+
+What IT must do, and what «destroyed» does not mean: `docs/ops/BACKUP_RESTORE.md`, section 12.
 
 **Events.** Every type of the phase in `engine/events.py` is version 1 and in the golden file. `test_phase11_events.py` produces all of
 them through the engine and checks: one event per change, next to its audit row, last event = state of the record, no free text. Two

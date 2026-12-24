@@ -16,6 +16,7 @@ production").
 | PostgreSQL database (all platform tables, audit, outbox, integration staging) | `pg_dump -Fc` (logical, custom format) | one consistent snapshot per dump (MVCC); restore with `pg_restore --single-transaction --exit-on-error` |
 | Point-in-time recovery for RPO 1 h | WAL archiving (`archive_mode=on`, `archive_command` to the backup volume) + a nightly base backup (`pg_basebackup`) | TECHNICAL DEFAULT design for staging/prod; not configured in PHASE_00 (no server yet) |
 | Uploaded source files (later phases) | object storage / volume snapshot | not stored in PHASE_00 (only hashes, docs/integration/README.md) |
+| Keys of the assistant's texts (`ALEEKHAN_AI_KEY_DIR`, PHASE_11) | **not here.** One copy on another machine, without history | never with the dumps, snapshots or server backup (section 12) |
 | Configuration | deployment repo + secret store | secrets are never in backups of the repository |
 
 ## 2. Schedule and retention (TECHNICAL DEFAULT, to confirm with IT)
@@ -206,7 +207,7 @@ archiving above and is not demonstrated by one dump. Repeat on staging with prod
 
 - The seed also writes one PHASE_11 life through the engine (`ops/backup/drill_phase11.py`, `DRILL_PHASE11=1`; synthetic
   only): a rule and a form layout published and put back by a second person, a field retired by two people, field values of class S1 and S2, a
-  simulation and a question of the assistant run by their own commands (scripted test provider, nothing is sent), a note.
+  simulation and a question of the assistant run by their own commands (scripted test provider, nothing is sent), a note, a secret of the second factor.
   Open decisions are opened in the process of that script only, never in the program.
 - `ops/backup/drill_verify_phase11.py` runs before the dump and after the restore (read-only, counts and booleans only):
   every publication by a person who is no author, one publication per scope, golden cases, every text sealed with a named
@@ -215,17 +216,22 @@ archiving above and is not demonstrated by one dump. Repeat on staging with prod
   enabled. A missing guard is named under `broken_guards` and the drill fails. After a change of the PHASE_11 migrations the list is
   written again (`drill_verify_phase11.py --guards`); a test compares it with the migrated database.
 - Migrations `1101`-`1104` are recorded, row counts are identical.
-- The plain text of the dump holds **no text of the assistant and no data key** (searched as text, hex, base64 and base64url, with and without padding; the scan first proves that it finds each spelling).
+- The plain text of the dump holds **no text of the assistant, no data key and no key of a month** (searched as text, hex, base64 and base64url, with and without padding; the scan first proves that it finds each spelling).
+- The key of the month is destroyed by `run_ai_retention` with the clock ahead, and **the same dump is restored a second time**: no text opens,
+  every list names them, the second factor still opens with the data key, and the retention deletes the closed texts.
 
-### The data key and the backup are two things
+### Three things that never lie together: the dump, the data keys, the key directory
 
-The texts of the assistant (title, question, answer, note), like the MFA secrets and stored files, are sealed with the data
-key of the server (`ALEEKHAN_DATA_KEYS`). The database knows only the **name** of the key. The drill proves both sides: without
-the key, or with another key of the same name, the restored texts do not open; with the kept key they do.
+| What | Opens | Where | Copy |
+|---|---|---|---|
+| dump | nothing alone | backup volume | 48 hourly, 30 daily, 12 monthly (section 2) |
+| data keys (`ALEEKHAN_DATA_KEYS`) | MFA secrets, stored files | secret store of the server | in another place; an old key stays as long as a dump that uses it |
+| **key directory** (`ALEEKHAN_AI_KEY_DIR`), one key per month | the texts of the assistant (title, question, sent question, references, answer, note) | its own directory on the server, mode 0700, user of the program | **exactly one, always the present state, no history** (below) |
 
-- The key needs a **backup of its own, in another place** than the dumps. Together they open everything, one alone nothing.
-  Whoever loses the key loses these texts, the MFA secrets and the files, also with a perfect dump.
-- An old key stays configured as long as a dump that uses it is kept.
+The database knows only the **name** of a key (`ai-2026-12`). The drill proves each side: without the directory, or with other keys of
+the same names, the restored texts stay closed; with it they open. The data keys do not open them, and the key
+directory does not open MFA secrets or files. Whoever loses one of the two loses what it seals, also with a perfect dump.
+
 - **Not sealed**, so readable in every dump: values of dynamic fields (S1 **and S2**), customer data, orders, reasons typed by
   people. For them only the encryption of the backup file itself helps (section 3). It is not set up yet (CARRIED OPEN).
 
@@ -241,17 +247,68 @@ A restored database has the state of the moment of the backup. For PHASE_11 that
    before the owner turns the assistant on again.
 5. Rules and layouts published after the backup are gone: publish them again, by two people.
 
-### Texts older than 90 days in older backups - open, the employer decides
+### Texts older than 90 days in older backups: a key per month, destroyed (option B)
 
-DEC-137 says 90 days. The running system keeps to it. The planned dumps do not: 30 daily and 12 monthly ones (section 2) keep
-the sealed texts for up to about 12 months more, and with the key they open. No option is chosen or built.
+**Decided by the employer, 2026-12-24 04:37 UTC (extension of DEC-137): «بله، با کلید جداگانه».** Every month has its own key; once it is
+destroyed, the old texts in backups cannot be read either. Built in 11.7. The other options (A accept and say so, C leave the assistant
+out of the monthly dumps, D keep no dump longer than 90 days) were not chosen and are not built.
 
-| Option | What changes | Price |
+**How long exactly.** A month is a calendar month **in UTC**. Its key is destroyed 90 days after the month has ended, because its last text
+may be from the last day. Example: the key of December goes on 31 March. In the running system a text is deleted after 90 days; **in an
+old backup it can be opened until its key is gone, so up to 31 days longer** (a text of 1 December: deleted on 1 March, closed for good on
+31 March).
+
+**What the program does.** The key is made with the first text of the month. `run_ai_retention` (hourly) deletes the texts, then destroys
+a key only if all of this is true: the month is over, 90 days have passed since its end, no row in the database has a text under
+it, and this pass could delete every text it had to. The destruction is in the audit (`platform.ai_retention.destroy_key`), with the
+name of the key only. An empty file `ai-YYYY-MM.destroyed` stays, so the name never gets a new key. It holds nothing secret; leave it.
+
+**Open point: a long conversation keeps an old key.** A title lives as long as a question of its conversation. It was planned to seal such
+a title again with the new key. The database forbids it: a stored title can only be deleted (`phase11_ai_title_guard`, migration 1102).
+Until that guard is changed by a migration, the key of the month in which a conversation **began** stays while the conversation is in
+use, and with it **every** text of that month in old backups. The monitoring says so (`AI_KEYS_OVERDUE`), and the pass counts it
+(`keys_in_use`).
+
+#### The key directory: what IT does
+
+1. `install -d -m 0700 -o aleekhan -g aleekhan /var/lib/aleekhan/ai-keys` and `ALEEKHAN_AI_KEY_DIR=/var/lib/aleekhan/ai-keys` in
+   `/etc/aleekhan/app.env`. Web and all timers run as the same user. The program refuses a directory that is missing, a link, open to
+   others, not writable, or inside the stored files; then no text is stored and the assistant cannot be turned on.
+2. Its own small **encrypted** volume (LUKS). **Not** in: snapshots of the volume or of the virtual machine, the backup of the
+   whole server, the backup volume of the dumps, a versioned or synchronised cloud folder. One forgotten copy opens the old texts
+   again; the drill shows that on purpose.
+3. **One copy on another machine**, not the one with the dumps. Without a copy, a dead disk closes all texts of the last months.
+   Every hour, after `run_ai_retention`, and with deletion:
+
+   ```bash
+   # as root of the server; "keycopy" is a machine that holds no dump
+   src=/var/lib/aleekhan/ai-keys
+   mountpoint -q "$src" && ls "$src"/ai-*.key >/dev/null 2>&1 || { echo "key directory empty or not mounted: NOT copied" >&2; exit 1; }
+   rsync -a --delete --exclude='.*' "$src"/ keycopy:/srv/aleekhan-ai-keys/
+   ```
+
+   `--delete` is the point: a destroyed key goes there too. The check before it keeps an empty mount from deleting the copy. The copy
+   has no history, no snapshot and no backup of its own, and lies on an encrypted volume. Monitor the exit code: a copy that is one day
+   behind keeps destroyed keys one day longer. The program does not make this copy and does not watch it.
+4. **Never** delete, rename or make a key by hand.
+
+**What «destroyed» does not mean.** The program removes the file. It does not overwrite the blocks on the disk, and it could not promise
+that: an SSD writes to other cells, and some file systems and storage systems keep old blocks. Somebody with the raw disk
+could find the 32 bytes. That is why the volume must be encrypted, must have no snapshot, and should pass deleted blocks on to the disk
+(`fstrim.timer`). When a disk leaves the company, its LUKS header is wiped (`cryptsetup erase`) or the disk is destroyed. The same
+holds for the machine with the copy.
+
+**What the backup scripts do.** No script of this repository copies the key directory: `drill.sh` dumps the database only, and
+there is no production backup job yet. Whoever writes that job must keep step 2.
+
+#### After a restore
+
+| Situation | What happens | What to do |
 |---|---|---|
-| A. Accept and say so | nothing; 90 days hold for the running system, and step 2 above after every restore | the texts exist up to about a year longer; people must be told |
-| B. A key of its own for the assistant, changed every month and destroyed after its last text is 90 days old | old dumps stay, the texts in them can never be opened again | a small change of the program (today one key serves texts, MFA and files) and a disciplined destruction of keys |
-| C. Leave the assistant out of the monthly dumps | daily dumps keep it 30 days, monthly ones never | its trace and cost evidence is missing there too; needs its own restore drill |
-| D. Keep no dump longer than 90 days | simplest to explain | the long memory is lost for **all** data, orders and stock too |
+| older dump beside the present key directory | texts whose key is gone do not open. Lists work: a title or note says «متن باز نمی‌شود: کلید آن دیگر وجود ندارد», a question looks like a deleted one. Its sources are hidden, it cannot be confirmed, and the runner never sends it (`AI_TEXT_KEY_MISSING`). `AI_KEY_STORE_UNUSABLE` can show until the next line is done | `manage.py run_ai_retention`: deletes these rows' texts and records the destruction again, as `late` |
+| the dump lacks the newest rows | nothing is destroyed early: the time decides first, not the rows | nothing |
+| key directory lost too | bring back the copy (owner, 0700, files 0600) | without a copy: texts stay closed, no new text can be stored **in the same month** (a lost key is never replaced by another one of its name) |
+| an old copy brought a destroyed key back | not used where its `.destroyed` file is there; the next pass destroys it again and records it | check why an old copy existed |
+| a row names a data key of the server (from before 11.7) | does not open, is deleted after 90 days | there are no real ones; the assistant was never on |
 
-Technical recommendation: B, and A until it exists. With A or B the texts of the last 90 days are in the backups anyway; that is what a
-backup is for.
+With this, the texts of the last three to four months are in the backups and can be opened; that is what a backup is for.

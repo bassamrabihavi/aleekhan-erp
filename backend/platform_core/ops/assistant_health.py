@@ -3,7 +3,8 @@
 Used by the health page (``ops/health``), ``manage.py job_status`` and ``manage.py outbox_status``. It says
 who stopped the assistant: the owner (``PERSON``, his decision, no alarm) or the system after an impossible
 cost report (``COST_REPORT``, reason ``AI_GATEWAY_COST_STOP``: only the owner turns it on again). No amount,
-question, provider or person is shown. Nothing here sends a message: how the owner is told is not decided.
+question, provider, person, key or path is shown. Nothing here sends a message: how the owner is told is
+not decided.
 """
 
 from __future__ import annotations
@@ -15,9 +16,12 @@ from typing import Any, Final
 from django.db.models import Max
 
 from platform_core.engine.context import db_now
+from platform_core.engine.errors import DependencyUnavailable
 
 COST_STOP: Final = "AI_GATEWAY_COST_STOP"
 TEXTS_OVERDUE: Final = "AI_TEXTS_OVERDUE"
+KEYS_OVERDUE: Final = "AI_KEYS_OVERDUE"  # 11.7: a key of a month should be destroyed and is not
+STORE_UNUSABLE: Final = "AI_KEY_STORE_UNUSABLE"  # no text can be stored, read or its key destroyed
 
 
 @dataclass(frozen=True)
@@ -28,6 +32,8 @@ class AssistantHealth:
     retention_days: int | None
     texts_overdue: int
     last_text_deleted_at: datetime | None
+    keys_overdue: int = 0
+    key_store: str = "NOT_NEEDED"  # OK, UNUSABLE; not needed before the owner has turned the assistant on
 
     def as_dict(self) -> dict[str, Any]:
         def ts(v: datetime | None) -> str | None:
@@ -40,6 +46,8 @@ class AssistantHealth:
             "retention_days": self.retention_days,
             "texts_overdue": self.texts_overdue,
             "last_text_deleted_at": ts(self.last_text_deleted_at),
+            "keys_overdue": self.keys_overdue,
+            "key_store": self.key_store,
         }
 
 
@@ -49,20 +57,39 @@ def assistant_health(*, using: str = "default", now: datetime | None = None) -> 
 
     g = AiGateway.objects.using(using).first() or AiGateway(state=GatewayState.OFF)  # 1103 creates the row
     by = gateway.stopped_by(g)
+    at = now or db_now(using)
+    store, keys_overdue = "NOT_NEEDED", 0
+    if g.text_retention_days is not None:
+        try:
+            retention.check_keys(now=at, using=using)
+            store, keys_overdue = "OK", retention.keys_overdue(now=at, using=using)
+        except DependencyUnavailable:
+            store = "UNUSABLE"
     return AssistantHealth(
         state=g.state,
         stopped_by=by,
         stopped_at=g.suspended_at if by else None,
         retention_days=g.text_retention_days,
-        texts_overdue=retention.overdue(now=now or db_now(using), using=using),
+        texts_overdue=retention.overdue(now=at, using=using),
         last_text_deleted_at=AiRequest.objects.using(using).aggregate(t=Max("text_deleted_at"))["t"],
+        keys_overdue=keys_overdue,
+        key_store=store,
     )
 
 
 def assistant_verdict(h: AssistantHealth) -> list[str]:
-    """Both reasons are ``warn``. An assistant that is off or was stopped by the owner is no alarm."""
+    """All reasons are ``warn``. An assistant that is off or was stopped by the owner is no alarm."""
     reasons = [COST_STOP] if h.stopped_by == "COST_REPORT" else []
-    return [*reasons, TEXTS_OVERDUE] if h.texts_overdue else reasons
+    return [*reasons, *retention_reasons(h)]
+
+
+def retention_reasons(h: AssistantHealth) -> list[str]:
+    found = {
+        STORE_UNUSABLE: h.key_store == "UNUSABLE",
+        TEXTS_OVERDUE: h.texts_overdue > 0,
+        KEYS_OVERDUE: h.keys_overdue > 0,
+    }
+    return [reason for reason, there in found.items() if there]
 
 
 def assistant_line(block: dict[str, Any]) -> str:

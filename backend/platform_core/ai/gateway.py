@@ -1,8 +1,8 @@
 """The switch of the assistant (PHASE_11 / 11.3, D15; P11-INV-08). Installed OFF.
 
 * Turning on needs every condition: the decisions N11-9 and N11-6, a provider of the reviewed list, a
-  retention period, a cost ceiling and a data key. Address and secret are server configuration and never pass
-  here.
+  retention period, a cost ceiling and the text key of this month. Address and secret are server
+  configuration and never pass here.
 * **Only the owner** turns it on and off (employer, 2026-12-23 08:14 UTC): the permission alone is not enough,
   and IT cannot stop it. A refused attempt is audited (:func:`require_switch`).
 * The system itself stops it when a provider reports more than a question can cost (``suspend_for_cost``;
@@ -28,13 +28,12 @@ from platform_core.authz.policy import (
 )
 from platform_core.engine.context import Actor, RequestContext, db_now
 from platform_core.engine.uow import NothingToDo, unit_of_work, unit_of_work_or_nothing
-from platform_core.identity import crypto
 from platform_core.ops.models import SubsystemState
 from platform_core.rules import gates
 from platform_core.rules.p11common import authorize, check_version, clean, db_guard, lock, reason_of, record11
 from platform_core.rules.refusals import R11, refuse
 
-from . import budget, policy
+from . import budget, policy, text_keys
 from .models import AiGateway, AiRequest, AiRequestState, GatewayState
 from .owner_only import require_owner
 from .provider import Provider, resolve
@@ -133,7 +132,7 @@ def enable(
         refuse(R11.INVALID, field="text_retention_days", detail=f"{policy.RETENTION_DAYS} days are approved")
     if budget.newest() is None:
         refuse(R11.AI_BUDGET_NOT_SET, detail="the owner sets the cost ceiling first")
-    crypto.current_key_ref()  # no key, no texts
+    text_keys.current()  # no key, no texts: the store is tried, not only looked at
     with unit_of_work(caller.context(request_id)) as uow:
         g = lock(AiGateway, 1)
         check_version(g, expected_version)

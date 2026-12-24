@@ -296,6 +296,13 @@ ALEEKHAN_DATA_KEY_CURRENT = os.environ.get("ALEEKHAN_DATA_KEY_CURRENT", "").stri
 if ALEEKHAN_DATA_KEY_CURRENT and ALEEKHAN_DATA_KEY_CURRENT not in ALEEKHAN_DATA_KEYS:
     raise ImproperlyConfigured("ALEEKHAN_DATA_KEY_CURRENT must name a key of ALEEKHAN_DATA_KEYS")
 
+# Directory of the monthly keys of the assistant's texts (DEC-137, step 11.7; identity/key_store.py):
+# absolute, 0700, owned by the user of the program, on no volume that is backed up with the database dumps.
+# The program makes and destroys the keys itself. Empty = the assistant cannot be turned on.
+ALEEKHAN_AI_KEY_DIR = os.environ.get("ALEEKHAN_AI_KEY_DIR", "").strip()
+if ALEEKHAN_AI_KEY_DIR and not os.path.isabs(ALEEKHAN_AI_KEY_DIR):
+    raise ImproperlyConfigured("ALEEKHAN_AI_KEY_DIR must be an absolute path")
+
 # ---------------------------------------------------------------------------------- documents (DEC-053)
 # Root folder of stored files: must be on the encrypted server volume (ST-A); files are additionally encrypted
 # per object (AES-256-GCM, key ALEEKHAN_DATA_KEY_CURRENT). Empty = uploads refused (DEPENDENCY_UNAVAILABLE).

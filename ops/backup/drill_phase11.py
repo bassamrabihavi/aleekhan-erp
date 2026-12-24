@@ -10,11 +10,15 @@ changed. «محیط آزمایشی — داده ساختگی»
   migration creates them), two synthetic roles and the grants of the owner;
 * ``seed``     as the login of the application: a rule published and put back by a second person, a layout,
   a field retired by two people, values of class S1 and S2, a simulation run by its command, a question
-  answered by its command, a note;
-* ``read``     the texts open with the configured key; ``read --closed``: they do not (no or another key);
-* ``scan``     the plain text of a dump on standard input: no text of a person and no key in it, in any
-  spelling; the values of dynamic fields are in it (they are not encrypted, the backup must be);
-* ``purge``    the retention command, with the clock 91 days ahead, deletes every text that is left.
+  answered by its command, a note, a secret of the second factor;
+* ``read``     the texts open with the keys of the key directory; ``read --closed``: they do not (no or
+  another directory); ``read --gone``: they do not and every list says so, because the key was destroyed;
+* ``mfa``      the secret of the second factor opens with the data key; ``mfa --closed``: it does not;
+* ``scan``     the plain text of a dump on standard input: no text of a person and no key (data key, key of
+  a month) in it, in any spelling; the values of dynamic fields are in it (they are not encrypted, the backup
+  must be);
+* ``purge``    the retention command, with the clock 91 days ahead, deletes every text that is left;
+* ``destroy``  the same command after the month and its 90 days: the key is gone, recorded once.
 
 Prints counts only, never a text and never a key. Usage: python ops/backup/drill_phase11.py <action>
 """
@@ -254,6 +258,7 @@ def seed() -> dict[str, Any]:
     from platform_core.ai.provider import FinalAnswer, ToolRequest, use_test_provider
     from platform_core.devtools.ai_fake_provider import FakeProvider
     from platform_core.devtools.phase02_engine import holder
+    from platform_core.identity import mfa
     from platform_core.rules import simulation
     from platform_core.rules.effective import evaluate_rule
 
@@ -275,6 +280,7 @@ def seed() -> dict[str, Any]:
         stats = _command("run_ai_requests")
         r.refresh_from_db()
         proposals.create(maker.caller, r.pk, text=NOTE)
+    mfa.start_enrolment(maker.caller)  # its secret has a data key of the server, like stored files
     shown = conversations.request(maker.caller, r.pk)
     done = {
         "rule_value_after_rollback": value,
@@ -296,7 +302,7 @@ def seed() -> dict[str, Any]:
 
 
 def _texts() -> dict[str, int]:
-    """How many of the texts open with the configured key, and how many do not."""
+    """How many of the texts open with the configured keys, and how many do not."""
     from platform_core.ai import texts
     from platform_core.ai.models import AiActionProposal, AiConversation, AiRequest
     from platform_core.engine.errors import AleekhanError, EngineContractError
@@ -327,6 +333,52 @@ def read(closed: bool) -> dict[str, Any]:
     if found[want] < 4 or found[other]:
         raise SystemExit(f"drill_phase11: unexpected {json.dumps(found, sort_keys=True)}")
     return found
+
+
+def read_gone() -> dict[str, Any]:
+    from platform_core.ai import conversations, proposals
+    from platform_core.ai.models import AiConversation
+    from platform_core.authz.policy import Caller
+
+    found = {**read(True), "named": 0, "keys": len(_month_keys())}
+    for talk in AiConversation.objects.all():
+        who = Caller(user_id=talk.owner_id)
+        shown = [c["title"] for c in conversations.conversations(who)]
+        found["named"] += shown.count(conversations.CLOSED_TITLE)
+        for r in conversations.requests(who, talk.pk):
+            found["named"] += r["question"] is None and r["answer_text"] is None and not r["sources"]
+        found["named"] += [p["text"] for p in proposals.list_mine(who)].count(proposals.CLOSED_TEXT)
+    if found["named"] != 3 or found["keys"]:
+        raise SystemExit(f"drill_phase11: unexpected {json.dumps(found, sort_keys=True)}")
+    return found
+
+
+def _month_keys() -> dict[str, bytes]:
+    from platform_core.identity import key_store
+
+    return {name: key_store.read(name) for name in key_store.names() if key_store.holds(name)}
+
+
+def second_factor(closed: bool) -> dict[str, Any]:
+    from platform_core.engine.errors import AleekhanError, EngineContractError
+    from platform_core.identity import crypto
+    from platform_core.identity.models import MfaFactor
+
+    found = {"open": 0, "closed": 0}
+    for m in MfaFactor.objects.filter(secret_ciphertext__isnull=False, key_ref__in=_data_key_names()):
+        try:
+            crypto.decrypt(bytes(m.secret_ciphertext), key_ref=m.key_ref, aad=b"mfa:" + m.user_id.bytes)
+            found["open"] += 1
+        except (AleekhanError, EngineContractError):
+            found["closed"] += 1
+    if not found["closed" if closed else "open"] or found["open" if closed else "closed"]:
+        raise SystemExit(f"drill_phase11: unexpected {json.dumps(found, sort_keys=True)}")
+    return found
+
+
+def _data_key_names() -> set[str]:
+    """The rows this script wrote: the other seeds store invented names."""
+    return {"drill-1", "roles-1", "rehearsal-1"}
 
 
 def spellings(raw: bytes) -> dict[str, bytes]:
@@ -369,20 +421,22 @@ def scan() -> dict[str, Any]:
     if b"PostgreSQL database dump" not in dump[:200] or b"platform_ai_request" not in dump:
         raise SystemExit("drill_phase11: this is not the plain text of a dump")
 
-    keys = list(settings.ALEEKHAN_DATA_KEYS.values())
+    data, months = list(settings.ALEEKHAN_DATA_KEYS.values()), list(_month_keys().values())
+    keys = data + months
     missed = sorted(
         {n for k in (*keys, CONTROL_KEY) for n, text in controls(k).items() if not times(k, text)}
     )
     if missed:
         raise SystemExit(f"drill_phase11: the search misses {missed}")
     found = {
-        "keys_searched": len(keys),
+        "data_keys_searched": len(data),
+        "month_keys_searched": len(months),
         "spellings_proven": len(controls(CONTROL_KEY)),
         "key": sum(times(k, dump) for k in keys),
         "texts": sum(times(t.encode(), dump) for t in (TITLE, QUESTION, ANSWER, NOTE)),
         "field_values": sum(times(v.encode(), dump) for v in (OPEN_VALUE, CLOSED_VALUE)),
     }
-    if not keys or found["key"] or found["texts"] or not found["field_values"]:
+    if not data or not months or found["key"] or found["texts"] or not found["field_values"]:
         raise SystemExit(f"drill_phase11: unexpected {json.dumps(found, sort_keys=True)}")
     return found
 
@@ -401,6 +455,34 @@ def purge() -> dict[str, Any]:
     return {**stats, "overdue": overdue}
 
 
+def destroy() -> dict[str, Any]:
+    from platform_core.ai import retention, text_keys
+    from platform_core.identity import key_store
+    from platform_core.models import AuditEvent, OutboxEvent
+
+    names = text_keys.months()
+    late = text_keys.month_end(names[-1]) + timedelta(days=90, hours=1)
+    with mock.patch.object(retention, "db_now", lambda using="default": late):
+        first, second = _command("run_ai_retention"), _command("run_ai_retention")
+        overdue = retention.keys_overdue()
+    rows = AuditEvent.objects.filter(action="platform.ai_retention.destroy_key", resource_id__in=names)
+    events = OutboxEvent.objects.filter(event_type="platform.ai_retention.key_destroyed")
+    done = {
+        "months": len(names),
+        "keys_left": sum(key_store.holds(n) for n in names),
+        "names_kept": sum(key_store.destroyed(n) for n in names),
+        "audit_rows": rows.count(),
+        "events": events.count(),
+        "second_pass": second["keys_destroyed"] + second["keys_in_use"],
+        "overdue": overdue,
+    }
+    n = len(names)
+    if not n or done != {"months": n, "keys_left": 0, "names_kept": n, "audit_rows": n, "events": n,
+                         "second_pass": 0, "overdue": 0}:  # fmt: skip
+        raise SystemExit(f"drill_phase11: unexpected {json.dumps([done, first])}")
+    return done
+
+
 def main() -> int:
     from platform_core.engine import rules
 
@@ -414,8 +496,12 @@ def main() -> int:
         ("seed",): seed,
         ("read",): lambda: read(False),
         ("read", "--closed"): lambda: read(True),
+        ("read", "--gone"): read_gone,
+        ("mfa",): lambda: second_factor(False),
+        ("mfa", "--closed"): lambda: second_factor(True),
         ("scan",): scan,
         ("purge",): purge,
+        ("destroy",): destroy,
     }
     if tuple(args) not in actions:
         print(__doc__, file=sys.stderr)

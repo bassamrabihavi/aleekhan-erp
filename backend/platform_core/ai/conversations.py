@@ -43,6 +43,7 @@ from .runner import dump_lookup, load_answer, load_lookup, record_request
 CONVERSATION: Final = "platform.ai_conversation"
 AUDIT_READ: Final = "ai.audit.read"
 DELETED_TITLE: Final = "متن حذف شده است"
+CLOSED_TITLE: Final = "متن باز نمی‌شود: کلید آن دیگر وجود ندارد"
 S = AiRequestState
 OPEN_STATES: Final = (S.QUEUED, S.RUNNING)
 
@@ -62,6 +63,7 @@ def create_conversation(caller: Caller, *, title: str, request_id: uuid.UUID | N
     pk = uuid.uuid4()
     key_ref, blob = texts.seal(text[:200], pk, "title")
     with unit_of_work(caller.context(request_id)) as uow:
+        texts.hold(key_ref)
         c = AiConversation.objects.create(
             id=pk, owner_id=caller.user_id, title_ciphertext=blob, key_ref=key_ref
         )
@@ -103,7 +105,9 @@ def conversation(caller: Caller, conversation_id: uuid.UUID) -> dict[str, Any]:
 def conversation_view(c: AiConversation) -> dict[str, Any]:
     return {
         "conversation_id": str(c.pk),
-        "title": texts.reveal(c.title_ciphertext, c.pk, "title", c.key_ref) or DELETED_TITLE,
+        "title": texts.shown(
+            c.title_ciphertext, c.pk, "title", c.key_ref, deleted=DELETED_TITLE, closed=CLOSED_TITLE
+        ),
         "status": c.status,
         "created_at": c.created_at,
         "row_version": c.row_version,
@@ -167,6 +171,7 @@ def ask(
         values["state"] = S.NEEDS_CONFIRMATION
     with unit_of_work(caller.context(request_id)) as uow:  # its chain lock makes the count exact
         _quota(caller)
+        texts.hold(key_ref)
         with db_guard():
             r = AiRequest.objects.create(
                 id=pk, conversation=c, key_ref=key_ref, policy_version=POLICY_VERSION, **values
@@ -231,6 +236,7 @@ def confirm(
             >= LIMITS.open_questions
         ):
             refuse(R11.AI_QUOTA_EXCEEDED, detail="wait for the open questions")
+        texts.hold(r.key_ref)  # a text nobody can read is not sent
         with db_guard():
             AiRequest.objects.filter(pk=r.pk).update(state=S.QUEUED, confirmed_at=Now())
         r.refresh_from_db()
@@ -277,17 +283,23 @@ def request(caller: Caller, ai_request_id: uuid.UUID) -> dict[str, Any]:
 
 
 def request_view(caller: Caller, r: AiRequest) -> dict[str, Any]:
-    question = texts.reveal(r.question_ciphertext, r.pk, "question", r.key_ref)
-    references, flags = load_lookup(r)
-    answer, rights = load_answer(r)
+    """A question whose texts do not open any more (key destroyed, older backup) is shown like a deleted one.
+    Its sources are hidden too: the rights they need were sealed with the answer."""
+    closed = False
+    try:
+        question = texts.reveal(r.question_ciphertext, r.pk, "question", r.key_ref)
+        sent = texts.reveal(r.outbound_question_ciphertext, r.pk, "outbound_question", r.key_ref)
+        references, flags = load_lookup(r)
+        answer, rights = load_answer(r)
+    except texts.DOES_NOT_OPEN as exc:
+        texts.note_closed(exc)
+        question, sent, references, flags, answer, rights, closed = None, None, [], [], None, [], True
     withheld = not all(can(caller, right, RecordScope()) for right in rights)
     return {
         "request_id": str(r.pk),
         "conversation_id": str(r.conversation_id),
         "question": placeholders.restore(question, r.pk, caller),
-        "outbound_question": texts.reveal(
-            r.outbound_question_ciphertext, r.pk, "outbound_question", r.key_ref
-        ),
+        "outbound_question": sent,
         "references": [{"kind": x.kind, "typed": x.typed, "outcome": x.outcome} for x in references],
         "flagged_items": [{"kind": f.kind, "text": f.text} for f in flags],
         "state": r.state,
@@ -307,7 +319,7 @@ def request_view(caller: Caller, r: AiRequest) -> dict[str, Any]:
             for s in AiSourceReference.objects.filter(request=r)
             .select_related("tool_call")
             .order_by("source_no")
-            if not withheld
+            if not withheld and not closed
         ],
         "refusal_reason": r.refusal_reason,
         "created_at": r.created_at,

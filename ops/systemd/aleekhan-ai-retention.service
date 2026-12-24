@@ -1,4 +1,5 @@
-# Deletion of the texts of the assistant after 90 days (PHASE_11 / 11.6, DEC-137).
+# Deletion of the texts of the assistant after 90 days, then of the key of a finished month (PHASE_11 / 11.6, 11.7,
+# DEC-137). Needs ALEEKHAN_AI_KEY_DIR (env file) writable, the same user as the web process: docs/ops/BACKUP_RESTORE.md 12.
 # TECHNICAL DEFAULT template, not installed or enabled anywhere: IT confirms user, paths and the environment file
 # on staging. Independent of the switch and of the question queue.
 # Type=oneshot: the timer never starts a second pass while one runs. No time, memory or CPU limit on purpose: such

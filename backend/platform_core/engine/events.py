@@ -1679,6 +1679,13 @@ _PHASE11: tuple[EventSpec, ...] = (
         "texts deleted after the retention period",
         {"question_count": N, "conversation_count": N},
     ),
+    _spec(
+        "platform.ai_retention.key_destroyed",
+        AI,
+        "platform.ai_retention",
+        "key of a month destroyed; late: found destroyed without a record (the key is never named by value)",
+        {"key_ref": REF, "late": F("bool")},
+    ),
 )
 
 

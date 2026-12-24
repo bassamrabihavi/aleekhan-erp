@@ -10108,6 +10108,36 @@
     }
    }
   },
+  "platform.ai_retention.key_destroyed": {
+   "event_type": "platform.ai_retention.key_destroyed",
+   "producer": "platform_core.ai",
+   "aggregate_type": "platform.ai_retention",
+   "description": "key of a month destroyed; late: found destroyed without a record (the key is never named by value)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "key_ref",
+      "late"
+     ],
+     "properties": {
+      "key_ref": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+      },
+      "late": {
+       "type": "boolean"
+      }
+     }
+    }
+   }
+  },
   "platform.ai_retention.purged": {
    "event_type": "platform.ai_retention.purged",
    "producer": "platform_core.ai",

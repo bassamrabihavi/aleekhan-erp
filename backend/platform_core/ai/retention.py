@@ -10,6 +10,11 @@ first.
 on a provider or on the question queue. **Resumable**: each batch is one transaction and what is left is
 found again from the rows themselves, so a crash loses at most the open batch. **Monitored** by the result,
 not by the run: :func:`overdue` counts texts that should be gone (reason ``AI_TEXTS_OVERDUE``).
+
+**Keys** (employer, 2026-12-24): after the texts, :func:`destroy_keys` destroys the key of a month that no
+text can need any more, so the texts in older backups stay closed. Never when a text could not be deleted.
+A living title keeps its key: the database refuses to store a title a second time under another key
+(``phase11_ai_title_guard``, 1102). Such a key is counted (``keys_in_use``) and becomes ``AI_KEYS_OVERDUE``.
 """
 
 from __future__ import annotations
@@ -23,9 +28,12 @@ from django.db.models.functions import Now
 
 from platform_core.engine.context import Actor, RequestContext, db_now
 from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work_or_nothing
+from platform_core.identity import key_store
+from platform_core.models import AuditEvent
 from platform_core.rules import gates
 from platform_core.rules.p11common import record11
 
+from . import text_keys
 from .models import (
     AI_REQUEST_TERMINAL,
     AiConversation,
@@ -69,6 +77,7 @@ def purge_all(*, on_step: Callable[[], None] = lambda: None) -> dict[str, int]:
     """Batches until nothing is left. A question of a dead runner is closed first, or its text would stay. One
     that cannot be closed is counted in ``failed``; the other texts are deleted (REV-1192)."""
     total = {"swept": 0, "questions": 0, "conversations": 0, "failed": 0}
+    total |= {"keys_destroyed": 0, "keys_in_use": 0, "key_store_failed": 0}
     if entered_days() is None:
         return total
     total["swept"], total["failed"] = sweep_rows()
@@ -76,9 +85,100 @@ def purge_all(*, on_step: Callable[[], None] = lambda: None) -> dict[str, int]:
         on_step()
         stats = purge_texts()
         if not any(stats.values()):
-            return total
+            break
         for key, n in stats.items():
             total[key] += n
+    if not total["failed"]:
+        total |= destroy_keys(on_step=on_step)
+    return total
+
+
+def _key_due(ref: str, using: str = "default") -> datetime | None:
+    """When the last text of the month has reached its period; ``None`` while no period is entered. Never
+    before the approved period: a restored database may hold an older entry."""
+    days = entered_days(using=using)
+    return None if days is None else text_keys.month_end(ref) + timedelta(days=max(days, RETENTION_DAYS))
+
+
+def check_keys(*, now: datetime, using: str = "default") -> None:
+    """Raises when the store cannot be used, or when it is not the store of this database: the key of the
+    newest text is missing (a wrong or empty directory, or an older backup before its first retention run)."""
+    key_store.directory()
+    since = now - timedelta(days=RETENTION_DAYS)
+    rows = AiRequest.objects.using(using).filter(created_at__gte=since, text_deleted_at__isnull=True)
+    newest = rows.exclude(key_ref="").order_by("-created_at").values_list("key_ref", flat=True).first()
+    if newest is not None:
+        text_keys.read(newest)
+
+
+def keys_overdue(*, now: datetime | None = None, using: str = "default") -> int:
+    """Keys that should be destroyed since more than :data:`OVERDUE_GRACE`, whatever holds them."""
+    before = (now or db_now(using)) - OVERDUE_GRACE
+    return sum(
+        1
+        for ref in text_keys.months()
+        if (due := _key_due(ref, using)) is not None and due < before and key_store.holds(ref)
+    )
+
+
+def destroy_keys(*, on_step: Callable[[], None] = lambda: None) -> dict[str, int]:
+    """Destroy every key that is due. Time decides first, so a restored database that lacks newer rows
+    destroys nothing early; then the rows decide, under the lock every writer takes."""
+    stats = {"keys_destroyed": 0, "keys_in_use": 0, "key_store_failed": 0}
+    try:
+        for ref in text_keys.months():
+            due = _key_due(ref)
+            if due is None or db_now() <= due:
+                continue
+            on_step()
+            done = _destroy_key(ref)
+            if done is not None:
+                stats["keys_destroyed" if done else "keys_in_use"] += 1
+    except text_keys.KeyStoreUnusable:
+        stats["key_store_failed"] = 1
+    return stats
+
+
+def _records(ref: str) -> QuerySet[AuditEvent]:
+    return AuditEvent.objects.filter(resource_type=RESOURCE, resource_id=ref)
+
+
+def _destroy_key(ref: str) -> bool | None:
+    """``True`` destroyed, ``False`` still needed, ``None`` nothing left to do.
+
+    The file goes first, the record commits after it: a record never claims a destruction that did not happen.
+    After a crash in between, the next pass finds the name without a record and writes it (``late``). The same
+    happens in a restored database that is older than the destruction."""
+    if not key_store.holds(ref) and _records(ref).exists():
+        return None
+    if text_keys.used(ref):  # the usual answer, without holding up every writer for it
+        return False
+    needed = False
+    with unit_of_work_or_nothing(RequestContext(Actor.system())) as uow:
+        if text_keys.used(ref):  # again under the lock: a writer may have been faster
+            needed = True
+            raise NothingToDo()
+        removed = key_store.destroy(ref)
+        version = _records(ref).count() + 1  # more than one: a copy had brought the file back
+        if not removed and version > 1:  # another pass was faster
+            raise NothingToDo()
+        fields = {"key_ref": ref, "late": not removed}
+        uow.audit(
+            action=f"{RESOURCE}.destroy_key",
+            resource_type=RESOURCE,
+            resource_id=ref,
+            resource_version=version,
+            after=fields,
+        )
+        uow.emit(
+            event_type=f"{RESOURCE}.key_destroyed",
+            aggregate_type=RESOURCE,
+            aggregate_id=ref,
+            aggregate_version=version,
+            payload=fields,
+        )
+        return True
+    return False if needed else None
 
 
 def purge_texts() -> dict[str, int]:

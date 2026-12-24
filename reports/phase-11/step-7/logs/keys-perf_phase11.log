@@ -1,0 +1,9 @@
+# command: python -m pytest -q -p no:cacheprovider --reuse-db -m perf platform_core/tests/test_perf_phase11.py
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_TEST_DB_NAME=test_ai_keys PGPORT=5433
+# started (UTC): 2026-12-24T06:49:08Z
+# ---- output
+....                                                                     [100%]
+4 passed in 224.92s (0:03:44)
+# ---- exit code: 0
+# finished (UTC): 2026-12-24T06:52:55Z

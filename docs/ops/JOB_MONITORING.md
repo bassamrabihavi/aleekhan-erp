@@ -312,7 +312,7 @@ PHASE_11 is not formally started. The units are templates; nothing is installed 
 |---|---|---|
 | `rule-simulations` | `run_rule_simulations` | minute |
 | `ai-requests` | `run_ai_requests` (assistant OFF: sends nothing, needs no provider) | minute |
-| `ai-retention` | `run_ai_retention` (texts older than the approved 90 days, DEC-137) | hour |
+| `ai-retention` | `run_ai_retention` (texts older than the approved 90 days, then the keys of finished months; DEC-137) | hour |
 | `housekeeping-queued` | `run_housekeeping --queued` (dead runs, their repeats, waiting repeats) | minute |
 | `housekeeping` | `run_housekeeping --all` | day, 02:30 |
 | `dxf-extractions` | `run_dxf_extractions` (PHASE_03; it had no unit, REV-1191) | minute |
@@ -335,16 +335,21 @@ would stop a running job by force (DEC-024 is open). The older units `capacity-s
 | `..._RUN_SLOW` | a run is over its time but alive: left alone |
 | `AI_GATEWAY_COST_STOP` | the system stopped the assistant after an impossible cost report. **Tell the owner**: only he turns it on again, and the program sends him nothing |
 | `AI_TEXTS_OVERDUE` | texts of the assistant are more than 3 h over their time: run `manage.py run_ai_retention`, check its timer |
+| `AI_KEYS_OVERDUE` | the key of a month should have been destroyed more than 3 h ago (90 days after the end of the month, UTC), so texts in old backups can still be opened. Run `manage.py run_ai_retention` and read its numbers: `failed` = a text could not be deleted, clear that first; `keys_in_use` = a text still needs the key, today that is the title of a conversation in use (open point, `BACKUP_RESTORE.md` 12) |
+| `AI_KEY_STORE_UNUSABLE` | the key directory is missing, not mounted, not writable or open to others, or it is not the one of this database (the key of the newest text is missing). No text can be stored, read or sent, and no key destroyed. Check `ALEEKHAN_AI_KEY_DIR`, the mount, owner and mode 0700. Run `manage.py` as the user of the program: for another user, root too, the directory counts as foreign and this code appears. After a restore: `run_ai_retention` first. **Never make a key by hand** |
 
 **Exit code 1 of a runner** also means: a dead run could not be closed. It is counted in `failed`, named in the service log by id, and tried again at
-the next pass; the other runs and the deletion go on.
+the next pass; the other runs and the deletion go on. `run_ai_retention` also ends with 1 when the key directory cannot be used
+(`key_store_failed`); the texts are deleted all the same.
 
 `run_dxf_extractions` still judges a dead run by its start time (30 min). The timer never overlaps passes; do not start it by hand beside a running one.
 
 An assistant that is OFF or was stopped by the owner is no reason.
 
 **Backups.** The dumps of `BACKUP_RESTORE.md` (30 daily, 12 monthly) still hold the encrypted texts after 90 days. After a restore the
-hourly pass deletes them again. Whether the 90 days also bind the backups is a question for the employer.
+hourly pass deletes them again. Since 11.7 the key of a month is destroyed 90 days after its end, and then these dumps cannot be
+opened any more (employer, 2026-12-24). `job_status` shows it under `assistant`: `keys_overdue`, `key_store`
+(`NOT_NEEDED` until the owner has turned the assistant on once, `OK`, `UNUSABLE`). The copy of the key directory is not watched by the program.
 
 Evidence: `test_phase11_integration.py` (killed and slow processes), `test_phase11_monitoring.py`, `test_phase11_events.py`.
 

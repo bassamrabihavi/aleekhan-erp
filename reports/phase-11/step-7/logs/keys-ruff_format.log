@@ -1,0 +1,7 @@
+# command: ruff format --check . ../ops
+# cwd: /home/user/aleekhan-erp/backend
+# started (UTC): 2026-12-24T07:41:08Z
+# ---- output
+617 files already formatted
+# ---- exit code: 0
+# finished (UTC): 2026-12-24T07:41:08Z

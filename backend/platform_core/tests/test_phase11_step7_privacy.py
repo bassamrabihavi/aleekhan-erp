@@ -42,6 +42,7 @@ from platform_core.devtools import phase06_factories as f6
 from platform_core.devtools import phase11_factories as f
 from platform_core.devtools.phase02_engine import Who
 from platform_core.devtools.phase05_engine import seed_phase05
+from platform_core.identity import key_store
 from platform_core.params import layouts
 from platform_core.planning.models import Commitment
 from platform_core.product_identity.models import Serial
@@ -231,10 +232,10 @@ def test_no_text_of_a_person_is_readable_outside_its_place(
     for text in (*SECRETS, *NAMES):
         for place, content in (("log", log), ("refusal", refusals), ("monitoring", monitoring)):
             assert not any(x in content for x in forms(text)), (text, place)
-    for (
-        ref,
-        key,
-    ) in settings.ALEEKHAN_DATA_KEYS.items():  # P11-R-23: the name of the key may be read, never the key
+    months = {ref: key_store.read(ref) for ref in key_store.names()}
+    assert len(months) == 1  # 11.7: the texts have a key of their own
+    # P11-R-23: the name of the key may be read, never the key
+    for ref, key in {**settings.ALEEKHAN_DATA_KEYS, **months}.items():
         for shape in key_forms(key).values():
             for place, content in (*tables.items(), ("log", log), ("refusal", refusals), ("mon", monitoring)):
                 assert shape not in content, (ref, place)

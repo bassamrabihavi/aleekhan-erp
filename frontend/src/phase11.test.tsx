@@ -4,6 +4,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
+import { AI_ERROR, HEALTH_REASON } from "./lib/labels11";
 import { rowsInView } from "./lib/rowsInView";
 import { emptyLiteral, expressionText, isComplete, withOp } from "./lib/ruleExpression";
 import { LATER, ME, NOW, ok, open, OTHER, page, prob, stub, type Route } from "./test/phase11Stub";
@@ -187,6 +188,13 @@ describe("page 47: rules and master data", () => {
 });
 
 describe("page 36: health and jobs (11.5)", () => {
+  it("has Persian words for the two reasons of the assistant's keys (11.7)", () => {
+    for (const label of [HEALTH_REASON.AI_KEYS_OVERDUE, HEALTH_REASON.AI_KEY_STORE_UNUSABLE, AI_ERROR.AI_TEXT_KEY_MISSING, AI_ERROR.AI_KEY_STORE_UNUSABLE]) {
+      expect(label).toMatch(/کلید/);
+      expect(label).not.toMatch(/[A-Za-z_]/);
+    }
+  });
+
   const JOB = "d1000000-0000-4000-8000-000000000001";
   const EVENT = "e1000000-0000-4000-8000-000000000001";
   const OPS = ["platform.ops.health.read", "platform.ops.job.read", "platform.ops.job.cancel", "platform.ops.job.retry", "platform.ops.dead_letter.read", "platform.ops.dead_letter.replay", "platform.ops.dead_letter.discard"];

@@ -90,6 +90,7 @@ Blocked while open: repeat and discard buttons.
 
 ## N11-6 = DEC-137 (P1) — keeping questions and answers — answered, do not ask again
 Answer 2026-12-23 06:07 UTC: (a), 90 days.
+Extension 2026-12-24 04:37 UTC, for older backups: «بله، با کلید جداگانه» (a new key every month, destroyed afterwards). Built.
 - (a) Only the user reads his text; the auditor sees time, tool and result; text is deleted after the period you state.
   **Recommended.**
 - (b) Text is not kept.

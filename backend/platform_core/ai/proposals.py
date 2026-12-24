@@ -25,6 +25,7 @@ from .runner import load_lookup
 CREATE: Final = "ai.proposal.create"
 RESOURCE: Final = "platform.ai_action_proposal"
 DELETED_TEXT: Final = "متن حذف شده است"
+CLOSED_TEXT: Final = "متن باز نمی‌شود: کلید آن دیگر وجود ندارد"
 
 
 def create(
@@ -57,6 +58,7 @@ def create(
             raise NotFound()
         if r.state != AiRequestState.ANSWERED or r.text_deleted_at is not None:
             refuse(R11.STATE_NOT_ALLOWED, field="state", detail="only for an answered question")
+        texts.hold(key_ref)
         with db_guard():
             p = AiActionProposal.objects.create(
                 id=pk, request=r, text_ciphertext=blob, key_ref=key_ref, target_page=target_page
@@ -87,11 +89,11 @@ def list_mine(caller: Caller, *, limit: int = 100, offset: int = 0) -> list[dict
 
 
 def view(caller: Caller, p: AiActionProposal) -> dict[str, Any]:
-    text = texts.reveal(p.text_ciphertext, p.pk, "text", p.key_ref)
+    text = texts.shown(p.text_ciphertext, p.pk, "text", p.key_ref, deleted=DELETED_TEXT, closed=CLOSED_TEXT)
     return {
         "proposal_id": str(p.pk),
         "request_id": str(p.request_id),
-        "text": placeholders.restore(text, p.request_id, caller) or DELETED_TEXT,
+        "text": placeholders.restore(text, p.request_id, caller),
         "target_page": p.target_page,
         "status": p.status,
         "executable": False,

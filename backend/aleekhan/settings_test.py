@@ -27,3 +27,16 @@ import hashlib as _hashlib  # noqa: E402
 
 ALEEKHAN_DATA_KEYS = {"test-key-1": _hashlib.sha256(b"aleekhan synthetic test data key 1").digest()}
 ALEEKHAN_DATA_KEY_CURRENT = "test-key-1"
+
+# TEST ONLY: the keys of the assistant (11.7) in a temporary directory of this run. ``tests/conftest.py``
+# makes it for every test and removes it. A process started by a test, or a worker of a parallel run,
+# inherits the name from its parent; every worker has its own part. The setting of a real server
+# (ALEEKHAN_AI_KEY_DIR) is ignored on purpose: the tests destroy keys.
+import secrets as _secrets  # noqa: E402
+import tempfile as _tempfile  # noqa: E402
+
+_BASE = "ALEEKHAN_TEST_AI_KEY_BASE"
+if not os.environ.get(_BASE):
+    _name = f"aleekhan-test-ai-keys-{_secrets.token_hex(8)}"
+    os.environ[_BASE] = os.path.join(_tempfile.gettempdir(), _name)
+ALEEKHAN_AI_KEY_DIR = os.path.join(os.environ[_BASE], os.environ.get("PYTEST_XDIST_WORKER", "main"))
