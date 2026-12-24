@@ -14,7 +14,7 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_11 (دستیار AI، قوانین پویا و مانیتورینگ)
-COMMIT SHA: PENDING_COMMIT_SHA (last round, on top of 63d978ea; the PHASE_06 branch with the decision log was merged in 565a7f90)
+COMMIT SHA: 45951b3d (last round, on top of 63d978ea; the PHASE_06 branch with the decision log was merged in 565a7f90)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: PREPARATORY, not started. PARTIAL in the sense of the report schema
 TIME OF REPORT (UTC): 2026-12-24
@@ -53,7 +53,7 @@ Acceptance: AI-01, AI-02 and SEC-02 have tests and evidence (`TRACE_MAP.md` sect
 | REV-1242..1245, part of DEC-134, older versions | abce904d | `step-8/REVIEW_R2.md` PASS with REV-1251..1255 |
 | DEC-144 (a) as a default | f170ef1c | the same |
 | REV-1252..1255 | 6ebbb524 | `step-8/REVIEW_R3.md` PASS with REV-1261..1263 (P3) |
-| Last round: REV-1261..1263 | PENDING_COMMIT_SHA | **none yet** |
+| Last round: REV-1261..1263 | 45951b3d | **none yet** |
 
 `step-5/REPORT.json` was written afterwards from its `REPORT.md`; it has no new claim.
 
