@@ -177,7 +177,7 @@ this branch ends at 0056 and other branches also add migrations.
 | `production_shift_target_revision`, `production_shift_presence` | revision_no, target, source, reason; member_id, present | append-only targets; UNIQUE(shift, member) |
 | `production_shift_handover`, `…_line` | snapshot figures, given_by, received_by, same_person, status; counted_qty? | one per shift instance; snapshot immutable |
 | `production_reason_code` | kind, code, title_fa, outside_operator_control, needs_machine, status | UNIQUE(kind, code); approver ≠ proposer; a row names either its proposer or the decision it comes from (`decision_id`). Seeded: the six reasons of a line stop (F-3, DEC-119, employer 2026-12-24 08:26:36 UTC) with `outside_operator_control` NULL = not decided yet; nothing for pauses, scrap, rework, waste |
-| `production_downtime` | line_id, station_id?, activity_id?, reason_code_id, machine_downtime_id?, started_at, ended_at?, status | ended > started; machine reference NOT NULL when the reason needs a machine; the service refuses a start before the day of the last shift of the line, or of an older open one (without a shift: today), unless the machine stop began earlier (REV-1031, assumption, open for the employer: packet part 4, question 10; yesterday's stop is refused once yesterday is handed over and today's shift is open) |
+| `production_downtime` | line_id, station_id?, activity_id?, reason_code_id, machine_downtime_id?, started_at, ended_at?, late_reason, status | ended > started; machine reference NOT NULL when the reason needs a machine; the service refuses a start before the day of the last shift of the line, or of an older open one (without a shift: today), unless the machine stop began earlier (REV-1031); a stop of a day that has ended is late: `late_reason` (packet part 4, question 10, 7.3.2) |
 | `production_station`, `production_terminal_device` | line_id, code, title; device_no, title, status, last_seen_at | UNIQUE(line, code); empty at start |
 | `production_offline_event` | device_event_id, device_id, device_seq, captured_by, kind, payload, payload_hash, device_time, received_at, clock_offset, result, transaction_id? | UNIQUE(device_event_id); UNIQUE(device, device_seq) among APPLIED ones; an APPLIED output or scrap has its own posting (UNIQUE), other kinds none; payload immutable |
 | `maintenance_order`, `maintenance_spare_part_need`, `maintenance_instrument`, `maintenance_calibration_record` | machine_id, kind, due_on, status; description, qty; instrument_no; calibrated_on, valid_until, certificate, result | valid_until ≥ calibrated_on, NOT NULL for PASS and NULL for FAIL; calibration records append-only; none ahead of time and none for a RETIRED instrument; no order for a RETIRED machine or a cancelled stop; `closed_at` not before the opening |
@@ -413,7 +413,15 @@ nobody handed over (`REVERSAL_WINDOW_CLOSED` for the supervisor). Until then not
 handover and the end of the day: each of these keeps the right of section 9. Ending a stop that still runs stays with the line at any
 time. *Our readings:* the end of the day counts for these records whether the shift was handed over or not; a stop outside every
 opened shift belongs to its own calendar day.
-Late stops of a day that *was* handed over stay question 10 of packet part 4.
+
+**A stop of an earlier day that nobody recorded** (packet part 4, question 10 (a), PROVISIONAL by the two-hour rule, 2026-12-24 21:19 UTC;
+no DEC number yet; one line in `policy.PROVISIONAL` switches it off, then `LATE_STOP_RULE_NOT_APPROVED`): the production
+manager records it with `startProductionDowntime` and a written `late_reason`, whether the day was handed over or not; nobody else
+(`REVERSAL_WINDOW_CLOSED`). The reason is the mark: `recorded_late` in the data, the API, the audit and on page 28. With `ended_at` it is over at
+once, without it still runs and the line ends it. It lies in the past and over no recorded, not cancelled stop of the same line, on whatever
+station (`STOP_OVERLAPS`; also a rule of the database). The figures of a day are computed when read, so they follow; the frozen handover does not change.
+*Our readings:* the day of a stop is that of the shift holding its start, else its own calendar day; no late stop before the day of the
+first shift of the line; no limit of age, because nobody named one. *Limit:* a resolved stop is not cancelled, so a wrong late stop with an end stays.
 
 The **service** checks this; engine and database know neither the person's right nor the shift. A holder whose time is over gets
 `REVERSAL_WINDOW_CLOSED`; an entry outside the record scope answers 404. The table above holds for all three: when the next
@@ -791,7 +799,7 @@ Operator terminal: large touch targets, one action per step, Persian digits show
 
 `docs/api/planned/phase-07.yaml`: valid OpenAPI 3.1; all operations `planned`, step 07.4, session required,
 `Idempotency-Key` on every mutation, `If-Match` on every action on an existing record, no DELETE. 6 operations blocked by
-DEC-018, 3 wait for open proposals (DEC-122, DEC-123), 95 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
+DEC-018, 3 wait for open proposals (DEC-122, DEC-123), 96 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
 are exact copies of the shared contract (listed in the file, dropped at the merge); the test proves equality and that
 nothing else collides.
 

@@ -29,7 +29,7 @@ from platform_core.production.start import Hold
 def who(pk): return caller(User.objects.get(pk=pk))
 op, sup, op2, pm = (who(x) for x in ("${seed.people.op.user_id}", "${seed.people.sup.user_id}", "${seed.people.op2.user_id}", "${seed.people.pm.user_id}"))
 def key(): return f"syn-{uuid.uuid4()}"
-b = WorkBatch.objects.get(pk="${seed.w7.second_batch_id}")
+b = WorkBatch.objects.get(pk="${seed.w7.other_batch_id}")
 rows = {o.opc_operation.seq_label: o.pk for o in BatchOperation.objects.filter(work_batch=b).select_related("opc_operation")}
 class Goods:
     def quality_hold_state(self, caller, **of): return Hold.CLEAR
@@ -43,7 +43,7 @@ ${code.split("\n").map((l) => `    ${l}`).join("\n")}
 
 test.beforeAll(() => {
   seed = seedPhase07(Date.now().toString(36).slice(-5));
-  floor(`batches.assign_batch_line(pm, b.pk, line_id="${seed.w7.other_line_id}", batch_operation_ids=[rows["20"], rows["30"], rows["40"]], expected_version=b.row_version, reason="دلیل ساختگی آزمون")
+  floor(`batches.assign_batch_line(pm, b.pk, line_id="${seed.w7.line_id}", batch_operation_ids=[rows["10"]], expected_version=b.row_version, reason="دلیل ساختگی آزمون")
 a = floor.start_operation(op, rows["10"], idempotency_key=key())
 floor.record_output(op, a.pk, good_qty=2, idempotency_key=key())
 transfers.propose_transfer(sup, b.pk, to_line_id="${seed.w7.other_line_id}", qty=2, idempotency_key=key())`);

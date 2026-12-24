@@ -100,6 +100,7 @@ export const REASON7: Readonly<Record<string, string>> = {
   HANDOVER_PENDING: "تحویل این شیفت قبلاً ثبت شده است.",
   REASON_CODE_NOT_ACTIVE: "این علت در فهرست تأییدشده نیست.",
   MACHINE_DOWNTIME_REQUIRED: "این علت، توقف ثبت‌شده ماشین در نگهداری را لازم دارد.",
+  STOP_OVERLAPS: "برای این زمان، توقف دیگری روی همین خط ثبت شده است.",
   WIP_NOT_DISPOSED: "تکلیف کار نیمه‌تمام روشن نیست.",
   LABEL_VOID: "برچسب باطل است.",
   DEVICE_REVOKED: "دستگاه باطل شده است.",
@@ -141,6 +142,7 @@ export const REASON7: Readonly<Record<string, string>> = {
   MATERIAL_RULE_NOT_APPROVED: "قاعده مواد در سالن تصویب نشده است.",
   MAINTENANCE_RULE_NOT_APPROVED: "قاعده دستور نگهداری تصویب نشده است.",
   SEND_BACK_RULE_NOT_APPROVED: "قاعده برگرداندن شمارش تحویل بین دو خط تصویب نشده است.",
+  LATE_STOP_RULE_NOT_APPROVED: "قاعده ثبت دیرهنگام توقف خط تصویب نشده است.",
   IDEMPOTENCY_PAYLOAD_MISMATCH: "ثبت قبلی شما با مقدار دیگری به سرور رسیده است؛ فهرست ثبت‌ها را ببینید.",
 };
 export function reason7(code: string): string {
@@ -220,6 +222,18 @@ export function stopMinutes(stops: readonly { started_at: string; ended_at: stri
     end = b;
   }
   return Math.floor(total / 60_000);
+}
+
+/** Start and end of a stop of an earlier day, in the time of the factory (UTC+03:30). An end that is not after the start
+ * belongs to the next day; an empty end: it still runs. Null while something is missing or wrong. */
+export function lateSpan(day: string | null, start: string, end: string | null): { started_at: string; ended_at?: string; nextDay: boolean } | null {
+  const at = (t: string) => (/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(t) && day ? Date.parse(`${day}T${t}:00+03:30`) : Number.NaN);
+  const a = at(start);
+  if (Number.isNaN(a)) return null;
+  if (end === null) return { started_at: new Date(a).toISOString(), nextDay: false };
+  const b = at(end);
+  if (Number.isNaN(b) || a === b) return null;
+  return { started_at: new Date(a).toISOString(), ended_at: new Date(b > a ? b : b + 86_400_000).toISOString(), nextDay: b < a };
 }
 
 // ------------------------------------------------------------------------------------------- maintenance (51)

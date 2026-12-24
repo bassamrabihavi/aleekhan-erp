@@ -184,7 +184,8 @@ def test_presence_stops_and_targets_belong_to_the_day_too(
     there(True, plant.pm)
     target(90, plant.pm)
     cancel(other, plant.pm)
-    cancel(stop(plant.pm), plant.pm)
+    with refuses(R7.REQUIRED):  # recorded late now, with a reason (test_phase07_late_stops)
+        stop(plant.pm)
 
 
 @pytest.mark.django_db

@@ -18,9 +18,10 @@ from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.phase01_factories import user
 from platform_core.production import status, store
 from platform_core.production.book import Kind
-from platform_core.production.models import ProductionActivity, WorkBatch, WorkOrder
+from platform_core.production.models import FgReceiptMirror, ProductionActivity, WorkBatch, WorkOrder
 
 from .phase07_floor import Floor, figures, settle
+from .phase07_reversal import taken_back
 from .phase07_world import Player, check_ledger, random_route, rng
 
 pytestmark = pytest.mark.django_db
@@ -82,7 +83,8 @@ def test_a_stored_book_is_read_again_as_it_was(seed: int) -> None:
     def save(s: store.Store, worked: frozenset[int] = frozenset()) -> None:
         kinds = {str(e.kind) for e in s.book.entries[len(s.entries) :]}
         reason = "SCRAP" if "SCRAP" in kinds else "REWORK" if "REWORK_OPEN" in kinds else None
-        with transaction.atomic():
+
+        def write() -> None:
             posting = f7.posting(floor.order, actor)
             info = store.Info(
                 reason_code_id=None if reason is None else floor.reasons[reason].pk,
@@ -101,6 +103,14 @@ def test_a_stored_book_is_read_again_as_it_was(seed: int) -> None:
                     )
                     ProductionActivity.objects.filter(pk=act.pk).update(state="CLOSED", closed_at=f7.T0)
             settle()
+
+        rows = FgReceiptMirror.objects.filter(work_batch__work_order=floor.order, reversal_id__isnull=False)
+        back = rows.count() < sum(x.reversal is not None for x in s.book.receipts.values())
+        with transaction.atomic():
+            if back:
+                taken_back(write)
+            else:
+                write()
 
     if seed % 2:  # all units are released; the steps stay around the finished goods. One store, many postings
         s = floor.load()

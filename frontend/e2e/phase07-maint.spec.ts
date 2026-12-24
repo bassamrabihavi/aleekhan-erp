@@ -286,7 +286,6 @@ test("a certificate that exists is shown as such, without the warning", async ({
   python7(`
 import uuid
 from platform_core.devtools.engine_fixtures import caller
-from platform_core.devtools.phase03_factories import dxf_document_revision
 from platform_core.engine.context import db_now
 from platform_core.identity.models import User
 from platform_core.planning.calendar_windows import local_day
@@ -294,8 +293,11 @@ from platform_core.production import maintenance as mt
 import datetime as dt
 u = User.objects.get(pk="${seed.people.mnt.user_id}")
 t = local_day(db_now())
-mt.record_calibration(caller(u), "${seed.m51.instruments.expired.id}", calibrated_on=t, valid_until=t + dt.timedelta(days=90), result="PASS", idempotency_key=str(uuid.uuid4()), certificate_document_revision_id=dxf_document_revision(u).pk)
+c = mt.record_calibration(caller(u), "${seed.m51.instruments.expired.id}", calibrated_on=t, valid_until=t + dt.timedelta(days=90), result="PASS", idempotency_key=str(uuid.uuid4()))
+# the command takes no document (REV-1184): the certificate comes through the upload, then the scan
+mt.attach_certificate(caller(u), c.instrument_id, c.pk, filename="syn-certificate.pdf", data=b"%PDF-1.4\\n% synthetic ready ${seed.run}\\n%%EOF\\n", idempotency_key=str(uuid.uuid4()))
 `);
+  scan();
   const p = await who("mnt", browser);
   await go7(p, URL51, "instruments-table");
   const row = tool(p, seed.m51.instruments.expired.no);

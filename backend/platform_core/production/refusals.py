@@ -110,6 +110,7 @@ class R7(StrEnum):
     HANDOVER_PENDING = "HANDOVER_PENDING"
     REASON_CODE_NOT_ACTIVE = "REASON_CODE_NOT_ACTIVE"
     MACHINE_DOWNTIME_REQUIRED = "MACHINE_DOWNTIME_REQUIRED"
+    STOP_OVERLAPS = "STOP_OVERLAPS"  # a late stop over a recorded one of the same line
     # the person dropped the write before it arrived (closed_keys, REV-1071)
     COMMAND_CANCELLED = "COMMAND_CANCELLED"
     WIP_NOT_DISPOSED = "WIP_NOT_DISPOSED"
@@ -177,6 +178,8 @@ class R7(StrEnum):
     MAINTENANCE_RULE_NOT_APPROVED = "MAINTENANCE_RULE_NOT_APPROVED"  # DEC-124 maintenance orders
     # packet part 4, question 9: sending an accepted count back to the line that handed over
     SEND_BACK_RULE_NOT_APPROVED = "SEND_BACK_RULE_NOT_APPROVED"
+    # packet part 4, question 10: a stop of an earlier day that nobody recorded
+    LATE_STOP_RULE_NOT_APPROVED = "LATE_STOP_RULE_NOT_APPROVED"
     # --- idempotency (422 IDEMPOTENCY_KEY_REUSED)
     IDEMPOTENCY_PAYLOAD_MISMATCH = "IDEMPOTENCY_PAYLOAD_MISMATCH"
 
@@ -200,8 +203,12 @@ GATE_REASON: Final[Mapping[str, R7]] = MappingProxyType(
 # Rules the register holds without a DEC number of their own, by its name for them. A refusal has to carry a
 # number, so it names the one such a rule is in force by: the two-hour default.
 SEND_BACK: Final = "packet part 4, question 9"
+LATE_STOP: Final = "packet part 4, question 10"
 UNNUMBERED: Final[Mapping[str, tuple[R7, str]]] = MappingProxyType(
-    {SEND_BACK: (R7.SEND_BACK_RULE_NOT_APPROVED, "DEC-068")}
+    {
+        SEND_BACK: (R7.SEND_BACK_RULE_NOT_APPROVED, "DEC-068"),
+        LATE_STOP: (R7.LATE_STOP_RULE_NOT_APPROVED, "DEC-068"),
+    }
 )
 REASON_DECISION: Final[Mapping[R7, str]] = MappingProxyType(
     {r: d for d, r in GATE_REASON.items()} | dict(UNNUMBERED.values())

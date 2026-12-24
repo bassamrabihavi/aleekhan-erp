@@ -772,6 +772,9 @@ def downtimes(rows: Sequence[m.ProductionDowntime]) -> list[Row]:
             "ended_at": utc(d.ended_at),
             "status": d.status,
             "recorded_by": str(d.recorded_by_id),
+            "recorded_at": utc_req(d.created_at),
+            "recorded_late": bool(d.late_reason),
+            "late_reason": d.late_reason or None,
             "row_version": d.row_version,
         }
         for d in rows

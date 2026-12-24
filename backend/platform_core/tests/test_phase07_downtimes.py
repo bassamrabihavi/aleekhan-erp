@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import datetime as dt
 from collections.abc import Callable
+from types import MappingProxyType
 from typing import Any
 
 import pytest
@@ -21,9 +22,9 @@ from platform_core.engine.errors import AccessDenied, MfaRequired, NotFound, Ver
 from platform_core.maintenance.models import Downtime
 from platform_core.planning.calendar_windows import TEHRAN, local_day
 from platform_core.product_identity.models import Serial
-from platform_core.production import downtimes, floor, lists, reads
+from platform_core.production import downtimes, floor, lists, p7common, policy, reads
 from platform_core.production import models as m
-from platform_core.production.refusals import R7
+from platform_core.production.refusals import LATE_STOP, R7
 
 from .phase07_floor import Doubles, as_owner, days_ago, doubles, new_line, refuses, supervisor
 from .phase07_plant import Plant
@@ -103,8 +104,8 @@ def test_what_a_stop_refuses(plant: Plant) -> None:
     with refuses(R7.INVALID):
         stop(plant, started_at=db_now() + HOUR)
     midnight = dt.datetime.combine(local_day(db_now()), dt.time.min, TEHRAN)
-    for long_ago in (dt.datetime(1, 1, 1, tzinfo=dt.UTC), midnight - SECOND):  # REV-1031, no shift: today
-        with refuses(R7.INVALID):
+    for long_ago in (dt.datetime(1, 1, 1, tzinfo=dt.UTC), midnight - SECOND):  # of an earlier day
+        with refuses(R7.REVERSAL_WINDOW_CLOSED):
             stop(plant, started_at=long_ago)
     with refuses(R7.INVALID):
         stop(plant, activity_id=uid())
@@ -115,10 +116,16 @@ def test_what_a_stop_refuses(plant: Plant) -> None:
     assert stop(plant, activity_id=begin(plant).pk).activity_id is not None
 
 
-def test_a_stop_begins_on_the_day_of_the_last_shift(plant: Plant) -> None:
-    """REV-1031: yesterday's stop can still be recorded while yesterday had the last shift, or it is open."""
+def test_a_stop_begins_on_the_day_of_the_last_shift(plant: Plant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """REV-1031, while the rule about late stops is switched off: yesterday's stop can still be recorded while
+    yesterday had the last shift, or it is open."""
+    off = policy.Policy(
+        MappingProxyType({k: v for k, v in policy.IN_FORCE.options.items() if k != LATE_STOP})
+    )
+    monkeypatch.setattr(p7common, "IN_FORCE", off)
     old = days_ago(open_shift(plant), 3)
     midnight = dt.datetime.combine(old.business_date, dt.time.min, TEHRAN)
+    midnight = min(midnight, old.planned_start_at)  # the shift of this test may begin the evening before
     with refuses(R7.INVALID):
         stop(plant, started_at=midnight - SECOND)
     assert stop(plant, started_at=midnight).started_at == midnight

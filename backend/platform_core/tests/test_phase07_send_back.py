@@ -216,7 +216,7 @@ def test_a_part_split_off_shares_the_count(two: Two) -> None:
 def test_one_line_of_the_policy_switches_it_off(two: Two, monkeypatch: pytest.MonkeyPatch) -> None:
     sent_back = back(two, accepted(two, 4))
     n = two.take(two.give(2), 2)
-    assert policy.PROVISIONAL == {SEND_BACK: "a"}
+    assert policy.PROVISIONAL[SEND_BACK] == "a"
     monkeypatch.setattr(p7common, "IN_FORCE", policy.Policy(MappingProxyType(dict(policy.APPROVED.options))))
     with refuses(R7.SEND_BACK_RULE_NOT_APPROVED):
         back(two, n)

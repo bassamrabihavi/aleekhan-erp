@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable, Iterator
+from datetime import timedelta
 from functools import partial
 from typing import Any
 
@@ -12,18 +13,28 @@ import pytest
 from django.db import transaction
 from django.db.models import Sum
 
+from platform_core.devtools import phase07_factories as f7
 from platform_core.engine.errors import AleekhanError
-from platform_core.production import approvals, batches, floor, interfaces, ports, shifts, transfers
+from platform_core.production import (
+    approvals,
+    batches,
+    downtimes,
+    floor,
+    interfaces,
+    ports,
+    shifts,
+    transfers,
+)
 from platform_core.production import models as m
 from platform_core.production.refusals import R7, reason_of
 
 from .phase06_world import catalogue
 from .phase07_calendar import daily_calendar, give_calendar
-from .phase07_floor import Doubles, cancel_line, key, new_line, supervisor
+from .phase07_floor import Doubles, cancel_line, days_ago, key, new_line, supervisor
 from .phase07_plant import Plant
 from .test_phase05_db_races import _second_session_waits_for_first
 from .test_phase07_approvals import Two
-from .test_phase07_floor_services import CHAIN, begin, count, finish, fix, hand_in, spoil, undo
+from .test_phase07_floor_services import CHAIN, begin, count, finish, fix, hand_in, open_shift, spoil, undo
 from .test_phase07_orders import WHY
 from .test_phase07_shifts import today
 from .test_phase07_walk import dispose
@@ -35,8 +46,6 @@ uid = uuid.uuid4
 
 @pytest.fixture
 def world(audit_cleanup: None) -> Iterator[Doubles]:
-    from platform_core.devtools import phase07_factories as f7
-
     catalogue()
     f7.ensure_phase07_catalogue()
     doubles = Doubles()
@@ -248,6 +257,28 @@ def test_a_wrong_count_goes_back_once_and_is_not_used_meanwhile(world: Doubles) 
     assert race(again, again) == "VERSION_CONFLICT"
     assert m.BatchTransfer.objects.filter(status="SENT_BACK").count() == 3
     balanced()
+
+
+def test_a_late_stop_is_recorded_once(plant: Plant, world: Doubles) -> None:
+    """Packet part 4, question 10: two sessions, the same time of the same line."""
+    day = tx(lambda: days_ago(open_shift(plant), 2))
+    cause = tx(lambda: f7.reason("LINE_STOP"))
+
+    def late(minute: int) -> Act:
+        at = day.planned_start_at + timedelta(minutes=minute)
+        return partial(
+            downtimes.start_downtime,
+            plant.pm,
+            line_id=plant.line.pk,
+            reason_code_id=cause.pk,
+            started_at=at,
+            ended_at=at + timedelta(minutes=10),
+            late_reason=WHY,
+        )
+
+    assert race(late(0), late(5)) == R7.STOP_OVERLAPS
+    assert race(late(20), late(30)) == ""
+    assert m.ProductionDowntime.objects.count() == 3
 
 
 def test_the_store_takes_a_release_once_and_packing_spoils_nothing_received(

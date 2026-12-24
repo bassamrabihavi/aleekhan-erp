@@ -20,6 +20,7 @@ from platform_core.production import models as m
 from platform_core.production.book import Outcome, SourceKind
 
 from .phase07_mirror import as_uuid
+from .phase07_reversal import taken_back
 from .test_phase05_db_races import _second_session_waits_for_first
 from .test_phase07_guards import Shop
 
@@ -220,9 +221,8 @@ def test_two_sessions_settle_the_same_receipt_or_settle_against_its_reversal() -
 
         def reverse(s: Shop = s, undo: Any = undo) -> None:
             post = f7.posting(s.order)
-            m.FgReceiptMirror.objects.filter(work_batch=s.m.batches[0]).update(
-                reversal_id=as_uuid(("y", s.key())), reversal_transaction=post, **undo
-            )
+            rows, again = m.FgReceiptMirror.objects.filter(work_batch=s.m.batches[0]), as_uuid(("y", s.key()))
+            taken_back(lambda: rows.update(reversal_id=again, reversal_transaction=post, **undo))
 
         def settle(s: Shop = s, name: str = name) -> None:
             s.book.open_returned_goods(

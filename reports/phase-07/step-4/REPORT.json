@@ -1,14 +1,17 @@
 {
   "phase": "PHASE_07",
   "step": "07.4",
-  "commit_sha": "e981e51",
+  "commit_sha": "1945d56f",
   "status": "PARTIAL",
   "scope": [
     "WORK AHEAD: PHASE_07 is not formally started; PHASE_06 is not accepted",
     "HTTP API over the services of 07.3 part B: 97 of 103 planned operations routed, 84 work, 12 wait for an open rule (11 of them 403 for every role because the permission is withheld), 1 answers OFFLINE_NOT_ALLOWED, 6 about material are not routed",
     "DEC-119 (a): stops and reasons. DEC-120 (c): presence and figures of one person. Serial ALLOCATED to IN_PRODUCTION at the first start",
-    "Rework 1: REV-1026 to REV-1032, REV-1016 to REV-1020, merge of PHASE_06 with matrix v6.1, DEC-121 (a) PROVISIONAL without the display account",
-    "DEC-124 (a): repair orders, part needs, measuring instruments and calibration (page 51), six writes and two reads; merges of PHASE_06 up to 6161e15. Not committed yet"
+    "Rework 1: REV-1026 to REV-1032, REV-1016 to REV-1020, merge of PHASE_06 with matrix v6.1, DEC-121 (a), APPROVED since; the display account came in part 3",
+    "DEC-124 (a): repair orders, part needs, measuring instruments and calibration (page 51), six writes and two reads; merges of PHASE_06 up to 6161e15. Commit bf306be1",
+    "Part 3 (c279c2c9): display account, six stop reasons, held pieces, returned goods, certificates, units",
+    "Part 4 (8d4ad0e3): page 51 joined, DEC-154. Merges of PHASE_06: db05c514 (up to f09b305c), b1c741d4 (up to 887d6371, contract 0.21.0-draft)",
+    "Part 5 (4aa2bfc6 as WIP, the rest not committed yet): REV-1182 to 1184, 1163, 1165; goods_decision with several rows; a wrong count between two lines; late line stops; hook for PHASE_09. Contract: 110 operations on 99 paths"
   ],
   "changes": [
     "NEW backend/platform_core/api/phase07/",
@@ -20,7 +23,10 @@
     "REWORK 1: NEW production/handed.py (moved from transfers.py); CHANGED api/phase07/, production/ (orders, batches, start, facts, preview, performance, boards, downtimes, policy, waiting, refusals)",
     "REWORK 1, outside production: api/phase01/common.py (REV-1028), engine/rules.py, tests/test_engine_rules_state.py, tests/test_api_phase06_contract.py",
     "DEC-124: NEW production/maintenance.py, tests/test_phase07_maintenance.py; CHANGED production/models.py (maintenance_posting), policy.py, waiting.py, p7common.py, api/phase07/ (views, serializers, bodies), engine/events.py, engine/rules.py, ops/db/grants.sql, ops/db/roles_check.sh, contract, discovery, ERD",
-    "MERGE: api/phase01/common.py without its own text check (PHASE_06's parser stays), devtools/phase06_factories.py, tests"
+    "MERGE: api/phase01/common.py without its own text check (PHASE_06's parser stays), devtools/phase06_factories.py, tests",
+    "PART 5: production/transfers.py, handed.py, downtimes.py, shiftread.py, shifts.py, closed_keys.py, maintenance.py, interfaces.py, ports.py, policy.py, refusals.py, models.py, api/phase07/, contract, discovery, ERD; page 28",
+    "PART 5, outside production: api/phase05/maintenance_views.py, maintenance/register.py, engine/idempotency.py, engine/events.py, tests/test_phase05_engine_services.py",
+    "PART 5, NEW tests: test_phase07_send_back.py, test_phase07_late_stops.py, phase07_reversal.py; phase07.sendback and latestop (unit and E2E)"
   ],
   "migrations": [
     "0700_phase07_schema (edited in place)",
@@ -291,6 +297,111 @@
       "command": "PHASE_07 services before 6161e15 (194 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-4/logs/dec124/phase07_services.log"
+    },
+    {
+      "command": "part 5: PHASE_07 services (262 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part6/phase07_services.log"
+    },
+    {
+      "command": "races (39 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part6/phase07_races.log"
+    },
+    {
+      "command": "engine, equivalence, guards, schema, matrix 7.0, events (665 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part6/phase07_engine_guards.log"
+    },
+    {
+      "command": "HTTP and planned contract (113 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part6/api07.log"
+    },
+    {
+      "command": "contracts, parity, BOLA (6735 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part6/contracts.log"
+    },
+    {
+      "command": "privacy, matrix 6.x, schemas (418 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part6/privacy_matrix_schema.log"
+    },
+    {
+      "command": "migrations PHASE_07 and 03 (8 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part6/migrations_03_07.log"
+    },
+    {
+      "command": "migrations PHASE_04 (9 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part6/migrations_04.log"
+    },
+    {
+      "command": "migrations PHASE_05 (5 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part6/migrations_05.log"
+    },
+    {
+      "command": "migrations PHASE_06 (9 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part6/migrations_06.log"
+    },
+    {
+      "command": "db_roundtrip.sh",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part6/roundtrip.log"
+    },
+    {
+      "command": "roles_check.sh (358 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part6/roles_check.log"
+    },
+    {
+      "command": "ruff, format, mypy (608 files), makemigrations, secret scan",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part6/static.log"
+    },
+    {
+      "command": "six files on a copy of the PHASE_09 branch (223 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part6/phase09_branch.log"
+    },
+    {
+      "command": "frontend lint, typecheck, build",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part6/frontend_static.log"
+    },
+    {
+      "command": "frontend unit tests (327 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part6/frontend_vitest.log"
+    },
+    {
+      "command": "fidelity enforced, pages 22, 23, 28, 48, 51",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part6/fidelity.log"
+    },
+    {
+      "command": "E2E of page 51 after the correction (14 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part6/e2e_maint_rerun.log"
+    },
+    {
+      "command": "E2E PHASE_07 and phase05.spec.ts (72 passed, 1 failed, 6 not run; corrected)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-07/step-4/logs/part6/e2e.log"
+    },
+    {
+      "command": "machine stops of PHASE_05 (47 passed, 1 failed; corrected)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-07/step-4/logs/part5/phase05_stops.log"
+    },
+    {
+      "command": "the failed file again (21 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part5/phase05_engine_services_rerun.log"
     }
   ],
   "security_evidence": [
@@ -301,23 +412,26 @@
   ],
   "decisions": [
     "DEC-119 (a) APPROVED, DEC-120 (c) APPROVED, employer, 2026-12-23",
-    "DEC-121 (a) PROVISIONAL by the 2-hour default (2026-12-23 20:55 UTC), NOT approved; the display account contradicts DEC-052 and needs an answer",
-    "Open: how long personal figures are kept (F-10); DEC-122 APPROVED (a) but not built, DEC-123 PROVISIONAL (a); DEC-018 labels, devices, limits; the SWU number",
-    "DEC-124 (a) APPROVED, employer, 2026-12-24 04:36 UTC",
-    "To decide: is a certificate a duty for a PASS and who uploads it; the right of the maintenance officer to read units and materials"
+    "DEC-121 (a) APPROVED, employer, 2026-12-24 08:23 UTC; display account 08:28 UTC",
+    "DEC-122 APPROVED (a), not built; DEC-123 (a) APPROVED; DEC-124 (a) APPROVED; a calibration without certificate is recorded with a warning (11:33 UTC)",
+    "DEC-154 APPROVED, employer, 2026-12-24 14:07 UTC",
+    "PROVISIONAL by the 2-hour default, no DEC number yet: packet part 4, question 9 (a) (19:03 UTC) and question 10 (a) (21:19 UTC)",
+    "Open: how long personal figures are kept (F-10); DEC-018 labels, devices, limits; the SWU number; may a wrong late stop be taken back"
   ],
   "risks": [
     "An operator has no way to find the id of a shift yet",
     "Presence has no read of its own",
     "Work outside the planned window is in nobody's figures",
     "Nothing of another phase is connected: no real work can start",
-    "The maintenance officer cannot choose a unit for a part need on page 51: he has no right to read the unit list"
+    "A late stop with an end cannot be taken back",
+    "purge_expired must stay unscheduled until versioned commands leave a permanent trace",
+    "The PHASE_07 tests pass on the PHASE_09 branch by switching its trigger off (unreceived_alone); they do not test the return"
   ],
   "evidence_paths": [
     "reports/phase-07/step-4/REPORT.md",
     "reports/phase-07/step-4/logs/",
     "docs/api/planned/phase-07.yaml"
   ],
-  "rollback": "Revert the files. Databases with 0700 to 0703 are recreated or taken back to 0061 with the old files.",
+  "rollback": "Revert the files. A database goes back to 0061 with these files, refused while a PHASE_07 table has rows; one with an earlier 0700 or 0701 is recreated.",
   "review_request": "PASS"
 }

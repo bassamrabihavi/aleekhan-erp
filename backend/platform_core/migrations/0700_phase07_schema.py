@@ -4602,6 +4602,7 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 ("note", models.CharField(blank=True, db_default="", max_length=500)),
+                ("late_reason", models.CharField(blank=True, db_default="", max_length=500)),
             ],
             options={
                 "db_table": "production_downtime",
@@ -4637,6 +4638,16 @@ class Migration(migrations.Migration):
                             _connector="OR",
                         ),
                         name="ck_production_downtime_ended",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("late_reason", ""),
+                            django.db.models.lookups.GreaterThanOrEqual(
+                                django.db.models.functions.text.Length("late_reason"), 3
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_production_downtime_late",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(("row_version__gte", 1)),

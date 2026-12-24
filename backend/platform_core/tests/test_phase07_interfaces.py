@@ -27,6 +27,7 @@ from platform_core.production.book import Line, Outcome, Source, SourceKind
 from platform_core.production.refusals import R7, reason_of
 
 from .phase07_floor import Doubles, Floor, doubles, figures, key, new_line, refuses, settle, supervisor
+from .phase07_reversal import taken_back
 from .phase07_world import rng
 from .test_phase07_guards import LINE
 
@@ -112,7 +113,8 @@ class Case:
             "reason": "synthetic",
             "idempotency_key": key(),
         }
-        return api.reverse_fg_receipt(over.pop("caller", self.wh), **{**given, **over})
+        caller = over.pop("caller", self.wh)
+        return taken_back(lambda: api.reverse_fg_receipt(caller, **{**given, **over}), receipt)
 
     def back(self, kind: str, outcome: str, total: Any, n: Any, **over: Any) -> api.ReturnedGoodsResult:
         given: dict[str, Any] = {

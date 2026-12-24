@@ -27,7 +27,7 @@ from typing import Final
 
 from platform_core.planning.calendar_windows import TEHRAN
 
-from .refusals import GATE_REASON, SEND_BACK, UNNUMBERED, refuse
+from .refusals import GATE_REASON, LATE_STOP, SEND_BACK, UNNUMBERED, refuse
 
 # options with an implementation; every other option is refused like an open decision
 IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
@@ -47,6 +47,8 @@ IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
         # a count both lines confirmed wrongly: the receiver sends back what he did not use, with a reason,
         # and the sender counts again
         SEND_BACK: frozenset({"a"}),
+        # a stop of an earlier day that nobody recorded: the production manager, with a reason, marked
+        LATE_STOP: frozenset({"a"}),
     }
 )
 
@@ -81,7 +83,12 @@ APPROVED: Final = Policy(  # by the employer, 2026-12-22 to 2026-12-24
 PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType(  # DEC-068 default, no answer of the employer yet
     # asked 2026-12-24 15:38 UTC, applied 19:03. Without this line nothing is sent back any more (409
     # RULE_NOT_APPROVED); what was sent back before stays sent back and can still be counted again
-    {SEND_BACK: "a"}
+    {
+        SEND_BACK: "a",
+        # asked 2026-12-24 19:04 UTC, applied 21:19. Without this line late_reason is refused (409
+        # RULE_NOT_APPROVED) and an earlier day follows only DEC-154 and REV-1031 again; marks stay
+        LATE_STOP: "a",
+    }
 )
 IN_FORCE: Final = Policy(MappingProxyType({**APPROVED.options, **PROVISIONAL}))
 RECOMMENDED: Final = Policy(MappingProxyType({**IN_FORCE.options}))  # nothing is only recommended now

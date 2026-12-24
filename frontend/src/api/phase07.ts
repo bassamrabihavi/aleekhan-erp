@@ -265,6 +265,10 @@ export interface ProductionStop {
   started_at: string;
   ended_at: string | null;
   status: "OPEN" | "RESOLVED" | "CANCELLED";
+  recorded_at: string;
+  /** recorded by the production manager after its day had ended (packet part 4, question 10) */
+  recorded_late: boolean;
+  late_reason: string | null;
   row_version: number;
 }
 

@@ -4034,7 +4034,8 @@ paths:
       summary: Record a stop of a line, station or activity
       description: 'Requires permission `production.downtime.record` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-119 (a) APPROVED,
-        2026-12-23 - the supervisor records it with an approved reason; a machine stop stays in maintenance_downtime.'
+        2026-12-23 - the supervisor records it with an approved reason; a machine stop stays in maintenance_downtime. A stop of a
+        day that has ended is recorded by the production manager only, with late_reason (late_stop_rule).'
       x-aleekhan-permission: production.downtime.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -7973,6 +7974,9 @@ components:
       - ended_at
       - status
       - recorded_by
+      - recorded_at
+      - recorded_late
+      - late_reason
       - row_version
       properties:
         production_downtime_id:
@@ -8014,6 +8018,15 @@ components:
         recorded_by:
           type: string
           format: uuid
+        recorded_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        recorded_late:
+          type: boolean
+          description: Recorded by the production manager after the day of the stop had ended.
+        late_reason:
+          type:
+          - string
+          - 'null'
         row_version:
           type: integer
           minimum: 1
@@ -8026,7 +8039,8 @@ components:
       - activity_id
       - reason_code_id
       - machine_downtime_id
-      description: Without started_at the stop begins now, by the clock of the server (REV-1053).
+      description: Without started_at the stop begins now, by the clock of the server (REV-1053). ended_at only with late_reason;
+        without it a late stop still runs.
       properties:
         line_id:
           type: string
@@ -8051,6 +8065,13 @@ components:
           format: uuid
         started_at:
           $ref: '#/components/schemas/UtcTimestamp'
+        ended_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        late_reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          description: Only, and always, for a stop of a day that has ended (late_stop_rule).
         note:
           type: string
           maxLength: 500
@@ -10557,6 +10578,12 @@ x-aleekhan-conventions:
       row of its own (recount_of), the receiver counts anew. One accepted count is sent back once and counted again once. Whose turn
       it is follows reversal_rule with the shift of the receiving line in which the count was accepted: the supervisor of
       that line, then the production manager. A hold of Quality does not stop it, a closed work order does.'
+    late_stop_rule: 'PROVISIONAL (packet part 4, question 10 (a), two-hour rule; one line in production/policy.py switches it
+      off, then LATE_STOP_RULE_NOT_APPROVED for late_reason). A line stop of a day that has ended (the day of the shift that holds
+      its start, else its own calendar day) and that nobody recorded: only the production manager records it
+      (REVERSAL_WINDOW_CLOSED), with late_reason, and it carries recorded_late for good. It begins on or after the day of the
+      first shift of the line, lies in the past and over no recorded, not cancelled stop of the same line, whatever station
+      (STOP_OVERLAPS). The figures of that day are read from it like from any other stop.'
     replacement_rule: allowance(o) = approved(o) + the largest of ceil(allowance(s) x units_per_output(o) / units_per_output(s))
       + approved_withdrawn(o, s) over the operations s that directly follow o; computed backwards from the cumulative
       totals of the batch, also after a merge; approved(o) <= scrap(o) at all times. A scrap entry may be used by several
@@ -10693,6 +10720,7 @@ x-aleekhan-conventions:
       HANDOVER_PENDING: STATE_TRANSITION_NOT_ALLOWED
       REASON_CODE_NOT_ACTIVE: STATE_TRANSITION_NOT_ALLOWED
       MACHINE_DOWNTIME_REQUIRED: STATE_TRANSITION_NOT_ALLOWED
+      STOP_OVERLAPS: STATE_TRANSITION_NOT_ALLOWED
       COMMAND_CANCELLED: STATE_TRANSITION_NOT_ALLOWED
       WIP_NOT_DISPOSED: STATE_TRANSITION_NOT_ALLOWED
       LABEL_VOID: STATE_TRANSITION_NOT_ALLOWED

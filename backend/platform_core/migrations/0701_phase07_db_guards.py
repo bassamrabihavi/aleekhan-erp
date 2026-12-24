@@ -2415,6 +2415,30 @@ END;
 $fn$;
 CREATE TRIGGER trg_production_downtime_guard BEFORE INSERT ON public.production_downtime
     FOR EACH ROW EXECUTE FUNCTION phase07_downtime_guard();
+-- A stop recorded after its day (packet part 4, question 10) began and ended in the past and lies over no recorded stop
+-- of its line. Judged at the commit, because it gets its end in a second step. Every write of the services holds the lock
+-- of the audit chain, so two of them see each other. Which day has ended, and who may do this, are rules of the service.
+CREATE FUNCTION phase07_late_downtime() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    d public.production_downtime;
+BEGIN
+    SELECT * INTO d FROM public.production_downtime WHERE id = NEW.id;
+    IF greatest(d.started_at, d.ended_at) > clock_timestamp() THEN
+        PERFORM public.phase07_refuse('ck_production_downtime_late_past', 'INVALID', 'a late stop lies in the past');
+    END IF;
+    IF d.status <> 'CANCELLED' AND EXISTS (
+        SELECT 1 FROM public.production_downtime x
+         WHERE x.line_id = d.line_id AND x.id <> d.id AND x.status <> 'CANCELLED'
+           AND tstzrange(x.started_at, x.ended_at) && tstzrange(d.started_at, d.ended_at)) THEN
+        PERFORM public.phase07_refuse('ck_production_downtime_late_overlap', 'STOP_OVERLAPS',
+            'a stop of this line is recorded for that time');
+    END IF;
+    RETURN NULL;
+END;
+$fn$;
+CREATE CONSTRAINT TRIGGER trg_production_downtime_late AFTER INSERT ON public.production_downtime
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.late_reason <> '') EXECUTE FUNCTION phase07_late_downtime();
 
 -- --------------------------------------------------------------------------------------------- offline
 CREATE FUNCTION phase07_offline_guard() RETURNS trigger

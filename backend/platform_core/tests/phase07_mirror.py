@@ -36,6 +36,8 @@ from platform_core.production.models import (
 )
 from platform_core.production.route import RouteFacts
 
+from .phase07_reversal import taken_back
+
 SPACE = uuid.UUID(int=7)
 
 
@@ -88,6 +90,13 @@ class Mirror:
 
     # ------------------------------------------------------------------------------------------ writing
     def sync(self, book: OrderBook) -> None:
+        back = any(r.reversal is not None and not self.receipts.get(r.id) for r in book.receipts.values())
+        if back:
+            taken_back(lambda: self._sync(book))
+        else:
+            self._sync(book)
+
+    def _sync(self, book: OrderBook) -> None:
         self.post = f7.posting(self.order, self.people["operator"])
         fresh = self._batches(book)
         self._links(book, fresh)

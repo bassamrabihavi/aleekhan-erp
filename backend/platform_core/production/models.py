@@ -1672,6 +1672,8 @@ class ProductionDowntime(AuditColumns):
     status = _state(StopState, default=StopState.OPEN)
     recorded_by = _user_fk(null=False)
     note = models.CharField(max_length=500, blank=True, db_default="")
+    # the mark and the reason of a stop recorded after its day (packet part 4, question 10)
+    late_reason = models.CharField(max_length=500, blank=True, db_default="")
 
     class Meta:
         db_table = "production_downtime"
@@ -1679,6 +1681,7 @@ class ProductionDowntime(AuditColumns):
             _in("production_downtime", "status", StopState),
             _ck("production_downtime_interval", Q(ended_at__isnull=True) | Q(ended_at__gt=F("started_at"))),
             _ck("production_downtime_ended", _exactly_when("ended_at", Q(status="RESOLVED"))),
+            _ck("production_downtime_late", Q(late_reason="") | _reason("late_reason")),
             _row_version("production_downtime"),
         ]
         indexes = [
