@@ -3625,13 +3625,13 @@
       "gate": "Phase-9",
       "domain": "Dispatch",
       "issue": "شماره حواله تکراری با محتوای دیگر: ورود دوم رد و حواله اول در وضعیت CONFLICT متوقف تا رفع — N9-13",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_09",
       "source": "PHASE_09 thread 2026-12-23",
-      "resolution": "PHASE_09 card 19:00 UTC unanswered 2h: (a)",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-23T21:13:55+00:00"
+      "resolution": "card in PHASE_09 thread 04:38 UTC 2026-12-24 option (a) (confirms PROVISIONAL)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T05:24:13+00:00"
     },
     {
       "id": "DEC-149",
@@ -7697,7 +7697,15 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "card in PHASE_06 thread 04:36 UTC 2026-12-24 option (a) (replaces PROVISIONAL)"
+    },
+    {
+      "at": "2026-12-24T05:24:13+00:00",
+      "kind": "decision",
+      "id": "DEC-148",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_09 thread 04:38 UTC 2026-12-24 option (a) (confirms PROVISIONAL)"
     }
   ],
-  "updated_at": "2026-12-24T04:36:23+00:00"
+  "updated_at": "2026-12-24T05:24:13+00:00"
 }

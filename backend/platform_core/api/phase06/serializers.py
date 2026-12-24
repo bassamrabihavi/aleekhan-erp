@@ -6,7 +6,7 @@
 * No price / cost / tax / value field exists anywhere (Gate; DEC-103 (a)); an ``IGNORED_SENSITIVE`` column is
   never stored, so nothing here can carry it.
 * ``available_qty`` of a lot is the DEC-015 (a) figure (RELEASED on hand - reserved, else 0) only while the
-  DEC-015 gate is open (PROVISIONAL, DEC-068 default); with the gate closed it is ``null``.
+  DEC-015 gate is open (APPROVED (a)); with the gate closed it is ``null``.
 """
 
 from __future__ import annotations

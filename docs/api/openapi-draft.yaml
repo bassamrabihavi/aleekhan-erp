@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan Factory Platform API
-  version: 0.19.0-draft
+  version: 0.20.0-draft
   summary: PHASE_00 + PHASE_01 platform contract + PHASE_02 identity/commercial + PHASE_03 engineering/supply/toolroom
     operations (all implemented; 03.4) + PHASE_04 materials/BOM/OPC/time/production-sheet operations (all implemented; 04.4)
     + PHASE_05 planning / resources / maintenance operations (implemented; 05.4) + PHASE_05 integration read models
@@ -333,6 +333,15 @@ info:
     DEC-096) stay blocked and the planned requirement run by DEC-017. Matrix v6.1 (migration 0060) grants `warehouse.issue.post` and
     `warehouse.opening.post` to their section-14 holders; `warehouse.receipt.post`, `supply.requirement.run` (DEC-017) and
     `qa.material_hold.release` (DEC-143, PHASE_08 quality_manager) stay withheld. No path, schema or error code changes.
+
+    0.20.0-draft (PHASE_06 / 06.8 final wiring): the employer APPROVED the last five PHASE_06 P0 decisions (cards of
+    2026-12-24, 04:34 .. 04:36 UTC): DEC-096 (a) exact match, DEC-098 (a) GAP closed only by warehouse receipts, DEC-017 (b)
+    units, DEC-101 (a) raw cells and DEC-106 (a) net requirement. Their `x-aleekhan-blocked-by` markers move to
+    `x-aleekhan-decided-by` (`implemented_phase06.decided_operations`; `blocked_by_decisions` is empty): receipt, reservation,
+    lot grade, GAP close / cancel and raw cells are open. The planned `startRequirementRun` names DEC-015 / DEC-017 / DEC-106
+    in `x-aleekhan-decided-by` (its `x-aleekhan-pending-proposal` N6-13 is gone) and stays PLANNED (not routed). Matrix v6.2
+    (migration 0061) grants `warehouse.receipt.post` to warehouse_officer and warehouse_manager; `supply.requirement.run`
+    (operation PLANNED) and `qa.material_hold.release` (DEC-143) stay withheld. No path, schema or error code changes.
 
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
@@ -23775,8 +23784,7 @@ paths:
       operationId: listRawCells
       summary: Raw cells of a batch (sheet, cell, raw value, cell type, formula text, cached value, normalised value; WH-05)
       description: 'Requires permission `integration.raw_cell.read` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
-        outside it answers 404). Rule gate: 409 RULE_NOT_APPROVED until DEC-101 is decided (permission, MFA and body are checked
-        first; nothing is written).'
+        outside it answers 404). DEC-101 (a) is APPROVED (employer, 2026-12-24 04:36 UTC); its gate is open: every cell is kept unchanged, formula text is shown only to holders of this permission (data-integration officer, warehouse manager, owner) and is never evaluated.'
       x-aleekhan-permission: integration.raw_cell.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -23819,10 +23827,9 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-101
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-101
   /integration/import-batches/{import_batch_id}/validate:
     x-aleekhan-status: planned
     x-aleekhan-step: '06.4'
@@ -25142,10 +25149,9 @@ paths:
       - warehouse-stock
       operationId: postMaterialReceipt
       summary: Post a physical receipt (Warehouse only; creates lots and RECEIPT ledger entries)
-      description: 'Requires permission `warehouse.receipt.post` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
+      description: 'Requires permission `warehouse.receipt.post` (matrix v6.0, DEC-094 APPROVED; granted by matrix v6.2, migration 0061, since DEC-017 (b) is APPROVED; GLOBAL record scope - a record
         outside it answers 404). Stock posting: the Idempotency-Key is the ledger key (same key + same payload = the first result;
-        another payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). Rule gate: 409 RULE_NOT_APPROVED until DEC-017 is decided (permission,
-        MFA and body are checked first; nothing is written). DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open. Implements the recommended option (a) of DEC-099 (P1 / P2, not yet asked; reversible).'
+        another payload = 422 IDEMPOTENCY_PAYLOAD_MISMATCH). DEC-017 (b) is APPROVED (employer, 2026-12-24 04:35 UTC); its gate is open: units come from the Rahkaran files and a line in another unit converts only through an APPROVED factor row (proposer != approver; per-material factors entered by hand; UOM_CONVERSION_MISSING otherwise). DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open. Implements the recommended option (a) of DEC-099 (P1 / P2, not yet asked; reversible).'
       x-aleekhan-permission: warehouse.receipt.post
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -25182,13 +25188,12 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-017
       x-aleekhan-recommended-option:
       - DEC-099
       x-aleekhan-decided-by:
       - DEC-094
       - DEC-015
+      - DEC-017
   /warehouse/moves:
     post:
       tags:
@@ -25877,8 +25882,7 @@ paths:
       summary: Record the lot grade as text (no grade table before DEC-019; eligibility per N6-3)
       description: 'Requires permission `qa.material_grade.set` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record
         outside it answers 404). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource
-        (412 on a stale version). Rule gate: 409 RULE_NOT_APPROVED until DEC-096 is decided (permission, MFA and body are checked
-        first; nothing is written).'
+        (412 on a stale version). DEC-096 (a) is APPROVED (employer, 2026-12-24 04:34 UTC); its gate is open: exact match only (lot grade = order grade, an ungraded lot never serves a graded line, customer-supplied lots only for that customer).'
       x-aleekhan-permission: qa.material_grade.set
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -25921,10 +25925,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-096
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-096
   /warehouse/separations:
     get:
       tags:
@@ -26062,7 +26065,7 @@ paths:
       operationId: reserveSeparation
       summary: Reserve lots atomically for the open lines (no overbooking, no held / ineligible lot; remainder = SHORTAGE)
       description: 'Requires permission `warehouse.reservation.confirm` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a
-        record outside it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule gate: 409 RULE_NOT_APPROVED until DEC-017, DEC-096 is decided (permission, MFA and body are checked first; nothing is written). DEC-097 (a) is APPROVED (employer, 2026-12-23 11:46 UTC): the warehouse reserves the lots it chooses per serial (suggestion nearest expiry, then oldest), the missing part is SHORTAGE, serials are served in the order the warehouse confirms, a release needs a reason; its gate is open. DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open.'
+        record outside it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). DEC-017 (b) is APPROVED (employer, 2026-12-24 04:35 UTC); its gate is open: units come from the Rahkaran files and a line in another unit converts only through an APPROVED factor row (proposer != approver; per-material factors entered by hand; UOM_CONVERSION_MISSING otherwise). DEC-096 (a) is APPROVED (employer, 2026-12-24 04:34 UTC); its gate is open: exact match only (lot grade = order grade, an ungraded lot never serves a graded line, customer-supplied lots only for that customer). DEC-097 (a) is APPROVED (employer, 2026-12-23 11:46 UTC): the warehouse reserves the lots it chooses per serial (suggestion nearest expiry, then oldest), the missing part is SHORTAGE, serials are served in the order the warehouse confirms, a release needs a reason; its gate is open. DEC-015 (a) is APPROVED (employer, 2026-12-23; it confirms the PROVISIONAL DEC-068 default of 2026-12-22); its gate is open.'
       x-aleekhan-permission: warehouse.reservation.confirm
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26104,12 +26107,11 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-017
-      - DEC-096
       x-aleekhan-decided-by:
       - DEC-094
       - DEC-015
+      - DEC-017
+      - DEC-096
       - DEC-097
   /warehouse/separations/{separation_id}/issue:
     parameters:
@@ -26561,8 +26563,7 @@ paths:
       operationId: closeGapCase
       summary: Close a GAP covered by warehouse-confirmed receipts (never by a supply announcement or ETA)
       description: 'Requires permission `warehouse.gap.close` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
-        it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule gate: 409 RULE_NOT_APPROVED
-        until DEC-098 is decided (permission, MFA and body are checked first; nothing is written).'
+        it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). DEC-098 (a) is APPROVED (employer, 2026-12-24 04:35 UTC); its gate is open: a GAP falls only by warehouse receipts and closes at qty_open = 0 (a supply announcement never closes it); a cancel needs a reason.'
       x-aleekhan-permission: warehouse.gap.close
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26604,10 +26605,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-098
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-098
   /warehouse/gaps/{gap_case_id}/cancel:
     parameters:
     - $ref: '#/components/parameters/GapCaseId'
@@ -26617,8 +26617,7 @@ paths:
       operationId: cancelGapCase
       summary: Cancel a GAP that is no longer needed (reason mandatory)
       description: 'Requires permission `warehouse.gap.close` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
-        it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule gate: 409 RULE_NOT_APPROVED
-        until DEC-098 is decided (permission, MFA and body are checked first; nothing is written).'
+        it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). DEC-098 (a) is APPROVED (employer, 2026-12-24 04:35 UTC); its gate is open: a GAP falls only by warehouse receipts and closes at qty_open = 0 (a supply announcement never closes it); a cancel needs a reason.'
       x-aleekhan-permission: warehouse.gap.close
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26660,10 +26659,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by:
-      - DEC-098
       x-aleekhan-decided-by:
       - DEC-094
+      - DEC-098
   /supply/suppliers:
     x-aleekhan-status: planned
     x-aleekhan-step: '06.4'
@@ -27338,14 +27336,8 @@ paths:
       - supply-material
       operationId: startRequirementRun
       summary: Compute and store gross / eligible stock / forecast consumed / reserved / open supply / net per material
-      description: 'Requires permission `supply.requirement.run` (deny by default; no role holds it before the PHASE_06 permission
-        matrix is approved - docs/security/PERMISSION_MATRIX_DRAFT.md section 14, proposal N6-1). BLOCKED: 409 RULE_NOT_APPROVED (decision_id DEC-017) until the decision is approved (DEC-015 (a) APPROVED 2026-12-23). PENDING NEW DECISION N6-13: 409 RULE_NOT_APPROVED until
-        the orchestrator registers and the employer decides it.'
+      description: 'Requires permission `supply.requirement.run` (matrix v6.0, DEC-094 APPROVED; withheld in matrix v6.2 - held by nobody - while this operation stays PLANNED). DEC-015 (a), DEC-017 (b) and DEC-106 (a) are APPROVED (DEC-106 by the employer 2026-12-24 04:36 UTC): net = gross - eligible free stock - open supply, the consumed forecast shown and never counted twice. The rule gates are open, but the operation is not routed: assembling its inputs from the database is not built.'
       x-aleekhan-permission: supply.requirement.run
-      x-aleekhan-blocked-by:
-      - DEC-017
-      x-aleekhan-pending-proposal:
-      - N6-13
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -27383,10 +27375,12 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-decided-by:
       - DEC-015
+      - DEC-017
+      - DEC-106
     x-aleekhan-planned-reason: 'Not implemented in 06.4: no requirement run can be started through the API yet (startRequirementRun
       stays PLANNED), so the list shares its path; getRequirementRun is routed. Stays PLANNED. Not implemented in 06.4: the 06.3
       engine computes the net formula from assembled inputs only; assembling firm demand x released BOM, remaining forecast, eligible
-      free stock and open supply from the database is not built, and the rule is gated by DEC-017 / DEC-106 (not yet decided).
+      free stock and open supply from the database is not built, although its rule gates (DEC-015 / DEC-017 / DEC-106, all APPROVED 06.8) are open.
       Stays PLANNED (not routed).'
   /supply/requirement-runs/{requirement_run_id}:
     parameters:
@@ -50557,28 +50551,16 @@ x-aleekhan-conventions:
     permissions: 'matrix v6.0 (DEC-094 APPROVED, migration 0054): 37 permissions, GLOBAL scope (one material warehouse). Matrix
       v6.1 (migration 0060, DEC-015 (a) APPROVED 2026-12-23) grants the two permissions withheld only for DEC-015, with their
       section-14 holders: warehouse.issue.post (warehouse_officer, warehouse_manager) and warehouse.opening.post (owner_admin,
-      warehouse_manager). Three WITHHELD grants stay held by nobody (403 for every role): warehouse.receipt.post and supply.requirement.run
-      (DEC-017 open) and qa.material_hold.release (DEC-143: the quality manager decides releases; the PHASE_08 quality_manager
-      role receives it).'
+      warehouse_manager). Matrix v6.2 (migration 0061, DEC-017 (b) APPROVED 2026-12-24) grants warehouse.receipt.post (warehouse_officer,
+      warehouse_manager). Two WITHHELD grants stay held by nobody (403 for every role): supply.requirement.run (its only operation
+      startRequirementRun stays PLANNED) and qa.material_hold.release (DEC-143: the quality manager decides releases; the PHASE_08
+      quality_manager role receives it).'
     side_effect_free_operations: []
     sub_collections:
     - eta-revisions
     - lines
     - revisions
-    blocked_by_decisions:
-      listRawCells:
-      - DEC-101
-      postMaterialReceipt:
-      - DEC-017
-      setLotGrade:
-      - DEC-096
-      reserveSeparation:
-      - DEC-017
-      - DEC-096
-      closeGapCase:
-      - DEC-098
-      cancelGapCase:
-      - DEC-098
+    blocked_by_decisions: {}
     provisional_operations: {}
     decided_operations:
       accountSourceSnapshot:
@@ -50590,6 +50572,7 @@ x-aleekhan-conventions:
       - DEC-015
       postMaterialReceipt:
       - DEC-015
+      - DEC-017
       postMaterialReturn:
       - DEC-015
       postOpeningBalance:
@@ -50601,9 +50584,19 @@ x-aleekhan-conventions:
       - DEC-015
       reserveSeparation:
       - DEC-015
+      - DEC-017
+      - DEC-096
       - DEC-097
       issueSeparation:
       - DEC-015
+      setLotGrade:
+      - DEC-096
+      closeGapCase:
+      - DEC-098
+      cancelGapCase:
+      - DEC-098
+      listRawCells:
+      - DEC-101
     recommended_option_operations:
       createImportProfile:
       - DEC-100
@@ -50638,8 +50631,7 @@ x-aleekhan-conventions:
       listRequirementRuns: 'Not implemented in 06.4: no requirement run can be started through the API yet (startRequirementRun
         stays PLANNED), so the list shares its path; getRequirementRun is routed. Stays PLANNED.'
       startRequirementRun: 'Not implemented in 06.4: the 06.3 engine computes the net formula from assembled inputs only; assembling
-        firm demand x released BOM, remaining forecast, eligible free stock and open supply from the database is not built, and
-        the rule is gated by DEC-017 / DEC-106 (not yet decided). Stays PLANNED (not routed).'
+        firm demand x released BOM, remaining forecast, eligible free stock and open supply from the database is not built, although its rule gates (DEC-015 / DEC-017 / DEC-106, all APPROVED 06.8) are open. Stays PLANNED (not routed).'
       listSuppliers: 'Not implemented in 06.4: the supply engine of DEC-104 (N6-11, not yet asked) - suppliers, purchase requisitions,
         supply orders, ETA revisions and delivery notices - is not in the 06.3 engine (only its 0052 state machines exist). Stays
         PLANNED (not routed).'
@@ -50687,8 +50679,8 @@ x-aleekhan-conventions:
     - issueSeparation
     versioned_actions: reserveSeparation / issueSeparation take the separation's row version and rejectImportBatch the batch's
       (If-Match checked inside the write transaction); every other action passes its If-Match to the engine.
-    raw_cells: listRawCells is an offset page (offset >= 0, 1 <= limit <= 100, REV-0635) behind the DEC-101 gate and the field
-      permission integration.raw_cell.read.
+    raw_cells: listRawCells is an offset page (offset >= 0, 1 <= limit <= 100, REV-0635) behind the DEC-101 gate (APPROVED (a), open) and
+      the field permission integration.raw_cell.read.
     receipt_rule: Only postMaterialReceipt (permission warehouse.receipt.post, Warehouse roles) creates a receipt, a lot or a RECEIPT
       ledger entry. No supply-material operation creates or returns stock; an ETA revision or a delivery notice never closes a
       GAP (WH-04, Gate).

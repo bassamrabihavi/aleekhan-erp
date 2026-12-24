@@ -1,4 +1,4 @@
-// PHASE_06 operations (docs/api/openapi-draft.yaml 0.19.0-draft; built in step 06.4) used by the UI of step 06.5: Rahkaran
+// PHASE_06 operations (docs/api/openapi-draft.yaml 0.20.0-draft; built in step 06.4) used by the UI of step 06.5: Rahkaran
 // import profiles / batches / staging rows / findings / raw cells (page 43), source snapshots and the stale banner
 // (WH-01, every page that shows official stock), reconciliation (page 44), locations / lots / ledger / availability /
 // cycle counts (page 49), QA holds and lot grade (page 24, PHASE_06 part), separation / reservation / issue (page 18),
@@ -131,7 +131,16 @@ export interface StagingRow {
   mapped: Record<string, string | null>;
   uom: string | null;
 }
+/** One imported cell as stored (DEC-101 (a) APPROVED): raw value, type, formula text and cached value unchanged;
+ * a formula is never evaluated. Only integration.raw_cell.read holders (data-integration officer, warehouse manager,
+ * owner) receive it. */
 export interface RawCell {
+  sheet_name?: string;
+  cell_ref?: string;
+  cell_type?: string;
+  raw_value?: string | null;
+  formula_text?: string | null;
+  cached_value?: string | null;
   [k: string]: unknown;
 }
 export interface RawCellPage {
@@ -432,6 +441,7 @@ export const g6 = {
   gapPage: pageOf(gap),
   run: (v: unknown): v is RequirementRun => shape<RequirementRun>("requirement_run_id", "rows", "computed_at")(v) && Array.isArray(v.rows),
   posting: (v: unknown): v is Obj => isObj(v) && typeof v.transaction_id === "string",
+  receipt: (v: unknown): v is Obj => isObj(v) && typeof v.receipt_id === "string" && Array.isArray(v.lots),
   any: (v: unknown): v is Obj => isObj(v),
 };
 
@@ -499,20 +509,20 @@ export const PERM6 = {
 // backend. They mirror the backend exactly and are pinned against the contract markers by src/phase06.gating.test.ts:
 //   DECISIONS6   = warehouse/gates.py DECISION_STATE + engine/rules.py _APPROVED_RULE_DECISIONS (reviewed registry);
 //   OPERATION_GATES6 = warehouse/gates.py OPERATION_GATES (every decision an operation's rule gate needs);
-//   WITHHELD6    = migration 0060 STILL_WITHHELD (matrix v6.1 permissions granted to nobody).
+//   WITHHELD6    = migration 0061 STILL_WITHHELD (matrix v6.2 permissions granted to nobody).
 // The server stays the authority: an open action is a real call, a closed one still answers 409 RULE_NOT_APPROVED.
 
 /** State of each decision named by a PHASE_06 rule gate. APPROVED opens its gate line; OPEN keeps it closed. */
 export const DECISIONS6: Readonly<Record<string, { state: "APPROVED" | "OPEN"; option?: string; decided?: string }>> = {
   "DEC-015": { state: "APPROVED", option: "a", decided: "2026-12-23" },
   "DEC-016": { state: "APPROVED", option: "c", decided: "2026-12-23" },
-  "DEC-017": { state: "OPEN" },
+  "DEC-017": { state: "APPROVED", option: "b", decided: "2026-12-24" },
   "DEC-095": { state: "APPROVED", option: "c", decided: "2026-12-22" },
-  "DEC-096": { state: "OPEN" },
+  "DEC-096": { state: "APPROVED", option: "a", decided: "2026-12-24" },
   "DEC-097": { state: "APPROVED", option: "a", decided: "2026-12-23" },
-  "DEC-098": { state: "OPEN" },
-  "DEC-101": { state: "OPEN" },
-  "DEC-106": { state: "OPEN" },
+  "DEC-098": { state: "APPROVED", option: "a", decided: "2026-12-24" },
+  "DEC-101": { state: "APPROVED", option: "a", decided: "2026-12-24" },
+  "DEC-106": { state: "APPROVED", option: "a", decided: "2026-12-24" },
 };
 
 /** warehouse/gates.py OPERATION_GATES: the decisions every engine operation's rule gate requires (order kept). */
@@ -543,7 +553,7 @@ const gatesWhere = (want: "APPROVED" | "OPEN"): Readonly<Record<string, readonly
   );
 
 /** The rule gates still CLOSED (derived): operation -> its decisions that are not approved. An operation that is
- * not listed has an open gate (contract 0.19.0-draft `x-aleekhan-blocked-by`). */
+ * not listed has an open gate (contract 0.20.0-draft `x-aleekhan-blocked-by`; 06.8 final wiring: none left). */
 export const GATED6: Readonly<Record<string, readonly string[]>> = gatesWhere("OPEN");
 
 /** The approved decisions each operation implements (derived; contract `x-aleekhan-decided-by` minus DEC-094). */
@@ -554,26 +564,26 @@ export function gateOpen(operation: string): boolean {
   return (GATED6[operation] ?? []).length === 0;
 }
 
-/** Matrix v6.1 permissions granted to NOBODY (migration 0060 STILL_WITHHELD): the decision that holds each one and
- * the Persian reason shown on its disabled action. warehouse.issue.post and warehouse.opening.post were withheld in
- * v6.0 for DEC-015 only and are granted by v6.1 (issue: warehouse officer / manager; opening: owner / manager). */
+/** Matrix v6.2 permissions granted to NOBODY (migration 0061 STILL_WITHHELD): what holds each one and the Persian
+ * reason shown on its disabled action. warehouse.issue.post and warehouse.opening.post were granted by v6.1 (0060),
+ * warehouse.receipt.post by v6.2 (0061, DEC-017 (b) APPROVED: warehouse officer / manager). The requirement run stays
+ * withheld because its only operation is PLANNED (not routed). */
 export const WITHHELD6: Readonly<Record<string, { decisions: readonly string[]; reason: string }>> = {
-  [PERM6.receiptPost]: { decisions: ["DEC-017"], reason: "تا تصمیم DEC-017 (جدول تبدیل واحد مواد)" },
-  [PERM6.requirementRun]: { decisions: ["DEC-017"], reason: "تا تصمیم DEC-017 (جدول تبدیل واحد مواد)" },
+  [PERM6.requirementRun]: { decisions: [], reason: "تا ساخت اجرای نیاز؛ سرهم‌کردن ورودی از پایگاه داده هنوز ساخته نشده است" },
   [PERM6.holdRelease]: { decisions: ["DEC-143"], reason: "تا نقش مدیر کیفیت در فاز ۸؛ تصمیم آزادسازی با مدیر کیفیت است (DEC-143)" },
 };
 
-/** The reason of an action behind a WITHHELD permission of matrix v6.1, or null when the permission is not withheld. */
+/** The reason of an action behind a WITHHELD permission of matrix v6.2, or null when the permission is not withheld. */
 export function withheldReason(perm: string): string | null {
   const w = WITHHELD6[perm];
-  return w ? `مجوز ${perm} در ماتریس v6.1 به هیچ نقشی داده نشده است (WITHHELD ${w.reason}).` : null;
+  return w ? `مجوز ${perm} در ماتریس v6.2 به هیچ نقشی داده نشده است (WITHHELD ${w.reason}).` : null;
 }
 
-/** Operations of 0.19.0-draft that stay PLANNED (not routed; x-aleekhan-planned-reason): the UI never offers them as
+/** Operations of 0.20.0-draft that stay PLANNED (not routed; x-aleekhan-planned-reason): the UI never offers them as
  * working and never shows sample data in their place. */
 export const PLANNED6: Readonly<Record<string, string>> = {
   listRequirementRuns: "فهرست اجراهای نیاز هنوز ساخته نشده است: سرهم‌کردن ورودی (تقاضا، BOM و موجودی) از پایگاه داده آماده نیست.",
-  startRequirementRun: "شروع اجرای نیاز هنوز ساخته نشده است (ورودی از پایگاه داده) و قاعده آن به DEC-106 و DEC-017 بسته است.",
+  startRequirementRun: "شروع اجرای نیاز هنوز ساخته نشده است: سرهم‌کردن ورودی از پایگاه داده آماده نیست (قاعده نیاز خالص DEC-106 مصوب است).",
   createPurchaseRequisition: "درخواست خرید به موتور تأمین DEC-104 نیاز دارد که هنوز ساخته نشده است.",
   listSupplyOrders: "سفارش تأمین، وعده (ETA) و اعلام تحویل به موتور تأمین DEC-104 نیاز دارد که هنوز ساخته نشده است.",
   validateImportBatch: "اعتبارسنجی دوباره دسته جدا ساخته نشده است؛ ورود فایل در یک گام اعتبارسنجی می‌شود.",

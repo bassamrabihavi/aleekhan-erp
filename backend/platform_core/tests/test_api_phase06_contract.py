@@ -1,6 +1,8 @@
-"""06.4 contract parity of the PHASE_06 endpoints with docs/api/openapi-draft.yaml (0.19.0-draft; 06.6 adds
+"""06.4 contract parity of the PHASE_06 endpoints with docs/api/openapi-draft.yaml (0.20.0-draft; 06.6 adds
 the warehouse input freshness / input-need operations; 06.8 moves the APPROVED DEC-015 (a) / DEC-016 (c) to
-``x-aleekhan-decided-by`` and grants matrix v6.1).
+``x-aleekhan-decided-by`` and grants matrix v6.1; the 06.8 final wiring moves DEC-096 (a), DEC-098 (a),
+DEC-017 (b), DEC-101 (a) and DEC-106 (a) as well - no PHASE_06 operation is blocked any more - and grants
+matrix v6.2).
 
 Successor of ``test_api_contract_planned_phase06`` (06.1 planned rules): 63 of the 81 PHASE_06 operations are
 IMPLEMENTED, so the rules pin what is served:
@@ -9,11 +11,11 @@ IMPLEMENTED, so the rules pin what is served:
   ERP adjustment task, location update) carry ``x-aleekhan-planned-reason`` and are not routed; every other
   PHASE_06 path is routed under its owning-module prefix with exactly its contract permission;
 * session + matrix v6.0 permission everywhere (DEC-094 APPROVED = ``x-aleekhan-decided-by``); the seeded
-  permission catalogue == the operations' permissions, MFA flags and holders (matrix v6.1, 0060: three
+  permission catalogue == the operations' permissions, MFA flags and holders (matrix v6.2, 0061: two
   WITHHELD grants held by nobody); approvals / QA decisions need fresh MFA;
 * rule gates == the engine (``warehouse/gates.py``): ``x-aleekhan-blocked-by`` = the CLOSED decisions of the
-  operation's gate, ``x-aleekhan-decided-by`` = DEC-094 + the APPROVED open ones (06.8: DEC-015 (a), DEC-016
-  (c), DEC-095 (c), DEC-097 (a)); no ``x-aleekhan-provisional-by`` left (06.8); no
+  operation's gate (06.8 final: none), ``x-aleekhan-decided-by`` = DEC-094 + the APPROVED open ones (every
+  PHASE_06 P0 decision); no ``x-aleekhan-provisional-by`` left (06.8); no
   ``x-aleekhan-pending-proposal`` left; P1 / P2 recommended
   options not yet asked are named by ``x-aleekhan-recommended-option`` (registered, not APPROVED);
 * mutations carry ``Idempotency-Key``; PATCH and actions on an existing record carry ``If-Match``;
@@ -85,21 +87,16 @@ KEPT_PLANNED = SUPPLY_PLANNED | {
     "listRequirementRuns",
     "startRequirementRun",
 }
-# the engine's CLOSED decisions per routed operation (06.8: DEC-015 (a), DEC-016 (c), DEC-097 (a) are
-# APPROVED and open)
-BLOCKED = {
-    "postMaterialReceipt": {"DEC-017"},
-    "reserveSeparation": {"DEC-017", "DEC-096"},
-    "setLotGrade": {"DEC-096"},
-    "closeGapCase": {"DEC-098"},
-    "cancelGapCase": {"DEC-098"},
-    "listRawCells": {"DEC-101"},
-}
+# the engine's CLOSED decisions per routed operation (06.8 final wiring: every PHASE_06 P0 decision is
+# APPROVED and open - DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-096 (a), DEC-097 (a), DEC-098 (a),
+# DEC-017 (b), DEC-101 (a), DEC-106 (a); the P1 / P2 decisions gate no operation)
+BLOCKED: dict[str, set[str]] = {}
 # 06.8: DEC-015 is APPROVED (a) - no PROVISIONAL decision is left on a PHASE_06 operation
 PROVISIONAL: dict[str, set[str]] = {}
 USABLE_WITH_DEC015 = {"postMaterialReturn", "approveCountAdjustment", "releaseQualityHold", "issueSeparation",
                       "getWarehouseAvailability", "postOpeningBalance", "accountSourceSnapshot",
-                      "createReconciliation"}  # fmt: skip
+                      "createReconciliation", "postMaterialReceipt", "reserveSeparation", "setLotGrade",
+                      "closeGapCase", "cancelGapCase", "listRawCells"}  # fmt: skip
 # decisions APPROVED by the employer that decide an operation besides DEC-094 (x-aleekhan-decided-by): DEC-095
 # option (c) (06.4, card 2026-12-22 13:33 UTC); DEC-015 option (a) (card 2026-12-23 10:32 UTC) and DEC-016
 # option (c) (card 2026-12-23 11:30 UTC), 06.8
@@ -119,6 +116,16 @@ DECIDED["postOpeningBalance"] |= {"DEC-095"}
 DECIDED["createReconciliation"] |= {"DEC-016"}
 DECIDED["accountSourceSnapshot"] = {"DEC-016"}
 DECIDED["reserveSeparation"] |= {"DEC-097"}  # 06.8: option (a), card 2026-12-23 11:46 UTC
+# 06.8 final wiring (cards 2026-12-24 04:34 .. 04:36 UTC): DEC-017 (b), DEC-096 (a), DEC-098 (a), DEC-101 (a)
+DECIDED["postMaterialReceipt"] |= {"DEC-017"}
+DECIDED["reserveSeparation"] |= {"DEC-017", "DEC-096"}
+DECIDED["setLotGrade"] = {"DEC-096"}
+DECIDED["closeGapCase"] = {"DEC-098"}
+DECIDED["cancelGapCase"] = {"DEC-098"}
+DECIDED["listRawCells"] = {"DEC-101"}
+# the planned run (not routed) names its three APPROVED gate decisions (no DEC-094: its permission is
+# withheld)
+PLANNED_RUN_DECIDED = ["DEC-015", "DEC-017", "DEC-106"]
 RECOMMENDED = {
     "createImportProfile": {"DEC-100"},
     "proposeImportProfileRevision": {"DEC-100", "DEC-103"},
@@ -161,8 +168,9 @@ SUPO, SUPM, DIO, PO, PM, CM = (
     "commercial_manager",
 )
 # matrix v6.0 (DEC-094 APPROVED, PERMISSION_MATRIX_DRAFT section 14) for the routed operations - pinned
-# independently of migrations 0054 / 0060; matrix v6.1 (0060, 06.8, DEC-015 (a) APPROVED) granted
-# warehouse.issue.post and warehouse.opening.post; the three still WITHHELD permissions are held by nobody
+# independently of migrations 0054 / 0060 / 0061; matrix v6.1 (0060, 06.8, DEC-015 (a) APPROVED) granted
+# warehouse.issue.post and warehouse.opening.post, matrix v6.2 (0061, DEC-017 (b) APPROVED)
+# warehouse.receipt.post; the two still WITHHELD permissions are held by nobody
 GRANTS: dict[str, set[str]] = {
     "warehouse.snapshot.read": {OA, MGT, WHO, WHM, SUPO, SUPM, DIO, PO, PM},
     "warehouse.snapshot.account": {OA, WHM},
@@ -176,7 +184,7 @@ GRANTS: dict[str, set[str]] = {
     "integration.reconciliation.signoff": {OA, WHM},
     "warehouse.stock.read": {OA, MGT, WHO, WHM, QAI, SUPO, SUPM, DIO, PO, PM, CM},
     "warehouse.location.manage": {WHO, WHM},
-    "warehouse.receipt.post": set(),
+    "warehouse.receipt.post": {WHO, WHM},
     "warehouse.stock.move": {WHO, WHM},
     "warehouse.issue.post": {WHO, WHM},
     "warehouse.opening.post": {OA, WHM},
@@ -278,7 +286,7 @@ def test_phase06_operations_are_implemented_except_the_kept_planned() -> None:
         else:
             assert path not in planned and "x-aleekhan-step" not in item, path
     assert {op["operationId"] for p, _m, op in every if p in planned} == KEPT_PLANNED
-    assert oc.spec()["info"]["version"] == "0.19.0-draft"
+    assert oc.spec()["info"]["version"] == "0.20.0-draft"
 
 
 def test_contract_conventions_name_the_phase06_rules() -> None:
@@ -340,12 +348,20 @@ def test_every_phase06_operation_needs_session_and_a_matrix_v6_permission() -> N
 
 
 def test_contract_markers_equal_the_engine_rule_gates() -> None:
-    """REV-0636 / 06.8: DEC-015 (a), DEC-016 (c), DEC-095 (c) and DEC-097 (a) are APPROVED by the employer
-    and their
-    registry lines are open (``x-aleekhan-decided-by``); every other gate of an operation is closed and named
-    by
-    ``x-aleekhan-blocked-by``."""
-    opened = {"DEC-015", "DEC-016", "DEC-095", "DEC-097"}
+    """REV-0636 / 06.8 final wiring: every PHASE_06 P0 decision is APPROVED by the employer and its registry
+    line is open (``x-aleekhan-decided-by``); no gate of an operation is closed (``x-aleekhan-blocked-by`` is
+    gone); the planned requirement run names its three decisions."""
+    opened = {
+        "DEC-015",
+        "DEC-016",
+        "DEC-095",
+        "DEC-097",
+        "DEC-096",
+        "DEC-098",
+        "DEC-017",
+        "DEC-101",
+        "DEC-106",
+    }
     assert {d: gates.DECISION_STATE[d] for d in opened} == dict.fromkeys(opened, "APPROVED")
     assert dict(rules.APPROVED_RULE_DECISIONS).keys() == opened
     assert {d: _decision_status()[d] for d in opened} == dict.fromkeys(opened, "APPROVED")
@@ -362,6 +378,12 @@ def test_contract_markers_equal_the_engine_rule_gates() -> None:
         ) == set(decisions), op_id
     for op_id in USABLE_WITH_DEC015:
         assert gates.closed_decisions(op_id) == [] and "x-aleekhan-blocked-by" not in ops[op_id], op_id
+    assert {op for op in gates.OPERATION_GATES if gates.closed_decisions(op)} == set()
+    run = {op["operationId"]: op for _p, _m, op in all_phase06_operations()}["startRequirementRun"]
+    assert run["x-aleekhan-decided-by"] == PLANNED_RUN_DECIDED
+    assert PLANNED_RUN_DECIDED == list(gates.OPERATION_GATES["startRequirementRun"])
+    assert "x-aleekhan-blocked-by" not in run and "x-aleekhan-pending-proposal" not in run
+    assert all(_decision_status()[d] == "APPROVED" for d in PLANNED_RUN_DECIDED)
 
 
 def test_phase06_mutations_require_idempotency_and_if_match() -> None:

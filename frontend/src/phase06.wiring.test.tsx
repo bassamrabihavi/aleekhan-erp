@@ -1,6 +1,6 @@
 // PHASE_06 / 06.8 UI wiring: the actions the employer's decisions opened (DEC-015 (a), DEC-016 (c), DEC-097 (a);
-// matrix v6.1) are real calls for the roles that hold the permission, and disabled with the reason for every other
-// role; what stays closed still names its decision. Pages rendered through <App /> with a stubbed fetch; every value
+// matrix v6.1; final wiring: DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a), DEC-106 (a); matrix v6.2) are real
+// calls for the roles that hold the permission, and disabled with the reason for every other role. Pages rendered through <App /> with a stubbed fetch; every value
 // is SYNTHETIC (SYN-…).
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -55,7 +55,7 @@ function stub(routes: Record<string, Handler>): Call[] {
 
 function signedIn(actions: string[], extra: Record<string, Handler>): Record<string, Handler> {
   return {
-    "GET /version": () => json({ api_version: "v1", contract_version: "0.19.0-draft", build_commit: "abcdef1234567", environment: "dev" }),
+    "GET /version": () => json({ api_version: "v1", contract_version: "0.20.0-draft", build_commit: "abcdef1234567", environment: "dev" }),
     "GET /auth/session": () => json({ session_handle: "s1", state: "ACTIVE", user_id: ME, created_at: NOW, last_seen_at: NOW, expires_at: NOW, mfa_verified_at: NOW, network_zone: "INTERNAL" }),
     "GET /me": () =>
       json({
@@ -165,7 +165,7 @@ describe("06.8 page 49: return and opening balance follow matrix v6.1", () => {
   });
 });
 
-describe("06.8 page 18: the issue is a real call against active reservations; reserving stays closed", () => {
+describe("06.8 page 18: the issue is a real call against active reservations; reserving is a real call", () => {
   const base = (sep: unknown, res: unknown[]) => ({
     "GET /warehouse/separations": page([sep]),
     [`GET /warehouse/separations/${SEP}`]: () => json(sep, 200, 3),
@@ -180,12 +180,9 @@ describe("06.8 page 18: the issue is a real call against active reservations; re
     }));
     const user = userEvent.setup();
     renderAt(`#/warehouse/separations/${SEP}`);
-    // the reserve gate still names the open decisions, not the approved DEC-097
-    const note = await screen.findByTestId("sep-gate-note");
-    expect(note).toHaveTextContent("DEC-017");
-    expect(note).toHaveTextContent("DEC-096");
-    expect(note).not.toHaveTextContent("DEC-097");
+    // 06.8 final wiring: reserving is open (DEC-017 (b), DEC-096 (a), DEC-097 (a) APPROVED) - no gate note
     await user.click(await screen.findByTestId("sep-issue"));
+    expect(screen.queryByTestId("sep-gate-note")).toBeNull();
     const d = screen.getByTestId("sep-issue-dialog");
     await user.type(within(d).getByTestId("sep-issue-qty"), "1");
     await user.click(within(d).getByTestId("sep-issue-submit"));
@@ -195,13 +192,31 @@ describe("06.8 page 18: the issue is a real call against active reservations; re
     expect(post?.headers["if-match"]).toBe('"3"');
   });
 
-  it("issue.post holder without a reservation: disabled, naming the decisions that keep reserving closed", async () => {
+  it("issue.post holder without a reservation: disabled, pointing to the (open) reserve action", async () => {
     stub(signedIn(["warehouse.reservation.read", "warehouse.issue.post"], base(separation([{ ...line, reserved_qty: "0", shortage_qty: "2", state: "SHORTAGE", reservation_ids: [] }]), [])));
     renderAt(`#/warehouse/separations/${SEP}`);
     const b = await screen.findByTestId("sep-issue-disabled");
-    await waitFor(() => { expect(b).toHaveAttribute("title", expect.stringContaining("DEC-017") as string); });
-    expect(b.getAttribute("title")).toContain("DEC-096");
-    expect(b.getAttribute("title")).not.toMatch(/WITHHELD/);
+    await waitFor(() => { expect(b).toHaveAttribute("title", expect.stringContaining("رزرو منتخب") as string); });
+    expect(b.getAttribute("title")).not.toMatch(/WITHHELD|DEC-0/);
+  });
+
+  it("reservation.confirm holder: «رزرو منتخب» posts the short lines with If-Match (no RULE_NOT_APPROVED note)", async () => {
+    const short = { ...line, reserved_qty: "0", shortage_qty: "2", state: "SHORTAGE", reservation_ids: [] };
+    const calls = stub(signedIn(["warehouse.reservation.read", "warehouse.reservation.confirm"], {
+      ...base(separation([short]), []),
+      [`POST /warehouse/separations/${SEP}/reserve`]: () => json(separation([line]), 200, 4),
+    }));
+    const user = userEvent.setup();
+    renderAt(`#/warehouse/separations/${SEP}`);
+    const btn = await screen.findByTestId("sep-reserve");
+    await waitFor(() => { expect(btn).toBeEnabled(); });
+    await user.click(btn);
+    await waitFor(() => { expect(calls.some((c) => c.method === "POST" && c.path === `/warehouse/separations/${SEP}/reserve`)).toBe(true); });
+    const post = calls.find((c) => c.method === "POST" && c.path === `/warehouse/separations/${SEP}/reserve`);
+    expect(post?.body).toEqual({ separation_line_ids: [LINE], note: "" });
+    expect(post?.headers["if-match"]).toBe('"3"');
+    expect(post?.headers["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(screen.queryByTestId("sep-gate-note")).toBeNull();
   });
 
   it("a role without warehouse.issue.post: disabled with the role reason", async () => {
@@ -210,5 +225,139 @@ describe("06.8 page 18: the issue is a real call against active reservations; re
     const b = await screen.findByTestId("sep-issue-disabled");
     expect(b).toHaveAttribute("title", expect.stringContaining("warehouse.issue.post") as string);
     expect(screen.queryByTestId("sep-issue")).toBeNull();
+  });
+});
+
+// ------------------------------------------------------------------------------------- 06.8 final wiring
+const material = { material_id: MAT, code: "SYN-MAT-1", code_namespace: "SYN", canonical_name_fa: "چرم ساختگی", base_uom: "M2", material_kind: "LEATHER", status: "ACTIVE", provenance: "SYN", as_of: null, row_version: 1 };
+const GAP = "e8000000-0000-4000-8000-000000000001";
+const gapCase = (qtyOpen: string) => ({
+  gap_case_id: GAP, gap_no: "SYN-GAP-001", serial_id: SER, material_id: MAT, separation_line_id: LINE, qty_original: "3", qty_open: qtyOpen, uom: "M2", state: "OPEN",
+  latest_eta: null, eta_revision_count: 0, eta_history: [], receipt_allocations: [], supply_order_ids: [], raised_by: ME, closed_by: null, closed_at: null, close_reason: null, row_version: 2,
+});
+
+describe("06.8 final wiring page 49: the physical receipt follows matrix v6.2 (DEC-017 (b))", () => {
+  it("warehouse.receipt.post holder: one line in the stock unit, Idempotency-Key, no gate note", async () => {
+    const calls = stub(signedIn(["warehouse.stock.read", "warehouse.receipt.post", "material.master.read"], {
+      "GET /warehouse/lots": page([lot]),
+      "GET /warehouse/locations": page(locations),
+      "GET /materials/items": page([material]),
+      "POST /warehouse/receipts": () => json({ receipt_id: RID, receipt_no: "SYN-RC-1", supply_order_id: null, external_ref: null, received_at: NOW, posted_by: ME, lots: [lot], gap_allocations: [] }, 201),
+    }));
+    const user = userEvent.setup();
+    renderAt("#/warehouse/stock");
+    await user.click(await screen.findByTestId("receipt-new"));
+    const d = screen.getByTestId("receipt-dialog");
+    expect(within(d).queryByTestId("receipt-gate-note")).toBeNull();
+    await within(d).findByRole("option", { name: "SYN-MAT-1 · چرم ساختگی" });
+    await user.selectOptions(within(d).getByTestId("receipt-material"), MAT);
+    await user.type(within(d).getByTestId("receipt-lot-no"), "SYN-L-9");
+    await user.selectOptions(within(d).getByTestId("receipt-kind"), "ROLL");
+    await user.type(within(d).getByTestId("receipt-qty"), "12.5");
+    await user.selectOptions(within(d).getByTestId("receipt-to"), LOC);
+    await user.click(within(d).getByTestId("receipt-submit"));
+    await waitFor(() => { expect(screen.queryByTestId("receipt-dialog")).toBeNull(); });
+    const post = calls.find((c) => c.method === "POST" && c.path === "/warehouse/receipts");
+    const body = post?.body as { received_at: string; external_ref: string | null; lines: unknown[] };
+    expect(body.external_ref).toBeNull();
+    expect(Number.isNaN(Date.parse(body.received_at))).toBe(false);
+    expect(body.lines).toEqual([{ material_id: MAT, lot_no: "SYN-L-9", lot_kind: "ROLL", qty: "12.5", uom: "M2", to_location_id: LOC, owner_kind: "COMPANY" }]);
+    expect(post?.headers["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("a warehouse role without the material master: the materials of the existing lots are offered with their unit", async () => {
+    stub(signedIn(["warehouse.stock.read", "warehouse.receipt.post"], { "GET /warehouse/lots": page([lot]), "GET /warehouse/locations": page(locations) }));
+    const user = userEvent.setup();
+    renderAt("#/warehouse/stock");
+    await user.click(await screen.findByTestId("receipt-new"));
+    const d = screen.getByTestId("receipt-dialog");
+    await within(d).findByRole("option", { name: `ماده ${MAT.slice(0, 8)}` });
+    await user.selectOptions(within(d).getByTestId("receipt-material"), MAT);
+    expect(within(d).getByTestId("receipt-uom")).toHaveAttribute("placeholder", "M2");
+  });
+
+  it("a role without warehouse.receipt.post: disabled with the role reason, never WITHHELD", async () => {
+    stub(signedIn(["warehouse.stock.read"], { "GET /warehouse/lots": page([lot]) }));
+    renderAt("#/warehouse/stock");
+    const b = await screen.findByTestId("receipt-disabled");
+    expect(b).toBeDisabled();
+    expect(b).toHaveAttribute("title", expect.stringContaining("warehouse.receipt.post") as string);
+    expect(b.getAttribute("title")).not.toMatch(/WITHHELD|DEC-017/);
+    expect(screen.queryByTestId("receipt-new")).toBeNull();
+  });
+});
+
+describe("06.8 final wiring page 19: GAP close / cancel follow DEC-098 (a)", () => {
+  it("an open quantity disables «بستن» with the reason; «لغو» is a real call with a reason and If-Match", async () => {
+    const calls = stub(signedIn(["warehouse.gap.read", "warehouse.gap.close"], {
+      "GET /warehouse/gaps": page([gapCase("3")]),
+      [`GET /warehouse/gaps/${GAP}`]: () => json(gapCase("3"), 200, 2),
+      [`POST /warehouse/gaps/${GAP}/cancel`]: () => json({ ...gapCase("3"), state: "CANCELLED", row_version: 3 }, 200, 3),
+    }));
+    const user = userEvent.setup();
+    renderAt(`#/warehouse/gaps/${GAP}`);
+    const closeBtn = await screen.findByTestId("gap-close-disabled");
+    expect(closeBtn).toBeDisabled();
+    expect(closeBtn).toHaveAttribute("title", expect.stringContaining("مقدار باز صفر") as string);
+    expect(screen.queryByTestId("gap-gate-note")).toBeNull();
+    await user.click(screen.getByTestId("gap-cancel"));
+    const d = await screen.findByTestId("gap-cancel-dialog");
+    await user.type(within(d).getByRole("textbox"), "لغو ساختگی");
+    await user.click(within(d).getByRole("button", { name: "لغو" }));
+    await waitFor(() => { expect(calls.some((c) => c.method === "POST" && c.path === `/warehouse/gaps/${GAP}/cancel`)).toBe(true); });
+    const post = calls.find((c) => c.method === "POST" && c.path === `/warehouse/gaps/${GAP}/cancel`);
+    expect(post?.body).toEqual({ reason: "لغو ساختگی" });
+    expect(post?.headers["if-match"]).toBe('"2"');
+  });
+
+  it("a GAP covered by receipts (qty_open 0): «بستن» is a real call", async () => {
+    stub(signedIn(["warehouse.gap.read", "warehouse.gap.close"], {
+      "GET /warehouse/gaps": page([gapCase("0")]),
+      [`GET /warehouse/gaps/${GAP}`]: () => json(gapCase("0"), 200, 2),
+    }));
+    renderAt(`#/warehouse/gaps/${GAP}`);
+    expect(await screen.findByTestId("gap-close")).toBeEnabled();
+    expect(screen.queryByTestId("gap-close-disabled")).toBeNull();
+  });
+});
+
+describe("06.8 final wiring page 24: the lot grade is a real call (DEC-096 (a))", () => {
+  it("qa.material_grade.set holder: posts the grade text with If-Match; no gate note", async () => {
+    const calls = stub(signedIn(["qa.material_hold.read", "warehouse.stock.read", "qa.material_grade.set"], {
+      "GET /warehouse/lots": page([lot]),
+      [`POST /qa/material-lots/${LOT}/grade`]: () => json({ ...lot, grade_text: "SYN-A", row_version: 2 }, 200, 2),
+    }));
+    const user = userEvent.setup();
+    renderAt("#/qa/materials");
+    await user.click((await screen.findAllByTestId("qa-open"))[0] as HTMLElement);
+    const d = await screen.findByTestId("qa-lot-dialog");
+    expect(within(d).queryByTestId("qa-grade-gate")).toBeNull();
+    await user.type(within(d).getByTestId("qa-grade"), "SYN-A");
+    await user.click(within(d).getByTestId("qa-grade-submit"));
+    await waitFor(() => { expect(calls.some((c) => c.method === "POST" && c.path === `/qa/material-lots/${LOT}/grade`)).toBe(true); });
+    const post = calls.find((c) => c.method === "POST" && c.path === `/qa/material-lots/${LOT}/grade`);
+    expect(post?.body).toEqual({ grade_text: "SYN-A", note: "" });
+    expect(post?.headers["if-match"]).toBe('"1"');
+  });
+});
+
+describe("06.8 final wiring page 43: raw cells with formula text (DEC-101 (a))", () => {
+  it("integration.raw_cell.read holder sees the cells, the formula text as stored and no gate note", async () => {
+    const BID = "e9000000-0000-4000-8000-000000000001";
+    const batch = { import_batch_id: BID, source_code: "rahkaran_excel", source_snapshot_id: null, file_sha256: "0".repeat(64), byte_size: 10, original_name: "syn.xlsx", status: "VALIDATED", source_as_of: NOW, received_at: NOW, row_count: 1, error_row_count: 0, finding_count: 0, control_totals: [], row_version: 1 };
+    const calls = stub(signedIn(["integration.import.read", "integration.raw_cell.read"], {
+      "GET /integration/import-batches": page([batch]),
+      [`GET /integration/import-batches/${BID}`]: () => json(batch, 200, 1),
+      [`GET /integration/import-batches/${BID}/findings`]: () => json({ items: [] }),
+      [`GET /integration/import-batches/${BID}/raw-cells`]: () => json({ items: [{ sheet_name: "SYN", cell_ref: "H3", cell_type: "FORMULA", raw_value: null, formula_text: "=E3+F3-G3", cached_value: "7" }], offset: 0, limit: 20, next_offset: null }),
+    }));
+    const user = userEvent.setup();
+    renderAt(`#/integration/imports/${BID}`);
+    await user.click(await screen.findByTestId("raw-cells"));
+    const t = await screen.findByTestId("raw-cells-table");
+    expect(t).toHaveTextContent("=E3+F3-G3");
+    expect(t).toHaveTextContent("H3");
+    expect(screen.queryByTestId("raw-gate-note")).toBeNull();
+    expect(calls.find((c) => c.path === `/integration/import-batches/${BID}/raw-cells`)?.params.get("offset")).toBe("0");
   });
 });

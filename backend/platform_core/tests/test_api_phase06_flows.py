@@ -3,9 +3,10 @@ only («محیط آزمایشی — داده ساختگی»: locations, lots, qu
 test inputs, never a factory value). Every response is validated against ``docs/api/openapi-draft.yaml``.
 
 Covers: matrix v6.0 permissions (403; 401 without a session / without fresh MFA), the engine rule gates
-through HTTP (409 ``RULE_NOT_APPROVED`` naming the closed decision; 06.8: DEC-015 (a), DEC-016 (c) and
-DEC-097 (a) are APPROVED and open in the registry, so operations gated by them alone are usable - snapshot
-accounting and reconciliation run on the reviewed registry), the WITHHELD permissions
+through HTTP (409 ``RULE_NOT_APPROVED`` naming the closed decision; 06.8 final wiring: every PHASE_06 P0
+decision is APPROVED and open in the registry - receipt, reservation, lot grade, GAP close / cancel, raw
+cells, snapshot accounting and reconciliation run on the reviewed registry; a gate closes again only when its
+line is removed, shown here by a monkeypatched registry), the WITHHELD permissions
 (granted only on the throw-away test database by ``phase06_world.grant_withheld``), maker != checker (QA
 release; a counter or a data officer without the approval permission is 403), ETag / If-Match 412 on real
 records, idempotent replay (same response, ``Idempotent-Replayed``, one effect; another body under the same
@@ -169,7 +170,11 @@ def test_receipt_is_gated_by_dec017_then_posts_once_and_only_by_warehouse(
     data = receipt_body(mat, loc, "SYN-L-API1")
     c = cl(p.who)
     before = counts()
-    # DEC-015 is open (APPROVED (a), 06.8); DEC-017 (unit conversion) is the next closed gate
+    # 06.8 final wiring: DEC-015 (a) and DEC-017 (b) are APPROVED and open; without the DEC-017 line of the
+    # reviewed registry the receipt is refused naming it, nothing written
+    production = dict(rules.APPROVED_RULE_DECISIONS)
+    assert {"DEC-015", "DEC-017"} <= set(production)
+    w.open_rules(monkeypatch, *(d for d in production if d != "DEC-017"))
     gated(post(c, R, data, **idem()), R, "post", "DEC-017")
     assert counts() == before
     # Supply never posts a receipt (403 even with the rule open)
@@ -247,10 +252,10 @@ def test_quality_hold_release_needs_another_inspector_with_fresh_mfa(p: People) 
     assert ok(g, HG, "get")["status"] == "RELEASED"
     # an unknown hold is 404
     refused(get(cl(p.who), f"{QA}/material-holds/{uuid.uuid4()}"), HG, "get", 404, "NOT_FOUND")
-    # setting a grade is gated by DEC-096
+    # setting a grade: DEC-096 (a) APPROVED (06.8 final wiring) - a real call on the reviewed registry
     GR = f"{QA}/material-lots/{{material_lot_id}}/grade"
     lot_now = MaterialLot.objects.get(pk=lt.pk)
-    gated(
+    graded = ok(
         post(
             cl(p.qa),
             f"{QA}/material-lots/{lt.pk}/grade",
@@ -258,9 +263,9 @@ def test_quality_hold_release_needs_another_inspector_with_fresh_mfa(p: People) 
             **if_match(lot_now.row_version),
         ),
         GR,
-        "post",
-        "DEC-096",
     )
+    assert graded["grade_text"] == "SYN-A"
+    assert MaterialLot.objects.get(pk=lt.pk).grade_text == "SYN-A"
 
 
 # ======================================================================== moves: idempotency, refusals
@@ -420,14 +425,16 @@ def test_rahkaran_import_snapshot_and_reconciliation_through_http(
     ok(get(dio, f"{B}/{bid}/findings"), f"{BG}/findings", "get")
     rows = ok(get(dio, f"{B}/{bid}/staging-rows"), f"{BG}/staging-rows", "get")
     assert len(rows["items"]) == 2 and all("1234" not in str(x) for x in rows["items"])
-    # raw cells: gated by DEC-101; then bounds 400 and an offset page
+    # raw cells: DEC-101 (a) APPROVED (06.8 final wiring); without its registry line they are refused naming
+    # it; then bounds 400 and an offset page
     RC = f"{BG}/raw-cells"
+    production = dict(rules.APPROVED_RULE_DECISIONS)
+    assert {"DEC-015", "DEC-016", "DEC-101"} <= set(production)
+    w.open_rules(monkeypatch, *(d for d in production if d != "DEC-101"))
     gated(get(dio, f"{B}/{bid}/raw-cells"), RC, "get", "DEC-101")
     # 06.8: DEC-016 (c) is APPROVED and open in the reviewed registry; here its line is removed to show the
-    # gate still closes (409 naming DEC-016), then the reviewed registry (+ DEC-101) is used as is
-    production = dict(rules.APPROVED_RULE_DECISIONS)
-    assert "DEC-016" in production and "DEC-015" in production
-    w.open_rules(monkeypatch, *(d for d in production if d != "DEC-016"), "DEC-101")
+    # gate still closes (409 naming DEC-016), then the reviewed registry is used as is
+    w.open_rules(monkeypatch, *(d for d in production if d != "DEC-016"))
     for bad in ({"limit": 0}, {"limit": 101}, {"offset": -1}, {"limit": "x"}):
         refused(get(dio, f"{B}/{bid}/raw-cells", bad), RC, "get", 400, "VALIDATION_FAILED")
     cells = ok(get(dio, f"{B}/{bid}/raw-cells", {"limit": 5, "offset": 2}), RC, "get")
@@ -480,7 +487,13 @@ def test_rahkaran_import_snapshot_and_reconciliation_through_http(
 
 
 # ======================================================================== separation / reservation / GAP
-def test_reserve_is_gated_and_a_gap_can_be_raised_but_not_closed(p: People) -> None:
+def test_reserve_is_gated_and_a_gap_can_be_raised_but_not_closed(
+    p: People, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """06.8 final wiring: reserving (DEC-017 (b), DEC-096 (a), DEC-097 (a)) and closing / cancelling a GAP
+    (DEC-098 (a)) are open; without stock the reservation leaves the line SHORTAGE, the GAP cannot close while
+    qty_open > 0 (GAP_UNCONFIRMED_RECEIPT; only a warehouse receipt lowers it) and is cancelled with a reason.
+    Removing a registry line closes its gate again (409 naming it)."""
     mat, _u = w.stock_material()
     sep, line = f6.demand(mat, "10")
     c = cl(p.who)
@@ -489,9 +502,14 @@ def test_reserve_is_gated_and_a_gap_can_be_raised_but_not_closed(p: People) -> N
     assert s["lines"][0]["separation_line_id"] == str(line.pk)
     RS = f"{SG}/reserve"
     sep.refresh_from_db()
+    production = dict(rules.APPROVED_RULE_DECISIONS)
+    w.open_rules(monkeypatch, *(d for d in production if d != "DEC-017"))
     gated(
         post(c, f"{WH}/separations/{sep.pk}/reserve", {}, **if_match(sep.row_version)), RS, "post", "DEC-017"
     )
+    w.open_rules(monkeypatch, *production)  # the reviewed registry as is
+    reserved = ok(post(c, f"{WH}/separations/{sep.pk}/reserve", {}, **if_match(sep.row_version)), RS)
+    assert [ln["state"] for ln in reserved["lines"]] == ["SHORTAGE"]  # no stock: nothing reserved
     G = f"{WH}/gaps"
     gap_body = {
         "separation_line_id": str(line.pk),
@@ -506,12 +524,30 @@ def test_reserve_is_gated_and_a_gap_can_be_raised_but_not_closed(p: People) -> N
     wrote("warehouse.gap_case.raised")
     GG = f"{WH}/gaps/{{gap_case_id}}"
     assert ok(get(cl(p.supo), f"{G}/{gap['gap_case_id']}"), GG, "get")["gap_case_id"] == gap["gap_case_id"]
+    close = f"{G}/{gap['gap_case_id']}/close"
+    w.open_rules(monkeypatch, *(d for d in production if d != "DEC-098"))
     gated(
-        post(c, f"{G}/{gap['gap_case_id']}/close", {"note": "بستن ساختگی"}, **if_match(gap["row_version"])),
+        post(c, close, {"note": "بستن ساختگی"}, **if_match(gap["row_version"])),
         f"{GG}/close",
         "post",
         "DEC-098",
     )
+    w.open_rules(monkeypatch, *production)
+    # DEC-098 (a): a GAP closes only when warehouse receipts covered it (qty_open = 0)
+    refused(
+        post(c, close, {"note": "بستن ساختگی"}, **if_match(gap["row_version"])),
+        f"{GG}/close",
+        "post",
+        409,
+        "STATE_TRANSITION_NOT_ALLOWED",
+        "GAP_UNCONFIRMED_RECEIPT",
+    )
+    cancel = f"{G}/{gap['gap_case_id']}/cancel"
+    refused(post(cl(p.supo), cancel, {"reason": "لغو ساختگی"}, **if_match(gap["row_version"])),
+            f"{GG}/cancel", "post", 403, "ACCESS_DENIED")  # fmt: skip
+    cancelled = ok(post(c, cancel, {"reason": "لغو ساختگی"}, **if_match(gap["row_version"])), f"{GG}/cancel")
+    assert cancelled["state"] == "CANCELLED"
+    wrote("warehouse.gap_case.cancelled")
     refused(get(c, f"{G}/{uuid.uuid4()}"), GG, "get", 404, "NOT_FOUND")
     RV = f"{WH}/reservations"
     assert ok(get(c, RV), RV, "get")["items"] == []

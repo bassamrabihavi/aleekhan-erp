@@ -1,5 +1,5 @@
 """GAP cases - shortages of one material for one serial (PHASE_06 / 06.3; page 19; WH-04, INV-06-07,
-STATE_TRANSITIONS 9.6). DEC-098 (a) PROVISIONAL:
+STATE_TRANSITIONS 9.6). DEC-098 (a) APPROVED (06.8, card 2026-12-24 04:35 UTC):
 
 * ``raise_gap`` (``warehouse.gap.manage``): in the material's stock unit; for a separation line never more
   than
@@ -207,7 +207,7 @@ def close_gap(
     caller: Caller, gap_id: Any, *, expected_version: int, note: Any = "", request_id: uuid.UUID | None = None
 ) -> GapCase:
     authorize(caller, CLOSE)
-    gates.require_operation("closeGapCase")  # DEC-098 (N6-5): closing a GAP is blocked while open
+    gates.require_operation("closeGapCase")  # DEC-098 (N6-5) (a) APPROVED: closes only at qty_open = 0
     memo = text6(note, field="note", max_len=500)
     with unit_of_work(caller.context(request_id)) as uow:
         g = _step(caller, gap_id, expected_version, CLOSE)
@@ -233,7 +233,7 @@ def cancel_gap(
     caller: Caller, gap_id: Any, *, expected_version: int, reason: Any, request_id: uuid.UUID | None = None
 ) -> GapCase:
     authorize(caller, CLOSE)
-    gates.require_operation("cancelGapCase")  # DEC-098 (N6-5) question C: who may cancel a GAP
+    gates.require_operation("cancelGapCase")  # DEC-098 (N6-5) (a) APPROVED: cancel with a reason
     why = reason6(reason)
     with unit_of_work(caller.context(request_id)) as uow:
         g = _step(caller, gap_id, expected_version, CLOSE)

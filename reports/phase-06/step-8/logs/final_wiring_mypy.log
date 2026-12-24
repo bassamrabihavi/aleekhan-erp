@@ -1,0 +1,13 @@
+# command: ../.venv/bin/mypy platform_core
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T05:12:41Z
+# ---- output
+Success: no issues found in 502 source files
+# exit code: 0
+# finished (UTC): 2026-12-24T05:12:42Z
