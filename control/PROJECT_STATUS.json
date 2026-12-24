@@ -2925,13 +2925,13 @@
       "gate": "Phase-6",
       "domain": "Supply",
       "issue": "چرخه عمر و بستن پرونده GAP (WH-04) — N6-5",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_06",
       "source": "06.1 2026-12-22",
-      "resolution": "card asked in PHASE_06 thread 18:41 UTC 2026-12-23, unanswered 2h; option (a); reversible, later answer wins",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-23T20:45:57+00:00"
+      "resolution": "card in PHASE_06 thread 04:34 UTC 2026-12-24 option (a) (replaces PROVISIONAL)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T04:35:21+00:00"
     },
     {
       "id": "DEC-099",
@@ -7665,7 +7665,15 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "card in PHASE_06 thread 04:33 UTC 2026-12-24 option (a) exact match only (replaces PROVISIONAL)"
+    },
+    {
+      "at": "2026-12-24T04:35:21+00:00",
+      "kind": "decision",
+      "id": "DEC-098",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card in PHASE_06 thread 04:34 UTC 2026-12-24 option (a) (replaces PROVISIONAL)"
     }
   ],
-  "updated_at": "2026-12-24T04:34:08+00:00"
+  "updated_at": "2026-12-24T04:35:21+00:00"
 }
