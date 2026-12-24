@@ -1,0 +1,103 @@
+# command: python /tmp/keyfaults2.py
+# cwd: /tmp
+# env: ALEEKHAN_TEST_DB_NAME= PGPORT=5433
+# started (UTC): 2026-12-24T08:18:43Z
+# ---- output
+control: 78 passed in 136.46s (0:02:16)
+ 1 CAUGHT guard: exception not there (old rule)
+     2 failed, 14 passed, 62 deselected in 4.31s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_living_title_gets_the_new_key_and_the_old_copy_stays_closed
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_lets_a_living_title_move_to_a_later_month
+ 2 CAUGHT guard: also for notes
+     1 failed, 15 passed, 62 deselected in 2.83s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_brings_no_deleted_title_back_and_moves_no_note
+ 3 CAUGHT guard: key may change with the same title
+     2 failed, 14 passed, 62 deselected in 3.13s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_refuses_every_other_change_of_a_title[the key alone]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_refuses_every_other_change_of_a_title[the key and the same title]
+ 4 CAUGHT guard: deletion time not asked
+     1 failed, 15 passed, 62 deselected in 3.10s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_refuses_every_other_change_of_a_title[together with a deletion]
+ 5 CAUGHT guard: old key of any kind
+     1 failed, 15 passed, 62 deselected in 2.97s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_refuses_every_other_change_of_a_title[from a key of the server]
+ 6 CAUGHT guard: new key of any kind
+     4 failed, 12 passed, 62 deselected in 2.94s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_refuses_every_other_change_of_a_title[to a key of the server]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_refuses_every_other_change_of_a_title[to a month 13]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_refuses_every_other_change_of_a_title[to a month with more behind it]
+ 7 CAUGHT guard: month pattern not closed at its end
+     2 failed, 14 passed, 62 deselected in 2.86s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_refuses_every_other_change_of_a_title[to a month with more behind it]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_refuses_every_other_change_of_a_title[to a month and a line break]
+ 8 CAUGHT guard: month 13 accepted
+     1 failed, 15 passed, 62 deselected in 2.82s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_refuses_every_other_change_of_a_title[to a month 13]
+ 9 CAUGHT guard: order of the months not asked
+     4 failed, 12 passed, 62 deselected in 3.26s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_refuses_every_other_change_of_a_title[the title alone]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_refuses_every_other_change_of_a_title[the same month]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_refuses_every_other_change_of_a_title[an earlier month]
+10 CAUGHT guard: the same month accepted
+     2 failed, 14 passed, 62 deselected in 3.14s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_refuses_every_other_change_of_a_title[the title alone]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_refuses_every_other_change_of_a_title[the same month]
+11 CAUGHT guard: status may change too
+     1 failed, 15 passed, 62 deselected in 3.19s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_refuses_every_other_change_of_a_title[together with the status]
+12 CAUGHT guard: other columns not compared
+     2 failed, 14 passed, 62 deselected in 2.70s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_refuses_every_other_change_of_a_title[together with the status]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_database_brings_no_deleted_title_back_and_moves_no_note
+13 CAUGHT re-seal: left out
+     10 failed, 22 passed, 46 deselected in 29.37s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_one_text_left_keeps_the_key[title]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_living_title_gets_the_new_key_and_the_old_copy_stays_closed
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_title_that_does_not_open_stops_no_other_title[tampered]
+14 CAUGHT re-seal: rows not locked and no lock of the pass
+     1 failed, 31 passed, 46 deselected in 28.54s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_change_of_the_same_row_at_the_same_moment[delete]
+15 CAUGHT re-seal: only the first batch
+     4 failed, 28 passed, 46 deselected in 29.86s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_title_that_does_not_open_stops_no_other_title[tampered]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_crash_between_the_titles_and_the_key_loses_no_title[in the second batch]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_crash_between_the_titles_and_the_key_loses_no_title[after the titles]
+16 CAUGHT re-seal: one closed title stops all
+     2 failed, 30 passed, 46 deselected in 28.92s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_one_text_left_keeps_the_key[title]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_title_that_does_not_open_stops_no_other_title[tampered]
+17 CAUGHT re-seal: closed titles not counted
+     2 failed, 30 passed, 46 deselected in 28.51s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_one_text_left_keeps_the_key[title]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_title_that_does_not_open_stops_no_other_title[tampered]
+18 CAUGHT re-seal: sealed again with the old key
+     7 failed, 25 passed, 46 deselected in 30.54s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_living_title_gets_the_new_key_and_the_old_copy_stays_closed
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_title_that_does_not_open_stops_no_other_title[tampered]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_crash_between_the_titles_and_the_key_loses_no_title[in the second batch]
+19 CAUGHT re-seal: key name not changed
+     7 failed, 25 passed, 46 deselected in 32.11s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_living_title_gets_the_new_key_and_the_old_copy_stays_closed
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_title_that_does_not_open_stops_no_other_title[tampered]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_crash_between_the_titles_and_the_key_loses_no_title[in the second batch]
+20 CAUGHT re-seal: empty title stored for a closed one
+     2 failed, 30 passed, 46 deselected in 32.05s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_one_text_left_keeps_the_key[title]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_title_that_does_not_open_stops_no_other_title[tampered]
+21 CAUGHT re-seal: no audit row
+     5 failed, 27 passed, 46 deselected in 29.52s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_living_title_gets_the_new_key_and_the_old_copy_stays_closed
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_crash_between_the_titles_and_the_key_loses_no_title[in the second batch]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_crash_between_the_titles_and_the_key_loses_no_title[after the titles]
+22 CAUGHT re-seal: its audit row taken for the destruction
+     1 failed, 31 passed, 46 deselected in 29.14s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_crash_between_the_titles_and_the_key_loses_no_title[after the file]
+23 CAUGHT destruction: key goes although a title did not open
+     7 failed, 25 passed, 46 deselected in 29.23s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_one_text_left_keeps_the_key[title]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_one_text_left_keeps_the_key[question]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_one_text_left_keeps_the_key[outbound_question]
+control at the end: 24 passed, 54 deselected in 11.08s
+faults 23, caught 23, missed 0
+# ---- exit code: 0
+# finished (UTC): 2026-12-24T08:27:58Z

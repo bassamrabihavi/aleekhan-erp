@@ -1,8 +1,8 @@
-# command: env PGDATABASE=postgres python manage.py makemigrations --check --dry-run
+# command: python manage.py makemigrations --check --dry-run
 # cwd: /home/user/aleekhan-erp/backend
 # env: ALEEKHAN_TEST_DB_NAME= PGPORT=5433
-# started (UTC): 2026-12-24T07:37:55Z
+# started (UTC): 2026-12-24T08:18:40Z
 # ---- output
 No changes detected
 # ---- exit code: 0
-# finished (UTC): 2026-12-24T07:37:58Z
+# finished (UTC): 2026-12-24T08:18:43Z

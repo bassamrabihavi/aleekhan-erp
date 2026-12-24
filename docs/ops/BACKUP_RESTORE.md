@@ -263,11 +263,14 @@ a key only if all of this is true: the month is over, 90 days have passed since 
 it, and this pass could delete every text it had to. The destruction is in the audit (`platform.ai_retention.destroy_key`), with the
 name of the key only. An empty file `ai-YYYY-MM.destroyed` stays, so the name never gets a new key. It holds nothing secret; leave it.
 
-**Open point: a long conversation keeps an old key.** A title lives as long as a question of its conversation. It was planned to seal such
-a title again with the new key. The database forbids it: a stored title can only be deleted (`phase11_ai_title_guard`, migration 1102).
-Until that guard is changed by a migration, the key of the month in which a conversation **began** stays while the conversation is in
-use, and with it **every** text of that month in old backups. The monitoring says so (`AI_KEYS_OVERDUE`), and the pass counts it
-(`keys_in_use`).
+**A long conversation.** A title lives as long as a question of its conversation, which can be longer than the key of its month. When that
+key is due, the same pass first seals every title that is still in use again, with the key of today; then the old key goes. The title stays
+readable in the program, the old copy of it in a backup does not. The audit notes how many titles, never which text
+(`platform.ai_retention.reseal_titles`). The database allows this one change of a stored title only: title and key name together, to a later
+month, nothing else (`phase11_ai_title_guard`, migration 1102). A title that does not open (damaged) is left as it is and stops no other
+one, but **its key stays**, and with it every text of that month in old backups: `titles_closed` and `keys_in_use` in the output of the
+command, `AI_KEYS_OVERDUE` in the monitoring. It ends when the last question of that
+conversation has expired: archive it, so nobody asks a new one.
 
 #### The key directory: what IT does
 

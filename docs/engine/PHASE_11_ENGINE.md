@@ -329,8 +329,11 @@ A title lives as long as the newest question of its conversation.
   A question that waits while the directory fails keeps waiting (15 minutes, then `QUEUE_TIMEOUT`). A question whose key was destroyed ends as
   `FAILED / AI_TEXT_KEY_MISSING`, without a call and without cost. If the key goes while the provider works, the answer is thrown
   away and the cost booked.
-- **Open: a title is not sealed again.** Guard `phase11_ai_title_guard` (1102) allows a stored title only to be deleted, so a living title keeps
-  the key of its first month. A change needs a migration. `test_a_living_title_keeps_its_old_key_...` holds the present state.
+- **A living title moves to the key of today** (`_reseal_titles`) before the key of its month is destroyed: batches of 500, rows locked, one
+  audit row per batch with counts and key names, no event (nothing that anybody reads changes). Guard `phase11_ai_title_guard` (1102) allows for
+  `platform_ai_conversation` only: title and `key_ref` together, both months, the new one later, title living before and after, no other
+  column (except `updated_at`, `row_version`). A title that does not open is skipped and counted (`titles_closed`) and keeps its key. A note
+  needs none of this: it is deleted with its question.
 
 What IT must do, and what «destroyed» does not mean: `docs/ops/BACKUP_RESTORE.md`, section 12.
 

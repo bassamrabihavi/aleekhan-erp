@@ -1085,7 +1085,18 @@ CREATE TRIGGER trg_platform_ai_usage_guard BEFORE INSERT OR UPDATE ON public.pla
 CREATE FUNCTION phase11_ai_title_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 BEGIN
-    -- TG_ARGV[0] = text column: written once, afterwards only deleted
+    -- TG_ARGV[0] = text column: written once, afterwards only deleted.
+    -- One exception (11.7, DEC-137): a living title is sealed again with the key of a later month, so the key of
+    -- its first month can be destroyed. Title and key change together, and nothing else of the row.
+    IF TG_TABLE_NAME = 'platform_ai_conversation'
+       AND (to_jsonb(NEW) ->> TG_ARGV[0]) <> (to_jsonb(OLD) ->> TG_ARGV[0])
+       AND OLD.text_deleted_at IS NULL AND NEW.text_deleted_at IS NULL
+       AND OLD.key_ref ~ '^ai-[0-9]{4}-(0[1-9]|1[0-2])$' AND NEW.key_ref ~ '^ai-[0-9]{4}-(0[1-9]|1[0-2])$'
+       AND NEW.key_ref > OLD.key_ref COLLATE "C"
+       AND (to_jsonb(NEW) - ARRAY[TG_ARGV[0], 'key_ref', 'updated_at', 'row_version'])
+           = (to_jsonb(OLD) - ARRAY[TG_ARGV[0], 'key_ref', 'updated_at', 'row_version']) THEN
+        RETURN NEW;
+    END IF;
     IF (to_jsonb(NEW) -> TG_ARGV[0]) IS DISTINCT FROM (to_jsonb(OLD) -> TG_ARGV[0]) AND (to_jsonb(NEW) ->> TG_ARGV[0]) IS NOT NULL THEN
         RAISE EXCEPTION 'ck_ai_text_write_once: %.% can only be deleted', TG_TABLE_NAME, TG_ARGV[0] USING ERRCODE = 'restrict_violation';
     END IF;

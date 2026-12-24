@@ -1,10 +1,10 @@
 # command: bash ops/db/roles_check.sh /tmp/keysroles
 # cwd: /home/user/aleekhan-erp
 # env: ALEEKHAN_TEST_DB_NAME= PGPORT=5433
-# started (UTC): 2026-12-24T06:33:39Z
+# started (UTC): 2026-12-24T07:56:00Z
 # ---- output
 == server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
-== throw-away database aleekhan_roles_check, roles owner/app/ro with suffix c9c4d2e9 (NOLOGIN, no password)
+== throw-away database aleekhan_roles_check, roles owner/app/ro with suffix b48b9942 (NOLOGIN, no password)
 NOTICE:  database "aleekhan_roles_check" does not exist, skipping
 == migrate as the owner role
 PASS all tables owned by the owner role
@@ -278,8 +278,10 @@ PASS PHASE_06 guarded tables: DELETE (and UPDATE on append-only) revoked from th
 PASS PHASE_06 guarded tables = the probed lists (29)
 PASS app: grant the withheld v6.0 requirement run to supply_officer (ACTIVE role: new matrix version only)  (ck_role_permission_draft_only)
 PASS app: grant the v6.0 QA release to warehouse_manager (SoD, ACTIVE role)  (ck_role_permission_draft_only)
+PASS app: grant the v6.2 GAP cancel to warehouse_officer (DEC-098 (a): manager only; ACTIVE role)  (ck_role_permission_draft_only)
 PASS app: UPDATE v6.0 permission flags (catalogue is migration-only)  (ERROR:  permission denied for table platform_permission)
 PASS 0054 matrix v6.0: 37 permissions, no user assigned to a v6.0 role
+PASS 0061 matrix v6.2: warehouse.gap.cancel held by warehouse_manager only
 == app role: PHASE_05 objects of 0049-0050 and the PHASE_05 runtime (05.7)
 PASS app: grant the v5.0 schedule apply to management_viewer (ACTIVE role: new matrix version only)  (ck_role_permission_draft_only)
 PASS app: DISABLE repair-need lifecycle trigger (0050)  (ERROR:  must be owner of table planning_repair_need)
@@ -295,7 +297,7 @@ PASS app: DROP warehouse input-signal append-only trigger (0058)  (ERROR:  must 
 PASS app: TRUNCATE warehouse input signals (0058)  (ERROR:  permission denied for table warehouse_input_signal)
 PASS app: DROP the profile-revision decision-only trigger (0059)  (ERROR:  must be owner of relation integration_import_profile_revision)
 PASS app: replace the 0059 decision-only function  (ERROR:  permission denied for schema public)
-PASS app: PHASE_06 import + profile approval + locations + move + hold + count approval + input consumer (06.7) as the app role
+FAIL app: PHASE_06 runtime as the app role  (django.db.utils.ProgrammingError: permission denied for table platform_permission)
 PASS app: manage.py job_status --json after the PHASE_06 runtime (06.7)
 PASS app: manage.py outbox_status --json after the PHASE_06 runtime (06.7)
 == app role: PHASE_11 tables (11.2 grants, preparatory)
@@ -337,7 +339,7 @@ drill_phase11 seed: {"answer_readable": true, "field_after_two_people": "RETIRED
 PASS app: rule publish + rollback, layout, values, a simulation and a question run by their commands (11.7) as the app role
 drill_phase11 read: {"closed": 0, "deleted": 0, "open": 4}
 PASS app: the texts open for the program
-drill_phase11 purge: {"conversations": 1, "failed": 0, "key_store_failed": 0, "keys_destroyed": 0, "keys_in_use": 0, "overdue": 0, "questions": 1, "swept": 0}
+drill_phase11 purge: {"conversations": 1, "failed": 0, "key_store_failed": 0, "keys_destroyed": 0, "keys_in_use": 0, "overdue": 0, "questions": 1, "swept": 0, "titles_closed": 0, "titles_resealed": 0}
 PASS app: run_ai_retention deletes the texts (clock 91 days ahead) as the app role
 drill_phase11 destroy: {"audit_rows": 1, "events": 1, "keys_left": 0, "months": 1, "names_kept": 1, "overdue": 0, "second_pass": 0}
 PASS app: run_ai_retention destroys the key of the month and records it (clock after its 90 days)
@@ -360,7 +362,7 @@ PASS ro: UPDATE user  (ERROR:  permission denied for table platform_user)
 PASS all platform triggers enabled
 PASS audit triggers enabled  (trg_audit_event_append_only=O,trg_audit_event_no_truncate=O)
 PASS audit rows written by app are intact (2)
-== roles check: passed=333 failed=0
-== cleanup: drop aleekhan_roles_check and roles *_c9c4d2e9
-# ---- exit code: 0
-# finished (UTC): 2026-12-24T06:35:44Z
+== roles check: passed=334 failed=1
+== cleanup: drop aleekhan_roles_check and roles *_b48b9942
+# ---- exit code: 1
+# finished (UTC): 2026-12-24T07:58:36Z

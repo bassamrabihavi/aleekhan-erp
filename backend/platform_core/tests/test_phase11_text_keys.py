@@ -388,34 +388,258 @@ def test_one_text_left_keeps_the_key(aw: AiWorld, monkeypatch: pytest.MonkeyPatc
         cur.execute(sql, [ref, b"AKE1x", row.pk])
         cur.execute("SET LOCAL session_replication_role = origin")
     assert text_keys.used(ref)
-    assert retention.destroy_keys() == {"keys_destroyed": 0, "keys_in_use": 1, "key_store_failed": 0}
+    stats = retention.destroy_keys()
+    assert (stats["keys_in_use"], stats["keys_destroyed"]) == (1, 0)
+    assert stats["titles_closed"] == (kind == "title")  # this one does not open, or it would be sealed again
     assert key_store.holds(ref) and records(ref) == []
 
 
-def test_a_living_title_keeps_its_old_key_because_the_database_refuses_a_new_one(
+# ------------------------------------------------------------------------------------- titles that live on
+def _long_talk(
+    aw: AiWorld, monkeypatch: pytest.MonkeyPatch, who: Any = None
+) -> tuple[AiConversation, datetime]:
+    """A conversation of this month that is still in use when the key of this month is due."""
+    who = who or aw.seer
+    t = talk(who)
+    later = due(t.key_ref) + timedelta(days=1)
+    with monkeypatch.context() as m:
+        clock(m, text_keys, later)
+        young = ask(who, QUESTION, confirm=False, talk_id=t.pk)
+    without_guards("UPDATE platform_ai_request SET created_at = %s WHERE id = %s", [later, young.pk])
+    return t, later
+
+
+def without_guards(sql: str, values: list[Any]) -> None:
+    with transaction.atomic(), connection.cursor() as cur:
+        cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        cur.execute("SET LOCAL session_replication_role = replica")
+        cur.execute(sql, values)
+        cur.execute("SET LOCAL session_replication_role = origin")
+
+
+def at(monkeypatch: pytest.MonkeyPatch, moment: datetime) -> None:
+    for module in (retention, text_keys):
+        clock(monkeypatch, module, moment)
+
+
+def resealed(ref: str) -> list[Any]:
+    rows = AuditEvent.objects.filter(action="platform.ai_retention.reseal_titles", resource_id=ref)
+    return [r.after for r in rows.order_by("id")]
+
+
+def test_a_living_title_gets_the_new_key_and_the_old_copy_stays_closed(
     aw: AiWorld, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """OPEN POINT of 11.7: a title cannot be sealed again without changing guard 1102. Until then the key of a
-    long conversation stays, and the monitoring says so. When the guard is changed, this test must change."""
+    with running(aw, say("x")):
+        t, later = _long_talk(aw, monkeypatch)
+        old, backup = t.key_ref, bytes(t.title_ciphertext or b"")
+        assert texts.reveal(backup, t.pk, "title", old) == "گزارش هفته"
+        at(monkeypatch, later)
+        events = OutboxEvent.objects.count()
+        stats = retention.purge_all()
+    new = text_keys.ref_of(later)
+    assert {k: stats[k] for k in retention.KEY_STATS} == {
+        "titles_resealed": 1, "titles_closed": 0, "keys_destroyed": 1, "keys_in_use": 0, "key_store_failed": 0
+    }  # fmt: skip
+    t.refresh_from_db()
+    assert t.key_ref == new > old and t.status == "ACTIVE" and t.text_deleted_at is None
+    assert conversations.conversation(aw.seer.caller, t.pk)["title"] == "گزارش هفته"
+    with pytest.raises(KeyMissing):  # the row as an older backup holds it
+        texts.reveal(backup, t.pk, "title", old)
+    assert resealed(old) == [{"key_ref": old, "new_key_ref": new, "title_count": 1}]
+    assert len(records(old)) == 1 and OutboxEvent.objects.count() == events + 1  # the destruction only
+    assert assistant_verdict(assistant_health(now=later)) == []
+    # and the whole row restored from that backup: named as closed, no other title stops, no new key
+    sql = "UPDATE platform_ai_conversation SET title_ciphertext = %s, key_ref = %s WHERE id = %s"
+    without_guards(sql, [backup, old, t.pk])
+    fresh = talk(aw.seer, "گفتگوی تازه")
+    shown = {c["conversation_id"]: c["title"] for c in conversations.conversations(aw.seer.caller)}
+    assert shown == {str(t.pk): conversations.CLOSED_TITLE, str(fresh.pk): "گفتگوی تازه"}
+    assert not key_store.holds(old)
+
+
+@pytest.mark.parametrize("why", ["tampered", "key gone"])
+def test_a_title_that_does_not_open_stops_no_other_title(
+    aw: AiWorld, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, why: str
+) -> None:
+    monkeypatch.setattr(retention, "BATCH", 1)
+    with running(aw, say("x")):
+        talks = [_long_talk(aw, monkeypatch, who) for who in (aw.seer, aw.blind, aw.plain)]
+        later, old = talks[0][1], talks[0][0].key_ref
+        bad = min((t for t, _ in talks), key=lambda t: t.pk)  # the first one of the pass
+        if why == "tampered":
+            sql = "UPDATE platform_ai_conversation SET title_ciphertext = %s WHERE id = %s"
+            without_guards(sql, [b"AKE1" + b"\x00" * 40, bad.pk])
+        else:
+            key_store.destroy(old)
+        at(monkeypatch, later)
+        stats = retention.purge_all()
+        again = retention.purge_all()
+    closed = 1 if why == "tampered" else 3
+    assert (stats["titles_resealed"], stats["titles_closed"]) == (3 - closed, closed)
+    assert (again["titles_resealed"], again["titles_closed"]) == (0, closed)
+    assert (stats["keys_in_use"], stats["keys_destroyed"]) == (1, 0) and records(old) == []
+    for t, _ in talks:
+        t.refresh_from_db()
+        assert (t.key_ref == old) is (why == "key gone" or t.pk == bad.pk)
+    assert key_store.holds(old) is (why == "tampered")
+    verdict = assistant_verdict(assistant_health(now=later))
+    assert ("AI_KEYS_OVERDUE" in verdict) is (why == "tampered")
+    assert "گزارش" not in caplog.text
+
+
+def test_a_title_whose_conversation_has_ended_is_deleted_not_sealed_again(
+    aw: AiWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
     with running(aw, say("x")):
         t = talk(aw.seer)
-        old = t.key_ref
-        later = due(old) + timedelta(days=1)
-        clock(monkeypatch, text_keys, later)
-        young = ask(aw.seer, QUESTION, confirm=False, talk_id=t.pk)
-        with connection.cursor() as cur:
-            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
-            cur.execute("SET LOCAL session_replication_role = replica")
-            cur.execute("UPDATE platform_ai_request SET created_at = %s WHERE id = %s", [later, young.pk])
-            cur.execute("SET LOCAL session_replication_role = origin")
-        ref, blob = texts.seal("عنوان", t.pk, "title")
-        with pytest.raises(DatabaseError, match="ck_ai_text_write_once"), transaction.atomic():
-            AiConversation.objects.filter(pk=t.pk).update(title_ciphertext=blob, key_ref=ref)
-        clock(monkeypatch, retention, later)
+        at(monkeypatch, due(t.key_ref) + timedelta(days=1))
         stats = retention.purge_all()
-    assert (stats["keys_in_use"], stats["keys_destroyed"]) == (1, 0) and key_store.holds(old) and ref > old
-    assert conversations.conversation(aw.seer.caller, t.pk)["title"] == "گزارش هفته"
-    assert "AI_KEYS_OVERDUE" in assistant_verdict(assistant_health(now=later))
+    t.refresh_from_db()
+    assert (stats["titles_resealed"], stats["keys_destroyed"]) == (0, 1) and t.title_ciphertext is None
+
+
+@pytest.mark.parametrize("where", ["in the second batch", "after the titles", "after the file"])
+def test_a_crash_between_the_titles_and_the_key_loses_no_title(
+    aw: AiWorld, monkeypatch: pytest.MonkeyPatch, where: str
+) -> None:
+    monkeypatch.setattr(retention, "BATCH", 1)
+    with running(aw, say("x")):
+        talks = [_long_talk(aw, monkeypatch, who) for who in (aw.seer, aw.blind)]
+        old = talks[0][0].key_ref
+        at(monkeypatch, talks[0][1])
+        with monkeypatch.context() as m:
+            if where != "in the second batch":
+                remove = key_store.destroy if where == "after the file" else bool
+                m.setattr(key_store, "destroy", lambda n: remove(n) and 1 / 0)
+            else:
+                real, calls = retention._reseal, []
+
+                def second(c: AiConversation, new: str) -> bool:
+                    calls.append(c)
+                    return real(c, new) if len(calls) == 1 else bool(1 / 0)
+
+                m.setattr(retention, "_reseal", second)
+            with pytest.raises(ZeroDivisionError):
+                retention.purge_all()
+        assert key_store.holds(old) is (where != "after the file") and records(old) == []
+        done = 1 if where == "in the second batch" else 2
+        assert len(resealed(old)) == done
+        assert AiConversation.objects.filter(key_ref=old).count() == 2 - done
+        for t, _ in talks:
+            t.refresh_from_db()
+            assert texts.reveal(t.title_ciphertext, t.pk, "title", t.key_ref) == "گزارش هفته"
+        stats = retention.purge_all()
+    assert (stats["titles_resealed"], stats["keys_destroyed"]) == (2 - done, 1)
+    assert sum(x["title_count"] for x in resealed(old)) == 2
+    assert records(old) == [{"key_ref": old, "late": where == "after the file"}]
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("first", ["archive", "delete"])
+def test_a_change_of_the_same_row_at_the_same_moment(
+    aw_real: AiWorld, monkeypatch: pytest.MonkeyPatch, first: str
+) -> None:
+    """The other change is not committed yet: the pass waits for it and works on what it left."""
+    aw = aw_real
+    with running(aw, say("x")):
+        t, later = _long_talk(aw, monkeypatch)
+        old = t.key_ref
+        at(monkeypatch, later)
+
+        def change() -> None:
+            if first == "archive":
+                version = AiConversation.objects.get(pk=t.pk).row_version
+                conversations.archive(aw.seer.caller, t.pk, expected_version=version)
+            else:  # a row lock alone, without the lock of a unit of work
+                AiConversation.objects.filter(pk=t.pk).update(title_ciphertext=None, text_deleted_at=db_now())
+
+        stats = _second_session_waits_for_first(retention.destroy_keys, change)
+    t.refresh_from_db()
+    assert stats["keys_destroyed"] == 1 and not key_store.holds(old)
+    if first == "archive":
+        assert (t.status, stats["titles_resealed"], t.key_ref > old) == ("ARCHIVED", 1, True)
+        assert texts.reveal(t.title_ciphertext, t.pk, "title", t.key_ref) == "گزارش هفته"
+    else:
+        assert (t.title_ciphertext, stats["titles_resealed"], stats["titles_closed"]) == (None, 0, 0)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_many_passes_seal_a_title_once(aw_real: AiWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+    with running(aw_real, say("x")):
+        t, later = _long_talk(aw_real, monkeypatch)
+        at(monkeypatch, later)
+        stats = run_concurrently(lambda _i: retention.destroy_keys(), 4)
+    assert sum(s["titles_resealed"] for s in stats) == 1 == sum(s["keys_destroyed"] for s in stats)
+    assert len(resealed(t.key_ref)) == 1 == len(records(t.key_ref))
+    t.refresh_from_db()
+    assert texts.reveal(t.title_ciphertext, t.pk, "title", t.key_ref) == "گزارش هفته"
+
+
+# --------------------------------------------------------------------- the guard of the database (1102)
+SEALED, OTHER = b"AKE1" + b"a" * 40, b"AKE1" + b"b" * 40
+OLD, LATER = "ai-2026-11", "ai-2026-12"
+_NOW = object()
+REFUSED: dict[str, tuple[str, dict[str, Any]]] = {
+    "the title alone": (OLD, {"title_ciphertext": OTHER}),
+    "the key alone": (OLD, {"key_ref": LATER}),
+    "the key and the same title": (OLD, {"title_ciphertext": SEALED, "key_ref": LATER}),
+    "the same month": (OLD, {"title_ciphertext": OTHER, "key_ref": OLD}),
+    "an earlier month": (LATER, {"title_ciphertext": OTHER, "key_ref": OLD}),
+    "an earlier year": (OLD, {"title_ciphertext": OTHER, "key_ref": "ai-2025-12"}),
+    "to a key of the server": (OLD, {"title_ciphertext": OTHER, "key_ref": "zz-key-1"}),
+    "to a month 13": (OLD, {"title_ciphertext": OTHER, "key_ref": "ai-2026-13"}),
+    "to a month with more behind it": (OLD, {"title_ciphertext": OTHER, "key_ref": "ai-2026-12-x"}),
+    "to a month and a line break": (OLD, {"title_ciphertext": OTHER, "key_ref": "ai-2026-12\n"}),
+    "from a key of the server": ("aa-key-1", {"title_ciphertext": OTHER, "key_ref": LATER}),
+    "together with the status": (OLD, {"title_ciphertext": OTHER, "key_ref": LATER, "status": "ARCHIVED"}),
+    "together with a deletion": (OLD, {"title_ciphertext": OTHER, "key_ref": LATER, "text_deleted_at": _NOW}),
+}
+
+
+def _row(ref: str) -> AiConversation:
+    owner = f.conversation().owner
+    return AiConversation.objects.create(owner=owner, title_ciphertext=SEALED, key_ref=ref)
+
+
+@pytest.mark.django_db
+def test_the_database_lets_a_living_title_move_to_a_later_month() -> None:
+    for old, new in ((OLD, LATER), (LATER, "ai-2027-01")):
+        c = _row(old)
+        c.refresh_from_db()
+        AiConversation.objects.filter(pk=c.pk).update(title_ciphertext=OTHER, key_ref=new)
+        version = c.row_version
+        c.refresh_from_db()
+        assert (bytes(c.title_ciphertext or b""), c.key_ref, c.row_version) == (OTHER, new, version + 1)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("what", REFUSED)
+def test_the_database_refuses_every_other_change_of_a_title(what: str) -> None:
+    ref, change = REFUSED[what]
+    c = _row(ref)
+    values = {k: db_now() if v is _NOW else v for k, v in change.items()}
+    with pytest.raises(DatabaseError, match="ck_ai_text_write_once"), transaction.atomic():
+        AiConversation.objects.filter(pk=c.pk).update(**values)
+
+
+@pytest.mark.django_db
+def test_the_database_brings_no_deleted_title_back_and_moves_no_note() -> None:
+    c = _row(OLD)
+    AiConversation.objects.filter(pk=c.pk).update(title_ciphertext=None, text_deleted_at=db_now())
+    for change in ({"text_deleted_at": None}, {}):
+        with pytest.raises(DatabaseError), transaction.atomic():
+            AiConversation.objects.filter(pk=c.pk).update(title_ciphertext=OTHER, key_ref=LATER, **change)
+    d = _row(OLD)  # another person or another time would be another conversation
+    for column, value in (("owner_id", _row(OLD).owner_id), ("created_at", db_now())):
+        with pytest.raises(DatabaseError), transaction.atomic():
+            moved: Any = {"title_ciphertext": OTHER, "key_ref": LATER, column: value}
+            AiConversation.objects.filter(pk=d.pk).update(**moved)
+    note = AiActionProposal.objects.create(
+        request=f.answered_request(), text_ciphertext=SEALED, key_ref=OLD, target_page=12
+    )
+    with pytest.raises(DatabaseError, match="ck_ai_text_write_once"), transaction.atomic():
+        AiActionProposal.objects.filter(pk=note.pk).update(text_ciphertext=OTHER, key_ref=LATER)
 
 
 # ------------------------------------------------------------------------------------------- crash points
@@ -473,8 +697,8 @@ def test_a_writer_that_was_first_keeps_the_key(aw_real: AiWorld, monkeypatch: py
     """The title is stored but not committed yet when the destruction starts: it waits and sees the row."""
     ref = _due_key(aw_real)
     clock(monkeypatch, text_keys, text_keys.month_end(ref) - timedelta(seconds=1))
-    stats = _second_session_waits_for_first(retention.destroy_keys, lambda: talk(aw_real.seer))
-    assert stats["keys_in_use"] == 1 and key_store.holds(ref) and text_keys.used(ref)
+    stats = _second_session_waits_for_first(lambda: retention._destroy_key(ref), lambda: talk(aw_real.seer))
+    assert stats is False and key_store.holds(ref) and text_keys.used(ref)
 
 
 def test_a_writer_that_was_late_stores_nothing(aw: AiWorld, monkeypatch: pytest.MonkeyPatch) -> None:

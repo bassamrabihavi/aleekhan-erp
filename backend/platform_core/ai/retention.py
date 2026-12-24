@@ -13,12 +13,14 @@ not by the run: :func:`overdue` counts texts that should be gone (reason ``AI_TE
 
 **Keys** (employer, 2026-12-24): after the texts, :func:`destroy_keys` destroys the key of a month that no
 text can need any more, so the texts in older backups stay closed. Never when a text could not be deleted.
-A living title keeps its key: the database refuses to store a title a second time under another key
-(``phase11_ai_title_guard``, 1102). Such a key is counted (``keys_in_use``) and becomes ``AI_KEYS_OVERDUE``.
+A title lives as long as its conversation, so before that :func:`_reseal_titles` seals the living titles of
+the month again with the key of today. A title that does not open keeps the key: it is counted
+(``titles_closed``), the key too (``keys_in_use``), and the key becomes ``AI_KEYS_OVERDUE``.
 """
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Final
@@ -33,7 +35,7 @@ from platform_core.models import AuditEvent
 from platform_core.rules import gates
 from platform_core.rules.p11common import record11
 
-from . import text_keys
+from . import text_keys, texts
 from .models import (
     AI_REQUEST_TERMINAL,
     AiConversation,
@@ -46,8 +48,10 @@ from .policy import RETENTION_DAYS
 from .runner import record_request, sweep_rows
 
 RESOURCE: Final = "platform.ai_retention"
+DESTROY: Final = f"{RESOURCE}.destroy_key"
 CONVERSATION: Final = "platform.ai_conversation"
 BATCH: Final = 500  # TECHNICAL DEFAULT: questions of one transaction
+KEY_STATS: Final = ("titles_resealed", "titles_closed", "keys_destroyed", "keys_in_use", "key_store_failed")
 OVERDUE_GRACE: Final = timedelta(hours=3)  # TECHNICAL DEFAULT: the timer runs every hour
 
 
@@ -77,7 +81,7 @@ def purge_all(*, on_step: Callable[[], None] = lambda: None) -> dict[str, int]:
     """Batches until nothing is left. A question of a dead runner is closed first, or its text would stay. One
     that cannot be closed is counted in ``failed``; the other texts are deleted (REV-1192)."""
     total = {"swept": 0, "questions": 0, "conversations": 0, "failed": 0}
-    total |= {"keys_destroyed": 0, "keys_in_use": 0, "key_store_failed": 0}
+    total |= dict.fromkeys(KEY_STATS, 0)
     if entered_days() is None:
         return total
     total["swept"], total["failed"] = sweep_rows()
@@ -124,13 +128,13 @@ def keys_overdue(*, now: datetime | None = None, using: str = "default") -> int:
 def destroy_keys(*, on_step: Callable[[], None] = lambda: None) -> dict[str, int]:
     """Destroy every key that is due. Time decides first, so a restored database that lacks newer rows
     destroys nothing early; then the rows decide, under the lock every writer takes."""
-    stats = {"keys_destroyed": 0, "keys_in_use": 0, "key_store_failed": 0}
+    stats = dict.fromkeys(KEY_STATS, 0)
     try:
         for ref in text_keys.months():
             due = _key_due(ref)
-            if due is None or db_now() <= due:
+            if due is None or db_now() <= due or _finished(ref):
                 continue
-            on_step()
+            _reseal_titles(ref, stats, on_step)
             done = _destroy_key(ref)
             if done is not None:
                 stats["keys_destroyed" if done else "keys_in_use"] += 1
@@ -140,7 +144,56 @@ def destroy_keys(*, on_step: Callable[[], None] = lambda: None) -> dict[str, int
 
 
 def _records(ref: str) -> QuerySet[AuditEvent]:
-    return AuditEvent.objects.filter(resource_type=RESOURCE, resource_id=ref)
+    return AuditEvent.objects.filter(resource_type=RESOURCE, resource_id=ref, action=DESTROY)
+
+
+def _finished(ref: str) -> bool:
+    return not key_store.holds(ref) and _records(ref).exists()
+
+
+def _reseal_titles(ref: str, stats: dict[str, int], on_step: Callable[[], None]) -> None:
+    """Living titles of a finished month under the key of today, batch by batch (after the purge every title
+    that is left is alive). The rows are locked, so an archive or a deletion waits or was seen; a crash loses
+    the open batch only. One audit row per batch, counts and names of keys only. No event: nothing that
+    anybody reads has changed."""
+    living = AiConversation.objects.filter(key_ref=ref, title_ciphertext__isnull=False).order_by("id")
+    try:
+        text_keys.read(ref)
+    except text_keys.KeyMissing:  # an older backup beside the present keys: these stay closed
+        stats["titles_closed"] += living.count()
+        return
+    last, batch = uuid.UUID(int=0), [AiConversation()]
+    while batch:
+        on_step()
+        done = 0
+        with unit_of_work_or_nothing(RequestContext(Actor.system()), require_event=False) as uow:
+            batch = list(living.filter(id__gt=last).select_for_update()[:BATCH])
+            if not batch:
+                raise NothingToDo()
+            last = batch[-1].pk
+            new, _key = text_keys.current()
+            done = sum(_reseal(c, new) for c in batch)
+            stats["titles_closed"] += len(batch) - done
+            if not done:
+                raise NothingToDo()
+            uow.audit(
+                action=f"{RESOURCE}.reseal_titles",
+                resource_type=RESOURCE,
+                resource_id=ref,
+                after={"key_ref": ref, "new_key_ref": new, "title_count": done},
+            )
+        stats["titles_resealed"] += done
+
+
+def _reseal(c: AiConversation, new: str) -> bool:
+    try:
+        title = texts.reveal(c.title_ciphertext, c.pk, "title", c.key_ref)
+    except texts.DOES_NOT_OPEN as exc:  # this one keeps its key; the others go on
+        texts.note_closed(exc)
+        return False
+    _ref, blob = texts.seal(title or "", c.pk, "title", new)
+    AiConversation.objects.filter(pk=c.pk).update(title_ciphertext=blob, key_ref=new)
+    return True
 
 
 def _destroy_key(ref: str) -> bool | None:
@@ -149,8 +202,6 @@ def _destroy_key(ref: str) -> bool | None:
     The file goes first, the record commits after it: a record never claims a destruction that did not happen.
     After a crash in between, the next pass finds the name without a record and writes it (``late``). The same
     happens in a restored database that is older than the destruction."""
-    if not key_store.holds(ref) and _records(ref).exists():
-        return None
     if text_keys.used(ref):  # the usual answer, without holding up every writer for it
         return False
     needed = False
@@ -164,7 +215,7 @@ def _destroy_key(ref: str) -> bool | None:
             raise NothingToDo()
         fields = {"key_ref": ref, "late": not removed}
         uow.audit(
-            action=f"{RESOURCE}.destroy_key",
+            action=DESTROY,
             resource_type=RESOURCE,
             resource_id=ref,
             resource_version=version,

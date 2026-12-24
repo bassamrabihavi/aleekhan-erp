@@ -1,10 +1,10 @@
 {
   "rehearsal": "rollback-to-0010 (PHASE_01), 0028-0027-0018 (PHASE_02), 0038-0037-0036 (PHASE_03), 0045-0038 / 0045-0041 (PHASE_04), 0050-0045 (PHASE_05), 0059-0050 (PHASE_06), 1104 refuses (PHASE_11)",
   "status": "PASS",
-  "started_at": "2026-12-24T06:35:44Z",
-  "finished_at": "2026-12-24T07:20:41Z",
+  "started_at": "2026-12-24T07:51:15Z",
+  "finished_at": "2026-12-24T08:42:16Z",
   "machine": "unnamed",
-  "commit": "8612d65501b8e08a1467460836e9f0cdcc3f7619",
+  "commit": "8062626e32b637f855fdb50a1e44909e8df42994",
   "server_version": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
   "synthetic_rows": 50,
   "scenario_a_counts": "users=1 units=1 tasks=1 approvals=1 revisions=1 audit=54 outbox=55",
