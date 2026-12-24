@@ -1,0 +1,23 @@
+# Looks at the state of the runners and queues and changes nothing. Exit code 1 = a warning, so the unit is "failed" and
+# the journal holds the reason codes. Nobody is told by the program: who gets the alarm is a decision of IT, for
+# example OnFailure= in a drop-in file.
+# TECHNICAL DEFAULT template, not installed or enabled anywhere: IT confirms user, paths and the environment file
+# on staging. No time, memory or CPU limit, like the other units (DEC-024).
+# See docs/ops/JOB_MONITORING.md "11.6 additions".
+[Unit]
+Description=Aleekhan monitoring (job_status)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=aleekhan
+Group=aleekhan
+EnvironmentFile=/etc/aleekhan/app.env
+WorkingDirectory=/opt/aleekhan/backend
+ExecStart=/opt/aleekhan/.venv/bin/python manage.py job_status --json --fail-on warn
+TimeoutStartSec=infinity
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes

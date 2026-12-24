@@ -41,6 +41,16 @@ export function useGoldenCases(ruleId: string, revisionId: string) {
   });
 }
 
+/** The newest simulation of a revision, so a reload does not lose it (needs platform.rule.simulate). */
+export function useLastSimulation(ruleId: string, revisionId: string) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K11.rules, "simulations", revisionId],
+    enabled: can(PERM11.ruleSimulate),
+    queryFn: async ({ signal }) => (await get11(`/admin/rules/${ruleId}/revisions/${revisionId}/simulations`, g11.simulationPage, { page_size: 1 }, signal)).data,
+  });
+}
+
 /** State words of every measured part (no percentage exists). */
 export function useSubsystems(refetchMs: number | false) {
   const { can } = useAuth();

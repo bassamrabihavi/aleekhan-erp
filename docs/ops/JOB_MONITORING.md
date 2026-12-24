@@ -316,6 +316,12 @@ PHASE_11 is not formally started. The units are templates; nothing is installed 
 | `housekeeping-queued` | `run_housekeeping --queued` (dead runs, their repeats, waiting repeats) | minute |
 | `housekeeping` | `run_housekeeping --all` | day, 02:30 |
 | `dxf-extractions` | `run_dxf_extractions` (PHASE_03; it had no unit, REV-1191) | minute |
+| `job-status` | `job_status --json --fail-on warn` (looks only) | 5 minutes |
+| `outbox-status` | `outbox_status --json --fail-on warn` (looks only) | 5 minutes |
+| `ai-key-copy` | `ops/backup/copy_ai_keys.py`, not a command of the program (`BACKUP_RESTORE.md` 12) | hour |
+
+**Who is told: nobody yet.** A warning makes `job-status`, `outbox-status` or `ai-key-copy` a failed unit (`systemctl --failed`, `journalctl -u ...`). IT connects its
+own alarm, for example with `OnFailure=` in a drop-in file; no receiver is decided, and the program sends nothing.
 
 All are `oneshot`, so a timer never starts a second pass beside the first. They have no time, memory or CPU limit, because such a limit
 would stop a running job by force (DEC-024 is open). The older units `capacity-solves` and `outbox-dispatcher` do have limits.
@@ -336,7 +342,7 @@ would stop a running job by force (DEC-024 is open). The older units `capacity-s
 | `AI_GATEWAY_COST_STOP` | the system stopped the assistant after an impossible cost report. **Tell the owner**: only he turns it on again, and the program sends him nothing |
 | `AI_TEXTS_OVERDUE` | texts of the assistant are more than 3 h over their time: run `manage.py run_ai_retention`, check its timer |
 | `AI_KEYS_OVERDUE` | the key of a month should have been destroyed more than 3 h ago (90 days after the end of the month, UTC), so texts in old backups can still be opened. Run `manage.py run_ai_retention` and read its numbers: `failed` = a text could not be deleted, clear that first; `keys_in_use` = a text still needs the key; `titles_closed` = that many titles of conversations in use do not open (damaged), so they could not be sealed again with the new key. Archive such a conversation; its key goes after its last question has expired (`BACKUP_RESTORE.md` 12) |
-| `AI_KEY_STORE_UNUSABLE` | the key directory is missing, not mounted, not writable or open to others, it is not the one of this database (a month that the database knows is not there), or the key file of a kept text is damaged or open to others. No new key is made; with an unusable directory no text can be stored, read or sent, and no key destroyed. Check `ALEEKHAN_AI_KEY_DIR`, the mount, owner and mode 0700. Run `manage.py` as the user of the program: for another user, root too, the directory counts as foreign and this code appears. One bad or lost file: the table «A key that is damaged or lost» in `BACKUP_RESTORE.md` 12, with the way on when there is no copy (`--key-lost`). **Never make a key by hand** |
+| `AI_KEY_STORE_UNUSABLE` | the key directory is missing, not mounted, not writable or open to others, it is not the one of this database (a month that the database knows is not there), or the key file of a kept text is damaged or open to others. No new key is made; with an unusable directory no text can be stored, read or sent, and no key destroyed. Check `ALEEKHAN_AI_KEY_DIR`, the mount, owner and mode 0700. Run `manage.py` as the user of the program: for another user, root too, the directory counts as foreign and this code appears. One bad or lost file: the table «A key that is damaged or lost» in `BACKUP_RESTORE.md` 12, with the way on when there is no copy (`--key-lost`, by a named person). **Never make a key by hand** |
 
 **Exit code 1 of a runner** also means: a dead run could not be closed. It is counted in `failed`, named in the service log by id, and tried again at
 the next pass; the other runs and the deletion go on. `run_ai_retention` also ends with 1 when the key directory, or a key that a living title needs, cannot be used
@@ -349,15 +355,15 @@ An assistant that is OFF or was stopped by the owner is no reason.
 **Backups.** The dumps of `BACKUP_RESTORE.md` (30 daily, 12 monthly) still hold the encrypted texts after 90 days. After a restore the
 hourly pass deletes them again. Since 11.7 the key of a month is destroyed 90 days after its end, and then these dumps cannot be
 opened any more (employer, 2026-12-24). `job_status` shows it under `assistant`: `keys_overdue`, `key_store`
-(`NOT_NEEDED` while the assistant was never turned on and no directory is named, `OK`, `UNUSABLE`). The copy of the key directory is not watched by the program.
+(`NOT_NEEDED` while the assistant was never turned on and no directory is named, `OK`, `UNUSABLE`). The copy of the key directory is not watched by the program; its own unit fails with exit code 1.
 
 Evidence: `test_phase11_integration.py` (killed and slow processes), `test_phase11_monitoring.py`, `test_phase11_events.py`.
 
 ## 11.7 additions (privacy of logs, load of the PHASE_11 jobs)
 
 **Log of the program.** A failed question or simulation is logged with the type of the error and the places in the code, never with its text
-(`test_phase11_step7_privacy.py` crashes an adapter on purpose and searches the log). Gap: these two lines carry no id, because the
-shared list of allowed log keys (`api/logging.py`) does not name one; the id is found through the state and time of the question (page 36).
+(`test_phase11_step7_privacy.py` crashes an adapter on purpose and searches the log). The line names the record by id (`ai_request_id`, `simulation_id`; for a run that could not be closed
+`run_kind` and `run_id`), so it can be found in the database.
 
 **Log of PostgreSQL.** The program sends values inside the statement, and PostgreSQL's default settings write a **refused** statement
 into its own log, with the value. That can be a value of a confidential (S2) dynamic field. Slow-statement logging does the

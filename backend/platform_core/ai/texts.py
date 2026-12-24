@@ -16,7 +16,8 @@ from platform_core.identity import crypto
 from . import text_keys
 
 logger = logging.getLogger(__name__)
-DOES_NOT_OPEN: Final = (text_keys.KeyMissing, EngineContractError)  # key gone; or it is not the key
+# key gone; its file damaged (named by the monitoring, may come back from the copy); or it is not the key
+DOES_NOT_OPEN: Final = (text_keys.KeyMissing, text_keys.KeyDamaged, EngineContractError)
 
 
 def _aad(row: uuid.UUID, column: str) -> bytes:

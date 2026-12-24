@@ -1,4 +1,4 @@
-// PHASE_11 operations (docs/api/planned/phase-11.yaml 0.11.0-unmerged; preparatory, not part of openapi-draft.yaml) used
+// PHASE_11 operations (docs/api/planned/phase-11.yaml 0.12.0-unmerged; preparatory, not part of openapi-draft.yaml) used
 // by the UI of step 11.5: rules (47), subsystems / queues / dead letters / retry (36), fields and layouts (42), assistant (45). Types mirror
 // the contract schemas; guards check the required keys of every body. Figures of a rule are TEXT, never JSON numbers.
 import { apiRequest, type ApiResponse, type Query } from "./http";
@@ -92,6 +92,7 @@ export interface RuleSimulation {
   simulation_id: string;
   revision_id: string;
   state: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED";
+  requested_at: string;
   golden_passed: boolean | null;
   impacts: SimulationImpact[];
   error_code: string | null;
@@ -377,6 +378,8 @@ const toolPermission = shape<AiToolPermission>("tool_permission_id", "tool_key",
 const tool = shape<AiTool>("tool_key", "label_fa", "available", "unavailable_reason");
 const myTools = (v: unknown): v is MyAiTools => list(tool)(v) && "state" in v && "blockers" in v;
 
+const simulation = shape<RuleSimulation>("simulation_id", "revision_id", "state", "requested_at", "impacts", "row_version");
+
 export const g11 = {
   rule,
   rulePage: pageOf(rule),
@@ -384,7 +387,8 @@ export const g11 = {
   revisionPage: pageOf(revision),
   casePage: pageOf(shape<GoldenCaseResult>("case_no", "inputs", "expected", "source_ref", "passed")),
   diff: shape<RevisionDiff>("revision_id", "changes"),
-  simulation: shape<RuleSimulation>("simulation_id", "revision_id", "state", "impacts", "row_version"),
+  simulation,
+  simulationPage: pageOf(simulation),
   subsystems: subsystemList,
   samplePage: pageOf(shape<HealthSample>("sample_id", "subsystem_key", "state", "sampled_at")),
   queues: list(queue),

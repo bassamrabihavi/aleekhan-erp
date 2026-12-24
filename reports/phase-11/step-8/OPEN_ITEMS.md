@@ -61,7 +61,7 @@ Smaller questions without a number, to be asked together with the decision named
 10. [ ] Commit, then on the clean tree: full CI on one commit, fidelity of **all** pages, roles check, drill, rollback rehearsal, secret scan with history.
 11. [ ] Golden tests with private sources on the machine that has them, for the first real rule.
 12. [ ] Formal reviews of 11.1 to 11.8 as the loop demands. The reviews so far are advisory.
-13. [ ] `REPORT.json` for 11.5; the final report from this draft; signed security checklist; `status.py test-add` for the UAT; Gate packet.
+13. [ ] The final report from this draft; signed security checklist; `status.py test-add` for the UAT; Gate packet.
 
 ## c. For IT
 
@@ -69,9 +69,9 @@ Smaller questions without a number, to be asked together with the decision named
 |---|---|---|
 | any real data | settings of the PostgreSQL server log; by default it can write values of refused statements | `docs/ops/JOB_MONITORING.md` |
 | any real data | encryption of the disk and of the backup files. Field values and customer data are readable in a dump | `docs/ops/BACKUP_RESTORE.md` 3, 12 |
-| the assistant is on | the key directory: own encrypted volume, no snapshot, mount check, one copy on a machine without dumps, `--delete` | `BACKUP_RESTORE.md` 12 |
+| the assistant is on | the key directory: own encrypted volume, no snapshot, mount check, one copy on a machine without dumps, made every hour by `ops/backup/copy_ai_keys.py`, and an alarm when that unit fails | `BACKUP_RESTORE.md` 12 |
 | the assistant is on | one permitted outbound connection of the server, to one address; storage of the provider key | DEC-140 |
-| use | install and enable the timers of `ops/systemd/` (templates only); an alarm receiver for `job_status` and `outbox_status`, which nothing runs today | `JOB_MONITORING.md` |
+| use | install and enable the timers of `ops/systemd/` (templates only); an alarm receiver. Templates now run `job_status` and `outbox_status` every 5 minutes and end with an error, but they tell nobody | `JOB_MONITORING.md` |
 | use | direct database connections (no pooler that shares sessions); a shared cache if there is more than one web server | `PHASE_11_ENGINE.md` 11, `PHASE_11_RUNTIME.md` |
 | use | confirm the technical defaults: 30 questions an hour, 3 open, 6 calls, 60 s per call (`ai/policy.py`); 120, 10 and 30 requests a minute; leases, repeats, schedules | the same |
 | after every restore | assistant off, retention run, tool permissions compared, cost compared with the provider, newer rules published again | `BACKUP_RESTORE.md` 12 |
@@ -89,13 +89,12 @@ Windows was not tried for the key directory.
 - For a record made under an older layout, a duty is no longer stated if its condition reads a field retired since.
 
 **Pages**
-- After a reload page 47 forgets a simulation; the API has no list of them.
 - Authors and approvers are short ids, not names. The histories show the newest 20, «حفاظت‌شده» the newest 25 of each kind.
-- The comparison of two rule versions shows its times as raw UTC text.
-- Page 42 at 768 px: the older table «پارامترهای سامانه» (PHASE_01) is squeezed; keys and dates break into many short lines and the page gets very long.
+- Page 42 at 768 px shows each parameter as a card: readable, but the page is long (32 parameters).
 - The preview of a layout carries no labels; page 42 takes them from another list.
 - Users of the assistant see no list of the limits. A new conversation is titled with its date.
-- Not covered by a browser test: rule scopes, rejection of a rule, layout or tool, discard of an event, reference fields, conditional fields, a daily ceiling.
+- Page 47 shows only the newest simulation of a version; the API lists all.
+- Setting an event aside by the owner is covered by unit and API tests only; the browser test shows that IT is refused.
 - Rules for die codes, waste and time policy have no web page in their own modules.
 
 **Assistant**
@@ -112,8 +111,9 @@ Windows was not tried for the key directory.
 - Dead runs of drawing, solver and BOM jobs are judged by their start time only (other modules).
 - Migration, backup and restore leave no job run (P11-C-06), so page 36 does not show them.
 - A row that cannot be deleted stops its own batch of the retention.
-- In an old backup a text can be opened up to 31 days longer than its 90 days. `--key-lost` cannot tell a lost key from a volume that is not mounted.
-- Log lines about a failed question or simulation carry no id of it.
+- In an old backup a text can be opened up to 31 days longer than its 90 days. `--key-lost` cannot tell a lost key from a volume that is not mounted;
+  since REV-1233 a wrong declaration does no harm and can be repeated.
+- The copy script asks for real mounts, so it was tested with directories and a replaced mount question, never on a server.
 
 **Speed** (measured, no target exists; `step-7/logs/perf_phase11.json` and `step-7/REPORT.md`)
 - Four lists read 1 to 3 further statements per row; the list of rules needs 178 for 50 rows and took 199 ms (median).
@@ -135,27 +135,24 @@ Together 11: 2 critical, 1 high, 8 moderate. These files are shared by all phase
 
 ## f. In scope and buildable now: no result of 06 or 07 needed, no open decision
 
-S = up to about 5 files, M = several modules with contract and tests, L = changes other modules. Nothing of this is started.
+S = up to about 5 files, M = several modules with contract and tests, L = changes other modules.
+
+**Done on 2026-12-24** (numbers of the first list): 1 Jalali time in the comparisons, 2 list of simulations, 6 missing tests, 9 ids in the log lines, 10 timer templates, 15 page 42 at 768 px.
+Evidence: `PHASE_REPORT_DRAFT.md` section 5. The rest keeps its number and is not started.
 
 | # | Item | Size | Note |
 |---|---|---|---|
-| 1 | Page 47: effective dates in the comparison of versions in Jalali, Tehran time (project rule) | S | page and unit test; check page 42 too |
-| 2 | List of simulations per rule revision; page 47 shows the last one after a reload | M | one more operation in the planned contract |
 | 3 | Names of author, approver and publisher on pages 42 and 47 | M | only for readers who may see users; otherwise the short id stays |
 | 4 | Fewer statements: four lists, tool list; health and queues without double reading | M | no change of answers |
 | 5 | Next pages for the histories of rules and layouts and for «حفاظت‌شده» | S | |
-| 6 | Missing browser and unit tests (part d, «Pages») | M | tests only |
 | 7 | Labels in the layout preview; options of module fields in the effective layout | S | planned contract |
 | 8 | A place where a user of the assistant reads the limits | S | planned contract and page 45 |
-| 9 | Id of the question or simulation in the log line of its failure | S | shared list of allowed log keys |
-| 10 | Timer template that runs `job_status` and `outbox_status` | S | who gets the alarm stays with IT |
 | 11 | Migration, backup and restore commands recorded as job runs (P11-C-06) | M | there is no production backup job yet; shared operations code |
 | 12 | Customer, product, style and order: the write path honours the layout and stores dynamic values in one transaction | L (each M) | changes PHASE_02 modules and their contract. **The code only:** who may read a layout waits for DEC-134 |
 | 13 | npm tools (part e) | S to M | shared by all phases |
 | 14 | Partial index for the hourly deletion of texts | S | only useful with many texts; changes migration 1101 |
-| 15 | Page 42 at 768 px: readable parameter table | S | PHASE_01 component; measure fidelity of page 42 again |
 
-Recommended first: 1, 6, 2, 10. Number 12 is the only one that changes what a published layout does; it should wait until PHASE_06 no longer moves these files.
+Recommended first: 5, 3, 4. Number 12 is the only one that changes what a published layout does; it should wait until PHASE_06 no longer moves these files.
 
 Buildable as code but **not** counted, because it waits for a decision or a Gate before use: tools for capacity and downtime (DEC-141), GAP (DEC-141 and PHASE_06),
 health samples (DEC-142), force stop (DEC-024).

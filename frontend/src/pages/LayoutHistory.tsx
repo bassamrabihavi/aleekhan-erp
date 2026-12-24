@@ -13,7 +13,7 @@ import { TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toneLabel } from "../lib/labels";
-import { FORM_SCOPE, REVISION11 } from "../lib/labels11";
+import { changedValue, FORM_SCOPE, REVISION11, sideDir } from "../lib/labels11";
 import { useAction } from "../lib/useAction";
 import { Section } from "./phase05Shared";
 import { Action11, NOT_IN_FORMS, RESTORED_OWN, RestoreNote } from "./phase11Shared";
@@ -159,7 +159,7 @@ function Difference({ path, rev, rows, choices }: { path: string; rev: LayoutRev
                 <thead><tr><th scope="col">بخش</th><th scope="col">قبل{base ? ` (نسخه ${toFaDigits(base.revision_no)})` : ""}</th><th scope="col">بعد</th></tr></thead>
                 <tbody>
                   {d.changes.map((c) => (
-                    <tr key={c.path}><td title={c.path}>{name(c.path)}</td><td><bdi dir="ltr">{c.before ?? "—"}</bdi></td><td><bdi dir="ltr">{c.after ?? "—"}</bdi></td></tr>
+                    <tr key={c.path}><td title={c.path}>{name(c.path)}</td><td><bdi dir={sideDir(c.path)}>{changedValue(c.path, c.before)}</bdi></td><td><bdi dir={sideDir(c.path)}>{changedValue(c.path, c.after)}</bdi></td></tr>
                   ))}
                 </tbody>
               </table>

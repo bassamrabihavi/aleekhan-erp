@@ -285,3 +285,32 @@
   list-style: none;
   font-size: var(--font-size-xs);
 }
+/* page 42: seven columns do not fit a tablet; each parameter is a card there (a phone has the cards of base.css) */
+@media (min-width: 641px) and (max-width: 1000px) {
+  .params11 thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .params11,
+  .params11 tbody {
+    display: block;
+  }
+  .params11 tr {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 3fr);
+    gap: 4px 12px;
+    padding-block: 8px;
+    border-block-end: 1px solid var(--color-line);
+  }
+  .p11fit .params11 td {
+    padding: 2px 0;
+    border: 0;
+  }
+  .params11 td:not(:last-child)::before {
+    content: attr(data-label) ": ";
+    color: var(--color-muted);
+  }
+}

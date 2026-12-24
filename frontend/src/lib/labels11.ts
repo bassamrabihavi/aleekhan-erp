@@ -1,6 +1,6 @@
 // Persian labels of the PHASE_11 pages (11.5). Machine values stay in the API; an unknown code is shown as the code.
 import type { AiRequestState, FieldAccess, FieldType, RuleGroup, ScopeLevel, ValueType } from "../api/phase11";
-import { toFaDigits } from "./format";
+import { formatJalaliDateTime, toFaDigits } from "./format";
 import type { ToneLabel } from "./labels";
 
 /** Subject of the decisions PHASE_11 waits for (control/decisions; no answer is implied). */
@@ -125,6 +125,13 @@ export function changedPart(path: string): string {
   const head = /^[a-z_]+/.exec(path)?.[0] ?? path;
   return FIELD_FA[head] ?? head;
 }
+
+/** One side of a FieldChange as a person reads it: a start time in the Jalali calendar of Tehran, the rest as it is. */
+export function changedValue(path: string, value: string | null): string {
+  if (value === null) return "—";
+  return path === "effective_from" ? formatJalaliDateTime(value) : value;
+}
+export const sideDir = (path: string): "rtl" | "ltr" => (path === "effective_from" ? "rtl" : "ltr");
 
 // ------------------------------------------------------------------------------------- fields and layouts (42)
 /** The only five forms whose layout can be changed (DEC-136). */

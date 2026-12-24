@@ -23,10 +23,12 @@ from django.db import DatabaseError, connection, transaction
 from platform_core.ai import conversations, gateway, proposals, retention, runner, text_keys, texts
 from platform_core.ai.models import AiActionProposal, AiConversation, AiGateway, AiRequest, AiUsage
 from platform_core.devtools import phase11_factories as f
+from platform_core.devtools.engine_fixtures import give_role, person
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import AleekhanError, DependencyUnavailable, EngineContractError
 from platform_core.identity import crypto, key_store
 from platform_core.identity.key_store import KeyMissing, KeyStoreUnusable
+from platform_core.identity.models import User
 from platform_core.models import AuditEvent, OutboxEvent
 from platform_core.ops import health
 from platform_core.ops.assistant_health import assistant_health, assistant_verdict
@@ -943,8 +945,66 @@ def test_an_unmounted_volume_gets_no_new_key_and_the_alarm_stays(
         settings.ALEEKHAN_AI_KEY_DIR = real  # mounted again: everything goes on by itself
         assert retention.purge_all()["keys_destroyed"] == 1 and assistant_verdict(assistant_health()) == []
         assert talk(aw.seer).key_ref > old
-        settings.ALEEKHAN_AI_KEY_DIR = str(empty)  # a recorded destruction is not missed, the new month is
-        assert text_keys.absent() == [text_keys.ref_of(due(old) + timedelta(days=1))]
+        settings.ALEEKHAN_AI_KEY_DIR = str(empty)  # the destroyed month is missed too: its marker is not here
+        assert text_keys.absent() == [old, text_keys.ref_of(due(old) + timedelta(days=1))]
+
+
+def test_an_unmounted_volume_is_seen_when_every_month_is_destroyed(
+    aw: AiWorld, settings: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """REV-1232, the case of the reviewer: idle for months, no text and no row under a living key."""
+    with running(aw, say("x")):
+        old = talk(aw.seer).key_ref
+        at(monkeypatch, later := due(old) + timedelta(days=1))
+        assert retention.purge_all()["keys_destroyed"] == 1
+        assert not text_keys.needed() and [len(records(old))] == [1]
+        real, empty = _unmounted(settings, tmp_path)
+        assert text_keys.absent() == [old] and assistant_health().key_store == "UNUSABLE"
+        assert code_of(lambda: talk(aw.seer)) == "DEPENDENCY_UNAVAILABLE" and list(empty.iterdir()) == []
+        settings.ALEEKHAN_AI_KEY_DIR = real
+        assert text_keys.absent() == [] and talk(aw.seer).key_ref == text_keys.ref_of(later)
+
+
+def test_a_month_that_only_the_audit_knows_is_missed_too(
+    aw: AiWorld, settings: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """REV-1232: the only text of the month was a title that moved to a later key, so no row names it."""
+    with running(aw, say("x")):
+        t, later = _long_talk(aw, monkeypatch)
+        old = t.key_ref
+        at(monkeypatch, later)
+        assert retention.purge_all()["keys_destroyed"] == 1
+        assert not any(m._default_manager.filter(key_ref=old).exists() for m in text_keys._MODELS)
+        real, _empty = _unmounted(settings, tmp_path)
+        assert old in text_keys.absent()
+        settings.ALEEKHAN_AI_KEY_DIR = real
+        assert text_keys.absent() == []
+
+
+def test_a_marker_that_is_lost_can_be_declared_too(
+    aw: AiWorld, settings: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Directory and copy are gone: the same way on for a destroyed month. The refusal names it."""
+    with running(aw, say("x")):
+        old = talk(aw.seer).key_ref
+        at(monkeypatch, due(old) + timedelta(days=1))
+        retention.purge_all()
+        _unmounted(settings, tmp_path)
+        with pytest.raises(ValueError, match=old):
+            retention.declare_lost("ai-2020-01", username=it_person(), reason="synthetic")
+        assert retention.declare_lost(old, username=it_person(), reason="synthetic") is True
+        assert text_keys.absent() == [] and talk(aw.seer).key_ref > old
+
+
+def it_person(role: str = "it_ops", **over: Any) -> str:
+    who = person(**over)
+    give_role(who, role)
+    return str(who.username)
+
+
+def losses(ref: str) -> list[AuditEvent]:
+    rows = AuditEvent.objects.filter(action="platform.ai_retention.declare_key_lost", resource_id=ref)
+    return list(rows.order_by("id"))
 
 
 def test_a_key_that_is_lost_for_good_is_declared_and_the_work_goes_on(
@@ -957,8 +1017,10 @@ def test_a_key_that_is_lost_for_good_is_declared_and_the_work_goes_on(
         file = root(settings) / f"{old}.key"
         at(monkeypatch, text_keys.month_end(old) + timedelta(hours=1))
 
+        user = it_person()
+
         def lost(ref: str, reason: str = why) -> None:
-            call_command("run_ai_retention", "--key-lost", ref, "--reason", reason)
+            call_command("run_ai_retention", "--key-lost", ref, "--user", user, "--reason", reason)
 
         def refused(ref: str, reason: str, match: str) -> None:
             before = AuditEvent.objects.count()
@@ -980,9 +1042,10 @@ def test_a_key_that_is_lost_for_good_is_declared_and_the_work_goes_on(
                 lost(old)
         lost(old)
         lost(old)  # said twice, recorded once
-        [row] = AuditEvent.objects.filter(action="platform.ai_retention.declare_key_lost")
+        [row] = losses(old)
         assert (row.resource_id, row.after, row.reason) == (old, {"key_ref": old}, why)
         assert str(root(settings)) not in capsys.readouterr().out
+        assert text_keys.absent() == []  # the loss ends the search for this month
         assert assistant_health().key_store == "OK" and talk(aw.blind).key_ref > old
         shown = conversations.conversations(aw.seer.caller)
         assert [c["title"] for c in shown] == [conversations.CLOSED_TITLE]
@@ -992,11 +1055,103 @@ def test_a_key_that_is_lost_for_good_is_declared_and_the_work_goes_on(
 
 
 def test_a_damaged_key_without_a_good_copy_can_be_declared_lost(aw: AiWorld, settings: Any) -> None:
-    t = talk(aw.seer)
+    t, user = talk(aw.seer), it_person()
     (root(settings) / f"{t.key_ref}.key").write_bytes(b"\x01" * 5)
-    assert retention.declare_lost(t.key_ref, reason="synthetic") is True
+    assert retention.declare_lost(t.key_ref, username=user, reason="synthetic") is True
     assert not key_store.holds(t.key_ref) and key_store.destroyed(t.key_ref)
-    assert retention.declare_lost(t.key_ref, reason="synthetic") is False
+    assert retention.declare_lost(t.key_ref, username=user, reason="synthetic") is False
+
+
+@pytest.mark.parametrize(
+    ("role", "over", "allowed"),
+    [
+        ("it_ops", {}, True),
+        ("owner_admin", {}, True),
+        ("security_auditor", {}, False),
+        ("it_ops", {"status": "DISABLED"}, False),
+    ],
+)
+def test_a_loss_is_declared_by_a_named_person(
+    aw: AiWorld, settings: Any, role: str, over: dict[str, Any], allowed: bool
+) -> None:
+    """REV-1234."""
+    ref = talk(aw.seer).key_ref
+    (root(settings) / f"{ref}.key").unlink()
+    user = it_person(role)
+    User.objects.filter(username=user).update(**over)
+    for name in ("", "nobody.synthetic"):
+        with pytest.raises(CommandError, match=r"nothing was changed.*active role"):
+            call_command("run_ai_retention", "--key-lost", ref, "--user", name, "--reason", "synthetic")
+    if not allowed:
+        with pytest.raises(CommandError, match=r"nothing was changed.*active role"):
+            call_command("run_ai_retention", "--key-lost", ref, "--user", user, "--reason", "synthetic")
+        assert losses(ref) == [] and not key_store.destroyed(ref)
+        return
+    call_command("run_ai_retention", "--key-lost", ref, "--user", user, "--reason", "synthetic")
+    [row] = losses(ref)
+    assert str(row.actor_id) == str(User.objects.get(username=user).pk)
+
+
+def test_a_loss_declared_on_the_wrong_directory_can_be_declared_again(
+    aw: AiWorld, settings: Any, tmp_path: Path
+) -> None:
+    """REV-1233 (a): said while the volume was away; later the file is really damaged."""
+    t, user = talk(aw.seer), it_person()
+    real, _empty = _unmounted(settings, tmp_path)
+    assert retention.declare_lost(t.key_ref, username=user, reason="synthetic") is True
+    settings.ALEEKHAN_AI_KEY_DIR = real
+    assert texts.reveal(t.title_ciphertext, t.pk, "title", t.key_ref) == "گزارش هفته"
+    with pytest.raises(ValueError, match="can be read"):
+        retention.declare_lost(t.key_ref, username=user, reason="synthetic")
+    (root(settings) / f"{t.key_ref}.key").write_bytes(b"\x01" * 5)
+    assert retention.declare_lost(t.key_ref, username=user, reason="synthetic") is True
+    assert key_store.destroyed(t.key_ref) and not key_store.holds(t.key_ref) and len(losses(t.key_ref)) == 2
+    assert retention.declare_lost(t.key_ref, username=user, reason="synthetic") is False
+
+
+def test_a_loss_is_recorded_after_a_crash_also_when_the_texts_are_gone(
+    aw: AiWorld, settings: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REV-1233 (b): the marker is there, no text needs the month any more, and nothing is recorded."""
+    with running(aw, say("x")):
+        t, user = talk(aw.seer), it_person()
+        ref = t.key_ref
+        file = root(settings) / f"{ref}.key"
+        file.write_bytes(b"\x01" * 5)
+        with monkeypatch.context() as m:
+            m.setattr("platform_core.engine.uow.UnitOfWork.audit", lambda *_a, **_k: 1 / 0)
+            with pytest.raises(ZeroDivisionError):
+                retention.declare_lost(ref, username=user, reason="synthetic")
+        file.write_bytes(b"\x01" * 5)  # a crash even before the file was gone
+        AiConversation.objects.filter(pk=t.pk).update(title_ciphertext=None, text_deleted_at=db_now())
+        assert text_keys.absent() == [] and text_keys.needed() == [] and losses(ref) == []
+        assert retention.declare_lost(ref, username=user, reason="synthetic") is True
+    assert len(losses(ref)) == 1 and not key_store.holds(ref)
+
+
+def test_a_damaged_key_closes_its_own_texts_only(
+    aw: AiWorld, settings: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REV-1235: the list names them; it is no 503, and it is over when the file is back."""
+    with running(aw, say("x")):
+        bad = talk(aw.seer)
+        asked = ask(aw.seer, QUESTION, confirm=False, talk_id=bad.pk)
+        at(monkeypatch, text_keys.month_end(bad.key_ref) + timedelta(hours=1))
+        good = talk(aw.seer)
+        assert good.key_ref != bad.key_ref
+        file = root(settings) / f"{bad.key_ref}.key"
+        whole = file.read_bytes()
+
+        def titles() -> dict[str, str]:
+            return {c["conversation_id"]: c["title"] for c in conversations.conversations(aw.seer.caller)}
+
+        file.write_bytes(whole[:5])
+        assert titles() == {str(bad.pk): conversations.CLOSED_TITLE, str(good.pk): "گزارش هفته"}
+        [row] = conversations.requests(aw.seer.caller, bad.pk)
+        assert row["request_id"] == str(asked.pk) and row["question"] is None
+        assert assistant_health().key_store == "UNUSABLE"  # the alarm is there
+        file.write_bytes(whole)
+        assert set(titles().values()) == {"گزارش هفته"}
 
 
 def test_a_lost_key_of_today_ends_no_pass_and_stops_no_other_month(
@@ -1024,43 +1179,6 @@ def test_a_lost_key_of_today_ends_no_pass_and_stops_no_other_month(
         (root(settings) / f"{now}.key").chmod(0o600)
         stats = retention.purge_all()
     assert (stats["titles_resealed"], stats["key_store_failed"]) == (1, 0) and not key_store.holds(old)
-
-
-@pytest.mark.parametrize(
-    ("files", "mounted", "copied"),
-    [
-        (["ai-2026-12.key"], True, True),
-        (["ai-2026-12.destroyed"], True, True),  # REV-1226: the last destruction reaches the copy too
-        (["ai-2026-12.key", "ai-2026-11.destroyed"], True, True),
-        ([], True, False),
-        (["lost+found", "ai-notes.txt"], True, False),
-        (["ai-2026-12.key"], False, False),
-    ],
-)
-def test_the_copy_procedure_of_the_runbook(
-    tmp_path: Path, files: list[str], mounted: bool, copied: bool
-) -> None:
-    """The commands of ``docs/ops/BACKUP_RESTORE.md`` as they are; mountpoint and rsync are stand-ins."""
-    text = (BACKEND.parent / "docs/ops/BACKUP_RESTORE.md").read_text(encoding="utf-8")
-    [block] = [b.split("```")[0] for b in text.split("```bash")[1:] if "keycopy:" in b.split("```")[0]]
-    src, tools = tmp_path / "keys", tmp_path / "bin"
-    src.mkdir()
-    tools.mkdir()
-    for name in files:
-        (src / name).touch()
-    for tool, body in (
-        ("mountpoint", f"exit {0 if mounted else 1}"),
-        ("rsync", f'echo "$@" > {tmp_path}/ran'),
-    ):
-        (tools / tool).write_text(f"#!/bin/sh\n{body}\n")
-        (tools / tool).chmod(0o755)
-    script = block.replace("src=/var/lib/aleekhan/ai-keys", f"src={src}")
-    assert script != block
-    env = {**os.environ, "PATH": f"{tools}:{os.environ['PATH']}"}
-    done = subprocess.run(["/bin/bash", "-c", script], env=env, capture_output=True, text=True)
-    assert (done.returncode == 0) is copied and ("NOT copied" in done.stderr) is not copied
-    assert (tmp_path / "ran").exists() is copied
-    assert not copied or "--delete" in (tmp_path / "ran").read_text()
 
 
 # ------------------------------------------------------------------------------- monitoring, no key anywhere

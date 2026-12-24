@@ -6,9 +6,9 @@ is destroyed when no text can need it any more (``ai/retention.destroy_keys``), 
 old backup. The files are in ``identity/key_store.py``; here is what a name means and when a new one is made.
 
 No new key is made while a month that this database knows is not in the directory (:func:`absent`): then it is
-not the directory of this database, for example because the volume is not mounted (REV-1222). A key that is
-lost for good is declared lost (``ai/retention.declare_lost``): its name is marked like a destroyed one, and
-new keys are made again.
+not the directory of this database, for example because the volume is not mounted (REV-1222). That holds for
+destroyed months too: their marker must be there (REV-1232). A key that is lost for good is declared lost
+(``ai/retention.declare_lost``): its name is marked like a destroyed one, and new keys are made again.
 
 There is no other key for these texts. A row that names something else (a data key of the server, from before
 this change) does not open; it is shown as such and deleted after its period like every row.
@@ -97,17 +97,18 @@ def used(ref: str) -> bool:
 
 def absent(using: str = "default") -> list[str]:
     """Months that this database knows and whose name is not in the directory, oldest first: rows name them,
-    deleted texts included, and no destruction or loss is recorded. Not empty = not the right directory, or a
-    key is lost. A restored older database is no such case: the names of destroyed keys stay."""
+    deleted texts included, or their destruction or loss is recorded (the marker of such a month goes
+    first and stays). Not empty = not the right directory, or a key or marker is lost. The answer ends when
+    the file is back or the month is declared lost. A restored older database is no such case: the names
+    stay."""
     named = {
         ref
         for m in _MODELS
         for ref in m._default_manager.using(using).order_by().values_list("key_ref", flat=True).distinct()
     }
     ended = AuditEvent.objects.using(using).filter(resource_type=RESOURCE, action__in=(DESTROY, LOST))
-    known = named - set(ended.filter(resource_id__in=named).values_list("resource_id", flat=True))
-    here = set(key_store.names())
-    return sorted(ref for ref in known - here if _REF.fullmatch(ref))
+    known = named | set(ended.order_by().values_list("resource_id", flat=True).distinct())
+    return sorted(ref for ref in known - set(key_store.names()) if _REF.fullmatch(ref))
 
 
 def needed(using: str = "default") -> list[str]:

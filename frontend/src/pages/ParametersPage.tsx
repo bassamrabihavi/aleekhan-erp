@@ -154,7 +154,7 @@ function ParameterList() {
       <p className="field__hint">مقادیر نسخه‌دار با تاریخ اثر و تصمیم مبنا.</p>
       <DataView query={list} loading="در حال دریافت پارامترها…" errorTitle="پارامترها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "پارامتری تعریف نشده است." }}>
         {(d) => (
-          <table className="table table--cards" data-testid="parameters-table">
+          <table className="table table--cards params11" data-testid="parameters-table">
             <caption className="sr-only">فهرست پارامترها</caption>
             <thead>
               <tr>

@@ -32,7 +32,7 @@ from django.db import DatabaseError, connection, transaction
 from django.test import Client
 
 from platform_core.ai import runner, texts, tools
-from platform_core.ai.models import AiToolCall
+from platform_core.ai.models import AiRequest, AiToolCall
 from platform_core.ai.outbound import PLACEHOLDER_RE, NameBook
 from platform_core.ai.policy import TOOLS
 from platform_core.ai.provider import OutboundMessage
@@ -229,6 +229,8 @@ def test_no_text_of_a_person_is_readable_outside_its_place(
     assert (
         "assistant question failed" in log and "RuntimeError" in log
     )  # the crash is logged, without its text
+    crash = next(x for x in map(json.loads, log.splitlines()) if x["msg"] == "assistant question failed")
+    assert AiRequest.objects.get(pk=crash["ai_request_id"]).state == "FAILED"  # which one it was
     for text in (*SECRETS, *NAMES):
         for place, content in (("log", log), ("refusal", refusals), ("monitoring", monitoring)):
             assert not any(x in content for x in forms(text)), (text, place)

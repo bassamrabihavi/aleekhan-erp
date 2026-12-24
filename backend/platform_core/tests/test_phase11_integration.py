@@ -499,6 +499,8 @@ NEW_UNITS = {
     "aleekhan-housekeeping-queued": "run_housekeeping --queued",
     "aleekhan-housekeeping": "run_housekeeping --all",
     "aleekhan-dxf-extractions": "run_dxf_extractions",
+    "aleekhan-job-status": "job_status --json --fail-on warn",
+    "aleekhan-outbox-status": "outbox_status --json --fail-on warn",
 }
 
 

@@ -320,8 +320,9 @@ A title lives as long as the newest question of its conversation.
 
 - **Making.** A finished, synced temporary file gets its name by a hard link. So nobody sees half a key, an existing one is never
   replaced, and all processes that start together get the same one. A name that rows know but whose file is missing gets no new key.
-  No new key at all while another month that the database knows (a row names it, no destruction or loss is recorded) is not in the directory
-  (`text_keys.absent`): an unmounted volume. The way on for a key that is lost for good is `run_ai_retention --key-lost`, final and in the audit.
+  No new key at all while another month that the database knows (a row names it, or its destruction or loss is recorded) has no file in the directory,
+  neither key nor `.destroyed` (`text_keys.absent`): an unmounted volume. The way on for a key that is lost for good is `run_ai_retention --key-lost`,
+  final, by a named person (`owner_admin` or `it_ops`) and in the audit. The marker decides, not the record: a record without the marker was made on another directory.
 - **Each month alone.** A damaged file, or a lost key of the present month, is counted (`key_store_failed`) and does not stop the other months. A key
   is read only when a living title needs it. Without an entered period (a database from before the first use) the approved 90 days count.
 - **One key per row**, chosen when the row is made. An answer of the next month stays under it. A note has the key of its own day.

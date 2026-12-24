@@ -171,6 +171,14 @@ class SimulateRuleView(CostlyView):
         return write11(self, run, status=202)
 
 
+class RuleSimulationsView(Phase11View):
+    required_action = simulation.SIMULATE
+
+    def get(self, request: Request, rule_id: uuid.UUID, revision_id: uuid.UUID) -> Response:
+        rows = simulation.simulation_rows(self.caller(), rule_id, revision_id)
+        return page_of(self, rows, rows_of(simulation.view), "-created_at", "-id")
+
+
 class RuleSimulationView(Phase11View):
     required_action = simulation.SIMULATE
 

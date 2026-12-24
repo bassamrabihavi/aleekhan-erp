@@ -32,6 +32,7 @@ function dossier(rev: Record<string, unknown>, more: Record<string, Route> = {},
     [`GET /admin/rules/${RULE}/revisions`]: () => page([rev]),
     [`GET /admin/rules/${RULE}/revisions/${id}/golden-cases`]: () => page(CASES),
     [`GET /admin/rules/${RULE}/revisions/${id}/diff`]: () => ok({ revision_id: id, base_revision_id: null, changes: [] }),
+    [`GET /admin/rules/${RULE}/revisions/${id}/simulations`]: () => page([]),
     ...more,
   };
 }
@@ -170,6 +171,96 @@ describe("page 47: rules and master data", () => {
     });
   });
 
+  it("the comparison shows a start time in the Jalali calendar of Tehran, everything else as it is", async () => {
+    const id = REV;
+    const changes = [{ path: "effective_from", before: null, after: LATER }, { path: "result_uom", before: "m2", after: LATER }];
+    stub(RULE_ALL, dossier(revision(), { [`GET /admin/rules/${RULE}/revisions/${id}/diff`]: () => ok({ revision_id: id, base_revision_id: OLD, changes }) }));
+    open(`#/rules/${RULE}`);
+    const [date, other] = await waitFor(() => {
+      const rows = screen.getByTestId("revision-diff").querySelectorAll("tbody tr");
+      expect(rows).toHaveLength(2);
+      return [...rows];
+    });
+    expect(date).toHaveTextContent("۱۳ دی ۱۴۰۸ ساعت ۰۰:۰۰"); // 2030-01-01T20:30Z is midnight in Tehran
+    expect(date).not.toHaveTextContent("2030-01-01");
+    expect(date).toHaveTextContent("—");
+    expect(other).toHaveTextContent(LATER); // text of another field that looks like a time
+  });
+
+  it("the newest simulation is read back after a reload; an unread list is not «never simulated»", async () => {
+    const SIM = "c2000000-0000-4000-8000-000000000001";
+    const sim = { simulation_id: SIM, revision_id: REV, state: "SUCCEEDED", requested_at: LATER, golden_passed: true, impacts: [], error_code: null, row_version: 3 };
+    const list = `GET /admin/rules/${RULE}/revisions/${REV}/simulations`;
+    const calls = stub(RULE_ALL, dossier(revision(), { [list]: () => page([sim]), [`GET /admin/rule-simulations/${SIM}`]: () => ok(sim) }));
+    const one = open(`#/rules/${RULE}`);
+    expect(await screen.findByTestId("simulation-state")).toHaveTextContent("محاسبه شد");
+    expect(screen.getByTestId("simulation-time")).toHaveTextContent("۱۳ دی ۱۴۰۸ ساعت ۰۰:۰۰");
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    one.unmount();
+    stub(RULE_ALL, dossier(revision(), { [list]: () => prob("PERMISSION_DENIED", 403) }));
+    const two = open(`#/rules/${RULE}`);
+    expect(await screen.findByTestId("simulation-unread")).toHaveTextContent("خوانده نشد");
+    two.unmount();
+    const none = stub(RULE_ALL.filter((x) => x !== "platform.rule.simulate"), dossier(revision()));
+    open(`#/rules/${RULE}`);
+    await screen.findByTestId("case-1");
+    expect(none.some((c) => c.path.endsWith("/simulations"))).toBe(false);
+    expect(screen.queryByTestId("simulation-unread")).not.toBeInTheDocument();
+  });
+
+  it("the second person rejects a rule with a reason; the author cannot", async () => {
+    const path = `/admin/rules/${RULE}/revisions/${REV}/reject`;
+    const calls = stub(RULE_ALL, dossier(revision({ status: "IN_REVIEW" }), { [`POST ${path}`]: () => ok(revision({ status: "REJECTED" })) }));
+    const one = open(`#/rules/${RULE}`);
+    await userEvent.click(await screen.findByTestId("revision-reject"));
+    expect(screen.getByTestId("decide-dialog")).toHaveTextContent("نویسنده نسخه تازه می‌سازد");
+    await userEvent.type(screen.getByTestId("reason-input"), "رد ساختگی");
+    await userEvent.click(screen.getByTestId("reason-submit"));
+    await waitFor(() => { expect(screen.queryByTestId("decide-dialog")).not.toBeInTheDocument(); });
+    const sent = calls.find((c) => c.path === path);
+    expect(sent?.body).toEqual({ reason: "رد ساختگی" });
+    expect(sent?.headers.get("If-Match")).toBe('"7"');
+    one.unmount();
+    stub(RULE_ALL, dossier(revision({ status: "IN_REVIEW", author_ids: [ME] })));
+    open(`#/rules/${RULE}`);
+    expect(await screen.findByTestId("revision-reject-disabled")).toBeDisabled();
+  });
+
+  it.each([
+    ["UNIT", "scope-entity", "واحد ساختگی"],
+    ["LINE", "scope-entity", "خط ساختگی"],
+    ["PRODUCT", "scope-product", "محصول ساختگی"],
+    ["STYLE", "scope-style", "استایل ساختگی"],
+  ])("a rule for one %s names it; without the choice nothing is sent", async (level, field, name) => {
+    const ID = "c3000000-0000-4000-8000-000000000001";
+    const PRODUCT = "c3000000-0000-4000-8000-000000000002";
+    const one = { row_version: 1, status: "ACTIVE" };
+    const path = `/admin/rules/${RULE}/revisions/${REV}`;
+    const calls = stub([...RULE_ALL, "platform.org.read", "resource.line.read", "identity.product.read"], dossier(revision(), {
+      [`PATCH ${path}`]: () => ok(revision({ row_version: 8 })),
+      "GET /org/units": () => page([{ ...one, unit_id: ID, code: "syn", name_fa: "واحد ساختگی", unit_type: "DEPARTMENT" }]),
+      "GET /resources/lines": () => page([{ ...one, line_id: ID, code: "syn", title_fa: "خط ساختگی" }]),
+      "GET /identity/products": () => page([{ ...one, product_id: level === "STYLE" ? PRODUCT : ID, product_class_id: ID, product_no: "001", name_fa: "محصول ساختگی" }]),
+      [`GET /identity/products/${PRODUCT}/styles`]: () => page([{ ...one, style_id: ID, product_id: PRODUCT, category_id: ID, style_no: "01", name_fa: "استایل ساختگی" }]),
+    }));
+    open(`#/rules/${RULE}`);
+    await userEvent.click(await screen.findByTestId("revision-edit"));
+    await userEvent.type(screen.getByTestId("rule-reason"), "دامنه ساختگی");
+    expect(screen.getByTestId("revision-submit")).toBeEnabled();
+    await userEvent.selectOptions(screen.getByTestId("scope-level"), level);
+    expect(screen.getByTestId("revision-submit")).toBeDisabled();
+    if (level === "STYLE") {
+      expect(screen.getByTestId("scope-style")).toBeDisabled(); // the product comes first
+      await screen.findByRole("option", { name: "محصول ساختگی" });
+      await userEvent.selectOptions(screen.getByTestId("scope-style-product"), PRODUCT);
+    }
+    await screen.findByRole("option", { name });
+    await userEvent.selectOptions(screen.getByTestId(field), ID);
+    await userEvent.click(screen.getByTestId("revision-submit"));
+    await waitFor(() => { expect(calls.some((c) => c.method === "PATCH")).toBe(true); });
+    expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ scope: { level, entity_id: ID } });
+  });
+
   it("without the permission the page says so and asks nothing; read-only people see disabled actions", async () => {
     const calls = stub(["platform.document.read"], {});
     const denied = open("#/rules");
@@ -277,6 +368,21 @@ describe("page 36: health and jobs (11.5)", () => {
     await userEvent.click(screen.getByTestId("reason-submit"));
     expect(await screen.findByTestId("rule-blocked")).toHaveTextContent("این خطا نیست");
     expect(calls.find((c) => c.path.endsWith("/discard"))?.headers.get("If-Match")).toBe('"5"');
+  });
+
+  it("an event is set aside with a reason and is gone from the list", async () => {
+    let gone = false;
+    const calls = stub(OPS, world({
+      [`POST /admin/dead-letters/${EVENT}/discard`]: () => { gone = true; return ok({ event_id: EVENT, event_type: "platform.synthetic.created", aggregate_type: "platform.synthetic", aggregate_id: "syn-1", occurred_at: NOW, attempts: 3, last_error_class: "SYN", held_behind: 0, delivery_status: "DISCARDED", row_version: 6 }); },
+      "GET /admin/dead-letters": () => (gone ? page([]) : world()["GET /admin/dead-letters"]?.() ?? page([])),
+    }));
+    open("#/ops");
+    await userEvent.click(await screen.findByTestId("dead-discard"));
+    expect(screen.getByTestId("dead-letter-dialog")).toHaveTextContent("هرگز تحویل نمی‌شود");
+    await userEvent.type(screen.getByTestId("reason-input"), "کنار گذاشتن ساختگی");
+    await userEvent.click(screen.getByTestId("reason-submit"));
+    await waitFor(() => { expect(screen.queryAllByTestId("dead-letter-row")).toHaveLength(0); });
+    expect(calls.find((c) => c.path.endsWith("/discard"))?.body).toEqual({ reason: "کنار گذاشتن ساختگی" });
   });
 
   it("a part of the events that could not be read is announced; the list is never called complete", async () => {

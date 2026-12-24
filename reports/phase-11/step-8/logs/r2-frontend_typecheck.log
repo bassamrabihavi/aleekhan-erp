@@ -1,0 +1,7 @@
+# command: npx tsc -b --noEmit
+# cwd: /home/user/aleekhan-erp/frontend
+# env: ALEEKHAN_TEST_DB_NAME= PGPORT=5433
+# started (UTC): 2026-12-24T12:31:47Z
+# ---- output
+# exit code: 0
+# finished (UTC): 2026-12-24T12:32:09Z

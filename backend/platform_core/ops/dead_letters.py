@@ -27,12 +27,11 @@ from typing import Final
 
 from django.db import models, transaction
 
-from platform_core.authz.policy import OWNER_ROLE, Caller, holds_role
+from platform_core.authz.policy import IT_OPS_ROLE, OWNER_ROLE, Caller, console_user, holds_role
 from platform_core.engine import outbox
 from platform_core.engine.context import Actor, RequestContext
 from platform_core.engine.errors import AccessDenied, NotFound
 from platform_core.engine.uow import unit_of_work
-from platform_core.identity.models import User, UserStatus
 from platform_core.models import DeliveryStatus, OutboxEvent
 from platform_core.rules import gates
 from platform_core.rules.p11common import authorize, check_version, reason_of
@@ -43,7 +42,6 @@ PERMISSION: Final = {
     "replay": "platform.ops.dead_letter.replay",
     "discard": "platform.ops.dead_letter.discard",
 }
-IT_OPS_ROLE: Final = "it_ops"
 # Employer decision 2026-11-10 (REV-0133): IT may replay; discard (terminal) stays with the owner.
 ALLOWED_ROLES: Final[dict[str, tuple[str, ...]]] = {
     "replay": (OWNER_ROLE, IT_OPS_ROLE),
@@ -69,21 +67,13 @@ class DeadLetter:
     row_version: int
 
 
-def _authorised(username: str, action: str) -> User:
-    roles = ALLOWED_ROLES[action]
-    user = User.objects.filter(username=username, status=UserStatus.ACTIVE).first()
-    if user is None or not any(holds_role(user.pk, r) for r in roles):
-        raise AccessDenied(f"{action} of a dead-letter event needs an active role in: {', '.join(roles)}")
-    return user
-
-
 def handle(*, action: str, username: str, event_id: uuid.UUID, reason: str) -> str:
     """Replay or discard one DEAD_LETTER event as ``username`` (see :data:`ALLOWED_ROLES`). Returns the new
     delivery status."""
     if action not in ACTIONS:
         raise ValueError(action)
     with transaction.atomic():
-        user = _authorised(username, action)
+        user = console_user(username, ALLOWED_ROLES[action], f"{action} of a dead-letter event")
         ctx = RequestContext(Actor.user(user.pk), request_id=uuid.uuid4(), network_zone="INTERNAL")
         if action == "replay":
             outbox.replay_dead_letter(ctx, event_id, reason=reason)

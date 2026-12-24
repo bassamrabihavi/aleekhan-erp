@@ -1,6 +1,6 @@
 # API runtime of PHASE_11 (11.4)
 
-Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.11.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
+Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.12.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
 General behaviour (request id, errors, cursors, ETag, idempotency): [API_RUNTIME.md](API_RUNTIME.md). Engine:
 [../engine/PHASE_11_ENGINE.md](../engine/PHASE_11_ENGINE.md).
 
@@ -80,12 +80,14 @@ A test compares these markers with `rules/gates.py` and with the decision log.
   unknown one as it is. "Slow" means that the process is alive; nothing stops it.
 - **Keys of the texts (11.7).** The schema is unchanged. New `reason_codes` of `ai_text_retention`: `AI_KEYS_OVERDUE`, `AI_KEY_STORE_UNUSABLE` (`DOWN`).
   New `error_code` of a question: `AI_TEXT_KEY_MISSING`, `AI_KEY_STORE_UNUSABLE`. A text whose key was destroyed (only after a restore of an older backup) does
-  not break a list: `title` and the `text` of a note are the sentence «متن باز نمی‌شود: کلید آن دیگر وجود ندارد»; `question`,
+  not break a list (nor does one whose key file is damaged, until it is back): `title` and the `text` of a note are the sentence «متن باز نمی‌شود: کلید آن دیگر وجود ندارد»; `question`,
   `outbound_question` and `answer_text` are null and `sources` is empty, like a deleted text. Without a usable key directory every operation that
   reads or stores a text, and `enableAiGateway`, answers 503 `DEPENDENCY_UNAVAILABLE`.
 - **`changeRuleGoldenCases`** (PATCH) overwrites the numbers given and adds new ones. Cases are never deleted.
 - **`listRuleGoldenCases`** (11.5) gives the cases of a revision with `passed`, computed at the time of the request. A restored revision
   shows the cases of the revision it repeats. `Rule.in_review_count` is null for a rule of another module.
+- **`listRuleSimulations`** (0.12.0) gives the simulations of one revision, newest first, with `requested_at` (new, also in `getRuleSimulation`), so page 47
+  shows the last one after a reload. Whoever may simulate reads the runs of other people too, as before by id.
 - **`listFormLayoutFields`** (11.5) gives the designer the fields a layout may name: those of the module, then the published dynamic ones.
   Labels of a preview come from it.
 - **`listMyAiTools`** (11.5) also gives `state`, `stopped_by` and `blockers`, so a user without `ai.gateway.read` sees that the assistant

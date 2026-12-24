@@ -1,0 +1,16 @@
+# command: python -m pytest -q -p no:cacheprovider --create-db platform_core/tests/test_phase11_expression.py platform_core/tests/test_phase11_fields.py platform_core/tests/test_phase11_rules.py platform_core/tests/test_phase11_review_r1.py platform_core/tests/test_phase11_db_races.py platform_core/tests/test_phase11_engine_races.py platform_core/tests/test_api_contract_planned_phase11.py platform_core/tests/test_schema.py platform_core/tests/test_settings_env.py platform_core/tests/test_engine_rules_state.py platform_core/tests/test_integration_events.py platform_core/tests/test_phase01_identity.py platform_core/tests/test_phase01_auth_engine.py platform_core/tests/test_phase01_documents_engine.py platform_core/tests/test_phase01_step7_ops.py platform_core/tests/test_log_redaction.py platform_core/tests/test_outbox_event.py platform_core/tests/test_engine_outbox.py platform_core/tests/test_ops_monitoring.py
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_TEST_DB_NAME=test_s9a PGPORT=5433
+# started (UTC): 2026-12-24T12:28:20Z
+# ---- output
+........................................................................ [ 18%]
+........................................................................ [ 36%]
+........................................................................ [ 54%]
+........................................................................ [ 72%]
+........................................................................ [ 90%]
+........................s..............                                  [100%]
+=========================== short test summary info ============================
+SKIPPED [1] platform_core/tests/test_phase01_documents_engine.py:276: clamd not configured/reachable (ALEEKHAN_CLAMD_HOST); real-scanner contract test skipped
+398 passed, 1 skipped in 228.82s (0:03:48)
+# exit code: 0
+# finished (UTC): 2026-12-24T12:32:11Z

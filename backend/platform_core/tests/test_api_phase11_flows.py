@@ -44,6 +44,7 @@ from platform_core.jobs.models import JobRun
 from platform_core.models import AuditEvent, IdempotencyRecord, OutboxEvent
 from platform_core.params import layouts
 from platform_core.params.form_fields import FORMS
+from platform_core.rules import simulation
 from platform_core.rules.models import RuleDefinition, RuleSimulation
 
 from . import openapi_contract as oc
@@ -330,6 +331,35 @@ def test_a_simulation_is_requested_and_not_computed_by_the_request(p: w.People) 
     assert sim["state"] == "QUEUED" and RuleSimulation.objects.count() == 1
     t = "/admin/rule-simulations/{simulation_id}"
     assert ok(get(c, f"/admin/rule-simulations/{sim['simulation_id']}"), t, "get") == sim
+
+
+def test_the_simulations_of_a_revision_are_listed_newest_first(p: w.People) -> None:
+    c, rule, tpl = cl(p.author), w.new_rule(p.author), f"{REV}/simulations"
+    rev, other = w.draft(p.author, rule), w.draft(p.author, rule)
+    base = f"{RULES}/{rule.pk}/revisions"
+    assert ok(get(c, f"{base}/{rev.pk}/simulations"), tpl, "get")["items"] == []
+    for r in (rev, other, rev):
+        ok(post(c, f"{base}/{r.pk}/simulate", **if_match(r.row_version)), f"{REV}/simulate", status=202)
+    mine = list(RuleSimulation.objects.filter(revision=rev).order_by("-created_at", "-id"))
+    simulation.run_simulation(mine[1].pk)
+    rows = ok(get(c, f"{base}/{rev.pk}/simulations"), tpl, "get")["items"]
+    assert [(r["simulation_id"], r["state"]) for r in rows] == [
+        (str(mine[0].pk), "QUEUED"),
+        (str(mine[1].pk), "SUCCEEDED"),
+    ]
+    first = ok(get(c, f"{base}/{rev.pk}/simulations", {"page_size": 1}), tpl, "get")
+    rest = ok(
+        get(c, f"{base}/{rev.pk}/simulations", {"page_size": 1, "cursor": first["page"]["next_cursor"]}),
+        tpl,
+        "get",
+    )
+    assert first["items"] + rest["items"] == rows and rest["page"]["next_cursor"] is None
+    reader = session_client(role_with(["platform.rule.read"]))
+    assert get(reader, f"{base}/{rev.pk}").status_code == 200
+    for who in (reader, cl(p.stranger)):
+        refused(get(who, f"{base}/{rev.pk}/simulations"), tpl, "get", 403, "ACCESS_DENIED")
+    foreign = w.new_rule(p.author)
+    refused(get(c, f"{RULES}/{foreign.pk}/revisions/{rev.pk}/simulations"), tpl, "get", 404, "NOT_FOUND")
 
 
 # ======================================================================== fields, layouts, values

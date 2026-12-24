@@ -6,6 +6,21 @@ No new migration: the guard of the title was changed **in place in 1102** (order
 A database migrated with the older 1102 must be made new. No contract, `control/`, `handoff/` or CHANGELOG file was touched.
 The first part is commit `8e947cb2`; this file describes the whole.
 
+## Round 3: the second review (`REVIEW_KEYS_R2.md`, PASS advisory, five new issues)
+
+Commit of this round: `PENDING_COMMIT_SHA`. No migration, no permission. These fixes are not reviewed yet. Where this section differs from round 2 below, this one holds.
+
+| REV | What was done | Tests |
+|---|---|---|
+| 1231 the copy destroyed what the repair needs | `ops/backup/copy_ai_keys.py` replaces `rsync --delete`: a key leaves the copy only when its `.destroyed` marker is in the key directory; only 32 whole bytes are copied; a good key is never replaced by another one; any fault ends with exit code 1 and stops no other month. Hourly timer template. Every repair starts by stopping both timers | `test_phase11_key_copy.py` (18, real directories; only the question «is this a mount» is answered by the test) |
+| 1232 idle for months, then unmounted | the program also misses months whose destruction or loss is in the audit but whose name is not in the directory; mount commands joined with `&&` | `test_an_unmounted_volume_is_seen_when_every_month_is_destroyed`, `test_a_month_that_only_the_audit_knows_is_missed_too`, `test_a_marker_that_is_lost_can_be_declared_too` |
+| 1233 two dead ends of `--key-lost` | the marker decides, not the record: no marker = act again; marker without a record = record it. The refusal names the months that are missed | `test_a_loss_declared_on_the_wrong_directory_can_be_declared_again`, `test_a_loss_is_recorded_after_a_crash_also_when_the_texts_are_gone`; the end of the absent state in `test_a_key_that_is_lost_for_good_is_declared_and_the_work_goes_on` |
+| 1234 no person | `--user` with an active `owner_admin` or `it_ops` role, the same check as `outbox_dead_letter`; the audit names him | `test_a_loss_is_declared_by_a_named_person` |
+| 1235 a damaged key stopped the list | its rows are named as closed, like those of a missing key; the alarm stays | `test_a_damaged_key_closes_its_own_texts_only` |
+
+A key file or directory that is **open to others** still stops the list with 503: that is a fault of the store, not of one text.
+Deliberate faults, runs and logs: `../step-8/logs/r2-*`, table in `../step-8/PHASE_REPORT_DRAFT.md` section 5. The script was never run on a real mount.
+
 ## Round 2: the review (`REVIEW_KEYS.md`, REWORK)
 
 Commit of this round: `bd570737`, on the merge `e3c3ed9d`. No migration, no contract change.

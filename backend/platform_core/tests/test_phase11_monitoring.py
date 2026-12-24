@@ -13,6 +13,7 @@ import pytest
 from django.core.management import CommandError, call_command
 from django.db import connection
 
+from platform_core.api.logging import JsonFormatter
 from platform_core.devtools.phase02_engine import Who, holder
 from platform_core.engine.context import Actor, RequestContext, db_now
 from platform_core.engine.errors import AleekhanError, EngineContractError
@@ -468,7 +469,7 @@ def test_a_simulation_whose_runner_died_is_closed_and_not_repeated(
 
 
 def test_an_error_in_one_simulation_does_not_stop_the_next(
-    world: None, monkeypatch: pytest.MonkeyPatch
+    world: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     p = w.people()
     first, second = queued_simulation(p), queued_simulation(p)
@@ -485,6 +486,8 @@ def test_an_error_in_one_simulation_does_not_stop_the_next(
     first.refresh_from_db()
     second.refresh_from_db()
     assert (first.state, second.state) == ("FAILED", "SUCCEEDED")
+    [line] = [JsonFormatter().format(r) for r in caplog.records if r.msg == "rule simulation failed"]
+    assert json.loads(line)["simulation_id"] == str(first.pk)  # which one it was, and not why
 
 
 def test_nobody_holds_the_planned_permissions() -> None:

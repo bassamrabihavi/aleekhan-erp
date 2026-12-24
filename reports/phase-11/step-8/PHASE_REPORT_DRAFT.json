@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_11",
   "step": "11.8",
-  "commit_sha": "79acd09b",
+  "commit_sha": "PENDING_COMMIT_SHA",
   "status": "PARTIAL",
   "scope": [
     "DRAFT. PHASE_11 is not formally started. No phase status, step status, PASS or Gate is claimed",
@@ -9,8 +9,10 @@
     "Preparatory work 11.1 to 11.7: rules, dynamic fields and layouts, operations, read-only assistant (OFF)"
   ],
   "changes": [
-    "NEW reports/phase-11/step-8: PHASE_REPORT_DRAFT, TRACE_MAP, OPEN_ITEMS, UAT_HOWTO_FA, screenshots of pages 42 and 47, logs",
-    "No code, contract, register or status file changed in this step"
+    "NEW reports/phase-11/step-8: PHASE_REPORT_DRAFT, TRACE_MAP, OPEN_ITEMS, UAT_HOWTO_FA, screenshots of pages 42 and 47, logs (2ea06ab1)",
+    "Last round, not reviewed yet: REV-1231 to REV-1235 (NEW ops/backup/copy_ai_keys.py; ai/text_keys, ai/retention, ai/texts, authz/policy, run_ai_retention --user)",
+    "Last round: listRuleSimulations (phase-11.yaml 0.12.0-unmerged, 84 operations on 70 paths), last simulation and Jalali times on page 47, Jalali times and parameter cards on page 42",
+    "Last round: templates for job_status, outbox_status and the key copy; ids in two log lines; missing browser and unit tests; step-5/REPORT.json"
   ],
   "migrations": [
     "1101_phase11_schema (temporary number, not merged)",
@@ -20,44 +22,89 @@
   ],
   "test_evidence": [
     {
-      "command": "pytest: engine, assistant, rules, fields, schema, races, contract, related PHASE_01 (1567 passed, 1 skipped: no virus scanner)",
+      "command": "pytest: assistant, keys, copy of the keys, schema (1243 passed)",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-7/logs/keys-r2-pytest_engine.log"
+      "log_path": "reports/phase-11/step-8/logs/r2-pytest_assistant_keys.log"
     },
     {
-      "command": "pytest: HTTP, events, integration, migrations, monitoring, permissions, privacy (183 passed)",
+      "command": "pytest: rules, fields, races, planned contract, related tests of other phases (398 passed, 1 skipped: no virus scanner)",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-7/logs/keys-r2-pytest_api.log"
+      "log_path": "reports/phase-11/step-8/logs/r2-pytest_engine.log"
     },
     {
-      "command": "pytest -m perf (4 passed; measured, no target exists)",
+      "command": "pytest: HTTP, events, integration, migrations, monitoring, permissions, privacy (186 passed)",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-7/logs/keys-r2-perf.log"
+      "log_path": "reports/phase-11/step-8/logs/r2-pytest_api.log"
+    },
+    {
+      "command": "pytest: main contracts and route parity (5260 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r2-pytest_contracts.log"
+    },
+    {
+      "command": "35 deliberate faults: 32 caught at once, one gap closed by a new test, two held by a second layer",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r2-deliberate_faults.log"
     },
     {
       "command": "ops/backup/drill.sh (55 checks)",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-7/logs/keys-r2-drill.log"
-    },
-    {
-      "command": "ops/backup/rollback_rehearsal.sh A to M (105 checks, 0 failed)",
-      "outcome": "PASS",
-      "log_path": "reports/phase-11/step-7/logs/keys-r2-rollback_rehearsal.log"
+      "log_path": "reports/phase-11/step-8/logs/r2-drill.log"
     },
     {
       "command": "ops/db/roles_check.sh (335 passed, 0 failed)",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-7/logs/keys-r2-roles_check.log"
+      "log_path": "reports/phase-11/step-8/logs/r2-roles_check.log"
     },
     {
-      "command": "frontend unit tests (270 passed)",
+      "command": "frontend unit tests (285 passed)",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-7/logs/keys-r2-frontend_unit.log"
+      "log_path": "reports/phase-11/step-8/logs/r2-frontend_unit.log"
     },
     {
-      "command": "Playwright phase11.spec.ts, phase11b.spec.ts on 79acd09b (11 passed, 1 with the server stopped)",
+      "command": "Playwright phase11.spec.ts, phase11b.spec.ts (13 passed, 1 with the server stopped)",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-8/logs/playwright_phase11.log"
+      "log_path": "reports/phase-11/step-8/logs/r2-playwright.log"
+    },
+    {
+      "command": "fidelity of pages 42 and 47, enforced, modified tree (lowest 96.1 %)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r2-fidelity-42-47.md"
+    },
+    {
+      "command": "ruff check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r2-ruff_check.log"
+    },
+    {
+      "command": "mypy",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r2-mypy.log"
+    },
+    {
+      "command": "makemigrations --check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r2-makemigrations.log"
+    },
+    {
+      "command": "frontend type check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r2-frontend_typecheck.log"
+    },
+    {
+      "command": "eslint src e2e",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r2-frontend_eslint.log"
+    },
+    {
+      "command": "pytest -m perf (4 passed; measured, no target exists); not repeated in the last round",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/keys-r2-perf.log"
+    },
+    {
+      "command": "ops/backup/rollback_rehearsal.sh A to M (105 checks, 0 failed); not repeated in the last round",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/keys-r2-rollback_rehearsal.log"
     },
     {
       "command": "npm audit of build and test tools: 11 findings (2 critical, 1 high, 8 moderate), not shipped",
@@ -81,16 +128,17 @@
   "security_evidence": [
     "docs/security/PHASE_11_SECURITY_CHECKLIST.md (unsigned)",
     "reports/phase-11/step-7/logs/deliberate_faults.log",
-    "reports/phase-11/step-7/logs/keys-r2-deliberate_faults.log",
+    "reports/phase-11/step-8/logs/r2-deliberate_faults.log",
     "reports/phase-11/step-7/logs/dependency_and_secret_scan.log",
-    "reports/phase-11/step-8/logs/secret_scan.log"
+    "reports/phase-11/step-8/logs/r2-secret_scan.log"
   ],
   "decisions": [
     "Answered: DEC-023 in part, DEC-110, DEC-111, DEC-133, DEC-135, DEC-136, DEC-137 with the monthly keys; the switch of the assistant for the owner only (part of DEC-134)",
     "Open: DEC-024, DEC-134 (rest), DEC-138, DEC-139, DEC-140, DEC-141, DEC-142, DEC-144, the first real rule and its values"
   ],
   "risks": [
-    "The second review of the monthly keys (REV-1221 to 1226) was running when this was written",
+    "The second review of the monthly keys is PASS (advisory); the fixes of its five new issues (REV-1231 to 1235) and the small items of the last round are not reviewed yet",
+    "The copy script for the keys never ran on a real mount",
     "The assistant was never tried with a real provider",
     "No form of a module reads a layout yet",
     "See OPEN_ITEMS.md parts c, d and e"

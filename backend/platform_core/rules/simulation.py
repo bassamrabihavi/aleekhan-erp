@@ -29,7 +29,7 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
-from django.db import connection, transaction
+from django.db import connection, models, transaction
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller, RecordScope, can
@@ -72,6 +72,7 @@ def view(s: RuleSimulation) -> dict[str, Any]:
         "revision_id": str(s.revision_id),
         "state": s.state,
         "started_by": str(s.started_by_id),
+        "requested_at": s.created_at,
         "golden_passed": s.golden_passed,
         "impacts": [{k: i.get(k) for k in keys} for i in s.impacts],
         "error_code": s.error_code or None,
@@ -103,6 +104,16 @@ def get_simulation(caller: Caller, simulation_id: uuid.UUID) -> dict[str, Any]:
     if s is None:
         raise NotFound()
     return view(s)
+
+
+def simulation_rows(
+    caller: Caller, rule_id: uuid.UUID, revision_id: uuid.UUID
+) -> models.QuerySet[RuleSimulation]:
+    """The simulations of one revision, newest first; whoever may ask for one reads them all."""
+    authorize(caller, SIMULATE)
+    _own(rule_id)
+    rev = lifecycle.load(E.RULES, rule_id, revision_id)
+    return RuleSimulation.objects.filter(revision=rev).order_by("-created_at", "-id")
 
 
 def run_simulation(simulation_id: uuid.UUID) -> RuleSimulation:

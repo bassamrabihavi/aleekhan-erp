@@ -280,30 +280,42 @@ conversation has expired: archive it, so nobody asks a new one.
 2. The mount point must be **useless while the volume is not mounted**, and the volume gets its owner **after** mounting:
 
    ```bash
-   install -d -m 0000 -o root -g root /var/lib/aleekhan/ai-keys   # before mounting: the program refuses it
-   mount /var/lib/aleekhan/ai-keys                                 # from /etc/fstab
-   chown aleekhan:aleekhan /var/lib/aleekhan/ai-keys && chmod 0700 /var/lib/aleekhan/ai-keys   # now the volume itself
+   # one chain on purpose: if the mount fails, the bare mount point must not become usable (REV-1232)
+   install -d -m 0000 -o root -g root /var/lib/aleekhan/ai-keys &&
+     mount /var/lib/aleekhan/ai-keys &&
+     chown aleekhan:aleekhan /var/lib/aleekhan/ai-keys &&
+     chmod 0700 /var/lib/aleekhan/ai-keys
    ```
 
    Then `ALEEKHAN_AI_KEY_DIR=/var/lib/aleekhan/ai-keys` in `/etc/aleekhan/app.env`. Web and all timers run as the same user. The program
    refuses a directory that is missing, a link, open to others, not writable, or inside the stored files; then no text is stored and the
    assistant cannot be turned on. Second barrier: while a month that the database knows is not in the directory, the
-   program makes **no new key** and reports `AI_KEY_STORE_UNUSABLE`. Only on a server that never stored a text is an empty directory right,
+   program makes **no new key** and reports `AI_KEY_STORE_UNUSABLE`. That holds for destroyed months too: their `.destroyed` files must be there. Only on a server that never stored a text is an empty directory right,
    so check the mount before the first use.
 3. **One copy on another machine**, not the one with the dumps. Without a copy, a dead disk closes all texts of the last months.
-   Every hour, after `run_ai_retention`, and with deletion:
+   The copy is a directory of that machine, mounted here (NFS or sshfs over an encrypted connection), mode 0700, on an encrypted volume of its own,
+   without history, snapshot or backup. Every hour, after `run_ai_retention`:
 
    ```bash
-   # as root of the server; "keycopy" is a machine that holds no dump
-   src=/var/lib/aleekhan/ai-keys
-   mountpoint -q "$src" && ls "$src" | grep -Eq '^ai-[0-9]{4}-[0-9]{2}\.(key|destroyed)$' || { echo "key directory empty or not mounted: NOT copied" >&2; exit 1; }
-   rsync -a --delete --exclude='.*' "$src"/ keycopy:/srv/aleekhan-ai-keys/
+   # as root of the server; template ops/systemd/aleekhan-ai-key-copy.{service,timer}
+   python3 /opt/aleekhan/ops/backup/copy_ai_keys.py /var/lib/aleekhan/ai-keys /mnt/aleekhan-ai-key-copy
    ```
 
-   `--delete` is the point: a destroyed key goes there too. The check before it keeps an empty or missing mount from deleting the copy;
-   a directory with only `.destroyed` files is right (the assistant was off for some months) and is copied. Run the commands once by hand before real data. The copy
-   has no history, no snapshot and no backup of its own, and lies on an encrypted volume. Monitor the exit code: a copy that is one day
-   behind keeps destroyed keys one day longer. The program does not make this copy and does not watch it.
+   **Do not use `rsync --delete` or another mirror instead** (REV-1231): it would delete the good copy of a key that has just been lost here, or
+   replace it by a damaged one. The script deletes a key in the copy only when its `.destroyed` file is here, copies only whole keys (32 bytes),
+   never replaces a good key by another one, and changes nothing while one of the two is empty here or not mounted. Exit code 1 means: read
+   its line, then the table below.
+
+   | In `faults` | Meaning |
+   |---|---|
+   | `DAMAGED_ON_THE_SERVER` | the file here is no whole key; a good one in the copy was kept |
+   | `MISSING_ON_THE_SERVER` | the copy has a key or a `.destroyed` file that is not here; it was kept |
+   | `DESTROYED_IN_THE_COPY` | an old copy brought a destroyed key back here; it was not copied |
+   | `ANOTHER_KEY_IN_THE_COPY` | two different keys of one month. Change nothing; find out which one opens the texts |
+   | `NOT_WRITTEN` | the copy could not be written |
+
+   Watch the exit code: a copy that is one day behind keeps destroyed keys one day longer. The program does not watch it. Run the
+   script once by hand before real data. It was tested with real directories, but not with a real mount of another machine.
 4. **Never** delete, rename or make a key by hand. The two repairs below are the only exceptions.
 
 #### A key that is damaged or lost
@@ -311,17 +323,26 @@ conversation has expired: archive it, so nobody asks a new one.
 The months go on independently: one bad file does not stop the destruction of the others, and a bad file that no text needs is destroyed
 when it is due, like a good one. Look at the directory **as the user of the program**, the mount first.
 
+**Every repair starts by stopping the two timers**, and ends by starting them again after `run_ai_retention` ended with exit code 0:
+
+```bash
+systemctl stop aleekhan-ai-key-copy.timer aleekhan-ai-retention.timer
+```
+
 | Found | Do |
 |---|---|
 | volume not mounted, wrong directory | mount it. Nothing else; no text and no key is lost |
 | a file is open to others or has another owner | `chown aleekhan:aleekhan` and `chmod 0600` for this file. Find out who could read it |
+| a `.destroyed` file is missing | bring it back from the copy; it is empty. No copy: the last line |
 | a file is damaged (not 32 bytes), or missing without a `.destroyed` file | bring **this file** back from the copy, same name, owner `aleekhan`, 0600 |
-| the same, and there is **no good copy** | `manage.py run_ai_retention --key-lost ai-YYYY-MM --reason "..."` for each month |
+| the same, and there is **no good copy** | `manage.py run_ai_retention --key-lost ai-YYYY-MM --user <username> --reason "..."` for each month |
 
-`--key-lost` is final. It writes the `.destroyed` file and an audit record (`platform.ai_retention.declare_key_lost`, with the reason), removes a
+`--key-lost` is final, so it is done by a person: `--user` is an active user with the role `owner_admin` or `it_ops`, and the audit names him. If the month
+is not missed, the refusal names the months that are. It writes the `.destroyed` file and an audit record (`platform.ai_retention.declare_key_lost`, with the reason), removes a
 damaged file, and lets the program make new keys again. The texts of that month stay closed; their rows are deleted after their 90 days. The
 program refuses it for a key that can be read, for a wrong owner or mode, and for a month it does not miss. It cannot know whether the volume is
-only not mounted: check that first. If it was the key of the **running** month, new texts can be stored from the next month (UTC) on.
+only not mounted: check that first. If it was said by mistake while the volume was away, nothing is lost: after mounting, the key opens its texts, and
+if the file is really damaged later, the command works again. If it was the key of the **running** month, new texts can be stored from the next month (UTC) on.
 
 **What «destroyed» does not mean.** The program removes the file. It does not overwrite the blocks on the disk, and it could not promise
 that: an SSD writes to other cells, and some file systems and storage systems keep old blocks. Somebody with the raw disk
@@ -329,7 +350,7 @@ could find the 32 bytes. That is why the volume must be encrypted, must have no 
 (`fstrim.timer`). When a disk leaves the company, its LUKS header is wiped (`cryptsetup erase`) or the disk is destroyed. The same
 holds for the machine with the copy.
 
-**What the backup scripts do.** No script of this repository copies the key directory: `drill.sh` dumps the database only, and
+**What the backup scripts do.** Only `copy_ai_keys.py` copies the key directory, and only to the place named to it: `drill.sh` dumps the database only, and
 there is no production backup job yet. Whoever writes that job must keep step 2.
 
 #### After a restore
@@ -339,7 +360,7 @@ there is no production backup job yet. Whoever writes that job must keep step 2.
 | older dump beside the present key directory | texts whose key is gone do not open. Lists work: a title or note says «متن باز نمی‌شود: کلید آن دیگر وجود ندارد», a question looks like a deleted one. Its sources are hidden, it cannot be confirmed, and the runner never sends it (`AI_TEXT_KEY_MISSING`). `AI_TEXTS_OVERDUE` can show until the next line is done | `manage.py run_ai_retention`: deletes these rows' texts and records the destruction again, as `late` |
 | the dump is from before the assistant was first turned on | no period is entered in it. The approved 90 days count: keys are destroyed when due, not earlier, and `AI_KEYS_OVERDUE` works | nothing |
 | the dump lacks the newest rows | nothing is destroyed early: the time decides first, not the rows | nothing |
-| key directory lost too | bring back the copy (owner, 0700, files 0600) | without a copy: new directory, then `--key-lost` for each month the program misses (above). Texts stay closed, no new text can be stored **in the same month** (a lost key is never replaced by another one of its name) |
+| key directory lost too | stop both timers, then bring back the whole copy, `.destroyed` files too (owner, 0700, files 0600) | without a copy: new directory, then `--key-lost` for each month the program misses (above). Texts stay closed, no new text can be stored **in the same month** (a lost key is never replaced by another one of its name) |
 | an old copy brought a destroyed key back | not used where its `.destroyed` file is there; the next pass destroys it again and records it | check why an old copy existed |
 | a row names a data key of the server (from before 11.7) | does not open, is deleted after 90 days | there are no real ones; the assistant was never on |
 

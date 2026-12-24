@@ -28,6 +28,7 @@ from typing import Final
 from django.db.models import Exists, OuterRef, QuerySet
 from django.db.models.functions import Now
 
+from platform_core.authz.policy import IT_OPS_ROLE, OWNER_ROLE, console_user
 from platform_core.engine.context import Actor, RequestContext, db_now
 from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work_or_nothing
 from platform_core.identity import key_store
@@ -51,6 +52,7 @@ from .text_keys import DESTROY, LOST, RESOURCE
 CONVERSATION: Final = "platform.ai_conversation"
 BATCH: Final = 500  # TECHNICAL DEFAULT: questions of one transaction
 KEY_STATS: Final = ("titles_resealed", "titles_closed", "keys_destroyed", "keys_in_use", "key_store_failed")
+LOST_ROLES: Final = (OWNER_ROLE, IT_OPS_ROLE)  # as for a replay of a dead letter (REV-0133, REV-1234)
 OVERDUE_GRACE: Final = timedelta(hours=3)  # TECHNICAL DEFAULT: the timer runs every hour
 
 
@@ -154,25 +156,37 @@ def destroy_keys(*, on_step: Callable[[], None] = lambda: None) -> dict[str, int
     return stats
 
 
-def declare_lost(ref: str, *, reason: str) -> bool:
-    """IT says that a key will never come back: disk and copy are gone, or its file is damaged and there is no
-    good copy. The name is marked as destroyed: its texts stay closed, their rows go after their period, and
-    new keys are made again. Refused for a key that can be read and for a month this database does not miss.
-    ``False`` when it was recorded before. The marker goes first; after a crash the next call records it."""
+def declare_lost(ref: str, *, username: str, reason: str) -> bool:
+    """IT or the owner says that a key will never come back: disk and copy are gone, or its file is
+    damaged and there is no good copy. The name is marked as destroyed: its texts stay closed, their rows go
+    after their period, and new keys are made again. Refused for a key that can be read and for a month this
+    database does not miss. ``False`` when there was nothing left to do.
+
+    The marker decides, not the record (REV-1233): it goes first, so a marker without any record is a crash of
+    this function, and the call records it; a record without the marker was made on another directory (the
+    volume was not mounted), and the call acts again."""
     if not reason.strip():
         raise ValueError("a reason is required")
     text_keys.month_end(ref)
-    with unit_of_work_or_nothing(RequestContext(Actor.system()), require_event=False) as uow:
-        if AuditEvent.objects.filter(resource_type=RESOURCE, resource_id=ref, action=LOST).exists():
-            raise NothingToDo()
-        if ref not in {*text_keys.absent(), *text_keys.needed()}:
-            raise ValueError("this database does not miss this key")
-        try:
-            text_keys.read(ref)
-        except (text_keys.KeyMissing, text_keys.KeyDamaged):
-            key_store.destroy(ref)
+    user = console_user(username, LOST_ROLES, "declaring a key lost")
+    ctx = RequestContext(Actor.user(user.pk), request_id=uuid.uuid4(), network_zone="INTERNAL")
+    with unit_of_work_or_nothing(ctx, require_event=False) as uow:
+        if key_store.destroyed(ref):
+            key_store.destroy(ref)  # a crash before the files were gone
+            if AuditEvent.objects.filter(
+                resource_type=RESOURCE, resource_id=ref, action__in=(DESTROY, LOST)
+            ).exists():
+                raise NothingToDo()
         else:
-            raise ValueError("this key can be read: it is not lost")
+            missing = text_keys.absent()
+            if ref not in {*missing, *text_keys.needed()}:
+                raise ValueError(f"this database does not miss this key; it misses: {missing or 'none'}")
+            try:
+                text_keys.read(ref)
+            except (text_keys.KeyMissing, text_keys.KeyDamaged):
+                key_store.destroy(ref)
+            else:
+                raise ValueError("this key can be read: it is not lost")
         uow.audit(
             action=LOST,
             resource_type=RESOURCE,

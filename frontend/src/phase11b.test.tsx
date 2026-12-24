@@ -227,6 +227,71 @@ describe("page 42: form layouts and fields", () => {
     await waitFor(() => { expect(calls.filter((c) => c.path === path).at(-1)?.body).toEqual({ values: [{ field_key: "syn_one", value: "آزمایشی" }] }); });
   });
 
+  it("the comparison of layouts shows its start time in the Jalali calendar of Tehran", async () => {
+    const path = `/admin/form-layouts/${LAY}/revisions/${LREV}/diff`;
+    stub(CONFIG, config(layoutRev(), { [`GET ${path}`]: () => ok({ revision_id: LREV, base_revision_id: LAY, changes: [{ path: "effective_from", before: null, after: LATER }] }) }));
+    open("#/parameters");
+    expect(await screen.findByText(/۱۳ دی ۱۴۰۸ ساعت ۰۰:۰۰/, { selector: "td bdi" })).toHaveAttribute("dir", "rtl");
+  });
+
+  it("the second person rejects a layout with a reason", async () => {
+    const path = `/admin/form-layouts/${LAY}/revisions/${LREV}/reject`;
+    const calls = stub(CONFIG, config(layoutRev({ status: "IN_REVIEW" }), { [`POST ${path}`]: () => ok(layoutRev({ status: "REJECTED" })) }));
+    open("#/parameters");
+    await userEvent.click(await screen.findByTestId("layout-reject"));
+    await userEvent.type(screen.getByTestId("reason-input"), "رد ساختگی");
+    await userEvent.click(screen.getByTestId("reason-submit"));
+    await waitFor(() => { expect(screen.queryByTestId("layout-decide-dialog")).not.toBeInTheDocument(); });
+    const sent = calls.find((c) => c.path === path);
+    expect(sent?.body).toEqual({ reason: "رد ساختگی" });
+    expect(sent?.headers.get("If-Match")).toBe('"7"');
+  });
+
+  it("a REFERENCE field names the form its records come from", async () => {
+    const top = "/admin/dynamic-fields/syn_one";
+    const options = (scope: string | null) => ok({ field_key: "syn_one", datatype: "REFERENCE", allowed_values: null, reference_scope: scope, status: "DRAFT", author_ids: [OTHER], row_version: 3 });
+    const calls = stub(CONFIG, config(layoutRev(), {
+      "GET /admin/dynamic-fields": () => page([{ ...FIELD, datatype: "REFERENCE" }]),
+      [`GET ${top}/options`]: () => options(null),
+      [`PATCH ${top}/options`]: () => options("product"),
+    }));
+    open("#/parameters");
+    await userEvent.click(await screen.findByTestId("field-open-syn_one"));
+    await userEvent.selectOptions(await screen.findByTestId("draft-reference"), "product");
+    expect(screen.queryByTestId("draft-options")).not.toBeInTheDocument();
+    await userEvent.type(screen.getByTestId("rule-reason"), "ارجاع ساختگی");
+    await userEvent.click(screen.getByTestId("draft-options-save"));
+    await waitFor(() => { expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ reference_scope: "product", reason: "ارجاع ساختگی" }); });
+  });
+
+  it("a field that is mandatory on a condition: complete before it is taken over, saved as an expression", async () => {
+    const path = `/admin/form-layouts/${LAY}/revisions/${LREV}`;
+    const calls = stub(CONFIG, config(layoutRev(), { [`PATCH ${path}`]: () => ok(layoutRev({ row_version: 8 })) }));
+    open("#/parameters");
+    await userEvent.click(await screen.findByTestId("field-settings-syn_one"));
+    await userEvent.selectOptions(screen.getByTestId("settings-need"), "if");
+    expect(screen.getByTestId("settings-submit")).toBeDisabled();
+    await userEvent.selectOptions(screen.getByTestId("expr-variable-0.0"), "syn_two");
+    await userEvent.type(screen.getByTestId("expr-literal-0.1"), "ویژه");
+    await userEvent.click(screen.getByTestId("settings-submit"));
+    expect(screen.getByTestId("layout-field-syn_one")).toHaveTextContent("اجباری به شرط");
+    await userEvent.click(screen.getByTestId("layout-save"));
+    await userEvent.type(screen.getByTestId("rule-reason"), "شرط ساختگی");
+    await userEvent.click(screen.getByTestId("layout-save-submit"));
+    await waitFor(() => { expect(calls.some((c) => c.method === "PATCH")).toBe(true); });
+    const required_if = { op: "EQ", args: [{ op: "VARIABLE", variable: "syn_two" }, { op: "LITERAL", literal: "ویژه" }] };
+    expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ reason: "شرط ساختگی", fields: [entry("syn_one", 1, { required_if }), entry("syn_two", 2, { required: true })] });
+  });
+
+  it("a condition that is met marks the field in the preview", async () => {
+    stub(CONFIG, config(layoutRev(), {
+      [`POST /admin/form-layouts/${LAY}/revisions/${LREV}/preview`]: () => ok({ revision_id: LREV, fields: [{ ...entry("syn_one", 1), required_now: true }, { ...entry("syn_two", 2), required_now: false }], problems: [] }),
+    }));
+    open("#/parameters");
+    expect(await screen.findByLabelText("فیلد ساختگی یک *")).toBeInTheDocument();
+    expect(screen.getByLabelText("فیلد ساختگی دو")).toBeInTheDocument();
+  });
+
   it("without the layout permission: the reason, no request, and the parameter list still works", async () => {
     const calls = stub(["platform.config.parameter.read"], { "GET /admin/parameters": () => page([]) });
     open("#/parameters");
@@ -348,6 +413,35 @@ describe("page 45: assistant", () => {
     await userEvent.click(within(dialog).getByTestId("note-submit"));
     expect(await within(dialog).findByTestId("rule-blocked")).toHaveTextContent("DEC-138");
     expect(within(dialog).queryByTestId("action-error")).not.toBeInTheDocument();
+  });
+
+  it("a daily ceiling carries no calendar of months", async () => {
+    const calls = stub(ADMIN, assistant("OFF", [], { "PATCH /admin/ai/budget": () => ok({ period: "DAY", month_calendar: null, ceiling_amount: "5", currency: "XTS", input_price: "1", output_price: "2", tariff_unit_tokens: 1000, spent_amount: "0", reserved_amount: "0", state: "OK", set_at: NOW, row_version: 1 }) }), "owner_admin");
+    open("#/assistant");
+    await userEvent.click(await screen.findByTestId("budget-edit"));
+    expect(screen.getByLabelText("تقویم ماه")).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("دوره"), "DAY");
+    expect(screen.queryByLabelText("تقویم ماه")).not.toBeInTheDocument();
+    for (const [k, v] of [["ceiling", "5"], ["currency", "XTS"], ["input", "1"], ["output", "2"], ["unit", "1000"]] as const) await userEvent.type(screen.getByTestId(`budget-${k}`), v);
+    await userEvent.type(screen.getByTestId("rule-reason"), "سقف ساختگی");
+    await userEvent.click(screen.getByTestId("budget-submit"));
+    await waitFor(() => { expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ period: "DAY", month_calendar: null, ceiling_amount: "5" }); });
+  });
+
+  it("the owner rejects a proposed tool; who proposed it cannot", async () => {
+    const row = (proposed_by: string) => ({ tool_permission_id: LREV, tool_key: "order_lookup", role_code: "syn_role", max_security_class: "S1", status: "PROPOSED", proposed_by, decided_by: null, reason: "ساختگی", row_version: 2 });
+    const path = `/admin/ai/tool-permissions/${LREV}/reject`;
+    const rights = [...ADMIN, "ai.tool_policy.approve"];
+    const calls = stub(rights, assistant("OFF", [], { "GET /admin/ai/tool-permissions": () => page([row(OTHER)]), [`POST ${path}`]: () => ok({ ...row(OTHER), status: "REJECTED", decided_by: ME }) }), "owner_admin");
+    const one = open("#/assistant");
+    await userEvent.click(await screen.findByTestId("tool-reject"));
+    await userEvent.type(screen.getByTestId("reason-input"), "رد ساختگی");
+    await userEvent.click(screen.getByTestId("reason-submit"));
+    await waitFor(() => { expect(calls.find((c) => c.path === path)?.body).toEqual({ reason: "رد ساختگی" }); });
+    one.unmount();
+    stub(rights, assistant("OFF", [], { "GET /admin/ai/tool-permissions": () => page([row(ME)]) }), "owner_admin");
+    open("#/assistant");
+    expect(await screen.findByTestId("tool-reject-disabled")).toBeDisabled();
   });
 
   it("cost stop: the reason for everybody; only the owner can start again or take a tool away", async () => {

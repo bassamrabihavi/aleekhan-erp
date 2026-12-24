@@ -26,7 +26,7 @@ for _a11, _mfa11 in _cp11().items():
 def role11(actions):
     r = _R11.objects.create(code=f"syn_{_sec11.token_hex(5)}", name_fa="نقش ساختگی آزمون", kind="BUSINESS", status="DRAFT")
     for a in actions:
-        _RP11.objects.create(role=r, permission_id=a, grant_mode="SCOPE", max_sensitivity="" if a.startswith(("platform.ops.", "platform.audit.", "platform.config.")) else "S2")
+        _RP11.objects.create(role=r, permission_id=a, grant_mode="SCOPE", max_sensitivity="" if a.startswith(("platform.ops.", "platform.audit.", "platform.config.", "platform.org.", "resource.")) else "S2")
     _R11.objects.filter(pk=r.pk).update(status="ACTIVE", matrix_version="1.0")
     return r.code
 `;
@@ -115,7 +115,8 @@ layout11 = {"layout_id": str(_lay11.pk), "fields": [f.field_key for f in _fields
 }
 
 export const READ11 = ["platform.rule.read", "platform.ops.health.read", "platform.ops.job.read", "platform.ops.dead_letter.read", "platform.audit.integrity.read"];
-export const AUTHOR11 = ["platform.rule.read", "platform.rule.draft", "platform.rule.simulate"];
+// the author also reads units, lines and products: a rule can be for one of them only
+export const AUTHOR11 = ["platform.rule.read", "platform.rule.draft", "platform.rule.simulate", "platform.org.read", "resource.line.read", "identity.product.read"];
 export const CHECKER11 = ["platform.rule.read", "platform.rule.approve", "platform.rule.publish", "platform.rule.simulate"];
 export const OPS11 = [...READ11.slice(1), "platform.ops.job.cancel", "platform.ops.job.retry", "platform.ops.dead_letter.replay", "platform.ops.dead_letter.discard"];
 // page 42: the forms also need the read permission of their module (preview and effective layout)

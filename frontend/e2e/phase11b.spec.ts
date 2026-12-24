@@ -57,6 +57,7 @@ test.afterAll(async () => {
 });
 
 const FIELD = `syn_shelf_${RUN}`;
+const REFERENCE = `syn_reference_${RUN}`;
 
 test("LAYOUT-01 (page 42): field and layout by one person, published by another; author blocked; going back and retiring need a second person", async ({ browser }) => {
   const designer = await who("designer", browser);
@@ -177,7 +178,8 @@ test("LAYOUT-01 (page 42): field and layout by one person, published by another;
 });
 
 test("page 42: a wrong draft is not sent; states; the reader changes nothing; axe and screenshots", async ({ browser }) => {
-  const p = (await who("designer", browser)).page;
+  const designer = await who("designer", browser);
+  const p = designer.page;
   await openForm(p, "order");
   await expect(p.getByTestId("layout-fields").locator("li")).toHaveCount(3);
   await expectNoAxeViolations(p);
@@ -188,12 +190,60 @@ test("page 42: a wrong draft is not sent; states; the reader changes nothing; ax
   await expectNoAxeViolations(p);
   await expect(p.getByTestId("settings-remove")).toBeDisabled();
   await p.keyboard.press("Escape");
+  // mandatory on a condition: the server decides it with the trial values
+  const [first = "", other = ""] = seed.layout.fields;
+  await p.getByTestId("layout-zone").selectOption("order_spec");
+  await p.getByTestId(`field-settings-${first}`).click();
+  await p.getByTestId("settings-need").selectOption("if");
+  await p.getByTestId("expr-variable-0.0").selectOption(other);
+  await p.getByTestId("expr-literal-0.1").fill("گزینه دو");
+  await expectNoAxeViolations(p);
+  await p.getByTestId("settings-submit").click();
+  await expect(p.getByTestId(`layout-field-${first}`)).toContainText("اجباری به شرط");
+  await p.getByTestId("layout-save").click();
+  await p.getByTestId("rule-reason").fill("شرط ساختگی");
+  await p.getByTestId("layout-save-submit").click();
+  await expect(p.getByTestId("layout-unsaved")).toBeHidden({ timeout: 15_000 });
+  const label = p.getByTestId("preview-form").locator("label", { hasText: "کالکشن نمونه" });
+  for (const [value, needed] of [["گزینه دو", true], ["گزینه یک", false]] as const) {
+    await p.getByTestId(`trial-${other}`).selectOption(value);
+    await p.getByTestId("preview-run").click();
+    if (needed) await expect(label).toContainText("*", { timeout: 15_000 });
+    else await expect(label).not.toContainText("*", { timeout: 15_000 });
+  }
   // a DRAFT that lacks one: the preview names it and the server refuses the submission
   await openForm(p, "style");
   await expect(p.getByTestId("layout-problems")).toContainText("دسته", { timeout: 15_000 });
   await p.getByTestId("layout-submit").click();
   await expect(p.getByTestId("layout-preview").getByTestId("action-error")).toBeVisible({ timeout: 15_000 });
   await expect(p.getByTestId("layout-status")).toContainText("پیش‌نویس");
+
+  // a field that points to records of another form
+  await p.getByTestId("field-new").click();
+  await p.getByTestId("field-label").fill("ارجاع نمونه (ساختگی)");
+  await p.getByTestId("field-key").fill(REFERENCE);
+  await p.getByTestId("field-type").selectOption("REFERENCE");
+  await p.getByTestId("define-field-submit").click();
+  await answerStepUp(p, designer.totp);
+  await p.getByTestId(`field-open-${REFERENCE}`).click();
+  await p.getByTestId("draft-reference").selectOption("product");
+  await p.getByTestId("rule-reason").fill("ارجاع ساختگی");
+  await p.getByTestId("draft-options-save").click();
+  await expect(p.getByTestId("rule-reason")).toHaveValue("", { timeout: 15_000 }); // the form of the saved version
+  await p.keyboard.press("Escape");
+  const c = (await who("approver", browser)).page;
+  await go(c, "/parameters", "layout-designer");
+  await c.getByTestId(`field-open-${REFERENCE}`).click();
+  await expect(c.getByTestId("draft-reference")).toHaveValue("product");
+  await expect(c.getByTestId("field-publish")).toBeEnabled();
+  await c.keyboard.press("Escape");
+
+  // the parameters on a tablet: cards, and no column squeezed to a few letters
+  await p.setViewportSize({ width: 768, height: 1024 });
+  const cells = await p.getByTestId("parameters-table").locator("tbody td").evaluateAll((all) => all.filter((x) => x.textContent).map((x) => x.getBoundingClientRect().width));
+  expect(cells.length).toBeGreaterThan(0);
+  expect(Math.min(...cells)).toBeGreaterThan(120);
+  await p.setViewportSize({ width: 1440, height: 900 });
 
   const down = { status: 503, json: { code: "UNAVAILABLE", message: "simulated" } };
   await p.route("**/api/v1/admin/form-layouts?**", (route) => route.fulfill(down)); // [simulated failure]
@@ -268,18 +318,35 @@ test("AI-02 (page 45) [test server, scripted provider]: ask, confirm, sources, n
   await o.getByTestId("budget-submit").click();
   await answerStepUp(o, owner.totp);
   await expect(o.getByTestId("budget-dialog")).toBeHidden({ timeout: 15_000 });
-  // one tool for the invented role: proposed by IT, decided by the owner
-  await go(it.page, "/assistant", "tool-panel");
-  await it.page.getByTestId("tool-propose").click();
-  await it.page.getByTestId("propose-tool").selectOption("order_lookup");
-  const role = it.page.getByTestId("propose-role");
-  if ((await role.evaluate((e) => e.tagName)) === "SELECT") await role.selectOption(seed.asker_role);
-  else await role.fill(seed.asker_role);
-  await it.page.getByTestId("rule-reason").fill("آزمون ساختگی");
-  await it.page.getByTestId("propose-submit").click();
-  await answerStepUp(it.page, it.totp);
-  await expect(it.page.getByTestId("tool-approve-disabled")).toBeDisabled({ timeout: 15_000 });
-  await go(o, "/assistant", "tool-right");
+  // the owner changes it to a daily ceiling, which has no calendar of months
+  await o.getByTestId("budget-edit").click();
+  await o.getByLabel("دوره", { exact: true }).selectOption("DAY");
+  await expect(o.getByLabel("تقویم ماه")).toHaveCount(0);
+  await o.getByTestId("rule-reason").fill("سقف روزانه ساختگی");
+  await o.getByTestId("budget-submit").click();
+  await answerStepUp(o, owner.totp);
+  await expect(o.getByTestId("budget-dialog")).toBeHidden({ timeout: 15_000 });
+  await expect(o.getByTestId("cost-panel")).toContainText("در هر روز");
+  // one tool for the invented role: proposed by IT, decided by the owner; a rejected one can be proposed again
+  const propose = async (): Promise<void> => {
+    await go(it.page, "/assistant", "tool-panel");
+    await it.page.getByTestId("tool-propose").click();
+    await it.page.getByTestId("propose-tool").selectOption("order_lookup");
+    const role = it.page.getByTestId("propose-role");
+    if ((await role.evaluate((e) => e.tagName)) === "SELECT") await role.selectOption(seed.asker_role);
+    else await role.fill(seed.asker_role);
+    await it.page.getByTestId("rule-reason").fill("آزمون ساختگی");
+    await it.page.getByTestId("propose-submit").click();
+    await answerStepUp(it.page, it.totp);
+    await expect(it.page.getByTestId("tool-approve-disabled")).toBeDisabled({ timeout: 15_000 });
+    await go(o, "/assistant", "tool-right");
+  };
+  await propose();
+  await o.getByTestId("tool-reject").click();
+  await reason(owner, "رد ساختگی");
+  await expect(o.getByTestId("tool-approve")).toHaveCount(0, { timeout: 15_000 });
+  await expect(o.getByTestId("tool-right").first()).toContainText("رد");
+  await propose();
   await o.getByTestId("tool-approve").click();
   await reason(owner, "تأیید ساختگی");
   await expect(o.getByTestId("tool-revoke")).toBeVisible({ timeout: 15_000 });

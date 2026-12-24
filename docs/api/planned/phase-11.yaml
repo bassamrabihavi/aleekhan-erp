@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan PHASE_11 API (preparatory, not merged into the main contract)
-  version: 0.11.0-unmerged
+  version: 0.12.0-unmerged
   description: ENGINE BUILT, NOT MERGED. The operations of this file are implemented (11.4) and routed, but the
     file is not part of openapi-draft.yaml and of its CONTRACT_VERSION. PHASE_11 is not formally started (depends
     on PHASE_06, in progress, and PHASE_07, not started); no step status, PASS or Gate is claimed. Permissions marked
@@ -568,6 +568,43 @@ paths:
           $ref: '#/components/responses/IdempotencyKeyReused'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /admin/rules/{rule_id}/revisions/{revision_id}/simulations:
+    x-aleekhan-merged-into-main-contract: false
+    parameters:
+    - $ref: '#/components/parameters/RuleId'
+    - $ref: '#/components/parameters/RevisionId'
+    get:
+      tags:
+      - rules
+      operationId: listRuleSimulations
+      summary: Simulations of one revision, newest first
+      x-aleekhan-permission: platform.rule.simulate
+      description: 'Requires permission `platform.rule.simulate` (PROPOSED, DEC-134; not in the catalogue, nobody
+        holds it: 403). Each row equals getRuleSimulation.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleSimulationPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
   /admin/rule-simulations/{simulation_id}:
@@ -4731,6 +4768,20 @@ components:
           - type: 'null'
       description: Counts come from an adapter of the owning module. Without an adapter the row says NOT_AVAILABLE;
         no figure is estimated.
+    RuleSimulationPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/RuleSimulation'
+        page:
+          $ref: '#/components/schemas/PageMeta'
     RuleSimulation:
       type: object
       additionalProperties: false
@@ -4739,6 +4790,7 @@ components:
       - revision_id
       - state
       - started_by
+      - requested_at
       - golden_passed
       - impacts
       - error_code
@@ -4760,6 +4812,9 @@ components:
         started_by:
           type: string
           format: uuid
+        requested_at:
+          type: string
+          format: date-time
         golden_passed:
           type:
           - boolean

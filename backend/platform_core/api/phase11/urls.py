@@ -33,6 +33,7 @@ urlpatterns: list[URLPattern] = [
     path(REV, R.RuleRevisionView.as_view()),
     path(f"{REV}/diff", R.RuleRevisionDiffView.as_view()),
     path(f"{REV}/golden-cases", R.RuleGoldenCasesView.as_view()),
+    path(f"{REV}/simulations", R.RuleSimulationsView.as_view()),
     path(f"{REV}/simulate", R.SimulateRuleView.as_view()),
     path(f"{REV}/submit-review", R.SubmitRuleRevisionView.as_view()),
     path(f"{REV}/approve", R.ApproveRuleRevisionView.as_view()),

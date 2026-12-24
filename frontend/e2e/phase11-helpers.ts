@@ -38,6 +38,7 @@ export interface Seed11 {
   layout: { layout_id: string; fields: string[] };
   order_no: string;
   asker_role: string;
+  scopes: Record<"UNIT" | "LINE" | "PRODUCT" | "STYLE", string>;
 }
 
 const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../backend");
@@ -94,7 +95,11 @@ f2.line(o, sty, rev, requested_due_date=_dt11.date(2030, 3, 1))
 type(o).objects.filter(pk=o.pk).update(status="VALIDATED")
 f2.confirm_order(o.pk, users["approver"])
 o.refresh_from_db()
-print("P11SEED:" + json.dumps({"people": people, "run": "${run}", "w11": world11, "layout": layout11, "order_no": o.order_no, "asker_role": invented["asker"]}))
+# page 47: one place of each kind that a rule can be for
+from platform_core.devtools.phase01_factories import org_unit
+from platform_core.devtools.phase05_factories import line as line5
+scopes = {"UNIT": str(org_unit().pk), "LINE": str(line5().pk), "PRODUCT": str(_p.pk), "STYLE": str(sty.pk)}
+print("P11SEED:" + json.dumps({"people": people, "run": "${run}", "w11": world11, "layout": layout11, "order_no": o.order_no, "asker_role": invented["asker"], "scopes": scopes}))
 `;
 
 /** Seeds the synthetic PHASE_11 people, rules, job runs and dead letter (stdout: synthetic values only). */

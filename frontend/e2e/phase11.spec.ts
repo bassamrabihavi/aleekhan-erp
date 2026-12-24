@@ -15,6 +15,7 @@ import { seedPhase11, shots11, type Seed11, type Who11 } from "./phase11-helpers
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(240_000);
+test.use({ actionTimeout: 15_000 });
 
 const RUN = Date.now().toString(36).slice(-5);
 let seed: Seed11;
@@ -132,8 +133,14 @@ test("RULE-02 (page 47): module rules read-only, a version put back needs a seco
   await expect(p.getByTestId("revision-3")).toContainText("منتظر تأیید", { timeout: 15_000 });
   await expect(p.getByTestId("revision-2")).toContainText("جاری"); // stays in force
   await expect(p.getByTestId("revision-diff")).toContainText("فرمول");
+  await expect(p.getByTestId("revision-diff")).toContainText(/[۰-۹]{4} ساعت [۰-۹]{2}:/); // the start in the calendar of Tehran
+  await expect(p.getByTestId("revision-diff")).not.toContainText(/\d{4}-\d{2}-\d{2}T/);
   await p.getByTestId("simulate-revision").click();
   await expect(p.getByTestId("simulation-state")).toContainText("در صف", { timeout: 15_000 });
+  await go(p, `/rules/${seed.w11.rule_ids.live ?? ""}`, "revision-detail"); // a reload does not lose it
+  await p.getByTestId("revision-1").getByRole("button").click();
+  await expect(p.getByTestId("simulation-state")).toContainText("در صف", { timeout: 15_000 });
+  await expect(p.getByTestId("simulation-time")).toContainText(/[۰-۹]{4} ساعت [۰-۹]{2}:/);
   await p.getByTestId("revision-3").getByRole("button").click();
   await expect(p.getByTestId("author-note")).toContainText("DEC-135");
   await expect(p.getByTestId("revision-approve-disabled")).toBeDisabled();
@@ -156,6 +163,28 @@ test("RULE-02 (page 47): module rules read-only, a version put back needs a seco
   await expect(a.getByTestId("case-1")).toContainText("نادرست");
   await a.getByTestId("revision-submit-review").click();
   await expect(a.getByTestId("action-error").first()).toContainText("نتیجه مورد انتظار", { timeout: 15_000 });
+});
+
+test("RULE-03 (page 47): a rule for one unit, line, product or style", async ({ browser }) => {
+  const p = (await who("author", browser)).page;
+  const rule = `/rules/${seed.w11.rule_ids.empty ?? ""}`;
+  for (const [no, level] of (["UNIT", "LINE", "PRODUCT", "STYLE"] as const).entries()) {
+    const id = seed.scopes[level];
+    await go(p, rule, "rule-dossier");
+    await p.getByTestId("revision-new").click();
+    await p.getByTestId("scope-level").selectOption(level);
+    if (level === "STYLE") await p.getByTestId("scope-style-product").selectOption(seed.scopes.PRODUCT);
+    await p.getByTestId(level === "UNIT" || level === "LINE" ? "scope-entity" : `scope-${level.toLowerCase()}`).selectOption(id);
+    if (level === "STYLE") await expectNoAxeViolations(p);
+    await p.getByTestId("expr-literal-0").fill(String(no + 1));
+    await p.getByTestId("revision-date").fill("1420/01/01");
+    await p.getByTestId("rule-reason").fill("دامنه ساختگی");
+    await p.getByTestId("revision-submit").click();
+    await expect(p.getByTestId("revision-dialog")).toBeHidden({ timeout: 15_000 });
+    // read back from the server
+    const saved = await p.evaluate(async (r) => ((await (await fetch(`/api/v1/admin${r}/revisions`)).json()) as { items: { revision_no: number; scope: unknown }[] }).items, rule);
+    expect(saved.find((x) => x.revision_no === no + 1)?.scope).toEqual({ level, entity_id: id });
+  }
 });
 
 test("page 47: screenshots and axe (list, dossier, editor)", async ({ browser }) => {
@@ -192,6 +221,10 @@ test("OPS-01 (page 36): parts, queues and events; no force stop; retry and repla
   await decide(ops, "dead-replay", "ارسال دوباره ساختگی");
   await expectWaiting(p.getByTestId("dead-letter-dialog"), "DEC-139");
   await shots11(p, "page36-replay-waiting", async () => { await expect(p.getByTestId("rule-blocked")).toBeVisible(); });
+  await p.keyboard.press("Escape");
+  // setting an event aside belongs to the owner alone: IT is refused, whatever the open decision says
+  await decide(ops, "dead-discard", "کنار گذاشتن ساختگی");
+  await expect(p.getByTestId("dead-letter-dialog").getByTestId("action-error")).toBeVisible({ timeout: 15_000 });
   await p.keyboard.press("Escape");
   await expect(p.getByTestId("dead-letter-row")).toHaveCount(1); // nothing changed
   await p.getByTestId("job-filter").getByText("حفاظت‌شده").click();
@@ -269,4 +302,14 @@ test("denied roles: a reader has disabled actions with the reason; without the p
   // the server refuses too
   const status = await d.evaluate(async () => (await fetch("/api/v1/admin/rules")).status);
   expect(status).toBe(403);
+});
+
+// last, because the test above needs this revision while it waits
+test("RULE-04 (page 47): the second person rejects a rule", async ({ browser }) => {
+  const checker = await who("checker", browser);
+  const c = checker.page;
+  await go(c, `/rules/${seed.w11.rule_ids.review ?? ""}`, "revision-detail");
+  await decide(checker, "revision-reject", "رد ساختگی");
+  await expect(c.getByTestId("revision-status")).toContainText("ردشده", { timeout: 15_000 });
+  await expect(c.getByTestId("revision-publish")).toHaveCount(0);
 });

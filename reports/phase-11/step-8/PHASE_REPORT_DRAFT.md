@@ -14,7 +14,7 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_11 (دستیار AI، قوانین پویا و مانیتورینگ)
-COMMIT SHA: 79acd09b (code bd570737; includes PHASE_06 up to e3c3ed9d)
+COMMIT SHA: PENDING_COMMIT_SHA (last round, on top of 2ea06ab1; includes PHASE_06 up to e3c3ed9d)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: PREPARATORY, not started. PARTIAL in the sense of the report schema
 TIME OF REPORT (UTC): 2026-12-24
@@ -48,10 +48,19 @@ Acceptance: AI-01, AI-02 and SEC-02 have tests and evidence (`TRACE_MAP.md` sect
 | 11.5 UI | dc909ca, 5f153b9, f0c1a8c | `step-5/REVIEW_A.md` REWORK, `REVIEW.md` REWORK, `REVIEW_R3.md` PASS |
 | 11.6 Integration | 7ff3578, e55b490, d5aa293 | `step-6/REVIEW.md` PASS, `REVIEW_R2.md` PASS |
 | 11.7 Security & Ops | e4d0865, 485670a | `step-7/REVIEW.md` PASS |
-| 11.7 monthly keys | 8e947cb, e67ada9, acb446f, 79acd09 | `step-7/REVIEW_KEYS.md` **REWORK** (REV-1221..1226); the fixes are in 79acd09, **their review was still running when this was written** |
-| 11.8 Report | this draft, not committed yet | none |
+| 11.7 monthly keys | 8e947cb, e67ada9, acb446f, 79acd09 | `step-7/REVIEW_KEYS.md` REWORK (REV-1221..1226), `REVIEW_KEYS_R2.md` PASS with five new issues (REV-1231..1235) |
+| 11.8 Report | 2ea06ab | none |
+| Last round: REV-1231..1235, six small open items, this update | PENDING_COMMIT_SHA | **none yet** |
 
-Step 11.5 has a `REPORT.md` but no `REPORT.json`.
+`step-5/REPORT.json` was written afterwards from its `REPORT.md`; it has no new claim.
+
+The last round, in short:
+
+- **Keys:** the hourly copy is a tested script, `ops/backup/copy_ai_keys.py`. An idle server whose key volume is not mounted is noticed.
+  `--key-lost` needs a named person and has no dead end. A damaged key closes its own rows only. Details: `step-7/FOLLOWUP_KEYS.md`, round 3.
+- **Page 47:** times in the comparison are Jalali, in Tehran time (page 42 too). The last simulation stays after a reload.
+- **Page 42:** each parameter is a card at 641 to 1000 px.
+- **Operations:** three more timer templates; log lines of a failed question or simulation carry its id.
 
 ### Database: temporary numbers, not merged
 
@@ -67,7 +76,7 @@ They follow `0061_dec017_matrix_v62`. 1101 and 1102 were changed in place, so a 
 
 ### API
 
-- `docs/api/planned/phase-11.yaml`, version `0.11.0-unmerged`: **83 operations on 69 paths**, all routed; separate from `openapi-draft.yaml`. Behaviour: `docs/api/PHASE_11_RUNTIME.md`.
+- `docs/api/planned/phase-11.yaml`, version `0.12.0-unmerged`: **84 operations on 70 paths**, all routed; separate from `openapi-draft.yaml`. Behaviour: `docs/api/PHASE_11_RUNTIME.md`.
 - 34 permissions are used; 4 exist since PHASE_01, 30 are proposals. No matrix migration.
 - Closed until a decision: 9 operations (DEC-138, 139, 140), force stop (DEC-024), two parts of others (DEC-134, 144). List: `OPEN_ITEMS.md` part a.
 
@@ -100,44 +109,47 @@ readable field values and customer data in dumps, the log of the database server
 |---|---|---|
 | Deliberate faults, 11.7 | 15: 13 caught by a test, 2 held by a second layer | `deliberate_faults.log` |
 | Deliberate faults, follow-up | 7 of 7 caught | `followup-deliberate_faults.log` |
+| Deliberate faults, last round | 35 in the first run: 32 caught; one real gap, closed by a new test and caught since; two held by a second layer, caught when both layers are taken away | `step-8/logs/r2-deliberate_faults.log` |
 | Deliberate faults, monthly keys | 32 of 32, 23 of 23, 23 of 23 caught | `keys-deliberate_faults.log`, `keys-deliberate_faults_titles.log`, `keys-r2-deliberate_faults.log` |
-| Roles of the database | 335 passed, 0 failed | `keys-r2-roles_check.log` |
+| Roles of the database | 335 passed, 0 failed | `step-8/logs/r2-roles_check.log` |
 | Shipped packages, known vulnerabilities | none on the day of the scan | `dependency_and_secret_scan.log` |
 | Build and test tools (npm) | **11 findings: 2 critical, 1 high, 8 moderate; open** | the same |
 | Secrets, with history (at 11.7) | 0 | the same |
-| Secrets, files only (keys, round 2) | 0 | `keys-r2-secret_scan.log` |
+| Secrets, files only | 0 | `step-8/logs/r2-secret_scan.log` |
 
 ## 5. Test evidence
 
-The newest set covers PHASE_11 completely, but not the whole project. It ran on `e3c3ed9d` plus the then uncommitted changes that became `79acd09b`.
+The newest set covers PHASE_11 completely, but not the whole project. It ran on 2ea06ab1 plus the uncommitted changes of the last round. Logs: `step-8/logs/`.
 
-| Group | Result | Log (`step-7/logs/`) |
+| Group | Result | Log |
 |---|---|---|
-| Engine, assistant, rules, fields, schema, races, contract; related tests of PHASE_01 | 1567 passed, 1 skipped (no virus scanner here) | `keys-r2-pytest_engine.log` |
-| HTTP, events, integration, migrations, monitoring, permissions, privacy | 183 passed | `keys-r2-pytest_api.log` |
-| Performance (measured; no target exists) | 4 passed | `keys-r2-perf.log` |
-| Restore drill | PASS, 55 checks | `keys-r2-drill.log`, `keys-r2-drill_report.json` |
-| Rollback rehearsal A to M | PASS, 105 checks | `keys-r2-rollback_rehearsal.log`, `keys-r2-rehearsal_report.json` |
-| Browser tests of the four pages | 11 passed, 1 with the server stopped | `keys-r2-playwright.log` |
-| Frontend unit tests | 270 passed | `keys-r2-frontend_unit.log` |
-| ruff, format, mypy, missing migrations, type check | clean | `keys-r2-ruff_check.log`, `keys-r2-ruff_format.log`, `keys-r2-mypy.log`, `keys-r2-makemigrations.log`, `keys-r2-frontend_typecheck.log` |
-| Browser tests again, for the screenshots of this draft (79acd09b) | 11 passed, 1 with the server stopped | `step-8/logs/playwright_phase11.log` |
+| Assistant, keys, copy of the keys, schema of the phase | 1243 passed | `r2-pytest_assistant_keys.log` |
+| Rules, fields, races, planned contract; related tests of other phases | 398 passed, 1 skipped (no virus scanner here) | `r2-pytest_engine.log` |
+| HTTP, events, integration, migrations, monitoring, permissions, privacy | 186 passed | `r2-pytest_api.log` |
+| Main contracts and route parity | 5260 passed | `r2-pytest_contracts.log` |
+| Restore drill | PASS, 55 checks | `r2-drill.log`, `r2-drill_report.json` |
+| Browser tests of the four pages | 13 passed, 1 with the server stopped | `r2-playwright.log` |
+| Frontend unit tests | 285 passed | `r2-frontend_unit.log` |
+| ruff, format, mypy, missing migrations, type check, eslint | clean | `r2-ruff_check.log`, `r2-ruff_format.log`, `r2-mypy.log`, `r2-makemigrations.log`, `r2-frontend_typecheck.log`, `r2-frontend_eslint.log` |
+
+Not repeated in the last round, because no migration and no measured read changed (`step-7/logs/`): rollback rehearsal A to M, PASS, 105 checks
+(`keys-r2-rollback_rehearsal.log`, `keys-r2-rehearsal_report.json`); performance, 4 passed, no target exists (`keys-r2-perf.log`).
 
 Earlier runs are in the step reports. They are not added up here, because the groups overlap.
 
-**Not run:** full CI; tests with private sources; a real provider; a real server, timer, mount or `rsync`; Windows; several web servers.
+**Not run:** full CI; tests with private sources; a real provider; a real server, timer or mount; Windows; several web servers.
 
 ## 6. Demo / UI snapshots
 
 - Pages 36 and 45: `step-5/screenshots/` (unchanged since).
-- Pages 42 and 47: `step-8/screenshots/`, taken on 79acd09b. The sets in step-5 and step-6 still show the notice «قاعده موقت» of DEC-135, which was removed.
+- Pages 42 and 47: `step-8/screenshots/`, taken in the last round. The sets in step-5 and step-6 still show the notice «قاعده موقت» of DEC-135, which was removed.
 
 | Page | 1440 | 1180 | 768 | 390 | Source |
 |---|---|---|---|---|---|
 | 36 | 97.3 | 97.1 | 98.7 | 98.5 | `step-5/fidelity/BASELINE.md` |
-| 42 | 96.6 | 97.2 | 98.1 | 96.1 | `step-6/logs/dec135-approved-fidelity-42-47.txt` |
+| 42 | 96.6 | 97.2 | 98.1 | 96.1 | `step-8/logs/r2-fidelity-42-47.md` |
 | 45 | 98.0 | 98.6 | 98.8 | 98.6 | `step-5/fidelity-rework/BASELINE.md` |
-| 47 | 98.2 | 96.1 | 96.4 | 96.5 | `step-6/logs/dec135-approved-fidelity-42-47.txt` |
+| 47 | 98.2 | 96.1 | 96.4 | 96.5 | `step-8/logs/r2-fidelity-42-47.md` |
 
 All are above 95 %, but **they are not a Gate baseline**: the trees had uncommitted files. Pages 36, 42 and 47 also depend on long lists scrolling inside a fixed
 height. Without that limit pages 36 (87.8 to 91.1) and partly 42 and 47 fall below 95 % (`step-5/REPORT.md`).
@@ -147,7 +159,6 @@ height. Without that limit pages 36 (87.8 to 91.1) and partly 42 and 47 fall bel
 - 17 conflicts, P11-C-01 to P11-C-17: `docs/discovery/PHASE_11_DISCOVERY.md` section 4. Still open: C-04 (DEC-024), C-06 (migration, backup and restore leave no job run) and C-11 (DEC-138).
 - Answered: DEC-023 in part, DEC-110, 111, 133, 135, 136, 137, and the switch of the assistant for the owner only (part of DEC-134).
 - Open: DEC-024, 134 (rest), 138, 139, 140, 141, 142, 144, and the values of the first real rule. `OPEN_ITEMS.md` part a.
-- Found while writing this draft: the comparison table of page 47 shows effective dates as raw UTC text, not in the Jalali calendar of Tehran. Not fixed here.
 
 ## 8. Rollback
 
@@ -157,7 +168,7 @@ height. Without that limit pages 36 (87.8 to 91.1) and partly 42 and 47 fall bel
 
 ## 9. Review request
 
-An advisory review of these documents: does each row of `TRACE_MAP.md` say the truth, is anything missing from `OPEN_ITEMS.md`? No Gate review is asked for.
+An advisory review of the last round (REV-1231..1235 and the small items) and of these documents: does each row of `TRACE_MAP.md` say the truth, is anything missing from `OPEN_ITEMS.md`? No Gate review is asked for.
 
 ## 10. Next step
 

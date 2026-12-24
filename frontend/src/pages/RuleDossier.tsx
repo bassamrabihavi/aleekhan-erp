@@ -14,8 +14,8 @@ import { TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toneLabel } from "../lib/labels";
-import { changedPart, MODULE_FA, MODULE_PAGE, REVISION11, RULE_GROUP, SCOPE_LEVEL, SIM_DOMAIN, SIM_STATE, SIM_UNAVAILABLE, VALUE_TYPE } from "../lib/labels11";
-import { useGoldenCases, useRevisions } from "../lib/queries11";
+import { changedPart, changedValue, sideDir, MODULE_FA, MODULE_PAGE, REVISION11, RULE_GROUP, SCOPE_LEVEL, SIM_DOMAIN, SIM_STATE, SIM_UNAVAILABLE, VALUE_TYPE } from "../lib/labels11";
+import { useGoldenCases, useLastSimulation, useRevisions } from "../lib/queries11";
 import { expressionText } from "../lib/ruleExpression";
 import { useAction } from "../lib/useAction";
 import { Section } from "./phase05Shared";
@@ -243,8 +243,8 @@ function Diff({ rev, rows }: { rev: RuleRevision; rows: readonly RuleRevision[] 
                   {d.changes.map((c) => (
                     <tr key={c.path}>
                       <td>{changedPart(c.path)} <small className="cell-sub" dir="ltr">{c.path}</small></td>
-                      <td><bdi dir="ltr">{c.before ?? "—"}</bdi></td>
-                      <td><bdi dir="ltr">{c.after ?? "—"}</bdi></td>
+                      <td><bdi dir={sideDir(c.path)}>{changedValue(c.path, c.before)}</bdi></td>
+                      <td><bdi dir={sideDir(c.path)}>{changedValue(c.path, c.after)}</bdi></td>
                     </tr>
                   ))}
                 </tbody>
@@ -260,7 +260,9 @@ function Diff({ rev, rows }: { rev: RuleRevision; rows: readonly RuleRevision[] 
 // ------------------------------------------------------------------------------------------------ simulation
 function Simulation({ rev }: { rev: RuleRevision }) {
   const action = useAction();
-  const [id, setId] = useState<string | null>(null);
+  const last = useLastSimulation(rev.rule_id, rev.revision_id);
+  const [asked, setAsked] = useState<string | null>(null);
+  const id = asked ?? last.data?.items[0]?.simulation_id ?? null;
   return (
     <section aria-labelledby="sim-title" data-testid="revision-simulation">
       <h4 id="sim-title" className="panel__sub">شبیه‌سازی اثر</h4>
@@ -271,12 +273,12 @@ function Simulation({ rev }: { rev: RuleRevision }) {
         onClick={() => {
           void action
             .run((key) => send11(`/admin/rules/${rev.rule_id}/revisions/${rev.revision_id}/simulate`, g11.simulation, {}, key, rev.row_version))
-            .then((r) => { if (r) setId(r.data.simulation_id); });
+            .then((r) => { if (r) setAsked(r.data.simulation_id); });
         }}
         testId="simulate-revision"
       />
       <ActionError error={action.error} />
-      {id ? <SimulationResult id={id} /> : null}
+      {id ? <SimulationResult id={id} /> : last.isError ? <p className="field__hint" data-testid="simulation-unread">شبیه‌سازی‌های پیشین این نسخه خوانده نشد؛ نبودن نتیجه این‌جا به معنی انجام نشدن آن نیست.</p> : null}
     </section>
   );
 }
@@ -296,7 +298,7 @@ export function SimulationResult({ id }: { id: string }) {
         {(s) => (
           <>
             <p className="panel__meta">
-              <StatusChip {...toneLabel(SIM_STATE, s.state)} testId="simulation-state" />
+              <StatusChip {...toneLabel(SIM_STATE, s.state)} testId="simulation-state" /> <span data-testid="simulation-time">درخواست: {formatJalaliDateTime(s.requested_at)}.</span>
               {waits(s) ? " محاسبه را اجراکننده سرور انجام می‌دهد؛ تا اجرا نشدن آن نتیجه‌ای نیست و عددی حدس زده نمی‌شود." : null}
               {s.golden_passed === null ? null : s.golden_passed ? " نمونه‌های آزمون درست بودند." : " دست‌کم یک نمونه آزمون نادرست بود یا نمونه‌ای نبود."}
               {s.error_code ? <> کد خطا <code dir="ltr">{s.error_code}</code></> : null}
