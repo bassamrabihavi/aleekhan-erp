@@ -15,6 +15,7 @@ from platform_core.engine.errors import NotFound
 
 from .. import inputs
 from ..common import CatalogueStatus, QualityRevisionStatus
+from ..lot_models import QualityLotInspection
 from ..models import (
     CapaState,
     DefectReportStatus,
@@ -80,6 +81,9 @@ READS: Final[dict[str, _Read]] = {
         QualityDeviationPermit, "quality.deviation.read", "state", DeviationState.values
     ),
     "inspection": _Read(QualityInspection, "quality.inspection.read", "status", InspectionStatus.values),
+    "lot_inspection": _Read(
+        QualityLotInspection, "quality.inspection.read", "status", InspectionStatus.values
+    ),
     "release_record": _Read(
         QualityReleaseRecord, "quality.release_status.read", "state", ReleaseState.values
     ),

@@ -187,6 +187,18 @@ class Engine(Rows):
         total = self.rnd.randint(b.issued_quantity, b.quantity + 1)
         blocked.goods_issued(self.w.o.caller, blocked_goods_disposition_id=b.pk, issued_quantity=total)
 
+    def end(self) -> None:
+        """Another person ends what is not posted out. Here the pieces are still in the store of the world, so
+        they lie there as before: under the hold, not booked anywhere."""
+        b = q.QualityBlockedGoodsDisposition.objects.filter(state="OPEN").order_by("quantity", "kind").last()
+        if b is None:
+            raise Skip
+        self.w.call(blocked.end_blocked, self.w.a2, b, reason=NOTE)
+        rest = b.quantity - b.issued_quantity
+        self.store[b.release_record_id] += rest
+        self.left[b.release_record_id] -= rest
+        self.out -= rest
+
     def come_back(self) -> None:
         origin = self.rnd.choice(
             ("REFUSED", "DISPATCH_ENTRY_ERROR", "GRADE_ERROR", "RECEIPT_ENTRY_ERROR", "RECEIPT_ENTRY_ERROR")
@@ -266,7 +278,7 @@ class Engine(Rows):
 
 STEPS = {
     "decide": 5, "rework": 3, "reverse": 2, "withdraw": 1, "correct": 2, "split": 12, "receive": 7,
-    "unreceive": 2, "ship": 5, "hold": 5, "lift": 2, "block": 2, "issue": 2, "come_back": 7,
+    "unreceive": 2, "ship": 5, "hold": 5, "lift": 2, "block": 3, "issue": 2, "end": 1, "come_back": 7,
     "forward": 6,
 }  # fmt: skip
 
@@ -290,6 +302,6 @@ def test_no_sequence_of_commands_makes_pieces_out_of_nothing() -> None:
     print(dict(done))  # for the log
     # the rare ones need many seeds; every one of them has its own test as well
     rare = {"split", "withdraw", "correct", "issue", "REFUSED", "GRADE_ERROR"}
-    rare |= {"DISPATCH_ENTRY_ERROR", "RECEIPT_ENTRY_ERROR"}
+    rare |= {"DISPATCH_ENTRY_ERROR", "RECEIPT_ENTRY_ERROR", "returned goods handed in", "end"}
     assert {*STEPS, "held pieces decided"} - rare <= set(done), done
     assert SEEDS < 40 or rare <= set(done), done

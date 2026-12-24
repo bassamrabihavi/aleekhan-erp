@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_08 (NOT formally started)
 STEP: 08.3, second part: inspection, QC decision, release record, hold, returns, blocked goods, permit use
-COMMIT SHA: 53ee25b6 (slice 1); da06f6d8 (rework 1320); rework 1330 PENDING (on da06f6d8)
+COMMIT SHA: 53ee25b6 (slice 1); da06f6d8 (rework 1320); 938aacda (rework 1330); PENDING (second engine review)
 BRANCH/PR: claude/project-thread-30sdj2
 STATUS: services inside the process, connected to Production; no HTTP route, no grant, no migration
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
@@ -183,3 +183,29 @@ The mutation scripts are beside the logs. The 48 mutations of rework 1320 were n
 - PHASE_07 has not built its side of `goods_decision` yet, so no test runs against it.
 - A critical finding takes no lock on the batch: a start at the same moment counts as earlier.
 - A return with a critical finding can only go to rework or scrap as a whole.
+
+## 13. Second engine review (`REVIEW_R2.md`, 2026-12-24, on 938aacda; commit PENDING, in one tree with step 08.3c)
+| Point | Result | Test |
+|---|---|---|
+| REV-1340 | After a reversal in the submission only an inspection that was **submitted later** ends the critical hold, so the bad piece brings the hold back. The reversal also raises the version of an open inspection (DRAFT or SUBMITTED); the reverser does not become its editor. Stricter than asked in one case: when the manager decides on the inspection from before the reversal with its new version, the hold still stays, because that inspection never covered the piece | `test_rev1340_*` (A with SCRAP and REWORK, A2 with DRAFT and SUBMITTED), one race |
+| REV-1341 | New command `endBlockedGoodsDisposition` (`blocked.end_blocked`), new state ENDED with person, time and reason: ends the part that is not posted out. Another person than decider, inspector and who handed the pieces in. Nothing is booked, the hold stays its own step, and whoever ended the part does not lift it. `blocked` in the balance then counts only what was posted out | `test_rev1341_*` (probe B, raw rows, race), step "end" in the conservation run |
+| REV-1342 | Text for PHASE_07 in the notes §32: compare per outcome and source batch, RELEASED rows open nothing. **Not built here** | PHASE_07 |
+| REV-1343 | Whoever found the critical defect takes no decision on these pieces back either | `test_rev1343_*` |
+| REV-1344 | `product_reads.replaced_criticals`, for lots too; `Inspection.replaced_critical_defect_ids` in the planned contract; the page must warn (notes §33) | `test_rev1344_*`, one lot test |
+| REV-1345 | Rule and Gate list text for the long run in the notes §25; "returned goods handed in" and "end" are demanded from 40 seeds on; an earlier clean decision ends no later hold | `test_rev1345_*`, conservation |
+
+**INTERIM, not employer decisions:** ending the rest of a decision on blocked goods (REV-1341), who may do it, and who may not lift the hold after it. A customer return with one critical piece goes to rework or scrap as a whole: the strict rule stays, the question is in the notes §26.
+**0804 and 0805 changed in place** (three columns, one state, the balance, two guards). Databases that applied an earlier state must be created again. No new migration for this part; the last one is 0807 (step 08.3c).
+
+### Results (`logs/rework_r2/`)
+| Check | Result | Log |
+|---|---|---|
+| Conservation, 80 seeds | passed: 459 decisions, 85 reversals, 38 decisions on blocked goods, 13 ended, 25 times returned goods handed in, 2318 refused commands | 06 |
+| Mutations of the new rules: 13 in the services, 5 in 0805 | all detected | 10 |
+
+The other checks ran once for both parts, on this tree: `../step-3c/logs/` (PHASE_08 431 passed, races 59, PHASE_06 383, PHASE_07 910, contracts, round trip, roles, static checks; one test of the table list failed first and passes after its edit).
+
+### Not run, not certain
+- Not run: the full suite (DEC-083), the tests of PHASE_01 - 05 except contracts, events and the table list, the migration tests of PHASE_07, the frontend. The mutations of the earlier reworks were not repeated.
+- Quality cannot see whether ended pieces are really gone. If they still lie in the store, a third step by another person (lifting the hold) makes them usable again. PHASE_09 must confirm the stock before the command is served (notes §31).
+- Asking the stock already when the decision is made needs a port of PHASE_09. Not built.

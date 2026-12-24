@@ -3,14 +3,18 @@ PHASE_09 posts them out and tells :func:`goods_issued` how many, inside its own 
 posted pieces then go to rework or scrap in Production (source STORE_BLOCKED, this decision). The hold cannot
 be lifted while a decision is not posted out completely.
 
-A decision covers at most what Quality can still see in the store (REV-1332) and is never taken back: neither
-a part nor the rest can be ended without posting it out. PHASE_09 therefore refuses to take a receipt back
-while pieces of it are in an open decision."""
+A decision covers at most what Quality can still see in the store (REV-1332). Shipments without a permit are
+known to PHASE_09 only, so it can name pieces that left already: :func:`end_blocked` ends the part that cannot
+be posted out (REV-1341). It books nothing: posted pieces stay posted, the ended ones get no release, no room
+and no rework, and the hold stays its own step. PHASE_09 refuses to take a receipt back while pieces of it are
+in an open decision."""
 
 from __future__ import annotations
 
 import uuid
 from typing import Any
+
+from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
 from platform_core.production import interfaces as production
@@ -91,6 +95,44 @@ def decide_blocked(
     return run("decideBlockedGoods", arguments, work)
 
 
+def end_blocked(
+    caller: Caller,
+    blocked_goods_disposition_id: Any,
+    *,
+    reason: Any,
+    expected_version: int | None,
+    idempotency_key: uuid.UUID | None,
+    request_id: uuid.UUID | None = None,
+) -> Outcome:
+    """End the part that is not posted out and cannot be, because the pieces are not in the store. INTERIM
+    (REV-1341): not the person who decided, and nobody who inspected or handed in the pieces. The version is
+    that of the decision, which every posting raises. Who ends it does not lift the hold (``holds``)."""
+    arguments = dict(locals())
+
+    def work(c: Command) -> Outcome:
+        why = inputs.reason(reason)
+        pk = inputs.ident(blocked_goods_disposition_id, "blocked_goods_disposition_id")
+        of = inputs.exists(QualityBlockedGoodsDisposition, pk)
+        c.goods([of.release_record.work_batch_id])
+        r = c.lock(QualityReleaseRecord, of.release_record_id)
+        h = c.lock(QualityProductHold, of.product_hold_id)
+        b = c.versioned(QualityBlockedGoodsDisposition, pk, expected_version)
+        if b.decided_by_id == c.by:
+            refuse(
+                R8.APPROVER_IS_MAKER,
+                field="blocked_goods_disposition_id",
+                detail="another person ends the rest of a decision",
+            )
+        goods.of_record(c, r)
+        c.step(machines.BLOCKED, b, "ENDED", ended_by_id=c.by, ended_at=Now(), end_reason=why)
+        c.update(h)
+        _event(c, b, "end", "ended", why)
+        c.settle()
+        return Outcome.of(b)
+
+    return run("endBlockedGoodsDisposition", arguments, work)
+
+
 def goods_issued(
     caller: Caller,
     *,
@@ -110,6 +152,8 @@ def goods_issued(
         b = c.lock(QualityBlockedGoodsDisposition, pk)
         if total == b.issued_quantity:
             return b.state, False
+        if b.state == "ENDED":
+            refuse(R8.STATE_NOT_ALLOWED, field="blocked_goods_disposition_id", detail="the rest was ended")
         if not b.issued_quantity < total <= b.quantity:
             refuse(R8.BLOCKED_GOODS_QUANTITY_EXCEEDED, field="issued_quantity")
         now = total - b.issued_quantity

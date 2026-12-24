@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from django.db import connection
-from django.db.models import Exists, OuterRef, Q, Sum
+from django.db.models import Exists, F, Max, OuterRef, Sum
 
 from platform_core.documents.models import DocumentRevision
 from platform_core.engine.context import db_now
@@ -153,28 +153,45 @@ def critical_batch(work_batch_id: uuid.UUID) -> bool:
 
 
 def _still_critical(found: QualityInspection) -> bool:
-    """Ended by decisions that stand: no piece of the submission is open any more; or a later inspection
-    without a critical finding is decided and no piece is held; or the inspection itself is decided after its
-    wrong entry was replaced. Held pieces are not told apart, so every held piece of the submission counts."""
+    """Ended by decisions that stand: no piece of the submission is open any more; or the inspection itself is
+    decided after its wrong entry was replaced; or a later inspection without a critical finding is decided
+    and no piece is held. A reversal puts pieces back that no later inspection covered, so only an inspection
+    that was submitted after the last one counts (REV-1340). Held pieces are not told apart, so every held
+    piece of the submission counts."""
     undecided, held = open_quantity(submission_id := found.qc_submission_id)  # type: ignore[arg-type]
     if not undecided + held:
         return False
-    stands = QualityDisposition.objects.filter(inspection_id=OuterRef("pk")).filter(
-        ~Exists(QualityDispositionReversal.objects.filter(disposition_id=OuterRef("pk")))
+    back = QualityDispositionReversal.objects.filter(disposition__qc_submission_id=submission_id)
+    stands = QualityDisposition.objects.filter(inspection_id=OuterRef("pk")).exclude(
+        pk__in=back.values("disposition_id")
     )
-    clean = (
-        QualityInspection.objects.filter(Exists(stands), qc_submission_id=submission_id, status="DECIDED")
-        .exclude(Exists(live_criticals().filter(inspection_id=OuterRef("pk"))))
-        .filter(Q(pk=found.pk) | Q(created_at__gt=found.created_at))
-    )
+    clean = QualityInspection.objects.filter(
+        Exists(stands), qc_submission_id=submission_id, status="DECIDED"
+    ).exclude(Exists(live_criticals().filter(inspection_id=OuterRef("pk"))))
     if clean.filter(pk=found.pk).exists():
         return False
-    return bool(held) or not clean.exists()
+    later = clean.filter(created_at__gt=found.created_at)
+    last = back.aggregate(at=Max("reversed_at"))["at"]
+    if last is not None:
+        later = later.filter(submitted_at__gt=last)
+    return bool(held) or not later.exists()
+
+
+def pieces_came_back(c: Command, qc_submission_id: uuid.UUID) -> None:
+    """A reversal changes what an open inspection of the same submission was seen with, so its version rises
+    and a decision on the old one is refused (REV-1340). The person of the last edit stays: who takes a
+    decision back has not worked on this inspection."""
+    of = QualityInspection.objects.filter(qc_submission_id=qc_submission_id)
+    for i in c.lock_all(
+        QualityInspection, of.filter(status__in=("DRAFT", "SUBMITTED")).values_list("pk", flat=True)
+    ).values():
+        QualityInspection.objects.filter(pk=i.pk).update(updated_by=F("updated_by"))
 
 
 def decided_by_another(c: Command, i: QualityInspection) -> None:
     """P08-INV-11 for the inspection, and for every inspection of the same pieces that found a critical
-    defect: who found it does not end its hold by deciding on somebody else's inspection (REV-1330)."""
+    defect: who found it does not end its hold by deciding on somebody else's inspection (REV-1330), nor by
+    taking such a decision back (REV-1343)."""
     outsider(c, i.pk)
     if i.qc_submission_id is not None:
         for other in _with_criticals(qc_submission_id=i.qc_submission_id):

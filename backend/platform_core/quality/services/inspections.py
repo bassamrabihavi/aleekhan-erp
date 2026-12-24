@@ -22,7 +22,7 @@ from django.db.models import Max
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
-from platform_core.production.models import QcSubmission
+from platform_core.production.models import MeasuringInstrument, QcSubmission
 
 from .. import inputs, machines
 from ..commands import Command, Outcome, run
@@ -193,6 +193,47 @@ def _calibration(ch: QualitySpecCharacteristic, instrument: uuid.UUID | None) ->
     return str(goods.sql(f"SELECT public.phase08_calibration_state(%s, {today})", instrument)[0])
 
 
+def measured(
+    spec_revision_id: uuid.UUID,
+    characteristic_no: Any,
+    value: Any,
+    visual_result: Any,
+    uom: Any,
+    instrument_id: Any,
+) -> dict[str, Any]:
+    """One result, judged by the limits of the standard; the same for a product and for a lot."""
+    no = inputs.integer(characteristic_no, "characteristic_no")
+    ch = QualitySpecCharacteristic.objects.filter(
+        spec_revision_id=spec_revision_id, characteristic_no=no
+    ).first()
+    if ch is None:
+        refuse(R8.SUBJECT_REFERENCE_MISMATCH, field="characteristic_no", detail="not in the standard")
+    number = inputs.decimal(value, "value")
+    look = None
+    if ch.kind == "VISUAL":
+        look = inputs.choice(visual_result, "visual_result", VisualResult.values)
+        if number is not None:
+            refuse(R8.INVALID, field="value", detail="a visual characteristic has no number")
+    elif number is None:
+        refuse(R8.REQUIRED, field="value")
+    elif visual_result is not None:
+        refuse(R8.INVALID, field="visual_result", detail="a measured characteristic has a number")
+    if uom is not None and uom != ch.uom:
+        refuse(R8.UNIT_MISMATCH, field="uom")
+    tool = inputs.optional_ident(instrument_id, "instrument_id")
+    if tool is not None:
+        inputs.exists(MeasuringInstrument, tool)
+    return {
+        "characteristic": ch,
+        "value": number,
+        "visual_result": look,
+        "uom": ch.uom,
+        "instrument_id": tool,
+        "instrument_calibration": _calibration(ch, tool),
+        "judgement": _judge(ch, number, look),
+    }
+
+
 def record_measurement(
     caller: Caller,
     inspection_id: Any,
@@ -211,44 +252,16 @@ def record_measurement(
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
-        from platform_core.production.models import MeasuringInstrument
-
         i = _draft(c, inspection_id, versioned=False)
         if i.spec_revision_id is None:
             refuse(R8.NO_APPROVED_SPEC, detail="the inspection was started without a standard")
-        no = inputs.integer(characteristic_no, "characteristic_no")
-        ch = QualitySpecCharacteristic.objects.filter(
-            spec_revision_id=i.spec_revision_id, characteristic_no=no
-        ).first()
-        if ch is None:
-            refuse(R8.SUBJECT_REFERENCE_MISMATCH, field="characteristic_no", detail="not in the standard")
-        number = inputs.decimal(value, "value")
-        look = None
-        if ch.kind == "VISUAL":
-            look = inputs.choice(visual_result, "visual_result", VisualResult.values)
-            if number is not None:
-                refuse(R8.INVALID, field="value", detail="a visual characteristic has no number")
-        elif number is None:
-            refuse(R8.REQUIRED, field="value")
-        elif visual_result is not None:
-            refuse(R8.INVALID, field="visual_result", detail="a measured characteristic has a number")
-        if uom is not None and uom != ch.uom:
-            refuse(R8.UNIT_MISMATCH, field="uom")
-        tool = inputs.optional_ident(instrument_id, "instrument_id")
-        if tool is not None:
-            inputs.exists(MeasuringInstrument, tool)
+        given = measured(i.spec_revision_id, characteristic_no, value, visual_result, uom, instrument_id)
         old = inputs.optional_ident(supersedes_measurement_id, "supersedes_measurement_id")
         m = c.add(
             QualityMeasurement,
             inspection=i,
-            characteristic=ch,
             sample_no=inputs.integer(sample_no, "sample_no"),
-            value=number,
-            visual_result=look,
-            uom=ch.uom,
-            instrument_id=tool,
-            instrument_calibration=_calibration(ch, tool),
-            judgement=_judge(ch, number, look),
+            **given,
             supersedes_id=old,
             recorded_by_id=c.by,
         )

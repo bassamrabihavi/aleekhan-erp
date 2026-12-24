@@ -16,10 +16,12 @@
   "Test of another phase: test_phase07_floor_services.py",
   "docs/api/planned/phase-08.yaml, docs/discovery/PHASE_08_{DISCOVERY,DECISION_INPUTS,INTEGRATION_NOTES}.md",
   "Rework 1320 (da06f6d8): 0805 in place, quality/services/holds.py, test helper and tests, one frontend test, planned contract, notes; REPORT.md section 11",
-  "Rework 1330 (uncommitted on da06f6d8): 0805 in place, quality/services/*, quality gates, production/ports.py (goods_decision, hand_over), tests with test_phase08_product_engine_review.py, planned contract, notes; REPORT.md section 12"
+  "Rework 1330 (938aacda): 0805 in place, quality/services/*, quality gates, production/ports.py (goods_decision, hand_over), tests with test_phase08_product_engine_review.py, planned contract, notes; REPORT.md section 12",
+  "Second engine review (commit PENDING): 0804 and 0805 in place, quality/services/{goods,dispositions,blocked,holds,returns,product_reads}.py, tests with test_phase08_product_engine_review2.py, planned contract, notes; REPORT.md section 13"
  ],
  "migrations": [
-  "0805_phase08_product_quality_guards changed in place in reworks 1320 and 1330; databases that applied an earlier state must be recreated"
+  "0805_phase08_product_quality_guards changed in place in reworks 1320 and 1330; databases that applied an earlier state must be recreated",
+  "0804 and 0805 changed in place in the second engine review (REV-1341); databases that applied an earlier state must be recreated"
  ],
  "test_evidence": [
   {
@@ -216,6 +218,26 @@
    "command": "rework 1330: secret scan",
    "outcome": "PASS",
    "log_path": "reports/phase-08/step-3b/logs/rework1330/13_secret_scan.log"
+  },
+  {
+   "command": "second review: conservation, 80 seeds",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/rework_r2/06_conservation_80_seeds.log"
+  },
+  {
+   "command": "second review: mutation, 18 of 18 detected",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/rework_r2/10_mutation.log"
+  },
+  {
+   "command": "second review: PHASE_08 without races: 431 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/04_pytest_phase08.log"
+  },
+  {
+   "command": "second review: PHASE_08 races: 59 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3c/logs/05_pytest_races.log"
   }
  ],
  "security_evidence": [
@@ -235,7 +257,8 @@
   "Until PHASE_07 checks goods_decision, the caller of goods_issued needs quality and production rights",
   "PHASE_09 must check its own stock and refuse to take back a receipt whose pieces are in an open decision on blocked goods",
   "A compulsory NCR for a critical defect (text of the approved option) is not enforced; to confirm",
-  "Production could reverse a booking alone; no table of ours can refuse it (REV-1320)"
+  "Production could reverse a booking alone; no table of ours can refuse it (REV-1320)",
+  "Quality cannot see whether ended blocked goods are really gone; PHASE_09 must confirm its stock before the command is served"
  ],
  "evidence_paths": [
   "reports/phase-08/step-3b/logs/"

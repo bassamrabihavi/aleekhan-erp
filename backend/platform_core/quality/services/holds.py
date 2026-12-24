@@ -139,7 +139,10 @@ def release_hold(
         if h.applied_by_id == c.by:
             refuse(R8.HOLD_RELEASED_BY_APPLIER, detail="another person lifts a hold")
         goods.of_record(c, r)
-        if QualityBlockedGoodsDisposition.objects.filter(release_record=r, state="OPEN").exists():
+        blocked = QualityBlockedGoodsDisposition.objects.filter(release_record=r)
+        if blocked.filter(product_hold=h, ended_by_id=c.by).exists():  # INTERIM (REV-1341)
+            refuse(R8.APPROVER_IS_MAKER, field="product_hold_id", detail="who ended blocked goods")
+        if blocked.filter(state="OPEN").exists():
             refuse(R8.BLOCKED_GOODS_STILL_OPEN, field="product_hold_id")
         c.step(machines.RELEASE, r, "ACTIVE")
         c.step(machines.HOLD, h, "RELEASED", released_by_id=c.by, released_at=Now(), release_note=memo)

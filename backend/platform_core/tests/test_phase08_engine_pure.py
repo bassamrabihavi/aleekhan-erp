@@ -36,6 +36,7 @@ from platform_core.quality.services import (
     grades,
     holds,
     inspections,
+    lots,
     ncr,
     permits,
     records,
@@ -51,7 +52,7 @@ from .phase08_world import planned, planned_block
 GOLDEN = Path(__file__).parent / "golden" / "phase08_refusals.golden.json"
 SERVICES = (grades, standards, sampling, defects, ncr, capa, permits, inspections, dispositions, records,
 holds,
-            returns, blocked)  # fmt: skip
+            returns, blocked, lots)  # fmt: skip
 T0 = dt.datetime(2030, 5, 1, 8, tzinfo=dt.UTC)
 T1 = dt.datetime(2030, 6, 1, 8, tzinfo=dt.UTC)
 RANKED = {c: GradeFacts(c, "PRODUCT", "APPROVED", r) for c, r in pure.DECIDED_PRODUCT_GRADES.items()}
@@ -250,6 +251,10 @@ def test_machines_are_the_lifecycles_of_the_database_guard() -> None:
     assert {t for t, _c in product} == {m.name for m in machines.PRODUCT}
     db = {**db, **product}
     assert {t for t, _c in db} == {m.name for m in (*machines.ALL, *machines.PRODUCT)}
+    edges = import_module("platform_core.migrations.0807_phase08_incoming_inspection")._EDGES
+    (lot,) = machines.LOT
+    assert set(edges) == {f"{a}>{b}" for a, ends in lot.transitions.items() for b in ends} | {">DRAFT"}
+    assert machines.INITIAL[lot.name] == "DRAFT"
     for m in (*machines.ALL, *machines.PRODUCT):
         edges = {f">{machines.INITIAL[m.name]}"} | {f"{s}>{d}" for s, ds in m.transitions.items() for d in ds}
         assert edges == {e for (t, _c), es in db.items() if t == m.name for e in es}, m.name
@@ -378,7 +383,8 @@ def test_reasons_are_pinned_and_agree_with_the_planned_contract() -> None:
 
 
 def test_only_the_decided_gate_is_open_and_every_gate_names_one_decision() -> None:
-    assert set(gates.APPROVED_GATES) == {"DEC-019-Q6", "N8-2", "N8-3", "N8-5", "N8-6"}
+    assert set(gates.APPROVED_GATES) == {"DEC-019-Q6", "N8-2", "N8-3", "N8-4", "N8-5", "N8-6"}
+    assert "2026-12-24 08:13 UTC (DEC-151 APPROVED, option a)" in gates.APPROVED_GATES["N8-4"]
     assert "2026-12-24 04:36 UTC (DEC-150 APPROVED, option a)" in gates.APPROVED_GATES["N8-5"]
     # a default of DEC-068 is open, but never an approval
     assert not gates.PROVISIONAL_GATES  # DEC-149 was one until 2026-12-24 08:23 UTC
@@ -425,7 +431,11 @@ def test_every_command_hashes_all_its_arguments_and_is_an_operation_of_the_contr
         last = ast.unparse(body[-1])
         assert last.startswith("return run('") and ", arguments, work" in last, name
         operations.add(last.split("'")[1])
-    assert operations == set(commands.PERMISSION) and len(_commands()) == len(operations)
+    assert operations == set(commands.PERMISSION)
+    # one operation of the contract, two kinds of inspection: a product or a material lot
+    shared = {"recordInspectionMeasurement", "recordInspectionDefect", "attachInspectionEvidence",
+              "submitInspection", "cancelInspection"}  # fmt: skip
+    assert len(_commands()) == len(operations) + len(shared) and shared <= operations
     api = {
         op["operationId"]: op
         for path in planned()["paths"].values()
@@ -438,8 +448,8 @@ def test_every_command_hashes_all_its_arguments_and_is_an_operation_of_the_contr
 
 def test_quality_events_are_ids_and_states_only() -> None:
     allowed = {"id", "spec_id", "sample_plan_id", "ncr_id", "serial_id", "status", "state", "inspection_id",
-               "qc_submission_id", "release_record_id"}  # fmt: skip
+               "qc_submission_id", "release_record_id", "material_lot_id"}  # fmt: skip
     specs = [CATALOGUE.get(t) for t in CATALOGUE.as_dict() if t.startswith("quality.")]
-    assert len(specs) == 76
+    assert len(specs) == 84
     for spec in specs:
         assert spec is not None and set(spec.versions[1]) <= allowed, spec

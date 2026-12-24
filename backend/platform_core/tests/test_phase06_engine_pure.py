@@ -24,6 +24,7 @@ from platform_core.engine import rules
 from platform_core.engine.errors import AleekhanError, ErrorCode
 from platform_core.engine.redaction import is_sensitive_key
 from platform_core.integration import phase06_import as imp
+from platform_core.tests.phase08_world import planned_block
 from platform_core.warehouse import gates, machines, pure
 from platform_core.warehouse.pure import (
     ZERO,
@@ -313,9 +314,16 @@ def test_every_reason_has_one_top_level_code_and_the_golden_pins_it() -> None:
     assert golden["gates"] == {d: r.value for d, r in sorted(GATE_REASON.items())}
 
 
+def added_by_phase08() -> dict[str, str]:
+    added: dict[str, str] = planned_block()["refusal_reasons_added_to_phase06"]
+    return added
+
+
 def test_contract_refusal_reasons_are_implemented_with_the_contract_codes() -> None:
     reasons = oc.spec()["x-aleekhan-conventions"]["phase06_refusal_reasons"]
     # 06.4: the contract lists the whole engine catalogue (the 06.1 contract reasons included)
+    # 08.3c (DEC-151): this one waits in the planned contract of PHASE_08 until the integration
+    reasons = {**reasons, **added_by_phase08()}
     assert set(CONTRACT_REASONS) <= set(reasons) == {r.value for r in REASON_CODE}
     for name, code in reasons.items():
         assert str(REASON_CODE[R6(name)]) == code, name
@@ -443,7 +451,8 @@ def test_error_codes_doc_lists_every_phase06_reason() -> None:
     )
     section = doc.split("## PHASE_06 refusal reasons", 1)[1]
     missing = [r.value for r in R6 if f"`{r.value}`" not in section]
-    assert missing == []
+    # its row for that document stands in PHASE_08_INTEGRATION_NOTES.md
+    assert missing == list(added_by_phase08()) == ["LOT_INSPECTION_REQUIRED"]
 
 
 # ------------------------------------------------------------------------------------------- DEC-095 (c)

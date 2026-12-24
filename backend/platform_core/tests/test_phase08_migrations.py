@@ -10,9 +10,10 @@ from importlib import import_module
 
 import pytest
 from django.conf import settings
-from django.db import connection
+from django.db import connection, transaction
 
 from platform_core.devtools import phase08_factories as f
+from platform_core.devtools import phase08_lot_factories as lf
 from platform_core.devtools import phase08_product_factories as p
 from platform_core.tests import phase08_names as names
 from platform_core.tests.conftest import assert_throwaway_test_db
@@ -45,7 +46,12 @@ def test_reverse_to_the_phase07_head_and_forward_restore_the_same_schema() -> No
         assert not _rows("SELECT 1 FROM pg_proc WHERE proname LIKE 'phase08%%'", [])
         rest = _snapshot()
         for part, rows in before.items():  # nothing outside the quality tables changed
-            own = [r for r in rows if not str(r[0]).startswith(("quality_", "phase08"))]
+            own = [
+                r
+                for r in rows
+                if not str(r[0]).startswith(("quality_", "phase08"))
+                and not any("_p08_" in str(v) for v in r)  # 0807: the release guard of DEC-151
+            ]
             assert rest[part] == own, part
         assert _catalogue() == names.without_v80(catalogue)
     finally:
@@ -81,8 +87,27 @@ def test_reverse_of_the_product_tables_alone_is_refused_while_a_row_exists() -> 
     insp = row.inspection(row.submission(2))
     with pytest.raises(RuntimeError, match=r"PHASE08_PRODUCT_ROLLBACK_REFUSED: .*quality_inspection"):
         _migrate((names.APP, names.MATRIX))
-    assert set(names.MIGRATIONS) <= _applied()
+    # the empty tables of the lot inspection went first, then the guard refused
+    assert set(names.MIGRATIONS) - _applied() == {names.INCOMING}
     assert _rows("SELECT id FROM quality_inspection") == [(insp.pk,)]
+    _migrate(_leaf())
+
+
+def test_reverse_of_the_lot_inspection_is_refused_while_a_row_exists() -> None:
+    assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+    before = _snapshot()
+    _migrate((names.APP, names.PRODUCT_ROLLBACK_GUARD))
+    assert not _rows("SELECT 1 FROM pg_tables WHERE tablename LIKE 'quality\\_lot\\_%%'", [])
+    assert not _rows("SELECT 1 FROM pg_trigger WHERE tgname LIKE '%%\\_p08\\_%%'", [])
+    _migrate(_leaf())
+    assert _snapshot() == before
+    with transaction.atomic():
+        lt, _hold = lf.quarantined()
+        row = lf.draft(lt)
+    with pytest.raises(RuntimeError, match="PHASE08_LOT_INSPECTION_ROLLBACK_REFUSED"):
+        _migrate((names.APP, names.PRODUCT_ROLLBACK_GUARD))
+    assert set(names.MIGRATIONS) <= _applied()
+    assert _rows("SELECT id FROM quality_lot_inspection") == [(row.pk,)]
 
 
 def test_the_rollback_guard_covers_every_table_and_the_names_fit_the_outbox_format() -> None:

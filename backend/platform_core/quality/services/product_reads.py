@@ -20,6 +20,7 @@ from platform_core.product_identity.usecase import authorize
 from platform_core.production.models import QcSubmission
 
 from .. import inputs
+from ..lot_models import QualityLotDefect, QualityLotMeasurement
 from ..models import QualityDeviationPermit, QualityGrade
 from ..product_models import (
     QualityDeviationPermitUse,
@@ -50,6 +51,26 @@ def measurements(caller: Caller, inspection_id: Any) -> QuerySet[QualityMeasurem
 def defects_found(caller: Caller, inspection_id: Any) -> QuerySet[QualityInspectionDefect]:
     i = get_record(caller, "inspection", inspection_id)
     return QualityInspectionDefect.objects.filter(inspection=i).order_by("recorded_at", "pk")
+
+
+def replaced_criticals(caller: Caller, inspection_id: Any, *, kind: str = "inspection") -> list[uuid.UUID]:
+    """Critical entries that the inspector replaced before he submitted. The decision page shows them: who
+    decides confirms the replacement, and with it the end of the hold (REV-1344, DEC-149)."""
+    i = get_record(caller, kind, inspection_id)
+    rows: Any = (QualityLotDefect if kind == "lot_inspection" else QualityInspectionDefect).objects
+    later = rows.filter(supersedes_id=OuterRef("pk"))
+    found = rows.filter(Exists(later), inspection=i, severity="CRITICAL").order_by("recorded_at", "pk")
+    return list(found.values_list("pk", flat=True))
+
+
+def lot_measurements(caller: Caller, inspection_id: Any) -> QuerySet[QualityLotMeasurement]:
+    i = get_record(caller, "lot_inspection", inspection_id)
+    return QualityLotMeasurement.objects.filter(inspection=i).order_by("recorded_at", "pk")
+
+
+def lot_defects(caller: Caller, inspection_id: Any) -> QuerySet[QualityLotDefect]:
+    i = get_record(caller, "lot_inspection", inspection_id)
+    return QualityLotDefect.objects.filter(inspection=i).order_by("recorded_at", "pk")
 
 
 @dataclass(frozen=True)

@@ -30,6 +30,7 @@ from typing import Any
 import pytest
 
 from platform_core.devtools import phase06_factories as f6
+from platform_core.devtools import phase08_lot_factories as lf
 from platform_core.engine.errors import AleekhanError
 from platform_core.tests.test_phase05_db_races import _second_session_waits_for_first
 from platform_core.warehouse import gaps, holds, postings, separations
@@ -81,6 +82,7 @@ def _released(p: People, q: str, mat: Any = None, loc: Any = None) -> tuple[Any,
     )  # fmt: skip
     lt = res.lots[0]
     h = QualityHold.objects.get(lot=lt)
+    lf.inspected(lt)  # DEC-151
     holds.release_quality_hold(
         p.qm.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
     )

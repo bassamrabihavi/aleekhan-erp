@@ -43,7 +43,7 @@ from .errors import EngineContractError
 SOURCE_SYSTEM: Final = "aleekhan-erp"
 # Newest platform_core migration this code was written for (provenance of every outbox row). Pinned to the
 # leaf of the migration graph by test_integration_events.py::test_schema_migration_head_is_the_graph_leaf.
-SCHEMA_MIGRATION_HEAD: Final = "platform_core.0806_phase08_product_quality_rollback_guard"
+SCHEMA_MIGRATION_HEAD: Final = "platform_core.0807_phase08_incoming_inspection"
 SYNTHETIC_TEST_PREFIX: Final = "platform.synthetic."
 
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -1836,6 +1836,17 @@ _PHASE08: Final[tuple[EventSpec, ...]] = (
         cancelled="inspection cancelled",
     ),
     *_quality(
+        "lot_inspection",
+        {"id": U, "material_lot_id": U, "status": CODE},
+        started="inspection of a material lot started",
+        measured="value recorded",
+        defect_found="defect recorded",
+        evidence_attached="file attached",
+        submitted="inspection submitted, content frozen",
+        decided="another person released, kept or rejected the lot (DEC-151)",
+        cancelled="inspection cancelled",
+    ),
+    *_quality(
         "disposition",
         {"id": U, "inspection_id": U, "qc_submission_id": U},
         recorded="QC decision recorded and booked by production (QualityDispositionRecorded)",
@@ -1876,6 +1887,7 @@ _PHASE08: Final[tuple[EventSpec, ...]] = (
         {"id": U, "release_record_id": U, "state": CODE},
         decided="blocked goods go to rework or scrap",
         issued="blocked goods posted out and handed to production",
+        ended="the part that cannot be posted out ended by another person, nothing is booked",
     ),
 )
 

@@ -236,7 +236,11 @@ def goods_decision(disposition_id: uuid.UUID) -> tuple[GoodsDecision, ...]:
     )
     if b is not None:
         r = b.release_record
-        return (GoodsDecision(b.pk, b.decided_by_id, b.kind, r.serial_id, r.work_batch_id, b.quantity, True),)
+        # after the rest was ended only the posted pieces are left of it (REV-1341)
+        there = b.issued_quantity if b.state == "ENDED" else b.quantity
+        if not there:
+            return ()
+        return (GoodsDecision(b.pk, b.decided_by_id, b.kind, r.serial_id, r.work_batch_id, there, True),)
     d = (
         QualityReturnDisposition.objects.select_related("return_reinspection")
         .filter(pk=disposition_id)

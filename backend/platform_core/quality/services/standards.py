@@ -15,7 +15,7 @@ import uuid
 from collections.abc import Mapping
 from typing import Any, Final
 
-from django.db.models import Max, Q
+from django.db.models import Max, Q, QuerySet
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
@@ -177,6 +177,17 @@ def _references(caller: Caller, given: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _check_criteria(r: QualitySpecRevision) -> None:
+    """A product standard says what a grade is. A material standard says what is accepted (one factory
+    standard per material): its characteristics; the list of material grades is open (DEC-019 Q2), so a grade
+    criterion cannot be demanded from it."""
+    if r.spec.subject == SubjectKind.MATERIAL:
+        if not QualitySpecCharacteristic.objects.filter(spec_revision=r).exists():
+            refuse(
+                R8.SPEC_WITHOUT_CRITERIA,
+                field="characteristics",
+                detail="a material standard without a characteristic accepts nothing",
+            )
+        return
     if not QualitySpecGradeCriterion.objects.filter(spec_revision=r).exists():
         refuse(
             R8.SPEC_WITHOUT_CRITERIA,
@@ -488,6 +499,33 @@ def retire_spec_revision(
 
 
 # ------------------------------------------------------------------------------------------- read
+def _in_force(*scope: Q, **of: Any) -> QuerySet[QualitySpecRevision]:
+    now = db_now()
+    return QualitySpecRevision.objects.filter(
+        Q(effective_to__isnull=True) | Q(effective_to__gt=now),
+        *scope,
+        status="APPROVED",
+        effective_from__lte=now,
+        **of,
+    )
+
+
+def of_material(material_id: uuid.UUID) -> QualitySpecRevision | None:
+    """The one factory standard of the material (employer, 2026-12-23 04:32 UTC) that is in force now. The
+    database keeps one per material and one window at a time. No permission: for commands of this package."""
+    return _in_force(spec__material_id=material_id, spec__subject=SubjectKind.MATERIAL).first()
+
+
+def approved_material_standard(caller: Caller, *, material_id: Any) -> QualitySpecRevision:
+    authorize(caller, READ)
+    found = of_material(inputs.ident(material_id, "material_id"))
+    if found is None:
+        refuse(
+            R8.NO_APPROVED_SPEC, field="material_id", detail="this material has no approved standard in force"
+        )
+    return found
+
+
 def approved_standard(
     caller: Caller, *, customer_id: Any, product_class_id: Any = None
 ) -> QualitySpecRevision:
@@ -499,16 +537,7 @@ def approved_standard(
     scope = Q(spec__product_class__isnull=True)
     if product_type is not None:
         scope |= Q(spec__product_class_id=product_type)
-    now = db_now()
-    found = list(
-        QualitySpecRevision.objects.filter(
-            scope,
-            spec__customer_id=customer,
-            spec__subject=SubjectKind.PRODUCT,
-            status="APPROVED",
-            effective_from__lte=now,
-        ).filter(Q(effective_to__isnull=True) | Q(effective_to__gt=now))[:2]
-    )
+    found = list(_in_force(scope, spec__customer_id=customer, spec__subject=SubjectKind.PRODUCT)[:2])
     if not found:
         refuse(
             R8.NO_APPROVED_SPEC,

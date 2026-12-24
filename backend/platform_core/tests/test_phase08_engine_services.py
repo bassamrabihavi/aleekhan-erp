@@ -147,11 +147,13 @@ DECIDED = {"approveDefectCode", "approveSamplePlanRevision", "approveNcrAction",
 CLOSED_GATES = sorted(set(ALL_GATES) - set(gates.APPROVED_GATES) - set(gates.PROVISIONAL_GATES))
 # test_phase08_product_engine.py
 PRODUCT = {op for op, names in gates.OPERATION_GATES.items() if names == ("N8-5",)}
+# test_phase08_lot_inspection.py
+LOTS = {op for op, names in gates.OPERATION_GATES.items() if names == ("N8-4",)}
 
 
 def test_closed_gates_refuse_with_their_own_decision_and_write_nothing(w: World) -> None:
     gated = set(gates.OPERATION_GATES) | {op for op, _c in gates.CONDITIONAL_GATES}
-    assert {name.partition("/")[0] for name in GATE_OF} == gated - DECIDED - PRODUCT
+    assert {name.partition("/")[0] for name in GATE_OF} == gated - DECIDED - PRODUCT - LOTS
     assert set(GATE_OF.values()) == set(CLOSED_GATES)
     for name, attempt in _attempts(w, w.a).items():
         if name == "approveDeviationPermit":  # decided (DEC-019 Q6): past the gate, the file is missing
@@ -1158,8 +1160,9 @@ def test_every_quality_event_is_emitted_by_a_command(opened: World) -> None:
 
 
 def product_events() -> set[str]:
-    """Emitted by the product part (``test_phase08_product_engine_returns``)."""
-    kinds = ["inspection", "disposition", "release_record", "product_hold", "return_notice"]
+    """Emitted by the product part (``test_phase08_product_engine_returns``) and by the inspection of a lot
+    (``test_phase08_lot_inspection``)."""
+    kinds = ["inspection", "lot_inspection", "disposition", "release_record", "product_hold", "return_notice"]
     kinds += ["return_reinspection", "blocked_goods_disposition"]
     names = {t for t in CATALOGUE.as_dict() if t.startswith(tuple(f"quality.{k}." for k in kinds))}
     return names | {"quality.deviation_permit.use_booked"}

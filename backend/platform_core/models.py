@@ -473,6 +473,7 @@ from platform_core.product_identity import models as _product_identity_models  #
 
 # PHASE_07 / 07.2 part A: work orders, batches, quantity ledger, shop floor, maintenance orders.
 from platform_core.production import models as _production_models  # noqa: E402,F401
+from platform_core.quality import lot_models as _quality_lot_models  # noqa: E402,F401
 
 # PHASE_08 / 08.2 (work-ahead, independent part): grades, standards, sampling, defects, NCR / CAPA, permits.
 from platform_core.quality import models as _quality_models  # noqa: E402,F401

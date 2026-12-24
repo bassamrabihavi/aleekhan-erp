@@ -172,6 +172,9 @@ REVOKE UPDATE, DELETE ON quality_measurement, quality_inspection_defect, quality
     quality_disposition_line, quality_disposition_reversal, quality_deviation_permit_use,
     quality_return_notice_record, quality_return_disposition, quality_return_disposition_part,
     quality_product_evidence FROM :"app";
+-- 08.3c: inspection of a material lot (DEC-151)
+REVOKE DELETE ON quality_lot_inspection FROM :"app";
+REVOKE UPDATE, DELETE ON quality_lot_measurement, quality_lot_defect, quality_lot_evidence FROM :"app";
 
 -- migration bookkeeping and the schema contract are owned by the deploy step, never written at runtime
 REVOKE INSERT, UPDATE, DELETE ON django_migrations FROM :"app";

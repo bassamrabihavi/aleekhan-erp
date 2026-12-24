@@ -27,6 +27,7 @@ from platform_core.documents.models import DocumentRevision
 from platform_core.engine.errors import FileNotReleased, NotFound
 
 from .. import inputs
+from ..lot_models import QualityLotEvidence
 from ..models import QualityNcrEvidence
 from ..product_models import QualityProductEvidence
 from .reads import get_record
@@ -37,6 +38,7 @@ OWNER_TYPE: Final = {
     "ncr": inputs.CASE,
     "deviation_permit": inputs.PERMIT,
     "inspection": "quality_inspection",
+    "lot_inspection": "quality_lot_inspection",
     "release_record": "quality_release_record",
     "product_hold": "quality_product_hold",
 }
@@ -50,8 +52,10 @@ def _attached(kind: str, record: Any) -> Q:
     return Q(pk=record.customer_consent_document_revision_id)
 
 
-def _product_files(kind: str, record_id: Any) -> models.QuerySet[QualityProductEvidence]:
+def _product_files(kind: str, record_id: Any) -> models.QuerySet[Any]:
     """Files of an inspection include those of its defects."""
+    if kind == "lot_inspection":
+        return QualityLotEvidence.objects.filter(inspection_id=record_id)
     of = Q(**{f"{kind}_id": record_id})
     if kind == "inspection":
         of |= Q(inspection_defect__inspection_id=record_id)

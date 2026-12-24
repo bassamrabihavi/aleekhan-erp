@@ -50,6 +50,7 @@ from platform_core.product_identity.usecase import lock as lock_row
 from platform_core.production.models import WorkBatch, WorkOrder
 
 from . import gates, inputs
+from .lot_models import QualityLotInspection
 from .models import (
     QualityCapaAction,
     QualityDefect,
@@ -120,6 +121,7 @@ PERMISSION: Final[Mapping[str, str]] = {
     # product part: seeded and granted by a later matrix version (0803 ``LATER``), so nobody holds them yet
     "startProductInspection": "quality.inspection.record",
     "startReturnInspection": "quality.inspection.record",
+    "startIncomingInspection": "quality.inspection.record",
     "recordInspectionMeasurement": "quality.inspection.record",
     "recordInspectionDefect": "quality.inspection.record",
     "attachInspectionEvidence": "quality.inspection.record",
@@ -134,6 +136,8 @@ PERMISSION: Final[Mapping[str, str]] = {
     "releaseProductHold": "quality.product_hold.release",
     "decideReturnDisposition": "quality.qc_disposition.decide",
     "decideBlockedGoods": "quality.qc_disposition.decide",
+    "endBlockedGoodsDisposition": "quality.qc_disposition.decide",
+    "decideIncomingInspection": "quality.incoming_inspection.decide",
 }
 LOCK_RANK: Final[Mapping[type[models.Model], int]] = {
     QualityGrade: 10,
@@ -145,6 +149,8 @@ LOCK_RANK: Final[Mapping[type[models.Model], int]] = {
     QualityNcr: 20,
     QualityCapaAction: 21,
     QualityDefectReport: 22,
+    # after the hold and the lot of the warehouse, which its own functions lock
+    QualityLotInspection: 23,
     # P08-INV-27: work order, all its batches, QC release record, deviation permit (then the stock of
     # PHASE_09). The rows of an inspection or a return stand between the batches and the release record.
     WorkOrder: 23,
@@ -226,6 +232,8 @@ _DB_RULES: Final[tuple[tuple[str, R8], ...]] = (
     ("uq_quality_product_hold_one_active", R8.PRODUCT_ON_HOLD),
     ("ck_quality_product_hold_record_open", R8.RELEASE_RECORD_WITHDRAWN),
     ("ck_quality_product_hold_blocked_open", R8.BLOCKED_GOODS_STILL_OPEN),
+    ("ck_quality_product_hold_released_by_ender", R8.APPROVER_IS_MAKER),
+    ("ck_quality_blocked_goods_disposition_ended_by_other", R8.APPROVER_IS_MAKER),
     ("ck_quality_product_hold_released_by_other", R8.HOLD_RELEASED_BY_APPLIER),
     ("ck_quality_deviation_permit_use_in_force", R8.DEVIATION_NOT_VALID),
     ("ck_quality_deviation_permit_use_named", R8.DEVIATION_DOES_NOT_MATCH),
@@ -241,6 +249,17 @@ _DB_RULES: Final[tuple[tuple[str, R8], ...]] = (
     ("ck_quality_return_disposition_sum", R8.QUANTITY_SUM_MISMATCH),
     ("ck_quality_blocked_goods_disposition_quantity", R8.BLOCKED_GOODS_QUANTITY_EXCEEDED),
     ("ck_quality_blocked_goods_disposition_held", R8.RELEASE_NOT_ON_HOLD),
+    # inspection of a lot (0807)
+    ("uq_quality_lot_inspection_one_open", R8.INSPECTION_ALREADY_OPEN),
+    ("ck_quality_lot_inspection_lot_held", R8.LOT_HOLD_NOT_ACTIVE),
+    ("ck_quality_lot_inspection_hold", R8.LOT_HOLD_NOT_ACTIVE),
+    ("ck_quality_lot_inspection_standard", R8.NO_APPROVED_SPEC),
+    ("ck_quality_lot_inspection_quantity", R8.INSPECTED_QUANTITY_INVALID),
+    ("ck_quality_lot_inspection_critical_stays", R8.CRITICAL_DEFECT_HOLDS_WORK),
+    ("ck_quality_lot_measurement_draft_only", R8.INSPECTION_NOT_DRAFT),
+    ("ck_quality_lot_defect_draft_only", R8.INSPECTION_NOT_DRAFT),
+    ("ck_quality_lot_evidence_draft_only", R8.INSPECTION_NOT_DRAFT),
+    ("ck_quality_lot_defect_code", R8.DEFECT_CODE_NOT_APPROVED),
     ("_by_outsider", R8.APPROVER_IS_MAKER),
 )
 

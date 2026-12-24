@@ -1,0 +1,25 @@
+$ python <repo>/reports/phase-08/step-3c/logs/mutation_lot_inspection.py <tmp>/mut test_imp5
+tree: 938aacda + step 08.3c, uncommitted; database test_imp5
+passed  nothing weakened: 28 passed in 11.78s
+KILLED  warehouse: the answer of Quality is ignored: FAILED test_phase08_lot_inspection.py::test_a_lot_stays_on_hold_and_is_inspected_again | 1 failed, 1 passed in 1.83s
+KILLED  warehouse: the inspector may release: FAILED test_phase08_lot_inspection.py::test_nobody_decides_on_an_inspection_he_worked_on | 1 failed, 10 passed in 5.24s
+KILLED  warehouse: the version of the hold is not compared: FAILED test_phase08_lot_inspection.py::test_the_named_hold_is_an_active_one_of_this_lot_in_the_version_that_wa | 1 failed, 22 passed in 10.28s
+KILLED  service: who inspected decides: FAILED test_phase08_lot_inspection.py::test_nobody_decides_on_an_inspection_he_worked_on | 1 failed, 10 passed in 5.20s
+KILLED  service: a release is not checked: FAILED test_phase08_lot_inspection.py::test_a_lot_stays_on_hold_and_is_inspected_again | 1 failed, 1 passed in 1.69s
+KILLED  service: the named hold is not compared: FAILED test_phase08_lot_inspection.py::test_two_holds_and_a_hold_after_the_inspection | 1 failed, 19 passed in 9.28s
+KILLED  service: a hold of another lot: FAILED test_phase08_lot_inspection.py::test_the_named_hold_is_an_active_one_of_this_lot_in_the_version_that_wa | 1 failed, 22 passed in 10.03s
+KILLED  service: a critical draft is cancelled: FAILED test_phase08_lot_inspection.py::test_a_critical_defect_holds_the_lot | 1 failed, 14 passed in 7.27s
+KILLED  service: any standard may be named: FAILED test_phase08_lot_inspection.py::test_the_standard_is_the_one_of_the_material_and_is_never_chosen | 1 failed, 3 passed in 2.80s
+KILLED  service: rejected while an inspection is written: FAILED test_phase08_lot_inspection.py::test_an_open_inspection_a_draft_and_a_cancelled_one | 1 failed, 9 passed in 5.28s
+KILLED  service: rejected by the inspector: FAILED test_phase08_lot_inspection.py::test_nobody_decides_on_an_inspection_he_worked_on | 1 failed, 10 passed in 5.72s
+KILLED  service: the release does not record the decision: FAILED test_phase08_lot_inspection.py::test_the_hold_page_needs_the_inspection_and_records_the_decision | 1 failed, 16 passed in 8.03s
+KILLED  service: a material standard without content: FAILED test_phase08_lot_inspection.py::test_a_material_standard_needs_a_characteristic_and_no_grade | 1 failed, 5 passed in 3.14s
+KILLED  0807: no inspection at all: FAILED test_phase08_lot_inspection.py::test_an_open_inspection_a_draft_and_a_cancelled_one | 1 failed, 9 passed in 5.33s
+KILLED  0807: a draft is enough: FAILED test_phase08_lot_inspection.py::test_an_open_inspection_a_draft_and_a_cancelled_one | 1 failed, 9 passed in 6.32s
+KILLED  0807: an undecided inspection is enough: FAILED test_phase08_lot_inspection.py::test_direct_writes_do_not_open_a_lot | 1 failed, 26 passed in 11.58s
+KILLED  0807: the result does not count: FAILED test_phase08_lot_inspection.py::test_a_lot_stays_on_hold_and_is_inspected_again | 1 failed, 1 passed in 1.68s
+KILLED  0807: the inspector lifts the hold: FAILED test_phase08_lot_inspection.py::test_nobody_decides_on_an_inspection_he_worked_on | 1 failed, 10 passed in 5.37s
+KILLED  0807: the finder of a critical defect releases later: FAILED test_phase08_lot_inspection.py::test_a_critical_defect_holds_the_lot | 1 failed, 14 passed in 7.15s
+KILLED  0807: a critical defect does not hold the lot: FAILED test_phase08_lot_inspection.py::test_a_critical_defect_holds_the_lot | 1 failed, 14 passed in 6.91s
+KILLED  0807: a later hold is covered: FAILED test_phase08_lot_inspection.py::test_two_holds_and_a_hold_after_the_inspection | 1 failed, 19 passed in 8.56s
+(note, not output: after a restart of the session the implementer ended this run here; the remaining rules are in 10b_mutation_rest.log)

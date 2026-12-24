@@ -1,0 +1,5 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08*races.py
+tree: 938aacda + step 08.3c + fixes of REVIEW_R2, uncommitted; database test_imp7
+...........................................................              [100%]
+59 passed in 220.11s (0:03:40)
+EXIT 0

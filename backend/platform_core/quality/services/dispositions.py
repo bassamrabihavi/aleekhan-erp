@@ -12,7 +12,7 @@ the inspection, the release records, the permits (P08-INV-27); Production then f
   and becomes one release record. A lower grade names its permit (Q1, Q6). A gate in the middle releases
   without both.
 * DEC-149: an inspection that found a critical defect releases nothing, and whoever found it decides on no
-  other inspection of the same pieces.
+  other inspection of the same pieces and takes none of these decisions back.
 * Reworked pieces come back as a new submission of Production and are inspected again."""
 
 from __future__ import annotations
@@ -304,7 +304,8 @@ def reverse(
         i = c.versioned(QualityInspection, d.inspection_id, expected_version)
         if QualityDispositionReversal.objects.filter(disposition=d).exists():
             refuse(R8.DISPOSITION_ALREADY_REVERSED, field="disposition_id")
-        goods.outsider(c, i.pk)
+        goods.decided_by_another(c, i)
+        goods.pieces_came_back(c, d.qc_submission_id)
         of = QualityReleaseRecord.objects.filter(disposition=d).exclude(state="WITHDRAWN")
         held = c.lock_all(QualityReleaseRecord, of.values_list("pk", flat=True))
         if any(goods.in_use(r) for r in held.values()):

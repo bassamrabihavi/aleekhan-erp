@@ -94,14 +94,14 @@ LIFECYCLES: dict[tuple[str, str], tuple[str, ...]] = {
         "IN_INSPECTION>REQUESTED",
         "IN_INSPECTION>DECIDED",
     ),
-    ("quality_blocked_goods_disposition", "state"): (">OPEN", "OPEN>ISSUED"),
+    ("quality_blocked_goods_disposition", "state"): (">OPEN", "OPEN>ISSUED", "OPEN>ENDED"),
 }
 TERMINAL = {
     "quality_inspection": ("status", "DECIDED", "CANCELLED"),
     "quality_release_record": ("state", "WITHDRAWN"),
     "quality_product_hold": ("status", "RELEASED", "RECORD_WITHDRAWN"),
     "quality_return_reinspection": ("state", "DECIDED"),
-    "quality_blocked_goods_disposition": ("state", "ISSUED"),
+    "quality_blocked_goods_disposition": ("state", "ISSUED", "ENDED"),
 }
 IMMUTABLE = {
     "quality_inspection": (
@@ -340,7 +340,8 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
         SELECT coalesce(sum(quantity) FILTER (WHERE origin = 'GRADE_ERROR'), 0) AS graded,
                coalesce(sum(quantity) FILTER (WHERE origin = 'RECEIPT_ENTRY_ERROR'), 0) AS receipt,
                coalesce(sum(quantity) FILTER (WHERE origin NOT IN ('GRADE_ERROR', 'RECEIPT_ENTRY_ERROR')), 0) AS customer,
-               (SELECT coalesce(sum(quantity), 0) FROM public.quality_blocked_goods_disposition WHERE release_record_id = p_record) AS blocked,
+               (SELECT coalesce(sum(CASE WHEN state = 'ENDED' THEN issued_quantity ELSE quantity END), 0)
+                  FROM public.quality_blocked_goods_disposition WHERE release_record_id = p_record) AS blocked,
                (SELECT coalesce(sum(quantity), 0) FROM public.quality_deviation_permit_use WHERE release_record_id = p_record AND entry_kind = 'USE') AS used
           FROM back
     )
@@ -1001,6 +1002,12 @@ BEGIN
         RAISE EXCEPTION 'ck_quality_product_hold_released_by_outsider: who inspected the goods does not lift their hold (P08-INV-11)'
             USING ERRCODE = 'check_violation';
     END IF;
+    -- interim cautious choice (REV-1341): one person alone never makes blocked pieces usable again
+    IF NEW.status = 'RELEASED' AND EXISTS (
+        SELECT 1 FROM public.quality_blocked_goods_disposition WHERE product_hold_id = NEW.id AND ended_by_id = NEW.released_by_id) THEN
+        RAISE EXCEPTION 'ck_quality_product_hold_released_by_ender: who ended a decision on blocked goods does not lift their hold (P08-INV-25)'
+            USING ERRCODE = 'check_violation';
+    END IF;
     IF NEW.status <> 'ACTIVE' AND EXISTS (
         SELECT 1 FROM public.quality_blocked_goods_disposition WHERE release_record_id = NEW.release_record_id AND state = 'OPEN') THEN
         RAISE EXCEPTION 'ck_quality_product_hold_blocked_open: BLOCKED_GOODS_STILL_OPEN, the hold stays while blocked goods are not posted out (P08-INV-25)'
@@ -1243,6 +1250,14 @@ BEGIN
     IF TG_OP = 'UPDATE' THEN
         IF NEW.issued_quantity < OLD.issued_quantity THEN
             RAISE EXCEPTION 'ck_quality_blocked_goods_disposition_issued_grows: posted goods are not taken back here' USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.state = 'ENDED' THEN  -- REV-1341: ends the rest, books nothing
+            IF NEW.issued_quantity <> OLD.issued_quantity THEN
+                RAISE EXCEPTION 'ck_quality_blocked_goods_disposition_ended_books_nothing: the end of a decision posts no goods' USING ERRCODE = 'check_violation';
+            END IF;
+            IF public.phase08_worked_on_inspection((SELECT inspection_id FROM public.quality_release_record WHERE id = NEW.release_record_id), NEW.ended_by_id) THEN
+                RAISE EXCEPTION 'ck_quality_blocked_goods_disposition_by_outsider: who inspected the goods does not decide on them (P08-INV-11)' USING ERRCODE = 'check_violation';
+            END IF;
         END IF;
         RETURN NEW;
     END IF;

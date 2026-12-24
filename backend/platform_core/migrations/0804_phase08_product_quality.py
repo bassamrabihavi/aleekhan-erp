@@ -1609,6 +1609,7 @@ class Migration(migrations.Migration):
                         choices=[
                             ("OPEN", "Not (completely) posted out"),
                             ("ISSUED", "Posted out completely"),
+                            ("ENDED", "The rest cannot be posted out"),
                         ],
                         db_default="OPEN",
                         max_length=8,
@@ -1617,6 +1618,8 @@ class Migration(migrations.Migration):
                 ("reason", models.CharField(max_length=500)),
                 ("scrap_confirmed", models.BooleanField(db_default=False)),
                 ("decided_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+                ("ended_at", models.DateTimeField(blank=True, null=True)),
+                ("end_reason", models.CharField(blank=True, max_length=500, null=True)),
                 (
                     "created_by",
                     models.ForeignKey(
@@ -1646,6 +1649,17 @@ class Migration(migrations.Migration):
                         on_delete=django.db.models.deletion.PROTECT,
                         related_name="+",
                         to="platform_core.qualitydefect",
+                    ),
+                ),
+                (
+                    "ended_by",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
                     ),
                 ),
                 (
@@ -1697,6 +1711,7 @@ class Migration(migrations.Migration):
                     models.Index(fields=["defect"], name="ix_qblk_defect"),
                     models.Index(fields=["ncr"], name="ix_qblk_ncr"),
                     models.Index(fields=["decided_by"], name="ix_qblk_decided_by"),
+                    models.Index(fields=["ended_by"], name="ix_qblk_ended_by"),
                     models.Index(fields=["created_by"], name="ix_qblk_created_by"),
                     models.Index(fields=["updated_by"], name="ix_qblk_updated_by"),
                 ],
@@ -1706,7 +1721,7 @@ class Migration(migrations.Migration):
                         name="ck_quality_blocked_goods_disposition_kind",
                     ),
                     models.CheckConstraint(
-                        condition=models.Q(("state__in", ["OPEN", "ISSUED"])),
+                        condition=models.Q(("state__in", ["OPEN", "ISSUED", "ENDED"])),
                         name="ck_quality_blocked_goods_disposition_state",
                     ),
                     models.CheckConstraint(
@@ -1717,7 +1732,10 @@ class Migration(migrations.Migration):
                         condition=models.Q(
                             ("issued_quantity__gte", 0),
                             models.Q(
-                                models.Q(("issued_quantity__lt", models.F("quantity")), ("state", "OPEN")),
+                                models.Q(
+                                    ("issued_quantity__lt", models.F("quantity")),
+                                    ("state__in", ["OPEN", "ENDED"]),
+                                ),
                                 models.Q(("issued_quantity", models.F("quantity")), ("state", "ISSUED")),
                                 _connector="OR",
                             ),
@@ -1742,6 +1760,47 @@ class Migration(migrations.Migration):
                             ),
                         ),
                         name="ck_quality_blocked_goods_disposition_reason",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                ("end_reason__isnull", False),
+                                ("ended_at__isnull", False),
+                                ("ended_by__isnull", False),
+                                ("state", "ENDED"),
+                            ),
+                            models.Q(
+                                models.Q(("state", "ENDED"), _negated=True),
+                                ("end_reason__isnull", True),
+                                ("ended_at__isnull", True),
+                                ("ended_by__isnull", True),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_blocked_goods_disposition_ended",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("ended_by__isnull", True),
+                            models.Q(("ended_by", models.F("decided_by")), _negated=True),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_blocked_goods_disposition_ended_by_other",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("end_reason__isnull", True),
+                            models.Q(
+                                django.db.models.lookups.GreaterThanOrEqual(
+                                    django.db.models.functions.text.Length("end_reason"), 3
+                                ),
+                                django.db.models.lookups.LessThanOrEqual(
+                                    django.db.models.functions.text.Length("end_reason"), 500
+                                ),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_quality_blocked_goods_disposition_end_reason",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(("row_version__gte", 1)),

@@ -31,8 +31,8 @@ from . import openapi_contract as oc
 
 PLANNED_PATH: Path = oc.REPO_ROOT / "docs" / "api" / "planned" / "phase-08.yaml"
 STEP = "08.4"
-OPERATION_COUNT = 101
-PATH_COUNT = 82
+OPERATION_COUNT = 102
+PATH_COUNT = 83
 ROUTED_OPERATION_COUNT = 62  # step 08.4, independent part
 ROUTED_PATH_COUNT = 47
 # independent by table, but without a service or table to answer them
@@ -76,7 +76,6 @@ NEEDS_CUSTOMER_STANDARD = {
 }
 USES_Q3 = NEEDS_CUSTOMER_STANDARD | {"approveQualitySpecRevision", "getEffectiveQualitySpec"}
 REQUIRED_PENDING = {
-    "decideIncomingInspection": {"N8-4"},
     "approveDeviationPermit": {"N8-8"},
 }
 WAITS_PHASE_07 = {
@@ -106,6 +105,7 @@ WAITS_PHASE_09 = {
     "listBlockedGoodsDispositions",
     "decideBlockedGoods",
     "getBlockedGoodsDisposition",
+    "endBlockedGoodsDisposition",
 }
 # the inspection table itself is created by the migration that needs the PHASE_06 lots (REV-1203)
 WAITS_PHASE_06 = {
@@ -327,9 +327,13 @@ def test_blocked_and_pending_sets() -> None:
         "decideIncomingInspection": {"DEC-096"},
         "approveQualityGrade": DEC_019,  # only the material list
     }
-    provisional = {"decideIncomingInspection": {"DEC-015"}}
-    assert _marker("x-aleekhan-provisional-by") == provisional
-    assert {k: set(v) for k, v in _conv()["provisional_operations"].items()} == provisional
+    # DEC-015 is APPROVED since 2026-12-23 10:32 UTC
+    assert _marker("x-aleekhan-provisional-by") == {} == _conv()["provisional_operations"]
+    assert _conv()["decided_proposals"]["N8-4"].startswith("DEC-151, APPROVED by the employer")
+    assert _conv()["incoming_inspection_rule"].startswith(
+        "DEC-151, APPROVED by the employer (card, 2026-12-24"
+    )
+    assert "sample_size" not in _schemas()["IncomingInspectionCreateRequest"]["properties"]
     assert "PROVISIONAL" not in _ops()["approveDefectCode"]["description"]  # DEC-149 is APPROVED
     assert _conv()["decided_proposals"]["N8-2"].startswith("DEC-149, APPROVED by the employer")
     assert _conv()["decided_proposals"]["N8-5"].startswith(
@@ -908,6 +912,15 @@ def test_blocked_goods_leave_the_store_only_on_a_quality_disposition() -> None:
     assert _valid("BlockedGoodsDecisionRequest", body)
     for bad in ({**body, "quantity": 0}, {**body, "kind": "RELEASED"}):
         assert not _valid("BlockedGoodsDecisionRequest", bad)
+    # REV-1341: another person ends the rest, with a reason, and nothing becomes usable by that
+    end = _ops()["endBlockedGoodsDisposition"]["description"]
+    assert "Nothing is booked" in end and "stays ON_HOLD" in end and "INTERIM" in end
+    assert not _valid("BlockedGoodsEndRequest", {}) and _valid(
+        "BlockedGoodsEndRequest", {"reason": "synthetic"}
+    )
+    assert schemas["BlockedGoodsState"]["enum"] == ["OPEN", "ISSUED", "ENDED"]
+    # REV-1344
+    assert "replaced_critical_defect_ids" in schemas["Inspection"]["required"]
 
 
 def test_reworked_returns_come_back_as_a_first_submission_without_the_return_mark() -> None:

@@ -196,6 +196,42 @@ def test_a_hold_is_not_lifted_while_blocked_goods_are_decided(w: World, plant: P
     assert WorkBatch.objects.filter(source_id=b.pk).count() == 1  # told twice, sent once
 
 
+def test_rev1341_goods_are_posted_out_while_the_rest_is_ended(w: World, plant: Plant, keeper: Who) -> None:
+    rec = packed(plant)
+    receive(rec, 6, keeper)
+    h = plant.hold(rec)
+    for first in ("issue", "end"):
+        h.refresh_from_db()
+        out = w.call(
+            blocked.decide_blocked, w.a, product_hold_id=h.pk, kind="REWORK", quantity=2, reason=NOTE
+        )
+        b = q.QualityBlockedGoodsDisposition.objects.get(pk=out.id)
+
+        def issue(b: Any = b) -> None:
+            with transaction.atomic():
+                blocked.goods_issued(w.o.caller, blocked_goods_disposition_id=b.pk, issued_quantity=1)
+
+        end = partial(w.call, blocked.end_blocked, w.a2, b, reason=NOTE)
+        if first == "issue":
+            assert race(issue, end) == "VERSION_CONFLICT"
+        else:
+            assert race(end, issue) == R8.STATE_NOT_ALLOWED
+        b.refresh_from_db()
+        opened = WorkBatch.objects.filter(source_id=b.pk).count()
+        assert (b.state, b.issued_quantity, opened) == (
+            ("OPEN", 1, 1) if first == "issue" else ("ENDED", 0, 0)
+        )
+
+
+def test_rev1340_a_reversal_and_a_decision_on_the_open_inspection(w: World, plant: Plant) -> None:
+    with transaction.atomic():
+        sub = plant.g.submission(5)
+        d = plant.decide(plant.inspect(sub), ("SCRAP", "UNDECIDED", 1, None))
+        other = plant.inspect(sub)
+    second = partial(plant.decide, other, ("RELEASED", "UNDECIDED", 4, "A+"))
+    assert race(lambda: plant.reverse(d, by=w.a2), second) == "VERSION_CONFLICT"
+
+
 def test_a_notice_and_a_withdrawal(w: World, plant: Plant) -> None:
     rec = packed(plant)
     back = uuid.uuid4()

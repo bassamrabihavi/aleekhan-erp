@@ -57,6 +57,7 @@ ignore = ["RUF012", "S101"]
 # PHASE_08 / 08.2: same convention (NULL = "not given", e.g. a root cause, a cancel reason, a unit text).
 "backend/platform_core/quality/models.py" = ["DJ001"]
 "backend/platform_core/quality/product_models.py" = ["DJ001"]
+"backend/platform_core/quality/lot_models.py" = ["DJ001"]
 # Persian sensitive-key deny-list and its tests (REV-0602): Persian letters are intended.
 "backend/platform_core/engine/redaction.py" = ["RUF001", "RUF002", "RUF003"]
 "backend/platform_core/tests/test_redaction_persian.py" = ["RUF001", "RUF002", "RUF003"]

@@ -9,5 +9,8 @@ class PlatformCoreConfig(AppConfig):
 
     def ready(self) -> None:
         from platform_core.quality import production_port  # needs the loaded models
+        from platform_core.quality.services.lots import HoldGuard
+        from platform_core.warehouse import ports as warehouse
 
         production_port.connect()
+        warehouse.connect(HoldGuard())

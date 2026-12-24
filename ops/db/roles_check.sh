@@ -455,11 +455,12 @@ echo "== app role: PHASE_08 tables (08.2 grants, work-ahead)"
 P08_NO_DELETE="quality_grade quality_defect quality_sample_plan quality_sample_plan_revision quality_spec
   quality_spec_revision quality_ncr quality_capa_action quality_defect_report quality_deviation_permit
   quality_inspection quality_release_record quality_product_hold quality_return_notice quality_return_reinspection
-  quality_blocked_goods_disposition"
+  quality_blocked_goods_disposition quality_lot_inspection"
 P08_APPEND_ONLY="quality_ncr_transition quality_ncr_evidence quality_capa_check quality_defect_report_evidence
   quality_deviation_permit_approval quality_measurement quality_inspection_defect quality_grade_result
   quality_disposition quality_disposition_line quality_disposition_reversal quality_deviation_permit_use
-  quality_return_notice_record quality_return_disposition quality_return_disposition_part quality_product_evidence"
+  quality_return_notice_record quality_return_disposition quality_return_disposition_part quality_product_evidence
+  quality_lot_measurement quality_lot_defect quality_lot_evidence"
 for t in $P08_NO_DELETE; do
   expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
 done
@@ -490,6 +491,17 @@ with transaction.atomic():
 assert counts['closed_cases'] == 1 and counts['history_rows'] == 8 and counts['approved_permits'] == 1, counts
 " >/dev/null 2>"$OUT/app_phase08_runtime.err"
 ); then record "app: PHASE_08 standard, case with a failed and an answering action, permit as the app role" PASS; else record "app: PHASE_08 rows as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase08_runtime.err" | tail -n1 | cut -c1-200)"; fi
+# 08.3c: a lot is received into quarantine, inspected, decided and released (DEC-151) as the app role
+if (
+  cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
+from django.db import transaction
+from platform_core.devtools.phase08_lot_factories import seed_lot_inspection
+with transaction.atomic():
+    done = seed_lot_inspection()
+assert done == {'inspection': 'DECIDED', 'hold': 'RELEASED', 'lot': 'RELEASED'}, done
+" >/dev/null 2>"$OUT/app_phase08_lots.err"
+); then record "app: PHASE_08 inspection and release of a material lot as the app role" PASS; else record "app: PHASE_08 inspection of a lot as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase08_lots.err" | tail -n1 | cut -c1-200)"; fi
+expect_denied "app: DISABLE the hold guard of DEC-151" "$APP" "ALTER TABLE warehouse_quality_hold DISABLE TRIGGER trg_warehouse_quality_hold_p08_inspected"
 # 08.2b: inspection, decision with a permit, hold, blocked goods, wrong dispatch and reversal as the app role.
 # The order line and its released package (test data of earlier phases) are made by the admin first: the factory
 # of the package skips triggers, which the app role must never be able to do

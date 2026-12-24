@@ -1774,7 +1774,9 @@ paths:
       operationId: startIncomingInspection
       summary: Start the inspection of a material lot
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404).'
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Decided: N8-4 = DEC-151
+        (employer card, 2026-12-24 08:13 UTC). The lot has an ACTIVE hold. The standard is the one of the material that is in force; spec_revision_id
+        only confirms it. No sample size (incoming_inspection_rule).'
       x-aleekhan-permission: quality.inspection.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2257,9 +2259,9 @@ paths:
         (N8-1 decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA
         step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        Rule gate: 409 RULE_NOT_APPROVED until N8-4 is decided; nothing is written. The part that records a material grade
-        answers 409 RULE_NOT_APPROVED until DEC-096 is decided. Relies on DEC-015 (PROVISIONAL, DEC-068 default; a later employer
-        answer wins). Writes no warehouse table: the PHASE_06 service release_quality_hold decides and posts.'
+        Decided: N8-4 = DEC-151 (employer card, 2026-12-24 08:13 UTC), see incoming_inspection_rule. RELEASE and REJECT_LOT also need
+        qa.material_hold.release. The part that records a material grade answers 409 RULE_NOT_APPROVED until DEC-096 is
+        decided. Writes no warehouse table: the PHASE_06 service release_quality_hold decides and posts.'
       x-aleekhan-permission: quality.incoming_inspection.decide
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -2302,10 +2304,6 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
-      - DEC-015
-      x-aleekhan-pending-proposal:
-      - N8-4
       x-aleekhan-conditionally-blocked-by:
       - DEC-096
       x-aleekhan-build-order: WAITS_PHASE_06
@@ -3478,7 +3476,7 @@ paths:
         2026-12-24 04:36 UTC).
         If-Match = the row version of the product hold; every such decision raises it (412 on a stale version).
         Cannot be served before PHASE_07, PHASE_09 exists. Takes the row lock of the release record. The sum of all such dispositions
-        never exceeds what was received and is still there. A decision is never taken back or shortened. After PHASE_09 has posted goods out, Quality calls production.services.qc.open_returned_goods_rework
+        never exceeds what was received and is still there. A decision is never taken back; only the part that cannot be posted out can be ended (endBlockedGoodsDisposition). After PHASE_09 has posted goods out, Quality calls production.services.qc.open_returned_goods_rework
         with source_kind STORE_BLOCKED, source_id = the id of this disposition and returned_qty = its quantity.'
       x-aleekhan-permission: quality.qc_disposition.decide
       x-aleekhan-mfa-step-up: true
@@ -3563,6 +3561,71 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-blocked-by-dependency:
+      - PHASE_07
+      - PHASE_09
+      x-aleekhan-build-order: WAITS_PHASE_09
+  /quality/blocked-goods-dispositions/{blocked_goods_disposition_id}/end:
+    x-aleekhan-status: planned
+    x-aleekhan-step: '08.4'
+    parameters:
+    - $ref: '#/components/parameters/BlockedGoodsDispositionId'
+    post:
+      tags:
+      - quality-release
+      operationId: endBlockedGoodsDisposition
+      summary: End the part of a blocked-goods disposition that cannot be posted out
+      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.decide` (N8-1
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA step-up.
+        INTERIM, not decided by the employer (REV-1341): for pieces that left the store before without a permit, which only
+        PHASE_09 sees. Another person than the decider, the inspector and who handed the pieces in ends the rest, with a reason
+        (403 SELF_APPROVAL_FORBIDDEN otherwise). Nothing is booked: posted pieces stay posted, the ended ones are neither released
+        nor reworked, and the release stays ON_HOLD. Whoever ended the rest does not lift that hold.
+        If-Match = the row version of the disposition; every posting raises it (412 on a stale version). 409
+        STATE_NOT_ALLOWED when it is ISSUED or ENDED already. PHASE_09 confirms first that the pieces are not in its store.
+        Cannot be served before PHASE_07, PHASE_09 exists.'
+      x-aleekhan-permission: quality.qc_disposition.decide
+      x-aleekhan-mfa-step-up: true
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlockedGoodsEndRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlockedGoodsDisposition'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-blocked-by-dependency:
@@ -6674,6 +6737,7 @@ components:
       - incoming_disposition
       - quality_hold_id
       - note
+      - replaced_critical_defect_ids
       - created_by
       - created_at
       - row_version
@@ -6775,6 +6839,16 @@ components:
           - 'null'
           minLength: 1
           maxLength: 1000
+        replaced_critical_defect_ids:
+          type: array
+          minItems: 0
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+          description: Critical entries that the inspector replaced. The decision page must show them, because the decision confirms
+            the replacement and ends the hold of the batch (DEC-149, REV-1344).
         created_by:
           type:
           - string
@@ -6815,11 +6889,6 @@ components:
           - string
           - 'null'
           format: uuid
-        sample_size:
-          type:
-          - integer
-          - 'null'
-          minimum: 1
         note:
           type:
           - string
@@ -8150,7 +8219,20 @@ components:
       enum:
       - OPEN
       - ISSUED
-      description: ISSUED when PHASE_09 has posted out the whole quantity.
+      - ENDED
+      description: ISSUED when PHASE_09 has posted out the whole quantity. ENDED when another person ended the part that cannot
+        be posted out; issued_quantity then says how many left on this disposition.
+    BlockedGoodsEndRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+      description: Why the rest cannot be posted out.
     BlockedGoodsDisposition:
       type: object
       additionalProperties: false
@@ -8167,6 +8249,9 @@ components:
       - reason
       - decided_by
       - decided_at
+      - ended_by
+      - ended_at
+      - end_reason
       - row_version
       properties:
         blocked_goods_disposition_id:
@@ -8209,6 +8294,22 @@ components:
           format: uuid
         decided_at:
           $ref: '#/components/schemas/UtcTimestamp'
+        ended_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        ended_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        end_reason:
+          type:
+          - string
+          - 'null'
+          minLength: 3
+          maxLength: 500
         row_version:
           type: integer
           minimum: 1
@@ -10073,9 +10174,9 @@ x-aleekhan-conventions:
     - quality-ncr
     - quality-deviation
     - quality-overview
-    operation_count: 101
+    operation_count: 102
     routed_operation_count: 62
-    path_count: 82
+    path_count: 83
     permissions:
     - quality.actual_grade.propose
     - quality.capa.complete
@@ -10146,8 +10247,6 @@ x-aleekhan-conventions:
       getEffectiveQualitySpec:
       - DEC-019
     pending_new_decisions:
-      decideIncomingInspection:
-      - N8-4
       approveDeviationPermit:
       - N8-8
     blocked_by_dependency:
@@ -10206,9 +10305,21 @@ x-aleekhan-conventions:
       getBlockedGoodsDisposition:
       - PHASE_07
       - PHASE_09
-    provisional_operations:
-      decideIncomingInspection:
-      - DEC-015
+      endBlockedGoodsDisposition:
+      - PHASE_07
+      - PHASE_09
+    provisional_operations: {}
+    incoming_inspection_rule: 'DEC-151, APPROVED by the employer (card, 2026-12-24 08:13 UTC), option (a): no material lot
+      leaves the quarantine without a recorded inspection. The database keeps it for every writer; releaseQualityHold of PHASE_06
+      answers LOT_INSPECTION_REQUIRED and names DEC-151. Inspector and decider are different people (DEC-143); a critical
+      defect holds the lot (DEC-149). The criteria are those of the one factory standard of the material. INTERIM, not decided
+      by the employer: no release without an approved standard, a value for every characteristic and none outside its limits; an inspection
+      covers only the holds that were ACTIVE and the quantity that lay in the lot when it was submitted; the inspected quantity
+      is recorded as decimal text in the unit of the lot, without a sample size (DEC-145 speaks of products only). Groups of materials may be
+      exempted later: there is no list and no switch. Built as services in tables of their own (quality_lot_inspection and three
+      more); recordInspectionMeasurement, recordInspectionDefect, attachInspectionEvidence, submitInspection and cancelInspection
+      serve both kinds, the id tells which. The answer of these operations for a lot (decimal quantity, disposition, no serial, no
+      required grade) is settled when they are routed.'
     approver_access: Approving a permit needs its row version and the consent file of the customer. So both approving
       roles (quality manager, commercial manager) also hold quality.deviation.read and read and download of documents
       up to the level of that file; the matrix 8.0 gives both. Whoever requests the permit attaches the file and needs
@@ -10240,6 +10351,7 @@ x-aleekhan-conventions:
       - INSPECTION_EVIDENCE_MISSING
       - INSPECTION_ALREADY_OPEN
       - INSPECTED_QUANTITY_INVALID
+      - INSPECTION_OUTDATED
       - MEASUREMENTS_INCOMPLETE
       - MEASUREMENT_OUTSIDE_LIMITS
       - CRITICAL_DEFECT_HOLDS_WORK
@@ -10320,6 +10432,8 @@ x-aleekhan-conventions:
       - INCOMING_POLICY_NOT_DECIDED
       FILE_NOT_RELEASED:
       - EVIDENCE_NOT_CLEAN
+    refusal_reasons_added_to_phase06:
+      LOT_INSPECTION_REQUIRED: STATE_TRANSITION_NOT_ALLOWED
     warehouse_rule: PHASE_08 writes no warehouse table and offers no stock posting. A lot is released, held or rejected only
       by the PHASE_06 services apply_quality_hold / release_quality_hold; the lot grade text only by set_lot_grade.
     production_rule: 'PHASE_08 posts no production ledger entry. decideQcDisposition calls production.services.qc.apply_quality_disposition(caller,
@@ -10478,8 +10592,8 @@ x-aleekhan-conventions:
     decided_proposals:
       N8-2: 'DEC-149, APPROVED by the employer (message, 2026-12-24 08:23 UTC), option (a): a fixed list of defects, each
         with one severity, approved by the quality manager; a critical defect always holds the work.'
-      N8-4: 'APPROVED by the employer (card, 2026-12-24 08:13 UTC, no DEC number yet), option (a): every material needs a recorded
-        inspection before its release; groups of materials may be exempted later. Not built yet.'
+      N8-4: 'DEC-151, APPROVED by the employer (card, 2026-12-24 08:13 UTC), option (a): every material needs a recorded
+        inspection before its release; groups of materials may be exempted later. Built as services, not routed.'
       N8-5: 'DEC-150, APPROVED by the employer (card, 2026-12-24 04:36 UTC), option (a): production submits a counted
         quantity; quality divides it into released, rework, held and scrap; every reworked piece is inspected again.'
     critical_defect_rule: 'DEC-149: a critical defect always

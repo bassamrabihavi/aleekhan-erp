@@ -1,7 +1,7 @@
 {
  "_note": "Golden event catalogue (PHASE_01 / 01.6). Generated from platform_core/engine/events.py and reviewed: every outbox event type of PHASE_00 + PHASE_01 (+ PHASE_02 / 02.2: identity.serial.allocated; + PHASE_02 / 02.3: the identity.* / commercial.* engine events; + 02.4: planning rejection, external references; + 02.6: batch applied / apply failed, product class imported, legacy codes registered) with producer module, aggregate type, sensitivity (S1: ids, status codes, counts only), current and accepted schema versions and the JSON Schema of each payload version. A change of this file is a contract change (new version + reviewed commit). 02.8 Gate follow-up: commercial.change_request.expired (DEC-059 amendment 2026-11-17). PHASE_03 / 03.3: the engineering.* / supply.* / toolroom.* / commercial.cliche_artwork.* domain-engine events (DEC-007/008/009/029/062/063/064). PHASE_03 / 03.6: engineering.extraction_run.requeued (DEC-073 PROVISIONAL). PHASE_04 / 04.3: the material.* / engineering.bom_revision.* / opc_revision.* / time_* / package.released|superseded / production_sheet.* domain-engine events (DEC-010/011/031/074-080 PROVISIONAL). PHASE_04 / 04.4: engineering.material_role.* / bom_attribute.* / resource_class.changed / operation_template.* / waste_rule.* / bom_import.staged / time_study.changed (reference data and DRAFT edits behind the routed operations). PHASE_04 / 04.6: engineering.bom_import.validated|failed (legacy BOM dry run) and engineering.bom_column_map.confirmed|rejected (DEC-031 (a); apply stays closed). PHASE_05 / 05.3: the planning.* / resource.calendar* domain-engine events (programs, forecast consumption, calendars, scenarios, solver runs, schedule versions, commitments, transfers, estimates, FastTrack; DEC-013/014/034/084-093 PROVISIONAL; REV-0524). PHASE_05 / 05.4: resource.line.created|changed, workforce.member|skill|absence|shift_assignment.* and maintenance.machine|downtime.* (line register, roster, machine register behind the routed operations; DEC-084 PROVISIONAL). PHASE_05 / 05.6: planning.repair_need.raised|resolved|dismissed (repair-need queue of the committed schedule raised by the planning input consumer; never an automatic repair). PHASE_06 / 06.3: the warehouse.* / qa.material_hold.* / integration.import_profile* / integration.reconciliation* / platform.integration.source_cells_stored / supply.requirement_run.computed domain-engine events (receipts, moves, returns, reversals, counts, opening, QA holds, lots, separations, reservations, GAP cases, Rahkaran snapshots, import profiles, reconciliation, requirement run; S1, never a quantity, code, name, grade or price; DEC-015/016/017/095-106 PROVISIONAL). Human-readable copy: docs/integration/EVENT_CATALOGUE.md. (+ PHASE_06 / 06.6: warehouse input-need queue, Rahkaran import give-up record.)",
  "source_system": "aleekhan-erp",
- "schema_migration_head": "platform_core.0806_phase08_product_quality_rollback_guard",
+ "schema_migration_head": "platform_core.0807_phase08_incoming_inspection",
  "catalogue": {
   "commercial.change_request.applied": {
    "event_type": "commercial.change_request.applied",
@@ -17789,6 +17789,42 @@
     }
    }
   },
+  "quality.blocked_goods_disposition.ended": {
+   "event_type": "quality.blocked_goods_disposition.ended",
+   "producer": "platform_core.quality",
+   "aggregate_type": "quality.blocked_goods_disposition",
+   "description": "the part that cannot be posted out ended by another person, nothing is booked",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "release_record_id",
+      "state"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "release_record_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "state": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
   "quality.deviation_permit.use_booked": {
    "accepted_versions": [
     1
@@ -18676,6 +18712,258 @@
       "state"
      ],
      "type": "object"
+    }
+   }
+  },
+  "quality.lot_inspection.cancelled": {
+   "event_type": "quality.lot_inspection.cancelled",
+   "producer": "platform_core.quality",
+   "aggregate_type": "quality.lot_inspection",
+   "description": "inspection cancelled",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "material_lot_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "material_lot_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "quality.lot_inspection.decided": {
+   "event_type": "quality.lot_inspection.decided",
+   "producer": "platform_core.quality",
+   "aggregate_type": "quality.lot_inspection",
+   "description": "another person released, kept or rejected the lot (DEC-151)",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "material_lot_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "material_lot_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "quality.lot_inspection.defect_found": {
+   "event_type": "quality.lot_inspection.defect_found",
+   "producer": "platform_core.quality",
+   "aggregate_type": "quality.lot_inspection",
+   "description": "defect recorded",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "material_lot_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "material_lot_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "quality.lot_inspection.evidence_attached": {
+   "event_type": "quality.lot_inspection.evidence_attached",
+   "producer": "platform_core.quality",
+   "aggregate_type": "quality.lot_inspection",
+   "description": "file attached",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "material_lot_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "material_lot_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "quality.lot_inspection.measured": {
+   "event_type": "quality.lot_inspection.measured",
+   "producer": "platform_core.quality",
+   "aggregate_type": "quality.lot_inspection",
+   "description": "value recorded",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "material_lot_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "material_lot_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "quality.lot_inspection.started": {
+   "event_type": "quality.lot_inspection.started",
+   "producer": "platform_core.quality",
+   "aggregate_type": "quality.lot_inspection",
+   "description": "inspection of a material lot started",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "material_lot_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "material_lot_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
+    }
+   }
+  },
+  "quality.lot_inspection.submitted": {
+   "event_type": "quality.lot_inspection.submitted",
+   "producer": "platform_core.quality",
+   "aggregate_type": "quality.lot_inspection",
+   "description": "inspection submitted, content frozen",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "material_lot_id",
+      "status"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "material_lot_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      }
+     }
     }
    }
   }

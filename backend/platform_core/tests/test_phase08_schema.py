@@ -101,7 +101,14 @@ def _set(obj: Any, **cols: Any) -> None:
 def test_tables_models_and_rollback_guard_agree() -> None:
     models = {m._meta.db_table for m in apps.get_models() if m.__module__ == "platform_core.quality.models"}
     tables = {r[0] for r in _rows("SELECT tablename FROM pg_tables WHERE tablename LIKE 'quality\\_%%'")}
-    assert models == set(TABLES) == set(SEED.DATA_TABLES) == tables - set(names.PRODUCT_TABLES)
+    assert (
+        models
+        == set(TABLES)
+        == set(SEED.DATA_TABLES)
+        == tables - set(names.PRODUCT_TABLES) - set(names.LOT_TABLES)
+    )
+    lots = {m._meta.db_table for m in apps.get_models() if m.__module__ == "platform_core.quality.lot_models"}
+    assert lots == set(names.LOT_TABLES) <= tables and len(lots) == 4
     assert len(TABLES) == len(set(TABLES)) == 19
 
 

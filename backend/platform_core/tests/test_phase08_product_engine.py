@@ -285,16 +285,19 @@ def test_nobody_reaches_the_product_part_in_the_shipped_matrix() -> None:
         "decideBlockedGoods": lambda: blocked.decide_blocked(
             who, product_hold_id=x, kind="SCRAP", quantity=1, reason=NOTE, **v
         ),
+        "endBlockedGoodsDisposition": lambda: blocked.end_blocked(who, x, reason=NOTE, **v),
     }
     from .phase08_names import V80
 
-    assert set(calls) == {op for op, action in PERMISSION.items() if action in V80.LATER}
+    lots = {"startIncomingInspection", "decideIncomingInspection"}  # test_phase08_lot_inspection
+    assert set(calls) == {op for op, action in PERMISSION.items() if action in V80.LATER} - lots
     for kind in ("inspection", "release_record", "product_hold", "return_reinspection", "blocked_goods"):
         calls[kind] = partial(reads.get_record, who, kind, x)
     calls["submissions"] = lambda: product_reads.submissions_to_inspect(who)
     calls["decision"] = lambda: product_reads.decision(who, x)
     calls["status"] = lambda: product_reads.release_status(who, x)
     calls["allowance"] = lambda: product_reads.grade_allowance(who, x, x)
+    calls["replaced"] = lambda: product_reads.replaced_criticals(who, x)
     calls["uncorrected"] = lambda: product_reads.uncorrected(who)
     for name, call in calls.items():
         refused(call, code="ACCESS_DENIED")

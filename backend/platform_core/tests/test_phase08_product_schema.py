@@ -974,3 +974,32 @@ def test_inv25_blocked_goods_leave_only_under_the_hold(goods: p.Goods) -> None:
     p.lift(h)
     with refused("ck_quality_blocked_goods_disposition_held"):
         p.blocked(h, 1)
+
+
+def test_rev1341_the_end_of_a_decision_on_blocked_goods(goods: p.Goods) -> None:
+    rec = goods.released(6)
+    goods.receive(rec, 6)
+    h = p.hold(rec)
+    b = p.issue(p.blocked(h, 6), 2)
+    good: dict[str, Any] = {"state": "ENDED", "ended_by": user(), "ended_at": Now(), "end_reason": p.NOTE}
+    for missing in ("ended_by", "ended_at", "end_reason"):
+        with refused("ck_quality_blocked_goods_disposition_ended"):
+            _set(b, **{**good, missing: None})
+    with refused("ck_quality_blocked_goods_disposition_end_reason"):
+        _set(b, **{**good, "end_reason": "x"})
+    with refused("ck_quality_blocked_goods_disposition_ended"):
+        _set(b, **{**good, "state": "OPEN"})
+    with refused("ck_quality_blocked_goods_disposition_ended_by_other"):
+        _set(b, **{**good, "ended_by": b.decided_by})
+    with refused("ck_quality_blocked_goods_disposition_by_outsider"):
+        _set(b, **{**good, "ended_by": rec.inspection.created_by})
+    with refused("ck_quality_blocked_goods_disposition_ended_books_nothing"):
+        _set(b, **{**good, "issued_quantity": 3})
+    _set(b, **good)
+    with refused("terminal"):
+        _set(b, state="OPEN", ended_by=None, ended_at=None, end_reason=None)
+    with refused("ck_quality_product_hold_released_by_ender"):
+        p.lift(h, good["ended_by"])
+    with refused("ck_quality_blocked_goods_disposition_quantity"):  # 2 of 6 are gone, 4 can be named again
+        p.blocked(h, 5)
+    p.lift(h)
