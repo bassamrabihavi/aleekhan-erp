@@ -223,3 +223,47 @@ export const WEEKDAY: Record<number, string> = { 1: "دوشنبه", 2: "سه‌�
 export function short(id: string | null | undefined): string {
   return id ? id.slice(0, 8) : "—";
 }
+
+/** PHASE_05 refusal reasons (errors[].code of planning/refusals.py R5) with a Persian text. Generic texts only:
+ * the user sees why the action was refused, never the machine code alone (DEC-152 UAT). */
+export const REASON5: Record<string, string> = {
+  QUANTITY_FORMAT: "مقدار باید عدد اعشاری متنی و بزرگ‌تر از صفر باشد",
+  INTERVAL_INVALID: "پایان بازه باید بعد از شروع آن باشد",
+  HORIZON_TOO_LONG: "بازه برنامه از سقف مجاز طولانی‌تر است",
+  OUTSIDE_HORIZON: "بازه انتقال باید درون افق سناریو باشد",
+  TIME_LIMIT_OUT_OF_RANGE: "سقف زمان حل‌کننده بیرون از بازه مجاز است",
+  PERIOD_OUTSIDE_PROGRAM: "دوره ردیف پیش‌بینی باید درون دوره برنامه باشد",
+  UNIT_MISMATCH: "واحد با واحد خروجی نمی‌خواند (عدد با جفت یکی نیست)",
+  FORECAST_LINE_OVERLAP: "این ردیف پیش‌بینی با ردیف دیگری از همین نسخه هم‌پوشانی دارد (همان استایل/مشتری در دوره هم‌پوشان)",
+  OPEN_VERSION_EXISTS: "این برنامه یک نسخه باز (پیش‌نویس یا در تأیید) دارد",
+  PROGRAM_VERSION_EMPTY: "نسخه برنامه هیچ ردیف پیش‌بینی ندارد",
+  CONSUMPTION_PREVIEW_STALE: "پیش‌نمایش مصرف پیش‌بینی کهنه شده است؛ دوباره پیش‌نمایش بگیرید",
+  CALENDAR_REVISION_EMPTY: "نسخه تقویم شیفت و الگوی هفتگی یا چرخشی ندارد",
+  CALENDAR_NOT_APPROVED: "تقویم کاری تأییدشده نیست",
+  SCENARIO_NOT_DRAFT: "این کار فقط روی سناریوی پیش‌نویس انجام می‌شود",
+  SCENARIO_NOT_COMMITTABLE: "سناریوی فرضی هرگز به برنامه متعهد تبدیل نمی‌شود",
+  RUN_ALREADY_ACTIVE: "این سناریو یک اجرای فعال دارد",
+  RUN_NOT_FINISHED: "اجرا هنوز با موفقیت تمام نشده است",
+  RUN_HAS_NO_PLAN: "اجرا برنامه قابل‌اجرا ندارد (ناممکن یا نامعلوم)",
+  RUN_NOT_APPROVED: "اجرا هنوز تأیید نشده است",
+  WARNINGS_NOT_ACKNOWLEDGED: "هشدارهای اجرا باید پیش از تأیید دیده و پذیرفته شوند",
+  INPUT_SNAPSHOT_STALE: "داده‌های ورودی بعد از صف‌شدن اجرا تغییر کرده است؛ دوباره اجرا کنید",
+  FROZEN_OPERATION_MOVED: "عملیات منجمد نباید جابه‌جا شود",
+  NO_COMMITTED_SCHEDULE: "هنوز برنامه متعهدی برای ترمیم وجود ندارد",
+  APPLY_SCOPE_INCOMPLETE: "اعمال این اجرا تعهدهای بیرون از دامنه سناریو را حذف می‌کند و پذیرفته نشد",
+  TRANSFER_EFFECT_NOT_COMPUTED: "اثر این انتقال هنوز محاسبه نشده است؛ ابتدا سناریو را اجرا کنید تا اثر آن معلوم شود",
+  TRANSFER_MEMBER_NOT_ON_DONOR_LINE: "این نفر در خط مبدأ انتقال نیست",
+  TRANSFER_MACHINE_NOT_ON_DONOR_LINE: "این ماشین در خط مبدأ انتقال نیست",
+  TRANSFER_EMPTY: "انتقال باید دست‌کم یک نفر یا یک ماشین داشته باشد",
+  ESTIMATE_SCENARIO_NOT_UNVERIFIED: "برآورد برنامه‌ریزی فقط در سناریوی «بدون زمان تأییدشده» به کار می‌رود",
+  FASTTRACK_ALREADY_OPEN: "این سریال یک درخواست مسیر سریع باز دارد",
+  FASTTRACK_SERIAL_NOT_IN_DEMAND: "این سریال در تقاضای برنامه‌ریزی (ردیف سفارش ارسال‌شده) نیست",
+  FASTTRACK_IMPACT_RUN_INVALID: "اجرای اثر باید یک اجرای موفق سناریوی فرضی با همین سریال باشد",
+  MACHINE_IN_COMMITTED_SCHEDULE: "این ماشین در برنامه متعهد به کار رفته است",
+  PERIOD_OVERLAP: "این دوره با دوره ثبت‌شده دیگری هم‌پوشانی دارد",
+  APPROVER_IS_MAKER: "سازنده نمی‌تواند خودش تأیید کند",
+  DECIDER_IS_PROPOSER: "پیشنهاددهنده نمی‌تواند خودش تصمیم بگیرد",
+  APPROVER_IS_SCENARIO_CREATOR: "سازنده سناریو نمی‌تواند نتیجه آن را تأیید کند",
+  FASTTRACK_RULE_NOT_APPROVED: "قاعده مسیر سریع تصویب نشده است (DEC-014)",
+  IDEMPOTENCY_PAYLOAD_MISMATCH: "این درخواست با همان کلید اما محتوای دیگری قبلاً ارسال شده است",
+};
