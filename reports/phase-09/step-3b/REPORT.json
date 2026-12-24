@@ -1,0 +1,83 @@
+{
+  "phase": "PHASE_09",
+  "step": "09.3",
+  "commit_sha": "dc310d4e",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK-AHEAD: PHASE_09 not formally started",
+    "Part B, engine: stock, counts, pick, departure, delivery, returns, closeout; no HTTP, no UI, no permission seeded",
+    "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+  ],
+  "changes": [
+    "NEW dispatch/commands.py, partners.py, production_port.py, guard_names.py and services receipts, stock, counts, stock_reads, deliveries, returns, closeout, goods, delivery_reads",
+    "CHANGED rules.py (DEC-019 gate removed from the state machine), apps.py (finished-goods port connected), engine/events.py, 0907 (one new guard on production_fg_receipt)",
+    "NEW tests test_phase09_stock_engine*.py, test_phase09_delivery_engine*.py",
+    "CHANGED docs/api/planned/phase-09.yaml, notes sections 29 and 30, discovery 7.5, frontend/src/api/phase09.ts"
+  ],
+  "migrations": [
+    "0907_phase09_delivery_guards (edited in place, temporary number)"
+  ],
+  "test_evidence": [
+    {
+      "command": "ruff, format, mypy, makemigrations --check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-3b/logs/16_verify_static.log"
+    },
+    {
+      "command": "pytest delivery engine, stock engine, part A services (249 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-3b/logs/13_verify_engines.log"
+    },
+    {
+      "command": "pytest PHASE_09 races (151 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-3b/logs/14_verify_races.log"
+    },
+    {
+      "command": "pytest schemas, API, contracts, events, PHASE_08 returns engine (431 passed, 2 errors; the errors come from the new guard, see REPORT.md)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-09/step-3b/logs/15_verify_schema_api.log"
+    },
+    {
+      "command": "pytest PHASE_09 migrations (7 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-3b/logs/17_verify_migrations.log"
+    },
+    {
+      "command": "pytest PHASE_07 and PHASE_08 with the new guard (implementer): 107 and 20 cases fail",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-09/step-3b/logs/09_partner_tests.log"
+    },
+    {
+      "command": "roles_check.sh (461 passed, implementer)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-3b/logs/10_roles_check.log"
+    },
+    {
+      "command": "mutation of the engine (implementer)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-3b/logs/08_mutation.log"
+    }
+  ],
+  "security_evidence": [
+    "No permission seeded, no new operation routed",
+    "Roles: reports/phase-09/step-3b/logs/10_roles_check.log",
+    "Receiver name stored masked; events carry ids and states only",
+    "Synthetic fixtures only"
+  ],
+  "decisions": [
+    "DEC-155 PROVISIONAL",
+    "N9-15 PROVISIONAL (id asked)",
+    "DEC-019 OPEN: pick and dispatch permissions go to nobody before it is APPROVED"
+  ],
+  "risks": [
+    "Serial status is not written until PHASE_02 offers a function",
+    "127 test cases of PHASE_07 and PHASE_08 must be adapted by their owners",
+    "Re-inspection request does not carry shipped quantity per release yet"
+  ],
+  "evidence_paths": [
+    "reports/phase-09/step-3b/logs/"
+  ],
+  "rollback": "revert dc310d4e and ab140dd4; recreate test databases (0907 edited in place)",
+  "review_request": "PASS"
+}

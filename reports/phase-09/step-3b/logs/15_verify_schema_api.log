@@ -1,0 +1,82 @@
+# orchestrator, dc310d4e, 2026-12-24T20:16:30Z: pytest platform_core/tests/test_phase09_delivery_schema.py platform_core/tests/test_phase09_stock_schema.py platform_core/tests/test_phase09_schema.py platform_core/tests/test_phase09_engine_pure.py platform_core/tests/test_phase09_rules_pure.py platform_core/tests/test_phase09_stock_engine_pure.py platform_core/tests/test_api_phase09_contract.py platform_core/tests/test_api_phase09_flows.py platform_core/tests/test_api_contract.py platform_core/tests/test_api_contract_planned.py platform_core/tests/test_api_contract_planned_phase07.py platform_core/tests/test_api_contract_planned_phase08.py platform_core/tests/test_api_contract_planned_phase09.py platform_core/tests/test_integration_events.py platform_core/tests/test_phase08_product_engine_returns.py
+........................................................................ [ 16%]
+........................................................................ [ 33%]
+................................E..........E............................ [ 49%]
+........................................................................ [ 66%]
+........................................................................ [ 83%]
+........................................................................ [ 99%]
+.                                                                        [100%]
+==================================== ERRORS ====================================
+_ ERROR at teardown of test_a_wrong_receipt_goes_back_under_the_same_decision __
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.CheckViolation: ck_dispatch_return_follows_reversal: a receipt is taken back only with the return of its goods, in the same transaction (INV-09-13)
+E   CONTEXT:  PL/pgSQL function public.phase09_reversal_has_return() line 4 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/v2/lib/python3.12/site-packages/pytest_django/fixtures.py:305: in _django_db_helper
+    test_case._post_teardown()
+/tmp/v2/lib/python3.12/site-packages/django/test/testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+/tmp/v2/lib/python3.12/site-packages/django/test/testcases.py:1486: in _fixture_teardown
+    connections[db_name].check_constraints()
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/postgresql/base.py:482: in check_constraints
+    cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+/tmp/v2/lib/python3.12/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: ck_dispatch_return_follows_reversal: a receipt is taken back only with the return of its goods, in the same transaction (INV-09-13)
+E   CONTEXT:  PL/pgSQL function public.phase09_reversal_has_return() line 4 at RAISE
+_ ERROR at teardown of test_rev1321_production_gets_exactly_the_decided_parts[RECEIPT_ENTRY_ERROR] _
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.CheckViolation: ck_dispatch_return_follows_reversal: a receipt is taken back only with the return of its goods, in the same transaction (INV-09-13)
+E   CONTEXT:  PL/pgSQL function public.phase09_reversal_has_return() line 4 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/v2/lib/python3.12/site-packages/pytest_django/fixtures.py:305: in _django_db_helper
+    test_case._post_teardown()
+/tmp/v2/lib/python3.12/site-packages/django/test/testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+/tmp/v2/lib/python3.12/site-packages/django/test/testcases.py:1486: in _fixture_teardown
+    connections[db_name].check_constraints()
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/postgresql/base.py:482: in check_constraints
+    cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+/tmp/v2/lib/python3.12/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: ck_dispatch_return_follows_reversal: a receipt is taken back only with the return of its goods, in the same transaction (INV-09-13)
+E   CONTEXT:  PL/pgSQL function public.phase09_reversal_has_return() line 4 at RAISE
+=========================== short test summary info ============================
+ERROR platform_core/tests/test_phase08_product_engine_returns.py::test_a_wrong_receipt_goes_back_under_the_same_decision
+ERROR platform_core/tests/test_phase08_product_engine_returns.py::test_rev1321_production_gets_exactly_the_decided_parts[RECEIPT_ENTRY_ERROR]
+431 passed, 2 errors in 559.92s (0:09:19)
+exit=1

@@ -75,7 +75,10 @@ Blocks nothing (the strict rule is INV-09-05).
 Question: many orders have the required quality as free text (DEC-058). What applies when it is empty? Not asked here:
 PHASE_08 built the same refusal and asks where the required grade is set (DEC-019 Q4).
 Until answered: an order without a required grade is refused for dispatch — not defaultable to "anything goes".
-Blocks: `pickShipment`, `dispatchShipment`.
+**State 2026-12-24.** The employer answered Q1 (same or higher grade ships), Q2 for products (A+ > A > B > C), Q3 (criteria
+per customer) and Q6 (permit for a lower grade). The engine asks exactly these. Q4, Q5 and Q7 are open and closed by
+refusal: no known required grade, no departure. DEC-019 itself is still OPEN in the log, so **`dispatch.shipment.pick` and
+`dispatch.shipment.dispatch` are given to nobody before it is APPROVED**; the product answers 403 until then.
 
 ## N9-5 = DEC-125 (P1) — goods that come back
 **ANSWERED by the employer (card, 2026-12-22 19:58 UTC): option (a): quarantine, then QC again.** In the decision log; the contract gate is lifted.
@@ -149,5 +152,18 @@ Blocks nothing any more.
 - (b) Only the second entry is refused; the first document stays usable.
 Blocks nothing: (a) is built.
 
+## N9-14 = DEC-155 (P2) — who corrects a wrongly recorded delivered quantity
+**PROVISIONAL: option (a)** (DEC-068 default; card asked 2026-12-24 13:57 UTC; still open, a later answer wins).
+- (a) **The warehouse manager, with a reason; the old numbers stay in the history.** Recommended.
+- (b) Nobody: the recorded number never goes down, and a mistake is settled only the way of a return.
+Blocks nothing: (a) is built.
+
+## N9-15 (P2) — a departure that is recorded late
+**PROVISIONAL: option (a)** (DEC-068 default; card asked 2026-12-24 16:57 UTC, unanswered at 18:57 UTC; still open, a later
+answer wins).
+- (a) **Recorded with its real time and a reason; the person who recorded it stays visible.** Recommended.
+- (b) Only on the same day; after midnight it is refused.
+Blocks nothing: (a) is built.
+
 ## Order of asking
-Open: only N9-4, which waits for DEC-019 (PHASE_08).
+Open: the cards of N9-14 and N9-15; N9-4 waits for DEC-019 (PHASE_08).
