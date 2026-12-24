@@ -595,6 +595,14 @@ describe("page 22, production lines", () => {
     expect(screen.getByTestId("move-open")).toHaveAttribute("href", "#/planning/scenarios");
   });
 
+  it("more lines than bars: the panel says how many are left out, the table has every one", async () => {
+    const many = [1, 2, 3, 4, 5].map((n) => lineRow({ line_id: id(400 + n), line_title_fa: `خط ساختگی ${String(n)}`, batch_operation_id: id(500 + n) }));
+    stub(MANAGER, lines({ "GET /production/line-board": () => json({ items: many, as_of: NOW, truncated: false }) }));
+    renderAt(PAGE22);
+    expect(await screen.findAllByTestId("line-row")).toHaveLength(5);
+    expect(screen.getByTestId("resources-sub")).toHaveTextContent("۳ خط از ۵ خط، بقیه در جدول");
+  });
+
   it("a day without an approved calendar is said, not counted as zero", async () => {
     stub(MANAGER, lines());
     renderAt(PAGE22);

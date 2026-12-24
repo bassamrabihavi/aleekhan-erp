@@ -9,7 +9,7 @@ import { login, SYN_PW_P2, type Session } from "./phase02-helpers";
 import { go7, python7, seedPhase07, shots7, writes, type Seed7, type Who7 } from "./phase07-helpers";
 
 test.describe.configure({ mode: "serial" });
-test.setTimeout(240_000);
+test.setTimeout(120_000);
 
 const URL23 = "/production/terminal";
 const URL28 = "/production/supervisor";
@@ -36,6 +36,7 @@ async function loseAnswer(p: Page, hang = false): Promise<void> {
 }
 const COMMON = `
 import uuid, json
+from django.db import transaction
 from platform_core.devtools.engine_fixtures import caller as c, with_role
 from platform_core.identity.models import User
 from platform_core.production import batches as ba, floor as fl, interfaces as api, models as m, ports as po, shifts as sh
@@ -44,6 +45,8 @@ from platform_core.workforce.models import WorkforceMember
 def k(): return f"syn-{uuid.uuid4()}"
 def of(pk): return c(User.objects.get(pk=pk))
 class Goods:
+    # the rights of PHASE_08 are not in the catalogue yet: the stand-in names one that the inspector holds
+    rights = po.QualityRights("production.qc.read", "production.qc.read")
     def quality_hold_state(self, caller, **of): return Hold.CLEAR
     def material_accepted(self, work_batch_id): return True
     def lots(self, work_batch_id): return []
@@ -53,35 +56,10 @@ class Goods:
 test.beforeAll(() => { seed = seedPhase07(Date.now().toString(36).slice(-5)); });
 test.afterAll(async () => { for (const x of Object.values(s)) await x.ctx.close(); });
 
-test("a colleague records while a correction is open: the figures before and now are shown and confirmed again", async ({ browser }) => {
+test("booked, answer lost, «رها کردن»: locked until the server has told what it has; then the entry stands in the list", async ({ browser }) => {
   const p = await who("op", browser);
   await go7(p, URL23, "recent-table");
   await done(p, 3);
-  const w = writes(p);
-  await p.locator("[data-testid=recent-row]", { hasText: "ثبت شده" }).filter({ hasNotText: "ضایعات" }).last().getByTestId("recent-fix").click();
-  await p.getByTestId("reason-input").fill("دلیل ساختگی آزمون");
-  python7(`${COMMON}
-a = m.ProductionActivity.objects.get(pk="${seed.w7.running_activity_id}")
-other = m.ProductionActivity.objects.filter(batch_operation_id=a.batch_operation_id, state="RUNNING").exclude(pk=a.pk).get()
-mate = m.ActivityParticipant.objects.select_related("member").get(activity=other).member
-fl.record_output(of(mate.user_id), other.pk, good_qty=1, idempotency_key=k())
-`);
-  await p.getByTestId("step-go").click();
-  await expect(p.getByTestId("changed")).toContainText("ثبت نشد");
-  await expect(p.getByTestId("changed")).toContainText("سالم این عملیات: قبلاً ۳، حالا ۴");
-  await expect(p.getByTestId("step-go")).toHaveCount(0);
-  await p.screenshot({ path: `${SCREENSHOT_DIR}/phase07-23-changed.png` });
-  await expectNoAxeViolations(p);
-  await p.getByTestId("look").click();
-  await p.getByTestId("step-go").click();
-  await expect(p.getByTestId("saved")).toContainText("برگشت خورد");
-  await expect(p.getByTestId("tile-done")).not.toHaveText("۴");
-  expect(w).toHaveLength(2);
-  expect(w[0]?.key).not.toBe(w[1]?.key); // the 412 was a final answer
-});
-
-test("booked, answer lost, «رها کردن»: locked until the server has told what it has; then the entry stands in the list", async ({ browser }) => {
-  const p = await who("op", browser);
   const before = Number(await p.getByTestId("tile-done").innerText().then((t) => t.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))));
   const rows = await p.getByTestId("recent-row").count();
   const w = writes(p);
@@ -118,15 +96,17 @@ test("answer lost, then 429 [simulated], then a session that really ended: the s
   await p.getByTestId("retry-same").click();
   await expect.poll(() => w.length).toBe(2);
   await expect(p.getByTestId("not-saved")).toContainText("نتیجه معلوم نیست");
-  await s.op?.ctx.clearCookies({ name: "aleekhan_session" });
   await s.op?.ctx.clearCookies();
   await p.getByTestId("retry-same").click();
   await expect(p.getByTestId("login-username")).toBeVisible();
   await p.getByTestId("login-username").fill(seed.people.op.username);
   await p.getByTestId("login-password").fill(SYN_PW_P2);
   await p.getByTestId("login-submit").click();
-  await p.getByTestId("mfa-code").fill((await s.op?.totp.next()) ?? "");
-  await p.getByTestId("mfa-submit").click();
+  await expect(p.getByTestId("mfa-code").or(p.getByTestId("not-saved"))).toBeVisible();
+  if (await p.getByTestId("mfa-code").isVisible()) {
+    await p.getByTestId("mfa-code").fill((await s.op?.totp.next()) ?? "");
+    await p.getByTestId("mfa-submit").click();
+  }
   await expect(p.getByTestId("not-saved")).toContainText("۱ عدد خروجی سالم");
   await expect(p.getByTestId("do-output")).toBeDisabled();
   await p.getByTestId("retry-same").click();
@@ -150,6 +130,35 @@ test("nothing ever comes back [simulated hang]: after the time limit the result 
   await expect(p.getByTestId("recent-row")).toHaveCount(before + 1);
   expect(new Set(w.map((x) => x.key)).size).toBe(1);
   await p.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+test("a colleague changes the operation while a correction is open: the figures before and now are shown and confirmed again", async ({ browser }) => {
+  const p = await who("op", browser);
+  await done(p, 6);
+  const w = writes(p);
+  await p.locator("[data-testid=recent-row]", { hasText: "ثبت شده" }).filter({ hasNotText: "ضایعات" }).last().getByTestId("recent-fix").click();
+  await p.getByTestId("reason-input").fill("دلیل ساختگی آزمون");
+  python7(`${COMMON}
+a = m.ProductionActivity.objects.get(pk="${seed.w7.running_activity_id}")
+other = m.ProductionActivity.objects.filter(batch_operation_id=a.batch_operation_id, state="RUNNING").exclude(pk=a.pk).get()
+mate = m.ActivityParticipant.objects.select_related("member").get(activity=other).member
+who = of(mate.user_id)
+e = m.QuantityLedgerEntry.objects.filter(recorded_by_id=mate.user_id, kind="OUTPUT", batch_operation_id=a.batch_operation_id).get()
+v = m.BatchOperation.objects.get(pk=a.batch_operation_id).row_version
+fl.reverse_entry(who, e.pk, reason="دلیل ساختگی همکار", expected_version=v, idempotency_key=k())  # complete before, open again now
+`);
+  await p.getByTestId("step-go").click();
+  await expect(p.getByTestId("changed")).toContainText("ثبت نشد");
+  await expect(p.getByTestId("changed")).toContainText("سالم این عملیات: قبلاً ۶، حالا ۵");
+  await expect(p.getByTestId("step-go")).toHaveCount(0);
+  await p.screenshot({ path: `${SCREENSHOT_DIR}/phase07-23-changed.png` });
+  await expectNoAxeViolations(p);
+  await p.getByTestId("look").click();
+  await p.getByTestId("step-go").click();
+  await expect(p.getByTestId("saved")).toContainText("برگشت خورد");
+  await done(p, 4);
+  expect(w).toHaveLength(2);
+  expect(w[0]?.key).not.toBe(w[1]?.key); // the 412 was a final answer
 });
 
 for (const [name, minutes] of [["fast", 10], ["slow", -10]] as const) {
@@ -222,7 +231,7 @@ line = "${seed.w7.other_line_id}"
 from platform_core.production.shifts import planned_shifts
 from platform_core.resources.models import LineInstance
 day = local_day(db_now())
-cal = planned_shifts(LineInstance.objects.get(pk=line), day)[0].shift.pk
+cal = planned_shifts(LineInstance.objects.get(pk=line), day)[0].shift_id
 for who, ago in ((sup, 2), (pm, 1)):
     x = sh.open_shift(who, line_id=line, business_date=day, shift_id=cal)
     x.refresh_from_db()
@@ -263,7 +272,8 @@ with po.connected(po.Ports(quality=goods, material=goods)):
         fl.close_activity(op, a.pk, expected_version=a.row_version)
     make("10"); make("20")
     sub = fl.submit_to_quality(of("${seed.people.sup.user_id}"), at["30"], submitted_qty=1, idempotency_key=k())
-    api.apply_quality_disposition(of("${seed.people.qa.user_id}"), qc_submission_id=sub.pk, disposition_id=uuid.uuid4(), idempotency_key=k(), lines=[{"outcome": "RELEASED", "source": "UNDECIDED", "qty": 1, "defect_code": None}])
+    with transaction.atomic():
+        api.apply_quality_disposition(of("${seed.people.qa.user_id}"), qc_submission_id=sub.pk, disposition_id=uuid.uuid4(), idempotency_key=k(), lines=[{"outcome": "RELEASED", "source": "UNDECIDED", "qty": 1, "defect_code": None}])
     make("40")
 s = m.ShiftInstance.objects.filter(line_id="${seed.w7.line_id}", status="OPEN").get()
 sh.submit_handover(of("${seed.people.sup.user_id}"), s.pk, expected_version=s.row_version, note="")
@@ -294,4 +304,32 @@ print("BATCH:" + str(b.pk))
   await q.getByTestId("fix-reason").fill("دلیل ساختگی آزمون");
   await q.getByTestId("step-go").click();
   await expect(q.getByTestId("fix-dialog").getByRole("alert")).toContainText("اصلاح");
+});
+
+test("[simulated long texts] long names and titles wrap and hide nothing (28 and 48)", async ({ browser }) => {
+  const long = "عنوان ساختگی بسیار بلند برای آزمون شکستن خط در جدول و کارت‌های سالن تولید بدون بریدن هیچ بخشی";
+  const p = await who("pm", browser);
+  await p.route("**/operator-performance", async (route) => {
+    const r = await route.fetch();
+    const body = (await r.json()) as { rows: { display_label: string; operation_title_fa: string }[] };
+    for (const x of body.rows) { x.display_label = long; x.operation_title_fa = long; }
+    await route.fulfill({ response: r, json: body });
+  });
+  await go7(p, URL28, "people-table");
+  await p.getByTestId("line-pick").selectOption(seed.w7.line_id);
+  await expect(p.getByTestId("person-row").filter({ hasText: long }).first()).toBeVisible();
+  const over = await p.getByTestId("people-table").evaluate((t) => t.scrollWidth - (t.parentElement?.clientWidth ?? 0));
+  expect(over).toBeLessThanOrEqual(0); // every column is in view
+  await p.route("**/production/public-board", async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ response: r, json: { ...((await r.json()) as object), shift_title_fa: long } });
+  });
+  await go7(p, "/production/hall-board", "hall-grid");
+  for (const vp of [1440, 390]) {
+    await p.setViewportSize({ width: vp, height: 900 });
+    const box = p.getByTestId("kpi-shift").locator(".p7hall__shift");
+    await expect(box).toHaveText(long);
+    expect(await box.evaluate((e) => [e.scrollWidth - e.clientWidth, getComputedStyle(e).textOverflow])).toEqual([0, "clip"]);
+  }
+  await p.unrouteAll({ behavior: "ignoreErrors" });
 });

@@ -4,15 +4,96 @@
 PROJECT: Aleekhan
 PHASE: PHASE_07 (work ahead of the formal start, authorised by the project owner)
 STEP: 07.5, part 1 of 2 (pages 21 and 51 are not part of it)
-COMMIT SHA: 9ab49b2 (working tree on 28eae51)
+COMMIT SHA: round 1 = 9ab49b2; rework 1 = not committed yet (unfinished part saved as a179d62f)
 BRANCH/PR: claude/project-thread-w4pp16
-STATUS: COMPLETE for the four pages; not reviewed
+STATUS: rework 1 of REVIEW.md (REV-1051 to REV-1065) complete; not reviewed again
 TIME OF REPORT (UTC): 2026-12-24
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
 MACHINE: cloud VM — ALEEKHAN_PRIVATE_DIR not set; every value in seeds, tests and screenshots is synthetic and labelled
 ```
 
-The four mockups are NOT approved by the employer yet (asked 2026-12-23 22:58 UTC). The pages follow them as shown.
+The mockups are PROVISIONAL (DEC-068 default, `control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md`); the employer has not
+answered. The pages follow them as shown.
+
+**Section 0 is the current state. Sections 1 to 7 describe round 1; where they differ, section 0 applies.**
+
+## 0. Rework 1 (REV-1051 to REV-1065)
+
+### What changed
+| REV | Change | Proof |
+|---|---|---|
+| 1051, 1052, 1055 | One design for all writes (`lib/useIntent.ts`, `lib/useSaver.ts`). An entry keeps its key until the server gave a final answer to that key; no answer, time-out, 429, 5xx, 401 and a CSRF 403 are not final. A write waits 15 s, then the dialog says the result is unknown and offers the same entry again. «رها کردن» asks the server what it recorded under the key (new read `getCommandOutcome`), reloads the lists and shows the answer; until both succeeded no new entry is possible, also on the other shop-floor pages of the same person | `phase07-writes.spec.ts` tests 1 to 3; unit tests |
+| 1053 | A stop without a typed time sends no time; the server uses its own clock. A typed time stays possible within the existing limits | same file, device 10 min fast and 10 min slow; backend tests |
+| 1054 | Every waiting handover is listed, oldest first; each one can be decided only by the person the server allows (`receiver_user_id`) | same file, two days with the same and with different supervisors |
+| 1056 | After a 412 the current version is loaded, the dialog shows the figures before and now, and the person confirms again | same file, a colleague's change in between |
+| 1057 | `scripts/e2e.sh` sets the stand-in file itself, in its throw-away directory. The specs find their own lines, so their order does not matter | complete run as CI calls it; a second run in reversed order |
+| 1058 | Page 3 shows four lines, the fullest first; the button «N خط دیگر» in the panel head opens the rest | see "Page 3" below |
+| 1059 | Correction on page 28 also finds a batch by its serial (3 to 14 digits), finished batches included, also for the production manager after the shift was handed over | same file, finished batch |
+| 1060 | The harness opens page 28 on the line with the running shift, so the filled table is measured; README corrected. The page itself opens the line with a running shift first | fidelity table |
+| 1061 | The menu shows page 28 to management | unit test |
+| 1062 | The data exists (`rework_person_min`). Rework minutes are shown apart from the other working minutes | unit test |
+| 1063 | A disabled button has its reason as text next to it | unit test |
+| 1064 | Page 48 reads the board only; the board's own answer has the start and end of the shift, no persons | unit and backend tests |
+| 1065 | Long names and titles wrap; decision numbers and English terms removed from the shop-floor texts | `phase07-writes.spec.ts`, long texts |
+
+In the E2E file the 429, the hang and the long texts are simulated in the browser and named so. The lost answer (the request
+reached the server), the ended session, the 412 and the clock tests run against the real server.
+
+### Page 3 (REV-1058), can be taken over alone
+Files: `frontend/src/pages/PlanningTowerPage.tsx`, `frontend/src/styles/phase05.css`, `frontend/src/phase05.test.tsx` (two
+tests). Measuring aid, not needed by the page: `FIDELITY_MORE_LINES=n` in `e2e/fidelity/fidelity.spec.ts` with one README
+line; the default is 0 and leaves the harness data as it was. Weights, thresholds and page specs are unchanged.
+
+| Page 3 | 1440 | 1180 | 768 | 390 | Record |
+|---|---|---|---|---|---|
+| usual data | 97.1 | 97.1 | 96.7 | 96.2 | `fidelity/BASELINE.md` |
+| two more lines | 97.0 | 96.9 | 96.4 | 96.2 | `logs/rework1_page03_plus2.md` |
+| six more lines | 97.0 | 96.9 | 96.4 | 96.2 | `logs/rework1_page03_plus6.md` |
+
+### API changes (additive; no migration, no permission change)
+- New read `getCommandOutcome` GET `/production/command-outcome?idempotency_key=`: RECORDED, NOT_RECORDED or IN_PROGRESS,
+  for the caller's own keys only (`production.activity.read`).
+- `started_at` and `ended_at` of a stop are optional; without them the server's time counts.
+- `GET /production/shifts?status=`, field `receiver_user_id`; `GET /production/batches?serial_number=`, field
+  `serial_number`; `shift_start_at` and `shift_end_at` in the public board.
+- `docs/api/planned/phase-07.yaml` now has 106 operations on 96 paths. `production/ports.py` and `apply_fg_receipt` untouched.
+
+### Verification of the final tree
+Logs in `logs/`, prefix `rework1_`.
+
+| Check | Outcome | Log |
+|---|---|---|
+| lint, typecheck, build | PASS | `rework1_lint.log`, `rework1_typecheck.log`, `rework1_build.log` |
+| vitest, whole frontend: 258 passed | PASS | `rework1_vitest.log` |
+| **Complete E2E as CI calls it** (`tools/ci_local.sh <out> e2e`): 109 passed, backend-down 1 passed. It contains `phase06.spec.ts` and the five PHASE_07 specs | PASS | `rework1_e2e_ci.log` |
+| All spec files in reversed order on one database: 86 passed, 3 failed, 20 did not run. PHASE_07 and PHASE_06 specs all passed | **FAIL in three older specs**, see below | `rework1_e2e_reversed.log` |
+| Fidelity, enforced ≥ 95, 34 pages × 4 widths | PASS (lowest: page 24 at 1180, 95.02) | `rework1_fidelity.log`, `fidelity/BASELINE.md` |
+| Backend, PHASE_07 API, contract, planned contract, boards, shifts, people, downtimes, walk, matrix, interfaces: 195 passed | PASS | `rework1_backend_tests.log` |
+| ruff check, ruff format, mypy | PASS | `rework1_backend_lint.log` |
+| `p05_fit_css.py --check`, `p07_fit_css.py --check` | PASS | `rework1_fit_css_check.log` |
+| Secret scan | PASS, 0 findings | `rework1_secret_scan.log` |
+
+| Page | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| 23 | 96.7 | 96.6 | 96.6 | 95.1 |
+| 28 (filled) | 96.5 | 95.7 | 96.7 | 95.3 |
+| 22 | 96.8 | 96.1 | 96.9 | 95.1 |
+| 48 | 97.6 | 98.1 | 96.2 | 98.5 |
+
+**Order of the spec files.** The PHASE_07 specs pass before and after the others. Three older specs do not run after later
+ones: `phase04` (expects that no time policy is approved, `phase05` approves one), `phase02` (its product type segment 97 is
+taken) and `phase01` (expects an empty organisation). The same three fail in the same way without any PHASE_07 spec (`rework1_e2e_reversed_without_phase07.log`), so this step does not cause it. They were not changed: they belong
+to other phases, and CI runs the files in name order, where they pass. The reversed run used a temporary Playwright config
+that is not in the repository.
+
+
+### Limits that remain
+- A reload of the browser drops the open entry from memory. The page then shows the fresh lists. The server knows a key for
+  24 hours.
+- A stop entered as "now" and sent again later begins when it reaches the server; the message shows that time.
+- `ActionError`, shared with other phases, still prints the decision number of a rule that is not approved.
+- Margins stay thin on the phone, mostly page 22, and page 24 at 1180.
+
 
 ## 1. What is built
 | Page | Route | Permission | Built |
@@ -104,8 +185,7 @@ Found and fixed during verification:
 
 ## 6. Risks
 - Fidelity margins are thin on the phone (22 and 23).
-- The correction dialog of page 28 lists batches that still have units waiting on the line. A batch that left the line
-  completely is not in it.
+- (Solved in rework 1) Finished batches can be corrected, see REV-1059.
 
 ## 7. Rollback
 Remove the new files and revert the edited ones; no migration and no data change.
