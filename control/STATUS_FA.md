@@ -126,6 +126,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-24T01:30:47+00:00` decision id=DEC-149 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card ~20:38 UTC 2026-12-23 unanswered 2h: (a)
+- `2026-12-24T01:30:47+00:00` decision_added id=DEC-149 status=OPEN
 - `2026-12-24T00:56:00+00:00` decision id=DEC-101 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread 22:51 UTC 2026-12-23, unanswered 2h; option (a); reversible
 - `2026-12-24T00:25:01+00:00` decision id=DEC-135 status=PROVISIONAL by=DEC-068 default note=PHASE_11 card 21:54 UTC 2026-12-23 unanswered 2h: two people, the second never an author of what is restored/retired
 - `2026-12-23T23:18:23+00:00` decision id=DEC-123 status=PROVISIONAL by=DEC-068 default note=PHASE_07 22:56 UTC (a): an order in production is only put on hold, not cancelled
@@ -139,5 +141,3 @@ flowchart LR
 - `2026-12-23T18:39:48+00:00` decision id=DEC-136 status=APPROVED by=Bassam (employer) note=PHASE_11 card 11:30 UTC 2026-12-23 (a): base forms first (customer, product, style, order, serial), second-person approval, mandatory field only for new records
 - `2026-12-23T15:19:25+00:00` decision id=DEC-097 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 11:46 UTC 2026-12-23 option (a): warehouse reserves specific rolls/lots per serial (system suggests nearest expiry then oldest); missing = shortage; order of two serials as warehouse confirms; release needs a reason
 - `2026-12-23T11:41:34+00:00` decision id=DEC-016 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 11:30 UTC 2026-12-23 option (c): warehouse manager accepts each export after checking totals; same-date files flagged; missing items only counted; age limit = technical default 24h (labelled)
-- `2026-12-23T11:28:29+00:00` step phase=PHASE_06 step=06.8 state=IN_PROGRESS
-- `2026-12-23T11:28:29+00:00` step phase=PHASE_06 step=06.7 state=PASS

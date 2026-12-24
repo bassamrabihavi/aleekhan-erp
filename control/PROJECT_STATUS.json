@@ -3632,6 +3632,20 @@
       "resolution": "PHASE_09 card 19:00 UTC unanswered 2h: (a)",
       "decided_by": "DEC-068 default",
       "decided_at": "2026-12-23T21:13:55+00:00"
+    },
+    {
+      "id": "DEC-149",
+      "priority": "P1",
+      "gate": "Phase-8",
+      "domain": "Quality",
+      "issue": "فهرست عیب‌ها و شدت: فهرست ثابت با تأیید مدیر کیفیت، یک شدت برای هر عیب، عیب بحرانی همیشه کار را نگه می‌دارد — N8-2",
+      "status": "PROVISIONAL",
+      "owner": "کارفرما",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread 2026-12-24",
+      "resolution": "PHASE_08 card ~20:38 UTC 2026-12-23 unanswered 2h: (a)",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-24T01:30:47+00:00"
     }
   ],
   "ready_for_test": [
@@ -7621,7 +7635,21 @@
       "status": "PROVISIONAL",
       "by": "DEC-068 default",
       "note": "card asked in PHASE_06 thread 22:51 UTC 2026-12-23, unanswered 2h; option (a); reversible"
+    },
+    {
+      "at": "2026-12-24T01:30:47+00:00",
+      "kind": "decision_added",
+      "id": "DEC-149",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-24T01:30:47+00:00",
+      "kind": "decision",
+      "id": "DEC-149",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_08 card ~20:38 UTC 2026-12-23 unanswered 2h: (a)"
     }
   ],
-  "updated_at": "2026-12-24T00:56:00+00:00"
+  "updated_at": "2026-12-24T01:30:47+00:00"
 }
