@@ -46,9 +46,8 @@ from .models import (
 )
 from .policy import RETENTION_DAYS
 from .runner import record_request, sweep_rows
+from .text_keys import DESTROY, LOST, RESOURCE
 
-RESOURCE: Final = "platform.ai_retention"
-DESTROY: Final = f"{RESOURCE}.destroy_key"
 CONVERSATION: Final = "platform.ai_conversation"
 BATCH: Final = 500  # TECHNICAL DEFAULT: questions of one transaction
 KEY_STATS: Final = ("titles_resealed", "titles_closed", "keys_destroyed", "keys_in_use", "key_store_failed")
@@ -82,8 +81,8 @@ def purge_all(*, on_step: Callable[[], None] = lambda: None) -> dict[str, int]:
     that cannot be closed is counted in ``failed``; the other texts are deleted (REV-1192)."""
     total = {"swept": 0, "questions": 0, "conversations": 0, "failed": 0}
     total |= dict.fromkeys(KEY_STATS, 0)
-    if entered_days() is None:
-        return total
+    if entered_days() is None:  # nothing was asked here, but a restored database may be older than its keys
+        return total | destroy_keys(on_step=on_step)
     total["swept"], total["failed"] = sweep_rows()
     while True:
         on_step()
@@ -97,50 +96,92 @@ def purge_all(*, on_step: Callable[[], None] = lambda: None) -> dict[str, int]:
     return total
 
 
-def _key_due(ref: str, using: str = "default") -> datetime | None:
-    """When the last text of the month has reached its period; ``None`` while no period is entered. Never
-    before the approved period: a restored database may hold an older entry."""
-    days = entered_days(using=using)
-    return None if days is None else text_keys.month_end(ref) + timedelta(days=max(days, RETENTION_DAYS))
+def _key_due(ref: str, using: str = "default") -> datetime:
+    """When the last text of the month has reached its period. Never before the approved period: a restored
+    database may hold an older entry, or none because it is older than the first use (REV-1225)."""
+    days = entered_days(using=using) or 0
+    return text_keys.month_end(ref) + timedelta(days=max(days, RETENTION_DAYS))
 
 
-def check_keys(*, now: datetime, using: str = "default") -> None:
-    """Raises when the store cannot be used, or when it is not the store of this database: the key of the
-    newest text is missing (a wrong or empty directory, or an older backup before its first retention run)."""
-    key_store.directory()
-    since = now - timedelta(days=RETENTION_DAYS)
-    rows = AiRequest.objects.using(using).filter(created_at__gte=since, text_deleted_at__isnull=True)
-    newest = rows.exclude(key_ref="").order_by("-created_at").values_list("key_ref", flat=True).first()
-    if newest is not None:
-        text_keys.read(newest)
+def store_needed(*, using: str = "default") -> bool:
+    """Before the owner has turned the assistant on, a server without a key directory is in order."""
+    return entered_days(using=using) is not None or key_store.configured()
+
+
+def check_keys(*, using: str = "default") -> None:
+    """Raises when the store cannot be used, or when it is not the store of this database: a month it knows is
+    not there, or the key of a kept text is damaged (REV-1222). A destroyed name is no fault: the directory
+    knows it, the page names its texts, and ``AI_TEXTS_OVERDUE`` says when they should be gone."""
+    if text_keys.absent(using):
+        raise text_keys.KeyMissing("keys of this database are not in the directory")
+    for ref in text_keys.needed(using):
+        if not key_store.destroyed(ref):
+            text_keys.read(ref)
 
 
 def keys_overdue(*, now: datetime | None = None, using: str = "default") -> int:
     """Keys that should be destroyed since more than :data:`OVERDUE_GRACE`, whatever holds them."""
     before = (now or db_now(using)) - OVERDUE_GRACE
-    return sum(
-        1
-        for ref in text_keys.months()
-        if (due := _key_due(ref, using)) is not None and due < before and key_store.holds(ref)
-    )
+    return sum(1 for ref in text_keys.months() if _key_due(ref, using) < before and key_store.holds(ref))
 
 
 def destroy_keys(*, on_step: Callable[[], None] = lambda: None) -> dict[str, int]:
     """Destroy every key that is due. Time decides first, so a restored database that lacks newer rows
-    destroys nothing early; then the rows decide, under the lock every writer takes."""
+    destroys nothing early; then the rows decide, under the lock every writer takes. A month whose files or
+    titles make trouble is counted in ``key_store_failed`` and does not stop the others (REV-1221, 1224)."""
     stats = dict.fromkeys(KEY_STATS, 0)
+    if not store_needed():
+        return stats
     try:
-        for ref in text_keys.months():
-            due = _key_due(ref)
-            if due is None or db_now() <= due or _finished(ref):
+        months = text_keys.months()
+    except text_keys.KeyStoreUnusable:
+        return stats | {"key_store_failed": 1}
+    for ref in months:
+        failed = False
+        try:
+            if db_now() <= _key_due(ref) or _finished(ref):
                 continue
-            _reseal_titles(ref, stats, on_step)
-            done = _destroy_key(ref)
+            try:
+                _reseal_titles(ref, stats, on_step)
+            except (text_keys.KeyMissing, text_keys.KeyStoreUnusable):  # the old key, or the one of today
+                failed = True
+            done = _destroy_key(ref)  # asks the rows: a title that kept the old key keeps the file
             if done is not None:
                 stats["keys_destroyed" if done else "keys_in_use"] += 1
-    except text_keys.KeyStoreUnusable:
-        stats["key_store_failed"] = 1
+        except text_keys.KeyStoreUnusable:
+            failed = True
+        stats["key_store_failed"] += failed
     return stats
+
+
+def declare_lost(ref: str, *, reason: str) -> bool:
+    """IT says that a key will never come back: disk and copy are gone, or its file is damaged and there is no
+    good copy. The name is marked as destroyed: its texts stay closed, their rows go after their period, and
+    new keys are made again. Refused for a key that can be read and for a month this database does not miss.
+    ``False`` when it was recorded before. The marker goes first; after a crash the next call records it."""
+    if not reason.strip():
+        raise ValueError("a reason is required")
+    text_keys.month_end(ref)
+    with unit_of_work_or_nothing(RequestContext(Actor.system()), require_event=False) as uow:
+        if AuditEvent.objects.filter(resource_type=RESOURCE, resource_id=ref, action=LOST).exists():
+            raise NothingToDo()
+        if ref not in {*text_keys.absent(), *text_keys.needed()}:
+            raise ValueError("this database does not miss this key")
+        try:
+            text_keys.read(ref)
+        except (text_keys.KeyMissing, text_keys.KeyDamaged):
+            key_store.destroy(ref)
+        else:
+            raise ValueError("this key can be read: it is not lost")
+        uow.audit(
+            action=LOST,
+            resource_type=RESOURCE,
+            resource_id=ref,
+            after={"key_ref": ref},
+            reason=reason.strip(),
+        )
+        return True
+    return False
 
 
 def _records(ref: str) -> QuerySet[AuditEvent]:
@@ -157,6 +198,8 @@ def _reseal_titles(ref: str, stats: dict[str, int], on_step: Callable[[], None])
     the open batch only. One audit row per batch, counts and names of keys only. No event: nothing that
     anybody reads has changed."""
     living = AiConversation.objects.filter(key_ref=ref, title_ciphertext__isnull=False).order_by("id")
+    if not living.exists():  # the key is read only when somebody needs it: a damaged one goes like the others
+        return
     try:
         text_keys.read(ref)
     except text_keys.KeyMissing:  # an older backup beside the present keys: these stay closed

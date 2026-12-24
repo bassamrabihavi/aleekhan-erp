@@ -39,6 +39,10 @@ class KeyStoreUnusable(DependencyUnavailable):
     """The directory, or a file in it, cannot be used. A fault of the server, not of one text."""
 
 
+class KeyDamaged(KeyStoreUnusable):
+    """The file of this key does not hold a key. The other keys of the directory can be used."""
+
+
 class KeyMissing(DependencyUnavailable):
     """This key does not exist, or it was destroyed: what it sealed stays closed for good."""
 
@@ -53,6 +57,10 @@ def _io(what: str) -> Iterator[None]:
 
 def _private(found: os.stat_result) -> bool:
     return not _POSIX or (found.st_uid == os.geteuid() and not stat.S_IMODE(found.st_mode) & 0o077)
+
+
+def configured() -> bool:
+    return bool(getattr(settings, "ALEEKHAN_AI_KEY_DIR", ""))
 
 
 def directory() -> Path:
@@ -109,8 +117,10 @@ def read(name: str) -> bytes:
         with os.fdopen(fd, "rb") as f:
             found = os.fstat(f.fileno())
             content = f.read(KEY_BYTES + 1)
-    if not stat.S_ISREG(found.st_mode) or not _private(found) or len(content) != KEY_BYTES:
-        raise KeyStoreUnusable("a key file is damaged or open to others")
+    if not stat.S_ISREG(found.st_mode) or not _private(found):
+        raise KeyStoreUnusable("a key file is open to others or belongs to another user")
+    if len(content) != KEY_BYTES:
+        raise KeyDamaged("a key file is damaged")
     return content
 
 

@@ -33,7 +33,7 @@ class AssistantHealth:
     texts_overdue: int
     last_text_deleted_at: datetime | None
     keys_overdue: int = 0
-    key_store: str = "NOT_NEEDED"  # OK, UNUSABLE; not needed before the owner has turned the assistant on
+    key_store: str = "NOT_NEEDED"  # OK, UNUSABLE; not needed: never turned on, and no directory named
 
     def as_dict(self) -> dict[str, Any]:
         def ts(v: datetime | None) -> str | None:
@@ -59,10 +59,11 @@ def assistant_health(*, using: str = "default", now: datetime | None = None) -> 
     by = gateway.stopped_by(g)
     at = now or db_now(using)
     store, keys_overdue = "NOT_NEEDED", 0
-    if g.text_retention_days is not None:
+    if retention.store_needed(using=using):
         try:
-            retention.check_keys(now=at, using=using)
-            store, keys_overdue = "OK", retention.keys_overdue(now=at, using=using)
+            keys_overdue = retention.keys_overdue(now=at, using=using)
+            retention.check_keys(using=using)
+            store = "OK"
         except DependencyUnavailable:
             store = "UNUSABLE"
     return AssistantHealth(

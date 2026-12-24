@@ -338,13 +338,22 @@ def test_the_key_of_the_running_month_is_never_destroyed(aw: AiWorld) -> None:
     assert retention._key_due(MONTH) == due(MONTH)  # never earlier than the approved period
 
 
-def test_no_key_is_destroyed_before_the_owner_has_entered_a_period(
-    aw: AiWorld, monkeypatch: pytest.MonkeyPatch
+def test_a_database_from_before_the_first_use_still_destroys_the_keys_when_due(
+    aw: AiWorld, settings: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    talk(aw.seer)
-    clock(monkeypatch, retention, due(this_month()) + timedelta(days=400))
-    assert not any(retention.purge_all().values()) and not any(retention.destroy_keys().values())
-    assert key_store.holds(this_month())
+    """REV-1225: a restored dump without a period, beside keys that newer dumps need. The approved 90 days
+    count, not «at once» and not «never»; the monitoring sees the keys."""
+    assert retention.entered_days() is None
+    key_store.create(MONTH)
+    for at_, left in ((due(MONTH), True), (due(MONTH) + timedelta(seconds=1), False)):
+        clock(monkeypatch, retention, at_)
+        assert retention.purge_all()["keys_destroyed"] == (not left) and key_store.holds(MONTH) is left
+    assert records(MONTH) == [{"key_ref": MONTH, "late": False}]
+    key_store.create("ai-2020-01")
+    seen = assistant_health()
+    assert (seen.key_store, assistant_verdict(seen)) == ("OK", ["AI_KEYS_OVERDUE"])
+    settings.ALEEKHAN_AI_KEY_DIR = ""  # a server that never had the assistant: no fault, exit code 0
+    call_command("run_ai_retention")
 
 
 def test_no_key_is_destroyed_when_a_text_could_not_be_deleted(
@@ -761,7 +770,7 @@ def test_texts_whose_key_is_gone_are_named_and_deleted_and_stop_nothing(
         waiting.refresh_from_db()
         assert (waiting.state, waiting.error_code) == ("FAILED", "AI_TEXT_KEY_MISSING")
         assert len(p.messages) == sent and AiUsage.objects.get().request_count == spent
-        assert assistant_health().key_store == "UNUSABLE"  # says it until the texts are deleted
+        assert assistant_health().key_store == "OK"  # the right directory: it knows the name as destroyed
 
         clock(monkeypatch, retention, due(old) + timedelta(hours=1))
         stats = retention.purge_all()
@@ -862,6 +871,196 @@ def test_a_store_that_fails_for_a_moment_loses_no_question(aw: AiWorld, settings
         runner.run_queued()
     r.refresh_from_db()
     assert r.state == "REFUSED" and p.messages  # it ran: this model names no source
+
+
+# ---------------------------------------------------- one bad file, a lost key, an unmounted volume (review)
+@pytest.mark.parametrize("fault", ["short", "open to others"])
+def test_a_bad_file_stops_no_other_month_and_goes_when_nobody_needs_it(
+    aw: AiWorld, settings: Any, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    """REV-1221: the first month in order is the bad one."""
+    refs = ["ai-2020-01", "ai-2020-02", "ai-2020-03"]
+    with running(aw, say("x")):
+        pass
+    for ref in refs:
+        key_store.create(ref)
+    file = root(settings) / f"{refs[0]}.key"
+    file.write_bytes(b"\x01" * 5) if fault == "short" else file.chmod(0o640)
+    call_command("run_ai_retention")  # exit code 0
+    assert not any(key_store.holds(ref) for ref in refs) and [len(records(ref)) for ref in refs] == [1, 1, 1]
+
+
+@pytest.mark.parametrize("fault", ["short", "open to others"])
+def test_a_bad_file_that_a_living_title_needs_stays_and_is_named(
+    aw: AiWorld, settings: Any, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    with running(aw, say("x")):
+        t, later = _long_talk(aw, monkeypatch)
+        old, new = t.key_ref, text_keys.ref_of(later)
+        after = text_keys.ref_of(text_keys.month_end(old))  # the month behind the bad one, due as well
+        key_store.create(after)
+        at(monkeypatch, later := max(later, due(after) + timedelta(days=1)))
+        file = root(settings) / f"{old}.key"
+        good = file.read_bytes()
+        file.write_bytes(b"\x01" * 5) if fault == "short" else file.chmod(0o640)
+        with pytest.raises(CommandError, match="cannot be used: 1"):
+            call_command("run_ai_retention")
+        assert key_store.holds(old) and records(old) == [] and not key_store.holds(after)
+        assert assistant_verdict(assistant_health(now=later)) == ["AI_KEY_STORE_UNUSABLE", "AI_KEYS_OVERDUE"]
+        file.write_bytes(good)  # IT brings the file back from the copy
+        file.chmod(0o600)
+        stats = retention.purge_all()
+    assert (stats["titles_resealed"], stats["keys_destroyed"], stats["key_store_failed"]) == (1, 1, 0)
+    t.refresh_from_db()
+    assert t.key_ref >= new and texts.reveal(t.title_ciphertext, t.pk, "title", t.key_ref) == "گزارش هفته"
+
+
+def _unmounted(settings: Any, tmp_path: Path) -> tuple[str, Path]:
+    real, empty = settings.ALEEKHAN_AI_KEY_DIR, tmp_path / "mountpoint"
+    empty.mkdir(mode=0o700)
+    settings.ALEEKHAN_AI_KEY_DIR = str(empty)
+    return real, empty
+
+
+def test_an_unmounted_volume_gets_no_new_key_and_the_alarm_stays(
+    aw: AiWorld, settings: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """REV-1222, the case of the reviewer: a new month begins while the empty directory below is seen."""
+    with running(aw, say("x")):
+        t = talk(aw.seer)  # a real first month: an empty directory is right, nothing is known yet
+        ask(aw.seer, QUESTION, confirm=False, talk_id=t.pk)
+        old = t.key_ref
+        real, empty = _unmounted(settings, tmp_path)
+        at(monkeypatch, text_keys.month_end(old) + timedelta(hours=1))
+        for call in (lambda: talk(aw.seer), lambda: talk(aw.blind), lambda: a.enable(aw.owner)):
+            assert code_of(call) == "DEPENDENCY_UNAVAILABLE"
+            assert list(empty.iterdir()) == [] and assistant_health().key_store == "UNUSABLE"
+        # also after every text has expired: the key of the month was never destroyed
+        at(monkeypatch, due(old) + timedelta(days=1))
+        assert retention.purge_all()["questions"] == 1 and not text_keys.needed()
+        assert text_keys.absent() == [old] and assistant_health().key_store == "UNUSABLE"
+        assert code_of(lambda: talk(aw.seer)) == "DEPENDENCY_UNAVAILABLE" and list(empty.iterdir()) == []
+        settings.ALEEKHAN_AI_KEY_DIR = real  # mounted again: everything goes on by itself
+        assert retention.purge_all()["keys_destroyed"] == 1 and assistant_verdict(assistant_health()) == []
+        assert talk(aw.seer).key_ref > old
+        settings.ALEEKHAN_AI_KEY_DIR = str(empty)  # a recorded destruction is not missed, the new month is
+        assert text_keys.absent() == [text_keys.ref_of(due(old) + timedelta(days=1))]
+
+
+def test_a_key_that_is_lost_for_good_is_declared_and_the_work_goes_on(
+    aw: AiWorld, settings: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with running(aw, say("x")):
+        t = talk(aw.seer)
+        ask(aw.seer, QUESTION, confirm=False, talk_id=t.pk)
+        old, why = t.key_ref, "دیسک و نسخه از دست رفت"
+        file = root(settings) / f"{old}.key"
+        at(monkeypatch, text_keys.month_end(old) + timedelta(hours=1))
+
+        def lost(ref: str, reason: str = why) -> None:
+            call_command("run_ai_retention", "--key-lost", ref, "--reason", reason)
+
+        def refused(ref: str, reason: str, match: str) -> None:
+            before = AuditEvent.objects.count()
+            with pytest.raises(CommandError, match=match):
+                lost(ref, reason)
+            assert AuditEvent.objects.count() == before and not key_store.destroyed(old)
+
+        refused(old, why, "can be read")  # nobody destroys a good key this way
+        file.chmod(0o640)
+        refused(old, why, "nothing was changed")  # nor one whose mode is wrong
+        file.unlink()
+        refused(old, " ", "reason")
+        refused("ai-2020-01", why, "does not miss")
+        refused("../ai-2020-01", why, "nothing was changed")
+        assert code_of(lambda: talk(aw.blind)) == "DEPENDENCY_UNAVAILABLE"
+        with monkeypatch.context() as m:  # a crash between the marker and the record
+            m.setattr("platform_core.engine.uow.UnitOfWork.audit", lambda *_a, **_k: 1 / 0)
+            with pytest.raises(ZeroDivisionError):
+                lost(old)
+        lost(old)
+        lost(old)  # said twice, recorded once
+        [row] = AuditEvent.objects.filter(action="platform.ai_retention.declare_key_lost")
+        assert (row.resource_id, row.after, row.reason) == (old, {"key_ref": old}, why)
+        assert str(root(settings)) not in capsys.readouterr().out
+        assert assistant_health().key_store == "OK" and talk(aw.blind).key_ref > old
+        shown = conversations.conversations(aw.seer.caller)
+        assert [c["title"] for c in shown] == [conversations.CLOSED_TITLE]
+        at(monkeypatch, due(old) + timedelta(days=1))
+        assert retention.purge_all()["questions"] == 1
+    assert records(old) == [{"key_ref": old, "late": True}] and not text_keys.used(old)
+
+
+def test_a_damaged_key_without_a_good_copy_can_be_declared_lost(aw: AiWorld, settings: Any) -> None:
+    t = talk(aw.seer)
+    (root(settings) / f"{t.key_ref}.key").write_bytes(b"\x01" * 5)
+    assert retention.declare_lost(t.key_ref, reason="synthetic") is True
+    assert not key_store.holds(t.key_ref) and key_store.destroyed(t.key_ref)
+    assert retention.declare_lost(t.key_ref, reason="synthetic") is False
+
+
+def test_a_lost_key_of_today_ends_no_pass_and_stops_no_other_month(
+    aw: AiWorld, settings: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REV-1224: the living title cannot move, so its key stays; the texts and the other months go on."""
+    with running(aw, say("x")):
+        t, later = _long_talk(aw, monkeypatch)
+        old, new = t.key_ref, text_keys.ref_of(later)
+        key_store.create("ai-2020-01")
+        key_store.create(after := text_keys.ref_of(text_keys.month_end(old)))
+        at(monkeypatch, later := due(after) + timedelta(days=1))
+        now = text_keys.ref_of(later)
+        with monkeypatch.context() as m:
+            clock(m, text_keys, later)
+            talk(aw.blind)
+        good = (root(settings) / f"{now}.key").read_bytes()
+        (root(settings) / f"{now}.key").unlink()
+        with pytest.raises(CommandError, match="cannot be used: 1"):
+            call_command("run_ai_retention")
+        t.refresh_from_db()
+        assert t.key_ref == old and key_store.holds(old) and new <= now
+        assert not key_store.holds("ai-2020-01") and not key_store.holds(after)
+        (root(settings) / f"{now}.key").write_bytes(good)
+        (root(settings) / f"{now}.key").chmod(0o600)
+        stats = retention.purge_all()
+    assert (stats["titles_resealed"], stats["key_store_failed"]) == (1, 0) and not key_store.holds(old)
+
+
+@pytest.mark.parametrize(
+    ("files", "mounted", "copied"),
+    [
+        (["ai-2026-12.key"], True, True),
+        (["ai-2026-12.destroyed"], True, True),  # REV-1226: the last destruction reaches the copy too
+        (["ai-2026-12.key", "ai-2026-11.destroyed"], True, True),
+        ([], True, False),
+        (["lost+found", "ai-notes.txt"], True, False),
+        (["ai-2026-12.key"], False, False),
+    ],
+)
+def test_the_copy_procedure_of_the_runbook(
+    tmp_path: Path, files: list[str], mounted: bool, copied: bool
+) -> None:
+    """The commands of ``docs/ops/BACKUP_RESTORE.md`` as they are; mountpoint and rsync are stand-ins."""
+    text = (BACKEND.parent / "docs/ops/BACKUP_RESTORE.md").read_text(encoding="utf-8")
+    [block] = [b.split("```")[0] for b in text.split("```bash")[1:] if "keycopy:" in b.split("```")[0]]
+    src, tools = tmp_path / "keys", tmp_path / "bin"
+    src.mkdir()
+    tools.mkdir()
+    for name in files:
+        (src / name).touch()
+    for tool, body in (
+        ("mountpoint", f"exit {0 if mounted else 1}"),
+        ("rsync", f'echo "$@" > {tmp_path}/ran'),
+    ):
+        (tools / tool).write_text(f"#!/bin/sh\n{body}\n")
+        (tools / tool).chmod(0o755)
+    script = block.replace("src=/var/lib/aleekhan/ai-keys", f"src={src}")
+    assert script != block
+    env = {**os.environ, "PATH": f"{tools}:{os.environ['PATH']}"}
+    done = subprocess.run(["/bin/bash", "-c", script], env=env, capture_output=True, text=True)
+    assert (done.returncode == 0) is copied and ("NOT copied" in done.stderr) is not copied
+    assert (tmp_path / "ran").exists() is copied
+    assert not copied or "--delete" in (tmp_path / "ran").read_text()
 
 
 # ------------------------------------------------------------------------------- monitoring, no key anywhere

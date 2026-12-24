@@ -6,6 +6,45 @@ No new migration: the guard of the title was changed **in place in 1102** (order
 A database migrated with the older 1102 must be made new. No contract, `control/`, `handoff/` or CHANGELOG file was touched.
 The first part is commit `8e947cb2`; this file describes the whole.
 
+## Round 2: the review (`REVIEW_KEYS.md`, REWORK)
+
+Commit of this round: `PENDING_COMMIT_SHA`, on the merge `e3c3ed9d`. No migration, no contract change.
+
+| REV | What was done | Tests (`test_phase11_text_keys.py`) |
+|---|---|---|
+| 1221 one bad old file stopped every destruction | each month alone: trouble is counted (`key_store_failed`) and the others go on. A key is read only when a living title needs it, so a bad file that nobody needs is destroyed when due. Runbook table «A key that is damaged or lost» | `test_a_bad_file_stops_no_other_month_...`, `test_a_bad_file_that_a_living_title_needs_...` (short file, wrong mode) |
+| 1222 unmounted volume | no new key while a month that the database knows is not in the directory; monitoring asks for the same months, also after their texts expired, and tries the keys of all kept texts. Mount point root 0000, owner and mode after mounting | `test_an_unmounted_volume_gets_no_new_key_and_the_alarm_stays` (with a real first month) |
+| 1223 red test | closed by `acb446fb` (DEC-135 APPROVED) | `test_api_contract_planned_phase11.py` |
+| 1224 lost key of the present month ended the pass | caught and counted, exit code 1, other months destroyed | `test_a_lost_key_of_today_ends_no_pass_and_stops_no_other_month` |
+| 1225 dump from before the first use | without an entered period the approved 90 days count; monitoring looks at the keys as soon as a directory is named. A server without assistant and directory stays quiet | `test_a_database_from_before_the_first_use_...` |
+| 1226 copy of a directory with only `.destroyed` files | accepted; empty, foreign or unmounted source still refused | `test_the_copy_procedure_of_the_runbook` runs the commands of the document with stand-ins for `mountpoint` and `rsync` |
+
+**The way on when a key is lost for good.** «Known» = a row names the month and neither a destruction nor a loss is recorded in the audit. So a fresh
+installation is not blocked, and a wrong directory is. IT ends the block by
+`manage.py run_ai_retention --key-lost ai-YYYY-MM --reason "..."`: marker first, then the audit record (`platform.ai_retention.declare_key_lost`), final. It is
+refused for a key that can be read, for a wrong owner or mode, for a month the database does not miss, and without a reason. A store-identity file was
+not chosen: it would be a second thing to copy and restore, and the names of the months already say whose directory it is.
+
+**Limits.** The program cannot see an unmounted volume on a server that never stored a text; there only the mount point (root, 0000) protects. `--key-lost`
+cannot know that a volume is only not mounted; the runbook says to check first. After a restore of an older dump the state of the directory is no longer called unusable
+while texts of a destroyed key wait for their deletion; `AI_TEXTS_OVERDUE` says it.
+
+| Check of round 2 | Result | Log |
+|---|---|---|
+| PHASE_11 engine, assistant, keys (92), races, schema; `test_schema`, settings, identity, events, documents, planned contracts | 1567 passed, 1 skipped (no clamd) | `keys-r2-pytest_engine.log` |
+| PHASE_11 API, monitoring, integration, step 7, events, migrations up and down | 183 passed | `keys-r2-pytest_api.log` |
+| performance | 4 passed | `keys-r2-perf.log` |
+| deliberate faults of this round | 23 of 23 caught in the first run | `keys-r2-deliberate_faults.log` |
+| restore drill | PASS, 55 checks | `keys-r2-drill.log` |
+| least-privilege roles | 335 passed, 0 failed | `keys-r2-roles_check.log` |
+| rollback rehearsal | PASS, 105 checks | `keys-r2-rollback_rehearsal.log` |
+| Playwright `phase11`, `phase11b` (Chromium 1243, this Playwright version expects 1248) | 11 passed; server stopped: 1 passed | `keys-r2-playwright.log` |
+| ruff, format, mypy, `makemigrations --check`, tsc | clean | `keys-r2-*.log` |
+| frontend unit tests | 270 passed | `keys-r2-frontend_unit.log` |
+| secret scan | 0 findings (history not scanned) | `keys-r2-secret_scan.log` |
+
+Everything below describes the first two parts; its numbers are of commit `e67ada95`.
+
 ## A title that is still in use
 
 A title lives as long as a question of its conversation, so it can outlive the key of its month. When the key is due, `destroy_keys` first seals every
@@ -94,11 +133,11 @@ were corrected; three faults were added.
 
 ## Open points
 
-1. PHASE_06: the seed code above, so that the roles check passes again.
+1. (closed) PHASE_06 corrected its seed code; the roles check has 0 failures.
 2. For the employer to know: one key serves a whole month and goes 90 days after the month has ended. So in an old backup a text of the first day of a month can
    be opened up to 31 days longer than its own 90 days; a text of the last day, no longer.
 3. IT, before real data: encrypted volume without snapshots, the one copy on another machine that follows every destruction, trimming and disposal of disks. The program does not
-   make or watch the copy. The `rsync` commands in `BACKUP_RESTORE.md` 12 were **not run** here (no rsync on this machine).
+   make or watch the copy. The commands in `BACKUP_RESTORE.md` 12 run in a test with a stand-in; with a real `rsync` and a real mount they were **not run** (none on this machine).
 4. Removing a file does not overwrite its blocks. This is written down as it is.
 5. A damaged title keeps the key of its month until the last question of its conversation has expired. It is reported.
 6. Owner and mode of the directory are checked on Linux only. Windows was not tried.

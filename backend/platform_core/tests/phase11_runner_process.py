@@ -49,7 +49,7 @@ def retention() -> None:
 
     def second(uow: Any, resource: str, *args: Any, **kw: Any) -> None:
         record11(uow, resource, *args, **kw)
-        if resource == r.RESOURCE:
+        if resource == "platform.ai_retention":
             calls.append(1)
             if len(calls) == 2:
                 wait_here()
