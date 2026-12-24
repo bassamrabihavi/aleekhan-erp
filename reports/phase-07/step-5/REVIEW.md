@@ -1,4 +1,89 @@
-VERDICT: REWORK
+VERDICT: PASS
+
+PHASE/STEP: PHASE_07 / 07.5 part 1 (pages 22, 23, 28, 48), work ahead, not a Gate, review round 2 (rework of REV-1051 to REV-1065). COMMIT: d423b2ff (code 6c0582fa, compared with c05becd1)
+
+All 15 points of round 1 are closed; no P0 or P1 is open. Two new P2 (REV-1071, REV-1072) belong in the next rework of these pages and must be closed before real use on the floor. Three P3. Only this file was written here; probes ran in private copies with own databases. The round 1 text stands below, unchanged except its headline.
+
+## THE 15 POINTS
+"Run" = in my own complete E2E run (109 + 1 passed) or my own probe; "read" = code only.
+
+| REV | State | Evidence |
+|---|---|---|
+| 1051 P1 | closed | Own probe: booked, answer lost, "رها کردن" pressed twice: 3 to 4 pieces once, dialog closed, list fresh, message says the server has it. See REV-1071 for a rare remainder |
+| 1052 | closed | Run: lost answer, then 429, then an ended session: same key, counted once. `useIntent.ts` `finalAnswer` |
+| 1053 | closed | Run: device 10 min fast and 10 min slow; the server sets the time (`downtimes.py` `_past`) |
+| 1054 | closed | Run: two days waiting, one and two supervisors; seen in the picture of page 28 |
+| 1055 | closed | Run: hanging request ends after 15 s as "unknown", request aborted, same key again |
+| 1056 | closed | Run: change by a colleague is shown (before, now) and confirmed. Side effect: REV-1072 |
+| 1057 | closed | I ran `scripts/e2e.sh` without setting `E2E_P07_PORTS_FILE` |
+| 1058 | closed | See FIDELITY and PAGE 3 |
+| 1059 | closed | Run: finished batch found by serial and corrected after the handover |
+| 1060 | closed | Page 28 is now measured on the line that has work, 95.4 at the lowest |
+| 1061 | closed | Own probe: management has the menu entry |
+| 1062 | closed | Read: rework minutes have their own column |
+| 1063 | closed | Seen at 390: "کار متوقف است؛ اول آن را ادامه دهید" under the buttons |
+| 1064 | closed | Own probe: page 48 reads only `/production/public-board` |
+| 1065 | closed | Run: long names wrap on 28 and 48. DEC numbers remain only in the shared `ActionError` (disclosed) |
+
+## FIDELITY (own run, enforced)
+| Page | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| 22 | 96.8 | 96.1 | 96.9 | 95.1 |
+| 23 | 96.7 | 96.6 | 96.7 | 95.1 |
+| 28 | 96.5 | 95.7 | 96.7 | 95.4 |
+| 48 | 97.5 | 98.1 | 96.2 | 98.5 |
+| 24 | 95.7 | 95.0 | 95.6 | 95.2 |
+| 03 | 97.1 | 97.1 | 96.7 | 96.2 |
+| 03, PHASE_07 floor seeded first and 6 more lines | 97.0 | 96.9 | 96.4 | 96.2 |
+
+The last row repeats the method that gave 89.9 in round 1. Margins stay thin: 24 at 1180, 22 and 23 at 390.
+
+## PAGE 3, FOR PHASE_06 ALONE: ACCEPTABLE
+- `PlanningTowerPage.tsx`, `phase05.css` and `phase05.test.tsx` applied alone to c05becd1: typecheck clean, 18 tests passed. No PHASE_07 import.
+- By eye at 390 the card keeps the four rows of the mockup. "۸ خط دیگر" opens the rest; fullest first, and planned work without a known capacity before them. The totals above count all lines.
+- After taking it over, PHASE_06 must run its own fidelity gate on its own tree. The option `FIDELITY_MORE_LINES` is in the harness files, not in these three.
+
+## NEW PARTS
+- `GET /production/command-outcome`: filtered by the caller and the key; answers only `state` and `as_of`, no-store. 400 without or with a malformed key, 403 without `production.activity.read` (own probe). Another person's key looks like an unknown one (read, and in the backend tests). No leak.
+- Optional `started_at` / `ended_at`: absent means server time. Right.
+- `serial_number` filter: 3 to 14 digits, inside the caller's scope. Right.
+- Shift times on the board: start and end only when all running lines share them; no person or line detail. Right.
+
+## REVERSED ORDER OF THE SPECS
+The claim is true. On 28eae51, before 07.5 and without any PHASE_07 spec, I ran phase06 to phase01 in reversed order: 43 passed, 3 failed, 22 did not run. The failing specs are the same: phase04 (timeout), phase02 (segment 97 exists already) and phase01 (organisation not empty). It does not matter for this step: CI runs in name order, and that order passed in full. It is test debt of phases 01, 02 and 04.
+
+## CHECKS
+- R01 OK: 07.5 files, plus the page 3 fix asked for in REV-1058.
+- R02 OK: no new business rule; no SWU figure, second shift, rank or export.
+- R03 n/a: no migration.
+- R04 OK with REV-1071: same key = one posting; keys survive 429, 401 and timeouts.
+- R05 n/a: engine unchanged.
+- R06, R08 OK: `shift_views.py` `CommandOutcomeView`; 400 and 403 probed.
+- R07 OK: E2E at four widths, pictures and fidelity above.
+- R09 OK: changes stay in production, api/phase07 and the frontend; page 3 is separable.
+- R10 to R13 OK: own runs of lint, typecheck, vitest 258 passed; 81 backend tests (shifts, contract, boards, downtimes); ruff and mypy (590 files) clean; both CSS checks up to date; secret scan 0 findings.
+- R14: left to the employer.
+
+ISSUES:
+- REV-1071 [P2] backend/platform_core/api/phase07/shift_views.py `CommandOutcomeView`, frontend/src/lib/useIntent.ts `abandon` — NOT_RECORDED does not close the key. A request still queued in a proxy or server is accepted afterwards, although the page has said "ثبت نشده است. اگر لازم است دوباره ثبت کنید". — Repro (late delivery simulated): hold the POST, abandon, enter again (5 pieces), release the held POST: 201, 6 pieces, two keys. Rare, because the browser aborts after 15 s, but it counts twice; the operator can correct it. — Fix: dropping an action must close the key on the server in one transaction (a POST that marks it cancelled), so that a late request is refused. — Regression test: held request after the abandon is refused, count unchanged.
+- REV-1072 [P2] frontend/src/lib/useIntent.ts `send`, OperatorTerminalPage.tsx, ShiftSupervisorPage.tsx (`ChangedBox`, `GoneDialog`) — after a successful write the dialog stays open until all lists are read again and takes the person's own change for a colleague's. — Repro: slow one list by 6 s. Pause: "این داده در این فاصله عوض شده است … دوباره بزنید". Own reversal: "این ثبت برگشت خورده است؛ دوباره برگردانده نمی‌شود". Handover: "این شیفت دیگر باز نیست". "ثبت شد" comes only later. Nothing is counted twice, since the key is still open, but on a slow network the person reads a refusal after a success. — Fix: no such message while the own action is pending; say "ثبت شد" directly after the 2xx. — Regression test: one slow list for pause, reversal and handover.
+- REV-1073 [P3] shift_views.py `CommandOutcomeView` — ignores the expiry (24 h) and the lease (5 min) of a key: after a crash it says IN_PROGRESS until someone retries, and after the key has gone, NOT_RECORDED (read). — Fix: with REV-1071. — Test: expired lease.
+- REV-1074 [P3] frontend/src/styles/phase05.css `.caplist5__more` — the button for more lines is 24 px high, small for a finger; at 390 line names are cut ("خط کفش س…"), so similar names look alike. — Fix: larger touch area without more height; full name on tap. — Test: size of the touch area at 390.
+- REV-1075 [P3] frontend/e2e/phase01, phase02, phase04 specs — depend on running first on an empty database (see above). Owner: those phases, not this step. — Fix: own data per spec. — Test: reversed run.
+
+## NOT CHECKED
+All 34 fidelity pages in one run (I ran six); the complete backend suite; `tools/ci_local.sh` itself (I called its scripts directly); a real proxy queue for REV-1071; real phones, tablets and screen readers; load; MFA cancelled in the middle of a write; the merge with PHASE_06.
+
+EMPLOYER ATTENTION:
+- طرح صفحه‌های ۲۲، ۲۳، ۲۸ و ۴۸ هنوز با تأیید موقت است؛ تأیید شما لازم است.
+- تا فهرست علت‌ها تأیید نشود، توقف، مکث و ضایعات ثبت نمی‌شود.
+- این بررسی جای پذیرش Gate را نمی‌گیرد.
+
+---
+
+# ROUND 1 (41722da), superseded
+
+Round 1 result: REWORK
 
 PHASE/STEP: PHASE_07 / 07.5 part 1 (pages 22, 23, 28, 48), work ahead, not a Gate, review round 1. COMMIT: 41722da (code 9ab49b2, base 28eae51)
 
