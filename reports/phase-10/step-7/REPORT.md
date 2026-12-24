@@ -105,3 +105,5 @@ A database made with the old `roles.sql` needs its last two statements once; no 
 Not run: full suite, frontend, `drill.sh` and `rollback_rehearsal.sh` of all phases.
 
 Orchestrator, third round (2026-12-24): roles 371 passed, 0 failed (`logs/orch_r3_roles.log`); drill 32 passed, 0 failed (`logs/orch_r3_drill.log`).
+
+REV-1345 to 1347 fixed by the orchestrator (2026-12-24): `ON ROUTINE` (tried with a procedure), the old cluster-wide right is taken back (tried), the full command in the docs. Roles 371 passed, 0 failed (`logs/orch_r4_roles.log`); drill 32 passed, 0 failed (`logs/orch_r4_drill.log`).

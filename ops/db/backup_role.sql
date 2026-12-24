@@ -11,6 +11,8 @@
 
 SELECT format('CREATE ROLE %I NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS', :'backup')
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'backup') \gexec
+-- a role made by the first version of this script had the right for the whole cluster (a notice when it had not)
+REVOKE pg_read_all_data FROM :"backup";
 GRANT CONNECT ON DATABASE :"db" TO :"backup";
 ALTER ROLE :"backup" IN DATABASE :"db" SET default_transaction_read_only = on;
 

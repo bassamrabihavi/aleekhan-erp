@@ -27,8 +27,9 @@ superuser - the app role is refused, see the check below).
 Files:
 - `ops/db/roles.sql` - once per database, before the first migration (creates the roles NOLOGIN without a
   password, transfers ownership, revokes `PUBLIC`, sets default privileges).
-- `ops/db/backup_role.sql` - once per database, the role for backups (IT); again after a restore. A second database with the same role
-  is fine. It also takes the right to create large objects from every role of that database; the platform uses none.
+- `ops/db/backup_role.sql` - once per database, the role for backups (IT); again after a restore:
+  `psql -v ON_ERROR_STOP=1 -v db=<database> -v owner=<owner_role> -v backup=<backup_role> -f ops/db/backup_role.sql`. All three
+  `-v` names are needed. A second database with the same role is fine. It also takes the right to create large objects from every role of that database; the platform uses none.
 - `ops/db/grants.sql` - after **every** migration (idempotent): grants DML to `app`, narrows the append-only
   tables, read-only for `ro`.
 - `ops/db/roles_check.sh` - automated proof on a throw-away database.

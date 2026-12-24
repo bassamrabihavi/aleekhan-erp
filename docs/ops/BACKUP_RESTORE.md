@@ -47,7 +47,7 @@ production").
    (PITR: restore the base backup + `recovery_target_time`).
 4. Run `ops/db/grants.sql` (privileges for the app/readonly roles). For the new database name repeat from `ops/db/roles.sql` the lines
    `ALTER DATABASE ... OWNER`, `REVOKE ALL ON DATABASE`, `GRANT CONNECT` and the three `ALTER ROLE ... IN DATABASE`, and run
-   `ops/db/backup_role.sql` again (`pg_dump` does not carry them: without them every role may connect and there is no
+   `ops/db/backup_role.sql` again, with `-v db`, `-v owner` and `-v backup` as in `docs/ops/DB_ROLES.md` (`pg_dump` does not carry them: without them every role may connect and there is no
    statement timeout). Check that every data key named in the database is configured (PHASE_10: `docs/ops/PHASE_10_JOBS.md`) and verify:
    `manage.py migrate --check`, `manage.py outbox_status`, row counts of key tables, audit triggers enabled
    (`pg_trigger.tgenabled = 'O'`), `/api/v1/health/ready` = ready.

@@ -41,8 +41,8 @@ REVOKE INSERT, UPDATE, DELETE ON platform_permission, platform_upload_type, plat
 -- functions of the owner: nobody by default; the runtime role all but those with owner rights (SECURITY DEFINER), which
 -- only fire as triggers and need no right for that. Functions of extensions stay as they are.
 SELECT format(v.sql, p.oid::regprocedure, :'app')
-  FROM pg_proc p, (VALUES ('REVOKE EXECUTE ON FUNCTION %1$s FROM PUBLIC', NULL), ('GRANT EXECUTE ON FUNCTION %1$s TO %2$I', false),
-                          ('REVOKE EXECUTE ON FUNCTION %1$s FROM %2$I', true)) v (sql, definer)
+  FROM pg_proc p, (VALUES ('REVOKE EXECUTE ON ROUTINE %1$s FROM PUBLIC', NULL), ('GRANT EXECUTE ON ROUTINE %1$s TO %2$I', false),
+                          ('REVOKE EXECUTE ON ROUTINE %1$s FROM %2$I', true)) v (sql, definer)
  WHERE p.pronamespace = 'public'::regnamespace AND (v.definer IS NULL OR v.definer = p.prosecdef)
    AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e') \gexec
 -- the runtime role calls the parameter lookup from SECURITY INVOKER triggers
