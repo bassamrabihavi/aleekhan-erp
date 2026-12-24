@@ -108,7 +108,10 @@ def _ensure_matrix_v62() -> None:
             },
         )
     for action, (_old, new) in v62.RELABEL.items():
-        Permission.objects.filter(action=action).update(description_fa=new)
+        # read first: the app role may not write platform_permission (roles_check); an UPDATE needs the grant
+        # even when it matches no row, so issue it only on a real change
+        if Permission.objects.filter(action=action).exclude(description_fa=new).exists():
+            Permission.objects.filter(action=action).update(description_fa=new)
     _ensure_matrix_step(v62, extra=v62.NEW_GRANTS)
 
 
