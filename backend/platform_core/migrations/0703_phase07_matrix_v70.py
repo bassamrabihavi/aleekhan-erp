@@ -6,7 +6,9 @@ section 9, cell by cell. A later answer is a new matrix version, never an edit.
 THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = rename + ``dependencies``.
 
 * No new role, no user assigned (DEC-003). ``owner_admin`` gets nothing: section 9 gives him no cell, so the guard
-  functions of 0054 stay as they are.
+  functions stay as 0060 left them (32 pairs).
+* Built on v6.1 (0060, DEC-015 (a)): this file only adds grants of its own permissions, so every grant of v6.1 stays. The
+  reverse puts the two warehouse roles back on 6.1.
 * ``own`` cells of the operator are grant mode OWN; all others SCOPE (the own line is the record scope of 07.4).
 * BA permissions are maker != checker with fresh MFA; ``production.terminal_device.manage`` needs MFA only.
 * ``WITHHELD``: permissions whose every planned operation waits for an undecided item exist without a grant. A
@@ -17,7 +19,10 @@ THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = re
   is granted; until when each holder may use it is checked by the service.
   DEC-118 (N7-7, handover) is APPROVED (a) since 2026-12-23 06:31 UTC; it withheld nothing: ``production.shift.manage`` was
   granted before because ``openShift`` did not wait for it.
-  ``production.performance.read`` still waits for DEC-120.
+  DEC-119 (N7-8, stops) is APPROVED (a) since 2026-12-23 10:34 UTC, therefore ``production.reason_code.approve`` is granted.
+  DEC-120 (N7-9, figures of one person) is APPROVED (c) since 2026-12-23 11:29 UTC, therefore ``production.performance.read``
+  is granted, and to ``management_viewer`` too. ``maintenance.order.manage`` is withheld: while nobody can open
+  a maintenance order (DEC-124), adding to it, completing and cancelling it wait as well.
 
 Reverse: removes grants and permissions and puts each role back to its earlier version. No role is new, so nobody can lose
 a role by it. Frozen data: this file must not import application code.
@@ -52,8 +57,8 @@ PREVIOUS_VERSIONS: dict[str, str] = {
     PLM: "5.0",
     PO: "6.0",
     MNT: "5.0",
-    WHO: "6.0",
-    WHM: "6.0",
+    WHO: "6.1",  # 0060
+    WHM: "6.1",
     QA: "6.0",
     MV: "6.0",
     IT: "1.0",
@@ -140,7 +145,7 @@ MATRIX: dict[str, tuple[str, ...]] = {
     "production.shift.read": (LSUP, PM, PLM),
     "production.shift.manage": (LSUP, PM),
     "production.shift_target.manage": (PM,),
-    "production.performance.read": (OPT, LSUP, PM),
+    "production.performance.read": (OPT, LSUP, PM, MV),  # management: DEC-120 (c)
     "production.downtime.read": (LSUP, PM, PLM, MNT),
     "production.downtime.record": (LSUP, PM),
     "production.reason_code.read": (OPT, LSUP, PM, MNT, QA),
@@ -152,7 +157,7 @@ MATRIX: dict[str, tuple[str, ...]] = {
     "production.terminal_device.manage": (IT,),
     "production.offline_conflict.read": (OPT, LSUP, PM),
     "production.offline_conflict.resolve": (LSUP, PM),
-    "production.public_board.read": (PM, LSUP),  # the display account is part of DEC-121
+    "production.public_board.read": (PM, LSUP),  # DEC-121 (a), PROVISIONAL; no display account yet
     "maintenance.order.read": (MNT, PM, LSUP),
     "maintenance.order.manage": (MNT,),
     "maintenance.instrument.read": (MNT, QA, PM),
@@ -173,11 +178,9 @@ WITHHELD: dict[str, tuple[str, ...]] = {
     "production.order.cancel": ("DEC-123",),
     "production.label.issue": ("DEC-018",),
     "production.material.consume": ("DEC-122",),
-    "production.performance.read": ("DEC-120",),
-    "production.reason_code.approve": ("DEC-119",),
     "production.terminal_device.manage": ("DEC-018",),
     "production.offline_conflict.resolve": ("DEC-018",),
-    "production.public_board.read": ("DEC-121",),
+    "maintenance.order.manage": ("DEC-124",),
     "maintenance.instrument.manage": ("DEC-124",),
 }
 GRANTS: dict[str, tuple[str, ...]] = {a: codes for a, codes in MATRIX.items() if a not in WITHHELD}

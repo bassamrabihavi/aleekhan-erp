@@ -1,0 +1,256 @@
+$ pytest -q --reuse-db api_phase07_shifts
+F..F.......F                                                             [100%]
+=================================== FAILURES ===================================
+__________________ test_a_shift_its_targets_and_its_handover ___________________
+
+doubles = <platform_core.tests.phase07_floor.Doubles object at 0x7fe32baf5fa0>
+
+    def test_a_shift_its_targets_and_its_handover(doubles: Doubles) -> None:
+        h = Hall(CHAIN).running(6)
+        calendar = daily_calendar()
+        give_calendar(h.line, calendar)
+        day = {"line_id": str(h.line.pk), "business_date": today().isoformat(), "shift_id": str(calendar.pk)}
+        s = h.sup.whole(SHIFTS, day, other=h.other)
+        assert (s["status"], s["targets"], s["handover_id"]) == ("OPEN", [], None)
+        h.sup.refused(R7.SHIFT_ALREADY_OPEN, SHIFTS, day)
+        path = f"{SHIFTS}/{s['shift_instance_id']}"
+    
+        target = {"target_person_min": "100.50", "reason": WHY}
+        h.sup.do(f"{path}/targets", target, status=403)
+        s = h.pm.whole(f"{path}/targets", target)
+        assert [(t["revision_no"], t["target_person_min"], t["source"]) for t in s["targets"]] == [
+            (1, "100.5", "ADJUSTED")
+        ]
+        with nothing_changes():  # REV-1026
+>           assert h.pm.do(f"{path}/targets", target)["targets"] == s["targets"]
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+platform_core/tests/test_api_phase07_shifts.py:61: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <platform_core.tests.phase07_api.Person object at 0x7fe32b679250>
+path = '/production/shifts/6f8fe67f-9541-4589-862b-421295c519cd/targets'
+data = {'target_person_min': '100.50', 'reason': 'دلیل ساختگی آزمون'}, v = None
+status = None, key = None, method = 'post'
+
+    def do(
+        self,
+        path: str,
+        data: Any = None,
+        *,
+        v: Any = None,
+        status: int | None = None,
+        key: Any = None,
+        method: str = "post",
+    ) -> Any:
+        """A write; ``v``: a version, or an answer that carries one. Any success if no ``status`` is given."""
+        headers = {"HTTP_IDEMPOTENCY_KEY": str(key or uuid.uuid4())}
+        if v is not None:
+            headers["HTTP_IF_MATCH"] = f'"{v["row_version"] if isinstance(v, dict) else v}"'
+        r = self.send(method, path, data, **headers)
+>       assert r.status_code == status if status else r.status_code in (200, 201), r.content
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: b'{"type":"https://errors.aleekhan.invalid/INTERNAL_ERROR","title":"Internal error","status":500,"code":"INTERNAL_ERROR","message_fa":"\xd8\xae\xd8\xb7\xd8\xa7\xdb\x8c \xd8\xaf\xd8\xa7\xd8\xae\xd9\x84\xdb\x8c \xd8\xb1\xd8\xae \xd8\xaf\xd8\xa7\xd8\xaf\xd8\x9b \xd9\x85\xd9\x88\xd8\xb6\xd9\x88\xd8\xb9 \xd8\xab\xd8\xa8\xd8\xaa \xd8\xb4\xd8\xaf.","request_id":"76b1f35b-ded3-4a9b-a98e-cd1b8d45cf51"}'
+
+platform_core/tests/phase07_api.py:95: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-23T21:12:20.721+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "809cfc1b-445c-4be8-a20d-f3d31f94db99", "event": "http_request", "method": "POST", "path": "/api/v1/production/shifts", "status": 404, "duration_ms": 1807.3, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-23T21:12:20.721+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/production/shifts", "request_id": "809cfc1b-445c-4be8-a20d-f3d31f94db99"}
+{"ts": "2026-12-23T21:12:28.213+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "9c685bdb-9acb-49c5-a83b-d8c180efa15c", "event": "http_request", "method": "POST", "path": "/api/v1/production/shifts", "status": 201, "duration_ms": 162.7}
+{"ts": "2026-12-23T21:12:28.263+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c2dccc77-7832-4c3d-9fdf-d58c15d871be", "event": "http_request", "method": "POST", "path": "/api/v1/production/shifts", "status": 201, "duration_ms": 42.4}
+{"ts": "2026-12-23T21:12:28.402+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "db4524df-61d0-4d4c-b1b5-60fb0136d933", "event": "http_request", "method": "POST", "path": "/api/v1/production/shifts", "status": 409, "duration_ms": 129.3, "error_code": "STATE_TRANSITION_NOT_ALLOWED"}
+{"ts": "2026-12-23T21:12:28.403+00:00", "level": "WARNING", "logger": "django.request", "msg": "Conflict: /api/v1/production/shifts", "request_id": "db4524df-61d0-4d4c-b1b5-60fb0136d933"}
+{"ts": "2026-12-23T21:12:28.434+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6d07ab6b-f658-4df5-8f6f-d2f09fe75242", "event": "http_request", "method": "POST", "path": "/api/v1/production/shifts/6f8fe67f-9541-4589-862b-421295c519cd/targets", "status": 403, "duration_ms": 29.4, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-23T21:12:28.434+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/production/shifts/6f8fe67f-9541-4589-862b-421295c519cd/targets", "request_id": "6d07ab6b-f658-4df5-8f6f-d2f09fe75242"}
+{"ts": "2026-12-23T21:12:28.555+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5e7ae90b-620d-42b8-a0d1-156e35ff0625", "event": "http_request", "method": "POST", "path": "/api/v1/production/shifts/6f8fe67f-9541-4589-862b-421295c519cd/targets", "status": 201, "duration_ms": 119.4}
+{"ts": "2026-12-23T21:12:28.597+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ff572d27-7db6-44e6-9c81-4aa107847342", "event": "http_request", "method": "POST", "path": "/api/v1/production/shifts/6f8fe67f-9541-4589-862b-421295c519cd/targets", "status": 201, "duration_ms": 35.8}
+{"ts": "2026-12-23T21:12:28.758+00:00", "level": "ERROR", "logger": "aleekhan.api", "msg": "unhandled error", "request_id": "76b1f35b-ded3-4a9b-a98e-cd1b8d45cf51", "event": "api_error", "error_code": "INTERNAL_ERROR", "exc_type": "platform_core.engine.errors.EngineContractError", "stack": ["/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/views.py:523:dispatch", "/home/user/aleekhan-erp/backend/platform_core/api/phase07/shift_views.py:78:post", "/home/user/aleekhan-erp/backend/platform_core/api/phase07/common.py:145:command", "/home/user/aleekhan-erp/backend/platform_core/api/phase03/common.py:57:write", "/home/user/aleekhan-erp/backend/platform_core/api/idempotent.py:57:idempotent_response", "/home/user/aleekhan-erp/backend/platform_core/engine/idempotency.py:305:run_idempotent", "/home/user/aleekhan-erp/backend/platform_core/api/phase03/common.py:55:run", "/home/user/aleekhan-erp/backend/platform_core/api/phase07/common.py:137:run", "/home/user/aleekhan-erp/backend/platform_core/api/phase03/common.py:71:audit_noop", "/home/user/aleekhan-erp/backend/platform_core/engine/uow.py:84:audit"]}
+{"ts": "2026-12-23T21:12:28.770+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "76b1f35b-ded3-4a9b-a98e-cd1b8d45cf51", "event": "http_request", "method": "POST", "path": "/api/v1/production/shifts/6f8fe67f-9541-4589-862b-421295c519cd/targets", "status": 500, "duration_ms": 165.0, "error_code": "INTERNAL_ERROR"}
+{"ts": "2026-12-23T21:12:28.770+00:00", "level": "ERROR", "logger": "django.request", "msg": "Internal Server Error: /api/v1/production/shifts/6f8fe67f-9541-4589-862b-421295c519cd/targets", "request_id": "76b1f35b-ded3-4a9b-a98e-cd1b8d45cf51"}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/production/shifts
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Conflict: /api/v1/production/shifts
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/production/shifts/6f8fe67f-9541-4589-862b-421295c519cd/targets
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+ERROR    aleekhan.api:problems.py:93 unhandled error
+Traceback (most recent call last):
+  File "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/aleekhan-erp/backend/platform_core/api/phase07/shift_views.py", line 78, in post
+    return command(
+           ^^^^^^^^
+  File "/home/user/aleekhan-erp/backend/platform_core/api/phase07/common.py", line 145, in command
+    return write(view, run)
+           ^^^^^^^^^^^^^^^^
+  File "/home/user/aleekhan-erp/backend/platform_core/api/phase03/common.py", line 57, in write
+    return idempotent_response(view.request, endpoint=view.request.path, handler=run, require_event=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/aleekhan-erp/backend/platform_core/api/idempotent.py", line 57, in idempotent_response
+    result = run_idempotent(
+             ^^^^^^^^^^^^^^^
+  File "/home/user/aleekhan-erp/backend/platform_core/engine/idempotency.py", line 305, in run_idempotent
+    response = handler(uow)
+               ^^^^^^^^^^^^
+  File "/home/user/aleekhan-erp/backend/platform_core/api/phase03/common.py", line 55, in run
+    return handler(caller, rid, uow)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/aleekhan-erp/backend/platform_core/api/phase07/common.py", line 137, in run
+    audit_noop(
+  File "/home/user/aleekhan-erp/backend/platform_core/api/phase03/common.py", line 71, in audit_noop
+    uow.audit(
+  File "/home/user/aleekhan-erp/backend/platform_core/engine/uow.py", line 84, in audit
+    raise EngineContractError(f"audit action {action!r} is not a dotted lower-case name")
+platform_core.engine.errors.EngineContractError: audit action 'production._revise.no_change' is not a dotted lower-case name
+INFO     aleekhan.access:request_id.py:63 request
+ERROR    django.request:log.py:293 Internal Server Error: /api/v1/production/shifts/6f8fe67f-9541-4589-862b-421295c519cd/targets
+___________________________ test_a_stop_of_the_line ____________________________
+
+doubles = <platform_core.tests.phase07_floor.Doubles object at 0x7fe32be95850>
+
+    def test_a_stop_of_the_line(doubles: Doubles) -> None:
+        h, now = Hall(CHAIN).running(6), db_now()
+        stop = {
+            "line_id": str(h.line.pk),
+            "station_id": None,
+            "activity_id": None,
+            "reason_code_id": str(f7.reason("LINE_STOP").pk),
+            "machine_downtime_id": None,
+            "started_at": text(now - dt.timedelta(hours=1)),
+        }
+>       d = h.sup.whole(STOPS, stop, other=h.other)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+platform_core/tests/test_api_phase07_shifts.py:170: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+platform_core/tests/phase07_api.py:112: in whole
+    out = self.do(path, data, v=v, key=key, method=method)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <platform_core.tests.phase07_api.Person object at 0x7fe318d12450>
+path = '/production/downtimes'
+data = {'line_id': 'abece2fe-3dbf-4a42-9d9f-702ece4ea55b', 'station_id': None, 'activity_id': None, 'reason_code_id': '7538f760-fe7b-42b2-a97e-e0753cfe2220', ...}
+v = None, status = None, key = UUID('8b09ebf7-0dc3-4750-8c6c-2ec676172f16')
+method = 'post'
+
+    def do(
+        self,
+        path: str,
+        data: Any = None,
+        *,
+        v: Any = None,
+        status: int | None = None,
+        key: Any = None,
+        method: str = "post",
+    ) -> Any:
+        """A write; ``v``: a version, or an answer that carries one. Any success if no ``status`` is given."""
+        headers = {"HTTP_IDEMPOTENCY_KEY": str(key or uuid.uuid4())}
+        if v is not None:
+            headers["HTTP_IF_MATCH"] = f'"{v["row_version"] if isinstance(v, dict) else v}"'
+        r = self.send(method, path, data, **headers)
+>       assert r.status_code == status if status else r.status_code in (200, 201), r.content
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: b'{"type":"https://errors.aleekhan.invalid/VALIDATION_FAILED","title":"Validation failed","status":400,"code":"VALIDATION_FAILED","message_fa":"\xd9\x85\xd9\x82\xd8\xaf\xd8\xa7\xd8\xb1 \xd9\x88\xd8\xb1\xd9\x88\xd8\xaf\xdb\x8c \xd9\x85\xd8\xb9\xd8\xaa\xd8\xa8\xd8\xb1 \xd9\x86\xdb\x8c\xd8\xb3\xd8\xaa.","request_id":"6225a966-9e5d-43fb-8243-d85b8f9eb419","detail":"before the last shift of the line, or before the stop of the machine","errors":[{"field":"started_at","code":"INVALID"}]}'
+
+platform_core/tests/phase07_api.py:95: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-23T21:12:39.241+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "13de6450-ddaa-465f-b056-900e83af8607", "event": "http_request", "method": "POST", "path": "/api/v1/production/downtimes", "status": 404, "duration_ms": 52.4, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-23T21:12:39.241+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/production/downtimes", "request_id": "13de6450-ddaa-465f-b056-900e83af8607"}
+{"ts": "2026-12-23T21:12:39.334+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6225a966-9e5d-43fb-8243-d85b8f9eb419", "event": "http_request", "method": "POST", "path": "/api/v1/production/downtimes", "status": 400, "duration_ms": 91.3, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-23T21:12:39.334+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/production/downtimes", "request_id": "6225a966-9e5d-43fb-8243-d85b8f9eb419"}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/production/downtimes
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/production/downtimes
+_______________ test_the_hall_board_names_no_person_and_no_order _______________
+
+doubles = <platform_core.tests.phase07_floor.Doubles object at 0x7fe318d73cb0>
+
+    def test_the_hall_board_names_no_person_and_no_order(doubles: Doubles) -> None:
+        """DEC-121 (a), PROVISIONAL."""
+        h, path = Hall(CHAIN).running(6), "/production/public-board"
+        code = h.line.code
+    
+        def line(who: Person = h.pm) -> dict[str, Any]:
+            out: dict[str, Any] = next(x for x in who.get(path)["lines"] if x["line_code"] == code)
+            return out
+    
+        assert set(h.pm.get(path)) == {"business_date", "shift_title_fa", "lines", "as_of", "truncated"}
+        assert h.pm.last["Cache-Control"] == "no-store"
+        assert line() == {
+            "line_code": code,
+            "line_title_fa": h.line.title_fa,
+            "state": "NO_SHIFT",
+            "achievement_percent": None,
+            "achievement_state": "NOT_DECIDED",
+            "alert_codes": [],
+        }
+        shift = open_shift(h.p)
+        assert line()["state"] == "RUNNING" and h.pm.get(path)["shift_title_fa"] == shift.shift.title_fa
+        stop = {
+            "line_id": str(h.line.pk),
+            "reason_code_id": str(f7.reason("LINE_STOP").pk),
+            "started_at": text(db_now()),
+        }
+        a = h.start("cut")
+>       d = h.sup.do(STOPS, {**stop, "activity_id": a["activity_id"]})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+platform_core/tests/test_api_phase07_shifts.py:437: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <platform_core.tests.phase07_api.Person object at 0x7fe318ef8c20>
+path = '/production/downtimes'
+data = {'line_id': '2ef7b664-376c-446b-b3a5-16cb24b506d4', 'reason_code_id': '112ac67a-50ea-4c5b-ad17-cee0ea63a719', 'started_at': '2026-12-23T21:13:03.252018Z', 'activity_id': '61d035ed-d095-4648-aa43-1dae785108a0'}
+v = None, status = None, key = None, method = 'post'
+
+    def do(
+        self,
+        path: str,
+        data: Any = None,
+        *,
+        v: Any = None,
+        status: int | None = None,
+        key: Any = None,
+        method: str = "post",
+    ) -> Any:
+        """A write; ``v``: a version, or an answer that carries one. Any success if no ``status`` is given."""
+        headers = {"HTTP_IDEMPOTENCY_KEY": str(key or uuid.uuid4())}
+        if v is not None:
+            headers["HTTP_IF_MATCH"] = f'"{v["row_version"] if isinstance(v, dict) else v}"'
+        r = self.send(method, path, data, **headers)
+>       assert r.status_code == status if status else r.status_code in (200, 201), r.content
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: b'{"type":"https://errors.aleekhan.invalid/VALIDATION_FAILED","title":"Validation failed","status":400,"code":"VALIDATION_FAILED","message_fa":"\xd9\x85\xd9\x82\xd8\xaf\xd8\xa7\xd8\xb1 \xd9\x88\xd8\xb1\xd9\x88\xd8\xaf\xdb\x8c \xd9\x85\xd8\xb9\xd8\xaa\xd8\xa8\xd8\xb1 \xd9\x86\xdb\x8c\xd8\xb3\xd8\xaa.","request_id":"e00f5783-2a32-47ea-8319-6608a581d040","errors":[{"field":"station_id","code":"REQUIRED"},{"field":"machine_downtime_id","code":"REQUIRED"}]}'
+
+platform_core/tests/phase07_api.py:95: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-23T21:13:03.151+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f917292e-a3d8-4e4e-99ae-869b714754d4", "event": "http_request", "method": "GET", "path": "/api/v1/production/public-board", "status": 200, "duration_ms": 31.0}
+{"ts": "2026-12-23T21:13:03.177+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1de16604-2b35-43a3-9269-c1cbca77bb7d", "event": "http_request", "method": "GET", "path": "/api/v1/production/public-board", "status": 200, "duration_ms": 23.8}
+{"ts": "2026-12-23T21:13:03.220+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fdeaf850-812e-4b4c-b5de-002ad438fbc4", "event": "http_request", "method": "GET", "path": "/api/v1/production/public-board", "status": 200, "duration_ms": 22.3}
+{"ts": "2026-12-23T21:13:03.244+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "84d34c48-aa43-4215-bf2a-bec95cf1450e", "event": "http_request", "method": "GET", "path": "/api/v1/production/public-board", "status": 200, "duration_ms": 22.6}
+{"ts": "2026-12-23T21:13:03.424+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2fe379d5-d475-4b0e-9cfe-90a292227719", "event": "http_request", "method": "POST", "path": "/api/v1/production/batch-operations/d3643324-2d42-41c6-8678-ca930bce8bba/activities", "status": 201, "duration_ms": 167.0}
+{"ts": "2026-12-23T21:13:03.442+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e00f5783-2a32-47ea-8319-6608a581d040", "event": "http_request", "method": "POST", "path": "/api/v1/production/downtimes", "status": 400, "duration_ms": 16.2, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-23T21:13:03.442+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/production/downtimes", "request_id": "e00f5783-2a32-47ea-8319-6608a581d040"}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/production/downtimes
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase07_shifts.py::test_a_shift_its_targets_and_its_handover
+FAILED platform_core/tests/test_api_phase07_shifts.py::test_a_stop_of_the_line
+FAILED platform_core/tests/test_api_phase07_shifts.py::test_the_hall_board_names_no_person_and_no_order
+3 failed, 9 passed in 56.14s
+exit 1

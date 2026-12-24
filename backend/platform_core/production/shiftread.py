@@ -13,4 +13,5 @@ def shift_of(line_id: uuid.UUID | None, at: dt.datetime) -> ShiftInstance | None
     if line_id is None:
         return None
     rows = ShiftInstance.objects.filter(line_id=line_id, planned_start_at__lte=at, planned_end_at__gt=at)
+    rows = rows.exclude(status="WITHDRAWN")
     return rows.order_by("-planned_start_at", "-pk").first()

@@ -8,20 +8,26 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
+from datetime import timedelta
 from functools import partial
 from typing import Any
 
 import pytest
 from django.db import connection, transaction
+from django.db.models import F
 
 from platform_core.authz.policy import Caller
+from platform_core.commercial.models import CustomerOrderLine
 from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.engine_fixtures import with_role
 from platform_core.devtools.phase01_factories import org_unit
 from platform_core.engine.errors import AleekhanError
+from platform_core.engine.uow import unit_of_work
 from platform_core.engineering.bom_models import BomNode
+from platform_core.identity.models import Permission, Role, RolePermission
+from platform_core.product_identity.serials import cancel_serial
 from platform_core.production import models as m
 from platform_core.production import ports, store
 from platform_core.production.refusals import R7, REASON_CODE
@@ -58,6 +64,33 @@ def write_facts(pkg: Any, facts: RouteFacts) -> tuple[dict[Any, Any], dict[Any, 
     return ops, nodes
 
 
+def _other_phases(d: Doubles) -> None:
+    """The rights PHASE_08 and PHASE_09 will seed, as rows of the test database only (names of their planned
+    contracts)."""
+    held = {
+        "qa_inspector": (d.rights.decide, d.rights.reverse),
+        "warehouse_officer": (d.receipt_rights.receive, d.receipt_rights.reverse),
+    }
+    with as_owner():  # a grant is a migration's matter
+        for role, actions in held.items():
+            for action in actions:
+                Permission.objects.get_or_create(
+                    action=action,
+                    defaults={
+                        "module": action.split(".")[0],
+                        "description_fa": "مجوز ساختگی آزمون",
+                        "mfa_step_up": False,
+                        "business_approval": False,
+                        "maker_checker": False,
+                        "matrix_version": "7.0",
+                        "decision_id": "DEC-112",
+                    },
+                )
+                RolePermission.objects.get_or_create(
+                    role=Role.objects.get(code=role), permission_id=action, defaults={"grant_mode": "SCOPE"}
+                )
+
+
 class Doubles:
     """What a connected Quality, finished goods and Warehouse would answer."""
 
@@ -67,12 +100,17 @@ class Doubles:
         self.hold: Hold = Hold.CLEAR
         self.material: bool | None = True
         self.returns_open: bool | None = False
+        self.lot_holds: dict[uuid.UUID, Hold] = {}
+        self.rights = ports.QualityRights("quality.qc_disposition.decide", "quality.qc_disposition.reverse")
+        self.receipt_rights = ports.ReceiptRights("fg.receipt.post", "fg.receipt.return")
+        _other_phases(self)
 
     def qc_release(self, qc_release_id: uuid.UUID) -> ports.QcRelease | None:
         return self.releases.get(qc_release_id)
 
-    def quality_hold_state(self, caller: Caller, **_: Any) -> Hold:
-        return self.hold
+    def quality_hold_state(self, caller: Caller, **of: Any) -> Hold:
+        lot = of.get("material_lot_id")
+        return self.hold if lot is None else self.lot_holds[lot]
 
     def customer_return(self, return_id: uuid.UUID) -> ports.CustomerReturn | None:
         return self.returns.get(return_id)
@@ -81,7 +119,7 @@ class Doubles:
         return self.material
 
     def lots(self, work_batch_id: uuid.UUID) -> list[uuid.UUID]:
-        return []
+        return list(self.lot_holds)
 
     def open_returns(self, work_order_id: uuid.UUID) -> bool | None:
         return self.returns_open
@@ -184,6 +222,29 @@ def _output(batch: int, op: uuid.UUID, qty: int, book: Any) -> int:
     return int(book.output(batch, op, qty, key=key()))
 
 
+@contextmanager
+def as_owner() -> Iterator[None]:
+    """Rows as time would have made them: no trigger fires. Only the owner of the test database can."""
+    with transaction.atomic(), connection.cursor() as cur:
+        cur.execute("SET LOCAL session_replication_role = replica")
+        yield
+        cur.execute("SET LOCAL session_replication_role = origin")
+
+
+def days_ago(shift: m.ShiftInstance, days: int = 1) -> m.ShiftInstance:
+    """The shift, as if it had been opened ``days`` before. A shift is opened on its own day only."""
+    back = timedelta(days=days)
+    with as_owner():
+        m.ShiftInstance.objects.filter(pk=shift.pk).update(
+            business_date=F("business_date") - back,
+            planned_start_at=F("planned_start_at") - back,
+            planned_end_at=F("planned_end_at") - back,
+            created_at=F("created_at") - back,
+        )
+    shift.refresh_from_db()
+    return shift
+
+
 def settle() -> None:
     with connection.cursor() as cur:
         cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
@@ -235,3 +296,15 @@ def figures(book: Any, name: Callable[[Any], Any] = lambda o: o) -> Mapping[str,
         "reversals": sorted(str(d) for d in book.disposition_reversals),
         "credit": sorted((op(o), book.creditable_first_pass(o)) for o in counted),
     }
+
+
+def cancel_line(serial_id: uuid.UUID, caller: Caller) -> None:
+    """The order line and its serial cancelled together. After the release to planning the services and the
+    guards of PHASE_02 refuse that until a decision allows it (``CANCEL_AFTER_RELEASE``), so the line is
+    written without them; the serial goes through its own service and lock."""
+    with unit_of_work(caller.context(None)) as uow:
+        with as_owner():
+            CustomerOrderLine.objects.filter(serial_id=serial_id).update(
+                status="CANCELLED", cancel_reason="synthetic"
+            )
+        cancel_serial(uow, serial_id, reason="synthetic")

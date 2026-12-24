@@ -294,9 +294,14 @@ Part B connects `production/ports.py` `FinishedGoodsPort` with `ReceiptRights(re
 - Known failing test that came with the merge and is not ours: `test_phase06_matrix.py::test_withheld_permissions_are_exactly_…`. DEC-015 is APPROVED since
   2026-12-23, and the test in 0604ec9 still expects it open. PHASE_06 has corrected it on its branch (matrix v6.1, migration 0060); it goes with the next merge of
   that branch.
-- Not in this merge: PHASE_07 at 3167dac (its HTTP API reviewed, PHASE_06 up to 0060 merged, 0700 depends on 0060; test databases must be created again). It comes
+- Not in the first merge (6190f9e): PHASE_07 at 3167dac (its HTTP API reviewed, PHASE_06 up to 0060 merged, 0700 depends on 0060; test databases must be created again). It comes
   with the next merge, together with the corrected release table of PHASE_08.
 - REV-0956 is fixed by PHASE_06 at 7a48187 in the shared code (`api/parsers.py`, `decode_cursor`; PHASE_06, 2026-12-23 23:18 UTC). After the merge that brings
   it, our own `_refuse_unstorable_text` can go, once our API tests for those inputs pass without it (400 `VALIDATION_FAILED`, `INVALID_CURSOR`).
 - PHASE_06 at 6161e15 or later (0061 was changed in place there; 2026-12-24): last migration 0061 (matrix v6.2), contract 0.20.0-draft, DEC-148 logged as APPROVED. With the next merge, check every
   place that names 0059 or 0060 as the last PHASE_06 migration.
+- **Second merge, 2026-12-24:** PHASE_08 at d1b113c (its third review of the release tables: PASS, advisory), with PHASE_06 up to 0060 (b48baad) and PHASE_07 at
+  1382cc0. PHASE_07 and PHASE_08 describe their contract ahead of the start in `WORK_AHEAD` (`tests/openapi_contract.py`); ours keeps its own functions, because
+  its `$ref`s need the shared contract. One guard in 0805 will still change (a decision whose booking Production has reversed is refused); names, keys and columns stay.
+- Two more duties of part B: book a permit use for every shipped piece of a release that names a permit, also when the order does not need it any more
+  (technical choice of PHASE_08); refuse to take back a receipt whose goods wait in a counted return.

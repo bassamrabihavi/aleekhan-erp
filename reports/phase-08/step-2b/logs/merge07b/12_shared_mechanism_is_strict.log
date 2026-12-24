@@ -1,0 +1,12 @@
+# changes to the planned files in memory; what test_route_parity_with_openapi says
+unchanged: passes
+07 a routed path without the marker: FAILS
+07 a marker on a path that is not routed: FAILS
+07 a path outside its addresses: FAILS
+07 a path of the main contract: FAILS
+08 a routed path without the marker: FAILS
+08 a marker on a path that is not routed: FAILS
+08 a path outside its addresses: FAILS
+08 a path of the main contract: FAILS
+one path in both files: FAILS
+unchanged again: passes

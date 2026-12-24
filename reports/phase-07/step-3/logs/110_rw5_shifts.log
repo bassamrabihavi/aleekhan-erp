@@ -1,0 +1,4 @@
+$ pytest -q --reuse-db phase07_shifts phase07_approvals phase07_walk
+...................................                                      [100%]
+35 passed in 113.88s (0:01:53)
+exit 0

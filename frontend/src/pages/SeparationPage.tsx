@@ -1,13 +1,14 @@
 // Page 18 «جداسازی و رزرو مواد» (MOCK_UI_BINDING §11 / PHASE_06_DISCOVERY §9.1; the 13_20 engineering template of
 // pages 13-17): one serial's separation from its released BOM, its lines with the reserved / issued / short
 // quantities, the lot lookup (keyboard scan), raising a GAP for an uncovered rest and the reserve / issue actions.
-// Reserving is gated by DEC-017 / DEC-096 / DEC-097 (the server answers 409 RULE_NOT_APPROVED with the decision); the
-// issue permission is WITHHELD in matrix v6.0. The «انبار آزاد / انبار سبز / GAP» figures come from
-// getWarehouseAvailability (DEC-015 (a), PROVISIONAL) and the GAP cases, never from the mockup.
+// The gating comes from the one table of api/phase06: reserving stays closed by DEC-017 / DEC-096 (DEC-097 (a) is
+// APPROVED; the server answers 409 RULE_NOT_APPROVED with the decision); the issue (warehouse.issue.post, matrix v6.1:
+// warehouse officer / manager; DEC-015 (a) APPROVED) is a real call against the serial's active reservations. The
+// «انبار آزاد / انبار سبز / GAP» figures come from getWarehouseAvailability (DEC-015 (a)) and the GAP cases.
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { g6, get6, GATED6, K6, PERM6, send6, type Separation, type SeparationLine } from "../api/phase06";
+import { g6, get6, GATED6, K6, PERM6, send6, type Reservation, type Separation, type SeparationLine } from "../api/phase06";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
 import { DataView } from "../components/DataView";
@@ -27,7 +28,7 @@ import { navigate } from "../lib/router";
 import { useAction } from "../lib/useAction";
 import { Cards, Denied, Gate, InfoButtons, Kpis, Process, SearchField, Shell, StatusFilter, TablePanel, Tasks, Visual } from "./engTemplate";
 import { P3Head } from "./phase03Shared";
-import { GateNote, MaterialRef, SnapshotFreshness, WithheldAction } from "./phase06Shared";
+import { GateNote, MaterialRef, SnapshotFreshness } from "./phase06Shared";
 
 export function SeparationPage({ separationId }: { separationId: string | null }) {
   const { can } = useAuth();
@@ -42,7 +43,7 @@ function SeparationView({ separationId }: { separationId: string | null }) {
   const action = useAction();
   const [status, setStatus] = useState("");
   const [term, setTerm] = useState("");
-  const [dialog, setDialog] = useState<"new" | "cancel" | { gap: SeparationLine } | null>(null);
+  const [dialog, setDialog] = useState<"new" | "cancel" | "issue" | { gap: SeparationLine } | null>(null);
   // REV-0651: the separation picker, the GAPs / reservations of the serial and the hold count read every page
   const list = useAllPages([...K6.separations, "list"], "/warehouse/separations", g6.separationPage, { status: status || undefined });
   const selId = separationId ?? list.data?.items[0]?.separation_id ?? null;
@@ -90,6 +91,17 @@ function SeparationView({ separationId }: { separationId: string | null }) {
   const base = s ? `/warehouse/separations/${s.separation_id}` : "";
   const inv = [K6.separations, K6.stock, K6.gaps];
   const mayConfirm = can(PERM6.reservationConfirm);
+  // the issue posts only against this separation's active (not suspended) reservations
+  const issuable = (res.data?.items ?? []).filter((r) => r.separation_id === s?.separation_id && (r.state === "RESERVED" || r.state === "PARTIALLY_ISSUED") && !r.suspended);
+  const issueWhy = !can(PERM6.issuePost)
+    ? "حواله به تولید نقش کارشناس یا مدیر انبار مواد می‌خواهد (warehouse.issue.post)."
+    : !s || s.status !== "OPEN"
+      ? "جداسازی باز انتخاب نشده است."
+      : (GATED6.issueSeparation ?? []).length > 0
+        ? `حواله تا تصمیم ${(GATED6.issueSeparation ?? []).join("، ")} بسته است.`
+        : issuable.length === 0
+          ? `رزرو فعالی برای حواله نیست (رزرو تا تصمیم ${(GATED6.reserveSeparation ?? []).join("، ") || "—"} بسته است).`
+          : null;
   const reserve = () => {
     if (!s) return;
     void action.run((key) => send6(`${base}/reserve`, g6.separation, { separation_line_ids: lines.filter((l) => positive(l.shortage_qty)).map((l) => l.separation_line_id), note: "" }, key, version), inv);
@@ -151,7 +163,11 @@ function SeparationView({ separationId }: { separationId: string | null }) {
             <>
               <GateNote compact decisions={GATED6.reserveSeparation ?? []} testId="sep-gate-note" />
               <div className="actions6">
-                <WithheldAction label="تأیید تحویل (حواله)" perm={PERM6.issuePost} testId="sep-issue-withheld" />
+                {issueWhy ? (
+                  <DisabledAction label="تأیید تحویل (حواله)" reason={issueWhy} testId="sep-issue-disabled" />
+                ) : (
+                  <button type="button" className="btn btn--outline btn--compact" onClick={() => { action.reset(); setDialog("issue"); }} data-testid="sep-issue">تأیید تحویل (حواله)</button>
+                )}
                 {s && s.status === "OPEN" && mayConfirm ? <button type="button" className="btn btn--danger-outline btn--compact" onClick={() => { setDialog("cancel"); }} data-testid="sep-cancel">لغو جداسازی</button> : null}
               </div>
               <ActionError error={action.error} />
@@ -163,7 +179,7 @@ function SeparationView({ separationId }: { separationId: string | null }) {
         <Visual title="نمای موجودی ماده منتخب" id="p18-vis" aside={<MaterialPicker lines={lines} value={first?.separation_line_id ?? null} onChange={setPickedLine} />}>
           <SnapshotFreshness compact />
           <ul className="p6flow" aria-label={first ? `انبار آزاد، انبار سبز و GAP ماده ${ROLE_FA[first.material_role] ?? first.material_role}` : "انبار آزاد، انبار سبز و GAP"} data-testid="sep-diagram">
-            <li className="p6flow__box"><span>انبار آزاد</span><strong>{!first ? "—" : !can(PERM6.stockRead) ? "—" : avail.isError ? "نامشخص" : qty(freeSum ?? (avail.isPending ? null : "0"), first.uom)}</strong><small>قابل استفاده (DEC-015 موقت)</small></li>
+            <li className="p6flow__box"><span>انبار آزاد</span><strong>{!first ? "—" : !can(PERM6.stockRead) ? "—" : avail.isError ? "نامشخص" : qty(freeSum ?? (avail.isPending ? null : "0"), first.uom)}</strong><small>قابل استفاده (DEC-015)</small></li>
             <li className="p6flow__box"><span>انبار سبز</span><strong>{!first ? "—" : qty(resSum ?? (avail.isPending ? null : "0"), first.uom)}</strong><small>رزرو شده</small></li>
             <li className="p6flow__box p6flow__box--gap"><span>GAP</span><strong>{!first ? "—" : qty(gapOpen ?? (gaps.isPending ? null : "0"), first.uom)}</strong><small>کسری باز</small></li>
           </ul>
@@ -228,6 +244,7 @@ function SeparationView({ separationId }: { separationId: string | null }) {
     >
       {dialog === "new" ? <NewSeparation onClose={() => { setDialog(null); }} /> : null}
       {dialog === "cancel" && s ? <ReasonDialog title="لغو جداسازی" submitLabel="لغو جداسازی" danger action={action} testId="sep-cancel-dialog" onClose={() => { setDialog(null); }} onSubmit={async (reason) => !!(await action.run((key) => send6(`${base}/cancel`, g6.separation, { reason }, key, version), inv))} /> : null}
+      {dialog === "issue" && s ? <IssueDialog separation={s} version={version} reservations={issuable} onClose={() => { setDialog(null); }} /> : null}
       {dialog && typeof dialog === "object" && s ? <RaiseGap serialId={s.serial_id} line={dialog.gap} onClose={() => { setDialog(null); }} /> : null}
     </Shell>
   );
@@ -254,6 +271,47 @@ function NewSeparation({ onClose }: { onClose: () => void }) {
         <ActionError error={act.error} />
         <div className="form__actions">
           <button type="submit" className="btn btn--primary" disabled={act.pending || !ok} data-testid="sep-create">ساخت جداسازی</button>
+          <button type="button" className="btn btn--secondary" onClick={onClose}>انصراف</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** The issue to production (issueSeparation, warehouse.issue.post; DEC-015 (a) APPROVED): a quantity per active
+ * reservation, never more than its reserved rest (the server refuses ISSUE_EXCEEDS_RESERVATION). */
+function IssueDialog({ separation, version, reservations, onClose }: { separation: Separation; version: number | null; reservations: readonly Reservation[]; onClose: () => void }) {
+  const act = useAction();
+  const [qtys, setQtys] = useState<Record<string, string>>({});
+  const [note, setNote] = useState("");
+  const items = reservations.map((r) => ({ reservation_id: r.reservation_id, qty: (qtys[r.reservation_id] ?? "").trim() })).filter((x) => x.qty !== "");
+  return (
+    <Dialog title={`حواله جداسازی ${separation.separation_no}`} onClose={onClose} testId="sep-issue-dialog">
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void act.run((key) => send6(`/warehouse/separations/${separation.separation_id}/issue`, g6.separation, { items, note: note.trim() }, key, version), [K6.separations, K6.stock]).then((r) => { if (r) onClose(); });
+        }}
+      >
+        <TableWrap>
+          <table className="table table--plain" data-testid="sep-issue-lines">
+            <thead><tr><th scope="col">ماده</th><th scope="col">رزرو / تحویل‌شده</th><th scope="col">مقدار حواله</th></tr></thead>
+            <tbody>
+              {reservations.map((r) => (
+                <tr key={r.reservation_id}>
+                  <td><MaterialRef id={r.material_id} /></td>
+                  <td>{qty(r.qty, r.uom)} / {qty(r.issued_qty, r.uom)}</td>
+                  <td><input className="input input--narrow" inputMode="decimal" aria-label={`مقدار حواله (${r.uom})`} value={qtys[r.reservation_id] ?? ""} onChange={(e) => { setQtys({ ...qtys, [r.reservation_id]: e.target.value }); }} data-testid="sep-issue-qty" /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableWrap>
+        <Field label="یادداشت">{(id) => <input id={id} className="input" value={note} onChange={(e) => { setNote(e.target.value); }} />}</Field>
+        <ActionError error={act.error} />
+        <div className="form__actions">
+          <button type="submit" className="btn btn--primary" disabled={act.pending || items.length === 0 || version === null} data-testid="sep-issue-submit">ثبت حواله</button>
           <button type="button" className="btn btn--secondary" onClick={onClose}>انصراف</button>
         </div>
       </form>

@@ -1,0 +1,511 @@
+"""Shifts, stops, reasons, stations, devices, boards and the PHASE_07 part of maintenance (PHASE_07 / 07.4,
+pages 21 - 23, 27, 28, 50, 51). Presence and personal figures follow DEC-120 (c), the public board
+DEC-121 (a), PROVISIONAL. Maintenance orders and instruments wait for DEC-124, devices and their limits for
+DEC-018."""
+
+from __future__ import annotations
+
+import uuid
+from decimal import Decimal
+from typing import Any
+
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from platform_core.authz.policy import scope_q
+from platform_core.engine.context import db_now
+from platform_core.planning.calendar_windows import local_day
+from platform_core.production import boards, downtimes, lists, performance, shifts
+from platform_core.production import models as m
+from platform_core.production.calibration import CalibrationState
+from platform_core.production.figures import one_moment
+from platform_core.production.refusals import R7, refuse
+from platform_core.resources.models import LineInstance
+
+from ..phase01.common import NO_STORE, body_of, etag_response, query_choice, utc_req
+from ..phase02.common import scoped
+from ..phase03.common import paginate_batch, write
+from ..phase05.common import NEWEST, line_filter
+from . import serializers as S
+from .common import Phase07View, by_ids, command, of_batch, on_line, one, optional_date, undecided
+
+BATCH_READ = "production.batch.read"
+SHIFT_READ = "production.shift.read"
+DEVICE_MANAGE = "production.terminal_device.manage"
+CONFLICT_READ = "production.offline_conflict.read"
+ORDER_READ, ORDER_MANAGE = "maintenance.order.read", "maintenance.order.manage"
+INSTRUMENT_READ, INSTRUMENT_MANAGE = "maintenance.instrument.read", "maintenance.instrument.manage"
+
+
+# =============================================================================================== shifts
+def _shift(s: m.ShiftInstance) -> S.Row:
+    return S.shifts([m.ShiftInstance.objects.get(pk=s.pk)])[0]
+
+
+class ShiftsView(Phase07View):
+    required_action = SHIFT_READ
+    write_action = shifts.MANAGE
+
+    def get(self, request: Request) -> Response:
+        qs = by_ids(request, m.ShiftInstance.objects.filter(on_line(self)), {"line_id": "line_id"})
+        if day := optional_date(request, "business_date"):
+            qs = qs.filter(business_date=day)
+        return paginate_batch(request, self, qs, S.shifts, ordering=("-planned_start_at", "-id"))
+
+    def post(self, request: Request) -> Response:
+        return command(self, shifts.open_shift, show=_shift, status=201, body="OpenShiftRequest")
+
+
+class ShiftView(Phase07View):
+    required_action = SHIFT_READ
+
+    def get(self, request: Request, shift_instance_id: uuid.UUID) -> Response:
+        s = one(m.ShiftInstance.objects.filter(on_line(self)), shift_instance_id)
+        return etag_response(_shift(s), s.row_version)
+
+
+def _revise(caller: Any, shift_instance_id: uuid.UUID, *, target_person_min: str, **rest: Any) -> Any:
+    target = Decimal(target_person_min)
+    return shifts.revise_shift_target(caller, shift_instance_id, target_person_min=target, **rest)
+
+
+class ShiftTargetsView(Phase07View):
+    """Person-minutes, never SWU. The answer is the shift with all its targets."""
+
+    required_action = shifts.TARGET
+
+    def post(self, request: Request, shift_instance_id: uuid.UUID) -> Response:
+        return command(
+            self,
+            _revise,
+            shift_instance_id,
+            show=lambda t: _shift(t.shift_instance),
+            status=201,
+            body="ShiftTargetRequest",
+        )
+
+
+class WithdrawShiftView(Phase07View):
+    required_action = shifts.MANAGE
+
+    def post(self, request: Request, shift_instance_id: uuid.UUID) -> Response:
+        return command(
+            self, shifts.withdraw_shift, shift_instance_id, show=_shift, body="ReasonRequest", versioned=True
+        )
+
+
+class PresenceView(Phase07View):
+    """Yes or no, without a reason (DEC-120 (c)). The answer is what is known of the shift by now."""
+
+    required_action = shifts.MANAGE
+
+    def post(self, request: Request, shift_instance_id: uuid.UUID) -> Response:
+        return command(
+            self,
+            shifts.record_presence,
+            shift_instance_id,
+            show=S.presence,
+            body="ShiftPresenceRequest",
+            versioned=True,
+        )
+
+
+class PerformanceView(Phase07View):
+    """S3. An operator gets his own rows only; no order by a figure, no pages, no export (DEC-120 (c))."""
+
+    required_action = performance.READ
+
+    def get(self, request: Request, shift_instance_id: uuid.UUID) -> Response:
+        with one_moment():
+            shift, rows = performance.shift_performance(self.caller(), shift_instance_id)
+            out = {
+                "shift_instance_id": str(shift.pk),
+                "rows": [S.person_row(r) for r in rows[: performance.MAX_ROWS]],
+                "as_of": utc_req(db_now()),
+                "truncated": len(rows) > performance.MAX_ROWS,
+            }
+        return Response(out, headers=NO_STORE)
+
+
+class SubmitHandoverView(Phase07View):
+    required_action = shifts.MANAGE
+
+    def post(self, request: Request, shift_instance_id: uuid.UUID) -> Response:
+        return command(
+            self,
+            shifts.submit_handover,
+            shift_instance_id,
+            show=S.handover,
+            body="HandoverSubmitRequest",
+            versioned=True,
+        )
+
+
+class HandoverView(Phase07View):
+    required_action = SHIFT_READ
+
+    def get(self, request: Request, handover_id: uuid.UUID) -> Response:
+        h = one(m.ShiftHandover.objects.filter(on_line(self, "shift_instance__line")), handover_id)
+        return etag_response(S.handover(h), h.row_version)
+
+
+class _DecideHandover(Phase07View):
+    required_action = shifts.MANAGE
+    accept = False
+
+    def post(self, request: Request, handover_id: uuid.UUID) -> Response:
+        return command(
+            self,
+            shifts.decide_handover,
+            handover_id,
+            show=S.handover,
+            body="HandoverDecisionRequest",
+            versioned=True,
+            accept=self.accept,
+        )
+
+
+class AcceptHandoverView(_DecideHandover):
+    accept = True
+
+
+class DisputeHandoverView(_DecideHandover):
+    accept = False
+
+
+# =============================================================================================== stops
+def _downtime(d: m.ProductionDowntime) -> S.Row:
+    return S.downtimes([d])[0]
+
+
+class DowntimesView(Phase07View):
+    required_action = "production.downtime.read"
+    write_action = downtimes.RECORD
+
+    def get(self, request: Request) -> Response:
+        qs = by_ids(request, m.ProductionDowntime.objects.filter(on_line(self)), {"line_id": "line_id"})
+        if status := query_choice(request, "status", ("OPEN", "RESOLVED", "CANCELLED")):
+            qs = qs.filter(status=status)
+        return paginate_batch(request, self, qs, S.downtimes, ordering=("-started_at", "-id"))
+
+    def post(self, request: Request) -> Response:
+        return command(
+            self,
+            downtimes.start_downtime,
+            show=_downtime,
+            status=201,
+            body="ProductionDowntimeCreateRequest",
+        )
+
+
+class ResolveDowntimeView(Phase07View):
+    required_action = downtimes.RECORD
+
+    def post(self, request: Request, production_downtime_id: uuid.UUID) -> Response:
+        return command(
+            self,
+            downtimes.resolve_downtime,
+            production_downtime_id,
+            show=_downtime,
+            body="ProductionDowntimeResolveRequest",
+            versioned=True,
+        )
+
+
+class CancelDowntimeView(Phase07View):
+    required_action = downtimes.RECORD
+
+    def post(self, request: Request, production_downtime_id: uuid.UUID) -> Response:
+        return command(
+            self,
+            downtimes.cancel_downtime,
+            production_downtime_id,
+            show=_downtime,
+            body="ReasonRequest",
+            versioned=True,
+        )
+
+
+# =============================================================================================== reasons
+def _reason(r: m.ProductionReasonCode) -> S.Row:
+    return S.reason_codes([r])[0]
+
+
+class ReasonCodesView(Phase07View):
+    """One list for the factory; it belongs to no line and names no one's work, so every holder reads it."""
+
+    required_action = "production.reason_code.read"
+    write_action = lists.REASONS
+
+    def get(self, request: Request) -> Response:
+        qs = m.ProductionReasonCode.objects.all()
+        if kind := query_choice(request, "kind", m.ReasonKind):
+            qs = qs.filter(kind=kind)
+        return paginate_batch(request, self, qs, S.reason_codes, ordering=NEWEST)
+
+    def post(self, request: Request) -> Response:
+        return command(
+            self, lists.propose_reason_code, show=_reason, status=201, body="ReasonCodeCreateRequest"
+        )
+
+
+class ApproveReasonCodeView(Phase07View):
+    required_action = lists.APPROVE
+
+    def post(self, request: Request, reason_code_id: uuid.UUID) -> Response:
+        return command(self, lists.approve_reason_code, reason_code_id, show=_reason, versioned=True)
+
+
+class RetireReasonCodeView(Phase07View):
+    required_action = lists.REASONS
+
+    def post(self, request: Request, reason_code_id: uuid.UUID) -> Response:
+        return command(
+            self,
+            lists.retire_reason_code,
+            reason_code_id,
+            show=_reason,
+            body="ReasonRequest",
+            versioned=True,
+        )
+
+
+# =============================================================================================== stations
+def _station(s: m.ProductionStation) -> S.Row:
+    return S.stations([s])[0]
+
+
+class StationsView(Phase07View):
+    required_action = "production.station.read"
+    write_action = lists.STATIONS
+
+    def get(self, request: Request) -> Response:
+        qs = by_ids(request, m.ProductionStation.objects.filter(on_line(self)), {"line_id": "line_id"})
+        return paginate_batch(request, self, qs, S.stations, ordering=("code", "id"))
+
+    def post(self, request: Request) -> Response:
+        return command(
+            self,
+            lists.create_station,
+            show=_station,
+            status=201,
+            body="StationCreateRequest",
+            lists=("operation_template_ids",),
+        )
+
+
+class StationView(Phase07View):
+    required_action = lists.STATIONS
+
+    def patch(self, request: Request, station_id: uuid.UUID) -> Response:
+        return command(
+            self,
+            lists.update_station,
+            station_id,
+            show=_station,
+            body="StationUpdateRequest",
+            versioned=True,
+            lists=("operation_template_ids",),
+        )
+
+
+# =============================================================================== devices, offline events
+class DevicesView(Phase07View):
+    required_action = "production.terminal_device.read"
+    write_action = DEVICE_MANAGE
+
+    def get(self, request: Request) -> Response:
+        qs = m.TerminalDevice.objects.filter(on_line(self))
+        return paginate_batch(request, self, qs, S.devices, ordering=NEWEST)
+
+    def post(self, request: Request) -> Response:
+        return undecided(self, "registerTerminalDevice", body="TerminalDeviceCreateRequest")
+
+
+class RevokeDeviceView(Phase07View):
+    required_action = DEVICE_MANAGE
+
+    def post(self, request: Request, device_id: uuid.UUID) -> Response:
+        return undecided(self, "revokeTerminalDevice", body="ReasonRequest", versioned=True)
+
+
+class OfflineSyncView(Phase07View):
+    """Nothing is recorded without the network (DEC-018, offline part (a)): the queue is refused."""
+
+    required_action = "production.activity.record"
+
+    def post(self, request: Request) -> Response:
+        body_of(request, "OfflineSyncRequest")
+
+        def run(*_: Any) -> Any:
+            refuse(R7.OFFLINE_NOT_ALLOWED, detail="nothing is recorded without the network")
+
+        return write(self, run)
+
+
+class OfflineConflictsView(Phase07View):
+    """None exists while offline work is not allowed. An operator sees what he captured himself."""
+
+    required_action = CONFLICT_READ
+
+    def get(self, request: Request) -> Response:
+        seen = scope_q(
+            self.caller(),
+            self.required_action,
+            unit_field="offline_event__activity__batch_operation__line__org_unit_id",
+            owner_fields=("offline_event__captured_by",),
+        )
+        qs = m.OfflineConflict.objects.select_related("offline_event").filter(seen)
+        if status := query_choice(request, "status", m.ConflictState):
+            qs = qs.filter(status=status)
+        return paginate_batch(request, self, qs, S.offline_conflicts, ordering=NEWEST)
+
+
+class ResolveConflictView(Phase07View):
+    required_action = "production.offline_conflict.resolve"
+
+    def post(self, request: Request, offline_conflict_id: uuid.UUID) -> Response:
+        return undecided(self, "resolveOfflineConflict", body="OfflineConflictResolveRequest", versioned=True)
+
+
+# =============================================================================================== boards
+class TerminalWorkView(Phase07View):
+    """Only the caller's own work and what is ready on his line."""
+
+    required_action = S.ACTIVITY_READ
+
+    def get(self, request: Request) -> Response:
+        with one_moment():
+            items, truncated = boards.my_work(self.caller())
+            out = {
+                "items": [S.work_item(w) for w in items],
+                "server_time": utc_req(db_now()),
+                "offline_capture_allowed": False,
+                "truncated": truncated,
+            }
+        return Response(out, headers=NO_STORE)
+
+
+class LineBoardView(Phase07View):
+    required_action = BATCH_READ
+
+    def get(self, request: Request) -> Response:
+        lines = LineInstance.objects.filter(line_filter(self, "org_unit_id"))
+        lines = by_ids(request, lines, {"line_id": "pk"})
+        with one_moment():
+            now = db_now()
+            rows, truncated = boards.line_board(list(lines.order_by("code", "pk")), now)
+        out = {"items": [S.line_row(r) for r in rows], "as_of": utc_req(now), "truncated": truncated}
+        return Response(out, headers=NO_STORE)
+
+
+class CuttingBoardView(Phase07View):
+    required_action = BATCH_READ
+
+    def get(self, request: Request) -> Response:
+        qs = m.WorkBatch.objects.filter(of_batch(self, "pk"), status__in=boards.WORKING)
+        qs = qs.filter(batch_kind="STANDARD")
+        if "line_id" in request.query_params:
+            there = by_ids(request, m.BatchOperation.objects.all(), {"line_id": "line_id"})
+            qs = qs.filter(pk__in=there.values("work_batch_id"))
+
+        def many(rows: Any) -> list[S.Row]:
+            return [S.cutting_row(r) for r in boards.cutting_rows(self.caller(), rows)]
+
+        with one_moment():
+            response = paginate_batch(request, self, qs, many, ordering=NEWEST)
+            response.data["as_of"] = utc_req(db_now())
+        return response
+
+
+class PublicBoardView(Phase07View):
+    """DEC-121 (a), PROVISIONAL. The account of the hall screen is not built: it needs an account without a
+    person, which DEC-052 excludes today."""
+
+    required_action = "production.public_board.read"
+
+    def get(self, request: Request) -> Response:
+        lines = LineInstance.objects.filter(line_filter(self, "org_unit_id"), status="ACTIVE")
+        with one_moment():
+            now, some = db_now(), list(lines.order_by("code", "pk")[: boards.MAX_LINES + 1])
+            rows, shift = boards.public_board(some[: boards.MAX_LINES], now)
+        out = {
+            "business_date": local_day(now).isoformat(),
+            "shift_title_fa": shift,
+            "lines": [S.public_line(r) for r in rows],
+            "as_of": utc_req(now),
+            "truncated": len(some) > boards.MAX_LINES,
+        }
+        return Response(out, headers=NO_STORE)
+
+
+# =============================================================================================== maintenance
+class MaintenanceOrdersView(Phase07View):
+    required_action = ORDER_READ
+    write_action = ORDER_MANAGE
+
+    def get(self, request: Request) -> Response:
+        qs = m.MaintenanceOrder.objects.filter(on_line(self, "machine__home_line"))
+        qs = by_ids(request, qs, {"machine_id": "machine_id"})
+        return paginate_batch(request, self, qs, S.maintenance_orders, ordering=NEWEST)
+
+    def post(self, request: Request) -> Response:
+        return undecided(self, "openMaintenanceOrder", body="MaintenanceOrderCreateRequest")
+
+
+class MaintenanceOrderView(Phase07View):
+    required_action = ORDER_READ
+
+    def get(self, request: Request, maintenance_order_id: uuid.UUID) -> Response:
+        o = one(m.MaintenanceOrder.objects.filter(on_line(self, "machine__home_line")), maintenance_order_id)
+        return etag_response(S.maintenance_orders([o])[0], o.row_version)
+
+
+class SparePartNeedsView(Phase07View):
+    required_action = ORDER_MANAGE
+
+    def post(self, request: Request, maintenance_order_id: uuid.UUID) -> Response:
+        return undecided(self, "addSparePartNeed", body="SparePartNeedRequest")
+
+
+class CompleteMaintenanceOrderView(Phase07View):
+    required_action = ORDER_MANAGE
+
+    def post(self, request: Request, maintenance_order_id: uuid.UUID) -> Response:
+        return undecided(
+            self, "completeMaintenanceOrder", body="MaintenanceOrderCompleteRequest", versioned=True
+        )
+
+
+class CancelMaintenanceOrderView(Phase07View):
+    required_action = ORDER_MANAGE
+
+    def post(self, request: Request, maintenance_order_id: uuid.UUID) -> Response:
+        return undecided(self, "cancelMaintenanceOrder", body="ReasonRequest", versioned=True)
+
+
+class InstrumentsView(Phase07View):
+    """Instruments belong to no line: a factory-wide grant sees them all."""
+
+    required_action = INSTRUMENT_READ
+    write_action = INSTRUMENT_MANAGE
+
+    def get(self, request: Request) -> Response:
+        qs, today = scoped(self, m.MeasuringInstrument.objects.all()), local_day(db_now())
+        if state := query_choice(request, "calibration_state", CalibrationState):
+            qs = qs.filter(pk__in=S.in_calibration_state(qs, state, today))
+
+        def many(rows: Any) -> list[S.Row]:
+            return S.instruments(rows, today)
+
+        return paginate_batch(request, self, qs, many, ordering=NEWEST)
+
+    def post(self, request: Request) -> Response:
+        return undecided(self, "registerMeasuringInstrument", body="InstrumentCreateRequest")
+
+
+class CalibrationsView(Phase07View):
+    required_action = INSTRUMENT_MANAGE
+
+    def post(self, request: Request, instrument_id: uuid.UUID) -> Response:
+        return undecided(self, "recordCalibration", body="CalibrationRecordRequest")

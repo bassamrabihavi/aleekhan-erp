@@ -18,8 +18,10 @@ from platform_core.engine.errors import NotFound
 from platform_core.engine.uow import UnitOfWork
 from platform_core.resources.models import LineInstance
 
+from .handed import not_handed_over
 from .models import (
     BatchOperation,
+    BatchTransfer,
     LineSplitRequest,
     ProductionActivity,
     ProductionPosting,
@@ -34,6 +36,7 @@ from .p7common import (
     has_action,
     ids,
     line_scope,
+    live_serial,
     once,
     reason7,
     record7,
@@ -75,6 +78,14 @@ def active_line(line_id: Any, *, field: str = "line_id") -> LineInstance:
     if row is None:
         refuse(R7.INVALID, field=field, detail="no such active line")
     return row
+
+
+def no_open_handover(work_batch_ids: Iterable[uuid.UUID]) -> None:
+    """The line of a batch does not change, and it is not merged, while a handover waits for its receiver."""
+    if BatchTransfer.objects.filter(work_batch_id__in=list(work_batch_ids), status="PROPOSED").exists():
+        refuse(
+            R7.STATE_NOT_ALLOWED, detail="a handover of the batch is open; it is received or withdrawn first"
+        )
 
 
 def batch_event(
@@ -130,6 +141,7 @@ def create_batch(
 
     def act(uow: UnitOfWork, posting: ProductionPosting) -> WorkBatch:
         s = Store(order.pk)
+        live_serial(order.serial_id)
         i = s.book.create_batch(planned_qty, s.facts, {o: d for o, (d, _) in chosen.items()})
         lines: dict[uuid.UUID, uuid.UUID] = {}
         if line is not None:
@@ -190,9 +202,11 @@ def assign_batch_line(
         s = Store(batch.work_order_id)
         i = s.batch_no(batch.pk)
         s.book._live(i)
+        no_open_handover([batch.pk])
         moved = [o for o in wanted if s.rows[i][s.place(o)[1]].line_id != line.pk]
         if not moved:
             refuse(R7.INVALID, field="line_id", detail="the operations stand on this line already")
+        not_handed_over(s, i, moved)
         s.check_lines({s.place(o): line.pk for o in moved})
         for o in moved:
             row = BatchOperation.objects.select_related("station").get(pk=o)
@@ -362,6 +376,7 @@ def merge_batches(
         check_version(target, expected_version)
         s = Store(target.work_order_id)
         t, numbers = s.batch_no(target.pk), [s.batch_no(b.pk) for b in sources]
+        no_open_handover([target.pk, *(b.pk for b in sources)])
         busy = ProductionActivity.objects.filter(batch_operation__work_batch__in=[target, *sources])
         running = {
             s.batch_no(b)

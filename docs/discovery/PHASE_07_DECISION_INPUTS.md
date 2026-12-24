@@ -41,8 +41,8 @@ PROPOSED and are not asked here.
   facts are complete. (c) needs a cause per fault and invites disputes; double credit risk.
 - **Recommendation «فقط پیشنهاد»:** (a).
 - **Safe as PROVISIONAL:** yes for "no SWU shown, rework earns nothing". **Not defaultable:** the number itself.
-- **Blocks:** every SWU and earned figure, until the number is given; the percent on page 48. `getOperatorPerformance` waits for
-  DEC-120. `reviseShiftTarget` (person-minutes) is free.
+- **Blocks:** every SWU and earned figure, until the number is given; the percent on page 48. `getOperatorPerformance`
+  shows no earned figure. `reviseShiftTarget` (person-minutes) is free.
 
 ## 3. DEC-114 (P0) — one order on two lines at the same time
 - **Status.** APPROVED (a) by the employer, 2026-12-23 04:32 UTC.
@@ -121,7 +121,7 @@ PROPOSED and are not asked here.
   supervisors, approved by the production manager. (b) Operators record line stops too. (c) Free text only.
 - **Consequences.** (c) no analysis; (b) one stop may be recorded several times.
 - **Recommendation «فقط پیشنهاد»:** (a). **Safe as PROVISIONAL:** yes for the way; the list itself no (F-3).
-- **Blocks:** `startProductionDowntime`, `approveReasonCode`.
+- **APPROVED (a)**, 2026-12-23 10:34 UTC. Built in 07.4; the list stays empty until the factory gives it (F-3).
 
 ## 9. DEC-120 (P1) — personal figures and presence
 - **Question.** Who sees the figures of one person, and how long are they kept?
@@ -135,8 +135,10 @@ PROPOSED and are not asked here.
   personal data without a stated need.
 - **Recommendation «فقط پیشنهاد»:** (a). It follows TC/05 but not ROLES, so it needs the employer's own
   word; until then the narrower (b).
-- **Safe as PROVISIONAL:** only (b). **Not defaultable:** retention period. **Blocks:** `getOperatorPerformance`,
-  `recordShiftPresence`.
+- **Safe as PROVISIONAL:** only (b). **Not defaultable:** retention period.
+- **APPROVED (c)**, 2026-12-23 11:29 UTC: the person, the supervisor of the line, the production manager and management
+  (`management_viewer`); no ranking, no export, no link to pay. Built in 07.4. **Blocks:** nothing any more. How long the figures
+  are kept stays open (F-10); until then nothing is deleted.
 
 ## 10. DEC-121 (P1) — hall board
 - **Question.** What does the hall screen show, and how is it signed in?
@@ -147,7 +149,10 @@ PROPOSED and are not asked here.
   person signs the screen in every day. (c) Open page without sign-in.
 - **Consequences.** (a) needs a small identity extension; (b) a personal session stands open in the hall; (c) breaks
   "every operation needs a session".
-- **Recommendation «فقط پیشنهاد»:** (a). **Safe as PROVISIONAL:** yes. **Blocks:** `getPublicLineBoard`.
+- **Recommendation «فقط پیشنهاد»:** (a). **Safe as PROVISIONAL:** yes. **Blocks:** the display account of page 48.
+- **State.** No answer within two hours: (a) is PROVISIONAL since 2026-12-23 20:55 UTC, **not approved**. `getPublicLineBoard`
+  is built for the roles that hold its right. The account is not: a shared account contradicts DEC-052 (approved: no shared
+  terminal account) and changes the constraint on account kinds, so it needs its own answer.
 
 ## 11. DEC-122 (P1) — accepting and using material
 - **Question.** Is used material measured, or taken from the BOM?
@@ -211,9 +216,9 @@ PROPOSED and are not asked here.
 | DEC-118 | P0 | APPROVED (a) | — | handover |
 | DEC-018 | P1 | offline APPROVED (a); labels, devices, limits: 07.4 | none for the open parts | WIP-04 |
 | DEC-122 | P1 | 07.4 | (a) | material trace |
-| DEC-119 | P1 | 07.4 | (a), list empty | — |
-| DEC-120 | P1 | 07.5 | (b) only | privacy |
-| DEC-121 | P1 | 07.5 | (a) | page 48 |
+| DEC-119 | P1 | APPROVED (a) | — (list empty) | — |
+| DEC-120 | P1 | APPROVED (c); retention open | none for the retention | privacy |
+| DEC-121 | P1 | PROVISIONAL (a), not approved; display account open | (a) | page 48 |
 | DEC-123 | P1 | pilot | (a) | — |
 | DEC-124 | P2 | 07.5 | (a) | page 51 |
 

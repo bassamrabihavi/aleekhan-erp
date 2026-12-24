@@ -1,0 +1,39 @@
+# mutation_phase08_product.py <copy> <db> 'R 1' 'R higher' 'R cons' (docstring of 0805 changed afterwards, no SQL)
+NOTICE:  database "test_imp4" does not exist, skipping
+PASS | unchanged copy, every selection
+DETECTED | R 1290 named by a returned part | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1290_a_record_whose_goods_came_back_is_never_withdrawn
+DETECTED | R 1290 named by a shipment | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1290_a_shipped_record_keeps_its_part_of_the_permit
+DETECTED | R 1290 named by blocked goods | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1290_a_record_with_blocked_goods_is_not_withdrawn
+DETECTED | R 1290 record of a customer return | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1290_a_record_whose_goods_came_back_is_never_withdrawn
+DETECTED | R 1290 race | FAILED platform_core/tests/test_phase08_product_races.py::test_rev1290_a_withdrawal_and_a_shipment_wait_for_each_other
+DETECTED | R 1291 count above the notice | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1291_a_count_stays_within_notice_and_receipt
+DETECTED | R 1291 count above the received pieces | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1291_a_count_stays_within_notice_and_receipt
+DETECTED | R 1291 closing forgets what came back | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1291_closing_leaves_out_what_came_back
+DETECTED | R 1291 two counts at once | FAILED platform_core/tests/test_phase08_product_races.py::test_rev1291_two_counts_of_one_record_wait_for_each_other
+DETECTED | R 1292 shipped pieces forgotten | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1292_blocked_returned_and_shipped_pieces_are_one_sum
+DETECTED | R 1292 blocked goods forgotten | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1292_blocked_returned_and_shipped_pieces_are_one_sum
+DETECTED | R 1292 an undecided return keeps no room | FAILED platform_core/tests/test_phase08_product_rework.py::test_a_counted_return_keeps_its_room_until_it_is_decided
+DETECTED | R 1293 grade required now | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1293_a_shipment_is_compared_with_the_grade_required_now
+DETECTED | R 1294 whatever is open now | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1294_a_sample_decides_at_most_the_quantity_it_was_drawn_for
+DETECTED | R 1295 permit for another standard | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1295_a_permit_names_standard_and_package
+DETECTED | R 1295 permit for another package | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1295_a_permit_names_standard_and_package
+DETECTED | R 1295 more back than shipped | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1295_no_more_comes_back_than_was_shipped
+DETECTED | R 1295 closed without a receipt | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1295_closing_needs_a_receipt_and_no_open_return
+DETECTED | R 1295 closed during a return | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1295_closing_needs_a_receipt_and_no_open_return
+DETECTED | R 1295 corrected after a reversal | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1295_no_correction_after_the_decision_was_taken_back
+DETECTED | R 1296 editor decides | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1296_who_edited_the_draft_does_not_decide_it
+DETECTED | R 1296 inspector lifts | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1296_who_inspected_the_goods_does_not_lift_their_hold
+DETECTED | R 1297 missing value | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1297_no_final_grade_without_every_value
+DETECTED | R 1297 value outside | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1297_no_final_grade_while_a_value_is_outside
+DETECTED | R 1297 replaced value counts | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1297_no_final_grade_while_a_value_is_outside
+DETECTED | R 1298 batches first | FAILED platform_core/tests/test_phase08_product_races.py::test_rev1298_all_orders_are_locked_before_the_first_batch
+DETECTED | R 1299 later correction in part | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1299_a_record_withdrawn_alone_is_corrected_later
+DETECTED | R higher grade by correction | FAILED platform_core/tests/test_phase08_product_rework.py::test_a_correction_never_gives_a_higher_grade
+DETECTED | R 1300 state not told | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1300_production_receives_only_what_the_record_still_allows
+DETECTED | R 1300 closed part receivable | FAILED platform_core/tests/test_phase08_product_rework.py::test_rev1300_production_receives_only_what_the_record_still_allows
+DETECTED | R conservation: withdrawal | FAILED platform_core/tests/test_phase08_product_rework.py::test_no_sequence_makes_pieces_out_of_nothing
+DETECTED | R conservation: returned parts | FAILED platform_core/tests/test_phase08_product_rework.py::test_no_sequence_makes_pieces_out_of_nothing
+DETECTED | R conservation: closed part | FAILED platform_core/tests/test_phase08_product_rework.py::test_no_sequence_makes_pieces_out_of_nothing
+DETECTED | R conservation: blocked goods | FAILED platform_core/tests/test_phase08_product_rework.py::test_no_sequence_makes_pieces_out_of_nothing
+DETECTED | R conservation: shipments | FAILED platform_core/tests/test_phase08_product_rework.py::test_no_sequence_makes_pieces_out_of_nothing
+35 of 35 detected

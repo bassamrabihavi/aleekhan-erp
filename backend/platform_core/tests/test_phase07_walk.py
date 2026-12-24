@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import random
 from collections.abc import Callable
-from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -32,7 +31,7 @@ from platform_core.production.refusals import R7
 from platform_core.production.route import check_release
 
 from .phase07_calendar import daily_calendar, give_calendar
-from .phase07_floor import Doubles, doubles, figures, key, new_line, refuses
+from .phase07_floor import Doubles, days_ago, doubles, figures, key, new_line, refuses
 from .phase07_plant import Plant
 from .test_phase07_floor_services import CHAIN, begin, count, finish, fix, hand_in, pause, spoil, undo
 from .test_phase07_guards import LINE
@@ -59,14 +58,12 @@ def test_from_release_to_receipt(doubles: Doubles) -> None:
     calendar = daily_calendar()
     give_calendar(p.line, calendar)
 
-    def open_day(n: int) -> m.ShiftInstance:
-        return shifts.open_shift(
-            p.sup, line_id=p.line.pk, business_date=today() + timedelta(days=n), shift_id=calendar.pk
-        )
+    def open_day() -> m.ShiftInstance:
+        return shifts.open_shift(p.sup, line_id=p.line.pk, business_date=today(), shift_id=calendar.pk)
 
     station = lists.create_station(p.pm, line_id=p.line.pk, code="SYN-ST", title_fa="ایستگاه ساختگی")
     p.running(6)
-    shift = open_day(0)
+    shift = open_day()
     shifts.revise_shift_target(p.pm, shift.pk, target_person_min=Decimal(100), reason=WHY)
     batch = p.batch()
 
@@ -103,8 +100,6 @@ def test_from_release_to_receipt(doubles: Doubles) -> None:
     dispose(qa, sub2.pk, second, ("RELEASED", "UNDECIDED", 1))
     a = begin(p, "pack")
     count(p, a, 6)
-    a.refresh_from_db()
-    floor.close_activity(p.operator, a.pk, expected_version=a.row_version)
 
     # the store takes them in
     for s, d, n in ((sub, first, 5), (sub2, second, 1)):
@@ -124,12 +119,17 @@ def test_from_release_to_receipt(doubles: Doubles) -> None:
     assert reads.batch_status(store_keeper, batch.pk).status == "FG_RECEIVED"
     assert reads.open_wip(p.sup, line_id=p.line.pk) == []
     assert p.fresh().status == "COMPLETED"
+    with refuses(R7.BATCH_HAS_OPEN_WORK):  # somebody still packs (REV-1009)
+        orders.close_work_order(p.pm, p.order.pk, expected_version=p.order.row_version)
+    a.refresh_from_db()
+    floor.close_activity(p.operator, a.pk, expected_version=a.row_version)
     p.order = orders.close_work_order(p.pm, p.order.pk, expected_version=p.order.row_version)
     assert p.order.status == "CLOSED" and not p.order.close_reason
 
     shift.refresh_from_db()
     h = shifts.submit_handover(p.sup, shift.pk, expected_version=shift.row_version)
-    open_day(1)
+    days_ago(shift)
+    open_day()
     assert h.line_count == 0
     assert shifts.decide_handover(p.sup, h.pk, accept=True, expected_version=h.row_version).same_person
 

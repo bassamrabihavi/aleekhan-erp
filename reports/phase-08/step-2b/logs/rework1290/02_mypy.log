@@ -1,0 +1,4 @@
+# mypy .
+# final tree with production.batch.read for quality_manager, uncommitted, 2026-12-24T02:04:06Z
+Success: no issues found in 643 source files
+# exit 0

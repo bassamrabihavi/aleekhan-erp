@@ -34,10 +34,10 @@ from .authz_urls import production_routes
 from .phase01_api import code, idem, if_match, session_client
 from .test_api_phase02_contract import _check_field
 
-SPEC = oc.work_ahead_spec()
+SPEC = oc.spec08()
 OPS: list[tuple[str, str, dict[str, Any]]] = [
     (p, m, SPEC["paths"][p][m])
-    for p in sorted(oc.work_ahead_paths())
+    for p in sorted(oc.work_ahead_paths("08"))
     for m in oc.HTTP_METHODS
     if m in SPEC["paths"][p]
 ]
@@ -77,7 +77,7 @@ def _call(c: Client, path: str, method: str, **headers: Any) -> Any:
 # ------------------------------------------------------------------------------------------- static parity
 def test_exactly_the_marked_operations_are_routed_with_their_permission() -> None:
     routed = {_template(r): v for r, v in production_routes() if _template(r).startswith("/quality/")}
-    assert set(routed) == oc.work_ahead_paths()
+    assert set(routed) == oc.work_ahead_paths("08")
     for path, method, op in OPS:
         view = routed[path]
         assert set(view.permission_classes) == {permissions.ScopedPermission}, path

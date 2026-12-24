@@ -1,0 +1,51 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase06_*.py platform_core/tests/test_api_phase06_*.py
+# final tree: 7660262 + merge of 1382cc0 + rework REV-1290..1300, uncommitted, 2026-12-23T23:43:01Z
+............................F...............F........................... [ 18%]
+...F.................................................................... [ 37%]
+........................................................................ [ 56%]
+........................................................................ [ 75%]
+........................................................................ [ 94%]
+......F...............                                                   [100%]
+=================================== FAILURES ===================================
+_ test_production_registry_opens_the_approved_decisions_and_keeps_the_others_closed _
+platform_core/tests/test_phase06_engine_services.py:1212: in test_production_registry_opens_the_approved_decisions_and_keeps_the_others_closed
+    assert set(rules.APPROVED_RULE_DECISIONS) == opened
+E   AssertionError: assert {'DEC-015', '...DEC-114', ...} == {'DEC-015', '...5', 'DEC-097'}
+E     
+E     Extra items in the left set:
+E     'DEC-120'
+E     'DEC-114'
+E     'DEC-119'
+E     'DEC-117'
+E     'DEC-115'...
+E     
+E     ...Full output truncated (4 lines hidden), use '-vv' to show
+_______ test_migrated_v60_rows_roles_and_grants_equal_the_seed_constants _______
+~/aleekhan-erp/backend/platform_core/tests/test_phase06_matrix.py:223: in test_migrated_v60_rows_roles_and_grants_equal_the_seed_constants
+    assert grants == holders_on_top({a: set(codes) for a, codes in EFFECTIVE.items()})
+E   AssertionError: assert {'warehouse.s...fficer'}, ...} == {'warehouse.s...fficer'}, ...}
+E     
+E     Omitting 34 identical items, use -vv to show
+E     Left contains 1 more item:
+E     {'qa.material_hold.release': {'quality_manager'}}
+E     Use -v to get more diff
+________ test_migrated_phase06_grants_and_flags_equal_the_seed_constant ________
+~/aleekhan-erp/backend/platform_core/tests/test_phase06_step7_privacy.py:189: in test_migrated_phase06_grants_and_flags_equal_the_seed_constant
+    db[role].add(action)
+    ^^^^^^^^
+E   KeyError: 'quality_manager'
+______________ test_scope_every_role_and_every_phase06_operation _______________
+~/aleekhan-erp/backend/platform_core/tests/test_phase06_step7_privacy.py:164: in test_scope_every_role_and_every_phase06_operation
+    assert set(GRID_ROLES) <= set(ROLES) and len(GAP_ROLES) == 18, GAP_ROLES
+E   AssertionError: ('code_rule_approver', 'commercial_officer', 'config_approver', 'document_approver', 'document_controller', 'engineering_approver', ...)
+E   assert ({'commercial_...officer', ...} <= {'code_rule_a...pprover', ...}
+E     
+E     Extra items in the left set:
+E     'quality_manager')
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase06_engine_services.py::test_production_registry_opens_the_approved_decisions_and_keeps_the_others_closed
+FAILED platform_core/tests/test_phase06_matrix.py::test_migrated_v60_rows_roles_and_grants_equal_the_seed_constants
+FAILED platform_core/tests/test_phase06_step7_privacy.py::test_migrated_phase06_grants_and_flags_equal_the_seed_constant
+FAILED platform_core/tests/test_phase06_step7_privacy.py::test_scope_every_role_and_every_phase06_operation
+4 failed, 378 passed in 1545.68s (0:25:45)
+# exit 1

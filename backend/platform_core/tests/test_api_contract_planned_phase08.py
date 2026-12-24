@@ -234,23 +234,25 @@ def test_document_is_valid_openapi_31_planned_and_labelled_as_work_ahead() -> No
     assert len(spec()["paths"]) == PATH_COUNT == _conv()["path_count"]
     for path, item in spec()["paths"].items():
         assert path.startswith("/quality/"), path
-        assert item["x-aleekhan-status"] in ("planned", oc.WORK_AHEAD_VALUE), path
+        assert item["x-aleekhan-status"] in ("planned", oc.WORK_AHEAD["08"].value), path
         assert item["x-aleekhan-step"] == STEP, path
     assert {t for _p, _m, op in operations() for t in op["tags"]} == set(_conv()["tags"])
 
 
 def test_only_independent_operations_are_routed_ahead_and_the_others_say_why_not() -> None:
-    routed = [o for o in operations() if o[0] in oc.work_ahead_paths()]
+    routed = [o for o in operations() if o[0] in oc.work_ahead_paths("08")]
     assert len(routed) == ROUTED_OPERATION_COUNT == _conv()["routed_operation_count"]
-    assert len(oc.work_ahead_paths()) == ROUTED_PATH_COUNT
+    assert len(oc.work_ahead_paths("08")) == ROUTED_PATH_COUNT
     for path, _method, op in operations():
         independent = op["x-aleekhan-build-order"] == "INDEPENDENT"
-        if path in oc.work_ahead_paths():
+        if path in oc.work_ahead_paths("08"):
             assert independent and "ROUTED as work-ahead" in op["description"], op["operationId"]
         elif independent:
             assert op["operationId"] in KEPT_PLANNED, op["operationId"]
             assert len(spec()["paths"][path]["x-aleekhan-planned-reason"]) > 40, path
-    assert KEPT_PLANNED <= {op["operationId"] for p, _m, op in operations() if p not in oc.work_ahead_paths()}
+    assert KEPT_PLANNED <= {
+        op["operationId"] for p, _m, op in operations() if p not in oc.work_ahead_paths("08")
+    }
 
 
 def test_nothing_collides_with_the_main_contract() -> None:

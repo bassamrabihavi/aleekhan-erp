@@ -1,0 +1,6 @@
+$ pytest -q --reuse-db phase07_db_races phase07_races phase07_equivalence phase07_db_equivalence
+
+no tests ran in 0.00s
+ERROR: file or directory not found: platform_core/tests/test_phase07_races.py
+
+exit 4

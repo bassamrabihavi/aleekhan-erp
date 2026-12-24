@@ -1,0 +1,7 @@
+# python manage.py makemigrations --check --dry-run && python manage.py check
+# merge of 1382cc0 into 7660262, uncommitted, 2026-12-23T22:33:09Z
+/tmp/p08/venv/lib/python3.13/site-packages/django/core/management/commands/makemigrations.py:161: RuntimeWarning: Got an error checking a consistent migration history performed for database connection 'default': connection failed: connection to server on socket "/tmp/.s.PGSQL.55438" failed: FATAL:  database "aleekhan_dev" does not exist
+  warnings.warn(
+No changes detected
+System check identified no issues (0 silenced).
+# exit 0

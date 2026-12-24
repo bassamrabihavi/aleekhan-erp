@@ -54,7 +54,8 @@ def test_dec056_owner_holds_approval_read_and_decide_in_the_db() -> None:
     assert {("platform.document.approve", "SCOPE"), ("platform.config.parameter.publish", "SCOPE")} <= held
     # matrix v2.0 (DEC-057, 0022) moved the owner on again (three PHASE_02 decisions, below); v2.1 (0024,
     # DEC-057 amendment 2026-11-12) added his PHASE_02 read permissions (no business approval)
-    # v4.0 (0042), v5.0 (0049, DEC-084), v6.0 (0054, DEC-094), 8.0 (PHASE_08, temporary label)
+    # v4.0 (0042), v5.0 (0049, DEC-084), v6.0 (0054, DEC-094), v6.1 (0060, DEC-015 (a): opening balance),
+    # v8.0 (PHASE_08)
     assert owner.matrix_version == "8.0" and owner.kind == "TECHNICAL"
     # no other business-approval permission for the owner, and none at all for it_ops / security_auditor
     assert set(
@@ -98,6 +99,8 @@ def test_dec056_owner_holds_approval_read_and_decide_in_the_db() -> None:
         "integration.reconciliation.signoff",
         "warehouse.count.approve",
         "supply.requisition.approve",
+        # DEC-015 (a) APPROVED (matrix v6.1, 0060): the opening balance
+        "warehouse.opening.post",
     }
     assert not RolePermission.objects.filter(
         role__code__in=["it_ops", "security_auditor"], permission__business_approval=True

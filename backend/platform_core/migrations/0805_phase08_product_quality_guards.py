@@ -8,27 +8,36 @@ qualified with ``public.``, immutability -> SQLSTATE 23001, invariant -> 23514, 
    starts. DEC-145: without an APPROVED sampling table the whole open quantity is inspected (submitted quantity; at a
    later inspection of the same submission what is still undecided or held); a table that names no number for the
    quantity means the same. Values, defects and files are added only while it is DRAFT.
-2. **Nobody decides on his own inspection** (``phase08_worked_on_inspection``: who started, submitted, measured, noted a
-   defect, added a file or proposed a grade): decision, reversal, withdrawal, correction, blocked goods.
+   A final grade needs a value for every characteristic and none outside its limits (*, REV-1297).
+2. **Nobody decides on his own inspection** (``phase08_worked_on_inspection``: who started, edited the draft, submitted,
+   measured, noted a defect, added a file or proposed a grade): decision, reversal, withdrawal, correction, blocked
+   goods, lifting the hold (*).
 3. **QC decision** (P08-INV-06): per submission undecided + released + rework + scrap + held = submitted; a line takes at
-   most what its source holds. A decision is written whole in one transaction (``decided_at`` = its start) and is taken
-   back whole, not while held pieces of it were decided later; its release records are withdrawn with it.
+   most what its source holds, a decision at most what was open when its inspection was submitted. A decision is written whole in one transaction (``decided_at`` = its start) and is taken
+   back whole, not while held pieces of it were decided later; its release records are withdrawn with it. Production
+   books the decision, and its reversal under the same id, in the same transaction (P08-INV-31, REV-1310). So nothing is
+   taken back here that Production cannot take back: pieces reworked, passed on, packed, received or replaced.
 4. **Release record** (P08-INV-17 / -18 / -20 / -22 / -23): exactly one for every RELEASED line of a final gate and for
    every RELEASED part of a return, with the same grade, quantity and permit; the grade is named by the pinned standard
    of the customer. A grade lower than the one the order requires now needs a matching permit (4.2a) whose remaining
    quantity covers the whole record (4.2b), read under the row lock of the permit. No withdrawal while goods are
-   received or a return holds the record. ON_HOLD <=> an ACTIVE hold.
-5. **Wrong grade, a part not received yet**: ``closed_for_receipt_quantity`` grows while the record is held; received +
-   closed never exceeds the quantity, and correction records replace exactly the closed part.
-6. **Permit use**: shipped under a record <= its quantity - given back from wrong receipts and wrong grades - closed part.
-   Given back only by our decision on a wrong entry, exactly the counted pieces of the record.
+   received or a return holds the record, and never once a returned part, a permit use or a blocked-goods decision names
+   it; never for goods that a customer sent back (*). A correction never raises the grade (*). ON_HOLD <=> an ACTIVE hold.
+5. **Wrong grade, a part not received yet**: ``closed_for_receipt_quantity`` grows while the record is held; correction records
+   replace exactly the closed part.
+6. **Permit use**: the same match rule as at the release, with the grade that the order requires now; when that grade needs
+   no permit any more, the shipment of the record is still booked (REV-1313). Given back only by our decision on a wrong entry, exactly the counted pieces of the record.
 7. **Return**: notice, request after the count, one inspection at a time, one decision whose parts sum to the counted
-   quantity; over all returns a record gets back at most its quantity.
+   quantity. Never more than the notice says (*); one receipt is corrected by one return.
 8. **Blocked goods**: only under an ACTIVE hold of the same record; the hold does not end while a decision is OPEN.
+9. **One sum per record** (P08-INV-29, ``phase08_record_balance``), read under its row lock: blocked, returned, shipped
+   under a permit, wrongly received and closed pieces never exceed its quantity.
+
+(*) An interim cautious choice of this step, not an employer decision (integration notes, section 25).
 
 Lock order: work order, work batch, QC release record, deviation permit (then the stock balance of PHASE_09). The
 triggers take these locks again; a command takes them first itself, in this order, several rows of a kind in ascending
-id. A raw UPDATE of a record takes the row before its batch and may meet a deadlock, never a wrong sum. The triggers
+id, all orders before the first batch. A raw UPDATE of a record takes the row before its batch and may meet a deadlock, never a wrong sum. The triggers
 rely on READ COMMITTED, the project default. Tables without UPDATE right (ops/db/grants.sql) are never row-locked here.
 
 Frozen data: this file must not import application code (only the frozen helpers of migration 0040).
@@ -187,6 +196,7 @@ STEPS: dict[str, tuple[str, str, dict[str, str]]] = {
         {
             "inspected_by_id": "SUBMITTED",
             "submitted_at": "SUBMITTED",
+            "open_quantity": "SUBMITTED",
             "decided_by_id": "DECIDED",
             "decided_at": "DECIDED",
             "cancelled_by_id": "CANCELLED",
@@ -229,6 +239,12 @@ def _generic_sql() -> tuple[str, str]:
         add(f"trg_{t}_d_frozen", t, "BEFORE UPDATE", f"phase08_frozen_content({frozen})")
         pairs = args(col, *(v for item in steps.items() for v in item))
         add(f"trg_{t}_d_step_columns", t, "BEFORE UPDATE", f"phase08_set_on_transition({pairs})")
+    add(
+        "trg_quality_inspection_e_editors",
+        "quality_inspection",
+        "BEFORE INSERT OR UPDATE",
+        "phase08_editors('status', 'DRAFT', '')",
+    )
     t = "quality_product_evidence"
     add(f"trg_{t}_f_clean_file", t, "BEFORE INSERT", "phase08_clean_file('document_revision_id')")
     return "\n".join(fwd), "\n".join(reversed(rev))
@@ -239,18 +255,25 @@ GENERIC_FWD, GENERIC_REV = _generic_sql()
 FUNCTIONS_SQL = r"""
 -- ------------------------------------------------------------------------------------------ reads and locks
 -- the first two locks of the agreed order (P08-INV-27; PHASE_07 locks the order before its batches)
-CREATE FUNCTION phase08_lock_batch(p_batch uuid) RETURNS void
+-- all orders first, then all batches, each ascending (REV-1298)
+CREATE FUNCTION phase08_lock_batches(p_batches uuid[]) RETURNS void
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 BEGIN
     PERFORM 1 FROM public.production_work_order
-      WHERE id = (SELECT work_order_id FROM public.production_work_batch WHERE id = p_batch) FOR NO KEY UPDATE;
-    PERFORM 1 FROM public.production_work_batch WHERE id = p_batch FOR NO KEY UPDATE;
+      WHERE id IN (SELECT work_order_id FROM public.production_work_batch WHERE id = ANY (p_batches)) ORDER BY id FOR NO KEY UPDATE;
+    PERFORM 1 FROM public.production_work_batch WHERE id = ANY (p_batches) ORDER BY id FOR NO KEY UPDATE;
 END;
+$fn$;
+
+CREATE FUNCTION phase08_lock_batch(p_batch uuid) RETURNS void
+LANGUAGE sql VOLATILE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT public.phase08_lock_batches(ARRAY[p_batch])
 $fn$;
 
 CREATE FUNCTION phase08_worked_on_inspection(p_inspection uuid, p_person uuid) RETURNS boolean
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
-    SELECT EXISTS (SELECT 1 FROM public.quality_inspection WHERE id = p_inspection AND p_person IN (created_by_id, inspected_by_id))
+    SELECT EXISTS (SELECT 1 FROM public.quality_inspection WHERE id = p_inspection
+                    AND (p_person IN (created_by_id, inspected_by_id) OR p_person = ANY (content_editors)))
         OR EXISTS (SELECT 1 FROM public.quality_measurement WHERE inspection_id = p_inspection AND recorded_by_id = p_person)
         OR EXISTS (SELECT 1 FROM public.quality_inspection_defect WHERE inspection_id = p_inspection AND recorded_by_id = p_person)
         OR EXISTS (SELECT 1 FROM public.quality_grade_result
@@ -288,13 +311,90 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
     SELECT coalesce(sum(qty), 0) FROM public.production_fg_receipt WHERE qc_release_id = p_record AND reversal_id IS NULL
 $fn$;
 
--- P08-INV-23: a notice that has not ended, or a return after a wrong receipt, names the record
+-- P08-INV-23: a notice that has not ended names the record
 CREATE FUNCTION phase08_return_holds(p_record uuid) RETURNS boolean
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
-    SELECT EXISTS (
-        SELECT 1 FROM public.quality_return_notice_record r JOIN public.quality_return_notice n ON n.id = r.notice_id
+    SELECT EXISTS (SELECT 1 FROM public.quality_return_notice_record r JOIN public.quality_return_notice n ON n.id = r.notice_id
+                    WHERE r.release_record_id = p_record AND n.ended_at IS NULL)
+$fn$;
+
+-- Where the pieces of a record went; read under its row lock (REV-1290, -1291, -1292). An undecided return counts with
+-- its whole count (a wrong receipt from its notice on), so the room it needs is still there when it is decided.
+--   gone     left the good stock: blocked goods, wrong grade, shipped (known only under a permit) or sent back
+--   not_here belong to a wrong receipt that came back as a return
+--   received net, from Production; NULL = not visible (goods that a customer sent back; the stock ledger is PHASE_09)
+CREATE FUNCTION phase08_record_balance(p_record uuid, p_except_notice uuid, OUT received bigint, OUT shipped bigint, OUT sent_back bigint, OUT gone bigint, OUT not_here bigint)
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    WITH back AS (
+        SELECT q.origin, x.quantity FROM public.quality_return_disposition_part x
+          JOIN public.quality_return_disposition d ON d.id = x.return_disposition_id
+          JOIN public.quality_return_reinspection q ON q.id = d.return_reinspection_id
+         WHERE x.original_release_record_id = p_record
+        UNION ALL
+        SELECT coalesce(q.origin, 'RECEIPT_ENTRY_ERROR'), coalesce(q.counted_quantity, n.received_quantity)
+          FROM public.quality_return_notice_record r JOIN public.quality_return_notice n ON n.id = r.notice_id
           LEFT JOIN public.quality_return_reinspection q ON q.notice_id = n.id
-         WHERE r.release_record_id = p_record AND (n.ended_at IS NULL OR q.origin = 'RECEIPT_ENTRY_ERROR'))
+         WHERE r.release_record_id = p_record AND n.ended_at IS NULL AND n.id IS DISTINCT FROM p_except_notice
+           AND (q.id IS NOT NULL OR n.receipt_id IS NOT NULL)
+    ), s AS (
+        SELECT coalesce(sum(quantity) FILTER (WHERE origin = 'GRADE_ERROR'), 0) AS graded,
+               coalesce(sum(quantity) FILTER (WHERE origin = 'RECEIPT_ENTRY_ERROR'), 0) AS receipt,
+               coalesce(sum(quantity) FILTER (WHERE origin NOT IN ('GRADE_ERROR', 'RECEIPT_ENTRY_ERROR')), 0) AS customer,
+               (SELECT coalesce(sum(quantity), 0) FROM public.quality_blocked_goods_disposition WHERE release_record_id = p_record) AS blocked,
+               (SELECT coalesce(sum(quantity), 0) FROM public.quality_deviation_permit_use WHERE release_record_id = p_record AND entry_kind = 'USE') AS used
+          FROM back
+    )
+    SELECT CASE WHEN r.disposition_id IS NOT NULL THEN public.phase08_net_received(r.id) END, s.used, s.customer,
+           s.blocked + s.graded + greatest(s.used, s.customer), s.receipt
+      FROM public.quality_release_record r, s WHERE r.id = p_record
+$fn$;
+
+-- pieces that Production may still receive under the record; the port of Production and PHASE_09 read it (REV-1300)
+CREATE FUNCTION phase08_receivable(p_record uuid) RETURNS bigint
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT CASE WHEN r.state = 'ACTIVE' AND r.disposition_id IS NOT NULL
+                THEN greatest(0, r.quantity - r.closed_for_receipt_quantity - b.not_here - greatest(b.received, b.gone)) ELSE 0 END
+      FROM public.quality_release_record r, public.phase08_record_balance(p_record, NULL) b WHERE r.id = p_record
+$fn$;
+
+-- How many pieces of the record a return of this origin can still bring back. p_counted_at: when the return was counted;
+-- a receipt that was taken back after that still counts, because its pieces lie in quarantine already (REV-1313).
+CREATE FUNCTION phase08_returnable(p_record uuid, p_origin text, p_except_notice uuid, p_counted_at timestamptz) RETURNS bigint
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT greatest(0, CASE
+        WHEN p_origin = 'RECEIPT_ENTRY_ERROR' THEN r.quantity - r.closed_for_receipt_quantity - b.not_here - greatest(b.received, b.gone)
+        WHEN p_origin = 'GRADE_ERROR' THEN least(r.quantity - r.closed_for_receipt_quantity - b.not_here, c.received) - b.gone
+        ELSE least(least(r.quantity - r.closed_for_receipt_quantity - b.not_here, c.received) - b.gone + greatest(b.shipped - b.sent_back, 0),
+                   CASE WHEN r.deviation_permit_id IS NOT NULL THEN b.shipped - b.sent_back END) END)
+      FROM public.quality_release_record r, public.phase08_record_balance(p_record, p_except_notice) b,
+           LATERAL (SELECT b.received + coalesce(sum(qty), 0) AS received FROM public.production_fg_receipt
+                     WHERE qc_release_id = p_record AND reversed_at > p_counted_at) c
+     WHERE r.id = p_record
+$fn$;
+
+-- a decision that went on with the goods names the record: it is never withdrawn (REV-1290)
+CREATE FUNCTION phase08_record_named(p_record uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT EXISTS (SELECT 1 FROM public.quality_return_disposition_part WHERE original_release_record_id = p_record)
+        OR EXISTS (SELECT 1 FROM public.quality_deviation_permit_use WHERE release_record_id = p_record)
+        OR EXISTS (SELECT 1 FROM public.quality_blocked_goods_disposition WHERE release_record_id = p_record)
+$fn$;
+
+-- the match rule of a permit (discovery 4.2a), the same at release and at dispatch (REV-1293). The caller holds the
+-- row of the permit.
+CREATE FUNCTION phase08_permit_fits(p_rec public.quality_release_record) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT EXISTS (
+        SELECT 1 FROM public.quality_deviation_permit p, public.phase08_required_grade(p_rec.serial_id) o
+         WHERE p.id = p_rec.deviation_permit_id AND p.kind = 'GRADE_DIFFERENCE' AND p.state = 'APPROVED'
+           AND p.valid_from <= statement_timestamp() AND p.valid_to > statement_timestamp()
+           AND p.serial_id = p_rec.serial_id AND p.uom_code = p_rec.uom_code
+           AND p.required_grade_id = o.grade_id AND p.accepted_grade_id = p_rec.grade_id
+           AND (p.spec_revision_id IS NULL
+                OR p.spec_revision_id = (SELECT spec_revision_id FROM public.quality_inspection WHERE id = p_rec.inspection_id))
+           AND (p.technical_package_id IS NULL OR p.technical_package_id = (
+                SELECT w.technical_package_id FROM public.production_work_batch b JOIN public.production_work_order w ON w.id = b.work_order_id
+                 WHERE b.id = p_rec.work_batch_id)))
 $fn$;
 
 -- the same answer as production/calibration.py (REV-0920): PASS and FAIL on one day = FAILED, the shorter validity counts
@@ -375,6 +475,7 @@ BEGIN
             RAISE EXCEPTION 'ck_quality_inspection_quantity: % of % open pieces are inspected, % are needed; without an approved sampling table every piece (DEC-145)',
                 NEW.inspected_quantity, open_qty, needed USING ERRCODE = 'check_violation';
         END IF;
+        NEW.open_quantity := open_qty;  -- the decision covers at most these pieces (REV-1294)
     END IF;
     IF NEW.status = 'DECIDED' AND public.phase08_worked_on_inspection(NEW.id, NEW.decided_by_id) THEN
         RAISE EXCEPTION 'ck_quality_inspection_decided_by_outsider: nobody decides on an inspection he worked on (P08-INV-11, DEC-143)'
@@ -444,7 +545,8 @@ BEGIN
     judged := CASE WHEN c.kind = 'VISUAL' THEN CASE NEW.visual_result WHEN 'CONFORMING' THEN 'WITHIN' ELSE 'OUTSIDE' END
                    WHEN c.lower IS NULL AND c.upper IS NULL THEN 'NOT_JUDGED'
                    WHEN NEW.value < c.lower OR NEW.value > c.upper THEN 'OUTSIDE' ELSE 'WITHIN' END;
-    IF NEW.judgement NOT IN ('NOT_JUDGED', judged) THEN
+    -- NOT_JUDGED only where the standard gives no limit (REV-1297)
+    IF NEW.judgement <> judged THEN
         RAISE EXCEPTION 'ck_quality_measurement_judgement: the judgement follows the limits of the standard (%)', judged
             USING ERRCODE = 'check_violation';
     END IF;
@@ -516,6 +618,20 @@ BEGIN
         RAISE EXCEPTION 'ck_quality_grade_result_standard: NO_APPROVED_SPEC, a grade is given only by a criterion of the pinned standard of the customer (DEC-019 Q3)'
             USING ERRCODE = 'check_violation';
     END IF;
+    -- REV-1297, interim cautious choice, not an employer decision: one value for every characteristic of the standard, and
+    -- no value outside its limits that was not replaced. How many values a characteristic needs is not decided.
+    IF NEW.stage = 'FINAL' AND EXISTS (
+        SELECT 1 FROM public.quality_spec_characteristic c WHERE c.spec_revision_id = i.spec_revision_id
+           AND NOT EXISTS (SELECT 1 FROM public.quality_measurement WHERE inspection_id = i.id AND characteristic_id = c.id)) THEN
+        RAISE EXCEPTION 'ck_quality_grade_result_values_complete: a final grade needs a value for every characteristic of the standard'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.stage = 'FINAL' AND EXISTS (
+        SELECT 1 FROM public.quality_measurement m WHERE m.inspection_id = i.id AND m.judgement = 'OUTSIDE'
+           AND NOT EXISTS (SELECT 1 FROM public.quality_measurement WHERE supersedes_id = m.id)) THEN
+        RAISE EXCEPTION 'ck_quality_grade_result_conforming: no final grade while a value is outside the limits; hold the pieces and inspect again'
+            USING ERRCODE = 'check_violation';
+    END IF;
     SELECT coalesce(sum(quantity), 0) + NEW.quantity INTO whole FROM public.quality_grade_result
      WHERE inspection_id = NEW.inspection_id AND stage = NEW.stage AND proposal_no = NEW.proposal_no;
     IF whole > coalesce(i.submitted_qty, i.counted_quantity) THEN
@@ -572,7 +688,7 @@ DECLARE
     own record;
 BEGIN
     -- the insert of the decision holds the order and the batch until the end of this transaction
-    SELECT x.*, s.is_final_gate, i.inspected_quantity, i.sample_plan_revision_id INTO d FROM public.quality_disposition x
+    SELECT x.*, s.is_final_gate, i.open_quantity INTO d FROM public.quality_disposition x
       JOIN public.production_qc_submission s ON s.id = x.qc_submission_id JOIN public.quality_inspection i ON i.id = x.inspection_id
      WHERE x.id = NEW.disposition_id;
     IF d.decided_at IS DISTINCT FROM transaction_timestamp() THEN
@@ -597,8 +713,9 @@ BEGIN
         RAISE EXCEPTION 'ck_quality_disposition_line_quantity: % pieces, more than its source (%) still has (P08-INV-06)', NEW.quantity, NEW.source
             USING ERRCODE = 'check_violation';
     END IF;
-    IF d.sample_plan_revision_id IS NULL AND own.lines + NEW.quantity > d.inspected_quantity THEN
-        RAISE EXCEPTION 'ck_quality_disposition_line_inspected: without an approved sampling table only inspected pieces are decided (DEC-145)'
+    -- without an approved sampling table every open piece is inspected, so this is DEC-145 as well (REV-1294)
+    IF own.lines + NEW.quantity > d.open_quantity THEN
+        RAISE EXCEPTION 'ck_quality_disposition_line_inspected: a decision covers at most the pieces that were open when its inspection was submitted (DEC-145)'
             USING ERRCODE = 'check_violation';
     END IF;
     IF NEW.grade_id IS NOT NULL AND own.graded + NEW.quantity > (
@@ -622,6 +739,15 @@ BEGIN
     IF EXISTS (SELECT 1 FROM public.quality_disposition_line l WHERE l.disposition_id = NEW.id AND l.grade_id IS NOT NULL
                   AND NOT EXISTS (SELECT 1 FROM public.quality_release_record WHERE disposition_line_id = l.id)) THEN
         RAISE EXCEPTION 'ck_quality_disposition_released_has_record: every released line of the final gate has its release record (P08-INV-18)'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    -- booked now or never: a decision that was taken back here must not be booked afterwards (REV-1310)
+    IF EXISTS (
+        SELECT 1 FROM (SELECT kind AS outcome, source, sum(quantity) AS n FROM public.quality_disposition_line WHERE disposition_id = NEW.id GROUP BY 1, 2) a
+          FULL JOIN (SELECT outcome, source, sum(qty) AS n FROM public.production_qc_disposition_entry
+                      WHERE disposition_id = NEW.id AND qc_submission_id = NEW.qc_submission_id GROUP BY 1, 2) b USING (outcome, source)
+         WHERE a.n IS DISTINCT FROM b.n) THEN
+        RAISE EXCEPTION 'ck_quality_disposition_booked: Production books the same decision in the same transaction (P08-INV-31)'
             USING ERRCODE = 'check_violation';
     END IF;
     RETURN NULL;
@@ -666,6 +792,11 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM public.quality_product_evidence WHERE disposition_reversal_id = NEW.id) THEN
         RAISE EXCEPTION 'ck_quality_disposition_reversal_evidence: a reversal has evidence' USING ERRCODE = 'check_violation';
     END IF;
+    -- Production refuses once the pieces moved on: rework started, next operation, received, replaced (REV-1310)
+    IF NOT EXISTS (SELECT 1 FROM public.production_qc_disposition_reversal WHERE disposition_id = NEW.disposition_id AND reversal_id = NEW.id) THEN
+        RAISE EXCEPTION 'ck_quality_disposition_reversal_booked: Production takes the same decision back in the same transaction, under the id of this reversal (P08-INV-31)'
+            USING ERRCODE = 'check_violation';
+    END IF;
     RETURN NULL;
 END;
 $fn$;
@@ -679,6 +810,7 @@ DECLARE
     b record;
     src record;
     old_rec record;
+    bal record;
     p record;
     spec uuid;
     req uuid;
@@ -687,9 +819,18 @@ BEGIN
     PERFORM public.phase08_lock_batch(NEW.work_batch_id);
     IF TG_OP = 'UPDATE' THEN
         IF NEW.state = 'WITHDRAWN' THEN
-            NEW.withdrawn_at := transaction_timestamp();  -- a correction is written in the same transaction
+            NEW.withdrawn_at := transaction_timestamp();
             IF public.phase08_net_received(NEW.id) <> 0 OR public.phase08_return_holds(NEW.id) THEN
                 RAISE EXCEPTION 'ck_quality_release_record_in_use: a record is withdrawn only while nothing is received under it and no return holds it (P08-INV-23)'
+                    USING ERRCODE = 'check_violation';
+            END IF;
+            IF public.phase08_record_named(NEW.id) THEN
+                RAISE EXCEPTION 'ck_quality_release_record_named: a returned part, a shipment or a decision on blocked goods names the record, it is not withdrawn (P08-INV-23)'
+                    USING ERRCODE = 'check_violation';
+            END IF;
+            -- interim cautious choice, not an employer decision, until PHASE_09 shows the stock (REV-1290)
+            IF NEW.disposition_id IS NULL THEN
+                RAISE EXCEPTION 'ck_quality_release_record_receipt_unseen: goods that came back are in the store already, their record is not withdrawn'
                     USING ERRCODE = 'check_violation';
             END IF;
             IF public.phase08_worked_on_inspection(NEW.inspection_id, NEW.withdrawn_by_id) THEN
@@ -700,19 +841,20 @@ BEGIN
             RAISE EXCEPTION 'ck_quality_release_record_step_columns: the withdrawal is written only by its step' USING ERRCODE = 'restrict_violation';
         END IF;
         IF NEW.closed_for_receipt_quantity <> OLD.closed_for_receipt_quantity THEN
-            used := public.phase08_net_received(NEW.id);
+            SELECT * INTO bal FROM public.phase08_record_balance(NEW.id, NULL);
+            used := greatest(bal.received, bal.gone) + bal.not_here;
             IF OLD.state <> 'ON_HOLD' OR NEW.state <> 'ON_HOLD' OR NEW.closed_for_receipt_quantity < OLD.closed_for_receipt_quantity
-               OR used < 1 OR used + NEW.closed_for_receipt_quantity > NEW.quantity OR public.phase08_return_holds(NEW.id) THEN
-                RAISE EXCEPTION 'ck_quality_release_record_closed_for_receipt: only the part of a held record that is not received is closed (received %), and never opened again', used
+               OR coalesce(bal.received, 0) < 1 OR used + NEW.closed_for_receipt_quantity > NEW.quantity OR public.phase08_return_holds(NEW.id) THEN
+                RAISE EXCEPTION 'ck_quality_release_record_closed_for_receipt: only the part of a held record that is not received is closed (% are gone already), and never opened again', used
                     USING ERRCODE = 'check_violation';
             END IF;
         END IF;
         RETURN NEW;
     END IF;
 
-    SELECT w.serial_id, s.work_batch_id, s.uom_id, s.is_final_gate, o.technical_package_id INTO b
+    SELECT w.serial_id, s.work_batch_id, s.uom_id, s.is_final_gate INTO b
       FROM public.production_qc_submission s JOIN public.production_work_batch w ON w.id = s.work_batch_id
-      JOIN public.production_work_order o ON o.id = w.work_order_id WHERE s.id = NEW.qc_submission_id;
+      WHERE s.id = NEW.qc_submission_id;
     IF (b.work_batch_id, b.serial_id, b.uom_id, NEW.closed_for_receipt_quantity) IS DISTINCT FROM (NEW.work_batch_id, NEW.serial_id, NEW.uom_code, 0) THEN
         RAISE EXCEPTION 'ck_quality_release_record_batch: batch, serial and unit are those of the submission' USING ERRCODE = 'check_violation';
     END IF;
@@ -751,10 +893,16 @@ BEGIN
             RAISE EXCEPTION 'ck_quality_release_record_correction_same_goods: a correction keeps batch, submission, inspection, decision and return of the record it replaces, and the decision stands'
                 USING ERRCODE = 'check_violation';
         END IF;
+        -- interim cautious choice, not an employer decision: a higher grade needs a new inspection
+        IF (SELECT rank FROM public.quality_grade WHERE id = NEW.grade_id) < (SELECT rank FROM public.quality_grade WHERE id = old_rec.grade_id) THEN
+            RAISE EXCEPTION 'ck_quality_release_record_correction_not_higher: a correction never gives a higher grade; the goods are inspected again'
+                USING ERRCODE = 'check_violation';
+        END IF;
+        -- a record withdrawn alone is corrected later, whole (REV-1299)
         SELECT coalesce(sum(quantity), 0) + NEW.quantity INTO used FROM public.quality_release_record WHERE replaces_id = NEW.replaces_id;
-        IF used > (CASE WHEN old_rec.state = 'WITHDRAWN' AND old_rec.withdrawn_at = transaction_timestamp() THEN old_rec.quantity
+        IF used > (CASE WHEN old_rec.state = 'WITHDRAWN' THEN old_rec.quantity
                        WHEN old_rec.state = 'ON_HOLD' THEN old_rec.closed_for_receipt_quantity ELSE 0 END) THEN
-            RAISE EXCEPTION 'ck_quality_release_record_correction_quantity: a correction covers what is withdrawn in this transaction or closed for receipt, never more (P08-INV-17)'
+            RAISE EXCEPTION 'ck_quality_release_record_correction_quantity: a correction covers what is withdrawn or closed for receipt, never more (P08-INV-17)'
                 USING ERRCODE = 'check_violation';
         END IF;
     END IF;
@@ -780,16 +928,13 @@ BEGIN
         RAISE EXCEPTION 'ck_quality_release_record_permit_named: DEVIATION_PERMIT_NOT_NAMED, a lower grade names its permit (DEC-019 Q6)' USING ERRCODE = 'check_violation';
     END IF;
     SELECT * INTO p FROM public.quality_deviation_permit WHERE id = NEW.deviation_permit_id FOR NO KEY UPDATE;
-    IF p.kind <> 'GRADE_DIFFERENCE' OR p.state <> 'APPROVED' OR p.valid_from > statement_timestamp() OR p.valid_to <= statement_timestamp()
-       OR (p.serial_id, p.uom_code, p.required_grade_id, p.accepted_grade_id) IS DISTINCT FROM (NEW.serial_id, NEW.uom_code, req, NEW.grade_id)
-       OR (p.spec_revision_id IS NOT NULL AND p.spec_revision_id IS DISTINCT FROM spec)
-       OR (p.technical_package_id IS NOT NULL AND p.technical_package_id IS DISTINCT FROM b.technical_package_id) THEN
+    IF NOT public.phase08_permit_fits(NEW) THEN
         RAISE EXCEPTION 'ck_quality_release_record_permit_matches: the permit is in force and names exactly this serial, unit, required and actual grade, standard and package (P08-INV-12)'
             USING ERRCODE = 'check_violation';
     END IF;
-    SELECT coalesce(sum(quantity), 0) - (SELECT coalesce(sum(quantity), 0) FROM public.quality_deviation_permit_use
-                                          WHERE permit_id = p.id AND entry_kind = 'GIVE_BACK') INTO used
-      FROM public.quality_release_record WHERE deviation_permit_id = p.id AND state <> 'WITHDRAWN';
+    SELECT coalesce(sum(r.quantity - (SELECT coalesce(sum(u.quantity), 0) FROM public.quality_deviation_permit_use u
+                                       WHERE u.release_record_id = r.id AND u.entry_kind = 'GIVE_BACK')), 0) INTO used
+      FROM public.quality_release_record r WHERE r.deviation_permit_id = p.id AND r.state <> 'WITHDRAWN';
     IF used + NEW.quantity > p.quantity THEN
         RAISE EXCEPTION 'ck_quality_release_record_permit_quantity: DEVIATION_QUANTITY_EXCEEDED, % pieces are left on the permit (P08-INV-20)', p.quantity - used
             USING ERRCODE = 'check_violation';
@@ -804,23 +949,26 @@ CREATE TRIGGER trg_quality_release_record_guard BEFORE INSERT OR UPDATE ON publi
 CREATE FUNCTION phase08_release_record_complete() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
-    rec uuid := CASE TG_TABLE_NAME WHEN 'quality_product_hold' THEN (to_jsonb(NEW) ->> 'release_record_id')::uuid ELSE NEW.id END;
+    -- a correction that is written later completes the record it replaces (REV-1299)
+    recs uuid[] := CASE TG_TABLE_NAME WHEN 'quality_product_hold' THEN ARRAY[(to_jsonb(NEW) ->> 'release_record_id')::uuid]
+                                      ELSE ARRAY[NEW.id, (to_jsonb(NEW) ->> 'replaces_id')::uuid] END;
     r record;
     replaced bigint;
 BEGIN
-    SELECT * INTO r FROM public.quality_release_record WHERE id = rec;
-    IF (r.state = 'ON_HOLD') <> EXISTS (SELECT 1 FROM public.quality_product_hold WHERE release_record_id = rec AND status = 'ACTIVE') THEN
-        RAISE EXCEPTION 'ck_quality_release_record_hold_matches: a record is ON_HOLD exactly while it has an ACTIVE hold (it is %)', r.state
-            USING ERRCODE = 'check_violation';
-    END IF;
-    SELECT coalesce(sum(quantity), 0) INTO replaced FROM public.quality_release_record WHERE replaces_id = rec;
-    IF (CASE WHEN r.state = 'WITHDRAWN' THEN replaced NOT IN (0, r.quantity) ELSE replaced <> r.closed_for_receipt_quantity END) THEN
-        RAISE EXCEPTION 'ck_quality_release_record_correction_whole: the corrections (%) replace the whole withdrawn or closed quantity (P08-INV-17)', replaced
-            USING ERRCODE = 'check_violation';
-    END IF;
-    IF replaced > 0 AND NOT EXISTS (SELECT 1 FROM public.quality_product_evidence WHERE release_record_id = rec) THEN
-        RAISE EXCEPTION 'ck_quality_release_record_correction_evidence: a correction has evidence' USING ERRCODE = 'check_violation';
-    END IF;
+    FOR r IN SELECT * FROM public.quality_release_record WHERE id = ANY (recs) LOOP
+        IF (r.state = 'ON_HOLD') <> EXISTS (SELECT 1 FROM public.quality_product_hold WHERE release_record_id = r.id AND status = 'ACTIVE') THEN
+            RAISE EXCEPTION 'ck_quality_release_record_hold_matches: a record is ON_HOLD exactly while it has an ACTIVE hold (it is %)', r.state
+                USING ERRCODE = 'check_violation';
+        END IF;
+        SELECT coalesce(sum(quantity), 0) INTO replaced FROM public.quality_release_record WHERE replaces_id = r.id;
+        IF (CASE WHEN r.state = 'WITHDRAWN' THEN replaced NOT IN (0, r.quantity) ELSE replaced <> r.closed_for_receipt_quantity END) THEN
+            RAISE EXCEPTION 'ck_quality_release_record_correction_whole: the corrections (%) replace the whole withdrawn or closed quantity (P08-INV-17)', replaced
+                USING ERRCODE = 'check_violation';
+        END IF;
+        IF replaced > 0 AND NOT EXISTS (SELECT 1 FROM public.quality_product_evidence WHERE release_record_id = r.id) THEN
+            RAISE EXCEPTION 'ck_quality_release_record_correction_evidence: a correction has evidence' USING ERRCODE = 'check_violation';
+        END IF;
+    END LOOP;
     RETURN NULL;
 END;
 $fn$;
@@ -833,13 +981,19 @@ CREATE FUNCTION phase08_product_hold_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     st text;
+    insp uuid;
 BEGIN
-    SELECT state INTO st FROM public.quality_release_record WHERE id = NEW.release_record_id FOR NO KEY UPDATE;
+    SELECT state, inspection_id INTO st, insp FROM public.quality_release_record WHERE id = NEW.release_record_id FOR NO KEY UPDATE;
     IF TG_OP = 'INSERT' THEN
         IF st = 'WITHDRAWN' THEN
             RAISE EXCEPTION 'ck_quality_product_hold_record_open: a withdrawn record is not held' USING ERRCODE = 'check_violation';
         END IF;
         RETURN NEW;
+    END IF;
+    -- interim cautious choice, not an employer decision (REV-1296)
+    IF NEW.status = 'RELEASED' AND public.phase08_worked_on_inspection(insp, NEW.released_by_id) THEN
+        RAISE EXCEPTION 'ck_quality_product_hold_released_by_outsider: who inspected the goods does not lift their hold (P08-INV-11)'
+            USING ERRCODE = 'check_violation';
     END IF;
     IF NEW.status <> 'ACTIVE' AND EXISTS (
         SELECT 1 FROM public.quality_blocked_goods_disposition WHERE release_record_id = NEW.release_record_id AND state = 'OPEN') THEN
@@ -859,44 +1013,38 @@ CREATE TRIGGER trg_quality_product_hold_guard BEFORE INSERT OR UPDATE ON public.
 CREATE FUNCTION phase08_permit_use_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
-    r record;
-    p record;
-    q record;
-    s record;
+    r public.quality_release_record;
+    bal record;
+    source text;
     counted bigint;
+    no_permit_needed boolean;
 BEGIN
     SELECT * INTO r FROM public.quality_release_record WHERE id = NEW.release_record_id FOR NO KEY UPDATE;
-    SELECT * INTO p FROM public.quality_deviation_permit WHERE id = NEW.permit_id FOR NO KEY UPDATE;
+    PERFORM 1 FROM public.quality_deviation_permit WHERE id = NEW.permit_id FOR NO KEY UPDATE;
     IF r.deviation_permit_id IS DISTINCT FROM NEW.permit_id THEN
         RAISE EXCEPTION 'ck_quality_deviation_permit_use_named: a record uses only the permit it names' USING ERRCODE = 'check_violation';
     END IF;
-    SELECT coalesce(sum(u.quantity) FILTER (WHERE u.entry_kind = 'USE'), 0) AS used,
-           coalesce(sum(u.quantity) FILTER (WHERE u.entry_kind = 'GIVE_BACK'), 0) AS given_back,
-           coalesce(sum(u.quantity) FILTER (WHERE x.origin = 'DISPATCH_ENTRY_ERROR'), 0) AS from_dispatch,
-           coalesce(sum(u.quantity) FILTER (WHERE x.origin IN ('RECEIPT_ENTRY_ERROR', 'GRADE_ERROR')), 0) AS never_shipped
-      INTO s FROM public.quality_deviation_permit_use u LEFT JOIN public.quality_return_reinspection x ON x.id = u.return_reinspection_id
-     WHERE u.release_record_id = r.id;
     IF NEW.entry_kind = 'USE' THEN
-        IF r.state <> 'ACTIVE' OR p.state <> 'APPROVED' OR p.valid_from > statement_timestamp() OR p.valid_to <= statement_timestamp() THEN
-            RAISE EXCEPTION 'ck_quality_deviation_permit_use_in_force: only an ACTIVE record is shipped, under a permit that is in force (P08-INV-08, -12)'
+        -- The order may ask for a lower grade by now. The shipment is booked all the same: it is the only trace of the
+        -- shipped pieces of this record, and without it they could never come back (REV-1313).
+        SELECT EXISTS (SELECT 1 FROM public.phase08_required_grade(r.serial_id) o JOIN public.quality_grade w ON w.id = o.grade_id
+                         JOIN public.quality_grade g ON g.id = r.grade_id WHERE g.rank <= w.rank) INTO no_permit_needed;
+        IF r.state <> 'ACTIVE' OR NOT (no_permit_needed OR public.phase08_permit_fits(r)) THEN
+            RAISE EXCEPTION 'ck_quality_deviation_permit_use_in_force: only an ACTIVE record is shipped, under a permit that is in force and fits what the order requires now, or the grade needs none any more (P08-INV-08, -12)'
                 USING ERRCODE = 'check_violation';
         END IF;
-        IF s.used + NEW.quantity > r.quantity - s.never_shipped - r.closed_for_receipt_quantity THEN
+        SELECT * INTO bal FROM public.phase08_record_balance(r.id, NULL);
+        IF bal.gone - greatest(bal.shipped, bal.sent_back) + bal.shipped + NEW.quantity + bal.not_here > r.quantity - r.closed_for_receipt_quantity THEN
             RAISE EXCEPTION 'ck_quality_deviation_permit_use_quantity: more is shipped than the record still has (P08-INV-20)' USING ERRCODE = 'check_violation';
         END IF;
         RETURN NEW;
     END IF;
-    SELECT x.origin INTO q FROM public.quality_return_reinspection x WHERE x.id = NEW.return_reinspection_id;
+    -- the parts themselves are limited by phase08_return_part_guard
+    SELECT origin INTO source FROM public.quality_return_reinspection WHERE id = NEW.return_reinspection_id;
     SELECT sum(t.quantity) INTO counted FROM public.quality_return_disposition d JOIN public.quality_return_disposition_part t ON t.return_disposition_id = d.id
      WHERE d.return_reinspection_id = NEW.return_reinspection_id AND t.original_release_record_id = r.id AND d.decided_at = transaction_timestamp();
-    IF q.origin NOT IN ('DISPATCH_ENTRY_ERROR', 'RECEIPT_ENTRY_ERROR', 'GRADE_ERROR') OR NEW.quantity IS DISTINCT FROM counted THEN
+    IF source NOT IN ('DISPATCH_ENTRY_ERROR', 'RECEIPT_ENTRY_ERROR', 'GRADE_ERROR') OR NEW.quantity IS DISTINCT FROM counted THEN
         RAISE EXCEPTION 'ck_quality_deviation_permit_use_give_back: given back is exactly what our decision on a wrong entry counted under the record (discovery 4.2b)'
-            USING ERRCODE = 'check_violation';
-    END IF;
-    IF s.given_back + NEW.quantity > r.quantity
-       OR (q.origin = 'DISPATCH_ENTRY_ERROR' AND s.from_dispatch + NEW.quantity > s.used)
-       OR (q.origin <> 'DISPATCH_ENTRY_ERROR' AND s.used + s.never_shipped + NEW.quantity > r.quantity - r.closed_for_receipt_quantity) THEN
-        RAISE EXCEPTION 'ck_quality_deviation_permit_use_give_back_quantity: more is given back than the record released or shipped (P08-INV-20)'
             USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
@@ -969,16 +1117,20 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     n record;
     named uuid[];
-    whole bigint;
 BEGIN
+    -- the batches first: a receipt that is being taken back is over before the count, or comes after it (REV-1313)
+    PERFORM public.phase08_lock_batches(ARRAY(
+        SELECT r.work_batch_id FROM public.quality_return_notice_record x JOIN public.quality_release_record r ON r.id = x.release_record_id
+         WHERE x.notice_id = NEW.notice_id));
     SELECT * INTO n FROM public.quality_return_notice WHERE id = NEW.notice_id FOR NO KEY UPDATE;
     IF n.ended_at IS NOT NULL OR (n.return_id, n.serial_id, n.uom_code, n.receipt_id) IS DISTINCT FROM (NEW.return_id, NEW.serial_id, NEW.uom_code, NEW.receipt_id) THEN
         RAISE EXCEPTION 'ck_quality_return_reinspection_as_noticed: return, serial, unit and receipt are those of its open notice' USING ERRCODE = 'check_violation';
     END IF;
-    SELECT array_agg(r.id), coalesce(sum(r.quantity), 0) INTO named, whole FROM public.quality_return_notice_record x
-      JOIN public.quality_release_record r ON r.id = x.release_record_id WHERE x.notice_id = NEW.notice_id;
-    IF NEW.counted_quantity > whole THEN
-        RAISE EXCEPTION 'ck_quality_return_reinspection_counted: more is counted than the named records released' USING ERRCODE = 'check_violation';
+    named := ARRAY(SELECT release_record_id FROM public.quality_return_notice_record WHERE notice_id = NEW.notice_id ORDER BY 1);
+    PERFORM 1 FROM public.quality_release_record WHERE id = ANY (named) ORDER BY id FOR NO KEY UPDATE;
+    -- interim cautious choice, not an employer decision: refused until the difference is settled (REV-1291)
+    IF NEW.counted_quantity > n.received_quantity THEN
+        RAISE EXCEPTION 'ck_quality_return_reinspection_noticed: more is counted than the notice says' USING ERRCODE = 'check_violation';
     END IF;
     IF NEW.origin = 'GRADE_ERROR' AND (named <> ARRAY[NEW.graded_release_record_id] OR NOT EXISTS (
         SELECT 1 FROM public.quality_release_record WHERE id = NEW.graded_release_record_id AND state = 'ON_HOLD')) THEN
@@ -989,6 +1141,9 @@ BEGIN
          WHERE receipt_id = NEW.receipt_id AND qc_release_id = named[1] AND reversal_id IS NOT NULL AND qty >= NEW.counted_quantity)) THEN
         RAISE EXCEPTION 'ck_quality_return_reinspection_receipt: the receipt of the only named record is taken back, and covers the counted pieces' USING ERRCODE = 'check_violation';
     END IF;
+    IF NEW.counted_quantity > (SELECT sum(public.phase08_returnable(x, NEW.origin, NEW.notice_id, NULL)) FROM unnest(named) x) THEN
+        RAISE EXCEPTION 'ck_quality_return_reinspection_counted: more is counted than can come back under the named records' USING ERRCODE = 'check_violation';
+    END IF;
     RETURN NEW;
 END;
 $fn$;
@@ -997,8 +1152,6 @@ CREATE TRIGGER trg_quality_return_reinspection_guard BEFORE INSERT ON public.qua
 
 CREATE FUNCTION phase08_return_disposition_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
-DECLARE
-    b uuid;
 BEGIN
     NEW.decided_at := transaction_timestamp();  -- marks the one transaction that writes the decision
     IF NOT EXISTS (SELECT 1 FROM public.quality_inspection WHERE id = NEW.inspection_id AND kind = 'RETURN' AND status = 'DECIDED'
@@ -1006,10 +1159,9 @@ BEGIN
         RAISE EXCEPTION 'ck_quality_return_disposition_of_inspection: a decision belongs to the DECIDED inspection of its return, by the same person'
             USING ERRCODE = 'check_violation';
     END IF;
-    FOR b IN SELECT DISTINCT r.work_batch_id FROM public.quality_return_reinspection q JOIN public.quality_return_notice_record x ON x.notice_id = q.notice_id
-               JOIN public.quality_release_record r ON r.id = x.release_record_id WHERE q.id = NEW.return_reinspection_id ORDER BY 1 LOOP
-        PERFORM public.phase08_lock_batch(b);
-    END LOOP;
+    PERFORM public.phase08_lock_batches(ARRAY(
+        SELECT DISTINCT r.work_batch_id FROM public.quality_return_reinspection q JOIN public.quality_return_notice_record x ON x.notice_id = q.notice_id
+          JOIN public.quality_release_record r ON r.id = x.release_record_id WHERE q.id = NEW.return_reinspection_id));
     PERFORM 1 FROM public.quality_release_record WHERE id IN (
         SELECT x.release_record_id FROM public.quality_return_reinspection q JOIN public.quality_return_notice_record x ON x.notice_id = q.notice_id
          WHERE q.id = NEW.return_reinspection_id) ORDER BY id FOR NO KEY UPDATE;
@@ -1024,7 +1176,7 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     d record;
 BEGIN
-    SELECT x.id, x.decided_at, x.inspection_id, q.notice_id INTO d FROM public.quality_return_disposition x
+    SELECT x.id, x.decided_at, x.inspection_id, q.notice_id, q.origin, q.created_at AS counted_at INTO d FROM public.quality_return_disposition x
       JOIN public.quality_return_reinspection q ON q.id = x.return_reinspection_id WHERE x.id = NEW.return_disposition_id;
     IF d.decided_at IS DISTINCT FROM transaction_timestamp() THEN
         RAISE EXCEPTION 'ck_quality_return_disposition_part_whole: a decision is written whole, in one transaction' USING ERRCODE = 'restrict_violation';
@@ -1037,9 +1189,8 @@ BEGIN
         RAISE EXCEPTION 'ck_quality_return_disposition_part_defect: an APPROVED defect code for products (N8-2)' USING ERRCODE = 'check_violation';
     END IF;
     -- a piece leaves a record once: it comes back under another record or not at all
-    IF NEW.quantity + (SELECT coalesce(sum(quantity), 0) FROM public.quality_return_disposition_part WHERE original_release_record_id = NEW.original_release_record_id)
-       > (SELECT quantity - closed_for_receipt_quantity FROM public.quality_release_record WHERE id = NEW.original_release_record_id) THEN
-        RAISE EXCEPTION 'ck_quality_return_disposition_part_of_record: over all returns a record gets back at most its quantity' USING ERRCODE = 'check_violation';
+    IF NEW.quantity > public.phase08_returnable(NEW.original_release_record_id, d.origin, d.notice_id, d.counted_at) THEN
+        RAISE EXCEPTION 'ck_quality_return_disposition_part_of_record: a record gets back at most what was received or shipped under it and is not gone already' USING ERRCODE = 'check_violation';
     END IF;
     IF NEW.grade_id IS NOT NULL AND NEW.quantity + (
         SELECT coalesce(sum(quantity), 0) FROM public.quality_return_disposition_part WHERE return_disposition_id = d.id AND grade_id = NEW.grade_id) > (
@@ -1082,6 +1233,7 @@ CREATE FUNCTION phase08_blocked_goods_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     r record;
+    bal record;
 BEGIN
     IF TG_OP = 'UPDATE' THEN
         IF NEW.issued_quantity < OLD.issued_quantity THEN
@@ -1096,9 +1248,9 @@ BEGIN
     IF public.phase08_worked_on_inspection(r.inspection_id, NEW.decided_by_id) THEN
         RAISE EXCEPTION 'ck_quality_blocked_goods_disposition_by_outsider: who inspected the goods does not decide on them (P08-INV-11)' USING ERRCODE = 'check_violation';
     END IF;
-    IF NEW.quantity + (SELECT coalesce(sum(quantity), 0) FROM public.quality_blocked_goods_disposition WHERE release_record_id = r.id)
-       > r.quantity - r.closed_for_receipt_quantity THEN
-        RAISE EXCEPTION 'ck_quality_blocked_goods_disposition_quantity: the decisions on blocked goods never exceed the record' USING ERRCODE = 'check_violation';
+    SELECT * INTO bal FROM public.phase08_record_balance(r.id, NULL);
+    IF bal.gone + bal.not_here + NEW.quantity > r.quantity - r.closed_for_receipt_quantity THEN
+        RAISE EXCEPTION 'ck_quality_blocked_goods_disposition_quantity: blocked, returned, shipped and closed pieces together never exceed the record' USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
 END;

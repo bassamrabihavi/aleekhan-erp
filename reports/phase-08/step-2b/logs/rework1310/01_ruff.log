@@ -1,0 +1,5 @@
+# cd .. && ruff check . && ruff format --check .
+# e2896af6 + rework REV-1310..1314, uncommitted, 2026-12-24T04:47:37Z
+All checks passed!
+985 files already formatted
+# exit 0

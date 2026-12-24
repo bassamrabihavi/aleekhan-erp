@@ -354,3 +354,72 @@ Races are tested for the cross-phase services only, not for each floor command; 
 5. The contract lacks `route_decisions` (create batch), `line_split_request_id` (split) and `from_good` (scrap); `bundle_id` at a start is not
    stored. `HANDOVER_PENDING` and `WIP_NOT_DISPOSED` have no described use.
 6. Closing an order needs the material-return read, so no real order can close before 07.6.
+
+## 21. Rework 5 (REV-1001 to REV-1010)
+Commit: 26f3c38; the first part of it is in the WIP commit 0868475. Migrations 0700 and 0701 edited in place.
+
+| Issue | Answer |
+|---|---|
+| REV-1001 | A shift is opened only on its own calendar day (Asia/Tehran; `SHIFT_NOT_TODAY`, `ck_production_shift_instance_today`). The handover is decided by the supervisor of the first shift opened on the line for a **later day**, never on the day of the shift; service and `phase07_handover_guard`. No handover before the shift has begun (service). Nobody replaces an absent supervisor: packet, part 4, question 6 |
+| Way out | New `withdrawShift`: only who opened the shift, on that day, with a reason, while no target, presence or handover hangs on it and no handover of the line was decided since. The row stays as WITHDRAWN and counts as never opened. It follows DEC-117 (a) (own wrong entry, same shift) and changes no supervisor. Guard `phase07_shift_withdraw_guard`, event `production.shift.withdrawn` |
+| REV-1002 | Opening a past shift is refused, by the same two rules. A shift nobody hands over still stays open for corrections: question 8 |
+| REV-1003 | (a) What the other line accepted is neither reversed nor scrapped by the sender, nor is its release taken back (`UNITS_HANDED_OVER`: scrap, rework completion, reversal of an entry or a disposition). (b) The free sets are read again at acceptance (`COMPLETE_SETS_EXCEEDED`). (c) While a handover is open the lines of the batch do not change and it is not merged. An approved replacement of sets the receiving line spoiled can still follow |
+| REV-1004 | Handover and submission read the holds of the material lots too, ON_HOLD and UNKNOWN. A hold of the order alone stops neither: said in discovery 8.1 |
+| REV-1005 | The five cross-phase writes need `production.batch.read` **and** the right named by the port (below). The decider of a disposition, of its reversal and of returned goods must not have submitted the units (`DECIDER_IS_SUBMITTER`, 403). Receipts carry no such rule: there nobody judges own work |
+| REV-1006 | Solved by the build of DEC-119 (step 4): stops and `approveReasonCode` work. Section 20 of this report was wrong to list DEC-119 as open in "Not built" and "For the employer" 5; only the list of reasons (F-3) is open. `DECISIONS_ADDENDUM.csv` is not touched, it belongs to the PHASE_06 thread |
+| REV-1007 | `accept` and `approve` take true or false only, otherwise `INVALID` |
+| REV-1008 | Resuming checks again that every person and the station are ACTIVE |
+| REV-1009 | Closing is refused while an activity of the order is not closed (`BATCH_HAS_OPEN_WORK`). Batches of returned goods are exempt, as for the quantities (DEC-146) |
+| REV-1010 | Packet, part 4, question 7. No code |
+
+**Rights to agree with PHASE_08 and PHASE_09** (`production/ports.py`; the names are those of their planned contracts):
+
+| Port field | Value | Used by |
+|---|---|---|
+| `QualityPort.rights.decide` | `quality.qc_disposition.decide` | `apply_quality_disposition`, `open_returned_goods_rework` |
+| `QualityPort.rights.reverse` | `quality.qc_disposition.reverse` | `reverse_quality_disposition` |
+| `FinishedGoodsPort.receipt_rights.receive` | `fg.receipt.post` | `apply_fg_receipt` |
+| `FinishedGoodsPort.receipt_rights.reverse` | `fg.receipt.return` | `reverse_fg_receipt` |
+
+A port that names no right is `INTERFACE_NOT_CONNECTED`. To confirm with PHASE_09: `closeReturn` (planned for `dispatch.return.receive`)
+books goods in again through `apply_fg_receipt`, so those people need `fg.receipt.post` too. `production_qc_submission` and
+`production_fg_receipt` did not change.
+
+**Consequence of REV-1003.** A count that both sides confirmed wrongly has no correction command now: packet, question 9.
+
+**Races.** `test_phase07_floor_races.py`: 14 two-session cases of the floor commands (last unit twice, good against spoiled, same key,
+undo against submission and handover, closed work, line change against start, split against output, rework and replacement once,
+last set taken in once, receipt against scrap, one opening of a shift).
+
+| Check | Result | Log |
+|---|---|---|
+| floor commands, their races, orders | 64 passed | `110_rw5_floor.log` |
+| cross-phase services, their races, store | 73 passed | `110_rw5_interfaces.log` |
+| shifts, approvals and transfers, walk | 35 passed | `110_rw5_shifts.log` |
+| shifts and floor over HTTP | 20 passed | `110_rw5_http.log` |
+| engine and planned contract | 469 passed | `110_rw5_engine.log` |
+| migrations, matrix, event catalogue | 25 passed | `110_rw5_migrations.log` |
+| guards, schema | 68 passed, 1 failed: the partial unique constraint no longer covers the foreign key to the line; index `ix_psi_line` added | `110_rw5_guards.log` |
+| the group of the database races and equivalence | not run, a wrong file name in the call | `110_rw5_dbraces.log` |
+| static checks | 2 ruff and 2 mypy errors, in the unfinished `performance.py` of step 4 only | `110_rw5_static.log` |
+
+All of it again on the final tree, together with step 4 (`reports/phase-07/step-4/logs/`): guards and schema 69 passed (`phase07_guards.log`), races
+and cross-phase 74 passed (`phase07_races.log`), equivalence and walk 92 passed (`phase07_equivalence.log`), static checks pass
+(`ruff.txt`, `mypy.txt`). Not run: UI, full CI (DEC-083).
+
+## 22. After round 6 (REV-1016 to REV-1020)
+Commit: e981e51. Tests and logs: `reports/phase-07/step-4/REPORT.md`, section 11.
+
+| Issue | What was done | Test |
+|---|---|---|
+| REV-1016 P2 | Release, new batch and start read the serial under its lock and refuse a cancelled one (`SERIAL_CANCELLED`, also in `start_blockers`); the database refuses release and start too, a new batch only the service. **Correction to the review:** the normal way is closed today. Commercial and the guard of 0023 refuse a cancellation once the order is released to planning (`CANCEL_AFTER_RELEASE`), and a work order needs exactly that release. The rule stands for the day a decision opens it; the tests therefore write the cancelled line without the guards of PHASE_02 | `test_nothing_new_begins_for_a_cancelled_customer_order`, `test_the_cancelled_customer_order_and_the_first_start` (two sessions, both orders) |
+| REV-1017 P3 | After an accepted count neither end of a step between the two lines moves to another line (`UNITS_HANDED_OVER`). Stricter than needed after a split: the count belongs to all parts, so the part whose units were not handed over stays too | `test_steps_between_two_lines_stay_after_a_count` |
+| REV-1018 P3 | Every minute counts once per row: worked, rework and excluded | `test_two_works_at_once_count_each_minute_once` |
+| REV-1019 P3 | Packet, part 4: items 4 and 5 are questions with options; the introduction says that no answer is recorded. DEC-123 carries the question about a released order that was not started | none |
+| REV-1020 P3 | Solved with REV-1027 | step 4 |
+
+What one line accepted from another is now in `production/handed.py` (moved from `transfers.py`, no change of its rules).
+
+**Rights confirmed by PHASE_08 and PHASE_09** (discovery, section 15): both Quality rights for `quality_manager` only; `fg.receipt.post` for `warehouse_officer`, also for `closeReturn`;
+`fg.receipt.return` for `warehouse_manager`. Matrix 0703 grants `production.batch.read` to both warehouse roles (tested). `quality_manager` does not exist here:
+the migration of PHASE_08 that creates it must grant it `production.batch.read`, otherwise its dispositions are refused. The test doubles still use existing roles.

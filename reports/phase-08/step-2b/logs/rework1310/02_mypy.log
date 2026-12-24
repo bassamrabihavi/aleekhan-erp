@@ -1,0 +1,4 @@
+# mypy .
+# e2896af6 + rework REV-1310..1314, uncommitted, 2026-12-24T04:47:38Z
+Success: no issues found in 643 source files
+# exit 0

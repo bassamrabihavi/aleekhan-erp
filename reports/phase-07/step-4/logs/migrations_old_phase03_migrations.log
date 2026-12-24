@@ -1,0 +1,8 @@
+$ pytest -q test_phase03_migrations.py
+.....                                                                    [100%]
+============================= slowest 3 durations ==============================
+199.42s call     platform_core/tests/test_phase03_migrations.py::test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix
+184.39s call     platform_core/tests/test_phase03_migrations.py::test_0035_reissue_columns_guard_and_reverse
+183.93s call     platform_core/tests/test_phase03_migrations.py::test_0036_adds_exactly_four_read_grants_and_reverses_cleanly
+5 passed in 866.91s (0:14:26)
+exit 0

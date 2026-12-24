@@ -1,0 +1,5 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_matrix.py platform_core/tests/test_phase08_migrations.py
+# final tree: 7660262 + merge of 1382cc0 + rework REV-1290..1300, uncommitted, 2026-12-24T00:29:52Z
+............................                                             [100%]
+28 passed in 383.05s (0:06:23)
+# exit 0

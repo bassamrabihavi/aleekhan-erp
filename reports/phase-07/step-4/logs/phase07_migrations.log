@@ -1,0 +1,4 @@
+$ pytest -q --reuse-db phase07_matrix phase07_migrations
+........                                                                 [100%]
+8 passed in 115.65s (0:01:55)
+exit 0

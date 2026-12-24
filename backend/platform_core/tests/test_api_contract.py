@@ -95,12 +95,21 @@ def _as_template(route: str) -> str:
 
 def test_route_parity_with_openapi() -> None:
     routes = {_as_template(path) for path, _ in _production_routes()}
-    # 09.4 part A (work-ahead): the 12 paths marked ``routed`` in the fragment of PHASE_09 come on top;
+    # work-ahead phases (07.4, 08.4): their served paths are marked in a planned file of their own
+    known = set(oc.spec()["paths"])
+    for phase, way in oc.WORK_AHEAD.items():
+        ahead, every = oc.work_ahead_paths(phase), set(oc.ahead_spec(phase)["paths"])
+        assert ahead and not every & known, phase  # neither the shared contract nor another phase has them
+        assert all(p.startswith(way.prefixes) for p in ahead), phase
+        assert not routes & {"api/v1" + p for p in every - ahead}, phase
+        known |= every
+    # 09.4 part A: the paths marked ``routed`` in the fragment of PHASE_09 come on top; its $refs need the
+    # shared contract, so it has functions of its own.
     # ``test_api_phase09_contract`` pins which operations they are
-    ahead = oc.phase09_paths("routed")
-    assert len(ahead) == 12 and not ahead & (set(oc.spec()["paths"]) | oc.work_ahead_paths())
-    assert all(p.startswith(("/fg/", "/dispatch/")) for p in ahead)
-    spec_paths = {"api/v1" + p for p in oc.implemented_paths() | oc.work_ahead_paths() | ahead}
+    ahead09 = oc.phase09_paths("routed")
+    assert len(ahead09) == 12 and not set(oc.phase09_fragment()["paths"]) & known
+    assert all(p.startswith(("/fg/", "/dispatch/")) for p in ahead09)
+    spec_paths = {"api/v1" + p for p in oc.implemented_paths() | oc.work_ahead_paths() | ahead09}
     assert routes == spec_paths
     # planned paths (0.5.0-draft) must not be served before their step implements them
     assert not routes & {"api/v1" + p for p in oc.planned_paths() | oc.phase09_paths("planned")}

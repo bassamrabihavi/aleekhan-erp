@@ -1,0 +1,8 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase01_schema.py platform_core/tests/test_phase01_step5_backend.py platform_core/tests/test_phase01_step7_dec056_v13.py platform_core/tests/test_schema.py platform_core/tests/test_phase0[45]_step7_privacy.py platform_core/tests/test_phase03_step7_privacy.py platform_core/tests/test_api_phase06_contract.py
+# final tree with production.batch.read for quality_manager, uncommitted, 2026-12-24T03:06:55Z
+........................................................................ [ 28%]
+........................................................................ [ 57%]
+........................................................................ [ 86%]
+...................................                                      [100%]
+251 passed in 350.71s (0:05:50)
+# exit 0

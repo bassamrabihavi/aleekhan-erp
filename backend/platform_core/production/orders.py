@@ -28,13 +28,14 @@ from platform_core.planning.models import OperationInstance
 from platform_core.product_identity.models import Serial
 
 from . import ports, status
-from .models import WorkOrder, WorkOrderSeparatePair
+from .models import ProductionActivity, WorkOrder, WorkOrderSeparatePair
 from .p7common import (
     authorize,
     changing,
     check_version,
     doc_number,
     edge7,
+    live_serial,
     lock,
     order_scope,
     reason7,
@@ -202,6 +203,7 @@ def release_work_order(
         order = WorkOrder.objects.get(pk=order.pk)
         check_version(order, expected_version)
         edge7(_TABLE, order.status, "RELEASED")
+        live_serial(order.serial_id)
         now = _package(order)
         pinned = ("pk", "released_bom_revision_id", "released_opc_revision_id")
         if any(getattr(now, f) != getattr(package, f) for f in pinned):
@@ -286,13 +288,21 @@ def close_work_order(
     request_id: uuid.UUID | None = None,
 ) -> WorkOrder:
     """COMPLETED and settled only. A short quantity is accepted with a reason. Material returns are read
-    through the port; while nothing is connected the order is not settled."""
+    through the port; while nothing is connected the order is not settled. Work that runs or is paused is
+    closed first (REV-1009); returned goods live on their own, also after the closing."""
     authorize(caller, MANAGE)
     order, why = _find(work_order_id), text7(reason, field="reason")
     with changing(caller, order.pk, lambda: authorize(caller, MANAGE), request_id) as uow:
         order.refresh_from_db()
         check_version(order, expected_version)
         edge7(_TABLE, order.status, "CLOSED")
+        work = ProductionActivity.objects.filter(batch_operation__work_batch__work_order=order)
+        if (
+            work.exclude(state="CLOSED")
+            .exclude(batch_operation__work_batch__batch_kind="RETURNED_GOODS")
+            .exists()
+        ):
+            refuse(R7.BATCH_HAS_OPEN_WORK, detail="work on the order is still running or paused")
         returns = ports.open_returns(order.pk)
         if returns is None:
             refuse(R7.WORK_ORDER_NOT_SETTLED, detail="material returns of the order cannot be read")

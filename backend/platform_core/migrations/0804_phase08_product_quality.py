@@ -10,6 +10,7 @@ Reverse: drops the tables (the ``0806`` reverse refuses first while any of them 
 
 import uuid
 
+import django.contrib.postgres.fields
 import django.db.models.deletion
 import django.db.models.functions.datetime
 import django.db.models.functions.text
@@ -277,6 +278,19 @@ class Migration(migrations.Migration):
                 ("updated_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
                 ("row_version", models.BigIntegerField(db_default=1)),
                 (
+                    "content_editors",
+                    django.contrib.postgres.fields.ArrayField(
+                        base_field=models.UUIDField(),
+                        db_default=models.Value(
+                            [],
+                            django.contrib.postgres.fields.ArrayField(
+                                base_field=models.UUIDField(), size=None
+                            ),
+                        ),
+                        size=None,
+                    ),
+                ),
+                (
                     "id",
                     models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
                 ),
@@ -306,6 +320,7 @@ class Migration(migrations.Migration):
                 ),
                 ("sample_size", models.IntegerField(blank=True, null=True)),
                 ("inspected_quantity", models.IntegerField(blank=True, null=True)),
+                ("open_quantity", models.IntegerField(blank=True, null=True)),
                 ("required_grade_text", models.CharField(blank=True, max_length=64, null=True)),
                 (
                     "required_grade_mapping",
@@ -537,24 +552,16 @@ class Migration(migrations.Migration):
                     models.CheckConstraint(
                         condition=models.Q(
                             models.Q(
-                                ("status", "CANCELLED"),
-                                ("inspected_by__isnull", False),
-                                ("submitted_at__isnull", False),
-                            ),
-                            models.Q(
-                                ("status", "CANCELLED"),
+                                ("status__in", ["CANCELLED", "DRAFT"]),
                                 ("inspected_by__isnull", True),
+                                ("open_quantity__isnull", True),
                                 ("submitted_at__isnull", True),
                             ),
                             models.Q(
-                                ("status", "DRAFT"),
-                                ("inspected_by__isnull", True),
-                                ("submitted_at__isnull", True),
-                            ),
-                            models.Q(
-                                ("status__in", ["SUBMITTED", "DECIDED"]),
+                                models.Q(("status", "DRAFT"), _negated=True),
                                 ("inspected_by__isnull", False),
                                 ("inspected_quantity__isnull", False),
+                                ("open_quantity__isnull", False),
                                 ("submitted_at__isnull", False),
                             ),
                             _connector="OR",
@@ -2228,6 +2235,11 @@ class Migration(migrations.Migration):
                     models.UniqueConstraint(fields=("notice",), name="uq_quality_return_reinspection_notice"),
                     models.UniqueConstraint(
                         fields=("return_id",), name="uq_quality_return_reinspection_return"
+                    ),
+                    models.UniqueConstraint(
+                        condition=models.Q(("origin", "RECEIPT_ENTRY_ERROR")),
+                        fields=("receipt_id",),
+                        name="uq_quality_return_reinspection_receipt",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(("created_by__isnull", False)),

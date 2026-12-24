@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_07",
   "step": "07.3",
-  "commit_sha": "not committed yet",
+  "commit_sha": "e981e51",
   "status": "PARTIAL",
   "scope": [
     "WORK AHEAD: PHASE_07 is not formally started; PHASE_06 is not accepted",
@@ -22,9 +22,14 @@
     "SETTLEMENT (section 17, dd86c8f): settled units of a reversed receipt in book.py, status.py, locks.py; tests, contract, discovery",
     "DEC-117 (section 18, 48d022b): policy, contract (reversal_rule, fg_settled_qty, source_receipt_id), discovery, decision documents, tests",
     "DEC-118 (section 19, not committed yet): contract (handover_rule), discovery, decision documents, contract test",
-    "PART B (section 20, not committed yet): NEW services store, ports, p7common, interfaces, reads, orders, batches, facts, shiftread, floor, approvals, transfers, shifts, lists, waiting; events; DEC-146 in status.py; tests"
+    "PART B (section 20, not committed yet): NEW services store, ports, p7common, interfaces, reads, orders, batches, facts, shiftread, floor, approvals, transfers, shifts, lists, waiting; events; DEC-146 in status.py; tests",
+    "REWORK 5 (section 21, not committed yet): REV-1001 to 1010 in shifts, transfers, floor, interfaces, ports, orders, approvals; withdrawShift; migrations 0700, 0701 edited in place; floor race tests; contract, discovery, packet",
+    "After round 6: REV-1016 to REV-1020, report section 22; tests in reports/phase-07/step-4/REPORT.md, section 11"
   ],
-  "migrations": [],
+  "migrations": [
+    "0700_phase07_schema (edited in place)",
+    "0701_phase07_db_guards (edited in place)"
+  ],
   "test_evidence": [
     {
       "command": "ruff check . && ruff format --check . (827 files)",
@@ -159,6 +164,66 @@
       "command": "section 20: ruff, format, mypy, check, makemigrations, secret scan",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-3/logs/103_static.log"
+    },
+    {
+      "command": "section 21: floor, races, orders (64 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/110_rw5_floor.log"
+    },
+    {
+      "command": "section 21: cross-phase services, races, store (73 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/110_rw5_interfaces.log"
+    },
+    {
+      "command": "section 21: shifts, approvals, walk (35 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/110_rw5_shifts.log"
+    },
+    {
+      "command": "section 21: shifts and floor over HTTP (20 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/110_rw5_http.log"
+    },
+    {
+      "command": "section 21: engine and planned contract (469 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/110_rw5_engine.log"
+    },
+    {
+      "command": "section 21: migrations, matrix, events (25 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-3/logs/110_rw5_migrations.log"
+    },
+    {
+      "command": "section 21: guards and schema (68 passed, 1 failed: missing index, added)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-07/step-3/logs/110_rw5_guards.log"
+    },
+    {
+      "command": "section 21: static checks (errors in the unfinished performance.py of step 4)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-07/step-3/logs/110_rw5_static.log"
+    },
+    {
+      "command": "section 21: guards and schema on the final tree (69 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/phase07_guards.log"
+    },
+    {
+      "command": "section 21: races and cross-phase services on the final tree (74 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/phase07_races.log"
+    },
+    {
+      "command": "section 21: equivalence and walk on the final tree (92 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/phase07_equivalence.log"
+    },
+    {
+      "command": "section 21: ruff, mypy, makemigrations on the final tree",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/mypy.txt"
     }
   ],
   "security_evidence": [
@@ -166,7 +231,8 @@
     "Maker-checker on replacements in the engine (APPROVER_IS_REQUESTER)",
     "Offline events of another person or a revoked device are rejected",
     "Secret scan",
-    "Every command: permission, record scope (another line is 404), maker-checker, audit and outbox; covered in the service tests"
+    "Every command: permission, record scope (another line is 404), maker-checker, audit and outbox; covered in the service tests",
+    "Cross-phase writes need the named right of the deciding phase; the decider must not have submitted the units (REV-1005)"
   ],
   "decisions": [
     "Explicit Policy input; nothing decided by default",
@@ -174,7 +240,8 @@
     "DEC-116 APPROVED (a), employer, 2026-12-22; (b) and (c) not built",
     "DEC-113, DEC-114, DEC-115, DEC-117, DEC-118 APPROVED (a), employer, 2026-12-23",
     "DEC-146 (a) and the offline part of DEC-018 (a) APPROVED, employer, 2026-12-23",
-    "Open: the SWU number (no SWU figure is shown), DEC-018 labels, devices and limits, DEC-119 to DEC-124"
+    "Open: the SWU number (no SWU figure is shown), DEC-018 labels, devices and limits, DEC-121 to DEC-124",
+    "DEC-119 (a) and DEC-120 (c) APPROVED, employer, 2026-12-23; built in step 07.4"
   ],
   "risks": [
     "The release check may refuse real routes with unclear operations without a part or several ends; to be counted on real packages",
@@ -183,7 +250,8 @@
     "attainable can be too high while the branches of a section worked on different units; finished never is",
     "No other phase is connected: no real work starts, no receipt is booked and no order closes until the ports are",
     "Scrap of STORE_BLOCKED goods does not make an order short (question to the employer)",
-    "The limit of a line to what it accepted is a rule of the services only"
+    "The limit of a line to what it accepted is a rule of the services only",
+    "A handover count both lines confirmed wrongly has no correction command; an absent supervisor is replaced by nobody (questions to the employer)"
   ],
   "evidence_paths": [
     "reports/phase-07/step-3/REPORT.md",

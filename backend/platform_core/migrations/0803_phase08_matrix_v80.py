@@ -18,12 +18,14 @@ docs/discovery/PHASE_08_DISCOVERY.md section 10.
   ``ck_role_technical_no_business_approval`` is not touched. ``commercial_manager`` approves permits.
   ``operator_terminal`` reports defects and reads only his own reports (grant mode OWN).
 * ``EXTRA_GRANTS``: existing permissions for further roles: the quality manager reads stock and holds, because he
-  decides on them. **No right on the documents module** (REV-1280): S2 there includes prices and supplier terms.
+  decides on them, and work batches: PHASE_07 refuses the disposition of a batch that its caller may not read
+  (``production/interfaces.py``). ``qa_inspector`` has that right since 7.0; ``qc_inspector`` has none. **No right on the documents module** (REV-1280): S2 there includes prices and supplier terms.
   Whoever may read a case or a permit opens the files of that record through the quality API
   (``quality/services/files.py``: only files of the record, at most S2, audited).
 * **Material (request of PHASE_06, follows from DEC-143):** ``qa.material_grade.set`` moves from ``qa_inspector`` to
-  ``quality_manager``. ``qa.material_hold.release`` stays WITHHELD although DEC-015 is APPROVED since 2026-12-23: which
-  matrix version gives it is agreed with PHASE_06 (REV-1286); its recipient is ``quality_manager`` (``WITHHELD``). ``qa_inspector`` still inspects and applies holds; its other 6.0 and 7.0 grants stay.
+  ``quality_manager``. ``qa.material_hold.release`` goes to ``quality_manager`` and to nobody else (REV-1286; 0060
+  left it to this matrix, DEC-015 is APPROVED). Whoever applied a hold still does not release it
+  (``warehouse/holds.py``). ``qa_inspector`` still inspects and applies holds; its other 6.0 and 7.0 grants stay.
 * The rule gates stay as they are; a grant opens none of them.
 
 ACTIVE roles are frozen: the schema owner disables the guard trigger inside the migration transaction as 0054 does;
@@ -47,7 +49,7 @@ QAI = "qa_inspector"
 CM = "commercial_manager"
 OPERATOR = "operator_terminal"
 # role -> matrix version before this one
-PREVIOUS_VERSIONS: dict[str, str] = {OWNER: "6.0", QAI: "7.0", CM: "6.0", OPERATOR: "7.0"}
+PREVIOUS_VERSIONS: dict[str, str] = {OWNER: "6.1", QAI: "7.0", CM: "6.0", OPERATOR: "7.0"}
 
 # code -> name_fa (all BUSINESS)
 ROLES: dict[str, str] = {
@@ -152,11 +154,11 @@ EXTRA_GRANTS: dict[tuple[str, str], str] = {
     (QM, "warehouse.stock.read"): "",
     (QM, "qa.material_hold.read"): "",
     (QM, "qa.material_grade.set"): "",
+    (QM, "qa.material_hold.release"): "",
+    (QM, "production.batch.read"): "",
 }
 # taken away here and given back by the reverse
 TAKEN: tuple[tuple[str, str], ...] = ((QAI, "qa.material_grade.set"),)
-# not granted to anybody yet: permission -> who gets it with the version agreed with PHASE_06 (REV-1286)
-WITHHELD: dict[str, tuple[str, ...]] = {"qa.material_hold.release": (QM,)}
 assert set(MATRIX) == set(PERMISSIONS) and not set(LATER) & set(PERMISSIONS)
 assert all(role in MATRIX[action] for action, role in OWN_CELLS)
 

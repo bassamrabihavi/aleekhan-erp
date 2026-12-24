@@ -1,0 +1,5 @@
+# PHASE08_CONSERVATION_SEEDS=250 python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_product_rework.py -k no_sequence
+# e2896af6 + rework REV-1310..1314, uncommitted, 2026-12-24T05:08:09Z
+.                                                                        [100%]
+1 passed, 32 deselected in 504.16s (0:08:24)
+# exit 0

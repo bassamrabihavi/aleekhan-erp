@@ -1,21 +1,29 @@
 {
   "phase": "PHASE_08",
   "step": "08.2",
-  "commit_sha": "ea4ed56",
+  "commit_sha": "054e9757",
   "status": "PARTIAL",
   "scope": [
     "WORK-AHEAD: PHASE_08 not formally started",
     "08.2b: 17 tables of the product part, database rules, rollback guard, rights, tests; no engine, API, event or connected port",
     "Not built: incoming (lot) inspection (N8-4)",
-    "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+    "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set",
+    "Merge of 1382cc0 (0060_dec015_matrix_v61) into 7660262; REV-1286 closed",
+    "Rework 1: REV-1290..1300 and a conservation test",
+    "Rework 2: REV-1310..1314 and the three points of PHASE_07"
   ],
   "changes": [
     "quality/product_models.py, migrations 0804-0806, devtools/phase08_product_factories.py, test_phase08_product_schema.py, test_phase08_product_races.py (new)",
     "engine/events.py, event catalogue golden file, phase08_names.py, test_phase08_{schema,migrations,matrix}.py, ops/db/grants.sql, ops/db/roles_check.sh, ruff.toml",
     "Tests of other phases: test_schema.py, test_phase01_schema.py, test_phase07_migrations.py",
-    "docs/discovery/PHASE_08_DISCOVERY.md, PHASE_08_INTEGRATION_NOTES.md sections 20-25"
+    "docs/discovery/PHASE_08_DISCOVERY.md, PHASE_08_INTEGRATION_NOTES.md sections 20-25",
+    "Rework: quality/product_models.py, 0803, 0804, 0805 changed in place; quality/services/releases.py (new); production/ports.py and production/interfaces.py (PHASE_07 has to confirm)",
+    "Rework tests: test_phase08_product_rework.py (new), test_phase08_product_schema.py, test_phase08_product_races.py, test_phase08_matrix.py; tests of other phases: REPORT.md section 10",
+    "ops/db/roles_check.sh; ops/backup/drill_verify_phase06.py (not executed)",
+    "Rework 2: 0805 changed in place (P08-INV-31, REV-1313); phase08_product_factories.py; test_phase08_product_{schema,rework,races}.py; frontend phase06.ts, MaterialQaPage.tsx, phase06.gating.test.ts, e2e/phase06.spec.ts"
   ],
   "migrations": [
+    "0803_phase08_matrix_v80 (changed: qa.material_hold.release and production.batch.read for quality_manager)",
     "0804_phase08_product_quality",
     "0805_phase08_product_quality_guards",
     "0806_phase08_product_quality_rollback_guard"
@@ -117,7 +125,227 @@
       "log_path": "reports/phase-08/step-2b/logs/12_schema_dump_0804_before_after.log"
     },
     {
-      "command": "full suite, frontend, Playwright, golden tests with factory data",
+      "command": "merge: PHASE_01-05 schema, migrations, privacy: 276 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/merge0060/10_pytest_phase01_05.log"
+    },
+    {
+      "command": "merge: contracts, parity, BOLA, registry: 7041 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/merge0060/07_pytest_contracts.log"
+    },
+    {
+      "command": "merge: db_roundtrip.sh",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/merge0060/08b_db_roundtrip.log"
+    },
+    {
+      "command": "rework: ruff, format",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/01_ruff.log"
+    },
+    {
+      "command": "rework: mypy",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/02_mypy.log"
+    },
+    {
+      "command": "rework: makemigrations --check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/03_makemigrations_check.log"
+    },
+    {
+      "command": "rework: PHASE_08: 330 passed, 1 failed (outdated expected value, fixed, see 04b)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/04_pytest_phase08.log"
+    },
+    {
+      "command": "rework: PHASE_08 matrix and migrations after the fix: 28 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/04b_pytest_matrix_after_fix.log"
+    },
+    {
+      "command": "rework: PHASE_06: 378 passed, 4 failed (outdated expected values, fixed, see 05b)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/05_pytest_phase06.log"
+    },
+    {
+      "command": "rework: PHASE_07: 876 passed, 1 failed (fixed, see 05b)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/06_pytest_phase07.log"
+    },
+    {
+      "command": "rework: the four files with these failures after the fix: 92 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/05b_pytest_phase06_07_after_fix.log"
+    },
+    {
+      "command": "rework: contracts, parity, BOLA, registry, schema lists: 6019 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/07_pytest_contracts.log"
+    },
+    {
+      "command": "rework: round trip to 0703 and 0057_phase06",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/08_migrate_roundtrip.log"
+    },
+    {
+      "command": "rework: roles_check.sh: 418 passed, 0 failed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/09_roles_check.log"
+    },
+    {
+      "command": "rework: mutation of the new rules: 35 of 35",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/10a_mutation_new_rules.log"
+    },
+    {
+      "command": "rework: mutation of the earlier rules: 92 of 92",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/10_mutation_all.log"
+    },
+    {
+      "command": "rework: secret scan",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/11_secret_scan.log"
+    },
+    {
+      "command": "last grant: matrix PHASE_08: 24 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/12a_matrix_08.log"
+    },
+    {
+      "command": "last grant: matrix PHASE_07: 6 passed, 1 failed (list of holders; fixed, see 12d)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/12b_matrix_07.log"
+    },
+    {
+      "command": "last grant: matrix and privacy PHASE_06: 41 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/12c_matrix_06.log"
+    },
+    {
+      "command": "last grant: matrix PHASE_07 after the fix: 7 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/12d_matrix_07_after_fix.log"
+    },
+    {
+      "command": "last grant: contracts PHASE_07, 08, route parity: 5988 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/12e_contracts_07_08.log"
+    },
+    {
+      "command": "last grant: migrations PHASE_03, 05: 10 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/12f_migrations_03_05.log"
+    },
+    {
+      "command": "last grant: migrations PHASE_04, 06: 18 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/12g_migrations_04_06.log"
+    },
+    {
+      "command": "last grant: migrations PHASE_07: 2 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/12h_migrations_07.log"
+    },
+    {
+      "command": "last grant: migrations PHASE_08: 4 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/12i_migrations_08.log"
+    },
+    {
+      "command": "last grant: role versions, schema, privacy, contract PHASE_06: 251 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/12j_roles_and_versions.log"
+    },
+    {
+      "command": "last grant: db_roundtrip.sh",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1290/08b_db_roundtrip.log"
+    },
+    {
+      "command": "rework 2: ruff",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/01_ruff.log"
+    },
+    {
+      "command": "rework 2: mypy",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/02_mypy.log"
+    },
+    {
+      "command": "rework 2: makemigrations --check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/03_makemigrations_check.log"
+    },
+    {
+      "command": "rework 2: product tests: 106 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/04_pytest_product.log"
+    },
+    {
+      "command": "rework 2: rework and races after stronger tests: 53 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/04e_pytest_product_after_test_changes.log"
+    },
+    {
+      "command": "rework 2: other PHASE_08 schema, races, matrix, lists: 107 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/04b_pytest_phase08_rest.log"
+    },
+    {
+      "command": "rework 2: migrations PHASE_07, 08: 6 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/04c_pytest_migrations_08.log"
+    },
+    {
+      "command": "rework 2: PHASE_08 engine and API: 128 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/04d_pytest_phase08_engine_api.log"
+    },
+    {
+      "command": "rework 2: round trip",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/08_migrate_roundtrip.log"
+    },
+    {
+      "command": "rework 2: db_roundtrip.sh",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/08b_db_roundtrip.log"
+    },
+    {
+      "command": "rework 2: roles_check.sh: 418 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/09_roles_check.log"
+    },
+    {
+      "command": "rework 2: mutation: 118 of 120",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/10_mutation.log"
+    },
+    {
+      "command": "rework 2: the 2 missed after stronger tests: 5 of 5",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/10b_mutation_missed_again.log"
+    },
+    {
+      "command": "rework 2: secret scan",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/11_secret_scan.log"
+    },
+    {
+      "command": "rework 2: conservation, 250 seeds",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/13_conservation_250_seeds.log"
+    },
+    {
+      "command": "rework 2: frontend type check, lint, unit tests: 211 passed (Node 22)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/20_frontend.log"
+    },
+    {
+      "command": "full suite, Playwright, backup drill, golden tests with factory data",
       "outcome": "SKIPPED"
     }
   ],
@@ -128,12 +356,16 @@
   "decisions": [
     "DEC-145 is a database rule",
     "DEC-019 Q1, Q3, Q6, DEC-143 applied",
-    "Design decisions to confirm: REPORT.md section 3"
+    "Design decisions to confirm: REPORT.md section 3",
+    "INTERIM rules given by the orchestrator, not employer decisions: PHASE_08_INTEGRATION_NOTES.md section 25"
   ],
   "risks": [
     "Return, receipt and shipment line ids have no foreign key until PHASE_09",
     "closed_for_receipt_quantity gives no room back to a permit: cautious reading, undecided",
-    "Temporary migration numbers"
+    "Temporary migration numbers",
+    "Databases with the old 0803-0805 must be created again",
+    "Shipping without a permit and taking back a receipt of shipped goods must be refused by PHASE_09",
+    "openapi-draft.yaml and the PHASE_06 checklist still call the hold release withheld (integration)"
   ],
   "evidence_paths": [
     "reports/phase-08/step-2b/logs/"

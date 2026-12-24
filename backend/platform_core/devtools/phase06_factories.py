@@ -27,7 +27,7 @@ from django.db import connection
 from django.db.models.functions import Now
 
 from platform_core.engineering.models import TechnicalPackage
-from platform_core.identity.models import Permission, User
+from platform_core.identity.models import Permission, Role, RolePermission, User
 from platform_core.integration.models import ImportBatch, IntegrationSource, StagingRow
 from platform_core.material.models import MaterialItem, MaterialUom
 from platform_core.product_identity.models import Serial
@@ -59,12 +59,14 @@ def _n() -> str:
 
 def ensure_phase06_catalogue() -> None:
     """0053 seeds nothing; the PHASE_06 snapshot source is the 0006 ``rahkaran_excel`` row and the matrix
-    is v6.0 of 0054 (frozen values). Call after ``ensure_phase05_catalogue`` (re-used roles 5.0 -> 6.0)."""
+    is v6.0 of 0054 + v6.1 of 0060 (frozen values). Call after ``ensure_phase05_catalogue`` (re-used roles
+    5.0 -> 6.0 -> 6.1)."""
     from .phase03_factories import _ensure_matrix_v30
 
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
     if not Permission.objects.filter(action__in=list(v60.PERMISSIONS)).exists():
         _ensure_matrix_v30(v60)  # generic: permissions, new roles, grants (WITHHELD stays ungranted), -> 6.0
+    _ensure_matrix_v61()
     seed = import_module("platform_core.migrations.0006_seed_integration_sources")
     row = next(r for r in seed.SEEDED if r["code"] == "rahkaran_excel")
     IntegrationSource.objects.get_or_create(
@@ -75,6 +77,39 @@ def ensure_phase06_catalogue() -> None:
             "threshold_basis": "TECHNICAL_DEFAULT",
         },
     )
+
+
+def _ensure_matrix_v61() -> None:
+    """06.8: matrix v6.1 of 0060 (DEC-015 (a) APPROVED) on top of v6.0 - the two grants and the three roles on
+    6.1, same frozen values, same owner-only bypass as the migration (test DB owner). Idempotent."""
+    v61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
+    roles = {r.code: r for r in Role.objects.filter(code__in=list(v61.ROLES))}
+    if len(roles) != len(v61.ROLES) or not Permission.objects.filter(action__in=list(v61.GRANTS)).exists():
+        return
+    todo = [
+        (roles[code], action)
+        for action, codes in v61.GRANTS.items()
+        for code in codes
+        if not RolePermission.objects.filter(role=roles[code], permission_id=action).exists()
+    ]
+    stale = [c for c, r in roles.items() if r.matrix_version == v61.PREVIOUS_VERSION]
+    if not todo and not stale:
+        return
+    with connection.cursor() as cur:
+        cur.execute("ALTER TABLE platform_role_permission DISABLE TRIGGER trg_role_permission_guard")
+        try:
+            for role, action in todo:
+                RolePermission.objects.create(role=role, permission_id=action, grant_mode="SCOPE")
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        finally:
+            cur.execute("ALTER TABLE platform_role_permission ENABLE TRIGGER trg_role_permission_guard")
+        cur.execute("ALTER TABLE platform_role DISABLE TRIGGER trg_role_kind_guard")
+        try:
+            Role.objects.filter(code__in=stale).update(matrix_version=v61.MATRIX_VERSION)
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        finally:
+            cur.execute("ALTER TABLE platform_role ENABLE TRIGGER trg_role_kind_guard")
+            cur.execute("SET CONSTRAINTS ALL DEFERRED")
 
 
 # ------------------------------------------------------------------------------------------- locations

@@ -542,8 +542,9 @@ with transaction.atomic():
 assert counts == {'drawn_after_match': 10, 'drawn_after_reopen': 7, 'drawn_after_cancel': 0}, counts
 " >/dev/null 2>"$OUT/app_phase09_runtime.err"
 ); then record "app: PHASE_09 document, two matches, reopen and cancel as the app role" PASS; else record "app: PHASE_09 rows as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase09_runtime.err" | tail -n1 | cut -c1-200)"; fi
-# 0054 matrix v6.0 (DEC-094) rows are migration-only: a withheld cell (DEC-015 open) or a cross-duty grant needs
-# a new matrix version; the app role can neither grant it nor assign itself a seeded role silently
+# 0054 matrix v6.0 (DEC-094) rows are migration-only: a withheld cell (06.8 matrix v6.1 / 0060 keeps receipt
+# posting + requirement run withheld for DEC-017) or a cross-duty grant (the QA release belongs to the quality manager
+# alone, matrix v8.0) needs a new matrix version; the app role can neither grant it nor assign itself a role silently
 expect_refused "app: grant the withheld v6.0 receipt posting to warehouse_officer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'warehouse.receipt.post', 'SCOPE', '' FROM platform_role r WHERE r.code = 'warehouse_officer'" ck_role_permission_draft_only
 expect_refused "app: grant the v6.0 QA release to warehouse_manager (SoD, ACTIVE role)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'qa.material_hold.release', 'SCOPE', '' FROM platform_role r WHERE r.code = 'warehouse_manager'" ck_role_permission_draft_only
 expect_denied "app: UPDATE v6.0 permission flags (catalogue is migration-only)" "$APP" "UPDATE platform_permission SET mfa_step_up = false WHERE action = 'supply.requisition.approve'"
@@ -595,7 +596,7 @@ na80="$(admin -d "$DB" -c "SELECT count(*) FROM platform_role_assignment a JOIN 
 if [ "$nq80" = "28 10" ] && [ "$nb80" = "0" ] && [ "$na80" = "0" ]; then record "quality matrix: 28 permissions, 10 approvals only for the quality and commercial managers, no user assigned" PASS; else record "quality matrix catalogue" FAIL "permissions $nq80, other approvers $nb80, assignments $na80"; fi
 # request of PHASE_06: the lot grade belongs to the quality manager, the hold release still to nobody (DEC-015)
 mq80="$(admin -d "$DB" -c "SELECT coalesce(string_agg(g.permission_action || '=' || r.code, ',' ORDER BY 1), '') FROM (SELECT * FROM platform_role_permission WHERE permission_action IN ('qa.material_grade.set', 'qa.material_hold.release')) g JOIN platform_role r ON r.id = g.role_id")"
-if [ "$mq80" = "qa.material_grade.set=quality_manager" ]; then record "material: lot grade only by the quality manager, hold release withheld" PASS; else record "material grade and hold release" FAIL "$mq80"; fi
+if [ "$mq80" = "qa.material_grade.set=quality_manager,qa.material_hold.release=quality_manager" ]; then record "material: lot grade and hold release only by the quality manager" PASS; else record "material grade and hold release" FAIL "$mq80"; fi
 echo "== app role: PHASE_05 objects of 0049-0050 and the PHASE_05 runtime (05.7)"
 # 0049 matrix v5.0 rows are migration-only; 0050 guard triggers are not removable by the app role
 expect_refused "app: grant the v5.0 schedule apply to management_viewer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'planning.schedule.apply', 'GLOBAL', '' FROM platform_role r WHERE r.code = 'management_viewer'" ck_role_permission_draft_only

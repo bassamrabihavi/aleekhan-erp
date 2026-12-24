@@ -1,8 +1,9 @@
 // Page 24 «تضمین کیفیت مواد و قرنطینه (QA)» — PHASE_06 part only (MOCK_UI_BINDING §11 / PHASE_06_DISCOVERY §9.4; the
 // 21_28 production / quality template): lots by quality status, quality holds (quarantine / hold), applying a hold,
-// releasing / rejecting (permission qa.material_hold.release is WITHHELD in matrix v6.0 until DEC-015 closes) and the
-// lot grade (gated by DEC-096: 409 RULE_NOT_APPROVED). Incoming inspections, sampling plans and inspection results
-// are PHASE_08: shown as «در دست ساخت», never as sample data. The product grade scale (A+ / A / B / C) is decided for
+// releasing / rejecting (permission qa.material_hold.release: matrix v8.0 grants it to the quality manager only,
+// DEC-143, and whoever applied a hold does not release it; the action itself is not built on this page yet) and the
+// lot grade (gated by DEC-096: 409 RULE_NOT_APPROVED). Incoming inspections, sampling plans and inspection results are
+// PHASE_08: shown as «در دست ساخت», never as sample data. The product grade scale (A+ / A / B / C) is decided for
 // products only; the material grade list is NOT decided, so no grade scale is drawn here.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -33,15 +34,23 @@ export function MaterialQaPage() {
   return <QaView />;
 }
 
-const RULES = "لات قرنطینه یا Hold در موجودی آزاد، رزرو و نیازسنجی حساب نمی‌شود. آزادسازی یا رد لات مجوز qa.material_hold.release می‌خواهد که تا تصمیم DEC-015 به هیچ نقشی داده نشده است. گرید لات به قاعده DEC-096 بسته است. بازرسی ورودی و نمونه‌برداری در فاز ۸ ساخته می‌شود.";
+const RELEASE_LATER = "آزادسازی و رد لات در این صفحه هنوز ساخته نشده است.";
+const RULES = `لات قرنطینه یا Hold در موجودی آزاد، رزرو و نیازسنجی حساب نمی‌شود. آزادسازی یا رد لات مجوز qa.material_hold.release می‌خواهد که فقط مدیر کیفیت دارد (DEC-143)؛ هرکس توقف را ثبت کرده، خودش آن را برنمی‌دارد. گرید لات به قاعده ${(GATED6.setLotGrade ?? []).join("، ")} بسته است. بازرسی ورودی و نمونه‌برداری در فاز ۸ ساخته می‌شود.`;
 const LATER = "بازرسی ورودی، نمونه‌برداری و ثبت نتیجه بازرسی در فاز ۸ ساخته می‌شود.";
 const FLOW: readonly (readonly [string, IconName, string])[] = [
   ["ثبت رسید", "inbox", "رسید انبار؛ لات در قرنطینه"],
   ["نمونه‌برداری", "clipboard", "فاز ۸"],
   ["بازرسی ورودی", "quality", "فاز ۸"],
   ["تخصیص گرید", "layers", "DEC-096"],
-  ["آزاد / Hold / رد", "check", "WITHHELD تا DEC-015"],
+  ["آزاد / Hold / رد", "check", "مدیر کیفیت"],
 ];
+
+/** Releasing or rejecting a held lot: the quality manager holds the permission, but the page has no action yet. */
+function HoldEnd({ label, testId }: { label: string; testId: string }) {
+  const { can } = useAuth();
+  if (can(PERM6.holdRelease)) return <DisabledAction label={label} reason={RELEASE_LATER} testId={testId} />;
+  return <WithheldAction label={label} perm={PERM6.holdRelease} testId={testId} />;
+}
 
 function QaView() {
   const { can } = useAuth();
@@ -197,7 +206,7 @@ function QaView() {
                   ))}
                   <li className="p6alerts__item p6alerts__item--decision" data-testid="qa-alert-decision">
                     <Icon name="alert" size={16} />
-                    <span>تصمیم لازم: آزادسازی / رد لات (DEC-015)</span>
+                    <span>آزادسازی / رد لات فقط با مدیر کیفیت (DEC-143)</span>
                   </li>
                 </ul>
               )}
@@ -222,7 +231,7 @@ function QaView() {
           <div className="p3panel__head"><h2 id="qa-rules-title">قواعد تخصیصی این صفحه</h2></div>
           <ul className="p3tasks">
             <li className="p3tasks__item"><span className="p3tasks__dot" aria-hidden="true" />لات قرنطینه / Hold در موجودی آزاد و رزرو حساب نمی‌شود.</li>
-            <li className="p3tasks__item"><span className="p3tasks__dot" aria-hidden="true" />آزادسازی یا رد لات تا تصمیم DEC-015 به هیچ نقشی داده نشده است.</li>
+            <li className="p3tasks__item"><span className="p3tasks__dot" aria-hidden="true" />آزادسازی یا رد لات فقط با مدیر کیفیت است (DEC-143)؛ دکمه آن در این صفحه هنوز ساخته نشده است.</li>
             <li className="p3tasks__item"><span className="p3tasks__dot" aria-hidden="true" />گرید لات به قاعده DEC-096 بسته است.</li>
           </ul>
         </section>
@@ -264,8 +273,8 @@ function LotQaDialog({ lot, holds, onClose }: { lot: MaterialLot; holds: Quality
         )}
         {active.length > 0 ? (
           <>
-            <WithheldAction label="آزادسازی" perm={PERM6.holdRelease} testId="qa-release-withheld" />
-            <WithheldAction label="رد لات" perm={PERM6.holdRelease} testId="qa-reject-withheld" />
+            <HoldEnd label="آزادسازی" testId="qa-release-withheld" />
+            <HoldEnd label="رد لات" testId="qa-reject-withheld" />
           </>
         ) : null}
       </div>

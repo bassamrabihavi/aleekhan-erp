@@ -1,0 +1,4 @@
+$ pytest -q --reuse-db api_phase07_shifts api_phase07_floor
+....................                                                     [100%]
+20 passed in 86.08s (0:01:26)
+exit 0

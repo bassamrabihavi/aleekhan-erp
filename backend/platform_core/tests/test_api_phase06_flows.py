@@ -3,8 +3,9 @@ only («محیط آزمایشی — داده ساختگی»: locations, lots, qu
 test inputs, never a factory value). Every response is validated against ``docs/api/openapi-draft.yaml``.
 
 Covers: matrix v6.0 permissions (403; 401 without a session / without fresh MFA), the engine rule gates
-through HTTP (409 ``RULE_NOT_APPROVED`` naming the closed decision; DEC-015 is open in the registry as
-PROVISIONAL (DEC-068 default) so operations gated by it alone are usable), the five WITHHELD permissions
+through HTTP (409 ``RULE_NOT_APPROVED`` naming the closed decision; 06.8: DEC-015 (a), DEC-016 (c) and
+DEC-097 (a) are APPROVED and open in the registry, so operations gated by them alone are usable - snapshot
+accounting and reconciliation run on the reviewed registry), the WITHHELD permissions
 (granted only on the throw-away test database by ``phase06_world.grant_withheld``), maker != checker (QA
 release; a counter or a data officer without the approval permission is 403), ETag / If-Match 412 on real
 records, idempotent replay (same response, ``Idempotent-Replayed``, one effect; another body under the same
@@ -26,6 +27,7 @@ from platform_core.devtools import phase06_factories as f6
 from platform_core.devtools.phase01_factories import document, revision, stored_object
 from platform_core.devtools.phase02_engine import Who
 from platform_core.documents.models import DocumentRevision
+from platform_core.engine import rules
 from platform_core.material.models import MaterialItem
 from platform_core.models import AuditEvent, OutboxEvent
 from platform_core.warehouse import postings
@@ -167,7 +169,7 @@ def test_receipt_is_gated_by_dec017_then_posts_once_and_only_by_warehouse(
     data = receipt_body(mat, loc, "SYN-L-API1")
     c = cl(p.who)
     before = counts()
-    # DEC-015 is open (PROVISIONAL); DEC-017 (unit conversion) is the next closed gate
+    # DEC-015 is open (APPROVED (a), 06.8); DEC-017 (unit conversion) is the next closed gate
     gated(post(c, R, data, **idem()), R, "post", "DEC-017")
     assert counts() == before
     # Supply never posts a receipt (403 even with the rule open)
@@ -422,7 +424,11 @@ def test_rahkaran_import_snapshot_and_reconciliation_through_http(
     # raw cells: gated by DEC-101; then bounds 400 and an offset page
     RC = f"{BG}/raw-cells"
     gated(get(dio, f"{B}/{bid}/raw-cells"), RC, "get", "DEC-101")
-    w.open_rules(monkeypatch, "DEC-015", "DEC-101")
+    # 06.8: DEC-016 (c) is APPROVED and open in the reviewed registry; here its line is removed to show the
+    # gate still closes (409 naming DEC-016), then the reviewed registry (+ DEC-101) is used as is
+    production = dict(rules.APPROVED_RULE_DECISIONS)
+    assert "DEC-016" in production and "DEC-015" in production
+    w.open_rules(monkeypatch, *(d for d in production if d != "DEC-016"), "DEC-101")
     for bad in ({"limit": 0}, {"limit": 101}, {"offset": -1}, {"limit": "x"}):
         refused(get(dio, f"{B}/{bid}/raw-cells", bad), RC, "get", 400, "VALIDATION_FAILED")
     cells = ok(get(dio, f"{B}/{bid}/raw-cells", {"limit": 5, "offset": 2}), RC, "get")
@@ -447,7 +453,7 @@ def test_rahkaran_import_snapshot_and_reconciliation_through_http(
     gated(post(whm, acc, None, **if_match(snap["row_version"])), AC, "post", "DEC-016")
     R = f"{IN}/reconciliations"
     gated(post(cl(p.who), R, {"source_snapshot_id": sid}, **idem()), R, "post", "DEC-016")
-    w.open_rules(monkeypatch, *w.ALL_GATES)
+    w.open_rules(monkeypatch, *production)  # the reviewed registry: accounting + reconciliation are open
     refused(
         post(cl(p.whm, mfa=False), acc, None, **if_match(snap["row_version"])),
         AC,

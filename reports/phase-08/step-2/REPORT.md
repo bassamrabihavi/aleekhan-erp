@@ -248,9 +248,9 @@ Not run: full suite (DEC-083), frontend, Playwright, backup drill and rollback r
 | `test_phase03/04/05/06_migrations` | head = 0803; the expected catalogue takes away 8.0 first, then 7.0 |
 
 **Rule changes**
-- **N8-1 = DEC-143**, matrix 8.0 on top of 7.0 (`qa_inspector`, `operator_terminal` 7.0 → 8.0; `owner_admin`, `commercial_manager` 6.0 → 8.0).
-- **Request of PHASE_06:** `qa.material_grade.set` moved from `qa_inspector` to `quality_manager`. `qa.material_hold.release` stays WITHHELD; its recipient (`WITHHELD` in 0803) is
-  `quality_manager`. **Correction (REV-1284): the title of commit 2dc13b2 says that he takes the hold release; he does not hold it yet.** The inspector keeps reading and applying holds.
+- **N8-1 = DEC-143**, matrix 8.0 on top of 7.0 (`qa_inspector`, `operator_terminal` 7.0 → 8.0; `owner_admin` 6.0, after the merge of 0060 6.1, `commercial_manager` 6.0 → 8.0).
+- **Request of PHASE_06:** `qa.material_grade.set` moved from `qa_inspector` to `quality_manager`. `qa.material_hold.release` was WITHHELD in that commit; its recipient is
+  `quality_manager`, who holds it since the merge of 0060 (§15, REV-1286). **Correction (REV-1284): the title of commit 2dc13b2 said so too early.** The inspector keeps reading and applying holds.
 - **REV-1263:** both permit approvers read the permit and its consent file. `platform.document.read` / `.download`, cap S2, for `qc_inspector`, `quality_manager`, `commercial_manager`.
 - **N8-3 decided** (DEC-145, card, 06:31 UTC): a sampling table is approved by a second person; without one the inspected quantity is the submitted quantity (`pure.least_inspected`; the database
   rule follows with the inspection table).
@@ -315,7 +315,7 @@ tests; backup drill and rollback rehearsal. PHASE_07 has a newer commit (bfa73f6
 | REV-1283 | The refusal says what to do: give the earlier revision an end, or retire the standard of the other level | rev1283 |
 | REV-1284 | Texts of this report, REPORT.json, the gates and the PHASE_08 documents | - |
 | REV-1285 | Two missing tests written (closing without a file in the engine; a planned end only on an APPROVED revision) | both |
-| REV-1286 | Nothing changed: `qa.material_hold.release` stays withheld here. PHASE_06 has since confirmed `quality_manager` as recipient; the grant comes with the merge of its migration 0060. Until then a case that names an active lot hold cannot be closed | - |
+| REV-1286 | First nothing changed (withheld). **Closed with the merge of 0060:** matrix 8.0 grants `qa.material_hold.release` to `quality_manager` alone. Whoever applied the hold still may not release it; a case that names a hold can now be closed | `test_phase08_matrix.py` (grid, `test_n86_…[True]`) |
 
 **Gaps of REV-1280, for the orchestrator**
 1. Only `document_controller` can create and upload documents. For a case or a permit he registers the file with the record as owner (`quality_ncr`, `quality_deviation_permit`); an inspector cannot upload.

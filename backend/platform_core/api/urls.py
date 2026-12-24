@@ -4,9 +4,10 @@ documents, parameters). PHASE_02 / 02.4: ``api/phase02/urls.py`` (identity, comm
 ``api/phase03/urls.py`` (engineering, supply, toolroom). PHASE_04 / 04.4: ``api/phase04/urls.py``
 (materials, BOM, OPC, time study / standards, production sheets). PHASE_05 / 05.4: ``api/phase05/urls.py``.
 PHASE_06 / 06.4: ``api/phase06/urls.py`` (warehouse, Rahkaran snapshot import, reconciliation, QA holds,
-GAP). PHASE_08 / 08.4 (WORK-AHEAD, phase not started): ``api/phase08/urls.py`` (quality; no role holds a
-quality permission, so every operation answers 403). PHASE_09 / 09.4 part A
-(work-ahead): ``api/phase09/urls.py`` (finished-goods locations, sales documents, shipment plans)."""
+GAP). WORK-AHEAD, phases not started: PHASE_07 / 07.4 ``api/phase07/urls.py`` (production), PHASE_08 / 08.4
+``api/phase08/urls.py`` (quality) and PHASE_09 / 09.4 part A ``api/phase09/urls.py`` (finished-goods
+locations, sales documents, shipment plans); their contracts are still the files ``phase-0N.yaml`` in
+``docs/api/planned/``."""
 
 from __future__ import annotations
 
@@ -41,6 +42,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("", include("platform_core.api.phase04.urls")),
     path("", include("platform_core.api.phase05.urls")),
     path("", include("platform_core.api.phase06.urls")),
+    path("", include("platform_core.api.phase07.urls")),
     path("", include("platform_core.api.phase08.urls")),
     path("", include("platform_core.api.phase09.urls")),
 ]

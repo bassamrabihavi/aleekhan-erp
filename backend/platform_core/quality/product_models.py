@@ -35,7 +35,7 @@ from platform_core.quality.common import (
     states,
     text_len,
 )
-from platform_core.quality.models import _uuid
+from platform_core.quality.models import EditedColumns, _uuid
 
 UUID_09 = "id of PHASE_09, no foreign key until its table exists"
 
@@ -87,10 +87,11 @@ class GradeMapping(models.TextChoices):
 OPEN_INSPECTION = [InspectionStatus.DRAFT, InspectionStatus.SUBMITTED]
 
 
-class QualityInspection(AuditColumns):
+class QualityInspection(EditedColumns):
     """One inspection of a submission or of a return. The standard, the sampling table and the required grade
     are pinned when it starts and never change (P08-INV-02); without a standard no grade is given (DEC-019
-    Q3)."""
+    Q3). ``open_quantity``: the pieces that were open when it was submitted (written by the database); the
+    decision covers at most these."""
 
     id = _uuid()
     inspection_no = models.CharField(max_length=DOC_NO_MAX)
@@ -105,6 +106,7 @@ class QualityInspection(AuditColumns):
     sample_plan_revision = _fk("platform_core.QualitySamplePlanRevision", null=True)
     sample_size = models.IntegerField(null=True, blank=True)
     inspected_quantity = models.IntegerField(null=True, blank=True)
+    open_quantity = models.IntegerField(null=True, blank=True)
     required_grade_text = models.CharField(max_length=GRADE_TEXT_MAX, null=True, blank=True)
     required_grade = _fk("platform_core.QualityGrade", null=True)
     required_grade_mapping = models.CharField(max_length=16, choices=GradeMapping.choices)
@@ -171,12 +173,13 @@ class QualityInspection(AuditColumns):
             ),
             CheckConstraint(condition=filled("note", null=True), name="ck_quality_inspection_note"),
             CheckConstraint(
-                condition=(Q(status=InspectionStatus.CANCELLED) & (all_set("inspected_by", "submitted_at")))
-                | (Q(status=InspectionStatus.CANCELLED) & all_null("inspected_by", "submitted_at"))
-                | (Q(status=InspectionStatus.DRAFT) & all_null("inspected_by", "submitted_at"))
+                condition=(
+                    states("status", [InspectionStatus.CANCELLED, InspectionStatus.DRAFT])
+                    & all_null("inspected_by", "submitted_at", "open_quantity")
+                )
                 | (
-                    states("status", [InspectionStatus.SUBMITTED, InspectionStatus.DECIDED])
-                    & all_set("inspected_by", "submitted_at", "inspected_quantity")
+                    ~Q(status=InspectionStatus.DRAFT)
+                    & all_set("inspected_by", "submitted_at", "inspected_quantity", "open_quantity")
                 ),
                 name="ck_quality_inspection_submitted",
             ),
@@ -810,6 +813,12 @@ class QualityReturnReinspection(AuditColumns):
         constraints = [
             UniqueConstraint(fields=["notice"], name="uq_quality_return_reinspection_notice"),
             UniqueConstraint(fields=["return_id"], name="uq_quality_return_reinspection_return"),
+            # one receipt is corrected by one return (interim cautious choice, REV-1291)
+            UniqueConstraint(
+                fields=["receipt_id"],
+                condition=Q(origin=ReturnOrigin.RECEIPT_ENTRY_ERROR),
+                name="uq_quality_return_reinspection_receipt",
+            ),
             CheckConstraint(
                 condition=Q(created_by__isnull=False), name="ck_quality_return_reinspection_person"
             ),

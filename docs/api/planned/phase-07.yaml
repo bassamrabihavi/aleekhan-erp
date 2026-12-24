@@ -5,7 +5,8 @@ info:
   title: Aleekhan Factory Platform API - PHASE_07 planned part
   version: 0.0.0-planned-phase07
   summary: 'Cutting & Production MES operations planned for step 07.4. Work ahead: PHASE_07 is not formally started.'
-  description: 'Planned contract of step 07.1; nothing here is routed or served. It is a self-contained part that is merged
+  description: 'Planned contract of step 07.1; the paths marked `x-aleekhan-served: work-ahead` are
+    served since step 07.4, the others (material on the floor, DEC-122) are not routed. It is a self-contained part that is merged
     into docs/api/openapi-draft.yaml at integration: paths, tags, operationIds and new components are added as they are;
     the components listed in x-aleekhan-conventions.shared_components are exact copies of the shared contract and are dropped
     at the merge. Pinned by backend/platform_core/tests/test_api_contract_planned_phase07.py. Design: docs/discovery/PHASE_07_DISCOVERY.md.
@@ -49,6 +50,7 @@ tags:
 paths:
   /production/work-orders:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -139,6 +141,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/work-orders/{work_order_id}:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkOrderId'
@@ -176,6 +179,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/work-orders/{work_order_id}/route-check:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkOrderId'
@@ -213,6 +217,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/work-orders/{work_order_id}/release:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkOrderId'
@@ -273,6 +278,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/work-orders/{work_order_id}/hold:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkOrderId'
@@ -329,6 +335,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/work-orders/{work_order_id}/resume:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkOrderId'
@@ -385,6 +392,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/work-orders/{work_order_id}/cancel:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkOrderId'
@@ -445,6 +453,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/work-orders/{work_order_id}/close:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkOrderId'
@@ -455,7 +464,8 @@ paths:
       summary: Close a COMPLETED work order (accepts a remaining short quantity)
       description: Requires permission `production.order.manage` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). COMPLETED only,
-        every finished unit received as finished goods, no open replacement or material return request (WORK_ORDER_NOT_SETTLED).
+        every finished unit received as finished goods, no open replacement or material return request (WORK_ORDER_NOT_SETTLED),
+        no work running or paused (BATCH_HAS_OPEN_WORK).
         An order that is short needs a reason; goods of a reversed receipt that became scrap make it short (DEC-146 (a) APPROVED).
         If-Match = the row version (ETag) of the resource.
       x-aleekhan-permission: production.order.manage
@@ -503,6 +513,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/work-orders/{work_order_id}/progress:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkOrderId'
@@ -538,6 +549,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/work-orders/{work_order_id}/genealogy:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkOrderId'
@@ -573,6 +585,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/batches:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -629,6 +642,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/work-orders/{work_order_id}/batches:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkOrderId'
@@ -681,6 +695,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/batches/{work_batch_id}:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkBatchId'
@@ -718,6 +733,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/batches/{work_batch_id}/assign-line:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkBatchId'
@@ -774,6 +790,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/batches/{work_batch_id}/split:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkBatchId'
@@ -830,6 +847,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/batches/{work_batch_id}/merge:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkBatchId'
@@ -886,6 +904,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/line-split-requests:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -930,6 +949,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/work-orders/{work_order_id}/line-split-requests:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkOrderId'
@@ -983,6 +1003,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/line-split-requests/{line_split_request_id}/approve:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/LineSplitRequestId'
@@ -1041,6 +1062,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/line-split-requests/{line_split_request_id}/reject:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/LineSplitRequestId'
@@ -1098,6 +1120,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/line-split-requests/{line_split_request_id}/withdraw:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/LineSplitRequestId'
@@ -1154,6 +1177,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/batches/{work_batch_id}/bundles:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkBatchId'
@@ -1238,6 +1262,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/bundles/{bundle_id}/void:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/BundleId'
@@ -1294,6 +1319,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/bundles/{bundle_id}/labels:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/BundleId'
@@ -1341,6 +1367,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/labels/{label}:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/LabelText'
@@ -1381,6 +1408,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/batches/{work_batch_id}/ledger-entries:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkBatchId'
@@ -1418,6 +1446,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/batches/{work_batch_id}/operations:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkBatchId'
@@ -1453,6 +1482,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/batch-operations/{batch_operation_id}/route-decision:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/BatchOperationId'
@@ -1509,6 +1539,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/batch-operations/{batch_operation_id}/activities:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/BatchOperationId'
@@ -1564,6 +1595,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/activities:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -1603,6 +1635,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/activities/{activity_id}/pause:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ActivityId'
@@ -1659,6 +1692,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/activities/{activity_id}/resume:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ActivityId'
@@ -1710,6 +1744,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/activities/{activity_id}/close:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ActivityId'
@@ -1760,6 +1795,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/activities/{activity_id}/outputs:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ActivityId'
@@ -1810,6 +1846,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/activities/{activity_id}/scraps:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ActivityId'
@@ -1861,6 +1898,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/activities/{activity_id}/station-reworks:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ActivityId'
@@ -1913,6 +1951,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/ledger-entries/{entry_id}/reverse:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/LedgerEntryId'
@@ -1929,8 +1968,7 @@ paths:
         for everyone REVERSAL_BREAKS_NEXT_OPERATION when the next operation needs the units. QC_* entries are never
         reversed here; an entry that carries a disposition answers QUALITY_ENTRY_NOT_REVERSIBLE and is taken back only by
         Quality (reverse_quality_disposition). SPLIT_*, MERGE_*, RETURN_IN and REVERSAL entries answer ENTRY_NOT_REVERSIBLE;
-        a CLOSED work order answers WORK_ORDER_CLOSED (closed_order_rule).
-        If-Match = the row version (ETag) of the resource.'
+        a CLOSED work order answers WORK_ORDER_CLOSED (closed_order_rule).'
       x-aleekhan-permission: production.ledger.reverse
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1974,6 +2012,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/terminal/my-work:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -2005,6 +2044,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/line-board:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -2037,6 +2077,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/batch-operations/{batch_operation_id}/qc-submissions:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/BatchOperationId'
@@ -2089,6 +2130,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/qc-submissions:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -2128,6 +2170,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/qc-submissions/{qc_submission_id}:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/QcSubmissionId'
@@ -2165,6 +2208,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/rework-orders:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -2209,6 +2253,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/rework-orders/{rework_order_id}:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ReworkOrderId'
@@ -2246,6 +2291,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/rework-orders/{rework_order_id}/plan:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ReworkOrderId'
@@ -2302,6 +2348,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/rework-orders/{rework_order_id}/activities:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ReworkOrderId'
@@ -2357,6 +2404,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/rework-orders/{rework_order_id}/complete:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ReworkOrderId'
@@ -2414,6 +2462,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/replacement-requests:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -2447,6 +2496,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/batches/{work_batch_id}/replacement-requests:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkBatchId'
@@ -2500,6 +2550,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/replacement-requests/{replacement_request_id}/approve:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ReplacementRequestId'
@@ -2558,6 +2609,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/replacement-requests/{replacement_request_id}/cancel:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ReplacementRequestId'
@@ -2616,6 +2668,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/replacement-requests/{replacement_request_id}/reject:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ReplacementRequestId'
@@ -2982,6 +3035,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/cutting-board:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -3016,6 +3070,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/batch-transfers:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -3055,6 +3110,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/batches/{work_batch_id}/transfers:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/WorkBatchId'
@@ -3107,6 +3163,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/batch-transfers/{batch_transfer_id}/receive:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/BatchTransferId'
@@ -3163,6 +3220,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/batch-transfers/{batch_transfer_id}/withdraw:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/BatchTransferId'
@@ -3219,6 +3277,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/shifts:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -3304,6 +3363,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/shifts/{shift_instance_id}:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ShiftInstanceId'
@@ -3341,6 +3401,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/shifts/{shift_instance_id}/targets:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ShiftInstanceId'
@@ -3394,6 +3455,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/shifts/{shift_instance_id}/presence:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ShiftInstanceId'
@@ -3404,11 +3466,10 @@ paths:
       summary: Record who is present on the line
       description: 'Requires permission `production.shift.manage` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource. PENDING DECISION DEC-120: 409 RULE_NOT_APPROVED until
-        the employer decides it.'
+        version (ETag) of the shift. DEC-120 (c) APPROVED, 2026-12-23: present yes or no, never a reason. Only active people
+        of the line - home line, or assigned to it on that day - and only until the shift is closed. Who is not listed
+        stays as he was. The event names nobody.'
       x-aleekhan-permission: production.shift.manage
-      x-aleekhan-pending-proposal:
-      - DEC-120
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3425,6 +3486,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
             Idempotent-Replayed:
               $ref: '#/components/headers/Idempotent-Replayed'
           content:
@@ -3449,8 +3512,68 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /production/shifts/{shift_instance_id}/withdraw:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    parameters:
+    - $ref: '#/components/parameters/ShiftInstanceId'
+    post:
+      tags:
+      - production-shift
+      operationId: withdrawShift
+      summary: Withdraw a shift opened by mistake (only who opened it)
+      description: 'Requires permission `production.shift.manage` (deny by default; no role holds it before the PHASE_07
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). Only the person
+        who opened it, on the same day, while nothing hangs on it - no target, no presence, no handover, none decided since.
+        The shift then counts as never opened and the right supervisor can open it (handover_rule). If-Match = the row
+        version (ETag) of the resource.'
+      x-aleekhan-permission: production.shift.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftInstance'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /production/shifts/{shift_instance_id}/handover:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ShiftInstanceId'
@@ -3508,6 +3631,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/shift-handovers/{handover_id}:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/HandoverId'
@@ -3545,6 +3669,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/shift-handovers/{handover_id}/accept:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/HandoverId'
@@ -3602,6 +3727,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/shift-handovers/{handover_id}/dispute:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/HandoverId'
@@ -3659,6 +3785,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/shifts/{shift_instance_id}/operator-performance:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ShiftInstanceId'
@@ -3668,11 +3795,10 @@ paths:
       operationId: getOperatorPerformance
       summary: Per person and operation (S3; page 28)
       description: 'Requires permission `production.performance.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
-        DEC-120: 409 RULE_NOT_APPROVED until the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
+        DEC-120 (c) APPROVED, 2026-12-23: a person sees his own rows, the supervisor those of his line, the production manager and
+        management all. No ranking, no export, no link to pay (performance_rule). An operator who took no part gets 404.'
       x-aleekhan-permission: production.performance.read
-      x-aleekhan-pending-proposal:
-      - DEC-120
       parameters:
       - $ref: '#/components/parameters/RequestId'
       responses:
@@ -3699,6 +3825,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/downtimes:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -3746,11 +3873,9 @@ paths:
       operationId: startProductionDowntime
       summary: Record a stop of a line, station or activity
       description: 'Requires permission `production.downtime.record` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
-        DEC-119: 409 RULE_NOT_APPROVED until the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-119 (a) APPROVED,
+        2026-12-23 - the supervisor records it with an approved reason; a machine stop stays in maintenance_downtime.'
       x-aleekhan-permission: production.downtime.record
-      x-aleekhan-pending-proposal:
-      - DEC-119
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3790,6 +3915,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/downtimes/{production_downtime_id}/resolve:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ProductionDowntimeId'
@@ -3846,6 +3972,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/downtimes/{production_downtime_id}/cancel:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ProductionDowntimeId'
@@ -3902,6 +4029,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/reason-codes:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -3985,6 +4113,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/reason-codes/{reason_code_id}/approve:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ReasonCodeId'
@@ -3995,12 +4124,10 @@ paths:
       summary: Approve (never the proposer)
       description: 'Requires permission `production.reason_code.approve` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource. PENDING DECISION DEC-119: 409 RULE_NOT_APPROVED until
-        the employer decides it.'
+        version (ETag) of the resource. DEC-119 (a) APPROVED,
+        2026-12-23 - supervisors propose, the production manager approves.'
       x-aleekhan-permission: production.reason_code.approve
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-pending-proposal:
-      - DEC-119
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4039,6 +4166,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/reason-codes/{reason_code_id}/retire:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ReasonCodeId'
@@ -4095,6 +4223,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/stations:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -4174,6 +4303,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/stations/{station_id}:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/StationId'
@@ -4230,6 +4360,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/terminal-devices:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -4312,6 +4443,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/terminal-devices/{device_id}/revoke:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/TerminalDeviceId'
@@ -4372,6 +4504,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/offline-syncs:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     post:
       tags:
@@ -4424,6 +4557,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/offline-conflicts:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -4466,6 +4600,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/offline-conflicts/{offline_conflict_id}/resolve:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/OfflineConflictId'
@@ -4527,6 +4662,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/public-board:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -4534,10 +4670,11 @@ paths:
       operationId: getPublicLineBoard
       summary: Hall board without personal data (page 48)
       description: 'Requires permission `production.public_board.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
-        DEC-121: 409 RULE_NOT_APPROVED until the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-121 (a)
+        PROVISIONAL (DEC-068 default), not approved. Every ACTIVE line the caller may see, by code. The percent waits for the
+        SWU number (NOT_DECIDED). The display account of the hall screen does not exist yet.'
       x-aleekhan-permission: production.public_board.read
-      x-aleekhan-pending-proposal:
+      x-aleekhan-provisional-by:
       - DEC-121
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -4563,6 +4700,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /maintenance/orders:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -4650,6 +4788,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /maintenance/orders/{maintenance_order_id}:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/MaintenanceOrderId'
@@ -4687,6 +4826,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /maintenance/orders/{maintenance_order_id}/spare-part-needs:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/MaintenanceOrderId'
@@ -4695,9 +4835,12 @@ paths:
       - maintenance-work
       operationId: addSparePartNeed
       summary: Add a spare part need
-      description: Requires permission `maintenance.order.manage` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
+      description: 'Requires permission `maintenance.order.manage` (deny by default; no role holds it before the PHASE_07
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION DEC-124:
+        409 RULE_NOT_APPROVED until the employer decides it.'
       x-aleekhan-permission: maintenance.order.manage
+      x-aleekhan-pending-proposal:
+      - DEC-124
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4739,6 +4882,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /maintenance/orders/{maintenance_order_id}/complete:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/MaintenanceOrderId'
@@ -4747,10 +4891,13 @@ paths:
       - maintenance-work
       operationId: completeMaintenanceOrder
       summary: Complete
-      description: Requires permission `maintenance.order.manage` (deny by default; no role holds it before the PHASE_07
+      description: 'Requires permission `maintenance.order.manage` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource.
+        version (ETag) of the resource. PENDING DECISION DEC-124:
+        409 RULE_NOT_APPROVED until the employer decides it.'
       x-aleekhan-permission: maintenance.order.manage
+      x-aleekhan-pending-proposal:
+      - DEC-124
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4795,6 +4942,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /maintenance/orders/{maintenance_order_id}/cancel:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/MaintenanceOrderId'
@@ -4803,10 +4951,13 @@ paths:
       - maintenance-work
       operationId: cancelMaintenanceOrder
       summary: Cancel
-      description: Requires permission `maintenance.order.manage` (deny by default; no role holds it before the PHASE_07
+      description: 'Requires permission `maintenance.order.manage` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource.
+        version (ETag) of the resource. PENDING DECISION DEC-124:
+        409 RULE_NOT_APPROVED until the employer decides it.'
       x-aleekhan-permission: maintenance.order.manage
+      x-aleekhan-pending-proposal:
+      - DEC-124
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4851,6 +5002,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /maintenance/instruments:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
@@ -4937,6 +5089,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /maintenance/instruments/{instrument_id}/calibrations:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/InstrumentId'
@@ -5432,6 +5585,33 @@ components:
         line_id:
           type: string
           format: uuid
+        route_decisions:
+          type: array
+          maxItems: 300
+          items:
+            $ref: '#/components/schemas/BatchRouteDecision'
+          description: The choice for optional operations and alternative groups. A route with alternatives needs it at once
+            (ALTERNATIVE_NOT_CHOSEN); decideBatchOperationRoute changes it before the first quantity.
+    BatchRouteDecision:
+      type: object
+      additionalProperties: false
+      required:
+      - opc_operation_id
+      - decision
+      - reason
+      properties:
+        opc_operation_id:
+          type: string
+          format: uuid
+        decision:
+          type: string
+          enum:
+          - EXECUTE
+          - SKIP
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 3
     BatchOperation:
       type: object
       additionalProperties: false
@@ -5521,7 +5701,8 @@ components:
           $ref: '#/components/schemas/PieceBalance'
         withdrawn_qty:
           $ref: '#/components/schemas/PieceBalance'
-          description: Units in front of this operation that a parallel operation scrapped; they can not be taken in.
+          description: Units in front of this operation that a parallel operation scrapped, in units of this operation; they
+            can not be taken in. With several operations before it the largest number counts.
         parallel_operation_ids:
           type: array
           maxItems: 300
@@ -5533,6 +5714,7 @@ components:
         replacement_qty:
           $ref: '#/components/schemas/PieceBalance'
         start_blockers:
+          description: What would refuse a start now. Skill, machine and station depend on who starts and are checked then.
           type: array
           maxItems: 20
           items:
@@ -5845,7 +6027,8 @@ components:
     CuttingBoardRow:
       type: object
       additionalProperties: false
-      description: limiting_bom_node_id = the part that limits the number of complete sets.
+      description: limiting_bom_node_id = the part that limits the number of complete sets; null when no part is scarcer than
+        another or its operation names none.
       required:
       - work_batch_id
       - batch_no
@@ -6144,9 +6327,11 @@ components:
     LineBoard:
       type: object
       additionalProperties: false
+      description: A row for every operation where units stand or work was begun; a line without any has one row without batch.
       required:
       - items
       - as_of
+      - truncated
       properties:
         items:
           type: array
@@ -6155,6 +6340,9 @@ components:
             $ref: '#/components/schemas/LineBoardRow'
         as_of:
           $ref: '#/components/schemas/UtcTimestamp'
+        truncated:
+          type: boolean
+          description: There are more rows than shown; ask for one line.
     LineBoardRow:
       type: object
       additionalProperties: false
@@ -6851,7 +7039,8 @@ components:
     OperationProgress:
       type: object
       additionalProperties: false
-      description: Summed over the batches of the work order; wip_ready_qty = units the operation may still take in.
+      description: Summed over the STANDARD batches that do this operation. required_qty = order quantity x units_per_output;
+        wip_ready_qty = units the operation may still take in.
       required:
       - opc_operation_id
       - seq_label
@@ -6889,11 +7078,12 @@ components:
     OperatorPerformance:
       type: object
       additionalProperties: false
-      description: No ranking, no score, no total of raw counts across operations.
+      description: No ranking, no score, no total of raw counts across operations. The rows stand by name and route, never by a figure.
       required:
       - shift_instance_id
       - rows
       - as_of
+      - truncated
       properties:
         shift_instance_id:
           type: string
@@ -6905,10 +7095,15 @@ components:
             $ref: '#/components/schemas/OperatorPerformanceRow'
         as_of:
           $ref: '#/components/schemas/UtcTimestamp'
+        truncated:
+          type: boolean
     OperatorPerformanceRow:
       type: object
       additionalProperties: false
-      description: 'S3. One row per person AND operation: raw counts of different operations are never added or compared.'
+      description: 'S3. One row per person AND operation: raw counts of different operations are never added or compared.
+        The counts are those of the work the person took part in; group_work - others took part too, so the same pieces stand in their
+        rows as well. good_qty - recorded as good; rework_qty - sent to rework at the station. rework_person_min is
+        the part of worked_person_min spent on rework.'
       required:
       - member_id
       - display_label
@@ -6916,7 +7111,9 @@ components:
       - good_qty
       - scrap_qty
       - rework_qty
+      - group_work
       - worked_person_min
+      - rework_person_min
       - earned_standard_person_min
       - standard_state
       - excluded_stop_min
@@ -6936,7 +7133,11 @@ components:
           $ref: '#/components/schemas/PieceBalance'
         rework_qty:
           $ref: '#/components/schemas/PieceBalance'
+        group_work:
+          type: boolean
         worked_person_min:
+          $ref: '#/components/schemas/DecimalText'
+        rework_person_min:
           $ref: '#/components/schemas/DecimalText'
         earned_standard_person_min:
           oneOf:
@@ -7050,7 +7251,7 @@ components:
       type: object
       additionalProperties: false
       description: 'overlap_flag: a participant was active elsewhere at the same time; shown for review, never a judgement
-        about the person.'
+        about the person. participants: who sees the work only as his own sees himself only (S3).'
       required:
       - activity_id
       - batch_operation_id
@@ -7347,7 +7548,11 @@ components:
         captured_offline:
           type: boolean
         recorded_by:
-          type: string
+          description: Null for a caller who may not see the figures of that person (DEC-120 (c)) - only the person himself
+            and holders of production.performance.read for the line of the operation see it.
+          type:
+          - string
+          - 'null'
           format: uuid
     ProductionLedgerEntryPage:
       type: object
@@ -7550,6 +7755,7 @@ components:
           type: string
           maxLength: 200
         state:
+          description: STOPPED - an open stop names the line as a whole. A stop of a station, a work or a machine is an alert.
           type: string
           enum:
           - RUNNING
@@ -7582,11 +7788,13 @@ components:
       - shift_title_fa
       - lines
       - as_of
+      - truncated
       properties:
         business_date:
           type: string
           format: date
         shift_title_fa:
+          description: Null without a running shift, or when the lines run different ones.
           type:
           - string
           - 'null'
@@ -7598,6 +7806,9 @@ components:
             $ref: '#/components/schemas/PublicBoardLine'
         as_of:
           $ref: '#/components/schemas/UtcTimestamp'
+        truncated:
+          description: There are more lines than shown.
+          type: boolean
     QcDispositionLine:
       type: object
       additionalProperties: false
@@ -7650,7 +7861,7 @@ components:
       description: 'undecided + released + rework + scrap + held = submitted_qty, always; reversed dispositions do not count.
         is_final_gate is copied from the batch operation, fixed at work-order release; only a final gate leads to a release
         record in PHASE_08. Origin REWORK has a parent, except submission 1 of a RETURNED_GOODS batch: parent null. source_kind
-        and source_id are those of the batch.'
+        and source_id are those of the batch. row_version = 1 + its dispositions and reversals.'
       required:
       - qc_submission_id
       - work_batch_id
@@ -7883,6 +8094,10 @@ components:
         note:
           type: string
           maxLength: 500
+        from_good:
+          type: boolean
+          default: false
+          description: true = the units were counted as good output of this operation before.
     RefusedRouteChoice:
       type: object
       additionalProperties: false
@@ -7958,7 +8173,7 @@ components:
       type: object
       additionalProperties: false
       description: Permission to make scrapped units again. qty counts units of the scrapped operation and is never above
-        the scrap entries, all of one operation. allowances shows the extra intake it gives to the scrapped operation and
+        the scrap entries, all of one operation. allowances is empty until the request is approved; then it shows the extra intake it gives to the scrapped operation and
         every operation before it. While it is REQUESTED or APPROVED its scrap entries cannot be reversed (SCRAP_USED_BY_REPLACEMENT).
       required:
       - replacement_request_id
@@ -8064,7 +8279,6 @@ components:
         new output (WIP-03).
       required:
       - rework_order_id
-      - rework_no
       - work_batch_id
       - batch_operation_id
       - origin
@@ -8080,9 +8294,6 @@ components:
         rework_order_id:
           type: string
           format: uuid
-        rework_no:
-          type: string
-          maxLength: 32
         work_batch_id:
           type: string
           format: uuid
@@ -8459,25 +8670,31 @@ components:
       - OPEN
       - HANDOVER_PENDING
       - CLOSED
-      description: One line on one business date in one calendar shift.
+      - WITHDRAWN
+      description: One line on one business date in one calendar shift. WITHDRAWN - opened by mistake, counts as never opened.
     ShiftPresence:
       type: object
       additionalProperties: false
+      description: What is known of the shift by now. row_version is that of the shift.
       required:
       - shift_instance_id
       - entries
       - recorded_at
+      - row_version
       properties:
         shift_instance_id:
           type: string
           format: uuid
         entries:
           type: array
-          maxItems: 200
+          maxItems: 2000
           items:
             $ref: '#/components/schemas/ShiftPresenceEntry'
         recorded_at:
           $ref: '#/components/schemas/UtcTimestamp'
+        row_version:
+          type: integer
+          minimum: 1
     ShiftPresenceEntry:
       type: object
       additionalProperties: false
@@ -8628,6 +8845,11 @@ components:
           type: string
           maxLength: 500
           minLength: 3
+        line_split_request_id:
+          type: string
+          format: uuid
+          description: The APPROVED line split this split serves (PARALLEL_LINE_NEEDS_SPLIT_APPROVAL otherwise). The new batch
+            keeps its lines; assignBatchLine moves them afterwards.
     StandardState:
       type: string
       enum:
@@ -8641,7 +8863,8 @@ components:
     StartOperationRequest:
       type: object
       additionalProperties: false
-      description: member_ids empty = the calling operator. More persons only up to max_persons of the operation.
+      description: member_ids empty = the calling operator. More persons only up to max_persons of the operation. A bundle is named with the output (recordOperationOutput), not at
+        the start.
       required:
       - member_ids
       properties:
@@ -8655,9 +8878,6 @@ components:
           type: string
           format: uuid
         machine_id:
-          type: string
-          format: uuid
-        bundle_id:
           type: string
           format: uuid
     StationCreateRequest:
@@ -8800,11 +9020,13 @@ components:
     TerminalWork:
       type: object
       additionalProperties: false
-      description: 'offline_capture_allowed is false: DEC-018 offline part (a), APPROVED 2026-12-23.'
+      description: 'Own unfinished work first, then work that is ready on the own line. offline_capture_allowed is false:
+        DEC-018 offline part (a), APPROVED 2026-12-23.'
       required:
       - items
       - server_time
       - offline_capture_allowed
+      - truncated
       properties:
         items:
           type: array
@@ -8815,10 +9037,14 @@ components:
           $ref: '#/components/schemas/UtcTimestamp'
         offline_capture_allowed:
           type: boolean
+        truncated:
+          type: boolean
+          description: There is more work than shown.
     TerminalWorkItem:
       type: object
       additionalProperties: false
-      description: No customer name and no field about another operator.
+      description: No customer name and no field about another operator. remaining_qty = planned and replaced units that
+        the operation did not take in yet, also those that did not arrive.
       required:
       - batch_operation_id
       - batch_no
@@ -8904,8 +9130,8 @@ components:
     WorkBatch:
       type: object
       additionalProperties: false
-      description: planned_qty falls when units are split out. complete_sets_qty = whole output units for which every cut
-        part exists (page 21). source_kind is ORDER exactly for a STANDARD batch; source_id and source_work_batch_id are
+      description: planned_qty falls when units are split out. complete_sets_qty = whole output units for which every
+        part has left its first operation, used ones included (page 21); which operations are cutting is not recorded (F-2). source_kind is ORDER exactly for a STANDARD batch; source_id and source_work_batch_id are
         set exactly for a RETURNED_GOODS batch; its work_order_id is the order of the source batch, for its pinned revisions
         only. finished_qty = the smaller of the units released at the final gate and the good output of the last operation
         (packing), in output units. fg_received_qty = net finished-goods receipts booked by apply_fg_receipt, never above
@@ -9048,6 +9274,8 @@ components:
       additionalProperties: false
       description: Production of one serial. Package, BOM and OPC revision are pinned at release and never change (a new
         package needs a new work order). schedule_version_id null = released without a committed plan (DEC-116).
+        The three pinned ids are null before the release. warnings - PLAN_NOT_COMMITTED in every answer; the codes of the
+        route check (RouteCheckWarning) only in the answer for one order, not in the list.
       required:
       - work_order_id
       - work_order_no
@@ -9076,13 +9304,19 @@ components:
           type: string
           format: uuid
         technical_package_id:
-          type: string
+          type:
+          - string
+          - 'null'
           format: uuid
         bom_revision_id:
-          type: string
+          type:
+          - string
+          - 'null'
           format: uuid
         opc_revision_id:
-          type: string
+          type:
+          - string
+          - 'null'
           format: uuid
         quantity:
           $ref: '#/components/schemas/PieceCount'
@@ -9139,6 +9373,7 @@ components:
     WorkOrderGenealogy:
       type: object
       additionalProperties: false
+      description: complete is false while the material of the order can not be traced (material part, DEC-122).
       required:
       - work_order_id
       - batch_ids
@@ -9185,7 +9420,7 @@ components:
       type: object
       additionalProperties: false
       description: attainable_qty = output units that can still be or already are released; short_qty = quantity - attainable_qty
-        (scrapped and not replaced), plus units of a wrong, reversed receipt that ended as scrap (DEC-146).
+        (scrapped and not replaced, or not in a batch yet), plus units of a wrong, reversed receipt that ended as scrap (DEC-146).
       required:
       - work_order_id
       - quantity
@@ -9351,7 +9586,7 @@ x-aleekhan-conventions:
     prefixes:
     - /production/
     - /maintenance/
-    permission_matrix: APPROVED v7.0 - docs/discovery/PHASE_07_DISCOVERY.md section 9 (DEC-112 (a), 2026-12-22); not seeded yet
+    permission_matrix: APPROVED v7.0 - docs/discovery/PHASE_07_DISCOVERY.md section 9 (DEC-112 (a), 2026-12-22); seeded by migration 0703
     side_effect_free_operations: []
     sub_collections:
     - activities
@@ -9390,21 +9625,17 @@ x-aleekhan-conventions:
       - DEC-122
       recordMaterialConsumption:
       - DEC-122
-      recordShiftPresence:
-      - DEC-120
-      getOperatorPerformance:
-      - DEC-120
-      startProductionDowntime:
-      - DEC-119
-      approveReasonCode:
-      - DEC-119
-      getPublicLineBoard:
-      - DEC-121
       openMaintenanceOrder:
       - DEC-124
       registerMeasuringInstrument:
       - DEC-124
       recordCalibration:
+      - DEC-124
+      addSparePartNeed:
+      - DEC-124
+      completeMaintenanceOrder:
+      - DEC-124
+      cancelMaintenanceOrder:
       - DEC-124
     offline_rule: 'DEC-018, offline part (a) APPROVED, 2026-12-23, for now: nothing is recorded while the network of the hall
       is down; the screen says "not saved". syncOfflineEvents answers OFFLINE_NOT_ALLOWED. Labels, devices and limits are still
@@ -9426,11 +9657,18 @@ x-aleekhan-conventions:
       (supervisor) is outside the record scope: 404. For every holder the quantities must still hold - next operation used
       the units: REVERSAL_BREAKS_NEXT_OPERATION, its entry is reversed first; received or settled goods: GOODS_ALREADY_RECEIVED;
       replaced scrap: SCRAP_USED_BY_REPLACEMENT; reversed before: ALREADY_REVERSED; closed order: WORK_ORDER_CLOSED.'
-    handover_rule: 'DEC-118 (a) APPROVED, 2026-12-23. The supervisor closes the day of his line - open pieces, running work,
-      stops and a note, one handover per line and shift. The supervisor of the next working day, that is of the next shift
-      opened on the line, accepts or disputes it, nobody else; both close the shift. A handover that waits does not
-      stop the opening of that next shift, which names him. If giver and receiver are the same person the server sets
+    handover_rule: 'DEC-118 (a) APPROVED, 2026-12-23. A shift is opened on its own calendar day (Asia/Tehran), neither
+      ahead nor afterwards (SHIFT_NOT_TODAY). The supervisor closes the day of his line - open pieces, running work,
+      stops and a note, one handover per line and shift, not before the shift has begun. The supervisor of the next working day, that is of the
+      first shift opened on the line for a later day, accepts or disputes it, nobody else, so never on the same day; both close the shift.
+      A handover that waits does not stop the opening of that next shift, which names him. Nobody replaces an absent supervisor
+      until the employer decides how. A shift opened by mistake is withdrawn by the same person (withdrawShift). If giver and receiver are the same person the server sets
       same_person and the production manager sees it (production.shift.read). It is never entered by a caller.'
+    transfer_rule: 'A receiver accepts only units that are still there and still go to his line - checked again when he
+      counts (COMPLETE_SETS_EXCEEDED; the sender withdraws). What another line counted and accepted is neither taken back
+      nor scrapped by the sending line, nor is its release taken back by Quality (UNITS_HANDED_OVER). While a handover is open the lines of
+      the batch do not change and it is not merged. A hold of Quality on the batch or one of its material lots stops
+      handover and submission; a hold of the work order alone stops neither, the pieces exist.'
     replacement_rule: allowance(o) = approved(o) + the largest of ceil(allowance(s) x units_per_output(o) / units_per_output(s))
       + approved_withdrawn(o, s) over the operations s that directly follow o; computed backwards from the cumulative
       totals of the batch, also after a merge; approved(o) <= scrap(o) at all times. A scrap entry may be used by several
@@ -9465,11 +9703,15 @@ x-aleekhan-conventions:
       <= (output(p) - withdrawn(p, s)) x units_per_output(s), withdrawn = units a parallel operation lost there (shared_unit_rule);
       for every operation intake <= planned x units_per_output + allowance (replacement_rule). Piece quantities are JSON
       integers; material quantities are StockQuantityText.'
+    settled_reasons_07_4: 'HANDOVER_PENDING: a second handover of the same shift, also when two requests race; opening the
+      next shift is never refused by it. WIP_NOT_DISPOSED: reserved for cancelWorkOrder (DEC-123, open); no served operation
+      answers it - closing an order with open units answers WORK_ORDER_NOT_SETTLED.'
     ledger_rule: Append-only; corrections are REVERSAL entries; every posting has a permanent unique key besides the 24
       h Idempotency-Key record.
     quality_rule: Production never sets a grade or a disposition over HTTP. Dispositions arrive only through the service
       apply_quality_disposition, idempotent on disposition_id, and are taken back only through reverse_quality_disposition,
-      whole and idempotent on reversal_id.
+      whole and idempotent on reversal_id. Every write of another phase needs, besides production.batch.read, the right
+      that phase names in its port, and nobody decides units he submitted (docs/discovery/PHASE_07_DISCOVERY.md section 15).
     service_interfaces:
     - apply_quality_disposition
     - reverse_quality_disposition
@@ -9486,6 +9728,12 @@ x-aleekhan-conventions:
     material_rule: Production never writes warehouse_stock_ledger. ISSUE and RETURN stay Warehouse postings (PHASE_06).
     machine_stop_rule: Machine stops stay in maintenance_downtime (recordDowntime); production_downtime only references
       them.
+    performance_rule: 'DEC-120 (c) APPROVED, 2026-12-23. Figures of one person are seen by the person, the supervisor of the line, the
+      production manager and management; no ranking, no export, no link to pay. Counts and minutes belong to the
+      shift whose planned window holds them, on the line of the operation; a reversed entry does not count. excluded_stop_min - his work
+      during stops whose reason is outside the control of the operator. Every minute counts once per row, also when two
+      works of the same person and operation overlap; the minutes of a machine come
+      from Maintenance. How long the figures are kept is NOT decided and nothing is deleted.'
     privacy_rule: Per-person figures are S3, one row per person and operation; the public board has no personal field. No
       salary, price or cost field anywhere.
     swu_rule: 'No SWU field: the number is not given (open from DEC-012 option (b)). Credit policy DEC-113 (a) APPROVED - only
@@ -9498,6 +9746,7 @@ x-aleekhan-conventions:
       CUT_QTY_MISMATCH: STATE_TRANSITION_NOT_ALLOWED
       PACKAGE_NOT_RELEASED: STATE_TRANSITION_NOT_ALLOWED
       SERIAL_NOT_RELEASED: STATE_TRANSITION_NOT_ALLOWED
+      SERIAL_CANCELLED: STATE_TRANSITION_NOT_ALLOWED
       WORK_ORDER_EXISTS: STATE_TRANSITION_NOT_ALLOWED
       WORK_ORDER_ON_HOLD: STATE_TRANSITION_NOT_ALLOWED
       MATERIAL_NOT_ACCEPTED: STATE_TRANSITION_NOT_ALLOWED
@@ -9547,9 +9796,11 @@ x-aleekhan-conventions:
       ISSUE_ALREADY_ACCEPTED: STATE_TRANSITION_NOT_ALLOWED
       CONSUMPTION_EXCEEDS_ACCEPTED: STATE_TRANSITION_NOT_ALLOWED
       COMPLETE_SETS_EXCEEDED: STATE_TRANSITION_NOT_ALLOWED
+      UNITS_HANDED_OVER: STATE_TRANSITION_NOT_ALLOWED
       CALENDAR_NOT_APPROVED: STATE_TRANSITION_NOT_ALLOWED
       SHIFT_ALREADY_OPEN: STATE_TRANSITION_NOT_ALLOWED
       SHIFT_CLOSED: STATE_TRANSITION_NOT_ALLOWED
+      SHIFT_NOT_TODAY: STATE_TRANSITION_NOT_ALLOWED
       HANDOVER_PENDING: STATE_TRANSITION_NOT_ALLOWED
       REASON_CODE_NOT_ACTIVE: STATE_TRANSITION_NOT_ALLOWED
       MACHINE_DOWNTIME_REQUIRED: STATE_TRANSITION_NOT_ALLOWED

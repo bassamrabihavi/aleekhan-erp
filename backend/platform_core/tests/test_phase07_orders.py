@@ -7,18 +7,21 @@ from functools import partial
 from typing import Any
 
 import pytest
+from django.db import DatabaseError, transaction
 
 from platform_core.devtools import phase06_factories as f6
 from platform_core.devtools.engine_fixtures import with_role
+from platform_core.engine.context import db_now
 from platform_core.engine.errors import AccessDenied, NotFound, VersionConflict
 from platform_core.engineering.models import TechnicalPackage
 from platform_core.models import AuditEvent, OutboxEvent
-from platform_core.production import batches, orders, p7common, ports, route
+from platform_core.production import batches, floor, orders, p7common, ports, preview, route
 from platform_core.production import models as m
+from platform_core.production.figures import operation_figures
 from platform_core.production.refusals import R7
 from platform_core.production.route import OpFacts, RouteFacts
 
-from .phase07_floor import Doubles, doubles, key, new_line, refuses, supervisor
+from .phase07_floor import Doubles, cancel_line, doubles, key, new_line, refuses, supervisor
 from .phase07_plant import Plant
 from .test_phase07_engine_pure import BAG
 from .test_phase07_guards import LINE, ROOT
@@ -252,6 +255,25 @@ def test_a_route_with_alternatives_needs_the_choice() -> None:
     assert plant.book.batches[0].route.m == {plant.ops[n].pk: 1 for n in ("cut", "press", "gate")}
 
 
+def test_an_optional_operation_is_skipped_at_once_and_stays_so_after_a_split() -> None:
+    plant = Plant(LINE).running()
+    skip = {"opc_operation_id": plant.ops["polish"].pk, "decision": "SKIP", "reason": WHY}
+    batch = plant.new_batch(4, route_decisions=[skip])
+    new = batches.split_batch(
+        plant.sup,
+        batch.pk,
+        qty=1,
+        completed_operation_ids=[],
+        reason=WHY,
+        expected_version=batch.row_version,
+        idempotency_key=key(),
+    )
+    for b in (batch, new):
+        op = plant.op("polish", b)
+        assert (op.state, op.route_decision, op.route_decision_reason) == ("SKIPPED", "SKIP", WHY)
+        assert plant.ops["polish"].pk not in plant.book.batches[0].route.m
+
+
 def test_an_optional_operation_is_skipped(running: Plant) -> None:
     op, cut = running.op("polish"), running.op("cut")
     skip = partial(batches.decide_route, decision="SKIP", reason=WHY)
@@ -381,3 +403,34 @@ def test_only_batches_of_one_order_and_one_line_are_merged(plant: Plant) -> None
 
 def test_nothing_connected_keeps_an_order_open(running: Plant) -> None:
     assert ports.open_returns(running.order.pk) is None
+
+
+def test_nothing_new_begins_for_a_cancelled_customer_order(doubles: Doubles) -> None:
+    """REV-1016. What becomes of an order that was released before is DEC-123."""
+    draft, released = Plant(LINE), Plant(LINE).running(4)
+    draft.create()
+    pairs = draft.pairs()
+    for p in (draft, released):
+        cancel_line(p.serial.pk, p.pm)
+    before = rows()
+    with refuses(R7.SERIAL_CANCELLED):
+        orders.release_work_order(
+            draft.pm,
+            draft.order.pk,
+            expected_version=draft.order.row_version,
+            confirmed_separate_pairs=pairs,
+        )
+    with refuses(R7.SERIAL_CANCELLED):
+        released.new_batch(2)
+    with refuses(R7.SERIAL_CANCELLED):
+        floor.start_operation(released.operator, released.op("cut").pk, idempotency_key=key())
+    assert rows() == before
+    ops = m.BatchOperation.objects.filter(pk=released.op("cut").pk)
+    shown = preview.start_blockers(released.sup, list(ops), operation_figures([released.batch().pk]))
+    assert R7.SERIAL_CANCELLED in shown[ops[0].pk]
+    with pytest.raises(DatabaseError, match="ck_production_work_order_serial"), transaction.atomic():
+        m.WorkOrder.objects.filter(pk=draft.order.pk).update(status="RELEASED")
+    with pytest.raises(DatabaseError, match="ck_production_activity_serial"), transaction.atomic():
+        m.ProductionActivity.objects.create(
+            batch_operation=ops[0], pass_kind="FIRST", started_at=db_now(), created_by_id=released.sup.user_id
+        )

@@ -1,0 +1,6 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_engine*.py platform_core/tests/test_api_phase08_*.py
+# e2896af6 + rework REV-1310..1314, uncommitted, 2026-12-24T05:40:43Z
+........................................................................ [ 56%]
+........................................................                 [100%]
+128 passed in 198.18s (0:03:18)
+# exit 0

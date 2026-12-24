@@ -3,7 +3,7 @@
 THE NUMBERS 0700 - 0703 ARE TEMPORARY: PHASE_07 is work ahead and is renumbered when PHASE_06 is accepted. That is a
 rename of the files plus the ``dependencies`` of each; no other file names them (tests and fixtures look a migration up by
 the part after the number, ``platform_core.devtools.phase07_factories.migration``).
-Until then the four files are also edited in place: a database that applied them is recreated, or goes back to 0057 first
+Until then the four files are also edited in place: a database that applied them is recreated, or goes back to 0060 first
 (REV-0971; today only scratch databases did).
 
 43 tables (docs/discovery/PHASE_07_DISCOVERY.md section 6, docs/db/PHASE_07_ERD.md). Not here, because they reference the
@@ -31,7 +31,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("platform_core", "0059_phase06_profile_revision_decision_guard"),
+        ("platform_core", "0060_dec015_matrix_v61"),
     ]
 
     operations = [
@@ -1514,6 +1514,7 @@ class Migration(migrations.Migration):
                             ("OPEN", "OPEN"),
                             ("HANDOVER_PENDING", "HANDOVER_PENDING"),
                             ("CLOSED", "CLOSED"),
+                            ("WITHDRAWN", "WITHDRAWN"),
                         ],
                         db_default="OPEN",
                         max_length=20,
@@ -1532,6 +1533,7 @@ class Migration(migrations.Migration):
             options={
                 "db_table": "production_shift_instance",
                 "indexes": [
+                    models.Index(fields=["line"], name="ix_psi_line"),
                     models.Index(fields=["calendar_revision"], name="ix_psi_calendar_revision"),
                     models.Index(fields=["shift"], name="ix_psi_shift"),
                     models.Index(fields=["supervisor"], name="ix_psi_supervisor"),
@@ -1540,10 +1542,14 @@ class Migration(migrations.Migration):
                 ],
                 "constraints": [
                     models.UniqueConstraint(
-                        fields=("line", "business_date", "shift"), name="uq_production_shift_instance"
+                        fields=("line", "business_date", "shift"),
+                        condition=models.Q(("status", "WITHDRAWN"), _negated=True),
+                        name="uq_production_shift_instance",
                     ),
                     models.CheckConstraint(
-                        condition=models.Q(("status__in", ["OPEN", "HANDOVER_PENDING", "CLOSED"])),
+                        condition=models.Q(
+                            ("status__in", ["OPEN", "HANDOVER_PENDING", "CLOSED", "WITHDRAWN"])
+                        ),
                         name="ck_production_shift_instance_status",
                     ),
                     models.CheckConstraint(

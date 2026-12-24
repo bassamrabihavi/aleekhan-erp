@@ -89,7 +89,7 @@ Today it is one free text on the whole order (P08-C-04).
   quality manager approves standards, grades, permits and closures (with MFA). Recommended «فقط پیشنهاد»**. (b) one quality role that does
   everything — contradicts "maker-checker … grade" (SEC l.7). (c) the owner decides — admin is not a business approval (DEC-003).
 - Open question: who decides when the manager himself inspected? Also the 11 cells of DISCOVERY §10, where the narrower right was taken.
-- Also needed: a later matrix version that grants `qa.material_hold.release` to the quality manager (WITHHELD today; DEC-015 is APPROVED since 2026-12-23, REV-1286).
+- `qa.material_hold.release` is granted to the quality manager by matrix 8.0 (REV-1286, after the merge of 0060).
 - Blocks: nothing any more. Nobody is assigned by a migration.
 
 ### N8-2 (P0) — defect list and severity

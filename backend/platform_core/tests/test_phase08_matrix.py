@@ -95,7 +95,13 @@ HELD: dict[str, set[str]] = {
 # the material grade (DEC-143). No right on documents: the files of a record come with the record (REV-1280)
 GIVEN = {
     (QM, action, "SCOPE", "")
-    for action in ("warehouse.stock.read", "qa.material_hold.read", "qa.material_grade.set")
+    for action in (
+        "warehouse.stock.read",
+        "qa.material_hold.read",
+        "qa.material_hold.release",
+        "qa.material_grade.set",
+        "production.batch.read",  # PHASE_07 refuses his disposition without it
+    )
 }
 TAKEN = {(QAI, "qa.material_grade.set", "SCOPE", "")}
 DECIDES = {a for a, v in M.PERMISSIONS.items() if v[2]} | {"quality.defect_report.triage"}
@@ -153,9 +159,9 @@ def test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned() -> None:
     assert set(outside.filter(role__in=new).values_list(*row)) == {g for g in GIVEN if g[0] in (QCI, QM)}
     of_four = outside.filter(role__code__in=(CM, QAI, QCI, QM))
     assert not of_four.filter(permission__action__startswith="platform.document.").exists()
-    # still withheld (DEC-015); the later recipient is the quality manager and nobody else
-    assert not RolePermission.objects.filter(permission_id="qa.material_hold.release").exists()
-    assert M.WITHHELD == {"qa.material_hold.release": (QM,)}
+    # REV-1286: 0060 left the release to this matrix; the quality manager has it and nobody else
+    release = RolePermission.objects.filter(permission_id="qa.material_hold.release")
+    assert list(release.values_list("role__code", "grant_mode")) == [(QM, "SCOPE")]
     assert not RoleAssignment.objects.filter(role__in=new).exists()
     assert dict(
         Role.objects.filter(code__in=M.PREVIOUS_VERSIONS).values_list("code", "matrix_version")
@@ -338,9 +344,7 @@ def test_n86_a_case_is_closed_by_the_quality_manager_who_did_not_act(with_hold: 
 
     hold = None
     if with_hold:
-        r = post(
-            inspector, "/qa/material-holds", {"material_lot_id": str(lot.pk), "reason": f8.NOTE}, **idem()
-        )
+        r = post(doubled, "/qa/material-holds", {"material_lot_id": str(lot.pk), "reason": f8.NOTE}, **idem())
         hold = body(r)["quality_hold_id"]
     r = post(inspector, "/quality/ncrs", {
         "subject_kind": "MATERIAL_LOT", "material_lot_id": str(lot.pk), "severity": "MINOR",
@@ -392,9 +396,19 @@ def test_n86_a_case_is_closed_by_the_quality_manager_who_did_not_act(with_hold: 
     if with_hold:
         send(qm, f"{case}/close", last, 409, "STATE_TRANSITION_NOT_ALLOWED", "NCR_HOLD_STILL_ACTIVE")
         assert body(get(qm, case))["state"] == "VERIFIED"
-    else:
-        send(qm, f"{case}/close", last)
-        assert body(get(qm, case))["state"] == "CLOSED"
+        # REV-1286: the quality manager releases it, but not the one who applied it
+        end = {"disposition": "RELEASE", "note": f8.NOTE}
+        kept = f"/qa/material-holds/{hold}"
+        for who, status, reason in ((inspector, 403, "ACCESS_DENIED"), (doubled, 403, "APPROVER_IS_MAKER")):
+            r = post(who, f"{kept}/release", end, **if_match(1))
+            assert r.status_code == status and reason in {
+                code(r),
+                *(e["code"] for e in body(r).get("errors", [])),
+            }
+        r = post(qm, f"{kept}/release", end, **if_match(1))
+        assert (r.status_code, body(r)["status"]) == (200, "RELEASED"), r.content
+    send(qm, f"{case}/close", last)
+    assert body(get(qm, case))["state"] == "CLOSED"
 
 
 @pytest.mark.django_db(transaction=True)
@@ -530,7 +544,7 @@ def test_the_reverse_restores_matrix_v70_and_forward_the_same_rows() -> None:
         assert _catalogue() == names.without_v80(catalogue)
         assert cells() == {c for c in before if not c[1].startswith("quality.")} - GIVEN | TAKEN
         versions = {c: v for c, _k, _s, v in _catalogue()["roles"] if c in M.PREVIOUS_VERSIONS}
-        assert versions == {OWNER: "6.0", QAI: "7.0", CM: "6.0", OPERATOR: "7.0"}
+        assert versions == {OWNER: "6.1", QAI: "7.0", CM: "6.0", OPERATOR: "7.0"}
         # the guards are on again
         assert not _rows("SELECT tgname FROM pg_trigger WHERE tgname LIKE 'trg_role%%' AND tgenabled = 'D'")
     finally:

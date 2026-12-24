@@ -56,6 +56,7 @@ AUDIT_ACTION = "identity.serial.allocate"
 EVENT_TYPE = "identity.serial.allocated"
 AGGREGATE_TYPE = "identity.serial"
 CANCEL_EVENT = "identity.serial.cancelled"
+IN_PRODUCTION_EVENT = "identity.serial.in_production"
 SNAPSHOT_EVENT = "identity.serial.snapshot_added"
 
 
@@ -236,3 +237,30 @@ def cancel_serial(uow: UnitOfWork, serial_id: uuid.UUID, *, reason: str) -> Seri
         payload={"id": str(serial.pk), "status": serial.status},
     )
     return serial
+
+
+def mark_in_production(uow: UnitOfWork, serial_id: uuid.UUID) -> bool:
+    """PHASE_07: ALLOCATED -> IN_PRODUCTION, called by the start of the first work on the serial. Any other
+    status stays: a delivered or cancelled serial never comes back (PHASE_09 owns what follows)."""
+    using = uow.using
+    serial = Serial.objects.using(using).select_for_update().get(pk=serial_id)
+    if serial.status != SerialStatus.ALLOCATED:
+        return False
+    Serial.objects.using(using).filter(pk=serial.pk).update(status=SerialStatus.IN_PRODUCTION)
+    serial.refresh_from_db(using=using)
+    uow.audit(
+        action="identity.serial.start_production",
+        resource_type=AGGREGATE_TYPE,
+        resource_id=str(serial.pk),
+        resource_version=serial.row_version,
+        before={"status": SerialStatus.ALLOCATED.value},
+        after={"status": serial.status},
+    )
+    uow.emit(
+        event_type=IN_PRODUCTION_EVENT,
+        aggregate_type=AGGREGATE_TYPE,
+        aggregate_id=str(serial.pk),
+        aggregate_version=serial.row_version,
+        payload={"id": str(serial.pk), "status": serial.status},
+    )
+    return True
