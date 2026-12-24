@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_10 (work ahead of the formal start)
 STEP: 10.5e
-COMMIT SHA: e612bec (first delivery, measured as working tree on 34384a8); rework of section 6: working tree on 7a083de
+COMMIT SHA: e612bec and 9625a13 (first delivery, measured as working tree on 34384a8); rework of section 6: working tree on 7a083de
 BRANCH/PR: claude/project-thread-nqm510
 STATUS: done and self-checked; waits for the orchestrator and the review
 TIME OF REPORT (UTC): 2026-12-24

@@ -87,6 +87,7 @@ because it records skill levels there. The employer was told this on 2026-12-24 
 ## P10-D15 (P1) — current BOM and OPC revisions for the cost officer
 Asked by card 2026-12-24 15:05 UTC (REV-1371). Since P10-D13 a new BOM or OPC revision makes a new estimate necessary, and the cost
 officer cannot read either list: he must type ids.
+**PROVISIONAL (DEC-068 default), applied 2026-12-24 17:12 UTC without an answer: (a).** A later answer wins.
 - (a) He picks the current revision by name and number; no contents. **Recommended.** (b) Stay closed.
 
 ## P10-D3 (P1) — which material price counts

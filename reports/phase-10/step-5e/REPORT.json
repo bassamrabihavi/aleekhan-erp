@@ -1,7 +1,7 @@
 {
  "phase": "PHASE_10",
  "step": "10.5",
- "commit_sha": "7a083de",
+ "commit_sha": "9625a13f83b015e5ae297bb07395c76999498bac",
  "status": "COMPLETE",
  "scope": [
   "Step 10.5e (the schema pattern allows only 10.5): toman for reading, P10-D2",
