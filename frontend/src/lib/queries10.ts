@@ -20,6 +20,12 @@ export function useAll10<T>(key: readonly unknown[], path: string, guard: (v: un
 }
 
 export const useEstimates = (enabled: boolean) => useAll10([...K10.estimates, "list"], "/costing/estimates", g10.estimatePage, {}, enabled);
+/** One estimate as it is now, with `outdated_kinds` (a list does not have them). */
+export const useEstimate = (id: string | null, enabled: boolean) => useQuery({
+  queryKey: [...K10.estimates, "one", id],
+  enabled: enabled && !!id,
+  queryFn: ({ signal }) => get10(`/costing/estimates/${id ?? ""}`, g10.estimate, undefined, signal),
+});
 export const useQuotes = (enabled: boolean) => useAll10([...K10.quotes, "list"], "/costing/quotes", g10.quotePage, {}, enabled);
 export const useMetrics = (enabled: boolean) => useAll10([...K10.metrics, "list"], "/analytics/metrics", g10.metricPage, {}, enabled);
 

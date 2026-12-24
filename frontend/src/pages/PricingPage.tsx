@@ -6,7 +6,7 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { g10, get10, K10, PERM10, send10, type Estimate, type Quote, type QuoteRevision } from "../api/phase10";
+import { g10, K10, PERM10, send10, type Estimate, type Quote, type QuoteRevision } from "../api/phase10";
 import { PERM4 } from "../api/phase04";
 import { useAuth } from "../auth/context";
 import { DataView } from "../components/DataView";
@@ -19,10 +19,10 @@ import { useAction10 } from "../lib/action10";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
-import { COMPLETENESS, COMPONENT_FA, ESTIMATE_STATUS, IN_OVERHEAD, problemName, problemWhy, QUOTE_STATUS, RESTRICTED, UUID } from "../lib/labels10";
+import { COMPLETENESS, COMPONENT_FA, ESTIMATE_STATUS, IN_OVERHEAD, needsNewBasis, outdatedNames, problemName, problemWhy, QUOTE_STATUS, RESTRICTED, UUID } from "../lib/labels10";
 import { barShare, basisKey, comparison, componentRows, faNumber, newestFirst, problemCounts, quantityInput, rial, type ComponentRow } from "../lib/money10";
 import { pickBom, pickOpc } from "../lib/pickers10";
-import { useCustomerNames, useEstimates, useQuotes } from "../lib/queries10";
+import { useCustomerNames, useEstimate, useEstimates, useQuotes } from "../lib/queries10";
 import { navigate } from "../lib/router";
 import { shortId } from "../lib/labels06";
 import { Section, ToggleBar } from "./phase05Shared";
@@ -57,18 +57,15 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
   const [dlg, setDlg] = useState<Dlg>(null);
   const sorted = newestFirst(list.data?.items ?? []);
   const selId = estimateId ?? sorted[0]?.id ?? null;
-  const one = useQuery({
-    queryKey: [...K10.estimates, "one", selId],
-    enabled: mayRead && !!selId,
-    queryFn: ({ signal }) => get10(`/costing/estimates/${selId ?? ""}`, g10.estimate, undefined, signal),
-  });
+  const one = useEstimate(selId, mayRead);
   const e = one.data?.data ?? null;
   const loading = list.isLoading || one.isLoading;
   const mayQuote = can(PERM10.quoteManage);
   // «معتبر» only when every material line has an amount: with an incomplete BOM no price was even looked up
   const material = (e?.lines ?? []).filter((l) => l.component === "MATERIAL");
   const unpriced = material.filter((l) => l.amount_rial === null).length;
-  const stateText = !e ? (loading ? "…" : "—") : e.lines ? (unpriced > 0 ? "نیازمند تکمیل" : material.length > 0 ? "معتبر" : "—") : RESTRICTED;
+  const oldPrice = changed(e).includes("MATERIAL_PRICE");
+  const stateText = !e ? (loading ? "…" : "—") : e.lines ? (oldPrice ? "قدیمی" : unpriced > 0 ? "نیازمند تکمیل" : material.length > 0 ? "معتبر" : "—") : RESTRICTED;
   const figure = (v: string | null | undefined): string => (!e ? (loading ? "…" : "—") : v === undefined ? RESTRICTED : v === null ? "ناقص" : rial(v));
   // no figure although the role may see the breakdown: a labour rate in it is hidden (REV-1263)
   const closedNote = can(PERM10.breakdownRead) ? "نرخ دستمزد پنهان است" : "برای نقش شما بسته است";
@@ -105,7 +102,7 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
         <Kpi label="تعداد مبنای محاسبه" value={e ? faNumber(e.quantity) : loading ? "…" : "—"} note={versionsNote} testId="kpi-quantity" />
         <Kpi label="بهای واحد تخمینی" value={figure(e?.unit_cost_rial)} note={e && e.unit_cost_rial === undefined ? closedNote : e?.completeness === "INCOMPLETE" ? "تا تکمیل ورودی‌ها عددی نیست" : "برای یک واحد"} testId="kpi-unit" />
         <Kpi label="بهای کل تخمینی" value={figure(e?.total_amount_rial)} note={e && e.total_amount_rial === undefined ? closedNote : e?.completeness === "INCOMPLETE" ? "جمع ناقص نوشته نمی‌شود" : "برای کل تعداد"} testId="kpi-total" />
-        <Kpi label="وضعیت قیمت منابع" value={stateText} note={!e ? "قیمت مواد این برآورد" : e.lines ? (unpriced > 0 ? `${toFaDigits(unpriced)} ردیف ماده بدون بها` : "قیمت مواد این برآورد") : closedNote} {...(unpriced > 0 ? { tone: "critical" as const } : {})} testId="kpi-prices" />
+        <Kpi label="وضعیت قیمت منابع" value={stateText} note={!e ? "قیمت مواد این برآورد" : e.lines ? (oldPrice ? "عوض شده یا منقضی" : unpriced > 0 ? `${toFaDigits(unpriced)} ردیف ماده بدون بها` : "قیمت مواد این برآورد") : closedNote} {...(oldPrice || unpriced > 0 ? { tone: "critical" as const } : {})} testId="kpi-prices" />
       </ul>
       <div className="grid-main grid-main--p51">
         <Calculator key={selId ?? "none"} list={sorted} selected={e} query={one} listQuery={list} mayRead={mayRead} onReview={() => { setDlg({ kind: "review" }); }} />
@@ -131,6 +128,9 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
 }
 
 // ------------------------------------------------------------------------------------------------ calculator
+/** What has changed since the calculation, for an estimate that is still in use. */
+const changed = (e: Estimate | null): readonly string[] => (e?.status === "CALCULATED" || e?.status === "REVIEWED" ? (e.outdated_kinds ?? []) : []);
+
 interface CalcProps {
   list: Estimate[];
   selected: Estimate | null;
@@ -153,7 +153,7 @@ function Calculator({ list, selected, query, listQuery, mayRead, onReview }: Cal
   const action = useAction10();
   const may = can(PERM10.estimateManage);
   const [qty, setQty] = useState<string | null>(null);
-  const [asOf, setAsOf] = useState<string | null>(() => todayTehranIso());
+  const [day, setDay] = useState<string | null | undefined>(undefined);
   const [other, setOther] = useState<Basis | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -162,10 +162,17 @@ function Calculator({ list, selected, query, listQuery, mayRead, onReview }: Cal
   for (const x of list) if (!bases.has(basisKey(x))) bases.set(basisKey(x), x);
   const key = picked ?? (selected ? basisKey(selected) : [...bases.keys()][0]) ?? "";
   const basis = bases.get(key) ?? null;
+  const today = todayTehranIso();
+  const firstDay = selected && selected.as_of > today ? selected.as_of : today; // an estimate of a future day keeps its day
+  const asOf = day === undefined ? firstDay : day;
   const qtyText = qty ?? selected?.quantity ?? "";
   const quantity = quantityInput(qtyText);
   const body = basis && quantity && asOf ? { style_revision_id: basis.style_revision_id, bom_revision_id: basis.bom_revision_id, opc_revision_id: basis.opc_revision_id, quantity, as_of: asOf } : null;
-  const why = !may ? "محاسبه با کارشناس بهای تمام‌شده است." : !quantity ? "تعداد باید عدد صحیح بین ۱ و ۱۰٬۰۰۰٬۰۰۰ باشد." : !basis ? "مبنای فنی را انتخاب کنید." : !asOf ? "تاریخ مبنا را وارد کنید." : null;
+  // P10-D13: with nothing edited, the button of this form is «calculate again»: the same basis and quantity, the inputs of today
+  const kinds = changed(selected);
+  const sameBasis = !!selected && key === basisKey(selected);
+  const again = kinds.length > 0 && sameBasis && day === undefined && (qty === null || quantity === quantityInput(selected.quantity));
+  const why = !may ? "محاسبه با کارشناس بهای تمام‌شده است." : !quantity ? "تعداد باید عدد صحیح بین ۱ و ۱۰٬۰۰۰٬۰۰۰ باشد." : !basis ? "مبنای فنی را انتخاب کنید." : sameBasis && needsNewBasis(kinds) ? "این مبنا دیگر نسخه جاری نیست؛ در «مبنای فنی»، «مبنای دیگر» را انتخاب کنید." : !asOf ? "تاریخ مبنا را وارد کنید." : null;
   return (
     <Section fid="calculator" title="محاسبه و منحنی مقدار سفارش" titleId="p34-calc" testId="calculator" extra={selected ? <EstimateChips e={selected} /> : undefined}>
       <form className="form" onSubmit={(ev) => { ev.preventDefault(); if (body) void action.run((k) => send10("/costing/estimates", g10.estimate, body, k), [K10.estimates], JSON.stringify(body)).then((r) => { if (r) navigate(`/pricing/estimates/${r.data.id}`); }); }}>
@@ -190,8 +197,9 @@ function Calculator({ list, selected, query, listQuery, mayRead, onReview }: Cal
               </select>
             )}
           </Field>
-          <JalaliDateField label="تاریخ مبنای قیمت و نرخ" value={asOf} onChange={setAsOf} testId="calc-asof" />
+          <JalaliDateField key={firstDay} label="تاریخ مبنای قیمت و نرخ" value={asOf} onChange={setDay} testId="calc-asof" />
         </div>
+        {selected ? <OutdatedWarning kinds={kinds} /> : null}
         <h3 className="p10part">جزئیات هزینه بر واحد</h3>
         {!mayRead ? <p className="state" role="status">برآوردها برای نقش شما قابل مشاهده نیست (costing.estimate.read).</p> : selected || query.isError ? (
           <DataView query={query} loading="در حال دریافت برآورد…" errorTitle="برآورد دریافت نشد">{(d) => <Breakdown e={d.data} />}</DataView>
@@ -202,16 +210,22 @@ function Calculator({ list, selected, query, listQuery, mayRead, onReview }: Cal
         )}
         <ActionError10 error={action.error} />
         <div className="rowbuttons">
-          {why ? <span className="p10hint" data-testid="calc-why">{why}</span> : <span className="p10hint p10wide">برای محاسبه دوباره، تعداد یا مبنا را تغییر دهید؛ برآورد قبلی می‌ماند.</span>}
+          {why ? <span className="p10hint" data-testid="calc-why">{why}</span> : <span className="p10hint p10wide">{again ? "برای بازبینی و پیشنهاد قیمت، برآورد تازه لازم است؛ برآورد قبلی می‌ماند." : "برای محاسبه دوباره، تعداد یا مبنا را تغییر دهید؛ برآورد قبلی می‌ماند."}</span>}
           <span className="actions6">
             {selected ? <ReviewButton e={selected} onReview={onReview} /> : null}
-            <button type="submit" className="btn btn--outline btn--compact" disabled={why !== null || action.pending} data-testid="calc-submit">{action.pending ? "در حال محاسبه…" : "محاسبه"}</button>
+            <button type="submit" className="btn btn--outline btn--compact" disabled={why !== null || action.pending} data-testid="calc-submit">{action.pending ? "در حال محاسبه…" : again && may ? "محاسبه دوباره با همین مبنا و تعداد" : "محاسبه"}</button>
           </span>
         </div>
       </form>
       {asking ? <BasisDialog onClose={() => { setAsking(false); }} onPick={(b) => { setOther(b); setPicked(basisKey(b)); setAsking(false); }} /> : null}
     </Section>
   );
+}
+
+/** P10-D13: the estimate is not reviewed and no offer is made on it any more. */
+function OutdatedWarning({ kinds }: { kinds: readonly string[] }) {
+  if (kinds.length === 0) return null;
+  return <p className="p10why p10old" role="status" data-testid="outdated"><strong>این برآورد قدیمی است؛</strong> عوض شده: <span data-testid="outdated-kinds">{outdatedNames(kinds)}</span>.</p>;
 }
 
 function EstimateChips({ e }: { e: Estimate }) {
@@ -226,7 +240,7 @@ function EstimateChips({ e }: { e: Estimate }) {
 function ReviewButton({ e, onReview }: { e: Estimate; onReview: () => void }) {
   const { can } = useAuth();
   if (e.status === "REVIEWED") return null;
-  const why = !can(PERM10.estimateReview) ? "بازبینی برآورد نقش مدیر مالی می‌خواهد (costing.estimate.review)." : e.completeness === "INCOMPLETE" ? "برآورد ناقص بازبینی نمی‌شود؛ اول ورودی‌های نام‌برده را کامل کنید." : e.status !== "CALCULATED" ? "این برآورد در وضعیت بازبینی نیست." : null;
+  const why = !can(PERM10.estimateReview) ? "بازبینی برآورد نقش مدیر مالی می‌خواهد (costing.estimate.review)." : changed(e).length > 0 ? `برآورد قدیمی بازبینی نمی‌شود؛ اول دوباره محاسبه شود. عوض شده: ${outdatedNames(changed(e))}.` : e.completeness === "INCOMPLETE" ? "برآورد ناقص بازبینی نمی‌شود؛ اول ورودی‌های نام‌برده را کامل کنید." : e.status !== "CALCULATED" ? "این برآورد در وضعیت بازبینی نیست." : null;
   return why ? <DisabledAction label="بازبینی مالی" reason={why} testId="estimate-review-disabled" /> : <button type="button" className="btn btn--outline btn--compact" onClick={onReview} data-testid="estimate-review">بازبینی مالی</button>;
 }
 
@@ -363,7 +377,7 @@ function Curve({ list, selected, loading }: { list: Estimate[]; selected: Estima
       <ul className="bullets bullets--tight">
         <li className="bullet"><strong>اعتبار قیمت</strong><p>قیمت و نرخ روز {selected ? formatJalaliDate(selected.as_of) : "مبنا"}؛ پس از پایان اعتبار، برآورد تازه لازم است.</p></li>
         <li className="bullet"><strong>ثبت تغییرناپذیر</strong><p>پیشنهاد صادرشده با نسخه BOM، OPC، قیمت و نرخ خود ثابت می‌ماند.</p></li>
-        <li className="bullet"><strong>اطمینان برآورد</strong><p>{selected ? (selected.completeness === "COMPLETE" ? "همه ورودی‌های این برآورد کامل است." : "این برآورد ناقص است؛ علت‌ها در کنار جدول آمده است.") : "برآورد با ورودی ناقص یا منقضی، بازبینی و صادر نمی‌شود."}</p></li>
+        <li className="bullet"><strong>اطمینان برآورد</strong><p>{selected ? (changed(selected).length > 0 ? "این برآورد قدیمی است؛ برآورد تازه لازم است." : selected.completeness === "COMPLETE" ? "همه ورودی‌های این برآورد کامل است." : "این برآورد ناقص است؛ علت‌ها در کنار جدول آمده است.") : "برآورد با ورودی ناقص یا منقضی، بازبینی و صادر نمی‌شود."}</p></li>
       </ul>
     </Section>
   );
@@ -420,12 +434,12 @@ function Versions({ estimates, quotes, selectedId, listQuery, quotesFailed, onQu
                     </tr>
                   ),
                 )}
+                {rows.length > limit ? <tr><td colSpan={6}><button type="button" className="btn btn--link btn--small" onClick={() => { setLimit(limit + ROWS); }} data-testid="versions-more">نمایش {toFaDigits(Math.min(ROWS, rows.length - limit))} نسخه دیگر از {toFaDigits(rows.length)}</button></td></tr> : null}
               </tbody>
             </table>
           </TableWrap>
         )}
       </DataView>
-      {rows.length > limit ? <button type="button" className="btn btn--link btn--small" onClick={() => { setLimit(limit + ROWS); }} data-testid="versions-more">نمایش {toFaDigits(Math.min(ROWS, rows.length - limit))} نسخه دیگر از {toFaDigits(rows.length)}</button> : null}
     </Section>
   );
 }

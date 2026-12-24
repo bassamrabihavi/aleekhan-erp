@@ -140,7 +140,7 @@ function Revisions({ card }: { card: RateCard }) {
       </DataView>
       {dlg?.kind === "propose" ? <ProposeDialog card={card} onClose={() => { setDlg(null); }} /> : null}
       {dlg?.kind === "decide" ? (
-        <DecisionDialog title={`تصمیم نرخ نسخه ${toFaDigits(dlg.rev.revision_no)}`} summary={<DecideSummary card={card} rev={dlg.rev} />} noAmount={card.kind === "LABOUR"} send={(body, key) => send10(`/costing/rate-revisions/${dlg.rev.id}/decide`, g10.rateRevision, body, key, liveRow(rows, dlg.rev).row_version)} invalidate={[K10.rates]} onClose={() => { setDlg(null); }} />
+        <DecisionDialog title={`تصمیم نرخ نسخه ${toFaDigits(dlg.rev.revision_no)}`} summary={<DecideSummary card={card} rev={dlg.rev} />} noAmount={card.kind === "LABOUR"} send={(body, key) => send10(`/costing/rate-revisions/${dlg.rev.id}/decide`, g10.rateRevision, body, key, liveRow(rows, dlg.rev).row_version)} invalidate={[K10.rates, K10.estimates]} onClose={() => { setDlg(null); }} />
       ) : null}
     </Section>
   );

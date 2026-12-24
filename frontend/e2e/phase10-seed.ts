@@ -10,7 +10,8 @@
 //     three people; the same three and a fourth (hidden by comparison); two people (small); nobody; a calendar that
 //     starts in the middle of the year; somebody whose approved pay change is due and not applied yet;
 //   * estimates at five quantities with a hidden rate;
-//   * an overhead rate per labour minute from today on.
+//   * an overhead rate per labour minute from yesterday on;
+//   * five estimates of yesterday on a basis of their own, whose material price a test (or the fidelity seed) replaces from today.
 //
 // The estimates are calculated with the SHIPPED cost policy (10.3c): no policy is changed, in the seed or on the server.
 
@@ -40,6 +41,9 @@ export interface World10 {
   /** COMPLETE, with the hidden labour rate of a group of one. */
   hidden_estimate_id: string;
   overhead_card_id: string;
+  /** COMPLETE estimates of yesterday (300 pieces, reviewed; 600 pieces, not reviewed) on a basis of their own; its material
+   *  price is still the one in force. */
+  aged: { material_id: string; uom: string; reviewed_id: string; calculated_id: string };
   performance_request_id: string;
   performance_request_no: string;
   /** The labels of the people whom these two requests are about. */
@@ -74,12 +78,15 @@ _role10(_fin10, "finance_manager")
 wd = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="60000", members=3)
 _ovh = f10.rate_card("OVERHEAD", overhead_driver="LABOUR_MINUTE", name_fa=f"سربار ساختگی {SYN}")
 _by = _person10()
-f10.decide(f10.rate(_ovh, start=_t, amount="1000", by=_by, created_by=_by))
+f10.decide(f10.rate(_ovh, start=_t - _dt10.timedelta(days=1), amount="1000", by=_by, created_by=_by))
 _wh = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="60000", members=1)
 _hids = {}
 for _q in ("100", "250", "1000", "2000", "500"):  # before the main ones, so that those stay the newest in the list
     _hids[_q] = _est10.create_estimate(_caller10(_cost10), style_revision_id=str(_wh.bom.style_revision_id), bom_revision_id=str(_wh.bom.pk), opc_revision_id=str(_wh.opc.pk), quantity=_q, as_of=_t.isoformat())
 _hid = _hids["500"]
+_wr = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="60000", members=3)
+_aged = [_est10.create_estimate(_caller10(_cost10), style_revision_id=str(_wr.bom.style_revision_id), bom_revision_id=str(_wr.bom.pk), opc_revision_id=str(_wr.opc.pk), quantity=_q, as_of=(_t - _dt10.timedelta(days=1)).isoformat()) for _q in ("300", "600", "900", "1200", "2400")]
+assert all(_e.completeness == "COMPLETE" for _e in _aged)
 _made = {}
 for _q in ("100", "250", "500", "1000", "2000"):
     _made[_q] = _est10.create_estimate(_caller10(_cost10), style_revision_id=str(wd.bom.style_revision_id), bom_revision_id=str(wd.bom.pk), opc_revision_id=str(wd.opc.pk), quantity=_q, as_of=_t.isoformat())
@@ -87,7 +94,7 @@ _main = _made["500"]
 assert _main.completeness == "COMPLETE", "the synthetic estimate must be complete"
 from django.db.models.functions import Now as _Now10
 from platform_core.costing.models import Estimate as _E10
-_E10.objects.filter(pk=_main.pk).update(status="REVIEWED", reviewed_by=_fin10, reviewed_at=_Now10(), review_note="بازبینی ساختگی")
+_E10.objects.filter(pk__in=[_main.pk, _aged[0].pk]).update(status="REVIEWED", reviewed_by=_fin10, reviewed_at=_Now10(), review_note="بازبینی ساختگی")
 _main.refresh_from_db()
 _cust = _f2.customer()
 _mem = _f5.member()
@@ -119,6 +126,7 @@ world10 = {
     "material_id": str(wd.line.material_id), "uom": str(wd.line.qty_uom_id), "machine_class_id": str(_f5.resource_class("MACHINE_CLASS").pk),
     "customer_id": str(_cust.pk), "estimate_id": str(_main.pk), "estimate_no": _main.estimate_no,
     "member_id": str(_m0.pk), "member_label": _m0.display_label, "bare_member_id": str(_bare.pk), "skill_validity_id": str(_ass[0].skill_validity_id),
+    "aged": {"material_id": str(_wr.line.material_id), "uom": str(_wr.line.qty_uom_id), "reviewed_id": str(_aged[0].pk), "calculated_id": str(_aged[1].pk)},
     "pay_marker": "${PAY_MARKER}", "pay_request_marker": "${PAY_REQUEST_MARKER}",
     "overhead_card_id": str(_ovh.pk), "hidden_estimate_id": str(_hid.pk),
     "performance_request_id": str(_perf.pk), "performance_request_no": _perf.request_no,
@@ -162,9 +170,13 @@ def _gap10(*names, overhead=True, **more):
         for n in names:
             row = getattr(w, n)
             type(row).objects.filter(pk=row.pk).update(effective_from=_dt10.date(2099, 1, 1), effective_to=None)
-    e = _est10.create_estimate(_caller10(_cost10), style_revision_id=str(w.bom.style_revision_id), bom_revision_id=str(w.bom.pk), opc_revision_id=str(w.opc.pk), quantity="500", as_of=(_t - _dt10.timedelta(days=0 if overhead else 1)).isoformat())  # the overhead rate starts today
+    e = _est10.create_estimate(_caller10(_cost10), style_revision_id=str(w.bom.style_revision_id), bom_revision_id=str(w.bom.pk), opc_revision_id=str(w.opc.pk), quantity="500", as_of=(_t - _dt10.timedelta(days=0 if overhead else 2)).isoformat())  # the overhead rate starts yesterday
     assert e.completeness == "INCOMPLETE"
     return str(e.pk)
+from platform_core.tests.test_phase10_outdated import replace_rate as _replace10
+with _tx10.atomic():
+    for _which, _amount in (("price", "29000"), ("machine", "61000")):  # from today; the estimates of yesterday become outdated
+        _replace10(_wr, _which, _amount)
 gaps10 = {"labour": _gap10("labour"), "overhead": _gap10(overhead=False), "inputs": _gap10("labour", "machine", "price", overhead=False), "waiting": _gap10(wait={"std_person_min_per_unit": _D10("1")})}
 `;
 

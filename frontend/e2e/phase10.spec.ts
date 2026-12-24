@@ -9,6 +9,7 @@
 //          refusals of a run with the first day and the members; overhead per labour minute; an estimate with a hidden rate
 //   MAT-01: a material price proposed by supply, approved by the supply manager who has no material list (403 texts)
 //   QUOTE-01: draft -> review and issue by ANOTHER person (MFA) -> read-only -> withdrawn; no margin for the officer
+//   QUOTE-02 (P10-D13): a replaced price makes an estimate outdated: warning, no review, refused at issue; a fresh one works
 //   SKILL-01 (page 38): the level scale is refused 409 (P10-D6); certificate; training started and completed
 //   PAY-01: a value needs a purpose and a fresh MFA, one logged view, and leaves on hide, route change, page hidden,
 //          time and logout; it is never in storage, cookies, URL, title, console or another response
@@ -125,12 +126,12 @@ test("PRICE-01 (page 34): an estimate made in the UI is COMPLETE with approved i
   await expect(p.getByTestId("curve-bar")).toHaveCount(6);
   await expect(p.getByTestId("curve-bar").filter({ hasText: "۷۵۰ عدد" })).toHaveAttribute("data-known", "true");
   // the double click made one estimate
-  await expect(p.getByTestId("estimate-row").filter({ hasText: "۷۵۰" })).toHaveCount(1);
+  await expect(p.getByTestId("estimate-row").filter({ has: p.getByRole("cell", { name: "۷۵۰", exact: true }) })).toHaveCount(1);
   const complete = p.url().split("#")[1] ?? "";
 
-  // the day before there was no approved overhead rate: the same basis is incomplete
+  // two days before there was no approved overhead rate: the same basis is incomplete
   await p.getByTestId("calc-quantity").fill("1250");
-  await p.getByTestId("calc-asof").fill(jalali(-1));
+  await p.getByTestId("calc-asof").fill(jalali(-2));
   await p.getByTestId("calc-submit").click();
   await expect(p.getByTestId("why-incomplete")).toBeVisible();
   await expect(p.getByTestId("estimate-completeness")).toContainText("ناقص");
@@ -180,7 +181,7 @@ test("PRICE-01 (page 34): an estimate made in the UI is COMPLETE with approved i
 test("PRICE-02: finance reviews a complete synthetic estimate (four eyes)", async ({ browser }) => {
   const { page: p, totp } = await who("fin", browser);
   await go(p, "/pricing", "page-pricing");
-  const row = p.getByTestId("estimate-row").filter({ hasText: "۲٬۰۰۰" });
+  const row = p.getByTestId("estimate-row").filter({ has: p.getByRole("cell", { name: "۲٬۰۰۰", exact: true }) }).first();
   await row.getByTestId("estimate-open").or(row.getByText("نمایش داده شده")).first().click();
   await expect(p.getByTestId("kpi-quantity")).toContainText("۲٬۰۰۰");
   await p.getByTestId("estimate-review").click();
@@ -330,11 +331,11 @@ test("RATE-02: HR runs, cost proposes from the run, finance approves; hidden rat
   await answerStepUp(f, ftotp, 2500);
   await expect(f.getByTestId("decision-dialog")).toBeHidden();
 
-  // the estimate: the overhead has its amount; one day earlier there was no overhead rate
+  // the estimate: the overhead has its amount; two days earlier there was no overhead rate
   await go(c, `/pricing/estimates/${seed.w.estimate_id}`, "page-pricing");
   await expect(c.getByTestId("component-OVERHEAD")).toContainText(/[۰-۹]+ ریال/);
   await c.getByTestId("calc-quantity").fill("250");
-  await c.getByTestId("calc-asof").fill(jalali(-1));
+  await c.getByTestId("calc-asof").fill(jalali(-2));
   await c.getByTestId("calc-submit").click();
   await expect(c.getByTestId("component-OVERHEAD")).toContainText("نرخ سربار ثبت نشده");
   await c.getByTestId("why-summary").click();
@@ -417,6 +418,142 @@ test("QUOTE-01: draft by the officer, reviewed and issued by the manager (MFA), 
   await cm.page.getByTestId("quote-action-submit").click();
   await answerStepUp(cm.page, cm.totp, 1500);
   await expect(cm.page.getByTestId("quote-status")).toContainText("پس‌گرفته");
+});
+
+test("QUOTE-02 (P10-D13): a replaced price makes an estimate outdated; the offer is refused at issue and works on a fresh estimate", async ({ browser }) => {
+  const { aged } = seed.w;
+  const at = `/pricing/estimates/${aged.reviewed_id}`;
+  const cost = (await who("cost", browser)).page;
+  await go(cost, at, "page-pricing");
+  await expect(cost.getByTestId("estimate-status")).toContainText("بازبینی");
+  await expect(cost.getByTestId("outdated")).toHaveCount(0); // the same price is still in force
+
+  // an offer on it, drafted and reviewed
+  const com = (await who("com", browser)).page;
+  await go(com, "/pricing", "page-pricing");
+  await com.getByTestId("quote-new").click();
+  await com.getByTestId("quote-customer").selectOption(seed.w.customer_id);
+  await com.getByTestId("offer-estimate").selectOption(aged.reviewed_id);
+  await com.getByTestId("offer-price").fill("220000");
+  await com.getByTestId("offer-margin-basis").fill(`مبنای ساختگی ${RUN}`);
+  await expect(com.getByTestId("offer-outdated")).toHaveCount(0);
+  await com.getByTestId("quote-create").click();
+  await expect(com.getByTestId("quote-status")).toContainText("پیش‌نویس");
+  const quoteNo = /QT-[A-Z0-9-]+/.exec((await com.getByTestId("quote-dialog").getByRole("heading").first().textContent()) ?? "")?.[0] ?? "";
+  expect(quoteNo).not.toBe("");
+  const cm = await who("cm", browser);
+  const m = cm.page;
+  await go(m, "/pricing", "page-pricing");
+  await m.getByTestId("quote-row").filter({ hasText: quoteNo }).getByTestId("quote-open").click();
+  await m.getByTestId("quote-review").click();
+  await expect(m.getByTestId("offer-outdated")).toHaveCount(0);
+  await m.getByTestId("quote-action-text").fill(`بازبینی ساختگی ${RUN}`);
+  await m.getByTestId("quote-action-submit").click();
+  await expect(m.getByTestId("quote-status")).toContainText("بازبینی");
+  await m.getByTestId("quote-issue").click(); // the form is open before the price changes: no warning in it
+  await m.getByTestId("issue-valid-until").fill(jalali(40));
+  await m.getByTestId("quote-action-text").fill(`صدور ساختگی ${RUN}`);
+  await expect(m.getByTestId("offer-outdated")).toHaveCount(0);
+
+  // supply replaces the price from today
+  const sup = (await who("sup", browser)).page;
+  await go(sup, "/pricing/material-prices", "page-prices");
+  await sup.getByTestId("price-new").click();
+  await sup.getByTestId("price-material").selectOption(aged.material_id);
+  await sup.getByTestId("price-uom").selectOption(aged.uom);
+  await sup.getByTestId("price-basis").selectOption("AGREED_STANDARD");
+  await sup.getByTestId("price-amount").fill("30500");
+  await sup.getByTestId("price-from").fill(jalali(0));
+  await sup.getByTestId("price-reason").fill(`جایگزین ساختگی ${RUN}`);
+  await sup.getByTestId("price-submit").click();
+  await expect(sup.getByTestId("price-dialog")).toBeHidden();
+  const supm = await who("supm", browser);
+  await go(supm.page, "/pricing/material-prices", "page-prices");
+  const row = supm.page.getByTestId("price-row").filter({ hasText: `جایگزین ساختگی ${RUN}` });
+  await row.getByTestId("price-decide").click();
+  await supm.page.getByTestId("decision-note").fill(`تأیید ساختگی ${RUN}`);
+  await supm.page.getByTestId("decision-submit").click();
+  await answerStepUp(supm.page, supm.totp, 2500);
+  await expect(supm.page.getByTestId("decision-dialog")).toBeHidden();
+
+  // refused at issue, with what has changed; the form now warns as well
+  await m.getByTestId("quote-action-submit").click();
+  await answerStepUp(m, cm.totp, 2500);
+  const refusal = m.getByTestId("quote-issue-form").getByTestId("action-error");
+  await expect(refusal).toContainText("قیمت مواد: پس از محاسبه برآورد عوض شده");
+  await expect(refusal).not.toContainText(/نرخ|outdated:|ESTIMATE_OUTDATED/);
+  await expect(m.getByTestId("action-next")).toContainText("برآورد تازه‌ای محاسبه و بازبینی شود");
+  await expect(m.getByTestId("offer-outdated")).toContainText("قیمت مواد");
+  await expectNoAxeViolations(m);
+  await shots10(m, "quote-outdated-refused", async () => { await expect(refusal).toBeVisible(); });
+  await m.keyboard.press("Escape");
+
+  // a new draft on it is warned about before it is sent
+  await go(com, "/pricing", "page-pricing");
+  await com.getByTestId("quote-new").click();
+  await com.getByTestId("offer-estimate").selectOption(aged.calculated_id);
+  await expect(com.getByTestId("offer-outdated")).toContainText("قیمت مواد");
+  await com.keyboard.press("Escape");
+
+  // Finance cannot review the other estimate of that basis and reads why
+  const fin = await who("fin", browser);
+  await go(fin.page, `/pricing/estimates/${aged.calculated_id}`, "page-pricing");
+  await expect(fin.page.getByTestId("outdated-kinds")).toHaveText("قیمت مواد");
+  await expect(fin.page.getByTestId("calc-why")).toContainText("کارشناس بهای تمام‌شده");
+  await expect(fin.page.getByTestId("calc-submit")).toBeDisabled();
+  await expect(fin.page.getByTestId("estimate-review-disabled")).toBeDisabled();
+  await expect(fin.page.getByTestId("estimate-review-disabled")).toHaveAttribute("title", /قدیمی/);
+  await shots10(fin.page, "pricing-outdated-finance", async () => { await expect(fin.page.getByTestId("outdated")).toBeVisible(); });
+
+  // the cost officer calculates again: same basis and quantity, one request for a double click
+  await go(cost, at, "page-pricing");
+  await expect(cost.getByTestId("outdated-kinds")).toHaveText("قیمت مواد");
+  await expect(cost.getByTestId("kpi-prices")).toContainText("قدیمی");
+  await expectNoAxeViolations(cost);
+  await shots10(cost, "pricing-outdated", async () => { await expect(cost.getByTestId("outdated")).toBeVisible(); });
+  const sent: string[] = [];
+  cost.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/costing/estimates")) sent.push(r.postData() ?? ""); });
+  await expect(cost.getByTestId("calc-submit")).toHaveText("محاسبه دوباره با همین مبنا و تعداد");
+  await cost.getByTestId("calc-submit").dblclick();
+  await expect(cost).not.toHaveURL(new RegExp(aged.reviewed_id));
+  await expect(cost.getByTestId("estimate-status")).toContainText("محاسبه‌شده");
+  await expect(cost.getByTestId("kpi-quantity")).toContainText("۳۰۰");
+  await expect(cost.getByTestId("estimate-completeness")).toContainText("کامل");
+  await expect(cost.getByTestId("outdated")).toHaveCount(0);
+  expect(sent).toHaveLength(1);
+  const freshAt = cost.url().split("#")[1] ?? "";
+  const fresh = freshAt.split("/").pop() ?? "";
+
+  // reviewed by Finance, a new revision of the offer on it, reviewed and issued
+  await go(fin.page, freshAt, "page-pricing");
+  await fin.page.getByTestId("estimate-review").click();
+  await fin.page.getByTestId("estimate-review-dialog-text").fill(`بازبینی ساختگی ${RUN}`);
+  await fin.page.getByTestId("estimate-review-dialog-submit").click();
+  await answerStepUp(fin.page, fin.totp, 2500);
+  await expect(fin.page.getByTestId("estimate-status")).toContainText("بازبینی");
+  await go(com, "/pricing", "page-pricing");
+  await com.getByTestId("quote-row").filter({ hasText: quoteNo }).getByTestId("quote-open").first().click();
+  await com.getByTestId("quote-revise").click();
+  await expect(com.getByTestId("offer-outdated")).toContainText("قیمت مواد"); // the estimate of the last revision
+  await com.getByTestId("offer-estimate").selectOption(fresh);
+  await expect(com.getByTestId("offer-outdated")).toHaveCount(0);
+  await com.getByTestId("offer-price").fill("225000");
+  await com.getByTestId("offer-margin-basis").fill(`مبنای تازه ساختگی ${RUN}`);
+  await com.getByTestId("quote-revise-submit").click();
+  await expect(com.getByTestId("quote-revision")).toHaveCount(2);
+  await go(m, "/pricing", "page-pricing");
+  await m.getByTestId("quote-row").filter({ hasText: quoteNo }).getByTestId("quote-open").first().click();
+  const newest = m.getByTestId("quote-revision").first();
+  await newest.getByTestId("quote-review").click();
+  await m.getByTestId("quote-action-text").fill(`بازبینی ساختگی ${RUN}`);
+  await m.getByTestId("quote-action-submit").click();
+  await newest.getByTestId("quote-issue").click();
+  await expect(m.getByTestId("offer-outdated")).toHaveCount(0);
+  await m.getByTestId("issue-valid-until").fill(jalali(40));
+  await m.getByTestId("quote-action-text").fill(`صدور ساختگی ${RUN}`);
+  await m.getByTestId("quote-action-submit").click();
+  await answerStepUp(m, cm.totp, 2500);
+  await expect(newest.getByTestId("quote-status")).toContainText("صادر");
 });
 
 test("SKILL-01 (page 38): the level scale is refused with its decision; certificate and training", async ({ browser }) => {

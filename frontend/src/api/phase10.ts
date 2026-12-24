@@ -116,6 +116,8 @@ export interface Estimate {
   total_amount_rial?: string | null;
   unit_cost_rial?: string | null;
   lines?: EstimateLine[];
+  /** Only in the answer for ONE estimate: what has changed since it was calculated (P10-D13). Empty = up to date. */
+  outdated_kinds?: string[];
 }
 export type QuoteStatus = "DRAFT" | "REVIEWED" | "ISSUED" | "EXPIRED" | "REVISED" | "WITHDRAWN";
 export interface QuoteRevision {

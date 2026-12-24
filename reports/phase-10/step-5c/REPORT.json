@@ -1,0 +1,86 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.5",
+ "commit_sha": "1b502d4",
+ "status": "COMPLETE",
+ "scope": [
+  "Step 10.5c (the schema pattern allows only 10.5): UI of 10.3d, outdated estimates and inactive customers"
+ ],
+ "changes": [
+  "frontend/src: api/phase10.ts, components/ActionError.tsx, lib/{action10,labels10,queries10}.ts, pages/{MaterialPricesPage,PricingPage,PricingQuotes,RatesPage,phase10Shared}.tsx, styles/{phase10,phase10-fit}.css, phase10.test.tsx",
+  "frontend/e2e: phase10.spec.ts, phase10-seed.ts, fidelity/{fidelity.spec.ts,README.md,tools/p10_fit_css.py}",
+  "docs/ui/PHASE_10_UI.md"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "npm run lint",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5c/logs/lint.log"
+  },
+  {
+   "command": "npm run typecheck",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5c/logs/typecheck.log"
+  },
+  {
+   "command": "npm test: 17 files, 280 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5c/logs/vitest.log"
+  },
+  {
+   "command": "npm run build",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5c/logs/build.log"
+  },
+  {
+   "command": "p10_fit_css.py --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5c/logs/fit_css_check.log"
+  },
+  {
+   "command": "scripts/fidelity.sh page 34: first run, lowest cell 93.0",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-5c/logs/fidelity_first_run_page34_failed.log"
+  },
+  {
+   "command": "scripts/fidelity.sh page 34: second run, lowest cell 94.6",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-5c/logs/fidelity_second_run_page34_failed.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts): a test filter matched two rows",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-5c/logs/e2e_failed_test_filter.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts): 18 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5c/logs/e2e.log"
+  },
+  {
+   "command": "scripts/fidelity.sh: 34 pages, 52 rows x 4 widths >= 95",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5c/logs/fidelity_all.log"
+  }
+ ],
+ "security_evidence": [
+  "RATE is shown only as a rate, never which one or that it is hidden (unit test)",
+  "e2e PAY-01 to PAY-03 in logs/e2e.log"
+ ],
+ "decisions": [
+  "P10-D13 followed as answered; no new rule"
+ ],
+ "risks": [
+  "commit_sha is the base; measured with uncommitted frontend files, not on a clean commit",
+  "34-hidden is 95.3 and 34-outdated-fin 95.6 at 1440: the finance manager's real menu is shorter than the mockup's"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-5c/logs",
+  "reports/phase-10/step-5c/fidelity",
+  "reports/phase-10/step-5c/screenshots",
+  "docs/ui/PHASE_10_UI.md"
+ ],
+ "rollback": "Revert the commit of this step",
+ "review_request": "PASS"
+}

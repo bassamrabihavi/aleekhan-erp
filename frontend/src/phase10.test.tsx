@@ -4,7 +4,7 @@
 // retry, one request for a double click, the pay view (not cached / stored / titled, dropped or masked in time, late
 // answers thrown away), «دسترسی محدود», the 403 of a pick list, honest empty pages, menu items by permission.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,7 +13,8 @@ import { AUTH_LOST_EVENT } from "./api/http";
 import { COMPONENTS, PERM10, type Estimate, type EstimateLine } from "./api/phase10";
 import { AuthCtx, type AuthState, type AuthStatus } from "./auth/context";
 import { outcomeUnknown, useAction10 } from "./lib/action10";
-import { COMPONENT_FA, IN_OVERHEAD, LABOUR_FIX, LABOUR_UNKNOWN, nextStep, OPEN10, PROBLEM_FA, REASON10, RESTRICTED } from "./lib/labels10";
+import { COMPONENT_FA, IN_OVERHEAD, LABOUR_FIX, LABOUR_UNKNOWN, NEXT10, nextStep, OPEN10, OUTDATED_FA, PROBLEM_FA, REASON10, RESTRICTED } from "./lib/labels10";
+import { todayTehranIso } from "./lib/jalali";
 import { barShare, comparison, componentRows, faNumber, moneyInput, perUnit, quantityInput, rial, scaled } from "./lib/money10";
 import { NAV } from "./lib/nav";
 import { PAY_VISIBLE_MS } from "./lib/payReveal";
@@ -464,6 +465,99 @@ describe("10.5b estimate", () => {
     await show(est(1, "10", { completeness: "INCOMPLETE", problem_count: 1, total_amount_rial: null, unit_cost_rial: null, lines: [line("OVERHEAD", "1"), line("TOOLING", null, "COMPONENT_POLICY_MISSING")] }));
     expect(screen.queryByTestId("in-overhead")).toBeNull();
     expect(screen.getByTestId("component-TOOLING")).toHaveTextContent("قاعده‌ای برای این حالت نیست");
+  });
+});
+
+describe("10.5c outdated estimates (P10-D13)", () => {
+  const ALL = ["STYLE_REVISION", "BOM", "OPC", "TIME_STANDARD", "RATE", "MATERIAL_PRICE", "UNIT_CONVERSION", "CALCULATION_RULE"];
+  const COST = [PERM10.estimateRead, PERM10.estimateManage, PERM10.breakdownRead, PERM10.estimateReview];
+  const show = async (e: Estimate, perms: readonly string[] = COST, more: Parameters<typeof stubFetch>[0] = {}) => {
+    stubFetch({ "/api/v1/costing/estimates": page([{ ...e, outdated_kinds: undefined }]), [`/api/v1/costing/estimates/${e.id}`]: () => json(e, 200, { ETag: '"1"' }), "/api/v1/costing/quotes": page([]), ...more });
+    render(<Shell perms={perms} qc={client()}><PricingPage estimateId={e.id} /></Shell>);
+    await screen.findByTestId("breakdown-table");
+  };
+  const full = (kinds: string[] | undefined, over: Partial<Estimate> = {}) => est(1, "300", { total_amount_rial: "900", unit_cost_rial: "3", lines: [line("MATERIAL", "900")], ...(kinds ? { outdated_kinds: kinds } : {}), ...over });
+
+  it("every kind has a Persian name; «نرخ» is any rate", () => {
+    for (const k of ALL) expect(OUTDATED_FA[k], k).toMatch(/[آ-ی]/);
+    expect(OUTDATED_FA.RATE).toBe("نرخ");
+    expect(JSON.stringify([OUTDATED_FA, NEXT10, REASON10.ESTIMATE_OUTDATED])).not.toMatch(/دستمزد|پنهان|حقوق/);
+  });
+  it("empty or absent: no warning, the review is open", async () => {
+    await show(full([]));
+    expect(screen.queryByTestId("outdated")).toBeNull();
+    expect(screen.getByTestId("estimate-review")).toBeEnabled();
+    expect(screen.getByTestId("kpi-prices")).toHaveTextContent("معتبر");
+  });
+  it("names what has changed, closes the review with the reason, and does not call the price valid", async () => {
+    await show(full(["RATE", "MATERIAL_PRICE", "SOMETHING_NEW"]));
+    expect(screen.getByTestId("outdated-kinds")).toHaveTextContent("نرخ، قیمت مواد، ورودی دیگر");
+    expect(screen.getByTestId("outdated")).not.toHaveTextContent(/دستمزد|پنهان|[A-Z]{3,}/);
+    expect(screen.queryByTestId("estimate-review")).toBeNull();
+    expect(screen.getByTestId("estimate-review-disabled")).toBeDisabled();
+    expect(screen.getByTestId("estimate-review-disabled")).toHaveAttribute("title", expect.stringMatching(/قدیمی.*نرخ، قیمت مواد/));
+    expect(screen.getByTestId("kpi-prices")).toHaveTextContent("قدیمی");
+    expect(screen.getByTestId("curve")).not.toHaveTextContent("همه ورودی‌های این برآورد کامل است");
+  });
+  it("one button: the same basis and quantity with the day of today; an edited form is a normal calculation", async () => {
+    const e = full(["RATE"]);
+    const bodies: unknown[] = [];
+    await show(e, COST, { "/api/v1/costing/estimates": (_u: string, init?: RequestInit) => { if (init?.method === "POST") { bodies.push(JSON.parse(init.body as string)); return problem({ code: "SERVICE_UNAVAILABLE" }, 503); } return json({ items: [e], page: { page_size: 100, next_cursor: null } }); } });
+    const button = screen.getByTestId("calc-submit");
+    expect(button).toHaveTextContent("محاسبه دوباره با همین مبنا و تعداد");
+    fireEvent.change(screen.getByTestId("calc-quantity"), { target: { value: "777" } });
+    expect(button).toHaveTextContent(/^محاسبه$/);
+    fireEvent.change(screen.getByTestId("calc-quantity"), { target: { value: "300" } });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await screen.findByTestId("action-error");
+    expect(bodies).toEqual([{ style_revision_id: id(901), bom_revision_id: id(902), opc_revision_id: id(903), quantity: "300", as_of: todayTehranIso() }]);
+  });
+  it("an estimate of a future day is calculated again for that day", async () => {
+    await show(full(["RATE"], { as_of: "2099-01-01" }));
+    expect(screen.getByTestId("calc-asof")).toHaveValue("1477/10/12");
+  });
+  it.each(["STYLE_REVISION", "BOM", "OPC"])("%s: the same basis would be outdated again, so another one is asked for", async (kind) => {
+    await show(full([kind, "RATE"]));
+    expect(screen.getByTestId("calc-submit")).toBeDisabled();
+    expect(screen.getByTestId("calc-why")).toHaveTextContent("مبنای دیگر");
+  });
+  it("a role that cannot calculate is told who can", async () => {
+    await show(full(["MATERIAL_PRICE"]), [PERM10.estimateRead, PERM10.breakdownRead, PERM10.estimateReview]);
+    expect(screen.getByTestId("outdated")).toBeInTheDocument();
+    expect(screen.getByTestId("calc-submit")).toBeDisabled();
+    expect(screen.getByTestId("calc-why")).toHaveTextContent("کارشناس بهای تمام‌شده");
+  });
+  it("a replaced estimate is not warned about", async () => {
+    await show(full(["RATE"], { status: "SUPERSEDED" }));
+    expect(screen.queryByTestId("outdated")).toBeNull();
+  });
+  it("the refusal names each kind in Persian and the next step; an inactive customer has its own", () => {
+    const refusal = (errors: { field: string; code: string }[]) => new ApiError({ kind: "problem", status: 409, code: "STATE_TRANSITION_NOT_ALLOWED", fieldErrors: errors });
+    const { rerender } = render(<Shell perms={[]} qc={client()}><ActionError10 error={refusal([{ field: "outdated:RATE", code: "ESTIMATE_OUTDATED" }, { field: "outdated:BOM", code: "ESTIMATE_OUTDATED" }])} /></Shell>);
+    const items = within(screen.getByTestId("action-error")).getAllByRole("listitem").map((x) => x.textContent);
+    expect(items).toEqual([expect.stringMatching(/^نرخ: /), expect.stringMatching(/^نسخه BOM: /)]);
+    expect(screen.getByTestId("action-error")).not.toHaveTextContent("outdated:");
+    expect(screen.getByTestId("action-next")).toHaveTextContent("برآورد تازه‌ای");
+    rerender(<Shell perms={[]} qc={client()}><ActionError10 error={refusal([{ field: "customer_id", code: "MASTER_NOT_ACTIVE" }])} /></Shell>);
+    expect(screen.getByTestId("action-next")).toHaveTextContent("مشتری غیرفعال است");
+  });
+  it("the offer dialog opens the chosen estimate and warns; without costing.estimate.read it asks nothing", async () => {
+    const e = full(["TIME_STANDARD"]);
+    const QUOTE = [PERM10.quoteRead, PERM10.quoteManage];
+    await show(e, [PERM10.estimateRead, ...QUOTE]);
+    fireEvent.click(screen.getByTestId("quote-new"));
+    expect(await screen.findByTestId("offer-outdated")).toHaveTextContent("زمان استاندارد");
+    cleanup();
+    const rev = { id: id(51), row_version: 1, quote_id: id(50), revision_no: 1, estimate_id: e.id, unit_price_rial: "5", valid_until: null, status: "DRAFT", created_by: id(77), created_at: "2026-01-01T00:00:00Z" };
+    stubFetch({ [`/api/v1/costing/quotes/${id(50)}`]: () => json({ id: id(50), row_version: 1, quote_no: "QT-SYN", customer_id: id(60), revisions: [rev] }, 200, { ETag: '"1"' }), [`/api/v1/costing/estimates/${e.id}`]: () => json(e, 200, { ETag: '"1"' }) });
+    render(<Shell perms={QUOTE} qc={client()}><QuoteDialog quoteId={id(50)} estimates={[]} onClose={() => undefined} /></Shell>);
+    fireEvent.click(await screen.findByTestId("quote-review"));
+    expect(screen.getByTestId("quote-review-form")).toBeInTheDocument();
+    expect(screen.queryByTestId("offer-outdated")).toBeNull();
+    const asked = vi.mocked(fetch).mock.calls.map(([u]) => (typeof u === "string" ? u : ""));
+    expect(asked.some((u) => u.includes("/costing/quotes/"))).toBe(true);
+    expect(asked.some((u) => u.includes("/costing/estimates"))).toBe(false);
   });
 });
 

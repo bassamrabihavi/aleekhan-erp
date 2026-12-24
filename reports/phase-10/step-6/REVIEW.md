@@ -1,4 +1,37 @@
 VERDICT: PASS
+PHASE/STEP: PHASE_10 / 10.6, second review R2 (advisory: work ahead of the formal start) COMMIT: a5f5efa (parent 3e17340), checked at 1b502d4
+
+REV-1281 to REV-1286 are fixed. No P0, P1 or P2 is open. One new P3 in a document.
+
+EARLIER ISSUES:
+- REV-1281 ✔ fixed. The waiting time belongs to the failed record (one audit row `platform.ops.job.record_failed` per attempt: id, sweep, error type). My case again: after 7 failures of one person a healthy change is `EFFECTIVE` in the next pass and the failed one is not tried early (still 7 attempts). The run stays FAILED, so the failure stays visible. When the audit row itself cannot be written, the run ends `JOB_FAILED`; nothing is lost silently.
+- REV-1282 ✔ fixed. `LABOUR_DATA_PENDING` while an approved change with a start day up to `as_of` has no pay record; a later start and an unapproved request do not refuse. The text says nothing about pay; members are named only to a reader of pay. The page has its own words for it.
+- REV-1283 ✔ fixed. `PHASE10_JOB_FAILING` stays after a cancelled run; a dead `CANCEL_REQUESTED` run is closed `RUN_STALE`. `finish_stale` keeps its old behaviour for the other callers (new argument with the old default).
+- REV-1284 ✔ fixed. A run stopped at its limit of pages reports its failures.
+- REV-1285 ✔ fixed. Runbook completed, and `PHASE10_JOB_NOT_STARTED` one hour after midnight. The remaining gap (timer stops after the run of the day) is written down.
+- REV-1286 ✔ fixed; see REV-1287 for what happened since.
+
+CHECKS:
+- R01 ✔ only the six issues and the read-only role (judged in 10.7). R03 ✔ no migration. R04 ✔ own transaction per record as before. R06 ✔ one new refusal reason, in the contract and in the page.
+- R08 ✔ the new audit row holds the id of the person or record, the sweep and the type of the error; no message, value or name.
+- R11 ✔ the jobs and every engine write of the phase also work with the rights of `grants.sql` (10.7 review). The read-only role gets `pending: null`, not a false 0.
+- R12 ✔ own runs at 1b502d4: jobs, labour, HR and costing services, metrics, outdated estimates 192 passed, twice, once with every unit of work under the application role; jobs of PHASE_01 / 03, monitoring, security, labour perf 46 passed. ruff, format, mypy (jobs, hr, management) clean.
+- R13 ✘ (P3) REV-1287. R05, R09, R10 ✔ unchanged. R02 ✔ times are technical defaults. R07 n/a. R14 n/a.
+- Shared code: `run_job` got an optional batch function and tells a sweep when the limit stops it; the nine earlier jobs pass neither and behave as before.
+
+ISSUES:
+- REV-1287 [P3] docs/integration/PHASE_10_EVENTS.md:88, 94-96 — the text says that an outdated estimate may still be quoted, that an offer may be issued to a deactivated customer and that both are "not decided, nothing built". Since the employer's answer of 2026-12-24 and step 10.3d (301ad81) both are refused at draft, review and issue. — Repro: compare with `costing/outdated.py` and the packet, "Built in 10.3d". — Expected: say that it is a check in the engine. "No consumer needed" stays right. — No test.
+
+EMPLOYER ATTENTION:
+- پرسش‌های قبلی درباره برآورد قدیمی و مشتری غیرفعال دیگر باز نیستند (پاسخ کارفرما و گام 10.3d).
+- هنوز باز: تغییر حقوق کسی که رفته است (P10-D12) و سن مجاز داده (P10-D7).
+- تا واحد IT زمان‌بند را نصب نکند، تغییر حقوق با تاریخ آینده خودبه‌خود اعمال نمی‌شود؛ محاسبهٔ نرخ آن گروه هم تا آن زمان رد می‌شود.
+
+---
+
+# R1 (first review, commit 7c68303)
+
+VERDICT R1: PASS
 PHASE/STEP: PHASE_10 / 10.6, part without PHASE_07 and 09 (advisory: work ahead of the formal start) COMMIT: 7c68303 (parent a80d198), reports b6c3fa0
 
 No P0 or P1. Due pay changes are written once and never early. Two P2 concern what happens while a change is due but not yet applied:

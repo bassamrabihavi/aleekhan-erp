@@ -88,7 +88,7 @@ export function MaterialPricesPage() {
       </Section>
       {dlg?.kind === "propose" ? <PriceDialog known={known} units={[...new Set(all.map((p) => p.uom_id))]} onClose={() => { setDlg(null); }} /> : null}
       {dlg?.kind === "decide" ? (
-        <DecisionDialog title="تصمیم قیمت ماده" summary={<p>{label(dlg.price.material_id) ?? shortId(dlg.price.material_id)} · {rial(dlg.price.amount_rial)} برای هر <bdi dir="ltr">{dlg.price.uom_id}</bdi> · {PRICE_BASIS[dlg.price.basis]} · از {formatJalaliDate(dlg.price.effective_from)}<br />دلیل: {dlg.price.reason}</p>} send={(body, key) => send10(`/costing/material-prices/${dlg.price.id}/decide`, g10.materialPrice, body, key, liveRow(all, dlg.price).row_version)} invalidate={[K10.prices]} onClose={() => { setDlg(null); }} />
+        <DecisionDialog title="تصمیم قیمت ماده" summary={<p>{label(dlg.price.material_id) ?? shortId(dlg.price.material_id)} · {rial(dlg.price.amount_rial)} برای هر <bdi dir="ltr">{dlg.price.uom_id}</bdi> · {PRICE_BASIS[dlg.price.basis]} · از {formatJalaliDate(dlg.price.effective_from)}<br />دلیل: {dlg.price.reason}</p>} send={(body, key) => send10(`/costing/material-prices/${dlg.price.id}/decide`, g10.materialPrice, body, key, liveRow(all, dlg.price).row_version)} invalidate={[K10.prices, K10.estimates]} onClose={() => { setDlg(null); }} />
       ) : null}
     </div>
   );

@@ -1,4 +1,81 @@
-VERDICT: REWORK
+VERDICT: PASS
+PHASE/STEP: PHASE_10 / 10.5b, second review (R2; ahead of the formal start, advisory) COMMIT: 6335c13 (diff base 4143d10), measured on the clean tree 1b502d4, which also holds the backend of 10.3d
+
+REV-1261 to REV-1265 are closed, REV-1266 all but one header line. No P0 or P1 is open. One new P2 and four P3 remain.
+
+## Own runs (clean tree 1b502d4, one heavy job at a time, databases `test_rev105r4_*` dropped)
+| Command | Result |
+|---|---|
+| lint, typecheck, `vite build`, `p10_fit_css.py --check` | exit 0 each |
+| `npx vitest run` | 17 files, 268 passed |
+| `scripts/e2e.sh`, `e2e/phase10.spec.ts` | 17 passed, backend-down 1 passed |
+| `FIDELITY_ENFORCE=1 FIDELITY_PAGES=34` | exit 0, 11 states x 4 widths, lowest cell 95.3 |
+| `FIDELITY_ENFORCE=1 FIDELITY_PAGES=38` | exit 0, 7 states x 4 widths, lowest cell 96.3 |
+| `tools/secret_scan.py` | 0 findings |
+
+| State | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| 34 | 97.0 | 98.1 | 97.7 | 98.1 |
+| 34-new | 97.1 | 98.0 | 97.7 | 98.2 |
+| 34-labour | 97.2 | 98.1 | 97.6 | 98.1 |
+| 34-overhead | 97.2 | 98.0 | 97.5 | 98.1 |
+| 34-inputs | 97.2 | 98.1 | 97.5 | 98.1 |
+| 34-waiting | 97.2 | 98.1 | 97.5 | 98.1 |
+| 34-hidden | 95.3 | 96.2 | 97.8 | 98.4 |
+| 34-commercial | 96.7 | 97.7 | 97.3 | 98.0 |
+| 34-empty [simulated] | 96.8 | 97.6 | 98.1 | 98.1 |
+| 34-all [simulated] | 97.2 | 98.3 | 97.8 | 98.0 |
+| 34-old [simulated] | 97.3 | 98.2 | 97.7 | 98.1 |
+| 38 | 96.9 | 97.6 | 98.3 | 98.2 |
+| 38-list | 96.8 | 97.3 | 98.0 | 98.0 |
+| 38-pm | 97.3 | 97.8 | 98.3 | 98.2 |
+| 38-pm-list | 96.8 | 97.3 | 98.0 | 98.0 |
+| 38-hrm-list | 96.3 | 96.8 | 97.9 | 98.1 |
+| 38-owner-list | 96.9 | 97.6 | 98.0 | 98.2 |
+| 38-run [simulated] | 97.5 | 98.0 | 98.5 | 98.5 |
+
+`34-hidden` has a reserve of 0.3 points at 1440. The scoring tool and the threshold are unchanged; the state is now a real finance manager instead of a simulated one.
+Not run: fidelity of other pages, e2e of other phases, backend tests, migrations up/down (the UI commit has no migration).
+
+CHECKS:
+- R01 ✔ 6335c13 changes the UI, its tests, docs/ui and this step's report; no control/ or handoff/ change.
+- R02 ✔ components inside the overhead rate come from `Estimate.in_overhead_rate`; the page keeps no list of its own. Rule `p10-standard-cost-4` stays PROVISIONAL.
+- R03 ✔ writes send Idempotency-Key and row version; a double click made one estimate (e2e PRICE-01).
+- R04 ✔ no amount is computed in the browser for storage; a component in the overhead rate shows no zero.
+- R05 n/a no migration.
+- R06 ✔ e2e PAY-02: 403 / 404 / OWN_RECORD as in R1.
+- R07 ✔ four widths, axe and fidelity; screenshots viewed.
+- R08 ✔ marker scan of answers, URLs, storage and console (PAY-01, PAY-03, RATE-02). `member_name` is only in the list and the logged view; answers of writes have no name.
+- R09 ✔ public API only.
+- R10 ✔ `LABOUR_DATA_PENDING` and an unknown `LABOUR_*` code have a text and a next step; nothing tells of a pay change.
+- R11 ✔ secret scan 0; synthetic data only.
+- R12 ✔ own runs above, on a clean commit.
+- R13 ✔ report matches my runs within 0.1 point; header line see REV-1271.
+- R14 n/a left to the employer.
+
+Earlier issues:
+- REV-1261 closed: the name stands in the list, the view and the decision dialog of the production manager and the owner (e2e PAY-02, `38-pm-list`, `38-owner-list`).
+- REV-1262 closed: the HR manager gets the name with the request (`member_name`; e2e PAY-02, `38-hrm-list`).
+- REV-1263, REV-1264, REV-1265 closed (screenshots, unit tests, e2e RATE-02).
+- REV-1266: cause corrected in report and page notes; the header is REV-1271.
+- REV-1302 (UI part): the notice stands in the proposal and in the decision of an overhead rate.
+
+ISSUES:
+- REV-1267 [P2] `frontend/src/pages/PricingPage.tsx` (`estimate-review-dialog`) — since estimates can be COMPLETE, Finance can review one whose amounts are all hidden from them. The page behind says that the amounts are hidden, but the review dialog does not say that the review is made without seeing any amount, unlike the decision on a hidden rate. Repro: finance manager opens an estimate with a hidden labour rate; «بازبینی مالی» is active (`phase10-pricing-hidden-rate-1440-desktop.png`); the dialog text has no such sentence. Expected: the same plain sentence as for a hidden rate. Regression test required: unit, dialog with absent total. To be closed before the Gate.
+- REV-1268 [P3] `frontend/src/styles/phase10.css` (`.p10who`) in the decision dialog — a name longer than 200 px wraps above its label at 1440, so the line reads «درخواست تغییر حقوق برای:» followed by the id only. Repro: `phase10-pay-decide-person-1440-desktop.png`. Expected: no width limit in dialogs, or alignment to the first line. Regression test required: e2e position check with a long name.
+- REV-1269 [P3] request list of page 38 at 390 — with names in the rows only about one row is visible in the small scroll box, and the decision button needs a sideways scroll. Section 4 of the report still says two rows. Expected: more height or a card form if the score allows it; otherwise correct the report. Regression test required: e2e, one whole row visible.
+- REV-1270 [P3] `frontend/src/lib/labels10.ts` (`COMPONENT_POLICY_MISSING`) — for an estimate of an older rule the text sends the reader to engineering or supply, but the remedy is a new calculation. Expected: say so when `in_overhead_rate` is empty. Regression test required: unit.
+- REV-1271 [P3] `reports/phase-10/step-5b/REPORT.md:7`, `:9` — the header says that the rework is "not committed" and waits for review; the end names 6335c13. Expected: name 6335c13. Regression test: none.
+
+For the 10.3d UI in progress (no defect here): the page has no text yet for `ESTIMATE_OUTDATED`. By reading the code, the dialog shows the raw code with the general 409 hint and does not fail; the browser suite passes with that backend. `MASTER_NOT_ACTIVE` in an offer should be checked in the same work.
+
+EMPLOYER ATTENTION:
+- اگر نرخ دستمزد یک برآورد برای محرمانگی حقوق پنهان باشد، مدیر مالی باید آن برآورد را بدون دیدن هیچ مبلغی بازبینی کند. آیا این پذیرفتنی است، یا بازبینی چنین برآوردی با مالک باشد؟
+- درخواست حقوق درباره مدیر تولید یا مالک، تا تعیین نفر دوم با همان نقش، در همان مرحله می‌ماند.
+
+---
+# First review (R1), 4143d10 on a80d198
+R1 VERDICT: REWORK
 PHASE/STEP: PHASE_10 / 10.5b (work ahead of the formal start; verdict is advisory) COMMIT: 4143d10 (measured on the clean tree a80d198; diff base ca4d977)
 
 One P1: the production manager and the owner approve a pay change without seeing whose pay it is, although the server gives both of them the name.

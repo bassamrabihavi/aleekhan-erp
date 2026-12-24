@@ -31,9 +31,9 @@ pricing uses rates, not salaries. Blocks: use of every `hr.payroll*` operation. 
 **Overhead, answered by employer card 2026-12-23 07:37 UTC: per labour minute.** Finance enters one overhead rate per minute
 of labour, a second person approves it. Rejected: a percentage of the material cost; per machine minute; not charged for now.
 **Set-up time.** Asked by card 2026-12-23 20:38 UTC: once per order (recommended), per production batch, or not charged.
-**PROVISIONAL (DEC-068 default), applied 2026-12-24 00:16 UTC without an answer: once per order.** A later answer wins.
+Applied by the DEC-068 default 2026-12-24 00:16 UTC: **once per order.** **Final: approved by the employer 2026-12-24 08:23 UTC** (his general approval of everything applied as provisional).
 **Tooling, packaging, waiting and fixed order cost.** Asked by card 2026-12-24 00:17 UTC: part of the overhead rate
-(recommended), each separately, or not charged for now. **PROVISIONAL (DEC-068 default), applied 2026-12-24 02:59 UTC without an answer: part of the overhead rate.** A later answer wins.
+(recommended), each separately, or not charged for now. Applied by the DEC-068 default 2026-12-24 02:59 UTC: **part of the overhead rate.** **Final: approved by the employer 2026-12-24 08:23 UTC** (his general approval of everything applied as provisional).
 
 ### Built in 10.3c — our own choices until the employer answers
 1. **Set-up:** every operation with set-up minutes is set up once per order, labour and machine, whatever the quantity. The cost is
@@ -61,8 +61,9 @@ at every stage, because he may read all pay. **Not asked yet:** who decides a re
 owner himself. Today it waits until a second person holds the same role; nobody steps in (matrix document).
 
 ## P10-D1 (P0) — roles
-Asked by card 2026-12-23 00:33 UTC. **PROVISIONAL (DEC-068 default), applied 2026-12-23 02:35 UTC without an answer:
-option (a)**, roles only. No person is assigned to a role; who holds each role is asked separately. A later answer wins.
+Asked by card 2026-12-23 00:33 UTC. Applied by the DEC-068 default 2026-12-23 02:35 UTC:
+**option (a)**, roles only. **Final: approved by the employer 2026-12-24 08:23 UTC** (his general approval of everything applied as provisional).
+No person is assigned to a role; who holds each role is asked separately.
 - (a) Four new roles: cost officer (proposes), finance manager (approves), HR officer (proposes), HR manager (approves).
   Supply proposes material prices and the supply manager approves them; Commercial drafts quotes and the commercial
   manager issues them. **Recommended.**
@@ -70,6 +71,11 @@ option (a)**, roles only. No person is assigned to a role; who holds each role i
 Built as matrix v10.0 (`docs/security/PHASE_10_PERMISSION_MATRIX.md`). Our own choices there, to be confirmed: the commercial
 manager sees cost and margin, the commercial officer does not; the owner sees pay and metrics, not rates or quotes; the HR
 officer sees pay. No role decides the performance and management stages of a pay change until the approvers are named.
+
+## P10-D14 (P0) — names of employees and skill groups for HR and the cost officer
+**Answered by employer card 2026-12-24 07:21 UTC: yes, read only.** HR (officer and manager) reads the names of employees and the
+skill groups; the cost officer reads the skill groups only. Nobody of them can change either. Rejected: stay closed.
+To be built in migration 1007.
 
 ## P10-D2 (P1) — currency
 - (a) Stored in rial; the screen can show toman, always labelled. **Recommended.** (b) Rial only.
@@ -102,8 +108,8 @@ every answer shows the time of calculation and of the sources.
 
 ## P10-D8 (P0) — hiding the rate of a small skill group
 Asked by card 2026-12-22 20:13 UTC with the group size as options: fewer than 3 people (recommended), fewer than 5, or no
-hiding. **PROVISIONAL (DEC-068 default), applied 2026-12-23 00:33 UTC without an answer: fewer than 3 people hidden**
-(`SMALL_GROUP_BELOW = 3`). A later answer of the employer wins.
+hiding. Applied by the DEC-068 default 2026-12-23 00:33 UTC: **fewer than 3 people hidden**
+(`SMALL_GROUP_BELOW = 3`). **Final: approved by the employer 2026-12-24 08:23 UTC** (his general approval of everything applied as provisional).
 **Successive and overlapping runs (REV-1081), answered by employer card 2026-12-23 06:07 UTC: way (i), hide that rate from
 Finance.** The group size alone does not protect a person in a large group: from two rates that cost readers may see, the pay
 of one person can be calculated when somebody joins or leaves between two runs, when one member gets a pay rise, and when two
@@ -184,7 +190,7 @@ Asked by card 2026-12-24 02:59 UTC: after a price, BOM, OPC, standard or rate wa
 the old estimate? No, a fresh estimate is needed (recommended); yes with a warning; yes without one (today's behaviour).
 Issued offers never change. **Answered by employer card 2026-12-24 04:37 UTC: no, a fresh estimate is needed.**
 
-### Built in 10.3d — our own choices until the employer answers
+### Built in 10.3d — our own choices around the answer
 1. **Outdated** = a calculation today would use something else: the style revision (or its style, product or type) is not active, BOM
    or OPC is not the approved one, another time standard, rate, material price or unit conversion counts, a price has passed its
    last valid day, or the calculation rule of the system has changed. The same revision on a later day is no change. A new

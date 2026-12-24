@@ -14,7 +14,7 @@ import { Field } from "../components/Form";
 import { SearchPicker, type FetchPick, type PickOption } from "../components/SearchPicker";
 import { useAction10, useOnConflict, type Action10 } from "../lib/action10";
 import { shortId } from "../lib/labels06";
-import { nextStep, problemName, RESTRICTED, UUID, type RequestKind } from "../lib/labels10";
+import { NEXT10, nextStep, problemName, RESTRICTED, UUID, type RequestKind } from "../lib/labels10";
 import { faNumber } from "../lib/money10";
 
 
@@ -35,8 +35,9 @@ export function Money({ value, problem, testId, unit = true }: { value: string |
 export function ActionError10({ error, kind = "write", next = {} }: { error: unknown; kind?: RequestKind; next?: Readonly<Record<string, string>> }) {
   if (!error) return null;
   const e = error instanceof ApiError ? error : null;
-  const own = [...(e?.fieldErrors ?? []).map((f) => f.code), String(e?.status ?? "")].find((k) => k in next);
-  const hint = own !== undefined ? next[own] : nextStep(e?.status ?? null, e?.code ?? null, kind);
+  const known = { ...NEXT10, ...next };
+  const own = [...(e?.fieldErrors ?? []).map((f) => f.code), String(e?.status ?? "")].find((k) => k in known);
+  const hint = own !== undefined ? known[own] : nextStep(e?.status ?? null, e?.code ?? null, kind);
   return (
     <div className="p10error">
       <ActionError error={error} />

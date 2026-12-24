@@ -30,6 +30,7 @@ export const REASON10: Readonly<Record<string, string>> = {
   CARD_ALREADY_EXISTS: "برای این کد یا گروه منبع کارت نرخ وجود دارد؛ نسخه تازه همان کارت را پیشنهاد دهید.",
   PERIOD_ALREADY_USED: "یک برآورد پس از تاریخ شروع از نسخه قبلی استفاده کرده است؛ تاریخ شروع دیرتری وارد کنید.",
   ESTIMATE_INCOMPLETE: "برآورد ناقص است؛ تا همه ورودی‌ها کامل نشود بازبینی و صدور ممکن نیست.",
+  ESTIMATE_OUTDATED: "پس از محاسبه برآورد عوض شده یا دیگر معتبر نیست.",
   ESTIMATE_NOT_REVIEWED: "برآورد این پیشنهاد هنوز بازبینی مالی نشده است.",
   QUOTE_EXPIRED: "اعتبار پیشنهاد پایان یافته است؛ برآورد تازه با تاریخ بعدی لازم است.",
   QUOTE_ISSUED_IMMUTABLE: "پیشنهاد صادرشده تغییر نمی‌کند؛ نسخه تازه بسازید.",
@@ -108,6 +109,27 @@ export const PROBLEM_FA: Readonly<Record<string, { name: string; why: string }>>
 export const problemName = (code: string | null | undefined, component?: CostComponent): string => (code === "RATE_MISSING" && component === "OVERHEAD" ? "نرخ سربار ثبت نشده" : code ? (PROBLEM_FA[code]?.name ?? "علت دیگر") : "نامشخص");
 /** The explanation of a reason; a code this page does not know yet is shown as it came. */
 export const problemWhy = (code: string): string => PROBLEM_FA[code]?.why ?? `سرور این علت را با کد ${code} اعلام کرده است.`;
+
+/** P10-D13: what a calculation today would take from elsewhere. RATE is any rate; the page never says which one. */
+export const OUTDATED_FA: Readonly<Record<string, string>> = {
+  STYLE_REVISION: "نسخه استایل",
+  BOM: "نسخه BOM",
+  OPC: "نسخه OPC",
+  TIME_STANDARD: "زمان استاندارد",
+  RATE: "نرخ",
+  MATERIAL_PRICE: "قیمت مواد",
+  UNIT_CONVERSION: "تبدیل واحد",
+  CALCULATION_RULE: "قاعده محاسبه",
+};
+export const outdatedName = (kind: string): string => OUTDATED_FA[kind] ?? "ورودی دیگر";
+export const outdatedNames = (kinds: readonly string[]): string => [...new Set(kinds.map(outdatedName))].join("، ");
+/** With one of these a calculation on the same basis would be outdated again. */
+export const needsNewBasis = (kinds: readonly string[]): boolean => kinds.some((k) => k === "STYLE_REVISION" || k === "BOM" || k === "OPC");
+/** The next step after a refusal that has its own answer wherever it appears on the PHASE_10 pages. */
+export const NEXT10: Readonly<Record<string, string>> = {
+  ESTIMATE_OUTDATED: "برآورد تازه‌ای محاسبه و بازبینی شود؛ پیشنهاد قیمت را روی برآورد تازه بسازید.",
+  MASTER_NOT_ACTIVE: "مشتری غیرفعال است و پیشنهاد قیمت برای او ساخته، بازبینی یا صادر نمی‌شود. مشتری دیگری انتخاب کنید یا فعال‌شدن او را از مسئول مشتریان بخواهید.",
+};
 
 export const ESTIMATE_STATUS: Record<string, ToneLabel> = {
   DRAFT: { label: "پیش‌نویس", tone: "neutral" },

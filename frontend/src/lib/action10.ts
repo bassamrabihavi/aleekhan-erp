@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError } from "../api/client";
 import { newIdempotencyKey } from "../api/http";
+import { K10 } from "../api/phase10";
 import { useAuth } from "../auth/context";
 import type { Action } from "./useAction";
 
@@ -51,6 +52,8 @@ export function useAction10(): Action10 {
         return out;
       } catch (e) {
         if (!outcomeUnknown(e)) kept.current = null;
+        // the estimate on the screen was read before the change: read it again, so that the page warns as well
+        if (e instanceof ApiError && e.fieldErrors.some((f) => f.code === "ESTIMATE_OUTDATED")) void qc.invalidateQueries({ queryKey: K10.estimates });
         setError(e);
         return undefined;
       } finally {

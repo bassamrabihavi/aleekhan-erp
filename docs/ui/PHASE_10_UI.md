@@ -48,6 +48,20 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
 - At 390 px the cost table wraps and shows its three columns; it scrolls down inside its panel. The number of lines per
   component is left out there; it is in «ردیف‌های محاسبه».
 
+## Page 34: an outdated estimate (10.5c; P10-D13, answered by the employer on 2026-12-24)
+- `outdated_kinds` comes only with ONE estimate (`getEstimate`), so lists and the choice of an estimate in an offer carry no mark.
+- The calculator shows «این برآورد قدیمی است؛ عوض شده: …» with the Persian kinds. `RATE` is only «نرخ»: the page never says which rate, or that
+  one is hidden. An unknown kind is «ورودی دیگر». With an outdated price «وضعیت قیمت منابع» is «قدیمی», not «معتبر».
+- The review is disabled and says why. The button of the form is then «محاسبه دوباره با همین مبنا و تعداد»: one button, with the day of
+  today (an estimate of a future day keeps its day). After an edit it is a normal «محاسبه» again.
+- When the style, BOM or OPC revision is not the current one, a calculation on the same basis would be outdated at once. The button is
+  closed and asks for «مبنای دیگر».
+- **Offers.** The new draft, the new revision, the review and the issue open the estimate they are based on, where the caller holds
+  `costing.estimate.read`, and warn before sending. They do not block: the server decides when the form is sent.
+- **Refusals.** `ESTIMATE_OUTDATED` shows one line per kind from `errors[].field` and the next step; the estimate is then read again.
+  `MASTER_NOT_ACTIVE` says that the customer is not active and what to do.
+- Approving a rate or a material price reads the estimates again.
+
 ## Labour rates, overhead and runs (10.5b)
 - **Run (38, `HrLabourRun.tsx`).** «محاسبه نرخ گروه مهارت» opens with `hr.labour_rate.run` alone. HR has no list of runs, so
   the result (group, day, number of people, hidden or not, id) is shown once, in the answer. The page says before the run
@@ -58,6 +72,7 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
   the amount is computed, never typed, and for a hidden rate that it is decided without seeing it.
 - **Hidden.** «پنهان» with the general reason (`SMALL_GROUP`, `COMPARISON`). The amount is dropped before the query cache also
   when the server sends it (a reader of pay): a list is no logged view.
+- **Finance and pay.** Finance does not see the pay of a person (DEC-022, confirmed by the employer on 2026-12-24).
 - **Estimate.** With a hidden rate Finance gets no line and no amount at all; the page says why, and the KPI cards say «نرخ دستمزد
   پنهان است» (REV-1263). A role without the breakdown permission reads «برای نقش شما بسته است».
 - **Overhead.** The driver is fixed («دقیقه کار») and there is one card. The proposal and the decision both say that the rate must

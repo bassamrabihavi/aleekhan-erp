@@ -69,6 +69,16 @@
   font-size: var(--font-size-xs);
   line-height: 1.7;
 }
+.p10old {
+  margin-block: 2px 0;
+  padding-block: 2px;
+}
+.p10fit--p34 [data-fid="calculator"]:has(.p10old) {
+  --p10-strip: 28px; /* the warning takes its line from the scrolling table (phase10-fit.css) */
+}
+.p10fit--p34 [data-fid="calculator"]:has(.p10old):has(details.p10why) {
+  --p10-strip: 60px; /* and the line of an incomplete estimate */
+}
 .p10why summary {
   padding-block: 4px;
   cursor: pointer;

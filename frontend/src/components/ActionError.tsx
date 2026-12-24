@@ -9,7 +9,7 @@ import { FIELD_ERROR_LABELS } from "../lib/labels";
 import { REASON_LABELS } from "../lib/labels02";
 import { REASON4 } from "../lib/labels04";
 import { DECISION_FA, REASON6 } from "../lib/labels06";
-import { OPEN10, REASON10 } from "../lib/labels10";
+import { OPEN10, outdatedName, REASON10 } from "../lib/labels10";
 
 /** The server sends DEC-000 for an open rule that has no DEC number yet (PHASE_10): never shown as a decision. */
 const UNNUMBERED = "DEC-000";
@@ -67,7 +67,8 @@ function FieldList({ e }: { e: ApiError }) {
     <ul className="notice__list">
       {e.fieldErrors.map((f) => (
         <li key={`${f.field}:${f.code}`}>
-          <code dir="ltr">{f.field || "—"}</code>:{" "}
+          {/* PHASE_10: the field of this reason names what has changed (outdated:RATE) */}
+          {f.code === "ESTIMATE_OUTDATED" ? <strong>{outdatedName(f.field.replace("outdated:", ""))}</strong> : <code dir="ltr">{f.field || "—"}</code>}:{" "}
           {FIELD_ERROR_LABELS[f.code] ?? REASON_LABELS[f.code] ?? REASON4[f.code] ?? REASON6[f.code] ?? REASON10[f.code] ?? <code dir="ltr">{f.code}</code>}
         </li>
       ))}

@@ -529,7 +529,7 @@ async function structureOf(browser: Browser, helper: Page, s: Session, spec: Pag
 // The employer's rule is one threshold for every measured cell, so page 34 is scored in each state that changes its
 // content (REV-1221), always, not behind a switch. The mockup and its spec are the same for all of them.
 interface Variant { id: string; title: string; route: string; reasons: number | null; session?: Session; ready?: () => Promise<unknown>; before?: () => Promise<unknown>; after?: () => Promise<unknown> }
-const P34_VARIANTS = 11;
+const P34_VARIANTS = 13;
 const P38_VARIANTS = 7;
 /** Every problem code of the contract with a component that can carry it. */
 const ALL_REASONS: readonly (readonly [string, string])[] = [
@@ -573,6 +573,8 @@ async function p34Variants(viewer: Session, fin: Session, com: Session, sd: Seed
     { id: "34-waiting", title: "INCOMPLETE: work minutes on a waiting operation, no rule", route: at(sd.gaps.waiting), reasons: 1 },
     { id: "34-hidden", title: "finance manager, hidden labour rate: no amount", route: at(sd.w.hidden_estimate_id), reasons: null, session: fin, ready: () => expect(fin.page.getByTestId("breakdown-restricted")).toContainText("پنهان") },
     { id: "34-commercial", title: "commercial officer, no breakdown", route: at(sd.w.estimate_id), reasons: null, session: com, ready: () => expect(com.page.getByTestId("breakdown-restricted")).toContainText("ریز بها برای نقش شما") },
+    { id: "34-outdated", title: "outdated: a price and a rate were replaced", route: at(sd.w.aged.reviewed_id), reasons: null, ready: () => expect(page.getByTestId("calc-submit")).toHaveText("محاسبه دوباره با همین مبنا و تعداد") },
+    { id: "34-outdated-fin", title: "finance manager, outdated, review closed", route: at(sd.w.aged.calculated_id), reasons: null, session: fin, ready: () => expect(fin.page.getByTestId("outdated-kinds")).toHaveText("نرخ، قیمت مواد") },
     {
       id: "34-empty", title: "[simulated] no estimate and no quote yet", route: "/pricing", reasons: null,
       before: () => page.route(LISTS, (r) => r.fulfill({ json: { items: [], page: { page_size: 100, next_cursor: null } } })),
@@ -580,7 +582,7 @@ async function p34Variants(viewer: Session, fin: Session, com: Session, sd: Seed
       ready: () => expect(page.getByTestId("breakdown-table")).toContainText("هنوز برآوردی ثبت نشده است"),
     },
     rewritten("34-all", "[simulated] INCOMPLETE: every reason of the contract", ALL_REASONS),
-    rewritten("34-old", "[simulated] an estimate of the older rule: these costs have no rule", OLD_RULE, { rule_version: "p10-standard-cost-3", in_overhead_rate: [] }),
+    rewritten("34-old", "[simulated] an estimate of the older rule: these costs have no rule", OLD_RULE, { rule_version: "p10-standard-cost-3", in_overhead_rate: [], outdated_kinds: ["CALCULATION_RULE"] }),
   ];
   expect(all).toHaveLength(P34_VARIANTS);
   return all;

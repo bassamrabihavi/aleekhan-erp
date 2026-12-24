@@ -16,13 +16,20 @@ import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { formatJalaliDate } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { shortId } from "../lib/labels06";
-import { COMPLETENESS, ESTIMATE_STATUS, QUOTE_STATUS, UUID } from "../lib/labels10";
+import { COMPLETENESS, ESTIMATE_STATUS, outdatedNames, QUOTE_STATUS, UUID } from "../lib/labels10";
 import { faNumber, moneyInput, rial } from "../lib/money10";
 import { pickCustomer } from "../lib/pickers10";
-import { useCustomerNames } from "../lib/queries10";
+import { useCustomerNames, useEstimate } from "../lib/queries10";
 import { ActionError10, FormButtons, Money, RefField } from "./phase10Shared";
 
 const estimateLabel = (e: Estimate): string => `${e.estimate_no} · ${faNumber(e.quantity)} عدد · ${formatJalaliDate(e.as_of)} · ${toneLabel(ESTIMATE_STATUS, e.status).label}${e.completeness === "INCOMPLETE" ? ` (${toneLabel(COMPLETENESS, "INCOMPLETE").label})` : ""}`;
+
+/** Early warning where the role may read the estimate; the server decides again when the form is sent (P10-D13). */
+function OutdatedNote({ estimateId, text }: { estimateId: string; text: string }) {
+  const { can } = useAuth();
+  const kinds = useEstimate(estimateId || null, can(PERM10.estimateRead)).data?.data.outdated_kinds ?? [];
+  return kinds.length > 0 ? <p className="ruleline ruleline--warning" role="status" data-testid="offer-outdated"><strong>برآورد مبنا قدیمی است.</strong> عوض شده: {outdatedNames(kinds)}. {text}</p> : null;
+}
 
 interface OfferValues {
   estimate_id: string;
@@ -46,6 +53,7 @@ function OfferFields({ estimates, value, onChange }: { estimates: Estimate[]; va
           </select>
         )}
       </Field>
+      <OutdatedNote estimateId={value.estimate_id} text="پیشنهاد روی آن ساخته نمی‌شود؛ برآورد تازه‌ای انتخاب کنید یا از کارشناس بهای تمام‌شده بخواهید." />
       <Field label="قیمت واحد پیشنهادی (ریال)" hint={price ? rial(price) : "عدد به ریال؛ تومان وارد نکنید."}>
         {(id, h) => <input id={id} aria-describedby={h} className="input" inputMode="decimal" dir="ltr" autoComplete="off" value={value.unit_price_rial} aria-invalid={value.unit_price_rial !== "" && !price} onChange={(e) => { onChange({ ...value, unit_price_rial: e.target.value }); }} data-testid="offer-price" />}
       </Field>
@@ -171,6 +179,7 @@ function RevisionAction({ mode, rev, onBack }: { mode: "review" | "issue" | "wit
   return (
     <form className="form" data-testid={`quote-${mode}-form`} onSubmit={(e) => { e.preventDefault(); void action.run((key) => send10(`/costing/quote-revisions/${rev.id}/${mode}`, g10.quoteRevision, body, key, rev.row_version), [K10.quotes], `${mode}:${rev.id}:${String(rev.row_version)}:${JSON.stringify(body)}`).then((r) => { if (r) onBack(); }); }}>
       <h3 className="p10part">{TEXT[mode].title} — نسخه {toFaDigits(rev.revision_no)} · {rial(rev.unit_price_rial)}</h3>
+      {mode !== "withdraw" ? <OutdatedNote estimateId={rev.estimate_id} text="این نسخه بازبینی یا صادر نمی‌شود؛ نسخه تازه‌ای روی برآورد تازه بسازید." /> : null}
       {mode === "issue" ? <p className="ruleline ruleline--warning">پس از صدور، قیمت و مبنای این نسخه تغییر نمی‌کند و نسخه صادرشده قبلی «نسخه تازه دارد» می‌شود.</p> : null}
       {mode === "issue" ? <JalaliDateField label="آخرین روز اعتبار" required value={until} onChange={setUntil} testId="issue-valid-until" /> : null}
       <Field label={`${TEXT[mode].label} (در سابقه پیشنهاد می‌ماند)`}>{(id) => <textarea id={id} className="input" rows={3} maxLength={2000} value={text} onChange={(e) => { setText(e.target.value); }} data-testid="quote-action-text" />}</Field>
