@@ -499,6 +499,8 @@ export const PERM6 = {
   gapRead: "warehouse.gap.read",
   gapManage: "warehouse.gap.manage",
   gapClose: "warehouse.gap.close",
+  /** matrix v6.2 (0061, DEC-098 (a)): the warehouse manager only. */
+  gapCancel: "warehouse.gap.cancel",
   requirementRead: "supply.requirement.read",
   requirementRun: "supply.requirement.run",
 } as const;

@@ -3289,13 +3289,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-13 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card 04:36:18 UTC 2026-12-24 option (a), relayed by PHASE_07 thread (card not attached to the relay)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T07:23:49+00:00"
     },
     {
       "id": "DEC-125",
@@ -3646,6 +3646,20 @@
       "resolution": "PHASE_08 card ~20:38 UTC 2026-12-23 unanswered 2h: (a)",
       "decided_by": "DEC-068 default",
       "decided_at": "2026-12-24T01:30:47+00:00"
+    },
+    {
+      "id": "DEC-150",
+      "priority": "P1",
+      "gate": "G08",
+      "domain": "quality",
+      "issue": "N8-5 hand-over production to QC: counted quantity split by QC into good/rework/held/scrap; reworked pieces re-inspected",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread N8-5",
+      "resolution": "card PHASE_08 thread 04:36 UTC 2026-12-24 option (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T07:23:49+00:00"
     }
   ],
   "ready_for_test": [
@@ -7705,7 +7719,29 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "card in PHASE_09 thread 04:38 UTC 2026-12-24 option (a) (confirms PROVISIONAL)"
+    },
+    {
+      "at": "2026-12-24T07:23:49+00:00",
+      "kind": "decision_added",
+      "id": "DEC-150",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-24T07:23:49+00:00",
+      "kind": "decision",
+      "id": "DEC-150",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card PHASE_08 thread 04:36 UTC 2026-12-24 option (a)"
+    },
+    {
+      "at": "2026-12-24T07:23:49+00:00",
+      "kind": "decision",
+      "id": "DEC-124",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card 04:36:18 UTC 2026-12-24 option (a), relayed by PHASE_07 thread (card not attached to the relay)"
     }
   ],
-  "updated_at": "2026-12-24T05:24:13+00:00"
+  "updated_at": "2026-12-24T07:23:49+00:00"
 }

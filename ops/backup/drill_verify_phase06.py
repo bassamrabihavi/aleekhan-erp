@@ -19,8 +19,8 @@ checker on profile revisions and counts, 06.6 staging, DEC-094 matrix v6.0):
 * every warehouse input signal points to an outbox event; OPEN input needs point to a signal;
 * matrix v6.0: 37 permissions, the WITHHELD permissions granted to nobody (06.8 matrix v6.1 = 0060 and
   v6.2 = 0061: the two still withheld - QA release, requirement run; issue / opening exactly to their
-  section-14 holders once 0060 is applied, receipt once 0061 is applied), no warehouse role releases a QA
-  hold.
+  section-14 holders once 0060 is applied, receipt once 0061 is applied; the DEC-098 (a) GAP cancel row
+  of 0061 held by warehouse_manager only), no warehouse role releases a QA hold.
 
 ``VERIFY_EXPECT_SIGNALS=0`` does not require warehouse input signals. ``VERIFY_SCOPE=stock`` (rollback
 rehearsal scenario L: builder rows only, no import, no count, no v6.0 holder) runs the stock, read-only and
@@ -120,6 +120,19 @@ CHECKS: dict[str, str] = {
                                     WHERE app = 'platform_core' AND name = '0061_dec017_matrix_v62')
                       THEN 'warehouse_manager,warehouse_officer'
                       ELSE '' END
+           -- 0061 also splits the GAP cancel off the close (DEC-098 (a)): warehouse.gap.cancel exists and is
+           -- held by warehouse_manager only once 0061 is applied; neither row nor grant before it
+           AND (SELECT coalesce(string_agg(r.code, ',' ORDER BY r.code), '')
+                  FROM platform_role_permission rp JOIN platform_role r ON r.id = rp.role_id
+                 WHERE rp.permission_action = 'warehouse.gap.cancel')
+               = CASE WHEN EXISTS (SELECT 1 FROM django_migrations
+                                    WHERE app = 'platform_core' AND name = '0061_dec017_matrix_v62')
+                      THEN 'warehouse_manager'
+                      ELSE '' END
+           AND (SELECT count(*) FROM platform_permission WHERE action = 'warehouse.gap.cancel')
+               = CASE WHEN EXISTS (SELECT 1 FROM django_migrations
+                                    WHERE app = 'platform_core' AND name = '0061_dec017_matrix_v62')
+                      THEN 1 ELSE 0 END
            AND NOT EXISTS (SELECT 1 FROM platform_role_permission rp
                              JOIN platform_role r ON r.id = rp.role_id
                             WHERE r.code IN ('warehouse_officer', 'warehouse_manager')

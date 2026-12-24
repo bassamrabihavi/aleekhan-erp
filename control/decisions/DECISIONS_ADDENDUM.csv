@@ -59,17 +59,17 @@ DEC-092,P2,Phase-5,Planning,تقسیم سریال بین خطوط موازی د�
 DEC-093,P1,Phase-5,Planning,لغو سفارش/خط آزادشده تا فاز ۷ مسدود می‌ماند — N5-10,PROVISIONAL,05.1 2026-12-19,کارفرما,PHASE_05
 DEC-094,P0,Phase-6,Security,ماتریس مجوز فاز ۶ نسخه 6.0 — N6-1,APPROVED,06.1 2026-12-22,کارفرما,PHASE_06
 DEC-095,P0,Phase-6,Inventory,مانده افتتاحیه دفتر موجودی عملیاتی — N6-2,APPROVED,06.1 2026-12-22,کارفرما,PHASE_06
-DEC-096,P0,Phase-6,Inventory,شرایط مجاز بودن لات برای سفارش (گرید، مالک، ویژگی) پیش از DEC-019 — N6-3,OPEN,06.1 2026-12-22,کارفرما,PHASE_06
-DEC-097,P0,Phase-6,Inventory,قانون رزرو و تخصیص مواد به سریال (WH-02) — N6-4,OPEN,06.1 2026-12-22,کارفرما,PHASE_06
-DEC-098,P0,Phase-6,Supply,چرخه عمر و بستن پرونده GAP (WH-04) — N6-5,OPEN,06.1 2026-12-22,کارفرما,PHASE_06
+DEC-096,P0,Phase-6,Inventory,شرایط مجاز بودن لات برای سفارش (گرید، مالک، ویژگی) پیش از DEC-019 — N6-3,APPROVED,06.1 2026-12-22,کارفرما,PHASE_06
+DEC-097,P0,Phase-6,Inventory,قانون رزرو و تخصیص مواد به سریال (WH-02) — N6-4,APPROVED,06.1 2026-12-22,کارفرما,PHASE_06
+DEC-098,P0,Phase-6,Supply,چرخه عمر و بستن پرونده GAP (WH-04) — N6-5,APPROVED,06.1 2026-12-22,کارفرما,PHASE_06
 DEC-099,P1,Phase-6,Quality,قرنطینه مواد ورودی و آزادسازی QA — N6-6,OPEN,06.1 2026-12-22,کارفرما,PHASE_06
 DEC-100,P1,Phase-6,Integration,بارگذاری فایل از مرورگر و پروفایل‌های ورود — N6-7,OPEN,06.1 2026-12-22,کارفرما,PHASE_06
-DEC-101,P0,Phase-6,Integration,نگهداری سلول‌ها و فرمول‌های خام اکسل (WH-05) — N6-8,OPEN,06.1 2026-12-22,کارفرما,PHASE_06
+DEC-101,P0,Phase-6,Integration,نگهداری سلول‌ها و فرمول‌های خام اکسل (WH-05) — N6-8,APPROVED,06.1 2026-12-22,کارفرما,PHASE_06
 DEC-102,P1,Phase-6,Inventory,بستن اختلاف‌ها: اصلاح شمارش، امضای تطبیق، درخواست اصلاح در ERP — N6-9,OPEN,06.1 2026-12-22,کارفرما,PHASE_06
 DEC-103,P1,Phase-6,Security,محرمانگی قیمت و مالیات (بدون قیمت در فاز ۶) — N6-10,OPEN,06.1 2026-12-22,کارفرما,PHASE_06
 DEC-104,P1,Phase-6,Supply,ثبت تأمین‌کننده و پیگیری خرید — N6-11,OPEN,06.1 2026-12-22,کارفرما,PHASE_06
 DEC-105,P2,Phase-6,Inventory,رول چرم، پرت، سطح قابل‌استفاده، انقضا/FEFO — N6-12,OPEN,06.1 2026-12-22,کارفرما,PHASE_06
-DEC-106,P0,Phase-6,Planning,قانون نیاز خالص (صفحه ۲۰، PLAN-01) — N6-13,OPEN,06.1 2026-12-22,کارفرما,PHASE_06
+DEC-106,P0,Phase-6,Planning,قانون نیاز خالص (صفحه ۲۰، PLAN-01) — N6-13,APPROVED,06.1 2026-12-22,کارفرما,PHASE_06
 DEC-107,P1,Phase-9,Dispatch,پیش از ارسال فقط حواله فروش لازم است؛ نبود رسید محصول در راهکاران فقط هشدار — N9-2,APPROVED,PHASE_09 thread 2026-12-22,کارفرما,PHASE_09
 DEC-108,P1,Phase-9,Dispatch,انبار محصول و ارسال با همان نقش‌های انبار مواد (DEC-094)؛ نقش جدید نیست — N9-1,APPROVED,parallel thread 2026-12-22,کارفرما,PHASE_09
 DEC-109,P1,Phase-9,Dispatch,موجودی محصول پیش از سیستم شمرده و تحویل‌های قبلی سریال‌های باز ثبت شود، با تأیید نفر دوم — N9-7,APPROVED,parallel thread 2026-12-22,کارفرما,PHASE_09
@@ -83,11 +83,11 @@ DEC-116,P0,Phase-7,Production,بدون سابقه مهارت کار شروع ن�
 DEC-117,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-6 (رزرو شماره؛ متن در PHASE_07 thread),APPROVED,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
 DEC-118,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-7 (رزرو شماره؛ متن در PHASE_07 thread),APPROVED,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
 DEC-119,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-8 (رزرو شماره؛ متن در PHASE_07 thread),APPROVED,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
-DEC-120,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-9 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
-DEC-121,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-10 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-120,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-9 (رزرو شماره؛ متن در PHASE_07 thread),APPROVED,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-121,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-10 (رزرو شماره؛ متن در PHASE_07 thread),PROVISIONAL,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
 DEC-122,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-11 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
-DEC-123,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-12 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
-DEC-124,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-13 (رزرو شماره؛ متن در PHASE_07 thread),OPEN,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-123,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-12 (رزرو شماره؛ متن در PHASE_07 thread),PROVISIONAL,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
+DEC-124,P1,Phase-7,Production,پیشنهاد فاز ۷ — N7-13 (رزرو شماره؛ متن در PHASE_07 thread),APPROVED,PHASE_07 thread 2026-12-22,کارفرما,PHASE_07
 DEC-125,P1,Phase-9,Dispatch,کالای برگشتی از مشتری به قرنطینه و فقط بعد از بازرسی دوباره QC قابل ارسال — N9-5,APPROVED,PHASE_09 thread 2026-12-22,کارفرما,PHASE_09
 DEC-126,P1,Phase-9,Dispatch,شمارش انبار کمتر از تأیید QC: شمرده‌شده وارد و مغایرت باز؛ بیشتر: برگشت به QC — N9-10,APPROVED,PHASE_09 thread 2026-12-22,کارفرما,PHASE_09
 DEC-127,P1,Phase-9,Dispatch,کالای گم‌شده در راه مشتری همچنان بدهی به مشتری است؛ سریال دوباره باز — N9-12,APPROVED,PHASE_09 thread 2026-12-22,کارفرما,PHASE_09
@@ -98,8 +98,8 @@ DEC-131,P1,Phase-9,Dispatch,شمارش دوره‌ای انبار محصول م�
 DEC-132,P1,Phase-9,Dispatch,رسید مشتری: تاریخ و تعداد، نام تحویل‌گیرنده و فایل اختیاری، فقط بازرگانی و انبار می‌بینند — N9-9,APPROVED,PHASE_09 thread 2026-12-23,کارفرما,PHASE_09
 DEC-133,P1,Phase-11,Rules,صفحه قوانین همه قوانین را فقط‌خواندنی نشان می‌دهد؛ فقط قوانین جدید بی‌خانه آنجا تغییر می‌کنند — N11-2,APPROVED,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
 DEC-134,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-1: نقش‌ها (رزرو شماره),OPEN,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
-DEC-135,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-3b: یک یا دو نفر برای برگرداندن قانون (رزرو شماره),OPEN,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
-DEC-136,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-4: فرم‌ها (رزرو شماره),OPEN,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
+DEC-135,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-3b: یک یا دو نفر برای برگرداندن قانون (رزرو شماره),PROVISIONAL,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
+DEC-136,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-4: فرم‌ها (رزرو شماره),APPROVED,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
 DEC-137,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-6: نگهداری متن دستیار (رزرو شماره),APPROVED,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
 DEC-138,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-7: پیشنهادهای دستیار (رزرو شماره),OPEN,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
 DEC-139,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-8: تلاش دوباره و رویدادهای ناموفق (رزرو شماره),OPEN,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
@@ -111,5 +111,6 @@ DEC-144,P1,Phase-11,Rules,وقتی چند دامنه قانون روی یک رک
 DEC-145,P1,Phase-8,Quality,بازرسی نهایی: همه محصول‌ها بازرسی می‌شوند تا جدول نمونه‌برداری کارخانه ثبت و تأیید شود — N8-3,APPROVED,PHASE_08 thread 2026-12-23,کارفرما,PHASE_08
 DEC-146,P1,Phase-7,Production,سفارشی که کالای رسید برگشتی‌اش ضایعات شد، کامل بسته شود یا کسری — N7-14,APPROVED,PHASE_07 thread 2026-12-23,کارفرما,PHASE_07
 DEC-147,P1,Phase-8,Quality,بستن NCR: دست‌کم یک اقدام اصلاحی و تأیید اثر با مدرک توسط مدیر کیفیتی که مجری نبوده — N8-6,APPROVED,PHASE_08 thread 2026-12-23,کارفرما,PHASE_08
-DEC-148,P1,Phase-9,Dispatch,شماره حواله تکراری با محتوای دیگر: ورود دوم رد و حواله اول در وضعیت CONFLICT متوقف تا رفع — N9-13,OPEN,PHASE_09 thread 2026-12-23,کارفرما,PHASE_09
-DEC-149,P1,Phase-8,Quality,فهرست عیب‌ها و شدت: فهرست ثابت با تأیید مدیر کیفیت، یک شدت برای هر عیب، عیب بحرانی همیشه کار را نگه می‌دارد — N8-2,OPEN,PHASE_08 thread 2026-12-24,کارفرما,PHASE_08
+DEC-148,P1,Phase-9,Dispatch,شماره حواله تکراری با محتوای دیگر: ورود دوم رد و حواله اول در وضعیت CONFLICT متوقف تا رفع — N9-13,APPROVED,PHASE_09 thread 2026-12-23,کارفرما,PHASE_09
+DEC-149,P1,Phase-8,Quality,فهرست عیب‌ها و شدت: فهرست ثابت با تأیید مدیر کیفیت، یک شدت برای هر عیب، عیب بحرانی همیشه کار را نگه می‌دارد — N8-2,PROVISIONAL,PHASE_08 thread 2026-12-24,کارفرما,PHASE_08
+DEC-150,P1,G08,quality,N8-5 hand-over production to QC: counted quantity split by QC into good/rework/held/scrap; reworked pieces re-inspected,APPROVED,PHASE_08 thread N8-5,Employer,PHASE_08

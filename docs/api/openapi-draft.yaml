@@ -341,7 +341,10 @@ info:
     lot grade, GAP close / cancel and raw cells are open. The planned `startRequirementRun` names DEC-015 / DEC-017 / DEC-106
     in `x-aleekhan-decided-by` (its `x-aleekhan-pending-proposal` N6-13 is gone) and stays PLANNED (not routed). Matrix v6.2
     (migration 0061) grants `warehouse.receipt.post` to warehouse_officer and warehouse_manager; `supply.requirement.run`
-    (operation PLANNED) and `qa.material_hold.release` (DEC-143) stay withheld. No path, schema or error code changes.
+    (operation PLANNED) and `qa.material_hold.release` (DEC-143) stay withheld. DEC-098 (a) ("the warehouse manager may
+    cancel with a reason"): `cancelGapCase` now requires the new permission `warehouse.gap.cancel` (matrix v6.2, held by
+    warehouse_manager only; before it shared `warehouse.gap.close` with warehouse_officer). No path, schema or error code
+    changes.
 
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
@@ -26563,7 +26566,7 @@ paths:
       operationId: closeGapCase
       summary: Close a GAP covered by warehouse-confirmed receipts (never by a supply announcement or ETA)
       description: 'Requires permission `warehouse.gap.close` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
-        it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). DEC-098 (a) is APPROVED (employer, 2026-12-24 04:35 UTC); its gate is open: a GAP falls only by warehouse receipts and closes at qty_open = 0 (a supply announcement never closes it); a cancel needs a reason.'
+        it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). DEC-098 (a) is APPROVED (employer, 2026-12-24 04:35 UTC); its gate is open: a GAP falls only by warehouse receipts and closes at qty_open = 0 (409 GAP_UNCONFIRMED_RECEIPT before; a supply announcement never closes it); cancelling is the separate cancelGapCase (`warehouse.gap.cancel`, warehouse manager).'
       x-aleekhan-permission: warehouse.gap.close
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -26615,10 +26618,10 @@ paths:
       tags:
       - warehouse-gap
       operationId: cancelGapCase
-      summary: Cancel a GAP that is no longer needed (reason mandatory)
-      description: 'Requires permission `warehouse.gap.close` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
-        it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). DEC-098 (a) is APPROVED (employer, 2026-12-24 04:35 UTC); its gate is open: a GAP falls only by warehouse receipts and closes at qty_open = 0 (a supply announcement never closes it); a cancel needs a reason.'
-      x-aleekhan-permission: warehouse.gap.close
+      summary: Cancel a GAP that is no longer needed (warehouse manager only, reason mandatory)
+      description: 'Requires permission `warehouse.gap.cancel` (matrix v6.2, migration 0061: held by warehouse_manager only, DEC-098 (a) APPROVED; GLOBAL record scope - a record outside
+        it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). DEC-098 (a) is APPROVED (employer, 2026-12-24 04:35 UTC); its gate is open: a GAP falls only by warehouse receipts and closes at qty_open = 0 (a supply announcement never closes it); only the warehouse manager cancels, and a cancel needs a reason (400 without one).'
+      x-aleekhan-permission: warehouse.gap.cancel
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -50552,7 +50555,8 @@ x-aleekhan-conventions:
       v6.1 (migration 0060, DEC-015 (a) APPROVED 2026-12-23) grants the two permissions withheld only for DEC-015, with their
       section-14 holders: warehouse.issue.post (warehouse_officer, warehouse_manager) and warehouse.opening.post (owner_admin,
       warehouse_manager). Matrix v6.2 (migration 0061, DEC-017 (b) APPROVED 2026-12-24) grants warehouse.receipt.post (warehouse_officer,
-      warehouse_manager). Two WITHHELD grants stay held by nobody (403 for every role): supply.requirement.run (its only operation
+      warehouse_manager) and, for DEC-098 (a) APPROVED 2026-12-24, adds the 38th permission warehouse.gap.cancel (cancelGapCase)
+      held by warehouse_manager only; warehouse.gap.close (closeGapCase) stays with warehouse_officer and warehouse_manager. Two WITHHELD grants stay held by nobody (403 for every role): supply.requirement.run (its only operation
       startRequirementRun stays PLANNED) and qa.material_hold.release (DEC-143: the quality manager decides releases; the PHASE_08
       quality_manager role receives it).'
     side_effect_free_operations: []

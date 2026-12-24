@@ -1,0 +1,17 @@
+# command: ../.venv/bin/python -m pytest --create-db -q -p no:cacheprovider platform_core/tests/test_phase06_engine_services.py platform_core/tests/test_phase06_integration.py platform_core/tests/test_phase06_schema.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_068y_c2
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T05:59:26Z
+# ---- output
+........................................................................ [ 82%]
+...............                                                          [100%]
+87 passed in 151.75s (0:02:31)
+# exit code: 0
+# finished (UTC): 2026-12-24T06:02:00Z
