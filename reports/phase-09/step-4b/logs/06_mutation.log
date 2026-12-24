@@ -1,0 +1,21 @@
+# implementer, working tree on 4db8a656: python mut.py <copy of the repository>, 14 changes of the API layer on a copy; the 3 that first survived or were equivalent were tried again after two tests were added and one made sharper (last lines)
+KILLED   count: only makers hidden | 1 failed, 12 deselected in 11.19s
+KILLED   count: makers who may approve see it | 1 failed, 12 deselected in 10.79s
+KILLED   discrepancies: order of time only | 1 failed, 12 deselected in 13.56s
+KILLED   receipts: wrong time order | 1 failed, 12 deselected in 12.95s
+KILLED   stock: location filter lost | 1 failed, 12 deselected in 11.62s
+KILLED   departure: warnings lost | 1 failed, 16 deselected in 11.81s
+KILLED   shipment answers name the receiver | 1 failed, 16 deselected in 11.53s
+KILLED   correct uses the right to confirm | 1 failed, 16 deselected in 10.26s
+KILLED   no ETag | 1 failed, 12 deselected in 10.36s
+KILLED   times reach the engine as objects | 1 failed, 16 deselected in 12.17s
+KILLED   closeout with ETag | 1 failed, 16 deselected in 9.10s
+# first run, survived:
+SURVIVED count: starter is no maker | 1 passed, 12 deselected in 11.05s
+SURVIVED stock: order by id | 2 passed, 11 deselected in 19.72s
+SURVIVED body: unknown field of a request without a body | 1 passed, 16 deselected in 13.69s
+# second run:
+KILLED   count: starter is no maker | 1 failed, 13 deselected in 12.60s
+KILLED   body: unknown field of a request without a body | 1 failed, 16 deselected in 13.47s
+# third run, final test file; the same test on the unchanged copy: 1 passed, 13 deselected in 13.22s
+KILLED   stock: order by id | 1 failed, 13 deselected in 14.62s

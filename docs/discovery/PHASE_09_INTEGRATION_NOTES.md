@@ -618,3 +618,47 @@ can never be reversed; its goods come back only as a wrong grade or from the cus
 - For the shared registers at the merge: the new events above in `docs/integration/EVENT_CATALOGUE.md`, one line in `CHANGELOG.md`, the permission `dispatch.delivery.correct` in the matrix.
 
 **Open questions.** (1) DEC-155: may the warehouse manager correct a result, and really not after RECONCILED? (2) After a loss, is there an insurance or damage step before RECONCILED? (3) How many days late may a departure be entered, and by whom? (4) Who frees a pick that waits for a shipment that never leaves?
+
+## 31. The API over the whole engine: 09.4 part B (2026-12-24)
+**What exists.** All 50 operations of `docs/api/planned/phase-09.yaml` have a route (43 paths, all `routed`). New: `api/phase09/stock_views.py` (page 26), `delivery_views.py` (pick to closeout),
+34 operations over the services of §29 and §30; `common.py`, `bodies.py`, `urls.py` extended. The permission of an operation is `dispatch.commands.ACTION`. **None is seeded: every call is 403 in the product.** No migration, no engine change.
+Tests: `test_api_phase09_contract.py` (every operation at every gate), `…_flows.py`, `…_store_flows.py`, `…_delivery_flows.py`; the requests for all 50 operations stand in `phase09_api.everything`.
+
+**Rules added to those of §15 and §18.**
+- An answer with one versioned record has an `ETag`. `moveFgStock` and `issueBlockedStock` (a posting) and `getSerialCloseout` (its version is that of the serial) have none. `returnFgReceipt` takes the version of the **receipt** and answers with the new **return** and its `ETag`.
+- No answer is 304. REV-0958 is settled this way and the version of a document still does not rise with a draw: the state of a receipt, the free goods and the uncounted goods change without a new version as well.
+- `submitFgCount` and `reconcileShipment` have no body: nothing or `{}`; a field in it is 400. `approveFgCount` takes nothing, `{}` or a reason.
+- `left_at` is a UTC time with `Z`, as every time of the API; another offset is 400. The engine alone would take one.
+- **The blind count is stricter than the engine.** The engine shows `expected_qty` to every reader after the submit. The API gives it only to a holder of `fg.count.approve` who neither started, counted nor submitted that count, and it stays hidden
+  after the decision, because a rejected location is counted again. PHASE_06 does the same with its right to approve. `uncounted_release_ids` stays visible: it names goods, never a quantity.
+- The masked name of the receiver is only in `getShipment`, for holders of confirm or correct. The answers of the commands and the lists have null.
+- Discrepancies page over one number (open first, then the newest). The cursor of the shared pagination keeps only the first sort value and cannot pass 1000 rows with the same one; a state alone would have stopped there.
+
+**Changes of the fragment.**
+1. All paths `routed`. 22 success answers with one record got the `ETag` header.
+2. `Shipment.warnings` (optional): only in the answer of `dispatchShipment`, `RAHKARAN_RECEIPT_MISSING`. The engine gave this warning and the contract had no place for it. The warning of `submitFgCount` is not sent: `uncounted_release_ids` says the same and more.
+3. `FgCount.counted_by` up to 500 names (was 50): a count has up to 500 lines, each by its own counter.
+4. `FgCountLine.expected_qty`: the text says who gets null (above).
+5. No upper limit for what adds up (as REV-0955): the quantities of `ReceivableRelease`, `FgStockRow` and `FgDiscrepancy`, `FgReceipt.released_qty`, the two of `FgSummary`, `FgLedgerEntry.qty`, `DispatchReturn.qty` and its `decided_parts`,
+   `OpenCommitment.dispatchable_qty`, `SerialCloseout.history.net_shipped_qty`. What a person types keeps 1,000,000.
+6. `SerialCloseout.row_version`: the text says that it is that of the serial.
+
+**What 09.5 part B (page 26, rest of page 27) needs.**
+- `getReturn.decided_parts` prefills `closeReturn`: repeat every part and add `to_location_id` to the RELEASED ones (null for the others).
+- After **every** refusal a new `Idempotency-Key`; after a 412 reload first. A departure that got no answer is sent again with the **same** key and version: it gives the stored answer.
+- A second `confirmCustomerReceipt` sends totals so far, not the difference, and needs the version of the last answer.
+- The seven operations of the manager can answer 401 `MFA_REQUIRED`: discrepancy, both count decisions, both ways back out of the store, correction, reconcile.
+- Show `expected_qty: null` after the submit as "not shown to counters", not as zero.
+- `getFgSummary` and `getDispatchSummary` answer a person of one org unit with zeros, not with 404: they are sums over what he may see.
+- `api/phase09.ts` still says "part A" in its head; the four finished-goods operations of page 26 and `Shipment.warnings` are not in it yet.
+
+**Gaps.**
+- `listFgStock` and `listFgLedger` show the book quantities to every holder of `fg.stock.read`, and the planned counter (warehouse officer) is one. The count itself tells him nothing, but he can look there. To decide with the matrix: hide a location with an open count, or
+  live with it as PHASE_06 does.
+- `listReceivableReleases` asks one query more per batch on the page (`partners.batch_left`), `listFgCounts` one more per count that waits for a decision. At most 100 each. All other lists use the same number of queries for any page. Both are in the engine.
+- `issueBlockedStock` is 403 for the planned role alone (§29, unchanged). Nothing is written then.
+- A named rule of the database that nobody mapped would show its name in the refusal (`engine/dbrules.py`, shared by all phases). Ours are all mapped; a test keeps it so.
+- `dispatch/commands.py` still says "no HTTP route yet" in two comments; the engine was under review and was not touched.
+
+**For the shared registers at the merge.** `docs/api/API_RUNTIME.md`: "PHASE_09 (work-ahead): 50 operations under `/fg` and `/dispatch`; closed (403) until the matrix is seeded; never 304." `CHANGELOG.md`: "09.4 API, part B (work-ahead): the store, the departure, the delivery,
+returns and the closeout over HTTP. No migration, no permission." No new event and no new audit action. This replaces the texts of §17; §16.1 is done.

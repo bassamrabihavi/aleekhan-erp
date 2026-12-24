@@ -54,7 +54,7 @@ WORK_AHEAD: dict[str, WorkAhead] = {
 
 
 # PHASE_09 is built ahead of its formal start: its contract is a fragment of its own until it is merged into
-# the shared document. Its paths marked ``routed`` (09.4, part A) are served, the others are planned.
+# the shared document. Its paths marked ``routed`` (09.4) are served; a new one would be ``planned``.
 PHASE09_FRAGMENT_PATH = OPENAPI_PATH.parent / "planned" / "phase-09.yaml"
 
 

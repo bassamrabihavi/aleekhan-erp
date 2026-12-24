@@ -1,16 +1,17 @@
-"""Shared machinery of the PHASE_09 endpoints, part A (09.4, work-ahead), on top of the PHASE_01..03 helpers.
+"""Shared machinery of the PHASE_09 endpoints (09.4, work-ahead), on top of the PHASE_01..03 helpers.
 
-* The permission of an operation is ``dispatch.commands.PERMISSION``. **None is seeded**, so the product
+* The permission of an operation is ``dispatch.commands.ACTION``. **None is seeded**, so the product
   answers 403 everywhere until the permission matrix has them.
-* Order of the refusals: rate limit (429), session (401), permission (403), ``Idempotency-Key`` (428 / 400),
-  record scope (404), ``If-Match`` (428 / 400 / 412 for a weak tag), body (400), then the engine.
+* Order of the refusals: rate limit (429), session (401), permission (403), fresh second factor where the
+  permission asks for it (401), ``Idempotency-Key`` (428 / 400), record scope (404), ``If-Match`` (428 / 400 /
+  412 for a weak tag), body (400), then the engine.
 * :func:`command` runs an engine command inside the shared idempotent write, so record, audit, event and
   stored answer commit together. As everywhere in this API, a refusal (4xx) is also the stored answer of its
   key: after a refusal the client sends a new key.
-* An answer is the read view of the engine and nothing else: what ``not_available`` / ``not_checked`` name is
-  left out, never filled with 0, an empty list or an OK.
-* No answer is ever 304: the row version of a sales document does not rise when a further shipment draws from
-  it.
+* An answer is the read view of the engine. Only a count is cut (:func:`..stock_views.count_views`).
+* An answer with one versioned record has its row version as ``ETag``, for the next ``If-Match``. No answer is
+  ever 304: values that are derived (what a document has given, the state of a receipt) change without a new
+  version.
 """
 
 from __future__ import annotations
@@ -39,6 +40,7 @@ from . import bodies as _bodies  # noqa: F401 - registers the PHASE_09 body spec
 
 NEWEST: Final = ("-created_at", "id")  # the order of the engine's query_*
 Views = Callable[[Iterable[Any]], list[dict[str, Any]]]
+Answer = Callable[[Caller, Outcome], dict[str, Any]]
 
 
 class Phase09View(Phase03View):
@@ -78,22 +80,27 @@ def body(request: Request, schema: str) -> dict[str, Any]:
     return body_of(request, schema)
 
 
+def record_of(model: type[Model], views: Views) -> Answer:
+    """The record that the command names, also for a caller without the permission to read."""
+    return lambda _caller, out: views([model._default_manager.get(pk=out.id)])[0]
+
+
 def command(
     view: Phase09View,
     service: Callable[..., Outcome],
     *pk: uuid.UUID,
     schema: str,
-    model: type[Model],
-    views: Views,
+    answer: Answer,
     resource: str,
     status: int = 200,
     with_warnings: bool = False,
 ) -> Response:
-    """Run one engine command and answer with the record. With ``pk`` it changes an existing record, so
-    ``If-Match`` is needed. An unchanged repeat (``enterSalesDocument``) answers 200 instead of ``status``."""
+    """Run one engine command and give its ``answer``. With ``pk`` it changes an existing record, so
+    ``If-Match`` is needed. Times and ids reach the engine as text, which is what it checks. An unchanged
+    repeat (``enterSalesDocument``) answers 200 instead of ``status``."""
     view.in_scope()
     arguments: dict[str, Any] = {"expected_version": if_match(view)} if pk else {}
-    arguments |= body(view.request, schema)
+    arguments |= plain(body(view.request, schema))
 
     def run(caller: Caller, rid: uuid.UUID, uow: UnitOfWork) -> StoredResponse:
         out = service(caller, *pk, **arguments, idempotency_key=http_key(view), request_id=rid)
@@ -102,10 +109,10 @@ def command(
             assert isinstance(problem, ClientError)
             return stored_problem(problem, caller.context(rid))
         audit_noop(uow, action=f"{resource}.repeat", resource_type=resource, resource_id=out.id)
-        answer = plain(views([model._default_manager.get(pk=out.id)])[0])
+        done = plain(answer(caller, out))
         if with_warnings:
-            answer["warnings"] = list(out.warnings)
-        return stored(200 if out.unchanged else status, answer, answer["row_version"])
+            done["warnings"] = list(out.warnings)
+        return stored(200 if out.unchanged else status, done, done.get("row_version"))
 
     return write(view, run)
 

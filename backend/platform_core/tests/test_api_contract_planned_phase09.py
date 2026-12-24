@@ -1,6 +1,6 @@
-"""Rules for the PHASE_09 operations in ``docs/api/planned/phase-09.yaml`` (step 09.1). Since 09.4 the paths
-of part A are marked ``routed`` and served; ``test_api_phase09_contract`` and ``_flows`` check them on real
-responses. Everything else stays planned.
+"""Rules for the PHASE_09 operations in ``docs/api/planned/phase-09.yaml`` (step 09.1). Since 09.4 all
+paths are marked ``routed`` and served; ``test_api_phase09_contract`` and the ``_flows`` files check them on
+real responses.
 
 The fragment is kept apart from ``openapi-draft.yaml`` while several phases are prepared at the same time.
 It is validated here merged into the shared contract, so a clash of path, operation or schema name fails.
@@ -13,7 +13,7 @@ from typing import Any
 
 from openapi_spec_validator import validate
 
-from platform_core.dispatch.commands import PERMISSION
+from platform_core.dispatch.commands import ACTION
 from platform_core.dispatch.rules import Refusal, ShipmentState
 
 from . import openapi_contract as oc
@@ -54,16 +54,15 @@ def test_fragment_merges_into_the_shared_contract() -> None:
     validate(base)
 
 
-def test_the_paths_of_part_a_are_routed_and_all_others_planned() -> None:
+def test_every_path_is_routed() -> None:
     assert len(ops()) == 50 and len(fragment()["paths"]) == 43
     routed = set()
     for path, item in fragment()["paths"].items():
         assert path.startswith(("/fg/", "/dispatch/"))
-        assert item["x-aleekhan-step"] == "09.4" and item["x-aleekhan-status"] in ("planned", "routed")
+        assert item["x-aleekhan-step"] == "09.4" and item["x-aleekhan-status"] == "routed"
         assert path not in oc.spec()["paths"]
-        if item["x-aleekhan-status"] == "routed":
-            routed |= {item[m]["operationId"] for m in METHODS if m in item}
-    assert routed == set(PERMISSION) and len(routed) == 16
+        routed |= {item[m]["operationId"] for m in METHODS if m in item}
+    assert routed == set(ACTION)
 
 
 def test_the_values_of_part_b_are_required_and_a_gap_has_no_form() -> None:
@@ -233,4 +232,16 @@ def test_what_adds_up_from_an_order_has_no_upper_limit() -> None:
     commitment = schemas["OpenCommitment"]["properties"]
     totals = [commitment["ordered_qty"], commitment["planned_qty"]]
     totals += schemas["SerialQuantities"]["properties"].values()
+    # what several receipts, returns or places add up to
+    for name, quantities in {
+        "ReceivableRelease": ("released_qty", "received_qty", "receivable_qty"),
+        "FgReceipt": ("released_qty",),
+        "FgStockRow": ("on_hand_qty", "picked_qty", "dispatchable_qty"),
+        "FgSummary": ("receivable_qty", "dispatchable_qty"),
+        "FgDiscrepancy": ("released_qty", "counted_qty"),
+        "FgLedgerEntry": ("qty",),
+        "DispatchReturn": ("qty",),
+        "OpenCommitment": ("dispatchable_qty",),
+    }.items():
+        totals += [schemas[name]["properties"][q] for q in quantities]
     assert not [q for q in totals if "maximum" in q]

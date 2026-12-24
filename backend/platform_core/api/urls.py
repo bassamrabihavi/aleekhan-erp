@@ -5,8 +5,8 @@ documents, parameters). PHASE_02 / 02.4: ``api/phase02/urls.py`` (identity, comm
 (materials, BOM, OPC, time study / standards, production sheets). PHASE_05 / 05.4: ``api/phase05/urls.py``.
 PHASE_06 / 06.4: ``api/phase06/urls.py`` (warehouse, Rahkaran snapshot import, reconciliation, QA holds,
 GAP). WORK-AHEAD, phases not started: PHASE_07 / 07.4 ``api/phase07/urls.py`` (production), PHASE_08 / 08.4
-``api/phase08/urls.py`` (quality) and PHASE_09 / 09.4 part A ``api/phase09/urls.py`` (finished-goods
-locations, sales documents, shipment plans); their contracts are still the files ``phase-0N.yaml`` in
+``api/phase08/urls.py`` (quality) and PHASE_09 / 09.4 ``api/phase09/urls.py`` (finished goods,
+dispatch, returns); their contracts are still the files ``phase-0N.yaml`` in
 ``docs/api/planned/``."""
 
 from __future__ import annotations

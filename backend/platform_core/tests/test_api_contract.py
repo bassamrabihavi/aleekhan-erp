@@ -103,11 +103,11 @@ def test_route_parity_with_openapi() -> None:
         assert all(p.startswith(way.prefixes) for p in ahead), phase
         assert not routes & {"api/v1" + p for p in every - ahead}, phase
         known |= every
-    # 09.4 part A: the paths marked ``routed`` in the fragment of PHASE_09 come on top; its $refs need the
+    # 09.4: the paths marked ``routed`` in the fragment of PHASE_09 come on top; its $refs need the
     # shared contract, so it has functions of its own.
     # ``test_api_phase09_contract`` pins which operations they are
     ahead09 = oc.phase09_paths("routed")
-    assert len(ahead09) == 12 and not set(oc.phase09_fragment()["paths"]) & known
+    assert len(ahead09) == 43 and not set(oc.phase09_fragment()["paths"]) & known
     assert all(p.startswith(("/fg/", "/dispatch/")) for p in ahead09)
     spec_paths = {"api/v1" + p for p in oc.implemented_paths() | oc.work_ahead_paths() | ahead09}
     assert routes == spec_paths

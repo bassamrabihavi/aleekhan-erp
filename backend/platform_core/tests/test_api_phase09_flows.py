@@ -1,7 +1,9 @@
-"""PHASE_09 / 09.4 part A (work-ahead): real HTTP requests against PostgreSQL, every response checked against
-``docs/api/planned/phase-09.yaml``. The rules themselves are proven in ``test_phase09_engine_*``; here: that
-they arrive over HTTP with the right status, reason, version, warning and stored answer, and that nothing
-unknown is shown as known. SYNTHETIC values only."""
+"""PHASE_09 / 09.4 (work-ahead), locations, documents and plans; keys and versions of every operation. The
+store and the delivery have files of their own (``test_api_phase09_store_flows``, ``…_delivery_flows``).
+
+Real HTTP requests against PostgreSQL, every response checked against ``docs/api/planned/phase-09.yaml``. The
+rules themselves are proven in ``test_phase09_engine_*``; here: that they arrive over HTTP with the right
+status, reason, version, warning and stored answer. SYNTHETIC values only."""
 
 from __future__ import annotations
 
@@ -18,7 +20,7 @@ from platform_core.api.logging import JsonFormatter
 from platform_core.api.phase09.common import plain
 from platform_core.commercial.models import CustomerOrderLine
 from platform_core.devtools import phase09_factories as f9
-from platform_core.dispatch.commands import PERMISSION
+from platform_core.dispatch.commands import ACTION
 from platform_core.dispatch.models import (
     DispatchSalesDocument,
     DispatchSalesDocumentLine,
@@ -37,14 +39,16 @@ from .phase09_api import (
     call,
     cl,
     document,
+    doer,
+    everything,
     match,
     matched,
     ok,
     plan,
     refused,
-    requests,
     url,
 )
+from .phase09_delivery_world import depot
 from .phase09_world import NOTE, World, world
 from .threads import run_concurrently
 
@@ -110,11 +114,13 @@ def test_gate_three_and_seven_of_ten_over_http(w: World, ln: CustomerOrderLine) 
 
 
 # ----------------------------------------------------------------------------------------- keys and versions
-def test_the_same_key_gives_the_same_answer_once(w: World, ln: CustomerOrderLine) -> None:
-    given = requests(w, ln)
+def test_the_same_key_gives_the_same_answer_once() -> None:
+    """Every write. The same key with another body, or for another record when there is no body: 422."""
+    w = depot()
+    given = everything(w)
     for operation in WRITES:
         record, data = given[operation]
-        c = cl(w.wm if operation.endswith("FgLocation") else w.both)
+        c = cl(doer(w, operation))
         headers = idem()
         if record is not None:
             record.refresh_from_db()
@@ -128,23 +134,32 @@ def test_the_same_key_gives_the_same_answer_once(w: World, ln: CustomerOrderLine
         with Unchanged():
             again = call(c, operation, record, data, **headers)
             assert ok(again, operation, first.status_code) == out and again["Idempotent-Replayed"] == "true"
-            assert again["ETag"] == first["ETag"]
-            other = {**data, **_changed(data)}
-            refused(call(c, operation, record, other, **headers), operation, 422, "IDEMPOTENCY_KEY_REUSED")
+            assert again.get("ETag") == first.get("ETag")
+            other = (record, _changed(data)) if data else (uuid.uuid4(), data)
+            refused(call(c, operation, *other, **headers), operation, 422, "IDEMPOTENCY_KEY_REUSED")
 
 
 def _changed(data: dict[str, Any]) -> dict[str, Any]:
-    if "reason" in data:
-        return {"reason": "SYN other"}
-    if "name_fa" in data:
-        return {"name_fa": "SYN other"}
-    if "status" in data:
-        return {"status": "ACTIVE"}
-    if "planned_date" in data:
-        return {"planned_date": "2030-01-02"}
-    if "shipment_line_id" in data["lines"][0]:
-        return {"lines": [{**data["lines"][0], "document_line_id": str(uuid.uuid4())}]}
-    return {"lines": [{**data["lines"][0], "qty": 9}]}
+    """Another request of the same shape."""
+    for rows in ("lines", "outcomes"):
+        if rows in data:
+            first = data[rows][0]
+            change = {"qty": 9} if "qty" in first else {"shipment_line_id": uuid.uuid4()}
+            return {**data, rows: [{**first, **change}]}
+    for key, value in {
+        "reason": "SYN other",
+        "name_fa": "SYN other",
+        "status": "ACTIVE",
+        "planned_date": "2030-01-02",
+        "erp_document_ref": "SYN-FG-2",
+        "left_at": "2030-01-02T00:00:00Z",
+        "counted_qty": 7,
+        "qty": 7,
+        "location_id": uuid.uuid4(),
+    }.items():
+        if key in data:
+            return {**data, key: value}
+    raise AssertionError(data)
 
 
 def test_a_refusal_is_the_stored_answer_of_its_key(w: World, ln: CustomerOrderLine) -> None:
@@ -159,13 +174,14 @@ def test_a_refusal_is_the_stored_answer_of_its_key(w: World, ln: CustomerOrderLi
     ok(call(c, "createShipment", None, plan(ln, 1)), "createShipment", 201)
 
 
-def test_a_stale_version_is_412(w: World, ln: CustomerOrderLine) -> None:
-    given = requests(w, ln)
+def test_a_stale_version_is_412() -> None:
+    w = depot()
+    given = everything(w)
     with Unchanged():
         for operation in ON_A_RECORD:
             record, data = given[operation]
             record.refresh_from_db()
-            c = cl(w.wm if operation == "updateFgLocation" else w.both)
+            c = cl(doer(w, operation))
             r = call(c, operation, record, data, HTTP_IF_MATCH=f'"{record.row_version + 1}"')
             refused(r, operation, 412, "VERSION_CONFLICT")
 
@@ -493,7 +509,7 @@ def test_a_writer_without_the_read_permission_still_gets_his_answer(w: World, ln
     with connection.cursor() as cur:
         cur.execute("ALTER TABLE platform_role_permission DISABLE TRIGGER USER")
         RolePermission.objects.filter(
-            permission_id=PERMISSION["getShipment"], role__code="commercial_officer"
+            permission_id=ACTION["getShipment"], role__code="commercial_officer"
         ).delete()
         cur.execute("ALTER TABLE platform_role_permission ENABLE TRIGGER USER")
     c = cl(w.co)

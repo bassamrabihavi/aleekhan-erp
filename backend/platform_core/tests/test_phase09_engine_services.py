@@ -781,7 +781,8 @@ def test_views_are_those_of_the_contract(w: World, ln: CustomerOrderLine) -> Non
     assert set(doc) == fields("SalesDocument") - {"warnings"}  # only in the answer of enterSalesDocument
     assert set(doc["lines"][0]) == fields("SalesDocumentLine")
     view = reads.get_shipment(who, sh.pk)
-    assert view == reads.list_shipments(who)[0] and set(view) == fields("Shipment")
+    assert view == reads.list_shipments(who)[0]
+    assert set(view) == fields("Shipment") - {"warnings"}  # only in the answer of dispatchShipment
     line = view["lines"][0]
     assert set(line) == fields("ShipmentLine")
     (row,) = reads.list_open_commitments(who)

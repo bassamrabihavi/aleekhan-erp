@@ -1,4 +1,4 @@
-"""Locations, sales documents and shipment plans (PHASE_09 / 09.4, part A) over the engine of 09.3
+"""Locations, sales documents and shipment plans (PHASE_09 / 09.4) over the engine of 09.3
 (``dispatch/services``): nine commands and seven reads. Nothing here moves stock."""
 
 from __future__ import annotations
@@ -11,35 +11,36 @@ from typing import Any, Final
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from platform_core.dispatch.commands import PERMISSION
+from platform_core.dispatch.commands import ACTION
 from platform_core.dispatch.models import DispatchSalesDocument, DispatchShipment, FgLocation
 from platform_core.dispatch.rules import ShipmentState
 from platform_core.dispatch.services import documents, locations, reads, shipments
 
 from ..phase01.common import NO_STORE, etag_response, query_choice, query_uuid
-from .common import Phase09View, command, listing, plain
+from .common import Phase09View, command, listing, plain, record_of
 
 
 def _locations(rows: Iterable[FgLocation]) -> list[dict[str, Any]]:
     return [reads.location_view(loc) for loc in rows]
 
 
-_location: Final = functools.partial(command, model=FgLocation, views=_locations, resource="fg.location")
+_location: Final = functools.partial(
+    command, answer=record_of(FgLocation, _locations), resource="fg.location"
+)
 _document: Final = functools.partial(
     command,
-    model=DispatchSalesDocument,
-    views=reads.sales_document_views,
+    answer=record_of(DispatchSalesDocument, reads.sales_document_views),
     resource="dispatch.sales_document",
 )
 _shipment: Final = functools.partial(
-    command, model=DispatchShipment, views=reads.shipment_views, resource="dispatch.shipment"
+    command, answer=record_of(DispatchShipment, reads.shipment_views), resource="dispatch.shipment"
 )
 
 
 # ----------------------------------------------------------------------------------------------- locations
 class LocationsView(Phase09View):
-    required_action = PERMISSION["listFgLocations"]
-    write_action = PERMISSION["createFgLocation"]
+    required_action = ACTION["listFgLocations"]
+    write_action = ACTION["createFgLocation"]
 
     def get(self, request: Request) -> Response:
         return listing(self, reads.query_locations(self.caller()), _locations, ordering=("code", "id"))
@@ -49,7 +50,7 @@ class LocationsView(Phase09View):
 
 
 class LocationView(Phase09View):
-    required_action = PERMISSION["updateFgLocation"]
+    required_action = ACTION["updateFgLocation"]
 
     def patch(self, request: Request, location_id: uuid.UUID) -> Response:
         return _location(self, locations.update_location, location_id, schema="FgLocationUpdateRequest")
@@ -57,8 +58,8 @@ class LocationView(Phase09View):
 
 # ------------------------------------------------------------------------------------------- sales documents
 class SalesDocumentsView(Phase09View):
-    required_action = PERMISSION["listSalesDocuments"]
-    write_action = PERMISSION["enterSalesDocument"]
+    required_action = ACTION["listSalesDocuments"]
+    write_action = ACTION["enterSalesDocument"]
 
     def get(self, request: Request) -> Response:
         rows = reads.query_sales_documents(self.caller(), serial_id=query_uuid(request, "serial_id"))
@@ -75,7 +76,7 @@ class SalesDocumentsView(Phase09View):
 
 
 class SalesDocumentView(Phase09View):
-    required_action = PERMISSION["getSalesDocument"]
+    required_action = ACTION["getSalesDocument"]
 
     def get(self, request: Request, sales_document_id: uuid.UUID) -> Response:
         out = plain(reads.get_sales_document(self.caller(), sales_document_id))
@@ -83,7 +84,7 @@ class SalesDocumentView(Phase09View):
 
 
 class CancelSalesDocumentView(Phase09View):
-    required_action = PERMISSION["cancelSalesDocument"]
+    required_action = ACTION["cancelSalesDocument"]
 
     def post(self, request: Request, sales_document_id: uuid.UUID) -> Response:
         return _document(self, documents.cancel_sales_document, sales_document_id, schema="FgReasonRequest")
@@ -91,8 +92,8 @@ class CancelSalesDocumentView(Phase09View):
 
 # ------------------------------------------------------------------------------------------------- shipments
 class ShipmentsView(Phase09View):
-    required_action = PERMISSION["listShipments"]
-    write_action = PERMISSION["createShipment"]
+    required_action = ACTION["listShipments"]
+    write_action = ACTION["createShipment"]
 
     def get(self, request: Request) -> Response:
         rows = reads.query_shipments(
@@ -108,8 +109,8 @@ class ShipmentsView(Phase09View):
 
 
 class ShipmentView(Phase09View):
-    required_action = PERMISSION["getShipment"]
-    write_action = PERMISSION["updateShipment"]
+    required_action = ACTION["getShipment"]
+    write_action = ACTION["updateShipment"]
 
     def get(self, request: Request, shipment_id: uuid.UUID) -> Response:
         out = plain(reads.get_shipment(self.caller(), shipment_id))
@@ -120,38 +121,38 @@ class ShipmentView(Phase09View):
 
 
 class MatchShipmentDocumentView(Phase09View):
-    required_action = PERMISSION["matchShipmentDocument"]
+    required_action = ACTION["matchShipmentDocument"]
 
     def post(self, request: Request, shipment_id: uuid.UUID) -> Response:
         return _shipment(self, shipments.match_shipment_document, shipment_id, schema="ShipmentMatchRequest")
 
 
 class ReopenShipmentDraftView(Phase09View):
-    required_action = PERMISSION["reopenShipmentDraft"]
+    required_action = ACTION["reopenShipmentDraft"]
 
     def post(self, request: Request, shipment_id: uuid.UUID) -> Response:
         return _shipment(self, shipments.reopen_shipment_draft, shipment_id, schema="FgReasonRequest")
 
 
 class CancelShipmentView(Phase09View):
-    required_action = PERMISSION["cancelShipment"]
+    required_action = ACTION["cancelShipment"]
 
     def post(self, request: Request, shipment_id: uuid.UUID) -> Response:
         return _shipment(self, shipments.cancel_shipment, shipment_id, schema="FgReasonRequest")
 
 
 class ShipmentEligibilityView(Phase09View):
-    """Information only. Part A never answers ``eligible: true``. No ``ETag``: the answer depends on the
-    order, the serial and the document too."""
+    """Information only: pick and departure check again under their locks. No ``ETag``: the answer depends on
+    the order, the serial, the document and the store too."""
 
-    required_action = PERMISSION["checkShipmentEligibility"]
+    required_action = ACTION["checkShipmentEligibility"]
 
     def get(self, request: Request, shipment_id: uuid.UUID) -> Response:
         return Response(plain(reads.check_shipment_eligibility(self.caller(), shipment_id)), headers=NO_STORE)
 
 
 class OpenCommitmentsView(Phase09View):
-    required_action = PERMISSION["listOpenCommitments"]
+    required_action = ACTION["listOpenCommitments"]
 
     def get(self, request: Request) -> Response:
         rows = reads.query_open_commitments(
