@@ -8,7 +8,7 @@ The first part is commit `8e947cb2`; this file describes the whole.
 
 ## Round 4: the third review (`../step-8/REVIEW_DRAFT.md`, PASS advisory)
 
-Commit of this round: `PENDING_COMMIT_SHA`. No migration, no permission, not reviewed yet. Where this section differs from round 3, this one holds.
+Commit of this round: `abce904d`. No migration, no permission, not reviewed yet. Where this section differs from round 3, this one holds.
 
 | REV | What was done | Tests |
 |---|---|---|
