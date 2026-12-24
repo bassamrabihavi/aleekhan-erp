@@ -9,7 +9,7 @@
   reported as optimal (TC14); WHAT_IF output never becomes a commitment.
 * Approve (``planning.scenario.approve``, fresh MFA, never the scenario creator) needs every WARNING / SOFT
   violation code of the run acknowledged; apply (``planning.schedule.apply``, fresh MFA) writes the COMMITTED
-  schedule - TENTATIVE only until the firm-commit rule set is approved (DEC-085 (a), DEC-013 PROVISIONAL).
+  schedule - TENTATIVE only until the firm-commit rule set is approved (DEC-085 (a), DEC-013 APPROVED).
 """
 
 from __future__ import annotations

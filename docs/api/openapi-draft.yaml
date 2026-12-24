@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan Factory Platform API
-  version: 0.20.0-draft
+  version: 0.21.0-draft
   summary: PHASE_00 + PHASE_01 platform contract + PHASE_02 identity/commercial + PHASE_03 engineering/supply/toolroom
     operations (all implemented; 03.4) + PHASE_04 materials/BOM/OPC/time/production-sheet operations (all implemented; 04.4)
     + PHASE_05 planning / resources / maintenance operations (implemented; 05.4) + PHASE_05 integration read models
@@ -351,6 +351,21 @@ info:
     `warehouse.receipt.post`) for the page-19 dialog; schemas GapReceiptAllocationRequest / GapReceiptCandidate /
     GapReceiptCandidateList. `closeGapCase` stays routed but is redundant (409 for every GAP). No new error code or
     permission.
+
+    0.21.0-draft (PHASE_06 / 06.8 rework 1, REV-1100; no path, schema, permission or error code change): the employer
+    APPROVED every item applied PROVISIONAL (DEC-068 default) on 2026-12-24 08:23 UTC with the option that was applied
+    (DEC-014, DEC-034, DEC-081, DEC-082, DEC-087, DEC-088, DEC-090, DEC-091, DEC-092, DEC-093, DEC-121, DEC-123, DEC-135,
+    DEC-149). The six remaining `x-aleekhan-provisional-by` markers move to `x-aleekhan-decided-by`: `approveCalendarRevision`
+    (DEC-034), `approveProgramVersion` (DEC-090), `registerMachine` and `approveMachineSlots` (DEC-087),
+    `approveResourceTransfer` (DEC-091) and `approveFastTrackRequest` (DEC-014); `implemented_phase05.provisional_operations`
+    is empty and the moved markers are listed in `implemented_phase05.decided_2026_12_24_operations`. No contract operation
+    carries `x-aleekhan-provisional-by` any more. Behaviour is unchanged. The open parts stay open and are listed in
+    `implemented_phase05.open_parts`: the DEC-014 FastTrack limit and freeze period (`approveFastTrackRequest` still always
+    answers 409 RULE_NOT_APPROVED FASTTRACK_RULE_NOT_APPROVED), the DEC-088 parameter values (TECHNICAL DEFAULT) and DEC-034
+    overtime (not counted until its rule is given). Operation and schema texts that still called an APPROVED decision
+    PROVISIONAL now say APPROVED: DEC-084 (a) (matrix v5.0, approved 2026-12-22), DEC-013 / DEC-085 / DEC-086 / DEC-089 (a)
+    (2026-12-22), DEC-069 (a) / DEC-071 (b) / DEC-073 (a) (2026-12-17) and DEC-015 (a) (2026-12-23). Older changelog
+    entries above keep the wording of their own version. DEC-016's 24 h snapshot age remains a labelled TECHNICAL_DEFAULT.
 
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
@@ -8754,7 +8769,7 @@ paths:
         the FAILED run. Audit + outbox (`engineering.extraction_run.requeued`) in the same transaction (engine use case).
 
 
-        DEC-073 (a), PROVISIONAL (DEC-068 default, 2026-12-16): the FAILED run stays FAILED with its error code; a NEW
+        DEC-073 (a), APPROVED (employer 2026-12-17; applied first as the DEC-068 default of 2026-12-16): the FAILED run stays FAILED with its error code; a NEW
         QUEUED run of the same artifact bytes, rule version and parser version is created with `attempt_no` = failed
         attempt + 1 and `retry_of_id` = the failed run, and the job runner executes it like any queued run. At most 3
         attempts per (artifact, rule version, parser version): the third FAILED attempt is refused with 409 `EXTRACTION_ATTEMPTS_EXHAUSTED`.
@@ -10436,7 +10451,7 @@ paths:
         REV-0334: a caller-supplied golden row list is never accepted. 03.6: the golden run is recorded only by the engine
         from an APPLIED `legacy_die_tracker_xlsx` import batch whose SHA-256 equals the revision''s `source_workbook_sha256`
         (server-side reader, `import_die_tracker`); activation refuses any other golden source (`GOLDEN_SOURCE_MISMATCH`,
-        DB CHECK). DEC-071 (b) PROVISIONAL: create / golden run / activate are the MFA-protected operations `createDieCodeRule`,
+        DB CHECK). DEC-071 (b) APPROVED: create / golden run / activate are the MFA-protected operations `createDieCodeRule`,
         `recordDieCodeRuleGoldenRun`, `activateDieCodeRule` (engineering_approver; creator != activator).
 
         '
@@ -10474,7 +10489,7 @@ paths:
         (engine use case).
 
 
-        DEC-071 (b), PROVISIONAL (DEC-068 default, 2026-12-16): the production path of rule create / golden run / activate
+        DEC-071 (b), APPROVED (employer 2026-12-17; applied first as the DEC-068 default of 2026-12-16): the production path of rule create / golden run / activate
         is these MFA-protected API operations (no page in the pilot). The prefix and the type table are server data: they
         are stored, never returned (`DieCodeRule` carries status, counts and the two people only). `source_workbook_sha256`
         names the tracker workbook whose APPLIED import batch the golden run must read. Unknown product type -> 404;
@@ -10578,9 +10593,9 @@ paths:
         in the same transaction (engine use case).
 
 
-        DEC-071 (b), PROVISIONAL (DEC-068 default). REV-0334: the caller names the import batch only; the engine replays
+        DEC-071 (b), APPROVED (employer 2026-12-17). REV-0334: the caller names the import batch only; the engine replays
         the code register of that APPLIED `legacy_die_tracker_xlsx` batch (source row order, formula flag) under the
-        revision and stores the counts (DEC-069 (a) PROVISIONAL: formula rows without a valid 14-digit code are counted,
+        revision and stores the counts (DEC-069 (a) APPROVED: formula rows without a valid 14-digit code are counted,
         not checked, and stay open conflicts). 409 `GOLDEN_BATCH_NOT_APPLIED` (not an APPLIED tracker batch), `GOLDEN_SOURCE_MISMATCH`
         (the batch hash is not the rule''s `source_workbook_sha256`), `STATE_NOT_ALLOWED` (not DRAFT). The run may be
         recorded again on a DRAFT revision (newest wins).
@@ -10649,7 +10664,7 @@ paths:
         and `engineering.die_code_rule.retired` for the previous ACTIVE revision) in the same transaction (engine use case).
 
 
-        DEC-071 (b), PROVISIONAL (DEC-068 default): two-person rule - the creator of the revision never activates it
+        DEC-071 (b), APPROVED (employer 2026-12-17): two-person rule - the creator of the revision never activates it
         (403 SELF_APPROVAL_FORBIDDEN `ACTIVATOR_IS_MAKER`; DB CHECK too). Needs a complete server-side golden run of the
         rule''s workbook (409 `GOLDEN_SOURCE_MISMATCH`, `GOLDEN_RUN_INCOMPLETE`) and a type table (`RULE_HAS_NO_TYPE_SEGMENT`);
         only DRAFT -> ACTIVE (`STATE_NOT_ALLOWED`). The previous ACTIVE revision is RETIRED in the same transaction.
@@ -18635,7 +18650,7 @@ paths:
       - planning-program
       operationId: listPlanningPrograms
       summary: List season / month / week programs
-      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -18677,7 +18692,7 @@ paths:
       - planning-program
       operationId: createPlanningProgram
       summary: Create a program (period dates; no quantities)
-      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.manage
@@ -18726,7 +18741,7 @@ paths:
       - planning-program
       operationId: getPlanningProgram
       summary: Get a program
-      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -18762,7 +18777,7 @@ paths:
       - planning-program
       operationId: listProgramVersions
       summary: List the versions of a program
-      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -18795,7 +18810,7 @@ paths:
       - planning-program
       operationId: createProgramVersion
       summary: Create a DRAFT program version (optionally copied)
-      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.manage
@@ -18844,7 +18859,7 @@ paths:
       - planning-program
       operationId: getProgramVersion
       summary: Get a program version
-      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -18880,7 +18895,7 @@ paths:
       - planning-program
       operationId: listForecastLines
       summary: List forecast lines of a version
-      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -18913,7 +18928,7 @@ paths:
       - planning-program
       operationId: createForecastLine
       summary: Add a forecast line to a DRAFT version
-      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         of the version is not needed; the version must be DRAFT. The order unit is the product type unit (DEC-058; never chosen).
         ETag = the version row version.
 
@@ -18964,7 +18979,7 @@ paths:
       - planning-program
       operationId: updateForecastLine
       summary: Update a forecast line of a DRAFT version
-      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource. If-Match / ETag = the program version row version (lines are versioned by
         it).
 
@@ -19018,7 +19033,7 @@ paths:
       - planning-program
       operationId: removeForecastLine
       summary: Remove a forecast line of a DRAFT version (audited)
-      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource. Answers the program version (forecast lines are versioned by their version:
         If-Match = the version row version).
 
@@ -19066,7 +19081,7 @@ paths:
       - planning-program
       operationId: submitProgramVersion
       summary: Submit a program version
-      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -19113,9 +19128,8 @@ paths:
       - planning-program
       operationId: approveProgramVersion
       summary: Approve a program version (approver != maker)
-      description: 'Requires permission `planning.program.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
-        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule applied PROVISIONAL
-        (DEC-090; DEC-068 default, a later employer answer wins).
+      description: 'Requires permission `planning.program.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule APPROVED by the employer (DEC-090 (a) 2026-12-24 08:23 UTC; the applied option confirmed).
 
         '
       x-aleekhan-permission: planning.program.approve
@@ -19160,7 +19174,7 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
+      x-aleekhan-decided-by:
       - DEC-090
   /planning/program-versions/{program_version_id}/reject:
     parameters:
@@ -19170,7 +19184,7 @@ paths:
       - planning-program
       operationId: rejectProgramVersion
       summary: Reject a submitted program version
-      description: 'Requires permission `planning.program.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `planning.program.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -19224,7 +19238,7 @@ paths:
       - planning-program
       operationId: getAggregateDemand
       summary: Forecast + firm demand without double count (PLAN-01)
-      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Per forecast
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Per forecast
         line total = firm + max(0, forecast - consumed) (INV-05-01); firm = every matching firm order line (REV-0536); a matching
         order without a ledger row while forecast remains is the WARNING CONSUMPTION_NOT_APPLIED.
 
@@ -19260,7 +19274,7 @@ paths:
       - planning-program
       operationId: previewForecastConsumption
       summary: Preview forecast consumption by firm orders (side-effect free)
-      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -19300,7 +19314,7 @@ paths:
       - planning-program
       operationId: listForecastConsumptions
       summary: List applied forecast consumptions
-      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.program.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.program.read
@@ -19336,9 +19350,8 @@ paths:
       - planning-program
       operationId: applyForecastConsumption
       summary: Apply the previewed consumption (same preview hash)
-      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
-        = the row version (ETag) of the resource. Rule applied PROVISIONAL (DEC-089; DEC-068 default, a later employer answer
-        wins). If-Match = the version row version; the preview_hash must equal a fresh preview (else 409 CONSUMPTION_PREVIEW_STALE).
+      description: 'Requires permission `planning.program.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
+        = the row version (ETag) of the resource. Rule APPROVED by the employer (DEC-089 (a) 2026-12-22 05:43 UTC; the applied option confirmed). If-Match = the version row version; the preview_hash must equal a fresh preview (else 409 CONSUMPTION_PREVIEW_STALE).
 
         '
       x-aleekhan-permission: planning.program.manage
@@ -19432,7 +19445,7 @@ paths:
       - planning-program
       operationId: listDemands
       summary: Firm demand read model (released order lines + serial + package/standard coverage)
-      description: 'Requires permission `planning.demand.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.demand.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.demand.read
@@ -19475,7 +19488,7 @@ paths:
       - resources
       operationId: listLineInstances
       summary: List production line instances
-      description: 'Requires permission `resource.line.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.line.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.line.read
@@ -19506,7 +19519,7 @@ paths:
       - resources
       operationId: createLineInstance
       summary: Register a production line instance
-      description: 'Requires permission `resource.line.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.line.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.line.manage
@@ -19555,7 +19568,7 @@ paths:
       - resources
       operationId: getLineInstance
       summary: Get a line instance
-      description: 'Requires permission `resource.line.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.line.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.line.read
@@ -19588,7 +19601,7 @@ paths:
       - resources
       operationId: updateLineInstance
       summary: Update a line instance
-      description: 'Requires permission `resource.line.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `resource.line.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -19639,7 +19652,7 @@ paths:
       - resources
       operationId: listResourceCalendars
       summary: List calendars
-      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.read
@@ -19670,7 +19683,7 @@ paths:
       - resources
       operationId: createResourceCalendar
       summary: Create a calendar (no revision content)
-      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.manage
@@ -19719,7 +19732,7 @@ paths:
       - resources
       operationId: getResourceCalendar
       summary: Get a calendar
-      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.read
@@ -19755,7 +19768,7 @@ paths:
       - resources
       operationId: listCalendarRevisions
       summary: List calendar revisions
-      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.read
@@ -19788,7 +19801,7 @@ paths:
       - resources
       operationId: createCalendarRevision
       summary: Create a DRAFT calendar revision
-      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.manage
@@ -19837,7 +19850,7 @@ paths:
       - resources
       operationId: getCalendarRevision
       summary: Get a calendar revision
-      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.read
@@ -19870,7 +19883,7 @@ paths:
       - resources
       operationId: updateCalendarRevision
       summary: Edit shifts, breaks, week pattern, rotation, exceptions of a DRAFT revision
-      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource. Replaces the validity and / or whole content sections (DRAFT only); a section
         not sent keeps its rows; rotation shift_sequence "-" = off that cycle day (DEC-034 (a)).
 
@@ -19924,7 +19937,7 @@ paths:
       - resources
       operationId: submitCalendarRevision
       summary: Submit a calendar revision
-      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `resource.calendar.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -19971,9 +19984,8 @@ paths:
       - resources
       operationId: approveCalendarRevision
       summary: Approve a calendar revision (approver != maker)
-      description: 'Requires permission `resource.calendar.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
-        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule applied PROVISIONAL
-        (DEC-013, DEC-034; DEC-068 default, a later employer answer wins).
+      description: 'Requires permission `resource.calendar.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule APPROVED by the employer (DEC-013 (a) 2026-12-22 05:43 UTC, DEC-034 (a) 2026-12-24 08:23 UTC; the applied option confirmed). DEC-034 open part: overtime is not counted until its rule is given.
 
         '
       x-aleekhan-permission: resource.calendar.approve
@@ -20020,7 +20032,6 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-decided-by:
       - DEC-013
-      x-aleekhan-provisional-by:
       - DEC-034
   /resources/calendar-revisions/{calendar_revision_id}/reject:
     parameters:
@@ -20030,7 +20041,7 @@ paths:
       - resources
       operationId: rejectCalendarRevision
       summary: Reject a submitted calendar revision
-      description: 'Requires permission `resource.calendar.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `resource.calendar.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -20084,7 +20095,7 @@ paths:
       - resources
       operationId: getCalendarWorkingWindows
       summary: Working windows (UTC) of a revision in a range
-      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.calendar.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.calendar.read
@@ -20126,7 +20137,7 @@ paths:
       - resources
       operationId: listWorkforceMembers
       summary: List the planning roster
-      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.workforce.read
@@ -20158,8 +20169,7 @@ paths:
       - resources
       operationId: createWorkforceMember
       summary: Add a roster entry (no HR data)
-      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Rule
-        applied PROVISIONAL (DEC-086; DEC-068 default, a later employer answer wins).
+      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Rule APPROVED by the employer (DEC-086 (a) 2026-12-22 05:43 UTC; the applied option confirmed).
 
         '
       x-aleekhan-permission: resource.workforce.manage
@@ -20210,7 +20220,7 @@ paths:
       - resources
       operationId: getWorkforceMember
       summary: Get a roster entry
-      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.workforce.read
@@ -20243,7 +20253,7 @@ paths:
       - resources
       operationId: updateWorkforceMember
       summary: Update a roster entry
-      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -20296,7 +20306,7 @@ paths:
       - resources
       operationId: listMemberSkills
       summary: List skill validities of a roster entry
-      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.workforce.read
@@ -20329,8 +20339,7 @@ paths:
       - resources
       operationId: proposeMemberSkill
       summary: Propose a skill validity (skill class of PHASE_04)
-      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Rule
-        applied PROVISIONAL (DEC-086; DEC-068 default, a later employer answer wins).
+      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Rule APPROVED by the employer (DEC-086 (a) 2026-12-22 05:43 UTC; the applied option confirmed).
 
         '
       x-aleekhan-permission: resource.workforce.manage
@@ -20381,9 +20390,8 @@ paths:
       - resources
       operationId: approveMemberSkill
       summary: Approve a skill validity (approver != proposer)
-      description: 'Requires permission `resource.skill.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
-        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule applied PROVISIONAL
-        (DEC-086; DEC-068 default, a later employer answer wins).
+      description: 'Requires permission `resource.skill.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule APPROVED by the employer (DEC-086 (a) 2026-12-22 05:43 UTC; the applied option confirmed).
 
         '
       x-aleekhan-permission: resource.skill.approve
@@ -20438,7 +20446,7 @@ paths:
       - resources
       operationId: rejectMemberSkill
       summary: Reject a proposed skill validity
-      description: 'Requires permission `resource.skill.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `resource.skill.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -20492,7 +20500,7 @@ paths:
       - resources
       operationId: revokeMemberSkill
       summary: Revoke an approved skill validity
-      description: 'Requires permission `resource.skill.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `resource.skill.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -20546,7 +20554,7 @@ paths:
       - resources
       operationId: listPlannedAbsences
       summary: List planned absences (S3, scope-filtered)
-      description: 'Requires permission `resource.absence.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.absence.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.absence.read
@@ -20579,8 +20587,7 @@ paths:
       - resources
       operationId: recordPlannedAbsence
       summary: Record a planned absence (no private reason)
-      description: 'Requires permission `resource.absence.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Rule
-        applied PROVISIONAL (DEC-086; DEC-068 default, a later employer answer wins).
+      description: 'Requires permission `resource.absence.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Rule APPROVED by the employer (DEC-086 (a) 2026-12-22 05:43 UTC; the applied option confirmed).
 
         '
       x-aleekhan-permission: resource.absence.manage
@@ -20631,7 +20638,7 @@ paths:
       - resources
       operationId: cancelPlannedAbsence
       summary: Cancel a planned absence
-      description: 'Requires permission `resource.absence.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `resource.absence.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -20676,7 +20683,7 @@ paths:
       - resources
       operationId: listShiftAssignments
       summary: List shift / line assignments
-      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.workforce.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.workforce.read
@@ -20722,7 +20729,7 @@ paths:
       - resources
       operationId: createShiftAssignment
       summary: Assign a roster entry to a line, calendar and crew
-      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: resource.workforce.manage
@@ -20771,7 +20778,7 @@ paths:
       - resources
       operationId: endShiftAssignment
       summary: End a shift assignment
-      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `resource.workforce.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -20822,7 +20829,7 @@ paths:
       - planning-capacity
       operationId: getAvailableCapacity
       summary: Available person / machine minutes per line and resource class (downtime and absence deducted)
-      description: 'Requires permission `planning.capacity.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). APPROVED
+      description: 'Requires permission `planning.capacity.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). APPROVED
         calendars only; an unknown day is null (never 0) and is reported as NO_APPROVED_CALENDAR. Line scope: a line supervisor
         sees the lines of its org units. Least privilege (05.7, REV-0538): `persons` (per-person daily minutes, ids only) lists
         only the lines on which the caller also holds `resource.workforce.read`; otherwise those entries are left out and one
@@ -20873,7 +20880,7 @@ paths:
       - maintenance
       operationId: listMachines
       summary: List machines
-      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: maintenance.machine.read
@@ -20914,8 +20921,7 @@ paths:
       - maintenance
       operationId: registerMachine
       summary: Register a physical machine (one resource for every line)
-      description: 'Requires permission `maintenance.machine.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Rule
-        applied PROVISIONAL (DEC-087; DEC-068 default, a later employer answer wins).
+      description: 'Requires permission `maintenance.machine.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Rule APPROVED by the employer (DEC-087 (a) 2026-12-24 08:23 UTC; the applied option confirmed).
 
         '
       x-aleekhan-permission: maintenance.machine.manage
@@ -20956,7 +20962,7 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
+      x-aleekhan-decided-by:
       - DEC-087
   /maintenance/machines/{machine_id}:
     parameters:
@@ -20966,7 +20972,7 @@ paths:
       - maintenance
       operationId: getMachine
       summary: Get a machine
-      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: maintenance.machine.read
@@ -20999,7 +21005,7 @@ paths:
       - maintenance
       operationId: updateMachine
       summary: Update a machine (slots only proposed)
-      description: 'Requires permission `maintenance.machine.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `maintenance.machine.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -21052,9 +21058,8 @@ paths:
       - maintenance
       operationId: approveMachineSlots
       summary: Approve the parallel slots of a machine (approver != proposer)
-      description: 'Requires permission `maintenance.machine.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
-        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule applied PROVISIONAL
-        (DEC-087; DEC-068 default, a later employer answer wins).
+      description: 'Requires permission `maintenance.machine.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule APPROVED by the employer (DEC-087 (a) 2026-12-24 08:23 UTC; the applied option confirmed).
 
         '
       x-aleekhan-permission: maintenance.machine.approve
@@ -21099,7 +21104,7 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
+      x-aleekhan-decided-by:
       - DEC-087
   /maintenance/machines/{machine_id}/retire:
     parameters:
@@ -21109,7 +21114,7 @@ paths:
       - maintenance
       operationId: retireMachine
       summary: Retire a machine (no open allocation in a committed schedule)
-      description: 'Requires permission `maintenance.machine.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `maintenance.machine.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -21162,7 +21167,7 @@ paths:
       - maintenance
       operationId: getMachineCalendar
       summary: Availability windows of a machine
-      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: maintenance.machine.read
@@ -21198,7 +21203,7 @@ paths:
       - maintenance
       operationId: listDowntimes
       summary: List machine downtimes
-      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: maintenance.machine.read
@@ -21244,7 +21249,7 @@ paths:
       - maintenance
       operationId: recordDowntime
       summary: Record a planned or unplanned downtime (capacity effect at once)
-      description: 'Requires permission `maintenance.downtime.record` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `maintenance.downtime.record` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: maintenance.downtime.record
@@ -21293,7 +21298,7 @@ paths:
       - maintenance
       operationId: getDowntime
       summary: Get a downtime
-      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `maintenance.machine.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: maintenance.machine.read
@@ -21326,7 +21331,7 @@ paths:
       - maintenance
       operationId: updateDowntime
       summary: Update the estimated recovery of an OPEN downtime
-      description: 'Requires permission `maintenance.downtime.record` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `maintenance.downtime.record` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -21379,7 +21384,7 @@ paths:
       - maintenance
       operationId: releaseMachineToProduction
       summary: Close a downtime with the actual recovery time
-      description: 'Requires permission `maintenance.downtime.release` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `maintenance.downtime.release` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
         If-Match = the row version (ETag) of the resource.
 
         '
@@ -21432,7 +21437,7 @@ paths:
       - maintenance
       operationId: cancelDowntime
       summary: Cancel a downtime recorded in error
-      description: 'Requires permission `maintenance.downtime.record` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `maintenance.downtime.record` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -21525,7 +21530,7 @@ paths:
       - planning-capacity
       operationId: listCapacityScenarios
       summary: List capacity scenarios
-      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -21569,7 +21574,7 @@ paths:
       - planning-capacity
       operationId: createCapacityScenario
       summary: Create a scenario (WHAT_IF / WHAT_IF_UNVERIFIED / COMMIT_CANDIDATE)
-      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.manage
@@ -21618,7 +21623,7 @@ paths:
       - planning-capacity
       operationId: getCapacityScenario
       summary: Get a scenario
-      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -21651,7 +21656,7 @@ paths:
       - planning-capacity
       operationId: updateCapacityScenario
       summary: Update a scenario (kind is fixed at creation)
-      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -21704,7 +21709,7 @@ paths:
       - planning-capacity
       operationId: listResourceTransfers
       summary: List resource transfers of a scenario
-      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -21737,7 +21742,7 @@ paths:
       - planning-capacity
       operationId: proposeResourceTransfer
       summary: Propose moving persons / machines between lines in the scenario
-      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.manage
@@ -21786,7 +21791,7 @@ paths:
       - planning-capacity
       operationId: removeResourceTransfer
       summary: Remove a PROPOSED transfer
-      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -21839,9 +21844,8 @@ paths:
       - planning-capacity
       operationId: approveResourceTransfer
       summary: Approve a transfer with its donor / receiver / net effect (PLAN-03)
-      description: 'Requires permission `planning.transfer.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
-        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule applied PROVISIONAL
-        (DEC-091; DEC-068 default, a later employer answer wins).
+      description: 'Requires permission `planning.transfer.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Rule APPROVED by the employer (DEC-091 (a) 2026-12-24 08:23 UTC; the applied option confirmed).
 
         '
       x-aleekhan-permission: planning.transfer.approve
@@ -21886,7 +21890,7 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
+      x-aleekhan-decided-by:
       - DEC-091
   /planning/resource-transfers/{transfer_id}/reject:
     parameters:
@@ -21896,7 +21900,7 @@ paths:
       - planning-capacity
       operationId: rejectResourceTransfer
       summary: Reject a transfer
-      description: 'Requires permission `planning.transfer.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `planning.transfer.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -21950,7 +21954,7 @@ paths:
       - planning-capacity
       operationId: listPlanningEstimates
       summary: List scenario-only estimates
-      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -21983,7 +21987,7 @@ paths:
       - planning-capacity
       operationId: createPlanningEstimate
       summary: Propose a scenario-only estimate (WHAT_IF_UNVERIFIED scenarios only)
-      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.manage
@@ -22032,7 +22036,7 @@ paths:
       - planning-capacity
       operationId: approvePlanningEstimate
       summary: Approve a scenario-only estimate (never a standard)
-      description: 'Requires permission `planning.estimate.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `planning.estimate.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -22086,7 +22090,7 @@ paths:
       - planning-capacity
       operationId: rejectPlanningEstimate
       summary: Reject a scenario-only estimate
-      description: 'Requires permission `planning.estimate.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `planning.estimate.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -22140,7 +22144,7 @@ paths:
       - planning-capacity
       operationId: listScenarioRuns
       summary: List solver runs of a scenario
-      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -22173,7 +22177,7 @@ paths:
       - planning-capacity
       operationId: startScenarioRun
       summary: Snapshot the inputs and queue an asynchronous solve (job capacity_solve)
-      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource. One active run per scenario (409 RUN_ALREADY_ACTIVE); the run solves the snapshot,
         later edits do not change it. 202: the run is QUEUED as job capacity_solve and executed by the worker (manage.py run_capacity_solves);
         the Idempotency-Key is the run key.
@@ -22228,7 +22232,7 @@ paths:
       - planning-capacity
       operationId: getScenarioRun
       summary: Get a run (state, solver status, gap, blockers)
-      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -22264,7 +22268,7 @@ paths:
       - planning-capacity
       operationId: cancelScenarioRun
       summary: Request a safe cancel (QUEUED -> CANCELLED; RUNNING -> CANCEL_REQUESTED)
-      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource. A cancelled run keeps no partial result as a plan.
 
         '
@@ -22317,7 +22321,7 @@ paths:
       - planning-capacity
       operationId: listRunAllocations
       summary: Resource intervals of a run (Gantt)
-      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -22360,7 +22364,7 @@ paths:
       - planning-capacity
       operationId: listRunViolations
       summary: Constraint violations and warnings of a run
-      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -22405,7 +22409,7 @@ paths:
       - planning-capacity
       operationId: getRunImpact
       summary: Impact against the committed schedule (commitments, lines, bottlenecks)
-      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.scenario.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.scenario.read
@@ -22441,7 +22445,7 @@ paths:
       - planning-capacity
       operationId: approveScenarioRun
       summary: Approve a finished run after impact review (approver != scenario creator)
-      description: 'Requires permission `planning.scenario.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `planning.scenario.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Every WARNING / SOFT
         violation code of the run must be listed in acknowledged_warning_codes (else 409 WARNINGS_NOT_ACKNOWLEDGED); never the
         scenario creator.
@@ -22497,7 +22501,7 @@ paths:
       - planning-capacity
       operationId: rejectScenarioRun
       summary: Reject a run
-      description: 'Requires permission `planning.scenario.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `planning.scenario.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -22551,10 +22555,10 @@ paths:
       - planning-schedule
       operationId: applyScenarioRun
       summary: 'Apply an APPROVED committable run: new COMMITTED schedule version + commitments'
-      description: 'Requires permission `planning.schedule.apply` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `planning.schedule.apply` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Refused for WHAT_IF
         / WHAT_IF_UNVERIFIED runs, runs with INFEASIBLE / UNKNOWN status, stale inputs (a firm_commit_blocker makes the commitments
-        TENTATIVE). Rule applied PROVISIONAL (DEC-013, DEC-085; DEC-068 default, a later employer answer wins). Commitments
+        TENTATIVE). Rule APPROVED by the employer (DEC-013 (a) 2026-12-22 05:43 UTC, DEC-085 (a) 2026-12-22 05:43 UTC; the applied option confirmed). Commitments
         are TENTATIVE until the firm-commit rule set is approved (DEC-085 (a)).
 
         '
@@ -22603,7 +22607,7 @@ paths:
       - planning-schedule
       operationId: listScheduleVersions
       summary: List committed schedule versions
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -22645,7 +22649,7 @@ paths:
       - planning-schedule
       operationId: getScheduleVersion
       summary: Get a schedule version
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -22679,7 +22683,7 @@ paths:
       - planning-schedule
       operationId: getOperationSchedule
       summary: Operations of the current committed schedule (page 31)
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -22722,7 +22726,7 @@ paths:
       - planning-schedule
       operationId: startScheduleRepair
       summary: Create a REPAIR scenario from the committed version and a trigger (never auto-applied)
-      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource. Creates a REPAIR scenario on the COMMITTED version (201); the committed rows
         are never edited in place.
 
@@ -22774,7 +22778,7 @@ paths:
       - planning-schedule
       operationId: listCommitments
       summary: List current commitments per serial
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -22824,7 +22828,7 @@ paths:
       - planning-schedule
       operationId: getCommitment
       summary: Get a commitment version
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -22858,7 +22862,7 @@ paths:
       - planning-schedule
       operationId: listFastTrackRequests
       summary: List FastTrack requests
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -22900,7 +22904,7 @@ paths:
       - planning-schedule
       operationId: createFastTrackRequest
       summary: Request FastTrack for a serial (with reason)
-      description: 'Requires permission `planning.fasttrack.request` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.fasttrack.request` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.fasttrack.request
@@ -22949,9 +22953,10 @@ paths:
       - planning-schedule
       operationId: approveFastTrackRequest
       summary: Approve FastTrack after reviewing the donor impact run
-      description: 'Requires permission `planning.fasttrack.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
-        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Closed by DEC-014 (a):
-        always 409 RULE_NOT_APPROVED (FASTTRACK_RULE_NOT_APPROVED); no write.
+      description: 'Requires permission `planning.fasttrack.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
+        MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. DEC-014 (a) is APPROVED (employer 2026-12-24 08:23 UTC), but its
+        open part - the FastTrack limit and the freeze period - has no value (never defaulted), so the approval stays
+        closed: always 409 RULE_NOT_APPROVED (FASTTRACK_RULE_NOT_APPROVED); no write.
 
         '
       x-aleekhan-permission: planning.fasttrack.approve
@@ -22996,7 +23001,7 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
+      x-aleekhan-decided-by:
       - DEC-014
       x-aleekhan-closed-by:
         decision_id: DEC-014
@@ -23009,7 +23014,7 @@ paths:
       - planning-schedule
       operationId: rejectFastTrackRequest
       summary: Reject a FastTrack request
-      description: 'Requires permission `planning.fasttrack.approve` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). Fresh
+      description: 'Requires permission `planning.fasttrack.approve` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). Fresh
         MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
 
         '
@@ -23063,7 +23068,7 @@ paths:
       - planning-schedule
       operationId: withdrawFastTrackRequest
       summary: Withdraw an own FastTrack request
-      description: 'Requires permission `planning.fasttrack.request` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049). If-Match
+      description: 'Requires permission `planning.fasttrack.request` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049). If-Match
         = the row version (ETag) of the resource.
 
         '
@@ -23114,7 +23119,7 @@ paths:
       - planning-schedule
       operationId: getPlanningControlTower
       summary: Page 3 read model (counts, line load, bottlenecks, pending decisions)
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -23144,7 +23149,7 @@ paths:
       - planning-schedule
       operationId: getPlanningInputFreshness
       summary: Freshness of the planning inputs (committed schedule and optionally one run snapshot)
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
         `scenario_run_id` additionally needs `planning.scenario.read` (404 otherwise, as `getScenarioRun`). Read model
         of the planning input consumer (05.6): states, worst first, INPUT_UNKNOWN (an input event was lost to a dead
         letter and not replayed), REPAIR_NEEDED (an OPEN repair need on the committed version), PENDING_DELIVERY
@@ -23188,7 +23193,7 @@ paths:
       - planning-schedule
       operationId: listRepairNeeds
       summary: List repair needs of committed schedule versions (newest first)
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
         Raised by the planning input consumer (05.6) when an upstream change hits the COMMITTED version; one OPEN need
         per (version, reason, serial). Never an automatic repair.
 
@@ -23246,7 +23251,7 @@ paths:
       - planning-schedule
       operationId: getRepairNeed
       summary: Get a repair need
-      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049).
+      description: 'Requires permission `planning.schedule.read` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049).
 
         '
       x-aleekhan-permission: planning.schedule.read
@@ -23282,7 +23287,7 @@ paths:
       - planning-schedule
       operationId: resolveRepairNeed
       summary: Close an OPEN repair need as RESOLVED or DISMISSED (note required; the schedule is not touched)
-      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 PROVISIONAL - migration 0049),
+      description: 'Requires permission `planning.scenario.manage` (matrix v5.0, DEC-084 (a) APPROVED - migration 0049),
         like `startScheduleRepair`. If-Match = the row version (ETag) of the need. Only an OPEN need is decided (409
         STATE_TRANSITION_NOT_ALLOWED otherwise); the note (3..500 characters) is audited. The committed schedule is
         never changed by this call: a repair goes through a REPAIR scenario and an approved run.
@@ -35586,7 +35591,7 @@ components:
           - 'null'
           maxLength: 64
         attempt_no:
-          description: DEC-073 (a) PROVISIONAL - attempt number of this (artifact, rule version, parser version); 1 for
+          description: DEC-073 (a) APPROVED - attempt number of this (artifact, rule version, parser version); 1 for
             a first run, at most 3
           type: integer
           minimum: 1
@@ -36177,7 +36182,7 @@ components:
           type: integer
           minimum: 0
         golden_invalid_code_rows:
-          description: DEC-069 (a) PROVISIONAL - formula rows without a valid 14-digit code (counted, not checked)
+          description: DEC-069 (a) APPROVED - formula rows without a valid 14-digit code (counted, not checked)
           type: integer
           minimum: 0
         golden_batch_id:
@@ -47944,7 +47949,7 @@ components:
         row_version:
           type: integer
           minimum: 1
-      description: available_qty = RELEASED on hand - reserved (DEC-015 (a), PROVISIONAL); null while the DEC-015 gate is closed
+      description: available_qty = RELEASED on hand - reserved (DEC-015 (a), APPROVED 2026-12-23); null while the DEC-015 gate is closed
         (never computed from an unapproved rule).
     MaterialLotPage:
       type: object
@@ -50616,7 +50621,7 @@ x-aleekhan-conventions:
     - planning.
     - resource.
     - maintenance.
-    permissions: 'matrix v5.0 (DEC-084 PROVISIONAL, migration 0049): 29 permissions; the line supervisor holds LINE scope =
+    permissions: 'matrix v5.0 (DEC-084 (a) APPROVED 2026-12-22, migration 0049): 29 permissions; the line supervisor holds LINE scope =
       an ORG_UNIT assignment of resource_line.org_unit_id; employee holds none; management_viewer reads only.'
     side_effect_free_operations:
     - previewForecastConsumption
@@ -50630,7 +50635,8 @@ x-aleekhan-conventions:
     - estimates
     closed_operations:
       approveFastTrackRequest: DEC-014
-    provisional_operations:
+    provisional_operations: {}
+    decided_2026_12_24_operations:
       approveCalendarRevision:
       - DEC-034
       approveProgramVersion:
@@ -50643,6 +50649,12 @@ x-aleekhan-conventions:
       - DEC-091
       approveFastTrackRequest:
       - DEC-014
+    open_parts:
+      DEC-014: FastTrack limit and freeze period have no value (never defaulted); approveFastTrackRequest stays closed (409
+        RULE_NOT_APPROVED FASTTRACK_RULE_NOT_APPROVED); FastTrack runs only in WHAT_IF scenarios.
+      DEC-034: overtime is not counted in capacity until its rule is given.
+      DEC-088: parameter values have no value (never defaulted); runs use the labelled TECHNICAL_DEFAULT rule set, which never
+        becomes a firm commitment (RULE_SET_TECHNICAL_DEFAULT).
     planned_operations:
       getProgramMaterialRequirements: 'Not implemented in 05.4: forecast lines without a style have no BOM, and no approved
         rule maps a product-level forecast to materials; the gross requirement belongs to the PHASE_06 MRP (DEC-015). Stays

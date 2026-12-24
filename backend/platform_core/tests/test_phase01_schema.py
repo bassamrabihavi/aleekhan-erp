@@ -292,7 +292,7 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
     # DEC-073 PROVISIONAL) moved engineering_approver to 3.2 (re-queue of a FAILED DXF extraction run);
     # matrix v4.0 (0042, DEC-074 (a) APPROVED) added two BUSINESS roles at 4.0 and moved owner_admin,
     # management_viewer, engineering_officer, engineering_approver, product_data_steward, planning_officer and
-    # supply_officer to 4.0 (PHASE_04 section 12); matrix v5.0 (0049, DEC-084 = N5-1 (a) PROVISIONAL)
+    # supply_officer to 4.0 (PHASE_04 section 12); matrix v5.0 (0049, DEC-084 = N5-1 (a) APPROVED)
     # added three BUSINESS roles at 5.0 and moved owner_admin, management_viewer, planning_officer,
     # production_manager and commercial_manager to 5.0 (PHASE_05 section 13); matrix v6.0 (0054, DEC-094 =
     # N6-1 (a) APPROVED) added five BUSINESS roles at 6.0 and moved owner_admin, management_viewer,
@@ -353,7 +353,7 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         ("owner_admin", "engineering.opc.approve"),
         ("owner_admin", "engineering.time_standard.approve"),
         ("owner_admin", "engineering.time_policy.approve"),
-        # DEC-084 (N5-1 (a) PROVISIONAL), matrix v5.0 (0049): seven PHASE_05 decisions
+        # DEC-084 (N5-1 (a) APPROVED), matrix v5.0 (0049): seven PHASE_05 decisions
         ("owner_admin", "planning.program.approve"),
         ("owner_admin", "planning.scenario.approve"),
         ("owner_admin", "planning.transfer.approve"),

@@ -302,3 +302,5 @@ DEC-153,APPROVED,Bassam (employer),2026-12-24,card PHASE_08 thread 11:33 UTC 202
 DEC-144,PROVISIONAL,DEC-068 default,2026-12-24,"card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhURRMXxaTmLrvjdw3dBiXw8 asked 12:44 UTC, no answer in 2h: option (a) more specific scope wins (style, product, line, unit, factory); card stays open"
 DEC-153,APPROVED,APPROVED (employer card PHASE_08),2026-12-24,"critical defect -> NCR compulsory"
 DEC-144,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"N11-12 (a) more specific scope wins"
+DEC-154,APPROVED,Bassam (employer),2026-12-24,card PHASE_07 thread 14:07:36 UTC 2026-12-24
+DEC-154,APPROVED,APPROVED (employer card PHASE_07),2026-12-24,"unhanded shift: production manager corrects after day end"

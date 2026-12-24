@@ -683,6 +683,13 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   reservation (`reserveSeparation`), lot grade (`setLotGrade`), GAP close / cancel and raw cells (`listRawCells`) are
   served. `startRequirementRun` / `listRequirementRuns` stay PLANNED (not routed) and `supply.requirement.run` stays
   withheld; `qa.material_hold.release` stays withheld (DEC-143).
+- 06.8 rework 1 (`CONTRACT_VERSION` = `0.21.0-draft`, REV-1100): the employer approved every PROVISIONAL item on
+  2026-12-24 08:23 UTC. The six PHASE_05 `x-aleekhan-provisional-by` markers (DEC-034, DEC-090, DEC-087 x2, DEC-091,
+  DEC-014) are now `x-aleekhan-decided-by`; no operation carries `x-aleekhan-provisional-by`
+  (`test_api_contract.py::test_no_provisional_marker_names_an_approved_decision`). Behaviour unchanged:
+  `approveFastTrackRequest` still answers 409 `RULE_NOT_APPROVED` (FASTTRACK_RULE_NOT_APPROVED) because the DEC-014
+  FastTrack limit and freeze period are still open; DEC-088 parameter values stay open (TECHNICAL_DEFAULT rule set);
+  DEC-034 overtime is not counted until its rule is given (`implemented_phase05.open_parts`).
 - Rahkaran stays import only: `createImportBatch` reads a CLEAN xlsx document revision (sha256 must match) from the
   encrypted store; raw cells are an offset page (`offset` >= 0, 1 <= `limit` <= 100, `next_offset`); the snapshot
   list and the availability carry the stale banner (`as_of`, `freshness`, `threshold_hours`, `threshold_basis`

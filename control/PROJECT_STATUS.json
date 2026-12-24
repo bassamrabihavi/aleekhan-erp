@@ -3702,6 +3702,20 @@
       "resolution": "card PHASE_08 thread 11:33 UTC 2026-12-24",
       "decided_by": "Bassam (employer)",
       "decided_at": "2026-12-24T15:30:37+00:00"
+    },
+    {
+      "id": "DEC-154",
+      "priority": "P1",
+      "gate": "G07",
+      "domain": "production",
+      "issue": "Shift not handed over: after the day ends only the production manager corrects that day entries; late handover by the supervisor stays possible",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread",
+      "resolution": "card PHASE_07 thread 14:07:36 UTC 2026-12-24",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T16:00:50+00:00"
     }
   ],
   "ready_for_test": [
@@ -7988,7 +8002,21 @@
       "status": "PROVISIONAL",
       "by": "DEC-068 default",
       "note": "card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhURRMXxaTmLrvjdw3dBiXw8 asked 12:44 UTC, no answer in 2h: option (a) more specific scope wins (style, product, line, unit, factory); card stays open"
+    },
+    {
+      "at": "2026-12-24T16:00:50+00:00",
+      "kind": "decision_added",
+      "id": "DEC-154",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-24T16:00:50+00:00",
+      "kind": "decision",
+      "id": "DEC-154",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card PHASE_07 thread 14:07:36 UTC 2026-12-24"
     }
   ],
-  "updated_at": "2026-12-24T15:30:37+00:00"
+  "updated_at": "2026-12-24T16:00:50+00:00"
 }

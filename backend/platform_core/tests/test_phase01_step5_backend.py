@@ -84,7 +84,7 @@ def test_dec056_owner_holds_approval_read_and_decide_in_the_db() -> None:
         "engineering.opc.approve",
         "engineering.time_standard.approve",
         "engineering.time_policy.approve",
-        # DEC-084 = N5-1 (a) PROVISIONAL (matrix v5.0, 0049): seven PHASE_05 decisions
+        # DEC-084 = N5-1 (a) APPROVED (matrix v5.0, 0049): seven PHASE_05 decisions
         "planning.program.approve",
         "planning.scenario.approve",
         "planning.transfer.approve",

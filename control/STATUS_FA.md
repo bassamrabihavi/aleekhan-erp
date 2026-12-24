@@ -121,6 +121,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-24T16:00:50+00:00` decision id=DEC-154 status=APPROVED by=Bassam (employer) note=card PHASE_07 thread 14:07:36 UTC 2026-12-24
+- `2026-12-24T16:00:50+00:00` decision_added id=DEC-154 status=OPEN
 - `2026-12-24T15:30:37+00:00` decision id=DEC-144 status=PROVISIONAL by=DEC-068 default note=card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhURRMXxaTmLrvjdw3dBiXw8 asked 12:44 UTC, no answer in 2h: option (a) more specific scope wins (style, product, line, unit, factory); card stays open
 - `2026-12-24T15:30:37+00:00` decision id=DEC-153 status=APPROVED by=Bassam (employer) note=card PHASE_08 thread 11:33 UTC 2026-12-24
 - `2026-12-24T15:30:37+00:00` decision_added id=DEC-153 status=OPEN
@@ -134,5 +136,3 @@ flowchart LR
 - `2026-12-24T08:58:47+00:00` decision_added id=DEC-151 status=OPEN
 - `2026-12-24T08:32:05+00:00` decision id=DEC-034 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; holidays entered by production + second-person approval, overtime not counted until its rule is given
 - `2026-12-24T08:32:04+00:00` decision id=DEC-121 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; hall-board display account still OPEN (conflict with DEC-052)
-- `2026-12-24T08:32:04+00:00` decision id=DEC-088 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; parameter values still OPEN (never defaulted)
-- `2026-12-24T08:32:04+00:00` decision id=DEC-014 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; FastTrack limit and freeze period still OPEN (never defaulted)

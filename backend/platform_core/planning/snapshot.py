@@ -1,5 +1,6 @@
 """Frozen input snapshot of a solver run (PHASE_05 / 05.3; TC05, INV-05-15, INV-05-18, INV-05-10, INV-05-11,
-INV-05-17, INV-05-19; DEC-085 / DEC-088 / DEC-089 / DEC-091 / DEC-014 (a) PROVISIONAL).
+INV-05-17, INV-05-19; DEC-085 / DEC-088 / DEC-089 / DEC-091 / DEC-014 (a) APPROVED; DEC-088 values and the
+DEC-014 limit / freeze period OPEN).
 
 :func:`build_snapshot` reads everything a run needs and returns plain JSON (ids as text, times as whole
 minutes relative to ``horizon_from``, windows half-open ``[s, e)``); :func:`snapshot_hash` is the SHA-256 of
