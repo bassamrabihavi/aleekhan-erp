@@ -588,7 +588,7 @@ def test_the_list_shows_the_own_stage_without_values(maker: Who, deciders: list[
     def ids(who: Who) -> set[str]:
         rows = pay.list_pay_requests(who.caller)
         for r in rows:
-            matches("PayChangeRequestSummary", r)
+            matches("PayChangeRequestItem", r)
         return {r["id"] for r in rows}
 
     assert ids(maker) == ids(reader) == {str(waiting.pk), str(draft.pk)}

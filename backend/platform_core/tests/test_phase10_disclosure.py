@@ -6,11 +6,14 @@ from __future__ import annotations
 
 import itertools
 import random
+import sys
 import uuid
 from collections.abc import Sequence
 from fractions import Fraction
 
 import pytest
+from django.test import RequestFactory
+from django.views.debug import ExceptionReporter
 
 from platform_core.hr import disclosure
 from platform_core.hr.disclosure import reveals
@@ -199,6 +202,102 @@ def test_it_hides_at_least_what_the_definition_hides() -> None:
             assert got is (exact or pair), runs
             count[got] += 1
     assert min(count.values()) > 100, count
+
+
+def world(steps: Sequence[dict[str, float]], members: Sequence[str], step: int = 1) -> list[Run]:
+    """``steps`` = per run the change of each class since the first run; the classes are A-C, D-F, G-H."""
+    classes = {n: c for c in ("ABC", "DEF", "GH") for n in c}
+    return [
+        {NAMES[n]: float(-(-round((ord(n) - 60) * 10**9 * rise[classes[n]]) // step) * step) for n in names}
+        for rise, names in zip(steps, members, strict=True)
+    ]
+
+
+REV_1246: list[dict[str, float]] = [
+    {"ABC": 1, "DEF": 1, "GH": 1},
+    {"ABC": 1, "DEF": 1.1, "GH": 1.1},
+    {"ABC": 1, "DEF": 1.375, "GH": 1.21},
+    {"ABC": 1.2, "DEF": 1.71875, "GH": 1.5125},
+]
+
+
+def test_different_percentages_in_several_steps_cancel_exactly() -> None:
+    """REV-1246: products of percentages (1.1 x 1.25 = 1.375) are the same number for everybody."""
+    runs = world(REV_1246, ["ABDEG", *["ABCDEFGH"] * 3])
+    assert by_definition(runs, 3, real=True) and not by_definition(runs, 3, real=False)
+    assert not any(disclosure._stands_out(run, runs[3], 3) for run in runs[:3])
+    assert seen(runs) and not seen(runs[:3])
+
+
+@pytest.mark.parametrize("step", [1, 10_000])
+def test_random_groups_with_different_percentages_in_several_steps(step: int) -> None:
+    """Never visible when the definition calls the unrounded pay unsafe, also when the pay is rounded up."""
+    rnd = random.Random(1246)  # noqa: S311 - test data
+    unsafe = late = 0
+    for _ in range(2000):
+        now = {"ABC": Fraction(1), "DEF": Fraction(1), "GH": Fraction(1)}
+        steps: list[dict[str, float]] = []
+        members: list[str] = []
+        for n in range(rnd.randint(2, 5)):
+            if n:
+                now = {c: v * Fraction(rnd.choice((100, 110, 120, 125)), 100) for c, v in now.items()}
+            steps.append({c: float(v) for c, v in now.items()})
+            members.append("".join(sorted(rnd.sample("ABCDEFGH", rnd.randint(5, 8)))))
+        exact, stored = world(steps, members), world(steps, members, step)
+        got = reveals(stored[:-1], stored[-1], below=3)
+        if by_definition(exact, 3, real=True):
+            assert got, (steps, members)
+            unsafe += 1
+            late += len(exact) > 3
+    assert unsafe > 200 and late > 100, (unsafe, late)
+
+
+def test_many_different_rises_do_not_join_what_is_far_apart() -> None:
+    """REV-1247: 160 other people have rises spread evenly between those of C (17 %) and the others (20 %)."""
+    others = [uuid.UUID(int=n) for n in range(100, 300)]
+    before = dict.fromkeys(others, 2e9)
+    after = {m: 2e9 * (1.2 if n < 40 else 1.17 + 0.03 * (n - 40) / 160) for n, m in enumerate(others)}
+    runs = [group("ABCD"), group("EFGH"), before, after, group("ABCDEFGH", 1.2, C=1.17)]
+    assert not reveals(runs[:3], runs[3], below=3)
+    assert reveals(runs[:4], runs[4], below=3)
+
+
+@pytest.mark.parametrize("inside", ["_stands_out", "_changes", "_unsafe", "_recognised"])
+def test_an_error_report_shows_no_pay(inside: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """REV-1248: Django's report of an error at any depth, with the variables of every frame."""
+
+    def broken(*args: object, **_kw: object) -> None:
+        raise RuntimeError("synthetic")
+
+    # one level below: the frame of the function itself is in the report as well
+    below = {
+        "_stands_out": "abs",
+        "_changes": "_recognised",
+        "_unsafe": "_echelon",
+        "_recognised": "_nearest",
+    }
+    monkeypatch.setattr(disclosure, below[inside], broken, raising=False)
+    runs = [group("ABCD"), group("EFGH"), group("ABCDEFGH", 1.2)]
+    try:
+        reveals([group("ABCD")], group("ABCD", 1.1), below=3)
+        reveals(runs[:2], runs[2], below=3)
+    except RuntimeError:
+        reporter = ExceptionReporter(RequestFactory().get("/"), *sys.exc_info())
+    else:
+        pytest.fail("no error")
+    frames = reporter.get_traceback_frames()
+    assert inside in {f["function"] for f in frames}
+    ours = [f for f in frames if f["function"] not in ("broken", "test_an_error_report_shows_no_pay")]
+    shown = repr([f["vars"] for f in ours])
+    assert not [v for run in (*runs, group("ABCD", 1.1)) for v in run.values() if str(int(v)) in shown]
+
+
+def test_accepted_limit_known_fixed_amounts_that_differ_per_person() -> None:
+    """REV-1245, NOT covered: six get 20 % and an allowance for 0 to 3 children, G gets nothing. Whoever
+    knows the percentage and the number of children can work out the pay of G."""
+    children = {A: 0, B: 1, C: 2, D: 3, E: 0, F: 1}
+    after = {m: v if m == G else v * 1.2 + children[m] * 9e7 for m, v in SEVEN.items()}
+    assert not seen([SEVEN, after])
 
 
 def test_a_threshold_that_is_not_built_hides_everything() -> None:

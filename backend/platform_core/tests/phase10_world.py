@@ -3,8 +3,8 @@
 
 * :func:`holder` - TEST-ONLY: a person with exactly the given permissions of the seeded catalogue, through a
   synthetic role of its own. Who gets what from the real roles is tested in ``test_phase10_matrix``.
-* :data:`POLICY` - TEST-ONLY: a policy that closes the open DEC-021 follow-ups, so that an estimate can be
-  COMPLETE and the review and issue paths run. The shipped policy leaves every one open.
+* :data:`POLICY` - TEST-ONLY: the shipped policy without an overhead line, so that a test needs no overhead
+  rate. ``with_overhead(POLICY)`` is the shipped policy.
 * :func:`world` - an approved BOM and OPC with published time standards, and decided prices and rates.
 """
 
@@ -63,7 +63,7 @@ PAYROLL = "hr.payroll.read"
 BLIND = tuple(p for p in COSTING if p not in ("costing.breakdown.read", "costing.margin.read"))
 
 POLICY = policy.CostPolicy(
-    charges=MappingProxyType(dict.fromkeys(policy.OpenComponent, policy.Charge.NOT_CHARGED)),
+    charges=MappingProxyType(dict.fromkeys(policy.OpenComponent, policy.Charge.IN_OVERHEAD_RATE)),
     setup_batches=D(1),
 )
 

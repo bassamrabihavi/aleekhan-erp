@@ -22,7 +22,7 @@ from .models import (
     RateCard,
     RateRevision,
 )
-from .policy import HiddenReason
+from .policy import HiddenReason, in_overhead_rate
 from .pure import WAITING_UNIT, exact, unit_cost
 
 
@@ -101,8 +101,8 @@ def material_price(p: MaterialPriceRevision) -> dict[str, Any]:
 
 
 def _line(ln: EstimateLine, operations: Mapping[Any, Any]) -> dict[str, Any]:
-    """Waiting time has no component of its own in the table: it is the OVERHEAD line with the unit that only
-    waiting has (``pure``)."""
+    """Waiting time has no component of its own in the table: an estimate of an older rule has it as the
+    OVERHEAD line with the unit that only waiting has (``pure``)."""
     waiting = ln.component == CostComponent.OVERHEAD and ln.input_unit == WAITING_UNIT
     timed = ln.source_kind == LineSourceKind.TIME_STANDARD
     return {
@@ -145,6 +145,7 @@ def estimate(
         "completeness": e.completeness,
         "input_hash": e.input_hash,
         "rule_version": e.rule_version,
+        "in_overhead_rate": in_overhead_rate(e.rule_version),
         "problem_count": sum(1 for ln in lines if ln.problem),
     }
     if shows_cost(access, restricted):

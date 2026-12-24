@@ -1,6 +1,6 @@
 """Would one more visible labour rate let a reader work out somebody's pay? (P10-D8, employer card of
-2026-12-23 06:07 UTC; REV-1081, -1241, -1242.) Pure; decided once per run in ``labour_runs``. It works on the
-real pay, which is in memory only: no message, result or log of this module holds a value or a person.
+2026-12-23 06:07 UTC; REV-1081, -1241 to -1249.) Pure; decided once per run in ``labour_runs``. It works on
+the real pay, which is in memory only: no message, result or log of this module holds a value or a person.
 
 **Model.** The reader knows the members, counts and minutes of every visible run, so rate x minutes gives him
 the exact sum of the pay of its members (4 decimals of the rate are far finer than one pay value). He may also
@@ -13,7 +13,8 @@ out in one of three checks:
 2. **Real changes** (several runs). The same with the real change of the pay of each person as the entry: pay
    in this run / his first pay. A combination that cancels the pay of everybody outside S must cancel these
    numbers, whatever the reader knows. So start days, unchanged later records and different percentages need
-   no cases of their own. :func:`_changes` first makes equal what differs by rounding only.
+   no cases of their own. :func:`_changes` recognises each change from run to run, equal ones as the same
+   number in spite of rounding, and multiplies these numbers exactly.
 3. **The new run against each visible one** (:func:`_stands_out`), with more room for rounding. If one rule
    explains the pay of the common members except a few, these few and the joiners and leavers stand out.
    Rules: one ratio for all («20 %»), or a ratio and a fixed amount («10 % and 5 million»). When a rule
@@ -25,8 +26,10 @@ to 10,000 rial each, which is 0.01 % of a yearly pay of 1.2 billion. So two valu
 nearly everybody would seem to stand out, and the one who really does would be missed. Each width is asked on
 its own and one «unsafe» is enough, so more room only hides more.
 
-**Small groups** are on the safe side: with 3 or 4 common members nearly any change without one common
-ratio is explained for all but one or two of them by some rule, so the run is hidden.
+**Hidden without need** (the review measured two runs of random groups): with 3 or 4 common members nearly any
+change without one common ratio is explained for all but one or two of them by some rule. With 20 % for all
+and allowances that differ per person, 95 % of the groups of 5, 61 % of 7 and 27 % of 10 are hidden. One
+percentage for all is never hidden.
 
 **Arithmetic** of 1 and 2: exact, modulo a prime of 127 bits that is drawn for every question. With fractions
 the numbers grow (14 s for 300 people and 600 runs). An unsafe case is missed only if the prime divides one
@@ -36,12 +39,14 @@ most 2 entries, or two rows that are proportional outside their pivots. A thresh
 every rate is hidden then (fail closed).
 
 **Time** of one question, 300 people, monthly runs of 10 groups, slowest of all, without decrypting: separate
-groups of 30, 0.13 s after 3 years and 1.3 s after 5; groups of 60 that share people, 4.5 s and 3.8 s. Check
-3 is below 0.01 s of it.
+groups of 30, 0.24 s after 3 years and 1.9 s after 5; groups of 60 that share people, 3.0 s after 3 years.
 
 **Not covered** (packet, "Built in 10.3b"):
 
 * a reader who knows some pay already, for example his own;
+* a rise with fixed amounts that differ per person («20 % and an allowance per child»), REV-1245: whoever
+  knows the percentage, the allowances and who gets them can work out the pay of the one who got nothing. No
+  rule covers a reader who knows the rise of everybody else, except hiding far more rates;
 * fixed amounts in a rise when three or more runs are combined: checks 1 and 2 know ratios only;
 * rounding coarser than 0.02 % when three or more runs are combined;
 * differences below 0.02 %: nobody stands out by them;
@@ -53,8 +58,10 @@ from __future__ import annotations
 
 import secrets
 import uuid
+from bisect import bisect_left, insort
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
+from operator import itemgetter
 from typing import Final
 
 from django.views.decorators.debug import sensitive_variables
@@ -141,43 +148,68 @@ def _unsafe(rows: Iterable[Row], below: int, p: int) -> bool:
     return len(set(shapes)) < len(shapes)
 
 
-@sensitive_variables()
-def _level(ratios: Iterable[float]) -> float:
-    """The middle of the largest group of equal ratios; 1 without any."""
-    rows = sorted(ratios)
-    best, lo = (0, 0), 0
-    for hi, value in enumerate(rows):
-        while value > rows[lo] * (1 + SAME):
-            lo += 1
-        if hi + 1 - lo > best[1] - best[0]:
-            best = lo, hi + 1
-    return rows[(best[0] + best[1]) // 2] if rows else 1.0
+# a recognised change: its size, and the same number modulo the prime
+type Factor = tuple[float, int]
+
+
+def _nearest(value: float, known: Sequence[Factor]) -> Factor | None:
+    """The one of the sorted ``known`` closest to ``value``, if it is equal to it but for rounding."""
+    at = bisect_left(known, value, key=itemgetter(0))
+    near = [f for f in known[max(at - 1, 0) : at + 1] if abs(f[0] - value) <= SAME * value]
+    return min(near, key=lambda f: abs(f[0] - value)) if near else None
+
+
+def _recognised(value: float, seen: Sequence[Factor], found: Sequence[Factor], p: int) -> Factor:
+    """A change of pay as one number for everybody who has it. In this order: what somebody else got between
+    the same two runs (``seen``; so one step of 37.5 % equals 10 % and then 25 %), a whole percentage, a
+    change found before, a tenth or hundredth of a percent, the number itself. Its distance to the number is
+    at most SAME, so no chain of nearly equal changes can join two that are far apart (REV-1247)."""
+    if (same := _nearest(value, seen)) is not None:
+        return same
+    steps, whole = _FINE, max(round(value * _FINE), 1)
+    for coarse in (10_000, 1000, 100):
+        near = round(value * coarse)
+        if near and abs(near - value * coarse) <= SAME / 2 * value * coarse:
+            steps, whole = coarse, near
+    if steps != 100 and (same := _nearest(value, found)) is not None:
+        return same
+    return whole / steps, whole * pow(steps, -1, p) % p
 
 
 @sensitive_variables()
-def _changes(runs: Sequence[Members]) -> list[Row]:
-    """The entries of check 2: pay / (level of the run x first pay of the person). Rows and columns may be
-    multiplied by any number without changing who is involved in a combination; the level, the general rise
-    since earlier runs, is taken out only so that rounding can be recognised: equal numbers get one value."""
-    first: dict[uuid.UUID, float] = {}
-    last: dict[uuid.UUID, float] = {}
-    shares: list[dict[uuid.UUID, float]] = []
-    for run in runs:
-        paid = {m: value for m, value in run.items() if value > 0}
-        level = _level(value / last[m] for m, value in paid.items() if m in last)
-        last.update({m: value / level for m, value in paid.items()})
-        for m in paid:
-            first.setdefault(m, last[m])
-        shares.append({m: last[m] / first[m] for m in paid})
-    same: dict[float, int] = {}
-    group: list[float] = []
-    for value in [*sorted({v for row in shares for v in row.values()}), float("inf")]:
-        if group and value > group[-1] * (1 + SAME):
-            whole = group[0] <= 1 + SAME and group[-1] >= 1 - SAME
-            same.update(dict.fromkeys(group, _FINE if whole else round(group[len(group) // 2] * _FINE)))
-            group = []
-        group.append(value)
-    return [{m: same[v] for m, v in row.items()} for row in shares]
+def _changes(runs: Sequence[Members], p: int) -> list[Row]:
+    """The entries of check 2: pay / first pay of the person, modulo ``p``. They are products of the
+    recognised changes from run to run, not rounded products, so 1.1 x 1.25 and 1.375 cancel exactly
+    (REV-1246)."""
+    size: list[dict[uuid.UUID, float]] = []  # per run: pay / first pay, as recognised
+    entry: list[Row] = []
+    last: dict[uuid.UUID, tuple[int, float]] = {}  # the latest run of a person before, and his pay in it
+    found: list[Factor] = []
+    for n, run in enumerate(runs):
+        sizes: dict[uuid.UUID, float] = {}
+        row: Row = {}
+        between: dict[int, list[Factor]] = {}
+        # those seen in the latest run first: their small steps explain the larger ones of the others. The
+        # rounding of a high pay is the smallest
+        order = [(-last[m][0] if m in last else 1, -pay, m) for m, pay in run.items() if pay > 0]
+        for _seen, minus, m in sorted(order):
+            if m not in last:
+                sizes[m], row[m] = 1.0, 1
+                continue
+            before, old = last[m]
+            if before not in between:
+                then = entry[before]
+                pairs = {(row[q], then[q]): sizes[q] / size[before][q] for q in row if q in then}
+                between[before] = sorted([(x, a * pow(b, -1, p) % p) for (a, b), x in pairs.items()])
+            got = _recognised(-minus / old, between[before], found, p)
+            for new, known in ((got, between[before]), (got, found)):
+                if new not in known:
+                    insort(known, new)
+            sizes[m], row[m] = size[before][m] * got[0], entry[before][m] * got[1] % p
+        last.update({m: (n, run[m]) for m in row})
+        size.append(sizes)
+        entry.append(row)
+    return entry
 
 
 @sensitive_variables()
@@ -188,7 +220,7 @@ def _stands_out(old: Members, new: Members, below: int) -> bool:
     apart = len(old.keys() ^ new.keys())
     if apart >= below:
         return False
-    points = sorted((old[m], new[m]) for m in old.keys() & new.keys())
+    points = sorted([(old[m], new[m]) for m in old.keys() & new.keys()])
 
     def unsafe(ratio: float, fixed: float, widths: Sequence[float]) -> tuple[bool, bool]:
         """Is it unsafe at some width; does the rule explain everything at the smallest?"""
@@ -198,7 +230,7 @@ def _stands_out(old: Members, new: Members, below: int) -> bool:
             gap = abs(b - rule) - RIAL * (1 + abs(ratio))
             for n, width in enumerate(widths):
                 off[n] += gap > width * max(b, abs(rule))
-        return any(1 <= apart + n < below for n in off), apart + off[0] == 0
+        return any([1 <= apart + n < below for n in off]), apart + off[0] == 0
 
     found = False
     # the ratio of a high pay is the least rounded one
@@ -225,10 +257,11 @@ def _stands_out(old: Members, new: Members, below: int) -> bool:
 def reveals(visible: Sequence[Members], new: Members, *, below: int) -> bool:
     if below > BUILT_UP_TO:
         return True
-    if any(_stands_out(run, new, below) for run in visible):
-        return True
+    for run in visible:  # no generator: an error report would show its variables (REV-1248)
+        if _stands_out(run, new, below):
+            return True
     p = random_prime()
-    if _unsafe((dict.fromkeys(run, 1) for run in {frozenset(run) for run in (*visible, new)}), below, p):
+    if _unsafe([dict.fromkeys(run, 1) for run in {frozenset(run) for run in (*visible, new)}], below, p):
         return True
-    rows = {frozenset(row.items()) for row in _changes([*visible, new])}
-    return _unsafe((dict(row) for row in rows), below, p)
+    rows = {frozenset(row.items()) for row in _changes([*visible, new], p)}
+    return _unsafe([dict(row) for row in rows], below, p)

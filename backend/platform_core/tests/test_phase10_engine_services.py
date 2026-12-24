@@ -336,7 +336,12 @@ def test_golden_estimate_is_stored_with_its_sources(maker: Who, paid: Who, compl
     assert again.input_hash == est.input_hash and again.pk != est.pk
 
 
-def test_with_the_shipped_policy_an_estimate_is_incomplete_and_cannot_be_reviewed(
+def overhead(maker: Who, checker: Who, amount: str = "4") -> RateRevision:
+    card = f.rate_card("OVERHEAD", overhead_driver="LABOUR_MINUTE")
+    return _decide(checker, _propose_rate(maker, card, "2020-01-01", amount))
+
+
+def test_the_shipped_policy_without_an_overhead_rate_gives_no_total(
     maker: Who, checker: Who, paid: Who
 ) -> None:
     est = estimated(maker, w.world())
@@ -347,17 +352,65 @@ def test_with_the_shipped_policy_an_estimate_is_incomplete_and_cannot_be_reviewe
     )  # fmt: skip
     shown = read.get_estimate(paid.caller, est.pk)
     assert shown["total_amount_rial"] is None and shown["unit_cost_rial"] is None
-    named = {ln["component"] for ln in shown["lines"] if ln["problem"] == "COMPONENT_POLICY_MISSING"}
-    assert named == {"SETUP_MACHINE", "TOOLING", "PACKAGING", "FIXED_ORDER"}
-    (overhead,) = [ln for ln in shown["lines"] if ln["component"] == "OVERHEAD"]
-    assert (overhead["problem"], overhead["source_id"], overhead["input_qty"]) == (
-        "RATE_MISSING",
-        None,
-        "3.75",
-    )
+    (line,) = [ln for ln in shown["lines"] if ln["problem"]]
+    assert (line["component"], line["problem"], line["source_id"], line["input_qty"]) == (
+        "OVERHEAD", "RATE_MISSING", None, "3.75",
+    )  # fmt: skip
     _q, rev = offer(maker, est)
     assert rev.margin_amount_rial is None
     refused(R10.ESTIMATE_INCOMPLETE, review, checker, rev)
+
+
+@pytest.mark.parametrize(
+    ("quantity", "total", "per_unit"),
+    # per unit 23.1 + 12.5 + 10 + 1.25 x 4 = 50.6; once 6 x 10 + 4 x 20 + 6 x 4 = 164
+    [("1", "214.6", "214.6"), ("1000", "50764", "50.764")],
+)
+def test_with_the_shipped_policy_an_estimate_is_complete_and_can_be_offered(
+    maker: Who, checker: Who, paid: Who, quantity: str, total: str, per_unit: str
+) -> None:
+    """No test-only policy: approved rates, prices and standards are enough."""
+    overhead(maker, checker)
+    world = w.world(labour_minutes={"setup_person_min_per_batch": D(6)}, wait={"wait_calendar_min": D(30)})
+    est = reviewed(maker, checker, world, quantity=quantity)
+    assert (est.completeness, est.rule_version) == ("COMPLETE", policy.RULE_VERSION)
+    shown = read.get_estimate(paid.caller, est.pk)
+    assert (shown["total_amount_rial"], shown["unit_cost_rial"]) == (total, per_unit)
+    assert shown["in_overhead_rate"] == ["WAITING", "TOOLING", "PACKAGING", "FIXED_ORDER"]
+    components = [ln["component"] for ln in shown["lines"]]
+    assert components == ["MATERIAL", "LABOUR", "MACHINE", "SETUP_LABOUR", "SETUP_MACHINE", "OVERHEAD"]
+    _q, rev = offer(maker, est, "60000")
+    assert issue(checker, review(checker, rev)).status == "ISSUED"
+
+
+def test_an_estimate_of_an_older_rule_does_not_say_what_its_rule_did_not(maker: Who, paid: Who) -> None:
+    est = estimated(maker, w.world())
+    with w.unguarded():
+        Estimate.objects.filter(pk=est.pk).update(rule_version="p10-standard-cost-3")
+    assert read.get_estimate(paid.caller, est.pk)["in_overhead_rate"] == []
+
+
+def test_set_up_and_overhead_do_not_help_to_find_a_hidden_labour_rate(maker: Who, checker: Who) -> None:
+    """The hidden rate is only in the set-up line (no minutes per unit), so with that line, the overhead line
+    or two totals of different quantities it would be known. Finance gets none of them, also when the
+    estimate is not complete, and the margin of an offer neither."""
+    finance = w.holder(*w.COSTING)
+    only_setup = {"std_person_min_per_unit": D(0), "setup_person_min_per_batch": D(6)}
+    world = w.world(labour_minutes=only_setup)
+    made = [estimated(maker, world)]  # INCOMPLETE: no overhead rate yet
+    overhead(maker, checker)
+    made += [estimated(maker, world, quantity=q) for q in ("1", "1000")]
+    assert [e.completeness for e in made] == ["INCOMPLETE", "COMPLETE", "COMPLETE"]
+    # the attack is real: total - lines without labour = 6 x 10
+    known = D("23.1") + D(10) + D(80) + D(24)
+    assert made[1].total_amount_rial == known + 60
+    listed = {e["id"]: e for e in read.list_estimates(finance.caller)}
+    for est in made:
+        for shown in (read.get_estimate(finance.caller, est.pk), listed[str(est.pk)]):
+            assert not {"lines", "total_amount_rial", "unit_cost_rial"} & set(shown)
+    _q, rev = offer(maker, made[1], "500")
+    (seen,) = read.get_quote(finance.caller, rev.quote_id)["revisions"]
+    assert not {"margin_amount_rial", "margin_basis"} & set(seen)
 
 
 def test_an_approved_bom_without_a_line_never_gives_a_complete_estimate(maker: Who, complete: None) -> None:

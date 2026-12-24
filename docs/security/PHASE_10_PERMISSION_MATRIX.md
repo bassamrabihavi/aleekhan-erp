@@ -82,6 +82,8 @@ Nobody holds, on purpose:
    the run and never typed.
 10. The list of labour rate runs is read with `costing.rate.read`: id, class, day, hidden or not and the general reason; no
     member count and no minutes. The HR officer does not hold it, so he sees his run only in the answer to it.
+11. Whoever may read a pay request (requester, decider at his stage, reader of pay) sees the name of the person in it, also the HR
+    manager, who has no `resource.workforce.read` (REV-1262). No new permission.
 
 ## A request about a decider himself
 Nobody decides a request about himself, and nobody decides two stages of one request.

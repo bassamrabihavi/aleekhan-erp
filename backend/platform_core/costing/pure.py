@@ -12,15 +12,20 @@ quantity, half up to 4 decimals, never stored.
 line with one named problem and no amount; one problem removes the total. Nothing is replaced by zero, an
 average or an expired value, and ``None`` minutes mean "not measured", which is not zero.
 
-**Overhead** (employer card 2026-12-23) is one line: the approved overhead rate x the minutes of all LABOUR
-lines, so set-up labour, which is closed, is not in it. If the minutes of one labour line are not known, those
-of the overhead are not either. Without a rate in force the line has the problem ``RATE_MISSING``, also when
-the labour minutes are zero.
+**Set-up** (PROVISIONAL): the set-up minutes of an operation, labour and machine, count once per order, so
+they are spread over its quantity in the unit cost.
 
-**Undecided rules** become ``COMPONENT_POLICY_MISSING``: the components of :class:`~.policy.CostPolicy`, the
-number of set-up batches, minutes of persons or machines measured on a WAIT operation, which of several
-alternatives or price bases counts, whether an optional operation
-counts and how minutes are divided over several skill or machine classes of one operation.
+**Overhead** (employer card 2026-12-23) is one line: the approved overhead rate x the minutes of all LABOUR
+and SETUP_LABOUR lines. If the minutes of one of them are not known, those of the overhead are not either.
+Without a rate in force the line has the problem ``RATE_MISSING``, also when the labour minutes are zero.
+
+**In the overhead rate** (PROVISIONAL): tooling, packaging, waiting time and fixed order cost have no line and
+no zero; the estimate names them (``policy.in_overhead_rate``). Packaging that is a BOM line is material.
+
+**Undecided rules** become ``COMPONENT_POLICY_MISSING``: a component without a policy, minutes of persons or
+machines measured on a WAIT operation (work and not waiting; the operation has the wrong kind), which of
+several alternatives or price bases counts, whether an optional operation counts and how minutes are divided
+over several skill or machine classes of one operation.
 
 **Limits (technical, not a business rule).** :func:`check_limits` decides alone whether a result fits, before
 any rate or price is looked at (REV-1041): an answer that depended on the amount would let a caller find a
@@ -130,10 +135,11 @@ def group_rate(members: Iterable[tuple[Decimal, Decimal]]) -> Decimal:
     rows = list(members)
     if not rows:
         raise ValueError("a group has at least one member")
-    if any(not a.is_finite() or not m.is_finite() or a < 0 or m <= 0 for a, m in rows):
+    # lists and not generators: an error report would show the variables of a generator (REV-1248)
+    if any([not a.is_finite() or not m.is_finite() or a < 0 or m <= 0 for a, m in rows]):
         raise ValueError("amounts are not negative and minutes are positive")
     with exact():
-        amount, minutes = sum((a for a, _m in rows), ZERO), sum((m for _a, m in rows), ZERO)
+        amount, minutes = sum([a for a, _m in rows], ZERO), sum([m for _a, m in rows], ZERO)
     return _divide(amount, minutes)
 
 
@@ -457,8 +463,8 @@ _NO_STANDARD: Final = CostLine(
 
 
 def _waiting(op: OperationIn) -> list[CostLine]:
-    """Minutes of persons or machines measured on a WAIT operation: whether they are charged is not decided,
-    so each is a named problem, also when waiting itself is not charged."""
+    """Minutes of persons or machines measured on a WAIT operation: they are work, not waiting, so each is a
+    named problem although waiting itself is in the overhead rate."""
     std = op.standard
     if std is None:
         return [_NO_STANDARD] if op.ambiguous else []
@@ -497,7 +503,7 @@ def _operations(inp: CostInputs, policy: CostPolicy) -> list[CostLine]:
 
 
 def _overhead(labour: Sequence[CostLine], inp: CostInputs) -> CostLine:
-    """``labour`` = the LABOUR lines of the estimate, set-up not among them."""
+    """``labour`` = the LABOUR and SETUP_LABOUR lines of the estimate."""
 
     def line(qty: Decimal | None, problem: P | None, rate: RateIn | None = None) -> CostLine:
         return CostLine(
@@ -561,9 +567,9 @@ def check_limits(inp: CostInputs, policy: CostPolicy) -> None:
     Proof that nothing after it overflows. A material line is priced only if exactly one price is usable, and
     its quantity u_i is then gross x the factor of that price. Below every line counts with the largest factor
     of all usable prices, at least 1, so with no less than u_i, also when several are in force and none is
-    chosen. All measured minutes of work count, those of persons twice when overhead is charged on them. So
-    sum(u_i) <= MAX_USE over the priced lines, and a rate or price above MAX_AMOUNT is never used, while its
-    factor still counts. Rounding adds at most 0.00005 to each of n lines:
+    chosen. All measured minutes of work count, those of persons (set-up too) twice when overhead is
+    charged on them. So sum(u_i) <= MAX_USE over the priced lines, and a rate or price above MAX_AMOUNT is
+    never used, while its factor still counts. Rounding adds at most 0.00005 to each of n lines:
     total <= MAX_USE x MAX_AMOUNT + 0.00005 n = 10^18 - 10^9 + 0.00005 n < 10^18 for n < 2 x 10^13.
     The quantity is whole and at least 1, so unit cost <= total. A unit price is in [0, 10^18), so the margin
     is between -10^18 and 10^18. MAX_DIGITS keeps every product exact, so no amount raises ``Inexact`` either.
@@ -585,7 +591,7 @@ def check_limits(inp: CostInputs, policy: CostPolicy) -> None:
                 used += qty * max([ONE, *(factor for _price, factor in _prices(m, inp)[2])])
             for std in (o.standard for o in inp.operations if o.standard is not None):
                 used += ((std.person_min or ZERO) * times + (std.machine_min or ZERO)) * inp.quantity
-                used += ((std.setup_person_min or ZERO) + (std.setup_machine_min or ZERO)) * batches
+                used += ((std.setup_person_min or ZERO) * times + (std.setup_machine_min or ZERO)) * batches
     except Inexact:
         raise OutOfRange("digits") from None
     if used > MAX_USE:
@@ -621,7 +627,8 @@ def calculate(inp: CostInputs, policy: CostPolicy, *, rule_version: str) -> Calc
         work = _operations(inp, policy)
         lines = [*_materials(inp), *work, *_undecided(inp, policy)]
         if policy.charges[OpenComponent.OVERHEAD] == Charge.PER_LABOUR_MINUTE:
-            lines.append(_overhead([ln for ln in work if ln.component == C.LABOUR], inp))
+            labour = [ln for ln in work if ln.component in (C.LABOUR, C.SETUP_LABOUR)]
+            lines.append(_overhead(labour, inp))
         lines.sort(key=lambda ln: (_ORDER[ln.component], _identity(ln)))
         amounts = [ln.amount for ln in lines if ln.amount is not None]
         total = sum(amounts, ZERO) if len(amounts) == len(lines) else None

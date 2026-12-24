@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from django.db.models.functions import Now
 
-from platform_core.costing import policy, rates, read
+from platform_core.costing import rates, read
 from platform_core.costing.models import RateCard, RateRevision
 from platform_core.costing.refusals import R10
 from platform_core.devtools import phase04_factories as f4
@@ -672,11 +672,10 @@ def http(api_db: None, clear_cache: None) -> None:
 
 @pytest.mark.django_db(transaction=True)
 def test_the_whole_way_over_http_with_a_rate_nobody_in_finance_sees(
-    http: None, monkeypatch: pytest.MonkeyPatch
+    http: None,
 ) -> None:
     """HR runs, the cost officer proposes, the finance manager approves without the amount; an estimate with
     it has no figure at all for them, and with a visible rate it is complete."""
-    monkeypatch.setattr(policy, "CURRENT", w.with_overhead(w.POLICY))
     officer, cost, finance = (
         Session.of(role_holder(r)) for r in ("hr_officer", "cost_officer", "finance_manager")
     )
@@ -699,7 +698,7 @@ def test_the_whole_way_over_http_with_a_rate_nobody_in_finance_sees(
     finance.do("decideCostRateRevision", YES, target=rev["id"], version=1)
     # 216.8 of w.world + overhead 3.75 min at 4 = 15
     est = finance.ask("getEstimate", target=cost.do("createEstimate", world.body)["id"])
-    assert (est["total_amount_rial"], est["rule_version"]) == ("231.8", "p10-standard-cost-3")
+    assert (est["total_amount_rial"], est["rule_version"]) == ("231.8", "p10-standard-cost-4")
 
     for who in (cost, finance):
         who.fail("createLabourRateRun", {"resource_class_id": str(cls.pk), "as_of": "2020-02-01"}, status=403)

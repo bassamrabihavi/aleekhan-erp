@@ -81,6 +81,7 @@ def training(t: TrainingRecord) -> dict[str, Any]:
 
 
 def pay_request_summary(r: PayChangeRequest) -> dict[str, Any]:
+    """The answer of every write. It is stored for repeated requests, so it has no name."""
     return {
         **_head(r),
         "request_no": r.request_no,
@@ -90,12 +91,17 @@ def pay_request_summary(r: PayChangeRequest) -> dict[str, Any]:
     }
 
 
+def pay_request_item(r: PayChangeRequest) -> dict[str, Any]:
+    """For the two reads, whose answers are not stored: with the roster label of the person (REV-1262)."""
+    return {**pay_request_summary(r), "member_name": r.member.display_label}
+
+
 @sensitive_variables("value")
 def pay_request(
     r: PayChangeRequest, value: Decimal, decisions: Sequence[PayChangeDecision], access_log_id: uuid.UUID
 ) -> dict[str, Any]:
     return {
-        **pay_request_summary(r),
+        **pay_request_item(r),
         "proposed_salary_value": dec(value),
         "reason": r.reason,
         "requested_by": str(r.requested_by_id),

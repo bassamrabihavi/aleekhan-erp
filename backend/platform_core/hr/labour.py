@@ -70,7 +70,7 @@ def calculate(
     single value could be found by trying."""
     if len({m.member_id for m in members}) != len(members):
         raise ValueError("a member counts once")
-    rate = group_rate((m.salary_value, m.minutes) for m in members)
+    rate = group_rate([(m.salary_value, m.minutes) for m in members])
     with exact():
         if any(m.minutes % QTY_STEP for m in members):
             raise ValueError("minutes have at most 6 decimals")

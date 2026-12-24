@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
   title: Aleekhan Factory Platform API - PHASE_10 operations
-  version: 10.5.0-draft
+  version: 10.6.0-draft
   description: |
     DRAFT of step 10.4, prepared ahead of the formal start of PHASE_10 and NOT approved. Routed, except getPerformanceSummary (x-aleekhan-status planned: it waits for PHASE_07). Roles and permissions are those of docs/security/PHASE_10_PERMISSION_MATRIX.md (P10-D1 (a), PROVISIONAL). No person holds one of the new roles yet; without a role every operation answers 403.
     Kept apart from openapi-draft.yaml while several phases work in parallel; the merge is done with the PHASE_06 thread. No schema name collides with that file.
     Common parameters, headers and responses are references into openapi-draft.yaml. Temporary ids P10-*: docs/discovery/PHASE_10_DISCOVERY.md and PHASE_10_DECISION_PACKET_DRAFT.md.
-    DEC-021 is answered (c), overhead is charged per labour minute, and P10-D9 is answered (a) with a pay value for one whole Jalali year. Operations keep naming DEC-021 because follow-ups are open (set-up, waiting, tooling, packaging and fixed cost), and P10-D9 because our own choices in it are not confirmed yet.
+    DEC-021 is answered (c), overhead is charged per labour minute, and P10-D9 is answered (a) with a pay value for one whole Jalali year. Operations keep naming DEC-021 because two follow-ups are PROVISIONAL (one set-up per order; tooling, packaging, waiting and fixed order cost are part of the overhead rate), and P10-D9 because our own choices in it are not confirmed yet.
     Technical limits, no business rule: at most 10000000 products in one estimate, whole numbers only; a rate or material price of at most 1000000000 rial; at most 999999999 units of material and minutes together in one estimate (400 INVALID on quantity); at most 1000 values in one metric query (400 INVALID on dimensions).
     Every answer is no-store. An operation without a request body refuses a body with fields. A permission held outside the GLOBAL scope gives an empty list and 404 everywhere else.
 security:
@@ -2283,8 +2283,9 @@ components:
       - FIXED_ORDER
       - OVERHEAD
       - WAITING
-      description: WAITING is stored as an OVERHEAD line with the unit waiting-minute and named here; it never has
-        an amount while its rule is open.
+      description: Set-up counts once per order. OVERHEAD is charged on the minutes of LABOUR and SETUP_LABOUR. WAITING,
+        TOOLING, PACKAGING and FIXED_ORDER have no line under the present rule (Estimate.in_overhead_rate); an
+        estimate of an older rule may have one, with a problem and without an amount.
     CostRateCard:
       description: Labour uses a SKILL class, machine a MACHINE class; overhead names its driver (DEC-021). Kinds
         are never mixed (INV-10-01).
@@ -2525,6 +2526,7 @@ components:
       - completeness
       - input_hash
       - rule_version
+      - in_overhead_rate
       - problem_count
       properties:
         id:
@@ -2575,6 +2577,19 @@ components:
           - 'null'
           minLength: 1
           maxLength: 128
+        in_overhead_rate:
+          description: Components that the overhead rate pays for («در نرخ سربار»). They have no line and no amount,
+            also not zero. It follows from rule_version, so an estimate of an older rule keeps an empty list.
+            PROVISIONAL.
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - WAITING
+            - TOOLING
+            - PACKAGING
+            - FIXED_ORDER
         problem_count:
           type: integer
           minimum: 0
@@ -3316,6 +3331,7 @@ components:
       - row_version
       - request_no
       - member_id
+      - member_name
       - stage
       - proposed_salary_value
       - effective_from
@@ -3337,6 +3353,11 @@ components:
         member_id:
           type: string
           format: uuid
+        member_name:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The label of the roster entry, so that whoever decides knows whom the request is about.
         stage:
           $ref: '#/components/schemas/PayRequestStage'
         proposed_salary_value:
@@ -3379,8 +3400,43 @@ components:
           type: string
           minLength: 1
           maxLength: 2000
+    PayChangeRequestItem:
+      description: List row. No pay value. member_name is the label of the roster entry.
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - row_version
+      - request_no
+      - member_id
+      - member_name
+      - stage
+      - effective_from
+      properties:
+        id:
+          type: string
+          format: uuid
+        row_version:
+          type: integer
+          minimum: 1
+        request_no:
+          type: string
+          minLength: 1
+          maxLength: 128
+        member_id:
+          type: string
+          format: uuid
+        member_name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        stage:
+          $ref: '#/components/schemas/PayRequestStage'
+        effective_from:
+          type: string
+          format: date
     PayChangeRequestSummary:
-      description: 'No pay value: list row and the answer of every write, so no value reaches an idempotency record.'
+      description: 'Answer of every write: no pay value and no name, because the answer is stored for repeated requests.'
       type: object
       additionalProperties: false
       required:
@@ -3419,7 +3475,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/PayChangeRequestSummary'
+            $ref: '#/components/schemas/PayChangeRequestItem'
         page:
           $ref: openapi-draft.yaml#/components/schemas/PageMeta
     PayDecision:

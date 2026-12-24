@@ -190,17 +190,16 @@ def test_hidden_fields_are_absent_and_a_restricted_figure_is_logged(
 
 
 @db
-def test_a_line_names_its_operation_and_waiting_is_a_component(http: None) -> None:
-    """With the shipped policy: whether waiting costs anything is open."""
+def test_a_line_names_its_operation_and_waiting_is_in_the_overhead_rate(http: None) -> None:
     who = Session.of(w.holder(*w.COSTING, w.PAYROLL))
     world = w.world(wait={"wait_calendar_min": D(30)})
-    est = who.do("createEstimate", world.body)
-    lines = who.ask("getEstimate", target=est["id"])["lines"]
-    named = {(ln["component"], _label(ln["opc_operation_id"])) for ln in lines}
+    first = who.do("createEstimate", world.body)
+    est = who.ask("getEstimate", target=first["id"])
+    named = {(ln["component"], _label(ln["opc_operation_id"])) for ln in est["lines"]}
     assert {("MATERIAL", None), ("LABOUR", "10"), ("MACHINE", "20")} <= named
-    waiting = [ln for ln in lines if ln["component"] == "WAITING"]
-    assert waiting and all(ln["input_unit"] == "waiting-minute" and ln["problem"] for ln in waiting)
-    assert "waiting-minute" not in {ln["input_unit"] for ln in lines if ln["component"] != "WAITING"}
+    included = ["WAITING", "TOOLING", "PACKAGING", "FIXED_ORDER"]
+    assert not set(included) & {component for component, _op in named}
+    assert first["in_overhead_rate"] == est["in_overhead_rate"] == included
 
 
 def _label(operation_id: str | None) -> str | None:

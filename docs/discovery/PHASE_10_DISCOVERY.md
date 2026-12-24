@@ -82,7 +82,7 @@ Status words as in `CONFLICTS.md`.
 | P10-C19 | ROLES gives CEO "R aggregate only as approved" and IT Admin "X salary data by default"; the employer is owner and main admin (DEC-003) | ROLES; DEC-003 | RESOLVED (employer message 2026-12-22 16:47 UTC): the owner may see individual pay. Reading needs fresh MFA and is logged like every other reader. Seeing is not approving: a decision still needs the approver role. System administrators other than the owner see nothing. |
 | P10-C20 | Waste appears in the BOM (gross consumption) and again as «پرت و ریسک» in the P34 cost table | PHASE_04 waste rules; P34 | PROPOSED: material cost uses gross BOM consumption, so waste is counted once; "risk" is a separate, named overhead driver only if DEC-021 approves one. |
 | P10-C21 | A cost line shows amount and minutes, so any reader of the breakdown can compute the labour rate, while Commercial should not see rates | derived from P34 permissions | PROPOSED: field permission `costing.breakdown.read`; without it `Estimate.lines` is absent. The lines add up to the total, so they also need `costing.margin.read` (P10-C23). |
-| P10-C22 | P34 lists tooling, packaging and a fixed cost spread over the order quantity; no document says how they are charged | P34 `cost_breakdown` and cost table | OPEN → DEC-021. PROPOSED: each is its own component; until its policy is approved the estimate has the problem `COMPONENT_POLICY_MISSING` and stays INCOMPLETE. Packaging that is in the BOM is counted as material only. |
+| P10-C22 | P34 lists tooling, packaging and a fixed cost spread over the order quantity; no document says how they are charged | P34 `cost_breakdown` and cost table | DEC-021, PROVISIONAL (10.3c): part of the overhead rate, without a line of their own; the estimate names them. Packaging that is in the BOM is counted as material only. |
 | P10-C23 | Margin = price − unit cost, so a reader of both can compute it without the margin permission | derived | PROPOSED: unit and total cost are absent from the estimate without `costing.margin.read`; such a reader sees status and quoted price only. |
 | P10-C24 | ROLES gives Finance "R approved payroll subset"; the recommended DEC-022 (a) gives Finance no individual pay | ROLES; packet | Employer message 2026-12-22 16:47 UTC read as "the owner, but not Finance". Finance gets no individual pay; the reading was told to the employer and can be corrected by a grant. |
 
@@ -151,7 +151,7 @@ show its number.
 
 ## 7. Invariants (engine and database; tested from 10.2)
 - **INV-10-01** Material, labour, machine and overhead are separate components; a person-minute is never priced with a
-  machine rate or the reverse. Waiting time has no cost unless DEC-021 says so.
+  machine rate or the reverse. Waiting time has no line of its own (DEC-021, PROVISIONAL: in the overhead rate).
 - **INV-10-02** The amount of an approved revision is never edited; at most one is valid per key and date.
 - **INV-10-03** Every cost line names the exact source revision, quantity, unit and rate or price revision.
 - **INV-10-04** Same inputs → same `input_hash` and same amounts, independent of row order.

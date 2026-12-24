@@ -384,7 +384,7 @@ def test_each_missing_operation_input_is_one_named_problem() -> None:
 
 
 def test_minutes_measured_on_a_waiting_operation_are_never_dropped() -> None:
-    """REV-1046; the policy does not charge waiting."""
+    """REV-1046; waiting is in the overhead rate, work is not."""
     undecided = P.COMPONENT_POLICY_MISSING
 
     def wait(std: StandardIn | None, **over: Any) -> list[tuple[C, P]]:
@@ -399,26 +399,65 @@ def test_minutes_measured_on_a_waiting_operation_are_never_dropped() -> None:
     assert len(problems(run(operations=(only,)))) == 2  # no work at all, and the measured minutes
 
 
-def test_the_shipped_policy_names_every_open_component_and_never_gives_a_total() -> None:
-    assert policy.CURRENT.setup_batches is None and policy.SMALL_GROUP_BELOW == 3
+OVERHEAD = RateIn(uid(99), "OVERHEAD", None, D(4), START, card_id=uid(98), revision_no=2)
+
+
+def shipped(**over: Any) -> pure.Calculation:
+    """The shipped policy with an overhead rate of 4, and 6 minutes of set-up labour."""
+    op_l, op_m = base().operations
+    op_l = dataclasses.replace(op_l, standard=standard(STD_L, person="1.25", sp=6))
+    data: dict[str, Any] = {"operations": (op_l, op_m), "rates": (*base().rates, OVERHEAD), **over}
+    return run(policy.CURRENT, **data)
+
+
+@pytest.mark.parametrize(
+    ("quantity", "total", "per_unit"),
+    [
+        # set-up 6 x 10 + 4 x 20 + overhead on it 6 x 4 = 164, whatever the quantity
+        # 1: 23.1 + 1.6667 (0.5 x 3.3333 = 1.66665) + 12.5 + 10 + 5 + 164
+        (1, "216.2667", "216.2667"),
+        # 3: 221.8 (see base) + set-up labour 60 + overhead (3.75 + 6) x 4 = 39
+        (3, "320.8", "106.9333"),
+        # 1000: 23100 + 1666.65 + 12500 + 10000 + 5000 + 164
+        (1000, "52430.65", "52.4307"),
+    ],
+)
+def test_golden_the_shipped_policy_gives_a_complete_estimate(
+    quantity: int, total: str, per_unit: str
+) -> None:
+    result = shipped(quantity=D(quantity))
+    assert result.complete and result.total == D(total)
+    assert pure.unit_cost(result.total, D(quantity)) == D(per_unit)
+    lines = {ln.component: (ln.input_qty, ln.amount) for ln in result.lines}
+    assert lines[C.SETUP_LABOUR] == (D(6), D(60)) and lines[C.SETUP_MACHINE] == (D(4), D(80))
+    assert lines[C.OVERHEAD] == (D("1.25") * quantity + 6, (D("1.25") * quantity + 6) * 4)
+    # in the overhead rate: no line, so no zero either
+    assert not {C.TOOLING, C.PACKAGING, C.FIXED_ORDER} & set(lines)
+
+
+def test_the_shipped_policy_and_what_an_estimate_says_about_the_overhead_rate() -> None:
+    assert policy.CURRENT.setup_batches == 1 and policy.SMALL_GROUP_BELOW == 3
     charges = dict(policy.CURRENT.charges)
     assert charges.pop(policy.OpenComponent.OVERHEAD) == policy.Charge.PER_LABOUR_MINUTE
-    assert set(charges.values()) == {policy.Charge.NOT_APPROVED}
-    op_l, op_m = base().operations
+    assert set(charges.values()) == {policy.Charge.IN_OVERHEAD_RATE}
+    assert policy.in_overhead_rate(policy.RULE_VERSION) == sorted(charges, key=list(charges).index)
+    for old in (None, "", "p10-standard-cost-3"):
+        assert policy.in_overhead_rate(old) == []
+    # they are paid with the overhead rate, so without that rate there is no total
+    assert problems(shipped(rates=base().rates)) == [(C.OVERHEAD, P.RATE_MISSING)]
+    waiting = OperationIn(uid(97), "WAIT", dataclasses.replace(standard(uid(96)), wait_min=D(30)))
+    assert shipped(operations=(*base().operations, waiting)).complete
+
+
+def test_a_component_without_a_policy_is_a_named_problem() -> None:
+    """Not the shipped policy: what an answer of the employer could open again."""
+    charges = dict.fromkeys(policy.OpenComponent, policy.Charge.NOT_APPROVED)
+    pol = policy.CostPolicy(charges=charges, setup_batches=None)
     waiting = OperationIn(uid(97), "WAIT", None)
-    found = problems(run(policy.CURRENT, operations=(op_l, op_m, waiting)))
-    missing = P.COMPONENT_POLICY_MISSING
-    assert sorted(found) == sorted(
-        [
-            (C.SETUP_MACHINE, missing),
-            (C.OVERHEAD, P.RATE_MISSING),  # charged, and no rate is approved
-            (C.OVERHEAD, missing),  # waiting time
-            (C.TOOLING, missing),
-            (C.PACKAGING, missing),
-            (C.FIXED_ORDER, missing),
-        ]
-    )
-    assert all(ln.amount is None for ln in run(policy.CURRENT).lines if ln.problem)
+    result = run(pol, operations=(*base().operations, waiting))
+    named = [C.SETUP_MACHINE, C.TOOLING, C.PACKAGING, C.FIXED_ORDER, C.OVERHEAD, C.OVERHEAD]
+    assert problems(result) == [(c, P.COMPONENT_POLICY_MISSING) for c in named]
+    assert all(ln.amount is None for ln in result.lines if ln.problem)
 
 
 # ------------------------------------------------------------------------------------------------ overhead
@@ -442,13 +481,13 @@ def overhead_of(rate: Any = "4", **over: Any) -> tuple[Any, ...]:
     return ln.input_qty, ln.problem, ln.amount, result.total
 
 
-def test_golden_overhead_is_the_rate_times_the_running_labour_minutes() -> None:
-    """3.75 minutes at 4 = 15 on top of 221.8. Set-up labour of 6 minutes a batch is charged as labour (60)
-    and stays out of the driver; a second operation is in it."""
+def test_golden_overhead_is_the_rate_times_the_minutes_of_all_labour() -> None:
+    """3.75 minutes at 4 = 15 on top of 221.8. 6 minutes of set-up labour are charged as labour (60) and
+    are in the driver, (3.75 + 6) x 4 = 39; so is a second operation."""
     op_l, op_m = base().operations
     assert overhead_of() == (D("3.75"), None, D("15.0000"), D("236.8"))
     with_setup = dataclasses.replace(op_l, standard=standard(STD_L, person="1.25", sp=6))
-    assert overhead_of(operations=(with_setup, op_m)) == (D("3.75"), None, D("15.0000"), D("296.8"))
+    assert overhead_of(operations=(with_setup, op_m)) == (D("9.75"), None, D("39.0000"), D("320.8"))
     second = OperationIn(uid(97), "MANUAL", standard(uid(96), person=1), (SKILL,))
     assert overhead_of(operations=(op_l, second, op_m))[:3] == (D("6.75"), None, D("27.0000"))
     assert overhead_of("0.33335")[2] == D("1.2501")  # 1.2500625, half up, once
@@ -460,7 +499,7 @@ def test_overhead_without_a_rate_or_with_unknown_minutes_is_a_problem_and_never_
     late = RateIn(RATE_O, "OVERHEAD", None, D(4), dt.date(2020, 2, 2), card_id=CARD, revision_no=2)
     assert overhead_of(None, rates=(*base().rates, late))[1] == P.RATE_MISSING
     assert overhead_of(str(pure.MAX_AMOUNT + 1))[1] == P.RATE_MISSING  # stored before the limit
-    for std in (None, standard(STD_L, person=None)):
+    for std in (None, standard(STD_L, person=None), standard(STD_L, person=1, sp=None)):
         unknown = dataclasses.replace(op_l, standard=std)
         assert overhead_of(operations=(unknown, op_m)) == (None, P.TIME_STANDARD_MISSING, None, None)
     unclear = dataclasses.replace(op_l, optional=True)

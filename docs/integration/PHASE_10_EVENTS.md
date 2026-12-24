@@ -58,8 +58,8 @@ Limits today:
 
 - A quote is shown as `ISSUED` after its last valid day until the sweep has run (10.6: normally within minutes after midnight
   in Tehran), so a consumer compares `valid_until` itself.
-- With the shipped policy every estimate is incomplete (open follow-ups of DEC-021), so `estimate.reviewed` and
-  the quote events from `reviewed` on do not occur yet.
+- Since 10.3c an estimate with approved rates, prices and standards is complete, so `estimate.reviewed` and the quote events
+  from `reviewed` on can occur.
 - Reading a pay-restricted figure writes the audit action `costing.restricted_rate.read`, not an event.
 - The three sweeps are scheduled since 10.6 ([PHASE_10_JOBS.md](../ops/PHASE_10_JOBS.md)). A certificate is shown as EXPIRED after
   its last valid day even before the sweep has run; an approved pay change stays APPROVED until it runs on or after its start date.

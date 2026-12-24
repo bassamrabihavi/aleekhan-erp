@@ -2,8 +2,7 @@
 
 ``create_estimate`` reads the approved BOM and OPC revision, the published time standards, and the rates and
 prices decided for ``as_of``, calculates (``pure.calculate``) and stores estimate and lines in one
-transaction. While a component has no approved policy every estimate is INCOMPLETE and therefore cannot be
-reviewed or issued.
+transaction. An estimate with a missing input is INCOMPLETE and therefore cannot be reviewed or issued.
 
 A published standard is found as in ``time_standards.find_published``: exactly one for the operation,
 otherwise none. One that starts after ``as_of`` (day in Tehran) does not count. One that engineering flagged

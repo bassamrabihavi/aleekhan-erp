@@ -30,12 +30,26 @@ pricing uses rates, not salaries. Blocks: use of every `hr.payroll*` operation. 
 **Overhead, answered by employer card 2026-12-23 07:37 UTC: per labour minute.** Finance enters one overhead rate per minute
 of labour, a second person approves it. Rejected: a percentage of the material cost; per machine minute; not charged for now.
 **Set-up time.** Asked by card 2026-12-23 20:38 UTC: once per order (recommended), per production batch, or not charged.
-**PROVISIONAL (DEC-068 default), applied 2026-12-24 00:16 UTC without an answer: once per order.** A later answer wins. Not built
-yet.
+**PROVISIONAL (DEC-068 default), applied 2026-12-24 00:16 UTC without an answer: once per order.** A later answer wins.
 **Tooling, packaging, waiting and fixed order cost.** Asked by card 2026-12-24 00:17 UTC: part of the overhead rate
-(recommended), each separately, or not charged for now. DEC-068 default from 02:17 UTC.
-Blocks: a complete estimate. Follow-up: whether set-up and waiting time are charged;
-how tooling, packaging and the fixed cost of an order are charged (until then an estimate says it is incomplete).
+(recommended), each separately, or not charged for now. **PROVISIONAL (DEC-068 default), applied 2026-12-24 02:59 UTC without an answer: part of the overhead rate.** A later answer wins.
+
+### Built in 10.3c — our own choices until the employer answers
+1. **Set-up:** every operation with set-up minutes is set up once per order, labour and machine, whatever the quantity. The cost is
+   spread over the ordered quantity, so a small order is dearer per unit. Set-up minutes that nobody measured are a named
+   problem, not zero.
+2. **The minutes of set-up labour count for the overhead**, because the answer was «به نسبت دقیقه کار» and set-up is work of people too.
+   Without this, the overhead of set-up work would fall on the running minutes of other orders. Finance must therefore divide
+   the yearly overhead by **all** labour minutes, set-up included, when it works out the rate.
+3. **«در نرخ سربار»:** tooling, packaging, waiting and fixed order cost have no line and no amount of their own, also not zero; the
+   estimate names them. **Finance must include these costs in the overhead rate it enters**, or they are missing from every
+   price. The system cannot check this. A fixed cost of an order is then charged by minutes, not once per order.
+4. Packaging material that is a line of the BOM is still charged as material. It must not be in the overhead rate as well.
+5. Work minutes of a person or a machine that were measured on a waiting operation are not waiting: the estimate names them as a
+   problem until engineering gives the operation the right kind.
+6. An estimate keeps the rule it was calculated with (`p10-standard-cost-4` from now on); older ones do not change.
+7. **Name in a pay request** (REV-1262): whoever may read a request sees the name of the person in the list and in the opened
+   request (the label of the roster entry). No new permission; no name in audit, events, logs or stored answers.
 
 ## DEC-022, approvers of a pay change
 **Answered by employer card 2026-12-23 10:32 UTC: the production manager, then the employer himself.** Performance stage: role
@@ -133,13 +147,13 @@ Labour rate run (`hr/labour_runs.py`, `hr/disclosure.py`):
    - the new run against each visible run: one rule (the same percentage, or a percentage and a fixed amount) explains the pay of the
      common members except those few; joiners and leavers count with them. When a percentage explains everybody, or a percentage
      and a fixed amount do so for at least 4 different old pays, and nobody joined or left, the run stays visible.
-   Two pays agree within 0.02 % and 1 rial, because raised pay is rounded; the check is repeated with 0.1 % and 1 % (1 % only for a
-   percentage). So one person with another percentage, or without the general rise, hides the run. The old pay is decrypted in
-   memory for this. The answer is given when the run is made and never changes. For a threshold above 3 every rate would be hidden
-   until that is built.
+   Two pays agree within 0.02 % and 1 rial, because raised pay is rounded; the second check is repeated with 0.1 % and 1 % (1 %
+   only for a percentage). One person with another percentage than all others hides the run. One person without the rise hides it
+   too when the rise of the others follows one such rule; when fixed amounts differ per person it is **not** always hidden
+   (REV-1245, limits below). The old pay is decrypted in memory for this. The answer is given when the run is made and never
+   changes. For a threshold above 3 every rate would be hidden until that is built.
 Overhead (`costing/pure.py`):
-9. **Set-up labour is not in the labour minutes** that overhead is charged on, as long as set-up itself is not charged. Without
-   an approved overhead rate an estimate is incomplete; it is never zero.
+9. Without an approved overhead rate an estimate is incomplete; it is never zero. Set-up labour: see "Built in 10.3c".
 
 Known limits, to tell the employer:
 - A calendar changed in the middle of a year: the new revision replaces the old one as a whole, so it must cover the year from its
@@ -147,13 +161,24 @@ Known limits, to tell the employer:
 - A Finance reader who is himself a member of a group knows his own pay. With it, a comparison that concerns 3 persons concerns
   only 2 for him.
 - After a hidden run the next runs of the same group stay hidden, until at least 3 persons differ from the visible one.
+- **Not covered, to be decided by the employer (REV-1245):** a rise with fixed amounts that differ per person, for example 20 % and an
+  allowance per child. If one person gets nothing, both rates can stay visible, and whoever knows the percentage, the allowances
+  and who gets them can work out that person's pay exactly. No rule can cover a reader who knows the rise of everybody else,
+  except hiding far more rates. Question: acceptable, or hide more?
 - Not covered: a rise with a fixed amount when three or more runs must be combined; rounding coarser than 0.02 % when three or more
   runs must be combined; a difference of one person below 0.02 % of his pay.
-- More is hidden than necessary in groups with 3 or 4 common members when pay changes without one common percentage.
+- More is hidden than necessary, also in groups of up to about 10 (REV-1249). Two runs, random groups, measured by the review: one
+  percentage for all: never hidden. 20 % and allowances for 0 to 3 children: hidden for 99 % of the groups of 3, 95 % of 5, 61 % of 7,
+  27 % of 10, 5 % of 15. Own rises of 15 to 25 %: 100 %, 47 %, 6 %, 1 %, 0 %.
 - If only one or two people of a group get a rise, or one or two join or leave, its next rates are hidden. Single rises
   spread over the year can therefore hide a large part of the monthly rates; one run a year after the general rise hides few.
 - `COMPARISON` itself tells Finance that few persons differ from a visible run; never who or how much.
 - Finance can estimate: an average of a group of similar people is close to the pay of each.
+
+## P10-D13 (P1), offers on an outdated estimate
+Asked by card 2026-12-24 02:59 UTC: after a price, BOM, OPC, standard or rate was replaced, may a new offer still be issued on
+the old estimate? No, a fresh estimate is needed (recommended); yes with a warning; yes without one (today's behaviour).
+Issued offers never change. DEC-068 default from 04:59 UTC.
 
 ## P10-D10 (P1) — fresh prices after an offer has ended
 Not asked yet. **Our own choice until the employer answers: (a), built in 10.3.**

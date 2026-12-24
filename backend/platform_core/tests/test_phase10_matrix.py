@@ -24,7 +24,7 @@ from platform_core.devtools.phase02_engine import holder
 from platform_core.hr import pay, policy
 from platform_core.hr.models import PayAccessLog, PayChangeRequest
 from platform_core.identity.models import Permission, Role, RoleAssignment, RolePermission
-from platform_core.models import AuditEvent
+from platform_core.models import AuditEvent, IdempotencyRecord, OutboxEvent
 from platform_core.tests import openapi_contract as oc
 from platform_core.tests import phase10_world as w
 from platform_core.tests import test_api_contract_planned_phase10 as contract
@@ -365,6 +365,32 @@ def test_a_pay_change_goes_through_the_production_manager_hr_and_the_owner(http:
         assert req["stage"] == after
     record = manager.ask("getMemberPay", WHY, target=member.pk)["records"]
     assert [r["salary_value"] for r in record] == ["321.5"]
+
+
+@tx
+def test_whoever_decides_sees_whose_pay_it_is_and_the_name_is_stored_nowhere(
+    http: None, caplog: pytest.LogCaptureFixture
+) -> None:
+    """REV-1262: the HR manager has no permission for the roster, so the name is in the request itself."""
+    caplog.set_level("DEBUG")
+    makers = ("hr_officer", "production_manager", "hr_manager", "owner_admin")
+    officer, *deciders = (Session.of(holder(r)) for r in makers)
+    member = f5.member(display_label="Synthetic Name 4711")
+    req = sent(officer, member)
+    assert "member_name" not in req
+    call(deciders[1].client, "listPayChangeRequests")  # not at his stage yet
+    for who in deciders:
+        (item,) = who.ask("listPayChangeRequests")["items"]
+        shown = who.ask("getPayChangeRequest", WHY, target=req["id"])
+        assert item["member_name"] == shown["member_name"] == "Synthetic Name 4711"
+        assert "proposed_salary_value" not in item
+        req = decided(who, req)
+        assert "member_name" not in req
+    stored = [
+        *AuditEvent.objects.values(), *OutboxEvent.objects.values(), *IdempotencyRecord.objects.values(),
+        *PayAccessLog.objects.values(), *(r.getMessage() for r in caplog.records),
+    ]  # fmt: skip
+    assert len(stored) > 10 and "4711" not in repr(stored)
 
 
 @tx

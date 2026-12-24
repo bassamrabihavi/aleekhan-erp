@@ -430,13 +430,12 @@ def list_pay_requests(
     limit: int = 50,
     request_id: uuid.UUID | None = None,
 ) -> Slice[dict[str, Any]]:
-    """Without values. Requests he made and those waiting at a stage he may decide, except about himself; all
-    of them for a reader of pay."""
+    """Without values, with the name of the person. Requests he made and those waiting at a stage he may
+    decide, except about himself; all of them for a reader of pay."""
     with refusal_audited(caller, f"{REQUEST}.list", REQUEST, None, request_id):
         authorize(caller, READ)
-    return _page(PayChangeRequest.objects.filter(_listed(caller)), after, limit).map(
-        views.pay_request_summary
-    )
+    rows = PayChangeRequest.objects.filter(_listed(caller)).select_related("member")
+    return _page(rows, after, limit).map(views.pay_request_item)
 
 
 def _may(caller: Caller, action: str) -> bool:

@@ -125,13 +125,15 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
   revision; 10.3 opens this with its rule and test.
 - Coverage of an estimate beyond section 3: which alternative is used and that only one is, optional operations, waiting
   time, the machine and set-up lines of an operation that already has its labour line, several skill classes in one
-  operation (one line per component and source), tooling, packaging and fixed cost: 10.3. That there is an overhead line, and
-  that its minutes are those of the `LABOUR` lines (without set-up): engine.
+  operation (one line per component and source): 10.3. That there is an overhead line, and
+  that its minutes are those of the `LABOUR` and `SETUP_LABOUR` lines: engine.
 - An approved BOM revision without any line: the guard has nothing to look for; the engine names it `BOM_INCOMPLETE`
   (REV-1032, tested).
 - An end date of today or later that an estimate with a later `as_of` already uses.
 - `margin_amount_rial` = unit price minus unit cost: engine.
-- `TOOLING`, `PACKAGING` and `FIXED_ORDER` lines take a rate or price of any kind until their policy exists.
+- `TOOLING`, `PACKAGING` and `FIXED_ORDER` lines take a rate or price of any kind. The engine writes none under the rule
+  `p10-standard-cost-4`: these and waiting are in the overhead rate (PROVISIONAL). That is not a column; it follows from
+  `rule_version` (`costing/policy.py`).
 - That a value behind `AKE1` is really encrypted, padded and bound to its request, and that the key reference names a
   configured key: the CHECK sees only prefix and length.
 - Author unknown: with `created_by` NULL the "not the writer" rules pass, and `updated_by` is not compared. The engine
@@ -146,7 +148,7 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
 - The person who gave the last approval is the `created_by` of the pay record, also when the sweep writes it (10.3).
 - A reason for submitting or withdrawing a pay request and for publishing or retiring a metric: no column takes one, so the
   contract does not ask for it any more and a sent text is refused (10.4).
-- Waiting time is stored as an `OVERHEAD` line with the unit `waiting-minute`; the API names it `WAITING` (10.4).
+- Waiting time of an estimate of an older rule is stored as an `OVERHEAD` line with the unit `waiting-minute`; the API names it `WAITING` (10.4).
 - The operation of an estimate line: read through its time standard. For a line WITHOUT a usable standard it is not stored, so
   the API cannot name it. This needs a nullable column (`opc_operation`) and a decision when to migrate.
 - The request hash of the idempotency record: for pay operations it is made from a keyed fingerprint that includes the
