@@ -1,0 +1,17 @@
+# orchestrator, 043be848: lint, typecheck, vitest
+
+> aleekhan-frontend@0.0.0 lint
+> eslint --max-warnings=0 .
+
+
+> aleekhan-frontend@0.0.0 typecheck
+> tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json
+
+      Tests  250 passed (250)
+   Start at  23:38:46
+   Duration  22.16s (tests 55%, environment 29%, import 8%, transform 5%, setup 3%)
+
+Environment  jsdom was created 20 times · 17.44s total, 29% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
