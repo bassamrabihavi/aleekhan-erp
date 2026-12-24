@@ -1,0 +1,164 @@
+# PHASE REPORT (DRAFT) — PHASE_11 AI, Rules & Administration
+
+> **PHASE_11 is not started.** This draft describes preparatory work. It claims no phase status, no step status, no PASS and no Gate.
+> The word PASS below is the text of a log or of an advisory review file, nothing more.
+>
+> **Before any of this can count, in this order:**
+> 1. PHASE_06 and PHASE_07 are accepted at their Gates by the employer (PHASE_07 has not started).
+> 2. The employer starts PHASE_11 formally.
+> 3. Migrations 1101 to 1104 get their final numbers after the last migration of that day; contract, permissions and registers are merged (`OPEN_ITEMS.md` part b).
+> 4. One full CI on one commit (DEC-083). It has never run with this work as the Gate candidate.
+> 5. Golden tests with the private sources, on a machine that has them. None ran here, and none is defined for this phase yet; the first real rule needs one.
+> 6. UI fidelity measured on a clean committed tree. Every number so far comes from a tree with uncommitted files.
+
+```
+PROJECT: Aleekhan
+PHASE: PHASE_11 (دستیار AI، قوانین پویا و مانیتورینگ)
+COMMIT SHA: 79acd09b (code bd570737; includes PHASE_06 up to e3c3ed9d)
+BRANCH/PR: claude/project-thread-wcrwyw
+STATUS: PREPARATORY, not started. PARTIAL in the sense of the report schema
+TIME OF REPORT (UTC): 2026-12-24
+IMPLEMENTER: Claude Code (aleekhan-implementer); machine cloud-vm (ALEEKHAN_PRIVATE_DIR not set)
+SOURCE BASELINE: handoff v1.0, 03_PHASE_PLAN/PHASE_11.md; DECISION_LOG up to 2026-12-24; no private source read
+```
+
+Companions: `TRACE_MAP.md` (requirement to code, test, evidence), `OPEN_ITEMS.md` (decisions, integration, IT, limits), `UAT_HOWTO_FA.md`.
+
+## 1. Purpose and acceptance IDs
+
+- **Rules (page 47):** a catalogue of all rules. New rules are a closed expression tree with golden cases, a second person, publication, rollback and simulation.
+- **Forms (page 42):** dynamic fields and layouts for customer, product, style, order and serial, with revisions and two people.
+- **Operations (page 36):** health of the parts, queues, dead letters, retry. No force stop.
+- **Assistant (page 45):** a read-only gateway with permissions per tool, an outbound filter, sources, a cost ceiling and an audit trail. **It is OFF, and no provider or network client exists.**
+
+Acceptance: AI-01, AI-02 and SEC-02 have tests and evidence (`TRACE_MAP.md` section 3). AI-01 and AI-02 are proven with a scripted provider only.
+
+**As delivered, almost all of it answers 403.** The 30 new permissions are proposals (DEC-134) and nobody holds them.
+
+## 2. Actual changes
+
+### Steps, commits, reviews (all reviews are advisory)
+
+| Step | Commits | Review files and their verdict lines |
+|---|---|---|
+| 11.1 Discovery & Contract | 075ce5d, c02459e | `step-1/REVIEW.md` PASS |
+| 11.2 Database | 812c701, 9824794 | `step-2/REVIEW.md` PASS (round 2; round 1 REWORK) |
+| 11.3 Engine | 49c4ece, 2b3d4f8, 33bb2e7, 4be3b1a, 44201f4 | `step-3/REVIEW.md` PASS (round 2; round 1 REWORK) |
+| 11.4 API | 2a64445, 4a2b58d, dc909ca | `step-4/REVIEW.md` PASS, `REVIEW_R2.md` PASS, `REVIEW_R3.md` **REWORK** (REV-1175..1177; fixed later, looked at in the reviews of 11.5) |
+| 11.5 UI | dc909ca, 5f153b9, f0c1a8c | `step-5/REVIEW_A.md` REWORK, `REVIEW.md` REWORK, `REVIEW_R3.md` PASS |
+| 11.6 Integration | 7ff3578, e55b490, d5aa293 | `step-6/REVIEW.md` PASS, `REVIEW_R2.md` PASS |
+| 11.7 Security & Ops | e4d0865, 485670a | `step-7/REVIEW.md` PASS |
+| 11.7 monthly keys | 8e947cb, e67ada9, acb446f, 79acd09 | `step-7/REVIEW_KEYS.md` **REWORK** (REV-1221..1226); the fixes are in 79acd09, **their review was still running when this was written** |
+| 11.8 Report | this draft, not committed yet | none |
+
+Step 11.5 has a `REPORT.md` but no `REPORT.json`.
+
+### Database: temporary numbers, not merged
+
+| Migration | Content | Reverse |
+|---|---|---|
+| `1101_phase11_schema` | tables, two extended PHASE_01 tables | yes, while no PHASE_11 data exists |
+| `1102_phase11_db_guards` | functions, triggers | the same |
+| `1103_phase11_seed_rollback_guard` | one row: the gateway, `OFF` | refused with `PHASE11_ROLLBACK_REFUSED` as soon as data exists |
+| `1104_phase11_two_people` | retirement of a field by two people (DEC-135) | the same refusal |
+
+They follow `0061_dec017_matrix_v62`. 1101 and 1102 were changed in place, so a database that already has them must be built again. ERD: `docs/db/PHASE_11_ERD.md`
+(21 new tables, 2 extended). `ops/backup/phase11_guards.txt` names 373 guards. No permission, rule, field, limit or provider is seeded.
+
+### API
+
+- `docs/api/planned/phase-11.yaml`, version `0.11.0-unmerged`: **83 operations on 69 paths**, all routed; separate from `openapi-draft.yaml`. Behaviour: `docs/api/PHASE_11_RUNTIME.md`.
+- 34 permissions are used; 4 exist since PHASE_01, 30 are proposals. No matrix migration.
+- Closed until a decision: 9 operations (DEC-138, 139, 140), force stop (DEC-024), two parts of others (DEC-134, 144). List: `OPEN_ITEMS.md` part a.
+
+### Engine, runners and operations
+
+- `backend/platform_core/rules/`, `params/`, `ops/`, `jobs/`, `ai/`, `identity/key_store.py`. Description: `docs/engine/PHASE_11_ENGINE.md`.
+- Commands `run_rule_simulations`, `run_ai_requests`, `run_ai_retention`; timer templates in `ops/systemd/`. **Installed nowhere.**
+- Every new event type is version 1. The phase has no consumer.
+
+### UI
+
+Pages 36 `#/ops`, 42 `#/parameters`, 45 `#/assistant`, 47 `#/rules`; Persian, right to left, four sizes.
+**No form of a module reads a layout yet**, so a published layout changes no form today; page 42 says so.
+
+## 3. Data integrity
+
+- Published rules and layouts never change. Going back is a new revision (`test_phase11_rules.py::test_rollback_is_a_new_revision_from_now_on`).
+- No author approves or publishes, the owner included. The database enforces it by person.
+- Codes are text. A mandatory new field never makes an old record invalid.
+- The assistant cannot write business data: its tools run in a `READ ONLY` transaction, and no writing function is imported.
+- Its texts are sealed with a key per month. The key is destroyed 90 days after the month (DEC-137).
+- All data in tests, screenshots and drills is synthetic.
+
+## 4. Security evidence
+
+`docs/security/PHASE_11_SECURITY_CHECKLIST.md` maps 23 threats to tests. Its signature rows are empty. Open there: R-18, R-19 and R-22 (employer),
+readable field values and customer data in dumps, the log of the database server, the place of the keys, the disk (IT), and the npm tools.
+
+| Check | Result | Log (`step-7/logs/`) |
+|---|---|---|
+| Deliberate faults, 11.7 | 15: 13 caught by a test, 2 held by a second layer | `deliberate_faults.log` |
+| Deliberate faults, follow-up | 7 of 7 caught | `followup-deliberate_faults.log` |
+| Deliberate faults, monthly keys | 32 of 32, 23 of 23, 23 of 23 caught | `keys-deliberate_faults.log`, `keys-deliberate_faults_titles.log`, `keys-r2-deliberate_faults.log` |
+| Roles of the database | 335 passed, 0 failed | `keys-r2-roles_check.log` |
+| Shipped packages, known vulnerabilities | none on the day of the scan | `dependency_and_secret_scan.log` |
+| Build and test tools (npm) | **11 findings: 2 critical, 1 high, 8 moderate; open** | the same |
+| Secrets, with history (at 11.7) | 0 | the same |
+| Secrets, files only (keys, round 2) | 0 | `keys-r2-secret_scan.log` |
+
+## 5. Test evidence
+
+The newest set covers PHASE_11 completely, but not the whole project. It ran on `e3c3ed9d` plus the then uncommitted changes that became `79acd09b`.
+
+| Group | Result | Log (`step-7/logs/`) |
+|---|---|---|
+| Engine, assistant, rules, fields, schema, races, contract; related tests of PHASE_01 | 1567 passed, 1 skipped (no virus scanner here) | `keys-r2-pytest_engine.log` |
+| HTTP, events, integration, migrations, monitoring, permissions, privacy | 183 passed | `keys-r2-pytest_api.log` |
+| Performance (measured; no target exists) | 4 passed | `keys-r2-perf.log` |
+| Restore drill | PASS, 55 checks | `keys-r2-drill.log`, `keys-r2-drill_report.json` |
+| Rollback rehearsal A to M | PASS, 105 checks | `keys-r2-rollback_rehearsal.log`, `keys-r2-rehearsal_report.json` |
+| Browser tests of the four pages | 11 passed, 1 with the server stopped | `keys-r2-playwright.log` |
+| Frontend unit tests | 270 passed | `keys-r2-frontend_unit.log` |
+| ruff, format, mypy, missing migrations, type check | clean | `keys-r2-ruff_check.log`, `keys-r2-ruff_format.log`, `keys-r2-mypy.log`, `keys-r2-makemigrations.log`, `keys-r2-frontend_typecheck.log` |
+| Browser tests again, for the screenshots of this draft (79acd09b) | 11 passed, 1 with the server stopped | `step-8/logs/playwright_phase11.log` |
+
+Earlier runs are in the step reports. They are not added up here, because the groups overlap.
+
+**Not run:** full CI; tests with private sources; a real provider; a real server, timer, mount or `rsync`; Windows; several web servers.
+
+## 6. Demo / UI snapshots
+
+- Pages 36 and 45: `step-5/screenshots/` (unchanged since).
+- Pages 42 and 47: `step-8/screenshots/`, taken on 79acd09b. The sets in step-5 and step-6 still show the notice «قاعده موقت» of DEC-135, which was removed.
+
+| Page | 1440 | 1180 | 768 | 390 | Source |
+|---|---|---|---|---|---|
+| 36 | 97.3 | 97.1 | 98.7 | 98.5 | `step-5/fidelity/BASELINE.md` |
+| 42 | 96.6 | 97.2 | 98.1 | 96.1 | `step-6/logs/dec135-approved-fidelity-42-47.txt` |
+| 45 | 98.0 | 98.6 | 98.8 | 98.6 | `step-5/fidelity-rework/BASELINE.md` |
+| 47 | 98.2 | 96.1 | 96.4 | 96.5 | `step-6/logs/dec135-approved-fidelity-42-47.txt` |
+
+All are above 95 %, but **they are not a Gate baseline**: the trees had uncommitted files. Pages 36, 42 and 47 also depend on long lists scrolling inside a fixed
+height. Without that limit pages 36 (87.8 to 91.1) and partly 42 and 47 fall below 95 % (`step-5/REPORT.md`).
+
+## 7. Issues, conflicts and decisions
+
+- 17 conflicts, P11-C-01 to P11-C-17: `docs/discovery/PHASE_11_DISCOVERY.md` section 4. Still open: C-04 (DEC-024), C-06 (migration, backup and restore leave no job run) and C-11 (DEC-138).
+- Answered: DEC-023 in part, DEC-110, 111, 133, 135, 136, 137, and the switch of the assistant for the owner only (part of DEC-134).
+- Open: DEC-024, 134 (rest), 138, 139, 140, 141, 142, 144, and the values of the first real rule. `OPEN_ITEMS.md` part a.
+- Found while writing this draft: the comparison table of page 47 shows effective dates as raw UTC text, not in the Jalali calendar of Tehran. Not fixed here.
+
+## 8. Rollback
+
+- Not merged, so today: revert the commits of the phase and build test databases again.
+- After a merge and before use: `migrate platform_core 0061_dec017_matrix_v62` (or the migration before the renumbered first one).
+- With data in the tables the migrations refuse to go back. What helps instead is in `docs/ops/ROLLBACK.md`, section 3g: put a rule or layout back, turn the assistant off, roll back the code only, restore.
+
+## 9. Review request
+
+An advisory review of these documents: does each row of `TRACE_MAP.md` say the truth, is anything missing from `OPEN_ITEMS.md`? No Gate review is asked for.
+
+## 10. Next step
+
+None inside the phase until the six conditions at the top. What could still be built before that is in `OPEN_ITEMS.md` part f.

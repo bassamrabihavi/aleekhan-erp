@@ -1,0 +1,107 @@
+{
+  "phase": "PHASE_11",
+  "step": "11.8",
+  "commit_sha": "79acd09b",
+  "status": "PARTIAL",
+  "scope": [
+    "DRAFT. PHASE_11 is not formally started. No phase status, step status, PASS or Gate is claimed",
+    "First needed: PHASE_06 and PHASE_07 accepted, formal start, renumbered migrations, full CI on one commit, golden tests with private sources, fidelity from a clean committed tree",
+    "Preparatory work 11.1 to 11.7: rules, dynamic fields and layouts, operations, read-only assistant (OFF)"
+  ],
+  "changes": [
+    "NEW reports/phase-11/step-8: PHASE_REPORT_DRAFT, TRACE_MAP, OPEN_ITEMS, UAT_HOWTO_FA, screenshots of pages 42 and 47, logs",
+    "No code, contract, register or status file changed in this step"
+  ],
+  "migrations": [
+    "1101_phase11_schema (temporary number, not merged)",
+    "1102_phase11_db_guards (temporary number, not merged)",
+    "1103_phase11_seed_rollback_guard (temporary number, not merged)",
+    "1104_phase11_two_people (temporary number, not merged)"
+  ],
+  "test_evidence": [
+    {
+      "command": "pytest: engine, assistant, rules, fields, schema, races, contract, related PHASE_01 (1567 passed, 1 skipped: no virus scanner)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/keys-r2-pytest_engine.log"
+    },
+    {
+      "command": "pytest: HTTP, events, integration, migrations, monitoring, permissions, privacy (183 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/keys-r2-pytest_api.log"
+    },
+    {
+      "command": "pytest -m perf (4 passed; measured, no target exists)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/keys-r2-perf.log"
+    },
+    {
+      "command": "ops/backup/drill.sh (55 checks)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/keys-r2-drill.log"
+    },
+    {
+      "command": "ops/backup/rollback_rehearsal.sh A to M (105 checks, 0 failed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/keys-r2-rollback_rehearsal.log"
+    },
+    {
+      "command": "ops/db/roles_check.sh (335 passed, 0 failed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/keys-r2-roles_check.log"
+    },
+    {
+      "command": "frontend unit tests (270 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/keys-r2-frontend_unit.log"
+    },
+    {
+      "command": "Playwright phase11.spec.ts, phase11b.spec.ts on 79acd09b (11 passed, 1 with the server stopped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/playwright_phase11.log"
+    },
+    {
+      "command": "npm audit of build and test tools: 11 findings (2 critical, 1 high, 8 moderate), not shipped",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-7/logs/dependency_and_secret_scan.log"
+    },
+    {
+      "command": "full CI on one commit (DEC-083): not run",
+      "outcome": "SKIPPED"
+    },
+    {
+      "command": "golden tests with private sources: not run, none defined yet",
+      "outcome": "SKIPPED"
+    },
+    {
+      "command": "check of TRACE_MAP.md names and paths",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/trace_check.log"
+    }
+  ],
+  "security_evidence": [
+    "docs/security/PHASE_11_SECURITY_CHECKLIST.md (unsigned)",
+    "reports/phase-11/step-7/logs/deliberate_faults.log",
+    "reports/phase-11/step-7/logs/keys-r2-deliberate_faults.log",
+    "reports/phase-11/step-7/logs/dependency_and_secret_scan.log",
+    "reports/phase-11/step-8/logs/secret_scan.log"
+  ],
+  "decisions": [
+    "Answered: DEC-023 in part, DEC-110, DEC-111, DEC-133, DEC-135, DEC-136, DEC-137 with the monthly keys; the switch of the assistant for the owner only (part of DEC-134)",
+    "Open: DEC-024, DEC-134 (rest), DEC-138, DEC-139, DEC-140, DEC-141, DEC-142, DEC-144, the first real rule and its values"
+  ],
+  "risks": [
+    "The second review of the monthly keys (REV-1221 to 1226) was running when this was written",
+    "The assistant was never tried with a real provider",
+    "No form of a module reads a layout yet",
+    "See OPEN_ITEMS.md parts c, d and e"
+  ],
+  "evidence_paths": [
+    "reports/phase-11/step-8/TRACE_MAP.md",
+    "reports/phase-11/step-8/OPEN_ITEMS.md",
+    "reports/phase-11/step-8/UAT_HOWTO_FA.md",
+    "reports/phase-11/step-8/screenshots",
+    "reports/phase-11/step-5/screenshots"
+  ],
+  "rollback": "Documents only: revert the commit. For the phase: docs/ops/ROLLBACK.md section 3g",
+  "review_request": "PASS"
+}

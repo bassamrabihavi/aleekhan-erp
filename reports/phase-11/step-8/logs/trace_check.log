@@ -1,0 +1,4 @@
+# script not committed: names of tests, paths, commit ids, report schema
+checked {'tests': 68, 'paths': 221, 'shas': 25} report schema valid
+missing: none
+# exit code: 0
