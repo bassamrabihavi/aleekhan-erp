@@ -263,6 +263,7 @@ def test_a_due_pay_change_that_is_not_applied_yet_refuses_the_run() -> None:
     assert refused("LABOUR_DATA_PENDING", plain, cls) == ["as_of"]
     with pytest.raises(AleekhanError) as info:
         run(plain, cls)
+    assert info.value.transient  # REV-1359: the same key works once the change is applied
     told = f"{info.value.detail} {info.value.errors}".lower()
     assert not any(word in told for word in ("pay", "salary", "member", "change", "approv"))
     pay.apply_due_pay()

@@ -54,7 +54,14 @@ REASON_CODE: Final[Mapping[H10, ErrorCode]] = MappingProxyType(
         H10.LABOUR_RUN_TIME_LIMIT: ErrorCode.STATE_TRANSITION_NOT_ALLOWED,
     }
 )
-TRANSIENT: Final = frozenset({H10.LABOUR_RUN_BUSY, H10.LABOUR_DATA_CHANGED, H10.LABOUR_RUN_TIME_LIMIT})
+TRANSIENT: Final = frozenset(
+    {
+        H10.LABOUR_DATA_PENDING,  # until the next pass of the pay job (REV-1359)
+        H10.LABOUR_RUN_BUSY,
+        H10.LABOUR_DATA_CHANGED,
+        H10.LABOUR_RUN_TIME_LIMIT,
+    }
+)
 
 
 def refuse(reason: H10, *, field: str = "", detail: str = "") -> NoReturn:

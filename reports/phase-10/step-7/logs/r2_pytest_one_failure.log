@@ -1,0 +1,26 @@
+.................................................F....                   [100%]
+=================================== FAILURES ===================================
+______________ test_the_privileges_name_every_table_of_the_phase _______________
+
+    def test_the_privileges_name_every_table_of_the_phase() -> None:
+        tables = set(GUARDS.PHASE10_TABLES)
+        assert _revoked("UPDATE, DELETE", "app") & tables == set(GUARDS.APPEND_ONLY)
+        assert _revoked("DELETE", "app") & tables == set(GUARDS.MUTABLE)
+        pay = {t for t in tables if t.startswith(("hr_pay", "hr_labour_rate"))}
+        hidden_rate = {
+            "costing_rate_revision",
+            "costing_estimate",
+            "costing_estimate_line",
+            "costing_quote_revision",
+        }
+>       assert _revoked("SELECT", "ro") == {*pay, *hidden_rate, "hr_pay_record_period_v"}
+E       AssertionError: assert {'costing_est...n_input', ...} == {'costing_est...n_input', ...}
+E         
+E         Extra items in the left set:
+E         'platform_idempotency_record'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase10_step7_security.py:97: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase10_step7_security.py::test_the_privileges_name_every_table_of_the_phase
+1 failed, 53 passed in 231.82s (0:03:51)

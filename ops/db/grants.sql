@@ -153,4 +153,6 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SC
 REVOKE SELECT ON hr_pay_record, hr_pay_change_request, hr_pay_change_decision, hr_pay_access_log,
     hr_labour_rate_run, hr_labour_rate_run_input, hr_pay_record_period_v, costing_rate_revision, costing_estimate,
     costing_estimate_line, costing_quote_revision FROM :"ro";
+-- stored answers of requests repeat such figures for up to 24 hours (REV-1338); no report needs them
+REVOKE SELECT ON platform_idempotency_record FROM :"ro";
 COMMIT;

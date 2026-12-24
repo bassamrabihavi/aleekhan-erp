@@ -94,7 +94,9 @@ def test_the_privileges_name_every_table_of_the_phase() -> None:
         "costing_estimate_line",
         "costing_quote_revision",
     }
-    assert _revoked("SELECT", "ro") == {*pay, *hidden_rate, "hr_pay_record_period_v"}
+    # stored answers repeat rates and prices (REV-1338)
+    others = {"hr_pay_record_period_v", "platform_idempotency_record"}
+    assert _revoked("SELECT", "ro") == {*pay, *hidden_rate, *others}
 
 
 def test_the_service_template_ends_a_pass_before_it_counts_as_dead() -> None:

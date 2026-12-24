@@ -65,7 +65,7 @@ from .disclosure import Tick
 from .labour import MemberInput, RunResult, attendance_minutes, calculate, period_days
 from .models import LabourRateRun, LabourRateRunInput, PayRecord
 from .pay import due_before_run
-from .refusals import H10, refuse
+from .refusals import H10, TRANSIENT, refuse
 
 RUN: Final = "hr.labour_rate.run"
 LIST: Final = "costing.rate.read"
@@ -98,7 +98,9 @@ def _refuse(caller: Caller, reason: H10, members: Iterable[uuid.UUID], first: dt
     if named:
         errors = [FieldError(f"member:{pk}", reason.value) for pk in ids[:_MAX_NAMED]]
     detail = _DETAIL[reason] + (f": {first.isoformat()}" if first else "")
-    raise ValidationFailed(detail, errors=errors)
+    exc = ValidationFailed(detail, errors=errors)
+    exc.transient = reason in TRANSIENT
+    raise exc
 
 
 def _group(resource_class_id: uuid.UUID, on: dt.date) -> list[uuid.UUID]:

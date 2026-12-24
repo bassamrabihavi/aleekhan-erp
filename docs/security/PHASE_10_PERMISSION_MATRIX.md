@@ -94,7 +94,8 @@ open much more than the answer allows:
 - `engineering.opc.read`: also every OPC with its operations, times and requirements, the operation templates and the check of an
   OPC. Only `/engineering/resource-classes` would have been wanted.
 
-Instead three reads under permissions these roles already hold, each with names only:
+Instead three narrow reads under permissions these roles already hold. The first also shows who holds which approved skill,
+also for people who are no longer active and for skills that start later:
 | Operation | Permission | Holders | Shows |
 |---|---|---|---|
 | `GET /hr/members` | `hr.skill.read` | HRO, HRM | name, active or not, approved skills that have not ended |

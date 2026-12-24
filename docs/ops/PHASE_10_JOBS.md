@@ -60,10 +60,16 @@ midnight: the timer is stopped).
 - The logs, audit rows, events and job rows of these jobs hold ids, codes and counts, never a value or a name.
 - A run stopped between creation and start stays `QUEUED`. It blocks nothing and can be cancelled on page 36.
 
-## Lock during a labour rate run
-A run holds the audit chain lock for its whole calculation, so every other write of the platform waits. Measured with 300 people
-whose pay changes all the time (`test_perf_phase10.py`): 0.3 s with groups of 30, 3 to 4 s with groups of 60 (after 3 and 5 years of monthly runs). A write that waits longer than 30 s fails (`statement_timeout` of the application role). Start runs outside the busy hours.
-Signs of trouble: many requests that end after 30 s while one `POST /hr/labour-rate-runs` is open.
+## Labour rate runs and other writes
+A run calculates before it takes the write lock (10.3e); other writes wait only while it is stored. Measured with 300 people: a run takes
+0.5 s with groups of 30 and about 5 s with groups of 60, another write waited 0.25 s at most (`reports/phase-10/step-3e/logs/perf_after.json`).
+
+| Answer | Meaning | What to do |
+|---|---|---|
+| `LABOUR_RUN_BUSY` | another run is calculating | send it again after some seconds |
+| `LABOUR_DATA_CHANGED` | group, pay, calendar or an earlier run changed meanwhile | send it again |
+| `LABOUR_RUN_TIME_LIMIT` | more than 20 s (technical default); nothing was stored | try at a quiet hour; if it comes again, tell the developers: the limit is in the code |
+| 429 | more than 6 runs a minute by one person (`ALEEKHAN_RATE_LABOUR_RUN`) | wait a minute |
 
 ## Backup and restore of pay
 - **The keys are not in the backup.** Without the key that a row names (`salary_value_key_ref`) its pay is lost for good. Keep every key of
@@ -72,6 +78,7 @@ Signs of trouble: many requests that end after 30 s while one `POST /hr/labour-r
   hr_pay_change_request`.
 - After a restore, read the pay of one person on the page (it is logged). A wrong or missing key gives an error, never a wrong value.
 - Whoever has a backup **and** the keys can read all pay.
+- The dump is taken by the backup role (`ops/db/backup_role.sql`); the read-only role cannot.
 - Rehearsal: `ops/backup/phase10_drill.sh <output-dir>` on throw-away databases (needs `PGHOST`, `PGPORT`, `PGUSER`, `PYTHON`).
 
 ## Rollback

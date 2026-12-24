@@ -9,7 +9,7 @@
 -- * app   : runtime role of the web/worker processes; DML only (no DDL, not owner, so it can neither
 --           ALTER/DISABLE triggers nor DROP/TRUNCATE tables). Audit / compensation rows: INSERT + SELECT
 --           only (ops/db/grants.sql revokes UPDATE/DELETE).
--- * ro    : read-only (reporting, support, backups verification).
+-- * ro    : read-only (reporting, support). Backups: ops/db/backup_role.sql.
 --
 -- Roles are created NOLOGIN and WITHOUT a password. Passwords are never written to a file, a log or this
 -- repository: the operator enables login interactively, e.g. `ALTER ROLE <app> LOGIN;` then `\password <app>`

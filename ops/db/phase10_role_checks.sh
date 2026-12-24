@@ -80,13 +80,24 @@ p10_check "app: manage.py job_status --json (10.6)" p10_manage "$APP" job_status
 echo "== readonly role: no pay (10.7)"
 for t in hr_pay_record hr_pay_change_request hr_pay_change_decision hr_pay_access_log hr_labour_rate_run \
   hr_labour_rate_run_input hr_pay_record_period_v costing_rate_revision costing_estimate costing_estimate_line \
-  costing_quote_revision; do
+  costing_quote_revision platform_idempotency_record; do
   expect_denied "ro: SELECT $t" "$RO" "SELECT count(*) FROM $t"
   expect_ok "app: SELECT $t" "$APP" "SELECT count(*) FROM $t"
 done
 # also a table or view of a later migration, and single columns
 open10="$(admin -d "$DB" -c "SELECT string_agg(c.relname, ',') FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r','v','m','p') AND c.relname ~ '^hr_(pay|labour_rate)' AND has_any_column_privilege('$RO', c.oid, 'SELECT')")"
 if [ -z "$open10" ]; then record "ro: no SELECT on any pay or labour rate relation" PASS; else record "ro: no SELECT on any pay or labour rate relation" FAIL "$open10"; fi
+# the labour rate that the seed computed from pay is in no table that is open to it; it must be found where it belongs
+p10_with_rate() {  # condition on the tables c
+  local q
+  q="$(admin -d "$DB" -c "SELECT string_agg(format('SELECT %L WHERE EXISTS (SELECT 1 FROM %I x WHERE x::text LIKE %L)', c.relname, c.relname, '%' || r.amount || '%'), ' UNION ')
+    FROM pg_class c, (SELECT trim_scale(amount_rial)::text AS amount FROM costing_rate_revision WHERE labour_rate_run_id IS NOT NULL) r
+    WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND length(r.amount) >= 6 AND $1")" || return 1
+  [ -n "$q" ] && admin -d "$DB" -c "$q"
+}
+home10="$(p10_with_rate "c.relname = 'costing_rate_revision'")"
+seen10="$(p10_with_rate "has_table_privilege('$RO', c.oid, 'SELECT')")" || seen10="search failed"
+if [ "$home10" = costing_rate_revision ] && [ -z "$seen10" ]; then record "ro: a labour rate from pay is in no table it may read" PASS; else record "ro: a labour rate from pay is in no table it may read" FAIL "$home10 / $seen10"; fi
 expect_ok "ro: SELECT the other HR tables" "$RO" "SELECT count(*) FROM hr_certificate"
 p10_ro_status() { p10_manage "$RO" job_status --json | grep -q '"pending": null'; }
 p10_check "ro: job_status works and shows the due records as unknown" p10_ro_status

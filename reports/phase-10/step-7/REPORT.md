@@ -49,3 +49,34 @@
 Committed as `b13b285`.
 
 Orchestrator, own runs on the combined code `e1a8bbe`: costing and contract 140 passed, security / jobs / HR / matrix / labour 119 passed, frontend lint, types, 268 unit tests and build ok; restore drill and role check see `step-7/logs/orch_*_combined.log`.
+
+## Second round (2026-12-24, on ee9929b, not committed): REV-1337 to 1340, REV-1287
+| Finding | Done |
+|---|---|
+| REV-1337 | Checklist T2 names all accounts that can read all pay: owner, HR officers, HR managers. T3 says plainly that whoever holds the owner's account can reset password and MFA of others and so change pay alone. Both are **ACCEPT?**, open for the employer; nothing was accepted for him |
+| REV-1338 | The read-only role has no SELECT on `platform_idempotency_record`: no command, job or report reads it with that role. Role checks extended, also: the labour rate computed from pay is in no table that role may read |
+| REV-1339 | The drill compares the whole schema (tables, indexes, constraints, views, functions, triggers, owners, rights). The search for pay fails when `pg_restore` fails, searches text and hex, and must find what is known to be there; a damaged dump and a planted value are refused. The read-only role is tried on 12 tables and views, also the costing ones |
+| REV-1340 | Tried: `pg_dump` with the read-only role stops with "permission denied". New `ops/db/backup_role.sql`: a role that reads everything and writes nothing; the drill takes its dump with it |
+| REV-1287 | `PHASE_10_EVENTS.md`: outdated estimates and inactive customers are refused by the engine (10.3d) |
+| REV-1336 | Checklist T15 and the runbook follow 10.3e: calculation outside the write lock, one at a time, 20 s, 6 a minute, other writes wait 0.25 s at most. **Items 6 and 9 above about the lock describe the state before 10.3e** |
+
+Checklist 2.3, T4 and T12 are no longer provisional (employer, 2026-12-24 08:23 UTC). That approval covers the rules, not the risks marked ACCEPT?.
+
+| Check | Result | Log |
+|---|---|---|
+| `ops/db/roles_check.sh` | 348 passed, 0 failed | `r2_roles_check.log` |
+| `ops/backup/phase10_drill.sh`, first run | **1 failed**, 28 passed: the new schema comparison. 440 lines differed, all because PostgreSQL writes the cast in "= ANY (list)" differently after a restore; same meaning. The script now brings both to one form | `r2_drill_first_run_one_failure.log` |
+| the same, second run | 29 passed, 0 failed; 43,832 schema lines equal | `r2_drill.log`, `r2_drill/` |
+| pytest security, ops of 05.7, HR races, matrix | **1 failed**, 53 passed: our own test listed the tables closed to the read-only role without the new one | `r2_pytest_one_failure.log` |
+| pytest security after correcting the test | 5 passed | `r2_pytest_security_after_the_fix.log` |
+| ruff, format, mypy, makemigrations --check | clean (one long line corrected) | `r2_static.log` |
+
+Found: a restored database also loses its owner and connect rights, so every role may connect until they are set again; now in `BACKUP_RESTORE.md` step 4.
+Not run: full suite, frontend, `drill.sh` and `rollback_rehearsal.sh` of all phases.
+Changed outside the given files: one test of this step (`test_phase10_step7_security.py`), because it pins the list in `grants.sql`.
+Open: acceptance of T2, T3, T4, T6, T8, T11; who, other than the owner, reviews the pay log and the resets; IT creates the backup role.
+
+## Orchestrator's own checks of the second round (2026-12-24)
+Drill 29 passed, 0 failed (`logs/orch_r2_drill.log`); database roles 348 passed, 0 failed (`logs/orch_r2_roles.log`); labour and security tests
+38 passed (`logs/orch_r2_pytest.log`); ruff, format, mypy clean. REV-1359 is fixed in the same commit: `LABOUR_DATA_PENDING` is not kept for the
+idempotency key.

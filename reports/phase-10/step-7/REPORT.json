@@ -1,7 +1,7 @@
 {
  "phase": "PHASE_10",
  "step": "10.7",
- "commit_sha": "b13b285",
+ "commit_sha": "ee9929b",
  "status": "PARTIAL",
  "scope": [
   "Threats, database rights, backup, restore, rollback, performance, scans, checklist",
@@ -12,7 +12,9 @@
   "NEW ops/backup/phase10_drill.sh, phase10_seed.py, phase10_verify.py",
   "NEW tests test_phase10_step7_security.py, test_perf_phase10.py",
   "NEW docs/security/PHASE_10_SECURITY_CHECKLIST.md (not signed)",
-  "MOD tools/ci_local.sh, backend/scripts/db_roundtrip.sh, docs/ops/DB_ROLES.md, BACKUP_RESTORE.md, PHASE_10_JOBS.md, docs/db/PHASE_10_TABLES.md"
+  "MOD tools/ci_local.sh, backend/scripts/db_roundtrip.sh, docs/ops/DB_ROLES.md, BACKUP_RESTORE.md, PHASE_10_JOBS.md, docs/db/PHASE_10_TABLES.md",
+  "R2 (working tree on ee9929b, not committed): checklist, PHASE_10_EVENTS.md, PHASE_10_JOBS.md, DB_ROLES.md, BACKUP_RESTORE.md, grants.sql, role checks, drill",
+  "R2: NEW ops/db/backup_role.sql, ops/backup/phase10_dump_scan.py"
  ],
  "migrations": [],
  "test_evidence": [
@@ -68,6 +70,36 @@
   {
    "command": "full suite, frontend, drill.sh and rollback_rehearsal.sh of all phases",
    "outcome": "SKIPPED"
+  },
+  {
+   "command": "R2: ops/db/roles_check.sh (348 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-7/logs/r2_roles_check.log"
+  },
+  {
+   "command": "R2: phase10_drill.sh first run (28 passed, 1 failed: spelling of casts after a restore)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-7/logs/r2_drill_first_run_one_failure.log"
+  },
+  {
+   "command": "R2: phase10_drill.sh second run (29 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-7/logs/r2_drill.log"
+  },
+  {
+   "command": "R2: pytest security, ops, HR races, matrix (53 passed, 1 failed: own test pinned the list of tables)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-7/logs/r2_pytest_one_failure.log"
+  },
+  {
+   "command": "R2: pytest test_phase10_step7_security.py after the correction (5 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-7/logs/r2_pytest_security_after_the_fix.log"
+  },
+  {
+   "command": "R2: ruff, ruff format, mypy, makemigrations --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-7/logs/r2_static.log"
   }
  ],
  "security_evidence": [
@@ -78,15 +110,16 @@
  ],
  "decisions": [
   "Checklist prepared, not signed",
-  "Technical defaults: performance limits"
+  "Technical defaults: performance limits",
+  "P10-D1, D8, D13 approved by the employer 2026-12-24 08:23 UTC; the risks marked ACCEPT? are still open"
  ],
  "risks": [
-  "owner_admin sees all pay",
   "Finance can compute pay with knowledge of some pay",
   "The overhead rate cannot be checked by the system",
   "Shared audit tables show whose pay was read or changed",
   "Whoever has the server has data and keys",
-  "A labour rate run stops every other write, 0.3 to 4 s measured, without a built-in limit"
+  "Every owner, HR officer and HR manager account can read all pay",
+  "Whoever holds the owner's account can reset password and MFA of others and so change pay alone; needs the employer's acceptance"
  ],
  "evidence_paths": [
   "reports/phase-10/step-7/logs",

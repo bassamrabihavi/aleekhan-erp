@@ -13,7 +13,7 @@ production").
 
 | Item | How | Notes |
 |---|---|---|
-| PostgreSQL database (all platform tables, audit, outbox, integration staging) | `pg_dump -Fc` (logical, custom format) | one consistent snapshot per dump (MVCC); restore with `pg_restore --single-transaction --exit-on-error` |
+| PostgreSQL database (all platform tables, audit, outbox, integration staging) | `pg_dump -Fc` (logical, custom format) with the backup role of `ops/db/backup_role.sql`, not the read-only role | one consistent snapshot per dump (MVCC); restore with `pg_restore --single-transaction --exit-on-error` |
 | Point-in-time recovery for RPO 1 h | WAL archiving (`archive_mode=on`, `archive_command` to the backup volume) + a nightly base backup (`pg_basebackup`) | TECHNICAL DEFAULT design for staging/prod; not configured in PHASE_00 (no server yet) |
 | Uploaded source files (later phases) | object storage / volume snapshot | not stored in PHASE_00 (only hashes, docs/integration/README.md) |
 | Configuration | deployment repo + secret store | secrets are never in backups of the repository |
@@ -45,9 +45,10 @@ production").
 3. Restore into a NEW database (never over the damaged one): `createdb aleekhan_restore_<date>`;
    `pg_restore --single-transaction --exit-on-error -d aleekhan_restore_<date> <dump>`
    (PITR: restore the base backup + `recovery_target_time`).
-4. Run `ops/db/grants.sql` (privileges for the app/readonly roles), repeat the three `ALTER ROLE ... IN DATABASE` lines of
-   `ops/db/roles.sql` for the new database name (`pg_dump` does not carry these settings: without them there is no statement
-   timeout), check that every data key named in the database is configured (PHASE_10: `docs/ops/PHASE_10_JOBS.md`) and verify:
+4. Run `ops/db/grants.sql` (privileges for the app/readonly roles). For the new database name repeat from `ops/db/roles.sql` the lines
+   `ALTER DATABASE ... OWNER`, `REVOKE ALL ON DATABASE`, `GRANT CONNECT` and the three `ALTER ROLE ... IN DATABASE`, and `GRANT CONNECT` of
+   `ops/db/backup_role.sql` (`pg_dump` does not carry them: without them every role may connect and there is no
+   statement timeout). Check that every data key named in the database is configured (PHASE_10: `docs/ops/PHASE_10_JOBS.md`) and verify:
    `manage.py migrate --check`, `manage.py outbox_status`, row counts of key tables, audit triggers enabled
    (`pg_trigger.tgenabled = 'O'`), `/api/v1/health/ready` = ready.
 5. Point the application at the restored database (rename databases or change `PGDATABASE`), start, smoke

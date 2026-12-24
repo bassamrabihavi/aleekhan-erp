@@ -82,18 +82,19 @@ to write. Events of PHASE_10 have no consumer either; the dispatcher acknowledge
 | Skill approved, rejected, revoked | `workforce.skill.*` | Read by the run and by every use case on a skill level |
 | Shift assignment, calendar | `workforce.shift_assignment.*`, `resource.calendar_revision.*` | The run reads assignment and approved calendar of the whole year; a missing or replaced calendar refuses it with the first missing day. An approved rate stays in force until a new one is approved |
 | Planned absence | `workforce.absence.*` | Not part of the attendance minutes (P10-D9, own choice 5) |
-| BOM or OPC replaced, package released | `engineering.bom_revision.*`, `engineering.opc_revision.*`, `engineering.package.*` | An estimate names its two revisions and an issued quote never changes (INV-10-05); a new estimate reads what is chosen for it. See the open question below |
+| BOM or OPC replaced, package released | `engineering.bom_revision.*`, `engineering.opc_revision.*`, `engineering.package.*` | An estimate names its two revisions and an issued quote never changes (INV-10-05); a new estimate reads what is chosen for it. An outdated estimate is refused, see below |
 | Time standard published, superseded, flagged | `engineering.time_standard.*` | Read when an estimate is made; a flagged or missing one is a named problem |
 | Material, unit, conversion, resource class | `material.*`, `engineering.resource_class.*` | Read when an estimate is made |
-| Customer deactivated | `identity.customer.*` | Checked when a quote is created. Not checked at review and issue: open question |
-| Style revision released, replaced; product | `identity.style*`, `identity.product*` | An estimate is made for a style revision in any state and names it; nobody is told when that revision is replaced. See the open question below |
+| Customer deactivated | `identity.customer.*` | Checked when an offer is drafted, reviewed and issued (10.3d) |
+| Style revision released, replaced; product | `identity.style*`, `identity.product*` | An estimate is made for a style revision in any state and names it; nobody is told when that revision is replaced. The outdated estimate is refused, see below |
 | Document revised or withdrawn | `platform.document.*` | A certificate and a training record may name a document. They keep the name; nothing is computed from it |
 | User or role changed | other `platform.*` | Permissions are read at every request |
 | Orders, stock, planning | `commercial.*`, `warehouse.*`, `planning.*` | Only metrics could use them. The lists of approved sources and dimensions are empty (P10-D5, P10-D7), so no metric can be defined |
 
-**Not decided, nothing built:** may an estimate whose style revision, BOM, OPC, time standard or price has been replaced still be reviewed and quoted,
-and may a prepared quote be issued to a customer who was deactivated since? Today both are possible and nobody is told. If the answer is
-"no", it is a check when reviewing or issuing, not a consumer.
+**Outdated estimates and inactive customers** (P10-D13, approved 2026-12-24; built in 10.3d, `costing/outdated.py`). An estimate whose style
+revision, BOM, OPC, time standard, rate, price or unit conversion was replaced is refused (409) when it is reviewed and when an offer on it is drafted,
+reviewed or issued; so is an offer to a customer who is not active. The engine checks it at each of these steps by reading the owning
+tables, so no consumer is needed. Nobody is told on his own at the moment of the replacement; whoever opens the estimate sees it.
 
 **Freshness.** The age from which a source is too old is not decided (P10-D7). No number is built, no value becomes STALE by its age, and
 there is no metric job, because no metric can be defined. Every answer shows the time of calculation and of its sources.

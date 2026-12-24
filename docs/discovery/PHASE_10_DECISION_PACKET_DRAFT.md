@@ -76,11 +76,13 @@ officer sees pay. No role decides the performance and management stages of a pay
 **Answered by employer card 2026-12-24 07:21 UTC: yes, read only.** HR (officer and manager) reads the names of employees and the
 skill groups; the cost officer reads the skill groups only. Nobody of them can change either. Rejected: stay closed.
 Built in 10.3e **without** a new permission for the roles and without a migration: `resource.workforce.read` and `engineering.opc.read` would
-have opened shifts, lines and accounts of everybody and all OPC contents. Three small reads give the names only (matrix document,
-"Names of employees and skill groups").
+have opened shifts, lines and accounts of everybody and all OPC contents. Three small reads are used instead (matrix document,
+"Names of employees and skill groups"). HR also sees the approved skills of each person, also of people who are no longer active,
+because it records skill levels there. The employer was told this on 2026-12-24 and may have it removed.
 
 ## P10-D2 (P1) — currency
-- (a) Stored in rial; the screen can show toman, always labelled. **Recommended.** (b) Rial only.
+**Answered by employer card 2026-12-24 11:33 UTC: (a).**
+- (a) Stored in rial; the screen can show toman, always labelled. (b) Rial only.
 
 ## P10-D3 (P1) — which material price counts
 - (a) Supply enters a price with its basis (last purchase, supplier quotation or agreed standard) and a validity date; the
