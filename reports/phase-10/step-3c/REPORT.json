@@ -1,0 +1,68 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.3",
+ "commit_sha": "592d964",
+ "status": "COMPLETE",
+ "scope": [
+  "10.3c: REV-1245 to REV-1250 and REV-1262",
+  "Set-up once per order; tooling, packaging, waiting and fixed order cost in the overhead rate"
+ ],
+ "changes": [
+  "MOD hr/disclosure.py, hr/labour.py, hr/pay.py, hr/views.py",
+  "MOD costing/policy.py, pure.py, views.py, estimates.py; rule p10-standard-cost-4",
+  "MOD contract 10.6.0-draft, API_RUNTIME, PHASE_10 tables, events, matrix, packet, discovery"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy, makemigrations --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3c/logs/static.log"
+  },
+  {
+   "command": "pytest costing engine, labour, disclosure (206 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3c/logs/pytest_1_engine_labour_disclosure.log"
+  },
+  {
+   "command": "pytest matrix, API, contracts, HR services (1 failed, 123 passed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3c/logs/pytest_2a_matrix_api_hr_one_failure.log"
+  },
+  {
+   "command": "pytest HR services after correcting the test, HR pure, races (55 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3c/logs/pytest_2b_hr.log"
+  },
+  {
+   "command": "pytest schema, jobs, events (91 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3c/logs/pytest_3_schema_jobs_events.log"
+  },
+  {
+   "command": "full test suite; migration tests; frontend and e2e",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "security_evidence": [
+  "Different percentages in several steps: 2000 random worlds per rounding step against the exact definition",
+  "A hidden rate that is only in a set-up line: no line, total, unit cost or margin for Finance",
+  "Django error report shows no pay from the hiding rule",
+  "member_name is not in audit, events, idempotency records, access log or log messages"
+ ],
+ "decisions": [
+  "Set-up once per order, PROVISIONAL 2026-12-24 00:16 UTC",
+  "Other components in the overhead rate: asked, DEC-068 default from 02:17 UTC",
+  "Own choices: packet, section Built in 10.3c"
+ ],
+ "risks": [
+  "REV-1245: fixed amounts that differ per person are not covered",
+  "Finance must put the included costs into the overhead rate; the system cannot check it",
+  "Frontend and e2e still describe the old open policy"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-3c/logs/"
+ ],
+ "rollback": "revert the changes; no migration",
+ "review_request": "PASS"
+}

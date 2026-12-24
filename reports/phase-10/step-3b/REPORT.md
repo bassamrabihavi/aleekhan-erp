@@ -61,12 +61,14 @@ Committed as `b950e0d` after the orchestrator re-ran part of the checks (`logs/*
   and one unsafe answer hides. The reviewer's shared-factor view is not added: check 2 uses the real factors, which include it.
 - **Tolerance:** 0.02 % and 1 rial, because twelve months rounded to 10,000 rial are 0.01 % of a yearly pay of 1.2 billion; repeated
   with 0.1 % and 1 % (1 % for a percentage only) for coarser rounding. A wider step can only hide more.
-- **Not covered:** fixed amounts, or rounding coarser than 0.02 %, when three or more runs must be combined; a person who differs by less
-  than 0.02 %; a reader who knows some pay already; estimates from averages.
-- **Hidden without need:** pay changes without one common percentage in groups with 3 or 4 common members.
+- **Not covered:** a rise with fixed amounts that differ per person (REV-1245): whoever knows them and the percentage can work out the
+  pay of a person who got nothing; fixed amounts, or rounding coarser than 0.02 %, when three or more runs must be combined; a person
+  who differs by less than 0.02 %; a reader who knows some pay already; estimates from averages.
+- **Hidden without need** (REV-1249): 20 % and allowances that differ per person hide 95 % of the groups of 5 and 27 % of 10; one
+  percentage for all hides nothing. Table in `REVIEW.md`. REV-1246 to REV-1248 are fixed in 10.3c (`reports/phase-10/step-3c/`).
 - **REV-1243:** a request about the decider himself is not in his list and is 404 when he opens or decides it. The owner may read all
   pay, so he sees it and gets `OWN_RECORD`. Two tests that expected 403 were changed for this.
-- **REV-1244:** `step` is "10.3b". The pattern in `REPORT_SCHEMA.json` allows only "10.3"; the review asks for "10.3b".
+- **REV-1244:** `step` is "10.3", the only form that `REPORT_SCHEMA.json` allows (R2 withdrew the request for "10.3b").
 - No migration, no permission change, no frontend change.
 
 | Log | Command | Result |

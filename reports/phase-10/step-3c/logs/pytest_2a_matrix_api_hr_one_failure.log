@@ -1,0 +1,81 @@
+..........................F............................................. [ 58%]
+....................................................                     [100%]
+=================================== FAILURES ===================================
+_______________ test_the_list_shows_the_own_stage_without_values _______________
+
+maker = Who(user=<User: syn.user.9d5652fd [ACTIVE]>, caller=Caller(user_id=UUID('a321ae84-66fa-44a3-b0b2-cfc40b3ad6dc'), sessi...ork_zone='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 24, 2, 51, 45, 446449, tzinfo=datetime.timezone.utc)))
+deciders = [Who(user=<User: syn.user.fc16b23a [ACTIVE]>, caller=Caller(user_id=UUID('c95525df-75e5-4df3-ad95-a3d0f2d3afdc'), sess...rk_zone='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 24, 2, 51, 45, 506978, tzinfo=datetime.timezone.utc)))]
+reader = Who(user=<User: syn.user.bff62b21 [ACTIVE]>, caller=Caller(user_id=UUID('d707f24d-f5ca-43ee-afb1-b395131ebc51'), sessi...ork_zone='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 24, 2, 51, 45, 522090, tzinfo=datetime.timezone.utc)))
+
+    def test_the_list_shows_the_own_stage_without_values(maker: Who, deciders: list[Who], reader: Who) -> None:
+        waiting, draft = submit(maker, propose_pay(maker)), propose_pay(maker)
+        line = w.holder("hr.payroll_request.read", "hr.payroll_performance.decide")
+        management = w.holder("hr.payroll_request.read", "hr.payroll_management.decide")
+    
+        def ids(who: Who) -> set[str]:
+            rows = pay.list_pay_requests(who.caller)
+            for r in rows:
+                matches("PayChangeRequestSummary", r)
+            return {r["id"] for r in rows}
+    
+>       assert ids(maker) == ids(reader) == {str(waiting.pk), str(draft.pk)}
+               ^^^^^^^^^^
+
+platform_core/tests/test_phase10_hr_services.py:594: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+platform_core/tests/test_phase10_hr_services.py:591: in ids
+    matches("PayChangeRequestSummary", r)
+platform_core/tests/test_phase10_engine_services.py:958: in matches
+    jsonschema.Draft202012Validator(_inline(contract._schemas()[name])).validate(answer)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Draft202012Validator(schema={'additionalProperties': False, 'description': 'Answer of ev...ted requests.', 'properties....}, 'required': ['id', 'row_version', 'request_no', 'member_id', 'stage', 'effective_from'], ...}, format_checker=None)
+args = ({'id': '540a76b1-c2f5-478f-8b6e-f8bbb12d0326', 'row_version': 2, 'request_no': 'PR-1405-617EB64AB5', 'member_id': '4e117ed2-cc99-435b-9aae-ecac056a96a2', ...},)
+kwargs = {}
+
+    def validate(self, *args, **kwargs):
+        for error in self.iter_errors(*args, **kwargs):
+>           raise error
+E           jsonschema.exceptions.ValidationError: Additional properties are not allowed ('member_name' was unexpected)
+E           
+E           Failed validating 'additionalProperties' in schema:
+E               {'description': 'Answer of every write: no pay value and no name, '
+E                               'because the answer is stored for repeated requests.',
+E                'type': 'object',
+E                'additionalProperties': False,
+E                'required': ['id',
+E                             'row_version',
+E                             'request_no',
+E                             'member_id',
+E                             'stage',
+E                             'effective_from'],
+E                'properties': {'id': {'type': 'string', 'format': 'uuid'},
+E                               'row_version': {'type': 'integer', 'minimum': 1},
+E                               'request_no': {'type': 'string',
+E                                              'minLength': 1,
+E                                              'maxLength': 128},
+E                               'member_id': {'type': 'string', 'format': 'uuid'},
+E                               'stage': {'type': 'string',
+E                                         'enum': ['DRAFT',
+E                                                  'PERFORMANCE_REVIEW',
+E                                                  'HR_REVIEW',
+E                                                  'MANAGEMENT_APPROVAL',
+E                                                  'APPROVED',
+E                                                  'EFFECTIVE',
+E                                                  'REJECTED',
+E                                                  'WITHDRAWN']},
+E                               'effective_from': {'type': 'string', 'format': 'date'}}}
+E           
+E           On instance:
+E               {'id': '540a76b1-c2f5-478f-8b6e-f8bbb12d0326',
+E                'row_version': 2,
+E                'request_no': 'PR-1405-617EB64AB5',
+E                'member_id': '4e117ed2-cc99-435b-9aae-ecac056a96a2',
+E                'stage': 'PERFORMANCE_REVIEW',
+E                'effective_from': '2020-01-01',
+E                'member_name': 'نفر ساختگی 43c82dbb (محیط آزمایشی — داده ساختگی)'}
+
+/tmp/venv/lib/python3.13/site-packages/jsonschema/validators.py:450: ValidationError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase10_hr_services.py::test_the_list_shows_the_own_stage_without_values
+1 failed, 123 passed in 281.77s (0:04:41)
