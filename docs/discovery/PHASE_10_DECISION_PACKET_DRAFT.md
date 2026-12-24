@@ -167,6 +167,9 @@ Known limits, to tell the employer:
   except hiding far more rates. Question: acceptable, or hide more?
 - Not covered: a rise with a fixed amount when three or more runs must be combined; rounding coarser than 0.02 % when three or more
   runs must be combined; a difference of one person below 0.02 % of his pay.
+- Not covered, rare (REV-1301): recognising equal rises can fail when four or more runs must be combined and people are missing in some
+  of them. The review found 1 case in 3000 random worlds with pay rounded up to 120,000 rial and 3 in 3000 with rises that are no
+  ordinary percentages (such as 8/7); none in 6000 with percentages of at most two decimals.
 - More is hidden than necessary, also in groups of up to about 10 (REV-1249). Two runs, random groups, measured by the review: one
   percentage for all: never hidden. 20 % and allowances for 0 to 3 children: hidden for 99 % of the groups of 3, 95 % of 5, 61 % of 7,
   27 % of 10, 5 % of 15. Own rises of 15 to 25 %: 100 %, 47 %, 6 %, 1 %, 0 %.
@@ -178,7 +181,25 @@ Known limits, to tell the employer:
 ## P10-D13 (P1), offers on an outdated estimate
 Asked by card 2026-12-24 02:59 UTC: after a price, BOM, OPC, standard or rate was replaced, may a new offer still be issued on
 the old estimate? No, a fresh estimate is needed (recommended); yes with a warning; yes without one (today's behaviour).
-Issued offers never change. DEC-068 default from 04:59 UTC.
+Issued offers never change. **Answered by employer card 2026-12-24 04:37 UTC: no, a fresh estimate is needed.**
+
+### Built in 10.3d — our own choices until the employer answers
+1. **Outdated** = a calculation today would use something else: the style revision (or its style, product or type) is not active, BOM
+   or OPC is not the approved one, another time standard, rate, material price or unit conversion counts, a price has passed its
+   last valid day, or the calculation rule of the system has changed. The same revision on a later day is no change. A new
+   revision with the same amount is one: only the replacement counts, never the amount.
+2. **The technical package is not a kind of its own**, because a calculation does not use it. It pins BOM and OPC, and a change of these
+   is seen there.
+3. **Checked four times:** review of the estimate, and draft, review and issue of the offer. Issue decides, under lock and with today's
+   date in Tehran. So an old estimate can also not be reviewed any more, only read.
+4. **The refusal names only the kinds.** Every rate is just "a rate", so nobody learns that it was a labour rate or that it is hidden.
+   Whoever opens an estimate sees the same kinds as an early warning, also the commercial roles that see no amounts.
+5. **Together with P10-D10:** after the last valid day a new estimate is needed even if nothing has changed. Before it, a valid offer can be
+   renewed on the same estimate only while nothing has changed. If prices never change, it can still be renewed without end (REV-1084,
+   still open).
+6. **Inactive customer:** no offer is drafted, reviewed or issued for a customer who is not active, as for orders since PHASE_02
+   (`MASTER_NOT_ACTIVE`). An offer already issued to him stays valid; whoever may issue can withdraw it.
+7. Not checked: whether a price ends **during** the validity of the new offer. Issue looks at today only.
 
 ## P10-D10 (P1) — fresh prices after an offer has ended
 Not asked yet. **Our own choice until the employer answers: (a), built in 10.3.**

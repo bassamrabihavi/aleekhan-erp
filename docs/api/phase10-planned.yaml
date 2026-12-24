@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Aleekhan Factory Platform API - PHASE_10 operations
-  version: 10.6.0-draft
+  version: 10.7.0-draft
   description: |
     DRAFT of step 10.4, prepared ahead of the formal start of PHASE_10 and NOT approved. Routed, except getPerformanceSummary (x-aleekhan-status planned: it waits for PHASE_07). Roles and permissions are those of docs/security/PHASE_10_PERMISSION_MATRIX.md (P10-D1 (a), PROVISIONAL). No person holds one of the new roles yet; without a role every operation answers 403.
     Kept apart from openapi-draft.yaml while several phases work in parallel; the merge is done with the PHASE_06 thread. No schema name collides with that file.
@@ -35,6 +35,8 @@ x-aleekhan-refusal-reasons:
   - PERIOD_ALREADY_USED
   - ESTIMATE_INCOMPLETE
   - ESTIMATE_NOT_REVIEWED
+  - ESTIMATE_OUTDATED
+  - MASTER_NOT_ACTIVE
   - QUOTE_EXPIRED
   - QUOTE_ISSUED_IMMUTABLE
   - PAY_REQUEST_STAGE_ORDER
@@ -2592,6 +2594,15 @@ components:
             - TOOLING
             - PACKAGING
             - FIXED_ORDER
+        outdated_kinds:
+          description: Only in the answer of getEstimate. What a calculation today would take from elsewhere; empty = up
+            to date. RATE is any rate, never which one. With an entry the estimate is not reviewed and no offer is
+            drafted, reviewed or issued on it (409, errors[].code ESTIMATE_OUTDATED, errors[].field = outdated:<kind>).
+            P10-D13, PROVISIONAL.
+          type: array
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/OutdatedKind'
         problem_count:
           type: integer
           minimum: 0
@@ -2607,6 +2618,19 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EstimateLine'
+    OutdatedKind:
+      description: STYLE_REVISION = not active any more, or its style, product or product type. MATERIAL_PRICE = replaced, or its
+        last valid day is over. CALCULATION_RULE = the rule of the system has changed.
+      type: string
+      enum:
+      - STYLE_REVISION
+      - BOM
+      - OPC
+      - TIME_STANDARD
+      - RATE
+      - MATERIAL_PRICE
+      - UNIT_CONVERSION
+      - CALCULATION_RULE
     EstimateCreateRequest:
       type: object
       additionalProperties: false

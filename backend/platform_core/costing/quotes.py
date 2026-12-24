@@ -5,7 +5,10 @@ its insert; a change is a new revision. The price and the margin basis are typed
 margin or validity); the margin is price minus unit cost, stored only when the estimate is COMPLETE. The
 author neither reviews nor issues. Issuing needs a REVIEWED estimate and a last valid day that is not past;
 it closes the revision issued before, and an older revision never replaces a newer one. Nothing is extended in
-place, and fresh prices are needed after a validity has ended (:func:`_fresh_prices`). An issued revision
+place, and fresh prices are needed after a validity has ended (:func:`_fresh_prices`). Draft, review and issue
+also need an ACTIVE customer and an estimate that is still up to date (``outdated``, P10-D13). Both can change
+in between, so issue asks again under the lock of the unit of work. A valid offer is therefore renewed on the
+same estimate only while nothing in it has changed. An issued offer is never touched by any of this; it
 becomes EXPIRED by :func:`quote_sweep` after its last valid day (Tehran); a draft or reviewed one has no such
 state and cannot be issued with a past day.
 """
@@ -37,6 +40,7 @@ from .models import (
     QuoteRevision,
     QuoteStatus,
 )
+from .outdated import require_current
 from .p10common import (
     authorize,
     check_version,
@@ -101,6 +105,16 @@ def _fresh_prices(customer_id: uuid.UUID, estimate: Estimate, on: dt.date) -> No
         )
 
 
+def _usable(customer_id: uuid.UUID, estimate: Estimate) -> None:
+    """The customer is ACTIVE, as for orders (``commercial/orders``), and a new offer may be based on the
+    estimate today."""
+    if not Customer.objects.filter(pk=customer_id, status=PartyStatus.ACTIVE).exists():
+        refuse(R10.MASTER_NOT_ACTIVE, field="customer_id")
+    on = today()
+    _fresh_prices(customer_id, estimate, on)
+    require_current(estimate, on)
+
+
 def _margin(price: Decimal, estimate: Estimate) -> Decimal | None:
     if estimate.completeness != Completeness.COMPLETE or estimate.total_amount_rial is None:
         return None
@@ -126,7 +140,7 @@ def _insert(
         estimate_id,
         field="estimate_id",
     )
-    _fresh_prices(quote.customer_id, estimate, today())
+    _usable(quote.customer_id, estimate)
     last = QuoteRevision.objects.filter(quote=quote).aggregate(m=Max("revision_no"))["m"] or 0
     rev = QuoteRevision.objects.create(
         quote=quote,
@@ -156,7 +170,7 @@ def create_quote(
 ) -> Quote:
     authorize(caller, MANAGE)
     with unit_of_work(caller.context(request_id)) as uow:
-        customer = one(Customer.objects.filter(status=PartyStatus.ACTIVE), customer_id, field="customer_id")
+        customer = one(Customer.objects.all(), customer_id, field="customer_id")
         quote = Quote.objects.create(
             quote_no=document_no("QT"),
             customer=customer,
@@ -233,6 +247,7 @@ def review_quote_revision(
         edge(machines.QUOTE, rev.status, QuoteStatus.REVIEWED)
         if rev.margin_amount_rial is None:
             refuse(R10.ESTIMATE_INCOMPLETE, field="estimate_id")
+        _usable(rev.quote.customer_id, rev.estimate)
         QuoteRevision.objects.filter(pk=rev.pk).update(
             status=QuoteStatus.REVIEWED,
             reviewed_by_id=caller.user_id,
@@ -286,7 +301,7 @@ def issue_quote_revision(
         estimate = lock(Estimate, rev.estimate_id)
         if estimate.status != EstimateStatus.REVIEWED:
             refuse(R10.ESTIMATE_NOT_REVIEWED, field="estimate_id")
-        _fresh_prices(rev.quote.customer_id, estimate, on)
+        _usable(rev.quote.customer_id, estimate)
         if QuoteRevision.objects.filter(
             quote_id=rev.quote_id, revision_no__gt=rev.revision_no, status__in=QUOTE_ISSUED
         ).exists():

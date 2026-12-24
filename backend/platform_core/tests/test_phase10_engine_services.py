@@ -18,7 +18,7 @@ from django.db import transaction
 from django.db.models.functions import Now
 
 from platform_core.analytics import commands as metric_commands
-from platform_core.costing import commands, estimates, p10common, policy, quotes, rates, read
+from platform_core.costing import commands, estimate_inputs, estimates, p10common, policy, quotes, rates, read
 from platform_core.costing.models import (
     Estimate,
     EstimateLine,
@@ -462,7 +462,7 @@ def test_a_huge_resource_requirement_needs_no_memory() -> None:
         OpcResourceRequirement.objects.create(
             opc_revision=opc, operation=op, resource_class=f5.resource_class(kind), quantity=quantity
         )
-    (got,) = estimates._operations(opc, w.AS_OF)
+    (got,) = estimate_inputs._operations(opc, w.AS_OF)
     assert (len(got.machine_classes), len(set(got.machine_classes)), len(got.skill_classes)) == (2, 1, 1)
 
 

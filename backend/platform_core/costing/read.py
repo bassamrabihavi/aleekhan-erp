@@ -26,7 +26,8 @@ from .models import (
     RateCard,
     RateRevision,
 )
-from .p10common import authorize
+from .outdated import outdated_kinds
+from .p10common import authorize, today
 
 RATE_READ: Final = "costing.rate.read"
 PRICE_READ: Final = "costing.material_price.read"
@@ -123,7 +124,9 @@ def get_estimate(
     row = Estimate.objects.filter(pk=estimate_id).first()
     if row is None:
         raise NotFound()
-    return _estimates(caller, Slice([row], more=False), request_id)[0]
+    shown = _estimates(caller, Slice([row], more=False), request_id)[0]
+    # only here: in a list it would cost a calculation per row, and answers of writes are stored for replays
+    return {**shown, "outdated_kinds": outdated_kinds(row, today())}
 
 
 def list_estimates(

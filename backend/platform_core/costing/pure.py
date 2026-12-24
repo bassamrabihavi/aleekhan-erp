@@ -619,17 +619,23 @@ def _identity(ln: CostLine) -> list[str]:
     return [ln.component.value, *("" if p is None else str(p) for p in parts)]
 
 
-def calculate(inp: CostInputs, policy: CostPolicy, *, rule_version: str) -> Calculation:
-    if inp.quantity < 1 or inp.quantity % 1:
-        raise ValueError("the quantity is a positive whole number")
-    check_limits(inp, policy)
+def cost_lines(inp: CostInputs, policy: CostPolicy) -> list[CostLine]:
+    """The lines in their order. ``check_limits`` is not asked here: :func:`calculate` does that."""
     with exact():
         work = _operations(inp, policy)
         lines = [*_materials(inp), *work, *_undecided(inp, policy)]
         if policy.charges[OpenComponent.OVERHEAD] == Charge.PER_LABOUR_MINUTE:
             labour = [ln for ln in work if ln.component in (C.LABOUR, C.SETUP_LABOUR)]
             lines.append(_overhead(labour, inp))
-        lines.sort(key=lambda ln: (_ORDER[ln.component], _identity(ln)))
+        return sorted(lines, key=lambda ln: (_ORDER[ln.component], _identity(ln)))
+
+
+def calculate(inp: CostInputs, policy: CostPolicy, *, rule_version: str) -> Calculation:
+    if inp.quantity < 1 or inp.quantity % 1:
+        raise ValueError("the quantity is a positive whole number")
+    check_limits(inp, policy)
+    with exact():
+        lines = cost_lines(inp, policy)
         amounts = [ln.amount for ln in lines if ln.amount is not None]
         total = sum(amounts, ZERO) if len(amounts) == len(lines) else None
         assert total is None or total < LIMIT  # check_limits

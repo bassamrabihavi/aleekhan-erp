@@ -32,11 +32,12 @@ and allowances that differ per person, 95 % of the groups of 5, 61 % of 7 and 27
 percentage for all is never hidden.
 
 **Arithmetic** of 1 and 2: exact, modulo a prime of 127 bits that is drawn for every question. With fractions
-the numbers grow (14 s for 300 people and 600 runs). An unsafe case is missed only if the prime divides one
-certain minor of M: below 2^-100. In the reduced row echelon form the coefficients of a combination stand on
-the pivot columns, and each column is one person. So a combination on fewer than 3 persons is one row with at
-most 2 entries, or two rows that are proportional outside their pivots. A threshold above 3 is not built:
-every rate is hidden then (fail closed).
+the numbers grow (14 s for 300 people and 600 runs).
+For given entries an unsafe case is missed only if the prime divides one certain minor of M: below 2^-100.
+The entries of check 2 can be wrong, see "Not covered". In the reduced row echelon form the coefficients of a
+combination stand on the pivot columns, and each column is one person. So a combination on fewer than 3
+persons is one row with at most 2 entries, or two rows that are proportional outside their pivots. A threshold
+above 3 is not built: every rate is hidden then (fail closed).
 
 **Time** of one question, 300 people, monthly runs of 10 groups, slowest of all, without decrypting: separate
 groups of 30, 0.24 s after 3 years and 1.9 s after 5; groups of 60 that share people, 3.0 s after 3 years.
@@ -49,6 +50,10 @@ groups of 30, 0.24 s after 3 years and 1.9 s after 5; groups of 60 that share pe
   rule covers a reader who knows the rise of everybody else, except hiding far more rates;
 * fixed amounts in a rise when three or more runs are combined: checks 1 and 2 know ratios only;
 * rounding coarser than 0.02 % when three or more runs are combined;
+* recognising the changes can fail (REV-1301): when four or more runs are combined, people are missing in some
+  of them and pay is rounded coarsely or the rises are no percentages of at most two decimals (8/7), equal
+  changes may get different numbers. The review found 1 miss in 3000 random worlds with pay rounded up to
+  120,000 rial and 3 in 3000 with such rises; none in 6000 with ordinary percentages;
 * differences below 0.02 %: nobody stands out by them;
 * results that are not exact: an average, similar pay, or a combination of ``below`` or more persons of whom
   most are known roughly.

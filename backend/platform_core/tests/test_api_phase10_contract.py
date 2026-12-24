@@ -142,7 +142,7 @@ def test_every_costing_operation(http: None, monkeypatch: pytest.MonkeyPatch) ->
     line = world.line
     price = one.do("proposeMaterialPrice", {
         "material_id": str(line.material_id), "uom_id": line.qty_uom_id, "basis": "AGREED_STANDARD",
-        "amount_rial": "8", "effective_from": "2020-05-01", "reason": TEXT,
+        "amount_rial": "8", "effective_from": "2098-05-01", "reason": TEXT,
     })  # fmt: skip
     two.do("decideMaterialPrice", YES, target=price["id"], version=price["row_version"])
     found = one.ask("listMaterialPrices", query={"material_id": str(line.material_id)})["items"]

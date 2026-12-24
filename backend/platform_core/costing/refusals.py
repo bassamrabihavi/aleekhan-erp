@@ -37,6 +37,8 @@ class R10(StrEnum):
     PERIOD_ALREADY_USED = "PERIOD_ALREADY_USED"  # 10.3: an estimate uses the old revision after the new start
     ESTIMATE_INCOMPLETE = "ESTIMATE_INCOMPLETE"
     ESTIMATE_NOT_REVIEWED = "ESTIMATE_NOT_REVIEWED"
+    ESTIMATE_OUTDATED = "ESTIMATE_OUTDATED"  # 10.3d (P10-D13): one error per kind, see ``outdated``
+    MASTER_NOT_ACTIVE = "MASTER_NOT_ACTIVE"  # 10.3d: the customer; same name as for orders
     QUOTE_EXPIRED = "QUOTE_EXPIRED"
     QUOTE_ISSUED_IMMUTABLE = "QUOTE_ISSUED_IMMUTABLE"
     # --- 409 RULE_NOT_APPROVED (DEC-021 follow-ups)
@@ -59,6 +61,8 @@ _BY_CODE: Final[dict[ErrorCode, tuple[R10, ...]]] = {
         R10.PERIOD_ALREADY_USED,
         R10.ESTIMATE_INCOMPLETE,
         R10.ESTIMATE_NOT_REVIEWED,
+        R10.ESTIMATE_OUTDATED,
+        R10.MASTER_NOT_ACTIVE,
         R10.QUOTE_EXPIRED,
         R10.QUOTE_ISSUED_IMMUTABLE,
     ),

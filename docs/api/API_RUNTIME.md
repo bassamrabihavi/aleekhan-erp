@@ -679,7 +679,7 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   operation grid), `test_api_phase06_flows.py` (DB-backed flows); successor of
   `test_api_contract_planned_phase06.py`.
 
-## PHASE_10 / 10.4, 10.3b, 10.3c (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.6.0-draft)
+## PHASE_10 / 10.4, 10.3b to 10.3d (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.7.0-draft)
 
 Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 44 of 45 operations are routed;
 `GET /hr/performance-summary` waits for PHASE_07 and is not (404). The merge into `openapi-draft.yaml` is open.
@@ -712,6 +712,11 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 44 of 45 op
 - **Hidden labour rates**: `hidden_reason` is `SMALL_GROUP` or `COMPARISON`; then `amount_rial` is absent and `reason` masked for
   everybody without `hr.payroll.read`, and an estimate or quote that uses the rate has no total and no lines, also not the
   overhead line. Such a rate is proposed and approved without seeing the amount.
+- **Outdated estimates** (10.3d, P10-D13, PROVISIONAL; `costing/outdated.py`): `getEstimate` has `outdated_kinds`; lists and answers of writes
+  do not. `reviewEstimate`, `createQuote`, `createQuoteRevision`, `reviewQuoteRevision` and `issueQuoteRevision` answer 409 with one
+  `ESTIMATE_OUTDATED` per kind (`errors[].field` = `outdated:<kind>`). The four quote operations answer 409 `MASTER_NOT_ACTIVE`
+  (`customer_id`) for a customer who is not active; an unknown one is still 400 `INVALID`. Order: customer, validity that has ended
+  (`QUOTE_EXPIRED`), outdated.
 - **Overhead**: one card with `overhead_driver` = `LABOUR_MINUTE`; its approved rate is charged on the labour minutes of an
   estimate, set-up labour included. Without a rate in force the estimate has the problem `RATE_MISSING`.
 - **Set-up and the other components** (rule `p10-standard-cost-4`, PROVISIONAL): set-up counts once per order. `Estimate.in_overhead_rate`

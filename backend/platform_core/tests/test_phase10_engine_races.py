@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from django.db import connections
 
-from platform_core.costing import commands, estimates, quotes, rates
+from platform_core.costing import commands, estimates, p10common, quotes, rates
 from platform_core.costing.models import Estimate, EstimateLine, QuoteRevision, RateRevision
 from platform_core.costing.refusals import R10
 from platform_core.devtools import phase02_factories as f2
@@ -122,6 +122,21 @@ def test_two_revisions_issued_together_leave_one_issued(
     else:
         _refused(result, R10.STATE_NOT_ALLOWED)
         assert (one.status, two.status) == ("REVIEWED", "ISSUED")
+
+
+def test_an_issue_waits_for_a_rate_that_is_being_approved_and_is_refused(
+    people: tuple[Who, Who, Who],
+) -> None:
+    """P10-D13: the offer is judged on the committed rate, not on the one from before the wait."""
+    maker, a, b = people
+    (rev,) = _reviewed(people, 1)
+    line = EstimateLine.objects.filter(estimate=rev.estimate, component="MACHINE").get()
+    assert line.rate_revision is not None
+    newer = _proposed(maker, line.rate_revision.card, p10common.today().isoformat())
+    result = _second_session_waits_for_first(lambda: _issue(b, rev), lambda: _approve(a, newer))
+    _refused(result, R10.ESTIMATE_OUTDATED)
+    rev.refresh_from_db()
+    assert rev.status == "REVIEWED"
 
 
 def test_an_estimate_waits_for_the_rate_that_is_being_approved(people: tuple[Who, Who, Who]) -> None:

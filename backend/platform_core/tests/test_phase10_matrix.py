@@ -262,7 +262,7 @@ def test_a_price_and_an_offer_go_through_the_roles(http: None, monkeypatch: pyte
     world = w.world(labour=False)
     price = supply.do("proposeMaterialPrice", {
         "material_id": str(world.line.material_id), "uom_id": world.line.qty_uom_id,
-        "basis": "AGREED_STANDARD", "amount_rial": "8", "effective_from": "2020-05-01", "reason": "synthetic",
+        "basis": "AGREED_STANDARD", "amount_rial": "8", "effective_from": "2098-05-01", "reason": "synthetic",
     })  # fmt: skip
     ask = {"target": price["id"], "version": price["row_version"]}
     supply.fail("decideMaterialPrice", YES, status=403, **ask)
