@@ -13,7 +13,7 @@ import { AUTH_LOST_EVENT } from "./api/http";
 import { COMPONENTS, PERM10, type Estimate, type EstimateLine } from "./api/phase10";
 import { AuthCtx, type AuthState, type AuthStatus } from "./auth/context";
 import { outcomeUnknown, useAction10 } from "./lib/action10";
-import { COMPONENT_FA, LABOUR_FIX, nextStep, OPEN10, PROBLEM_FA, REASON10, RESTRICTED } from "./lib/labels10";
+import { COMPONENT_FA, IN_OVERHEAD, LABOUR_FIX, LABOUR_UNKNOWN, nextStep, OPEN10, PROBLEM_FA, REASON10, RESTRICTED } from "./lib/labels10";
 import { barShare, comparison, componentRows, faNumber, moneyInput, perUnit, quantityInput, rial, scaled } from "./lib/money10";
 import { NAV } from "./lib/nav";
 import { PAY_VISIBLE_MS } from "./lib/payReveal";
@@ -33,7 +33,7 @@ const line = (component: EstimateLine["component"], amount: string | null, why: 
   component, source_kind: "SYN", source_id: null, source_revision_no: null, opc_operation_id: null, input_qty: "1", input_unit: "SYN", price_revision_id: null, rate_revision_id: null, amount_rial: amount, problem: why,
 });
 const est = (n: number, quantity: string, over: Partial<Estimate> = {}): Estimate => ({
-  id: id(n), row_version: 1, estimate_no: `ES-SYN-${String(n)}`, style_revision_id: id(901), bom_revision_id: id(902), opc_revision_id: id(903), quantity, as_of: "2026-01-01", status: "CALCULATED", completeness: "COMPLETE", input_hash: null, rule_version: null, problem_count: 0, ...over,
+  id: id(n), row_version: 1, estimate_no: `ES-SYN-${String(n)}`, style_revision_id: id(901), bom_revision_id: id(902), opc_revision_id: id(903), quantity, as_of: "2026-01-01", status: "CALCULATED", completeness: "COMPLETE", input_hash: null, rule_version: null, problem_count: 0, in_overhead_rate: [], ...over,
 });
 
 function auth(perms: readonly string[], over: Partial<AuthState> = {}): AuthState {
@@ -96,7 +96,7 @@ describe("estimate: one row per component, a gap has a name", () => {
     for (const c of COMPONENTS) expect(COMPONENT_FA[c].label).toMatch(/[آ-ی]/);
     for (const p of ["MATERIAL_PRICE_MISSING", "MATERIAL_PRICE_EXPIRED", "RATE_MISSING", "UOM_CONVERSION_MISSING", "TIME_STANDARD_MISSING", "BOM_INCOMPLETE", "COMPONENT_POLICY_MISSING"]) expect(PROBLEM_FA[p]?.name, p).toMatch(/[آ-ی]/);
     expect(PROBLEM_FA.RATE_MISSING?.why).toMatch(/دستمزد، ماشین یا سربار/);
-    expect(JSON.stringify([PROBLEM_FA, OPEN10, COMPONENT_FA])).not.toMatch(/فعال نشده|محرک سربار|تأییدکنندگان/); // 10.3b closed these
+    expect(JSON.stringify([PROBLEM_FA, OPEN10, COMPONENT_FA])).not.toMatch(/فعال نشده|محرک سربار|تأییدکنندگان|قاعده مصوب ندارد|هنوز تصمیم نگرفته/); // closed by 10.3b and 10.3c
     expect(COMPONENT_FA.OVERHEAD.basis).toContain("دقیقه کار");
   });
   it("Money: value with its unit, «دسترسی محدود» when absent, the named gap when null", () => {
@@ -131,8 +131,8 @@ describe("page 34", () => {
     stubFetch(routes(e));
     render(<Shell perms={[PERM10.estimateRead, PERM10.estimateManage, PERM10.breakdownRead]} qc={client()}><PricingPage estimateId={e.id} /></Shell>);
     expect(await screen.findByTestId("why-incomplete")).toHaveTextContent("عدد کل ندارد");
-    expect(screen.getByTestId("why-COMPONENT_POLICY_MISSING")).toHaveTextContent("DEC-021");
-    expect(screen.getByTestId("component-OVERHEAD")).toHaveTextContent("قاعده مصوب ندارد");
+    expect(screen.getByTestId("why-COMPONENT_POLICY_MISSING")).toHaveTextContent("عملیات جایگزین");
+    expect(screen.getByTestId("component-OVERHEAD")).toHaveTextContent("قاعده‌ای برای این حالت نیست");
     expect(screen.getByTestId("component-MATERIAL")).toHaveTextContent("۹۲ ریال");
     expect(screen.getByTestId("kpi-total")).toHaveTextContent("ناقص");
     expect(screen.getByTestId("breakdown-table")).not.toHaveTextContent("۰ ریال");
@@ -242,6 +242,8 @@ describe("10.5b labour rates and overhead (rates page)", () => {
     expect(screen.getByTestId("rate-hidden")).toHaveTextContent("پنهان");
     fireEvent.click(screen.getByTestId("rate-decide"));
     expect(screen.getByTestId("decide-computed")).toHaveTextContent(/کسی آن را وارد نکرده است.*بدون دیدن مبلغ/);
+    expect(screen.getByTestId("decision-dialog")).toHaveTextContent("مبلغ یا نام افراد ننویسید");
+    expect(screen.queryByTestId("overhead-notice")).toBeNull();
     expect(document.body.innerHTML + JSON.stringify(qc.getQueryCache().getAll().map((q) => q.state.data))).not.toMatch(new RegExp(`${RATE}|۷۳۴٬۵۱۲`));
   });
   it("a visible labour rate shows its amount; the decision still says that it is computed", async () => {
@@ -249,6 +251,20 @@ describe("10.5b labour rates and overhead (rates page)", () => {
     fireEvent.click(await screen.findByTestId("rate-decide"));
     expect(screen.getByTestId("rate-row")).toHaveTextContent("۱۲۵ ریال");
     expect(screen.getByTestId("decide-computed")).not.toHaveTextContent("بدون دیدن مبلغ");
+  });
+  it("REV-1302: what the overhead rate must include is said where it is proposed AND where it is approved, and nowhere for other rates", async () => {
+    const says = (): void => {
+      const box = screen.getByTestId("overhead-notice");
+      for (const t of ["ابزار", "بسته‌بندی", "انتظار", "هزینه ثابت سفارش", "همه دقیقه‌های کار", "راه‌اندازی"]) expect(box).toHaveTextContent(t);
+    };
+    show("OVERHEAD", [rev({ amount_rial: "125", labour_rate_run_id: null })], []);
+    fireEvent.click(await screen.findByTestId("rate-propose"));
+    expect(within(screen.getByTestId("rate-dialog")).getByTestId("overhead-notice")).toBeInTheDocument();
+    says();
+    fireEvent.keyDown(screen.getByTestId("rate-dialog"), { key: "Escape" });
+    fireEvent.click(await screen.findByTestId("rate-decide"));
+    expect(within(screen.getByTestId("decision-dialog")).getByTestId("overhead-notice")).toBeInTheDocument();
+    says();
   });
   it("overhead: a normal amount per labour minute; the driver of a new card is fixed", async () => {
     const { sent } = show("OVERHEAD", [], []);
@@ -288,14 +304,36 @@ describe("10.5b labour rate run (page 38)", () => {
     expect(screen.getByTestId("run-submit")).toBeDisabled(); // the same run is not started twice
     expect(post).toHaveBeenCalledTimes(1);
   });
-  it.each(["LABOUR_GROUP_EMPTY", "LABOUR_PAY_MISSING", "LABOUR_ASSIGNMENT_MISSING", "LABOUR_CALENDAR_NOT_APPROVED", "LABOUR_SHORT_DAY", "LABOUR_NO_MINUTES"])("%s is a clear Persian text with what to do", async (code) => {
+  it.each(["LABOUR_GROUP_EMPTY", "LABOUR_PAY_MISSING", "LABOUR_ASSIGNMENT_MISSING", "LABOUR_CALENDAR_NOT_APPROVED", "LABOUR_SHORT_DAY", "LABOUR_NO_MINUTES", "LABOUR_DATA_PENDING"])("%s is a clear Persian text with what to do", async (code) => {
     start(refusal(code));
     const box = await screen.findByTestId("run-refused");
     expect(box).toHaveTextContent(REASON10[code] ?? "-");
     expect(box).toHaveTextContent(LABOUR_FIX[code] ?? "-");
     expect(box).not.toHaveTextContent(/LABOUR_/);
     expect(screen.queryByTestId("run-members")).toBeNull();
-    if (code !== "LABOUR_GROUP_EMPTY") expect(screen.getByTestId("run-no-names")).toBeInTheDocument();
+    if (code === "LABOUR_GROUP_EMPTY" || code === "LABOUR_DATA_PENDING") expect(screen.queryByTestId("run-no-names")).toBeNull();
+    else expect(screen.getByTestId("run-no-names")).toBeInTheDocument();
+  });
+  it("LABOUR_DATA_PENDING has the agreed words and nothing about what is pending", async () => {
+    start(refusal("LABOUR_DATA_PENDING"));
+    const box = await screen.findByTestId("run-refused");
+    expect(box).toHaveTextContent("اطلاعات این گروه برای این روز هنوز کامل پردازش نشده است.");
+    expect(box).toHaveTextContent("چند دقیقه بعد دوباره امتحان کنید. اگر باز هم همین پیام آمد، به واحد IT خبر دهید.");
+    expect(box).not.toHaveTextContent(/حقوق|حدس|نام افراد/);
+    expect(screen.getByTestId("run-submit")).toBeEnabled(); // try again
+  });
+  it("a LABOUR_* reason that is not known yet gets a clear general text", async () => {
+    start(refusal("LABOUR_SYN_LATER"));
+    const box = await screen.findByTestId("run-refused");
+    expect(box).toHaveTextContent(LABOUR_UNKNOWN.reason);
+    expect(box).toHaveTextContent(LABOUR_UNKNOWN.fix);
+    expect(box).not.toHaveTextContent(/LABOUR_/);
+  });
+  it("REV-1264: the lead says that Finance sees the rate unless it is hidden", () => {
+    stubFetch({});
+    render(<Shell perms={[PERM10.labourRun]} qc={client()}><HrSkillsPage /></Shell>);
+    expect(screen.getByTestId("labour-run")).toHaveTextContent(/اینجا نشان داده نمی‌شود؛ مالی نرخ هر دقیقه را می‌بیند، مگر/);
+    expect(screen.getByTestId("labour-run")).not.toHaveTextContent("به کسی نشان داده نمی‌شود");
   });
   it("the first day without a calendar is a Jalali date; members appear when the server names them", async () => {
     start(refusal("LABOUR_CALENDAR_NOT_APPROVED", `member:${id(77)}`, "the whole Jalali year needs an approved calendar; first day without: 2026-03-21"), [PERM10.labourRun, PERM10.payRead]);
@@ -306,7 +344,7 @@ describe("10.5b labour rate run (page 38)", () => {
 });
 
 describe("10.5b approval path of a pay change", () => {
-  const row = { id: id(60), row_version: 1, request_no: "PR-SYN", member_id: id(1), stage: "PERFORMANCE_REVIEW", effective_from: "2099-01-01" };
+  const row = { id: id(60), row_version: 1, request_no: "PR-SYN", member_id: id(1), stage: "PERFORMANCE_REVIEW", effective_from: "2099-01-01", member_name: "فرد ساختگی یک" };
   const PM = [PERM10.payRequestRead, PERM10.payRequestDecide, PERM10.payPerformanceDecide];
   const open = async (perms: string[], more: Parameters<typeof stubFetch>[0] = {}, rows: unknown[] = [row]) => {
     const list = vi.fn(page(rows));
@@ -348,6 +386,40 @@ describe("10.5b approval path of a pay change", () => {
     await waitFor(() => { expect(screen.getByTestId("action-next")).toHaveTextContent("دیگر در مرحله شما نیست"); });
     await waitFor(() => { expect(list).toHaveBeenCalledTimes(2); });
   });
+  it("REV-1261 / 1262: the person's name stands in the list, the view and the decision dialog, without any other permission", async () => {
+    await open(PM);
+    expect(screen.getByTestId("pay-request-row")).toHaveTextContent("فرد ساختگی یک");
+    fireEvent.click(screen.getByTestId("pay-request-view"));
+    expect(screen.getByTestId("pay-request-dialog")).toHaveTextContent("فرد ساختگی یک");
+    fireEvent.keyDown(screen.getByTestId("pay-request-dialog"), { key: "Escape" });
+    fireEvent.click(screen.getByTestId("pay-request-decide"));
+    expect(screen.getByTestId("decide-person")).toHaveTextContent("فرد ساختگی یک");
+    expect(screen.queryByTestId("decide-no-name")).toBeNull();
+  });
+  it("without a name in the row the workforce list gives it, asked for with resource.workforce.read alone", async () => {
+    const people = vi.fn(page([{ member_id: id(1), display_label: "نام از فهرست نیرو", status: "ACTIVE", user_id: null, home_line_id: null, crew_code: null, row_version: 1 }]));
+    const nameless = { ...row, member_name: undefined };
+    await open([...PM, "resource.workforce.read"], { "/api/v1/resources/workforce": people }, [nameless]);
+    await waitFor(() => { expect(screen.getByTestId("pay-request-row")).toHaveTextContent("نام از فهرست نیرو"); });
+    expect(people).toHaveBeenCalled();
+    expect(screen.getByTestId("kpi-active")).not.toHaveTextContent("برای شما باز نیست");
+  });
+  it("nobody decides on an id alone: without a name the dialog says so and cannot be sent", async () => {
+    await open(PM, {}, [{ ...row, member_name: " " }]);
+    expect(screen.getByTestId("pay-no-name")).toHaveTextContent("نام در دسترس نیست");
+    fireEvent.click(screen.getByTestId("pay-request-decide"));
+    expect(screen.getByTestId("decide-no-name")).toHaveTextContent("با شناسه تنها");
+    fireEvent.change(screen.getByTestId("decision-note"), { target: { value: "یادداشت" } });
+    expect(screen.getByTestId("decision-submit")).toBeDisabled();
+  });
+  it("REV-1265: the note is not said to be in the audit, and the approver is asked to leave amounts out", async () => {
+    await open(PM);
+    fireEvent.click(screen.getByTestId("pay-request-decide"));
+    const dialog = screen.getByTestId("pay-decision-dialog");
+    expect(dialog).toHaveTextContent("در سابقه همین تصمیم می‌ماند");
+    expect(dialog).toHaveTextContent("مبلغ یا نام افراد ننویسید");
+    expect(dialog).not.toHaveTextContent("ممیزی");
+  });
   it("the form of a new request says what the value is", () => {
     stubFetch({});
     render(<Shell perms={[PERM10.payRead, PERM10.payRequestCreate]} qc={client()}><HrSkillsPage /></Shell>);
@@ -369,8 +441,29 @@ describe("10.5b estimate", () => {
   });
   it("Finance with a hidden labour rate is told why every amount is closed", async () => {
     await show(est(1, "10"));
-    expect(screen.getByTestId("breakdown-restricted")).toHaveTextContent("نرخ دستمزد این برآورد پنهان است");
+    expect(screen.getByTestId("breakdown-restricted")).toHaveTextContent("نرخ دستمزد و همه مبلغ‌ها پنهان‌اند");
     expect(screen.getByTestId("kpi-total")).toHaveTextContent(RESTRICTED);
+    for (const k of ["kpi-total", "kpi-unit", "kpi-prices"]) { // REV-1263: the true reason also in the cards
+      expect(screen.getByTestId(k)).toHaveTextContent("نرخ دستمزد پنهان است");
+      expect(screen.getByTestId(k)).not.toHaveTextContent("برای نقش شما بسته است");
+    }
+  });
+  it("COMPLETE: «در نرخ سربار» for the four components, no zero, set-up once per order", async () => {
+    const four = ["WAITING", "TOOLING", "PACKAGING", "FIXED_ORDER"] as const;
+    await show(est(1, "10", { total_amount_rial: "500", unit_cost_rial: "50", in_overhead_rate: [...four], lines: [line("MATERIAL", "300"), line("SETUP_LABOUR", "100"), line("OVERHEAD", "100")] }));
+    expect(screen.getAllByTestId("in-overhead")).toHaveLength(4);
+    for (const c of four) {
+      expect(screen.getByTestId(`component-${c}`)).toHaveTextContent(IN_OVERHEAD);
+      expect(screen.getByTestId(`component-${c}`)).not.toHaveTextContent(/ریال|قاعده/);
+    }
+    expect(screen.getByTestId("component-SETUP_LABOUR")).toHaveTextContent(/۱۰ ریال.*یک بار در سفارش/);
+    expect(screen.getByTestId("component-SETUP_MACHINE")).toHaveTextContent("در این برآورد ردیفی ندارد");
+    expect(screen.queryByTestId("why-incomplete")).toBeNull();
+  });
+  it("an estimate of an older rule does not claim that these costs are in the overhead rate", async () => {
+    await show(est(1, "10", { completeness: "INCOMPLETE", problem_count: 1, total_amount_rial: null, unit_cost_rial: null, lines: [line("OVERHEAD", "1"), line("TOOLING", null, "COMPONENT_POLICY_MISSING")] }));
+    expect(screen.queryByTestId("in-overhead")).toBeNull();
+    expect(screen.getByTestId("component-TOOLING")).toHaveTextContent("قاعده‌ای برای این حالت نیست");
   });
 });
 

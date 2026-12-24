@@ -22,6 +22,14 @@
   color: var(--color-muted);
   font-weight: var(--font-weight-regular);
 }
+/* the person of a pay request: a long name wraps instead of pushing the decision out of sight */
+.p10who {
+  display: inline-block;
+  min-width: 130px; /* a narrow table scrolls; it never breaks a name into letters */
+  max-width: 200px;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
 .p10restricted {
   color: var(--color-neutral);
 }
@@ -227,7 +235,7 @@
 .p10chart__bar--none {
   height: 100%;
   border: 1px dashed var(--color-muted);
-  background: transparent;
+  background: var(--color-line);
 }
 .p10chart__label {
   position: absolute;

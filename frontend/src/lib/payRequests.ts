@@ -2,12 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 
 import { ApiError } from "../api/client";
-import { g10, get10, type PayRequestSummary } from "../api/phase10";
+import { g10, get10, type PayRequestItem } from "../api/phase10";
 import { useAuth } from "../auth/context";
 import { fetchAllOptions } from "./paging";
 
 export interface PayRequestsState {
-  rows: PayRequestSummary[] | null;
+  rows: PayRequestItem[] | null;
   pending: boolean;
   error: unknown;
   load: () => Promise<void>;
@@ -16,7 +16,7 @@ export interface PayRequestsState {
 /** The list is read only after a click (each read is audited and needs MFA) and is kept in the page's state. */
 export function usePayRequests(): PayRequestsState {
   const { requireStepUp } = useAuth();
-  const [rows, setRows] = useState<PayRequestSummary[] | null>(null);
+  const [rows, setRows] = useState<PayRequestItem[] | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const busy = useRef(false);

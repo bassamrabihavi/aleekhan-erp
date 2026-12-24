@@ -9,7 +9,7 @@ export const RESTRICTED = "دسترسی محدود";
 
 /** What is still open and closes a part of the pages. The ids are the packet's temporary ones where no DEC exists. */
 export const OPEN10 = {
-  costing: { id: "DEC-021", text: "روش محاسبه بهای استاندارد (راه‌اندازی، ابزار، بسته‌بندی، هزینه ثابت و انتظار)" },
+  costing: { id: "DEC-021", text: "روش محاسبه بهای استاندارد" },
   currency: { id: "P10-D2", text: "نمایش تومان" },
   skillLevels: { id: "P10-D6", text: "مقیاس سطح مهارت" },
   metrics: { id: "P10-D7", text: "شاخص‌های اول داشبورد و منبع آن‌ها" },
@@ -47,6 +47,7 @@ export const REASON10: Readonly<Record<string, string>> = {
   LABOUR_CALENDAR_NOT_APPROVED: "تقویم کاری همه روزهای این سال شمسی تأیید نشده است.",
   LABOUR_SHORT_DAY: "تقویم کاری این سال روز کوتاهی دارد که ساعت آن نوشته نشده است.",
   LABOUR_NO_MINUTES: "یک یا چند عضو گروه در این سال شمسی هیچ دقیقه حضوری در تقویم ندارند.",
+  LABOUR_DATA_PENDING: "اطلاعات این گروه برای این روز هنوز کامل پردازش نشده است.",
 };
 
 /** What to do about each refusal of a labour rate run (10.3b): the system never fills a gap with a guess. */
@@ -57,7 +58,10 @@ export const LABOUR_FIX: Readonly<Record<string, string>> = {
   LABOUR_CALENDAR_NOT_APPROVED: "تقویم باید از روز اول تا آخر سال شمسی تأیید شده باشد؛ نسخه‌ای که از میانه سال شروع شود کافی نیست.",
   LABOUR_SHORT_DAY: "ساعت شروع و پایان روز کوتاه را در تقویم کاری بنویسید و دوباره تأیید کنید.",
   LABOUR_NO_MINUTES: "تقویم و گروه شیفت این اعضا را بررسی کنید.",
+  LABOUR_DATA_PENDING: "چند دقیقه بعد دوباره امتحان کنید. اگر باز هم همین پیام آمد، به واحد IT خبر دهید.",
 };
+/** A LABOUR_* reason that this page does not know yet. */
+export const LABOUR_UNKNOWN = { reason: "اطلاعات این گروه برای محاسبه در این روز آماده نیست.", fix: "گروه و تاریخ را بررسی کنید و دوباره امتحان کنید. اگر باز هم همین پیام آمد، به واحد IT خبر دهید." } as const;
 
 /** P10-D8: the general reason only; the page never says who or how much. */
 export const HIDDEN_REASON: Record<HiddenReason, string> = {
@@ -77,14 +81,19 @@ export const COMPONENT_FA: Record<CostComponent, { label: string; basis: string 
   MATERIAL: { label: "مواد اولیه", basis: "BOM × قیمت معتبر" },
   LABOUR: { label: "دستمزد", basis: "زمان OPC × نرخ گروه مهارت" },
   MACHINE: { label: "ماشین و انرژی", basis: "زمان ماشین × نرخ" },
-  SETUP_LABOUR: { label: "راه‌اندازی — نفر", basis: "زمان راه‌اندازی × نرخ" },
-  SETUP_MACHINE: { label: "راه‌اندازی — ماشین", basis: "زمان راه‌اندازی × نرخ" },
-  TOOLING: { label: "ابزار", basis: "قاعده مصوب ندارد" },
-  PACKAGING: { label: "بسته‌بندی", basis: "قاعده مصوب ندارد" },
-  FIXED_ORDER: { label: "هزینه ثابت سفارش", basis: "قاعده مصوب ندارد" },
+  SETUP_LABOUR: { label: "راه‌اندازی — نفر", basis: "یک بار در سفارش × نرخ" },
+  SETUP_MACHINE: { label: "راه‌اندازی — ماشین", basis: "یک بار در سفارش × نرخ" },
+  TOOLING: { label: "ابزار", basis: "در این برآورد قاعده‌ای ندارد" },
+  PACKAGING: { label: "بسته‌بندی", basis: "در این برآورد قاعده‌ای ندارد" },
+  FIXED_ORDER: { label: "هزینه ثابت سفارش", basis: "در این برآورد قاعده‌ای ندارد" },
   OVERHEAD: { label: "سربار", basis: "دقیقه کار × نرخ سربار" },
-  WAITING: { label: "انتظار", basis: "قاعده مصوب ندارد" },
+  WAITING: { label: "انتظار", basis: "در این برآورد قاعده‌ای ندارد" },
 };
+
+/** `Estimate.in_overhead_rate`: paid with the overhead rate, so no line and no amount, also not zero. */
+export const IN_OVERHEAD = "در نرخ سربار";
+/** What Finance must put into the overhead rate: said where it is proposed and where it is approved (REV-1302). The server cannot check it. */
+export const OVERHEAD_NOTICE = "این نرخ باید هزینه ابزار، بسته‌بندی، انتظار و هزینه ثابت سفارش را هم در خود داشته باشد؛ این چهار هزینه در برآورد جداگانه حساب نمی‌شوند و سامانه نمی‌تواند بررسی کند که در نرخ آمده‌اند. ماده بسته‌بندی که در BOM هست، دوباره در نرخ نیاید. برای نرخ هر دقیقه، سربار سالانه را بر همه دقیقه‌های کار سال، با دقیقه‌های راه‌اندازی، تقسیم کنید.";
 
 /** Why a line has no amount: the short name shown in place of the number, the reason and who can fix it. */
 export const PROBLEM_FA: Readonly<Record<string, { name: string; why: string }>> = {
@@ -94,7 +103,7 @@ export const PROBLEM_FA: Readonly<Record<string, { name: string; why: string }>>
   UOM_CONVERSION_MISSING: { name: "تبدیل واحد ندارد", why: "واحد BOM و واحد قیمت یکی نیست و تبدیل تأییدشده‌ای ثبت نشده است." },
   TIME_STANDARD_MISSING: { name: "زمان استاندارد ندارد", why: "عملیات OPC زمان استاندارد منتشرشده ندارد؛ زمان از فایل یا حدس گرفته نمی‌شود." },
   BOM_INCOMPLETE: { name: "BOM ناقص", why: "ردیف حل‌نشده یا مقدار نامعلوم در BOM هست؛ مهندسی باید آن را کامل کند." },
-  COMPONENT_POLICY_MISSING: { name: "قاعده مصوب ندارد", why: "کارفرما هنوز تصمیم نگرفته این بخش چگونه حساب شود (DEC-021)؛ تا آن زمان هر برآورد ناقص می‌ماند." },
+  COMPONENT_POLICY_MISSING: { name: "قاعده‌ای برای این حالت نیست", why: "برای این حالت قاعده حساب‌کردن نیست: عملیات جایگزین یا اختیاری، چند گروه منبع در یک عملیات، دقیقه کار روی عملیات «انتظار»، یا چند قیمت معتبر برای یک ماده. مهندسی باید BOM یا OPC را روشن کند، یا تأمین قیمت را." },
 };
 export const problemName = (code: string | null | undefined, component?: CostComponent): string => (code === "RATE_MISSING" && component === "OVERHEAD" ? "نرخ سربار ثبت نشده" : code ? (PROBLEM_FA[code]?.name ?? "علت دیگر") : "نامشخص");
 /** The explanation of a reason; a code this page does not know yet is shown as it came. */

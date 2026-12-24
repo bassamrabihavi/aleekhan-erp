@@ -173,7 +173,7 @@ function RevisionAction({ mode, rev, onBack }: { mode: "review" | "issue" | "wit
       <h3 className="p10part">{TEXT[mode].title} — نسخه {toFaDigits(rev.revision_no)} · {rial(rev.unit_price_rial)}</h3>
       {mode === "issue" ? <p className="ruleline ruleline--warning">پس از صدور، قیمت و مبنای این نسخه تغییر نمی‌کند و نسخه صادرشده قبلی «نسخه تازه دارد» می‌شود.</p> : null}
       {mode === "issue" ? <JalaliDateField label="آخرین روز اعتبار" required value={until} onChange={setUntil} testId="issue-valid-until" /> : null}
-      <Field label={`${TEXT[mode].label} (در ممیزی ثبت می‌شود)`}>{(id) => <textarea id={id} className="input" rows={3} maxLength={2000} value={text} onChange={(e) => { setText(e.target.value); }} data-testid="quote-action-text" />}</Field>
+      <Field label={`${TEXT[mode].label} (در سابقه پیشنهاد می‌ماند)`}>{(id) => <textarea id={id} className="input" rows={3} maxLength={2000} value={text} onChange={(e) => { setText(e.target.value); }} data-testid="quote-action-text" />}</Field>
       <ActionError10 error={action.error} />
       <FormButtons action={action} label={TEXT[mode].submit} disabled={!ready} onClose={onBack} testId="quote-action-submit" primary={mode !== "withdraw"} />
     </form>

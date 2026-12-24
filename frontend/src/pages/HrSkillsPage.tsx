@@ -94,7 +94,7 @@ function Workspace() {
             <PageInfoButtons
               help={<p>فرد را انتخاب کنید تا مهارت، گواهی و آموزش او را ببینید. سطح مهارت پیشنهاد و با نفر دوم تأیید می‌شود. زمان‌بندی از اعتبار مهارت استفاده می‌کند، نه از شماره سطح. مبلغ حقوق در هیچ فهرستی نیست؛ دیدن آن هدف و کد دومرحله‌ای می‌خواهد، ثبت می‌شود و پس از چند ثانیه پنهان می‌شود. درخواست تغییر حقوق را به ترتیب مدیر تولید، مدیر منابع انسانی و مالک تأیید می‌کنند؛ هر نفر فقط یک مرحله و هیچ‌کس درباره خودش.</p>}
               owner="منابع انسانی"
-              sources={[{ label: "مهارت", detail: "ارزیابی ثبت‌شده و تأیید نفر دوم" }, { label: "نام فرد", detail: "فهرست نیروی برنامه‌ریزی؛ بدون مجوز آن، شناسه کوتاه نمایش داده می‌شود" }, { label: "حقوق", detail: "پرونده رمزگذاری‌شده؛ فقط منابع انسانی مجاز و مالک؛ مدیر تولید فقط مبلغ درخواستی را که در مرحله اوست" }]}
+              sources={[{ label: "مهارت", detail: "ارزیابی ثبت‌شده و تأیید نفر دوم" }, { label: "نام فرد", detail: "فهرست نیروی برنامه‌ریزی؛ بدون مجوز آن، شناسه کوتاه نمایش داده می‌شود. نام فرد در درخواست حقوق همراه خود درخواست می‌آید" }, { label: "حقوق", detail: "پرونده رمزگذاری‌شده؛ فقط منابع انسانی مجاز و مالک؛ مدیر تولید فقط مبلغ درخواستی را که در مرحله اوست" }]}
             />
             <NewPayRequestButton onOpen={() => { setDlg({ kind: "pay" }); }} />
           </>
@@ -102,7 +102,7 @@ function Workspace() {
       />
       <P10Tabs group="hr" current="skills" />
       <ul className="kpis" data-fid="kpis" aria-label="خلاصه منابع انسانی">
-        <Kpi label="کارکنان فعال" value={members.query.isSuccess ? toFaDigits(active) : members.query.isFetching ? "…" : "—"} note={members.query.isSuccess ? "فهرست نیروی برنامه‌ریزی" : "فهرست نیرو برای شما باز نیست"} testId="kpi-active" />
+        <Kpi label="کارکنان فعال" value={members.query.isSuccess ? toFaDigits(active) : members.query.isFetching ? "…" : "—"} note={members.query.isSuccess ? "فهرست نیروی برنامه‌ریزی" : members.query.isFetching ? "در حال دریافت فهرست نیرو" : members.query.isError ? "فهرست نیرو دریافت نشد" : "فهرست نیرو برای شما باز نیست"} testId="kpi-active" />
         <Kpi label="مهارت‌های ارزیابی‌شده" value={may ? faCount(skills.data?.items.filter((s) => s.status === "APPROVED").length, skills.isLoading) : "—"} note={may ? "سطح تأییدشده" : RESTRICTED} testId="kpi-skills" />
         <Kpi label="گواهی رو به انقضا" value={may && certs.data ? `${toFaDigits(expired ?? 0)} منقضی` : may && certs.isLoading ? "…" : "—"} note="مهلت هشدار تعریف نشده" {...(expired ? { tone: "critical" as const } : {})} testId="kpi-certs" />
         <Kpi label="درخواست افزایش حقوق" value={can(PERM10.payRequestRead) ? faCount(openPay) : "—"} note={!can(PERM10.payRequestRead) ? RESTRICTED : pay.rows ? "باز؛ بدون مبلغ" : "با «نمایش فهرست» خوانده می‌شود"} testId="kpi-pay" />
@@ -202,7 +202,7 @@ function Workspace() {
       {dlg?.kind === "training" ? <TrainingDialog memberId={memberId} known={known} onClose={close} /> : null}
       {dlg?.kind === "complete" ? <CompleteDialog row={liveRow(trainings.data?.items, dlg.row)} onClose={close} /> : null}
       {dlg?.kind === "decide" ? <DecisionDialog title="تصمیم سطح مهارت" summary={<p>سطح {toFaDigits(dlg.row.level)} · ارزیابی {formatJalaliDate(dlg.row.assessed_on)}</p>} send={(body, key) => send10(`/hr/skill-assessments/${dlg.row.id}/decide`, g10.assessment, body, key, liveRow(skills.data?.items, dlg.row).row_version)} invalidate={[K10.hr]} onClose={close} /> : null}
-      {dlg?.kind === "revoke" ? <TextDialog title={`ابطال گواهی ${dlg.row.title}`} label="دلیل ابطال (در ممیزی ثبت می‌شود)" submit="ابطال گواهی" danger send={(reason, key) => send10(`/hr/certificates/${dlg.row.id}/revoke`, g10.certificate, { reason }, key, liveRow(certs.data?.items, dlg.row).row_version)} invalidate={[K10.hr]} onClose={close} testId="cert-revoke-dialog" /> : null}
+      {dlg?.kind === "revoke" ? <TextDialog title={`ابطال گواهی ${dlg.row.title}`} label="دلیل ابطال (در سابقه گواهی می‌ماند)" submit="ابطال گواهی" danger send={(reason, key) => send10(`/hr/certificates/${dlg.row.id}/revoke`, g10.certificate, { reason }, key, liveRow(certs.data?.items, dlg.row).row_version)} invalidate={[K10.hr]} onClose={close} testId="cert-revoke-dialog" /> : null}
     </>
   );
 }

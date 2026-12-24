@@ -133,8 +133,9 @@ export function FormButtons({ action, label, disabled = false, onClose, testId, 
   );
 }
 
-/** Approve / reject with a mandatory note (rates, material prices, skill levels, pay stages). */
-export function DecisionDialog({ title, summary, send, invalidate, onClose, onDone, onConflict, next, testId = "decision-dialog" }: { title: string; summary?: ReactNode; send: (body: { decision: "APPROVE" | "REJECT"; note: string }, key: string) => Promise<ApiResponse<unknown>>; invalidate: QueryKey[]; onClose: () => void; onDone?: () => void; onConflict?: () => void; next?: Readonly<Record<string, string>>; testId?: string }) {
+/** Approve / reject with a mandatory note (rates, material prices, skill levels, pay stages). The note stays with the
+ * decision and is not copied into the audit (P10-C16). `noAmount`: it could give pay away. `blocked`: nothing to decide on. */
+export function DecisionDialog({ title, summary, send, invalidate, onClose, onDone, onConflict, next, blocked = false, noAmount = false, testId = "decision-dialog" }: { title: string; summary?: ReactNode; send: (body: { decision: "APPROVE" | "REJECT"; note: string }, key: string) => Promise<ApiResponse<unknown>>; invalidate: QueryKey[]; onClose: () => void; onDone?: () => void; onConflict?: () => void; next?: Readonly<Record<string, string>>; blocked?: boolean; noAmount?: boolean; testId?: string }) {
   const action = useAction10();
   useOnConflict(action.error, onConflict);
   const [decision, setDecision] = useState<"APPROVE" | "REJECT">("APPROVE");
@@ -149,9 +150,9 @@ export function DecisionDialog({ title, summary, send, invalidate, onClose, onDo
           <label className="check"><input type="radio" name="decision" checked={decision === "APPROVE"} onChange={() => { setDecision("APPROVE"); }} data-testid="decision-approve" /> تأیید</label>
           <label className="check"><input type="radio" name="decision" checked={decision === "REJECT"} onChange={() => { setDecision("REJECT"); }} data-testid="decision-reject" /> رد</label>
         </fieldset>
-        <Field label="یادداشت (در ممیزی ثبت می‌شود)">{(id) => <textarea id={id} className="input" rows={3} maxLength={2000} value={note} onChange={(e) => { setNote(e.target.value); }} data-testid="decision-note" />}</Field>
+        <Field label="یادداشت (در سابقه همین تصمیم می‌ماند)" {...(noAmount ? { hint: "در یادداشت مبلغ یا نام افراد ننویسید." } : {})}>{(id, h) => <textarea id={id} {...(noAmount ? { "aria-describedby": h } : {})} className="input" rows={3} maxLength={2000} value={note} onChange={(e) => { setNote(e.target.value); }} data-testid="decision-note" />}</Field>
         <ActionError10 error={action.error} {...(next ? { next } : {})} />
-        <FormButtons action={action} label="ثبت تصمیم" disabled={body.note.length < 3} onClose={onClose} testId="decision-submit" />
+        <FormButtons action={action} label="ثبت تصمیم" disabled={blocked || body.note.length < 3} onClose={onClose} testId="decision-submit" />
       </form>
     </Dialog>
   );

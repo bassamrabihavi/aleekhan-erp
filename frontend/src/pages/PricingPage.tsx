@@ -19,7 +19,7 @@ import { useAction10 } from "../lib/action10";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
-import { COMPLETENESS, COMPONENT_FA, ESTIMATE_STATUS, OPEN10, problemName, problemWhy, QUOTE_STATUS, RESTRICTED, UUID } from "../lib/labels10";
+import { COMPLETENESS, COMPONENT_FA, ESTIMATE_STATUS, IN_OVERHEAD, problemName, problemWhy, QUOTE_STATUS, RESTRICTED, UUID } from "../lib/labels10";
 import { barShare, basisKey, comparison, componentRows, faNumber, newestFirst, problemCounts, quantityInput, rial, type ComponentRow } from "../lib/money10";
 import { pickBom, pickOpc } from "../lib/pickers10";
 import { useCustomerNames, useEstimates, useQuotes } from "../lib/queries10";
@@ -70,6 +70,8 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
   const unpriced = material.filter((l) => l.amount_rial === null).length;
   const stateText = !e ? (loading ? "…" : "—") : e.lines ? (unpriced > 0 ? "نیازمند تکمیل" : material.length > 0 ? "معتبر" : "—") : RESTRICTED;
   const figure = (v: string | null | undefined): string => (!e ? (loading ? "…" : "—") : v === undefined ? RESTRICTED : v === null ? "ناقص" : rial(v));
+  // no figure although the role may see the breakdown: a labour rate in it is hidden (REV-1263)
+  const closedNote = can(PERM10.breakdownRead) ? "نرخ دستمزد پنهان است" : "برای نقش شما بسته است";
   const versionsNote = e ? `قیمت و نرخ ${formatJalaliDate(e.as_of)}` : "برآوردی انتخاب نشده است";
 
   return (
@@ -81,7 +83,7 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
         actions={
           <>
             <PageInfoButtons
-              help={<p>تعداد و مبنای فنی را بدهید و «محاسبه» را بزنید. بهای هر بخش از قیمت مصوب مواد، زمان استاندارد و نرخ مصوب می‌آید. اگر ورودی یا قاعده‌ای نباشد، همان بخش با نام علت نشان داده می‌شود و برآورد «ناقص» می‌ماند؛ عدد صفر یا حدسی نوشته نمی‌شود. مقایسه فقط در تیراژهایی است که محاسبه شده‌اند. پیشنهاد صادرشده تغییر نمی‌کند؛ برای تغییر، نسخه تازه بسازید.</p>}
+              help={<p>تعداد و مبنای فنی را بدهید و «محاسبه» را بزنید. بهای هر بخش از قیمت مصوب مواد، زمان استاندارد و نرخ مصوب می‌آید. راه‌اندازی هر عملیات یک بار برای کل سفارش حساب و بر تعداد پخش می‌شود؛ پس سفارش کوچک برای هر واحد گران‌تر است. هزینه ابزار، بسته‌بندی، انتظار و هزینه ثابت سفارش «در نرخ سربار» است و ردیف جدا ندارد. اگر ورودی‌ای نباشد، همان بخش با نام علت نشان داده می‌شود و برآورد «ناقص» می‌ماند؛ عدد صفر یا حدسی نوشته نمی‌شود. مقایسه فقط در تیراژهایی است که محاسبه شده‌اند. پیشنهاد صادرشده تغییر نمی‌کند؛ برای تغییر، نسخه تازه بسازید.</p>}
               owner="مالی (بها) و بازرگانی (پیشنهاد قیمت)"
               sources={[
                 { label: "مقدار مواد", detail: "نسخه تأییدشده BOM" },
@@ -101,9 +103,9 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
       <P10Tabs group="pricing" current="pricing" />
       <ul className="kpis" data-fid="kpis" aria-label="خلاصه برآورد انتخاب‌شده">
         <Kpi label="تعداد مبنای محاسبه" value={e ? faNumber(e.quantity) : loading ? "…" : "—"} note={versionsNote} testId="kpi-quantity" />
-        <Kpi label="بهای واحد تخمینی" value={figure(e?.unit_cost_rial)} note={e && e.unit_cost_rial === undefined ? "برای نقش شما بسته است" : e?.completeness === "INCOMPLETE" ? "تا تکمیل ورودی‌ها عددی نیست" : "برای یک واحد"} testId="kpi-unit" />
-        <Kpi label="بهای کل تخمینی" value={figure(e?.total_amount_rial)} note={e && e.total_amount_rial === undefined ? "برای نقش شما بسته است" : e?.completeness === "INCOMPLETE" ? "جمع ناقص نوشته نمی‌شود" : "برای کل تعداد"} testId="kpi-total" />
-        <Kpi label="وضعیت قیمت منابع" value={stateText} note={!e ? "قیمت مواد این برآورد" : e.lines ? (unpriced > 0 ? `${toFaDigits(unpriced)} ردیف ماده بدون بها` : "قیمت مواد این برآورد") : "برای نقش شما بسته است"} {...(unpriced > 0 ? { tone: "critical" as const } : {})} testId="kpi-prices" />
+        <Kpi label="بهای واحد تخمینی" value={figure(e?.unit_cost_rial)} note={e && e.unit_cost_rial === undefined ? closedNote : e?.completeness === "INCOMPLETE" ? "تا تکمیل ورودی‌ها عددی نیست" : "برای یک واحد"} testId="kpi-unit" />
+        <Kpi label="بهای کل تخمینی" value={figure(e?.total_amount_rial)} note={e && e.total_amount_rial === undefined ? closedNote : e?.completeness === "INCOMPLETE" ? "جمع ناقص نوشته نمی‌شود" : "برای کل تعداد"} testId="kpi-total" />
+        <Kpi label="وضعیت قیمت منابع" value={stateText} note={!e ? "قیمت مواد این برآورد" : e.lines ? (unpriced > 0 ? `${toFaDigits(unpriced)} ردیف ماده بدون بها` : "قیمت مواد این برآورد") : closedNote} {...(unpriced > 0 ? { tone: "critical" as const } : {})} testId="kpi-prices" />
       </ul>
       <div className="grid-main grid-main--p51">
         <Calculator key={selId ?? "none"} list={sorted} selected={e} query={one} listQuery={list} mayRead={mayRead} onReview={() => { setDlg({ kind: "review" }); }} />
@@ -116,7 +118,7 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
         <TextDialog
           title={`بازبینی مالی برآورد ${e.estimate_no}`}
           summary={<p>با بازبینی، این برآورد برای صدور پیشنهاد قیمت قابل استفاده می‌شود. سازنده برآورد نمی‌تواند آن را بازبینی کند.</p>}
-          label="یادداشت بازبینی (در ممیزی ثبت می‌شود)"
+          label="یادداشت بازبینی (در سابقه برآورد می‌ماند)"
           submit="ثبت بازبینی"
           send={(note, key) => send10(`/costing/estimates/${e.id}/review`, g10.estimate, { note }, key, e.row_version)}
           invalidate={[K10.estimates]}
@@ -163,7 +165,7 @@ function Calculator({ list, selected, query, listQuery, mayRead, onReview }: Cal
   const qtyText = qty ?? selected?.quantity ?? "";
   const quantity = quantityInput(qtyText);
   const body = basis && quantity && asOf ? { style_revision_id: basis.style_revision_id, bom_revision_id: basis.bom_revision_id, opc_revision_id: basis.opc_revision_id, quantity, as_of: asOf } : null;
-  const why = !may ? "محاسبه برآورد نقش کارشناس بهای تمام‌شده می‌خواهد (costing.estimate.manage)." : !quantity ? "تعداد باید عدد صحیح بین ۱ و ۱۰٬۰۰۰٬۰۰۰ باشد." : !basis ? "مبنای فنی را انتخاب کنید." : !asOf ? "تاریخ مبنا را وارد کنید." : null;
+  const why = !may ? "محاسبه با کارشناس بهای تمام‌شده است." : !quantity ? "تعداد باید عدد صحیح بین ۱ و ۱۰٬۰۰۰٬۰۰۰ باشد." : !basis ? "مبنای فنی را انتخاب کنید." : !asOf ? "تاریخ مبنا را وارد کنید." : null;
   return (
     <Section fid="calculator" title="محاسبه و منحنی مقدار سفارش" titleId="p34-calc" testId="calculator" extra={selected ? <EstimateChips e={selected} /> : undefined}>
       <form className="form" onSubmit={(ev) => { ev.preventDefault(); if (body) void action.run((k) => send10("/costing/estimates", g10.estimate, body, k), [K10.estimates], JSON.stringify(body)).then((r) => { if (r) navigate(`/pricing/estimates/${r.data.id}`); }); }}>
@@ -240,7 +242,8 @@ function EmptyBreakdown() {
   );
 }
 
-function CostCell({ row, visible }: { row: ComponentRow; visible: boolean }) {
+function CostCell({ row, visible, inOverhead }: { row: ComponentRow; visible: boolean; inOverhead: boolean }) {
+  if (inOverhead) return <span className="p10missing p10missing--none" data-testid="in-overhead">{IN_OVERHEAD}</span>;
   if (!visible) return <Money value={undefined} />;
   if (row.lines.length === 0) return <span className="p10missing p10missing--none">در این برآورد ردیفی ندارد</span>;
   if (row.unit) return <>{row.unit.exact ? null : <span title="گردشده به ریال">≈ </span>}<Money value={row.unit.text} /></>;
@@ -251,6 +254,7 @@ function Breakdown({ e }: { e: Estimate }) {
   const { can } = useAuth();
   const visible = e.lines !== undefined;
   const rows = componentRows(e);
+  const inOverhead = (r: ComponentRow): boolean => r.lines.length === 0 && e.in_overhead_rate.includes(r.component);
   const problems = problemCounts(e.lines);
   return (
     <>
@@ -261,21 +265,21 @@ function Breakdown({ e }: { e: Estimate }) {
             {rows.map((r) => (
               <tr key={r.component} data-testid={`component-${r.component}`}>
                 <td>{COMPONENT_FA[r.component].label}</td>
-                <td><CostCell row={r} visible={visible} /></td>
-                <td>{COMPONENT_FA[r.component].basis}{r.lines.length > 0 ? <small className="p10lines"> · {toFaDigits(r.lines.length)} ردیف{r.missing > 0 ? `، ${toFaDigits(r.missing)} بدون بها` : ""}</small> : null}</td>
+                <td><CostCell row={r} visible={visible} inOverhead={inOverhead(r)} /></td>
+                <td>{inOverhead(r) ? "بخشی از نرخ سربار" : COMPONENT_FA[r.component].basis}{r.lines.length > 0 ? <small className="p10lines"> · {toFaDigits(r.lines.length)} ردیف{r.missing > 0 ? `، ${toFaDigits(r.missing)} بدون بها` : ""}</small> : null}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </TableWrap>
-      {!visible ? <p className="p10hint" data-testid="breakdown-restricted">{can(PERM10.breakdownRead) ? "نرخ دستمزد این برآورد پنهان است؛ برای حفظ محرمانگی حقوق همه مبلغ‌ها بسته‌اند." : "ریز بها برای نقش شما بسته است؛ وضعیت و کامل‌بودن برآورد را می‌بینید."}</p> : null}
+      {!visible ? <p className="p10hint" data-testid="breakdown-restricted">{can(PERM10.breakdownRead) ? "برای محرمانگی حقوق، نرخ دستمزد و همه مبلغ‌ها پنهان‌اند." : "ریز بها برای نقش شما بسته است؛ وضعیت و کامل‌بودن برآورد را می‌بینید."}</p> : null}
       {e.completeness === "INCOMPLETE" ? (
         // one closed line, so that the page keeps its form for any number of reasons; the names stay in the rows above
         <details className="p10why" data-testid="why-incomplete">
           <summary data-testid="why-summary"><strong>ناقص است و عدد کل ندارد.</strong> <span className="p10why__open">{problems.length > 0 ? `${toFaDigits(problems.length)} علت` : "علت"}</span></summary>
           {problems.length > 0 ? (
             <ul>{problems.map(([code, n]) => <li key={code} data-testid={`why-${code}`}><b>{problemName(code)}</b> ({toFaDigits(n)} ردیف): {problemWhy(code)}</li>)}</ul>
-          ) : <p>تا {OPEN10.costing.text} تصویب نشود ({OPEN10.costing.id})، هیچ برآوردی کامل نمی‌شود.</p>}
+          ) : <p>{can(PERM10.breakdownRead) ? "نرخ دستمزد این برآورد پنهان است؛ برای همین علت‌ها هم نشان داده نمی‌شوند. نرخ‌ها، قیمت مواد و زمان‌های این مبنا را بررسی کنید." : "ریز علت‌ها برای نقش شما باز نیست؛ از کارشناس بهای تمام‌شده بپرسید."}</p>}
         </details>
       ) : null}
       {visible && (e.lines ?? []).length > 0 ? <LineDetails e={e} /> : null}

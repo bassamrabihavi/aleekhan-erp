@@ -13,7 +13,7 @@ import type { PickOption } from "../components/SearchPicker";
 import { useAction10 } from "../lib/action10";
 import { toFaDigits } from "../lib/format";
 import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
-import { hiddenWhy, LABOUR_FIX, REASON10, UUID } from "../lib/labels10";
+import { hiddenWhy, LABOUR_FIX, LABOUR_UNKNOWN, REASON10, UUID } from "../lib/labels10";
 import { pickResourceClass } from "../lib/pickers10";
 import { Section } from "./phase05Shared";
 import { ActionError10, RefField } from "./phase10Shared";
@@ -23,20 +23,22 @@ const MEMBER = /^member:(.+)$/;
 /** A refused run: what is missing and who can add it. */
 function Refusal({ error, memberLabel, mayNames }: { error: unknown; memberLabel: (id: string) => ReactNode; mayNames: boolean }) {
   const e = error instanceof ApiError ? error : null;
-  const code = e?.fieldErrors.find((f) => f.code in LABOUR_FIX)?.code;
+  const code = e?.fieldErrors.find((f) => f.code.startsWith("LABOUR_"))?.code;
   if (!e || code === undefined) return <ActionError10 error={error} />;
   const members = e.fieldErrors.flatMap((f) => { const m = MEMBER.exec(f.field)?.[1]; return m ? [m] : []; });
+  const pending = code === "LABOUR_DATA_PENDING"; // the text says neither pay nor change; the members come only from the server, as for every refusal
+  const known = code in LABOUR_FIX;
   return (
     <div className="notice notice--error" role="alert" data-testid="run-refused" data-reason={code}>
-      <strong>محاسبه انجام نشد: {REASON10[code]}</strong>
-      <p>{LABOUR_FIX[code]} سامانه جای داده ناموجود را با حدس پر نمی‌کند.</p>
+      <strong>محاسبه انجام نشد: {known ? REASON10[code] : LABOUR_UNKNOWN.reason}</strong>
+      <p>{known ? LABOUR_FIX[code] : LABOUR_UNKNOWN.fix}{known && !pending ? " سامانه جای داده ناموجود را با حدس پر نمی‌کند." : ""}</p>
       {e.detailDate ? <p data-testid="run-first-day">اولین روز: <strong>{formatJalaliDate(e.detailDate)}</strong></p> : null}
       {members.length > 0 ? (
         <>
           <p>افراد:</p>
           <ul className="notice__list" data-testid="run-members">{members.map((m) => <li key={m}>{memberLabel(m)}</li>)}</ul>
         </>
-      ) : code === "LABOUR_GROUP_EMPTY" || mayNames ? null : <p data-testid="run-no-names">نام افراد فقط به کسی گفته می‌شود که مجوز دیدن حقوق دارد.</p>}
+      ) : code === "LABOUR_GROUP_EMPTY" || pending || !known || mayNames ? null : <p data-testid="run-no-names">نام افراد فقط به کسی گفته می‌شود که مجوز دیدن حقوق دارد.</p>}
     </div>
   );
 }
@@ -67,7 +69,7 @@ export function LabourRun({ known, className, memberLabel }: { known: readonly P
         if (!body || done) return;
         void action.run((key) => send10("/hr/labour-rate-runs", g10.labourRun, body, key), [], JSON.stringify(body)).then((r) => { if (r) setDone(r.data); });
       }}>
-        <p className="lead">حقوق سالانه همه افراد فعال گروه بر دقیقه‌های حضور آن‌ها در همان سال شمسی تقسیم می‌شود. مبلغ به کسی نشان داده نمی‌شود و وارد هم نمی‌شود.</p>
+        <p className="lead">حقوق سالانه همه افراد فعال گروه بر دقیقه‌های حضور آن‌ها در همان سال شمسی تقسیم می‌شود. مبلغ را کسی وارد نمی‌کند و اینجا نشان داده نمی‌شود؛ مالی نرخ هر دقیقه را می‌بیند، مگر آنکه برای محرمانگی حقوق پنهان باشد.</p>
         <p className="ruleline ruleline--warning ruleline--tight" data-testid="run-calendar">پیش از محاسبه، تقویم کاری همه روزهای همان سال شمسی، از اول فروردین تا آخر اسفند، باید تأیید شده باشد.</p>
         <div className="formgrid formgrid--two">
           <RefField label="گروه مهارت" noun="گروه مهارت" testId="run-class" value={cls} onChange={edit(setCls)} permission={PERM4.opcRead} queryKey={[...K10.ref, "classes", "SKILL"]} fetchPage={pickResourceClass("SKILL")} searchable={false} known={known} />

@@ -8,13 +8,11 @@
 //   * 10.5b, not in the fidelity run: skill groups with a calendar for the whole current Jalali year, assignments and
 //     pay, for labour rate runs:
 //     three people; the same three and a fourth (hidden by comparison); two people (small); nobody; a calendar that
-//     starts in the middle of the year; an estimate with a hidden rate;
+//     starts in the middle of the year; somebody whose approved pay change is due and not applied yet;
+//   * estimates at five quantities with a hidden rate;
 //   * an overhead rate per labour minute from today on.
 //
-// TEST-ONLY (seed process only, never the server): a COMPLETE estimate needs the cost policy that is still open
-// (DEC-021 follow-ups), so the seed sets `costing.policy.CURRENT` in ITS OWN Python process while it calculates and
-// restores it right after. The running server keeps the open policy: every estimate made through the UI is INCOMPLETE
-// (the suite asserts it).
+// The estimates are calculated with the SHIPPED cost policy (10.3c): no policy is changed, in the seed or on the server.
 
 export interface World10 {
   style_revision_id: string;
@@ -36,14 +34,17 @@ export interface World10 {
   pay_request_marker: string;
   /** The invented pay values behind the labour rate runs: they may appear nowhere at all. */
   run_pay_markers: string[];
-  groups: { visible: string; comparison: string; small: string; empty: string; gap: string };
+  groups: { visible: string; comparison: string; small: string; empty: string; gap: string; pending: string };
   /** First day of the current Jalali year (ISO): the first day without a calendar of `groups.gap`. */
   year_start: string;
-  /** INCOMPLETE like every estimate of the shipped policy, with the hidden labour rate of a group of one. */
+  /** COMPLETE, with the hidden labour rate of a group of one. */
   hidden_estimate_id: string;
   overhead_card_id: string;
   performance_request_id: string;
   performance_request_no: string;
+  /** The labels of the people whom these two requests are about. */
+  performance_person: string;
+  hr_stage_person: string;
   hr_stage_request_id: string;
   hr_stage_request_no: string;
 }
@@ -57,7 +58,7 @@ export function world10Py(): string {
   return `
 import datetime as _dt10
 from decimal import Decimal as _D10
-from platform_core.costing import estimates as _est10, policy as _pol10
+from platform_core.costing import estimates as _est10
 from platform_core.devtools import phase02_factories as _f2, phase05_factories as _f5, phase10_factories as f10
 from platform_core.devtools.engine_fixtures import caller as _caller10, give_role as _role10, person as _person10
 from platform_core.hr.models import Certificate as _Cert10, TrainingRecord as _Train10
@@ -74,14 +75,14 @@ wd = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="600
 _ovh = f10.rate_card("OVERHEAD", overhead_driver="LABOUR_MINUTE", name_fa=f"سربار ساختگی {SYN}")
 _by = _person10()
 f10.decide(f10.rate(_ovh, start=_t, amount="1000", by=_by, created_by=_by))
-_old = _pol10.CURRENT
-_pol10.CURRENT = _w10.with_overhead(_w10.POLICY)  # TEST-ONLY, this process only (see the header)
-try:
-    _made = {}
-    for _q in ("100", "250", "500", "1000", "2000"):
-        _made[_q] = _est10.create_estimate(_caller10(_cost10), style_revision_id=str(wd.bom.style_revision_id), bom_revision_id=str(wd.bom.pk), opc_revision_id=str(wd.opc.pk), quantity=_q, as_of=_t.isoformat())
-finally:
-    _pol10.CURRENT = _old
+_wh = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="60000", members=1)
+_hids = {}
+for _q in ("100", "250", "1000", "2000", "500"):  # before the main ones, so that those stay the newest in the list
+    _hids[_q] = _est10.create_estimate(_caller10(_cost10), style_revision_id=str(_wh.bom.style_revision_id), bom_revision_id=str(_wh.bom.pk), opc_revision_id=str(_wh.opc.pk), quantity=_q, as_of=_t.isoformat())
+_hid = _hids["500"]
+_made = {}
+for _q in ("100", "250", "500", "1000", "2000"):
+    _made[_q] = _est10.create_estimate(_caller10(_cost10), style_revision_id=str(wd.bom.style_revision_id), bom_revision_id=str(wd.bom.pk), opc_revision_id=str(wd.opc.pk), quantity=_q, as_of=_t.isoformat())
 _main = _made["500"]
 assert _main.completeness == "COMPLETE", "the synthetic estimate must be complete"
 from django.db.models.functions import Now as _Now10
@@ -119,8 +120,9 @@ world10 = {
     "customer_id": str(_cust.pk), "estimate_id": str(_main.pk), "estimate_no": _main.estimate_no,
     "member_id": str(_m0.pk), "member_label": _m0.display_label, "bare_member_id": str(_bare.pk), "skill_validity_id": str(_ass[0].skill_validity_id),
     "pay_marker": "${PAY_MARKER}", "pay_request_marker": "${PAY_REQUEST_MARKER}",
-    "overhead_card_id": str(_ovh.pk),
+    "overhead_card_id": str(_ovh.pk), "hidden_estimate_id": str(_hid.pk),
     "performance_request_id": str(_perf.pk), "performance_request_no": _perf.request_no,
+    "performance_person": _perf.member.display_label, "hr_stage_person": _stage.member.display_label,
     "hr_stage_request_id": str(_stage.pk), "hr_stage_request_no": _stage.request_no,
 }
 `;
@@ -141,21 +143,21 @@ _tl10.person(_g2, _cal, _pays[3])
 _g3, _ = _tl10.group(*_pays[4:6], cal=_cal)
 _g4 = _f5.resource_class("SKILL")
 _g5, _ = _tl10.group(_pays[6], cal=_tl10.calendar(valid_from=_days[0] + _dt10.timedelta(days=40)))
-_wh = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="60000", members=1)
-_hid = _est10.create_estimate(_caller10(_cost10), style_revision_id=str(_wh.bom.style_revision_id), bom_revision_id=str(_wh.bom.pk), opc_revision_id=str(_wh.opc.pk), quantity="500", as_of=_t.isoformat())
+_g6, _mp = _tl10.group(_pays[6], cal=_cal)
+f10.approved_pay_request(_mp[0], start=_t, value=_pays[5])  # due today, no pay record yet
 world10.update({
-    "run_pay_markers": _pays, "groups": {"visible": str(_g1.pk), "comparison": str(_g2.pk), "small": str(_g3.pk), "empty": str(_g4.pk), "gap": str(_g5.pk)},
-    "year_start": _days[0].isoformat(), "hidden_estimate_id": str(_hid.pk),
+    "run_pay_markers": _pays, "groups": {"visible": str(_g1.pk), "comparison": str(_g2.pk), "small": str(_g3.pk), "empty": str(_g4.pk), "gap": str(_g5.pk), "pending": str(_g6.pk)},
+    "year_start": _days[0].isoformat(),
 })
 `;
 
 /** Python after world10Py(), for the fidelity run only: more bases with a rate or price that is not valid yet, one estimate
- * each, calculated by the engine with the SHIPPED open policy. Rates and prices are immutable, so the seed moves their
+ * each, calculated by the engine with the shipped policy. Rates and prices are immutable, so the seed moves their
  * first day with the triggers off (tests/phase10_world.unguarded). */
 export const GAP_WORLDS10 = `
 from django.db import transaction as _tx10
-def _gap10(*names, overhead=True):
-    w = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="60000", members=3)
+def _gap10(*names, overhead=True, **more):
+    w = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="60000", members=3, **more)
     with _tx10.atomic(), _w10.unguarded():
         for n in names:
             row = getattr(w, n)
@@ -163,7 +165,7 @@ def _gap10(*names, overhead=True):
     e = _est10.create_estimate(_caller10(_cost10), style_revision_id=str(w.bom.style_revision_id), bom_revision_id=str(w.bom.pk), opc_revision_id=str(w.opc.pk), quantity="500", as_of=(_t - _dt10.timedelta(days=0 if overhead else 1)).isoformat())  # the overhead rate starts today
     assert e.completeness == "INCOMPLETE"
     return str(e.pk)
-gaps10 = {"labour": _gap10("labour"), "overhead": _gap10(overhead=False), "inputs": _gap10("labour", "machine", "price", overhead=False)}
+gaps10 = {"labour": _gap10("labour"), "overhead": _gap10(overhead=False), "inputs": _gap10("labour", "machine", "price", overhead=False), "waiting": _gap10(wait={"std_person_min_per_unit": _D10("1")})}
 `;
 
 /** Python after the people: a request about the production manager and one about the owner, each at the stage of that person. */
@@ -175,7 +177,7 @@ for _k, _done in (("pm", ()), ("owner", ("PERFORMANCE_REVIEW", "HR_REVIEW"))):
     f10.submit_pay(_own)
     for _s in _done:
         f10.pay_decision(_own, _s)
-    own10[_k] = {"id": str(_own.pk), "no": _own.request_no}
+    own10[_k] = {"id": str(_own.pk), "no": _own.request_no, "name": _own.member.display_label}
 `;
 
 /** Python: an enrolled synthetic person with the roles; the result is `{username, secret, user_id}`. */

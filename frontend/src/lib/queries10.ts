@@ -2,7 +2,7 @@
 // records, which are asked for ONLY when the caller holds that module's read permission (no permission is widened).
 import { useQuery } from "@tanstack/react-query";
 
-import { g10, get10, K10, PERM10, type Page } from "../api/phase10";
+import { g10, get10, K10, type Page } from "../api/phase10";
 import { g as g2, get as get2, PERM } from "../api/phase02";
 import { g4, get4, PERM4 } from "../api/phase04";
 import { g5, get5, PERM5 } from "../api/phase05";
@@ -26,7 +26,7 @@ export const useMetrics = (enabled: boolean) => useAll10([...K10.metrics, "list"
 /** id -> name maps for display; an unreadable or failed list leaves the short id on the screen. */
 export function useMemberNames() {
   const { can } = useAuth();
-  const on = can(PERM5.workforceRead) && can(PERM10.skillRead);
+  const on = can(PERM5.workforceRead);
   const q = useQuery({
     queryKey: [...K10.ref, "members"],
     enabled: on,

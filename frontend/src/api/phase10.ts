@@ -111,6 +111,8 @@ export interface Estimate {
   input_hash: string | null;
   rule_version: string | null;
   problem_count: number;
+  /** Components that the overhead rate pays for: no line and no amount. Empty for an estimate of an older rule. */
+  in_overhead_rate: CostComponent[];
   total_amount_rial?: string | null;
   unit_cost_rial?: string | null;
   lines?: EstimateLine[];
@@ -176,7 +178,7 @@ export interface TrainingRecord {
   document_id: string | null;
 }
 export type PayStage = "DRAFT" | "PERFORMANCE_REVIEW" | "HR_REVIEW" | "MANAGEMENT_APPROVAL" | "APPROVED" | "EFFECTIVE" | "REJECTED" | "WITHDRAWN";
-/** The list row: no value and no reason. */
+/** The answer of every write: no value, no reason and no name (it is stored for repeated requests). */
 export interface PayRequestSummary {
   id: string;
   row_version: number;
@@ -185,8 +187,13 @@ export interface PayRequestSummary {
   stage: PayStage;
   effective_from: string;
 }
+/** The list row. `member_name` is in the contract; a row without it must not break the list, because the page then says
+ * that nobody may decide without a name. */
+export interface PayRequestItem extends PayRequestSummary {
+  member_name?: string;
+}
 /** Pay data: only ever held in the state of the pay box (lib/payReveal.ts), never in the query cache. */
-export interface PayRequestDetail extends PayRequestSummary {
+export interface PayRequestDetail extends PayRequestItem {
   proposed_salary_value: string;
   reason: string;
   requested_by: string;
@@ -243,12 +250,13 @@ const rateCard = shape<RateCard>("id", "row_version", "code", "name_fa", "kind",
 const rateRevision = shape<RateRevision>("id", "row_version", "card_id", "revision_no", "effective_from", "status", "small_group", "hidden_reason");
 const labourRunItem = shape<LabourRunItem>("id", "resource_class_id", "as_of", "hidden", "hidden_reason");
 const materialPrice = shape<MaterialPrice>("id", "row_version", "material_id", "uom_id", "basis", "amount_rial", "status");
-const estimate = shape<Estimate>("id", "row_version", "estimate_no", "style_revision_id", "bom_revision_id", "opc_revision_id", "quantity", "as_of", "status", "completeness", "problem_count");
+const estimate = shape<Estimate>("id", "row_version", "estimate_no", "style_revision_id", "bom_revision_id", "opc_revision_id", "quantity", "as_of", "status", "completeness", "problem_count", "in_overhead_rate");
 const quoteRevision = shape<QuoteRevision>("id", "row_version", "quote_id", "revision_no", "estimate_id", "unit_price_rial", "status");
 const quote = (v: unknown): v is Quote => shape<Quote>("id", "row_version", "quote_no", "customer_id", "revisions")(v) && Array.isArray(v.revisions) && v.revisions.every(quoteRevision);
 const assessment = shape<SkillAssessment>("id", "row_version", "member_id", "skill_validity_id", "level", "status", "schedulable");
 const certificate = shape<Certificate>("id", "row_version", "member_id", "resource_class_id", "title", "status");
 const training = shape<TrainingRecord>("id", "row_version", "member_id", "title", "started_on", "result");
+const payItem = shape<PayRequestItem>("id", "row_version", "request_no", "member_id", "stage", "effective_from");
 const paySummary = shape<PayRequestSummary>("id", "row_version", "request_no", "member_id", "stage", "effective_from");
 const metric = shape<MetricRevision>("id", "row_version", "metric_code", "name_fa", "revision_no", "status", "allowed_dimensions", "required_sources");
 const metricValue = shape<MetricValue>("snapshot_id", "metric_code", "state", "coverage_known", "coverage_total", "computed_at", "points", "source_watermarks");
@@ -274,7 +282,7 @@ export const g10 = {
   training,
   trainingPage: pageOf(training),
   paySummary,
-  payPage: pageOf(paySummary),
+  payPage: pageOf(payItem),
   payDetail: (v: unknown): v is PayRequestDetail => paySummary(v) && typeof (v as unknown as Obj).proposed_salary_value === "string" && Array.isArray((v as unknown as Obj).decisions),
   memberPay: (v: unknown): v is MemberPay => isObj(v) && typeof v.member_id === "string" && Array.isArray(v.records) && v.records.every((r) => isObj(r) && typeof r.salary_value === "string"),
   metric,

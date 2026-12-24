@@ -22,7 +22,8 @@ A closed page asks the server for nothing.
 | 34 | curve between quantities | bars only for calculated quantities; no figure = dashed bar | no interpolation |
 | 34 | تومان | option visible and disabled; every amount says «ریال» | P10-D2 open |
 | 34 | cost rows with demo amounts | one row per contract component; a gap has a name; a component with one missing line has no partial sum | never zero |
-| 34 | «سرشکن» rows | one row each, «قاعده مصوب ندارد» | DEC-021 follow-ups open |
+| 34 | «سرشکن» rows (tooling, packaging, waiting, fixed order cost) | one row each, «در نرخ سربار», no amount and no zero | rule `p10-standard-cost-4` (PROVISIONAL): the overhead rate pays for them |
+| 34 | set-up | own rows for person and machine, «یک بار در سفارش × نرخ» | one set-up per order |
 | 34 | overhead row | rate per labour minute; without a rate «نرخ سربار ثبت نشده» | employer card 2026-12-23 |
 | 35 | KPI figures, trend, progress rows | «—» and «تعریف مصوب ندارد»; «فروش/وصول» is UNAVAILABLE | P10-D7; no source |
 | 35 | «ذخیره گزارش انتخابی», report tiles | disabled with the reason | no operation, no metric |
@@ -36,7 +37,9 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
 (38), all below or beside the prototype regions.
 
 ## Page 34: an incomplete estimate
-- The page always says «ناقص است و عدد کل ندارد» with the number of reasons. The reasons themselves are in a native
+- With approved inputs an estimate is COMPLETE (10.3c). It is incomplete when a rate or price is missing, or when a cost has no
+  rule (work minutes on a waiting operation; estimates of an older rule).
+- An incomplete estimate always says «ناقص است و عدد کل ندارد» with the number of reasons. The reasons themselves are in a native
   `<details>`, closed when the page opens: Enter or Space opens it, a screen reader gets its state. The short name of
   each reason also stands in the row of its cost component. The form of the page therefore does not depend on the number
   of reasons (REV-1221).
@@ -55,8 +58,14 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
   the amount is computed, never typed, and for a hidden rate that it is decided without seeing it.
 - **Hidden.** «پنهان» with the general reason (`SMALL_GROUP`, `COMPARISON`). The amount is dropped before the query cache also
   when the server sends it (a reader of pay): a list is no logged view.
-- **Estimate.** With a hidden rate Finance gets no line and no amount at all; the page says why.
-- **Overhead.** The driver is fixed («دقیقه کار») and there is one card.
+- **Estimate.** With a hidden rate Finance gets no line and no amount at all; the page says why, and the KPI cards say «نرخ دستمزد
+  پنهان است» (REV-1263). A role without the breakdown permission reads «برای نقش شما بسته است».
+- **Overhead.** The driver is fixed («دقیقه کار») and there is one card. The proposal and the decision both say that the rate must
+  contain tooling, packaging, waiting and fixed order cost, and that yearly overhead is divided by all labour minutes, set-up
+  included (REV-1302). The system cannot check this.
+- **Which components are in the overhead rate** comes from `Estimate.in_overhead_rate`; the page keeps no list of its own.
+- **Data not ready.** `LABOUR_DATA_PENDING` says to try again in a few minutes and then to tell IT. An unknown `LABOUR_*` code gets a general
+  text with the code.
 
 ## Approval of a pay change (10.5b)
 Production manager, HR manager, owner; one stage each. The production manager opens page 38 with
@@ -64,6 +73,13 @@ Production manager, HR manager, owner; one stage each. The production manager op
 stay closed. A request about himself is not in his list (404 by its id); another holder of the role decides it. The owner may read
 all pay, so he sees the one about himself; when he decides it, `OWN_RECORD` says that it waits for another holder of the role. A 404 says that
 somebody has decided in the meantime, and the list is read again.
+
+**The person (REV-1261, REV-1262).** The list, the view, the submit / withdraw dialog and the decision dialog show the name. It comes from
+`member_name` of the request; if that is missing, from the workforce list for a caller with `resource.workforce.read`. The short id
+stands beside it. Without any name the decision dialog says so and cannot be sent (a choice of this UI, not a rule of the server).
+
+**Notes (REV-1265).** A decision note is kept with the decision and is not copied to the audit; the label says that, and the
+hint asks for no amount and no name of a person.
 
 A pay value is always named: «هزینه کامل کارفرما برای یک سال کامل شمسی (ریال)، شامل مزایا، بیمه سهم کارفرما، عیدی و سنوات» (new
 request, pay box, request view).
@@ -88,7 +104,7 @@ names the missing permission, offers the records the PHASE_10 answers already co
 | 34 «مبنای دیگر» BOM | `engineering.bom.read` | cost_officer |
 | 34 «مبنای دیگر» OPC; class of a new rate card | `engineering.opc.read` | cost_officer |
 | 34 material and unit of a price; material names | `material.master.read` | supply_manager, cost_officer, finance_manager (supply_officer has it) |
-| 38 person names and choice, the person's registered skills | `resource.workforce.read` | hr_officer, hr_manager (owner_admin has it) |
+| 38 person names in skills, certificates and training; choice of a person | `resource.workforce.read` | hr_officer, hr_manager (production_manager and owner_admin have it) |
 | 38 skill group of a labour rate run | `engineering.opc.read` | hr_officer (the only role that starts a run) |
 | 38 skill / machine group names, group of a certificate | `engineering.opc.read` | hr_officer, hr_manager |
 | 34 customer of a quote | `identity.customer.read` | none: both commercial roles have it |
@@ -104,7 +120,7 @@ may be recorded as one more view (`RequestKind` in `labels10.ts`). After a 412 t
 ## API gaps seen from the UI
 1. Lists come in random id order and have no creation time: the page sorts by date and number and puts the shown
    estimate first.
-2. No names in the answers (person, customer, material, resource class), only ids.
+2. No names in the answers (customer, material, resource class; person outside the pay change requests), only ids.
 3. The pay request summary has no requester: a maker sees the refusal only after the decision is sent.
 4. No rule or field for «about to expire»; no shift of a person.
 5. The metric source and dimension lists are empty, so no metric can be defined: the OK / STALE / lineage views were
@@ -112,5 +128,5 @@ may be recorded as one more view (`RequestKind` in `labels10.ts`). After a 412 t
 6. No operation to save a report; `/hr/performance-summary` is not routed.
 7. HR has no list of its own runs and no list of skill groups it may read: the id of a group is typed, and a lost answer of a
    run cannot be looked up by HR (Finance sees the run).
-8. The names of the members in a refusal are ids; HR cannot turn them into names without `resource.workforce.read`.
+8. The members in a `LABOUR_*` refusal are ids; HR cannot turn them into names without `resource.workforce.read`.
 9. A decided request disappears for the production manager; he has no list of his own decisions.

@@ -1,5 +1,5 @@
 // Helpers of the PHASE_10 E2E suite (10.5): console seed of the throw-away E2E database (phase10-seed.ts: synthetic
-// world, TEST-ONLY policy in the seed process), one synthetic person per matrix v10.1 role used, and screenshots.
+// world), one synthetic person per matrix v10.1 role used, and screenshots.
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,7 +31,7 @@ export interface Seed10 {
   people: Record<Who10, Person>;
   w: World10;
   /** The requests about the production manager `pm` and about the `owner` themselves. */
-  own: Record<"pm" | "owner", { id: string; no: string }>;
+  own: Record<"pm" | "owner", { id: string; no: string; name: string }>;
 }
 
 const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../backend");
@@ -63,16 +63,20 @@ export function seedPhase10(run: string): Seed10 {
 /** The fidelity run: the same world and ONE viewer who can open pages 34 / 35 / 37 / 38. It is a separate person, so
  * that the menu and the permissions of the earlier pages' viewer stay as they were measured before. */
 export interface SeedFidelity10 {
-  people: { viewer: Person; pm: Person; owner: Person };
-  w: Omit<World10, "groups" | "run_pay_markers" | "year_start" | "hidden_estimate_id">;
-  /** Estimates of more bases: no labour rate; no overhead rate; no labour, machine and overhead rate and material price. */
-  gaps: { labour: string; overhead: string; inputs: string };
+  people: Record<"viewer" | "pm" | "owner" | "hrm" | "fin" | "com", Person>;
+  w: Omit<World10, "groups" | "run_pay_markers" | "year_start">;
+  /** Estimates of more bases: no labour rate; no overhead rate; no labour, machine and overhead rate and material price;
+   * work minutes on a waiting operation (no rule for it). */
+  gaps: { labour: string; overhead: string; inputs: string; waiting: string };
 }
 export function seedFidelity10(run: string): SeedFidelity10 {
   const viewer = { username: `syn.fid.p10.${run}`, label: "بیننده", roles: ["cost_officer", "commercial_manager", "hr_officer", "management_viewer"] };
   const pm = { username: `syn.fid.pm.${run}`, label: "مدیر تولید", roles: ["production_manager"] };
   const owner = { username: `syn.fid.owner.${run}`, label: "مالک", roles: ["owner_admin"] };
-  return JSON.parse(seedWith({ viewer, pm, owner }, GAP_WORLDS10)) as SeedFidelity10;
+  const hrm = { username: `syn.fid.hrm.${run}`, label: "مدیر منابع انسانی", roles: ["hr_manager"] };
+  const fin = { username: `syn.fid.fin.${run}`, label: "مدیر مالی", roles: ["finance_manager"] };
+  const com = { username: `syn.fid.com.${run}`, label: "کارشناس بازرگانی", roles: ["commercial_officer"] };
+  return JSON.parse(seedWith({ viewer, pm, owner, hrm, fin, com }, GAP_WORLDS10)) as SeedFidelity10;
 }
 
 /** Full-page screenshots at 1440/1180/768/390 (phase10-<name>-<size>.png); the page never scrolls sideways. */

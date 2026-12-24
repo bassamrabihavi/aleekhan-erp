@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { PERM5 } from "../api/phase05";
-import { g10, K10, PERM10, read10, send10, type MemberPay, type PayRequestDetail, type PayRequestSummary, type PayStage } from "../api/phase10";
+import { g10, K10, PERM10, read10, send10, type MemberPay, type PayRequestDetail, type PayRequestItem, type PayStage } from "../api/phase10";
 import { useAuth } from "../auth/context";
 import { Dialog } from "../components/Dialog";
 import { Field } from "../components/Form";
@@ -131,7 +131,14 @@ function pathText(stage: PayStage): string {
   return PATH.map((s) => STAGE_DECIDER[s] ?? "").map((n, i) => (i === at ? `[${n}]` : n)).join(" ← ");
 }
 
-type Dlg = { kind: "view" | "decide" | "submit" | "withdraw"; row: PayRequestSummary } | null;
+type Dlg = { kind: "view" | "decide" | "submit" | "withdraw"; row: PayRequestItem } | null;
+
+/** Whom a request is about: the name with the short id, because two people can have the same name. */
+function Person({ row, name }: { row: PayRequestItem; name: string | null }) {
+  const id = <code dir="ltr" title={row.member_id}>{shortId(row.member_id)}</code>;
+  return name ? <span className="p10who"><strong data-testid="pay-person">{name}</strong> {id}</span> : <span className="p10who" data-testid="pay-no-name"><span className="p10missing">نام در دسترس نیست</span> {id}</span>;
+}
+const NO_NAME = "نام این فرد در دسترس نیست. با شناسه تنها نباید درباره حقوق کسی تصمیم گرفت؛ ثبت تصمیم بسته است. فهرست را به‌روز کنید و اگر نام نیامد، به واحد IT خبر دهید.";
 
 export function PayRequests({ state, memberLabel }: { state: PayRequestsState; memberLabel: (id: string) => string | null }) {
   const { can } = useAuth();
@@ -139,7 +146,8 @@ export function PayRequests({ state, memberLabel }: { state: PayRequestsState; m
   const may = can(PERM10.payRequestRead);
   const create = can(PERM10.payRequestCreate);
   const rows = state.rows ?? [];
-  const mayDecide = (r: PayRequestSummary): boolean => {
+  const nameOf = (r: PayRequestItem): string | null => { const n = r.member_name?.trim(); return n ? n : memberLabel(r.member_id); };
+  const mayDecide = (r: PayRequestItem): boolean => {
     const p = STAGE_PERM[r.stage];
     return !!p && can(PERM10.payRequestDecide) && can(p);
   };
@@ -158,7 +166,7 @@ export function PayRequests({ state, memberLabel }: { state: PayRequestsState; m
             {rows.map((r) => (
               <tr key={r.id} data-testid="pay-request-row" data-stage={r.stage}>
                 <td><bdi dir="ltr">{r.request_no}</bdi></td>
-                <td>{memberLabel(r.member_id) ?? <code dir="ltr" title={r.member_id}>{shortId(r.member_id)}</code>}</td>
+                <td><Person row={r} name={nameOf(r)} /></td>
                 <td>در نمایش ثبت‌شده</td>
                 <td><StatusChip {...toneLabel(PAY_STAGE, r.stage)} testId="pay-stage" /></td>
                 <td>{pathText(r.stage)}</td>
@@ -175,20 +183,25 @@ export function PayRequests({ state, memberLabel }: { state: PayRequestsState; m
       </TableWrap>
       {may ? <ActionError10 error={state.error} kind="logged-read" /> : null}
       {may ? <p className="p10hint" data-testid="pay-approvers">{can(PERM10.payRead) ? "ترتیب تأیید: مدیر تولید، مدیر منابع انسانی، مالک." : "فقط درخواست‌های در مرحله شما دیده می‌شود."}</p> : null}
-      {dlg?.kind === "view" ? <RequestView row={dlg.row} memberLabel={memberLabel(dlg.row.member_id)} onClose={close} /> : null}
-      {dlg?.kind === "submit" || dlg?.kind === "withdraw" ? <MoveDialog row={liveRow(state.rows, dlg.row)} move={dlg.kind} onClose={close} onDone={() => void state.load()} onConflict={() => void state.load()} /> : null}
-      {dlg?.kind === "decide" ? <DecisionDialog title={`تصمیم درخواست ${dlg.row.request_no}`} summary={<p>مرحله: {PAY_STAGE[dlg.row.stage].label}. تصمیم با {STAGE_DECIDER[dlg.row.stage]} است. مبلغ اینجا نشان داده نمی‌شود؛ برای دیدن آن، پیش از تصمیم «نمایش» را با هدف مشاهده بزنید.</p>} next={STAGE_NEXT} send={(body, key) => send10(`/hr/pay-change-requests/${dlg.row.id}/decide`, g10.paySummary, body, key, liveRow(state.rows, dlg.row).row_version)} invalidate={[]} onConflict={() => void state.load()} onClose={close} onDone={() => void state.load()} testId="pay-decision-dialog" /> : null}
+      {dlg?.kind === "view" ? <RequestView row={dlg.row} name={nameOf(dlg.row)} onClose={close} /> : null}
+      {dlg?.kind === "submit" || dlg?.kind === "withdraw" ? <MoveDialog row={liveRow(state.rows, dlg.row)} name={nameOf(dlg.row)} move={dlg.kind} onClose={close} onDone={() => void state.load()} onConflict={() => void state.load()} /> : null}
+      {dlg?.kind === "decide" ? <DecisionDialog title={`تصمیم درخواست ${dlg.row.request_no}`} noAmount blocked={nameOf(dlg.row) === null} summary={<>
+        <p data-testid="decide-person">درخواست تغییر حقوق برای: <Person row={dlg.row} name={nameOf(dlg.row)} /></p>
+        {nameOf(dlg.row) === null ? <p className="notice notice--error" role="alert" data-testid="decide-no-name">{NO_NAME}</p> : null}
+        <p>مرحله: {PAY_STAGE[dlg.row.stage].label}. تصمیم با {STAGE_DECIDER[dlg.row.stage]} است. مبلغ اینجا نشان داده نمی‌شود؛ برای دیدن آن، پیش از تصمیم «نمایش» را با هدف مشاهده بزنید.</p>
+      </>} next={STAGE_NEXT} send={(body, key) => send10(`/hr/pay-change-requests/${dlg.row.id}/decide`, g10.paySummary, body, key, liveRow(state.rows, dlg.row).row_version)} invalidate={[]} onConflict={() => void state.load()} onClose={close} onDone={() => void state.load()} testId="pay-decision-dialog" /> : null}
     </Section>
   );
 }
 
-function MoveDialog({ row, move, onClose, onDone, onConflict }: { row: PayRequestSummary; move: "submit" | "withdraw"; onClose: () => void; onDone: () => void; onConflict: () => void }) {
+function MoveDialog({ row, name, move, onClose, onDone, onConflict }: { row: PayRequestItem; name: string | null; move: "submit" | "withdraw"; onClose: () => void; onDone: () => void; onConflict: () => void }) {
   const action = useAction10();
   useOnConflict(action.error, onConflict);
   const submit = move === "submit";
   return (
     <Dialog title={submit ? `ارسال درخواست ${row.request_no}` : `پس‌گرفتن درخواست ${row.request_no}`} onClose={onClose} testId="pay-move-dialog">
       <form className="form" onSubmit={(e) => { e.preventDefault(); void action.run((key) => send10(`/hr/pay-change-requests/${row.id}/${move}`, g10.paySummary, undefined, key, row.row_version), [], String(row.row_version)).then((r) => { if (r) { onDone(); onClose(); } }); }}>
+        <p>فرد: <Person row={row} name={name} /></p>
         <p className="lead">{submit ? "پس از ارسال، درخواست نزد مدیر تولید می‌رود و دیگر ویرایش یا پس‌گرفته نمی‌شود." : "درخواست بسته می‌شود و سابقه آن می‌ماند."}</p>
         <ActionError10 error={action.error} />
         <FormButtons action={action} label={submit ? "ارسال" : "پس‌گرفتن"} onClose={onClose} testId="pay-move-submit" primary={submit} />
@@ -197,12 +210,12 @@ function MoveDialog({ row, move, onClose, onDone, onConflict }: { row: PayReques
   );
 }
 
-function RequestView({ row, memberLabel, onClose }: { row: PayRequestSummary; memberLabel: string | null; onClose: () => void }) {
+function RequestView({ row, name, onClose }: { row: PayRequestItem; name: string | null; onClose: () => void }) {
   const reveal = usePayReveal<PayRequestDetail>();
   const d = reveal.data;
   return (
     <Dialog title={`درخواست ${row.request_no}`} onClose={onClose} testId="pay-request-dialog">
-      <p className="lead">فرد: {memberLabel ?? <code dir="ltr">{shortId(row.member_id)}</code>}</p>
+      <p className="lead">فرد: <Person row={row} name={d?.member_name?.trim() ? d.member_name : name} /></p>
       {d ? (
         <div className="p10pay__values" data-testid="pay-request-values">
           <Countdown left={reveal.left} onHide={reveal.hide} testId="pay-request" />
@@ -272,7 +285,7 @@ export function NewPayRequest({ memberId, known, onClose, onCreated }: { memberI
           {(id, h) => <input id={id} aria-describedby={h} className={away ? "input p10typed--away" : "input"} dir="ltr" inputMode="decimal" autoComplete="off" spellCheck={false} name="p10-amount" value={value} aria-invalid={value !== "" && !money} onChange={(e) => { edited(setValue)(e.target.value); }} data-testid="pay-new-value" />}
         </Field>
         <JalaliDateField label="اثر از" required value={from} onChange={edited(setFrom)} testId="pay-new-from" />
-        <Field label="علت (در ممیزی ثبت می‌شود؛ مبلغ ننویسید)">{(id) => <textarea id={id} className="input" rows={3} maxLength={2000} value={reason} onChange={(e) => { edited(setReason)(e.target.value); }} data-testid="pay-new-reason" />}</Field>
+        <Field label="علت (در سابقه درخواست می‌ماند؛ مبلغ ننویسید)">{(id) => <textarea id={id} className="input" rows={3} maxLength={2000} value={reason} onChange={(e) => { edited(setReason)(e.target.value); }} data-testid="pay-new-reason" />}</Field>
         <ActionError10 error={action.error} />
         <FormButtons action={action} label="ساخت پیش‌نویس" disabled={!ready} onClose={onClose} testId="pay-new-submit" />
       </form>

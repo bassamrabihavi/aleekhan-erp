@@ -19,7 +19,7 @@ import { toFaDigits } from "../lib/format";
 import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { shortId } from "../lib/labels06";
-import { hiddenWhy, MASKED, PERIOD_STATUS, RATE_KIND, RATE_UNIT, UUID } from "../lib/labels10";
+import { hiddenWhy, MASKED, OVERHEAD_NOTICE, PERIOD_STATUS, RATE_KIND, RATE_UNIT, UUID } from "../lib/labels10";
 import { moneyInput, rial } from "../lib/money10";
 import { pickResourceClass } from "../lib/pickers10";
 import { fetchAllOptions } from "../lib/paging";
@@ -33,7 +33,7 @@ const TITLE = "نرخ دستمزد، ماشین و سربار";
 const HOW: Record<RateKind, string> = {
   MACHINE: "نرخ ماشین را کارشناس بها وارد می‌کند و مدیر مالی تأیید می‌کند.",
   LABOUR: "نرخ دستمزد وارد نمی‌شود؛ سامانه آن را از پرداخت واقعی گروه مهارت حساب می‌کند. منابع انسانی محاسبه را در صفحه ۳۸ شروع می‌کند و پیشنهاد نرخ از همان محاسبه ساخته می‌شود.",
-  OVERHEAD: "نرخ سربار به ازای هر دقیقه کار است. کارشناس بها آن را وارد می‌کند و مدیر مالی تأیید می‌کند.",
+  OVERHEAD: "نرخ سربار به ازای هر دقیقه کار است و هزینه ابزار، بسته‌بندی، انتظار و هزینه ثابت سفارش را هم در خود دارد. کارشناس بها آن را وارد می‌کند و مدیر مالی تأیید می‌کند.",
 };
 const DRIVER = "LABOUR_MINUTE";
 
@@ -140,7 +140,7 @@ function Revisions({ card }: { card: RateCard }) {
       </DataView>
       {dlg?.kind === "propose" ? <ProposeDialog card={card} onClose={() => { setDlg(null); }} /> : null}
       {dlg?.kind === "decide" ? (
-        <DecisionDialog title={`تصمیم نرخ نسخه ${toFaDigits(dlg.rev.revision_no)}`} summary={<DecideSummary card={card} rev={dlg.rev} />} send={(body, key) => send10(`/costing/rate-revisions/${dlg.rev.id}/decide`, g10.rateRevision, body, key, liveRow(rows, dlg.rev).row_version)} invalidate={[K10.rates]} onClose={() => { setDlg(null); }} />
+        <DecisionDialog title={`تصمیم نرخ نسخه ${toFaDigits(dlg.rev.revision_no)}`} summary={<DecideSummary card={card} rev={dlg.rev} />} noAmount={card.kind === "LABOUR"} send={(body, key) => send10(`/costing/rate-revisions/${dlg.rev.id}/decide`, g10.rateRevision, body, key, liveRow(rows, dlg.rev).row_version)} invalidate={[K10.rates]} onClose={() => { setDlg(null); }} />
       ) : null}
     </Section>
   );
@@ -152,8 +152,14 @@ function DecideSummary({ card, rev }: { card: RateCard; rev: RateRevision }) {
     <>
       <p>{card.name_fa} · {rev.hidden_reason ? "مبلغ پنهان" : rev.amount_rial ? rial(rev.amount_rial) : "دسترسی محدود"} از {from}</p>
       {card.kind === "LABOUR" ? <p className="ruleline ruleline--tight" data-testid="decide-computed">این مبلغ را سامانه از پرداخت واقعی گروه حساب کرده است و کسی آن را وارد نکرده است.{rev.hidden_reason ? ` ${hiddenWhy(rev.hidden_reason)}؛ پس بدون دیدن مبلغ تصمیم می‌گیرید.` : ""}</p> : null}
+      {card.kind === "OVERHEAD" ? <OverheadNotice /> : null}
     </>
   );
+}
+
+/** REV-1302: said to the one who proposes and to the one who approves; the server cannot check it. */
+function OverheadNotice() {
+  return <p className="ruleline ruleline--warning ruleline--tight" data-testid="overhead-notice">{OVERHEAD_NOTICE}</p>;
 }
 
 const runLabel = (r: LabourRunItem): string => `${formatJalaliDate(r.as_of)} · ${shortId(r.id)}${r.hidden ? " · مبلغ پنهان" : ""}`;
@@ -196,6 +202,7 @@ function ProposeDialog({ card, onClose }: { card: RateCard; onClose: () => void 
     <Dialog title={`پیشنهاد نرخ تازه — ${card.name_fa}`} onClose={onClose} testId="rate-dialog">
       <form className="form" onSubmit={(e) => { e.preventDefault(); if (body) void action.run((key) => send10(`/costing/rate-cards/${card.id}/revisions`, g10.rateRevision, body, key), [K10.rates], JSON.stringify(body)).then((r) => { if (r) onClose(); }); }}>
         {labour ? <RunField card={card} value={run} onChange={setRun} /> : <Field label={`نرخ (${RATE_UNIT[card.rate_unit] ?? "ریال"})`} hint={rate ? rial(rate) : "عدد به ریال؛ تومان وارد نکنید."}>{(id, h) => <input id={id} aria-describedby={h} className="input" dir="ltr" inputMode="decimal" autoComplete="off" value={amount} aria-invalid={amount !== "" && !rate} onChange={(e) => { setAmount(e.target.value); }} data-testid="rate-amount" />}</Field>}
+        {card.kind === "OVERHEAD" ? <OverheadNotice /> : null}
         <JalaliDateField label="اثر از" required value={from} onChange={setFrom} testId="rate-from" />
         <Field label="دلیل و مستند نرخ">{(id) => <textarea id={id} className="input" rows={3} maxLength={2000} value={reason} onChange={(e) => { setReason(e.target.value); }} data-testid="rate-reason" />}</Field>
         {labour ? <p className="p10hint">در دلیل مبلغ یا نام افراد ننویسید.</p> : null}

@@ -529,61 +529,59 @@ async function structureOf(browser: Browser, helper: Page, s: Session, spec: Pag
 // The employer's rule is one threshold for every measured cell, so page 34 is scored in each state that changes its
 // content (REV-1221), always, not behind a switch. The mockup and its spec are the same for all of them.
 interface Variant { id: string; title: string; route: string; reasons: number | null; session?: Session; ready?: () => Promise<unknown>; before?: () => Promise<unknown>; after?: () => Promise<unknown> }
-const P34_VARIANTS = 9;
-const P38_VARIANTS = 6;
+const P34_VARIANTS = 11;
+const P38_VARIANTS = 7;
 /** Every problem code of the contract with a component that can carry it. */
 const ALL_REASONS: readonly (readonly [string, string])[] = [
   ["MATERIAL", "MATERIAL_PRICE_MISSING"], ["MATERIAL", "MATERIAL_PRICE_EXPIRED"], ["MATERIAL", "UOM_CONVERSION_MISSING"], ["MATERIAL", "BOM_INCOMPLETE"],
   ["LABOUR", "RATE_MISSING"], ["MACHINE", "TIME_STANDARD_MISSING"], ["OVERHEAD", "COMPONENT_POLICY_MISSING"],
 ];
 
-async function p34Variants(page: Page, sd: SeedFidelity10): Promise<Variant[]> {
+/** What rule p10-standard-cost-3 left open. */
+const OLD_RULE: typeof ALL_REASONS = (["SETUP_MACHINE", "TOOLING", "PACKAGING", "FIXED_ORDER", "WAITING"] as const).map((c) => [c, "COMPONENT_POLICY_MISSING"] as const);
+
+async function p34Variants(viewer: Session, fin: Session, com: Session, sd: SeedFidelity10): Promise<Variant[]> {
+  const page = viewer.page;
   const at = (id: string): string => `/pricing/estimates/${id}`;
-  // the estimate of today's server with every rate and price present: made through the UI under the open cost policy
+  // a new estimate of the running server, made through the UI: complete, not reviewed yet
   await page.goto(`/#${at(sd.w.estimate_id)}`);
   await page.getByTestId("calc-quantity").fill("750");
   await page.getByTestId("calc-submit").click();
-  await expect(page.getByTestId("why-incomplete")).toBeVisible();
-  const policy = new URL(page.url()).hash.slice(1);
+  await expect(page.getByTestId("kpi-quantity")).toContainText("۷۵۰");
+  await expect(page.getByTestId("estimate-completeness")).toContainText("کامل");
+  const fresh = new URL(page.url()).hash.slice(1);
   // [simulated]: the server's answer for the complete estimate, rewritten to carry exactly these gaps
   const url = `**/api/v1/costing/estimates/${sd.w.estimate_id}`;
-  const rewritten = (id: string, title: string, gaps: readonly (readonly [string, string])[]): Variant => ({
-    id, title, route: at(sd.w.estimate_id), reasons: gaps.length,
+  const rewritten = (id: string, title: string, gaps: readonly (readonly [string, string])[], more: Record<string, unknown> = {}): Variant => ({
+    id, title, route: at(sd.w.estimate_id), reasons: new Set(gaps.map(([, p]) => p)).size,
     before: () => page.route(url, async (r) => {
       const answer = await r.fetch({ maxRetries: 3 });
       const e = (await answer.json()) as { lines: Record<string, unknown>[] };
       const hit = new Set(gaps.map(([c]) => c));
       const lines = [...e.lines.filter((l) => !hit.has(String(l.component))), ...gaps.map(([component, problem]) => ({ ...e.lines[0], component, problem, amount_rial: null, price_revision_id: null, rate_revision_id: null }))];
-      await r.fulfill({ response: answer, json: { ...e, lines, completeness: "INCOMPLETE", status: "CALCULATED", problem_count: gaps.length, total_amount_rial: null, unit_cost_rial: null } });
+      await r.fulfill({ response: answer, json: { ...e, lines, completeness: "INCOMPLETE", status: "CALCULATED", problem_count: gaps.length, total_amount_rial: null, unit_cost_rial: null, ...more } });
     }),
     after: () => page.unroute(url),
   });
+  const LISTS = /\/api\/v1\/costing\/(estimates|quotes)\?/;
   const all: Variant[] = [
-    { id: "34", title: "complete (TEST-ONLY policy in the seed)", route: at(sd.w.estimate_id), reasons: null },
-    { id: "34-policy", title: "INCOMPLETE: only the cost policy open (overhead rate approved)", route: policy, reasons: 1 },
-    { id: "34-labour", title: "INCOMPLETE: policy and labour rate", route: at(sd.gaps.labour), reasons: 2 },
-    { id: "34-overhead", title: "INCOMPLETE: policy and overhead rate", route: at(sd.gaps.overhead), reasons: 2 },
-    { id: "34-inputs", title: "INCOMPLETE: policy, labour, machine and overhead rate, material price", route: at(sd.gaps.inputs), reasons: 3 },
-    rewritten("34-one", "[simulated] INCOMPLETE: one line, one reason", [["LABOUR", "RATE_MISSING"]]),
+    { id: "34", title: "COMPLETE, reviewed", route: at(sd.w.estimate_id), reasons: null, ready: () => expect(page.getByTestId("in-overhead")).toHaveCount(4) },
+    { id: "34-new", title: "COMPLETE, made through the UI, not reviewed", route: fresh, reasons: null, ready: () => expect(page.getByTestId("estimate-completeness")).toContainText("کامل") },
+    { id: "34-labour", title: "INCOMPLETE: no labour rate", route: at(sd.gaps.labour), reasons: 1 },
+    { id: "34-overhead", title: "INCOMPLETE: no overhead rate", route: at(sd.gaps.overhead), reasons: 1 },
+    { id: "34-inputs", title: "INCOMPLETE: no labour, machine and overhead rate, no material price", route: at(sd.gaps.inputs), reasons: 2 },
+    { id: "34-waiting", title: "INCOMPLETE: work minutes on a waiting operation, no rule", route: at(sd.gaps.waiting), reasons: 1 },
+    { id: "34-hidden", title: "finance manager, hidden labour rate: no amount", route: at(sd.w.hidden_estimate_id), reasons: null, session: fin, ready: () => expect(fin.page.getByTestId("breakdown-restricted")).toContainText("پنهان") },
+    { id: "34-commercial", title: "commercial officer, no breakdown", route: at(sd.w.estimate_id), reasons: null, session: com, ready: () => expect(com.page.getByTestId("breakdown-restricted")).toContainText("ریز بها برای نقش شما") },
+    {
+      id: "34-empty", title: "[simulated] no estimate and no quote yet", route: "/pricing", reasons: null,
+      before: () => page.route(LISTS, (r) => r.fulfill({ json: { items: [], page: { page_size: 100, next_cursor: null } } })),
+      after: () => page.unroute(LISTS),
+      ready: () => expect(page.getByTestId("breakdown-table")).toContainText("هنوز برآوردی ثبت نشده است"),
+    },
     rewritten("34-all", "[simulated] INCOMPLETE: every reason of the contract", ALL_REASONS),
+    rewritten("34-old", "[simulated] an estimate of the older rule: these costs have no rule", OLD_RULE, { rule_version: "p10-standard-cost-3", in_overhead_rate: [] }),
   ];
-  // [simulated]: amounts absent, as the server leaves them out for Finance with a hidden labour rate (10.5b), and the
-  // same for a commercial role without costing.breakdown.read
-  const closed = async (): Promise<void> => {
-    await page.route(url, async (r) => {
-      const answer = await r.fetch({ maxRetries: 3 });
-      const e = (await answer.json()) as Record<string, unknown>;
-      for (const k of ["lines", "total_amount_rial", "unit_cost_rial"]) Reflect.deleteProperty(e, k);
-      await r.fulfill({ response: answer, json: { ...e, completeness: "INCOMPLETE", status: "CALCULATED" } });
-    });
-  };
-  all.push({ id: "34-hidden", title: "[simulated] INCOMPLETE: hidden labour rate, no amount", route: at(sd.w.estimate_id), reasons: null, before: closed, after: () => page.unroute(url), ready: () => expect(page.getByTestId("breakdown-restricted")).toContainText("پنهان") });
-  all.push({
-    id: "34-commercial", title: "[simulated] INCOMPLETE: a role without the breakdown", route: at(sd.w.estimate_id), reasons: null,
-    before: async () => { await closed(); await withoutPermissions(page, (p) => p === "costing.breakdown.read"); },
-    after: async () => { await page.unroute(url); await allPermissions(page); },
-    ready: () => expect(page.getByTestId("breakdown-restricted")).toContainText("ریز بها برای نقش شما"),
-  });
   expect(all).toHaveLength(P34_VARIANTS);
   return all;
 }
@@ -604,13 +602,14 @@ async function allPermissions(page: Page): Promise<void> {
 }
 
 /** Page 38 per role, before and after the request list is asked for. No state shows a pay value. */
-function p38Variants(viewer: Session, pm: Session, owner: Session): Variant[] {
+function p38Variants(viewer: Session, pm: Session, hrm: Session, owner: Session): Variant[] {
   const base = { route: "/hr/skills", reasons: null };
   const load = (s: Session) => async (): Promise<void> => {
     await s.page.getByTestId("pay-list-load").click();
     await answerStepUp(s.page, s.totp, 2000);
     await expect(s.page.getByTestId("pay-request-row").first()).toBeVisible();
     await expect(s.page.getByTestId("pay-value")).toHaveCount(0);
+    await expect(s.page.getByTestId("pay-no-name")).toHaveCount(0); // every row names its person
   };
   const closed = (s: Session) => () => expect(s.page.getByTestId("skills-restricted")).toBeVisible();
   return [
@@ -618,6 +617,7 @@ function p38Variants(viewer: Session, pm: Session, owner: Session): Variant[] {
     { ...base, id: "38-list", title: "HR officer, list of requests", ready: load(viewer) },
     { ...base, id: "38-pm", title: "production manager, list not asked for", session: pm, ready: closed(pm) },
     { ...base, id: "38-pm-list", title: "production manager, requests at his stage", session: pm, ready: load(pm) },
+    { ...base, id: "38-hrm-list", title: "HR manager, list of requests", session: hrm, ready: load(hrm) },
     { ...base, id: "38-owner-list", title: "owner, list of requests", session: owner, ready: load(owner) },
     { ...base, id: "38-run", title: "[simulated] only hr.labour_rate.run", before: () => withoutPermissions(viewer.page, (p) => p.startsWith("hr.") && p !== "hr.labour_rate.run"), after: () => allPermissions(viewer.page), ready: closed(viewer) },
   ];
@@ -651,12 +651,16 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   // (setViewportSize 768 -> 390); a measurement taken inside that transition gave run-to-run score differences.
   // prefers-reduced-motion is the app's own switch that sets every transition duration to 0 (tokens.css).
   for (const x of [main, p10]) await x?.page.emulateMedia({ reducedMotion: "reduce" });
-  const p34 = p10 && seed10 && (only.length === 0 || only.includes("34")) ? await p34Variants(p10.page, seed10) : [];
+  const p34on = !!seed10 && (only.length === 0 || only.includes("34"));
+  const fin = p34on ? await login(browser, seed10.people.fin) : null;
+  const com = p34on ? await login(browser, seed10.people.com) : null;
   const p38on = !!seed10 && (only.length === 0 || only.includes("38"));
   const pm = p38on ? await login(browser, seed10.people.pm) : null;
   const owner = p38on ? await login(browser, seed10.people.owner) : null;
-  for (const x of [pm, owner]) await x?.page.emulateMedia({ reducedMotion: "reduce" });
-  const p38 = p10 && pm && owner ? p38Variants(p10, pm, owner) : [];
+  const hrm = p38on ? await login(browser, seed10.people.hrm) : null;
+  for (const x of [pm, owner, hrm, fin, com]) await x?.page.emulateMedia({ reducedMotion: "reduce" });
+  const p34 = p10 && fin && com && seed10 ? await p34Variants(p10, fin, com, seed10) : [];
+  const p38 = p10 && pm && owner && hrm ? p38Variants(p10, pm, hrm, owner) : [];
   const vars: Record<string, string> = {
     product_id: sd.product_id,
     style_id: sd.style_id,
@@ -711,7 +715,7 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
     }
   }
   await helper.close();
-  for (const x of [main, p10, pm, owner]) await x?.ctx.close();
+  for (const x of [main, p10, pm, owner, hrm, fin, com]) await x?.ctx.close();
   const commit = process.env.ALEEKHAN_BUILD_COMMIT ?? "unknown";
   // REV-0481: record whether the measured tree is the commit (reports/ excluded: the run writes there) and the runtime
   const st = spawnSync("git", ["status", "--porcelain", "--untracked-files=no", "--", ".", ":(exclude)reports"], { cwd: REPO, encoding: "utf8" });
