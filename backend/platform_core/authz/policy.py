@@ -94,7 +94,7 @@ OWNER_BA_ACTIONS: Final = frozenset(
         "engineering.opc.approve",
         "engineering.time_standard.approve",
         "engineering.time_policy.approve",
-        # DEC-084 (= N5-1 (a), PROVISIONAL), matrix v5.0 (0049): seven PHASE_05 decisions; never an estimate,
+        # DEC-084 (= N5-1 (a), APPROVED), matrix v5.0 (0049): seven PHASE_05 decisions; never an estimate,
         # never ``planning.schedule.apply``, never planned absences
         "planning.program.approve",
         "planning.scenario.approve",

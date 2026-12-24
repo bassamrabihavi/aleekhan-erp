@@ -2,7 +2,7 @@
 
 Same service style as PHASE_03 / PHASE_04: every write runs in one unit of work (write + audit + catalogued
 outbox event), opened **before** the business row lock; the caller's permission is checked first (403 / 404
-/ 401 fresh MFA for the matrix v5.0 flags, DEC-084 (a) PROVISIONAL); a state change needs the caller's
+/ 401 fresh MFA for the matrix v5.0 flags, DEC-084 (a) APPROVED); a state change needs the caller's
 ``expected_version`` (412 on a stale version - a replay can never apply twice); maker != checker (DEC-032,
 INV-05-13). Creates without a natural key use a domain rule (one open version per program, one open
 FastTrack per serial, one active run per scenario, the run's idempotency key) so a replay is refused or

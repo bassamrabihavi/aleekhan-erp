@@ -718,11 +718,11 @@
         },
         "06.8": {
           "name": "Report & Review",
-          "state": "IN_REVIEW",
+          "state": "IN_PROGRESS",
           "commit": "38e35bf",
           "report": "reports/phase-06/step-8/REPORT.md",
-          "review": null,
-          "rework_cycles": 0,
+          "review": "reports/phase-06/step-8/REVIEW.md",
+          "rework_cycles": 1,
           "started_at": "2026-12-23T11:28:29+00:00",
           "done_at": null
         }
@@ -3569,13 +3569,13 @@
       "gate": "Phase-11",
       "domain": "Rules",
       "issue": "وقتی چند دامنه قانون روی یک رکورد صدق کند کدام برنده است — N11-12",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "کارفرما",
       "phase": "PHASE_11",
       "source": "PHASE_11 thread 2026-12-23",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhURRMXxaTmLrvjdw3dBiXw8 asked 12:44 UTC, no answer in 2h: option (a) more specific scope wins (style, product, line, unit, factory); card stays open",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-24T15:30:37+00:00"
     },
     {
       "id": "DEC-145",
@@ -3688,6 +3688,34 @@
       "resolution": "employer message 2026-12-24 11:35 UTC cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh52cg1tJj1G1FF5NGZh6fQS",
       "decided_by": "Bassam (employer)",
       "decided_at": "2026-12-24T12:41:21+00:00"
+    },
+    {
+      "id": "DEC-153",
+      "priority": "P1",
+      "gate": "G08",
+      "domain": "quality",
+      "issue": "Critical defect makes an NCR compulsory; no decision on those goods until the case is opened",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread",
+      "resolution": "card PHASE_08 thread 11:33 UTC 2026-12-24",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T15:30:37+00:00"
+    },
+    {
+      "id": "DEC-154",
+      "priority": "P1",
+      "gate": "G07",
+      "domain": "production",
+      "issue": "Shift not handed over: after the day ends only the production manager corrects that day entries; late handover by the supervisor stays possible",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread",
+      "resolution": "card PHASE_07 thread 14:07:36 UTC 2026-12-24",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T16:00:50+00:00"
     }
   ],
   "ready_for_test": [
@@ -7934,7 +7962,61 @@
       "state": "IN_REVIEW",
       "note": null,
       "commit": "38e35bf"
+    },
+    {
+      "at": "2026-12-24T15:30:37+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.8",
+      "state": "REWORK",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-24T15:30:37+00:00",
+      "kind": "step",
+      "phase": "PHASE_06",
+      "step": "06.8",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2026-12-24T15:30:37+00:00",
+      "kind": "decision_added",
+      "id": "DEC-153",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-24T15:30:37+00:00",
+      "kind": "decision",
+      "id": "DEC-153",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card PHASE_08 thread 11:33 UTC 2026-12-24"
+    },
+    {
+      "at": "2026-12-24T15:30:37+00:00",
+      "kind": "decision",
+      "id": "DEC-144",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhURRMXxaTmLrvjdw3dBiXw8 asked 12:44 UTC, no answer in 2h: option (a) more specific scope wins (style, product, line, unit, factory); card stays open"
+    },
+    {
+      "at": "2026-12-24T16:00:50+00:00",
+      "kind": "decision_added",
+      "id": "DEC-154",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-24T16:00:50+00:00",
+      "kind": "decision",
+      "id": "DEC-154",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card PHASE_07 thread 14:07:36 UTC 2026-12-24"
     }
   ],
-  "updated_at": "2026-12-24T12:53:55+00:00"
+  "updated_at": "2026-12-24T16:00:50+00:00"
 }

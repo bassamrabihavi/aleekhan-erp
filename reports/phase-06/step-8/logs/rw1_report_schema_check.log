@@ -1,0 +1,10 @@
+# command: .venv/bin/python -c $'\nimport json,jsonschema\ns=json.load(open(\'handoff/04_AGENT_WORKFLOW/REPORT_SCHEMA.json\'))\nfor p in [\'reports/phase-06/PHASE_REPORT.json\',\'reports/phase-06/step-8/REPORT.json\']:\n    jsonschema.validate(json.load(open(p)),s); print(p,\'VALID\')\n'
+# cwd: ~/aleekhan-erp
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T15:59:09Z
+# ---- output
+reports/phase-06/PHASE_REPORT.json VALID
+reports/phase-06/step-8/REPORT.json VALID
+# exit code: 0
+# finished (UTC): 2026-12-24T15:59:09Z

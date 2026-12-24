@@ -1,6 +1,6 @@
 """``applyScenarioRun``: an APPROVED run becomes the COMMITTED schedule version (PHASE_05 / 05.3;
 STATE_TRANSITIONS 8.5 / 8.6; Gate (b) / (d) / (e); INV-05-02, -03, -04, -07, -15, -17, -20; DEC-085 (a) /
-DEC-013 (a) PROVISIONAL).
+DEC-013 (a) APPROVED).
 
 One transaction (``planning.schedule.apply``, fresh MFA):
 

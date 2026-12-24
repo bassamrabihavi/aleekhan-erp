@@ -77,7 +77,7 @@ def expected_matrix_versions() -> dict[str, str]:
     # 0042 (04.3, DEC-074 (a) APPROVED) moved the PHASE_04 re-used roles on to 4.0 and added two roles
     out.update(dict.fromkeys(_V40.PREVIOUS_VERSIONS, _V40.MATRIX_VERSION))
     out.update(dict.fromkeys(_V40.ROLES, _V40.MATRIX_VERSION))
-    # 0049 (05.2, DEC-084 (a) PROVISIONAL) moved the PHASE_05 re-used roles on to 5.0 (its new roles are not
+    # 0049 (05.2, DEC-084 (a) APPROVED) moved the PHASE_05 re-used roles on to 5.0 (its new roles are not
     # PHASE_03 / 04 roles and are checked by the PHASE_05 schema tests)
     v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
     out.update(dict.fromkeys(v50.PREVIOUS_VERSIONS, v50.MATRIX_VERSION))

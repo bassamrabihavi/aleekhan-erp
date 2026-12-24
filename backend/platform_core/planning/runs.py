@@ -1,5 +1,6 @@
 """Scenario runs: start, cancel, the ``capacity_solve`` worker, approval (PHASE_05 / 05.3; STATE_TRANSITIONS
-8.5; Gate (b) / (d) / (e); INV-05-03, -05, -06, -13, -15, -16; TC05, TC14; DEC-088 (a) PROVISIONAL; REV-0525).
+8.5; Gate (b) / (d) / (e); INV-05-03, -05, -06, -13, -15, -16; TC05, TC14; DEC-088 (a) APPROVED,
+values OPEN; REV-0525).
 
 * :func:`start_scenario_run` (``planning.scenario.manage``): DRAFT scenario, no active run
   (``RUN_ALREADY_ACTIVE``), input snapshot + hash stored (TC05), the PHASE_01 job run ``capacity_solve``

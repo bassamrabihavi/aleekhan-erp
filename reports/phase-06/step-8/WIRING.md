@@ -551,6 +551,8 @@ other pages (only page 19 changed).
 Implementer, cloud-vm, working tree on top of 6161e15, **not committed**. `control/` and `handoff/` not touched.
 Closes open point 1 of "Gap fixes" above.
 
+Committed as `38cac85`. That commit also carried a PHASE_05 change from the PHASE_07 thread, see «Rework 1», REV-1101.
+
 ### Choices
 
 - **Separate route, not a field on `postMaterialReceipt`.** The receipt engine replays by comparing a canonical
@@ -743,3 +745,122 @@ Targets that were not reached:
 Method note: the per-region SSIM was studied with a temporary local dump of the harness's built screenshot, which was
 reverted. `git diff` shows no change under `frontend/e2e/`. An offline re-scorer outside the repo used the harness's
 canvas crop. Every score above comes from the unmodified harness.
+
+## Rework 1 (REV-1100 P1, REV-1101 P3, REV-1102 P3)
+
+Implementer, cloud-vm, working tree on top of `f09b305`, **not committed**. `control/` and `handoff/` not touched.
+Decision states were read (read-only) from `control/decisions/DECISION_LOG.csv` and `control/PROJECT_STATUS.json`.
+
+### REV-1100: approved decisions no longer marked PROVISIONAL
+The employer approved every PROVISIONAL item on 2026-12-24 08:23 UTC (DEC-014, 034, 081, 082, 087, 088, 090, 091,
+092, 093, 121, 123, 135, 149). Behaviour is unchanged: the approved option is the one that was applied.
+- **Contract `docs/api/openapi-draft.yaml` 0.20.0-draft → 0.21.0-draft** (changelog entry added):
+  - Six markers moved from `x-aleekhan-provisional-by` to `x-aleekhan-decided-by`: `approveCalendarRevision` (DEC-034,
+    next to DEC-013), `approveProgramVersion` (DEC-090), `registerMachine` and `approveMachineSlots` (DEC-087),
+    `approveResourceTransfer` (DEC-091), `approveFastTrackRequest` (DEC-014). No operation in the document carries
+    `x-aleekhan-provisional-by` any more.
+  - `implemented_phase05.provisional_operations` is `{}`. The moved markers are in `decided_2026_12_24_operations`.
+  - `implemented_phase05.open_parts` lists the parts that are still open:
+    - DEC-014: FastTrack limit and freeze period. `approveFastTrackRequest` keeps `x-aleekhan-closed-by` and always
+      answers 409 `RULE_NOT_APPROVED` / FASTTRACK_RULE_NOT_APPROVED. Its description says why.
+    - DEC-034: overtime is not counted until its rule is given.
+    - DEC-088: parameter values. The TECHNICAL_DEFAULT rule set never becomes a firm commitment.
+  - Operation and schema texts that called an APPROVED decision PROVISIONAL now say APPROVED:
+    - 11 × «Rule applied PROVISIONAL (…)» on DEC-013 / 034 / 085 / 086 / 087 / 089 / 090 / 091;
+    - 101 × «DEC-084 PROVISIONAL» (matrix v5.0, approved 2026-12-22) plus the `implemented_phase05.permissions` text;
+    - DEC-069 / 071 / 073 (PHASE_03, approved 2026-12-17);
+    - DEC-015 on the availability schema.
+    Older changelog entries keep the wording of their own version. DEC-016's 24 h age stays a labelled
+    TECHNICAL_DEFAULT.
+  - No path, schema shape, permission or error code changed.
+- **Pins:** `api/views.py` `CONTRACT_VERSION` = 0.21.0-draft; version asserts in `test_api_phase03/04/05/06_contract.py`;
+  vitest `phase06.gating.test.ts` (version regex) and `phase06.wiring.test.tsx` (mock `/version`); `docs/api/API_RUNTIME.md`.
+- **Tests:**
+  - `test_api_phase05_contract.py`: `PROVISIONAL = {}`; new `DECIDED_2026_12_24` and `OPEN_PARTS`, checked against the
+    conventions and the markers; `NOW_DECIDED` includes the six; none of the six descriptions says PROVISIONAL.
+  - New in `test_api_contract.py`, cross-phase:
+    - `test_no_provisional_marker_names_an_approved_decision`: walks the whole document (every phase, path item and
+      operation level) and fails if any `x-aleekhan-provisional-by` names a decision that is not PROVISIONAL in the
+      register. It also pins that none is left.
+    - `test_no_operation_or_schema_text_calls_an_approved_decision_provisional`: regex over paths, components and
+      conventions.
+  - Status source: `control/decisions/DECISION_LOG.csv`, read-only. Every per-phase contract test already reads this
+    file (`_decision_status`, last row wins), and no existing test reads `control/PROJECT_STATUS.json`.
+    `status.py decide` appends a row to it for every decision it records, so the two agree. For the 14 decisions and
+    DEC-144 the two files were compared and agree.
+- **Frontend:** there is no single PHASE_05 decision table in the UI; `DECISIONS6` covers PHASE_06 only. The new vitest
+  `src/decisions.approved.test.ts` therefore pins the 14 ids and checks:
+  - each is APPROVED in the same `DECISION_LOG.csv`;
+  - no page / lib / api / component source calls one of them «موقت», «تصویب نشده» or «بسته است», unless the clause
+    names «بخش باز»;
+  - the DEC-014 reason still shows the limit and freeze period;
+  - the contract has no `x-aleekhan-provisional-by`.
+- **Labels:**
+  - `CalendarsPage.tsx:71` (not a measured page): «(DEC-013 / DEC-034 تأییدشده). اضافه‌کاری تا اعلام قاعده آن در ظرفیت
+    حساب نمی‌شود.»
+  - `SchedulePage.tsx` (page 31, measured): four texts now name the open part of DEC-014 instead of «تصویب نشده».
+  - `api/phase05.ts` `CLOSED5.fasttrackApprove.reason`: says DEC-014 is approved but the limit, ageing and freeze period
+    are not set, so the approval stays closed and FastTrack is only tried in WHAT_IF.
+  - Comments: `api/phase05.ts` DEC-084, `api/phase03.ts` DEC-073.
+- **Backend docstrings / comments only (no runtime string):** `planning/{fasttrack,programs,calendar_windows,runs,
+  snapshot,scenarios,apply,capacity,p5common,models}.py`, `api/phase05/{common,resource_views,program_views,
+  maintenance_views,capacity_views}.py`, `maintenance/{__init__,models}.py`, `resources/models.py`, `engine/events.py`
+  (comment), `authz/policy.py`, `devtools/{engine_fixtures,phase05_factories}.py`, and test docstrings / comments that
+  said «DEC-084 PROVISIONAL». Migrations are history and were not edited. `engine/rules.py` and `warehouse/gates.py`
+  needed no change: they hold no PHASE_05 decision, and their PROVISIONAL set is the not-yet-asked DEC-099…105.
+
+### REV-1101: commit `38cac85` carried a PHASE_05 change
+`38cac85` (GAP allocation) also contains the PHASE_05 page-3 phone fix from the PHASE_07 thread:
+- Source: commit `6c0582fa` (PHASE_07 07.5 rework 1; the change first appeared in `a179d62`).
+- Three files: `frontend/src/pages/PlanningTowerPage.tsx` (LineLoad), `frontend/src/styles/phase05.css` and
+  `frontend/src/phase05.test.tsx` (vitest «page 3 with many lines (REV-1058)», 2 tests).
+- The three files at `38cac85` are identical to their state at `6c0582fa` (`git diff 6c0582f 38cac85 -- <file>` is
+  empty).
+- It was reviewed in the PHASE_07 thread (REV-1058).
+- Fidelity of page 03:
+  - final 30-page run (`logs/fidfix_fidelity_all30_BASELINE.md`): 97.1 / 97.1 / 96.7 / 96.3 (1440 / 1180 / 768 / 390);
+  - re-measured in this rework (`logs/rw1_fidelity_p31_p03_BASELINE.md`): 97.1 / 97.1 / 96.7 / 96.2.
+  Both are ≥ 95 at every width.
+
+### REV-1102: CI evidence
+The two-batch / three-commit CI wording was replaced by the placeholder `FINAL_CI_PENDING` in the same places:
+- `step-8/REPORT.md`: header, §4, §5;
+- `step-8/REPORT.json`: test_evidence, security_evidence, risks, evidence_paths;
+- `PHASE_REPORT.md`: header, §1, §4, §5, §5a, §6, §8, §9;
+- `PHASE_REPORT.json`;
+- `GATE_PACKET_FA.md`: candidate, CI, §7, §10.
+The orchestrator fills these in after one full CI on the final commit. «No PROVISIONAL decision left» was corrected:
+all employer-facing provisional items were approved at 08:23 UTC, the open parts are listed, and DEC-144 (a) is a
+PHASE_11 default that does not affect PHASE_06.
+
+### Checks (DEC-083 related set; logs under `reports/phase-06/step-8/logs/`, `tools/run_logged.sh`, then `tools/redact_paths.py --in-place`)
+
+| Check | Result | Log |
+|---|---|---|
+| pytest `test_api_contract.py`, `test_api_contract_planned.py`, `test_api_phase01…06_contract.py`, DB `test_068v_a` | 1207 passed (14:42) | `rw1_pytest_contract.log` |
+| pytest `test_engine_rules_state.py`, `test_phase06_engine_pure.py`, `test_phase05_engine_pure.py`, `test_integration_events.py`, `test_phase05_schema.py`, `test_phase05_step7_privacy.py`, `test_api_phase05_flows.py`, DB `test_068v_b` | 219 passed | `rw1_pytest_engine_phase05.log` |
+| pytest of the other edited test files (`test_phase01_authz_engine`, `test_phase01_schema`, `test_phase01_step5_backend`, `test_phase02_schema`, `test_phase03_schema`, `test_phase03_step7_privacy`, `test_phase04_schema`), DB `test_068v_d` | 208 passed | `rw1_pytest_edited_tests.log` |
+| Mutation: `approveProgramVersion` marker put back as provisional-by DEC-090 (contract restored afterwards) | the new cross-phase test and the PHASE_05 test: 2 failed, as intended | `rw1_regression_mutation.log` |
+| ruff check / ruff format --check (backend) | all checks passed / 513 files already formatted | `rw1_ruff_check.log`, `rw1_ruff_format.log` |
+| mypy platform_core | no issues in 505 source files | `rw1_mypy.log` |
+| makemigrations --check --dry-run (settings_test) | No changes detected | `rw1_makemigrations_check.log` |
+| frontend lint / typecheck (Node 24) | exit 0 / exit 0 | `rw1_fe_lint.log`, `rw1_fe_typecheck.log` |
+| vitest | 19 files, 229 passed | `rw1_fe_vitest.log` |
+| Mutation: old «DEC-034 موقت» label put back (restored afterwards) | `decisions.approved.test.ts`: 1 failed, as intended | `rw1_vitest_mutation.log` |
+| E2E `E2E_SPECS=e2e/phase05.spec.ts`, DB `e2e_068v_p05` | 9 passed + backend-down 1 passed | `rw1_e2e_phase05.log` |
+| fidelity `FIDELITY_ENFORCE=1 FIDELITY_PAGES=31,03`, DB `e2e_068v_fid`, out /tmp (weights / threshold unchanged) | 2 passed, exit 0; 31: 97.1 / 97.7 / 98.3 / 98.7 (was 97.1 / 97.9 / 98.3 / 98.8); 03: 97.1 / 97.1 / 96.7 / 96.2 | `rw1_fidelity_p31_p03.log`, `rw1_fidelity_p31_p03_BASELINE.md` |
+| `PHASE_REPORT.json`, `step-8/REPORT.json` against `REPORT_SCHEMA.json` | both VALID | `rw1_report_schema_check.log` |
+
+Not run here: the full unit / authz / e2e / perf / security / ops / artifacts stages. They belong to the orchestrator's
+final CI (REV-1102). Pages 30 / 32 / 33 / 51 were not re-measured because no text on them changed.
+
+### Open points / proposals (not done here)
+- Living docs outside `docs/api` still say PROVISIONAL for decisions that are now APPROVED:
+  `docs/db/ERD.md:639`, `docs/ops/ROLLBACK.md:95` (DEC-082) and the PHASE_04 / PHASE_05 security checklists and
+  discovery notes (historical).
+- Page 3 (`PlanningTowerPage.tsx:495`) and page 31 still say commitments stay TENTATIVE «until the firm-commit rules
+  are approved (DEC-013)». DEC-013 and DEC-085 are APPROVED, but the behaviour is still TENTATIVE-only, because the
+  rule set is TECHNICAL_DEFAULT (DEC-088 values open). The wording could name DEC-088 instead. Page 3 is a measured
+  page, so this was left alone.
+- `engine/events.py:649` still carries «DEC-073 PROVISIONAL» in an event-catalogue description. That text is pinned
+  by the event-catalogue golden file, so it was left unchanged.
