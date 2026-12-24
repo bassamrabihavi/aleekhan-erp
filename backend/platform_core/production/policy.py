@@ -27,7 +27,7 @@ from typing import Final
 
 from platform_core.planning.calendar_windows import TEHRAN
 
-from .refusals import GATE_REASON, refuse
+from .refusals import GATE_REASON, SEND_BACK, UNNUMBERED, refuse
 
 # options with an implementation; every other option is refused like an open decision
 IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
@@ -44,6 +44,9 @@ IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
         "DEC-121": frozenset({"a"}),  # hall board without a person, with a display account
         "DEC-124": frozenset({"a"}),  # the maintenance officer owns repair orders and calibration
         "DEC-018": frozenset({"a", "b"}),  # (a) nothing offline, (b) limited offline work
+        # a count both lines confirmed wrongly: the receiver sends back what he did not use, with a reason,
+        # and the sender counts again
+        SEND_BACK: frozenset({"a"}),
     }
 )
 
@@ -56,6 +59,8 @@ class Policy:
         """The chosen option of ``item``; refused when there is none or it has no implementation."""
         option = self.options.get(item)
         if option is None or option not in IMPLEMENTED.get(item, frozenset()):
+            if item in UNNUMBERED:
+                refuse(UNNUMBERED[item][0], detail=f"no approved rule: {item}")
             refuse(GATE_REASON[item])
         return option
 
@@ -73,7 +78,11 @@ APPROVED: Final = Policy(  # by the employer, 2026-12-22 to 2026-12-24
         | {"DEC-120": "c"}
     )
 )
-PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType({})  # DEC-068 default without an answer: none left
+PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType(  # DEC-068 default, no answer of the employer yet
+    # asked 2026-12-24 15:38 UTC, applied 19:03. Without this line nothing is sent back any more (409
+    # RULE_NOT_APPROVED); what was sent back before stays sent back and can still be counted again
+    {SEND_BACK: "a"}
+)
 IN_FORCE: Final = Policy(MappingProxyType({**APPROVED.options, **PROVISIONAL}))
 RECOMMENDED: Final = Policy(MappingProxyType({**IN_FORCE.options}))  # nothing is only recommended now
 

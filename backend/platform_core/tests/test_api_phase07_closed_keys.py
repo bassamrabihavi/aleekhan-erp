@@ -4,6 +4,7 @@ the question, the answer to the person and the ledger agree. Synthetic data only
 from __future__ import annotations
 
 import datetime as dt
+import json
 import threading
 import uuid
 from collections.abc import Callable
@@ -13,10 +14,14 @@ from typing import Any
 
 import pytest
 from django.db import connection, connections
+from django.db.models import F
 
+from platform_core.devtools import phase05_factories as f5
+from platform_core.devtools.phase01_factories import user
 from platform_core.engine import idempotency as engine
 from platform_core.engine.context import db_now
 from platform_core.engine.uow import unit_of_work
+from platform_core.maintenance.models import Downtime
 from platform_core.models import AuditEvent, IdempotencyRecord
 from platform_core.production import closed_keys, floor
 from platform_core.production import models as m
@@ -24,8 +29,8 @@ from platform_core.production.closed_keys import Outcome, close_command
 from platform_core.production.refusals import R7
 
 from .phase01_api import body
-from .phase07_api import Hall, Person, audit_and_outbox
-from .phase07_floor import Doubles, doubles
+from .phase07_api import WHY, Hall, Person, audit_and_outbox
+from .phase07_floor import Doubles, as_owner, doubles
 from .test_phase05_db_races import _second_session_waits_for_first
 from .test_phase07_floor_services import CHAIN, open_shift
 
@@ -136,6 +141,64 @@ def test_lease_and_expiry_of_a_key(w: Work, monkeypatch: pytest.MonkeyPatch) -> 
     assert w.send(wrong, 999)[0] == 409
     expire(wrong)
     assert w.ask(wrong) == "NOT_RECORDED" and w.send(wrong, 1) == LATE and w.pieces() == 2
+
+
+def test_a_closed_key_never_opens_again(w: Work) -> None:
+    """REV-1183: days later, and after the cleaning job, the answer is still the one the person was given."""
+    held, bad = uuid.uuid4(), uuid.uuid4()
+    refusal = w.send(bad, 999)
+    assert refusal[0] == 409
+    assert (w.ask(held), w.ask(bad)) == ("NOT_RECORDED", "NOT_RECORDED")
+    with as_owner():
+        IdempotencyRecord.objects.update(
+            created_at=F("created_at") - dt.timedelta(days=30),
+            expires_at=F("expires_at") - dt.timedelta(days=30),
+        )
+    engine.purge_expired()
+    assert w.send(held) == LATE and w.send(bad, 999) == refusal and w.pieces() == 0
+    assert (w.ask(held), w.ask(bad)) == ("NOT_RECORDED", "NOT_RECORDED")
+
+
+def test_the_machine_stops_of_phase_05_know_a_closed_key(w: Work) -> None:
+    """REV-1163, and REV-1165: a machine is not released before it runs again (clock of the server)."""
+    stops, mnt = "/maintenance/downtimes", w.h.person("maintenance_officer")
+    now = db_now()
+    text = partial(lambda at: at.isoformat().replace("+00:00", "Z"))
+    new = {
+        "machine_id": str(f5.machine(user(), home_line=w.h.line).pk),
+        "kind": "BREAKDOWN",
+        "reason_text": WHY,
+        "start_at": text(now - dt.timedelta(hours=1)),
+    }
+
+    def call(method: str, path: str, data: Any, **over: Any) -> Any:
+        act = getattr(mnt.c, method)
+        return act(f"/api/v1{path}", json.dumps(data), content_type="application/json", **over)
+
+    def send(method: str, path: str, data: Any, **over: Any) -> tuple[int, str]:
+        r = call(method, path, data, **over)
+        return r.status_code, body(r)["errors"][0]["code"] if r.status_code >= 400 else ""
+
+    def closed(method: str, path: str, data: Any, **over: Any) -> None:
+        key = uuid.uuid4()
+        assert w.ask(key, mnt) == "NOT_RECORDED"
+        assert send(method, path, data, HTTP_IDEMPOTENCY_KEY=str(key), **over) == LATE
+
+    closed("post", stops, new)
+    assert Downtime.objects.count() == 0
+    r = call("post", stops, new, HTTP_IDEMPOTENCY_KEY=str(uuid.uuid4()))
+    assert r.status_code == 201, r.content
+    d = body(r)
+    at, v = f"{stops}/{d['downtime_id']}", {"HTTP_IF_MATCH": f'"{d["row_version"]}"'}
+    closed("patch", at, {"reason_text": WHY + "2"}, **v)
+    closed("post", f"{at}/release", {"actual_recovery_at": text(now)}, **v)
+    closed("post", f"{at}/cancel", {"reason": WHY}, **v)
+    v["HTTP_IDEMPOTENCY_KEY"] = str(uuid.uuid4())
+    ahead = text(db_now() + dt.timedelta(minutes=1))
+    assert send("post", f"{at}/release", {"actual_recovery_at": ahead}, **v)[0] == 400
+    assert Downtime.objects.get().status == "OPEN"
+    v["HTTP_IDEMPOTENCY_KEY"] = str(uuid.uuid4())
+    assert send("post", f"{at}/release", {"actual_recovery_at": text(now)}, **v) == (200, "")
 
 
 def test_a_late_request_waits_for_the_question_and_books_nothing(w: Work) -> None:

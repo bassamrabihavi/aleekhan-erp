@@ -3097,6 +3097,18 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: line_id
+        in: query
+        required: false
+        description: The line that hands over or the one that receives.
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/BatchTransferStatus'
       responses:
         '200':
           description: Success
@@ -3127,7 +3139,8 @@ paths:
       operationId: proposeBatchTransfer
       summary: Hand complete sets over to the next line
       description: Requires permission `production.transfer.propose` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). After a count was sent back this is
+        the new count; the server sets recount_of to the oldest one between the two lines that waits for it.
       x-aleekhan-permission: production.transfer.propose
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3240,6 +3253,66 @@ paths:
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
       x-aleekhan-permission: production.transfer.propose
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchTransfer'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /production/batch-transfers/{batch_transfer_id}/send-back:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    parameters:
+    - $ref: '#/components/parameters/BatchTransferId'
+    post:
+      tags:
+      - production-cutting
+      operationId: sendBackBatchTransfer
+      summary: Send an accepted count back because it was wrong
+      description: 'Requires permission `production.ledger.reverse` (docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a)
+        APPROVED) on the receiving line. PROVISIONAL (packet part 4, question 9 (a), two-hour rule). Both sides had confirmed
+        a wrong count. Every complete set the receiving line did not use yet goes back (sent_back_qty, set by the server
+        under the lock of the order); the sender counts again with proposeBatchTransfer and the receiver counts anew with
+        receiveBatchTransfer. Both first figures stay. Only a person who did not hand over himself; whose turn it is says corrected_by (REVERSAL_WINDOW_CLOSED).
+        Everything used - TRANSFER_UNITS_USED. If-Match = the row version (ETag) of the resource.'
+      x-aleekhan-permission: production.ledger.reverse
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4760,7 +4833,9 @@ paths:
         default; docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). It opens nothing else. No body: the Idempotency-Key is the key of the write itself. In one transaction either the
         write is RECORDED, or its key is closed (NOT_RECORDED) and a request that arrives later with it books nothing and
         is refused with COMMAND_CANCELLED. Asking again gives the same answer. Only for a key the caller sent himself; the
-        key of another person is an unknown one. A closed key is kept for 24 hours, the key of a quantity and of a maintenance record for ever.'
+        key of another person is an unknown one. NOT_RECORDED holds for good: a closed key never opens again, and a refusal that was
+        asked about stays the answer. The key of a quantity and of a maintenance record is known for ever, of the other
+        writes at least 24 hours after they were done. The machine stops of PHASE_05 answer a closed key in the same way.'
       x-aleekhan-permission: production.activity.record
       x-aleekhan-permission-any-of:
       - maintenance.instrument.manage
@@ -5293,12 +5368,12 @@ paths:
       tags:
       - maintenance-work
       operationId: recordCalibration
-      summary: Record a calibration with its certificate
+      summary: Record a calibration
       description: 'Requires permission `maintenance.instrument.manage` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-124 (a) APPROVED:
         the maintenance officer; Quality reads. The day is not ahead of time. The system knows no interval. Append-only: a wrong
-        record is followed by another one. A missing certificate is accepted (N7-13b, 2026-12-24) and shown as certificate_state
-        NONE; it comes later with attachCalibrationCertificate. The key is permanent.'
+        record is followed by another one. It has no certificate yet (N7-13b, 2026-12-24; certificate_state
+        NONE), which comes only with attachCalibrationCertificate. The key is permanent.'
       x-aleekhan-permission: maintenance.instrument.manage
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -6064,13 +6139,26 @@ components:
       required:
       - batch_transfer_id
       - work_batch_id
+      - batch_no
+      - serial_number
       - from_line_id
+      - from_line_title_fa
       - to_line_id
+      - to_line_title_fa
       - proposed_qty
       - received_qty
       - status
       - proposed_by
+      - proposed_at
       - received_by
+      - received_at
+      - sent_back_qty
+      - sent_back_by
+      - sent_back_at
+      - send_back_reason
+      - recount_of
+      - recounted_by_transfer_id
+      - corrected_by
       - row_version
       properties:
         batch_transfer_id:
@@ -6079,12 +6167,24 @@ components:
         work_batch_id:
           type: string
           format: uuid
+        batch_no:
+          type: string
+          maxLength: 32
+        serial_number:
+          type: string
+          maxLength: 32
         from_line_id:
           type: string
           format: uuid
+        from_line_title_fa:
+          type: string
+          maxLength: 200
         to_line_id:
           type: string
           format: uuid
+        to_line_title_fa:
+          type: string
+          maxLength: 200
         proposed_qty:
           $ref: '#/components/schemas/PieceCount'
         received_qty:
@@ -6092,12 +6192,7 @@ components:
           - $ref: '#/components/schemas/PieceBalance'
           - type: 'null'
         status:
-          type: string
-          enum:
-          - PROPOSED
-          - ACCEPTED
-          - DISPUTED
-          - WITHDRAWN
+          $ref: '#/components/schemas/BatchTransferStatus'
         proposed_by:
           type: string
           format: uuid
@@ -6106,9 +6201,60 @@ components:
           - string
           - 'null'
           format: uuid
+        proposed_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        received_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        sent_back_qty:
+          oneOf:
+          - $ref: '#/components/schemas/PieceCount'
+          - type: 'null'
+          description: Complete sets that do not count any more. proposed_qty and received_qty stay the first figures.
+        sent_back_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        sent_back_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        send_back_reason:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+        recount_of:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The handover that was sent back and is counted again here.
+        recounted_by_transfer_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Of a handover that was sent back - its new count, null while the sender has not counted again.
+        corrected_by:
+          oneOf:
+          - $ref: '#/components/schemas/CorrectedBy'
+          - type: 'null'
+          description: Who may send the count back now (LINE - the supervisor of the receiving line); null unless ACCEPTED.
         row_version:
           type: integer
           minimum: 1
+    BatchTransferStatus:
+      type: string
+      enum:
+      - PROPOSED
+      - ACCEPTED
+      - DISPUTED
+      - WITHDRAWN
+      - SENT_BACK
+      description: SENT_BACK - accepted once, then sent back by the receiving line because the count was wrong.
     BatchTransferCreateRequest:
       type: object
       additionalProperties: false
@@ -6309,6 +6455,7 @@ components:
           - string
           - 'null'
           format: uuid
+          description: Send null. The certificate comes only through attachCalibrationCertificate; an id is refused (400).
         result:
           type: string
           enum:
@@ -10386,7 +10533,8 @@ x-aleekhan-conventions:
       production manager. A shift nobody handed over (APPROVED, 2026-12-24 14:07:36 UTC) - with the end of its calendar day
       (Asia/Tehran) only the production manager, the late handover stays possible; a shift that runs past midnight keeps (1) and
       (2) until its end. corrected_by says whose turn it is. Always with a reason. The service checks who and until when; the engine and the database do not know
-      it. A holder whose time is over: REVERSAL_WINDOW_CLOSED. An entry of another person (operator) or another line
+      it. The records of that day - presence, targets, a stop added to that shift or cancelled - are changed by the line until that
+      day ends (REVERSAL_WINDOW_CLOSED), then only by the production manager; ending a stop that still runs stays with the line. A holder whose time is over: REVERSAL_WINDOW_CLOSED. An entry of another person (operator) or another line
       (supervisor) is outside the record scope: 404. For every holder the quantities must still hold - next operation used
       the units: REVERSAL_BREAKS_NEXT_OPERATION, its entry is reversed first; received or settled goods: GOODS_ALREADY_RECEIVED;
       replaced scrap: SCRAP_USED_BY_REPLACEMENT; reversed before: ALREADY_REVERSED; closed order: WORK_ORDER_CLOSED.'
@@ -10402,6 +10550,13 @@ x-aleekhan-conventions:
       nor scrapped by the sending line, nor is its release taken back by Quality (UNITS_HANDED_OVER). While a handover is open the lines of
       the batch do not change and it is not merged. A hold of Quality on the batch or one of its material lots stops
       handover and submission; a hold of the work order alone stops neither, the pieces exist.'
+    send_back_rule: 'PROVISIONAL (packet part 4, question 9 (a), two-hour rule; one line in production/policy.py switches it
+      off, then SEND_BACK_RULE_NOT_APPROVED). A count both sides confirmed and that was wrong: the receiving line sends back,
+      with a written reason (no closed list exists), every complete set it did not use yet; none left - TRANSFER_UNITS_USED. The used
+      sets stay counted. The row becomes SENT_BACK and keeps both first figures; the sender counts and hands over again in a
+      row of its own (recount_of), the receiver counts anew. One accepted count is sent back once and counted again once. Whose turn
+      it is follows reversal_rule with the shift of the receiving line in which the count was accepted: the supervisor of
+      that line, then the production manager. A hold of Quality does not stop it, a closed work order does.'
     replacement_rule: allowance(o) = approved(o) + the largest of ceil(allowance(s) x units_per_output(o) / units_per_output(s))
       + approved_withdrawn(o, s) over the operations s that directly follow o; computed backwards from the cumulative
       totals of the batch, also after a merge; approved(o) <= scrap(o) at all times. A scrap entry may be used by several
@@ -10530,6 +10685,7 @@ x-aleekhan-conventions:
       CONSUMPTION_EXCEEDS_ACCEPTED: STATE_TRANSITION_NOT_ALLOWED
       COMPLETE_SETS_EXCEEDED: STATE_TRANSITION_NOT_ALLOWED
       UNITS_HANDED_OVER: STATE_TRANSITION_NOT_ALLOWED
+      TRANSFER_UNITS_USED: STATE_TRANSITION_NOT_ALLOWED
       CALENDAR_NOT_APPROVED: STATE_TRANSITION_NOT_ALLOWED
       SHIFT_ALREADY_OPEN: STATE_TRANSITION_NOT_ALLOWED
       SHIFT_CLOSED: STATE_TRANSITION_NOT_ALLOWED

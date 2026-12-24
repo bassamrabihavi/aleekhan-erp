@@ -13338,6 +13338,42 @@
     }
    }
   },
+  "production.transfer.sent_back": {
+   "event_type": "production.transfer.sent_back",
+   "producer": "platform_core.production",
+   "aggregate_type": "production.transfer",
+   "description": "handover of a batch between lines: sent back",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "batch_transfer_id",
+      "status",
+      "work_batch_id"
+     ],
+     "properties": {
+      "batch_transfer_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "work_batch_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
   "production.transfer.withdrawn": {
    "event_type": "production.transfer.withdrawn",
    "producer": "platform_core.production",

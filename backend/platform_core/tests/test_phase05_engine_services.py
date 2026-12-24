@@ -26,6 +26,7 @@ from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools.engine_fixtures import ensure_migration_seeds
 from platform_core.devtools.phase02_engine import Who, holder
+from platform_core.engine.context import db_now
 from platform_core.engine.errors import AleekhanError
 from platform_core.jobs.models import JobRun
 from platform_core.models import AuditEvent, OutboxEvent
@@ -1433,14 +1434,24 @@ def test_line_roster_and_machine_register_services_emit_their_events(p: dict[str
     emitted("maintenance.machine.slots_approved", id=str(mc.pk))
 
     dk = DowntimeKind.values[0]
-    dt1 = register.record_downtime(mnt.caller, machine_id=mc.pk, kind=dk, reason_text="تعمیر", start_at=t0)
+    ran = db_now() - dt.timedelta(hours=4)  # a release is never ahead of time (REV-1165)
+    dt1 = register.record_downtime(mnt.caller, machine_id=mc.pk, kind=dk, reason_text="تعمیر", start_at=ran)
     emitted("maintenance.downtime.recorded", id=str(dt1.pk))
     dt1 = register.update_downtime(
-        mnt.caller, dt1.pk, expected_version=dt1.row_version, estimated_recovery_at=t0 + dt.timedelta(hours=4)
+        mnt.caller,
+        dt1.pk,
+        expected_version=dt1.row_version,
+        estimated_recovery_at=ran + dt.timedelta(hours=4),
     )
     emitted("maintenance.downtime.changed", id=str(dt1.pk))
+    refused(
+        lambda: register.release_downtime(
+            pm.caller, dt1.pk, expected_version=dt1.row_version, actual_recovery_at=t0 + dt.timedelta(hours=3)
+        ),
+        "INVALID",
+    )
     dt1 = register.release_downtime(
-        pm.caller, dt1.pk, expected_version=dt1.row_version, actual_recovery_at=t0 + dt.timedelta(hours=3)
+        pm.caller, dt1.pk, expected_version=dt1.row_version, actual_recovery_at=ran + dt.timedelta(hours=3)
     )
     emitted("maintenance.downtime.released", id=str(dt1.pk))
     dt2 = register.record_downtime(
@@ -1449,6 +1460,7 @@ def test_line_roster_and_machine_register_services_emit_their_events(p: dict[str
     dt2 = register.cancel_downtime(mnt.caller, dt2.pk, expected_version=dt2.row_version, reason="اشتباه ثبت")
     emitted("maintenance.downtime.cancelled", id=str(dt2.pk))
 
+    mc.refresh_from_db()  # the stop took the machine down and the release brought it back
     mc = register.retire_machine(mnt.caller, mc.pk, expected_version=mc.row_version, reason="فرسوده")
     emitted("maintenance.machine.retired", id=str(mc.pk))
     refused(
@@ -1464,6 +1476,14 @@ def test_line_roster_and_machine_register_services_emit_their_events(p: dict[str
 
 
 PHASE05_EVENT_PREFIXES = ("planning.", "resource.", "workforce.", "maintenance.")
+# PHASE_07 also writes under ``maintenance.``; its own tests cover these
+PHASE07_MAINTENANCE = (
+    "maintenance.order.",
+    "maintenance.spare_part_need.",
+    "maintenance.instrument.",
+    "maintenance.calibration.",
+    "maintenance.calibration_certificate.",
+)
 
 
 def test_every_phase05_catalogued_event_has_a_service_test() -> None:
@@ -1476,7 +1496,11 @@ def test_every_phase05_catalogued_event_has_a_service_test() -> None:
     # 05.6: the repair-need events are emitted by the planning input consumer / resolve and asserted (outbox
     # payload + audit) in the integration module
     integ = Path(__file__).with_name("test_phase05_integration.py").read_text(encoding="utf-8")
-    events = sorted(e for e in CATALOGUE.event_types if e.startswith(PHASE05_EVENT_PREFIXES))
+    events = sorted(
+        e
+        for e in CATALOGUE.event_types
+        if e.startswith(PHASE05_EVENT_PREFIXES) and not e.startswith(PHASE07_MAINTENANCE)
+    )
     assert len(events) == 65, events  # 05.3: 42; 05.4: +20 (lines, roster, machines); 05.6: +3 repair need
     missing = [
         e

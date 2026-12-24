@@ -43,7 +43,7 @@ from .locks import BATCH_TABLE, lock_order
 from .machines import MACHINES
 from .models import BatchOperation, ProductionPosting, ProductionReasonCode, WorkBatch, WorkOrder
 from .policy import IN_FORCE, Policy
-from .refusals import GATE_REASON, R7, error, refuse
+from .refusals import GATE_REASON, R7, UNNUMBERED, error, refuse
 
 __all__ = [
     "check_version",
@@ -56,8 +56,9 @@ MAX_KEY: Final = 128
 # ------------------------------------------------------------------------------------------- decisions
 def policy_in_force() -> Policy:
     """The options of ``policy.IN_FORCE`` whose decision is open in the approved-rule registry
-    (``engine/rules``). DEC-018 is not in the registry: only its offline part is decided, and that is "no"."""
-    return Policy({d: o for d, o in IN_FORCE.options.items() if rules.is_rule_approved(d)})
+    (``engine/rules``). DEC-018 is not in the registry: only its offline part is decided, and that is "no".
+    A rule without a DEC number cannot be in it; ``policy.PROVISIONAL`` alone switches it."""
+    return Policy({d: o for d, o in IN_FORCE.options.items() if d in UNNUMBERED or rules.is_rule_approved(d)})
 
 
 def undecided(decision: str) -> NoReturn:
@@ -215,6 +216,7 @@ _UNIQUE: Final[Mapping[str, R7]] = {
     "uq_production_shift_instance": R7.SHIFT_ALREADY_OPEN,
     "uq_production_shift_handover_one": R7.HANDOVER_PENDING,
     "uq_production_batch_transfer_open": R7.STATE_NOT_ALLOWED,
+    "uq_production_batch_transfer_recount": R7.STATE_NOT_ALLOWED,
     "uq_production_posting_key": R7.IDEMPOTENCY_PAYLOAD_MISMATCH,
     "uq_production_work_batch_opening_key": R7.IDEMPOTENCY_PAYLOAD_MISMATCH,
     "uq_production_fg_receipt_receipt": R7.RECEIPT_CONTENT_DIFFERS,

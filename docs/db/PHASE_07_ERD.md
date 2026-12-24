@@ -50,6 +50,7 @@ erDiagram
     production_work_batch ||--o{ production_bundle : ""
     production_bundle ||--o{ production_bundle_label : "hash only"
     production_work_batch ||--o{ production_batch_transfer : "between lines"
+    production_batch_transfer |o--o| production_batch_transfer : "counted again"
     production_shift_instance ||--o{ production_shift_handover : "snapshot"
     production_terminal_device ||--o{ production_offline_event : "as recorded"
     production_offline_event ||--o| production_offline_conflict : ""
@@ -72,7 +73,7 @@ erDiagram
 | Quality | `production_qc_submission`, `production_qc_disposition_entry`, `production_qc_disposition_reversal` | none |
 | Rework, replacement | `production_rework_order`, `..._operation`, `production_replacement_request`, `..._scrap`, `..._allowance` | progress by trigger; decision once |
 | Finished goods | `production_fg_receipt` | its reversal, once |
-| Line and shift | `production_batch_transfer`, `production_shift_instance`, `..._target_revision`, `..._presence`, `..._handover`, `..._handover_line` | decision once; the snapshot never |
+| Line and shift | `production_batch_transfer`, `production_shift_instance`, `..._target_revision`, `..._presence`, `..._handover`, `..._handover_line` | decision once, an accepted count between lines is sent back once and its first figures never change; the snapshot never |
 | Master data (empty but the six decided reasons) | `production_reason_code`, `production_station`, `production_station_operation`, `production_terminal_device` | status, title |
 | Stops, offline | `production_downtime`, `production_offline_event` (none), `production_offline_conflict` | status |
 | Maintenance | `maintenance_order`, `maintenance_spare_part_need`, `maintenance_instrument`, `maintenance_calibration_record` (none), `maintenance_calibration_certificate` (none), `maintenance_posting` (none: the permanent key of a command that adds one of these rows, `record_id` without a foreign key, checked by a trigger) | status |
@@ -124,6 +125,7 @@ Errors: SQLSTATE 23514 for a broken rule, 23001 for a change of history. Text: `
 | scrap on a branch names the place on the others | `..._ledger_withdrawn` |
 | a shift is opened on its own calendar day (Asia/Tehran), once per line, day and shift; a WITHDRAWN one does not count (partial unique) | `ck_..._shift_instance_today`, `uq_production_shift_instance` |
 | no order is released and no work on a STANDARD batch starts while the serial is CANCELLED (REV-1016) | `phase07_work_order_guard` (`ck_production_work_order_serial`), `phase07_activity_guard` (`ck_production_activity_serial`) |
+| an accepted count between lines changes only by being sent back, its first figures never; a new count names one that was sent back, of the same order and lines (packet part 4, question 9); how much is unused is a rule of the services | `phase07_transfer_guard` |
 | a shift is withdrawn on its day, by who opened it, while no target, presence or handover hangs on it and no handover of the line was decided since (REV-1001) | `phase07_shift_withdraw_guard` |
 | one handover per line and shift; decided by the supervisor of the first shift opened on the line for a **later day**, never on the day of the shift itself; same person only with the marker | `uq_..._shift_handover_one`, `..._shift_handover_receiver`, `..._shift_handover_same_person` |
 | no maintenance order for a RETIRED machine or a cancelled stop, none ends before it was opened, no part need on an ended one (DEC-124) | `phase07_maintenance_order_guard`, `ck_maintenance_order_closed_after_opened`, `..._spare_part_need_open_only` |

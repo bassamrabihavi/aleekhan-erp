@@ -450,21 +450,18 @@ def _others(kind: SourceKind, source_id: uuid.UUID, order_id: uuid.UUID, returne
 def _decision(
     disposition: uuid.UUID, batch: WorkBatch, outcome: str, returned_qty: Any
 ) -> ports.GoodsDecision:
-    """The part of Quality's decision this call carries out; refused when the two do not say the same."""
+    """The row of Quality's decision this call carries out: the one of this outcome and source batch. Refused
+    when it is not there, names another serial or is not in force. ``qty`` of a row is what was really posted
+    out, so the rows may stay below ``returned_qty``, never above."""
     rows = ports.goods_decision(disposition)
     if not rows:
         refuse(R7.INVALID, field="source_id", detail="Quality knows no such decision")
-    mine = [
-        r
-        for r in rows
-        if (r.disposition_id, r.source_work_batch_id, r.serial_id, r.outcome)
-        == (disposition, batch.pk, batch.serial_id, outcome)
-    ]
-    if len(mine) != 1:
+    mine = [r for r in rows if (r.outcome, r.source_work_batch_id) == (outcome, batch.pk)]
+    if len(mine) != 1 or (mine[0].disposition_id, mine[0].serial_id) != (disposition, batch.serial_id):
         refuse(R7.DISPOSITION_CONTENT_DIFFERS, field="source_id", detail="Quality decided something else")
-    if not all(r.in_force for r in rows):
+    if not mine[0].in_force:
         refuse(R7.DISPOSITION_REVERSED, field="source_id")
-    if sum(r.qty for r in rows) != returned_qty:
+    if sum(r.qty for r in rows) > returned_qty:
         refuse(R7.RETURN_EXCEEDS_RETURNED_QTY, field="returned_qty")
     return mine[0]
 

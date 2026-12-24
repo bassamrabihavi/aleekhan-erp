@@ -35,7 +35,7 @@ from platform_core.production.book import (
 from platform_core.production.calibration import Calibration, CalibrationState, calibration_state
 from platform_core.production.locks import BATCH_TABLE, ORDER_TABLE, lock_order
 from platform_core.production.policy import APPROVED, IN_FORCE, NOTHING_DECIDED, RECOMMENDED, Policy
-from platform_core.production.refusals import ENGINE_ONLY, GATE_REASON, R7, REASON_CODE, refuse
+from platform_core.production.refusals import ENGINE_ONLY, GATE_REASON, R7, REASON_CODE, SEND_BACK, refuse
 from platform_core.production.route import (
     Decision,
     NodeFacts,
@@ -179,7 +179,10 @@ def test_nothing_is_decided_by_default_and_unbuilt_options_are_refused() -> None
     assert dict(APPROVED.options) == dict.fromkeys(
         [f"DEC-{n}" for n in ("113", "114", "115", "116", "117", "119", "121", "124", "018")], "a"
     ) | {"DEC-120": "c"}
-    assert dict(IN_FORCE.options) == dict(APPROVED.options)  # nothing is PROVISIONAL now
+    # one rule is PROVISIONAL, and has no DEC number yet
+    assert dict(IN_FORCE.options) == dict(APPROVED.options) | {SEND_BACK: "a"}
+    exc = refused(partial(APPROVED.require, SEND_BACK), R7.SEND_BACK_RULE_NOT_APPROVED)
+    assert (exc.code, exc.decision_id) == (ErrorCode.RULE_NOT_APPROVED, "DEC-068")
     assert dict(RECOMMENDED.options) == dict(IN_FORCE.options)  # REV-0983: equal to the register
     g = Floor(CHAIN, policy=APPROVED)
     g.undo(g.out("cut", 2))  # DEC-117 (a): the engine reverses; who and until when is checked by the service

@@ -15,10 +15,10 @@ from platform_core.resources.models import LineInstance
 from platform_core.workforce.models import WorkforceMember
 
 from .figures import OpFigures, by_batch, complete_sets, operation_figures
+from .handed import counted
 from .models import (
     ActivityParticipant,
     BatchOperation,
-    BatchTransfer,
     ProductionDowntime,
     QuantityLedgerEntry,
     ShiftInstance,
@@ -187,9 +187,8 @@ def cutting_rows(caller: Caller, batches: Sequence[WorkBatch]) -> list[CuttingRo
     blockers = start_blockers(caller, ops, figures)
     named = {o.pk: o.opc_operation.bom_node_id for o in ops}
     sent = Counter[uuid.UUID]()
-    accepted = BatchTransfer.objects.filter(work_batch_id__in=ids, status="ACCEPTED")
-    for batch, n in accepted.values_list("work_batch_id", "received_qty"):
-        sent[batch] += n or 0
+    for batch, n in counted(ids).values_list("work_batch_id", "sets"):
+        sent[batch] += n
     out = []
     for b in batches:
         sets, scarce = complete_sets(parts.get(b.pk, ()))

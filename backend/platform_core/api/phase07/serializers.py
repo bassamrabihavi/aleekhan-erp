@@ -577,17 +577,37 @@ def replacements(rows: Sequence[m.ReplacementRequest]) -> list[Row]:
 
 
 def transfers(rows: Sequence[m.BatchTransfer]) -> list[Row]:
+    """``rows`` with the batch, its serial and both lines loaded."""
+    again = m.BatchTransfer.objects.filter(recount_of_id__in=[t.pk for t in rows])
+    again = again.exclude(status__in=("DISPUTED", "WITHDRAWN"))
+    recounted = dict(again.values_list("recount_of_id", "pk"))
+    counted = [(t.pk, (t.to_line_id, t.decided_at)) for t in rows if t.status == "ACCEPTED" and t.decided_at]
+    turns = turns_of([at for _, at in counted], db_now()) if counted else []
+    turn = {pk: x.value for (pk, _), x in zip(counted, turns, strict=True)}
     return [
         {
             "batch_transfer_id": str(t.pk),
             "work_batch_id": str(t.work_batch_id),
+            "batch_no": t.work_batch.batch_no,
+            "serial_number": t.work_batch.serial.serial_number,
             "from_line_id": str(t.from_line_id),
+            "from_line_title_fa": t.from_line.title_fa,
             "to_line_id": str(t.to_line_id),
+            "to_line_title_fa": t.to_line.title_fa,
             "proposed_qty": t.proposed_qty,
             "received_qty": t.received_qty,
             "status": t.status,
             "proposed_by": str(t.proposed_by_id),
+            "proposed_at": utc_req(t.created_at),
             "received_by": sid(t.received_by_id),
+            "received_at": utc(t.decided_at),
+            "sent_back_qty": t.sent_back_qty,
+            "sent_back_by": sid(t.sent_back_by_id),
+            "sent_back_at": utc(t.sent_back_at),
+            "send_back_reason": t.send_back_reason or None,
+            "recount_of": sid(t.recount_of_id),
+            "recounted_by_transfer_id": sid(recounted.get(t.pk)),
+            "corrected_by": turn.get(t.pk),
             "row_version": t.row_version,
         }
         for t in rows

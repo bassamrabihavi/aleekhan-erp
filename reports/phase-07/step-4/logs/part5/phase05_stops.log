@@ -1,0 +1,142 @@
+...................F............................                         [100%]
+=================================== FAILURES ===================================
+_______ test_line_roster_and_machine_register_services_emit_their_events _______
+
+p = {'engo': Who(user=<User: syn.user.b98cadb5 [ACTIVE]>, caller=Caller(user_id=UUID('9d7b8f22-41c3-4822-87b3-1e2285d5d398...e='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 24, 20, 28, 13, 534466, tzinfo=datetime.timezone.utc))), ...}
+
+    def test_line_roster_and_machine_register_services_emit_their_events(p: dict[str, Who]) -> None:
+        """05.4: the line register, the planning roster and the machine register write through one unit of work
+        (audit + catalogued outbox event; ids and codes only) and refuse overlaps / a retired machine."""
+        from platform_core.maintenance import register
+        from platform_core.maintenance.models import DowntimeKind
+        from platform_core.resources import lines
+        from platform_core.workforce import roster
+        from platform_core.workforce.models import AbsenceKind
+    
+        pm, pm2 = p["pm"], p["pm2"]
+        mnt = holder("maintenance_officer")
+        cal, _rev = w5.approved_calendar(pm.user, pm2.user)
+        ln = lines.create_line(pm.caller, code=f"SYN-L{uuid.uuid4().hex[:5].upper()}", title_fa="خط ساختگی")
+        emitted("resource.line.created", id=str(ln.pk))
+        ln = lines.update_line(pm.caller, ln.pk, expected_version=ln.row_version, calendar_id=cal.pk)
+        emitted("resource.line.changed", id=str(ln.pk))
+        assert ln.calendar_id == cal.pk
+    
+        m = roster.create_member(pm.caller, display_label="عضو ساختگی", home_line_id=ln.pk, crew_code="A")
+        emitted("workforce.member.created", id=str(m.pk))
+        m = roster.update_member(pm.caller, m.pk, expected_version=m.row_version, crew_code="B")
+        emitted("workforce.member.changed", id=str(m.pk))
+    
+        cls = f5.resource_class("SKILL")
+        sk = roster.propose_skill(
+            pm.caller, m.pk, resource_class_id=cls.pk, skill_status="TRAINED", valid_from=dt.date(2030, 3, 1)
+        )
+        emitted("workforce.skill.proposed", id=str(sk.pk))
+        refused(
+            lambda: roster.decide_skill(pm.caller, sk.pk, approve=True, expected_version=sk.row_version),
+            code="SELF_APPROVAL_FORBIDDEN",
+        )
+        sk = roster.decide_skill(pm2.caller, sk.pk, approve=True, expected_version=sk.row_version)
+        emitted("workforce.skill.approved", id=str(sk.pk))
+        sk = roster.revoke_skill(pm2.caller, sk.pk, expected_version=sk.row_version, reason="آموزش منقضی")
+        emitted("workforce.skill.revoked", id=str(sk.pk))
+        sk2 = roster.propose_skill(
+            pm.caller, m.pk, resource_class_id=cls.pk, skill_status="TRAINED", valid_from=dt.date(2030, 4, 1)
+        )
+        sk2 = roster.decide_skill(
+            pm2.caller, sk2.pk, approve=False, expected_version=sk2.row_version, reason="مدرک کافی نیست"
+        )
+        emitted("workforce.skill.rejected", id=str(sk2.pk))
+    
+        t0 = dt.datetime(2030, 3, 2, 6, 0, tzinfo=dt.UTC)
+        kind = AbsenceKind.values[0]
+        ab = roster.record_absence(pm.caller, m.pk, start_at=t0, end_at=t0 + dt.timedelta(hours=8), kind=kind)
+        emitted("workforce.absence.recorded", id=str(ab.pk))
+        refused(
+            lambda: roster.record_absence(
+                pm.caller, m.pk, start_at=t0 + dt.timedelta(hours=2), end_at=t0 + dt.timedelta(hours=9), kind=kind
+            ),
+            "PERIOD_OVERLAP",
+        )
+        ab = roster.cancel_absence(pm.caller, ab.pk, expected_version=ab.row_version)
+        emitted("workforce.absence.cancelled", id=str(ab.pk))
+    
+        sa = roster.create_shift_assignment(
+            pm.caller, member_id=m.pk, line_id=ln.pk, calendar_id=cal.pk, valid_from=dt.date(2030, 3, 1)
+        )
+        emitted("workforce.shift_assignment.created", id=str(sa.pk))
+        refused(
+            lambda: roster.create_shift_assignment(
+                pm.caller, member_id=m.pk, line_id=ln.pk, calendar_id=cal.pk, valid_from=dt.date(2030, 3, 10)
+            ),
+            "PERIOD_OVERLAP",
+        )
+        sa = roster.end_shift_assignment(
+            pm.caller, sa.pk, expected_version=sa.row_version, valid_to=dt.date(2030, 3, 31), reason="جابجایی"
+        )
+        emitted("workforce.shift_assignment.ended", id=str(sa.pk))
+    
+        mc = register.register_machine(
+            mnt.caller,
+            code=f"SYN-M{uuid.uuid4().hex[:5].upper()}",
+            title_fa="ماشین ساختگی",
+            resource_class_id=f5.resource_class("MACHINE_CLASS").pk,
+            shared=False,
+            home_line_id=ln.pk,
+            slots_proposed=2,
+        )
+        emitted("maintenance.machine.registered", id=str(mc.pk))
+        mc = register.update_machine(mnt.caller, mc.pk, expected_version=mc.row_version, shared=True)
+        emitted("maintenance.machine.changed", id=str(mc.pk))
+        mc = register.approve_machine_slots(pm.caller, mc.pk, expected_version=mc.row_version, slots=2)
+        emitted("maintenance.machine.slots_approved", id=str(mc.pk))
+    
+        dk = DowntimeKind.values[0]
+        ran = db_now() - dt.timedelta(hours=4)  # a release is never ahead of time (REV-1165)
+        dt1 = register.record_downtime(mnt.caller, machine_id=mc.pk, kind=dk, reason_text="تعمیر", start_at=ran)
+        emitted("maintenance.downtime.recorded", id=str(dt1.pk))
+        dt1 = register.update_downtime(
+            mnt.caller,
+            dt1.pk,
+            expected_version=dt1.row_version,
+            estimated_recovery_at=ran + dt.timedelta(hours=4),
+        )
+        emitted("maintenance.downtime.changed", id=str(dt1.pk))
+        refused(
+            lambda: register.release_downtime(
+                pm.caller, dt1.pk, expected_version=dt1.row_version, actual_recovery_at=t0 + dt.timedelta(hours=3)
+            ),
+            "INVALID",
+        )
+        dt1 = register.release_downtime(
+            pm.caller, dt1.pk, expected_version=dt1.row_version, actual_recovery_at=ran + dt.timedelta(hours=3)
+        )
+        emitted("maintenance.downtime.released", id=str(dt1.pk))
+        dt2 = register.record_downtime(
+            mnt.caller, machine_id=mc.pk, kind=dk, reason_text="بازرسی", start_at=t0 + dt.timedelta(days=1)
+        )
+        dt2 = register.cancel_downtime(mnt.caller, dt2.pk, expected_version=dt2.row_version, reason="اشتباه ثبت")
+        emitted("maintenance.downtime.cancelled", id=str(dt2.pk))
+    
+>       mc = register.retire_machine(mnt.caller, mc.pk, expected_version=mc.row_version, reason="فرسوده")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+platform_core/tests/test_phase05_engine_services.py:1463: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+platform_core/maintenance/register.py:255: in retire_machine
+    check_version(m, expected_version)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+obj = <Machine: SYN-M6F48F>, expected = 3
+
+    def check_version(obj: Any, expected: int | None) -> None:
+        """``If-Match``: ``None`` is refused by the API layer (428); the engine compares what it is given."""
+        if expected is not None and obj.row_version != expected:
+>           raise VersionConflict()
+E           platform_core.engine.errors.VersionConflict: Version conflict
+
+platform_core/product_identity/usecase.py:68: VersionConflict
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase05_engine_services.py::test_line_roster_and_machine_register_services_emit_their_events
+1 failed, 47 passed in 252.04s (0:04:12)
+exit 1

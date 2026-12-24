@@ -135,8 +135,9 @@ def optional_date(request: Request, name: str) -> dt.date | None:
 
 
 # ------------------------------------------------------------------------------------------- writes
-def write(view: Phase07View, handler: Handler, *, file: Mapping[str, Any] | None = None) -> Response:
-    """One write per key; a key its sender has closed is told apart from a key used for something else.
+def write(view: Phase05View, handler: Handler, *, file: Mapping[str, Any] | None = None) -> Response:
+    """One write per key, also for the machine stops of PHASE_05 (REV-1163); a key its sender has closed is
+    told apart from a key used for something else.
     ``file``: name, size and hash of an upload; they stand for the body, whose bytes are kept nowhere."""
     try:
         if file is None:

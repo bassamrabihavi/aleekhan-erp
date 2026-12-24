@@ -1,0 +1,114 @@
+== e2e environment
+PGHOST=127.0.0.1 PGPORT=5432 PGPASSWORD set: no (value never printed)
+PG_BIN set: no | E2E_DB=p7d_fid | E2E_PYTHON: python
+E2E_BROWSER_CHANNEL=(unset: bundled chromium)
+E2E_SCREENSHOT_DIR set: no | E2E_HTML_REPORT set: no | E2E_OUTPUT_DIR set: yes
+playwright: 1.64.1
+node: v24.24.0 (linux/x64)
+browser channel: (bundled chromium)
+PLAYWRIGHT_BROWSERS_PATH set: yes
+browser version: 159.0.8154.112
+== server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+== create throw-away database p7d_fid
+NOTICE:  database "p7d_fid" does not exist, skipping
+== migrate (ALEEKHAN_ENV=dev, db=p7d_fid)
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+  Applying platform_core.0001_initial... OK
+  Applying platform_core.0002_db_triggers... OK
+  Applying platform_core.0003_seed_schema_meta... OK
+  Applying platform_core.0004_integration... OK
+  Applying platform_core.0005_integration_triggers... OK
+  Applying platform_core.0006_seed_integration_sources... OK
+  Applying platform_core.0007_phase01_platform_schema... OK
+  Applying platform_core.0008_phase01_db_guards... OK
+  Applying platform_core.0009_phase01_constraint_names... OK
+  Applying platform_core.0010_seed_phase01_catalogue... OK
+  Applying platform_core.0011_phase01_engine... OK
+  Applying platform_core.0012_phase01_engine_rework... OK
+  Applying platform_core.0013_dec055_bootstrap_self_approval... OK
+  Applying platform_core.0014_dec056_owner_approval_rights... OK
+  Applying platform_core.0015_dec056_matrix_v12... OK
+  Applying platform_core.0016_outbox_provenance_and_order... OK
+  Applying platform_core.0017_dec056_matrix_v13... OK
+  Applying platform_core.0018_outbox_discard_and_orphan_job... OK
+  Applying platform_core.0019_phase02_identity_commercial_schema... OK
+  Applying platform_core.0020_phase02_db_guards... OK
+  Applying platform_core.0021_phase02_seed_catalogue... OK
+  Applying platform_core.0022_dec057_matrix_v20... OK
+  Applying platform_core.0023_phase02_engine... OK
+  Applying platform_core.0024_dec057_dec059_matrix_v21... OK
+  Applying platform_core.0025_phase02_api_numbers... OK
+  Applying platform_core.0026_phase02_planning_catalogue_source... OK
+  Applying platform_core.0027_dec057_matrix_v22... OK
+  Applying platform_core.0028_phase02_golden_summary... OK
+  Applying platform_core.0029_dec059_cr_open_expiry... OK
+  Applying platform_core.0030_phase03_engineering_schema... OK
+  Applying platform_core.0031_phase03_db_guards... OK
+  Applying platform_core.0032_phase03_seed_sources... OK
+  Applying platform_core.0033_dec062_matrix_v30... OK
+  Applying platform_core.0034_phase03_engine_numbers... OK
+  Applying platform_core.0035_dec008_die_code_reissue... OK
+  Applying platform_core.0036_dec062_engineering_read_rights... OK
+  Applying platform_core.0037_phase03_integration... OK
+  Applying platform_core.0038_dec073_dxf_run_retry... OK
+  Applying platform_core.0039_phase04_schema... OK
+  Applying platform_core.0040_phase04_db_guards... OK
+  Applying platform_core.0041_phase04_seed_catalogue... OK
+  Applying platform_core.0042_dec074_matrix_v40... OK
+  Applying platform_core.0043_phase04_engine_guards... OK
+  Applying platform_core.0044_package_release_pins... OK
+  Applying platform_core.0045_phase04_integration... OK
+  Applying platform_core.0046_phase05_schema... OK
+  Applying platform_core.0047_phase05_db_guards... OK
+  Applying platform_core.0048_phase05_seed_catalogue... OK
+  Applying platform_core.0049_dec084_matrix_v50... OK
+  Applying platform_core.0050_phase05_integration... OK
+  Applying platform_core.0051_phase06_schema... OK
+  Applying platform_core.0052_phase06_db_guards... OK
+  Applying platform_core.0053_phase06_rollback_guard... OK
+  Applying platform_core.0054_dec094_matrix_v60... OK
+  Applying platform_core.0055_phase06_snapshot_same_as_of... OK
+  Applying platform_core.0056_phase06_unlotted_opening... OK
+  Applying platform_core.0057_phase06_count_entry_mark... OK
+  Applying platform_core.0058_phase06_integration... OK
+  Applying platform_core.0059_phase06_profile_revision_decision_guard... OK
+  Applying platform_core.0060_dec015_matrix_v61... OK
+  Applying platform_core.0061_dec017_matrix_v62... OK
+  Applying platform_core.0700_phase07_schema... OK
+  Applying platform_core.0701_phase07_db_guards... OK
+  Applying platform_core.0702_phase07_rollback_guard... OK
+  Applying platform_core.0703_phase07_matrix_v70... OK
+== playwright: fidelity harness (build commit 7c6fbcf076d4)
+[WebServer] {"ts": "2026-12-24T21:17:35.869+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "95032211-f120-4a04-a345-a8738380bb09", "event": "http_request", "method": "GET", "path": "/api/v1/health/live", "status": 200, "duration_ms": 1.5}
+[WebServer] [24/Dec/2026 21:17:35] "GET /api/v1/health/live HTTP/1.1" 200 15
+
+Running 2 tests using 1 worker
+
+  ✓  1 [chromium] › e2e/fidelity/fidelity.spec.ts:576:1 › @fidelity mockup specs: extracted (FIDELITY_EXTRACT=1) or verified against the mockup sha256 (384ms)
+[WebServer] {"ts": "2026-12-24T21:18:04.498+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3b3adb30-4307-4d62-8a06-b394b8d14488", "event": "http_request", "method": "GET", "path": "/api/v1/version", "status": 200, "duration_ms": 0.7}
+[WebServer] {"ts": "2026-12-24T21:18:04.499+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3d522dab-4af4-431c-82e5-c652542fc3ac", "event": "http_request", "method": "GET", "path": "/api/v1/version", "status": 200, "duration_ms": 0.6}
+[WebServer] [24/Dec/2026 21:18:04] "GET /api/v1/version HTTP/1.1" 200 104
+[WebServer] {"ts": "2026-12-24T21:18:04.503+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "93e57e59-483b-4d28-8ba3-dc75ce906841", "event": "http_request", "method": "GET", "path": "/api/v1/auth/session", "status": 401, "duration_ms": 1.6, "error_code": "AUTHENTICATION_REQUIRED"}
+[WebServer] {"ts": "2026-12-24T21:18:04.510+00:00", "level": "WARNING", "logger": "django.request", "msg": "Unauthorized: /api/v1/auth/session", "request_id": "93e57e59-483b-4d28-8ba3-dc75ce906841"}
+[WebServer] [24/Dec/2026 21:18:04] "GET /api/v1/auth/session HTTP/1.1" 401 277
+[WebServer] {"ts": "2026-12-24T21:18:04.542+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b497eb84-1867-47d4-9ab0-4664db31dada", "event": "http_request", "method": "GET", "path": "/api/v1/auth/login", "status": 200, "duration_ms": 3.6}
+[WebServer] [24/Dec/2026 21:18:04] "GET /api/v1/auth/login HTTP/1.1" 200 15
+[WebServer] {"ts": "2026-12-24T21:18:04.544+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ad966532-f8e2-4986-a479-0ab5cfb3983f", "event": "http_request", "method": "GET", "path": "/api/v1/auth/login", "status": 200, "duration_ms": 3.5}
+[WebServer] [24/Dec/2026 21:18:04] "GET /api/v1/auth/login HTTP/1.1" 200 15
+[WebServer] {"ts": "2026-12-24T21:18:05.109+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3578d0fc-36ce-40f9-851c-ea7366a74baf", "event": "http_request", "method": "POST", "path": "/api/v1/auth/login", "status": 200, "duration_ms": 404.1}
+[WebServer] [24/Dec/2026 21:18:05] "POST /api/v1/auth/login HTTP/1.1" 200 390
+[WebServer] {"ts": "2026-12-24T21:18:05.132+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8ffac8ad-0f79-432c-b2d3-4eb5b68b9f7d", "event": "http_request", "method": "GET", "path": "/api/v1/auth/session", "status": 401, "duration_ms": 13.9, "error_code": "MFA_REQUIRED"}
+[WebServer] {"ts": "2026-12-24T21:18:05.133+00:00", "level": "WARNING", "logger": "django.request", "msg": "Unauthorized: /api/v1/auth/session", "request_id": "8ffac8ad-0f79-432c-b2d3-4eb5b68b9f7d"}
+[WebServer] [24/Dec/2026 21:18:05] "GET /api/v1/auth/session HTTP/1.1" 401 309
+[WebServer] {"ts": "2026-12-24T21:18:05.744+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d0b9f4fe-b987-4ae5-bf12-ca625d68276d", "event": "http_request", "method": "POST", "path": "/api/v1/auth/mfa/verify", "status": 200, "duration_ms": 76.5}
+[WebServer] [24/Dec/2026 21:18:05] "POST /api/v1/auth/mfa/verify HTTP/1.1" 200 379
+[WebServer] {"ts": "2026-12-24T21:18:05.779+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "72b4c1f5-667b-4685-8c3a-c2ccfb5678d0", "event": "http_request", "method": "GET", "path": "/api/v1/auth/session", "status": 200, "duration_ms": 23.0}
+[WebServer] [24/Dec/2026 21:18:05] "GET /api/v1/auth/session HTTP/1.1" 200 346
+[WebServer] {"ts": "2026-12-24T21:18:05.828+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0748d371-d8b9-4edb-b741-fe31b99b437c", "event": "http_request", "method": "GET", "path": "/api/v1/me", "status": 200, "duration_ms": 40.2}
+[WebServer] [24/Dec/2026 21:18:05] "GET /api/v1/me HTTP/1.1" 200 2567
+[WebServer] {"ts": "2026-12-24T21:18:05.882+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2c36fd97-9a27-4d25-825c-838a8b52ce0b", "event": "http_request", "method": "GET", "path": "/api/v1/me/permissions", "status": 200, "duration_ms": 45.4}
+[WebServer] [24/Dec/2026 21:18:05] "GET /api/v1/me/permissions HTTP/1.1" 200 22671
+Terminated
+== drop throw-away database p7d_fid

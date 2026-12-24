@@ -1350,6 +1350,7 @@ class Migration(migrations.Migration):
                             ("ACCEPTED", "ACCEPTED"),
                             ("DISPUTED", "DISPUTED"),
                             ("WITHDRAWN", "WITHDRAWN"),
+                            ("SENT_BACK", "SENT_BACK"),
                         ],
                         db_default="PROPOSED",
                         max_length=20,
@@ -1377,6 +1378,31 @@ class Migration(migrations.Migration):
                 ),
                 ("decided_at", models.DateTimeField(blank=True, null=True)),
                 ("note", models.CharField(blank=True, db_default="", max_length=500)),
+                ("sent_back_qty", models.IntegerField(blank=True, null=True)),
+                (
+                    "sent_back_by",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                ("sent_back_at", models.DateTimeField(blank=True, null=True)),
+                ("send_back_reason", models.CharField(blank=True, db_default="", max_length=500)),
+                (
+                    "recount_of",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.batchtransfer",
+                    ),
+                ),
             ],
             options={
                 "db_table": "production_batch_transfer",
@@ -1386,17 +1412,26 @@ class Migration(migrations.Migration):
                     models.Index(fields=["to_line"], name="ix_pbt_to_line"),
                     models.Index(fields=["proposed_by"], name="ix_pbt_proposed_by"),
                     models.Index(fields=["received_by"], name="ix_pbt_received_by"),
+                    models.Index(fields=["sent_back_by"], name="ix_pbt_sent_back_by"),
+                    models.Index(fields=["recount_of"], name="ix_pbt_recount_of"),
                     models.Index(fields=["created_by"], name="ix_pbt_created_by"),
                     models.Index(fields=["updated_by"], name="ix_pbt_updated_by"),
                 ],
                 "constraints": [
+                    models.UniqueConstraint(
+                        condition=models.Q(("status__in", ["DISPUTED", "WITHDRAWN"]), _negated=True),
+                        fields=("recount_of",),
+                        name="uq_production_batch_transfer_recount",
+                    ),
                     models.UniqueConstraint(
                         condition=models.Q(("status", "PROPOSED")),
                         fields=("work_batch",),
                         name="uq_production_batch_transfer_open",
                     ),
                     models.CheckConstraint(
-                        condition=models.Q(("status__in", ["PROPOSED", "ACCEPTED", "DISPUTED", "WITHDRAWN"])),
+                        condition=models.Q(
+                            ("status__in", ["PROPOSED", "ACCEPTED", "DISPUTED", "WITHDRAWN", "SENT_BACK"])
+                        ),
                         name="ck_production_batch_transfer_status",
                     ),
                     models.CheckConstraint(
@@ -1417,6 +1452,46 @@ class Migration(migrations.Migration):
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
+                            ("sent_back_by__isnull", True),
+                            models.Q(("sent_back_by", models.F("proposed_by")), _negated=True),
+                            _connector="OR",
+                        ),
+                        name="ck_production_batch_transfer_sent_back_by_other",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("recount_of__isnull", True),
+                            models.Q(("recount_of", models.F("id")), _negated=True),
+                            _connector="OR",
+                        ),
+                        name="ck_production_batch_transfer_recount_of_other",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                django.db.models.lookups.GreaterThanOrEqual(
+                                    django.db.models.functions.text.Length("send_back_reason"), 3
+                                ),
+                                ("sent_back_at__isnull", False),
+                                ("sent_back_by__isnull", False),
+                                ("sent_back_qty__gte", 1),
+                                ("sent_back_qty__isnull", False),
+                                ("sent_back_qty__lte", models.F("received_qty")),
+                                ("status", "SENT_BACK"),
+                            ),
+                            models.Q(
+                                models.Q(("status", "SENT_BACK"), _negated=True),
+                                ("send_back_reason", ""),
+                                ("sent_back_at__isnull", True),
+                                ("sent_back_by__isnull", True),
+                                ("sent_back_qty__isnull", True),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_production_batch_transfer_sent_back",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
                             models.Q(
                                 ("received_by__isnull", True),
                                 ("received_qty__isnull", True),
@@ -1427,7 +1502,7 @@ class Migration(migrations.Migration):
                                 ("received_by__isnull", False),
                                 ("received_qty__gte", 0),
                                 ("received_qty__isnull", False),
-                                ("status__in", ["ACCEPTED", "DISPUTED"]),
+                                ("status__in", ["ACCEPTED", "DISPUTED", "SENT_BACK"]),
                             ),
                             _connector="OR",
                         ),
@@ -1435,7 +1510,7 @@ class Migration(migrations.Migration):
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
-                            models.Q(("status", "ACCEPTED"), _negated=True),
+                            models.Q(("status__in", ["ACCEPTED", "SENT_BACK"]), _negated=True),
                             ("received_qty", models.F("proposed_qty")),
                             _connector="OR",
                         ),

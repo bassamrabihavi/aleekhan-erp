@@ -8,6 +8,7 @@ import type { MaintenanceOrder, MeasuringInstrument } from "../api/phase07";
 
 /** Topic of the decisions the PHASE_07 rule gates name. */
 export const DECISION7: Readonly<Record<string, string>> = {
+  "DEC-068": "برگرداندن شمارش تحویل بین دو خط", // the rule has no number of its own yet
   "DEC-018": "کار بدون شبکه، دستگاه و برچسب",
   "DEC-113": "عدد SWU و اعتبار کار",
   "DEC-114": "یک سفارش در دو خط",
@@ -90,6 +91,7 @@ export const REASON7: Readonly<Record<string, string>> = {
   CONSUMPTION_EXCEEDS_ACCEPTED: "مصرف از مواد پذیرفته‌شده بیشتر است.",
   COMPLETE_SETS_EXCEEDED: "از تعداد دست کامل بیشتر است.",
   UNITS_HANDED_OVER: "خط دیگری این تعداد را شمرده و تحویل گرفته است.",
+  TRANSFER_UNITS_USED: "خط گیرنده همه این تعداد را مصرف کرده است؛ چیزی برای برگرداندن نمانده است.",
   CALENDAR_NOT_APPROVED: "تقویم کاری تأییدشده برای این خط و روز وجود ندارد.",
   SHIFT_ALREADY_OPEN: "شیفت امروز این خط قبلاً باز شده است.",
   SHIFT_CLOSED: "شیفت بسته شده است.",
@@ -138,6 +140,7 @@ export const REASON7: Readonly<Record<string, string>> = {
   BOARD_RULE_NOT_APPROVED: "قاعده تابلوی سالن تصویب نشده است.",
   MATERIAL_RULE_NOT_APPROVED: "قاعده مواد در سالن تصویب نشده است.",
   MAINTENANCE_RULE_NOT_APPROVED: "قاعده دستور نگهداری تصویب نشده است.",
+  SEND_BACK_RULE_NOT_APPROVED: "قاعده برگرداندن شمارش تحویل بین دو خط تصویب نشده است.",
   IDEMPOTENCY_PAYLOAD_MISMATCH: "ثبت قبلی شما با مقدار دیگری به سرور رسیده است؛ فهرست ثبت‌ها را ببینید.",
 };
 export function reason7(code: string): string {

@@ -1,5 +1,6 @@
 """What one line counted and accepted from another (REV-1003, REV-1017): how much of it the receiver may
-still take in, and that the sender keeps his hands off it. The handover itself is in ``transfers``."""
+still take in, that the sender keeps his hands off it, and how much of it may go back. The handover itself is
+in ``transfers``."""
 
 from __future__ import annotations
 
@@ -7,6 +8,9 @@ import uuid
 from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from typing import Any
+
+from django.db.models import F, IntegerField, QuerySet
+from django.db.models.functions import Coalesce
 
 from .models import BatchLink, BatchOperation, BatchTransfer
 from .refusals import R7, refuse
@@ -41,15 +45,17 @@ def _related(s: Store, i: int) -> list[int]:
     return [n for n, b in enumerate(s.batches) if b.pk in found]
 
 
+def counted(batch_ids: Collection[uuid.UUID]) -> QuerySet[Any]:
+    """What was counted and accepted of these batches: ``sets`` of each handover, without those sent back."""
+    rows = BatchTransfer.objects.filter(work_batch_id__in=batch_ids, status__in=("ACCEPTED", "SENT_BACK"))
+    left = F("received_qty") - Coalesce(F("sent_back_qty"), 0)
+    return rows.annotate(sets=Coalesce(left, 0, output_field=IntegerField()))
+
+
 def _handed(s: Store, related: list[int], line_id: uuid.UUID, sender: uuid.UUID) -> int:
     """Sets of these batches that this line counted and accepted from ``sender``."""
-    rows = BatchTransfer.objects.filter(
-        work_batch_id__in=[s.batches[b].pk for b in related],
-        from_line_id=sender,
-        to_line_id=line_id,
-        status="ACCEPTED",
-    )
-    return sum(q or 0 for q in rows.values_list("received_qty", flat=True))
+    rows = counted([s.batches[b].pk for b in related]).filter(from_line_id=sender, to_line_id=line_id)
+    return sum(rows.values_list("sets", flat=True))
 
 
 def handed_left(s: Store, i: int, row: BatchOperation) -> int | None:
@@ -65,6 +71,36 @@ def handed_left(s: Store, i: int, row: BatchOperation) -> int | None:
     came = min(_handed(s, related, line, x) for x in senders)  # what one line did not send yet is missing
     used = sum(s.book.batches[b].intake(o) for b in related if s.rows[b][o].line_id == line)
     return came * s.book.batches[i].route.m[o] - used
+
+
+def unused_sets(s: Store, i: int, line_id: uuid.UUID, sender: uuid.UUID) -> int:
+    """Complete sets that ``line_id`` counted and accepted from ``sender`` and took into no operation yet. An
+    operation that used more parts of a set than the others decides."""
+    related = _related(s, i)
+    left = came = _handed(s, related, line_id, sender)
+    for o, m in {
+        o: s.book.batches[b].route.m[o]
+        for b in related
+        for p, o in steps_to(s, b, line_id)
+        if s.rows[b][p].line_id == sender
+    }.items():
+        used = sum(s.book.batches[b].intake(o) for b in related if s.rows[b][o].line_id == line_id)
+        left = min(left, (came * m - used) // m)
+    return max(left, 0)
+
+
+def to_recount(s: Store, i: int, line_id: uuid.UUID, sender: uuid.UUID) -> BatchTransfer | None:
+    """The oldest count between the two lines that was sent back and not counted again yet."""
+    again = BatchTransfer.objects.filter(recount_of__isnull=False).exclude(
+        status__in=("DISPUTED", "WITHDRAWN")
+    )
+    rows = BatchTransfer.objects.filter(
+        work_batch_id__in=[s.batches[b].pk for b in _related(s, i)],
+        from_line_id=sender,
+        to_line_id=line_id,
+        status="SENT_BACK",
+    )
+    return rows.exclude(pk__in=again.values("recount_of_id")).order_by("sent_back_at", "pk").first()
 
 
 def _made(s: Store, b: int, line_id: uuid.UUID, sender: uuid.UUID) -> int:
@@ -95,9 +131,7 @@ def keeps_handed(s: Store, i: int, op: uuid.UUID) -> Iterator[None]:
     """Around an action on ``op`` that may take good units away: what another line counted and accepted from
     the line of ``op`` stays (REV-1003). A count that did not fall is never refused."""
     line, related = s.rows[i][op].line_id, _related(s, i)
-    rows = BatchTransfer.objects.filter(
-        work_batch_id__in=[s.batches[b].pk for b in related], from_line_id=line, status="ACCEPTED"
-    )
+    rows = counted([s.batches[b].pk for b in related]).filter(from_line_id=line, sets__gt=0)
     lines = list(rows.order_by("to_line_id").values_list("to_line_id", flat=True).distinct())
     if line is None or not lines:
         yield

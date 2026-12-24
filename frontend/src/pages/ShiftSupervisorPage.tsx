@@ -4,13 +4,15 @@
 //   * figures of one person: per operation, never summed, never ranked, no export (DEC-120 (c)); presence is yes / no;
 //   * a stop of the line is recorded here with an approved reason (DEC-119 (a)); a wrong entry is reversed here after the
 //     operator (DEC-117 (a));
+//   * a count of another line that both sides confirmed and that was wrong is sent back with a reason; the sender counts again
+//     and this line counts anew (packet part 4, question 9, provisional). Handing over for the first time has no place here;
 //   * no SWU figure, no percent (DEC-113): «تعیین نشده».
 // The rows are in the order of the people's names; there is no sorting by a figure.
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 
 import { get5, g5, PERM5, type Downtime } from "../api/phase05";
-import { g7, get7, K7, PERM7, send7, type Activity, type BatchOperation, type Handover, type LedgerEntry, type LineRow, type Performance, type PerformanceRow, type PresenceBoard, type ProductionStop, type ReasonCode, type ShiftInstance, type ShiftPlan, type Station } from "../api/phase07";
+import { g7, get7, K7, PERM7, send7, type Activity, type BatchOperation, type BatchTransfer, type Handover, type LedgerEntry, type LineRow, type Performance, type PerformanceRow, type PresenceBoard, type ProductionStop, type ReasonCode, type ShiftInstance, type ShiftPlan, type Station } from "../api/phase07";
 import { useAuth } from "../auth/context";
 import { DataView } from "../components/DataView";
 import { Dialog } from "../components/Dialog";
@@ -23,12 +25,12 @@ import { formatJalaliDate, todayTehranIso, toLatinDigits } from "../lib/jalali";
 import { toneLabel, type ToneLabel } from "../lib/labels";
 import { clockFa, ENTRY_KIND, minutesFa, minutesInput, NO_SWU_WHY, pieces, SHIFT_STATUS, stopMinutes } from "../lib/labels07";
 import { fetchAllOptions } from "../lib/paging";
-import { useHandover, useLineBatches, useLineBoard, useOpenActivities, usePerformance, usePresence, useReasonNames, useReasons, useServerClock, useShiftPlan, useShifts, useStations, useStops, useWaitingShifts } from "../lib/queries07";
+import { useHandover, useLineBatches, useLineBoard, useOpenActivities, usePerformance, usePresence, useReasonNames, useReasons, useServerClock, useShiftPlan, useShifts, useStations, useStops, useTransfers, useWaitingShifts } from "../lib/queries07";
 import type { Intent } from "../lib/useIntent";
 import { useSaver, type Save } from "../lib/useSaver";
 import { moved, others, useSeen } from "../lib/useSeen";
 import { Denied, InfoButtons, SearchField, StatusFilter } from "./engTemplate";
-import { AlertsPanel, Answer, Bar7, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, LookButton, NoSwu, OfflineStrip, ReasonChoices, RefreshButton, RulesPanel, SavedStrip, SaveState, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep, type Event7 } from "./phase07Shared";
+import { AlertsPanel, Answer, Bar7, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, LookButton, NoSwu, OfflineStrip, PiecesField, ReasonChoices, RefreshButton, RulesPanel, SavedStrip, SaveState, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep, type Event7 } from "./phase07Shared";
 
 const TITLE = "داشبورد سرپرست خط و تحویل شیفت";
 const OWNER = "مالک: تولید. منبع: شیفت باز خط، حضور ثبت‌شده، دفتر تعداد تولید و توقف‌ها. کارکرد هر نفر را خود او، سرپرست خط، مدیر تولید و مدیریت می‌بینند.";
@@ -42,7 +44,7 @@ const STATE: Record<string, ToneLabel> = {
   UNKNOWN: { label: "حضور ثبت نشده", tone: "neutral" },
 };
 
-type Open = "handover" | "presence" | "stop" | "fix" | "target" | "open" | "withdraw" | "stops" | null;
+type Open = "sendback" | "handover" | "presence" | "stop" | "fix" | "target" | "open" | "withdraw" | "stops" | null;
 
 export function ShiftSupervisorPage() {
   const { can } = useAuth();
@@ -83,6 +85,7 @@ function Supervisor() {
   const stations = useStations(can(PERM7.stationRead) && lineId ? lineId : null);
   const stops = useStops(lineId);
   const reasons = useReasonNames();
+  const transfers = useTransfers(lineId);
   const lastHandover = useHandover(last?.handover_id);
   const ownHandover = useHandover(shift?.handover_id);
 
@@ -92,7 +95,8 @@ function Supervisor() {
   const [receiving, setReceiving] = useState<ShiftInstance | null>(null);
   const [person, setPerson] = useState<string | null>(null);
   const [ending, setEnding] = useState<ProductionStop | null>(null);
-  const close = useCallback(() => { setOpen(null); setEnding(null); setPerson(null); setReceiving(null); }, [setOpen, setEnding, setPerson, setReceiving]);
+  const [counting, setCounting] = useState<BatchTransfer | null>(null);
+  const close = useCallback(() => { setOpen(null); setEnding(null); setPerson(null); setReceiving(null); setCounting(null); }, [setOpen, setEnding, setPerson, setReceiving, setCounting]);
   const { intent, save, saved, setSaved } = useSaver(close);
   const show = (o: Open) => { intent.reset(); setOpen(o); };
 
@@ -120,7 +124,7 @@ function Supervisor() {
   const first = targets[0];
   const revised = targets.length > 1 ? targets[targets.length - 1] : undefined;
   const minutes = (v: string | undefined) => (v === undefined ? "ثبت نشده" : `${minutesFa(v)} نفر-دقیقه`);
-  const inDialog = open !== null || ending !== null || receiving !== null;
+  const inDialog = open !== null || ending !== null || receiving !== null || counting !== null;
 
   return (
     <T7Page
@@ -192,7 +196,7 @@ function Supervisor() {
           </section>
           <AlertsPanel
             loading={board.isPending}
-            items={alertsOf({ shift, forgotten, pending, me: manage ? me?.user.user_id : undefined, lastHandover: lastHandover.data, ownHandover: ownHandover.data, plan: plan.data, openStops, reasons: reasons.data, off, manage, noReasons: reasons.isSuccess && ![...reasons.data.values()].some((r) => r.kind === "LINE_STOP" && r.status === "ACTIVE"), record: recordWhy === null, onReceive: (s) => { intent.reset(); setReceiving(s); }, onStops: () => { show("stops"); } })}
+            items={[...transferAlerts(transfers.data?.wait ?? [], lineId, { receive: can(PERM7.transferReceive), propose: can(PERM7.transferPropose) }, off, (t) => { intent.reset(); setCounting(t); }), ...alertsOf({ shift, forgotten, pending, me: manage ? me?.user.user_id : undefined, lastHandover: lastHandover.data, ownHandover: ownHandover.data, plan: plan.data, openStops, reasons: reasons.data, off, manage, noReasons: reasons.isSuccess && ![...reasons.data.values()].some((r) => r.kind === "LINE_STOP" && r.status === "ACTIVE"), record: recordWhy === null, onReceive: (s) => { intent.reset(); setReceiving(s); }, onStops: () => { show("stops"); } })]}
           />
         </>
       }
@@ -231,7 +235,9 @@ function Supervisor() {
       {open === "stop" ? <StopDialog lineId={lineId} stations={stations.data ?? []} clock={clock} intent={intent} save={save} onClose={close} /> : null}
       {open === "stops" ? <StopsDialog stops={openStops} reasons={reasons.data} onEnd={(x) => { setOpen(null); setEnding(x); }} onClose={close} /> : null}
       {ending ? <EndStopDialog opened={ending} now={stops.data?.items.find((x) => x.production_downtime_id === ending.production_downtime_id)} name={reasons.data?.get(ending.reason_code_id)?.title_fa ?? "توقف"} intent={intent} save={save} onClose={close} /> : null}
-      {open === "fix" ? <FixDialog lineId={lineId} rows={rows} intent={intent} save={save} onClose={close} /> : null}
+      {open === "fix" ? <FixDialog lineId={lineId} rows={rows} onSendBack={transfers.data?.accepted.length ? () => { show("sendback"); } : null} intent={intent} save={save} onClose={close} /> : null}
+      {open === "sendback" && transfers.data ? <SendBackDialog rows={transfers.data.accepted} more={transfers.data.more} me={me?.user.user_id} intent={intent} save={save} onClose={close} /> : null}
+      {counting ? <CountDialog key={counting.batch_transfer_id} opened={counting} now={transfers.data?.wait.find((t) => t.batch_transfer_id === counting.batch_transfer_id && t.status === counting.status)} incoming={counting.status === "PROPOSED"} me={me?.user.user_id} intent={intent} save={save} onClose={close} /> : null}
       {open === "target" && shift ? <TargetDialog shift={shift} intent={intent} save={save} onClose={close} /> : null}
       {open === "open" ? <OpenDialog lineId={lineId} plan={plan} intent={intent} save={save} onClose={close} /> : null}
       {open === "withdraw" && shift ? <WithdrawDialog shift={shift} intent={intent} save={save} onClose={close} /> : null}
@@ -292,6 +298,19 @@ function cycle(shift: ShiftInstance | null, presence: PresenceBoard | undefined,
     { label: "کنترل کیفیت", icon: "quality", state: "todo", note: "بخش کیفیت: در دست ساخت" },
     { label: "تحویل شیفت", icon: "arrowLeft", state: shift?.status === "CLOSED" ? "done" : shift?.status === "HANDOVER_PENDING" ? "now" : "todo", note: shift ? toneLabel(SHIFT_STATUS, shift.status).label : "شیفت باز نشده" },
   ];
+}
+
+const goodsOf = (t: BatchTransfer) => `سریال ${toFaDigits(t.serial_number)} · دسته ${toFaDigits(t.batch_no)}`;
+/** What waits for a count of this line: a handover of another line, or an own one that came back. */
+function transferAlerts(wait: readonly BatchTransfer[], lineId: string, may: { receive: boolean; propose: boolean }, off: string | null, onCount: (t: BatchTransfer) => void): Alert7[] {
+  return wait.flatMap((t): Alert7[] => {
+    const go = (label: string, testId: string) => <button type="button" className="btn btn--outline btn--small" disabled={off !== null} onClick={() => { onCount(t); }} data-testid={testId}>{label}</button>;
+    if (t.status === "PROPOSED" && t.to_line_id === lineId && may.receive)
+      return [{ key: `in-${t.batch_transfer_id}`, tone: "decision", text: `${t.from_line_title_fa} ${toFaDigits(t.proposed_qty)} دست کامل ${t.recount_of ? "پس از شمارش دوباره " : ""}تحویل داده است؛ ${goodsOf(t)}.`, action: go("شمارش و دریافت", "transfer-receive-open") }];
+    if (t.status === "SENT_BACK" && t.from_line_id === lineId && may.propose)
+      return [{ key: `back-${t.batch_transfer_id}`, tone: "danger", text: `${t.to_line_title_fa} شمارش تحویل را برگردانده است؛ ${goodsOf(t)}. دلیل: ${t.send_back_reason ?? "—"}`, action: go("شمارش دوباره", "transfer-recount-open") }];
+    return [];
+  });
 }
 
 interface AlertIn {
@@ -702,7 +721,7 @@ function EndStopDialog({ opened, now, name, intent, save, onClose }: Act & { ope
 
 /** DEC-117 (a): the supervisor corrects while the shift is open and after the operator's turn; the server decides whose
  * turn it is and says so. */
-function FixDialog({ lineId, rows, intent, save, onClose }: Act & { lineId: string; rows: readonly LineRow[] }) {
+function FixDialog({ lineId, rows, onSendBack, intent, save, onClose }: Act & { lineId: string; rows: readonly LineRow[]; onSendBack: (() => void) | null }) {
   const [term, setTerm] = useState("");
   const digits = toLatinDigits(term).replace(/\D/g, "").slice(0, 14);
   const list = useLineBatches(lineId, digits.length >= 3 ? digits : "");
@@ -736,6 +755,7 @@ function FixDialog({ lineId, rows, intent, save, onClose }: Act & { lineId: stri
   const news = changed ? { lines: gone ? ["این ثبت را کس دیگری برگردانده است."] : [moved("سالم این عملیات", picked?.op?.out_qty, pick?.op?.out_qty)], look: () => { setPicked(pick ? { id: pick.e.entry_id, op: pick.op } : null); } } : null;
   return (
     <StepDialog title="اصلاح ثبت اشتباه" onClose={onClose} intent={intent} changed={news} testId="fix-dialog" submit="برگرداندن این ثبت" disabled={!pick?.op || !myTurn(pick.e) || why.trim().length < 3} onSubmit={() => save("برگرداندن ثبت", "ثبت اشتباه برگشت خورد. تعداد درست باید دوباره ثبت شود.", (key) => send7(`/production/ledger-entries/${entry ?? ""}/reverse`, g7.posting, { reason: why.trim() }, key, picked?.op?.row_version ?? null))}>
+      {onSendBack ? <button type="button" className="btn btn--link" disabled={intent.pending} onClick={onSendBack} data-testid="sendback-open">شمارش تحویل از خط دیگر اشتباه بود</button> : null}
       <Field label="جستجوی سریال (سه رقم یا بیشتر)">{(id) => <input id={id} className="input p7select" inputMode="numeric" autoComplete="off" maxLength={14} value={term} onChange={(e) => { setTerm(toFaDigits(e.target.value)); setPicked(null); }} data-testid="fix-serial" />}</Field>
       <DataView query={list} loading="در حال دریافت دسته‌ها…" errorTitle="دسته‌ها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: digits.length >= 3 ? "دسته‌ای با این سریال روی این خط نیست." : "هنوز کاری به این خط نیامده است." }}>
         {(d) => (
@@ -756,6 +776,71 @@ function FixDialog({ lineId, rows, intent, save, onClose }: Act & { lineId: stri
         )}
       </DataView>
       <Field label="دلیل (در ممیزی ثبت می‌شود)">{(id) => <input id={id} className="input" maxLength={500} value={why} onChange={(e) => { setWhy(e.target.value); }} data-testid="fix-reason" />}</Field>
+    </StepDialog>
+  );
+}
+
+/** A count this line and the sending line confirmed, and that was wrong (packet part 4, question 9). How much goes back is
+ * computed by the server: what this line has not used. */
+function SendBackDialog({ rows, more, me, intent, save, onClose }: Act & { rows: readonly BatchTransfer[]; more: boolean; me: string | undefined }) {
+  const [picked, setPicked] = useState<BatchTransfer | null>(null);
+  const [why, setWhy] = useState("");
+  const mine = useAuth().rolesFor(PERM7.ledgerReverse);
+  const not = (t: BatchTransfer): string | null =>
+    t.proposed_by === me ? "تحویل‌دهنده خود شما هستید؛ کس دیگری برمی‌گرداند."
+    : t.corrected_by === "PRODUCTION_MANAGER" ? (mine.has("production_manager") ? null : "برگرداندن: فقط مدیر تولید")
+    : mine.has("line_supervisor") ? null : "برگرداندن: سرپرست خط گیرنده";
+  const now = rows.find((t) => t.batch_transfer_id === picked?.batch_transfer_id);
+  const gone = picked !== null && !now;
+  const news = gone || (now && picked && now.row_version !== picked.row_version) ? { lines: gone ? ["این شمارش در این فاصله برگردانده شده است."] : [], look: () => { setPicked(now ?? null); } } : null;
+  const done = (out: unknown) => { const t = (out as { data: BatchTransfer }).data; return `${toFaDigits(t.sent_back_qty ?? 0)} دست از ${toFaDigits(t.received_qty ?? 0)} دست برگشت. ${t.from_line_title_fa} دوباره می‌شمارد و تحویل می‌دهد.`; };
+  return (
+    <StepDialog title="برگرداندن شمارش اشتباه تحویل" onClose={onClose} intent={intent} changed={news} testId="sendback-dialog" submit="برگرداندن به خط تحویل‌دهنده" disabled={!now || not(now) !== null || why.trim().length < 3} onSubmit={() => save("برگرداندن شمارش تحویل", done, (key) => send7(`/production/batch-transfers/${picked?.batch_transfer_id ?? ""}/send-back`, g7.transfer, { reason: why.trim() }, key, picked?.row_version ?? null))}>
+      <p className="lead">فقط دست‌هایی برمی‌گردد که این خط هنوز مصرف نکرده است؛ تعداد را سرور حساب می‌کند. عددهای بار اول در سابقه می‌ماند.</p>
+      {rows.length === 0 ? <p className="p6warn" role="status">شمارش پذیرفته‌شده‌ای برای برگرداندن نیست.</p> : (
+        <fieldset className="p7choices" data-testid="sendback-list">
+          <legend className="field__label">کدام شمارش اشتباه است؟</legend>
+          {rows.map((t) => (
+            <label key={t.batch_transfer_id} className="p7choices__item"><input type="radio" name="sendback" checked={picked?.batch_transfer_id === t.batch_transfer_id} disabled={not(t) !== null} onChange={() => { setPicked(t); }} aria-label={`${toFaDigits(t.received_qty ?? 0)} دست از ${t.from_line_title_fa}، ${goodsOf(t)}`} data-testid="sendback-option" /><span className="p7choices__text"><strong>{toFaDigits(t.received_qty ?? 0)} دست از {t.from_line_title_fa}</strong><small>{goodsOf(t)} · {formatJalaliDateTime(t.received_at ?? t.proposed_at)}</small>{not(t) ? <small data-testid="sendback-who">{not(t)}</small> : null}</span></label>
+          ))}
+        </fieldset>
+      )}
+      {more ? <p className="field__hint">فقط شمارش‌های تازه‌تر آمده است.</p> : null}
+      <WhyField value={why} onChange={setWhy} />
+    </StepDialog>
+  );
+}
+
+/** One count, of either side: `incoming` this line counts what another one handed over; otherwise it counts its own goods
+ * again and hands them over anew. */
+function CountDialog({ opened, now, incoming, me, intent, save, onClose }: Act & { opened: BatchTransfer; now: BatchTransfer | undefined; incoming: boolean; me: string | undefined }) {
+  const [text, setText] = useState("");
+  const { seen, changed, look } = useSeen(now ?? opened);
+  const t = seen ?? opened;
+  const n = pieces(text, incoming ? 0 : 1);
+  const title = incoming ? "شمارش و دریافت از خط دیگر" : "شمارش دوباره و تحویل";
+  if (!now) return <GoneDialog title={title} intent={intent} onClose={onClose}>وضعیت این تحویل در این فاصله عوض شده است. صفحه تازه شد.</GoneDialog>;
+  const own = incoming && t.proposed_by === me;
+  const differs = incoming && n !== null && n !== t.proposed_qty;
+  const receive = () => save("شمارش تحویل", differs ? "اختلاف شمارش ثبت شد؛ چیزی تحویل گرفته نشد. خط تحویل‌دهنده دوباره می‌شمارد." : `${toFaDigits(n ?? 0)} دست تحویل گرفته شد.`, (key) => send7(`/production/batch-transfers/${t.batch_transfer_id}/receive`, g7.transfer, { received_qty: n }, key, t.row_version));
+  const again = () => save("شمارش دوباره", `شمارش تازه تحویل داده شد. ${t.to_line_title_fa} آن را می‌شمارد.`, (key) => send7(`/production/batches/${t.work_batch_id}/transfers`, g7.transfer, { to_line_id: t.to_line_id, qty: n }, key));
+  return (
+    <StepDialog title={title} onClose={onClose} intent={intent} changed={changed ? { lines: [], look } : null} testId="count-dialog" submit={!incoming ? "تأیید شمارش و تحویل" : differs ? "ثبت اختلاف شمارش" : "پذیرش تحویل"} disabled={n === null || own} onSubmit={incoming ? receive : again}>
+      <FactLines
+        rows={[
+          { label: "کالا", value: goodsOf(t) },
+          ...(incoming
+            ? [{ label: "شمارش تحویل‌دهنده", value: `${toFaDigits(t.proposed_qty)} دست`, testId: "count-first" }]
+            : [
+                { label: "شمارش بار اول", value: `${toFaDigits(t.proposed_qty)} دست تحویل، ${toFaDigits(t.received_qty ?? 0)} دست پذیرفته`, testId: "count-first" },
+                { label: "برگشته", value: `${toFaDigits(t.sent_back_qty ?? 0)} دست`, testId: "count-back" },
+                { label: "دلیل برگشت", value: t.send_back_reason ?? "—" },
+              ]),
+        ]}
+      />
+      {own ? <p className="p6warn" role="status">تحویل‌دهنده خود شما هستید؛ کس دیگری باید بشمارد.</p> : null}
+      <PiecesField label={incoming ? "تعداد دست کامل که شمردید" : "تعداد درست دست کامل"} value={text} onChange={setText} min={incoming ? 0 : 1} testId="count-qty" />
+      <p className="field__hint">{incoming ? "اگر عدد شما با عدد تحویل‌دهنده فرق کند، چیزی تحویل گرفته نمی‌شود." : "فقط همان دست‌هایی را بشمارید که برگشته است. اگر تعداد ساخته‌شده هم اشتباه ثبت شده، اول آن را با «اصلاح ثبت» درست کنید."}</p>
     </StepDialog>
   );
 }

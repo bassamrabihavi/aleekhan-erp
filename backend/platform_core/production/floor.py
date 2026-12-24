@@ -50,7 +50,6 @@ from .p7common import (
     changing,
     check_version,
     edge7,
-    grants_on,
     has_action,
     ids,
     line_scope,
@@ -63,9 +62,8 @@ from .p7common import (
     uuid7,
     uuids7,
 )
-from .policy import CorrectedBy
 from .refusals import R7, refuse
-from .shiftread import shift_of, turn_of
+from .shiftread import own_turn, shift_of, turn_of
 from .start import StartCheck, start_check
 from .store import Info, Store
 from .transfers import not_on_hold
@@ -791,12 +789,6 @@ def submit_to_quality(
 
 
 # ------------------------------------------------------------------------------------------- reversal
-_TURN: Final = {
-    CorrectedBy.LINE: frozenset({"operator_terminal", "line_supervisor"}),
-    CorrectedBy.PRODUCTION_MANAGER: frozenset({"production_manager"}),
-}
-
-
 def _reversal_right(caller: Caller, entry: QuantityLedgerEntry) -> None:
     """DEC-117 (a), the strict reading of discovery 7.3.2: whose turn it is depends on the shift the work was
     done in. No opened shift counts as closed; a shift that waits for its handover too, and one that nobody
@@ -804,10 +796,8 @@ def _reversal_right(caller: Caller, entry: QuantityLedgerEntry) -> None:
     behind the locks, so an entry sent before midnight and booked after it is refused."""
     line = entry.batch_operation.line_id
     scope = RecordScope(units=units_of([line]), owners=frozenset({entry.recorded_by_id}))
-    roles = {g.role_code for g in grants_on(caller, REVERSE, scope)}
     authorize(caller, REVERSE, scope)
-    if not roles & _TURN[turn_of(shift_of(line, entry.occurred_at), db_now())]:
-        refuse(R7.REVERSAL_WINDOW_CLOSED)
+    own_turn(caller, REVERSE, scope, turn_of(shift_of(line, entry.occurred_at), db_now()))
 
 
 def reverse_entry(

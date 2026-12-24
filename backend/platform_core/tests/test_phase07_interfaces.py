@@ -294,6 +294,11 @@ def test_the_call_says_what_quality_decided(case: Case) -> None:
         given = {"source_id": case.quality_decided(uid(), ("REWORK", 1), **differs)}
         with refuses(R7.DISPOSITION_CONTENT_DIFFERS):
             case.back("STORE_BLOCKED", "REWORK", 1, 1, **given)
+    with refuses(R7.INVALID):  # a released piece goes back to the store, nothing opens for it
+        call("RELEASED", 4, 1)
+    twice = case.quality_decided(uid(), ("REWORK", 1), ("REWORK", 1))  # one row per outcome and batch
+    with refuses(R7.DISPOSITION_CONTENT_DIFFERS):
+        case.back("STORE_BLOCKED", "REWORK", 2, 1, source_id=twice)
     gone = case.quality_decided(uid(), ("REWORK", 1), in_force=False)
     with refuses(R7.DISPOSITION_REVERSED):
         case.back("STORE_BLOCKED", "REWORK", 1, 1, source_id=gone)

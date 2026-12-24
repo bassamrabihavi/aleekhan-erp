@@ -15,8 +15,8 @@ DEC-124 (a) APPROVED 2026-12-24): the maintenance officer writes, Quality only r
 
 ASSUMPTIONS of ours, the stricter reading, listed for the employer in the report of 07.4: no order for a
 retired machine, no planned day in the past, an order ends neither before it was opened nor ahead of time, a
-calibration is recorded on its day or later, a given certificate is a document that passed the virus scan. An
-attached certificate is a document of class S2 and is not replaced; only after a rejected scan comes another.
+calibration is recorded on its day or later. An attached certificate is a document of class S2 and is not
+replaced; only after a rejected scan comes another.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
 from platform_core.documents import service as documents
-from platform_core.documents.models import DocumentRevision, ScanStatus
+from platform_core.documents.models import ScanStatus
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import NotFound
 from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work_or_nothing
@@ -445,16 +445,6 @@ def register_measuring_instrument(
     )
 
 
-def _certificate(value: Any) -> uuid.UUID | None:
-    """No certificate is shown as missing; a given one is a document revision that passed the virus scan."""
-    if value is None:
-        return None
-    pk = uuid7(value, field="certificate_document_revision_id")
-    if not DocumentRevision.objects.filter(pk=pk, scan_status=ScanStatus.CLEAN).exists():
-        refuse(R7.INVALID, field="certificate_document_revision_id", detail="no such clean document revision")
-    return pk
-
-
 def record_calibration(
     caller: Caller,
     instrument_id: Any,
@@ -466,12 +456,20 @@ def record_calibration(
     certificate_document_revision_id: Any = None,
     request_id: uuid.UUID | None = None,
 ) -> CalibrationRecord:
-    """Append-only. A FAIL ends only with a PASS of a later day (:mod:`.calibration`)."""
+    """Append-only. A FAIL ends only with a PASS of a later day (:mod:`.calibration`). It has no certificate
+    yet, and no document is named here (REV-1184): any clean document would end the warning.
+    :func:`attach_certificate` is the only way."""
     has_action(caller, INSTRUMENTS)
     tool = uuid7(instrument_id, field="instrument_id")
     if not MeasuringInstrument.objects.filter(pk=tool).exists():
         authorize(caller, INSTRUMENTS)
         raise NotFound()
+    if certificate_document_revision_id is not None:
+        refuse(
+            R7.INVALID,
+            field="certificate_document_revision_id",
+            detail="the certificate is uploaded to the recorded calibration",
+        )
     day = _day(calibrated_on, field="calibrated_on")
     until = None if valid_until is None else _day(valid_until, field="valid_until")
     if result not in ("PASS", "FAIL"):
@@ -487,7 +485,6 @@ def record_calibration(
             instrument_id=tool,
             calibrated_on=day,
             valid_until=until,
-            certificate_document_revision_id=_certificate(certificate_document_revision_id),
             result=result,
             recorded_by_id=caller.user_id,
         )
@@ -501,7 +498,7 @@ def record_calibration(
             after={
                 "calibrated_on": day.isoformat(),
                 "valid_until": until.isoformat() if until else None,
-                "has_certificate": row.certificate_document_revision_id is not None,
+                "has_certificate": False,
             },
         )
         return row
@@ -515,7 +512,7 @@ def record_calibration(
             "instrument_id": str(tool),
             "calibrated_on": day.isoformat(),
             "valid_until": str(until),
-            "certificate": str(certificate_document_revision_id),
+            "certificate": str(None),  # kept: the content of the keys recorded before
             "result": result,
         },
         may=lambda: authorize(caller, INSTRUMENTS),

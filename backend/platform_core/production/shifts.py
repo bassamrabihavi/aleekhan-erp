@@ -58,6 +58,7 @@ from .p7common import (
 )
 from .reads import open_downtimes, open_wip
 from .refusals import R7, refuse
+from .shiftread import day_over, not_too_late
 
 MANAGE: Final = "production.shift.manage"
 TARGET: Final = "production.shift_target.manage"
@@ -243,6 +244,7 @@ def revise_shift_target(
             raise NothingToDo
         if shift.status != "OPEN":
             refuse(R7.SHIFT_CLOSED)
+        not_too_late(caller, TARGET, line_scope(shift.line_id), over=day_over(shift, db_now()))
         out.append(
             ShiftTargetRevision.objects.create(
                 shift_instance=shift,
@@ -304,7 +306,8 @@ def record_presence(
     request_id: uuid.UUID | None = None,
 ) -> ShiftInstance:
     """Who of the people of the line is there. Who is not listed stays as he was, or unknown. The audit names
-    the people, the event nobody, and neither the answer: it is personal and stays in its own row only."""
+    the people, the event nobody, and neither the answer: it is personal and stays in its own row only.
+    After the end of the day only the production manager (DEC-154)."""
     shift, given = find_shift(caller, MANAGE, shift_instance_id), _presence(entries)
 
     def may() -> None:
@@ -316,6 +319,7 @@ def record_presence(
         check_version(shift, expected_version)
         if shift.status not in ("OPEN", "HANDOVER_PENDING"):
             refuse(R7.SHIFT_CLOSED)
+        not_too_late(caller, MANAGE, line_scope(shift.line_id), over=day_over(shift, db_now()))
         if people_of(shift.line_id, shift.business_date).filter(pk__in=given).count() != len(given):
             refuse(R7.INVALID, field="entries", detail="somebody is not an active person of this line")
         known = {p.member_id: p for p in ShiftPresence.objects.filter(shift_instance=shift)}

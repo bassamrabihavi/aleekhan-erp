@@ -21,7 +21,8 @@ from platform_core.toolroom.models import ToolCondition, ToolInstance
 from . import ports
 from .book import BatchKind
 from .figures import OpFigures, operation_figures
-from .models import BatchLink, BatchOperation, BatchRouteEdge, BatchTransfer
+from .handed import counted
+from .models import BatchLink, BatchOperation, BatchRouteEdge
 from .p7common import policy_in_force
 from .refusals import R7
 from .start import Skill, StartFacts, start_check
@@ -88,11 +89,10 @@ def handed_over(ops: Sequence[BatchOperation]) -> dict[uuid.UUID, int]:
     batches = {o.work_batch_id for o in ops if o.pk in senders}
     related = {x for b in batches for x in family.get(b, {b})}
     came: dict[tuple[uuid.UUID, uuid.UUID, uuid.UUID], int] = defaultdict(int)
-    accepted = BatchTransfer.objects.filter(work_batch_id__in=related, status="ACCEPTED")
-    for batch, frm, to, n in accepted.values_list(
-        "work_batch_id", "from_line_id", "to_line_id", "received_qty"
+    for batch, frm, to, n in counted(related).values_list(
+        "work_batch_id", "from_line_id", "to_line_id", "sets"
     ):
-        came[batch, frm, to] += n or 0
+        came[batch, frm, to] += n
     place = dict[uuid.UUID, uuid.UUID | None](
         BatchOperation.objects.filter(work_batch_id__in=related).values_list("pk", "line_id")
     )

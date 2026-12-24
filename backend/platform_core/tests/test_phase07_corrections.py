@@ -6,14 +6,17 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from decimal import Decimal
+from functools import partial
 from typing import Any
 
 import pytest
 from django.db.models import F
 
+from platform_core.devtools import phase07_factories as f7
 from platform_core.engine.context import db_now
 from platform_core.planning.calendar_windows import TEHRAN, local_day
-from platform_core.production import floor, shiftread, shifts
+from platform_core.production import downtimes, floor, shiftread, shifts
 from platform_core.production import models as m
 from platform_core.production.policy import CorrectedBy, corrected_by, line_corrects_until
 from platform_core.production.refusals import R7
@@ -130,6 +133,66 @@ def test_the_late_handover_stays_possible_and_changes_nobodys_turn(plant: Plant)
     with refuses(R7.REVERSAL_WINDOW_CLOSED):
         undo(plant, second, caller=plant.sup)
     undo(plant, second, caller=plant.pm)
+
+
+# ------------------------------------------------------------------------------------------- REV-1182
+@pytest.mark.django_db
+def test_presence_stops_and_targets_belong_to_the_day_too(
+    plant: Plant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """«ثبت‌های آن روز»: on both sides of the end of the day of a shift nobody handed over."""
+    s = open_shift(plant)
+    s.refresh_from_db()
+    until = line_corrects_until(s.business_date, s.planned_end_at)
+    cause = f7.reason("LINE_STOP").pk
+
+    def now(moment: dt.datetime) -> None:
+        for module in (shifts, downtimes):
+            monkeypatch.setattr(module, "db_now", lambda: moment)
+
+    def there(yes: bool, caller: Any) -> None:
+        s.refresh_from_db()
+        given = [{"member_id": plant.member.pk, "present": yes}]
+        shifts.record_presence(caller, s.pk, entries=given, expected_version=s.row_version)
+
+    def stop(caller: Any) -> m.ProductionDowntime:
+        at = s.planned_start_at + TICK
+        return downtimes.start_downtime(caller, line_id=plant.line.pk, reason_code_id=cause, started_at=at)
+
+    def cancel(d: m.ProductionDowntime, caller: Any) -> None:
+        downtimes.cancel_downtime(caller, d.pk, reason=WHY, expected_version=d.row_version)
+
+    def target(n: int, caller: Any) -> None:
+        shifts.revise_shift_target(caller, s.pk, target_person_min=Decimal(n), reason=WHY)
+
+    now(until - TICK)  # as before, for the production manager as well
+    there(True, plant.sup)
+    there(False, plant.pm)
+    target(100, plant.pm)
+    cancel(stop(plant.pm), plant.sup)
+    runs, other = stop(plant.sup), stop(plant.sup)
+
+    now(until)
+    before = m.ProductionDowntime.objects.count(), m.ShiftPresence.objects.get().present
+    acts: tuple[Any, ...] = (partial(there, True), stop, partial(cancel, runs))
+    for act in acts:
+        with refuses(R7.REVERSAL_WINDOW_CLOSED):
+            act(plant.sup)
+    assert (m.ProductionDowntime.objects.count(), m.ShiftPresence.objects.get().present) == before
+    ended = downtimes.resolve_downtime(plant.sup, runs.pk, ended_at=until, expected_version=runs.row_version)
+    assert ended.status == "RESOLVED"  # the line ends its stop whenever it runs again
+    there(True, plant.pm)
+    target(90, plant.pm)
+    cancel(other, plant.pm)
+    cancel(stop(plant.pm), plant.pm)
+
+
+@pytest.mark.django_db
+def test_a_stop_outside_every_shift_belongs_to_its_own_day(plant: Plant) -> None:
+    at = db_now()
+    end = tehran(local_day(at) + DAY, 0)
+    assert not shiftread.day_over_at(plant.line.pk, at, end - TICK)
+    assert shiftread.day_over_at(plant.line.pk, at, end)
 
 
 # ------------------------------------------------------------------------------------------- over HTTP

@@ -71,7 +71,7 @@ UTF-8, NaN/Infinity rejected). All times are the DB clock (`statement_timestamp(
 
 Defaults (technical, parameters — not business rules; to be confirmed with ops in 00.7):
 `IDEMPOTENCY_TTL` = 24 h (STATE_TRANSITIONS 1.2 proposal), `IN_PROGRESS_LEASE` = 5 min. Housekeeping:
-`purge_expired(limit=)` (scheduling is 00.6/00.7).
+`purge_expired(limit=)`; not scheduled, and its docstring says what has to be solved before (REV-1183).
 
 API glue: `platform_core.api.idempotent.idempotent_response(request, endpoint=, handler=)` (principal,
 `Idempotency-Key`, request id → `RequestContext`).

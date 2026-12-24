@@ -100,6 +100,8 @@ class R7(StrEnum):
     COMPLETE_SETS_EXCEEDED = "COMPLETE_SETS_EXCEEDED"
     # another line counted and accepted these units (REV-1003)
     UNITS_HANDED_OVER = "UNITS_HANDED_OVER"
+    # a count sent back: the receiving line used all of it already
+    TRANSFER_UNITS_USED = "TRANSFER_UNITS_USED"
     CALENDAR_NOT_APPROVED = "CALENDAR_NOT_APPROVED"
     SHIFT_ALREADY_OPEN = "SHIFT_ALREADY_OPEN"
     SHIFT_CLOSED = "SHIFT_CLOSED"
@@ -173,6 +175,8 @@ class R7(StrEnum):
     BOARD_RULE_NOT_APPROVED = "BOARD_RULE_NOT_APPROVED"  # DEC-121 public board
     MATERIAL_RULE_NOT_APPROVED = "MATERIAL_RULE_NOT_APPROVED"  # DEC-122 material on the floor
     MAINTENANCE_RULE_NOT_APPROVED = "MAINTENANCE_RULE_NOT_APPROVED"  # DEC-124 maintenance orders
+    # packet part 4, question 9: sending an accepted count back to the line that handed over
+    SEND_BACK_RULE_NOT_APPROVED = "SEND_BACK_RULE_NOT_APPROVED"
     # --- idempotency (422 IDEMPOTENCY_KEY_REUSED)
     IDEMPOTENCY_PAYLOAD_MISMATCH = "IDEMPOTENCY_PAYLOAD_MISMATCH"
 
@@ -193,7 +197,15 @@ GATE_REASON: Final[Mapping[str, R7]] = MappingProxyType(
         "DEC-124": R7.MAINTENANCE_RULE_NOT_APPROVED,
     }
 )
-REASON_DECISION: Final[Mapping[R7, str]] = MappingProxyType({r: d for d, r in GATE_REASON.items()})
+# Rules the register holds without a DEC number of their own, by its name for them. A refusal has to carry a
+# number, so it names the one such a rule is in force by: the two-hour default.
+SEND_BACK: Final = "packet part 4, question 9"
+UNNUMBERED: Final[Mapping[str, tuple[R7, str]]] = MappingProxyType(
+    {SEND_BACK: (R7.SEND_BACK_RULE_NOT_APPROVED, "DEC-068")}
+)
+REASON_DECISION: Final[Mapping[R7, str]] = MappingProxyType(
+    {r: d for d, r in GATE_REASON.items()} | dict(UNNUMBERED.values())
+)
 
 _OTHER: Final[dict[R7, ErrorCode]] = {
     R7.REQUIRED: ErrorCode.VALIDATION_FAILED,
@@ -208,7 +220,7 @@ _OTHER: Final[dict[R7, ErrorCode]] = {
     R7.DECIDER_IS_SUBMITTER: ErrorCode.SELF_APPROVAL_FORBIDDEN,
     R7.CANCELLER_IS_RELEASER: ErrorCode.SELF_APPROVAL_FORBIDDEN,
     R7.OFFLINE_ACTOR_MISMATCH: ErrorCode.ACCESS_DENIED,
-    **{r: ErrorCode.RULE_NOT_APPROVED for r in GATE_REASON.values()},
+    **{r: ErrorCode.RULE_NOT_APPROVED for r in REASON_DECISION},
 }
 # every reason not named above is a state conflict
 REASON_CODE: Final[Mapping[R7, ErrorCode]] = MappingProxyType(
@@ -223,7 +235,7 @@ ENGINE_ONLY: Final = frozenset(
         R7.INTERFACE_NOT_CONNECTED,  # calls between modules, no HTTP operation
         R7.DECIDER_IS_SUBMITTER,
         R7.SCRAP_NOT_CONFIRMED,
-        *GATE_REASON.values(),
+        *REASON_DECISION,
     }
 )
 

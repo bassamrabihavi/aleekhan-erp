@@ -3,6 +3,9 @@
 The supervisor records them with an approved reason; an operator only pauses his own work. The stop of a
 machine belongs to Maintenance (PHASE_05): a reason that needs a machine names that record, and its minutes
 are read there (P07-INV-12).
+
+A shift nobody handed over (DEC-154): after the end of its day only the production manager adds a stop to it
+or cancels one. Ending a stop that still runs stays with the line.
 """
 
 from __future__ import annotations
@@ -38,6 +41,7 @@ from .p7common import (
     uuid7,
 )
 from .refusals import R7, refuse
+from .shiftread import day_over, day_over_at, not_too_late, shift_of
 
 RECORD: Final = "production.downtime.record"
 
@@ -130,6 +134,9 @@ def start_downtime(
         if not rows.exists():
             refuse(R7.INVALID, field="activity_id", detail="no such work on this line")
     with changing(caller, None, may, request_id) as uow:
+        shift = shift_of(wanted, at)
+        if shift is not None and shift.status == "OPEN":
+            not_too_late(caller, RECORD, line_scope(wanted), over=day_over(shift, db_now()))
         why = active_reason(reason_code_id, "LINE_STOP")
         machine = _machine_stop(machine_downtime_id, wanted, needed=why.needs_machine)
         if at < _not_before(wanted, machine):
@@ -180,6 +187,9 @@ def _end(
     with changing(caller, None, may, request_id) as uow:
         policy_in_force().require("DEC-119")
         row.refresh_from_db()
+        if state == "CANCELLED":
+            over = day_over_at(row.line_id, row.started_at, db_now())
+            not_too_late(caller, RECORD, line_scope(row.line_id), over=over)
         check_version(row, expected_version)
         edge7("production_downtime", row.status, state)
         ProductionDowntime.objects.filter(pk=row.pk).update(
@@ -217,6 +227,7 @@ def cancel_downtime(
     expected_version: int,
     request_id: uuid.UUID | None = None,
 ) -> ProductionDowntime:
-    """Recorded by mistake. A resolved stop is not cancelled."""
+    """Recorded by mistake. A resolved stop is not cancelled. After the end of the day only the production
+    manager takes it back, also when the stop still runs."""
     row, why = _find(caller, production_downtime_id), reason7(reason)
     return _end(caller, row, "CANCELLED", expected_version, request_id, verb="cancel", reason=why)

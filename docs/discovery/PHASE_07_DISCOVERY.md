@@ -25,7 +25,7 @@ Short names: `DOMAIN`, `STATE_EVENT` = the files in `handoff/02_DOMAIN_CONTRACTS
 
 Companions: decisions `PHASE_07_DECISION_INPUTS.md` (DEC-018, DEC-112 … DEC-124; the decision register and older reports
 call them N7-1 … N7-13, N7-k = DEC-(111+k)), Persian packet
-`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (109 operations on 98 paths, 12 tags, 44
+`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (110 operations on 99 paths, 12 tags, 44
 permissions), test `backend/platform_core/tests/test_api_contract_planned_phase07.py`.
 
 ## 1. Acceptance cases and Gate trace
@@ -172,7 +172,7 @@ this branch ends at 0056 and other branches also add migrations.
 | `production_material_receipt`, `…_batch` | stock_ledger_entry_id, serial_id, accepted_qty?, state | UNIQUE(stock_ledger_entry_id); accepted ≥ 0 |
 | `production_material_consumption` | material_receipt_id, batch_operation_id, qty, kind, reverses_id? | qty > 0; append-only |
 | `production_material_return_request` | material_receipt_id, qty, as_remnant, status, posted_entry_id? | UNIQUE(posted_entry_id) |
-| `production_batch_transfer` | work_batch_id, from_line, to_line, proposed_qty, received_qty?, status | from ≠ to; receiver ≠ sender |
+| `production_batch_transfer` | work_batch_id, from_line, to_line, proposed_qty, received_qty?, status; sent_back_qty?, _by?, _at?, send_back_reason, recount_of? | from ≠ to; receiver ≠ sender; an accepted count never changes, it is sent back once and counted again once |
 | `production_shift_instance` | line_id, business_date, calendar_revision_id, shift_id, planned_start / end, status, supervisor | UNIQUE(line, business_date, shift) |
 | `production_shift_target_revision`, `production_shift_presence` | revision_no, target, source, reason; member_id, present | append-only targets; UNIQUE(shift, member) |
 | `production_shift_handover`, `…_line` | snapshot figures, given_by, received_by, same_person, status; counted_qty? | one per shift instance; snapshot immutable |
@@ -405,7 +405,15 @@ The day ends at 24:00 of `business_date` in Asia/Tehran (`policy.line_corrects_u
 locks. *Our reading, for the employer:* a calendar may have a shift that ends after midnight; there the turn of the line ends with the planned end of
 the shift, because DEC-117 (a) gives the operator his own entry during his shift.
 The API names the turn: `corrected_by` (LINE, PRODUCTION_MANAGER) on the entry and on the shift, and `line_corrects_until` on the
-shift. The rule is about ledger entries; presence, stops and targets have rules of their own.
+shift.
+
+The answer speaks of the records of that day («ثبت‌های آن روز»), so it covers more than ledger entries (REV-1182). Once the day has
+ended, only the production manager records presence, revises the target, cancels a stop, or adds a stop to a shift
+nobody handed over (`REVERSAL_WINDOW_CLOSED` for the supervisor). Until then nothing changes, also between the
+handover and the end of the day: each of these keeps the right of section 9. Ending a stop that still runs stays with the line at any
+time. *Our readings:* the end of the day counts for these records whether the shift was handed over or not; a stop outside every
+opened shift belongs to its own calendar day.
+Late stops of a day that *was* handed over stay question 10 of packet part 4.
 
 The **service** checks this; engine and database know neither the person's right nor the shift. A holder whose time is over gets
 `REVERSAL_WINDOW_CLOSED`; an entry outside the record scope answers 404. The table above holds for all three: when the next
@@ -572,7 +580,7 @@ Not proven here: concurrency, the DB triggers, transfers between lines.
   the disposition that opened it, before any work on it.
 - **Line split:** REQUESTED → APPROVED | REJECTED | WITHDRAWN (`withdrawLineSplit`, by the requester).
   **Replacement:** REQUESTED → APPROVED | REJECTED; APPROVED → CANCELLED while unused.
-- **Transfer:** PROPOSED → ACCEPTED | DISPUTED | WITHDRAWN. Built in 07.3 part B: `qty` counts complete sets, that is the
+- **Transfer:** PROPOSED → ACCEPTED | DISPUTED | WITHDRAWN; ACCEPTED → SENT_BACK. Built in 07.3 part B: `qty` counts complete sets, that is the
   smallest number over all steps from the sending to the receiving line, less what was handed over before
   (`COMPLETE_SETS_EXCEEDED`). The same count accepts, another one is a dispute and hands nothing over. The receiving line takes
   in at most what it accepted, of each sending line (`TRANSFER_NOT_RECEIVED`); batches split or merged later share that count.
@@ -584,8 +592,17 @@ Not proven here: concurrency, the DB triggers, transfers between lines.
   handed over, so that its approved replacement can follow. After an accepted count neither end of a step between the two
   lines moves to another line (REV-1017, `UNITS_HANDED_OVER`); steps inside one line stay free.
   **Known limit (REV-1043):** after a split the count holds for all parts, so a part whose units were never handed over cannot
-  move to a third line either. Quantities stay right; the part is handed over to the line that counted before, or finished there. Consequence: a wrong count that both sides confirmed has no
-  correction command yet (employer question, packet part 4).
+  move to a third line either. Quantities stay right; the part is handed over to the line that counted before, or finished there.
+  **A wrong count both sides confirmed** (packet part 4, question 9 (a), PROVISIONAL by the two-hour rule, 2026-12-24 19:03 UTC; it has no
+  DEC number yet; one line in `policy.PROVISIONAL` switches it off, then `SEND_BACK_RULE_NOT_APPROVED`): the receiving line sends the count back
+  with a written reason (`sendBackBatchTransfer`; no closed list of reasons exists). The server computes how much under the lock
+  of the order: every complete set that no operation of the receiving line took in yet (`sent_back_qty`); none left is
+  `TRANSFER_UNITS_USED`. The used sets stay counted, both first figures stay in the row. The sender may correct his own entries again,
+  counts and hands over in a new row (`recount_of`, set by the server: the oldest count between the two lines that waits), and the
+  receiver counts anew. One count is sent back once and counted again once; a new count that is disputed or withdrawn leaves the old one waiting.
+  Who and until when: the right to correct (`production.ledger.reverse`) and the turn of 7.3.2, by the shift of the receiving
+  line that holds the count; never the person who handed over. A hold of Quality does not stop it, like an undo; a closed order does.
+  *Limit:* if the right count is zero there is nothing to hand over again; the sender corrects his entries and the old row keeps waiting.
 - **Material receipt:** PENDING → ACCEPTED | DISPUTED.
 - **Shift:** OPEN → HANDOVER_PENDING → CLOSED; OPEN → WITHDRAWN. **Handover:** SUBMITTED → ACCEPTED | DISPUTED. A dispute closes the shift
   too; differences are corrected by ledger entries. A handover does not stop running activities, it lists them.
@@ -677,7 +694,7 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 | `production.line_split.approve` **BA MFA** | PLM (≠ requester) | `approveLineSplit`, `rejectLineSplit` |
 | `production.label.issue` | LSUP line | `issueBundleLabel` |
 | `production.ledger.read` | LSUP line, PM, QA | `listBatchLedgerEntries` |
-| `production.ledger.reverse` | OPT own, LSUP line, PM (who until when: DEC-117 (a), 7.3.2) | `reverseProductionEntry` |
+| `production.ledger.reverse` | OPT own, LSUP line, PM (who until when: DEC-117 (a), 7.3.2) | `reverseProductionEntry`, `sendBackBatchTransfer` (receiving line; no operator) |
 | `production.activity.read` | OPT own, LSUP line, PM | `listProductionActivities`, `getMyTerminalWork`, `lookUpBundleLabel` |
 | `production.activity.record` | OPT own, LSUP line | `startOperation`, `pauseActivity`, `resumeActivity`, `closeActivity`, `recordOperationOutput`, `recordScrap`, `sendToStationRework`, `startReworkActivity`, `syncOfflineEvents`, `closeCommand` (own keys; also with any other write permission, below) |
 | `production.qc.submit` | LSUP line | `submitToQuality` |
@@ -753,7 +770,8 @@ BOUND = operation exists in this contract or is served today; LATER = other phas
 | 23 | target of this shift | BOUND `reviseShiftTarget`, person-minutes (DEC-113 (a)); no SWU |
 | 23 | receipt number after posting | BOUND `LedgerPostingResult` |
 | 23 | connection state, waiting items | DEC-018 offline part (a) APPROVED: the page says "not saved" when the connection is lost; no waiting items |
-| 23, 28, 51 | an answer that was lost | BOUND `closeCommand` by the own `Idempotency-Key`: recorded, in progress, or not recorded and closed (a late request: `COMMAND_CANCELLED`) |
+| 23, 28, 51 | an answer that was lost | BOUND `closeCommand` by the own `Idempotency-Key`: recorded, in progress, or not recorded and closed (a late request: `COMMAND_CANCELLED`), for good; the machine stops of PHASE_05 answer the same |
+| 28 | a wrong count from another line | BOUND `listBatchTransfers` (by line and state), `sendBackBatchTransfer`, `proposeBatchTransfer` as the new count, `receiveBatchTransfer`; handing over for the first time has no control on page 28 yet |
 | 23 | tool | PHASE_03 tool of the operation with its readiness; not ready = start refused (`TOOL_NOT_READY`) |
 | 28 | people present | BOUND; DEC-120 (c): yes or no, no reason, `recordShiftPresence`, `getShiftPresence` |
 | 28 | operator table, targets | BOUND; DEC-120 (c): own row, own line, both managements; group work marked, not divided; both targets shown, no SWU until its number is given |
@@ -773,7 +791,7 @@ Operator terminal: large touch targets, one action per step, Persian digits show
 
 `docs/api/planned/phase-07.yaml`: valid OpenAPI 3.1; all operations `planned`, step 07.4, session required,
 `Idempotency-Key` on every mutation, `If-Match` on every action on an existing record, no DELETE. 6 operations blocked by
-DEC-018, 3 wait for open proposals (DEC-122, DEC-123), 94 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
+DEC-018, 3 wait for open proposals (DEC-122, DEC-123), 95 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
 are exact copies of the shared contract (listed in the file, dropped at the merge); the test proves equality and that
 nothing else collides.
 
@@ -794,7 +812,7 @@ except skill, machine and station, which depend on who starts and where.
 | RegisterCompleteSets | `recordOperationOutput` per cut operation; sets are derived, never typed |
 | RequestExtraMaterial | `requestReplacement` with `needs_material` |
 | CreateBundle | `createBundle` |
-| TransferToLine | `proposeBatchTransfer` + `receiveBatchTransfer` |
+| TransferToLine | `proposeBatchTransfer` + `receiveBatchTransfer`; a wrong count: `sendBackBatchTransfer` |
 | RequestResourceTransfer | `proposeResourceTransfer` (PHASE_05) |
 | StartDowntime, RegisterDowntime | `startProductionDowntime`; machine: `recordDowntime` (PHASE_05) |
 | ResolveDowntime | `resolveProductionDowntime`; machine: `releaseMachineToProduction` |
@@ -840,7 +858,7 @@ Built in 07.3 part B and in the catalogue (`docs/integration/EVENT_CATALOGUE.md`
 `.cancelled` of an order, material and offline, whose commands wait for DEC-123, DEC-122 and DEC-018. Added for
 the other commands: `work_order.created/.held/.resumed/.closed`, `batch.created/.line_assigned/.route_decided`,
 `line_split.requested/.withdrawn`, `activity.started/.paused/.resumed/.closed`, `rework.planned`,
-`replacement.requested/.rejected/.cancelled`, `transfer.proposed/.received/.withdrawn`,
+`replacement.requested/.rejected/.cancelled`, `transfer.proposed/.received/.withdrawn/.sent_back`,
 `shift.opened/.withdrawn/.target_revised/.handover_submitted`, `reason_code.proposed/.retired`, `station.created/.updated`.
 Added in 07.4: `downtime.started/.resolved/.cancelled`, `reason_code.approved`,
 `bundle.created/.voided` and, by the owner of the serial, `identity.serial.in_production`.
@@ -965,8 +983,11 @@ All of them also need `production.batch.read`. Matrix v7.0 grants it to warehous
 Nobody decides units he submitted (`DECIDER_IS_SUBMITTER`, 403 SELF_APPROVAL_FORBIDDEN): the submission decided or taken
 back, and for returned goods every submission of the source batch. When goods blocked in the store or taken back from it go to
 rework, the one who decided and the one who hands over are two acts: the rule applies to `decided_by` of the disposition, read with
-`ports.goods_decision(disposition_id)` (decided_by, outcome, serial, source batch, decided quantity, in force). The call must
-equal that record; a decision that is unknown, taken back or for something else is refused. The audit names both people. Neither discovery nor the contract of PHASE_08 says
+`ports.goods_decision(disposition_id)` (decided_by, outcome, serial, source batch, quantity, in force). One id gives
+several rows, exactly one per outcome and source batch, each with the quantity **really posted out** so far (it may grow
+between calls). The call finds its row by outcome and source batch; serial and "in force" of that row must fit, and all calls
+together stay within its quantity. RELEASED rows open nothing and give no room. The rows together are never above
+`returned_qty`. A decision that is unknown, taken back or for something else is refused. The audit names both people. Neither discovery nor the contract of PHASE_08 says
 otherwise. A receipt is no decision, so there is no such rule for the store. `closeReturn` books the good part
 again with `apply_fg_receipt`; its caller holds `fg.receipt.post` (confirmed).
 

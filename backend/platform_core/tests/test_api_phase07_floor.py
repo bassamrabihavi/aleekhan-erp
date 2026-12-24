@@ -17,7 +17,7 @@ from platform_core.production.start import Hold
 
 from .phase07_api import WHY, Hall, Person
 from .phase07_calendar import daily_calendar, give_calendar
-from .phase07_floor import Doubles, days_ago, doubles, key
+from .phase07_floor import Doubles, days_ago, doubles, key, new_line
 from .test_api_phase07_orders import pairs
 from .test_phase07_floor_services import CHAIN, open_shift
 from .test_phase07_guards import LINE
@@ -221,6 +221,46 @@ def test_handing_over_to_another_line(doubles: Doubles) -> None:
     assert h.sup.whole(f"{at}/withdraw", REASON, v=t, other=h.other)["status"] == "WITHDRAWN"
     for who in (h.sup, h.other, h.pm):
         assert len(who.get("/production/batch-transfers")["items"]) == 2
+
+
+def test_a_wrong_count_goes_back_and_is_counted_again(doubles: Doubles) -> None:
+    h = Hall(CHAIN).running(6)
+    move = {
+        "line_id": str(h.other_line.pk),
+        "batch_operation_ids": [str(h.p.op(x).pk) for x in ("gate", "pack")],
+    }
+    h.pm.do(f"{h.batch()}/assign-line", move, v=h.pm.get(h.batch()))
+    h.make(h.start("cut"), 5)
+    open_shift(h.p, h.other_line)
+    path, all_of = f"{h.batch()}/transfers", "/production/batch-transfers"
+    t = h.sup.do(path, {"to_line_id": str(h.other_line.pk), "qty": 5})
+    assert (t["corrected_by"], t["received_at"], t["recount_of"]) == (None, None, None)
+    at = f"{all_of}/{t['batch_transfer_id']}"
+    t = h.other.do(f"{at}/receive", {"received_qty": 5}, v=t)
+    assert (t["corrected_by"], t["batch_no"]) == ("LINE", h.p.batch().batch_no)
+    assert (t["from_line_title_fa"], t["to_line_title_fa"]) == (h.line.title_fa, h.other_line.title_fa)
+    h.other.do(f"{h.operation('gate')}/qc-submissions", {"submitted_qty": 2})
+    back = f"{at}/send-back"
+    h.pm.refused(R7.REVERSAL_WINDOW_CLOSED, back, REASON, v=t)
+    h.op.do(back, REASON, v=t, status=404)
+    h.other.do(back, {"reason": ""}, v=t, status=400)
+    t = h.other.whole(back, REASON, v=t, other=h.sup)
+    assert (t["status"], t["proposed_qty"], t["received_qty"], t["sent_back_qty"]) == ("SENT_BACK", 5, 5, 3)
+    assert (t["send_back_reason"], t["sent_back_by"]) == (REASON["reason"], str(h.other.caller.user_id))
+    assert (t["recounted_by_transfer_id"], t["corrected_by"]) == (None, None)
+    waits = {"line_id": str(h.line.pk), "status": "SENT_BACK"}
+    assert [x["batch_transfer_id"] for x in h.sup.get(all_of, 200, **waits)["items"]] == [
+        t["batch_transfer_id"]
+    ]
+    n = h.sup.do(path, {"to_line_id": str(h.other_line.pk), "qty": 2})
+    assert n["recount_of"] == t["batch_transfer_id"]
+    seen = h.other.get(all_of, line_id=str(h.other_line.pk), status="SENT_BACK")["items"][0]
+    assert seen["recounted_by_transfer_id"] == n["batch_transfer_id"]
+    h.other.do(f"{all_of}/{n['batch_transfer_id']}/receive", {"received_qty": 2}, v=n)
+    assert h.other.get(all_of, line_id=str(new_line().pk))["items"] == []
+    h.other.get(all_of, 400, status="GONE")
+    h.other.refused(R7.TRANSFER_NOT_RECEIVED, f"{h.operation('gate')}/qc-submissions", {"submitted_qty": 3})
+    h.other.do(f"{h.operation('gate')}/qc-submissions", {"submitted_qty": 2})
 
 
 def test_lists_of_the_floor_cost_the_same_for_many_rows(doubles: Doubles) -> None:

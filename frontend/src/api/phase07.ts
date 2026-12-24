@@ -109,6 +109,34 @@ export interface WorkBatch {
   serial_number: string;
   status: string;
 }
+export type TransferStatus = "PROPOSED" | "ACCEPTED" | "DISPUTED" | "WITHDRAWN" | "SENT_BACK";
+/** Complete sets handed over between two lines. `proposed_qty` and `received_qty` stay the first figures, also after the
+ * count was sent back; `sent_back_qty` of them do not count any more. */
+export interface BatchTransfer {
+  batch_transfer_id: string;
+  work_batch_id: string;
+  batch_no: string;
+  serial_number: string;
+  from_line_id: string;
+  from_line_title_fa: string;
+  to_line_id: string;
+  to_line_title_fa: string;
+  proposed_qty: number;
+  received_qty: number | null;
+  status: TransferStatus;
+  proposed_by: string;
+  proposed_at: string;
+  received_at: string | null;
+  sent_back_qty: number | null;
+  sent_back_at: string | null;
+  send_back_reason: string | null;
+  recount_of: string | null;
+  /** Its new count, once the sender has counted again. */
+  recounted_by_transfer_id: string | null;
+  /** Who may send the count back now; null unless ACCEPTED. */
+  corrected_by: CorrectedBy | null;
+  row_version: number;
+}
 /** What became of an own write whose answer was lost (closeCommand): NOT_RECORDED is final, its key is closed. */
 export interface CommandOutcome {
   state: "RECORDED" | "NOT_RECORDED" | "IN_PROGRESS";
@@ -350,6 +378,7 @@ const entry = shape<LedgerEntry>("entry_id", "batch_operation_id", "kind", "qty"
 const batchOp = shape<BatchOperation>("batch_operation_id", "title_fa", "seq_label", "row_version");
 const shift = shape<ShiftInstance>("shift_instance_id", "line_id", "business_date", "status", "targets", "handover_id", "receiver_user_id", "corrected_by", "line_corrects_until", "row_version");
 const batch = shape<WorkBatch>("work_batch_id", "batch_no", "serial_number", "status");
+const transfer = shape<BatchTransfer>("batch_transfer_id", "work_batch_id", "batch_no", "serial_number", "from_line_id", "from_line_title_fa", "to_line_id", "to_line_title_fa", "proposed_qty", "received_qty", "status", "proposed_by", "sent_back_qty", "send_back_reason", "recounted_by_transfer_id", "corrected_by", "row_version");
 const reason = shape<ReasonCode>("reason_code_id", "kind", "title_fa", "outside_operator_control", "needs_machine", "status");
 const station = shape<Station>("station_id", "line_id", "title_fa", "status");
 const stop = shape<ProductionStop>("production_downtime_id", "line_id", "reason_code_id", "started_at", "status", "row_version");
@@ -382,6 +411,8 @@ export const g7 = {
   /** every operation of the batch at once: this read has no pages */
   batchOps: (v: unknown): v is { items: BatchOperation[] } => isObj(v) && list(v.items, batchOp),
   batchPage: pageOf(batch),
+  transfer,
+  transferPage: pageOf(transfer),
   outcome: (v: unknown): v is CommandOutcome => isObj(v) && ["RECORDED", "NOT_RECORDED", "IN_PROGRESS"].includes(String(v.state)),
   shift,
   shiftPage: pageOf(shift),
@@ -439,6 +470,8 @@ export const PERM7 = {
   ledgerRead: "production.ledger.read",
   ledgerReverse: "production.ledger.reverse",
   batchRead: "production.batch.read",
+  transferPropose: "production.transfer.propose",
+  transferReceive: "production.transfer.receive",
   shiftRead: "production.shift.read",
   shiftManage: "production.shift.manage",
   targetManage: "production.shift_target.manage",

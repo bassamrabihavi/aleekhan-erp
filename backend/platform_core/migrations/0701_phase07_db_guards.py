@@ -141,7 +141,7 @@ TERMINAL = {
     "production_activity": ("state", "CLOSED"),
     "production_rework_order": ("state", "CANCELLED"),
     "production_replacement_request": ("status", "REJECTED", "CANCELLED"),
-    "production_batch_transfer": ("status", "ACCEPTED", "DISPUTED", "WITHDRAWN"),
+    "production_batch_transfer": ("status", "DISPUTED", "WITHDRAWN", "SENT_BACK"),
     "production_shift_instance": ("status", "CLOSED", "WITHDRAWN"),
     "production_shift_handover": ("status", "ACCEPTED", "DISPUTED"),
     "production_reason_code": ("status", "RETIRED"),
@@ -237,6 +237,7 @@ LIFECYCLES: dict[tuple[str, str], tuple[str, ...]] = {
         "PROPOSED>ACCEPTED",
         "PROPOSED>DISPUTED",
         "PROPOSED>WITHDRAWN",
+        "ACCEPTED>SENT_BACK",
     ),
     ("production_shift_instance", "status"): (
         ">OPEN",
@@ -322,7 +323,18 @@ FROZEN: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "production_batch_transfer": (
         "-",
         "",
-        ("status", "received_qty", "received_by_id", "decided_at", "note", *_KEPT),
+        (
+            "status",
+            "received_qty",
+            "received_by_id",
+            "decided_at",
+            "note",
+            "sent_back_qty",
+            "sent_back_by_id",
+            "sent_back_at",
+            "send_back_reason",
+            *_KEPT,
+        ),
     ),
     "production_shift_instance": ("-", "", ("status", "supervisor_id", *_KEPT)),
     "production_shift_presence": ("-", "", ("present", *_KEPT)),
@@ -2349,6 +2361,41 @@ END;
 $fn$;
 CREATE CONSTRAINT TRIGGER trg_production_shift_handover_line_z_count AFTER INSERT ON public.production_shift_handover_line
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION phase07_handover_line_deferred();
+
+-- --------------------------------------------------------------------------------- handover between lines
+-- An accepted count changes only by being sent back, and its first figures never (packet part 4, question 9). A new
+-- count names one that was sent back, of the same order and the same two lines. How many sets the receiving line has
+-- used, and so how many may go back, is a rule of the service (handed.unused_sets).
+CREATE FUNCTION phase07_transfer_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    old_count record;
+BEGIN
+    IF TG_OP = 'UPDATE' THEN
+        IF NEW.status <> 'SENT_BACK' OR (NEW.received_qty, NEW.received_by_id, NEW.decided_at, NEW.note)
+           IS DISTINCT FROM (OLD.received_qty, OLD.received_by_id, OLD.decided_at, OLD.note) THEN
+            PERFORM public.phase07_refuse('ck_production_batch_transfer_first_count', 'STATE_NOT_ALLOWED',
+                'an accepted count is sent back, never changed');
+        END IF;
+        RETURN NEW;
+    END IF;
+    SELECT t.status, t.from_line_id, t.to_line_id, w.work_order_id INTO old_count
+      FROM public.production_batch_transfer t JOIN public.production_work_batch w ON w.id = t.work_batch_id
+     WHERE t.id = NEW.recount_of_id;
+    IF old_count.status IS DISTINCT FROM 'SENT_BACK'
+       OR (old_count.from_line_id, old_count.to_line_id) IS DISTINCT FROM (NEW.from_line_id, NEW.to_line_id)
+       OR old_count.work_order_id IS DISTINCT FROM
+          (SELECT work_order_id FROM public.production_work_batch WHERE id = NEW.work_batch_id) THEN
+        PERFORM public.phase07_refuse('ck_production_batch_transfer_recount', 'STATE_NOT_ALLOWED',
+            'a new count belongs to one that was sent back, of the same order and lines');
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_production_batch_transfer_first_count BEFORE UPDATE ON public.production_batch_transfer
+    FOR EACH ROW WHEN (OLD.status = 'ACCEPTED') EXECUTE FUNCTION phase07_transfer_guard();
+CREATE TRIGGER trg_production_batch_transfer_recount BEFORE INSERT ON public.production_batch_transfer
+    FOR EACH ROW WHEN (NEW.recount_of_id IS NOT NULL) EXECUTE FUNCTION phase07_transfer_guard();
 
 -- ----------------------------------------------------------------------------------------------- stops
 CREATE FUNCTION phase07_downtime_guard() RETURNS trigger

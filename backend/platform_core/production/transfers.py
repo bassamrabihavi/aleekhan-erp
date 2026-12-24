@@ -4,6 +4,11 @@ The operations of the batch stand on their lines already (``batches.assign_batch
 the steps that lead from another line to the receiving one, in complete sets: the scarcest part limits. The
 receiving line takes in only what its receiver counted and accepted (:func:`handed_left`), and the sending
 line keeps what was accepted: no undo and no scrap of it there (:func:`keeps_handed`, REV-1003).
+
+A count that both sides confirmed and that was wrong all the same (packet part 4, question 9 (a), provisional
+by the two-hour rule, switched in ``policy.PROVISIONAL``): the receiving line sends back what it did not use
+(:func:`send_back_transfer`), the sender counts and hands over again, the receiver counts anew. Both first
+figures stay in their row; the new handover names it in ``recount_of``.
 """
 
 from __future__ import annotations
@@ -14,13 +19,14 @@ from typing import Any, Final
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
+from platform_core.engine.context import db_now
 from platform_core.engine.errors import NotFound
 from platform_core.engine.uow import UnitOfWork
 
 from . import ports
 from .batches import active_line, find_batch
 from .book import pieces
-from .handed import free_sets, senders_of, steps_to
+from .handed import free_sets, senders_of, steps_to, to_recount, unused_sets
 from .models import BatchTransfer, ProductionPosting
 from .p7common import (
     authorize,
@@ -33,17 +39,20 @@ from .p7common import (
     line_scope,
     not_same,
     once,
+    policy_in_force,
     reason7,
     record7,
     text7,
     uuid7,
 )
-from .refusals import R7, refuse
+from .refusals import R7, SEND_BACK, refuse
+from .shiftread import own_turn, shift_of, turn_of
 from .start import Hold
 from .store import Store
 
 PROPOSE: Final = "production.transfer.propose"
 RECEIVE: Final = "production.transfer.receive"
+CORRECT: Final = "production.ledger.reverse"  # the right to correct (DEC-117 (a)); a count sent back is one
 _TABLE: Final = "production_batch_transfer"
 
 
@@ -72,7 +81,13 @@ def _event(
         t,
         {"batch_transfer_id": t.pk, "work_batch_id": t.work_batch_id, "status": t.status},
         before={"status": before} if before else None,
-        after={"status": t.status, "proposed_qty": t.proposed_qty, "received_qty": t.received_qty},
+        after={
+            "status": t.status,
+            "proposed_qty": t.proposed_qty,
+            "received_qty": t.received_qty,
+            "sent_back_qty": t.sent_back_qty,
+            "recount_of": None if t.recount_of_id is None else str(t.recount_of_id),
+        },
         reason=reason,
     )
 
@@ -87,7 +102,8 @@ def propose_transfer(
     request_id: uuid.UUID | None = None,
 ) -> BatchTransfer:
     """``qty`` complete sets go to ``to_line_id``. The sending line follows from the route; when several lines
-    send, it is the one the caller answers for."""
+    send, it is the one the caller answers for. After a count was sent back, this is the new count: it names
+    the oldest one between the two lines that waits for it."""
     batch = find_batch(caller, PROPOSE, work_batch_id)
     to = active_line(to_line_id, field="to_line_id")
 
@@ -124,6 +140,7 @@ def propose_transfer(
             to_line=to,
             proposed_qty=qty,
             proposed_by_id=caller.user_id,
+            recount_of=to_recount(s, i, to.pk, mine[0]),
             created_by_id=caller.user_id,
         )
         _event(uow, row, "propose", "proposed")
@@ -197,6 +214,54 @@ def receive_transfer(
             updated_at=Now(),
         )
         _event(uow, row, "receive", "received", "PROPOSED")
+    return row
+
+
+def send_back_transfer(
+    caller: Caller,
+    batch_transfer_id: Any,
+    *,
+    reason: Any,
+    expected_version: int,
+    request_id: uuid.UUID | None = None,
+) -> BatchTransfer:
+    """The count both sides confirmed was wrong: every set the receiving line did not use yet goes back to the
+    sender, who counts again. The server says how many, under the lock of the order, so nothing is used and
+    sent back at once.
+
+    It corrects a record, so the turn is that of every correction (DEC-117 (a), DEC-154), by the shift of the
+    receiving line that holds the count. Like an undo it is allowed under a hold of Quality."""
+    row, why = _find(caller, CORRECT, batch_transfer_id, "to_line_id"), reason7(reason)
+
+    def may() -> None:
+        authorize(caller, CORRECT, line_scope(row.to_line_id))
+
+    with changing(caller, row.work_batch.work_order_id, may, request_id) as uow:
+        policy_in_force().require(SEND_BACK)
+        row.refresh_from_db()
+        check_version(row, expected_version)
+        edge7(_TABLE, row.status, "SENT_BACK")
+        not_same(caller, row.proposed_by_id, R7.RECEIVER_IS_SENDER)
+        assert row.decided_at is not None and row.received_qty is not None  # ck_..._received
+        turn = turn_of(shift_of(row.to_line_id, row.decided_at), db_now())
+        own_turn(caller, CORRECT, line_scope(row.to_line_id), turn)
+        s = Store(row.work_batch.work_order_id)
+        i = s.batch_no(row.work_batch_id)
+        if s.book.closed and row.work_batch.kind == "STANDARD":
+            refuse(R7.WORK_ORDER_CLOSED)
+        back = min(row.received_qty, unused_sets(s, i, row.to_line_id, row.from_line_id))
+        if back < 1:
+            refuse(R7.TRANSFER_UNITS_USED, detail="the receiving line used all of it already")
+        BatchTransfer.objects.filter(pk=row.pk).update(
+            status="SENT_BACK",
+            sent_back_qty=back,
+            sent_back_by_id=caller.user_id,
+            sent_back_at=Now(),
+            send_back_reason=why,
+            updated_by_id=caller.user_id,
+            updated_at=Now(),
+        )
+        _event(uow, row, "send_back", "sent_back", "ACCEPTED", reason=why)
     return row
 
 

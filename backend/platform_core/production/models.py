@@ -1308,11 +1308,16 @@ class TransferState(StrEnum):
     ACCEPTED = "ACCEPTED"
     DISPUTED = "DISPUTED"
     WITHDRAWN = "WITHDRAWN"
+    SENT_BACK = "SENT_BACK"
 
 
 class BatchTransfer(AuditColumns):
     """A batch goes to another line. The received count is a fact of its own; a difference is corrected with
-    ledger entries, never here."""
+    ledger entries, never here.
+
+    An accepted count that was wrong is SENT_BACK (packet part 4, question 9 (a)): ``sent_back_qty`` sets do
+    not count any more, those the receiving line had used stay. Both first figures stay as they are. The new
+    count of the sender is a row of its own that names this one in ``recount_of``."""
 
     id = _pk()
     work_batch = _fk("platform_core.WorkBatch")
@@ -1325,10 +1330,20 @@ class BatchTransfer(AuditColumns):
     received_by = _user_fk()
     decided_at = models.DateTimeField(null=True, blank=True)
     note = models.CharField(max_length=500, blank=True, db_default="")
+    sent_back_qty = models.IntegerField(null=True, blank=True)
+    sent_back_by = _user_fk()
+    sent_back_at = models.DateTimeField(null=True, blank=True)
+    send_back_reason = models.CharField(max_length=500, blank=True, db_default="")
+    recount_of = _fk("platform_core.BatchTransfer", null=True)
 
     class Meta:
         db_table = "production_batch_transfer"
         constraints = [
+            UniqueConstraint(  # a count that was sent back is counted again once, unless that came to nothing
+                fields=["recount_of"],
+                condition=~Q(status__in=["DISPUTED", "WITHDRAWN"]),
+                name="uq_production_batch_transfer_recount",
+            ),
             UniqueConstraint(  # a batch is on one way at a time
                 fields=["work_batch"],
                 condition=Q(status="PROPOSED"),
@@ -1338,11 +1353,32 @@ class BatchTransfer(AuditColumns):
             _at_least("production_batch_transfer", "proposed_qty", 1),
             _ck("production_batch_transfer_two_lines", ~Q(from_line=F("to_line"))),
             _ck("production_batch_transfer_received_by_other", _other("received_by", "proposed_by")),
+            _ck("production_batch_transfer_sent_back_by_other", _other("sent_back_by", "proposed_by")),
+            _ck("production_batch_transfer_recount_of_other", _other("recount_of", "id")),
+            _ck(
+                "production_batch_transfer_sent_back",
+                _reason("send_back_reason")
+                & Q(
+                    status="SENT_BACK",
+                    sent_back_qty__isnull=False,
+                    sent_back_qty__gte=1,
+                    sent_back_qty__lte=F("received_qty"),
+                    sent_back_by__isnull=False,
+                    sent_back_at__isnull=False,
+                )
+                | Q(
+                    ~Q(status="SENT_BACK"),
+                    sent_back_qty__isnull=True,
+                    sent_back_by__isnull=True,
+                    sent_back_at__isnull=True,
+                    send_back_reason="",
+                ),
+            ),
             _ck(
                 "production_batch_transfer_received",
                 Q(status__in=["PROPOSED", "WITHDRAWN"], received_by__isnull=True, received_qty__isnull=True)
                 | Q(
-                    status__in=["ACCEPTED", "DISPUTED"],
+                    status__in=["ACCEPTED", "DISPUTED", "SENT_BACK"],
                     received_by__isnull=False,
                     received_qty__isnull=False,
                     received_qty__gte=0,
@@ -1351,12 +1387,13 @@ class BatchTransfer(AuditColumns):
             ),
             _ck(
                 "production_batch_transfer_accepted_whole",
-                ~Q(status="ACCEPTED") | Q(received_qty=F("proposed_qty")),
+                ~Q(status__in=["ACCEPTED", "SENT_BACK"]) | Q(received_qty=F("proposed_qty")),
             ),
             _row_version("production_batch_transfer"),
         ]
         indexes = [
             *_ix("pbt", "work_batch", "from_line", "to_line", "proposed_by", "received_by"),
+            *_ix("pbt", "sent_back_by", "recount_of"),
             *_audit_indexes("pbt"),
         ]
 

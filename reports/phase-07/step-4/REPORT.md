@@ -129,6 +129,8 @@ and the reverse test compare every other grant before and after. Tests on exactl
 | REV-1031 P3 | A stop begins not before the day of the last shift of the line, or of an older open one; without a shift, today; a machine stop that began earlier allows its own start. **Assumption**, no number invented | `test_a_stop_begins_on_the_day_of_the_last_shift`, year 0001 |
 | REV-1032 P2 | Solved by the merge | `ops/db/roles_check.sh`: 352 passed, 0 failed (`roles_check.log`) |
 
+**Later: DEC-121 is APPROVED** (employer, 2026-12-24 08:23 UTC; the display account by its own card, 08:28 UTC) and the account is built, section 14. The two paragraphs below are the state of this round.
+
 **DEC-121 (a), PROVISIONAL by the 2-hour default since 2026-12-23 20:55 UTC, not approved.** In `policy.PROVISIONAL` / `IN_FORCE`, not in `APPROVED`; removing one line in
 `engine/rules.py` closes it again. `getPublicLineBoard` shows line, RUNNING / STOPPED / NO_SHIFT, alerts and time; the percent is null and `NOT_DECIDED`. Granted to production manager
 and line supervisor (his lines). Our own readings: STOPPED means an open stop that names the line as a whole; alerts are STOP_OPEN, MACHINE_DOWN and BATCH_ON_QUALITY_HOLD.
@@ -178,7 +180,7 @@ Commit: not committed yet.
 | ruff, format, mypy | pass, 590 files (two earlier runs found one line too long, a docstring) | `static.txt` |
 
 ## 13. DEC-124 (a): repair orders and calibration (page 51), and two merges of PHASE_06
-Commit: not committed yet (first version as WIP `05edf0d3`; merge up to c3a92cc: `ea737a5a`; merge up to 6161e15: in the index).
+Commit: `bf306be1` (first version as WIP `05edf0d3`; merge up to c3a92cc: `ea737a5a`; merge up to 6161e15: `990677ac`).
 
 ### 13.1 Merges
 | Conflict of substance | Resolution |
@@ -207,6 +209,8 @@ An order neither stops nor releases a machine. A part need reserves, buys and mo
 `production_qc_submission` and `production_fg_receipt`, `ports.py` and `interfaces.py` did not change.
 
 ### 13.3 Our stricter readings, for the employer
+Points 1 and 2 are settled since, section 14: a calibration may be recorded without its certificate, with a visible warning (employer, 2026-12-24 11:33 UTC), the officer uploads it, and he reads the units.
+
 1. **Certificate.** A PASS without a certificate is accepted and shown as missing. This one is the reading of the contract, not the stricter one: the maintenance officer has no right to upload a document, so a duty would stop every
    calibration. To decide: is it a duty, and who uploads it?
 2. **Units.** The officer may not read the material list (`material.master.read`), which also holds the units. The page cannot offer him a unit or a material for a part need until he gets the right.
@@ -244,7 +248,7 @@ Not run: full CI (DEC-083), browser tests, load.
 **Rollback:** revert the files; a database goes back to 0061 with these files, refused while a PHASE_07 table has rows.
 
 ## 14. Screen account, stop reasons, held pieces, returned goods, certificates (part 3, 2026-12-24)
-Commit: not committed yet.
+Commit: `c279c2c9`, on top of the merge of PHASE_06 up to 07013c96 (`d12981d6`).
 
 ### 14.1 What was built
 | Point | Built |
@@ -311,14 +315,20 @@ Frontend: `App.tsx`, `api/phase01.ts`, `api/phase07.ts`, `lib/labels.ts`, `HallB
 | frontend, PHASE_01 and 07 | 70 passed | `frontend_vitest.log` |
 
 **The open failure:** `test_api_phase05_contract.py::test_every_phase05_operation_needs_session_and_a_matrix_v5_permission`. Commit `afacf803` made DEC-090 APPROVED in the
-register, the shared contract still marks its operation as provisional. It belongs to PHASE_05 and is left alone.
+register, the shared contract still marks its operation as provisional. It belonged to PHASE_05 and was left alone; the merge `b1c741d4` closed it (section 15).
 
 Not run: full CI (DEC-083), the other frontend tests, browser tests with a real screen account, a real virus scanner, load.
 
 **Rollback:** revert the files. A database goes back to 0061 with these files, refused while a PHASE_07 table has rows other than the six untouched reasons, or while a screen account exists.
 
 ## 15. Joining page 51, corrections after the end of the day (part 4, 2026-12-24)
-Commit: not committed yet. No migration, no new permission, table, event or operation.
+Commit: `8d4ad0e3` (the number DEC-154 followed in `2e62bfcd`). No migration, no new permission, table, event or operation.
+
+**Merges of PHASE_06 around this part**
+| Merge | Up to | What it brought |
+|---|---|---|
+| `db05c514` | f09b305c | review of 06.8 and its final documents |
+| `b1c741d4` | 887d6371 | shared contract 0.21.0-draft: approved decisions carry their "decided by", with guard tests. It closes the known DEC-090 failure of `test_api_phase05_contract.py`. Tests after it (`logs/merge887/`): 44, 107, 377, 376 and 155 passed, frontend 300 passed |
 
 | Point | Built |
 |---|---|
@@ -328,10 +338,11 @@ Commit: not committed yet. No migration, no new permission, table, event or oper
 | A shift nobody handed over (employer, 2026-12-24 14:07:36 UTC, "Packet part 4, question 8") | `policy.corrected_by` and `line_corrects_until`: the line corrects while the shift is OPEN and its day has not ended (24:00 Asia/Tehran), then only the production manager; the late handover works and gives no turn back. Clock of the database, behind the locks. `corrected_by` on entries and shifts, `line_corrects_until` on shifts |
 
 **Our readings, for the employer:** (1) a shift whose calendar ends after midnight stays with the line until its planned end, because DEC-117 (a) gives the operator his
-own entry during his shift. (2) The rule covers ledger entries; presence, stops and targets keep their own rules.
+own entry during his shift. (2) The rule covers ledger entries; presence, stops and targets keep their own rules. **Changed after round 3 (REV-1182), section 16.**
 
 **Limit:** complete and cancel of a maintenance order, and the PHASE_05 stop commands of page 51, take a version and have no permanent key. If their idempotency
 record were deleted, a closed key could still be reported as not recorded. No job deletes these records today, and a second attempt meets the version check.
+The marker of a closed key itself expired after 24 hours in this part (REV-1183); corrected in section 16.
 
 | Check (`logs/part4/`) | Result | Log |
 |---|---|---|

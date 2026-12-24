@@ -18,7 +18,7 @@ from platform_core.production.book import ReworkState
 from platform_core.production.figures import one_moment
 from platform_core.production.offline import ActivityState
 
-from ..phase01.common import etag_response, query_choice
+from ..phase01.common import etag_response, query_choice, query_uuid
 from ..phase03.common import paginate_batch
 from ..phase05.common import NEWEST
 from . import serializers as S
@@ -356,14 +356,26 @@ def _transfer(t: m.BatchTransfer) -> S.Row:
 
 
 class TransfersView(Phase07View):
-    """Seen by the line that hands over and by the line that receives."""
+    """Seen by the line that hands over and by the line that receives. ``line_id``: either end."""
 
     required_action = "production.batch.read"
 
     def get(self, request: Request) -> Response:
         qs = m.BatchTransfer.objects.filter(on_line(self, "from_line") | on_line(self, "to_line"))
         qs = by_ids(request, qs, {"work_batch_id": "work_batch_id"})
-        return paginate_batch(request, self, qs, S.transfers, ordering=NEWEST)
+        line = query_uuid(request, "line_id")
+        if line is not None:
+            qs = qs.filter(Q(from_line=line) | Q(to_line=line))
+        status = query_choice(request, "status", list(m.TransferState))
+        if status:
+            qs = qs.filter(status=status)
+        return paginate_batch(
+            request,
+            self,
+            qs.select_related("work_batch__serial", "from_line", "to_line"),
+            S.transfers,
+            ordering=NEWEST,
+        )
 
 
 class ProposeTransferView(Phase07View):
@@ -402,6 +414,20 @@ class WithdrawTransferView(Phase07View):
         return command(
             self,
             transfers.withdraw_transfer,
+            batch_transfer_id,
+            show=_transfer,
+            body="ReasonRequest",
+            versioned=True,
+        )
+
+
+class SendBackTransferView(Phase07View):
+    required_action = transfers.CORRECT
+
+    def post(self, request: Request, batch_transfer_id: uuid.UUID) -> Response:
+        return command(
+            self,
+            transfers.send_back_transfer,
             batch_transfer_id,
             show=_transfer,
             body="ReasonRequest",
