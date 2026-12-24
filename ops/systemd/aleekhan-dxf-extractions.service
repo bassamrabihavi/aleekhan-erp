@@ -1,0 +1,23 @@
+# Queue of the drawing (DXF) extractions, a PHASE_03 command that had no unit (11.6, REV-1191).
+# TECHNICAL DEFAULT template, not installed or enabled anywhere: IT confirms user, paths and the environment file
+# on staging. It reads drawings from the document storage and writes only the extraction.
+# Type=oneshot: the timer never starts a second pass while one runs. No time, memory or CPU limit on purpose: such
+# a limit would stop a running job by force, which is not decided (DEC-024). The command itself closes a run that is
+# RUNNING for more than 30 minutes; do not start it by hand while a pass runs, or a slow drawing can be closed.
+[Unit]
+Description=Aleekhan drawing extraction pass (run_dxf_extractions)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=aleekhan
+Group=aleekhan
+EnvironmentFile=/etc/aleekhan/app.env
+WorkingDirectory=/opt/aleekhan/backend
+ExecStart=/opt/aleekhan/.venv/bin/python manage.py run_dxf_extractions
+TimeoutStartSec=infinity
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes

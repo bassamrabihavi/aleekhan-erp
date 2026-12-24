@@ -141,7 +141,14 @@ def _finish(
     *,
     started_before: datetime | None = None,
 ) -> RuleSimulation:
-    """Close a RUNNING run once. ``started_before``: only if it is silent for that long (sweep)."""
+    return _close(ctx, s, values, started_before)[0]
+
+
+def _close(
+    ctx: RequestContext, s: RuleSimulation, values: Mapping[str, Any], started_before: datetime | None
+) -> tuple[RuleSimulation, bool]:
+    """Close a RUNNING run once; ``True`` when this call did it (REV-1194).
+    ``started_before``: only if it is silent for that long (sweep)."""
     with unit_of_work_or_nothing(ctx) as uow:
         s = lock(RuleSimulation, s.pk)
         # RUNNING is written once, so ``updated_at`` is the time of the start
@@ -152,26 +159,31 @@ def _finish(
         s.refresh_from_db()
         after = {**_payload(s), "impacts": s.impacts, "error_code": s.error_code}
         record11(uow, RESOURCE, "finish", "finished", s, _payload(s), after=after)
-    return s
+        return s, True
+    return s, False
 
 
 def fail_stale(*, lease: timedelta = LEASE) -> int:
+    return fail_stale_rows(lease=lease)[0]
+
+
+def fail_stale_rows(*, lease: timedelta = LEASE) -> tuple[int, int]:
+    """``(closed by this call, failed)``: a run that cannot be closed does not stop the others (REV-1192)."""
     ctx = RequestContext(Actor.system())
     before = db_now() - lease
-    closed = 0
-    silent = list(RuleSimulation.objects.filter(state=Q.RUNNING, updated_at__lt=before))
-    alive = liveness.owned(liveness.SIMULATION, [s.pk for s in silent])
-    for s in silent:
-        if s.pk in alive:
-            continue
-        done = _finish(ctx, s, {"state": Q.FAILED, "error_code": E_RUN_STALE}, started_before=before)
-        closed += done.state == Q.FAILED
-    return closed
+    silent = {s.pk: s for s in RuleSimulation.objects.filter(state=Q.RUNNING, updated_at__lt=before)}
+    alive = liveness.owned(liveness.SIMULATION, silent)
+    values = {"state": Q.FAILED, "error_code": E_RUN_STALE}
+    dead = [pk for pk in silent if pk not in alive]
+    return liveness.each(
+        liveness.SIMULATION, dead, lambda pk: int(_close(ctx, silent[pk], values, before)[1])
+    )
 
 
 def run_queued(*, on_step: Callable[[], None] = lambda: None) -> dict[str, int]:
     """One pass: close dead runs, then compute up to :data:`BATCH` queued ones, oldest first."""
-    stats = {"stale_failed": fail_stale(), "picked": 0, "failed": 0}
+    stale, stuck = fail_stale_rows()
+    stats = {"stale_failed": stale, "picked": 0, "failed": stuck}
     ids = (
         RuleSimulation.objects.filter(state=Q.QUEUED)
         .order_by("created_at", "id")

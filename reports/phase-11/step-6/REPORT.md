@@ -94,3 +94,60 @@ How it works: `docs/engine/PHASE_11_ENGINE.md` section 11. Operation: `docs/ops/
 ## 7. Rollback
 
 Revert the commit. There is no migration and no data. The units are installed nowhere.
+
+## 8. Addition: two people for going back and retiring (DEC-135), PENDING_COMMIT_SHA
+
+**PROVISIONAL (DEC-068 default). The employer has not answered**; his answer wins. Sections 1 to 7 describe commit 7ff3578 and
+are not changed. There is a migration now: 1104.
+
+| Part | What changed |
+|---|---|
+| Rules and layouts | Going back makes a revision that waits for approval; the one in force stays. Neither who put it back nor an author of the restored content approves, rejects or publishes it, the owner included |
+| Retiring a field | A request, then approve or reject by another person, or taken back by who asked. The field stays in use until the approval |
+| Database | Migration `1104_phase11_two_people`: table for the requests, and both rules held by triggers. Its reverse is refused while PHASE_11 data exists |
+| Gate and contract | DEC-135 opened with the label `PROVISIONAL (DEC-068 default)`; contract `0.9.0-unmerged` with four new operations, marked `x-aleekhan-provisional-by`. No permission key, no grant of a permission |
+| Events | Four new types (requested, approved, rejected, withdrawn), version 1, in catalogue and golden file |
+| Pages 42 and 47 | The text "waits for DEC-135" is replaced by the flow. Disabled buttons say why. The pages say that the rule is provisional |
+| Way back to one person | Two flags, one small migration, texts: `docs/engine/PHASE_11_ENGINE.md`, section 12. A test runs it |
+
+**A point to check.** The written recommendation in `PHASE_11_DECISION_INPUTS.md` was one person for going back. Two people was applied as
+instructed by the coordinator; the text of the card is not in the PHASE_11 documents. The log entry should say which recommendation applied.
+
+| Test group | Result | Log |
+|---|---|---|
+| Rules, fields, schema, review cases, registry | 235 passed, **1 failed** (a) | `dec135-engine.txt` |
+| HTTP, contracts, event catalogue | 243 passed, **1 failed** (b) | `dec135-api.txt` |
+| Races of PHASE_11, route parity | 5235 passed | `dec135-races.txt` |
+| Assistant | 1005 passed | `dec135-assistant.txt` |
+| Migrations up and down, phases 03 to 06 and 11 | 47 passed | `dec135-migrations-a.txt`, `-b`, `-c` |
+| Least-privilege roles | 321 passed | `dec135-roles-check.txt` |
+| Frontend unit tests; type check and eslint | 252 passed; clean | `dec135-frontend-unit.txt`, `dec135-frontend-static.txt` |
+| Playwright page 42 and 45 / page 47 and 36 | 4 and 7 passed | `dec135-e2e.txt`, `dec135-e2e-page47.txt` |
+| Fidelity, enforced | page 42: 96.6 / 97.2 / 98.1 / 96.1 %, page 47: 98.2 / 96.1 / 96.4 / 96.5 % | `dec135-fidelity-42-47.txt`, `fidelity/` |
+| ruff, mypy, Django check, missing migrations, OpenAPI, secret scan | clean | `dec135-*.txt` |
+
+- (a) `test_the_numbers_of_the_proposals_are_those_of_the_decision_log` and (b) `test_blocked_operations_are_refused_and_decided_ones_are_logged`
+  compare with `DECISION_LOG.csv`. They fail until DEC-135 is there as `PROVISIONAL`. With a made-up row in a temporary copy both pass
+  (`dec135-log-row-copy.txt`). They were not weakened.
+- Also red, and not caused by this addition: `test_production_registry_opens_the_approved_decisions_and_keeps_the_others_closed` (PHASE_06,
+  `test_phase06_engine_services.py`) expects exactly four decisions in the registry; the PHASE_11 decisions were already there before. Its
+  owner has to update it.
+- `dec135-e2e.txt` holds a first run in which one test of page 47 failed: the synthetic rule named a decision that is in no registry. The seed
+  was corrected; the page-47 file ran again.
+- Found by the tests: with PHASE_11 data the reverse took 1104 away before 1103 refused, so its guards were gone. 1104 now refuses first.
+- Screenshots of the new states at four sizes: `screenshots/`.
+- Not possible: a restored version cannot be taken back by who put it back, only rejected by the second person, like every version in review.
+- Real use still waits for the permissions (DEC-134): today every one of these operations ends with 403.
+
+## 9. Addition: review issues of 11.6
+
+| Issue | Status |
+|---|---|
+| REV-1191 | Closed. Unit and timer template `dxf-extractions`, without limits. A test holds that every runner with a window has a unit |
+| REV-1192 | Closed for all three sweeps and the repeats: a row that fails is logged and counted, the rest goes on, exit code 1. Inside one batch of the deletion itself (one transaction) a failing row still stops that batch |
+| REV-1193 | Closed. A lost lock is taken again at the next checkpoint; the exception is named in the engine notes, in `liveness.py` and under `RUNNER_LOST`. A gap up to that checkpoint remains |
+| REV-1194 | Closed. Only what this call closed is counted; three parallel sweeps give 1 in all |
+
+Tests: 105 passed (`dec135-rev119x.txt`). Without the re-check of the lock its test fails (`dec135-faults.txt`). Unit check: `dec135-systemd-verify.txt`.
+
+**Rollback of this addition:** revert the commit after `migrate platform_core 1103_phase11_seed_rollback_guard`. The reverse is refused while PHASE_11 data exists.

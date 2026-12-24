@@ -1,10 +1,10 @@
 # PHASE_11 ERD: rules, form layout, monitoring, AI gateway (step 11.2, preparatory)
 
-Status: PHASE_11 is **not formally started**. The migration numbers 1101-1103 are temporary; they depend on
+Status: PHASE_11 is **not formally started**. The migration numbers 1101-1104 are temporary; they depend on
 `0060_dec015_matrix_v61` and are renumbered at integration. This file is separate from `ERD.md` until then.
 Model source: `docs/discovery/PHASE_11_DISCOVERY.md` §5-§6. Contract to serve: `docs/api/planned/phase-11.yaml`.
 
-20 new tables, 2 extended tables, installed **empty** except one row: the AI gateway, state `OFF`. No permission, role
+21 new tables, 2 extended tables, installed **empty** except one row: the AI gateway, state `OFF`. No permission, role
 grant, rule, golden case, layout, field, provider, budget, tariff, retention period or limit is seeded.
 Every FK is PROTECT and leads an index. Money exists only as the tariff and cost of the AI provider.
 
@@ -19,6 +19,7 @@ platform_rule_definition (rule_key UNIQUE, immutable; decision_id NOT NULL)
 platform_form_layout (UNIQUE entity_scope)
     1-N platform_form_layout_revision (same life as a rule revision; one PUBLISHED per layout; fields = JSON array)
 platform_dynamic_field_definition (PHASE_01, extended: DRAFT > PUBLISHED > RETIRED, enum values, reference scope)
+    1-N platform_dynamic_field_retirement (1104: PENDING > APPROVED | REJECTED | WITHDRAWN; one PENDING per field)
     1-N platform_dynamic_field_value (UNIQUE (value_set, field); canonical text) N-1
 platform_dynamic_field_value_set (UNIQUE (entity_scope, entity_id); its row_version = the version of the form)
 
@@ -38,8 +39,7 @@ gateway without `suspended_by` was stopped by the system because of an impossibl
 
 Revision life (rules and layouts): `DRAFT > IN_REVIEW > APPROVED | REJECTED`, `APPROVED > PUBLISHED > SUPERSEDED`.
 A rollback is a **new** revision that names `restored_from` and has the same content.
-It may start as `PUBLISHED` (N11-3 (a)) or as `IN_REVIEW` (N11-3 (b)); DEC-111 does not settle that part.
-If it waited in review, its start moves to the publication (1102, added in 11.3).
+It starts as `IN_REVIEW` (DEC-135, PROVISIONAL by DEC-068; trigger of 1104). Its start moves to the publication (1102, added in 11.3).
 
 **Which revision applies at time t:** of the revisions of one scope with status PUBLISHED or SUPERSEDED and `effective_from
 <= t`, the one published last. The old revision therefore stays in effect until the new one starts.
@@ -51,6 +51,7 @@ Which scope wins over another is DEC-144 (N11-12, open) and is not in the databa
 | `1101_phase11_schema` | tables, CHECK, UNIQUE and indexes inside the CreateModel options (linear reverse, as in 0051); the new columns of the two PHASE_01 tables; `ck_dynamic_field_draft_only` replaced by the lifecycle CHECKs | tables and columns dropped, old CHECK back |
 | `1102_phase11_db_guards` | 33 `phase11_*` functions, their triggers, the generic triggers of 0005 / 0031 / 0047, names of keys and indexes | triggers and functions dropped, names restored |
 | `1103_phase11_seed_rollback_guard` | the gateway row, `OFF` | **refused** (`PHASE11_ROLLBACK_REFUSED`) while a PHASE_11 table has a row (runner heartbeats do not count, 11.3), the gateway was changed, a dynamic field is more than a PHASE_01 draft, a draft has an editor between its creator and its last editor (PHASE_01 would forget him), or a job run is a retry. **One health sample is enough to refuse**, and samples cannot be deleted (§5) |
+| `1104_phase11_two_people` | `platform_dynamic_field_retirement` with its guards; a field is retired only by its approved request; two people for a restored revision and a retirement (DEC-135, PROVISIONAL) | **refused** while a request exists, and whenever 1103 would refuse, so the guards never go first; else table, triggers and functions dropped |
 
 Rollback: `python manage.py migrate platform_core 0060_dec015_matrix_v61`.
 
@@ -58,8 +59,8 @@ Rollback: `python manage.py migrate platform_core 0060_dec015_matrix_v61`.
 | Requirement | How the database enforces it |
 |---|---|
 | Published revisions immutable | content frozen after DRAFT; facts written once; SUPERSEDED and REJECTED are final; no DELETE |
-| Approver differs from author | `author_ids`, kept by trigger, collects creator, every named editor (also one named when the row is created) and the submitter; none of them can decide. On a rollback (rules and layouts) the authors of the restored revision, the person who restores and the submitter are included. Dynamic field: creator and editors cannot publish. Tool permission: decider is not the proposer |
-| A rule is approved **and published** by another person (DEC-111 = N11-3, employer 2026-12-22) | every author and editor of its golden cases counts as an author too (own list on each case); no author can be `decided_by` or `published_by`. The check compares persons, not roles, so the owner is refused for a rule he wrote. In a rollback by one person (N11-3 (a), open) no author of the restored rule can publish it; the person who only restores it does not become an author. For layouts the database checks the approver, not the publisher |
+| Approver differs from author | `author_ids`, kept by trigger, collects creator, every named editor (also one named when the row is created) and the submitter; none of them can decide. On a rollback (rules and layouts) the authors of the restored revision, the person who restores and the submitter are included. Dynamic field: creator and editors cannot publish. Retirement (1104): neither who asked nor an author of the field approves or rejects; only who asked withdraws. Tool permission: decider is not the proposer |
+| A rule is approved **and published** by another person (DEC-111 = N11-3, employer 2026-12-22) | every author and editor of its golden cases counts as an author too (own list on each case); no author can be `decided_by` or `published_by`. The check compares persons, not roles, so the owner is refused for a rule he wrote. A restored revision never starts as PUBLISHED, and neither its authors nor the person who put it back publish it; for layouts too (1104). For a layout that is not restored the database checks the approver, not the publisher |
 | Expression is a typed tree | `phase11_expr_problem`: closed set of node types, exact keys, number of arguments, at most 32 levels. No column holds program text. Every variable must be a declared input |
 | No cycle | an input named like a rule key is a dependency. Checked at submission and again at publication, under one lock, against all revisions in effect now or later |
 | Golden cases | at least one before submission; frozen afterwards. That they **pass** is an engine check |
@@ -79,7 +80,7 @@ transactions, and no reservation made next to it slips through. Publication of r
 takes its field `FOR SHARE`, then its value set. A layout takes its dynamic fields `FOR SHARE`. A golden case takes its revision `FOR SHARE`.
 
 ## 4. Privileges
-`ops/db/grants.sql`, block "PHASE_11 / 11.2" (additive): no INSERT / DELETE on the gateway; no DELETE on 14 tables; no UPDATE /
+`ops/db/grants.sql`, block "PHASE_11 / 11.2" (additive): no INSERT / DELETE on the gateway; no DELETE on 15 tables; no UPDATE /
 DELETE on 4 append-only tables; no UPDATE on placeholders; EXECUTE on 13 helper functions. Probed by `ops/db/roles_check.sh`.
 
 ## 5. What the database cannot check (engine, 11.3)

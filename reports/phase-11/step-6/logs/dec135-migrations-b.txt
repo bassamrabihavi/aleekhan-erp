@@ -1,0 +1,20 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.1.1, pluggy-1.7.0 -- /tmp/p11venv/v/bin/python
+hypothesis profile 'aleekhan' -> database=None, deadline=None, max_examples=200, derandomize=True
+django: version: 5.2.20, settings: aleekhan.settings_test (from ini)
+rootdir: /home/user/aleekhan-erp/backend
+configfile: pyproject.toml
+plugins: platformdirs-4.16.0, hypothesis-6.170.4, django-4.14.0
+collecting ... collected 9 items
+
+platform_core/tests/test_phase04_migrations.py::test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema PASSED [ 11%]
+platform_core/tests/test_phase04_migrations.py::test_reverse_is_refused_while_phase04_rows_exist_and_the_database_stays_at_the_head PASSED [ 22%]
+platform_core/tests/test_phase04_migrations.py::test_0042_0043_reverse_to_0041_and_forward_restore_the_same_schema_and_matrix PASSED [ 33%]
+platform_core/tests/test_phase04_migrations.py::test_0042_reverse_is_refused_while_a_user_holds_a_v40_role PASSED [ 44%]
+platform_core/tests/test_phase04_migrations.py::test_0044_reverse_to_0043_and_forward_restore_the_same_schema PASSED [ 55%]
+platform_core/tests/test_phase04_migrations.py::test_0044_backfills_the_pins_of_a_package_released_before_it_from_its_release_event PASSED [ 66%]
+platform_core/tests/test_phase04_migrations.py::test_0045_reverse_to_0044_and_forward_restore_the_same_schema_and_sources PASSED [ 77%]
+platform_core/tests/test_phase04_migrations.py::test_0045_reverse_is_refused_while_a_column_map_exists PASSED [ 88%]
+platform_core/tests/test_phase04_migrations.py::test_0045_reverse_is_refused_while_a_dry_run_job_run_exists PASSED [100%]
+
+======================== 9 passed in 971.62s (0:16:11) =========================

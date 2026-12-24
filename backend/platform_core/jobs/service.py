@@ -430,7 +430,7 @@ def execute_housekeeping(run: JobRun, *, max_batches: int = 100) -> JobRun:
         ok = True
         try:
             for _ in range(max_batches):
-                if not checkpoint(run.pk):
+                if not (liveness.keep(liveness.JOB_RUN, run.pk) and checkpoint(run.pk)):
                     return JobRun.objects.get(pk=run.pk)
                 if fn() == 0:
                     break

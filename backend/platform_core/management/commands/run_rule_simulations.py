@@ -25,7 +25,8 @@ class Command(BaseCommand):
 
         with heartbeat("run_rule_simulations") as beat:
             if opts["stale_only"]:
-                stats = {"stale_failed": simulation.fail_stale(), "picked": 0, "failed": 0}
+                stale, stuck = simulation.fail_stale_rows()
+                stats = {"stale_failed": stale, "picked": 0, "failed": stuck}
             else:
                 stats = simulation.run_queued(on_step=beat)
         self.stdout.write(json.dumps(stats, sort_keys=True))

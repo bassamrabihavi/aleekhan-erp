@@ -53,9 +53,10 @@ decides on the committed result of the winner.
 | create a rule | DEC-133: approved (a), gate open |
 | approve, reject, publish a rule | DEC-111: approved, gate open |
 | publish a rule, use its result | also the decision the rule names (`decision_id`) |
-| roll a rule back | DEC-111 and DEC-135 (N11-3, the open rest) |
+| roll a rule back | DEC-111 and DEC-135 (N11-3, the open rest): PROVISIONAL (DEC-068 default), gate open, section 12 |
 | two scopes of one rule fit one record | DEC-144 (N11-12): which scope wins |
 | publish or retire a field; approve, reject, publish, roll back a layout; write values | DEC-136 (N11-4): approved (a), gate open |
+| roll back a layout; ask for, approve or reject the retirement of a field | also DEC-135, as above |
 | write values of a serial | also DEC-134 (N11-1) |
 | repeat a job; replay or discard a dead letter | DEC-139 (N11-8) |
 | store health samples | DEC-142 (N11-11), a retention period |
@@ -67,7 +68,7 @@ decides on the committed result of the winner.
 | capacity, downtime, GAP, production tools | DEC-141 (N11-10): cannot be proposed or used |
 | keep a suggestion as a note | DEC-138 (N11-7) |
 
-Without a gate: stop of the assistant, cancel, archive, dismiss, reject, revoke. They only take something away.
+Without a gate: stop of the assistant, cancel, archive, dismiss, reject a question, revoke, take back a request to retire a field. They only take something away.
 Stopping an assistant that is not on changes nothing; the attempt is audited without an event (11.4).
 
 **Who moves the switch.** `gateway.enable` and `gateway.disable` need their permission **and** the role `owner_admin` (employer,
@@ -83,8 +84,8 @@ Force stop (DEC-024) has no gate either: there is no code behind it.
 condition without a number (`PHASE_06_GATE`) has no `decision_id`: the reason is `PROPOSAL_NOT_DECIDED`, and `errors[]`
 names it: `{"field": "pending_proposal", "code": "PHASE_06_GATE"}`. No number is invented.
 
-**Opening a gate** takes one reviewed line in `engine/rules.APPROVED_RULE_DECISIONS`. DEC-110, DEC-111, DEC-133
-and DEC-137 (11.4) are there. Every other gate is closed. The planned permissions do not exist either,
+**Opening a gate** takes one reviewed line in `engine/rules.APPROVED_RULE_DECISIONS`. DEC-110, DEC-111, DEC-133,
+DEC-136 and DEC-137 (11.4) are there, and DEC-135 with the label `PROVISIONAL (DEC-068 default)`. Every other gate is closed. The planned permissions do not exist either,
 so every call ends with `ACCESS_DENIED`. (Exception: health, queues and the options of a field use permissions of PHASE_01.)
 
 ## 4. Rules
@@ -101,9 +102,10 @@ so every call ends with `ACCESS_DENIED`. (Exception: health, queues and the opti
 - **No rule in force** is a refusal, never a default.
 - **Order of releases.** An older approved revision cannot be published after a later one of the same scope was
   released (`REVISION_OUTDATED`). That also holds after a rollback.
-- **Rollback.** A new revision with the old content, in force at once. The version sent is the one of the rule, so a
-  publication in between is noticed. `ROLLBACK_NEEDS_REVIEW = True` switches to variant (b) of N11-3: the restored
-  revision waits for a second person and starts when it is published.
+- **Rollback.** A new revision with the old content, IN_REVIEW. The version sent is the one of the rule, so a publication
+  in between is noticed. Two people (section 12): the restored revision waits, the one in force stays, and it starts when it
+  is published. There is no "take back"; the second person can reject it. If a newer revision is published while it waits,
+  it can still be published afterwards, like every draft with a higher number.
 - **Rule in a rule.** An input with the key of a registry rule is the result of that rule at the same time and place.
   Circles, types and units are checked at submission and again at publication.
 
@@ -133,8 +135,10 @@ Other codes of `NOT_AVAILABLE`: `INPUT_NOT_PROVIDED`, `UNIT_NOT_COMPARABLE`, `SC
 - **Old records.** A field is demanded only if every layout in force since the record was made demands it (`demanded`). A duty that
   was dropped and comes back later starts again.
 - **Who approves (DEC-136).** The approver of a layout and the publisher of a field are no author: creator, editors and submitter count.
-  The owner is no exception. A rollback puts back content that was approved before; one person does it. An S3 field is not
+  The owner is no exception. A rollback also needs a second person, although its content was approved before (section 12). An S3 field is not
   published (design limit).
+- **Retirement** is a request and a decision (section 12). The field stays in use until the approval. The approval is refused with
+  `FIELD_MANDATORY_IN_USE` while a layout in use demands the field; the request then stays open.
 - **Effective layout.** Each field has label, type, options, required flag and order. The label of a module field is in
   `form_fields.py`; its choices stay with the form of the module.
 - **`required_if`.** A BOOLEAN expression over other fields of the layout. Unknown means not demanded. A condition
@@ -285,7 +289,9 @@ Timers, reason codes and what to do: `docs/ops/JOB_MONITORING.md`, "11.6 additio
 **Dead or slow.** A runner holds a PostgreSQL session lock from before a run is RUNNING until it has ended (`ops/liveness.owning`). The
 lock disappears with the connection, so also after `kill -9`. A sweep only reads the locks. A run is dead if its time is over **and** its
 lock is free; the state is checked again under the row lock. A run whose lock is held is never touched, however long it takes. It is
-shown as `RUN_SLOW`. Nothing ends it: DEC-024 is open. This needs direct connections: a pooler that shares sessions would
+shown as `RUN_SLOW`. **Exception:** a process can lose its database session and live on; its locks are gone then. It takes them again at its next
+checkpoint (`liveness.keep`: housekeeping batch, step of a question, sign of a runner). If the lease passes before that, the run is closed
+and the runner shown as `RUNNER_LOST` although the process lives. There is no double effect: the process finds its run closed and stops. Nothing ends it: DEC-024 is open. This needs direct connections: a pooler that shares sessions would
 break it (none is used).
 
 | Run | A dead one ends as | Again? |
@@ -296,7 +302,8 @@ break it (none is used).
 
 - **No double effect.** A housekeeping job commits in batches and starts from what is left. `retry_of` is unique. A process that comes back
   after its run was closed cannot end it a second time.
-- **One bad run does not stop the queue.** A repeat that is QUEUED for 15 minutes without a runner is taken by the next pass.
+- **One bad run does not stop the queue.** A dead run that cannot be closed is logged and counted in `failed` (exit code 1); the
+  others are closed, and the retention still deletes the other texts (`liveness.each`). A repeat that is QUEUED for 15 minutes without a runner is taken by the next pass.
 - **Assistant OFF.** `run_ai_requests` sends nothing and needs no provider, key or setting. It only closes what is dead.
 
 **Retention (DEC-137).** Every batch is one transaction, so a pass goes on where a crash stopped it. It is watched by its result: a text
@@ -323,3 +330,27 @@ For each form: (1) the user may read the effective layout (a permission, DEC-134
 from it, and keeps its own controls; (3) the write of the module calls `layouts.demanded`, also for optional fields of the module;
 (4) values of dynamic fields are stored in the transaction of the record, not in a second request; (5) the contract of the module
 gets these values and the refusal; (6) the sentence `NOT_IN_FORMS` of page 42 goes away for this form.
+
+## 12. Two people for going back and retiring (DEC-135), and the way back to one
+
+**PROVISIONAL (DEC-068 default, 2026-12-24).** The employer did not answer the card in time. He may still answer otherwise; his answer wins.
+
+| Step | First person | Second person |
+|---|---|---|
+| put back a rule or a layout | `rollbackRule`, `rollbackFormLayout`: a new revision, IN_REVIEW | approves, then publishes, or rejects |
+| retire a field | `retireDynamicField`: a request, PENDING; can take it back | `approveDynamicFieldRetirement` or `rejectDynamicFieldRetirement` |
+
+The second person is never the one who asked, nor an author of the restored version, of the version it repeats, or of the field. The
+owner is no exception. Persons are compared, not roles. The database holds the same rule (1104), whatever the program does.
+All steps use the permissions that existed before (`...publish`, `...approve`); no key was added.
+
+**If the employer wants one person:**
+
+1. `rules/gates.py`: `ROLLBACK_NEEDS_REVIEW = False` and `RETIREMENT_NEEDS_REVIEW = False`. A rollback is then published at once; the person
+   who asks to retire a field may approve his own request.
+2. A new small migration that drops the three triggers in `TWO_PEOPLE` of migration 1104 (its reverse creates them again). Table and requests stay.
+3. The label in `engine/rules.py`, the markers in the contract, and the texts `TWO_PEOPLE`, `RESTORED_OWN` and `RestoreNote` in `phase11Shared.tsx`.
+
+`test_the_way_back_to_one_person` runs steps 1 and 2 inside a transaction. Even then an author of a restored **rule** cannot publish it (DEC-111).
+**If he wants no decision yet:** remove the DEC-135 line in `engine/rules.py`; the operations answer `RULE_NOT_APPROVED` again.
+**If he confirms two people:** change the label to `APPROVED` and the contract marker to `x-aleekhan-decided-by`.

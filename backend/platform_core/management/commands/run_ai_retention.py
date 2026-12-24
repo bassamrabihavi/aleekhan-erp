@@ -2,6 +2,7 @@
 
 For a systemd timer. Works while the assistant is off and needs no provider and no data key. Runs batch by
 batch until nothing is left; a pass that was interrupted goes on where it stopped. Prints counts only.
+Exit code 1 when a dead question could not be closed; the rest is deleted all the same.
 """
 
 from __future__ import annotations
@@ -9,7 +10,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 
 
 class Command(BaseCommand):
@@ -22,3 +23,5 @@ class Command(BaseCommand):
         with heartbeat("run_ai_retention") as beat:
             stats = retention.purge_all(on_step=beat)
         self.stdout.write(json.dumps(stats, sort_keys=True))
+        if stats["failed"]:
+            raise CommandError(f"questions not closed: {stats['failed']}", returncode=1)

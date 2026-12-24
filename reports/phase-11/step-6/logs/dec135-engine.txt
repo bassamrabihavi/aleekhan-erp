@@ -1,7 +1,7 @@
 ........................................................................ [ 30%]
-........................................................................ [ 60%]
-............................................F........................... [ 90%]
-.......................                                                  [100%]
+........................................................................ [ 61%]
+............................................F........................... [ 91%]
+....................                                                     [100%]
 =================================== FAILURES ===================================
 _______ test_the_numbers_of_the_proposals_are_those_of_the_decision_log ________
 
@@ -22,10 +22,10 @@ _______ test_the_numbers_of_the_proposals_are_those_of_the_decision_log ________
 >           assert gates.is_open(proposal) is (state is not None), (proposal, number)
 E           AssertionError: ('N11-3', 'DEC-135')
 E           assert True is (None is not None)
-E            +  where True = <function is_open at 0x7fba7b894220>('N11-3')
-E            +    where <function is_open at 0x7fba7b894220> = gates.is_open
+E            +  where True = <function is_open at 0x7f96e5df7f60>('N11-3')
+E            +    where <function is_open at 0x7f96e5df7f60> = gates.is_open
 
 platform_core/tests/test_phase11_rules.py:721: AssertionError
 =========================== short test summary info ============================
 FAILED platform_core/tests/test_phase11_rules.py::test_the_numbers_of_the_proposals_are_those_of_the_decision_log
-1 failed, 238 passed in 132.25s (0:02:12)
+1 failed, 235 passed in 108.56s (0:01:48)

@@ -81,6 +81,7 @@ def heartbeat(runner_key: str) -> Iterator[Beat]:
 
     def beat() -> None:
         _write(lambda: mine.update(last_seen_at=Now(), updated_at=Now()))
+        _write(lambda: liveness.keep(liveness.RUNNER, pk))  # again, if the session was lost (REV-1193)
 
     with ExitStack() as held:
         _write(lambda: held.enter_context(liveness.owning(liveness.RUNNER, pk)))

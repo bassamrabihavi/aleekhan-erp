@@ -35,7 +35,7 @@ from .models import (
     ConversationStatus,
 )
 from .policy import RETENTION_DAYS
-from .runner import record_request, sweep
+from .runner import record_request, sweep_rows
 
 RESOURCE: Final = "platform.ai_retention"
 CONVERSATION: Final = "platform.ai_conversation"
@@ -66,11 +66,12 @@ def overdue(*, now: datetime | None = None, using: str = "default") -> int:
 
 
 def purge_all(*, on_step: Callable[[], None] = lambda: None) -> dict[str, int]:
-    """Batches until nothing is left. A question of a dead runner is closed first, or its text would stay."""
-    total = {"swept": 0, "questions": 0, "conversations": 0}
+    """Batches until nothing is left. A question of a dead runner is closed first, or its text would stay. One
+    that cannot be closed is counted in ``failed``; the other texts are deleted (REV-1192)."""
+    total = {"swept": 0, "questions": 0, "conversations": 0, "failed": 0}
     if entered_days() is None:
         return total
-    total["swept"] = sweep()
+    total["swept"], total["failed"] = sweep_rows()
     while True:
         on_step()
         stats = purge_texts()

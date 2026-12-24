@@ -10,6 +10,12 @@ connection. So:
   stays dead and a sweep may close it. The lease only covers a runner that lost its connection or runs an
   older version without the lock.
 
+**The exception.** A process can lose its database session and live on: Django opens a new one, and the
+locks are gone. :func:`keep` takes the lock again at the next checkpoint (housekeeping batch, step of a
+question, sign of a runner). Between the loss and that checkpoint the run looks dead, and if its lease passes
+in this time a sweep closes it although the process lives. A simulation has no checkpoint; it computes in one
+transaction and fails with it.
+
 A free lock is never enough alone to change a row: every sweep checks the state again under the row lock, and
 a late runner that finds its run closed changes nothing. The lock lives in the server that holds the data; it
 does not work through a pooler that shares sessions (none is used).
@@ -20,7 +26,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import uuid
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from typing import Final
 
@@ -55,6 +61,32 @@ def owning(kind: str, pk: uuid.UUID, *, using: str = "default") -> Iterator[bool
                     cur.execute("SELECT pg_advisory_unlock(%s)", [key])
             except Error:  # the session is gone, and its locks with it
                 logger.warning("the lock of a run was not released", extra={"run_kind": kind})
+
+
+def keep(kind: str, pk: uuid.UUID) -> bool:
+    """At a checkpoint: hold the lock, again after a lost session. ``False``: another process has it."""
+    key = _key(kind, pk)
+    with connections["default"].cursor() as cur:
+        cur.execute(
+            "SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND objsubid = 1"
+            " AND granted AND pid = pg_backend_pid() AND (classid::bigint << 32) | objid::bigint = %s)"
+            " THEN true ELSE pg_try_advisory_lock(%s) END",
+            [key, key],
+        )
+        row = cur.fetchone()
+    return bool(row and row[0])
+
+
+def each(kind: str, pks: Iterable[uuid.UUID], close: Callable[[uuid.UUID], int]) -> tuple[int, int]:
+    """A sweep row by row: ``(done, failed)``. A row that cannot be closed is logged, the rest goes on."""
+    done = failed = 0
+    for pk in pks:
+        try:
+            done += close(pk)
+        except Exception:  # type and frames only
+            logger.warning("a run was not closed", exc_info=True, extra={"run_kind": kind, "run_id": str(pk)})
+            failed += 1
+    return done, failed
 
 
 def owned(kind: str, pks: Iterable[uuid.UUID], *, using: str = "default") -> set[uuid.UUID]:

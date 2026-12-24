@@ -1,6 +1,6 @@
 # API runtime of PHASE_11 (11.4)
 
-Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.8.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
+Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.9.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
 General behaviour (request id, errors, cursors, ETag, idempotency): [API_RUNTIME.md](API_RUNTIME.md). Engine:
 [../engine/PHASE_11_ENGINE.md](../engine/PHASE_11_ENGINE.md).
 
@@ -39,7 +39,6 @@ owner, `replayDeadLetter` owner or IT, layouts and values also the right of the 
 
 | Decision | Operations |
 |---|---|
-| DEC-135 | `rollbackRule`, `rollbackFormLayout`, `retireDynamicField` (is one person enough?) |
 | DEC-138 | `createAiActionProposal` |
 | DEC-139 | `replayDeadLetter`, `discardDeadLetter`, `retryJob` |
 | DEC-140 | `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`, `enableAiGateway`, `setAiBudget` |
@@ -47,8 +46,10 @@ owner, `replayDeadLetter` owner or IT, layouts and values also the right of the 
 | DEC-134 | `updateDynamicFieldValues` for a serial |
 | DEC-024 | `requestJobForceCancel`: always |
 
-DEC-136 is open since 2026-12-23: fields, layouts and values wait only for the permissions (DEC-134),
-except rollback and retirement (DEC-135).
+DEC-136 is open since 2026-12-23: fields, layouts and values wait only for the permissions (DEC-134).
+DEC-135 is open as **PROVISIONAL** (DEC-068 default, 2026-12-24; the employer has not answered): `rollbackRule`, `rollbackFormLayout`,
+`retireDynamicField`, `approveDynamicFieldRetirement`, `rejectDynamicFieldRetirement`. The contract marks them with
+`x-aleekhan-provisional-by`, not with `x-aleekhan-decided-by`.
 
 A test compares these markers with `rules/gates.py` and with the decision log.
 
@@ -86,6 +87,12 @@ A test compares these markers with `rules/gates.py` and with the decision log.
   is off or stopped, and why.
 - **`author_ids`** (11.5) on a rule revision, a layout revision and the options of a field: who wrote on it and may therefore not decide.
   The page needs it, because `created_by` alone misses a later editor or submitter. The server decides again.
+- **Going back (0.9.0).** `rollbackRule` and `rollbackFormLayout` answer 201 with a revision that is `IN_REVIEW`, no longer `PUBLISHED`. A second
+  person approves and publishes it. `author_ids` of it holds who put it back and the authors of the version it repeats.
+- **Retiring a field (0.9.0).** `retireDynamicField` answers 201 with a `DynamicFieldRetirement` (`PENDING`), no longer with the field; the field stays
+  `PUBLISHED`. `approve...` and `reject...` need another person: `barred_ids` names who may not, and he gets 403
+  `SELF_APPROVAL_FORBIDDEN`. `withdraw...` is only for the person who asked. One waiting request per field; a second one gets 409.
+  `listDynamicFieldRetirements` shows requests and decisions, newest first.
 - **`previewFormLayout`** stores nothing and takes no `Idempotency-Key`.
 - **A body that JSON in UTF-8 cannot carry** (half of a surrogate pair, `1e999`, thousands of nested lists) is 400, and a key in the
   path that no record can have (NUL, too long) is 404. Both are refused before the `Idempotency-Key` is used.
@@ -108,5 +115,5 @@ Pages: `page_size` 1 to 100, else 400.
 ## 6. Opening the operations later
 
 1. DEC-134: migration with the permission keys and grants. 2. One reviewed line per decision in `engine/rules.py`; move the
-marker in the contract from `x-aleekhan-blocked-by` to `x-aleekhan-decided-by`. 3. At the formal start: merge the paths into
+marker in the contract from `x-aleekhan-blocked-by` to `x-aleekhan-decided-by` (or `x-aleekhan-provisional-by` for a default of DEC-068). 3. At the formal start: merge the paths into
 `openapi-draft.yaml`, raise `CONTRACT_VERSION`, and simplify `test_route_parity_with_openapi`.

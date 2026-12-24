@@ -52,7 +52,8 @@ Blocked while open: access to all new pages.
 The approver is answered (DEC-111, see N11-1); (c) is out. To ask only: one person or two for undoing, and the two conditions
 (tests must pass, never in the past).
 
-Blocked while open: publishing and undoing rules.
+**No answer in time: (b) applies as PROVISIONAL (DEC-068 default, 2026-12-24)**, also for layouts and for retiring a field. Still to be confirmed or changed
+by the employer. Nothing is blocked by it.
 
 ## N11-2 = DEC-133 (P1) — answered, do not ask again
 Option (a) («نمایش همه، تغییر جدیدها»), on 2026-12-23 04:34 UTC. The question was: which rules belong on

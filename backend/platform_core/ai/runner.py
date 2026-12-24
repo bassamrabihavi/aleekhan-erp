@@ -128,7 +128,8 @@ class _Run:
 # --------------------------------------------------------------------------------------------------- pass
 def run_queued(*, on_step: Callable[[], None] = lambda: None) -> dict[str, int]:
     """One pass: close what is dead or waited too long, then run up to a batch of questions, oldest first."""
-    stats = {"swept": sweep(), "picked": 0, "answered": 0, "refused": 0, "failed": 0}
+    swept, stuck = sweep_rows()
+    stats = {"swept": swept, "picked": 0, "answered": 0, "refused": 0, "failed": stuck}
     waiting = AiRequest.objects.filter(state=Q_.QUEUED, confirmed_at__isnull=False)
     ids = waiting.order_by("created_at", "id").values_list("pk", flat=True)
     for pk in list(ids[: LIMITS.batch]):
@@ -155,11 +156,15 @@ def run_question(request_id: uuid.UUID, *, on_step: Callable[[], None] = lambda:
 
 
 def _run_owned(request_id: uuid.UUID, on_step: Callable[[], None]) -> AiRequest | None:
+    def step() -> None:
+        on_step()
+        liveness.keep(liveness.AI_REQUEST, request_id)  # again, if the session was lost (REV-1193)
+
     run = _start(request_id)
     if run is None:
         return AiRequest.objects.filter(pk=request_id, state__in=(Q_.REFUSED, Q_.FAILED)).first()
     try:
-        answer, cited = _converse(run, on_step)
+        answer, cited = _converse(run, step)
         _finish(run, answer=answer, cited=cited)
     except _Gone:
         _settle_late(run)
@@ -573,25 +578,38 @@ def record_request(
 
 # -------------------------------------------------------------------------------------------------- sweep
 def sweep(*, lease: timedelta = LIMITS.lease, queue_timeout: timedelta = LIMITS.queue_timeout) -> int:
+    return sweep_rows(lease=lease, queue_timeout=queue_timeout)[0]
+
+
+def sweep_rows(
+    *, lease: timedelta = LIMITS.lease, queue_timeout: timedelta = LIMITS.queue_timeout
+) -> tuple[int, int]:
     """Close questions whose runner died or that waited too long, and book the cost a dead runner left
-    open. A runner that is alive ends and books its question itself, however long it takes."""
+    open: ``(done, failed)``. A runner that is alive ends and books its question itself, however long it
+    takes. A question that cannot be closed does not stop the others (REV-1192)."""
     ctx = RequestContext(Actor.system())
     now: datetime = db_now()
-    done = 0
-    for pk in _dead(AiRequest.objects.filter(state=Q_.RUNNING, started_at__lt=now - lease)):
-        done += _close(ctx, pk, (Q_.RUNNING,), error_code="RUN_STALE")
-    waiting = AiRequest.objects.filter(state=Q_.QUEUED).filter(confirmed_at__lt=now - queue_timeout)
-    for pk in list(waiting.values_list("pk", flat=True)):
-        done += _close(ctx, pk, (Q_.QUEUED,), error_code="QUEUE_TIMEOUT")
-    left = AiRequest.objects.filter(
-        usage__isnull=False, charged_amount__isnull=True, finished_at__lt=now - lease
-    )
-    for pk in _dead(left):
+
+    def book(pk: uuid.UUID) -> int:
         with unit_of_work_or_nothing(ctx) as uow:
             r = lock(AiRequest, pk)
             _book_late(uow, r, budget.Cost(r.reserved_amount or budget.Cost().amount, unreported=1))
-            done += 1
-    return done
+            return 1
+        return 0
+
+    def end(state: AiRequestState, code: str) -> Callable[[uuid.UUID], int]:
+        return lambda pk: int(_close(ctx, pk, (state,), error_code=code))
+
+    dead = _dead(AiRequest.objects.filter(state=Q_.RUNNING, started_at__lt=now - lease))
+    first = liveness.each(liveness.AI_REQUEST, dead, end(Q_.RUNNING, "RUN_STALE"))
+    waiting = AiRequest.objects.filter(state=Q_.QUEUED, confirmed_at__lt=now - queue_timeout)
+    late = list(waiting.values_list("pk", flat=True))
+    second = liveness.each(liveness.AI_REQUEST, late, end(Q_.QUEUED, "QUEUE_TIMEOUT"))
+    left = AiRequest.objects.filter(
+        usage__isnull=False, charged_amount__isnull=True, finished_at__lt=now - lease
+    )
+    third = liveness.each(liveness.AI_REQUEST, _dead(left), book)
+    return first[0] + second[0] + third[0], first[1] + second[1] + third[1]
 
 
 def _dead(rows: QuerySet[AiRequest]) -> list[uuid.UUID]:

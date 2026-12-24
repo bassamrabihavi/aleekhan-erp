@@ -128,8 +128,8 @@ def test_reverse_is_refused_while_phase11_is_used(table: str, use: Callable[[], 
     use()
     with pytest.raises(RuntimeError, match=rf"^PHASE11_ROLLBACK_REFUSED: PHASE_11 data exists in {table} \("):
         _migrate(BEFORE)
-    assert P11 <= _applied()
-    assert set(GUARDS.PHASE11_TABLES) <= _tables()
+    assert {*P11, HEAD[1]} <= _applied()  # all or nothing: the guards of 1104 stay too
+    assert {*GUARDS.PHASE11_TABLES, TWO.TABLE} <= _tables()
 
 
 def test_the_rollback_guard_covers_every_phase11_table_and_change() -> None:

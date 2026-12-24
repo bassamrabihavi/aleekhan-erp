@@ -1,0 +1,35 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.1.1, pluggy-1.7.0 -- /tmp/p11venv/v/bin/python
+hypothesis profile 'aleekhan' -> database=None, deadline=None, max_examples=200, derandomize=True
+django: version: 5.2.20, settings: aleekhan.settings_test (from ini)
+rootdir: /home/user/aleekhan-erp/backend
+configfile: pyproject.toml
+plugins: platformdirs-4.16.0, hypothesis-6.170.4, django-4.14.0
+collecting ... collected 24 items
+
+platform_core/tests/test_phase06_matrix.py::test_migrated_v60_rows_roles_and_grants_equal_the_seed_constants PASSED [  4%]
+platform_core/tests/test_phase06_matrix.py::test_owner_decides_exactly_the_six_phase06_approvals_and_no_other_technical_role_can PASSED [  8%]
+platform_core/tests/test_phase05_migrations.py::test_0046_0049_reverse_to_0045_and_forward_restore_the_same_schema_and_catalogue PASSED [ 12%]
+platform_core/tests/test_phase05_migrations.py::test_reverse_is_refused_while_phase05_rows_exist_and_the_database_stays_at_the_head PASSED [ 16%]
+platform_core/tests/test_phase05_migrations.py::test_0049_reverse_is_refused_while_a_user_holds_a_v50_role PASSED [ 20%]
+platform_core/tests/test_phase05_migrations.py::test_0050_reverse_to_0049_and_forward_restore_the_same_schema_and_catalogue PASSED [ 25%]
+platform_core/tests/test_phase05_migrations.py::test_0050_reverse_is_refused_while_a_planning_signal_exists PASSED [ 29%]
+platform_core/tests/test_phase06_migrations.py::test_0051_0054_reverse_to_0050_and_forward_restore_the_same_schema_and_catalogue PASSED [ 33%]
+platform_core/tests/test_phase06_migrations.py::test_reverse_is_refused_while_a_phase06_row_exists_and_the_database_stays_at_the_head PASSED [ 37%]
+platform_core/tests/test_phase06_migrations.py::test_the_rollback_guard_covers_every_phase06_table PASSED [ 41%]
+platform_core/tests/test_phase06_migrations.py::test_0056_reverse_restores_0055_and_forward_restores_the_unlotted_schema PASSED [ 45%]
+platform_core/tests/test_phase06_migrations.py::test_0056_reverse_is_refused_while_an_unlotted_lot_exists PASSED [ 50%]
+platform_core/tests/test_phase06_migrations.py::test_0057_reverse_drops_the_count_entry_mark_and_forward_restores_it PASSED [ 54%]
+platform_core/tests/test_phase06_migrations.py::test_0058_reverse_drops_the_integration_tables_and_forward_restores_the_same_schema PASSED [ 58%]
+platform_core/tests/test_phase06_migrations.py::test_0058_reverse_is_refused_while_an_input_signal_exists PASSED [ 62%]
+platform_core/tests/test_phase06_migrations.py::test_0059_reverse_drops_the_decision_guard_and_forward_restores_it PASSED [ 66%]
+platform_core/tests/test_phase06_matrix.py::test_0060_reverse_restores_matrix_v60_and_forward_restores_v61 PASSED [ 70%]
+platform_core/tests/test_phase06_matrix.py::test_0054_reverse_restores_matrix_v50_and_forward_restores_v60 PASSED [ 75%]
+platform_core/tests/test_phase06_matrix.py::test_0054_reverse_is_refused_while_a_user_holds_a_v60_role PASSED [ 79%]
+platform_core/tests/test_phase06_matrix.py::test_v60_permissions_are_the_planned_phase06_permissions_with_the_same_mfa_flag PASSED [ 83%]
+platform_core/tests/test_phase06_matrix.py::test_withheld_permissions_are_exactly_those_whose_every_operation_is_blocked_by_an_open_decision PASSED [ 87%]
+platform_core/tests/test_phase06_matrix.py::test_separation_of_duty_pairs_hold_in_the_section_14_cells_and_the_grants[MATRIX] PASSED [ 91%]
+platform_core/tests/test_phase06_matrix.py::test_separation_of_duty_pairs_hold_in_the_section_14_cells_and_the_grants[GRANTS] PASSED [ 95%]
+platform_core/tests/test_phase06_matrix.py::test_separation_of_duty_pairs_hold_in_the_section_14_cells_and_the_grants[EFFECTIVE] PASSED [100%]
+
+======================== 24 passed in 969.60s (0:16:09) ========================

@@ -1,85 +1,8 @@
-........................................................................ [ 31%]
-......................F................................................. [ 62%]
-.................................................F...................... [ 93%]
-..............                                                           [100%]
+........................................................................ [ 29%]
+........................................................................ [ 59%]
+...............................................................F........ [ 88%]
+............................                                             [100%]
 =================================== FAILURES ===================================
-_________________________ test_a_retirement_over_http __________________________
-
-p = People(author=Who(user=<User: syn.user.0dac74f2 [ACTIVE]>, caller=Caller(user_id=UUID('f9ea5422-690e-43de-a2a4-8df00ce...rk_zone='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 24, 0, 49, 53, 116996, tzinfo=datetime.timezone.utc))))
-
-    def test_a_retirement_over_http(p: w.People) -> None:
-        d = f.dynamic_field()
-        w.grant(w.CHECKER, "platform.config.field.read")
-        c, second = cl(p.checker), cl(p.checker2)
-        tpl = "/admin/dynamic-fields/{field_key}"
-        path = f"/admin/dynamic-fields/{d.field_key}"
-        one = f"{tpl}/retirements/{{retirement_id}}"
-        d.refresh_from_db()
-        refused(post(c, f"{path}/retire", WHY, **if_match(99)), f"{tpl}/retire", "post", 412, "VERSION_CONFLICT")
-        key = if_match(d.row_version)
-        r = ok(post(c, f"{path}/retire", WHY, **key), f"{tpl}/retire", status=201)
-        assert ok(post(c, f"{path}/retire", WHY, **key), f"{tpl}/retire", status=201) == r  # a replay
-        assert (r["status"], r["requested_by"]) == ("PENDING", str(p.checker.pk))
-        assert set(r["barred_ids"]) == {str(p.checker.pk), str(d.created_by_id)}
-        twice = post(second, f"{path}/retire", WHY, **if_match(d.row_version))
-        refused(twice, f"{tpl}/retire", "post", 409, "STATE_TRANSITION_NOT_ALLOWED", "STATE_NOT_ALLOWED")
-    
-        mine, v = f"{path}/retirements/{r['retirement_id']}", r["row_version"]
-        own = post(c, f"{mine}/approve", WHY, **if_match(v))
-        refused(own, f"{one}/approve", "post", 403, "SELF_APPROVAL_FORBIDDEN", "APPROVER_IS_AUTHOR")
-        refused(
-            post(second, f"{mine}/withdraw", WHY, **if_match(v)), f"{one}/withdraw", "post", 403, "ACCESS_DENIED"
-        )
-        old = post(cl_old(p.checker2), f"{mine}/approve", WHY, **if_match(v))
-        refused(old, f"{one}/approve", "post", 401, "MFA_REQUIRED")
-        other = f"/admin/dynamic-fields/{f.dynamic_field().field_key}/retirements/{r['retirement_id']}/approve"
->       refused(post(second, other, WHY, **if_match(v)), f"{one}/approve", "post", 404, "NOT_FOUND")
-
-platform_core/tests/test_api_phase11_flows.py:377: 
-_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
-
-r = <Response status_code=401, "application/problem+json">
-path = '/admin/dynamic-fields/{field_key}/retirements/{retirement_id}/approve'
-method = 'post', status = 404, top = 'NOT_FOUND', reason = None
-
-    def refused(
-        r: Any, path: str, method: str, status: int, top: str, reason: str | None = None
-    ) -> dict[str, Any]:
->       assert r.status_code == status and code(r) == top, (method, path, r.status_code, r.content[:800])
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-E       AssertionError: ('post', '/admin/dynamic-fields/{field_key}/retirements/{retirement_id}/approve', 401, b'{"type":"https://errors.aleekhan.invalid/MFA_REQUIRED","title":"MFA required","status":401,"code":"MFA_REQUIRED","message_fa":"\xd8\xa8\xd8\xb1\xd8\xa7\xdb\x8c \xd8\xa7\xdb\x8c\xd9\x86 \xda\xa9\xd8\xa7\xd8\xb1 \xd8\xaa\xd8\xa3\xdb\x8c\xdb\x8c\xd8\xaf \xd9\x87\xd9\x88\xdb\x8c\xd8\xaa \xd8\xaf\xd9\x88\xd9\x85\xd8\xb1\xd8\xad\xd9\x84\xd9\x87\xe2\x80\x8c\xd8\xa7\xdb\x8c \xd9\x84\xd8\xa7\xd8\xb2\xd9\x85 \xd8\xa7\xd8\xb3\xd8\xaa.","request_id":"14909a1c-c1e6-4ca0-bb13-c3ce34f1301c","detail":"a fresh MFA verification is required for this action"}')
-
-platform_core/tests/phase11_api.py:66: AssertionError
------------------------------ Captured stderr call -----------------------------
-{"ts": "2026-12-24T00:49:53.196+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b793d740-55de-4da0-be92-dc162a0dea23", "event": "http_request", "method": "POST", "path": "/api/v1/admin/dynamic-fields/syn_field_9b43f933/retire", "status": 412, "duration_ms": 30.9, "error_code": "VERSION_CONFLICT"}
-{"ts": "2026-12-24T00:49:53.197+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Failed: /api/v1/admin/dynamic-fields/syn_field_9b43f933/retire", "request_id": "b793d740-55de-4da0-be92-dc162a0dea23"}
-{"ts": "2026-12-24T00:49:53.236+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "70db8be4-08c9-4f0b-bc8d-45b52bc37109", "event": "http_request", "method": "POST", "path": "/api/v1/admin/dynamic-fields/syn_field_9b43f933/retire", "status": 201, "duration_ms": 39.0}
-{"ts": "2026-12-24T00:49:53.251+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a02cce59-d46b-43f9-b73b-3a523deb23a4", "event": "http_request", "method": "POST", "path": "/api/v1/admin/dynamic-fields/syn_field_9b43f933/retire", "status": 201, "duration_ms": 14.0}
-{"ts": "2026-12-24T00:49:53.278+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "df3c014e-7214-4c89-8fd6-39472c50d4b3", "event": "http_request", "method": "POST", "path": "/api/v1/admin/dynamic-fields/syn_field_9b43f933/retire", "status": 409, "duration_ms": 25.9, "error_code": "STATE_TRANSITION_NOT_ALLOWED"}
-{"ts": "2026-12-24T00:49:53.279+00:00", "level": "WARNING", "logger": "django.request", "msg": "Conflict: /api/v1/admin/dynamic-fields/syn_field_9b43f933/retire", "request_id": "df3c014e-7214-4c89-8fd6-39472c50d4b3"}
-{"ts": "2026-12-24T00:49:53.305+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4d95c388-d295-4674-a54e-89665405b0ec", "event": "http_request", "method": "POST", "path": "/api/v1/admin/dynamic-fields/syn_field_9b43f933/retirements/93b9e129-2a23-4a48-b18a-5aa1a4baaa05/approve", "status": 403, "duration_ms": 25.8, "error_code": "SELF_APPROVAL_FORBIDDEN"}
-{"ts": "2026-12-24T00:49:53.305+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/admin/dynamic-fields/syn_field_9b43f933/retirements/93b9e129-2a23-4a48-b18a-5aa1a4baaa05/approve", "request_id": "4d95c388-d295-4674-a54e-89665405b0ec"}
-{"ts": "2026-12-24T00:49:53.334+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "96a33899-1f64-481c-bc5c-08b656b17e4a", "event": "http_request", "method": "POST", "path": "/api/v1/admin/dynamic-fields/syn_field_9b43f933/retirements/93b9e129-2a23-4a48-b18a-5aa1a4baaa05/withdraw", "status": 403, "duration_ms": 27.9, "error_code": "ACCESS_DENIED"}
-{"ts": "2026-12-24T00:49:53.334+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/admin/dynamic-fields/syn_field_9b43f933/retirements/93b9e129-2a23-4a48-b18a-5aa1a4baaa05/withdraw", "request_id": "96a33899-1f64-481c-bc5c-08b656b17e4a"}
-{"ts": "2026-12-24T00:49:53.363+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ab4ffea3-108a-4b52-b94e-02458d197be3", "event": "http_request", "method": "POST", "path": "/api/v1/admin/dynamic-fields/syn_field_9b43f933/retirements/93b9e129-2a23-4a48-b18a-5aa1a4baaa05/approve", "status": 401, "duration_ms": 13.5, "error_code": "MFA_REQUIRED"}
-{"ts": "2026-12-24T00:49:53.363+00:00", "level": "WARNING", "logger": "django.request", "msg": "Unauthorized: /api/v1/admin/dynamic-fields/syn_field_9b43f933/retirements/93b9e129-2a23-4a48-b18a-5aa1a4baaa05/approve", "request_id": "ab4ffea3-108a-4b52-b94e-02458d197be3"}
-{"ts": "2026-12-24T00:49:53.382+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "14909a1c-c1e6-4ca0-bb13-c3ce34f1301c", "event": "http_request", "method": "POST", "path": "/api/v1/admin/dynamic-fields/syn_field_8aa56e67/retirements/93b9e129-2a23-4a48-b18a-5aa1a4baaa05/approve", "status": 401, "duration_ms": 12.0, "error_code": "MFA_REQUIRED"}
-{"ts": "2026-12-24T00:49:53.382+00:00", "level": "WARNING", "logger": "django.request", "msg": "Unauthorized: /api/v1/admin/dynamic-fields/syn_field_8aa56e67/retirements/93b9e129-2a23-4a48-b18a-5aa1a4baaa05/approve", "request_id": "14909a1c-c1e6-4ca0-bb13-c3ce34f1301c"}
------------------------------- Captured log call -------------------------------
-INFO     aleekhan.access:request_id.py:63 request
-WARNING  django.request:log.py:293 Precondition Failed: /api/v1/admin/dynamic-fields/syn_field_9b43f933/retire
-INFO     aleekhan.access:request_id.py:63 request
-INFO     aleekhan.access:request_id.py:63 request
-INFO     aleekhan.access:request_id.py:63 request
-WARNING  django.request:log.py:293 Conflict: /api/v1/admin/dynamic-fields/syn_field_9b43f933/retire
-INFO     aleekhan.access:request_id.py:63 request
-WARNING  django.request:log.py:293 Forbidden: /api/v1/admin/dynamic-fields/syn_field_9b43f933/retirements/93b9e129-2a23-4a48-b18a-5aa1a4baaa05/approve
-INFO     aleekhan.access:request_id.py:63 request
-WARNING  django.request:log.py:293 Forbidden: /api/v1/admin/dynamic-fields/syn_field_9b43f933/retirements/93b9e129-2a23-4a48-b18a-5aa1a4baaa05/withdraw
-INFO     aleekhan.access:request_id.py:63 request
-WARNING  django.request:log.py:293 Unauthorized: /api/v1/admin/dynamic-fields/syn_field_9b43f933/retirements/93b9e129-2a23-4a48-b18a-5aa1a4baaa05/approve
-INFO     aleekhan.access:request_id.py:63 request
-WARNING  django.request:log.py:293 Unauthorized: /api/v1/admin/dynamic-fields/syn_field_8aa56e67/retirements/93b9e129-2a23-4a48-b18a-5aa1a4baaa05/approve
 _______ test_blocked_operations_are_refused_and_decided_ones_are_logged ________
 
     def test_blocked_operations_are_refused_and_decided_ones_are_logged() -> None:
@@ -114,6 +37,5 @@ E         Use -v to get more diff
 
 platform_core/tests/test_api_contract_planned_phase11.py:383: AssertionError
 =========================== short test summary info ============================
-FAILED platform_core/tests/test_api_phase11_flows.py::test_a_retirement_over_http
 FAILED platform_core/tests/test_api_contract_planned_phase11.py::test_blocked_operations_are_refused_and_decided_ones_are_logged
-2 failed, 228 passed in 252.02s (0:04:12)
+1 failed, 243 passed in 253.78s (0:04:13)

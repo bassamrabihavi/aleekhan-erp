@@ -17,6 +17,8 @@ The other numbers: N11-1 = DEC-134, N11-3 (rest) = DEC-135, N11-4 = DEC-136, N11
 N11-9 = DEC-140, N11-10 = DEC-141, N11-11 (retention of health samples) = DEC-142. All are open, except:
 On 2026-12-23 06:07 UTC he answered **N11-6 (DEC-137)**: questions and answers are kept 90 days, then deleted, and only the user reads
 them. The gate opens after the decision log shows it APPROVED.
+**DEC-135 is not answered.** The card got no answer within 2 hours, so the default of DEC-068 applies since 2026-12-24, PROVISIONAL and
+reversible: two people put back a rule or layout and retire a field. Way back: `docs/engine/PHASE_11_ENGINE.md`, section 12.
 On 2026-12-23 he also answered parts of **N11-1 (DEC-134, stays OPEN)**: 08:14 UTC only the owner turns the assistant on and off, IT may
 not stop it; 10:41 UTC the automatic stop after an abnormal cost report stays, the owner is told, and only the owner turns it on
 again. Only the owner may revoke a tool of the assistant (11:04 UTC).
@@ -96,7 +98,7 @@ production tools and module rules not):
 |---|---|---|
 | P11-C-01 | Page 47 shows all rules in one engine; five kinds of rule already live in their modules (`product_identity/models.py` l.434, `engineering/models.py` l.730, `engineering/bom_models.py` l.167, `engineering/time_models.py` l.85, `planning/snapshot.py` l.124) | ANSWERED by N11-2 (a), 2026-12-23: module rules are shown read-only with a link; nothing is migrated |
 | P11-C-02 | "Publish" on page 47 vs `engine/rules.py` l.7–8: a decision is unlocked only by a reviewed commit | PROPOSED: publishing changes a rule's content; it never unlocks a decision. Publish is refused while the decision is not in the registry |
-| P11-C-03 | "Rollback" vs immutable history | PROPOSED: rollback publishes the earlier content as a **new** revision. Needs N11-3 |
+| P11-C-03 | "Rollback" vs immutable history | PROPOSED: rollback publishes the earlier content as a **new** revision. Built: the new revision waits for a second person (DEC-135, PROVISIONAL) |
 | P11-C-04 | Page 36 offers force cancel; security baseline §4 forbids it until a recovery path exists | OPEN → DEC-024 (continues C-25 / C-31). Refusal-only operation meanwhile |
 | P11-C-05 | A generic "retry" would bypass DEC-073: a failed DXF run is re-queued only by an engineering approver, at most 3 attempts | RESOLVED by DEC-073: module jobs answer `JOB_OWNED_BY_MODULE` |
 | P11-C-06 | Page 36 shows a running migration as a job; no code creates a run for `db_migrate`, `db_backup` or `db_restore` (`enqueue` callers: housekeeping, DXF, BOM, solver) | NOTED: SEC-02 is tested with a synthetic run; making the console commands record runs is proposed for 11.3 |
@@ -205,8 +207,8 @@ Invariants:
 
 ## 6. State machines (proposed)
 - **Rule / layout revision:** `DRAFT → IN_REVIEW → APPROVED → PUBLISHED → SUPERSEDED`; `IN_REVIEW → REJECTED`. Rollback
-  creates a new revision that is `PUBLISHED` directly because its content was approved before (N11-3, N11-4).
-- **Dynamic field:** `DRAFT → PUBLISHED → RETIRED`.
+  creates a new revision that is `IN_REVIEW` and needs a second person (DEC-135, PROVISIONAL; first proposal: published directly).
+- **Dynamic field:** `DRAFT → PUBLISHED → RETIRED`. Retirement (DEC-135, PROVISIONAL): `PENDING → APPROVED | REJECTED | WITHDRAWN`.
 - **Gateway:** `OFF → ON` (N11-9 decided, ceiling set, MFA); `ON → SUSPENDED` (stop by the owner, or by the
   system after an impossible cost report); `SUSPENDED → ON` (as enabling). Only the owner moves it.
 - **AI request:** the local filter runs first: `→ QUEUED` (unchanged text), `→ NEEDS_CONFIRMATION` (text changed or filter

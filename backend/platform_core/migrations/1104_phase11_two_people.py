@@ -10,8 +10,10 @@ DEC-135 (N11-3) is PROVISIONAL (DEC-068 default, 2026-12-24): the employer did n
    PUBLISHED, and no author of it, the person who put it back included, publishes it.
    For the way back to one person drop the three triggers of ``TWO_PEOPLE`` in a new migration (docs/engine/PHASE_11_ENGINE.md).
 
-Reverse: refused (``PHASE11_ROLLBACK_REFUSED``) while a request exists. Frozen data: no application code is imported,
-only the frozen helpers of migrations 0040 and 1102.
+Reverse: refused (``PHASE11_ROLLBACK_REFUSED``) while a request exists, and also while 1103 would refuse: each migration
+is a transaction of its own, so 1104 would otherwise be gone, and its guards with it, when 1103 stops the reverse.
+Frozen data: no application code is imported,
+only the frozen helpers of migrations 0040, 1102 and 1103.
 """
 
 import uuid
@@ -26,6 +28,7 @@ from django.db import migrations, models
 
 _p04 = import_module("platform_core.migrations.0040_phase04_db_guards")
 _p11 = import_module("platform_core.migrations.1102_phase11_db_guards")
+_seed = import_module("platform_core.migrations.1103_phase11_seed_rollback_guard")
 TABLE = "platform_dynamic_field_retirement"
 EDGES = (">PENDING", "PENDING>APPROVED", "PENDING>REJECTED", "PENDING>WITHDRAWN")
 IMMUTABLE = ("id", "field_id", "reason", "created_by_id", "created_at")
@@ -155,6 +158,7 @@ def refuse_while_used(apps: Any, schema_editor: Any) -> None:
             raise RuntimeError(
                 f"PHASE11_ROLLBACK_REFUSED: PHASE_11 data exists in {TABLE} (reversing 1104 would lose it)"
             )
+    _seed.refuse_while_used(apps, schema_editor)
 
 
 class Migration(migrations.Migration):

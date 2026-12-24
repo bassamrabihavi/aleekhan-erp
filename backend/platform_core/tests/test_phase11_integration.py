@@ -19,8 +19,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from django.core.management import call_command, get_commands, load_command_class
-from django.db import connection, transaction
+from django.core.management import CommandError, call_command, get_commands, load_command_class
+from django.db import OperationalError, connection, transaction
 
 from platform_core.ai import gateway, retention, runner
 from platform_core.ai.models import AiConversation, AiRequest, AiUsage
@@ -250,6 +250,62 @@ def test_a_late_process_does_not_change_a_closed_run(monkeypatch: pytest.MonkeyP
     assert changes(run.pk, "platform.ops.job.changed") == ["QUEUED", "RUNNING", "FAILED"]
 
 
+def lose_the_session() -> None:
+    """The server ends the session inside a transaction; Django opens another one afterwards."""
+    with pytest.raises(OperationalError), transaction.atomic(), connection.cursor() as cur:
+        cur.execute("SELECT pg_terminate_backend(pg_backend_pid())")
+
+
+def test_a_run_that_lost_its_session_is_protected_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """REV-1193: the process lives, its lock went with the session; the next checkpoint takes it again."""
+    run = jobs.enqueue(SYS, job_type=SWEEP, task_key="syn-session")
+    seen: list[bool] = []
+
+    def batch() -> int:
+        seen.append(run.pk in liveness.owned(liveness.JOB_RUN, [run.pk]))
+        if len(seen) == 1:
+            lose_the_session()
+            assert not liveness.owned(liveness.JOB_RUN, [run.pk])
+            return 1
+        assert run_concurrently(lambda _i: recovery.close_dead(lease=ZERO), 2) == [0, 0]
+        return 0
+
+    monkeypatch.setattr(jobs, "_housekeeping", lambda: {SWEEP: batch})
+    done = jobs.execute_housekeeping(run)
+    assert seen == [True, True] and done.state == "SUCCEEDED"
+    assert not liveness.owned(liveness.JOB_RUN, [run.pk])  # given back once, not held twice
+
+
+def test_a_runner_that_lost_its_session_is_not_reported_as_lost() -> None:
+    with heartbeat.heartbeat("run_housekeeping") as beat:
+        lose_the_session()
+        beat()
+        later = db_now() + timedelta(hours=1)
+        state = next(s for s in heartbeat.runner_states(now=later) if s.runner_key == "run_housekeeping")
+        assert state.slow and not state.lost
+
+
+def test_one_dead_run_that_cannot_be_closed_does_not_stop_the_others(monkeypatch: pytest.MonkeyPatch) -> None:
+    """REV-1192"""
+    bad, good = dead_run(), dead_run()
+    real = jobs._set
+
+    def broken(uow: Any, run: JobRun, *args: Any, **kw: Any) -> Any:
+        if run.pk == bad.pk:
+            raise RuntimeError("synthetic")
+        return real(uow, run, *args, **kw)
+
+    monkeypatch.setattr(jobs, "_set", broken)
+    monkeypatch.setattr(recovery.close_rows, "__kwdefaults__", {"lease": ZERO})
+    stats = recovery.run_pass()
+    assert (stats["stale_closed"], stats["failed"]) == (1, 1)
+    good.refresh_from_db()
+    bad.refresh_from_db()
+    assert (good.state, bad.state) == ("FAILED", "RUNNING")
+    with pytest.raises(CommandError):
+        call_command("run_housekeeping", "--queued")
+
+
 # ---------------------------------------------------------------------------------------------- simulations
 @pytest.fixture
 def simulated(monkeypatch: pytest.MonkeyPatch) -> RuleSimulation:
@@ -276,8 +332,7 @@ def test_a_simulation_slow_or_killed(simulated: RuleSimulation, killed: bool) ->
     closed = run_concurrently(lambda _i: simulation.fail_stale(lease=ZERO), 3)
     s.refresh_from_db()
     if killed:
-        # the count is what this pass saw closed; the row was closed once
-        assert (s.state, s.error_code) == ("FAILED", "RUN_STALE") and max(closed) == 1
+        assert (s.state, s.error_code) == ("FAILED", "RUN_STALE") and sorted(closed) == [0, 0, 1]
         assert simulation.run_queued()["picked"] == 0  # the person asks again
     else:
         assert s.state == "SUCCEEDED" and closed == [0, 0, 0]
@@ -399,6 +454,35 @@ def test_retention_runs_while_the_assistant_is_stopped(aw: AiWorld, monkeypatch:
     assert not AiRequest.objects.filter(text_deleted_at__isnull=True).exists()
 
 
+def test_a_question_that_cannot_be_closed_does_not_stop_the_deletion(
+    aw: AiWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REV-1192: the dead question stays and is counted, the old text goes, and the command says so."""
+    with running(aw, say("x")):
+        dead = ask(aw.seer, QUESTION)
+        assert runner._start(dead.pk) is not None  # and nobody goes on with it
+        old = ask(aw.blind, QUESTION, confirm=False)
+        real = runner._close
+
+        def broken(ctx: Any, pk: uuid.UUID, *args: Any, **kw: Any) -> Any:
+            if pk == dead.pk:
+                raise RuntimeError("synthetic")
+            return real(ctx, pk, *args, **kw)
+
+        monkeypatch.setattr(runner, "_close", broken)
+        for module in (runner, retention):
+            monkeypatch.setattr(module, "db_now", lambda using="default": db_now(using) + timedelta(days=91))
+        with pytest.raises(CommandError):
+            call_command("run_ai_retention")
+        old.refresh_from_db()
+        dead.refresh_from_db()
+        assert old.text_deleted_at is not None and (dead.state, dead.text_deleted_at) == ("RUNNING", None)
+        monkeypatch.setattr(runner, "_close", real)
+        call_command("run_ai_retention")  # the next pass closes it and deletes its text
+    dead.refresh_from_db()
+    assert dead.state == "FAILED" and dead.text_deleted_at is not None
+
+
 def test_a_text_is_overdue_only_after_the_grace(aw: AiWorld) -> None:
     with running(aw, say("x")):
         ask(aw.seer, QUESTION, confirm=False)
@@ -414,6 +498,7 @@ NEW_UNITS = {
     "aleekhan-ai-retention": "run_ai_retention",
     "aleekhan-housekeeping-queued": "run_housekeeping --queued",
     "aleekhan-housekeeping": "run_housekeeping --all",
+    "aleekhan-dxf-extractions": "run_dxf_extractions",
 }
 
 
@@ -433,5 +518,7 @@ def test_every_unit_starts_a_real_command_and_stops_no_running_job(unit: str, co
 def test_runners_without_a_unit_are_known() -> None:
     started = " ".join(p.read_text(encoding="utf-8") for p in UNITS.glob("*.service"))
     keys = {k.removesuffix("_queued") for k in heartbeat.RUNNERS}
-    # the drawing runner belongs to PHASE_03 (reported in 11.6); the BOM reader is started by a person
-    assert {k for k in keys if k not in started} == {"run_dxf_extractions", "bom_import_dry_run"}
+    # REV-1191: every runner with a window has a unit, so `job_status --fail-on warn` can reach exit 0;
+    # the BOM reader has no window, a person starts it
+    missing = {k for k in keys if k not in started}
+    assert missing == {"bom_import_dry_run"} and heartbeat.RUNNERS["bom_import_dry_run"].silence is None
