@@ -1,0 +1,12 @@
+# Every 5 minutes (TECHNICAL DEFAULT). A pass with nothing to do writes nothing.
+[Unit]
+Description=Aleekhan PHASE_10 scheduled jobs timer
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=5min
+AccuracySec=30s
+Unit=aleekhan-phase10-jobs.service
+
+[Install]
+WantedBy=timers.target

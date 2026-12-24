@@ -59,9 +59,16 @@ def _n() -> str:
 
 def ensure_phase10_catalogue() -> None:
     """After a transactional flush: matrix v10.0 of 1004 and v10.1 of 1005, same frozen values (what it
-    withholds stays ungranted). Call after ``ensure_phase06_catalogue`` (re-used roles -> 10.0)."""
+    withholds stays ungranted), and the job types of 1006. Call after ``ensure_phase06_catalogue`` (re-used
+    roles -> 10.0)."""
+    from platform_core.jobs.models import JobDefinition
+
     from .phase03_factories import _ensure_matrix_v30
 
+    for job_type, name_fa in import_module("platform_core.migrations.1006_phase10_jobs").JOBS.items():
+        JobDefinition.objects.get_or_create(
+            job_type=job_type, defaults={"name_fa": name_fa, "cancellable": True, "protected": False}
+        )
     v100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
     if not Permission.objects.filter(action__in=list(v100.PERMISSIONS)).exists():
         _ensure_matrix_v30(v100)  # generic: permissions, new roles, grants

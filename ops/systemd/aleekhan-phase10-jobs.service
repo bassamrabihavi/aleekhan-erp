@@ -1,0 +1,22 @@
+# Scheduled jobs of PHASE_10 (10.6): approved pay changes on their start day, certificates and quotes after their last
+# valid day. TECHNICAL DEFAULT template: IT confirms user, paths and the environment file on staging. Started by
+# aleekhan-phase10-jobs.timer. See docs/ops/PHASE_10_JOBS.md.
+[Unit]
+Description=Aleekhan PHASE_10 scheduled jobs (run_phase10_jobs)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=aleekhan
+Group=aleekhan
+# connection of the runtime DB role, settings (root-owned, mode 0640; never in the repository)
+EnvironmentFile=/etc/aleekhan/app.env
+Environment=ALEEKHAN_APP_DIR=/opt/aleekhan
+ExecStart=/opt/aleekhan/ops/jobs/run_phase10_jobs.sh
+# shorter than the 30 minutes after which a run counts as dead
+TimeoutStartSec=20min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes

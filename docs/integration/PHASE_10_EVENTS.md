@@ -56,11 +56,45 @@ count nor whether its rate is hidden, and its audit row (`hr.labour_rate_run.cre
 
 Limits today:
 
-- No job expires a quote. The status stays `ISSUED` after the last valid day until a newer revision is
-  issued or it is withdrawn, so a consumer compares `valid_until` itself.
+- A quote is shown as `ISSUED` after its last valid day until the sweep has run (10.6: normally within minutes after midnight
+  in Tehran), so a consumer compares `valid_until` itself.
 - With the shipped policy every estimate is incomplete (open follow-ups of DEC-021), so `estimate.reviewed` and
   the quote events from `reviewed` on do not occur yet.
 - Reading a pay-restricted figure writes the audit action `costing.restricted_rate.read`, not an event.
-- The sweeps `hr.skills.expire_certificates` and `hr.pay.apply_due_pay` are not scheduled (10.6). A certificate is shown as
-  EXPIRED after its last valid day even before the sweep has run; an approved pay change with a future start date stays
-  APPROVED until the sweep runs.
+- The three sweeps are scheduled since 10.6 ([PHASE_10_JOBS.md](../ops/PHASE_10_JOBS.md)). A certificate is shown as EXPIRED after
+  its last valid day even before the sweep has run; an approved pay change stays APPROVED until it runs on or after its start date.
+
+## Events of the sweeps (10.6)
+
+Each run of a job emits `platform.ops.job.changed` (id, job type, state). Besides that, `quote_expiry_sweep` emits
+`costing.quote_revision.expired` and `certificate_expiry_sweep` emits `hr.certificate.expired`, one per record. `pay_effect_sweep` emits
+nothing about pay, only audit rows. The number of due persons is a count in `job_status`.
+
+## Events of other phases: what PHASE_10 needs (10.6)
+
+**No consumer is built.** PHASE_10 keeps no copy of another module's data: every calculation reads the owning tables in the
+transaction that stores its result, and a stored result names its source revisions and never changes. A consumer would have nothing
+to write. Events of PHASE_10 have no consumer either; the dispatcher acknowledges them.
+
+| Change elsewhere | Events | Why no consumer |
+|---|---|---|
+| A person leaves or comes back | `workforce.member.changed` | A labour rate run counts who is ACTIVE when it is made; earlier runs stay as they were. Certificates expire by date for everybody. An approved pay change of a person who left still takes effect: P10-D12 is open, so nothing is stopped or announced |
+| Skill approved, rejected, revoked | `workforce.skill.*` | Read by the run and by every use case on a skill level |
+| Shift assignment, calendar | `workforce.shift_assignment.*`, `resource.calendar_revision.*` | The run reads assignment and approved calendar of the whole year; a missing or replaced calendar refuses it with the first missing day. An approved rate stays in force until a new one is approved |
+| Planned absence | `workforce.absence.*` | Not part of the attendance minutes (P10-D9, own choice 5) |
+| BOM or OPC replaced, package released | `engineering.bom_revision.*`, `engineering.opc_revision.*`, `engineering.package.*` | An estimate names its two revisions and an issued quote never changes (INV-10-05); a new estimate reads what is chosen for it. See the open question below |
+| Time standard published, superseded, flagged | `engineering.time_standard.*` | Read when an estimate is made; a flagged or missing one is a named problem |
+| Material, unit, conversion, resource class | `material.*`, `engineering.resource_class.*` | Read when an estimate is made |
+| Customer deactivated | `identity.customer.*` | Checked when a quote is created. Not checked at review and issue: open question |
+| User or role changed | `platform.*`, `identity.*` | Permissions are read at every request |
+| Orders, stock, planning | `commercial.*`, `warehouse.*`, `planning.*` | Only metrics could use them. The lists of approved sources and dimensions are empty (P10-D5, P10-D7), so no metric can be defined |
+
+**Not decided, nothing built:** may an estimate whose BOM, OPC, time standard or price has been replaced still be reviewed and quoted,
+and may a prepared quote be issued to a customer who was deactivated since? Today both are possible and nobody is told. If the answer is
+"no", it is a check when reviewing or issuing, not a consumer.
+
+**Freshness.** The age from which a source is too old is not decided (P10-D7). No number is built, no value becomes STALE by its age, and
+there is no metric job, because no metric can be defined. Every answer shows the time of calculation and of its sources.
+
+**Staging, conflict queue, compensation.** PHASE_10 imports nothing, so there is nothing to stage or to reconcile. A failed sweep
+rolls back the record it failed on and is tried again; nothing has to be compensated.

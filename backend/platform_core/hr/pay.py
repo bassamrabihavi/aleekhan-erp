@@ -14,7 +14,8 @@ INV-10-07, -08). Pay is the full cost to the employer per Jalali year (P10-D9).
   HR: HR manager, management: owner (matrix v10.1, 1005). A request about the only person who could decide its
   stage waits there: nobody steps in, another holder of the same role has to be assigned.
 * **Effect.** The pay record is written in the transaction of the last approval when the start date has come,
-  otherwise by :func:`apply_due_pay` on that day; ``created_by`` is the person who gave the last approval.
+  otherwise by the job of :func:`pay_sweep` on that day; ``created_by`` is the person who gave the last
+  approval.
   Requests that could never take effect are refused (start not after the newest record, or equal to that of
   another approved request), and approved requests of a member take effect in the order of their start.
 * No outbox event and no service account: only the sweep runs as the system, and it decides nothing.
@@ -23,7 +24,6 @@ INV-10-07, -08). Pay is the full cost to the employer per Jalali year (P10-D9).
 from __future__ import annotations
 
 import datetime as dt
-import logging
 import re
 import uuid
 from collections.abc import Callable, Iterator
@@ -31,7 +31,7 @@ from contextlib import contextmanager
 from typing import Any, Final
 
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.views.decorators.debug import sensitive_variables
 
 from platform_core.authz.policy import Caller, can
@@ -63,6 +63,7 @@ from platform_core.engine.errors import (
     SelfApprovalForbidden,
 )
 from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work, unit_of_work_or_nothing
+from platform_core.jobs.sweeps import PAGE, Sweep, SweepIncomplete
 from platform_core.models import AuditOutcome
 from platform_core.product_identity.usecase import GLOBAL_RECORD
 from platform_core.workforce.models import WorkforceMember
@@ -94,7 +95,6 @@ _NEXT: Final = {
     PayStage.HR_REVIEW: PayStage.MANAGEMENT_APPROVAL,
     PayStage.MANAGEMENT_APPROVAL: PayStage.APPROVED,
 }
-logger = logging.getLogger(__name__)
 REQUEST: Final = "hr.pay_change_request"
 RECORD: Final = "hr.pay_record"
 
@@ -385,41 +385,41 @@ def _apply_due(uow: UnitOfWork, member_id: uuid.UUID, on: dt.date) -> int:
     return done
 
 
-class PaySweepIncomplete(EngineContractError):
-    """Some persons could not be processed; everybody else was. Ids and counts only."""
+class PaySweepIncomplete(SweepIncomplete):
+    """Some persons could not be processed; everybody else was."""
 
-    def __init__(self, written: int, failed: tuple[uuid.UUID, ...]) -> None:
-        super().__init__(f"{written} pay records written, {len(failed)} persons failed")
-        self.written = written
-        self.failed = failed
+    job_error_code = "PAY_SWEEP_INCOMPLETE"
 
 
-def apply_due_pay(*, limit: int = 500, request_id: uuid.UUID | None = None) -> int:
-    """Sweep (system actor): pay records of approved requests whose start date has come, for at most ``limit``
-    persons, one transaction each. A failure of one person does not stop the others: it is reported at the
-    end by :class:`PaySweepIncomplete`, so the run counts as failed. Not scheduled yet (10.6)."""
-    on = today()
-    members = (
-        PayChangeRequest.objects.filter(_due(on)).order_by("member_id").values_list("member_id", flat=True)
-    )
-    done = 0
-    failed: list[uuid.UUID] = []
-    for member_id in list(members.distinct()[:limit]):
-        ctx = RequestContext(Actor.system(), request_id=request_id)
+def due_pay_members(after: uuid.UUID | None = None) -> QuerySet[PayChangeRequest, uuid.UUID]:
+    """The persons with an approved change whose start date has come, in the order of the sweep."""
+    due = PayChangeRequest.objects.filter(_due(today()))
+    if after is not None:
+        due = due.filter(member_id__gt=after)
+    return due.order_by("member_id").values_list("member_id", flat=True).distinct()
+
+
+def pay_sweep(*, page: int = PAGE, request_id: uuid.UUID | None = None) -> Sweep:
+    """One run of the job ``pay_effect_sweep`` (system actor): the pay records of approved requests whose
+    start date has come, also of days that were missed. One transaction per person, who is looked at again
+    under the lock, so two runs at once and a run after a crash write each record once."""
+
+    def apply(member_id: uuid.UUID) -> int:
         written = 0
-        try:
-            with unit_of_work_or_nothing(ctx, require_event=False) as uow:
-                written = _apply_due(uow, member_id, on)
-                if not written:  # another run was first
-                    raise NothingToDo
-        except Exception as exc:  # the type only: a database message may quote the row
-            logger.error("pay of member %s could not take effect: %s", member_id, type(exc).__name__)
-            failed.append(member_id)
-        else:
-            done += written
-    if failed:
-        raise PaySweepIncomplete(done, tuple(failed))
-    return done
+        ctx = RequestContext(Actor.system(), request_id=request_id)
+        with unit_of_work_or_nothing(ctx, require_event=False) as uow:
+            written = _apply_due(uow, member_id, today())
+            if not written:  # another run was first
+                raise NothingToDo
+        return written
+
+    return Sweep(RECORD, due_pay_members, apply, page=page, incomplete=PaySweepIncomplete)
+
+
+def apply_due_pay(*, limit: int = PAGE, request_id: uuid.UUID | None = None) -> int:
+    """A whole :func:`pay_sweep`, ``limit`` persons at a time. The failures are reported at the end by
+    :class:`PaySweepIncomplete`."""
+    return pay_sweep(page=limit, request_id=request_id).run()
 
 
 # ---------------------------------------------------------------------------------------------- reads

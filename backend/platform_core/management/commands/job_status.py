@@ -10,7 +10,8 @@ extraction runner queue (``dxf_extraction``; reasons ``DXF_RUN_STALE`` / ``DXF_Q
 legacy BOM dry-run reader (``bom_dry_run``; reasons ``BOM_DRY_RUN_STALE`` / ``BOM_DRY_RUN_RETRY_NEEDED``); the
 Rahkaran item list import is one of the ``imports`` (``rahkaran_item_list_xlsx``). 05.6: the capacity
 solver worker queue (``capacity_solve``; reasons ``CAPACITY_SOLVE_STALE`` / ``CAPACITY_SOLVE_BACKLOG``) and
-the planning input consumer (``PLANNING_INPUT_LOST``; open repair needs are counted only).
+the planning input consumer (``PLANNING_INPUT_LOST``; open repair needs are counted only). 10.6: due records,
+retries and dead runs of the PHASE_10 sweeps (``phase10_jobs``; reason ``PHASE10_JOB_STALE``).
 ``--json`` prints one JSON object; ``--fail-on warn`` exits 1 on ``warn`` (cron / systemd timer / monitoring
 agent). Machine error codes only; no actor ids, hostnames or exception texts.
 """
@@ -22,6 +23,7 @@ from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
+from platform_core.jobs import phase10
 from platform_core.ops.monitoring import (
     bom_dry_run_health,
     bom_dry_run_verdict,
@@ -53,12 +55,14 @@ class Command(BaseCommand):
         dxf = dxf_extraction_health(using=options["database"])  # 03.7: the DXF extraction runner
         bom_dry = bom_dry_run_health(using=options["database"])  # 04.7: the legacy BOM dry-run reader
         solve = capacity_solve_health(using=options["database"])  # 05.6: the capacity solver worker
+        p10 = phase10.health(using=options["database"])  # 10.6: the scheduled jobs of PHASE_10
         reasons = [
             *reasons,
             *import_verdict(imports),
             *dxf_extraction_verdict(dxf),
             *bom_dry_run_verdict(bom_dry),
             *capacity_solve_verdict(solve),
+            *phase10.verdict(p10),
         ]
         verdict = "warn" if reasons else verdict
         if options["json"]:
@@ -70,6 +74,7 @@ class Command(BaseCommand):
                 "dxf_extraction": dxf.as_dict(),
                 "bom_dry_run": bom_dry.as_dict(),
                 "capacity_solve": solve.as_dict(),
+                "phase10_jobs": {k: h.as_dict() for k, h in p10.items()},
             }
             self.stdout.write(json.dumps(body, sort_keys=True))
         else:
@@ -110,6 +115,13 @@ class Command(BaseCommand):
                 f"failed_24h={sum(c['failed_24h'].values())} "
                 f"planning_inputs_lost={c['planning_inputs_lost']} open_repair_needs={c['open_repair_needs']}"
             )
+            for k, h in p10.items():
+                d = h.as_dict()
+                self.stdout.write(
+                    f"phase10 {k}: pending={d['pending']} running={d['running']} "
+                    f"stale_running={d['stale_running']} done_today={d['done_today']} "
+                    f"failed_attempts={d['failed_attempts']} next_attempt_at={d['next_attempt_at']}"
+                )
             self.stdout.write(f"verdict: {verdict} {' '.join(reasons)}".rstrip())
         if options["fail_on"] == "warn" and verdict == "warn":
             raise CommandError(f"housekeeping verdict {verdict} ({','.join(reasons)})", returncode=1)

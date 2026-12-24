@@ -38,7 +38,8 @@ from platform_core.workforce.models import SkillValidity, WorkforceMember
 
 V100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
 APP = "platform_core"
-HEAD = (APP, "1005_phase10_labour_overhead")
+HEAD = (APP, "1006_phase10_jobs")
+V101 = "1005_phase10_labour_overhead"
 BEFORE = (APP, "1003_phase10_rollback_guard")
 DOC = oc.REPO_ROOT / "docs" / "security" / "PHASE_10_PERMISSION_MATRIX.md"
 
@@ -484,7 +485,7 @@ def test_down_is_refused_while_a_person_holds_a_new_role(role: str) -> None:
         with pytest.raises(RuntimeError, match=rf"PHASE10_MATRIX_ROLLBACK_REFUSED: .*{role}"):
             _migrate(BEFORE)
         # 1005 went first, then 1004 refused
-        assert "1004_phase10_matrix_v100" in _applied() and HEAD[1] not in _applied()
+        assert "1004_phase10_matrix_v100" in _applied() and V101 not in _applied()
         assert Role.objects.filter(code__in=NEW).count() == 4
     finally:
         _migrate(_leaf())
@@ -509,7 +510,7 @@ def test_1005_goes_down_and_up_and_not_while_a_run_or_a_charged_overhead_exists(
     assert held() and version() == "10.1"
     try:
         _migrate(before)
-        assert not held() and version() == "10.0" and HEAD[1] not in _applied()
+        assert not held() and version() == "10.0" and V101 not in _applied()
         pay_grants = RolePermission.objects.filter(permission__action__startswith="hr.payroll")
         assert not pay_grants.filter(role__code="production_manager").exists()
         assert list(pay_grants.filter(role__code="owner_admin").values_list("permission_id", flat=True)) == [
@@ -524,6 +525,6 @@ def test_1005_goes_down_and_up_and_not_while_a_run_or_a_charged_overhead_exists(
     try:
         with pytest.raises(RuntimeError, match=r"PHASE10_LABOUR_ROLLBACK_REFUSED: .*hr_labour_rate_run"):
             _migrate(before)
-        assert HEAD[1] in _applied() and held() and _snapshot() == schema
+        assert V101 in _applied() and held() and _snapshot() == schema
     finally:
         _migrate(_leaf())

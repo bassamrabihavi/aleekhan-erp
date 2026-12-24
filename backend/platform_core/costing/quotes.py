@@ -5,7 +5,9 @@ its insert; a change is a new revision. The price and the margin basis are typed
 margin or validity); the margin is price minus unit cost, stored only when the estimate is COMPLETE. The
 author neither reviews nor issues. Issuing needs a REVIEWED estimate and a last valid day that is not past;
 it closes the revision issued before, and an older revision never replaces a newer one. Nothing is extended in
-place, and fresh prices are needed after a validity has ended (:func:`_fresh_prices`).
+place, and fresh prices are needed after a validity has ended (:func:`_fresh_prices`). An issued revision
+becomes EXPIRED by :func:`quote_sweep` after its last valid day (Tehran); a draft or reviewed one has no such
+state and cannot be issued with a past day.
 """
 
 from __future__ import annotations
@@ -15,11 +17,13 @@ import uuid
 from decimal import Decimal
 from typing import Any, Final
 
-from django.db.models import Max
+from django.db.models import Max, QuerySet
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
-from platform_core.engine.uow import UnitOfWork, unit_of_work
+from platform_core.engine.context import Actor, RequestContext
+from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work, unit_of_work_or_nothing
+from platform_core.jobs.sweeps import PAGE, Sweep
 from platform_core.product_identity.jalali import TEHRAN
 from platform_core.product_identity.models import Customer, PartyStatus
 
@@ -70,9 +74,9 @@ def _write(uow: UnitOfWork, verb: str, event: str, rev: QuoteRevision, before: s
     )
 
 
-def _touch(quote_id: uuid.UUID, caller: Caller) -> None:
+def _touch(quote_id: uuid.UUID, by: uuid.UUID | None) -> None:
     """The quote is shown with its revisions, so every change of one moves the version of the quote."""
-    Quote.objects.filter(pk=quote_id).update(updated_by_id=caller.user_id)
+    Quote.objects.filter(pk=quote_id).update(updated_by_id=by)
 
 
 def _fresh_prices(customer_id: uuid.UUID, estimate: Estimate, on: dt.date) -> None:
@@ -197,7 +201,7 @@ def revise_quote(
             margin_basis=margin_basis,
             valid_until=valid_until,
         )
-        _touch(quote.pk, caller)
+        _touch(quote.pk, caller.user_id)
     return rev
 
 
@@ -237,15 +241,18 @@ def review_quote_revision(
             updated_by_id=caller.user_id,
         )
         rev.refresh_from_db()
-        _touch(rev.quote_id, caller)
+        _touch(rev.quote_id, caller.user_id)
         _write(uow, "review", "reviewed", rev, before=QuoteStatus.DRAFT)
     return rev
 
 
-def _close(uow: UnitOfWork, caller: Caller, rev: QuoteRevision, to: QuoteStatus, reason: str = "") -> None:
+def _close(
+    uow: UnitOfWork, by: uuid.UUID | None, rev: QuoteRevision, to: QuoteStatus, reason: str = ""
+) -> None:
+    """``by`` = the acting person, None for the sweep."""
     edge(machines.QUOTE, rev.status, to)
     QuoteRevision.objects.filter(pk=rev.pk).update(
-        status=to, closed_at=Now(), close_reason=reason, updated_by_id=caller.user_id
+        status=to, closed_at=Now(), close_reason=reason, updated_by_id=by
     )
     rev.refresh_from_db()
     verb, event = {
@@ -290,7 +297,7 @@ def issue_quote_revision(
         for issued in old:
             assert issued.valid_until is not None  # ck_costing_quote_revision_validity
             ended = issued.valid_until < on
-            _close(uow, caller, issued, QuoteStatus.EXPIRED if ended else QuoteStatus.REVISED)
+            _close(uow, caller.user_id, issued, QuoteStatus.EXPIRED if ended else QuoteStatus.REVISED)
         QuoteRevision.objects.filter(pk=rev.pk).update(
             status=QuoteStatus.ISSUED,
             valid_until=last_day,
@@ -300,7 +307,7 @@ def issue_quote_revision(
             updated_by_id=caller.user_id,
         )
         rev.refresh_from_db()
-        _touch(rev.quote_id, caller)
+        _touch(rev.quote_id, caller.user_id)
         _write(uow, "issue", "issued", rev, before=QuoteStatus.REVIEWED)
     return rev
 
@@ -320,6 +327,36 @@ def withdraw_quote_revision(
     with unit_of_work(caller.context(request_id)) as uow:
         rev = _locked(revision_id, expected_version)
         ended = rev.valid_until is not None and rev.valid_until < today()
-        _close(uow, caller, rev, QuoteStatus.EXPIRED if ended else QuoteStatus.WITHDRAWN, why)
-        _touch(rev.quote_id, caller)
+        _close(uow, caller.user_id, rev, QuoteStatus.EXPIRED if ended else QuoteStatus.WITHDRAWN, why)
+        _touch(rev.quote_id, caller.user_id)
     return rev
+
+
+# ---------------------------------------------------------------------------------------------- sweep
+def ended_quote_revisions(after: uuid.UUID | None = None) -> QuerySet[QuoteRevision, uuid.UUID]:
+    """ISSUED ones after their last valid day (Tehran), in the order of the sweep."""
+    due = QuoteRevision.objects.filter(status=QuoteStatus.ISSUED, valid_until__lt=today())
+    if after is not None:
+        due = due.filter(pk__gt=after)
+    return due.order_by("pk").values_list("pk", flat=True)
+
+
+def quote_sweep(*, page: int = PAGE, request_id: uuid.UUID | None = None) -> Sweep:
+    """One run of the job ``quote_expiry_sweep`` (system actor), one transaction per revision."""
+
+    def expire(revision_id: uuid.UUID) -> int:
+        done = 0
+        with unit_of_work_or_nothing(RequestContext(Actor.system(), request_id=request_id)) as uow:
+            rev = (
+                QuoteRevision.objects.select_for_update()
+                .filter(pk=revision_id, status=QuoteStatus.ISSUED, valid_until__lt=today())
+                .first()
+            )
+            if rev is None:  # closed meanwhile by another run, a newer issue or a withdrawal
+                raise NothingToDo
+            _close(uow, None, rev, QuoteStatus.EXPIRED)
+            _touch(rev.quote_id, None)
+            done = 1
+        return done
+
+    return Sweep(REVISION, ended_quote_revisions, expire, page=page)

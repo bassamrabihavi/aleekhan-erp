@@ -45,7 +45,7 @@ V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 V100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")  # moved some v6.0 roles on
 APP = "platform_core"
-HEAD = (APP, "1005_phase10_labour_overhead")  # PHASE_10 (temporary number) on top of 0056
+HEAD = (APP, "1006_phase10_jobs")  # PHASE_10 (temporary number) on top of 0056
 BEFORE = (APP, "0053_phase06_rollback_guard")
 OWNER_GUARDS = ("platform_role_permission_guard", "platform_role_kind_guard", "platform_permission_ba_guard")
 

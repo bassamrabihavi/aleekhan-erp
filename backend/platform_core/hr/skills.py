@@ -14,6 +14,7 @@ import datetime as dt
 import uuid
 from typing import Any, Final
 
+from django.db.models import QuerySet
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
@@ -36,6 +37,7 @@ from platform_core.documents.models import Document
 from platform_core.engine.context import Actor, RequestContext
 from platform_core.engine.uow import NothingToDo, unit_of_work, unit_of_work_or_nothing
 from platform_core.engineering.opc_models import ResourceClass
+from platform_core.jobs.sweeps import PAGE, Sweep
 from platform_core.workforce.models import SkillStatus, SkillValidity, WorkforceMember
 
 from . import machines, policy, views
@@ -257,24 +259,42 @@ def revoke_certificate(
     return row
 
 
-def expire_certificates(*, limit: int = 500, request_id: uuid.UUID | None = None) -> int:
-    """Sweep (system actor): VALID certificates after their last valid day. Not scheduled yet (10.6)."""
-    done = 0
-    with unit_of_work_or_nothing(RequestContext(Actor.system(), request_id=request_id)) as uow:
-        due = Certificate.objects.select_for_update().filter(
-            status=CertificateStatus.VALID, valid_until__lt=today()
-        )
-        for row in due.order_by("valid_until", "pk")[:limit]:
+def ended_certificates(after: uuid.UUID | None = None) -> QuerySet[Certificate, uuid.UUID]:
+    """VALID ones after their last valid day (Tehran), in the order of the sweep."""
+    due = Certificate.objects.filter(status=CertificateStatus.VALID, valid_until__lt=today())
+    if after is not None:
+        due = due.filter(pk__gt=after)
+    return due.order_by("pk").values_list("pk", flat=True)
+
+
+def certificate_sweep(*, page: int = PAGE, request_id: uuid.UUID | None = None) -> Sweep:
+    """One run of the job ``certificate_expiry_sweep`` (system actor), one transaction per certificate."""
+
+    def expire(certificate_id: uuid.UUID) -> int:
+        done = 0
+        with unit_of_work_or_nothing(RequestContext(Actor.system(), request_id=request_id)) as uow:
+            row = (
+                Certificate.objects.select_for_update()
+                .filter(pk=certificate_id, status=CertificateStatus.VALID, valid_until__lt=today())
+                .first()
+            )
+            if row is None:  # another run was first, or it was revoked meanwhile
+                raise NothingToDo
             Certificate.objects.filter(pk=row.pk).update(status=CertificateStatus.EXPIRED, updated_by_id=None)
             row.refresh_from_db()
             write(
                 uow, CERTIFICATE, "expire", "expired", row,
                 before=CertificateStatus.VALID, member_id=row.member_id,
             )  # fmt: skip
-            done += 1
-        if not done:
-            raise NothingToDo
-    return done
+            done = 1
+        return done
+
+    return Sweep(CERTIFICATE, ended_certificates, expire, page=page)
+
+
+def expire_certificates(*, limit: int = PAGE, request_id: uuid.UUID | None = None) -> int:
+    """A whole :func:`certificate_sweep`; ``SweepIncomplete`` at the end when some could not be expired."""
+    return certificate_sweep(page=limit, request_id=request_id).run()
 
 
 # ---------------------------------------------------------------------------------------------- training

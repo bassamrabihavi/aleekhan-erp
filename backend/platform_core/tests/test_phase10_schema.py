@@ -1555,7 +1555,7 @@ def test_migrate_down_and_up_restores_the_same_schema_and_touches_nothing_else()
     full, catalogue = _snapshot(), _catalogue()
     try:
         _migrate(BEFORE)
-        assert not (P10 | {"1004_phase10_matrix_v100", "1005_phase10_labour_overhead"}) & _applied()
+        assert not {name for name in _applied() if name.startswith("1")}
         down = _snapshot()
         assert _catalogue() == without_v100(catalogue)
         views = _rows("SELECT viewname FROM pg_views WHERE schemaname = 'public' AND viewname ~ '^hr_'")

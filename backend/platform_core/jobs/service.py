@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import uuid
 from collections.abc import Callable
@@ -38,7 +39,9 @@ from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work, unit
 from platform_core.schema_common import ERROR_CODE_PATTERN
 
 from .models import JobDefinition, JobRun, JobState
+from .sweeps import PHASE10_TYPES
 
+logger = logging.getLogger(__name__)
 CANCEL: Final = "platform.ops.job.cancel"
 J = JobState
 JOB_MACHINE: Final = StateMachine(
@@ -293,6 +296,7 @@ def _housekeeping() -> dict[str, Callable[[], int]]:
     from platform_core.identity.sessions import expire_due_sessions
     from platform_core.workflow.approvals import expire_due
 
+    from .phase10 import sweeps as phase10_sweeps
     from .retention import purge_login_events, run_audit_integrity
 
     return {
@@ -306,6 +310,7 @@ def _housekeeping() -> dict[str, Callable[[], int]]:
         "document_orphan_cleanup": purge_orphans,  # 01.7 (migration 0018)
         # DEC-059 amendment 2026-11-17 (REV-0290, migration 0029): DEC-032 expiry for order change requests
         "change_request_expiry_sweep": expire_due_change_requests,
+        **phase10_sweeps(),  # 10.6 (migration 1006): one new sweep object per run
     }
 
 
@@ -319,6 +324,7 @@ HOUSEKEEPING_TYPES: Final = (
     "audit_integrity_check",
     "document_orphan_cleanup",
     "change_request_expiry_sweep",
+    *PHASE10_TYPES,
 )
 
 
@@ -337,6 +343,10 @@ def run_job(job_type: str, *, task_key: str | None = None, max_batches: int = 10
                 return JobRun.objects.get(pk=run.pk)
             if fn() == 0:
                 break
-    except Exception:
-        return finish(run.pk, ok=False, error_code="JOB_FAILED")
-    return finish(run.pk, ok=True)
+    except Exception as exc:  # the type only: a message may quote data
+        logger.error("job %s failed: %s", job_type, type(exc).__name__)
+        code = getattr(exc, "job_error_code", "JOB_FAILED")
+        done = finish_if_open(run.pk, ok=False, error_code=code)
+    else:
+        done = finish_if_open(run.pk, ok=True)
+    return done or JobRun.objects.get(pk=run.pk)  # already closed as stale by a later pass (10.6)
