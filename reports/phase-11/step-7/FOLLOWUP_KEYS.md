@@ -8,7 +8,7 @@ The first part is commit `8e947cb2`; this file describes the whole.
 
 ## Round 2: the review (`REVIEW_KEYS.md`, REWORK)
 
-Commit of this round: `PENDING_COMMIT_SHA`, on the merge `e3c3ed9d`. No migration, no contract change.
+Commit of this round: `bd570737`, on the merge `e3c3ed9d`. No migration, no contract change.
 
 | REV | What was done | Tests (`test_phase11_text_keys.py`) |
 |---|---|---|
