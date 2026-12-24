@@ -1,0 +1,150 @@
+== e2e environment
+PGHOST=127.0.0.1 PGPORT=5432 PGPASSWORD set: no (value never printed)
+PG_BIN set: no | E2E_DB=test_p10ui5d_e2e | E2E_PYTHON: python
+E2E_BROWSER_CHANNEL=(unset: bundled chromium)
+E2E_SCREENSHOT_DIR set: yes | E2E_HTML_REPORT set: no | E2E_OUTPUT_DIR set: no
+playwright: 1.64.1
+node: v24.24.0 (linux/x64)
+browser channel: (bundled chromium)
+PLAYWRIGHT_BROWSERS_PATH set: yes
+browser version: 159.0.8154.112
+== server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+== create throw-away database test_p10ui5d_e2e
+NOTICE:  database "test_p10ui5d_e2e" does not exist, skipping
+== migrate (ALEEKHAN_ENV=dev, db=test_p10ui5d_e2e)
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+  Applying platform_core.0001_initial... OK
+  Applying platform_core.0002_db_triggers... OK
+  Applying platform_core.0003_seed_schema_meta... OK
+  Applying platform_core.0004_integration... OK
+  Applying platform_core.0005_integration_triggers... OK
+  Applying platform_core.0006_seed_integration_sources... OK
+  Applying platform_core.0007_phase01_platform_schema... OK
+  Applying platform_core.0008_phase01_db_guards... OK
+  Applying platform_core.0009_phase01_constraint_names... OK
+  Applying platform_core.0010_seed_phase01_catalogue... OK
+  Applying platform_core.0011_phase01_engine... OK
+  Applying platform_core.0012_phase01_engine_rework... OK
+  Applying platform_core.0013_dec055_bootstrap_self_approval... OK
+  Applying platform_core.0014_dec056_owner_approval_rights... OK
+  Applying platform_core.0015_dec056_matrix_v12... OK
+  Applying platform_core.0016_outbox_provenance_and_order... OK
+  Applying platform_core.0017_dec056_matrix_v13... OK
+  Applying platform_core.0018_outbox_discard_and_orphan_job... OK
+  Applying platform_core.0019_phase02_identity_commercial_schema... OK
+  Applying platform_core.0020_phase02_db_guards... OK
+  Applying platform_core.0021_phase02_seed_catalogue... OK
+  Applying platform_core.0022_dec057_matrix_v20... OK
+  Applying platform_core.0023_phase02_engine... OK
+  Applying platform_core.0024_dec057_dec059_matrix_v21... OK
+  Applying platform_core.0025_phase02_api_numbers... OK
+  Applying platform_core.0026_phase02_planning_catalogue_source... OK
+  Applying platform_core.0027_dec057_matrix_v22... OK
+  Applying platform_core.0028_phase02_golden_summary... OK
+  Applying platform_core.0029_dec059_cr_open_expiry... OK
+  Applying platform_core.0030_phase03_engineering_schema... OK
+  Applying platform_core.0031_phase03_db_guards... OK
+  Applying platform_core.0032_phase03_seed_sources... OK
+  Applying platform_core.0033_dec062_matrix_v30... OK
+  Applying platform_core.0034_phase03_engine_numbers... OK
+  Applying platform_core.0035_dec008_die_code_reissue... OK
+  Applying platform_core.0036_dec062_engineering_read_rights... OK
+  Applying platform_core.0037_phase03_integration... OK
+  Applying platform_core.0038_dec073_dxf_run_retry... OK
+  Applying platform_core.0039_phase04_schema... OK
+  Applying platform_core.0040_phase04_db_guards... OK
+  Applying platform_core.0041_phase04_seed_catalogue... OK
+  Applying platform_core.0042_dec074_matrix_v40... OK
+  Applying platform_core.0043_phase04_engine_guards... OK
+  Applying platform_core.0044_package_release_pins... OK
+  Applying platform_core.0045_phase04_integration... OK
+  Applying platform_core.0046_phase05_schema... OK
+  Applying platform_core.0047_phase05_db_guards... OK
+  Applying platform_core.0048_phase05_seed_catalogue... OK
+  Applying platform_core.0049_dec084_matrix_v50... OK
+  Applying platform_core.0050_phase05_integration... OK
+  Applying platform_core.0051_phase06_schema... OK
+  Applying platform_core.0052_phase06_db_guards... OK
+  Applying platform_core.0053_phase06_rollback_guard... OK
+  Applying platform_core.0054_dec094_matrix_v60... OK
+  Applying platform_core.0055_phase06_snapshot_same_as_of... OK
+  Applying platform_core.0056_phase06_unlotted_opening... OK
+  Applying platform_core.0057_phase06_count_entry_mark... OK
+  Applying platform_core.1001_phase10_schema... OK
+  Applying platform_core.1002_phase10_db_guards... OK
+  Applying platform_core.1003_phase10_rollback_guard... OK
+  Applying platform_core.1004_phase10_matrix_v100... OK
+  Applying platform_core.1005_phase10_labour_overhead... OK
+  Applying platform_core.1006_phase10_jobs... OK
+== playwright: real backend (build commit ee9929b49efc) specs: e2e/phase10.spec.ts --trace off
+
+Running 18 tests using 1 worker
+
+  ✓   1 [chromium] › e2e/phase10.spec.ts:99:1 › PRICE-01 (page 34): an estimate made in the UI is COMPLETE with approved inputs; with a missing rate it says why in Persian, without a zero or a total (11.0s)
+  ✓   2 [chromium] › e2e/phase10.spec.ts:181:1 › PRICE-02: finance reviews a complete synthetic estimate (four eyes) (3.4s)
+  ✓   3 [chromium] › e2e/phase10.spec.ts:195:1 › RATE-01: a machine rate proposed by the cost officer and approved by finance with MFA (7.0s)
+  ✓   4 [chromium] › e2e/phase10.spec.ts:222:1 › RATE-02: HR runs, cost proposes from the run, finance approves; hidden rates, refusals, overhead (55.1s)
+  ✓   5 [chromium] › e2e/phase10.spec.ts:362:1 › MAT-01: a material price proposed by supply; the supply manager approves it without the material list (MFA) (9.6s)
+  ✓   6 [chromium] › e2e/phase10.spec.ts:390:1 › QUOTE-01: draft by the officer, reviewed and issued by the manager (MFA), read-only, withdrawn (14.1s)
+  ✓   7 [chromium] › e2e/phase10.spec.ts:432:1 › QUOTE-02 (P10-D13): a replaced price makes an estimate outdated; the offer is refused at issue and works on a fresh estimate (27.9s)
+  ✘   8 [chromium] › e2e/phase10.spec.ts:568:1 › SKILL-01 (page 38): the level scale is refused with its decision; certificate and training (11.2s)
+  -   9 [chromium] › e2e/phase10.spec.ts:615:1 › PAY-01: one logged view with purpose and fresh MFA; the value leaves on hide, route change, hidden page, time and logout
+  -  10 [chromium] › e2e/phase10.spec.ts:726:1 › PAY-02: a pay change request without a value in any list; production manager, HR manager and owner decide one stage each
+  -  11 [chromium] › e2e/phase10.spec.ts:870:1 › PAY-03: Finance and the administrator never see pay (UI, every answer, direct API calls)
+  -  12 [chromium] › e2e/phase10.spec.ts:921:1 › REP-01 (page 35): honest empty state; cards without a source; axe; screenshots
+  -  13 [chromium] › e2e/phase10.spec.ts:934:1 › [simulated] REP-02 (page 35): OK, STALE, UNAVAILABLE and the lineage of a value (no metric can be defined yet)
+  -  14 [chromium] › e2e/phase10.spec.ts:958:1 › PERF-01 (page 37): the data comes with PHASE_07; no figure and no request for one
+  -  15 [chromium] › e2e/phase10.spec.ts:978:1 › [simulated] ERR-01: 409 / 412 / 422 / 429 with a next step, the key kept over a retry, one request for a double click
+  -  16 [chromium] › e2e/phase10.spec.ts:1015:1 › [simulated failure] loading, error, stale and refused states; pick list 403
+  -  17 [chromium] › e2e/phase10.spec.ts:1037:1 › roles: the menu and the pages follow the permissions; the direct address is refused
+  -  18 [chromium] › e2e/phase10.spec.ts:1056:1 › keyboard: tabs, dialog with focus inside, Escape gives the focus back
+
+
+  1) [chromium] › e2e/phase10.spec.ts:568:1 › SKILL-01 (page 38): the level scale is refused with its decision; certificate and training 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByTestId('skill-row').filter({ hasText: 'نفر ساختگی 21197802 (محیط آزمایشی — داده ساختگی)' })
+    Expected substring: "کلاس ساختگی"
+    Received string:    "مهارت f216481aنفر ساختگی 21197802 (محیط آزمایشی — داده ساختگی)۴در زمان‌بندی به کار نمی‌رود۳ اسفند ۱۴۰۵تأییدشدهتصمیم: b944cee2"
+    Timeout: 10000ms
+
+    Call log:
+      - Expect "toContainText" getByTestId('skill-row').filter({ hasText: 'نفر ساختگی 21197802 (محیط آزمایشی — داده ساختگی)' }) with timeout 10000ms
+      - waiting for getByTestId('skill-row').filter({ hasText: 'نفر ساختگی 21197802 (محیط آزمایشی — داده ساختگی)' })
+        24 × locator resolved to <tr data-testid="skill-row">…</tr>
+           - unexpected value "مهارت f216481aنفر ساختگی 21197802 (محیط آزمایشی — داده ساختگی)۴در زمان‌بندی به کار نمی‌رود۳ اسفند ۱۴۰۵تأییدشدهتصمیم: b944cee2"
+
+
+      572 |   await expect(p.getByTestId("members-closed")).toHaveCount(0);
+      573 |   await expect(p.getByTestId("kpi-active")).not.toContainText("—");
+    > 574 |   await expect(p.getByTestId("skill-row").filter({ hasText: seed.w.member_label })).toContainText("کلاس ساختگی");
+          |                                                                                     ^
+      575 |   await expect(p.getByTestId("cert-row").first()).toContainText(seed.w.member_label);
+      576 |   await p.getByTestId("skill-new").click();
+      577 |   await expect(p.getByTestId("skill-gate")).toContainText("P10-D6");
+        at <worktree>/frontend/e2e/phase10.spec.ts:574:85
+
+    Error Context: test-results/phase10-SKILL-01-page-38-t-71dc7-on-certificate-and-training-chromium/error-context.md
+
+    Error Context: test-results/phase10-SKILL-01-page-38-t-71dc7-on-certificate-and-training-chromium/error-context.md
+
+  1 failed
+    [chromium] › e2e/phase10.spec.ts:568:1 › SKILL-01 (page 38): the level scale is refused with its decision; certificate and training 
+  10 did not run
+  7 passed (2.6m)
+== playwright: backend stopped (E2E_MODE=backend-down)
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › e2e/system-status.spec.ts:247:3 › system status page - backend stopped › real failure: Django is not running, the page shows the network error state @backend-down (1.4s)
+
+  1 passed (4.1s)
+== results: real-backend rc=1, backend-down rc=0
+== drop throw-away database test_p10ui5d_e2e
+
+real	3m54.523s
+user	1m54.936s
+sys	0m8.403s

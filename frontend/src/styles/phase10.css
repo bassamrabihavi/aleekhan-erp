@@ -30,6 +30,36 @@
   white-space: normal;
   overflow-wrap: break-word;
 }
+/* in a sentence of a dialog the name starts beside its label (REV-1268) */
+.dialog .p10who {
+  display: inline;
+}
+/* page 38 on a phone: the decision of a request is in reach without sideways scrolling (REV-1269) */
+@media (max-width: 640px) {
+  .p10fit--p38 [data-fid="requests"] .cell-actions {
+    position: sticky;
+    inset-inline-end: 0;
+    background: var(--color-surface);
+  }
+  .p10fit--p38 [data-fid="requests"] .p10who {
+    min-width: 116px;
+    max-width: 124px;
+  }
+  .p10fit--p38 [data-fid="requests"] td:first-child bdi {
+    display: inline-block;
+    max-width: 84px; /* the number breaks at its hyphens and leaves room for the name */
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .p10fit--p38 [data-fid="requests"] .cell-actions .btn {
+    display: block;
+    width: 100%;
+    margin: 0;
+  }
+  .p10fit--p38 [data-fid="requests"] .cell-actions .btn + .btn {
+    margin: 4px 0 0;
+  }
+}
 .p10restricted {
   color: var(--color-neutral);
 }

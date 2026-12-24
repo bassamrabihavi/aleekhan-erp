@@ -21,9 +21,9 @@ import { toneLabel } from "../lib/labels";
 import { shortId } from "../lib/labels06";
 import { hiddenWhy, MASKED, OVERHEAD_NOTICE, PERIOD_STATUS, RATE_KIND, RATE_UNIT, UUID } from "../lib/labels10";
 import { moneyInput, rial } from "../lib/money10";
-import { pickResourceClass } from "../lib/pickers10";
+import { pickResourceClass, SKILL_GROUPS } from "../lib/pickers10";
 import { fetchAllOptions } from "../lib/paging";
-import { liveRow, useAll10 } from "../lib/queries10";
+import { liveRow, useAll10, useClassNames } from "../lib/queries10";
 import { navigate } from "../lib/router";
 import { Section } from "./phase05Shared";
 import { ActionError10, DecideCell, DecisionDialog, DeniedPage, FormButtons, Money, P10Tabs, RefField } from "./phase10Shared";
@@ -168,11 +168,12 @@ const runLabel = (r: LabourRunItem): string => `${formatJalaliDate(r.as_of)} · 
 function RunField({ card, value, onChange }: { card: RateCard; value: string; onChange: (id: string) => void }) {
   const cls = card.resource_class_id ?? "";
   const runs = useAll10([...K10.rates, "runs", cls], "/costing/labour-rate-runs", g10.labourRunPage, { resource_class_id: cls }, cls !== "");
+  const group = useClassNames().get(cls);
   const list = [...(runs.data?.items ?? [])].sort((a, b) => b.as_of.localeCompare(a.as_of));
   const run = list.find((r) => r.id === value);
   if (runs.isPending) return <p className="state state--loading" role="status">در حال دریافت محاسبه‌ها…</p>;
   if (runs.isError) return <ActionError10 error={runs.error} kind="read" />;
-  if (list.length === 0) return <p className="gatenote" role="status" data-testid="rate-no-run">برای این گروه مهارت هنوز محاسبه‌ای نیست. منابع انسانی باید در صفحه ۳۸ «محاسبه نرخ گروه مهارت» را انجام دهد. شناسه گروه: <code dir="ltr">{cls}</code></p>;
+  if (list.length === 0) return <p className="gatenote" role="status" data-testid="rate-no-run">برای این گروه مهارت هنوز محاسبه‌ای نیست. منابع انسانی باید در صفحه ۳۸ «محاسبه نرخ گروه مهارت» را انجام دهد. {group ? <>گروه: <strong>{group}</strong></> : <>شناسه گروه: <code dir="ltr">{cls}</code></>}</p>;
   return (
     <>
       <Field label="محاسبه منابع انسانی" hint="هر محاسبه برای یک روز و یک گروه مهارت است؛ تعداد افراد و مبلغ آن در این فهرست نیست.">
@@ -231,7 +232,7 @@ function CardDialog({ onClose }: { onClose: () => void }) {
         <Field label="کد کارت" hint="حروف بزرگ لاتین، رقم، خط تیره؛ مانند MACHINE-CUT">{(id, h) => <input id={id} aria-describedby={h} className="input" dir="ltr" autoComplete="off" value={code} aria-invalid={code !== "" && !okCode} onChange={(e) => { setCode(e.target.value.toUpperCase()); }} data-testid="card-code" />}</Field>
         <Field label="نام">{(id) => <input id={id} className="input" maxLength={128} value={name} onChange={(e) => { setName(e.target.value); }} data-testid="card-name" />}</Field>
         {kind === "OVERHEAD" ? <p className="p10fixed" data-testid="card-driver">مبنای سربار: <strong>دقیقه کار</strong><small className="cell-sub">تصمیم کارفرما؛ مبنای دیگری پذیرفته نمی‌شود و فقط یک کارت سربار هست.</small></p> : (
-          <RefField key={kind} label={kind === "MACHINE" ? "گروه ماشین" : "گروه مهارت"} noun="گروه منبع" testId="card-class" value={cls} onChange={setCls} permission={PERM4.opcRead} queryKey={[...K10.ref, "classes", kind]} fetchPage={pickResourceClass(kind === "MACHINE" ? "MACHINE_CLASS" : "SKILL")} searchable={false} />
+          <RefField key={kind} label={kind === "MACHINE" ? "گروه ماشین" : "گروه مهارت"} noun="گروه منبع" testId="card-class" value={cls} onChange={setCls} permission={PERM4.opcRead} queryKey={[...K10.ref, "classes", kind]} fetchPage={pickResourceClass(kind === "MACHINE" ? "MACHINE_CLASS" : "SKILL")} searchable={false} or={kind === "LABOUR" ? SKILL_GROUPS : []} />
         )}
         <ActionError10 error={action.error} />
         <FormButtons action={action} label="ساخت کارت" disabled={!ready} onClose={onClose} testId="card-submit" />

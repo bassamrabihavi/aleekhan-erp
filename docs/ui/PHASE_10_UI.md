@@ -22,7 +22,7 @@ A closed page asks the server for nothing.
 | 34 | curve between quantities | bars only for calculated quantities; no figure = dashed bar | no interpolation |
 | 34 | تومان | option visible and disabled; every amount says «ریال» | P10-D2 open |
 | 34 | cost rows with demo amounts | one row per contract component; a gap has a name; a component with one missing line has no partial sum | never zero |
-| 34 | «سرشکن» rows (tooling, packaging, waiting, fixed order cost) | one row each, «در نرخ سربار», no amount and no zero | rule `p10-standard-cost-4` (PROVISIONAL): the overhead rate pays for them |
+| 34 | «سرشکن» rows (tooling, packaging, waiting, fixed order cost) | one row each, «در نرخ سربار», no amount and no zero | rule `p10-standard-cost-4` (approved by the employer on 2026-12-24): the overhead rate pays for them |
 | 34 | set-up | own rows for person and machine, «یک بار در سفارش × نرخ» | one set-up per order |
 | 34 | overhead row | rate per labour minute; without a rate «نرخ سربار ثبت نشده» | employer card 2026-12-23 |
 | 35 | KPI figures, trend, progress rows | «—» and «تعریف مصوب ندارد»; «فروش/وصول» is UNAVAILABLE | P10-D7; no source |
@@ -43,6 +43,7 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
   `<details>`, closed when the page opens: Enter or Space opens it, a screen reader gets its state. The short name of
   each reason also stands in the row of its cost component. The form of the page therefore does not depend on the number
   of reasons (REV-1221).
+- An estimate of an older rule (`in_overhead_rate` empty) says that only a new calculation helps, not a repair of BOM, OPC or price (REV-1270).
 - The list is generic: a reason code that this version does not know is shown as «علت دیگر» with the code.
 - «وضعیت قیمت منابع» is «معتبر» only when every material line has an amount.
 - At 390 px the cost table wraps and shows its three columns; it scrolls down inside its panel. The number of lines per
@@ -75,11 +76,13 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
 - **Finance and pay.** Finance does not see the pay of a person (DEC-022, confirmed by the employer on 2026-12-24).
 - **Estimate.** With a hidden rate Finance gets no line and no amount at all; the page says why, and the KPI cards say «نرخ دستمزد
   پنهان است» (REV-1263). A role without the breakdown permission reads «برای نقش شما بسته است».
+  Finance may review such an estimate; the dialog says that this is done without seeing any amount (REV-1267).
 - **Overhead.** The driver is fixed («دقیقه کار») and there is one card. The proposal and the decision both say that the rate must
   contain tooling, packaging, waiting and fixed order cost, and that yearly overhead is divided by all labour minutes, set-up
   included (REV-1302). The system cannot check this.
 - **Which components are in the overhead rate** comes from `Estimate.in_overhead_rate`; the page keeps no list of its own.
-- **Data not ready.** `LABOUR_DATA_PENDING` says to try again in a few minutes and then to tell IT. An unknown `LABOUR_*` code gets a general
+- **Try again.** `LABOUR_DATA_PENDING`, `LABOUR_RUN_BUSY`, `LABOUR_DATA_CHANGED` and `LABOUR_RUN_TIME_LIMIT` say that the run can be sent again; they name neither
+  pay nor people nor missing data. The 429 of the run (a few runs a minute per person) says to wait about a minute. An unknown `LABOUR_*` code gets a general
   text with the code.
 
 ## Approval of a pay change (10.5b)
@@ -110,6 +113,16 @@ request, pay box, request view).
 - The request list is read only after a click. The form of a new request clears the typed amount when the tab is hidden
   and after two minutes; its retry key follows an edit counter, not the amount.
 
+## Names of people and skill groups (10.5d; P10-D14, answered by the employer on 2026-12-24)
+HR officer and HR manager see the names of the people and the skill groups, the cost officer the skill groups; view only.
+- Source, the first that is open: `/resources/workforce` and `/engineering/resource-classes` for a caller with the permission of these modules; else
+  `/hr/members` and `/hr/skill-groups` (`hr.skill.read`); else `/costing/skill-groups` (`costing.rate.propose`); else the short id or the typed id.
+- These lists have no search and come in the order of the ids: they are read whole (20 pages of 100 at most, never cut) and sorted by name. An inactive
+  person or group is marked «(غیرفعال)» and can still be chosen; the server decides.
+- Certificate: the list has skill groups only. «گروه ماشین (با شناسه)» switches to the typed id.
+- Proposal of a skill level: the approved skills are listed as «person — group». A skill that is not approved keeps its short id.
+- 390 px: the actions of a pay request stay at the edge of the list, and one whole request is visible (REV-1269).
+
 ## Pick lists of other modules
 `RefField` uses the normal picker when the caller holds the list's own read permission. Without it, or after a 403, it
 names the missing permission, offers the records the PHASE_10 answers already contain and takes the id.
@@ -117,11 +130,11 @@ names the missing permission, offers the records the PHASE_10 answers already co
 | Page, field | Permission | Roles without it (matrix v10.1) |
 |---|---|---|
 | 34 «مبنای دیگر» BOM | `engineering.bom.read` | cost_officer |
-| 34 «مبنای دیگر» OPC; class of a new rate card | `engineering.opc.read` | cost_officer |
+| 34 «مبنای دیگر» OPC; machine group of a new rate card | `engineering.opc.read` | cost_officer (skill groups: open) |
 | 34 material and unit of a price; material names | `material.master.read` | supply_manager, cost_officer, finance_manager (supply_officer has it) |
-| 38 person names in skills, certificates and training; choice of a person | `resource.workforce.read` | hr_officer, hr_manager (production_manager and owner_admin have it) |
-| 38 skill group of a labour rate run | `engineering.opc.read` | hr_officer (the only role that starts a run) |
-| 38 skill / machine group names, group of a certificate | `engineering.opc.read` | hr_officer, hr_manager |
+| 38 people | `resource.workforce.read` or `hr.skill.read` | none |
+| 38 skill groups | `engineering.opc.read` or `hr.skill.read` | none |
+| 38 machine group of a certificate | `engineering.opc.read` | hr_officer, hr_manager |
 | 34 customer of a quote | `identity.customer.read` | none: both commercial roles have it |
 | 35 lineage rows | read permission of each source module | rows are only counted, «قابل دیدن نیست» |
 
@@ -135,13 +148,13 @@ may be recorded as one more view (`RequestKind` in `labels10.ts`). After a 412 t
 ## API gaps seen from the UI
 1. Lists come in random id order and have no creation time: the page sorts by date and number and puts the shown
    estimate first.
-2. No names in the answers (customer, material, resource class; person outside the pay change requests), only ids.
+2. No names in the answers (customer, material, resource class; person outside the pay change requests), only ids. HR and the cost officer
+   have own reads for people and skill groups; machine groups, styles, BOM, OPC and materials stay unnamed for them.
 3. The pay request summary has no requester: a maker sees the refusal only after the decision is sent.
 4. No rule or field for «about to expire»; no shift of a person.
 5. The metric source and dimension lists are empty, so no metric can be defined: the OK / STALE / lineage views were
    tested with a rewritten answer only.
 6. No operation to save a report; `/hr/performance-summary` is not routed.
-7. HR has no list of its own runs and no list of skill groups it may read: the id of a group is typed, and a lost answer of a
-   run cannot be looked up by HR (Finance sees the run).
-8. The members in a `LABOUR_*` refusal are ids; HR cannot turn them into names without `resource.workforce.read`.
+7. HR has no list of its own runs: a lost answer of a run cannot be looked up by HR (Finance sees the run).
+8. `/hr/members` has approved skills only: a level on a skill that is not approved, or no longer, has no group name for HR.
 9. A decided request disappears for the production manager; he has no list of his own decisions.

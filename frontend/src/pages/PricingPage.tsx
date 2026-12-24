@@ -114,7 +114,10 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
       {dlg?.kind === "review" && e ? (
         <TextDialog
           title={`بازبینی مالی برآورد ${e.estimate_no}`}
-          summary={<p>با بازبینی، این برآورد برای صدور پیشنهاد قیمت قابل استفاده می‌شود. سازنده برآورد نمی‌تواند آن را بازبینی کند.</p>}
+          summary={<>
+            <p>با بازبینی، این برآورد برای صدور پیشنهاد قیمت قابل استفاده می‌شود. سازنده برآورد نمی‌تواند آن را بازبینی کند.</p>
+            {e.total_amount_rial === undefined ? <p className="ruleline ruleline--warning ruleline--tight" data-testid="review-unseen">{can(PERM10.breakdownRead) ? "برای محرمانگی حقوق، همه مبلغ‌های این برآورد پنهان‌اند" : "مبلغ‌های این برآورد برای نقش شما بسته است"}؛ پس آن را بدون دیدن هیچ مبلغی بازبینی می‌کنید.</p> : null}
+          </>}
           label="یادداشت بازبینی (در سابقه برآورد می‌ماند)"
           submit="ثبت بازبینی"
           send={(note, key) => send10(`/costing/estimates/${e.id}/review`, g10.estimate, { note }, key, e.row_version)}
@@ -292,7 +295,7 @@ function Breakdown({ e }: { e: Estimate }) {
         <details className="p10why" data-testid="why-incomplete">
           <summary data-testid="why-summary"><strong>ناقص است و عدد کل ندارد.</strong> <span className="p10why__open">{problems.length > 0 ? `${toFaDigits(problems.length)} علت` : "علت"}</span></summary>
           {problems.length > 0 ? (
-            <ul>{problems.map(([code, n]) => <li key={code} data-testid={`why-${code}`}><b>{problemName(code)}</b> ({toFaDigits(n)} ردیف): {problemWhy(code)}</li>)}</ul>
+            <ul>{problems.map(([code, n]) => <li key={code} data-testid={`why-${code}`}><b>{problemName(code)}</b> ({toFaDigits(n)} ردیف): {problemWhy(code, e.in_overhead_rate.length === 0)}</li>)}</ul>
           ) : <p>{can(PERM10.breakdownRead) ? "نرخ دستمزد این برآورد پنهان است؛ برای همین علت‌ها هم نشان داده نمی‌شوند. نرخ‌ها، قیمت مواد و زمان‌های این مبنا را بررسی کنید." : "ریز علت‌ها برای نقش شما باز نیست؛ از کارشناس بهای تمام‌شده بپرسید."}</p>}
         </details>
       ) : null}

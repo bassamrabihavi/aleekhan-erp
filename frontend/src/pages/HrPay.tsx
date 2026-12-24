@@ -21,7 +21,7 @@ import { shortId } from "../lib/labels06";
 import { PAY_MEANING, PAY_STAGE, RESTRICTED, STAGE_DECIDER, UUID } from "../lib/labels10";
 import { moneyInput, rial } from "../lib/money10";
 import { liveRow } from "../lib/queries10";
-import { pickMember } from "../lib/pickers10";
+import { HR_MEMBERS, pickMember } from "../lib/pickers10";
 import type { PayRequestsState } from "../lib/payRequests";
 import { PAY_VISIBLE_MS, usePayReveal, type PayReveal } from "../lib/payReveal";
 import { Section } from "./phase05Shared";
@@ -280,7 +280,7 @@ export function NewPayRequest({ memberId, known, onClose, onCreated }: { memberI
         void action.run((key) => send10("/hr/pay-change-requests", g10.paySummary, { member_id: member, proposed_salary_value: money, effective_from: from, reason: reason.trim() }, key), [], `edit-${String(edits.current)}`).then((r) => { if (r) { setValue(""); onCreated(); onClose(); } });
       }}>
         <p className="ruleline ruleline--tight">این فرم پیش‌نویس می‌سازد؛ سامانه هیچ تغییری را خودکار پیشنهاد یا اجرا نمی‌کند. درخواست درباره خودتان پذیرفته نمی‌شود.</p>
-        <RefField label="کارمند" noun="فرد" testId="pay-new-member" value={member} onChange={edited(setMember)} permission={PERM5.workforceRead} queryKey={[...K10.ref, "member"]} fetchPage={pickMember} searchable={false} known={known} />
+        <RefField label="کارمند" noun="فرد" testId="pay-new-member" value={member} onChange={edited(setMember)} permission={PERM5.workforceRead} queryKey={[...K10.ref, "member"]} fetchPage={pickMember} searchable={false} or={[HR_MEMBERS]} known={known} />
         <Field label="مبلغ پیشنهادی (ریال)" hint={`${PAY_MEANING}. ماهانه وارد نکنید. این مبلغ در مرورگر ذخیره نمی‌شود.`}>
           {(id, h) => <input id={id} aria-describedby={h} className={away ? "input p10typed--away" : "input"} dir="ltr" inputMode="decimal" autoComplete="off" spellCheck={false} name="p10-amount" value={value} aria-invalid={value !== "" && !money} onChange={(e) => { edited(setValue)(e.target.value); }} data-testid="pay-new-value" />}
         </Field>

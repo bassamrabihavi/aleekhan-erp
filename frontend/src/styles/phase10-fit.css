@@ -287,7 +287,7 @@
     min-height: 46.5cqw;
   }
   .p10fit--p38 [data-fid="requests"] .p3tablewrap {
-    max-height: max(112px, calc(46.5cqw - 95px));
+    max-height: max(200px, calc(46.5cqw - 95px));
     overflow: auto;
   }
 }

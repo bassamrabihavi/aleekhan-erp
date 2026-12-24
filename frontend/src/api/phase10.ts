@@ -144,6 +144,20 @@ export interface Quote {
 }
 
 // ------------------------------------------------------------------------------------------------ HR (38)
+/** P10-D14: names only. `skills` are the approved ones of now or later. */
+export interface HrMember {
+  id: string;
+  member_name: string;
+  active: boolean;
+  skills: { skill_validity_id: string; resource_class_id: string }[];
+}
+/** `id` is the resource_class_id elsewhere. */
+export interface SkillGroup {
+  id: string;
+  code: string;
+  name_fa: string;
+  active: boolean;
+}
 export interface SkillAssessment {
   id: string;
   row_version: number;
@@ -255,6 +269,8 @@ const materialPrice = shape<MaterialPrice>("id", "row_version", "material_id", "
 const estimate = shape<Estimate>("id", "row_version", "estimate_no", "style_revision_id", "bom_revision_id", "opc_revision_id", "quantity", "as_of", "status", "completeness", "problem_count", "in_overhead_rate");
 const quoteRevision = shape<QuoteRevision>("id", "row_version", "quote_id", "revision_no", "estimate_id", "unit_price_rial", "status");
 const quote = (v: unknown): v is Quote => shape<Quote>("id", "row_version", "quote_no", "customer_id", "revisions")(v) && Array.isArray(v.revisions) && v.revisions.every(quoteRevision);
+const hrMember = (v: unknown): v is HrMember => shape<HrMember>("id", "member_name", "active", "skills")(v) && Array.isArray(v.skills) && v.skills.every((s: unknown) => isObj(s) && typeof s.skill_validity_id === "string" && typeof s.resource_class_id === "string");
+const skillGroup = shape<SkillGroup>("id", "code", "name_fa", "active");
 const assessment = shape<SkillAssessment>("id", "row_version", "member_id", "skill_validity_id", "level", "status", "schedulable");
 const certificate = shape<Certificate>("id", "row_version", "member_id", "resource_class_id", "title", "status");
 const training = shape<TrainingRecord>("id", "row_version", "member_id", "title", "started_on", "result");
@@ -277,6 +293,8 @@ export const g10 = {
   quote,
   quotePage: pageOf(quote),
   quoteRevision,
+  hrMemberPage: pageOf(hrMember),
+  skillGroupPage: pageOf(skillGroup),
   assessment,
   assessmentPage: pageOf(assessment),
   certificate,

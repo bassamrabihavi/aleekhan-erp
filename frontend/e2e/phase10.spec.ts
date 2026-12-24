@@ -224,9 +224,9 @@ test("RATE-02: HR runs, cost proposes from the run, finance approves; hidden rat
   const { page: h, totp } = await who("hr", browser);
   await go(h, "/hr/skills", "page-hr-skills");
   await expect(h.getByTestId("run-calendar")).toContainText("همه روزهای همان سال شمسی");
-  await expect(h.getByTestId("run-class-fallback")).toContainText("engineering.opc.read"); // HR cannot read the list of groups
+  await expect(h.getByTestId("run-class").locator(`option[value="${g.visible}"]`)).toContainText("کلاس ساختگی"); // P10-D14: chosen by name
   const run = async (cls: string): Promise<void> => {
-    await h.getByTestId("run-class-id").fill(cls);
+    await h.getByTestId("run-class").selectOption(cls);
     await h.getByTestId("run-submit").click();
     await answerStepUp(h, totp, 2500);
     await expect(h.getByTestId("run-done").or(h.getByTestId("run-refused"))).toBeVisible();
@@ -262,7 +262,11 @@ test("RATE-02: HR runs, cost proposes from the run, finance approves; hidden rat
     await c.getByTestId("card-kind").selectOption("LABOUR");
     await c.getByTestId("card-code").fill(`LAB-${RUN.toUpperCase()}-${String(n)}`);
     await c.getByTestId("card-name").fill(`دستمزد ساختگی ${RUN} ${String(n)}`);
-    await c.getByTestId("card-class-id").fill(cls);
+    await c.getByTestId("card-class").selectOption(cls); // P10-D14
+    if (n === 1) {
+      await expectNoAxeViolations(c);
+      await shots10(c, "rate-card-group", async () => { await expect(c.getByTestId("card-class")).toBeVisible(); });
+    }
     await c.getByTestId("card-submit").click();
     await expect(c.getByTestId("card-dialog")).toBeHidden();
     await expect(c.getByTestId("rate-how")).toContainText("وارد نمی‌شود");
@@ -348,6 +352,11 @@ test("RATE-02: HR runs, cost proposes from the run, finance approves; hidden rat
   await expect(f.getByTestId("kpi-total")).toContainText("نرخ دستمزد پنهان است");
   await expect(f.getByTestId("breakdown-table")).not.toContainText(/[۰-۹]+ ریال/);
   await shots10(f, "pricing-hidden-rate", async () => { await expect(f.getByTestId("breakdown-restricted")).toBeVisible(); });
+  await f.getByTestId("estimate-review").click();
+  await expect(f.getByTestId("review-unseen")).toContainText("بدون دیدن هیچ مبلغی"); // REV-1267
+  await expectNoAxeViolations(f);
+  await shots10(f, "pricing-review-unseen", async () => { await expect(f.getByTestId("review-unseen")).toBeVisible(); });
+  await f.keyboard.press("Escape");
 });
 
 test("MAT-01: a material price proposed by supply; the supply manager approves it without the material list (MFA)", async ({ browser }) => {
@@ -559,10 +568,15 @@ test("QUOTE-02 (P10-D13): a replaced price makes an estimate outdated; the offer
 test("SKILL-01 (page 38): the level scale is refused with its decision; certificate and training", async ({ browser }) => {
   const { page: p } = await who("hr", browser);
   await go(p, "/hr/skills", "page-hr-skills");
-  await expect(p.getByTestId("members-closed")).toContainText("resource.workforce.read");
+  // P10-D14: names instead of ids, from the reads of this role
+  await expect(p.getByTestId("members-closed")).toHaveCount(0);
+  await expect(p.getByTestId("kpi-active")).not.toContainText("—");
+  await expect(p.getByTestId("skill-row").filter({ hasText: seed.w.member_label })).toContainText("کلاس ساختگی");
+  await expect(p.getByTestId("cert-row").first()).toContainText(seed.w.member_label);
   await p.getByTestId("skill-new").click();
   await expect(p.getByTestId("skill-gate")).toContainText("P10-D6");
-  await p.getByTestId("skill-id").fill(seed.w.skill_validity_id);
+  await p.getByTestId("skill-known").selectOption(seed.w.skill_validity_id);
+  await expect(p.getByTestId("skill-id")).toHaveValue(seed.w.skill_validity_id);
   await p.getByTestId("skill-level").selectOption("3");
   await p.getByTestId("skill-submit").click();
   await expect(p.getByTestId("skill-dialog").getByTestId("rule-blocked")).toBeVisible();
@@ -570,6 +584,11 @@ test("SKILL-01 (page 38): the level scale is refused with its decision; certific
 
   await p.getByTestId("member-select").selectOption(seed.w.member_id);
   await p.getByTestId("cert-new").click();
+  await expect(p.getByTestId("cert-member")).toHaveValue(seed.w.member_id);
+  await expect(p.getByTestId("cert-class").locator("option", { hasText: "کلاس ساختگی" }).first()).toBeAttached();
+  await expectNoAxeViolations(p);
+  await shots10(p, "cert-names", async () => { await expect(p.getByTestId("cert-class")).toBeVisible(); });
+  await p.getByTestId("cert-class-swap").click(); // the names of machine groups are not open to this role
   await expect(p.getByTestId("cert-class-fallback")).toContainText("engineering.opc.read");
   await p.getByTestId("cert-class-id").fill(seed.w.machine_class_id);
   await p.getByTestId("cert-title").fill(`گواهی آزمایشی ${RUN}`);
@@ -685,13 +704,34 @@ async function readableRow(row: Locator): Promise<void> {
   expect(size.w).toBeGreaterThanOrEqual(100);
   expect(size.row).toBeLessThanOrEqual(130);
 }
+/** REV-1269: on a phone one whole request and its buttons are in the panel without scrolling it sideways. */
+async function wholeRowAt390(page: Page, row: Locator): Promise<void> {
+  const before = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await row.evaluate((e) => { e.scrollIntoView({ block: "nearest", inline: "nearest" }); });
+  const seenPart = await row.evaluate((e) => {
+    const wrap = e.closest(".p3tablewrap");
+    if (!wrap) return null;
+    wrap.scrollLeft = 0;
+    const w = wrap.getBoundingClientRect();
+    const head = wrap.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+    const inside = [...e.querySelectorAll("button")].every((b) => { const r = b.getBoundingClientRect(); return r.left >= w.left - 1 && r.right <= w.right + 1; });
+    // px of the name under the fixed column
+    const covered = (e.querySelector(".cell-actions")?.getBoundingClientRect().right ?? 9999) - (e.querySelector("[data-testid=pay-person]")?.getBoundingClientRect().left ?? 0);
+    return { room: wrap.clientHeight - head, row: e.getBoundingClientRect().height, inside, covered };
+  });
+  expect(seenPart?.inside).toBe(true);
+  expect(seenPart?.covered).toBeLessThanOrEqual(1);
+  expect(seenPart?.row ?? 999).toBeLessThanOrEqual(seenPart?.room ?? 0);
+  if (before) await page.setViewportSize(before);
+}
 
 test("PAY-02: a pay change request without a value in any list; production manager, HR manager and owner decide one stage each", async ({ browser }) => {
   const { page: p, totp } = await who("hr", browser);
   await go(p, "/hr/skills", "page-hr-skills");
   await expect(p.getByTestId("pay-requests-idle")).toBeVisible(); // nothing is loaded by itself
   await p.getByTestId("pay-new").click();
-  await p.getByTestId("pay-new-member-known").selectOption(seed.w.member_id);
+  await p.getByTestId("pay-new-member").selectOption(seed.w.member_id);
   await expect(p.getByTestId("pay-new-dialog")).toContainText("هزینه کامل کارفرما برای یک سال کامل شمسی (ریال)");
   await p.getByTestId("pay-new-value").fill(seed.w.pay_request_marker);
   await p.getByTestId("pay-new-from").fill(jalali(60));
@@ -749,6 +789,7 @@ test("PAY-02: a pay change request without a value in any list; production manag
   for (const stage of await pm.page.getByTestId("pay-request-row").evaluateAll((all) => all.map((x) => x.getAttribute("data-stage")))) expect(stage).toBe("PERFORMANCE_REVIEW");
   await expect(rowOf(pm, seed.w.hr_stage_request_no)).toHaveCount(0);
   await expectNoAxeViolations(pm.page);
+  await wholeRowAt390(pm.page, rowOf(pm, no));
   await shots10(pm.page, "pay-production-manager", () => readableRow(rowOf(pm, no)));
   // one about himself does not exist for him; another holder of the role sees it (REV-1243)
   await expect(rowOf(pm, seed.own.pm.no)).toHaveCount(0);
@@ -792,8 +833,14 @@ test("PAY-02: a pay change request without a value in any list; production manag
   await expect(hrm.page.getByTestId("pay-request-value")).toContainText("۹۲۷٬۳۶۴٬۵۱۸");
   await hrm.page.keyboard.press("Escape");
   expect(holds(await whereItCouldStay(hrm.page))).toBe(false);
+  await wholeRowAt390(hrm.page, row);
   await row.getByTestId("pay-request-decide").click();
   await expect(hrm.page.getByTestId("decide-person")).toContainText(seed.w.hr_stage_person);
+  for (const width of [1440, 1180, 768, 390]) { // REV-1268: the name starts on the line of its label
+    await hrm.page.setViewportSize({ width, height: 900 });
+    const gap = await hrm.page.getByTestId("decide-person").evaluate((e) => (e.querySelector("[data-testid=pay-person]")?.getClientRects()[0]?.top ?? 999) - e.getBoundingClientRect().top);
+    expect(gap).toBeLessThan(12);
+  }
   await expectNoAxeViolations(hrm.page);
   await shots10(hrm.page, "pay-decide-person", async () => { await expect(hrm.page.getByTestId("decide-person")).toBeVisible(); });
   await hrm.page.getByTestId("decision-note").fill(`تأیید ساختگی ${RUN}`);
@@ -819,6 +866,7 @@ test("PAY-02: a pay change request without a value in any list; production manag
   await expect(owner.page.getByTestId("pay-decision-dialog")).toBeHidden();
   await expect(rowOf(owner, no)).toHaveAttribute("data-stage", "APPROVED");
   await expectNoAxeViolations(owner.page);
+  await wholeRowAt390(owner.page, rowOf(owner, no));
   await shots10(owner.page, "pay-owner", () => readableRow(rowOf(owner, no)));
 });
 

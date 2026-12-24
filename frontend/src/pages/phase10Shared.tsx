@@ -16,6 +16,7 @@ import { useAction10, useOnConflict, type Action10 } from "../lib/action10";
 import { shortId } from "../lib/labels06";
 import { NEXT10, nextStep, problemName, RESTRICTED, UUID, type RequestKind } from "../lib/labels10";
 import { faNumber } from "../lib/money10";
+import type { PickSource } from "../lib/pickers10";
 
 
 /** «دسترسی محدود»: the figure exists or may exist, the reader may not see it. Nothing else is said about it. */
@@ -80,6 +81,10 @@ export interface RefFieldProps {
   queryKey: readonly unknown[];
   fetchPage: FetchPick;
   searchable?: boolean;
+  /** Further lists of the same records for callers without `permission` (P10-D14). */
+  or?: readonly PickSource[];
+  /** Records the lists of `or` do not name («گروه ماشین»): their id can be typed beside such a list. */
+  unnamed?: string;
   /** Rows the PHASE_10 answers already name; offered when the list is not readable. */
   known?: readonly PickOption[];
   /** The typed form the API takes (default: the record's id). */
@@ -87,26 +92,36 @@ export interface RefFieldProps {
   patternHint?: string;
 }
 
-/** A reference to a record of another module. With the permission: the normal picker. Without it, or when the list
- * answers 403: a clear text with the permission's name, the records already known here, and the id typed by hand. */
-export function RefField({ label, noun, testId, value, onChange, permission, queryKey, fetchPage, searchable = true, known = [], pattern = UUID, patternHint }: RefFieldProps) {
+/** A reference to a record of another module. With the permission: the normal picker; else the next open list. With no
+ * open list, or when it answers 403: a clear text with the permission's name, the records already known here, and the id typed by hand. */
+export function RefField({ label, noun, testId, value, onChange, permission, queryKey, fetchPage, searchable = true, or = [], unnamed, known = [], pattern = UUID, patternHint }: RefFieldProps) {
   const { can } = useAuth();
-  const [refused, setRefused] = useState(false);
-  if (can(permission) && !refused) {
+  const [refused, setRefused] = useState<readonly string[]>([]);
+  const [typing, setTyping] = useState(false);
+  const source = [{ permission, queryKey, fetchPage }, ...or].find((x) => can(x.permission) && !refused.includes(x.permission));
+  const partial = source !== undefined && source.permission !== permission ? unnamed : undefined;
+  const swap = partial ? <button type="button" className="btn btn--link btn--small" onClick={() => { setTyping(!typing); onChange(""); }} data-testid={`${testId}-swap`}>{typing ? "انتخاب از فهرست نام‌ها" : `${partial} (با شناسه)`}</button> : null;
+  if (source && !(partial && typing)) {
     const guarded: FetchPick = async (q, cursor, signal) => {
       try {
-        return await fetchPage(q, cursor, signal);
+        return await source.fetchPage(q, cursor, signal);
       } catch (e) {
-        if (e instanceof ApiError && e.status === 403) setRefused(true);
+        if (e instanceof ApiError && e.status === 403) setRefused((r) => [...r, source.permission]);
         throw e;
       }
     };
-    return <SearchPicker label={label} testId={testId} value={value} onChange={onChange} queryKey={queryKey} fetchPage={guarded} searchable={searchable} emptyLabel="— انتخاب —" noneHint={`${noun}ی ثبت نشده است.`} />;
+    return (
+      <>
+        <SearchPicker key={source.permission} label={label} testId={testId} value={value} onChange={onChange} queryKey={source.queryKey} fetchPage={guarded} searchable={searchable} emptyLabel="— انتخاب —" noneHint={`${noun}ی ثبت نشده است.`} />
+        {swap}
+      </>
+    );
   }
   const bad = value !== "" && !pattern.test(value);
   const listed = known.some((k) => k.id === value);
   return (
     <div className="p10ref" data-testid={`${testId}-fallback`}>
+      {swap}
       {known.length > 0 ? (
         <Field label={`${label} — موارد شناخته‌شده در همین صفحه`}>
           {(id) => (
@@ -117,7 +132,7 @@ export function RefField({ label, noun, testId, value, onChange, permission, que
           )}
         </Field>
       ) : null}
-      <Field label={known.length > 0 ? `یا شناسه ${noun}` : label} hint={`فهرست ${noun} برای نقش شما باز نیست (${permission}). ${patternHint ?? `شناسه ${noun} را از دارنده آن بگیرید و اینجا وارد کنید.`}`}>
+      <Field label={known.length > 0 ? `یا شناسه ${noun}` : label} hint={`فهرست ${partial ?? noun} برای نقش شما باز نیست (${permission}). ${patternHint ?? `شناسه ${partial ?? noun} را از دارنده آن بگیرید و اینجا وارد کنید.`}`}>
         {(id, hintId) => <input id={id} className="input" dir="ltr" autoComplete="off" value={value} aria-invalid={bad} aria-describedby={hintId} onChange={(e) => { onChange(e.target.value.trim()); }} data-testid={`${testId}-id`} />}
       </Field>
       {bad ? <p className="field__error" role="alert">قالب شناسه درست نیست.</p> : null}

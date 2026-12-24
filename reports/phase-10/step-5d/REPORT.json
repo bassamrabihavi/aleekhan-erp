@@ -1,0 +1,81 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.5",
+ "commit_sha": "ee9929b",
+ "status": "COMPLETE",
+ "scope": [
+  "Step 10.5d (the schema pattern allows only 10.5): names of P10-D14, refusals of the labour run, REV-1267 to REV-1271"
+ ],
+ "changes": [
+  "frontend/src: api/phase10.ts, lib/{labels10,pickers10,queries10}.ts, pages/{HrLabourRun,HrPay,HrSkillsPage,PricingPage,RatesPage,phase10Shared}.tsx, styles/{phase10,phase10-fit}.css, phase10.test.tsx",
+  "frontend/e2e: phase10.spec.ts, phase10-seed.ts, fidelity/tools/p10_fit_css.py",
+  "docs/ui/PHASE_10_UI.md; reports/phase-10/step-5b/REPORT.md (REV-1269, REV-1271)"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "npm run lint",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5d/logs/lint.log"
+  },
+  {
+   "command": "npm run typecheck",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5d/logs/typecheck.log"
+  },
+  {
+   "command": "npm test: 17 files, 293 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5d/logs/vitest.log"
+  },
+  {
+   "command": "npm run build",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5d/logs/build.log"
+  },
+  {
+   "command": "p10_fit_css.py --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5d/logs/fit_css_check.log"
+  },
+  {
+   "command": "scripts/e2e.sh: seeded skill was not approved, no group name",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-5d/logs/e2e_failed_unapproved_skill.log"
+  },
+  {
+   "command": "scripts/e2e.sh: name covered by the action column at 390",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-5d/logs/e2e_failed_name_covered_390.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts): 18 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5d/logs/e2e.log"
+  },
+  {
+   "command": "scripts/fidelity.sh: 34 pages, 52 rows x 4 widths >= 95",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5d/logs/fidelity_all.log"
+  }
+ ],
+ "security_evidence": [
+  "Unit: HR and the cost officer never ask the closed lists; each source is bound to its own permission",
+  "e2e PAY-01 to PAY-03 in logs/e2e.log"
+ ],
+ "decisions": [
+  "P10-D14 followed as answered; no new rule"
+ ],
+ "risks": [
+  "commit_sha is the base; measured with uncommitted frontend files, not on a clean commit",
+  "34-hidden is 95.3 and 34-outdated-fin 95.6 at 1440"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-5d/logs",
+  "reports/phase-10/step-5d/fidelity",
+  "reports/phase-10/step-5d/screenshots",
+  "docs/ui/PHASE_10_UI.md"
+ ],
+ "rollback": "Revert the commit of this step",
+ "review_request": "PASS"
+}

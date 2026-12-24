@@ -13,7 +13,7 @@ import { AUTH_LOST_EVENT } from "./api/http";
 import { COMPONENTS, PERM10, type Estimate, type EstimateLine } from "./api/phase10";
 import { AuthCtx, type AuthState, type AuthStatus } from "./auth/context";
 import { outcomeUnknown, useAction10 } from "./lib/action10";
-import { COMPONENT_FA, IN_OVERHEAD, LABOUR_FIX, LABOUR_UNKNOWN, NEXT10, nextStep, OPEN10, OUTDATED_FA, PROBLEM_FA, REASON10, RESTRICTED } from "./lib/labels10";
+import { COMPONENT_FA, IN_OVERHEAD, LABOUR_AGAIN, LABOUR_FIX, LABOUR_RUN_429, LABOUR_UNKNOWN, NEXT10, nextStep, OLD_RULE_WHY, OPEN10, OUTDATED_FA, PROBLEM_FA, problemWhy, REASON10, RESTRICTED } from "./lib/labels10";
 import { todayTehranIso } from "./lib/jalali";
 import { barShare, comparison, componentRows, faNumber, moneyInput, perUnit, quantityInput, rial, scaled } from "./lib/money10";
 import { NAV } from "./lib/nav";
@@ -27,6 +27,7 @@ import { ActionError10, Money, RefField } from "./pages/phase10Shared";
 import { PricingPage } from "./pages/PricingPage";
 import { QuoteDialog } from "./pages/PricingQuotes";
 import { RatesPage } from "./pages/RatesPage";
+import { HR_MEMBERS, SKILL_GROUPS } from "./lib/pickers10";
 import { json, problem, stubFetch } from "./test/fetchStub";
 
 const id = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -48,6 +49,8 @@ function Shell({ perms, qc, over, children }: { perms: readonly string[]; qc: Qu
   return <QueryClientProvider client={qc}><AuthCtx.Provider value={auth(perms, over)}>{children}</AuthCtx.Provider></QueryClientProvider>;
 }
 const client = (): QueryClient => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+/** Every address asked so far. */
+const asked = (): string => vi.mocked(fetch).mock.calls.map((c) => (typeof c[0] === "string" ? c[0] : "")).join(" ");
 const page = (items: unknown[]) => () => json({ items, page: { page_size: 100, next_cursor: null } });
 
 beforeEach(() => {
@@ -128,7 +131,7 @@ describe("page 34", () => {
     "/api/v1/costing/quotes": page([]),
   });
   it("INCOMPLETE: no total, the reasons in Persian, the component named instead of a number", async () => {
-    const e = est(1, "10", { completeness: "INCOMPLETE", problem_count: 2, total_amount_rial: null, unit_cost_rial: null, lines: [line("MATERIAL", "920"), line("OVERHEAD", null, "COMPONENT_POLICY_MISSING"), line("LABOUR", null, "RATE_MISSING")] });
+    const e = est(1, "10", { completeness: "INCOMPLETE", problem_count: 2, total_amount_rial: null, unit_cost_rial: null, in_overhead_rate: ["TOOLING"], lines: [line("MATERIAL", "920"), line("OVERHEAD", null, "COMPONENT_POLICY_MISSING"), line("LABOUR", null, "RATE_MISSING")] });
     stubFetch(routes(e));
     render(<Shell perms={[PERM10.estimateRead, PERM10.estimateManage, PERM10.breakdownRead]} qc={client()}><PricingPage estimateId={e.id} /></Shell>);
     expect(await screen.findByTestId("why-incomplete")).toHaveTextContent("عدد کل ندارد");
@@ -323,6 +326,22 @@ describe("10.5b labour rate run (page 38)", () => {
     expect(box).not.toHaveTextContent(/حقوق|حدس|نام افراد/);
     expect(screen.getByTestId("run-submit")).toBeEnabled(); // try again
   });
+  it.each(["LABOUR_RUN_BUSY", "LABOUR_DATA_CHANGED", "LABOUR_RUN_TIME_LIMIT"])("%s: nothing was stored, try again; no word about missing data, pay or names", async (code) => {
+    expect(LABOUR_AGAIN.has(code)).toBe(true);
+    const post = start(() => problem({ code: "STATE_TRANSITION_NOT_ALLOWED", message_fa: "وضعیت مجاز نیست.", request_id: id(9), errors: [{ field: "as_of", code }] }, 409), [PERM10.labourRun, PERM10.payRead]);
+    const box = await screen.findByTestId("run-refused");
+    expect(box).toHaveTextContent(REASON10[code] ?? "-");
+    expect(box).toHaveTextContent(LABOUR_FIX[code] ?? "-");
+    expect(box).toHaveTextContent(/چیزی ثبت نشده است.*دوباره/);
+    expect(box).not.toHaveTextContent(/LABOUR_|حقوق|حدس|نام افراد/);
+    fireEvent.click(screen.getByTestId("run-submit"));
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
+  });
+  it("the 429 of the run says to wait and that the form stays", async () => {
+    start(() => problem({ code: "RATE_LIMITED", message_fa: "درخواست زیاد است.", request_id: id(9) }, 429));
+    expect(await screen.findByTestId("action-next")).toHaveTextContent(LABOUR_RUN_429);
+    expect(screen.getByTestId("run-submit")).toBeEnabled();
+  });
   it("a LABOUR_* reason that is not known yet gets a clear general text", async () => {
     start(refusal("LABOUR_SYN_LATER"));
     const box = await screen.findByTestId("run-refused");
@@ -404,6 +423,7 @@ describe("10.5b approval path of a pay change", () => {
     await waitFor(() => { expect(screen.getByTestId("pay-request-row")).toHaveTextContent("نام از فهرست نیرو"); });
     expect(people).toHaveBeenCalled();
     expect(screen.getByTestId("kpi-active")).not.toHaveTextContent("برای شما باز نیست");
+    expect(asked()).not.toContain("/hr/members"); // the own module's list stays the source
   });
   it("nobody decides on an id alone: without a name the dialog says so and cannot be sent", async () => {
     await open(PM, {}, [{ ...row, member_name: " " }]);
@@ -465,6 +485,26 @@ describe("10.5b estimate", () => {
     await show(est(1, "10", { completeness: "INCOMPLETE", problem_count: 1, total_amount_rial: null, unit_cost_rial: null, lines: [line("OVERHEAD", "1"), line("TOOLING", null, "COMPONENT_POLICY_MISSING")] }));
     expect(screen.queryByTestId("in-overhead")).toBeNull();
     expect(screen.getByTestId("component-TOOLING")).toHaveTextContent("قاعده‌ای برای این حالت نیست");
+    expect(screen.getByTestId("why-COMPONENT_POLICY_MISSING")).toHaveTextContent(OLD_RULE_WHY); // REV-1270: a new calculation, not BOM or OPC
+  });
+  it("REV-1270: under the present rule the same reason still names BOM, OPC and prices", () => {
+    expect(problemWhy("COMPONENT_POLICY_MISSING")).toBe(PROBLEM_FA.COMPONENT_POLICY_MISSING?.why);
+    expect(problemWhy("RATE_MISSING", true)).toBe(PROBLEM_FA.RATE_MISSING?.why);
+  });
+  it("REV-1267: the review says that it is made without seeing any amount, and only then", async () => {
+    const open = async (over: Partial<Estimate>, perms: string[]): Promise<void> => {
+      cleanup();
+      const e = est(1, "10", { created_by: id(5), ...over } as Partial<Estimate>);
+      stubFetch({ "/api/v1/costing/estimates": page([e]), [`/api/v1/costing/estimates/${e.id}`]: () => json(e, 200, { ETag: '"1"' }), "/api/v1/costing/quotes": page([]) });
+      render(<Shell perms={[PERM10.estimateRead, PERM10.estimateReview, ...perms]} qc={client()}><PricingPage estimateId={e.id} /></Shell>);
+      fireEvent.click(await screen.findByTestId("estimate-review"));
+    };
+    await open({}, [PERM10.breakdownRead]);
+    expect(screen.getByTestId("review-unseen")).toHaveTextContent(/محرمانگی حقوق.*بدون دیدن هیچ مبلغی/);
+    await open({}, []);
+    expect(screen.getByTestId("review-unseen")).toHaveTextContent(/برای نقش شما بسته است.*بدون دیدن هیچ مبلغی/);
+    await open({ total_amount_rial: "500", unit_cost_rial: "50", lines: [line("MATERIAL", "500")] }, [PERM10.breakdownRead]);
+    expect(screen.queryByTestId("review-unseen")).toBeNull();
   });
 });
 
@@ -852,5 +892,79 @@ describe("menu and periods", () => {
     expect(periodOf("day", "2026-12-23")).toEqual({ from: "2026-12-23", to: "2026-12-23" });
     expect(periodOf("week", "2026-12-23")).toEqual({ from: "2026-12-19", to: "2026-12-25" });
     expect(periodOf("month", "2026-12-23")).toEqual({ from: "2026-12-22", to: "2027-01-20" });
+  });
+});
+
+describe("10.5d names for HR and the cost officer (P10-D14)", () => {
+  const skill = (n: number, g: number) => ({ skill_validity_id: id(n), resource_class_id: id(g) });
+  const people = [
+    { id: id(1), member_name: "ی فرد ساختگی", active: true, skills: [skill(21, 40)] },
+    { id: id(2), member_name: "الف فرد ساختگی", active: false, skills: [skill(22, 41)] },
+  ];
+  const groups = [{ id: id(40), code: "SYN_A", name_fa: "گروه دوخت ساختگی", active: true }, { id: id(41), code: "SYN_B", name_fa: "گروه برش ساختگی", active: false }];
+  const cert = { id: id(70), row_version: 1, member_id: id(1), resource_class_id: id(40), title: "گواهی", issued_on: "2026-01-01", valid_until: null, status: "VALID" };
+  const HR = [PERM10.skillRead, PERM10.skillManage, PERM10.labourRun, PERM10.payRead, PERM10.payRequestCreate];
+  const hr = (over: Parameters<typeof stubFetch>[0] = {}, perms = HR): void => {
+    stubFetch({
+      "/api/v1/hr/skill-assessments": page([{ id: id(80), row_version: 1, member_id: id(1), skill_validity_id: id(21), level: 3, assessed_on: "2026-01-01", review_due: null, status: "APPROVED", proposed_by: id(5), decided_by: null, decided_at: null, schedulable: true }]),
+      "/api/v1/hr/certificates": page([cert]), "/api/v1/hr/training-records": page([]), "/api/v1/hr/members": page(people), "/api/v1/hr/skill-groups": page(groups), ...over,
+    });
+    render(<Shell perms={perms} qc={client()}><HrSkillsPage /></Shell>);
+  };
+  const options = (testId: string): (string | null)[] => within(screen.getByTestId(testId)).getAllByRole("option").map((o) => o.textContent);
+  it("page 38 shows names from /hr/members and /hr/skill-groups and never asks the closed lists", async () => {
+    hr();
+    await waitFor(() => { expect(screen.getByTestId("skill-row")).toHaveTextContent(/گروه دوخت ساختگی.*ی فرد ساختگی/); });
+    expect(screen.getByTestId("cert-row")).toHaveTextContent(/ی فرد ساختگی.*گروه دوخت ساختگی/);
+    expect(screen.getByTestId("kpi-active")).toHaveTextContent("۱"); // one of the two is active
+    expect(screen.queryByTestId("members-closed")).toBeNull();
+    expect(asked()).not.toMatch(/resources\/workforce|resource-classes|costing/);
+  });
+  it("people and skill groups are chosen by name, sorted, an inactive one marked; a machine group still by its id", async () => {
+    hr();
+    fireEvent.click(await screen.findByTestId("cert-new"));
+    await waitFor(() => { expect(options("cert-member")).toEqual(["— انتخاب —", "الف فرد ساختگی (غیرفعال)", "ی فرد ساختگی"]); });
+    await waitFor(() => { expect(options("cert-class")).toEqual(["— انتخاب —", "گروه برش ساختگی · SYN_B (غیرفعال)", "گروه دوخت ساختگی · SYN_A"]); });
+    fireEvent.change(screen.getByTestId("cert-class"), { target: { value: id(40) } });
+    fireEvent.click(screen.getByTestId("cert-class-swap"));
+    expect(screen.getByTestId("cert-class-id")).toHaveValue(""); // the other kind of group starts empty
+    expect(screen.getByTestId("cert-class-fallback")).toHaveTextContent("گروه ماشین");
+    fireEvent.click(screen.getByTestId("cert-class-swap"));
+    expect(await screen.findByTestId("cert-class")).toHaveValue("");
+  });
+  it("the skill of a proposal is chosen by person and group", async () => {
+    hr();
+    await waitFor(() => { expect(screen.getByTestId("skill-row")).toHaveTextContent("گروه دوخت ساختگی"); });
+    fireEvent.click(screen.getByTestId("skill-new"));
+    expect(options("skill-known").slice(1)).toEqual(["الف فرد ساختگی — گروه برش ساختگی", "ی فرد ساختگی — گروه دوخت ساختگی"]);
+    fireEvent.change(screen.getByTestId("skill-known"), { target: { value: id(22) } });
+    expect(screen.getByTestId("skill-id")).toHaveValue(id(22));
+  });
+  it("the run and the pay request have the pickers too; the machine switch is only at the certificate", async () => {
+    hr();
+    await waitFor(() => { expect(options("run-class")).toHaveLength(3); });
+    expect(screen.queryByTestId("run-class-swap")).toBeNull();
+    fireEvent.click(screen.getByTestId("pay-new"));
+    await waitFor(() => { expect(options("pay-new-member")).toHaveLength(3); });
+  });
+  it("a closed names list (403) leaves short ids and the typed id", async () => {
+    const no = () => problem({ code: "PERMISSION_DENIED", message_fa: "مجاز نیست.", request_id: id(9) }, 403);
+    hr({ "/api/v1/hr/members": no, "/api/v1/hr/skill-groups": no });
+    expect(await screen.findByTestId("members-closed")).toHaveTextContent("شناسه کوتاه");
+    expect(await screen.findByTestId("run-class-id")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("training-new"));
+    expect(await screen.findByTestId("training-member-id")).toBeInTheDocument();
+  });
+  it("the cost officer names the group of a labour card from /costing/skill-groups; a machine card stays by id", async () => {
+    stubFetch({ "/api/v1/costing/rate-cards": page([]), "/api/v1/costing/skill-groups": page(groups) });
+    render(<Shell perms={[PERM10.rateRead, PERM10.ratePropose]} qc={client()}><RatesPage cardId={null} /></Shell>);
+    fireEvent.click(await screen.findByTestId("card-new"));
+    expect(screen.getByTestId("card-class-fallback")).toHaveTextContent("engineering.opc.read");
+    fireEvent.change(screen.getByTestId("card-kind"), { target: { value: "LABOUR" } });
+    await waitFor(() => { expect(options("card-class")).toHaveLength(3); });
+    expect(asked()).not.toMatch(/resource-classes|\/hr\//);
+  });
+  it("each source is bound to its own permission", () => {
+    expect([HR_MEMBERS, ...SKILL_GROUPS].map((x) => x.permission)).toEqual([PERM10.skillRead, PERM10.skillRead, PERM10.ratePropose]);
   });
 });

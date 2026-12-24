@@ -1,8 +1,9 @@
 // Shared PHASE_10 reads: whole lists (every page, refused past the cap, never cut) and the names of other modules'
 // records, which are asked for ONLY when the caller holds that module's read permission (no permission is widened).
+// People and skill groups: the list of the own module first, else the names-only reads of P10-D14, else nothing.
 import { useQuery } from "@tanstack/react-query";
 
-import { g10, get10, K10, type Page } from "../api/phase10";
+import { g10, get10, K10, PERM10, type Page } from "../api/phase10";
 import { g as g2, get as get2, PERM } from "../api/phase02";
 import { g4, get4, PERM4 } from "../api/phase04";
 import { g5, get5, PERM5 } from "../api/phase05";
@@ -30,16 +31,26 @@ export const useQuotes = (enabled: boolean) => useAll10([...K10.quotes, "list"],
 export const useMetrics = (enabled: boolean) => useAll10([...K10.metrics, "list"], "/analytics/metrics", g10.metricPage, {}, enabled);
 
 /** id -> name maps for display; an unreadable or failed list leaves the short id on the screen. */
+export interface NamedMember {
+  id: string;
+  name: string;
+  active: boolean;
+  /** Only from `/hr/members`; null = this source does not say. */
+  skills: { skill_validity_id: string; resource_class_id: string }[] | null;
+}
 export function useMemberNames() {
   const { can } = useAuth();
-  const on = can(PERM5.workforceRead);
+  const source = can(PERM5.workforceRead) ? "workforce" : can(PERM10.skillRead) ? "hr" : null;
   const q = useQuery({
-    queryKey: [...K10.ref, "members"],
-    enabled: on,
+    queryKey: [...K10.ref, "members", source],
+    enabled: source !== null,
     staleTime: 60_000,
-    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get5("/resources/workforce", g5.memberPage, p, signal)).data, 20),
+    queryFn: async ({ signal }): Promise<NamedMember[]> => {
+      if (source === "hr") return (await fetchAllOptions(async (p) => (await get10("/hr/members", g10.hrMemberPage, p, signal)).data, 20)).items.map((m) => ({ id: m.id, name: m.member_name, active: m.active, skills: m.skills }));
+      return (await fetchAllOptions(async (p) => (await get5("/resources/workforce", g5.memberPage, p, signal)).data, 20)).items.map((m) => ({ id: m.member_id, name: m.display_label, active: m.status === "ACTIVE", skills: null }));
+    },
   });
-  return { readable: on && !q.isError, list: q.data?.items ?? [], query: q };
+  return { list: q.data ?? [], query: q };
 }
 export function useCustomerNames() {
   const { can } = useAuth();
@@ -88,14 +99,18 @@ export function useMemberSkills(memberId: string | null) {
   });
   return q.data?.items ?? [];
 }
-/** Names of the skill / machine groups (needs engineering.opc.read). */
+/** Names of the skill and machine groups (engineering.opc.read), or of the skill groups alone (P10-D14). */
 export function useClassNames() {
   const { can } = useAuth();
+  const path = can(PERM4.opcRead) ? "/engineering/resource-classes" : can(PERM10.skillRead) ? "/hr/skill-groups" : can(PERM10.ratePropose) ? "/costing/skill-groups" : null;
   const q = useQuery({
-    queryKey: [...K10.ref, "class-names"],
-    enabled: can(PERM4.opcRead),
+    queryKey: [...K10.ref, "class-names", path],
+    enabled: path !== null,
     staleTime: 120_000,
-    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get4("/engineering/resource-classes", g4.resourcePage, p, signal)).data, 20),
+    queryFn: async ({ signal }): Promise<[string, string][]> => {
+      if (path === "/hr/skill-groups" || path === "/costing/skill-groups") return (await fetchAllOptions(async (p) => (await get10(path, g10.skillGroupPage, p, signal)).data, 20)).items.map((g) => [g.id, g.name_fa]);
+      return (await fetchAllOptions(async (p) => (await get4("/engineering/resource-classes", g4.resourcePage, p, signal)).data, 20)).items.map((r) => [r.resource_class_id, r.label_fa]);
+    },
   });
-  return new Map((q.data?.items ?? []).map((r) => [r.resource_class_id, r.label_fa]));
+  return new Map(q.data ?? []);
 }

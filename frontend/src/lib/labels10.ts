@@ -49,6 +49,9 @@ export const REASON10: Readonly<Record<string, string>> = {
   LABOUR_SHORT_DAY: "تقویم کاری این سال روز کوتاهی دارد که ساعت آن نوشته نشده است.",
   LABOUR_NO_MINUTES: "یک یا چند عضو گروه در این سال شمسی هیچ دقیقه حضوری در تقویم ندارند.",
   LABOUR_DATA_PENDING: "اطلاعات این گروه برای این روز هنوز کامل پردازش نشده است.",
+  LABOUR_RUN_BUSY: "محاسبه دیگری در حال انجام است.",
+  LABOUR_DATA_CHANGED: "هنگام محاسبه، اطلاعات عوض شد.",
+  LABOUR_RUN_TIME_LIMIT: "محاسبه بیش از زمان مجاز طول کشید و متوقف شد.",
 };
 
 /** What to do about each refusal of a labour rate run (10.3b): the system never fills a gap with a guess. */
@@ -60,7 +63,13 @@ export const LABOUR_FIX: Readonly<Record<string, string>> = {
   LABOUR_SHORT_DAY: "ساعت شروع و پایان روز کوتاه را در تقویم کاری بنویسید و دوباره تأیید کنید.",
   LABOUR_NO_MINUTES: "تقویم و گروه شیفت این اعضا را بررسی کنید.",
   LABOUR_DATA_PENDING: "چند دقیقه بعد دوباره امتحان کنید. اگر باز هم همین پیام آمد، به واحد IT خبر دهید.",
+  LABOUR_RUN_BUSY: "چیزی ثبت نشده است. چند ثانیه صبر کنید و دوباره «محاسبه» را بزنید.",
+  LABOUR_DATA_CHANGED: "چیزی ثبت نشده است. دوباره «محاسبه» را بزنید تا با اطلاعات تازه انجام شود.",
+  LABOUR_RUN_TIME_LIMIT: "چیزی ثبت نشده است. کمی بعد دوباره امتحان کنید. اگر باز هم همین پیام آمد، به واحد IT خبر دهید.",
 };
+/** Refusals that pass by themselves: the same run may be tried again. */
+export const LABOUR_AGAIN: ReadonlySet<string> = new Set(["LABOUR_DATA_PENDING", "LABOUR_RUN_BUSY", "LABOUR_DATA_CHANGED", "LABOUR_RUN_TIME_LIMIT"]);
+export const LABOUR_RUN_429 = "در هر دقیقه فقط چند محاسبه پذیرفته می‌شود و شما از این تعداد گذشته‌اید. محاسبه‌ای ثبت نشده است؛ حدود یک دقیقه صبر کنید و دوباره «محاسبه» را بزنید. گروه و تاریخ فرم می‌ماند.";
 /** A LABOUR_* reason that this page does not know yet. */
 export const LABOUR_UNKNOWN = { reason: "اطلاعات این گروه برای محاسبه در این روز آماده نیست.", fix: "گروه و تاریخ را بررسی کنید و دوباره امتحان کنید. اگر باز هم همین پیام آمد، به واحد IT خبر دهید." } as const;
 
@@ -107,8 +116,10 @@ export const PROBLEM_FA: Readonly<Record<string, { name: string; why: string }>>
   COMPONENT_POLICY_MISSING: { name: "قاعده‌ای برای این حالت نیست", why: "برای این حالت قاعده حساب‌کردن نیست: عملیات جایگزین یا اختیاری، چند گروه منبع در یک عملیات، دقیقه کار روی عملیات «انتظار»، یا چند قیمت معتبر برای یک ماده. مهندسی باید BOM یا OPC را روشن کند، یا تأمین قیمت را." },
 };
 export const problemName = (code: string | null | undefined, component?: CostComponent): string => (code === "RATE_MISSING" && component === "OVERHEAD" ? "نرخ سربار ثبت نشده" : code ? (PROBLEM_FA[code]?.name ?? "علت دیگر") : "نامشخص");
+/** An estimate of an older rule has nothing `in_overhead_rate`: no BOM, OPC or price repairs it (REV-1270). */
+export const OLD_RULE_WHY = "این برآورد با قاعده قدیمی‌تر محاسبه شده است و آن قاعده برای همه هزینه‌ها راهی نداشت. اصلاح BOM، OPC یا قیمت این برآورد را کامل نمی‌کند؛ برآورد تازه‌ای محاسبه کنید.";
 /** The explanation of a reason; a code this page does not know yet is shown as it came. */
-export const problemWhy = (code: string): string => PROBLEM_FA[code]?.why ?? `سرور این علت را با کد ${code} اعلام کرده است.`;
+export const problemWhy = (code: string, oldRule = false): string => (oldRule && code === "COMPONENT_POLICY_MISSING" ? OLD_RULE_WHY : undefined) ?? PROBLEM_FA[code]?.why ?? `سرور این علت را با کد ${code} اعلام کرده است.`;
 
 /** P10-D13: what a calculation today would take from elsewhere. RATE is any rate; the page never says which one. */
 export const OUTDATED_FA: Readonly<Record<string, string>> = {

@@ -27,6 +27,7 @@ PAGES = {
     "38": ["kpis", "skill-file", "pay-effect", "requests"],
 }
 # (page 34, 390: the four fields take two rows, 60 px more)
+# (page 38, 390: 200 px show one whole request with its actions, REV-1269; the panel is the last prototype region)
 # px of a panel that is not its (first) table: the table scrolls once the panel would outgrow the prototype's
 CAP = {("34", "calculator"): 255, ("34", "versions"): 65, ("38", "skill-file"): 215, ("38", "requests"): 95}
 
@@ -51,7 +52,7 @@ def build() -> str:
                 sel = f'.p10fit--p{page} [data-fid="{rid}"]'
                 out += [f"  {sel} {{", f"    min-height: {v}cqw;", "  }"]
                 if (page, rid) in CAP:
-                    out += [f"  {sel} .p3tablewrap {{", f"    max-height: max({112 if w == 390 and rid == "requests" else 128}px, calc({v}cqw - {CAP[page, rid] + (60 if w == 390 and rid == "calculator" else 0)}px{" - var(--p10-strip, 0px)" if rid == "calculator" else ""}));", "    overflow: auto;", "  }"]
+                    out += [f"  {sel} .p3tablewrap {{", f"    max-height: max({200 if w == 390 and rid == "requests" else 128}px, calc({v}cqw - {CAP[page, rid] + (60 if w == 390 and rid == "calculator" else 0)}px{" - var(--p10-strip, 0px)" if rid == "calculator" else ""}));", "    overflow: auto;", "  }"]
         out.append("}")
     return "\n".join(out) + "\n"
 

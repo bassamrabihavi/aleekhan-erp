@@ -3,7 +3,7 @@
 // prices, minutes, quantities, the margin and above all the PAY VALUES are invented markers, of nobody.
 //   * a BOM and OPC with published synthetic time standards, decided prices and rates (tests/phase10_world.py);
 //   * estimates calculated by the 10.3 engine at 100 / 250 / 500 / 1000 / 2000 pieces, one of them reviewed;
-//   * people of the workforce with a skill assessment, a certificate that is valid, one that has expired, a training,
+//   * people of the workforce with a skill assessment (two on an approved skill, one on a proposed one, whose group no name list tells), a certificate that is valid, one that has expired, a training,
 //     a pay record and pay change requests (one at the performance stage, one at the HR stage, one of the record);
 //   * 10.5b, not in the fidelity run: skill groups with a calendar for the whole current Jalali year, assignments and
 //     pay, for labour rate runs:
@@ -101,7 +101,7 @@ _mem = _f5.member()
 _bare = _f5.member()
 _ass = []
 for _i, _lv in enumerate((4, 3, 2)):
-    _a = f10.assessment(level=_lv, review_due=_t + _dt10.timedelta(days=60 + _i), **({} if _i else {}))
+    _a = f10.assessment(level=_lv, review_due=_t + _dt10.timedelta(days=60 + _i), **({"skill_validity": _tl10.skilled(_f5.member(), _f5.resource_class("SKILL"))} if _i < 2 else {}))
     _ass.append(f10.decide(_a) if _i < 2 else _a)
 _m0 = _ass[0].skill_validity.member
 _cls = _ass[0].skill_validity.resource_class

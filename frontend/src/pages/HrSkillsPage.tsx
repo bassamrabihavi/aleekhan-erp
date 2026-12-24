@@ -1,6 +1,6 @@
 // Page 38 «مهارت‌ها، آموزش و درخواست تغییر حقوق» (PHASE_10_DISCOVERY §9). Skills, certificates and training of one
-// person or of everybody; pay is in HrPay.tsx. The PHASE_10 answers name a person by id: a name is shown only to a
-// caller who may read the workforce list. No «about to expire» rule, no skill scale (P10-D6) and no shift data exist
+// person or of everybody; pay is in HrPay.tsx. The PHASE_10 answers name a person and a group by id; the names come from
+// the workforce and OPC modules or, for HR, from the names-only reads of P10-D14 (lib/queries10.ts). No «about to expire» rule, no skill scale (P10-D6) and no shift data exist
 // here: the page says so instead of guessing.
 import { useState } from "react";
 
@@ -20,7 +20,7 @@ import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { shortId } from "../lib/labels06";
 import { CERTIFICATE_STATUS, faCount, OPEN10, PERIOD_STATUS, RESTRICTED, TRAINING_RESULT, UUID } from "../lib/labels10";
-import { pickMember, pickResourceClass } from "../lib/pickers10";
+import { HR_MEMBERS, pickMember, pickResourceClass, SKILL_GROUPS } from "../lib/pickers10";
 import { usePayRequests } from "../lib/payRequests";
 import { liveRow, useAll10, useClassNames, useMemberNames, useMemberSkills } from "../lib/queries10";
 import { LabourRun } from "./HrLabourRun";
@@ -63,14 +63,19 @@ function Workspace() {
   const [typing, setTyping] = useState(false);
   const [typed, setTyped] = useState("");
   const [dlg, setDlg] = useState<Dlg>(null);
-  const names = new Map(members.list.map((m) => [m.member_id, m.display_label]));
+  const names = new Map(members.list.map((m) => [m.id, m.name]));
   const label = (id: string): string | null => names.get(id) ?? null;
-  const ids = [...new Set([...members.list.map((m) => m.member_id), ...(skills.data?.items ?? []).map((x) => x.member_id), ...(certs.data?.items ?? []).map((x) => x.member_id), ...(trainings.data?.items ?? []).map((x) => x.member_id)])];
+  const ids = [...new Set([...members.list.map((m) => m.id), ...(skills.data?.items ?? []).map((x) => x.member_id), ...(certs.data?.items ?? []).map((x) => x.member_id), ...(trainings.data?.items ?? []).map((x) => x.member_id)])];
   const known = ids.map((id) => ({ id, label: label(id) ?? `فرد ${shortId(id)}` })).sort((a, b) => a.label.localeCompare(b.label, "fa"));
   const memberId = typing ? (UUID.test(typed) ? typed : null) : member || null;
   const ofMember = <T extends { member_id: string }>(rows: readonly T[] | undefined): T[] => (rows ?? []).filter((r) => (typing && !memberId ? false : !memberId || r.member_id === memberId));
   const memberSkills = useMemberSkills(memberId);
-  const validity = new Map(memberSkills.map((s) => [s.skill_validity_id, s]));
+  // skill entry -> its group and person: from the names of HR for everybody, else from the skills of the chosen person
+  const held = [
+    ...members.list.flatMap((m) => (m.skills ?? []).map((s) => ({ ...s, member_id: m.id }))),
+    ...memberSkills.filter((s) => s.status === "APPROVED"),
+  ];
+  const validity = new Map([...memberSkills, ...held].map((s) => [s.skill_validity_id, s]));
   const skillName = (id: string) => {
     const v = validity.get(id);
     const n = v ? classes.get(v.resource_class_id) : undefined;
@@ -81,7 +86,7 @@ function Workspace() {
   const rows = ofMember(skills.data?.items).sort((a, b) => b.assessed_on.localeCompare(a.assessed_on));
   const expired = certs.data?.items.filter((c) => c.status === "EXPIRED").length;
   const openPay = pay.rows?.filter((r) => !["EFFECTIVE", "REJECTED", "WITHDRAWN", "APPROVED"].includes(r.stage)).length;
-  const active = members.list.filter((m) => m.status === "ACTIVE").length;
+  const active = members.list.filter((m) => m.active).length;
   const close = () => { setDlg(null); };
   return (
     <>
@@ -94,7 +99,7 @@ function Workspace() {
             <PageInfoButtons
               help={<p>فرد را انتخاب کنید تا مهارت، گواهی و آموزش او را ببینید. سطح مهارت پیشنهاد و با نفر دوم تأیید می‌شود. زمان‌بندی از اعتبار مهارت استفاده می‌کند، نه از شماره سطح. مبلغ حقوق در هیچ فهرستی نیست؛ دیدن آن هدف و کد دومرحله‌ای می‌خواهد، ثبت می‌شود و پس از چند ثانیه پنهان می‌شود. درخواست تغییر حقوق را به ترتیب مدیر تولید، مدیر منابع انسانی و مالک تأیید می‌کنند؛ هر نفر فقط یک مرحله و هیچ‌کس درباره خودش.</p>}
               owner="منابع انسانی"
-              sources={[{ label: "مهارت", detail: "ارزیابی ثبت‌شده و تأیید نفر دوم" }, { label: "نام فرد", detail: "فهرست نیروی برنامه‌ریزی؛ بدون مجوز آن، شناسه کوتاه نمایش داده می‌شود. نام فرد در درخواست حقوق همراه خود درخواست می‌آید" }, { label: "حقوق", detail: "پرونده رمزگذاری‌شده؛ فقط منابع انسانی مجاز و مالک؛ مدیر تولید فقط مبلغ درخواستی را که در مرحله اوست" }]}
+              sources={[{ label: "مهارت", detail: "ارزیابی ثبت‌شده و تأیید نفر دوم" }, { label: "نام فرد", detail: "فهرست نیروی برنامه‌ریزی، فقط برای دیدن؛ جایی که نام خوانده نشود، شناسه کوتاه می‌آید. نام فرد در درخواست حقوق همراه خود درخواست می‌آید" }, { label: "حقوق", detail: "پرونده رمزگذاری‌شده؛ فقط منابع انسانی مجاز و مالک؛ مدیر تولید فقط مبلغ درخواستی را که در مرحله اوست" }]}
             />
             <NewPayRequestButton onOpen={() => { setDlg({ kind: "pay" }); }} />
           </>
@@ -123,7 +128,7 @@ function Workspace() {
             <Field label="شیفت">{(id) => <select id={id} className="input" disabled title="شیفت افراد در داده این صفحه نیست."><option>در این صفحه داده ندارد</option></select>}</Field>
             {typing ? <Field label="شناسه فرد">{(id) => <input id={id} className="input" dir="ltr" autoComplete="off" value={typed} aria-invalid={typed !== "" && !UUID.test(typed)} onChange={(e) => { setTyped(e.target.value.trim()); }} data-testid="member-id" />}</Field> : null}
           </div>
-          {may && !members.readable ? <p className="p10hint" data-testid="members-closed">نام افراد برای نقش شما باز نیست ({PERM5.workforceRead})؛ شناسه کوتاه نشان داده می‌شود.</p> : null}
+          {may && members.query.isError ? <p className="p10hint" data-testid="members-closed">نام افراد دریافت نشد؛ شناسه کوتاه نشان داده می‌شود.</p> : null}
           <h3 className="p10part">مهارت‌های ثبت‌شده</h3>
           {may ? (
             <DataView query={skills} loading="در حال دریافت مهارت‌ها…" errorTitle="مهارت‌ها دریافت نشد">
@@ -197,7 +202,7 @@ function Workspace() {
         </div>
       ) : null}
       {dlg?.kind === "pay" ? <NewPayRequest memberId={memberId} known={known} onClose={close} onCreated={() => void pay.load()} /> : null}
-      {dlg?.kind === "assess" ? <AssessDialog known={[...new Map((skills.data?.items ?? []).filter((s) => !memberId || s.member_id === memberId).map((s) => [s.skill_validity_id, { id: s.skill_validity_id, label: `مهارت ${shortId(s.skill_validity_id)} · ${label(s.member_id) ?? shortId(s.member_id)}` }])).values()]} fromMember={memberSkills.filter((s) => s.status === "APPROVED").map((s) => ({ id: s.skill_validity_id, label: classes.get(s.resource_class_id) ?? shortId(s.resource_class_id) }))} onClose={close} /> : null}
+      {dlg?.kind === "assess" ? <AssessDialog known={[...new Map((skills.data?.items ?? []).filter((s) => !memberId || s.member_id === memberId).map((s) => [s.skill_validity_id, { id: s.skill_validity_id, label: `مهارت ${shortId(s.skill_validity_id)} · ${label(s.member_id) ?? shortId(s.member_id)}` }])).values()]} fromMember={held.filter((s) => !memberId || s.member_id === memberId).map((s) => ({ id: s.skill_validity_id, label: `${label(s.member_id) ?? shortId(s.member_id)} — ${classes.get(s.resource_class_id) ?? shortId(s.resource_class_id)}` })).sort((a, b) => a.label.localeCompare(b.label, "fa"))} onClose={close} /> : null}
       {dlg?.kind === "certificate" ? <CertificateDialog memberId={memberId} known={known} onClose={close} /> : null}
       {dlg?.kind === "training" ? <TrainingDialog memberId={memberId} known={known} onClose={close} /> : null}
       {dlg?.kind === "complete" ? <CompleteDialog row={liveRow(trainings.data?.items, dlg.row)} onClose={close} /> : null}
@@ -213,14 +218,14 @@ function AssessDialog({ known, fromMember, onClose }: { known: { id: string; lab
   const [level, setLevel] = useState("");
   const [on, setOn] = useState<string | null>(() => todayTehranIso());
   const [due, setDue] = useState<string | null>(null);
-  const options = [...new Map([...fromMember, ...known].map((o) => [o.id, o])).values()];
+  const options = [...fromMember, ...known.filter((k) => !fromMember.some((o) => o.id === k.id))];
   const body = UUID.test(skill) && level && on ? { skill_validity_id: skill, level: Number(level), assessed_on: on, ...(due ? { review_due: due } : {}) } : null;
   return (
     <Dialog title="پیشنهاد سطح مهارت" onClose={onClose} testId="skill-dialog">
       <form className="form" onSubmit={(e) => { e.preventDefault(); if (body) void action.run((key) => send10("/hr/skill-assessments", g10.assessment, body, key), [K10.hr], JSON.stringify(body)).then((r) => { if (r) onClose(); }); }}>
         <p className="gatenote" data-testid="skill-gate">مقیاس سطح مهارت هنوز تصویب نشده است ({OPEN10.skillLevels.id})؛ سرور ثبت سطح را تا تصمیم کارفرما رد می‌کند.</p>
         {options.length > 0 ? <Field label="مهارت ثبت‌شده فرد">{(id) => <select id={id} className="input" value={options.some((o) => o.id === skill) ? skill : ""} onChange={(e) => { setSkill(e.target.value); }} data-testid="skill-known"><option value="">— انتخاب یا وارد کردن شناسه —</option>{options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select>}</Field> : null}
-        <Field label="شناسه مهارت ثبت‌شده" hint={`مهارت باید پیش‌تر در نیروی برنامه‌ریزی ثبت شده باشد؛ فهرست آن مجوز ${PERM5.workforceRead} می‌خواهد.`}>{(id, h) => <input id={id} aria-describedby={h} className="input" dir="ltr" autoComplete="off" value={skill} aria-invalid={skill !== "" && !UUID.test(skill)} onChange={(e) => { setSkill(e.target.value.trim()); }} data-testid="skill-id" />}</Field>
+        <Field label={options.length > 0 ? "یا شناسه مهارت ثبت‌شده" : "شناسه مهارت ثبت‌شده"} hint="مهارت هر فرد را برنامه‌ریزی ثبت و تأیید می‌کند؛ فقط مهارتی که آنجا ثبت شده است سطح می‌گیرد.">{(id, h) => <input id={id} aria-describedby={h} className="input" dir="ltr" autoComplete="off" value={skill} aria-invalid={skill !== "" && !UUID.test(skill)} onChange={(e) => { setSkill(e.target.value.trim()); }} data-testid="skill-id" />}</Field>
         <Field label="سطح">{(id) => <select id={id} className="input" value={level} onChange={(e) => { setLevel(e.target.value); }} data-testid="skill-level"><option value="">— انتخاب —</option>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={String(n)}>{toFaDigits(n)}</option>)}</select>}</Field>
         <JalaliDateField label="تاریخ ارزیابی" required value={on} onChange={setOn} testId="skill-on" />
         <JalaliDateField label="تاریخ بازبینی (اختیاری)" value={due} onChange={setDue} testId="skill-due" />
@@ -242,8 +247,8 @@ function CertificateDialog({ memberId, known, onClose }: { memberId: string | nu
   return (
     <Dialog title="ثبت گواهی" onClose={onClose} testId="cert-dialog">
       <form className="form" onSubmit={(e) => { e.preventDefault(); if (body) void action.run((key) => send10("/hr/certificates", g10.certificate, body, key), [K10.hr], JSON.stringify(body)).then((r) => { if (r) onClose(); }); }}>
-        <RefField label="کارمند" noun="فرد" testId="cert-member" value={member} onChange={setMember} permission={PERM5.workforceRead} queryKey={[...K10.ref, "member"]} fetchPage={pickMember} searchable={false} known={known} />
-        <RefField label="گروه مهارت یا ماشین" noun="گروه منبع" testId="cert-class" value={cls} onChange={setCls} permission={PERM4.opcRead} queryKey={[...K10.ref, "classes", "all"]} fetchPage={pickResourceClass()} searchable={false} />
+        <RefField label="کارمند" noun="فرد" testId="cert-member" value={member} onChange={setMember} permission={PERM5.workforceRead} queryKey={[...K10.ref, "member"]} fetchPage={pickMember} searchable={false} or={[HR_MEMBERS]} known={known} />
+        <RefField label="گروه مهارت یا ماشین" noun="گروه منبع" testId="cert-class" value={cls} onChange={setCls} permission={PERM4.opcRead} queryKey={[...K10.ref, "classes", "all"]} fetchPage={pickResourceClass()} searchable={false} or={SKILL_GROUPS} unnamed="گروه ماشین" />
         <Field label="عنوان گواهی">{(id) => <input id={id} className="input" maxLength={128} value={title} onChange={(e) => { setTitle(e.target.value); }} data-testid="cert-title" />}</Field>
         <JalaliDateField label="تاریخ صدور" required value={on} onChange={setOn} testId="cert-on" />
         <JalaliDateField label="پایان اعتبار (اختیاری)" value={until} onChange={setUntil} testId="cert-until" />
@@ -263,7 +268,7 @@ function TrainingDialog({ memberId, known, onClose }: { memberId: string | null;
   return (
     <Dialog title="ثبت آموزش" onClose={onClose} testId="training-dialog">
       <form className="form" onSubmit={(e) => { e.preventDefault(); if (body) void action.run((key) => send10("/hr/training-records", g10.training, body, key), [K10.hr], JSON.stringify(body)).then((r) => { if (r) onClose(); }); }}>
-        <RefField label="کارمند" noun="فرد" testId="training-member" value={member} onChange={setMember} permission={PERM5.workforceRead} queryKey={[...K10.ref, "member"]} fetchPage={pickMember} searchable={false} known={known} />
+        <RefField label="کارمند" noun="فرد" testId="training-member" value={member} onChange={setMember} permission={PERM5.workforceRead} queryKey={[...K10.ref, "member"]} fetchPage={pickMember} searchable={false} or={[HR_MEMBERS]} known={known} />
         <Field label="عنوان آموزش">{(id) => <input id={id} className="input" maxLength={128} value={title} onChange={(e) => { setTitle(e.target.value); }} data-testid="training-title" />}</Field>
         <JalaliDateField label="شروع" required value={on} onChange={setOn} testId="training-on" />
         <p className="p10hint">آموزش «در جریان» ثبت می‌شود؛ نتیجه را پس از پایان ثبت کنید.</p>

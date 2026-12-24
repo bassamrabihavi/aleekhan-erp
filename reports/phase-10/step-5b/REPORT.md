@@ -4,9 +4,9 @@
 PROJECT: Aleekhan
 PHASE: PHASE_10 (work ahead of the formal start)
 STEP: 10.5b
-COMMIT SHA: 4143d10 (first delivery, sections 1 to 6); rework of section 7: working tree on b20be78, not committed
+COMMIT SHA: 4143d10 (first delivery, sections 1 to 6); rework of section 7: 6335c13 (measured before the commit as working tree on b20be78)
 BRANCH/PR: claude/project-thread-nqm510
-STATUS: rework of the review done and self-checked; waits for the orchestrator and the review
+STATUS: rework of the review done (6335c13); review R2: PASS, see REVIEW.md
 TIME OF REPORT (UTC): 2026-12-24
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
 MACHINE: cloud-vm; no private source used; every value is synthetic and labelled
@@ -63,7 +63,7 @@ REV-1243 of the backend is followed: a request about the production manager is n
 
 ## 4. Limits
 - States marked `[simulated]` rewrite the server's answer or the permissions. Page 38 scores are without an open dialog or a run result.
-- The thinnest region is the request list of `38-list` at 390: it must stay a small scroll box (two rows visible) to keep its place.
+- The thinnest region is the request list of `38-list` at 390: it must stay a small scroll box. Correction (REV-1269): about one row is visible there, not two, and the decision needs sideways scrolling; changed in 10.5d.
 - Wide tables scroll sideways inside their panel on phones.
 - No screenshot shows a pay value, not even a synthetic one.
 
