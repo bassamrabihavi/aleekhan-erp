@@ -11,7 +11,8 @@ legacy BOM dry-run reader (``bom_dry_run``; reasons ``BOM_DRY_RUN_STALE`` / ``BO
 Rahkaran item list import is one of the ``imports`` (``rahkaran_item_list_xlsx``). 05.6: the capacity
 solver worker queue (``capacity_solve``; reasons ``CAPACITY_SOLVE_STALE`` / ``CAPACITY_SOLVE_BACKLOG``) and
 the planning input consumer (``PLANNING_INPUT_LOST``; open repair needs are counted only). 10.6: due records,
-retries and dead runs of the PHASE_10 sweeps (``phase10_jobs``; reason ``PHASE10_JOB_STALE``).
+retries and dead runs of the PHASE_10 sweeps (``phase10_jobs``; reasons ``PHASE10_JOB_STALE`` /
+``PHASE10_JOB_FAILING`` / ``PHASE10_JOB_NOT_STARTED``).
 ``--json`` prints one JSON object; ``--fail-on warn`` exits 1 on ``warn`` (cron / systemd timer / monitoring
 agent). Machine error codes only; no actor ids, hostnames or exception texts.
 """
@@ -118,7 +119,8 @@ class Command(BaseCommand):
             for k, h in p10.items():
                 d = h.as_dict()
                 self.stdout.write(
-                    f"phase10 {k}: pending={d['pending']} running={d['running']} "
+                    f"phase10 {k}: pending={d['pending']} failing={d['failing']} waiting={d['waiting']} "
+                    f"running={d['running']} not_started={d['not_started']} "
                     f"stale_running={d['stale_running']} done_today={d['done_today']} "
                     f"failed_attempts={d['failed_attempts']} next_attempt_at={d['next_attempt_at']}"
                 )

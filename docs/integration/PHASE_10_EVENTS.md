@@ -86,10 +86,12 @@ to write. Events of PHASE_10 have no consumer either; the dispatcher acknowledge
 | Time standard published, superseded, flagged | `engineering.time_standard.*` | Read when an estimate is made; a flagged or missing one is a named problem |
 | Material, unit, conversion, resource class | `material.*`, `engineering.resource_class.*` | Read when an estimate is made |
 | Customer deactivated | `identity.customer.*` | Checked when a quote is created. Not checked at review and issue: open question |
-| User or role changed | `platform.*`, `identity.*` | Permissions are read at every request |
+| Style revision released, replaced; product | `identity.style*`, `identity.product*` | An estimate is made for a style revision in any state and names it; nobody is told when that revision is replaced. See the open question below |
+| Document revised or withdrawn | `platform.document.*` | A certificate and a training record may name a document. They keep the name; nothing is computed from it |
+| User or role changed | other `platform.*` | Permissions are read at every request |
 | Orders, stock, planning | `commercial.*`, `warehouse.*`, `planning.*` | Only metrics could use them. The lists of approved sources and dimensions are empty (P10-D5, P10-D7), so no metric can be defined |
 
-**Not decided, nothing built:** may an estimate whose BOM, OPC, time standard or price has been replaced still be reviewed and quoted,
+**Not decided, nothing built:** may an estimate whose style revision, BOM, OPC, time standard or price has been replaced still be reviewed and quoted,
 and may a prepared quote be issued to a customer who was deactivated since? Today both are possible and nobody is told. If the answer is
 "no", it is a check when reviewing or issuing, not a consumer.
 

@@ -21,6 +21,7 @@ import pytest
 from django.core.management import CommandError, call_command
 from django.db import connection, transaction
 from django.db.migrations.executor import MigrationExecutor
+from django.db.models.functions import Now
 
 from platform_core.costing import p10common, quotes
 from platform_core.costing.models import Quote, QuoteRevision
@@ -32,7 +33,7 @@ from platform_core.hr import pay, skills, vault
 from platform_core.hr.models import Certificate, PayAccessLog, PayChangeDecision, PayChangeRequest, PayRecord
 from platform_core.jobs import phase10, service
 from platform_core.jobs.models import JobDefinition, JobRun
-from platform_core.jobs.sweeps import PHASE10_TYPES, Sweep, SweepIncomplete
+from platform_core.jobs.sweeps import PHASE10_TYPES, RECORD_FAILED, Sweep, SweepIncomplete
 from platform_core.models import AuditEvent, OutboxEvent
 from platform_core.ops import monitoring
 from platform_core.product_identity.jalali import TEHRAN
@@ -197,7 +198,7 @@ def break_one(monkeypatch: pytest.MonkeyPatch, job_type: str) -> tuple[list[Any]
 
 
 @pytest.mark.parametrize("job_type", PHASE10_TYPES)
-def test_a_failing_record_stops_no_other_and_the_job_is_tried_again(
+def test_a_failing_record_waits_alone_and_stays_visible(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, job_type: str
 ) -> None:
     monkeypatch.setattr(Sweep, "__init__", _small_pages(Sweep.__init__))
@@ -212,25 +213,120 @@ def test_a_failing_record_stops_no_other_and_the_job_is_tried_again(
     key = str(rows[0].member_id if job_type == PAY else rows[0].pk)
     assert key in caplog.text and "RuntimeError" in caplog.text
     assert VALUE not in caplog.text and NAME not in caplog.text
+    tried = AuditEvent.objects.filter(action=RECORD_FAILED)
+    assert [(r.resource_id, r.outcome, (r.after or {})["error"]) for r in tried.all()] == [
+        (key, "FAILED", "RuntimeError")
+    ]
 
     job = phase10.health()[job_type]
-    assert (job.pending, job.failed_attempts, job.done_today) == (1, 1, False)
-    assert job.next_attempt_at is not None
-    clock(monkeypatch, job.next_attempt_at - dt.timedelta(seconds=1))
+    assert (job.pending, job.failing, job.waiting, job.failed_attempts, job.done_today) == (1, 1, 1, 0, False)
+    at = job.next_attempt_at
+    assert at is not None
+    clock(monkeypatch, at - dt.timedelta(seconds=1))
     assert results()[job_type] == "WAITING_FOR_RETRY"
-    clock(monkeypatch, job.next_attempt_at)
-    assert results()[job_type] == "FAILED"  # still broken
+    # REV-1281: a healthy record that becomes due meanwhile is handled at the next pass, the other still waits
+    make: Callable[[dt.date], Any] = {PAY: due_pay, CERTIFICATE: certificate, QUOTE: issued}[job_type]
+    late = make(p10common.today() - DAY)
+    assert results()[job_type] == "FAILED"  # the failure stays visible
+    assert (state(late), state(rows[0]), tried.count()) == (done, open_, 1)
+    assert phase10.health()[job_type].next_attempt_at == at
+    assert results()[job_type] == "WAITING_FOR_RETRY"
+
+    clock(monkeypatch, at)
+    assert results()[job_type] == "FAILED"  # tried again, still broken
+    assert tried.count() == 2
     again = phase10.health()[job_type]
-    assert again.failed_attempts == 2 and again.next_attempt_at is not None
+    assert again.next_attempt_at is not None
     repair()
     clock(monkeypatch, again.next_attempt_at)
     assert results()[job_type] == "SUCCEEDED"
-    assert {state(r) for r in rows} == {done}
+    assert {state(r) for r in (*rows, late)} == {done}
     health = phase10.health()[job_type]
-    assert (health.pending, health.failed_attempts, health.next_attempt_at) == (0, 0, None)
-    assert runs(job_type) == [("FAILED", code), ("FAILED", code), ("SUCCEEDED", "")]
+    assert (health.pending, health.failing, health.next_attempt_at) == (0, 0, None)
+    assert runs(job_type) == [("FAILED", code)] * 3 + [("SUCCEEDED", "")]
     if job_type == PAY:
-        assert PayRecord.objects.count() == 3
+        assert PayRecord.objects.count() == 4
+
+
+def test_a_later_pay_change_does_not_inherit_the_waiting_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    rows, repair = break_one(monkeypatch, PAY)
+    assert results()[PAY] == "FAILED"
+    repair()
+    call_command("run_housekeeping", PAY, stdout=StringIO())  # by hand, without the waiting time
+    assert state(rows[0]) == "EFFECTIVE"
+    later = f.approved_pay_request(rows[0].member, p10common.today(), VALUE)
+    assert (phase10.health()[PAY].pending, phase10.health()[PAY].failing) == (1, 0)
+    assert (results()[PAY], state(later)) == ("SUCCEEDED", "EFFECTIVE")
+
+
+def test_the_waiting_time_of_a_record_doubles_up_to_its_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    break_one(monkeypatch, PAY)
+    minutes = []
+    for _ in range(8):
+        assert service.run_job(PAY).state == "FAILED"  # every due record is tried
+        last = AuditEvent.objects.filter(action=RECORD_FAILED).latest("occurred_at").occurred_at
+        at = phase10.health()[PAY].next_attempt_at
+        assert at is not None
+        minutes.append((at - last).total_seconds() / 60)
+    assert minutes == [5, 10, 20, 40, 80, 160, 240, 240]
+
+
+def test_a_run_that_stops_at_its_limit_of_pages_reports_its_failures(monkeypatch: pytest.MonkeyPatch) -> None:
+    """REV-1284"""
+    monkeypatch.setattr(Sweep, "__init__", _small_pages(Sweep.__init__))
+    break_one(monkeypatch, PAY)
+    run = service.run_job(PAY, max_batches=3)
+    assert (run.state, run.error_code) == ("FAILED", "PAY_SWEEP_INCOMPLETE")
+    assert phase10.health()[PAY].pending == 1
+
+
+def test_a_cancelled_run_does_not_hide_an_open_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    """REV-1283 a: with a success on the day before, only this reason is left."""
+    break_one(monkeypatch, PAY)
+    assert results()[PAY] == "FAILED"
+    run = service.enqueue(service._system(), job_type=PAY, task_key=f"syn:{uuid.uuid4()}")
+    JobRun.objects.filter(pk=run.pk).update(
+        state="CANCELLED",
+        cancel_requested_at=Now(),
+        cancel_reason="synthetic",
+        cancel_requested_by=user(),
+        finished_at=Now(),
+    )
+    health = {j.job_type: j for j in monitoring.housekeeping_health()}
+    assert not health[PAY].failing
+    assert "PHASE10_JOB_FAILING" in _status()["reasons"]
+
+
+def test_a_run_that_died_after_a_cancel_request_is_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """REV-1283 b"""
+    run = service.enqueue(service._system(), job_type=PAY, task_key=f"syn:{uuid.uuid4()}")
+    service.start(run.pk)
+    JobRun.objects.filter(pk=run.pk).update(
+        state="CANCEL_REQUESTED",
+        cancel_requested_at=Now(),
+        cancel_reason="synthetic",
+        cancel_requested_by=user(),
+    )
+    assert results()[PAY] == "ALREADY_RUNNING"
+    later = db_now() + phase10.LEASE + dt.timedelta(minutes=10)
+    job = phase10.health(now=later)[PAY]
+    assert (job.running, job.stale_running) == (1, 1)
+    assert "PHASE10_JOB_STALE" in phase10.verdict(phase10.health(now=later))
+    clock(monkeypatch, later)
+    results()
+    run.refresh_from_db()
+    assert (run.state, run.error_code, run.cancel_too_late) == ("FAILED", "RUN_STALE", True)
+
+
+def test_due_records_without_any_run_since_midnight_are_reported() -> None:
+    """REV-1285: a stopped timer shows after an hour, not after 26."""
+    results()
+    tomorrow = dt.datetime.combine(p10common.today() + DAY, dt.time(), TEHRAN)
+    late = tomorrow + phase10.START_WARN
+    assert phase10.verdict(phase10.health(now=late)) == []  # nothing is due
+    due_pay(p10common.today())
+    assert phase10.verdict(phase10.health(now=late - dt.timedelta(seconds=1))) == []
+    assert phase10.verdict(phase10.health(now=late)) == ["PHASE10_JOB_NOT_STARTED"]
 
 
 def _small_pages(real: Any) -> Any:
@@ -240,7 +336,7 @@ def _small_pages(real: Any) -> Any:
     return init
 
 
-def test_the_waiting_time_doubles_up_to_its_limit() -> None:
+def test_the_waiting_time_of_a_job_that_fails_as_a_whole() -> None:
     minutes = []
     for _ in range(8):
         run = service.enqueue(service._system(), job_type=PAY, task_key=f"syn:{uuid.uuid4()}")
@@ -255,10 +351,10 @@ def test_the_waiting_time_doubles_up_to_its_limit() -> None:
 def test_a_job_that_cannot_run_stops_no_other_job(monkeypatch: pytest.MonkeyPatch, capsys: Any) -> None:
     cert, real = certificate(f.D0 + DAY), service.run_job
 
-    def broken(job_type: str) -> JobRun:
+    def broken(job_type: str, **kw: Any) -> JobRun:
         if job_type == PAY:
             raise RuntimeError(VALUE)
-        return real(job_type)
+        return real(job_type, **kw)
 
     monkeypatch.setattr(service, "run_job", broken)
     with pytest.raises(CommandError, match=PAY):
@@ -334,8 +430,8 @@ def test_job_status_shows_the_jobs_and_a_failure(monkeypatch: pytest.MonkeyPatch
     jobs = {j["job_type"]: j for j in body["jobs"]}
     assert (jobs[PAY]["failing"], jobs[PAY]["last_error_code"]) == (True, "PAY_SWEEP_INCOMPLETE")
     assert not (jobs[QUOTE]["failing"] or jobs[QUOTE]["overdue"])
-    assert "HOUSEKEEPING_FAILING" in body["reasons"]
-    assert body["phase10_jobs"][PAY]["pending"] == 1 and body["phase10_jobs"][PAY]["failed_attempts"] == 1
+    assert {"HOUSEKEEPING_FAILING", "PHASE10_JOB_FAILING"} <= set(body["reasons"])
+    assert body["phase10_jobs"][PAY]["pending"] == 1 and body["phase10_jobs"][PAY]["failing"] == 1
     out = StringIO()
     call_command("job_status", stdout=out)
     assert f"phase10 {PAY}: pending=1" in out.getvalue()
@@ -345,7 +441,7 @@ def test_job_status_shows_the_jobs_and_a_failure(monkeypatch: pytest.MonkeyPatch
     call_command("run_housekeeping", PAY, stdout=StringIO())  # by hand, without the waiting time
     health = {j.job_type: j for j in monitoring.housekeeping_health()}
     assert not (health[PAY].failing or health[PAY].overdue)
-    assert phase10.health()[PAY].failed_attempts == 0
+    assert phase10.health()[PAY].failing == 0
 
 
 def test_the_status_option_runs_nothing(capsys: Any) -> None:

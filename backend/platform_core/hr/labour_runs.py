@@ -9,6 +9,8 @@ the rate is hidden, and the amount for the proposal in ``costing.rates``.
   the year without an APPROVED calendar (the first is named) and a short day without hours refuse the run. A
   replaced calendar revision counts for no day, also not for the days that only it covered: a revision that
   starts in the middle of a year must be followed by one that covers the year.
+* **A pay change that is due but not applied yet** refuses the run: its rate would rest on the old pay for
+  good (REV-1282). The job of ``pay.pay_sweep`` applies it within minutes.
 * **Refusals name members** (``errors[].field`` = ``member:<id>``) only to a caller who may read pay.
 * **Hidden or not** is decided once, here, in the transaction of the run. The audit chain lock serialises
   every run, so two runs at the same time see each other. The answer is stored in ``reveals_pay`` and never
@@ -53,6 +55,7 @@ from platform_core.workforce.models import MemberStatus, ShiftAssignment, SkillS
 from . import disclosure, policy, vault, views
 from .labour import MemberInput, RunResult, attendance_minutes, calculate, period_days
 from .models import LabourRateRun, LabourRateRunInput, PayRecord
+from .pay import due_before_run
 from .refusals import H10
 
 RUN: Final = "hr.labour_rate.run"
@@ -61,6 +64,8 @@ PAYROLL: Final = "hr.payroll.read"
 RESOURCE: Final = "hr.labour_rate_run"
 _MAX_NAMED: Final = 100  # Problem.errors
 _DETAIL: Final = {
+    # what is pending is said nowhere in the answer: not everybody who may start a run may know about pay
+    H10.LABOUR_DATA_PENDING: "the data of this group for this day are not processed yet; try again later",
     H10.LABOUR_PAY_MISSING: "a member of the group has no pay record in force on this day",
     H10.LABOUR_ASSIGNMENT_MISSING: "a member does not have exactly one shift assignment on this day",
     H10.LABOUR_CALENDAR_NOT_APPROVED: "the whole Jalali year needs an approved calendar; first day without",
@@ -193,6 +198,7 @@ def create_labour_rate_run(
                 "nobody has this skill on this day",
                 errors=[FieldError("resource_class_id", H10.LABOUR_GROUP_EMPTY.value)],
             )
+        _refuse(caller, H10.LABOUR_DATA_PENDING, due_before_run(members, on))
         records = {
             r.member_id: r
             for r in PayRecord.objects.filter(member_id__in=members, effective_from__lte=on).order_by(

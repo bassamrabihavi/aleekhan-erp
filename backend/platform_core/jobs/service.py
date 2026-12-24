@@ -202,10 +202,17 @@ def finish_if_open(run_id: uuid.UUID, *, ok: bool, error_code: str = "") -> JobR
     return done
 
 
-def finish_stale(run_id: uuid.UUID, *, started_before: datetime, error_code: str) -> bool:
+def finish_stale(
+    run_id: uuid.UUID,
+    *,
+    started_before: datetime,
+    error_code: str,
+    states: tuple[JobState, ...] = (JobState.RUNNING,),
+) -> bool:
     """Close one RUNNING run FAILED ``error_code`` if it is *still* RUNNING and started before
     ``started_before`` - re-checked under the row lock; a row locked by its own (late) finisher is skipped
-    (``SKIP LOCKED``). Two concurrent sweeps close it once; returns whether this call closed it (REV-0471)."""
+    (``SKIP LOCKED``). Two concurrent sweeps close it once; returns whether this call closed it (REV-0471).
+    With CANCEL_REQUESTED in ``states`` a run that died after a cancel request is closed too (REV-1283)."""
     if not re.fullmatch(ERROR_CODE_PATTERN, error_code):
         raise ValidationFailed(errors=[FieldError("error_code", "INVALID")])
     closed = False
@@ -213,12 +220,13 @@ def finish_stale(run_id: uuid.UUID, *, started_before: datetime, error_code: str
         run = (
             JobRun.objects.select_for_update(of=("self",), skip_locked=True)
             .select_related("job_type")
-            .filter(pk=run_id, state=J.RUNNING, started_at__lt=started_before)
+            .filter(pk=run_id, state__in=states, started_at__lt=started_before)
             .first()
         )
         if run is None:
             raise NothingToDo()
-        _set(uow, run, J.FAILED, "finish", error_code=error_code, cancel_too_late=False)
+        too_late = run.state == J.CANCEL_REQUESTED
+        _set(uow, run, J.FAILED, "finish", error_code=error_code, cancel_too_late=too_late)
         closed = True
     return closed
 
@@ -328,9 +336,16 @@ HOUSEKEEPING_TYPES: Final = (
 )
 
 
-def run_job(job_type: str, *, task_key: str | None = None, max_batches: int = 100) -> JobRun:
-    """Run one housekeeping job under the job-run lifecycle; a checkpoint after each batch."""
-    fn = _housekeeping().get(job_type)
+def run_job(
+    job_type: str,
+    *,
+    task_key: str | None = None,
+    max_batches: int = 100,
+    fn: Callable[[], int] | None = None,
+) -> JobRun:
+    """Run one housekeeping job under the job-run lifecycle; a checkpoint after each batch. ``fn`` = the batch
+    function prepared by the caller. One with a ``close`` is told when the limit of batches stops it."""
+    fn = fn or _housekeeping().get(job_type)
     if fn is None:
         raise NotFound()
     run = enqueue(_system(), job_type=job_type, task_key=task_key or f"{job_type}:{uuid.uuid4()}")
@@ -343,6 +358,8 @@ def run_job(job_type: str, *, task_key: str | None = None, max_batches: int = 10
                 return JobRun.objects.get(pk=run.pk)
             if fn() == 0:
                 break
+        else:
+            getattr(fn, "close", lambda: None)()
     except Exception as exc:  # the type only: a message may quote data
         logger.error("job %s failed: %s", job_type, type(exc).__name__)
         code = getattr(exc, "job_error_code", "JOB_FAILED")

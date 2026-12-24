@@ -24,6 +24,7 @@ x-aleekhan-refusal-reasons:
   - METRIC_SOURCE_NOT_ALLOWED
   - LABOUR_GROUP_EMPTY
   - LABOUR_PAY_MISSING
+  - LABOUR_DATA_PENDING
   - LABOUR_ASSIGNMENT_MISSING
   - LABOUR_CALENDAR_NOT_APPROVED
   - LABOUR_SHORT_DAY
@@ -1442,7 +1443,8 @@ paths:
         on as_of, learners too, divided by their attendance minutes in the whole Jalali year that contains as_of. The
         minutes come from the approved calendar and the crew each member is assigned to on as_of, every break deducted,
         planned absences not. Nothing is guessed: missing data refuse the run (400 LABOUR_*). Every day of the year needs
-        an approved calendar, otherwise detail names the first missing date; a replaced calendar revision does not count. The errors name the members (field member:<id>) only for a caller with hr.payroll.read
+        an approved calendar, otherwise detail names the first missing date; a replaced calendar revision does not count. LABOUR_DATA_PENDING
+        = the data of the group for this day are not processed yet, try again later; it says no more to anybody. The errors name the members (field member:<id>) only for a caller with hr.payroll.read
         and a fresh MFA. The run is stored without any pay value or amount and the answer does not contain the rate. Whether
         the rate is hidden is decided once, with the runs that are visible at that moment (P10-D8, REV-1081).'
       x-aleekhan-permission: hr.labour_rate.run

@@ -13,20 +13,20 @@ nothing: a pay change was approved by three people before, and the pay value is 
 
 ## Run
 - Timer: `ops/systemd/aleekhan-phase10-jobs.timer` calls `ops/jobs/run_phase10_jobs.sh` every 5 minutes (TD).
-- A pass (`manage.py run_phase10_jobs`) runs a job when it has not succeeded yet on this day, or when due records exist. Otherwise it
+- A pass (`manage.py run_phase10_jobs`) runs a job when due records are ready, or when it has not succeeded yet on this day. Otherwise it
   writes nothing.
 - `run_housekeeping --all` runs the three jobs as well. This is harmless: a second run finds nothing to do.
 - Server switched off for some days: the first pass applies everything that is due, with the original start dates.
 
 ## Look
-- `run_phase10_jobs --status`: due records, running and dead runs, failed attempts, time of the next attempt. Runs nothing.
+- `run_phase10_jobs --status`: due records, how many of them failed and how many wait, running and dead runs, time of the next attempt. Runs nothing.
 - `job_status`: the jobs are in the list of housekeeping jobs and in the block `phase10_jobs`. Page 36 shows them too.
 
 | Result of a pass | Meaning |
 |---|---|
 | `SUCCEEDED`, `NOTHING_DUE` | in order |
 | `FAILED` | see the code below; exit code 1 |
-| `WAITING_FOR_RETRY` | the last run failed; the waiting time is not over. The exit code is 0: watch `job_status` |
+| `WAITING_FOR_RETRY` | all due records failed before and their waiting time is not over, or the last run failed as a whole. The exit code is 0: watch `job_status` |
 | `ALREADY_RUNNING` | another run is active, or it died less than 30 minutes ago (TD) |
 | `CANCELLED` | somebody stopped it on page 36; it runs again after the waiting time |
 | `NOT_RUN` | the job could not start, for example no database, or 1006 is not applied; exit code 1 |
@@ -38,16 +38,30 @@ nothing: a pay change was approved by three people before, and the pay value is 
 | `RUN_STALE` | the process died; the run was closed after 30 minutes | nothing; the next pass continues |
 
 Reasons in `job_status`: `HOUSEKEEPING_FAILING` (the last run failed), `HOUSEKEEPING_OVERDUE` (no success for 26 hours: is the timer
-running?), `PHASE10_JOB_STALE` (a dead run that no pass has closed yet: is the timer running?).
+running?), `PHASE10_JOB_STALE` (a dead run that no pass has closed yet: is the timer running?), `PHASE10_JOB_FAILING` (due records that failed,
+whatever run came later), `PHASE10_JOB_NOT_STARTED` (records are ready, it is after 01:00 in Tehran (TD) and no run started since
+midnight: the timer is stopped).
+
+- When the timer stops during the day, after a run of that day, no reason appears before 01:00 of the next day. Look at `pending`
+  minus `waiting`: above 0 for longer than some minutes means that nothing runs.
+- `pending: null` = this database role may not read the due records (the read-only role). It does not mean "nothing due": ask with the
+  application role.
+- A record that kills the whole process each time (not only an error) leaves no failure of its own: the runs end `RUN_STALE`, the job
+  waits longer each time, and the records after it wait too. Look for the last record in the audit before the run ended.
+- While an approved pay change is due but not applied, a labour rate run of that person's group is refused (`LABOUR_DATA_PENDING`).
 
 ## Retry and recover
+- Every failed record has its own waiting time; all others are handled at the next pass. While one is left, each run ends FAILED
+  (`PHASE10_JOB_FAILING`). Only a run that failed as a whole, was cancelled or died makes the job wait.
 - Retry is automatic: after 5, 10, 20, 40, 80, 160 minutes, then every 4 hours (TD), without end. Records that are done are not touched
   again.
-- To run at once after the cause is fixed: `manage.py run_housekeeping pay_effect_sweep`. It does not wait.
+- To run at once after the cause is fixed: `manage.py run_housekeeping pay_effect_sweep`. It tries every due record, also a waiting one.
 - Never write a pay record or a status by hand; the database refuses most of it and the audit would be missing.
 - The logs, audit rows, events and job rows of these jobs hold ids, codes and counts, never a value or a name.
 - A run stopped between creation and start stays `QUEUED`. It blocks nothing and can be cancelled on page 36.
 
 ## Rollback
 Stop the timer first. `migrate platform_core 1005` removes the three job types and their runs; everything the jobs wrote stays. Without the
-jobs, approved pay changes with a later start date do not take effect.
+jobs, approved pay changes with a later start date do not take effect, and
+labour rate runs of their groups are refused from that date on. With the new code on 1005, `run_housekeeping --all` ends with an error at
+the first PHASE_10 type; the earlier types have run by then.

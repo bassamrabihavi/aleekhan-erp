@@ -177,8 +177,9 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
   card as its source (1005).
 - Class of a rate against the class of the operation, and the unit of a price against the stock unit: engine.
 - Audit and outbox rows, permissions, MFA, "read implies log row": engine and API (10.3, 10.4).
-- Privileges of the database roles (`ops/db/grants.sql`): see the step hand-off; the read-only role would get SELECT
-  on `hr_pay_*` and `hr_labour_rate_*` with the current script.
+- Privileges of the database roles (`ops/db/grants.sql`): since 10.7 the read-only role has no SELECT on `hr_pay_*`,
+  `hr_labour_rate_*`, `costing_rate_revision`, `costing_estimate`, `costing_estimate_line` and `costing_quote_revision`. The DELETE and
+  UPDATE rights of the application role on the PHASE_10 tables are not narrowed yet; the triggers of 1002 protect them.
 
 Not in 10.2: `costing_material_cost_snapshot`, `costing_actual_snapshot`, `costing_variance` and performance targets
 (wait for PHASE_07 / 09).

@@ -10,7 +10,7 @@ SECURITY_BASELINE 4: "least privileged service accounts"; 2: "logs append-only u
 |---|---|---|
 | `owner` (e.g. `aleekhan_owner`) | `manage.py migrate` only (deploy step) | owns database, schema `public` and every object; DDL |
 | `app` (e.g. `aleekhan_app`) | web + worker processes at runtime | `CONNECT`; schema `USAGE`; `SELECT/INSERT/UPDATE/DELETE` on tables, sequences `USAGE/SELECT`; **no** DDL, not owner (cannot `ALTER ... DISABLE TRIGGER`, `DROP`, `TRUNCATE`); audit + compensation tables: `INSERT/SELECT` only; inbox: no `UPDATE`; `django_migrations` / `platform_schema_meta`: read only; `statement_timeout = 30s` |
-| `ro` (e.g. `aleekhan_readonly`) | reporting / support / backup verification | `SELECT` only, `default_transaction_read_only = on`, `statement_timeout = 120s` |
+| `ro` (e.g. `aleekhan_readonly`) | reporting / support / backup verification | `SELECT` only, not on the pay tables of PHASE_10 (below), `default_transaction_read_only = on`, `statement_timeout = 120s` |
 
 None of the roles is superuser, `CREATEDB`, `CREATEROLE`, `REPLICATION` or `BYPASSRLS`. A superuser is used only
 by IT for cluster administration (`SET session_replication_role = replica`, which would skip triggers, requires
@@ -22,6 +22,11 @@ Files:
 - `ops/db/grants.sql` - after **every** migration (idempotent): grants DML to `app`, narrows the append-only
   tables, read-only for `ro`.
 - `ops/db/roles_check.sh` - automated proof on a throw-away database.
+
+**Between `migrate` and `grants.sql`** the default privileges of `roles.sql` give `ro` SELECT on every new table. Run both in one
+deploy step. A pay table that is dropped and created again is open to `ro` until `grants.sql` has run.
+
+**`ro` still reads** `platform_audit_event`: ids of persons whose pay was changed or read, without a value.
 
 ## Passwords
 
@@ -75,6 +80,8 @@ the current role exactly as for a login of that role, so no password is ever gen
   exclusion or replace the guard functions; the PHASE_05 runtime runs as the app role
   (`devtools.phase05_engine.seed_phase05`: roster, solver run, approval, apply, absence, downtime, input consumer;
   `run_capacity_solves`, `run_capacity_solves --status`, `job_status`);
+- PHASE_10 (10.7, `ops/db/phase10_role_checks.sh`): the scheduled jobs run as the app role; `ro` is refused on every table and
+  view that holds pay, reads of pay or labour rate runs, and on the costing tables that hold a hidden labour rate;
 - the audit triggers are still enabled and the audit rows written by the app are intact.
 
 It always drops the database and the roles (trap). Result: `roles_check.json` + the log.

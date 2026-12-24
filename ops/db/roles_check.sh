@@ -472,6 +472,9 @@ for cmd in "run_capacity_solves --status" "run_capacity_solves" "job_status --js
   fi
 done
 
+# shellcheck source=ops/db/phase10_role_checks.sh
+. "$ROOT/ops/db/phase10_role_checks.sh"
+
 echo "== readonly role"
 expect_ok "ro: SELECT audit" "$RO" "SELECT count(*) FROM platform_audit_event"
 expect_ok "ro: SELECT outbox" "$RO" "SELECT count(*) FROM platform_outbox_event"

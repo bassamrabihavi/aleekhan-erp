@@ -29,7 +29,7 @@ from platform_core.engine.errors import AccessDenied, AleekhanError, MfaRequired
 from platform_core.engine.redaction import REDACTED
 from platform_core.engineering.opc_models import ResourceClass
 from platform_core.hr import commands as hr_commands
-from platform_core.hr import labour, labour_runs, vault
+from platform_core.hr import labour, labour_runs, pay, vault
 from platform_core.hr.labour import period_days
 from platform_core.hr.models import LabourRateRun, LabourRateRunInput, PayAccessLog, PayRecord
 from platform_core.hr.policy import PayPeriod
@@ -247,6 +247,34 @@ def test_everybody_has_the_whole_year_of_his_calendar_and_crew_on_the_day() -> N
 
 
 # ------------------------------------------------------------------------------------------------ refusals
+@db
+def test_a_due_pay_change_that_is_not_applied_yet_refuses_the_run() -> None:
+    """REV-1282: nobody without the pay permission learns that somebody's pay changes."""
+    cls, members = group("1000", "1000", "1000", "1000")
+    who, plain = hr(), w.holder("hr.labour_rate.run")
+    before = run(who, cls)
+    f.approved_pay_request(members[1], ON + DAY, "7000")  # starts after the day
+    f.pay_request(members[2], ON, "7000")  # nobody has approved it
+    assert run(who, cls).total_minutes == before.total_minutes
+    for m in members:
+        f.approved_pay_request(m, ON - DAY if m == members[0] else ON, "2000")
+    named = [f"member:{pk}" for pk in sorted(m.pk for m in members)]
+    assert refused("LABOUR_DATA_PENDING", who, cls) == named
+    assert refused("LABOUR_DATA_PENDING", plain, cls) == ["as_of"]
+    with pytest.raises(AleekhanError) as info:
+        run(plain, cls)
+    told = f"{info.value.detail} {info.value.errors}".lower()
+    assert not any(word in told for word in ("pay", "salary", "member", "change", "approv"))
+    pay.apply_due_pay()
+    after = run(who, cls)
+    records = LabourRateRunInput.objects.filter(run=after).values_list(
+        "pay_record__effective_from", flat=True
+    )
+    assert sorted(records) == [ON - DAY, ON, ON, ON]
+    fin = w.holder(*w.COSTING)
+    assert rate_of(fin, after).amount_rial == (D(8000) / after.total_minutes).quantize(D("0.0001"))
+
+
 @db
 def test_missing_data_refuse_the_run_and_only_a_reader_of_pay_is_told_who() -> None:
     cal = calendar()

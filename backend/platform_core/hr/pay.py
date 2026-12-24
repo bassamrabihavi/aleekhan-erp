@@ -26,12 +26,12 @@ from __future__ import annotations
 import datetime as dt
 import re
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from typing import Any, Final
 
 from django.db import IntegrityError, transaction
-from django.db.models import Q, QuerySet
+from django.db.models import Max, Q, QuerySet
 from django.views.decorators.debug import sensitive_variables
 
 from platform_core.authz.policy import Caller, can
@@ -397,6 +397,18 @@ def due_pay_members(after: uuid.UUID | None = None) -> QuerySet[PayChangeRequest
     if after is not None:
         due = due.filter(member_id__gt=after)
     return due.order_by("member_id").values_list("member_id", flat=True).distinct()
+
+
+def last_pay_written(members: Iterable[uuid.UUID], using: str = "default") -> dict[uuid.UUID, dt.datetime]:
+    """When the newest pay record of each person was written: a failure before it is over."""
+    rows = PayRecord.objects.using(using).filter(member_id__in=members).values("member_id")
+    return {r["member_id"]: r["at"] for r in rows.annotate(at=Max("created_at"))}
+
+
+def due_before_run(members: Iterable[uuid.UUID], on: dt.date) -> set[uuid.UUID]:
+    """Those with an approved change that starts up to ``on`` and has no pay record yet (REV-1282)."""
+    due = PayChangeRequest.objects.filter(_due(on), member_id__in=members)
+    return set(due.values_list("member_id", flat=True))
 
 
 def pay_sweep(*, page: int = PAGE, request_id: uuid.UUID | None = None) -> Sweep:

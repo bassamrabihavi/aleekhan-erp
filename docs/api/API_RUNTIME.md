@@ -706,7 +706,8 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 44 of 45 op
 - **Labour rate runs** (10.3b): `POST /hr/labour-rate-runs` (HR officer, fresh MFA) divides the pay of a group for one whole Jalali
   year by its attendance minutes in the Jalali year of `as_of`. Missing data are 400 `LABOUR_*`; only a caller with
   `hr.payroll.read` is told which members (`errors[].field` = `member:<id>`). Every day of the year needs an approved
-  calendar, else `detail` names the first missing date. The answer has no rate. `GET /costing/labour-rate-runs` gives Finance the
+  calendar, else `detail` names the first missing date. `LABOUR_DATA_PENDING` = the data for this day are not processed yet, try
+  again later (a due pay change that the job has not applied; the answer does not say so). The answer has no rate. `GET /costing/labour-rate-runs` gives Finance the
   runs to propose from, without count and minutes.
 - **Hidden labour rates**: `hidden_reason` is `SMALL_GROUP` or `COMPARISON`; then `amount_rial` is absent and `reason` masked for
   everybody without `hr.payroll.read`, and an estimate or quote that uses the rate has no total and no lines, also not the

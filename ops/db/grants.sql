@@ -133,6 +133,13 @@ REVOKE UPDATE, DELETE ON warehouse_stock_ledger, warehouse_receipt, integration_
 REVOKE INSERT, UPDATE, DELETE ON django_migrations FROM :"app";
 REVOKE INSERT, UPDATE, DELETE ON platform_schema_meta FROM :"app";
 
--- read-only role
+-- read-only role; one transaction, so that a repeated run opens no table of the REVOKE below for a moment
+BEGIN;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO :"ro";
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public FROM :"ro";
+-- PHASE_10 / 10.7: pay (also encrypted), who read whose pay, and the figures from which a hidden labour rate, and
+-- with it one person's pay, can be computed. Who may read them does so in the application, which logs it.
+REVOKE SELECT ON hr_pay_record, hr_pay_change_request, hr_pay_change_decision, hr_pay_access_log,
+    hr_labour_rate_run, hr_labour_rate_run_input, hr_pay_record_period_v, costing_rate_revision, costing_estimate,
+    costing_estimate_line, costing_quote_revision FROM :"ro";
+COMMIT;
