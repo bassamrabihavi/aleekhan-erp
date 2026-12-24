@@ -215,3 +215,13 @@ DEC-146,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-14 (a)"
 DEC-119,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-8 (a)"
 DEC-016,APPROVED,Bassam (employer),2026-12-23,card in PHASE_06 thread 11:30 UTC 2026-12-23 option (c): warehouse manager accepts each export after checking totals; same-date files flagged; missing items only counted; age limit = technical default 24h (labelled)
 DEC-016,APPROVED,APPROVED (employer card PHASE_06),2026-12-23,"(c) warehouse manager accepts; 24h technical default"
+DEC-097,APPROVED,Bassam (employer),2026-12-23,card in PHASE_06 thread 11:46 UTC 2026-12-23 option (a): warehouse reserves specific rolls/lots per serial (system suggests nearest expiry then oldest); missing = shortage; order of two serials as warehouse confirms; release needs a reason
+DEC-097,APPROVED,APPROVED (employer card PHASE_06),2026-12-23,"N6-4 (a)"
+DEC-136,APPROVED,Bassam (employer),2026-12-23,"PHASE_11 card 11:30 UTC 2026-12-23 (a): base forms first (customer, product, style, order, serial), second-person approval, mandatory field only for new records"
+DEC-096,PROVISIONAL,DEC-068 default,2026-12-23,"card asked in PHASE_06 thread ~15:45 UTC 2026-12-23, unanswered 2h; option (a) exact match only; reversible, later answer wins"
+DEC-136,APPROVED,APPROVED (employer card PHASE_11),2026-12-23,"N11-4 (a)"
+DEC-096,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"N6-3 (a) exact match"
+DEC-120,APPROVED,Bassam (employer),2026-12-23,"PHASE_07 card 11:29:48 UTC 2026-12-23 option (c): person's figures seen by the person, line supervisor, production manager and management; no ranking, no export, no pay link; retention open"
+DEC-120,APPROVED,APPROVED (employer card PHASE_07),2026-12-23,"N7-9 (c)"
+DEC-098,PROVISIONAL,DEC-068 default,2026-12-23,"card asked in PHASE_06 thread 18:41 UTC 2026-12-23, unanswered 2h; option (a); reversible, later answer wins"
+DEC-098,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-23,"N6-5 (a)"

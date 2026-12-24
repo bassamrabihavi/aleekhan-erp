@@ -4,6 +4,7 @@ planned operations."""
 from __future__ import annotations
 
 import re
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,7 @@ from ..devtools import phase07_factories as f7
 
 DOCS = Path(__file__).resolve().parents[3] / "docs"
 V70 = f7.migration("phase07_matrix_v70")
+V61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
 SHORT = {
     "OPT": ("operator_terminal",),
     "LSUP": ("line_supervisor",),
@@ -119,9 +121,12 @@ def test_the_database_has_these_rights_and_no_other() -> None:
             "permission_id", "role__code", "grant_mode", "max_sensitivity"
         )
     )
-    assert grants == {(a, r, V70.grant_mode(a, r), "") for a, codes in V70.GRANTS.items() for r in codes}
+    later = {("production.batch.read", "quality_manager", "SCOPE", "")}  # matrix 8.0: he decides on batches
+    assert grants == later | {
+        (a, r, V70.grant_mode(a, r), "") for a, codes in V70.GRANTS.items() for r in codes
+    }
     assert not {a for a, *_ in grants} & set(V70.WITHHELD)
-    assert (len({a for a, *_ in grants}), len(V70.WITHHELD)) == (36, 8)
+    assert (len({a for a, *_ in grants}), len(V70.WITHHELD)) == (37, 7)
     assert {(r, mode) for a, r, mode, _ in grants if a == "production.ledger.reverse"} == {  # DEC-117 (a)
         ("operator_terminal", "OWN"),
         ("line_supervisor", "SCOPE"),
@@ -145,21 +150,50 @@ def test_the_database_has_these_rights_and_no_other() -> None:
     assert dict(changed.values_list("code", "matrix_version")) == p08.versions(
         dict.fromkeys(V70.PREVIOUS_VERSIONS, "7.0")
     )
-    assert "owner_admin" not in V70.PREVIOUS_VERSIONS
+    assert "owner_admin" not in V70.PREVIOUS_VERSIONS  # 6.1 by 0060 (DEC-015 (a)) until the quality matrix
+    assert p08.V80.PREVIOUS_VERSIONS["owner_admin"] == "6.1"
     assert not RoleAssignment.objects.filter(role__in=changed).exists()  # DEC-003
+
+
+def _grants() -> set[tuple[str, str, str, str]]:
+    """Every grant of every other phase."""
+    rows = RolePermission.objects.exclude(permission__decision_id="DEC-112")
+    return set(rows.values_list("role__code", "permission_id", "grant_mode", "max_sensitivity"))
+
+
+@pytest.mark.django_db
+def test_nothing_of_v61_is_lost() -> None:
+    """0060 (DEC-015 (a)): what it granted stays granted, what it withheld stays withheld, except the
+    release of a hold, which it left to the quality matrix (DEC-143)."""
+    held = {(a, r) for r, a, *_ in _grants()}
+    assert {(a, r) for a, codes in V61.GRANTS.items() for r in codes} <= held
+    withheld = {(a, r) for a, r in held if a in V61.STILL_WITHHELD}
+    assert withheld == {("qa.material_hold.release", "quality_manager")}
+    assert {c: v for c, v in V70.PREVIOUS_VERSIONS.items() if c in V61.ROLES} == dict.fromkeys(
+        ("warehouse_officer", "warehouse_manager"), "6.1"
+    )
+    for role in ("warehouse_officer", "warehouse_manager"):  # they book receipts for PHASE_09
+        assert ("production.batch.read", role) in {(a, c) for a, cs in V70.GRANTS.items() for c in cs}
 
 
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.usefixtures("phase04_tx")
 def test_reverse_puts_every_role_back() -> None:
     drop_all_added_kind_counters()
-    leaf, schema, catalogue = _leaf(), _snapshot(), _catalogue()
+    leaf, schema, catalogue, others = _leaf(), _snapshot(), _catalogue(), _grants()
     try:
         _migrate((APP, f7.migration_name("phase07_rollback_guard")))
         assert f7.migration_name("phase07_matrix_v70") not in _applied()
         assert not Permission.objects.filter(action__in=list(V70.PERMISSIONS)).exists()
         versions = Role.objects.filter(code__in=list(V70.PREVIOUS_VERSIONS))
         assert dict(versions.values_list("code", "matrix_version")) == V70.PREVIOUS_VERSIONS
+        # v7.0 only adds: v6.1 before it is v6.1 after it. The quality matrix above it is gone as well
+        given = {(role, action) for role, action in p08.V80.EXTRA_GRANTS}
+        kept = {g for g in others if g[1] not in p08.V80.PERMISSIONS and g[:2] not in given}
+        assert _grants() == kept | {(role, action, "SCOPE", "") for role, action in p08.V80.TAKEN}
+        v61 = {c for c, v in Role.objects.values_list("code", "matrix_version") if v == "6.1"}
+        assert v61 == set(V61.ROLES)
     finally:
         _migrate(leaf)
+    assert _grants() == others
     assert (_snapshot(), _catalogue()) == (schema, catalogue)

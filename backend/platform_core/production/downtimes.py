@@ -18,9 +18,10 @@ from platform_core.engine.context import db_now
 from platform_core.engine.errors import NotFound
 from platform_core.engine.uow import UnitOfWork
 from platform_core.maintenance.models import Downtime
+from platform_core.planning.calendar_windows import TEHRAN, local_day
 
 from .batches import active_line
-from .models import ProductionActivity, ProductionDowntime, ProductionStation
+from .models import ProductionActivity, ProductionDowntime, ProductionStation, ShiftInstance
 from .p7common import (
     active_reason,
     authorize,
@@ -63,6 +64,21 @@ def _past(value: Any, field: str) -> dt.datetime:
     if at > db_now():
         refuse(R7.INVALID, field=field, detail="a stop is recorded when it happened, not before")
     return at
+
+
+def _not_before(line_id: uuid.UUID, machine_downtime_id: uuid.UUID | None) -> dt.datetime:
+    """How far back a stop may begin (REV-1031), read from records: the day of the last shift of the line, or
+    of an older one that is still open; without any shift today; and the stop of the machine it stands for, if
+    that began earlier."""
+    today = local_day(db_now())
+    rows = ShiftInstance.objects.filter(line_id=line_id, business_date__lte=today)
+    days = rows.exclude(status="WITHDRAWN").values_list("business_date", flat=True)
+    last, still_open = days.order_by("-business_date").first(), days.filter(status="OPEN")
+    day = min((d for d in (last, still_open.order_by("business_date").first()) if d), default=today)
+    begin = dt.datetime.combine(day, dt.time.min, TEHRAN)
+    if machine_downtime_id is None:
+        return begin
+    return min(begin, Downtime.objects.values_list("start_at", flat=True).get(pk=machine_downtime_id))
 
 
 def _machine_stop(value: Any, line_id: uuid.UUID, *, needed: bool) -> uuid.UUID | None:
@@ -110,6 +126,12 @@ def start_downtime(
     with changing(caller, None, may, request_id) as uow:
         why = active_reason(reason_code_id, "LINE_STOP")
         machine = _machine_stop(machine_downtime_id, wanted, needed=why.needs_machine)
+        if at < _not_before(wanted, machine):
+            refuse(
+                R7.INVALID,
+                field="started_at",
+                detail="before the last shift of the line, or before the stop of the machine",
+            )
         row = ProductionDowntime.objects.create(
             line=line,
             station_id=station,

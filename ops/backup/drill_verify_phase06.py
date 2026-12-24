@@ -17,7 +17,9 @@ checker on profile revisions and counts, 06.6 staging, DEC-094 matrix v6.0):
 * every APPROVED import-profile revision and every APPROVED count was decided by another person than its
   maker / counter;
 * every warehouse input signal points to an outbox event; OPEN input needs point to a signal;
-* matrix v6.0: 37 permissions, the five WITHHELD permissions granted to nobody, no warehouse role releases a
+* matrix v6.0: 37 permissions, the WITHHELD permissions granted to nobody (06.8 matrix v6.1 = 0060: the
+  still withheld - receipt, requirement run, and the QA release until the quality matrix 0803 is applied;
+  issue / opening exactly to their section-14 holders once 0060 is applied), no warehouse role releases a
   QA hold.
 
 ``VERIFY_EXPECT_SIGNALS=0`` does not require warehouse input signals. ``VERIFY_SCOPE=stock`` (rollback
@@ -96,9 +98,26 @@ CHECKS: dict[str, str] = {
         SELECT (SELECT count(*) FROM platform_permission
                  WHERE decision_id = 'DEC-094' AND matrix_version = '6.0') = 37
            AND NOT EXISTS (SELECT 1 FROM platform_role_permission
-                            WHERE permission_action IN ('warehouse.receipt.post', 'warehouse.issue.post',
-                                                        'warehouse.opening.post', 'qa.material_hold.release',
-                                                        'supply.requirement.run'))
+                            WHERE permission_action IN ('warehouse.receipt.post', 'supply.requirement.run'))
+           -- the release of a hold: to nobody; to the quality manager alone once 0803 is applied (DEC-143)
+           AND (SELECT coalesce(string_agg(r.code, ',' ORDER BY r.code), '')
+                  FROM platform_role_permission rp JOIN platform_role r ON r.id = rp.role_id
+                 WHERE rp.permission_action = 'qa.material_hold.release')
+               = CASE WHEN EXISTS (SELECT 1 FROM django_migrations
+                                    WHERE app = 'platform_core' AND name = '0803_phase08_matrix_v80')
+                      THEN 'quality_manager' ELSE '' END
+           -- 06.8 matrix v6.1 (0060, DEC-015 (a)): issue / opening granted exactly to their
+           -- section-14 holders
+           -- once 0060 is applied, to nobody before it
+           AND (SELECT coalesce(string_agg(rp.permission_action || ':' || r.code, ','
+                                           ORDER BY rp.permission_action, r.code), '')
+                  FROM platform_role_permission rp JOIN platform_role r ON r.id = rp.role_id
+                 WHERE rp.permission_action IN ('warehouse.issue.post', 'warehouse.opening.post'))
+               = CASE WHEN EXISTS (SELECT 1 FROM django_migrations
+                                    WHERE app = 'platform_core' AND name = '0060_dec015_matrix_v61')
+                      THEN 'warehouse.issue.post:warehouse_manager,warehouse.issue.post:warehouse_officer,'
+                           || 'warehouse.opening.post:owner_admin,warehouse.opening.post:warehouse_manager'
+                      ELSE '' END
            AND NOT EXISTS (SELECT 1 FROM platform_role_permission rp
                              JOIN platform_role r ON r.id = rp.role_id
                             WHERE r.code IN ('warehouse_officer', 'warehouse_manager')

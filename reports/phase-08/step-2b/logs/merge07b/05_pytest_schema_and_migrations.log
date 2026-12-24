@@ -1,2 +1,4 @@
 # python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_schema.py platform_core/tests/test_phase05_step7_privacy.py platform_core/tests/test_phase02_migration_0029.py platform_core/tests/test_phase03_migrations.py platform_core/tests/test_phase04_migrations.py platform_core/tests/test_phase05_migrations.py platform_core/tests/test_phase06_migrations.py platform_core/tests/test_phase06_matrix.py platform_core/tests/test_phase06_schema.py
 # merge of 4407f21 into 6190f9e, uncommitted, 2026-12-23T21:38:21Z
+.....................................................................
+# stopped by hand, never finished: superseded by the checks of the next merge (../merge0060/)

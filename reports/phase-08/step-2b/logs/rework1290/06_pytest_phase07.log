@@ -1,0 +1,34 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase07_*.py platform_core/tests/test_api_phase07_*.py
+# final tree: 7660262 + merge of 1382cc0 + rework REV-1290..1300, uncommitted, 2026-12-23T23:26:16Z
+........................................................................ [  8%]
+........................................................................ [ 16%]
+........................................................................ [ 24%]
+........................................................................ [ 32%]
+........................................................................ [ 41%]
+..............F......................................................... [ 49%]
+........................................................................ [ 57%]
+........................................................................ [ 65%]
+........................................................................ [ 73%]
+........................................................................ [ 82%]
+........................................................................ [ 90%]
+........................................................................ [ 98%]
+.............                                                            [100%]
+=================================== FAILURES ===================================
+______________________ test_reverse_puts_every_role_back _______________________
+~/aleekhan-erp/backend/platform_core/tests/test_phase07_matrix.py:187: in test_reverse_puts_every_role_back
+    assert _grants() == others  # v7.0 only adds: v6.1 before it is v6.1 after it
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert {('code_rule_...PE', ''), ...} == {('code_rule_...PE', ''), ...}
+E     
+E     Extra items in the left set:
+E     ('qa_inspector', 'qa.material_grade.set', 'SCOPE', '')
+E     Extra items in the right set:
+E     ('quality_manager', 'quality.ncr.read', 'SCOPE', '')
+E     ('quality_manager', 'quality.grade.read', 'SCOPE', '')
+E     ('qc_inspector', 'quality.sample_plan.read', 'SCOPE', '')...
+E     
+E     ...Full output truncated (61 lines hidden), use '-vv' to show
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase07_matrix.py::test_reverse_puts_every_role_back
+1 failed, 876 passed in 1002.63s (0:16:42)
+# exit 1

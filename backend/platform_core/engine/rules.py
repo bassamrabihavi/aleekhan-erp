@@ -9,7 +9,8 @@ only change through a reviewed commit (no environment toggle can unlock a rule).
 code/die/stock and all other business rules are locked (PHASE_00 Gate). From PHASE_06 / 06.4 a decision
 applied as ``PROVISIONAL (DEC-068 default)`` in ``control/decisions/DECISION_LOG.md`` may be opened here
 as well (the employer's 2-hour default rule; listed in every report and Gate packet, reversible, a later
-answer wins): DEC-015 (PROVISIONAL) and DEC-095 (APPROVED option (c) by the employer) so far.
+answer wins). Open so far, all APPROVED by the employer: DEC-015 (a), DEC-016 (c), DEC-095 (c) and
+DEC-097 (a).
 Governance decisions approved in ``control/`` (e.g. DEC-045 about the backup drill) are not business
 rules and do not belong here.
 """
@@ -28,11 +29,27 @@ from .errors import DECISION_ID_RE, RuleNotApproved
 # Read-only view (REV-0010): runtime code cannot insert an entry and unlock a rule; the private dict below is
 # the only source and is edited in reviewed commits only.
 _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
-    # PHASE_06 / 06.4: DEC-015 (a) "meaning of stock" is PROVISIONAL (DEC-068 default: card asked 2026-12-22
-    # 10:25 UTC, unanswered 2 h, applied 12:31 UTC - control/decisions/DECISION_LOG.md). Implementation =
-    # warehouse/gates.py PROVISIONAL["DEC-015"], reviewed in 06.3 (reports/phase-06/step-3/REVIEW.md).
-    # Reversible: removing this line closes every DEC-015 gate again; a later employer answer wins.
-    "DEC-015": "PROVISIONAL (DEC-068 default) option (a); 06.4; reports/phase-06/step-3/REVIEW.md",
+    # PHASE_06 / 06.4: DEC-015 (a) "meaning of stock" opened as PROVISIONAL (DEC-068 default, 2026-12-22
+    # 12:31 UTC); 06.8: APPROVED option (a) by the employer (card 2026-12-23 10:32 UTC,
+    # control/decisions/DECISION_LOG.md), confirming the default. Implementation = warehouse/gates.py
+    # PROVISIONAL["DEC-015"], reviewed in 06.3 (reports/phase-06/step-3/REVIEW.md). Removing this line closes
+    # every DEC-015 gate again.
+    "DEC-015": (
+        "APPROVED option (a) (employer 2026-12-23 10:32 UTC); 06.4 / 06.8; reports/phase-06/step-3/REVIEW.md"
+    ),
+    # PHASE_06 / 06.8: DEC-016 (c) "Rahkaran snapshot validity" APPROVED by the employer (card 2026-12-23
+    # 11:30 UTC, DECISION_LOG.md): the warehouse manager accounts each export after checking its totals
+    # (accounter != uploader), two exports with the same date are accepted and flagged SAME_AS_OF (0055), an
+    # item missing from a file is only counted; the allowed age stays the labelled 24 h TECHNICAL_DEFAULT
+    # (seed 0006) until the employer gives a number. Built in 06.3 R1 (reports/phase-06/step-3/REVIEW.md).
+    # Removing this line closes snapshot accounting and reconciliation again.
+    "DEC-016": "APPROVED option (c) (employer 2026-12-23 11:30 UTC); 06.8; reports/phase-06/step-3/REVIEW.md",
+    # PHASE_06 / 06.8: DEC-097 (N6-4) reservation APPROVED option (a) by the employer (card 2026-12-23
+    # 11:46 UTC, DECISION_LOG.md): the warehouse reserves chosen rolls / lots per serial (suggestion: nearest
+    # expiry, then oldest), the missing part is a SHORTAGE, serials are served in the order the warehouse
+    # confirms, a release needs a reason (warehouse/separations.py, built in 06.3 R1). reserveSeparation
+    # stays closed while DEC-017 and DEC-096 are open. Removing this line closes the DEC-097 gate again.
+    "DEC-097": "APPROVED option (a) (employer 2026-12-23 11:46 UTC); 06.8; reports/phase-06/step-3/REVIEW.md",
     # PHASE_06 / 06.4: DEC-095 (N6-2) opening balance APPROVED by the employer, option (c) (card 2026-12-22
     # 13:33 UTC, DECISION_LOG.md): unlotted opening from the accounted Rahkaran totals now, physical counts in
     # waves (warehouse/postings.post_opening_balance, migration 0056). Removing this line closes the gate.
@@ -48,6 +65,9 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     "DEC-117": "APPROVED option (a) (employer); 07.3; reports/phase-07/step-3/REVIEW.md",
     "DEC-119": "APPROVED option (a) (employer 2026-12-23 10:34 UTC); 07.4; reports/phase-07/step-4/REPORT.md",
     "DEC-120": "APPROVED option (c) (employer 2026-12-23 11:29 UTC); 07.4; reports/phase-07/step-4/REPORT.md",
+    # N7-10, hall board: NOT approved. Asked by card on 2026-12-23, no answer within two hours, applied at
+    # 20:55 UTC. An answer of the employer replaces it; removing the line closes getPublicLineBoard again.
+    "DEC-121": "PROVISIONAL (DEC-068 default) option (a); 07.4; reports/phase-07/step-4/REPORT.md",
 }
 APPROVED_RULE_DECISIONS: Final[Mapping[str, str]] = MappingProxyType(_APPROVED_RULE_DECISIONS)
 

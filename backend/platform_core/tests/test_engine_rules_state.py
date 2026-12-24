@@ -22,28 +22,35 @@ GOLDEN_DIR = Path(__file__).parent / "golden"
 
 # ------------------------------------------------------------------------------------------- rule gate
 # PHASE_06 / 06.4: decisions applied as PROVISIONAL (DEC-068 default) in control/decisions/DECISION_LOG.md
-# whose implementation was reviewed; a reviewed commit adds a line here (removing it closes the gate again)
-PROVISIONAL_DEC068 = {"DEC-015"}
-# decisions APPROVED by the employer (DECISION_LOG.csv) whose implementation is in the reviewed commit
+# whose implementation was reviewed; a reviewed commit adds a line here (removing it closes the gate again).
+# 06.8: none left of PHASE_06 - DEC-015 (a) was confirmed by the employer (APPROVED 2026-12-23 10:32 UTC)
+PROVISIONAL_DEC068: set[str] = {"DEC-121"}  # 07.4: N7-10 (a), applied 2026-12-23 20:55 UTC
+# decisions APPROVED by the employer (DECISION_LOG.csv) whose implementation is in the reviewed commit, with
+# the approved option: DEC-095 (c) 2026-12-22 13:33 UTC (06.4); DEC-015 (a) 10:32 UTC and DEC-016 (c)
+# 11:30 UTC and DEC-097 (a) 11:46 UTC on 2026-12-23 (06.8)
 APPROVED_BY_EMPLOYER = {
-    "DEC-095": "c",  # 06.4: card 2026-12-22 13:33 UTC
-    **dict.fromkeys(
-        (f"DEC-{n}" for n in (113, 114, 115, 116, 117, 119)), "a"
-    ),  # 07.3 / 07.4: N7-2 to N7-6, N7-8
-    "DEC-120": "c",  # 07.4: N7-9
+    "DEC-015": "(a)",
+    "DEC-016": "(c)",
+    "DEC-095": "(c)",
+    "DEC-097": "(a)",
+    # 07.3 / 07.4: N7-2 to N7-6, N7-8; N7-9
+    **dict.fromkeys((f"DEC-{n}" for n in (113, 114, 115, 116, 117, 119)), "(a)"),
+    "DEC-120": "(c)",
 }
 
 
 def test_no_business_rule_approved_in_phase_00() -> None:
-    """PHASE_00 Gate: code/die/stock and every other business rule stay locked; 06.4 opens only the
-    PROVISIONAL (DEC-068 default) DEC-015, labelled as such (not APPROVED), and DEC-095 approved by the
-    employer (option (c)), labelled APPROVED; 07.3 adds DEC-113 to DEC-117, 07.4 DEC-119
-    and DEC-120."""
+    """PHASE_00 Gate: code/die/stock and every other business rule stay locked; from 06.4 the registry opens
+    only decisions APPROVED by the employer (labelled APPROVED with their option) or applied PROVISIONAL
+    (DEC-068 default, labelled as such): 06.8 = DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-097 (a); 07.3 =
+    DEC-113 to DEC-117 (a); 07.4 = DEC-119 (a), DEC-120 (c); all APPROVED; DEC-121 (a) is PROVISIONAL."""
     assert set(rules.APPROVED_RULE_DECISIONS) == PROVISIONAL_DEC068 | set(APPROVED_BY_EMPLOYER)
     for decision in PROVISIONAL_DEC068:
         assert rules.APPROVED_RULE_DECISIONS[decision].startswith("PROVISIONAL (DEC-068 default)"), decision
     for decision, option in APPROVED_BY_EMPLOYER.items():
-        assert rules.APPROVED_RULE_DECISIONS[decision].startswith(f"APPROVED option ({option})"), decision
+        note = rules.APPROVED_RULE_DECISIONS[decision]
+        assert note.startswith(f"APPROVED option {option}"), decision
+        assert "PROVISIONAL" not in note, decision
 
 
 def test_approved_rule_registry_is_immutable_at_runtime() -> None:
@@ -58,7 +65,7 @@ def test_approved_rule_registry_is_immutable_at_runtime() -> None:
     assert not rules.is_rule_approved("DEC-005")
 
 
-@pytest.mark.parametrize("decision_id", ["DEC-005", "DEC-006", "DEC-008", "DEC-016", "DEC-999"])
+@pytest.mark.parametrize("decision_id", ["DEC-005", "DEC-006", "DEC-008", "DEC-017", "DEC-999"])
 def test_require_approved_rule_blocks_unapproved(decision_id: str) -> None:
     with pytest.raises(RuleNotApproved) as exc:
         rules.require_approved_rule(decision_id, rule="synthetic.rule")

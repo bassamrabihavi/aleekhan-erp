@@ -2,8 +2,10 @@
 // raw file → staging → validation → snapshot, never into an operational posting (Rahkaran read only). Import profiles
 // (header mapping + unit declarations) are proposed by the data integration officer and approved by another person
 // with MFA; a batch is created from a CLEAN xlsx document revision of the documents page with its expected sha256
-// (the same file twice returns the first batch). Accounting a snapshot is gated by DEC-016, the raw cells (formulas)
-// by DEC-101: both are real calls that the server answers 409 RULE_NOT_APPROVED. Re-validating a batch is PLANNED.
+// (the same file twice returns the first batch). Accounting a snapshot (DEC-016 (c) APPROVED: the warehouse manager,
+// not the uploader, after the totals check, with MFA) is a real call; the raw cells (formulas) stay gated by DEC-101
+// (409 RULE_NOT_APPROVED). The notes come from the one gating table (api/phase06 GATED6). Re-validating a batch is
+// PLANNED.
 // The «سیاست ورود» of the mockup is shown as the only policy that exists (staging, read only). No price / tax.
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -95,7 +97,7 @@ function ImportsWorkspace({ batchId }: { batchId: string | null }) {
         actions={
           <>
             <PageInfoButtons
-              help={<p>فایل ابتدا در صفحه اسناد بارگذاری و پویش می‌شود. با پروفایل تأییدشده (نگاشت هدر و واحد) خوانده و در Staging اعتبارسنجی می‌شود؛ Snapshot حاصل فقط پس از تصمیم DEC-016 موجودی رسمی جاری می‌شود. همان فایل دوباره، همان دسته قبلی را برمی‌گرداند.</p>}
+              help={<p>فایل ابتدا در صفحه اسناد بارگذاری و پویش می‌شود. با پروفایل تأییدشده (نگاشت هدر و واحد) خوانده و در Staging اعتبارسنجی می‌شود؛ Snapshot حاصل فقط وقتی موجودی رسمی جاری می‌شود که مدیر انبار (نه بارگذار) پس از کنترل جمع‌ها آن را ثبت کند (DEC-016 مصوب). همان فایل دوباره، همان دسته قبلی را برمی‌گرداند.</p>}
               owner="داده و یکپارچگی · کارشناس یکپارچگی داده"
               sources={[
                 { label: "فایل", detail: "نسخه پاک (CLEAN) xlsx از صفحه اسناد با Hash" },

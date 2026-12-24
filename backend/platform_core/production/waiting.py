@@ -14,7 +14,6 @@ from .p7common import has_action, undecided
 #: command -> (permission, open decision)
 WAITING: Final[Mapping[str, tuple[str, str]]] = MappingProxyType(
     {
-        "getPublicLineBoard": ("production.public_board.read", "DEC-121"),
         "acceptIssuedMaterial": ("production.material.accept", "DEC-122"),
         "requestMaterialReturn": ("production.material.accept", "DEC-122"),
         "cancelMaterialReturnRequest": ("production.material.accept", "DEC-122"),

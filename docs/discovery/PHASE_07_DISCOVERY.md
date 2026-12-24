@@ -94,7 +94,7 @@ cost (10); AI actions (11); import of old progress records (12).
 | P07-C-16 | No time standard is published (DEC-011 method sheet unsigned), so percent of target cannot be computed | DEC-011; TC/03 | PROPOSED: `NO_APPROVED_STANDARD`, minutes null, never 0 |
 | P07-C-17 | A schedule can be committed only with published standards; requiring a committed schedule would stop production | PHASE_05 commit rule | RESOLVED by DEC-116 (a): warning, not a block |
 | P07-C-18 | Shift handover presumes a next shift; the factory has one shift a day | employer fact; page 28 | RESOLVED: DEC-118 (a), handed to the supervisor of the next working day |
-| P07-C-19 | Page 48 needs a screen without a person; accounts exist only for people, an operator session ends after 8 h idle / 12 h at most | `AccountKind`; DEC-052 | OPEN → DEC-121 |
+| P07-C-19 | Page 48 needs a screen without a person; accounts exist only for people, an operator session ends after 8 h idle / 12 h at most | `AccountKind`; DEC-052 | board built (DEC-121 (a) PROVISIONAL); the screen account is OPEN: an account without a person contradicts DEC-052 and changes the users table |
 | P07-C-20 | ROLES gives the operator "P station quantity", the supervisor only "R WIP" | ROLES l. Production Operator, Line Supervisor | RESOLVED by DEC-112 (a): supervisor may record for his own line, always under his own name |
 | P07-C-21 | "Rate of match at delivery" and "operator time overlap" look like judgements of people | pages 21, 28 | PROPOSED: overlap is a flag for review, no score |
 | P07-C-22 | Page 21 `InspectLeather` belongs to incoming quality | 21_28 page 24; PHASE_06 / 08 | RESOLVED: page 21 only shows the lot's quality state; inspection stays with Quality |
@@ -124,7 +124,7 @@ operator accounts), DEC-082 (release pins BOM and OPC), DEC-095 (c); the shift f
 | ~~DEC-118~~ handover: APPROVED (a), 2026-12-23 | P0 | nothing more: the supervisor of the next working day accepts or disputes (section 8) | — |
 | ~~DEC-119~~ stops: APPROVED (a), 2026-12-23 | P1 | nothing more: the supervisor records, the production manager approves reasons | machine stops (PHASE_05) |
 | ~~DEC-120~~ personal data: APPROVED (c), 2026-12-23 | P1 | nothing more; how long the figures are kept is open (F-10), nothing is deleted | recording work |
-| DEC-121 hall board | P1 | `getPublicLineBoard` | `getLineBoard` |
+| DEC-121 hall board: PROVISIONAL (a) by the 2-hour default, 2026-12-23 20:55 UTC | P1 | the display account of page 48; the percent (SWU number) | `getPublicLineBoard` |
 | DEC-122 material | P1 | `acceptIssuedMaterial`, `recordMaterialConsumption` | — |
 | DEC-123 cancelling | P1 | `cancelWorkOrder` | hold / resume |
 | DEC-124 maintenance | P2 | `openMaintenanceOrder`, `registerMeasuringInstrument`, `recordCalibration` | — |
@@ -177,7 +177,7 @@ this branch ends at 0056 and other branches also add migrations.
 | `production_shift_target_revision`, `production_shift_presence` | revision_no, target, source, reason; member_id, present | append-only targets; UNIQUE(shift, member) |
 | `production_shift_handover`, `…_line` | snapshot figures, given_by, received_by, same_person, status; counted_qty? | one per shift instance; snapshot immutable |
 | `production_reason_code` | kind, code, title_fa, outside_operator_control, needs_machine, status | UNIQUE(kind, code); approver ≠ proposer; empty at start |
-| `production_downtime` | line_id, station_id?, activity_id?, reason_code_id, machine_downtime_id?, started_at, ended_at?, status | ended > started; machine reference NOT NULL when the reason needs a machine |
+| `production_downtime` | line_id, station_id?, activity_id?, reason_code_id, machine_downtime_id?, started_at, ended_at?, status | ended > started; machine reference NOT NULL when the reason needs a machine; the service refuses a start before the day of the last shift of the line, or of an older open one (without a shift: today), unless the machine stop began earlier (REV-1031, assumption, open for the employer) |
 | `production_station`, `production_terminal_device` | line_id, code, title; device_no, title, status, last_seen_at | UNIQUE(line, code); empty at start |
 | `production_offline_event` | device_event_id, device_id, device_seq, captured_by, kind, payload, payload_hash, device_time, received_at, clock_offset, result, transaction_id? | UNIQUE(device_event_id); UNIQUE(device, device_seq) among APPLIED ones; an APPLIED output or scrap has its own posting (UNIQUE), other kinds none; payload immutable |
 | `maintenance_order`, `maintenance_spare_part_need`, `maintenance_instrument`, `maintenance_calibration_record` | machine_id, kind, due_on, status; description, qty; instrument_no; calibrated_on, valid_until, certificate, result | valid_until ≥ calibrated_on, NOT NULL for PASS and NULL for FAIL; calibration records append-only |
@@ -571,7 +571,8 @@ Not proven here: concurrency, the DB triggers, transfers between lines.
   (`COMPLETE_SETS_EXCEEDED`; he withdraws the handover). What was accepted is neither taken back nor scrapped by the sending
   line, and Quality does not take its release back (`UNITS_HANDED_OVER`). While a handover is PROPOSED the lines of the
   batch do not change and it is not merged. A set the receiving line spoiled in a shared section stays counted as
-  handed over, so that its approved replacement can follow. Consequence: a wrong count that both sides confirmed has no
+  handed over, so that its approved replacement can follow. After an accepted count neither end of a step between the two
+  lines moves to another line (REV-1017, `UNITS_HANDED_OVER`); steps inside one line stay free. Consequence: a wrong count that both sides confirmed has no
   correction command yet (employer question, packet part 4).
 - **Material receipt:** PENDING → ACCEPTED | DISPUTED.
 - **Shift:** OPEN → HANDOVER_PENDING → CLOSED; OPEN → WITHDRAWN. **Handover:** SUBMITTED → ACCEPTED | DISPUTED. A dispute closes the shift
@@ -605,6 +606,12 @@ the tap in `start_blockers`.
 | material short or not accepted; handover not counted | `MATERIAL_NOT_ACCEPTED`, `TRANSFER_NOT_RECEIVED` | TC/03 |
 | no released package; earlier operation not done; order on hold | `PACKAGE_NOT_RELEASED`, `OUTPUT_EXCEEDS_INPUT`, `WORK_ORDER_ON_HOLD` | DOMAIN l.15, WIP-01 |
 | skill record expired, revoked, or only "learner" | `SKILL_NOT_VALID` | TC10, TC/06 |
+| the customer order line and its serial are cancelled | `SERIAL_CANCELLED` | REV-1016 |
+
+**Cancelled customer order (REV-1016).** Release, new batch and start read the serial under its lock, the one Commercial takes to
+cancel it, so a cancellation and a first start never both succeed; the database refuses release and start as well. Today
+Commercial and the guards of PHASE_02 refuse a cancellation once the order is released to planning (`CANCEL_AFTER_RELEASE`), so
+this rule is ready for the day a decision allows it. What becomes of an order already released is DEC-123.
 
 The hold state is read with `quality.services.holds.quality_hold_state(caller, *, work_batch_id=None,
 material_lot_id=None)` of PHASE_08: CLEAR lets the start through, ON_HOLD and UNKNOWN stop it. Units held in Production's
@@ -719,7 +726,7 @@ BOUND = operation exists in this contract or is served today; LATER = other phas
 | 28 | stops outside control | BOUND; DEC-119 (a); empty until the factory enters its reasons |
 | 28 | handover | BOUND `submitShiftHandover` …; DEC-118 (a) |
 | 28 | register line issue | BOUND: stop (`startProductionDowntime`) or task (`createTask`) |
-| 48 | state, percent, alerts, time | blocked DEC-121; percent also by the open SWU number |
+| 48 | state, percent, alerts, time | BOUND, DEC-121 (a) PROVISIONAL; percent NOT_DECIDED until the SWU number is given; alerts STOP_OPEN, MACHINE_DOWN, BATCH_ON_QUALITY_HOLD (our list) |
 | 48 | full screen | browser only |
 | 51 | machine calendar, stop, release | served today (PHASE_05) |
 | 51 | maintenance orders, spare parts, calibration alerts | BOUND; writes blocked DEC-124 |
@@ -730,7 +737,7 @@ Operator terminal: large touch targets, one action per step, Persian digits show
 
 `docs/api/planned/phase-07.yaml`: valid OpenAPI 3.1; all operations `planned`, step 07.4, session required,
 `Idempotency-Key` on every mutation, `If-Match` on every action on an existing record, no DELETE. 6 operations blocked by
-DEC-018, 10 wait for open proposals (DEC-121 … DEC-124), 92 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
+DEC-018, 9 wait for open proposals (DEC-122 … DEC-124), 93 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
 are exact copies of the shared contract (listed in the file, dropped at the merge); the test proves equality and that
 nothing else collides.
 
@@ -902,19 +909,22 @@ connected yet: a receipt, a customer return and closing an order are refused (`I
 **Who may write (REV-1005).** The calling phase checks its right with its own record scope. Production checks again, so that a
 forgotten check fails closed: the caller reads the batch (`production.batch.read`) **and** holds the right the connected phase
 names in its port (`QualityPort.rights`, `FinishedGoodsPort.receipt_rights`); without it `ACCESS_DENIED`, without a
-connected phase `INTERFACE_NOT_CONNECTED`. Names taken from the planned contracts of PHASE_08 and PHASE_09, *to be confirmed*:
+connected phase `INTERFACE_NOT_CONNECTED`. Names and holders confirmed by PHASE_08 and PHASE_09 (thread messages, 2026-12-23):
 
-| Call | Port field | Permission |
-|---|---|---|
-| `apply_quality_disposition`, `open_returned_goods_rework` | `rights.decide` | `quality.qc_disposition.decide` |
-| `reverse_quality_disposition` | `rights.reverse` | `quality.qc_disposition.reverse` |
-| `apply_fg_receipt` | `receipt_rights.receive` | `fg.receipt.post` |
-| `reverse_fg_receipt` | `receipt_rights.reverse` | `fg.receipt.return` |
+| Call | Port field | Permission | Held by |
+|---|---|---|---|
+| `apply_quality_disposition`, `open_returned_goods_rework` | `rights.decide` | `quality.qc_disposition.decide` | quality_manager only |
+| `reverse_quality_disposition` | `rights.reverse` | `quality.qc_disposition.reverse` | quality_manager only |
+| `apply_fg_receipt` | `receipt_rights.receive` | `fg.receipt.post` | warehouse_officer, also for `closeReturn` |
+| `reverse_fg_receipt` | `receipt_rights.reverse` | `fg.receipt.return` | warehouse_manager |
+
+All of them also need `production.batch.read`. Matrix v7.0 grants it to warehouse_officer and warehouse_manager. The role
+`quality_manager` does not exist in this branch; the migration of PHASE_08 that creates it has to grant it.
 
 Nobody decides units he submitted (`DECIDER_IS_SUBMITTER`, 403 SELF_APPROVAL_FORBIDDEN): the submission decided or taken
 back, and for returned goods every submission of the source batch. Neither discovery nor the contract of PHASE_08 says
-otherwise. A receipt is no decision, so there is no such rule for the store. *To confirm with PHASE_09:* `closeReturn` books the
-good part again with `apply_fg_receipt` and is planned for holders of `dispatch.return.receive`; they need `fg.receipt.post` as well.
+otherwise. A receipt is no decision, so there is no such rule for the store. `closeReturn` books the good part
+again with `apply_fg_receipt`; its caller holds `fg.receipt.post` (confirmed).
 
 **Planning.** Reads progress from events and a read service; production never changes a schedule.
 

@@ -21,11 +21,15 @@ Abbreviations: `P08` = PHASE_08.md; `ROLES` = `handoff/05_SECURITY/ROLE_PERMISSI
 `SECURITY_BASELINE_FA.md`; `STATE_EVENT`, `DOMAIN` = the files in `handoff/02_DOMAIN_CONTRACTS/`; `ARCH` =
 `ARCHITECTURE_OVERVIEW_FA.md`; `21_28…`, `45_52…` = the two design-catalogue folders; `WH` = `backend/platform_core/warehouse/`.
 
+**Revision 12 (2026-12-23, rework REV-1290 - REV-1300).** The database counts the pieces of a release record as one sum (P08-INV-29), and a record that later steps name is never withdrawn (P08-INV-23).
+Choices marked **INTERIM** are cautious rules of this step. **They are not employer decisions** and may be relaxed: a count above the notice is refused; a grade needs a value for every characteristic and no value
+outside its limits; a correction never raises the grade; the inspector of the goods does not lift their hold; the record of goods that a customer sent back is never withdrawn. 0060 is merged and `quality_manager` releases lot holds (REV-1286).
+
 **Revision 11 (2026-12-23, step 08.2b).** The tables of the product part exist: migrations 0804 (17 tables), 0805 (rules), 0806 (rollback guard). They have no engine, no
 operation and no connected port yet. §5 describes the design; where the built form differs, `PHASE_08_INTEGRATION_NOTES.md` §20 says so. The rule of DEC-145 is a database rule.
 The lock order starts with the work order (P08-INV-27). Incoming (lot) inspection is not built (N8-4).
 
-**Revision 10 (2026-12-23, integration).** The branches of PHASE_06 (to 0059) and PHASE_07 (0700 - 0703) are merged; the migrations are 0800 - 0803. N8-1 is DEC-143.
+**Revision 10 (2026-12-23, integration).** The branches of PHASE_06 (to 0059, later 0060) and PHASE_07 (0700 - 0703) are merged; the migrations are 0800 - 0803. N8-1 is DEC-143.
 **N8-3 is decided** (DEC-145, employer card, 06:31 UTC): every product is inspected until a sampling table of the factory is registered and approved. The hold read uses the
 public read of PHASE_06. **N8-6 is decided** (DEC-147, employer card, 10:32 UTC): a case closes only when at least one corrective action was done and the quality manager, who did not carry it out,
 verifies its effect with evidence. Not part of the answer: number format (INTERIM), a waiting period before the check (none enforced), who verifies when the quality manager acted himself
@@ -231,15 +235,15 @@ A missing fact refuses. A permit of another kind never changes the grade answer.
 **4.2b What is left of a permit (P08-INV-20; `permit_quantity_rule` in the contract; settles REV-1208 and REV-1209).**
 - **One formula: remaining = permitted quantity − Σ (quantity − given back) of the release records that name the permit and are not WITHDRAWN.**
 - Release: the remaining quantity covers the whole new release, read under the lock of the permit row.
-- Dispatch: uses quantity **inside the reservation of its release record**: Σ USE of the record + new quantity ≤ quantity of that record − given back
-  from wrong receipts. The remaining quantity does not change, so goods are never subtracted twice. Example (synthetic): permit 20, release 10, dispatch 10,
+- Dispatch: the whole match rule of §4.2a again, with the grade that the order requires now (REV-1293), and quantity **inside the reservation of its release record**: Σ USE of the record + new quantity ≤ quantity of
+  that record − blocked goods − returns of a wrong receipt or grade − part closed for receipt (REV-1292). The remaining quantity does not change, so goods are never subtracted twice. Example (synthetic): permit 20, release 10, dispatch 10,
   release 10 more: allowed, remaining 0.
 - **Given back** (employer card, 2026-12-23 04:33 UTC; agreed with PHASE_09): only by **our decision** on a return of origin DISPATCH_ENTRY_ERROR or
   RECEIPT_ENTRY_ERROR (GRADE_ERROR the same, PROPOSED), per original release record, for the **counted** quantity, whatever the outcome (RELEASED, REWORK, SCRAP). These goods did not
   really leave. Pieces that were not found give nothing back. It is booked in every state of the permit. Example (synthetic): permit 10, release 10,
   dispatch 10 by mistake, 7 counted: 7 given back, new release of 7 fits, remaining 0.
 - A return of refused goods or after acceptance gives nothing back: its new release needs room of its own.
-- Withdrawal, correction or reversal of a release gives the room back.
+- Withdrawal, correction or reversal of a release gives the room back. It is possible only while no return, use or blocked-goods decision names the record (P08-INV-23).
 - **"Used up" is remaining = 0 and no stored state.** There is no EXHAUSTED; the permit stays APPROVED until it expires or is revoked.
 - **Which permit: the user names it.** Every release of a grade lower than required carries `deviation_permit_id`, chosen by the person who releases
   among the permits that fit, also when only one fits; the system never fills it in. One release record names one permit; a quantity over two
@@ -254,7 +258,7 @@ quantity), readable under lock. The release stays ON_HOLD meanwhile. PHASE_09 po
 release; the old one gets no room back.
 
 Withdrawal and correction (**AGREED**, PHASE_09 §4): only while the net received quantity is zero, read under the release lock, and never once a notice or a
-return of a wrong receipt names the record (§4.2c). A record that names a customer
+returned part, permit use or blocked-goods decision names the record (§4.2c, P08-INV-23). A record that names a customer
 return has no receipt to reverse: once `closeReturn` posted it, only hold and blocked-goods disposition remain.
 
 Return re-inspection (**result AGREED**, INV-09-10 and §7.2; request AGREED, §4 at c578b08):
@@ -289,7 +293,7 @@ PHASE_07 2c492b5).
 **GRADE_ERROR (AGREED with PHASE_09, INV-09-14).** The count is right and the grade is wrong. The receipt is **not** taken back. We put the release record ON_HOLD; the goods still in
 store move to quarantine and are inspected again; the good part returns to the store under a new release record. The old record stays for the pieces that were shipped.
 **Still open:** (a) whether PHASE_07 wants its own source_kind for the rework of these goods; its text uses STORE_BLOCKED with our disposition id. (b) Pieces of that release that
-were not received yet: the hold blocks their receipt.
+were not received yet: the hold blocks their receipt; `closed_for_receipt_quantity` releases them under a corrected grade (integration notes §20).
 
 **4.3 PHASE_06 (confirmed by that thread).** `warehouse_quality_hold` may be referenced by a foreign key; it changes only by addition. PHASE_08
 supplies a pure function `eligible(lot_facts, line_requirement) -> refusal | None`; PHASE_06 wires it behind its DEC-096 gate. Today the same
@@ -369,7 +373,8 @@ Invariants:
 - **P08-INV-08** (DECIDED, QC-02) Only the quantity of ACTIVE release records can be shipped. ON_HOLD, WITHDRAWN and undecided units never.
 - **P08-INV-09** (PROPOSED) Submitted quantity equals the PHASE_07 ledger entry it names; a difference is refused, not corrected here.
 - **P08-INV-10** (DECIDED) CLOSED ⇒ evidence ≥ 1 and a verification.
-- **P08-INV-11** (first part DECIDED: DEC-143, DEC-147; REV-1281) Who verifies, closes or checks an effect has not worked on the case, whatever roles he holds; (PROPOSED) decider ≠ inspector; releaser ≠ applier. The grade part follows
+- **P08-INV-11** (first part DECIDED: DEC-143, DEC-147; REV-1281) Who verifies, closes or checks an effect has not worked on the case, whatever roles he holds; (PROPOSED) decider ≠ inspector; releaser ≠ applier; who edited a draft inspection counts as its inspector (`content_editors`), and
+  (INTERIM, REV-1296) who inspected the goods does not lift their hold. The grade part follows
   "maker-checker … grade" (SEC l.7), which is DECIDED.
 - **P08-INV-12** (limits DECIDED; exact form PROPOSED) A permit covers a grade only by the match rule of §4.2a: kind GRADE_DIFFERENCE, APPROVED, inside
   its window, same serial and unit, accepted grade = actual grade, required grade = required grade of the order, named revision in force. The same
@@ -381,16 +386,18 @@ Invariants:
 - **P08-INV-15** (DECIDED) Every command: one transaction, idempotency key, audit, outbox; a replay returns the stored answer.
 - **P08-INV-16** (DECIDED) No price, cost, salary or contact field; event payloads carry ids and codes only.
 - **P08-INV-17** (PROPOSED) A release record has one grade and one integer quantity and never changes; Σ replacements = withdrawn quantity.
+  A record withdrawn alone may be corrected later, whole (REV-1299). (INTERIM) A correction never gives a higher grade: that needs a new inspection.
 - **P08-INV-18** (PROPOSED) Each RELEASED line of a final gate, and each RELEASED part of a return, creates exactly one record of the same quantity.
   Besides that only a correction creates one.
 - **P08-INV-19** (PROPOSED) Every change or shipping use of a record holds its row lock; hold and dispatch can never both succeed on a stale state.
 - **P08-INV-20** (PROPOSED) Per permit: Σ (quantity − given back) of the non-withdrawn release records that name it ≤ its quantity (a returned piece
-  counts again, except after a wrong entry). Per record: Σ use ≤ quantity − given back from wrong receipts, and given back ≤ quantity (§4.2b).
+  counts again, except after a wrong entry). Per record: P08-INV-29.
 - **P08-INV-21** (PROPOSED by both threads) One return has one request and at most one disposition; its parts sum to the counted quantity; a record
   from a return names it for ever, also after a correction, and is never received as new production.
 - **P08-INV-22** (PROPOSED by both threads) A release record comes only from a submission with `is_final_gate` = true, or from a customer return.
-- **P08-INV-23** (PROPOSED by both threads) A record is withdrawn or corrected, and its disposition reversed, only while its net received quantity is
-  zero and neither an open notice of PHASE_09 nor a return of origin RECEIPT_ENTRY_ERROR names it (§4.2, §4.2c).
+- **P08-INV-23** (PROPOSED by both threads; stricter since REV-1290) A record is withdrawn or corrected, and its disposition reversed, only while its net received quantity is
+  zero, no open notice of PHASE_09 names it, and no returned part, permit use or blocked-goods decision ever named it (§4.2, §4.2c). (INTERIM) A record of goods that a customer sent back is never withdrawn, because its
+  goods are in the store and PHASE_09 cannot show that yet: hold and blocked-goods decision remain.
 - **P08-INV-24** (PROPOSED by both threads) A disposition is reversed at most once and only as a whole; the PHASE_07 reversal and the withdrawal of
   all its release records happen in one transaction.
 - **P08-INV-25** (PROPOSED by both threads) Goods in store under a held release leave only on a blocked-goods disposition; the hold is not lifted
@@ -398,9 +405,14 @@ Invariants:
 - **P08-INV-26** (N8-6 decided: a corrective action worked; the chain rule is our method) A case is VERIFIED only when every action is EFFECTIVE, CANCELLED or superseded by an EFFECTIVE one (directly or
   through a chain), and at least one **corrective** action is EFFECTIVE. A plan is approved only with a corrective action that can still work. A failed action and its check stay visible.
 - **P08-INV-28** (DECIDED, DEC-145; database rule since 0805) Without an approved sampling table that the standard names, the inspected quantity equals every open piece:
-  the submitted ones at the first inspection, the undecided and held ones later, the counted ones of a return. Only inspected pieces are decided.
+  the submitted ones at the first inspection, the undecided and held ones later, the counted ones of a return. A decision covers at most the pieces that were open when its inspection was submitted (`open_quantity`, REV-1294).
+- **P08-INV-29** (REV-1291, -1292; `phase08_record_balance`) Per release record, read under its row lock: blocked goods + returned for a wrong grade + max(shipped under the permit, sent back by the customer) + returned after a
+  wrong receipt + closed for receipt ≤ quantity. A return brings back at most what is received and not gone yet (as far as the database sees receipts), under a permit at most what was shipped, and (INTERIM) never more
+  than its notice says. One receipt is corrected by one return. An undecided return keeps its room. What Production may still receive is `phase08_receivable`.
+- **P08-INV-30** (INTERIM, REV-1297) A FINAL grade needs at least one value for every characteristic of the pinned standard, and no value outside its limits that was not replaced. How many values a characteristic needs, and whether a
+  found defect stops a grade, is not decided. Way out: scrap or rework the bad pieces, hold the others, inspect again.
 - **P08-INV-27** (PROPOSED, state of agreement §4.4) Locks are taken in the order work order → work batch → QC release record → deviation permit → stock balance, never backwards;
-  several rows of one kind in ascending id.
+  several rows of one kind in ascending id, all orders before the first batch (REV-1298).
 
 ## 6. State machines
 ### 6.1 Spec and sampling revision — PROPOSED
@@ -427,7 +439,7 @@ RETIRED is final, so a grade is retired only when nothing depends on it (REV-124
 Record: `ACTIVE → ON_HOLD → ACTIVE`; `ACTIVE | ON_HOLD → WITHDRAWN` (terminal). Hold: `ACTIVE → RELEASED | RECORD_WITHDRAWN`. A hold may be applied at
 any time, also after FG receipt; it does not bring back goods that were already dispatched. Held units of a submission are **not** in this
 machine: a later disposition moves them.
-Withdrawal and correction need a net received quantity of zero and neither notice nor return of a wrong receipt (P08-C-37, -38, §4.2c). A reversed disposition withdraws its records.
+Withdrawal and correction: P08-INV-23 (P08-C-37, -38, §4.2c). A reversed disposition withdraws its records.
 Blocked-goods disposition: `OPEN → ISSUED`. If fewer goods are found than decided, it cannot be closed yet; to settle in 08.3 with PHASE_09.
 ### 6.5a Return re-inspection — PROPOSED (agreement per §4.4)
 `REQUESTED → IN_INSPECTION → DECIDED`; a cancelled inspection returns it to REQUESTED. DECIDED is terminal and matches `REINSPECTED` of the
@@ -604,8 +616,12 @@ The owner reads and decides nothing (DEC-003). No user is assigned.
 product_hold.read / .apply / .release, release_status.read, release_record.withdraw / .correct, summary.read. After the N8-1 answer
 `incoming_inspection.decide` belongs to QM only (this text had proposed QAI too).
 
-**Material (settled with PHASE_06, 2026-12-23):** `qa.material_grade.set` moved from `qa_inspector` to `quality_manager`; `qa.material_hold.release` stays WITHHELD (DEC-015 is APPROVED since 2026-12-23; the matrix version that grants it is agreed with PHASE_06, REV-1286) and its
-later recipient is `quality_manager`. The inspector keeps reading and applying holds.
+**Material (settled with PHASE_06, 2026-12-23):** `qa.material_grade.set` moved from `qa_inspector` to `quality_manager`; `qa.material_hold.release` belongs to `quality_manager` alone
+(granted by matrix 8.0 since the merge of 0060, REV-1286). Whoever applied a hold does not release it. The inspector keeps reading and applying holds.
+
+**Work batches:** `quality_manager` got `production.batch.read` (existing permission of matrix 7.0): `apply_quality_disposition` and `reverse_quality_disposition` of PHASE_07 refuse
+a caller who may not read the batch. `qa_inspector` has it since 7.0. `qc_inspector` does **not** have it: no operation that exists needs it from him. Whether the product inspector may open
+the batch, its history and the line board is a cell to decide with the inspection screens.
 
 **Staffing risk:** with one quality manager, a case he worked on cannot be decided by him, and no substitute is named yet (still open from the N8-1 question).
 

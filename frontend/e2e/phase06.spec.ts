@@ -1,32 +1,43 @@
 // PHASE_06 / 06.5 E2E against the real stack (scripts/e2e.sh: Django runserver + throw-away PostgreSQL DB + Vite
-// proxy). Serial: a synthetic warehouse world and synthetic people (one per matrix v6.0 role used, a second warehouse
-// manager) are seeded on the console (phase06-helpers.ts), then the pages are used through the UI by distinct people:
+// proxy). Serial: a synthetic warehouse world and synthetic people (one per matrix v6.1 role used, a second warehouse
+// manager) are seeded on the console (phase06-helpers.ts), then the pages are used through the UI by distinct people.
+// 06.8 UI wiring: DEC-015 (a), DEC-016 (c) and DEC-097 (a) are APPROVED and matrix v6.1 grants warehouse.issue.post
+// (warehouse officer / manager) and warehouse.opening.post (owner / manager); every action they opened is exercised
+// as a REAL backend call (a success where the seed allows it, otherwise the server's business refusal, never a 409
+// RULE_NOT_APPROVED); every gate still closed keeps its 409 with the decision id.
 //   STOCK-01 (page 49): stock from the API, the FRESH snapshot banner (WH-01, its basis and flags visible), a lot's
 //          availability; a cycle count created / counted / submitted by one warehouse manager, approved by ANOTHER
-//          (four-eyes, MFA), the counter cannot approve; the withheld return action is disabled with its reason
-//   SEP-01 (page 18): separation lines; «رزرو منتخب» is a real call refused 409 RULE_NOT_APPROVED with the decision id
+//          (four-eyes, MFA; DEC-015 count adjustment open), the counter cannot approve; a return from production posted
+//          by the manager (open; refused RETURN_EXCEEDS_ISSUE: nothing was issued to the serial, reserving stays closed);
+//          the unlotted opening balance posted by the second manager after the MFA step-up (open; the server's
+//          business refusal: the only matched material already holds stock)
+//   SEP-01 (page 18): separation lines; «رزرو منتخب» is a real call refused 409 RULE_NOT_APPROVED (DEC-017 / DEC-096);
+//          the issue is open for the officer but disabled with its reason (no active reservation to issue)
 //   GAP-01 (page 19): GAP list / detail; closing is refused 409 RULE_NOT_APPROVED (DEC-098) with the decision id
 //   REQ-01 (page 20): no requirement run can exist (supply.requirement.run WITHHELD): honest empty table, PLANNED list,
 //          the run / PR actions disabled with their reasons
-//   QA-01 (page 24): a quality hold applied by the QA inspector; release / reject WITHHELD (disabled with reason); the
-//          lot grade is refused 409 (DEC-096) after the MFA step-up
+//   QA-01 (page 24): a quality hold applied by the QA inspector; release / reject stay WITHHELD in matrix v6.1 (DEC-143:
+//          the PHASE_08 quality manager decides; disabled with reason); the lot grade is refused 409 (DEC-096) after MFA
 //   IMP-01 (page 43): a mapping revision proposed by the data integration officer, approved by the warehouse manager
 //          (role separation, MFA); raw cells refused 409 (DEC-101); the ERP write-back / validate stay PLANNED
 //   REC-01 (page 44): findings decided by the data integration officer, signed off by a warehouse manager who is not the
-//          creator (MFA); a new reconciliation is refused 409 (DEC-016)
+//          creator (MFA); a new reconciliation is created (DEC-015 / DEC-016 APPROVED) and opens with its findings
+//   SNAP-01 (page 43): a STAGED Rahkaran export accounted by a warehouse manager who is not its uploader (DEC-016 (c),
+//          MFA): it becomes the current snapshot
 //   [simulated] banner states STALE / UNKNOWN / SAME_AS_OF / TECHNICAL_DEFAULT on the real response (route rewrite),
 //   [simulated failure] loading and error states; keyboard; denied roles; axe; screenshots at 1440/1180/768/390.
 import { expect, test, type Page } from "@playwright/test";
 
 import { answerStepUp, expectNoAxeViolations, SYN_LABEL } from "./phase01-helpers";
 import { login, type Session } from "./phase02-helpers";
-import { seedPhase06, shots6, type Seed6, type Who6 } from "./phase06-helpers";
+import { seedPhase06, shots6, stageSnapshot6, type Seed6, type Who6 } from "./phase06-helpers";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(300_000);
 
 const RUN = Date.now().toString(36).slice(-5);
 let seed: Seed6;
+let stagedSnapshot = "";
 const s: Partial<Record<Who6, Session>> = {};
 
 async function who(k: Who6, browser: Parameters<typeof login>[0]): Promise<Session> {
@@ -52,7 +63,16 @@ async function expectRuleBlocked(scope: Page | ReturnType<Page["getByTestId"]>, 
 
 test.beforeAll(() => {
   seed = seedPhase06(RUN);
+  stagedSnapshot = stageSnapshot6(RUN, seed.w6);
 });
+
+/** An open action answered by the server's business refusal (never 409 RULE_NOT_APPROVED): the gate is open. */
+async function expectBusinessRefusal(scope: ReturnType<Page["getByTestId"]>, code: RegExp): Promise<void> {
+  const box = scope.getByTestId("action-error").first();
+  await expect(box).toBeVisible({ timeout: 15_000 });
+  await expect(box).toContainText(code);
+  await expect(scope.getByTestId("rule-blocked")).toHaveCount(0);
+}
 
 test.afterAll(async () => {
   for (const x of Object.values(s)) await x.ctx.close();
@@ -113,22 +133,63 @@ test("STOCK-01 (page 49): stock, FRESH banner, cycle count counted by one manage
   await answerStepUp(whm2.page, whm2.totp, 4000);
   await expect(cd2.getByTestId("count-status")).toContainText("تأیید", { timeout: 15_000 });
   await whm2.page.keyboard.press("Escape");
+
+  // 06.8: the return from production is open for the manager (warehouse.issue.post, matrix v6.1): a real call that the
+  // server refuses on the business rule (nothing was issued to the serial: reserving stays closed by DEC-017 / DEC-096)
+  await expect(p.getByTestId("return-disabled")).toHaveCount(0);
+  await p.getByTestId("return-new").click();
+  const rd = p.getByTestId("return-dialog");
+  await expect(rd.getByTestId("return-gate-note")).toHaveCount(0);
+  await expect(rd.getByTestId("return-lot").locator("option", { hasText: seed.w6.lot_nos[0] ?? "" })).toHaveCount(1, { timeout: 15_000 });
+  await rd.getByTestId("return-lot").selectOption({ label: seed.w6.lot_nos[0] ?? "" });
+  await expect(rd.getByTestId("return-serial").locator(`option[value="${seed.w6.serial_id}"]`)).toHaveCount(1, { timeout: 15_000 });
+  await rd.getByTestId("return-serial").selectOption(seed.w6.serial_id);
+  await rd.getByTestId("return-to").selectOption(seed.w6.bin_id);
+  await rd.getByTestId("return-qty").fill("1");
+  await rd.getByTestId("return-reason").fill(`بازگشت ساختگی ${RUN} (${SYN_LABEL})`);
+  await rd.getByTestId("return-submit").click();
+  await expectBusinessRefusal(rd, /RETURN_EXCEEDS_ISSUE|برگشت از حواله سریال بیشتر است/);
+  await expectNoAxeViolations(p);
+  await p.keyboard.press("Escape");
+
+  // 06.8: the opening balance is open for the second manager (warehouse.opening.post, MFA; DEC-095 (c)): the unlotted
+  // opening from the ACCOUNTED snapshot (accounted by the seed's manager, not by this person) - a real call after the
+  // step-up, refused on the business rule (the snapshot's only matched material already holds stock)
+  await go(whm2.page, "/warehouse/stock", "counts-panel");
+  await whm2.page.getByTestId("opening-new").click();
+  const od = whm2.page.getByTestId("opening-dialog");
+  await expect(od.getByTestId("opening-gate-note")).toHaveCount(0);
+  await od.getByTestId("opening-method").selectOption("SNAPSHOT_UNLOTTED");
+  await expect(od.getByTestId("opening-snapshot").locator(`option[value="${seed.w6.snapshot_id}"]`)).toHaveCount(1, { timeout: 15_000 });
+  await od.getByTestId("opening-snapshot").selectOption(seed.w6.snapshot_id);
+  await expect(od.getByTestId("opening-location").locator("option")).not.toHaveCount(1, { timeout: 15_000 });
+  await od.getByTestId("opening-location").selectOption({ index: 1 });
+  await od.getByTestId("opening-reason").fill(`افتتاحیه ساختگی ${RUN} (${SYN_LABEL})`);
+  await od.getByTestId("opening-submit").click();
+  await answerStepUp(whm2.page, whm2.totp, 4000);
+  await expectBusinessRefusal(od, /COUNT_EMPTY|STATE_TRANSITION_NOT_ALLOWED|OPENING_BALANCE_EXISTS/);
+  await whm2.page.keyboard.press("Escape");
   await shots6(whm2.page, "stock", async () => {
     await expect(whm2.page.getByTestId("stock-table")).toBeVisible();
   });
 });
 
-test("SEP-01 (page 18): separation lines; reserve refused 409 RULE_NOT_APPROVED with the decision id", async ({ browser }) => {
+test("SEP-01 (page 18): separation lines; reserve refused 409 (DEC-017 / DEC-096); issue open but nothing reserved", async ({ browser }) => {
   const x = await who("who", browser);
   const p = x.page;
   await go(p, `/warehouse/separations/${seed.w6.separation_id}`, "separation-page");
   await expect(p.getByTestId("sep-no").first()).toContainText(seed.w6.separation_no);
   await expect(p.getByTestId("sep-row").first()).toBeVisible();
   await expect(p.getByTestId("sep-gate-note")).toContainText("DEC-017");
-  await expect(p.getByTestId("sep-issue-withheld")).toBeDisabled();
-  await expect(p.getByTestId("sep-issue-withheld")).toHaveAttribute("title", /WITHHELD/);
+  await expect(p.getByTestId("sep-gate-note")).toContainText("DEC-096");
+  await expect(p.getByTestId("sep-gate-note")).not.toContainText("DEC-097");
+  // 06.8: the officer holds warehouse.issue.post (v6.1); with no active reservation the issue says why (not WITHHELD)
+  const issue = p.getByTestId("sep-issue-disabled");
+  await expect(issue).toBeDisabled();
+  await expect(issue).toHaveAttribute("title", /رزرو فعالی برای حواله نیست.*DEC-017/);
+  await expect(issue).not.toHaveAttribute("title", /WITHHELD/);
   await p.getByTestId("sep-reserve").click();
-  await expectRuleBlocked(p, /DEC-0(17|97|96)/);
+  await expectRuleBlocked(p, /DEC-0(17|96)/);
   await expectNoAxeViolations(p);
   await shots6(p, "separation", async () => {
     await expect(p.getByTestId("sep-table")).toBeVisible();
@@ -173,12 +234,13 @@ test("REQ-01 (page 20): no run can exist (WITHHELD): honest empty table, PLANNED
   });
 });
 
-test("QA-01 (page 24): hold applied by QA; release / reject WITHHELD; grade by the quality manager refused 409 (DEC-096) after MFA", async ({ browser }) => {
+test("QA-01 (page 24): hold applied by QA; the inspector neither releases nor rejects (DEC-143); grade by the quality manager refused 409 (DEC-096) after MFA", async ({ browser }) => {
   const qa = await who("qa", browser);
   const p = qa.page;
   await go(p, "/qa/materials", "qa-page");
   await expect(p.getByTestId("qa-row").first()).toBeVisible();
-  await expect(p.getByTestId("qa-alert-decision")).toContainText("DEC-015");
+  await expect(p.getByTestId("qa-alert-decision")).toContainText("DEC-143");
+  await expect(p.getByTestId("qa-alert-decision")).not.toContainText("DEC-015");
   const holdsBefore = await p.getByTestId("qa-alert").count();
   await p.getByTestId("qa-row").filter({ hasText: seed.w6.quarantine_lot_no }).getByTestId("qa-open").click();
   const d = p.getByTestId("qa-lot-dialog");
@@ -191,7 +253,7 @@ test("QA-01 (page 24): hold applied by QA; release / reject WITHHELD; grade by t
   await expect(d.getByTestId("qa-lot-holds")).toContainText(`توقف کیفی ساختگی ${RUN}`);
   for (const id of ["qa-release-withheld", "qa-reject-withheld"]) {
     await expect(d.getByTestId(id)).toBeDisabled();
-    await expect(d.getByTestId(id)).toHaveAttribute("title", /WITHHELD/);
+    await expect(d.getByTestId(id)).toHaveAttribute("title", /v6\.1.*WITHHELD.*DEC-143/);
   }
   // matrix 8.0 (DEC-143): the inspector no longer sets the lot grade, the quality manager does
   await expect(d.getByTestId("qa-grade-disabled")).toBeDisabled();
@@ -246,10 +308,10 @@ test("IMP-01 (page 43): mapping revision proposed by data integration, approved 
   });
 });
 
-test("REC-01 (page 44): findings decided, sign-off by a manager who is not the creator (MFA); new reconciliation 409 (DEC-016)", async ({ browser }) => {
+test("REC-01 (page 44): findings decided, sign-off by a manager who is not the creator (MFA); a new reconciliation is created", async ({ browser }) => {
   const dio = await who("dio", browser);
   const p = dio.page;
-  await go(p, "/integration/reconciliation", "page-recon");
+  await go(p, `/integration/reconciliation/${seed.w6.reconciliation_id}`, "page-recon");
   await expect(p.getByTestId("finding-row").first()).toBeVisible();
   await expect(p.getByTestId("erp-adjust-planned")).toBeDisabled();
   await expect(p.getByTestId("erp-adjust-planned")).toHaveAttribute("title", /ساخته نشده|هنوز/);
@@ -262,25 +324,53 @@ test("REC-01 (page 44): findings decided, sign-off by a manager who is not the c
     await expect(d).toBeHidden({ timeout: 15_000 });
   }
   await expect(p.getByTestId("decide-first-disabled")).toBeVisible({ timeout: 15_000 });
-  // opening a new reconciliation is gated by DEC-016
+  // 06.8: opening a new reconciliation is open (DEC-015 (a) / DEC-016 (c) APPROVED): a real call that succeeds on the
+  // current ACCOUNTED snapshot and navigates to the new reconciliation with its own findings
   await p.getByTestId("recon-new").click();
   const nd = p.getByTestId("recon-new-dialog");
-  await expect(nd.getByTestId("recon-gate-note")).toContainText("DEC-016");
+  await expect(nd.getByTestId("recon-gate-note")).toHaveCount(0);
   const snap = nd.getByTestId("recon-snapshot");
-  if ((await snap.inputValue()) === "") await snap.selectOption({ index: 1 });
+  await expect(snap.locator(`option[value="${seed.w6.snapshot_id}"]`)).toHaveCount(1, { timeout: 15_000 });
+  await snap.selectOption(seed.w6.snapshot_id);
   await nd.getByTestId("recon-create").click();
-  await expectRuleBlocked(nd, /DEC-016/);
-  await p.keyboard.press("Escape");
+  await expect(nd).toBeHidden({ timeout: 15_000 });
+  await expect(p).not.toHaveURL(new RegExp(seed.w6.reconciliation_id));
+  await expect(p).toHaveURL(/#\/integration\/reconciliation\/[0-9a-f-]{36}/);
+  await expect(p.getByTestId("recon-status")).toContainText("باز", { timeout: 15_000 });
+  await expect(p.getByTestId("finding-row").first()).toBeVisible({ timeout: 15_000 });
+  await expect(p.getByTestId("rule-blocked")).toHaveCount(0);
   await expectNoAxeViolations(p);
 
   const whm = await who("whm", browser);
-  await go(whm.page, "/integration/reconciliation", "control-panel");
+  await go(whm.page, `/integration/reconciliation/${seed.w6.reconciliation_id}`, "control-panel");
   await whm.page.getByTestId("recon-signoff").click();
   await answerStepUp(whm.page, whm.totp, 4000);
   await expect(whm.page.getByTestId("kpi-signoff")).not.toContainText("امضا نشده", { timeout: 15_000 });
   await shots6(whm.page, "reconciliation", async () => {
     await expect(whm.page.getByTestId("findings-table")).toBeVisible();
   });
+});
+
+test("SNAP-01 (page 43): a STAGED Rahkaran export accounted by a manager who is not its uploader (DEC-016 (c), MFA)", async ({ browser }) => {
+  const whm = await who("whm", browser);
+  const p = whm.page;
+  await go(p, "/integration/imports", "snapshots-panel");
+  await expect(p.getByTestId("snapshot-gate-note")).toHaveCount(0);
+  const rows = p.getByTestId("snapshot-row");
+  await expect(rows.first()).toBeVisible({ timeout: 15_000 });
+  const staged = rows.filter({ has: p.getByTestId("snapshot-account") });
+  await expect(staged).toHaveCount(1, { timeout: 15_000 });
+  await staged.getByTestId("snapshot-account").click();
+  await answerStepUp(p, whm.totp, 4000);
+  await expect(p.getByTestId("snapshot-account")).toHaveCount(0, { timeout: 15_000 });
+  await expect(p.getByTestId("snapshots-panel").getByTestId("action-error")).toHaveCount(0);
+  await expect(p.getByTestId("rule-blocked")).toHaveCount(0);
+  // the accounted export is now the current snapshot: one ACCOUNTED row, the earlier one superseded
+  await expect(rows.filter({ hasText: "ثبت‌شده (جاری)" })).toHaveCount(1);
+  await expect(rows.filter({ hasText: "جایگزین‌شده" }).first()).toBeVisible();
+  expect(stagedSnapshot).toMatch(/^[0-9a-f-]{36}$/);
+  await expect(p.getByTestId("snapshot-banner").first()).toHaveAttribute("data-freshness", "FRESH");
+  await expectNoAxeViolations(p);
 });
 
 test("[simulated] WH-01 banner: STALE / UNKNOWN with TECHNICAL_DEFAULT and SAME_AS_OF shown visibly (real response rewritten)", async ({ browser }) => {
@@ -349,9 +439,14 @@ test("denied roles: the viewer sees read-only pages, disabled actions and the ho
   await go(v, "/warehouse/stock", "page-stock");
   await expect(v.getByTestId("count-new-disabled")).toBeDisabled();
   await expect(v.getByTestId("count-new")).toHaveCount(0);
+  await expect(v.getByTestId("return-disabled")).toBeDisabled();
+  await expect(v.getByTestId("return-new")).toHaveCount(0);
+  await expect(v.getByTestId("opening-new")).toHaveCount(0);
   await go(v, `/warehouse/separations/${seed.w6.separation_id}`, "separation-page");
   await expect(v.getByTestId("sep-reserve-disabled")).toBeDisabled();
   await expect(v.getByTestId("sep-reserve")).toHaveCount(0);
+  await expect(v.getByTestId("sep-issue-disabled")).toHaveAttribute("title", /warehouse\.issue\.post/);
+  await expect(v.getByTestId("sep-issue")).toHaveCount(0);
   await go(v, `/warehouse/gaps/${seed.w6.gap_ids[0] ?? ""}`, "gap-page");
   await expect(v.getByTestId("gap-close")).toHaveCount(0);
   await go(v, "/qa/materials", "qa-page");

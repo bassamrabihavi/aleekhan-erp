@@ -1,4 +1,4 @@
-// PHASE_06 operations (docs/api/openapi-draft.yaml 0.17.0-draft, step 06.4) used by the UI of step 06.5: Rahkaran
+// PHASE_06 operations (docs/api/openapi-draft.yaml 0.19.0-draft; built in step 06.4) used by the UI of step 06.5: Rahkaran
 // import profiles / batches / staging rows / findings / raw cells (page 43), source snapshots and the stale banner
 // (WH-01, every page that shows official stock), reconciliation (page 44), locations / lots / ledger / availability /
 // cycle counts (page 49), QA holds and lot grade (page 24, PHASE_06 part), separation / reservation / issue (page 18),
@@ -458,7 +458,8 @@ export const K6 = {
   ref: ["p6", "ref"] as const,
 };
 
-/** Matrix v6.0 actions (DEC-094 APPROVED, migration 0054). Cosmetic in the UI: the server re-checks every call. */
+/** Matrix v6.0 actions (DEC-094 APPROVED, migration 0054; v6.1 grants, migration 0060). Cosmetic in the UI: the
+ * server re-checks every call. */
 export const PERM6 = {
   snapshotRead: "warehouse.snapshot.read",
   snapshotAccount: "warehouse.snapshot.account",
@@ -492,33 +493,83 @@ export const PERM6 = {
   requirementRun: "supply.requirement.run",
 } as const;
 
-/** The five matrix v6.0 permissions granted to NOBODY (0054 WITHHELD: every operation behind them is gated by
- * DEC-015 / DEC-017; a later matrix version grants them once the decisions close). */
-export const WITHHELD6: Readonly<Record<string, string>> = {
-  [PERM6.receiptPost]: "DEC-015 / DEC-017",
-  [PERM6.issuePost]: "DEC-015",
-  [PERM6.openingPost]: "DEC-015",
-  [PERM6.holdRelease]: "DEC-015",
-  [PERM6.requirementRun]: "DEC-015 / DEC-017",
+// ------------------------------------------------------------------------------------------- gating (one source)
+// THE single source of the PHASE_06 gating in the UI (06.8 UI wiring): every closed / open state, note and reason of
+// the pages is derived from the three tables below, so a page can never disagree with another or drift from the
+// backend. They mirror the backend exactly and are pinned against the contract markers by src/phase06.gating.test.ts:
+//   DECISIONS6   = warehouse/gates.py DECISION_STATE + engine/rules.py _APPROVED_RULE_DECISIONS (reviewed registry);
+//   OPERATION_GATES6 = warehouse/gates.py OPERATION_GATES (every decision an operation's rule gate needs);
+//   WITHHELD6    = migration 0060 STILL_WITHHELD (matrix v6.1 permissions granted to nobody).
+// The server stays the authority: an open action is a real call, a closed one still answers 409 RULE_NOT_APPROVED.
+
+/** State of each decision named by a PHASE_06 rule gate. APPROVED opens its gate line; OPEN keeps it closed. */
+export const DECISIONS6: Readonly<Record<string, { state: "APPROVED" | "OPEN"; option?: string; decided?: string }>> = {
+  "DEC-015": { state: "APPROVED", option: "a", decided: "2026-12-23" },
+  "DEC-016": { state: "APPROVED", option: "c", decided: "2026-12-23" },
+  "DEC-017": { state: "OPEN" },
+  "DEC-095": { state: "APPROVED", option: "c", decided: "2026-12-22" },
+  "DEC-096": { state: "OPEN" },
+  "DEC-097": { state: "APPROVED", option: "a", decided: "2026-12-23" },
+  "DEC-098": { state: "OPEN" },
+  "DEC-101": { state: "OPEN" },
+  "DEC-106": { state: "OPEN" },
 };
 
-/** The rule gates of the engine (warehouse/gates.py OPERATION_GATES) that are still CLOSED in the reviewed registry
- * (0.17.0-draft `x-aleekhan-blocked-by`). DEC-015 is open as PROVISIONAL (DEC-068 default) and DEC-095 is APPROVED
- * option (c); both are therefore not listed. The server is the authority: the button stays a real call, and a 409
- * RULE_NOT_APPROVED comes back with the decision id. */
-export const GATED6: Readonly<Record<string, readonly string[]>> = {
-  postMaterialReceipt: ["DEC-017"],
-  reserveSeparation: ["DEC-017", "DEC-097", "DEC-096"],
+/** warehouse/gates.py OPERATION_GATES: the decisions every engine operation's rule gate requires (order kept). */
+export const OPERATION_GATES6: Readonly<Record<string, readonly string[]>> = {
+  postMaterialReceipt: ["DEC-015", "DEC-017"],
+  postMaterialReturn: ["DEC-015"],
+  postOpeningBalance: ["DEC-015", "DEC-095"],
+  reverseEntry: ["DEC-015"],
+  approveCountAdjustment: ["DEC-015"],
+  releaseQualityHold: ["DEC-015"],
+  reserveSeparation: ["DEC-015", "DEC-017", "DEC-097", "DEC-096"],
+  issueSeparation: ["DEC-015"],
+  getWarehouseAvailability: ["DEC-015"],
   accountSourceSnapshot: ["DEC-016"],
-  createReconciliation: ["DEC-016"],
-  startRequirementRun: ["DEC-017", "DEC-106"],
+  createReconciliation: ["DEC-015", "DEC-016"],
+  startRequirementRun: ["DEC-015", "DEC-017", "DEC-106"],
   setLotGrade: ["DEC-096"],
   closeGapCase: ["DEC-098"],
   cancelGapCase: ["DEC-098"],
   listRawCells: ["DEC-101"],
 };
 
-/** Operations of 0.17.0-draft that stay PLANNED (not routed; x-aleekhan-planned-reason): the UI never offers them as
+const gatesWhere = (want: "APPROVED" | "OPEN"): Readonly<Record<string, readonly string[]>> =>
+  Object.fromEntries(
+    Object.entries(OPERATION_GATES6)
+      .map(([op, ds]) => [op, ds.filter((d) => (DECISIONS6[d]?.state ?? "OPEN") === want)] as const)
+      .filter(([, ds]) => ds.length > 0),
+  );
+
+/** The rule gates still CLOSED (derived): operation -> its decisions that are not approved. An operation that is
+ * not listed has an open gate (contract 0.19.0-draft `x-aleekhan-blocked-by`). */
+export const GATED6: Readonly<Record<string, readonly string[]>> = gatesWhere("OPEN");
+
+/** The approved decisions each operation implements (derived; contract `x-aleekhan-decided-by` minus DEC-094). */
+export const DECIDED6: Readonly<Record<string, readonly string[]>> = gatesWhere("APPROVED");
+
+/** True when an operation's rule gate is open (every decision it needs is approved). */
+export function gateOpen(operation: string): boolean {
+  return (GATED6[operation] ?? []).length === 0;
+}
+
+/** Matrix v6.1 permissions granted to NOBODY (migration 0060 STILL_WITHHELD): the decision that holds each one and
+ * the Persian reason shown on its disabled action. warehouse.issue.post and warehouse.opening.post were withheld in
+ * v6.0 for DEC-015 only and are granted by v6.1 (issue: warehouse officer / manager; opening: owner / manager). */
+export const WITHHELD6: Readonly<Record<string, { decisions: readonly string[]; reason: string }>> = {
+  [PERM6.receiptPost]: { decisions: ["DEC-017"], reason: "تا تصمیم DEC-017 (جدول تبدیل واحد مواد)" },
+  [PERM6.requirementRun]: { decisions: ["DEC-017"], reason: "تا تصمیم DEC-017 (جدول تبدیل واحد مواد)" },
+  [PERM6.holdRelease]: { decisions: ["DEC-143"], reason: "تا نقش مدیر کیفیت در فاز ۸؛ تصمیم آزادسازی با مدیر کیفیت است (DEC-143)" },
+};
+
+/** The reason of an action behind a WITHHELD permission of matrix v6.1, or null when the permission is not withheld. */
+export function withheldReason(perm: string): string | null {
+  const w = WITHHELD6[perm];
+  return w ? `مجوز ${perm} در ماتریس v6.1 به هیچ نقشی داده نشده است (WITHHELD ${w.reason}).` : null;
+}
+
+/** Operations of 0.19.0-draft that stay PLANNED (not routed; x-aleekhan-planned-reason): the UI never offers them as
  * working and never shows sample data in their place. */
 export const PLANNED6: Readonly<Record<string, string>> = {
   listRequirementRuns: "فهرست اجراهای نیاز هنوز ساخته نشده است: سرهم‌کردن ورودی (تقاضا، BOM و موجودی) از پایگاه داده آماده نیست.",

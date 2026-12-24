@@ -27,7 +27,12 @@ from platform_core.production import models as m
 from platform_core.production import store
 from platform_core.production.book import Line, Outcome, Source
 from platform_core.quality import product_models as q
-from platform_core.quality.models import QualityDeviationPermit, QualityGrade, QualitySamplePlanRule
+from platform_core.quality.models import (
+    QualityDeviationPermit,
+    QualityGrade,
+    QualitySamplePlanRule,
+    QualitySpecCharacteristic,
+)
 
 from . import phase04_factories as f4
 from . import phase05_factories as f5
@@ -404,8 +409,28 @@ def grade_result(
     )
 
 
-def submit_inspection(insp: q.QualityInspection, qty: int, by: User | None = None) -> q.QualityInspection:
+def answer(insp: q.QualityInspection) -> None:
+    """A conforming synthetic value for every characteristic that has none yet (REV-1297)."""
+    if insp.spec_revision_id is None:
+        return
+    done = q.QualityMeasurement.objects.filter(inspection=insp).values("characteristic")
+    rows = QualitySpecCharacteristic.objects.filter(spec_revision_id=insp.spec_revision_id)
+    for c in rows.exclude(pk__in=done).order_by("characteristic_no"):
+        over: dict[str, Any] = {"visual_result": "CONFORMING"}
+        if c.kind == "MEASURED":
+            judged = "NOT_JUDGED" if c.lower is None and c.upper is None else "WITHIN"
+            over = {"value": c.lower or c.upper or Decimal(1), "judgement": judged}
+        if c.instrument_required:
+            over["instrument_calibration"] = "NOT_VERIFIED"
+        measurement(insp, c, **over)
+
+
+def submit_inspection(
+    insp: q.QualityInspection, qty: int, by: User | None = None, *, answered: bool = True
+) -> q.QualityInspection:
     by = by or insp.created_by or user()
+    if answered:
+        answer(insp)
     q.QualityInspection.objects.filter(pk=insp.pk).update(inspected_quantity=qty, updated_by=by)
     return f8.step(  # type: ignore[no-any-return]
         insp, by, "SUBMITTED", inspected_by=by, submitted_at=Now()
@@ -451,7 +476,8 @@ def reverse(d: q.QualityDisposition, by: User | None = None) -> q.QualityDisposi
     """The records first (each is locked before it changes), then the reversal with its evidence."""
     by = by or user()
     with transaction.atomic():
-        for rec in q.QualityReleaseRecord.objects.filter(disposition=d).order_by("pk"):
+        records = q.QualityReleaseRecord.objects.filter(disposition=d).exclude(state="WITHDRAWN")
+        for rec in records.order_by("pk"):
             withdraw(rec, by)
         r = q.QualityDispositionReversal.objects.create(disposition=d, reason=NOTE, reversed_by=by)
         evidence(disposition_reversal=r)
@@ -614,6 +640,7 @@ def seed_product_quality(
     reverse(later)
     good, lower = (q.QualityReleaseRecord.objects.get(disposition=d, grade=g.grades[c]) for c in ("A+", "A"))
     issue(blocked(hold(good), 2), 2)
+    g.receive(lower, 3)
     permit_entry(lower, 3)
     back = g.inspected(request(notice([lower], 3), 2, "DISPATCH_ENTRY_ERROR"), 2)
     g.decide_return(back, [("RELEASED", 2, lower, "A", dp)])

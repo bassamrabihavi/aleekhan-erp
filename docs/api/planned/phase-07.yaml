@@ -4670,10 +4670,11 @@ paths:
       operationId: getPublicLineBoard
       summary: Hall board without personal data (page 48)
       description: 'Requires permission `production.public_board.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
-        DEC-121: 409 RULE_NOT_APPROVED until the employer decides it.'
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). DEC-121 (a)
+        PROVISIONAL (DEC-068 default), not approved. Every ACTIVE line the caller may see, by code. The percent waits for the
+        SWU number (NOT_DECIDED). The display account of the hall screen does not exist yet.'
       x-aleekhan-permission: production.public_board.read
-      x-aleekhan-pending-proposal:
+      x-aleekhan-provisional-by:
       - DEC-121
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -7547,7 +7548,11 @@ components:
         captured_offline:
           type: boolean
         recorded_by:
-          type: string
+          description: Null for a caller who may not see the figures of that person (DEC-120 (c)) - only the person himself
+            and holders of production.performance.read for the line of the operation see it.
+          type:
+          - string
+          - 'null'
           format: uuid
     ProductionLedgerEntryPage:
       type: object
@@ -7750,6 +7755,7 @@ components:
           type: string
           maxLength: 200
         state:
+          description: STOPPED - an open stop names the line as a whole. A stop of a station, a work or a machine is an alert.
           type: string
           enum:
           - RUNNING
@@ -7782,11 +7788,13 @@ components:
       - shift_title_fa
       - lines
       - as_of
+      - truncated
       properties:
         business_date:
           type: string
           format: date
         shift_title_fa:
+          description: Null without a running shift, or when the lines run different ones.
           type:
           - string
           - 'null'
@@ -7798,6 +7806,9 @@ components:
             $ref: '#/components/schemas/PublicBoardLine'
         as_of:
           $ref: '#/components/schemas/UtcTimestamp'
+        truncated:
+          description: There are more lines than shown.
+          type: boolean
     QcDispositionLine:
       type: object
       additionalProperties: false
@@ -9614,8 +9625,6 @@ x-aleekhan-conventions:
       - DEC-122
       recordMaterialConsumption:
       - DEC-122
-      getPublicLineBoard:
-      - DEC-121
       openMaintenanceOrder:
       - DEC-124
       registerMeasuringInstrument:
@@ -9722,7 +9731,8 @@ x-aleekhan-conventions:
     performance_rule: 'DEC-120 (c) APPROVED, 2026-12-23. Figures of one person are seen by the person, the supervisor of the line, the
       production manager and management; no ranking, no export, no link to pay. Counts and minutes belong to the
       shift whose planned window holds them, on the line of the operation; a reversed entry does not count. excluded_stop_min - his work
-      during stops whose reason is outside the control of the operator, each minute once; the minutes of a machine come
+      during stops whose reason is outside the control of the operator. Every minute counts once per row, also when two
+      works of the same person and operation overlap; the minutes of a machine come
       from Maintenance. How long the figures are kept is NOT decided and nothing is deleted.'
     privacy_rule: Per-person figures are S3, one row per person and operation; the public board has no personal field. No
       salary, price or cost field anywhere.
@@ -9736,6 +9746,7 @@ x-aleekhan-conventions:
       CUT_QTY_MISMATCH: STATE_TRANSITION_NOT_ALLOWED
       PACKAGE_NOT_RELEASED: STATE_TRANSITION_NOT_ALLOWED
       SERIAL_NOT_RELEASED: STATE_TRANSITION_NOT_ALLOWED
+      SERIAL_CANCELLED: STATE_TRANSITION_NOT_ALLOWED
       WORK_ORDER_EXISTS: STATE_TRANSITION_NOT_ALLOWED
       WORK_ORDER_ON_HOLD: STATE_TRANSITION_NOT_ALLOWED
       MATERIAL_NOT_ACCEPTED: STATE_TRANSITION_NOT_ALLOWED

@@ -15,6 +15,7 @@ from django.db.models import F, Q
 from platform_core.authz.policy import Caller
 from platform_core.engineering.models import PackageStatus
 from platform_core.engineering.opc_models import OpcResourceRequirement, ResourceKind
+from platform_core.product_identity.models import SerialStatus
 from platform_core.toolroom.models import ToolCondition, ToolInstance
 
 from . import ports
@@ -69,7 +70,7 @@ def _tools(ops: Sequence[BatchOperation]) -> dict[uuid.UUID, list[bool | None]]:
 
 def handed_over(ops: Sequence[BatchOperation]) -> dict[uuid.UUID, int]:
     """Units each operation may still take in of what its line counted and accepted, as
-    ``transfers.handed_left``; operations that nothing comes to from another line are left out."""
+    ``handed.handed_left``; operations that nothing comes to from another line are left out."""
     senders: dict[uuid.UUID, set[uuid.UUID]] = defaultdict(set)
     steps = BatchRouteEdge.objects.filter(successor__in=[o.pk for o in ops if o.line_id])
     crossing = steps.exclude(predecessor__line=F("successor__line")).filter(predecessor__line__isnull=False)
@@ -111,7 +112,8 @@ def handed_over(ops: Sequence[BatchOperation]) -> dict[uuid.UUID, int]:
 def start_blockers(
     caller: Caller, ops: Sequence[BatchOperation], figures: Figures
 ) -> dict[uuid.UUID, tuple[str, ...]]:
-    """``ops`` with ``work_batch__work_order__technical_package`` loaded; ``figures`` of the whole batches."""
+    """``ops`` with ``work_batch__work_order__technical_package`` and ``work_batch__serial`` loaded;
+    ``figures`` of the whole batches."""
     if not ops:
         return {}
     held: dict[uuid.UUID, int] = defaultdict(int)
@@ -132,6 +134,7 @@ def start_blockers(
             StartFacts(
                 order_state=OrderState(order.status),
                 returned_goods=b.batch_kind == BatchKind.RETURNED_GOODS,
+                serial_live=b.serial.status != SerialStatus.CANCELLED,
                 package_released=package is not None and package.status == PackageStatus.RELEASED,
                 units_waiting=1 if figure is None else figure.ready,
                 tools_ready=tools.get(o.pk, []),

@@ -1,0 +1,16 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase07_matrix.py
+# final tree with production.batch.read for quality_manager, uncommitted, 2026-12-24T01:37:26Z
+F......                                                                  [100%]
+=================================== FAILURES ===================================
+_______________ test_the_database_has_these_rights_and_no_other ________________
+platform_core/tests/test_phase07_matrix.py:124: in test_the_database_has_these_rights_and_no_other
+    assert grants == {(a, r, V70.grant_mode(a, r), "") for a, codes in V70.GRANTS.items() for r in codes}
+E   AssertionError: assert {('maintenanc...PE', ''), ...} == {('maintenanc...PE', ''), ...}
+E     
+E     Extra items in the left set:
+E     ('production.batch.read', 'quality_manager', 'SCOPE', '')
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase07_matrix.py::test_the_database_has_these_rights_and_no_other
+1 failed, 6 passed in 154.27s (0:02:34)
+# exit 1

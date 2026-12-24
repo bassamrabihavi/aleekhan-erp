@@ -1,0 +1,8 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_schema.py platform_core/tests/test_phase01_schema.py platform_core/tests/test_phase01_step5_backend.py platform_core/tests/test_phase01_step7_dec056_v13.py platform_core/tests/test_api_phase02_integration_access.py platform_core/tests/test_phase02_migration_0029.py platform_core/tests/test_phase02_schema.py platform_core/tests/test_phase03_schema.py platform_core/tests/test_phase0[2-5]_step7_privacy.py platform_core/tests/test_phase0[345]_migrations.py
+# merge of 1382cc0 into 7660262, uncommitted, 2026-12-23T23:11:05Z
+........................................................................ [ 26%]
+........................................................................ [ 52%]
+........................................................................ [ 78%]
+............................................................             [100%]
+276 passed in 4071.57s (1:07:51)
+# exit 0

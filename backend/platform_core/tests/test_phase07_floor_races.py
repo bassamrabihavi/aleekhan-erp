@@ -19,7 +19,7 @@ from platform_core.production.refusals import R7, reason_of
 
 from .phase06_world import catalogue
 from .phase07_calendar import daily_calendar, give_calendar
-from .phase07_floor import Doubles, key, new_line, supervisor
+from .phase07_floor import Doubles, cancel_line, key, new_line, supervisor
 from .phase07_plant import Plant
 from .test_phase05_db_races import _second_session_waits_for_first
 from .test_phase07_approvals import Two
@@ -258,3 +258,15 @@ def test_a_shift_is_opened_once_and_not_withdrawn_after_its_handover(plant: Plan
     hand = partial(shifts.submit_handover, plant.sup, s.pk, expected_version=s.row_version)
     back = partial(shifts.withdraw_shift, plant.sup, s.pk, reason=WHY, expected_version=s.row_version)
     assert race(hand, back) == "VERSION_CONFLICT"
+
+
+def test_the_cancelled_customer_order_and_the_first_start(plant: Plant) -> None:
+    """REV-1016: whoever comes first; the other one is refused, never both."""
+    assert race(partial(cancel_line, plant.serial.pk, plant.pm), partial(begin, plant)) == R7.SERIAL_CANCELLED
+    assert not m.ProductionActivity.objects.exists()
+    second = tx(lambda: Plant(CHAIN).running(6))
+    assert (
+        race(partial(begin, second), partial(cancel_line, second.serial.pk, second.pm)) == "STATE_NOT_ALLOWED"
+    )
+    second.serial.refresh_from_db()
+    assert second.serial.status == "IN_PRODUCTION"

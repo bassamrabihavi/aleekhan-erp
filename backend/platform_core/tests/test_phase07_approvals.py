@@ -363,6 +363,24 @@ def test_what_was_accepted_stays_with_the_receiver(two: Two) -> None:
         count(p, stamp, 1, caller=two.worker)
 
 
+def test_steps_between_two_lines_stay_after_a_count(two: Two) -> None:
+    """REV-1017: moved to a third line and back, the accepted units lost their protection."""
+    p, third = two.p, new_line()
+    names = ("stamp", "close", "polish", "gate", "pack")
+    _move(p, ["pack"], third)  # nothing was counted between these two yet
+    _move(p, ["pack"], two.far)
+    count(p, begin(p, "cut"), 3)
+    painted = count(p, begin(p, "paint"), 3)
+    two.take(two.give(2), 2)
+    before = rows()
+    with refuses(R7.UNITS_HANDED_OVER):
+        _move(p, names, third)
+    with refuses(R7.UNITS_HANDED_OVER):
+        undo(p, painted, caller=p.pm)
+    assert rows() == before
+    _move(p, ["pack"], third)  # a step inside the receiving line is free
+
+
 def test_a_handover_is_checked_again_when_it_is_received(two: Two) -> None:
     """REV-1003 (b)."""
     p = two.p

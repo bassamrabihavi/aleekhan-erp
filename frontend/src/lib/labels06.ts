@@ -4,9 +4,10 @@
 import { toFaDigits } from "./format";
 import type { ToneLabel } from "./labels";
 
-/** Decision text of the closed / provisional PHASE_06 rule gates (warehouse/gates.py; DEC-094 packet). */
+/** Topic of each decision named by a PHASE_06 rule gate or withheld permission (warehouse/gates.py; DEC-094 packet).
+ * Whether it is approved comes from api/phase06 DECISIONS6 (the one gating table), never from this text. */
 export const DECISION_FA: Readonly<Record<string, string>> = {
-  "DEC-015": "معنای موجودی آزاد، رزرو و منفی (موقت با پیش‌فرض DEC-068)",
+  "DEC-015": "معنای موجودی آزاد، رزرو و منفی",
   "DEC-016": "اعتبار و حساب‌کردن Snapshot راهکاران",
   "DEC-017": "جدول تبدیل واحد مواد",
   "DEC-095": "روش مانده افتتاحیه",
@@ -16,6 +17,7 @@ export const DECISION_FA: Readonly<Record<string, string>> = {
   "DEC-101": "نمایش سلول‌های خام و متن فرمول",
   "DEC-104": "موتور تأمین (سفارش، وعده و تحویل)",
   "DEC-106": "قاعده نیاز خالص",
+  "DEC-143": "تصمیم آزادسازی کیفی با مدیر کیفیت (فاز ۸)",
 };
 
 /** «در انتظار تصمیم DEC-xxx — …» for every decision of a gate (MOCK_UI_BINDING §1 rule 2). */

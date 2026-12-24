@@ -4,6 +4,7 @@ data; no figure of the factory)."""
 from __future__ import annotations
 
 import datetime as dt
+import json
 import uuid
 from typing import Any
 
@@ -19,10 +20,10 @@ from platform_core.engine.context import db_now
 from platform_core.production import models as m
 from platform_core.production.refusals import R7
 
-from .phase07_api import WHY, Hall, Person
+from .phase07_api import WHY, Hall, Person, nothing_changes
 from .phase07_calendar import daily_calendar, give_calendar
 from .phase07_floor import Doubles, days_ago, doubles
-from .test_phase07_floor_services import CHAIN
+from .test_phase07_floor_services import CHAIN, open_shift
 from .test_phase07_guards import LINE
 from .test_phase07_shifts import today
 
@@ -56,6 +57,8 @@ def test_a_shift_its_targets_and_its_handover(doubles: Doubles) -> None:
     assert [(t["revision_no"], t["target_person_min"], t["source"]) for t in s["targets"]] == [
         (1, "100.5", "ADJUSTED")
     ]
+    with nothing_changes():  # REV-1026
+        assert h.pm.do(f"{path}/targets", target)["targets"] == s["targets"]
     assert h.pm.do(f"{path}/targets", {**target, "target_person_min": "-1"}, status=400)
     s = h.pm.do(f"{path}/targets", {**target, "target_person_min": "90"})
     assert [t["revision_no"] for t in s["targets"]] == [1, 2]
@@ -133,6 +136,8 @@ def test_presence_and_what_a_person_did(doubles: Doubles) -> None:
     h.sup.do(f"{path}/presence", {"entries": [{**entry, "reason": WHY}]}, v=s, status=400)
     p = h.sup.whole(f"{path}/presence", {"entries": [entry]}, v=s, other=h.other)
     assert p["entries"] == [entry] and p["row_version"] > s["row_version"]
+    with nothing_changes():  # REV-1026
+        assert h.sup.do(f"{path}/presence", {"entries": [entry]}, v=p) == p
     assert h.sup.get(path)["row_version"] == p["row_version"]
 
     figures = f"{path}/operator-performance"
@@ -160,7 +165,7 @@ def test_a_stop_of_the_line(doubles: Doubles) -> None:
         "activity_id": None,
         "reason_code_id": str(f7.reason("LINE_STOP").pk),
         "machine_downtime_id": None,
-        "started_at": text(now - dt.timedelta(hours=1)),
+        "started_at": text(now - dt.timedelta(seconds=1)),
     }
     d = h.sup.whole(STOPS, stop, other=h.other)
     assert (d["status"], d["recorded_by"]) == ("OPEN", str(h.p.sup.user_id))
@@ -215,6 +220,9 @@ def test_stations_of_a_line(doubles: Doubles) -> None:
     path = f"{STATIONS}/{s['station_id']}"
     s = h.pm.whole(path, {"status": "INACTIVE", "title_fa": "نام تازه"}, v=s, method="patch")
     assert (s["status"], s["title_fa"], s["code"]) == ("INACTIVE", "نام تازه", "SYN-1")
+    for same in ({}, {"title_fa": s["title_fa"]}, {"status": "INACTIVE"}):  # REV-1026
+        with nothing_changes():
+            assert h.pm.do(path, same, v=s, method="patch") == s
     assert h.sup.get(STATIONS, line_id=str(h.line.pk))["items"] == [s]
     assert h.other.get(STATIONS)["items"] == []
 
@@ -397,3 +405,50 @@ def test_other_lists_and_boards_cost_the_same_for_many_rows(doubles: Doubles) ->
     for n in (1, 2, 3):
         add(n)
     assert cost() == few and max(few) <= 45, few
+
+
+def test_the_hall_board_names_no_person_and_no_order(doubles: Doubles) -> None:
+    """DEC-121 (a), PROVISIONAL."""
+    h, path = Hall(CHAIN).running(6), "/production/public-board"
+    code = h.line.code
+
+    def line(who: Person = h.pm) -> dict[str, Any]:
+        out: dict[str, Any] = next(x for x in who.get(path)["lines"] if x["line_code"] == code)
+        return out
+
+    assert set(h.pm.get(path)) == {"business_date", "shift_title_fa", "lines", "as_of", "truncated"}
+    assert h.pm.last["Cache-Control"] == "no-store"
+    assert line() == {
+        "line_code": code,
+        "line_title_fa": h.line.title_fa,
+        "state": "NO_SHIFT",
+        "achievement_percent": None,
+        "achievement_state": "NOT_DECIDED",
+        "alert_codes": [],
+    }
+    shift = open_shift(h.p)
+    assert line()["state"] == "RUNNING" and h.pm.get(path)["shift_title_fa"] == shift.shift.title_fa
+    stop = {
+        "line_id": str(h.line.pk),
+        "station_id": None,
+        "activity_id": None,
+        "reason_code_id": str(f7.reason("LINE_STOP").pk),
+        "machine_downtime_id": None,
+        "started_at": text(db_now()),
+    }
+    a = h.start("cut")
+    d = h.sup.do(STOPS, {**stop, "activity_id": a["activity_id"]})
+    assert (line()["state"], line()["alert_codes"]) == ("RUNNING", ["STOP_OPEN"])
+    h.sup.do(STOPS, stop)
+    assert line(h.sup)["state"] == "STOPPED"
+    whole = json.dumps(h.pm.get(path))
+    for hidden in (
+        h.p.serial.serial_number,
+        h.p.member.display_label,
+        h.p.batch().batch_no,
+        d["recorded_by"],
+    ):
+        assert str(hidden) not in whole
+    assert code not in {x["line_code"] for x in h.other.get(path)["lines"]}  # a supervisor: his lines
+    for role in ("operator_terminal", "qa_inspector", "management_viewer", "owner_admin"):
+        h.person(role).get(path, 403)

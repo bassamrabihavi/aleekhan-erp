@@ -1,0 +1,6 @@
+own work 592 ms 100 True line board 304 ms 201 False
+own work 323 ms 100 True line board 297 ms 201 False
+own work 338 ms 100 True line board 289 ms 201 False
+own work, all batches at once 1130 ms
+.
+1 passed in 63.50s (0:01:03)

@@ -1,0 +1,6 @@
+$ pytest -q --reuse-db phase01_step5_backend phase01_step7_dec056_v13 phase01_authz_engine api_contract api_contract_planned api_contract_planned_phase07 phase06_step7_privacy phase05_step7_privacy
+........................................................................ [ 45%]
+........................................................................ [ 91%]
+.............                                                            [100%]
+157 passed in 172.37s (0:02:52)
+exit 0

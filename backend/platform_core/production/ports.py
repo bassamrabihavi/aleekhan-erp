@@ -27,12 +27,15 @@ from .start import Hold
 
 @dataclass(frozen=True)
 class QcRelease:
-    """The release record of Quality. ``disposition_id``: the RELEASED disposition it belongs to."""
+    """The release record of Quality. ``disposition_id``: the RELEASED disposition it belongs to.
+    ``receivable_qty``: what may still be received under it; ``None`` = not told, Production counts alone."""
 
     qc_release_id: uuid.UUID
     disposition_id: uuid.UUID
     qc_submission_id: uuid.UUID
     work_batch_id: uuid.UUID
+    state: str = "ACTIVE"
+    receivable_qty: int | None = None
 
 
 @dataclass(frozen=True)

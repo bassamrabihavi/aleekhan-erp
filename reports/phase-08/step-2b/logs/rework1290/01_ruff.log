@@ -1,0 +1,5 @@
+# cd .. && ruff check . && ruff format --check .
+# final tree with production.batch.read for quality_manager, uncommitted, 2026-12-24T02:04:11Z
+All checks passed!
+984 files already formatted
+# exit 0

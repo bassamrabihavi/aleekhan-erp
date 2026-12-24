@@ -1,0 +1,8 @@
+$ pytest -q --reuse-db phase07_matrix phase06_matrix phase07_migrations phase05_schema phase03_schema phase01_schema schema integration_events engine_rules_state api_phase06_contract api_phase02_integration_access phase03_step7_privacy
+........................................................................ [ 23%]
+........................................................................ [ 46%]
+........................................................................ [ 69%]
+........................................................................ [ 92%]
+.........................                                                [100%]
+313 passed in 709.65s (0:11:49)
+exit 0

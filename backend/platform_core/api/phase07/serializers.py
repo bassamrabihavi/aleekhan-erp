@@ -19,8 +19,9 @@ from platform_core.authz import policy as P
 from platform_core.authz.policy import Caller
 from platform_core.production import figures as fig
 from platform_core.production import models as m
-from platform_core.production.boards import CuttingRow, LineRow, WorkItem
+from platform_core.production.boards import CuttingRow, LineRow, PublicLine, WorkItem
 from platform_core.production.calibration import Calibration, calibration_state
+from platform_core.production.performance import READ as FIGURES_READ
 from platform_core.production.performance import PersonRow
 from platform_core.production.preview import parallel_operations, start_blockers
 from platform_core.production.refusals import R7
@@ -293,7 +294,7 @@ def batch_operations(caller: Caller, rows: Sequence[m.BatchOperation]) -> list[R
 
 
 OPERATIONS: Final = m.BatchOperation.objects.select_related(
-    "opc_operation", "work_batch__work_order__technical_package"
+    "opc_operation", "work_batch__work_order__technical_package", "work_batch__serial"
 )
 
 
@@ -388,7 +389,14 @@ def activities(caller: Caller, rows: Sequence[m.ProductionActivity]) -> list[Row
     ]
 
 
-def ledger_entries(rows: Sequence[m.QuantityLedgerEntry]) -> list[Row]:
+def ledger_entries(caller: Caller, rows: Sequence[m.QuantityLedgerEntry]) -> list[Row]:
+    """Who recorded an entry is shown to himself and to who may see the figures of the people on its line
+    (DEC-120 (c), REV-1027): output per person could be added up from it."""
+    of_line = P.scope_q(
+        caller, FIGURES_READ, unit_field="batch_operation__line__org_unit_id", owner_fields=()
+    )
+    pks = [e.pk for e in rows]
+    known = set(m.QuantityLedgerEntry.objects.filter(of_line, pk__in=pks).values_list("pk", flat=True))
     return [
         {
             "entry_id": str(e.pk),
@@ -412,7 +420,9 @@ def ledger_entries(rows: Sequence[m.QuantityLedgerEntry]) -> list[Row]:
             "recorded_at": utc_req(e.recorded_at),
             "outside_shift": e.outside_shift,
             "captured_offline": e.captured_offline,
-            "recorded_by": str(e.recorded_by_id),
+            "recorded_by": str(e.recorded_by_id)
+            if e.pk in known or e.recorded_by_id == caller.user_id
+            else None,
         }
         for e in rows
     ]
@@ -422,7 +432,7 @@ def posting_result(caller: Caller, entry: m.QuantityLedgerEntry) -> Row:
     rows = m.QuantityLedgerEntry.objects.filter(transaction_id=entry.transaction_id).order_by("entry_no")
     return {
         "transaction_id": str(entry.transaction_id),
-        "entries": ledger_entries(list(rows[:50])),
+        "entries": ledger_entries(caller, list(rows[:50])),
         "batch_operation": batch_operation(caller, entry.batch_operation_id),
     }
 
@@ -780,6 +790,17 @@ def line_row(r: LineRow) -> Row:
         "out_qty": r.out,
         **NO_EARNED,
         "open_downtime_count": r.open_downtimes,
+    }
+
+
+def public_line(r: PublicLine) -> Row:
+    return {
+        "line_code": r.code,
+        "line_title_fa": r.title_fa,
+        "state": r.state,
+        "achievement_percent": None,
+        "achievement_state": "NOT_DECIDED",
+        "alert_codes": list(r.alerts),
     }
 
 

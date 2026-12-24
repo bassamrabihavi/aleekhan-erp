@@ -1,15 +1,17 @@
 """Synthetic PHASE_06 world for the 06.3 engine tests (not a test module). Every value is SYNTHETIC
 («محیط آزمایشی — داده ساختگی»): locations, lots, quantities, units, grades, item / store codes, header
-titles and snapshot figures are invented test inputs, never a factory value (DEC-015 / 016 / 017 /
-095..106 OPEN; DEC-028 / DEC-046).
+titles and snapshot figures are invented test inputs, never a factory value (DEC-017 /
+096 / 098..106 OPEN; DEC-015 / 016 / 095 / 097 APPROVED; DEC-028 / DEC-046).
 
 * :func:`catalogue` - the PHASE_01..06 catalogue after a transactional flush.
-* :func:`grant_withheld` - TEST-ONLY: the five matrix v6.0 permissions that 0054 grants to NOBODY
-  (``WITHHELD``: every operation behind them is gated by DEC-015 / DEC-017) are granted to their section-14
-  roles on the throw-away test database, so the engine path behind the *rule* gate can be exercised. The
-  real grant is a later matrix version once the decisions close.
+* :func:`grant_withheld` - TEST-ONLY: the five matrix v6.0 permissions that 0054 grants to NOBODY are granted
+  to their section-14 roles on the throw-away test database (06.8: matrix v6.1 / 0060 already grants
+  ``warehouse.issue.post`` and ``warehouse.opening.post``; the three still withheld - receipt, QA release,
+  requirement run - are added here), so the engine path behind the *rule* gate can be exercised. The real
+  grant is a later matrix version.
 * :func:`open_rules` - TEST-ONLY: the reviewed rule registry (``engine/rules.APPROVED_RULE_DECISIONS``) with
-  the given decisions, monkeypatched for one test (the production registry stays empty).
+  the given decisions, monkeypatched for one test (06.8: the production registry opens DEC-015, DEC-016,
+  DEC-095 and DEC-097).
 * :func:`synthetic_stock_workbook` - a hand-made SYNTHETIC Rahkaran-like stock export (openpyxl), with a
   formula column whose cached values are written into the sheet XML (as Excel would after a recalculation)
   and a price column that the import profile maps IGNORED_SENSITIVE.
@@ -73,10 +75,8 @@ def grant_withheld() -> None:
 
     assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
-    cells = {
-        **{a: v60.MATRIX[a] for a in v60.WITHHELD},
-        **V80.WITHHELD,
-    }  # matrix 8.0: the quality manager releases
+    quality = {a for _role, a in V80.EXTRA_GRANTS}  # matrix 8.0 decided who gets these
+    cells = {a: v60.MATRIX[a] for a in v60.WITHHELD if a not in quality}
     todo = [
         (role, action)
         for action, codes in cells.items()

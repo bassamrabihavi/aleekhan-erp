@@ -5,13 +5,15 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from platform_core.authz.policy import Caller
 from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.engine_fixtures import with_role
 from platform_core.identity.models import User
-from platform_core.models import AuditEvent, OutboxEvent
+from platform_core.models import AuditEvent, IdempotencyRecord, OutboxEvent
 from platform_core.production import models as m
 from platform_core.production.refusals import R7
 
@@ -26,6 +28,25 @@ _PATHS = {
     re.compile("^" + re.sub(r"\{[a-z_]+\}", "[^/]+", p) + "$"): p
     for p in sorted(DOC["paths"], key=lambda p: p.count("{"))
 }
+
+
+# the commands on quantities: their key is kept for ever (P07-INV-05), longer than the stored answers
+KEYED = (
+    "/production/batch-operations/{batch_operation_id}/activities",
+    "/production/activities/{activity_id}/outputs",
+    "/production/activities/{activity_id}/scraps",
+    "/production/ledger-entries/{entry_id}/reverse",
+    "/production/activities/{activity_id}/station-reworks",
+    "/production/rework-orders/{rework_order_id}/activities",
+    "/production/rework-orders/{rework_order_id}/complete",
+    "/production/batch-operations/{batch_operation_id}/qc-submissions",
+    "/production/batches/{work_batch_id}/replacement-requests",
+    "/production/batches/{work_batch_id}/transfers",
+    "/production/work-orders/{work_order_id}/batches",
+    "/production/batches/{work_batch_id}/split",
+    "/production/batches/{work_batch_id}/merge",
+    "/production/work-orders/{work_order_id}/line-split-requests",
+)
 
 
 def template(path: str) -> str:
@@ -81,7 +102,7 @@ class Person:
         self, path: str, data: Any = None, *, v: Any = None, other: Person | None = None, method: str = "post"
     ) -> Any:
         """What every write has in common: another line's record is not found, an old version is refused, the
-        same key does it once and answers the same."""
+        same key does it once and answers the same; a permanent key also when the stored answer is gone."""
         if other is not None:
             other.do(path, data, v=v, status=404, method=method)
         if v is not None:
@@ -93,6 +114,11 @@ class Person:
         again = self.do(path, data, v=v, key=key, method=method)
         assert again == out and self.last.status_code == status and audit_and_outbox() == before
         assert self.last["Idempotent-Replayed"] == "true"
+        if template(path) in KEYED:
+            IdempotencyRecord.objects.all().delete()  # as after 24 hours
+            with nothing_changes():
+                assert self.do(path, data, v=v, key=key, method=method) == out
+            assert self.last.status_code == status and "Idempotent-Replayed" not in self.last
         return out
 
     def refused(
@@ -137,6 +163,16 @@ class Hall:
         path = f"/production/activities/{activity['activity_id']}/outputs"
         out: dict[str, Any] = (who or self.op).do(path, {"good_qty": n})
         return out
+
+
+@contextmanager
+def nothing_changes() -> Iterator[None]:
+    """One audit row says that a write found nothing to do; no event, no entry in the ledger (REV-1026)."""
+    audit, outbox, ledger = audit_and_outbox()
+    yield
+    assert audit_and_outbox() == (audit + 1, outbox, ledger)
+    row = AuditEvent.objects.order_by("-chain_seq").first()
+    assert row is not None and row.action.endswith(".no_change") and row.scope == {"effect": "none"}
 
 
 def audit_and_outbox() -> tuple[int, int, int]:

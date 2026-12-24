@@ -30,6 +30,7 @@ from platform_core.engine.uow import UnitOfWork
 
 from . import ports
 from .book import Line, Outcome, Source, SourceKind
+from .handed import keeps_handed
 from .models import (
     FgReceiptMirror,
     ProductionPosting,
@@ -42,7 +43,6 @@ from .models import (
 from .p7common import authorize, batch_scope, has_action, once, reason7, record7, text7, uuid7
 from .refusals import R7, refuse
 from .store import Info, Store
-from .transfers import keeps_handed
 
 READ = "production.batch.read"
 
@@ -350,6 +350,10 @@ def apply_fg_receipt(
         found = ports.qc_release(release)
         if found is None or (found.qc_submission_id, found.work_batch_id) != (submission, batch.pk):
             refuse(R7.QC_RELEASE_UNKNOWN, field="qc_release_id")
+        if found.state != "ACTIVE":
+            refuse(R7.STATE_NOT_ALLOWED, field="qc_release_id", detail="the release is held or withdrawn")
+        if found.receivable_qty is not None and isinstance(qty, int) and qty > found.receivable_qty:
+            refuse(R7.RECEIPT_EXCEEDS_RELEASED, field="qty")
         s = Store(batch.work_order_id)
         book(s, found.disposition_id)
         s.save(posting)

@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
-from collections import Counter
-from collections.abc import Sequence
+from collections import Counter, defaultdict
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -23,13 +23,16 @@ from .models import (
     ShiftInstance,
     WorkBatch,
 )
+from .p7common import policy_in_force
 from .preview import start_blockers
 
 MAX_ROWS: Final = 500
 MAX_WORK: Final = 100
+MAX_LINES: Final = 50  # on the hall board
+STEP: Final = 50  # batches whose figures are read together
 WORKING: Final = ("PLANNED", "MATERIAL_READY", "CUTTING", "WORK_IN_PROGRESS")  # not yet at the final gate
 _OVER: Final = ("MERGED", "CANCELLED", "SCRAPPED", "FG_RECEIVED")
-_FULL: Final = "work_batch__work_order__technical_package"
+_FULL: Final = ("work_batch__work_order__technical_package", "work_batch__serial")
 
 
 @dataclass(frozen=True)
@@ -41,6 +44,26 @@ class LineRow:
     opc_operation_id: uuid.UUID | None = None
     ready: int = 0
     out: int = 0
+
+
+type Figures = dict[uuid.UUID, OpFigures]
+
+
+def _figured(
+    ops: Sequence[BatchOperation], known: Figures
+) -> Iterator[tuple[BatchOperation, OpFigures | None]]:
+    """``ops``, which stand batch after batch, with their figures. Read for ``STEP`` batches at a time, so
+    that nothing is computed for work behind the end of a list (REV-1030). ``known`` keeps what was read."""
+    batches = list(dict.fromkeys(o.work_batch_id for o in ops))
+    place = {b: n // STEP for n, b in enumerate(batches)}
+    seen = {f.work_batch_id for f in known.values()}
+    read = -1
+    for o in ops:
+        if place[o.work_batch_id] > read:
+            read = place[o.work_batch_id]
+            wanted = set(batches[read * STEP : (read + 1) * STEP]) - seen
+            known |= operation_figures(wanted)
+        yield o, known.get(o.pk)
 
 
 def line_board(lines: Sequence[LineInstance], now: dt.datetime) -> tuple[list[LineRow], bool]:
@@ -59,18 +82,66 @@ def line_board(lines: Sequence[LineInstance], now: dt.datetime) -> tuple[list[Li
         .exclude(work_batch__work_order__status__in=("CLOSED", "CANCELLED"))
         .order_by("work_batch__created_at", "work_batch_id", "route_position")
     )
-    figures = operation_figures({o.work_batch_id for o in ops})
-    rows = []
+    of_line: dict[uuid.UUID | None, list[BatchOperation]] = defaultdict(list)
+    for o in ops:
+        of_line[o.line_id].append(o)
+    known: Figures = {}
+    rows: list[LineRow] = []
     for line in lines:
         head = (line.pk, shifts.get(line.pk), stops[line.pk])
-        mine = [o for o in ops if o.line_id == line.pk]
-        busy = [
-            LineRow(*head, o.work_batch_id, o.opc_operation_id, f.ready, f.out)
-            for o in mine
-            if (f := figures.get(o.pk)) and (o.state == "IN_PROGRESS" or f.ready > 0)
-        ]
-        rows += busy or [LineRow(*head)]
+        before = len(rows)
+        for o, f in _figured(of_line[line.pk], known):
+            if f and (o.state == "IN_PROGRESS" or f.ready > 0):
+                rows.append(LineRow(*head, o.work_batch_id, o.opc_operation_id, f.ready, f.out))
+                if len(rows) > MAX_ROWS:
+                    break
+        if len(rows) == before:
+            rows.append(LineRow(*head))
+        if len(rows) > MAX_ROWS:
+            break
     return rows[:MAX_ROWS], len(rows) > MAX_ROWS
+
+
+@dataclass(frozen=True)
+class PublicLine:
+    """What the hall may read of a line. No person, serial, customer, order or quantity."""
+
+    code: str
+    title_fa: str
+    state: str
+    alerts: tuple[str, ...]
+
+
+def public_board(lines: Sequence[LineInstance], now: dt.datetime) -> tuple[list[PublicLine], str | None]:
+    """DEC-121 (a), PROVISIONAL. A stop that names only the line stops it; one of a station, an activity or a
+    machine of a running line is an alert. The second value: the title of the running shift, if all lines that
+    work have the same one. The percent waits for the SWU number and is not computed, not even hidden."""
+    policy_in_force().require("DEC-121")
+    ids = [x.pk for x in lines]
+    running = ShiftInstance.objects.filter(line_id__in=ids, planned_start_at__lte=now, planned_end_at__gt=now)
+    shifts = dict(running.exclude(status="WITHDRAWN").values_list("line_id", "shift__title_fa"))
+    stops: dict[uuid.UUID, list[ProductionDowntime]] = defaultdict(list)
+    for d in ProductionDowntime.objects.filter(line_id__in=ids, status="OPEN", started_at__lte=now):
+        stops[d.line_id].append(d)
+    held = set(
+        BatchOperation.objects.filter(line_id__in=ids, work_batch__status="HOLD").values_list(
+            "line_id", flat=True
+        )
+    )
+
+    def of(line: LineInstance) -> PublicLine:
+        mine = stops[line.pk]
+        whole = any(d.station_id is None and d.activity_id is None for d in mine)
+        state = "NO_SHIFT" if line.pk not in shifts else "STOPPED" if whole else "RUNNING"
+        alerts = {
+            "STOP_OPEN": bool(mine),
+            "MACHINE_DOWN": any(d.machine_downtime_id is not None for d in mine),
+            "BATCH_ON_QUALITY_HOLD": line.pk in held,
+        }
+        return PublicLine(line.code, line.title_fa, state, tuple(a for a, on in alerts.items() if on))
+
+    titles = set(shifts.values())
+    return [of(x) for x in lines], titles.pop() if len(titles) == 1 else None
 
 
 @dataclass(frozen=True)
@@ -89,7 +160,7 @@ def cutting_rows(caller: Caller, batches: Sequence[WorkBatch]) -> list[CuttingRo
     first = [f.batch_operation_id for f in figures.values() if f.first]
     ops = list(
         BatchOperation.objects.filter(pk__in=first)
-        .select_related(_FULL, "opc_operation")
+        .select_related(*_FULL, "opc_operation")
         .order_by("route_position")
     )
     blockers = start_blockers(caller, ops, figures)
@@ -125,7 +196,7 @@ def my_work(caller: Caller) -> tuple[list[WorkItem], bool]:
     running = dict(
         mine.order_by("activity__started_at").values_list("activity__batch_operation_id", "activity_id")
     )
-    known = BatchOperation.objects.select_related(_FULL, "work_batch__serial", "opc_operation")
+    known = BatchOperation.objects.select_related(*_FULL, "opc_operation")
     order = ("work_batch__created_at", "work_batch_id", "route_position")
     ops = list(known.filter(pk__in=running).order_by(*order))
     if me.home_line_id is not None:
@@ -136,13 +207,13 @@ def my_work(caller: Caller) -> tuple[list[WorkItem], bool]:
             .exclude(pk__in=running)
             .order_by(*order)
         )
-    figures = operation_figures({o.work_batch_id for o in ops})
-
-    def offered(o: BatchOperation) -> bool:
-        f = figures.get(o.pk)
-        return o.pk in running or (o.state == "OPEN" if f is None else f.ready > 0)
-
-    chosen = [o for o in ops if offered(o)]
+    figures: Figures = {}
+    chosen: list[BatchOperation] = []
+    for o, ready in _figured(ops, figures):
+        if o.pk in running or (o.state == "OPEN" if ready is None else ready.ready > 0):
+            chosen.append(o)
+            if len(chosen) > MAX_WORK:
+                break
     shown = chosen[:MAX_WORK]
     blockers = start_blockers(caller, shown, figures)
 

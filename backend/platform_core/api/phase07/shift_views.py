@@ -1,6 +1,7 @@
 """Shifts, stops, reasons, stations, devices, boards and the PHASE_07 part of maintenance (PHASE_07 / 07.4,
-pages 21 - 23, 27, 28, 50, 51). Presence and personal figures wait for DEC-120, the public board for DEC-121,
-maintenance orders and instruments for DEC-124, devices and their limits for DEC-018."""
+pages 21 - 23, 27, 28, 50, 51). Presence and personal figures follow DEC-120 (c), the public board
+DEC-121 (a), PROVISIONAL. Maintenance orders and instruments wait for DEC-124, devices and their limits for
+DEC-018."""
 
 from __future__ import annotations
 
@@ -418,10 +419,24 @@ class CuttingBoardView(Phase07View):
 
 
 class PublicBoardView(Phase07View):
+    """DEC-121 (a), PROVISIONAL. The account of the hall screen is not built: it needs an account without a
+    person, which DEC-052 excludes today."""
+
     required_action = "production.public_board.read"
 
     def get(self, request: Request) -> Response:
-        return undecided(self, "getPublicLineBoard")
+        lines = LineInstance.objects.filter(line_filter(self, "org_unit_id"), status="ACTIVE")
+        with one_moment():
+            now, some = db_now(), list(lines.order_by("code", "pk")[: boards.MAX_LINES + 1])
+            rows, shift = boards.public_board(some[: boards.MAX_LINES], now)
+        out = {
+            "business_date": local_day(now).isoformat(),
+            "shift_title_fa": shift,
+            "lines": [S.public_line(r) for r in rows],
+            "as_of": utc_req(now),
+            "truncated": len(some) > boards.MAX_LINES,
+        }
+        return Response(out, headers=NO_STORE)
 
 
 # =============================================================================================== maintenance

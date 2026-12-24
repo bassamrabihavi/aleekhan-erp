@@ -1,0 +1,5 @@
+$ pytest -q --reuse-db phase07_orders phase07_floor_services phase07_approvals phase07_shifts phase07_downtimes phase07_people phase07_boards
+........................................................................ [ 63%]
+..........................................                               [100%]
+114 passed in 161.22s (0:02:41)
+exit 0

@@ -35,6 +35,7 @@ from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work_or_no
 from platform_core.engineering.common import check_version, lock, record
 from platform_core.engineering.phase04_common import sha256_of
 from platform_core.product_identity.jalali import jalali_year_tehran
+from platform_core.product_identity.models import Serial, SerialStatus
 from platform_core.product_identity.usecase import authorize as _authorize
 from platform_core.resources.models import LineInstance
 
@@ -276,6 +277,21 @@ def lock_rows(work_order_id: uuid.UUID, extra_batches: Iterable[uuid.UUID] = ())
 # ------------------------------------------------------------------------------------------- commands
 def key7(value: Any) -> str:
     return text7(value, field="idempotency_key", max_len=MAX_KEY, required=True)
+
+
+def serial_live(serial_id: uuid.UUID) -> bool:
+    """Behind the lock of the serial: Commercial cancels it with its order line until the first start, under
+    the same lock (``cancel_serial``)."""
+    return bool(lock(Serial, serial_id).status != SerialStatus.CANCELLED)
+
+
+def live_serial(serial_id: uuid.UUID) -> None:
+    """No new work for a cancelled customer order (REV-1016). What becomes of an order that was released
+    before belongs to DEC-123."""
+    if not serial_live(serial_id):
+        refuse(
+            R7.SERIAL_CANCELLED, field="serial_id", detail="the customer order of this serial is cancelled"
+        )
 
 
 def digest(caller: Caller, command: str, content: Mapping[str, Any]) -> str:

@@ -317,9 +317,11 @@ def test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned() ->
     versions = dict(
         Role.objects.filter(code__in=list(V50.PREVIOUS_VERSIONS)).values_list("code", "matrix_version")
     )
-    # 0054 (DEC-094 = N6-1 (a) APPROVED) moved every PHASE_05 re-used role on to 6.0
+    # 0054 (DEC-094 = N6-1 (a) APPROVED) moved every PHASE_05 re-used role on to 6.0, 0060 (DEC-015 (a)
+    # APPROVED, matrix v6.1) the owner on to 6.1
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
-    later = dict.fromkeys(v60.PREVIOUS_VERSIONS, "6.0")
+    v61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
+    later = dict.fromkeys(v60.PREVIOUS_VERSIONS, "6.0") | dict.fromkeys(v61.ROLES, "6.1")
     later |= dict.fromkeys(f7.migration("phase07_matrix_v70").PREVIOUS_VERSIONS, "7.0")  # 07.2
     assert versions == versions_on_top({c: later.get(c, "5.0") for c in V50.PREVIOUS_VERSIONS})  # matrix v8.0
     # nobody else holds a PHASE_05 permission (employee, it_ops, security_auditor, other business roles)

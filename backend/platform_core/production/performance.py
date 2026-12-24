@@ -11,6 +11,7 @@ decided; nothing is deleted here.
   spoils later count as scrap too. What Quality decides afterwards stands on the batch, not on a person.
 * Counts and minutes belong to the shift whose planned window holds them, on the line of the operation, as for
   a reversal (discovery 7.3.2). A reversed entry does not count, whenever it was reversed.
+* Minutes are those of the clock: two works at once on the same operation count each minute once (REV-1018).
 * ``excluded``: minutes of his work during a stop outside the control of the operator, each minute once. The
   minutes of a stopped machine are read from Maintenance (P07-INV-12).
 * What a person earned needs the SWU number and is not computed.
@@ -188,15 +189,17 @@ def _rows(shift: ShiftInstance, window: Span, stretches: list[ActivityParticipan
         of[p.member_id, p.activity.batch_operation.opc_operation_id].append(p)
     out = []
     for (member, operation), mine in of.items():
-        worked, rework, excluded = Decimal(0), Decimal(0), Decimal(0)
+        worked: list[Span] = []
+        rework: list[Span] = []
+        excluded: list[Span] = []
         for p in mine:
             span = _cut(p.from_at, p.to_at, window)
             if span is None:
                 continue
-            took = seconds([span])
-            worked += took
-            rework += took if p.activity.pass_kind == PassKind.REWORK else 0
-            excluded += seconds(union(c for x in stops if x.holds(p) and (c := _cut(*x.span, span))))
+            worked.append(span)
+            if p.activity.pass_kind == PassKind.REWORK:
+                rework.append(span)
+            excluded += [c for x in stops if x.holds(p) and (c := _cut(*x.span, span))]
         own = {p.activity_id for p in mine}
         good, scrap, faulty = (sum(counted[a, kind] for a in own) for kind in _COUNTED)
         out.append(
@@ -207,9 +210,9 @@ def _rows(shift: ShiftInstance, window: Span, stretches: list[ActivityParticipan
                 good=good,
                 scrap=scrap,
                 rework=faulty,
-                worked_min=_minutes(worked),
-                rework_min=_minutes(rework),
-                excluded_min=_minutes(excluded),
+                worked_min=_minutes(seconds(union(worked))),
+                rework_min=_minutes(seconds(union(rework))),
+                excluded_min=_minutes(seconds(union(excluded))),
                 group_work=any(len(people[a]) > 1 for a in own),
             )
         )

@@ -1040,6 +1040,10 @@ GUARDS_SQL = r"""
 CREATE FUNCTION phase07_work_order_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 BEGIN
+    IF NEW.status = 'RELEASED' AND OLD.status = 'DRAFT' AND EXISTS (
+        SELECT 1 FROM public.identity_serial WHERE id = NEW.serial_id AND status = 'CANCELLED') THEN
+        PERFORM public.phase07_refuse('ck_production_work_order_serial', 'SERIAL_CANCELLED', 'REV-1016');
+    END IF;
     IF NEW.status = 'RELEASED' AND OLD.status = 'DRAFT' AND NOT EXISTS (
         SELECT 1 FROM public.engineering_technical_package p JOIN public.identity_serial s ON s.id = NEW.serial_id
          WHERE p.id = NEW.technical_package_id AND p.status = 'RELEASED' AND p.style_revision_id = s.style_revision_id
@@ -2170,6 +2174,11 @@ BEGIN
         PERFORM public.phase07_refuse('ck_production_activity_order_running', 'WORK_ORDER_CLOSED', 'REV-0918');
     ELSIF st NOT IN ('RELEASED', 'IN_PROGRESS', 'COMPLETED') AND b.batch_kind = 'STANDARD' THEN
         PERFORM public.phase07_refuse('ck_production_activity_order_running', 'STATE_NOT_ALLOWED', 'the order does not run');
+    END IF;
+    IF b.batch_kind = 'STANDARD' AND EXISTS (
+        SELECT 1 FROM public.production_work_order w JOIN public.identity_serial s ON s.id = w.serial_id
+         WHERE w.id = b.work_order_id AND s.status = 'CANCELLED') THEN
+        PERFORM public.phase07_refuse('ck_production_activity_serial', 'SERIAL_CANCELLED', 'REV-1016');
     END IF;
     IF b.status IN ('MERGED', 'CANCELLED') OR place.op_state = 'SKIPPED' OR NOT b.route_frozen THEN
         PERFORM public.phase07_refuse('ck_production_activity_batch_live', 'STATE_NOT_ALLOWED', 'the batch or operation is not worked on');

@@ -18,6 +18,7 @@ from platform_core.engine.errors import NotFound
 from platform_core.engine.uow import UnitOfWork
 from platform_core.resources.models import LineInstance
 
+from .handed import not_handed_over
 from .models import (
     BatchOperation,
     BatchTransfer,
@@ -35,6 +36,7 @@ from .p7common import (
     has_action,
     ids,
     line_scope,
+    live_serial,
     once,
     reason7,
     record7,
@@ -139,6 +141,7 @@ def create_batch(
 
     def act(uow: UnitOfWork, posting: ProductionPosting) -> WorkBatch:
         s = Store(order.pk)
+        live_serial(order.serial_id)
         i = s.book.create_batch(planned_qty, s.facts, {o: d for o, (d, _) in chosen.items()})
         lines: dict[uuid.UUID, uuid.UUID] = {}
         if line is not None:
@@ -203,6 +206,7 @@ def assign_batch_line(
         moved = [o for o in wanted if s.rows[i][s.place(o)[1]].line_id != line.pk]
         if not moved:
             refuse(R7.INVALID, field="line_id", detail="the operations stand on this line already")
+        not_handed_over(s, i, moved)
         s.check_lines({s.place(o): line.pk for o in moved})
         for o in moved:
             row = BatchOperation.objects.select_related("station").get(pk=o)

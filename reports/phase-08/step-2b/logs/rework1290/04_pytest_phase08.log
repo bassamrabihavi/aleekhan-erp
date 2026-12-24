@@ -1,0 +1,21 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_*.py platform_core/tests/test_api_phase08_*.py platform_core/tests/test_integration_events.py platform_core/tests/test_schema.py
+# final tree: 7660262 + merge of 1382cc0 + rework REV-1290..1300, uncommitted, 2026-12-23T23:14:09Z
+........................................................................ [ 21%]
+........................................................................ [ 43%]
+........................................................................ [ 65%]
+..................F..................................................... [ 87%]
+...........................................                              [100%]
+=================================== FAILURES ===================================
+________ test_the_reverse_restores_matrix_v70_and_forward_the_same_rows ________
+platform_core/tests/test_phase08_matrix.py:545: in test_the_reverse_restores_matrix_v70_and_forward_the_same_rows
+    assert versions == {OWNER: "6.0", QAI: "7.0", CM: "6.0", OPERATOR: "7.0"}
+E   AssertionError: assert {'commercial_...ector': '7.0'} == {'owner_admin...minal': '7.0'}
+E     
+E     Omitting 3 identical items, use -vv to show
+E     Differing items:
+E     {'owner_admin': '6.1'} != {'owner_admin': '6.0'}
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase08_matrix.py::test_the_reverse_restores_matrix_v70_and_forward_the_same_rows
+1 failed, 330 passed in 724.62s (0:12:04)
+# exit 1

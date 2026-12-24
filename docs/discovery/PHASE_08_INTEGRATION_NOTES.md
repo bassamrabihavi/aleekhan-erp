@@ -9,7 +9,7 @@ orchestrator when PHASE_06 is accepted and PHASE_08 is started. Evidence: `repor
 Since 08.2b also the 17 tables of the product part (0804 - 0806), without engine and operations: §20 - §25.
 
 ## 2. Numbers (integrated on 2026-12-23)
-The branch holds PHASE_06 up to 0059 and PHASE_07 with 0700 - 0703. PHASE_08 follows the same convention (hundreds = phase):
+The branch holds PHASE_06 up to 0060 and PHASE_07 with 0700 - 0703. PHASE_08 follows the same convention (hundreds = phase):
 `0800_phase08_quality_core` (depends on `0703_phase07_matrix_v70`), `0801_phase08_quality_core_guards`, `0802_phase08_rollback_guard`,
 `0803_phase08_matrix_v80`, `0804_phase08_product_quality`, `0805_phase08_product_quality_guards`, `0806_phase08_product_quality_rollback_guard`. The former names 0057_wa08a - d appear only in old logs and reports.
 
@@ -19,7 +19,7 @@ If the numbers change once more: `git mv` the files, their `dependencies`, `back
 applied the old names is reversed first.
 
 Matrix labels: version 8.0, `DECISION` DEC-143 (N8-1), `PREVIOUS_VERSIONS` = what the PHASE_07 matrix leaves (`qa_inspector` and `operator_terminal` 7.0,
-`owner_admin` and `commercial_manager` 6.0). A matrix migration above this one restores its versions in the same way.
+`owner_admin` 6.1, `commercial_manager` 6.0). A matrix migration above this one restores its versions in the same way.
 
 ## 3. Text for `docs/db/ERD.md` (new section)
 > ## PHASE_08 tables, independent part (step 08.2)
@@ -297,9 +297,13 @@ For the other registers:
 - `docs/ops/ROLLBACK.md`: "`0803_phase08_matrix_v80` refuses its reverse (`PHASE08_MATRIX_ROLLBACK_REFUSED`) while `qc_inspector` or `quality_manager` has an assignment, also an ended one.
   Reversing it takes the quality rights away from all roles and puts the four re-used roles back on their previous version."
 - `CHANGELOG.md`: "Added: permission matrix of the routed quality operations (N8-1); tests `test_phase08_matrix.py`; a PHASE_08 matrix block in `ops/db/roles_check.sh`."
-- PHASE_06 (its request, 2026-12-23): `qa.material_grade.set` moved from `qa_inspector` to `quality_manager`; `qa.material_hold.release` stays WITHHELD and its recipient is
-  `quality_manager` (`WITHHELD` in 0803; DEC-015 is APPROVED since 2026-12-23, the version that grants it waits for the answer of PHASE_06, REV-1286). He also got `warehouse.stock.read` and `qa.material_hold.read`: he decides on both.
-  Text of `openapi-draft.yaml` ("matrix v6.0" of `setLotGrade` and `releaseQualityHold`) and of `PERMISSION_MATRIX_DRAFT.md` section 14 to be updated by the orchestrator.
+- PHASE_06 (its request, 2026-12-23): `qa.material_grade.set` moved from `qa_inspector` to `quality_manager`; `qa.material_hold.release` goes to
+  `quality_manager` and to nobody else (REV-1286, closed with the merge of 0060; before it was withheld). He also got `warehouse.stock.read` and `qa.material_hold.read`: he decides on both.
+  Text of `openapi-draft.yaml` ("matrix v6.0" of `setLotGrade` and `releaseQualityHold`) and of `PERMISSION_MATRIX_DRAFT.md` section 14 to be updated by the orchestrator:
+  replace every "WITHHELD / granted to nobody" for `qa.material_hold.release` by "granted to `quality_manager` alone (matrix 8.0, DEC-143); whoever applied the hold may not release it".
+  The same text stands in `frontend/src/api/phase06.ts` (`WITHHELD6`), `MaterialQaPage.tsx`, `phase06.gating.test.ts` and `PHASE_06_SECURITY_CHECKLIST.md` line 31. The UI test compares it with
+  `openapi-draft.yaml`, so the four change together; not changed here. The page has no release action yet.
+- PHASE_07: matrix 8.0 gives `production.batch.read` to `quality_manager` as well (its disposition port asks for it); `PERMISSION_MATRIX_DRAFT.md`, row `production.batch.read`: add him. Not given to `qc_inspector` (DISCOVERY §10).
 - PHASE_06 UI: the refusal text of the grade form names the quality manager; the end-to-end spec QA-01 sets the grade as `quality_manager` (edited, not run here).
 - Every matrix migration above this one must restore its versions in the same way; the migration tests of PHASE_03 – 06 read `phase08_names.V80`.
 
@@ -308,7 +312,7 @@ For the other registers:
 # PHASE_08 / 08.2b (product part) — integration notes
 
 ## 20. What exists, and where the built form differs from the design
-17 tables (0804), 30 `phase08_*` functions with their triggers (0805), a rollback guard (0806); models `quality/product_models.py`; factories
+17 tables (0804), 36 `phase08_*` functions with their triggers (0805), a rollback guard (0806); models `quality/product_models.py`; factories
 `devtools/phase08_product_factories.py`. **No engine, no operation, no event, no connected port**: `quality_hold_state` still answers UNKNOWN for a batch. Seeds nothing.
 
 - **Incoming (lot) inspection is not built** (N8-4 open).
@@ -316,13 +320,16 @@ For the other registers:
 - An inspection copies the required grade of the order, the order version, the standard in force and the sampling table when it is created. The database compares them with the source.
 - The required grade that a permit is compared with is the one that the order asks for at the release, not the copied one.
 - A sampling table is used only when the standard of the customer names it. Without one all open pieces are inspected (DEC-145, `ck_quality_inspection_quantity`).
-- A correction replaces the whole withdrawn or closed quantity and needs a file.
-- `closed_for_receipt_quantity` (wrong grade found while a part is not received): only on a held record of which at least one piece was received; received + closed ≤ quantity.
+- A correction replaces the whole withdrawn or closed quantity and needs a file. It may come later than a withdrawal (REV-1299). It never gives a higher grade (INTERIM).
+- `closed_for_receipt_quantity` (wrong grade found while a part is not received): only on a held record of which at least one piece was received; received or gone + returned after a wrong receipt + closed ≤ quantity.
   It does not give room back to a permit. That is the cautious reading; nobody decided it.
-- A record that comes from a customer return has no receipt that the database can see, because PHASE_09 has no table.
-- Who worked on an inspection (created, submitted, measured, recorded a defect or file, proposed a grade) does not decide it, reverse it, withdraw or correct its records, or decide on its blocked goods.
+- A record that comes from a customer return has no receipt that the database can see, because PHASE_09 has no table. It is never withdrawn or corrected (INTERIM, REV-1290).
+- **One sum per record** (`phase08_record_balance`, P08-INV-29): blocked goods, returned parts, permit use, wrong receipts and closed quantity. Shipping without a permit is not in our tables; the stock ledger of PHASE_09 has to stop it.
+- Who worked on an inspection (created, edited the draft, submitted, measured, recorded a defect or file, proposed a grade) does not decide it, reverse it, withdraw or correct its records, decide on its blocked goods or lift the hold of the goods (the last one INTERIM).
   Whether the person who released a record may also withdraw it is not specified; it is not refused.
 - An invalid calibration is recorded truthfully and refuses nothing (N8-7 open).
+- A final grade needs a value for every characteristic and none outside its limits (INTERIM, P08-INV-30). `NOT_JUDGED` is accepted only where the standard has no limit.
+- **INTERIM = a cautious choice of this step, not an employer decision.** The list for the employer is in §25.
 
 ## 21. Text for `docs/db/ERD.md` (after §3)
 > ```
@@ -342,8 +349,8 @@ For the other registers:
 
 ## 22. Text for `CHANGELOG.md`
 > ### 08.2b Database, product part (work-ahead)
-> - Added: migrations `0804_phase08_product_quality` (17 tables), `0805_phase08_product_quality_guards` (30 functions, triggers), `0806_phase08_product_quality_rollback_guard`;
->   tests `test_phase08_product_schema.py`, `test_phase08_product_races.py`; the product tables in `ops/db/grants.sql` and `ops/db/roles_check.sh`.
+> - Added: migrations `0804_phase08_product_quality` (17 tables), `0805_phase08_product_quality_guards` (36 functions, triggers), `0806_phase08_product_quality_rollback_guard`;
+>   tests `test_phase08_product_schema.py`, `test_phase08_product_rework.py` (with a conservation test over random sequences), `test_phase08_product_races.py`; the product tables in `ops/db/grants.sql` and `ops/db/roles_check.sh`.
 > - Changed: migration head in `engine/events.py` and the event catalogue golden file; table list of `test_schema.py`.
 > - Not included: engine, operations, events, ports, incoming inspection.
 
@@ -356,13 +363,25 @@ For the other registers:
 ## 24. For PHASE_07 and PHASE_09
 - **Foreign keys of PHASE_09**: to `quality_release_record.id` (UUID). Our `customer_return_id`, `return_id`, `receipt_id`, `shipment_line_id` are plain ids until their tables exist;
   the migration that creates those tables, or one of ours after it, adds the keys.
-- **Lock order**: work order, work batch, QC release record, deviation permit, stock balance; several rows of one kind in ascending id. `phase08_lock_batch` takes the order, then the batch.
-- **Receipt** may take at most quantity minus `closed_for_receipt_quantity` of a record.
+- **Lock order**: work order, work batch, QC release record, deviation permit, stock balance; several rows of one kind in ascending id. `phase08_lock_batches` takes all orders, then all batches.
+- **Receipt (REV-1300).** The tables of PHASE_07 alone accept a receipt under a held or withdrawn record and of a closed part. `quality.services.releases.release_facts(id)` locks the record and returns state,
+  closed and **receivable** quantity; `quality.services.releases.qc_release(id)` is the answer for the port. For that `production.ports.QcRelease` got `state` (default ACTIVE) and `receivable_qty` (default: not told), and
+  `apply_fg_receipt` refuses with `STATE_NOT_ALLOWED` / `RECEIPT_EXCEEDS_RELEASED`. **PHASE_07 has to confirm this small change.** The port is not connected yet; the joint test does it for itself.
+- **For PHASE_09 to do**: take a receipt back only while its goods are still in the store; ship without a permit, block and return only what the stock ledger holds; name the records of a notice in ascending id;
+  ask for a permit use only while a permit is needed (when the order asks for a lower grade later, the use is refused, because the permit no longer fits).
 - A raw UPDATE of a release record locks the record before the trigger can lock its batch. Two such statements may deadlock; they never give a wrong sum. The engine locks the batch first.
 - The reversal of a disposition has its own UUID; it is the id that the PHASE_07 reversal stores.
 
 ## 25. For the later steps
 - Engine: write a disposition, its lines and its records in one transaction; the same for a reversal with its withdrawals and a return decision with its parts. The database refuses anything later.
+- Engine: a record withdrawn without its correction leaves its pieces without a release until the correction comes; show such records.
 - `reserved_quantity` and `dispatched_quantity` of a permit (§18) can now be read from `quality_release_record` and `quality_deviation_permit_use`; not done here.
 - `quality.pure.remaining_quantity` must take the given-back quantity (the database already does).
-- Open for the employer or PHASE_09: does a closed quantity give room back to a permit; may the releaser withdraw his own release; what happens when a return counts more pieces than its notice says (not refused).
+- Open for the employer or PHASE_09: does a closed quantity give room back to a permit; may the releaser withdraw his own release.
+- N8-2, PROVISIONAL (DEC-068 default, option a, 2026-12-23 22:38 UTC, no DEC number yet): fixed defect list approved by the quality manager, one severity per defect, a critical defect always holds the work. For the next step; the gate is still closed.
+- **INTERIM rules to confirm** (applied now, none is an employer decision):
+  1. a count above the notice is refused until the difference is settled;
+  2. a correction never gives a higher grade; that needs a new inspection;
+  3. who inspected the goods does not lift their hold;
+  4. no final grade without a value for every characteristic of the customer's standard, nor with a value outside its limits; the number of values per characteristic and the effect of a found defect are open;
+  5. a record of goods that a customer sent back is never withdrawn; one receipt is corrected by one return.

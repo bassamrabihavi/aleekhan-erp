@@ -749,6 +749,7 @@ def test_a_wrong_dispatch_gives_the_counted_pieces_back(goods: p.Goods) -> None:
     """Permit 10, released 10, shipped 10 by mistake, 7 counted: 7 given back, a new release of 7 fits."""
     dp = goods.permit(quantity=10)
     rec = goods.released(10, "A", dp)
+    goods.receive(rec, 10)
     p.permit_entry(rec, 10)
     req = p.request(p.notice([rec], 10), 7, "DISPATCH_ENTRY_ERROR")
     insp = goods.inspected(req, 7)
@@ -768,6 +769,7 @@ def test_a_wrong_dispatch_gives_the_counted_pieces_back(goods: p.Goods) -> None:
 def test_a_refused_delivery_gives_nothing_back(goods: p.Goods) -> None:
     dp = goods.permit(quantity=10)
     rec = goods.released(10, "A", dp)
+    goods.receive(rec, 10)
     p.permit_entry(rec, 5)  # so that 4 more would fit: only the origin forbids the entry
     req = p.request(p.notice([rec], 4), 4, "REFUSED")
     insp = goods.inspected(req, 4)
@@ -788,7 +790,7 @@ def test_a_wrong_receipt_comes_back_under_the_original_decision(goods: p.Goods) 
     dp = goods.permit(quantity=10)
     rec = goods.released(10, "A", dp)
     receipt = goods.receive(rec, 6)
-    n = p.notice([rec], 6, receipt_id=receipt)
+    n = p.notice([rec], 7, receipt_id=receipt)
     with refused("ck_quality_return_reinspection_receipt"):  # not taken back yet
         p.request(n, 5, "RECEIPT_ENTRY_ERROR")
     goods.unreceive(receipt)
@@ -803,7 +805,7 @@ def test_a_wrong_receipt_comes_back_under_the_original_decision(goods: p.Goods) 
         rec.qc_submission_id,
         n.return_id,
     )
-    with refused("ck_quality_release_record_in_use"):  # for ever after a wrong receipt (P08-INV-23)
+    with refused("ck_quality_release_record_named"):  # for ever after a wrong receipt (P08-INV-23)
         p.withdraw(rec)
     with refused("ck_quality_deviation_permit_use_quantity"):  # 5 of the 10 never left under this record
         p.permit_entry(rec, 6)
@@ -814,6 +816,8 @@ def test_a_wrong_receipt_comes_back_under_the_original_decision(goods: p.Goods) 
 def test_a_request_repeats_its_notice(goods: p.Goods) -> None:
     rec, other = goods.released(5), goods.released(3)
     alien = p.Goods(grades=goods.grades).released(2)
+    goods.receive(rec, 5)
+    goods.receive(other, 3)
     with refused("ck_quality_return_notice_has_record"):
         Q.QualityReturnNotice.objects.create(
             return_id=uuid.uuid4(),
@@ -830,7 +834,7 @@ def test_a_request_repeats_its_notice(goods: p.Goods) -> None:
         ({"serial": alien.serial}, "as_noticed"),
         ({"unit_id": "PAIR"}, "as_noticed"),
         ({"shipment_line_id": None}, "ck_quality_return_reinspection_reference"),
-        ({"counted_quantity": 9}, "ck_quality_return_reinspection_counted"),
+        ({"counted_quantity": 9}, "ck_quality_return_reinspection_noticed"),
         ({"origin": "GRADE_ERROR", "shipment_line_id": None, "graded_release_record": rec}, "grade_error"),
     ):
         with refused(rule):
@@ -858,6 +862,7 @@ def test_a_request_repeats_its_notice(goods: p.Goods) -> None:
 
 def test_the_state_of_a_return_follows_its_inspection(goods: p.Goods) -> None:
     rec = goods.released(5)
+    goods.receive(rec, 5)
     req = p.request(p.notice([rec], 5), 5)
     with refused("follows_inspection"):
         f.step(req, user(), "IN_INSPECTION")
@@ -880,6 +885,7 @@ def test_the_state_of_a_return_follows_its_inspection(goods: p.Goods) -> None:
 
 def test_inv21_the_parts_of_a_return_sum_to_the_counted_quantity(goods: p.Goods) -> None:
     rec, alien = goods.released(5), goods.released(5)
+    goods.receive(rec, 5)
     insp = goods.inspected(p.request(p.notice([rec], 5), 5), 5)
     for parts, rule in (
         ([("REWORK", 4, rec, None, None)], "ck_quality_return_disposition_sum"),
@@ -891,13 +897,13 @@ def test_inv21_the_parts_of_a_return_sum_to_the_counted_quantity(goods: p.Goods)
         with refused(rule):
             goods.decide_return(insp, parts)
     goods.decide_return(insp, [("RELEASED", 2, rec, "A+", None), ("SCRAP", 3, rec, None, None)])
-    again = goods.inspected(p.request(p.notice([rec], 1), 1), 1)
-    with refused("part_of_record"):  # all five came back already
-        goods.decide_return(again, [("REWORK", 1, rec, None, None)])
+    with refused("ck_quality_return_reinspection_counted"):  # all five came back already
+        p.request(p.notice([rec], 1), 1)
 
 
 def test_a_released_part_has_its_record_and_scrap_is_confirmed(goods: p.Goods) -> None:
     rec = goods.released(5)
+    goods.receive(rec, 5)
     insp = goods.inspected(p.request(p.notice([rec], 5), 5), 5)
 
     def decide(**over: Any) -> q.QualityReturnDispositionPart:
@@ -941,7 +947,7 @@ def test_inv25_blocked_goods_leave_only_under_the_hold(goods: p.Goods) -> None:
     with refused("BLOCKED_GOODS_STILL_OPEN"):
         p.lift(h)
     h.refresh_from_db()
-    with refused("BLOCKED_GOODS_STILL_OPEN"):
+    with refused("ck_quality_release_record_named"):
         p.withdraw(rec)
     p.issue(first, 3)
     with refused("issued_grows"):

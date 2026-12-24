@@ -1,0 +1,40 @@
+$ pytest -q --reuse-db phase07_orders phase07_people phase07_downtimes phase07_boards
+....................F.......................................             [100%]
+=================================== FAILURES ===================================
+____________ test_nothing_new_begins_for_a_cancelled_customer_order ____________
+
+doubles = <platform_core.tests.phase07_floor.Doubles object at 0x7f89d7b8a840>
+
+    def test_nothing_new_begins_for_a_cancelled_customer_order(doubles: Doubles) -> None:
+        """REV-1016. What becomes of an order that was released before is DEC-123."""
+        draft, released = Plant(LINE), Plant(LINE).running(4)
+        draft.create()
+        pairs = draft.pairs()
+        for p in (draft, released):
+            cancel_line(p.serial.pk, p.pm)
+        before = rows()
+        with refuses(R7.SERIAL_CANCELLED):
+            orders.release_work_order(
+                draft.pm,
+                draft.order.pk,
+                expected_version=draft.order.row_version,
+                confirmed_separate_pairs=pairs,
+            )
+        with refuses(R7.SERIAL_CANCELLED):
+            released.new_batch(2)
+        with refuses(R7.SERIAL_CANCELLED):
+            floor.start_operation(released.operator, released.op("cut").pk, idempotency_key=key())
+        assert rows() == before
+        ops = m.BatchOperation.objects.filter(pk=released.op("cut").pk)
+        shown = preview.start_blockers(released.sup, list(ops), operation_figures([released.batch().pk]))
+        assert R7.SERIAL_CANCELLED in shown[ops[0].pk]
+>       with pytest.raises(DatabaseError, match="ck_production_work_order_serial"), transaction.atomic():
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'ck_production_work_order_serial'
+E         Actual message: 'ck_production_work_order_package: PACKAGE_NOT_RELEASED (the RELEASED package of the serial, with the BOM and OPC it released)\nCONTEXT:  PL/pgSQL function public.phase07_refuse(text,text,text) line 3 at RAISE\nSQL statement "SELECT public.phase07_refuse(\'ck_production_work_order_package\', \'PACKAGE_NOT_RELEASED\',\n            \'the RELEASED package of the serial, with the BOM and OPC it released\')"\nPL/pgSQL function public.phase07_work_order_guard() line 8 at PERFORM'
+
+platform_core/tests/test_phase07_orders.py:431: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase07_orders.py::test_nothing_new_begins_for_a_cancelled_customer_order
+1 failed, 59 passed in 140.17s (0:02:20)
+exit 1

@@ -3,7 +3,8 @@ Real session authentication, real PostgreSQL, synthetic users and data only (Â«Ø
 DEC-060).
 
 1. Matrix v6.0 (DEC-094 APPROVED) is the seed: on the migrated database every seeded role holds exactly its
-   section-14 column of the 37 PHASE_06 permissions minus the five WITHHELD ones; each of the five roles
+   section-14 column of the 37 PHASE_06 permissions minus the WITHHELD ones (06.8: matrix v6.1 = 0060 granted
+   warehouse.issue.post / warehouse.opening.post, three stay WITHHELD); each of the five roles
    created by v6.0 (``warehouse_officer``, ``warehouse_manager``, ``qa_inspector``, ``supply_manager``,
    ``data_integration_officer``) is pinned independently of migration 0054; MFA / BA / SoD flags equal
    ``0054.PERMISSIONS``.
@@ -12,8 +13,9 @@ DEC-060).
 3. HTTP allow / deny for the roles the 06.4 grid (12 roles) does not walk: every implemented PHASE_06
    operation answers 403 ``ACCESS_DENIED`` (no other role holds a PHASE_06 permission); together with 06.4:
    every seeded role x every operation.
-4. WITHHELD: every operation behind the five WITHHELD permissions answers 403 to every role of its
-   section-14 cell (the grant needs a later matrix version once DEC-015 / DEC-017 close).
+4. WITHHELD: every operation behind the three still WITHHELD permissions of matrix v6.1 answers 403 to every
+   role of its section-14 cell (receipt posting / requirement run: DEC-017 open; QA release: DEC-143, the
+   PHASE_08 quality_manager role).
 5. Fresh MFA over HTTP: every MFA-flagged operation answers 401 ``MFA_REQUIRED`` to every holder whose session
    has no fresh MFA verification.
 6. Four eyes over HTTP, by one person who holds both duties: the proposer of an import-profile revision who
@@ -50,6 +52,8 @@ from . import phase06_world as w
 from .authz_urls import production_routes
 from .phase01_api import body, code, get, idem, if_match, post, session_client, with_roles
 from .phase06_world import People
+from .phase08_names import V80
+from .phase08_names import holders as holders_on_top
 from .test_api_phase06_contract import (
     ALL_OPS,
     GRANTS,
@@ -67,12 +71,13 @@ _V30 = import_module("platform_core.migrations.0033_dec062_matrix_v30")
 _V40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")
 _V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 _V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
+_V61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
 
 ROLES: tuple[str, ...] = tuple(
-    sorted({*_SEED.ROLES, *_V20.ROLES, *_V30.ROLES, *_V40.ROLES, *_V50.ROLES, *_V60.ROLES})
+    sorted({*_SEED.ROLES, *_V20.ROLES, *_V30.ROLES, *_V40.ROLES, *_V50.ROLES, *_V60.ROLES, *V80.ROLES})
 )
 ACTIONS = frozenset(_V60.PERMISSIONS)
-WITHHELD = frozenset(_V60.WITHHELD)
+WITHHELD = frozenset(_V61.STILL_WITHHELD)  # 06.8: matrix v6.1 (0060) granted the two DEC-015-only ones
 GAP_ROLES: tuple[str, ...] = tuple(r for r in ROLES if r not in GRID_ROLES)
 WH = "/warehouse"
 IN = "/integration"
@@ -155,8 +160,8 @@ def _column(role: str) -> set[str]:
 
 # ------------------------------------------------------------------------------- 1. matrix == the seed
 def test_scope_every_role_and_every_phase06_operation() -> None:
-    assert len(ROLES) == 30, ROLES
-    assert set(GRID_ROLES) <= set(ROLES) and len(GAP_ROLES) == 18, GAP_ROLES
+    assert len(ROLES) == 32, ROLES  # with the two of matrix v8.0
+    assert set(GRID_ROLES) <= set(ROLES) and len(GAP_ROLES) == 19, GAP_ROLES
     assert set(_V60.ROLES) == set(NEW_ROLE_COLUMNS)
     assert len(ALL_OPS) == 67
     assert {op["x-aleekhan-permission"] for _p, _m, op in ALL_OPS} <= ACTIONS
@@ -182,11 +187,16 @@ def test_migrated_phase06_grants_and_flags_equal_the_seed_constant() -> None:
     db: dict[str, set[str]] = {r: set() for r in ROLES}
     for role, action in rows:
         db[role].add(action)
-    expected = {r: _column(r) - WITHHELD for r in ROLES}
+    cells = holders_on_top({a: {r for r in ROLES if a in _column(r) - WITHHELD} for a in ACTIONS})
+    expected = {r: {a for a, held in cells.items() if r in held} for r in ROLES}
     assert db == expected
     for role, column in NEW_ROLE_COLUMNS.items():
-        assert db[role] == column - WITHHELD, role
-    assert not {a for held in db.values() for a in held} & WITHHELD  # the five: granted to nobody
+        taken = {a for r, a in V80.TAKEN if r == role}  # matrix v8.0: the lot grade
+        assert db[role] == column - WITHHELD - taken, role
+    extra = {
+        (rp.permission_id, rp.role.code) for rp in RolePermission.objects.filter(permission__in=WITHHELD)
+    }
+    assert extra == {("qa.material_hold.release", "quality_manager")}  # DEC-143, matrix v8.0
     flags = {
         p.action: (p.mfa_step_up, p.business_approval, p.maker_checker)
         for p in Permission.objects.filter(action__in=ACTIONS)
@@ -247,7 +257,8 @@ WITHHELD_CASES = [
 @pytest.mark.usefixtures("api_db", "clear_cache")
 def test_withheld_operations_are_refused_to_every_role_of_their_cell() -> None:
     ops = {op["operationId"] for _p, _m, op, _r in WITHHELD_CASES}
-    assert {"postMaterialReceipt", "postOpeningBalance", "releaseQualityHold", "issueSeparation"} <= ops
+    assert {"postMaterialReceipt", "releaseQualityHold"} <= ops
+    assert not ops & {"postOpeningBalance", "issueSeparation", "postMaterialReturn"}  # granted by v6.1
     clients: dict[str, Any] = {}
     for path, method, op, role in WITHHELD_CASES:
         c = clients.setdefault(role, session_client(with_roles(role)))
@@ -267,18 +278,15 @@ MFA_HOLDERS = sorted({h for *_x, h in MFA_CASES})
 
 
 def test_every_mfa_operation_has_holders_and_the_contract_flag() -> None:
-    assert MFA_HOLDERS == ["owner_admin", "qa_inspector", "warehouse_manager"]
+    assert MFA_HOLDERS == ["owner_admin", "quality_manager", "warehouse_manager"]  # DEC-143
     for _p, _m, op, _h in MFA_CASES:
         assert op.get("x-aleekhan-mfa-step-up") is True, op["operationId"]
-    # the withheld MFA permissions (opening, QA release) have no holder: their operations are 403 above
+    # none is withheld: v6.1 granted the opening, v8.0 the QA release
     assert {
         op["x-aleekhan-permission"]
         for _p, _m, op in ALL_OPS
         if op["x-aleekhan-permission"] in MFA_PERMISSIONS
-    } - {op["x-aleekhan-permission"] for _p, _m, op, _h in MFA_CASES} == {
-        "warehouse.opening.post",
-        "qa.material_hold.release",
-    }
+    } - {op["x-aleekhan-permission"] for _p, _m, op, _h in MFA_CASES} == set()
 
 
 @pytest.mark.django_db(transaction=True)

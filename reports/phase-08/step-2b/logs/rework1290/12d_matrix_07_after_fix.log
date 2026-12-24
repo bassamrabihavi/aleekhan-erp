@@ -1,0 +1,5 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase07_matrix.py
+# final tree with production.batch.read for quality_manager, uncommitted, 2026-12-24T01:48:35Z
+.......                                                                  [100%]
+7 passed in 150.18s (0:02:30)
+# exit 0

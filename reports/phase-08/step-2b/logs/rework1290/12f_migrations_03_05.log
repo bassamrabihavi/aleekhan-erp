@@ -1,0 +1,5 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase03_migrations.py platform_core/tests/test_phase05_migrations.py
+# final tree with production.batch.read for quality_manager, uncommitted, 2026-12-24T01:55:12Z
+..........                                                               [100%]
+10 passed in 1977.92s (0:32:57)
+# exit 0
