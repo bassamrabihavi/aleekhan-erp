@@ -121,18 +121,18 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-24T08:32:05+00:00` decision id=DEC-034 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; holidays entered by production + second-person approval, overtime not counted until its rule is given
+- `2026-12-24T08:32:04+00:00` decision id=DEC-121 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; hall-board display account still OPEN (conflict with DEC-052)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-088 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; parameter values still OPEN (never defaulted)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-014 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; FastTrack limit and freeze period still OPEN (never defaulted)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-149 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-135 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-123 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-093 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-092 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-091 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-090 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-087 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-082 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
+- `2026-12-24T08:32:04+00:00` decision id=DEC-081 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved (applied option confirmed)
 - `2026-12-24T08:11:03+00:00` decision id=DEC-122 status=APPROVED by=Bassam (employer) note=card PHASE_07 thread 06:54 UTC 2026-12-24 option (a); material list still open
-- `2026-12-24T07:23:49+00:00` decision id=DEC-124 status=APPROVED by=Bassam (employer) note=card 04:36:18 UTC 2026-12-24 option (a), relayed by PHASE_07 thread (card not attached to the relay)
-- `2026-12-24T07:23:49+00:00` decision id=DEC-150 status=APPROVED by=Bassam (employer) note=card PHASE_08 thread 04:36 UTC 2026-12-24 option (a)
-- `2026-12-24T07:23:49+00:00` decision_added id=DEC-150 status=OPEN
-- `2026-12-24T05:24:13+00:00` decision id=DEC-148 status=APPROVED by=Bassam (employer) note=card in PHASE_09 thread 04:38 UTC 2026-12-24 option (a) (confirms PROVISIONAL)
-- `2026-12-24T04:36:23+00:00` decision id=DEC-106 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 04:36 UTC 2026-12-24 option (a) (replaces PROVISIONAL)
-- `2026-12-24T04:35:57+00:00` decision id=DEC-101 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 04:35 UTC 2026-12-24 option (a) (replaces PROVISIONAL)
-- `2026-12-24T04:35:35+00:00` decision id=DEC-017 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 04:35 UTC 2026-12-24 option (b) auto-proposed exact factors + second-person approval (replaces PROVISIONAL)
-- `2026-12-24T04:35:21+00:00` decision id=DEC-098 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 04:34 UTC 2026-12-24 option (a) (replaces PROVISIONAL)
-- `2026-12-24T04:34:08+00:00` decision id=DEC-096 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 04:33 UTC 2026-12-24 option (a) exact match only (replaces PROVISIONAL)
-- `2026-12-24T03:00:38+00:00` decision id=DEC-106 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread 00:56 UTC 2026-12-24, unanswered 2h; option (a); reversible
-- `2026-12-24T01:30:47+00:00` decision id=DEC-149 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card ~20:38 UTC 2026-12-23 unanswered 2h: (a)
-- `2026-12-24T01:30:47+00:00` decision_added id=DEC-149 status=OPEN
-- `2026-12-24T00:56:00+00:00` decision id=DEC-101 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread 22:51 UTC 2026-12-23, unanswered 2h; option (a); reversible
-- `2026-12-24T00:25:01+00:00` decision id=DEC-135 status=PROVISIONAL by=DEC-068 default note=PHASE_11 card 21:54 UTC 2026-12-23 unanswered 2h: two people, the second never an author of what is restored/retired
