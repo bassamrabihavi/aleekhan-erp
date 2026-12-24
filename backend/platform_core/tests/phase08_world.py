@@ -162,8 +162,8 @@ class World:
 
     def do(self, fn: Callable[..., Outcome], who: Who, *args: Any, **kw: Any) -> Outcome:
         key = uuid.uuid4()
-        if "expected_version" in inspect.signature(fn).parameters:
-            kw.setdefault("expected_version", args[0].row_version)
+        if "expected_version" in inspect.signature(fn).parameters and "expected_version" not in kw:
+            kw["expected_version"] = args[0].row_version
         events = OutboxEvent.objects.count()
         audit = AuditEvent.objects.count()
         out = self.call(fn, who, *args, **kw, idempotency_key=key)

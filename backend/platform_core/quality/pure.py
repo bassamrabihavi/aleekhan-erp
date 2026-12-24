@@ -125,14 +125,15 @@ def permit_refusal(permit: PermitFacts, goods: GoodsFacts, now: dt.datetime) -> 
     return None
 
 
-def remaining_quantity(permitted: int, releases: Iterable[tuple[int, str]]) -> int:
-    """What is left of a permit = permitted - the quantity of the release records that name it and are not
-    WITHDRAWN (``releases`` = (quantity, state)). Dispatch, its reversal and a customer return change
-    nothing; 0 = used up, which is no stored state (REV-1208, REV-1209)."""
+def remaining_quantity(permitted: int, releases: Iterable[tuple[int, str, int]]) -> int:
+    """What is left of a permit = permitted - (quantity - given back) of the release records that name it and
+    are not WITHDRAWN (``releases`` = (quantity, state, given back)). Dispatch and a customer return change
+    nothing; only our decision on a wrong entry gives pieces back. 0 = used up, no stored state (REV-1208,
+    REV-1209)."""
     rows = list(releases)
-    if permitted <= 0 or any(q <= 0 for q, _state in rows):
+    if permitted <= 0 or any(q <= 0 or not 0 <= back <= q for q, _state, back in rows):
         raise EngineContractError("permit and release quantities are positive integers")
-    left = permitted - sum(q for q, state in rows if state != "WITHDRAWN")
+    left = permitted - sum(q - back for q, state, back in rows if state != "WITHDRAWN")
     if left < 0:  # a broken invariant (P08-INV-20) must surface, never be shown as 0
         raise EngineContractError("the releases of a permit exceed its quantity")
     return left
@@ -147,7 +148,7 @@ def release_refusal(
     *,
     permit: PermitFacts | None = None,
     permitted: int = 0,
-    releases: Iterable[tuple[int, str]] = (),
+    releases: Iterable[tuple[int, str, int]] = (),
 ) -> R8 | None:
     """May ``quantity`` of these goods be released (QC-01)? The user names the permit himself."""
     if (required.id if required else None) != goods.required_grade_id or (
@@ -165,6 +166,13 @@ def release_refusal(
     if quantity <= 0 or quantity > remaining_quantity(permitted, releases):
         return R8.DEVIATION_QUANTITY_EXCEEDED
     return None
+
+
+def critical_refusal(critical_found: bool, outcomes: Iterable[str]) -> R8 | None:
+    """PROVISIONAL (DEC-149, default of DEC-068; not an employer answer): a critical defect always holds the
+    work. No piece is released on an inspection that found one; the pieces are held, reworked or scrapped, and
+    held ones are inspected again. Whether a case (NCR) is compulsory as well is not applied."""
+    return R8.CRITICAL_DEFECT_HOLDS_WORK if critical_found and "RELEASED" in set(outcomes) else None
 
 
 # ------------------------------------------------------------------------------------------- lots (PHASE_06)

@@ -8,9 +8,12 @@ consists of questions that are answered one by one, and the undecided N8 proposa
 
 Open because decided by the employer (DEC-019, no gate): Q1 (same or higher grade is free, products), Q2 for
 products (A+ > A > B > C), Q3 (a standard belongs to one customer, no fallback). Q6 (who approves a permit for
-a lower grade), N8-3 (sampling) and N8-6 (closing a case) had a gate and are decided too:
-see :data:`APPROVED_GATES`. Still open, not gated here because no operation of this step applies them:
-Q4 (where the required grade is set), Q5 (which revision a running order uses), Q7, N8-4, N8-5, N8-7, N8-9.
+a lower grade), N8-3 (sampling), N8-5 (hand-over with production) and N8-6 (closing a case) had a gate and are
+decided too: see :data:`APPROVED_GATES`. N8-2 (defect list) is only PROVISIONAL: :data:`PROVISIONAL_GATES`.
+Still open: Q4 (where the required grade is set), Q5 (which revision a running order uses), Q7, N8-4 (incoming
+inspection of a lot), N8-7 (effect of an invalid calibration), N8-9. They have no gate here because no command
+applies them: there is no command for an incoming inspection, the standard of an inspection is named by the
+person who starts it and never chosen by the system, and a calibration state is recorded and decides nothing.
 N8-1 (roles) is decided and has no gate: the matrix migration gives the rights, and a right opens no gate.
 
 :data:`IMPLEMENTED` says what the code behind a closed gate does. These are recommended options that the
@@ -46,6 +49,22 @@ APPROVED_GATES: Mapping[str, str] = MappingProxyType(
             "(REV-1281). Not decided: the number format (INTERIM), a waiting period before the check (none "
             "is enforced), who decides when the quality manager worked on the case himself (refused)"
         ),
+        "N8-5": (
+            "employer card N8-5, 2026-12-24 04:36 UTC, option (a) (no DEC number yet): production submits a "
+            "counted quantity; quality divides it into released, rework, held and scrap, never more than was "
+            "submitted; every reworked piece is inspected again under a new number. Interim rules of this "
+            "step that the card does not name are listed in the integration notes (section 25)"
+        ),
+    }
+)
+# NOT approved: the recommended option applies because no answer came in time (DEC-068). It can change back.
+PROVISIONAL_GATES: Mapping[str, str] = MappingProxyType(
+    {
+        "N8-2": (
+            "PROVISIONAL (DEC-149, default of DEC-068, option a), not an answer of the employer: a fixed "
+            "list of defects, each with one severity, approved by the quality manager; a critical defect "
+            "always holds the work (``pure.critical_refusal``). No code is shipped"
+        ),
     }
 )
 
@@ -60,6 +79,15 @@ OPERATION_GATES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
         "cancelApprovedCapaAction": ("N8-6",),
         "recordCapaEffectiveness": ("N8-6",),
         "approveDeviationPermit": ("DEC-019-Q6",),
+        "startProductInspection": ("N8-5",),
+        "decideQcDisposition": ("N8-5",),
+        "reverseQcDisposition": ("N8-5",),
+        "withdrawReleaseRecord": ("N8-5",),
+        "correctReleaseRecord": ("N8-5",),
+        "releaseProductHold": ("N8-5",),
+        "startReturnInspection": ("N8-5",),
+        "decideReturnDisposition": ("N8-5",),
+        "decideBlockedGoods": ("N8-5",),
     }
 )
 # (operation, condition of the record) -> gate; checked after the record is read, before anything is written
@@ -73,7 +101,6 @@ IMPLEMENTED_LABEL: Final = "recommended option, built behind its closed gate; NO
 IMPLEMENTED: Final[Mapping[str, str]] = MappingProxyType(
     {
         "DEC-019-Q2-MATERIAL": "a material grade is approved by a second person, without a rank; no list",
-        "N8-2": "(a): one severity per code, approved by a second person; no hold rule for critical defects",
         "N8-8": (
             "(a): one form for every kind; quality and commercial approve, engineering is added for material "
             "and process; one person never counts in two capacities; no effect on material lots (DEC-096)"
@@ -85,7 +112,7 @@ IMPLEMENTED: Final[Mapping[str, str]] = MappingProxyType(
 def is_open(gate: str) -> bool:
     if gate not in GATE_REASON:
         raise ValueError(f"unknown gate {gate!r}")
-    return gate in APPROVED_GATES
+    return gate in APPROVED_GATES or gate in PROVISIONAL_GATES
 
 
 def require(gate: str, *, field: str = "") -> None:

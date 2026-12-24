@@ -40,7 +40,15 @@ PERMIT: Final = _machine(
     SUBMITTED="APPROVED REJECTED",
     APPROVED="EXPIRED REVOKED",
 )
+INSPECTION: Final = _machine("quality_inspection", DRAFT="SUBMITTED CANCELLED", SUBMITTED="DECIDED CANCELLED")
+RELEASE: Final = _machine("quality_release_record", ACTIVE="ON_HOLD WITHDRAWN", ON_HOLD="ACTIVE WITHDRAWN")
+HOLD: Final = _machine("quality_product_hold", ACTIVE="RELEASED RECORD_WITHDRAWN")
+RETURN: Final = _machine(
+    "quality_return_reinspection", REQUESTED="IN_INSPECTION", IN_INSPECTION="REQUESTED DECIDED"
+)
+BLOCKED: Final = _machine("quality_blocked_goods_disposition", OPEN="ISSUED")
 ALL: Final = (GRADE, DEFECT, SPEC_REVISION, SAMPLE_REVISION, DEFECT_REPORT, NCR, CAPA, PERMIT)
+PRODUCT: Final = (INSPECTION, RELEASE, HOLD, RETURN, BLOCKED)
 INITIAL: Final = {
     "quality_grade": "PROPOSED",
     "quality_defect": "PROPOSED",
@@ -50,4 +58,9 @@ INITIAL: Final = {
     "quality_ncr": "OPEN",
     "quality_capa_action": "PLANNED",
     "quality_deviation_permit": "DRAFT",
+    "quality_inspection": "DRAFT",
+    "quality_release_record": "ACTIVE",
+    "quality_product_hold": "ACTIVE",
+    "quality_return_reinspection": "REQUESTED",
+    "quality_blocked_goods_disposition": "OPEN",
 }

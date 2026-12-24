@@ -1,0 +1,405 @@
+"""Goods that come back (discovery 4.2, 4.2c). PHASE_09 calls :func:`announce`, :func:`request_reinspection`
+and :func:`counted_zero` **inside its own transaction**, after it locked its rows down to the batches and
+before its stock. They have no permission of their own (the caller is another module that checked its person)
+and no HTTP operation. Each is idempotent for ever on the return id; other content under the same id is
+refused.
+
+:func:`decide_return` is the command of the quality manager. Its parts sum to the counted quantity. A released
+part gets a new release record; rework and scrap go to Production, exactly the decided pieces, once per part:
+
+* a wrong receipt: source RECEIPT_REVERSED, this decision and the receipt that was taken back;
+* refused or sent back goods and a wrong dispatch: source CUSTOMER_RETURN. Production asks PHASE_09 for the
+  case; that port is not connected, so it answers ``INTERFACE_NOT_CONNECTED`` and nothing is written;
+* a wrong grade: refused here, because PHASE_07 has not said which source it wants (open point).
+
+INTERIM (not employer decisions): never more pieces than the notice says; one receipt, one return."""
+
+from __future__ import annotations
+
+import uuid
+from collections import defaultdict
+from collections.abc import Callable, Sequence
+from typing import Any, Final
+
+from django.db import connection
+from django.db.models.functions import Now
+
+from platform_core.authz.policy import Caller
+from platform_core.engine.errors import EngineContractError
+from platform_core.engine.uow import NothingToDo, unit_of_work_or_nothing
+from platform_core.production import interfaces as production
+
+from .. import inputs, machines
+from ..commands import Command, Outcome, run
+from ..models import QualityDeviationPermit
+from ..product_models import (
+    QualityDeviationPermitUse,
+    QualityInspection,
+    QualityReleaseRecord,
+    QualityReturnDisposition,
+    QualityReturnDispositionPart,
+    QualityReturnNotice,
+    QualityReturnNoticeRecord,
+    QualityReturnReinspection,
+    ReturnOrigin,
+    ReturnOutcome,
+)
+from ..refusals import R8, refuse
+from . import dispositions, goods, inspections, records
+
+NOTICE: Final = "quality.return_notice"
+MAX_PARTS: Final = 20
+UNITS: Final = ("PIECE", "PAIR")
+WRONG_ENTRY: Final = (
+    ReturnOrigin.DISPATCH_ENTRY_ERROR,
+    ReturnOrigin.RECEIPT_ENTRY_ERROR,
+    ReturnOrigin.GRADE_ERROR,
+)
+
+
+def joined[T](
+    caller: Caller, name: str, request_id: uuid.UUID | None, work: Callable[[Command], tuple[T, bool]]
+) -> T:
+    """Work inside the transaction of the calling phase. ``work`` returns its answer and whether it wrote
+    something; a repetition writes nothing."""
+    if not connection.in_atomic_block:
+        raise EngineContractError("called by another phase inside its own transaction only")
+    out: list[T] = []
+    with unit_of_work_or_nothing(caller.context(request_id)) as uow:
+        answer, wrote = work(Command(caller, uow, name))
+        out.append(answer)
+        if not wrote:
+            raise NothingToDo
+    return out[0]
+
+
+def _notice_event(c: Command, n: QualityReturnNotice, verb: str, event: str) -> None:
+    c.record(n, NOTICE, verb, event, payload={"id": str(n.pk), "serial_id": str(n.serial_id)})
+
+
+def _named(n: QualityReturnNotice) -> list[uuid.UUID]:
+    rows = QualityReturnNoticeRecord.objects.filter(notice=n).order_by("release_record_id")
+    return list(rows.values_list("release_record_id", flat=True))
+
+
+# ------------------------------------------------------------------------------------------- PHASE_09 calls
+def announce(
+    caller: Caller,
+    *,
+    return_id: Any,
+    release_record_ids: Sequence[Any],
+    received_quantity: Any,
+    receipt_id: Any = None,
+    request_id: uuid.UUID | None = None,
+) -> uuid.UUID:
+    """The notice: from now on none of these release records is withdrawn, corrected or reversed
+    (P08-INV-23)."""
+    back, receipt = inputs.ident(return_id, "return_id"), inputs.optional_ident(receipt_id, "receipt_id")
+    qty = inputs.integer(received_quantity, "received_quantity")
+    ids = sorted({inputs.ident(v, "release_record_ids") for v in release_record_ids})
+    if not ids:
+        refuse(R8.REQUIRED, field="release_record_ids")
+
+    def work(c: Command) -> tuple[uuid.UUID, bool]:
+        rows = [inputs.exists(QualityReleaseRecord, pk) for pk in ids]
+        if len({(r.serial_id, r.unit_id) for r in rows}) != 1:
+            refuse(
+                R8.SUBJECT_REFERENCE_MISMATCH, field="release_record_ids", detail="one serial and one unit"
+            )
+        c.goods(r.work_batch_id for r in rows)
+        old = QualityReturnNotice.objects.filter(return_id=back).first()
+        if old is not None:
+            if (old.receipt_id, old.received_quantity, _named(old)) != (receipt, qty, ids):
+                refuse(R8.RETURN_REQUEST_CONTENT_DIFFERS, field="return_id")
+            return old.pk, False
+        n = c.create(
+            QualityReturnNotice,
+            return_id=back,
+            receipt_id=receipt,
+            serial_id=rows[0].serial_id,
+            received_quantity=qty,
+            unit_id=rows[0].unit_id,
+        )
+        for r in c.lock_all(QualityReleaseRecord, ids).values():
+            if r.state == "WITHDRAWN":
+                refuse(R8.RELEASE_RECORD_WITHDRAWN, field="release_record_ids")
+            c.add(QualityReturnNoticeRecord, notice=n, release_record=r)
+        _notice_event(c, n, "announce", "announced")
+        c.settle()
+        return n.pk, True
+
+    return joined(caller, "announceReturn", request_id, work)
+
+
+def _notice(c: Command, return_id: uuid.UUID) -> QualityReturnNotice:
+    n = QualityReturnNotice.objects.filter(return_id=return_id).first()
+    if n is None:
+        refuse(
+            R8.RETURN_REQUEST_CONTENT_DIFFERS, field="return_id", detail="there is no notice of this return"
+        )
+    of = QualityReleaseRecord.objects.filter(pk__in=_named(n))
+    c.goods(of.values_list("work_batch_id", flat=True))
+    return c.lock(QualityReturnNotice, n.pk)
+
+
+def request_reinspection(
+    caller: Caller,
+    *,
+    return_id: Any,
+    origin: Any,
+    counted_quantity: Any,
+    reason: Any,
+    received_at: Any,
+    shipment_line_id: Any = None,
+    request_id: uuid.UUID | None = None,
+) -> uuid.UUID:
+    """After the count, in the same transaction. Serial, unit, receipt and records are those of the notice."""
+    back = inputs.ident(return_id, "return_id")
+    kind = inputs.choice(origin, "origin", ReturnOrigin.values)
+    content = {
+        "origin": kind,
+        "counted_quantity": inputs.integer(counted_quantity, "counted_quantity"),
+        "reason": inputs.reason(reason),
+        "received_at": inputs.moment(received_at, "received_at"),
+        "shipment_line_id": inputs.optional_ident(shipment_line_id, "shipment_line_id"),
+    }
+    own_reference = kind in (ReturnOrigin.RECEIPT_ENTRY_ERROR, ReturnOrigin.GRADE_ERROR)
+    if own_reference != (content["shipment_line_id"] is None):
+        refuse(R8.INVALID, field="shipment_line_id", detail="named exactly for goods that were shipped")
+
+    def work(c: Command) -> tuple[uuid.UUID, bool]:
+        n = _notice(c, back)
+        old = QualityReturnReinspection.objects.filter(return_id=back).first()
+        if old is not None:
+            if {k: getattr(old, k) for k in content} != content:
+                refuse(R8.RETURN_REQUEST_CONTENT_DIFFERS, field="return_id")
+            return old.pk, False
+        if n.ended_at is not None:
+            refuse(R8.RETURN_ALREADY_DECIDED, field="return_id")
+        if (kind == ReturnOrigin.RECEIPT_ENTRY_ERROR) != (n.receipt_id is not None):
+            refuse(R8.RETURN_REQUEST_CONTENT_DIFFERS, field="origin", detail="a receipt goes with its origin")
+        graded = _named(n)[0] if kind == ReturnOrigin.GRADE_ERROR else None
+        q = c.create(
+            QualityReturnReinspection,
+            notice=n,
+            return_id=back,
+            receipt_id=n.receipt_id,
+            graded_release_record_id=graded,
+            serial_id=n.serial_id,
+            unit_id=n.unit_id,
+            **content,
+        )
+        inspections.record_return(c, q, "request", "requested")
+        c.settle()
+        return q.pk, True
+
+    return joined(caller, "requestReinspection", request_id, work)
+
+
+def counted_zero(caller: Caller, *, return_id: Any, request_id: uuid.UUID | None = None) -> None:
+    """Nothing was there: no request, the notice ends and the release records are free again."""
+    back = inputs.ident(return_id, "return_id")
+
+    def work(c: Command) -> tuple[None, bool]:
+        n = _notice(c, back)
+        if n.end_kind == "COUNT_ZERO":
+            return None, False
+        if n.ended_at is not None or QualityReturnReinspection.objects.filter(return_id=back).exists():
+            refuse(R8.RETURN_REQUEST_CONTENT_DIFFERS, field="return_id", detail="the return was counted")
+        c.update(n, ended_at=Now(), end_kind="COUNT_ZERO")
+        _notice_event(c, n, "end", "ended")
+        return None, True
+
+    return joined(caller, "countedZero", request_id, work)
+
+
+# ------------------------------------------------------------------------------------------- decision
+class _Part:
+    def __init__(self, n: int, r: Any) -> None:
+        at = self.at = f"parts[{n}]"
+        self.outcome = inputs.choice(r.get("outcome"), f"{at}.outcome", ReturnOutcome.values)
+        self.quantity = inputs.integer(r.get("quantity"), f"{at}.quantity")
+        self.record_id = inputs.ident(r.get("original_release_record_id"), f"{at}.original_release_record_id")
+        permit = inputs.optional_ident(r.get("deviation_permit_id"), f"{at}.deviation_permit_id")
+        grade, defect = r.get("grade_id"), r.get("defect_id")
+        self.good: goods.Good | None = None
+        if self.outcome == ReturnOutcome.RELEASED:
+            self.good = goods.Good(goods.grade_of(grade, f"{at}.grade_id"), self.quantity, permit, at)
+        elif grade is not None or permit is not None:
+            refuse(R8.INVALID, field=at, detail="only a released part has a grade or a permit")
+        self.defect = None if defect is None else goods.product_defect(defect, f"{at}.defect_id")
+        self.note = inputs.optional_text(r.get("note"), f"{at}.note", 500)
+        self.scrap = self.outcome == ReturnOutcome.SCRAP
+        if self.scrap and r.get("scrap_confirmed") is not True:
+            refuse(R8.SCRAP_NOT_CONFIRMED, field=f"{at}.scrap_confirmed", detail="scrap is final")
+
+
+_PART: Final = (
+    "outcome",
+    "quantity",
+    "original_release_record_id",
+    "grade_id",
+    "deviation_permit_id",
+    "defect_id",
+    "note",
+    "scrap_confirmed",
+)
+
+
+def decide_return(
+    caller: Caller,
+    return_reinspection_id: Any,
+    *,
+    parts: Any,
+    note: Any,
+    expected_version: int | None,
+    idempotency_key: uuid.UUID | None,
+    request_id: uuid.UUID | None = None,
+) -> Outcome:
+    arguments = dict(locals())
+
+    def work(c: Command) -> Outcome:
+        memo = inputs.note(note)
+        rows = inputs.rows(parts, "parts", _PART)
+        if not 0 < len(rows) <= MAX_PARTS:
+            refuse(R8.INVALID if rows else R8.REQUIRED, field="parts")
+        wanted = [_Part(n, r) for n, r in enumerate(rows)]
+        pk = inputs.ident(return_reinspection_id, "return_reinspection_id")
+        c.goods(inspections.return_batches(inputs.exists(QualityReturnReinspection, pk)))
+        n = c.lock(QualityReturnNotice, inputs.exists(QualityReturnReinspection, pk).notice_id)
+        q = c.versioned(QualityReturnReinspection, pk, expected_version)
+        if q.state == "DECIDED":
+            refuse(R8.RETURN_ALREADY_DECIDED, field="return_reinspection_id")
+        i = QualityInspection.objects.filter(return_reinspection=q, status="SUBMITTED").first()
+        if i is None:
+            refuse(R8.INSPECTION_NOT_SUBMITTED, field="return_reinspection_id")
+        i = c.lock(QualityInspection, i.pk)
+        dispositions.deciding(c, i, [p.outcome for p in wanted])
+        if sum(p.quantity for p in wanted) != q.counted_quantity:
+            refuse(R8.QUANTITY_SUM_MISMATCH, field="parts", detail="the parts sum to the counted quantity")
+        old = c.lock_all(QualityReleaseRecord, _named(n))
+        for p in wanted:
+            if p.record_id not in old:
+                refuse(R8.RELEASE_NOT_OF_RETURN, field=f"{p.at}.original_release_record_id")
+            if p.good is None and q.origin == ReturnOrigin.GRADE_ERROR:
+                refuse(
+                    R8.UPSTREAM_PHASE_NOT_AVAILABLE,
+                    field=f"{p.at}.outcome",
+                    detail="rework and scrap after a wrong grade: the source is not agreed with production",
+                )
+        good = [p.good for p in wanted if p.good is not None]
+        goods.graded_by_standard(i, good)
+        # every permit first, ascending: those that get pieces back and those that the new releases name
+        given_back = {r.deviation_permit_id for r in old.values()} if q.origin in WRONG_ENTRY else set()
+        permits = {x for x in given_back | {g.permit_id for g in good} if x is not None}
+        c.lock_all(QualityDeviationPermit, permits)
+
+        c.step(machines.INSPECTION, i, "DECIDED", decided_by_id=c.by, decided_at=Now())
+        inspections.record(c, i, "decide", "decided", memo)
+        dispositions.final_grades(c, i, good)
+        d = c.add(
+            QualityReturnDisposition, return_reinspection=q, inspection=i, note=memo, decided_by_id=c.by
+        )
+        written = [
+            c.add(
+                QualityReturnDispositionPart,
+                return_disposition=d,
+                part_no=no,
+                outcome=p.outcome,
+                quantity=p.quantity,
+                original_release_record_id=p.record_id,
+                grade=p.good.grade if p.good else None,
+                deviation_permit_id=p.good.permit_id if p.good else None,
+                defect=p.defect,
+                scrap_confirmed=p.scrap,
+                note=p.note,
+            )
+            for no, p in enumerate(wanted, 1)
+        ]
+        if q.origin in WRONG_ENTRY:
+            _give_back(c, q, wanted, old)
+        goods.releasable(c, i, [(p.good, old[p.record_id].work_batch_id) for p in wanted if p.good])
+        for p, row in zip(wanted, written, strict=True):
+            if p.good is not None:
+                _released(c, q, i, p.good, row, old[p.record_id])
+        c.step(machines.RETURN, q, "DECIDED")
+        c.update(n, ended_at=Now(), end_kind="DECIDED")
+        inspections.record_return(c, q, "decide", "decided", memo)
+        for p, row in zip(wanted, written, strict=True):
+            if p.good is None:
+                _to_production(caller, q, d, p, row, old[p.record_id], request_id)
+        c.settle()
+        return Outcome.of(q, return_disposition_id=str(d.pk))
+
+    return run("decideReturnDisposition", arguments, work)
+
+
+def _give_back(
+    c: Command, q: QualityReturnReinspection, parts: list[_Part], old: dict[uuid.UUID, QualityReleaseRecord]
+) -> None:
+    """The counted pieces of a wrong entry did not leave: their room on the permit is free again (4.2b)."""
+    counted: dict[uuid.UUID, int] = defaultdict(int)
+    for p in parts:
+        counted[p.record_id] += p.quantity
+    for pk, qty in sorted(counted.items()):
+        permit = old[pk].deviation_permit_id
+        if permit is not None:
+            c.add(
+                QualityDeviationPermitUse,
+                permit_id=permit,
+                release_record_id=pk,
+                entry_kind="GIVE_BACK",
+                return_reinspection=q,
+                quantity=qty,
+                booked_by_id=c.by,
+            )
+
+
+def _released(
+    c: Command,
+    q: QualityReturnReinspection,
+    i: QualityInspection,
+    good: goods.Good,
+    row: QualityReturnDispositionPart,
+    old: QualityReleaseRecord,
+) -> None:
+    """The good part of a wrong receipt keeps the original decision, because it is received again under it."""
+    wrong_receipt = q.origin == ReturnOrigin.RECEIPT_ENTRY_ERROR
+    records.create(
+        c,
+        good=good,
+        work_batch_id=old.work_batch_id,
+        inspection=i,
+        origin="CUSTOMER_RETURN",
+        qc_submission_id=old.qc_submission_id,
+        disposition_id=old.disposition_id if wrong_receipt else None,
+        return_part=row,
+        customer_return_id=q.return_id,
+    )
+
+
+def _to_production(
+    caller: Caller,
+    q: QualityReturnReinspection,
+    d: QualityReturnDisposition,
+    p: _Part,
+    row: QualityReturnDispositionPart,
+    old: QualityReleaseRecord,
+    request_id: uuid.UUID | None,
+) -> None:
+    receipt = q.origin == ReturnOrigin.RECEIPT_ENTRY_ERROR
+    with dispositions.booked_by_production():
+        production.open_returned_goods_rework(
+            caller,
+            source_kind="RECEIPT_REVERSED" if receipt else "CUSTOMER_RETURN",
+            source_id=d.pk if receipt else q.return_id,
+            serial_id=q.serial_id,
+            source_work_batch_id=old.work_batch_id,
+            outcome=p.outcome,
+            returned_qty=q.counted_quantity,
+            qty=p.quantity,
+            idempotency_key=f"quality-return-part:{row.pk}",
+            source_receipt_id=q.receipt_id if receipt else None,
+            scrap_confirmed=p.scrap,
+            request_id=request_id,
+        )

@@ -1,0 +1,246 @@
+"""The conservation run of ``test_phase08_product_rework`` once more, now through the **services** and with
+Quality as the real port of Production: no sequence of commands makes pieces out of nothing, and a refusal is
+always one of ours, never a bare error of the database (WORK-AHEAD, synthetic values)."""
+
+from __future__ import annotations
+
+import os
+import uuid
+from collections import Counter
+from typing import Any
+
+import pytest
+from django.db import transaction
+
+from platform_core.engine.errors import AleekhanError
+from platform_core.production.models import QcDispositionEntry, QcDispositionReversal
+from platform_core.quality import product_models as q
+from platform_core.quality.services import blocked, dispositions, holds, permit_use, records, returns
+
+from .phase08_product_world import Plant, Store, file_for, receive, unreceive, with_store
+from .phase08_world import NOTE, world
+from .test_phase08_product_rework import Record, Skip
+from .test_phase08_product_rework import World as Rows
+from .test_phase08_schema import _catalogue as _catalogue  # pytest fixture (autouse)
+
+pytestmark = pytest.mark.django_db
+SEEDS = int(os.environ.get("PHASE08_CONSERVATION_SEEDS", "6"))
+
+
+class Engine(Rows):
+    REFUSAL = (AleekhanError, Skip)
+
+    port: Store
+
+    def __init__(self, seed: int) -> None:
+        self.w = world()
+        super().__init__(seed)
+        self.plant = Plant(self.w, self.g)
+
+    # ---- steps, each one command of the engine
+    def decide(self) -> None:
+        sub = self.rnd.choice(self.subs)
+        undecided, held = self.open_of(sub)
+        lines: list[dict[str, Any]] = []
+        for source, top in (("UNDECIDED", undecided), ("HELD", held)):
+            while top > 0 and self.rnd.random() < 0.8:
+                n, kind = self.some(top), self.rnd.choice(("RELEASED", "RELEASED", "HOLD", "SCRAP", "REWORK"))
+                grade, permit = self.graded() if kind == "RELEASED" else (None, None)
+                lines += self.plant.lines((kind, source, n, grade), permit=permit)
+                top -= n
+        i = self.plant.inspect(sub, undecided + held)
+        out = self.w.call(dispositions.decide, self.w.a, i, lines=lines, note=NOTE)
+        self.out += sum(x["quantity"] for x in lines if x["kind"] in ("SCRAP", "REWORK"))
+        self.done["held pieces decided"] += any(x["source"] == "HELD" for x in lines)
+        made = Record.objects.filter(disposition_id=out.related["disposition_id"])
+        self.new(list(made.select_related("grade")))
+
+    def reverse(self) -> None:
+        found = q.QualityDisposition.objects.filter(qc_submission__in=self.subs)
+        rows = sorted(found, key=lambda d: (self.subs.index(d.qc_submission), d.sequence_no))
+        if not rows:
+            raise Skip
+        d = self.rnd.choice(rows)
+        self.plant.reverse(d)
+        lines = q.QualityDispositionLine.objects.filter(disposition=d, kind__in=("SCRAP", "REWORK"))
+        self.out -= sum(x.quantity for x in lines)
+
+    def withdraw(self) -> None:
+        self.w.call(records.withdraw, self.w.a, self.record("ACTIVE", "ON_HOLD"), reason=NOTE)
+
+    def correct(self) -> None:
+        rec = self.record("ACTIVE", "ON_HOLD", "WITHDRAWN")
+        self.replace(rec, rec.quantity)
+
+    def split(self) -> None:
+        rec = self.record("ON_HOLD", likely=self.store)
+        left = rec.quantity - rec.closed_for_receipt_quantity - max(self.store[rec.pk], 0)
+        self.replace(rec, self.some(left))
+
+    def replace(self, rec: q.QualityReleaseRecord, whole: int) -> None:
+        cut = self.rnd.randint(1, whole)
+        rows = []
+        for n in filter(None, (cut, whole - cut)):
+            grade, permit = self.graded()
+            row = {"grade_id": self.g.grades[grade].pk, "quantity": n}
+            rows.append(row if permit is None else {**row, "deviation_permit_id": permit.pk})
+        before = set(Record.objects.filter(replaces=rec).values_list("pk", flat=True))
+        self.w.call(records.correct, self.w.a, rec, reason=NOTE, replacements=rows,
+                    evidence_document_revision_ids=file_for(self.w.a))  # fmt: skip
+        made = Record.objects.filter(replaces=rec).exclude(pk__in=before)
+        assert sum(r.quantity for r in made) == whole
+        self.new(list(made.select_related("grade")))
+
+    def receive(self) -> None:
+        """Without asking first how much there is: the engine must know."""
+        rec = self.record("ACTIVE", "ON_HOLD", "WITHDRAWN") if self.rnd.random() < 0.2 else self.record()
+        n = self.rnd.randint(1, rec.quantity)
+        if rec.disposition is not None:
+            self.g.tell(rec.disposition)  # packs
+        self.receipts.append((receive(rec, n), rec.pk, n))
+        self.store[rec.pk] += n
+
+    def unreceive(self) -> None:
+        if not self.receipts:
+            raise Skip
+        row = self.rnd.choice(self.receipts)
+        permit = Record.objects.get(pk=row[1]).deviation_permit_id
+        if permit is None and self.store[row[1]] < row[2]:
+            raise Skip
+        unreceive(row[0])
+        self.receipts.remove(row)
+        self.taken_back.append(row)
+        self.store[row[1]] -= row[2]
+
+    def ship(self) -> None:
+        rec = self.record(likely=self.store)
+        if rec.deviation_permit_id is None:
+            if self.store[rec.pk] < 1:
+                raise Skip
+            n = self.rnd.randint(1, self.store[rec.pk])
+        else:
+            n = self.some(rec.quantity)
+        line = {"shipment_line_id": uuid.uuid4(), "release_record_id": rec.pk, "quantity": n}
+        permit_use.book_use(self.w.o.caller, lines=[line])
+        self.store[rec.pk] -= n
+        self.shipped[rec.pk] += n
+        self.left[rec.pk] += n
+
+    def hold(self) -> None:
+        self.plant.hold(self.record(likely=self.store))
+
+    def lift(self) -> None:
+        self.w.call(holds.release_hold, self.w.a, self.held(self.record("ON_HOLD")), note=NOTE)
+
+    def held(self, rec: q.QualityReleaseRecord) -> q.QualityProductHold:
+        return q.QualityProductHold.objects.get(release_record=rec, status="ACTIVE")
+
+    def block(self) -> None:
+        rec = self.record("ON_HOLD", likely=self.store)
+        n = self.in_store(rec)
+        kind = self.rnd.choice(("SCRAP", "REWORK"))
+        self.w.call(blocked.decide_blocked, self.w.a, product_hold_id=self.held(rec).pk, kind=kind,
+                    quantity=n, reason=NOTE, scrap_confirmed=True)  # fmt: skip
+        self.store[rec.pk] -= n
+        self.left[rec.pk] += n
+        self.out += n
+
+    def issue(self) -> None:
+        b = q.QualityBlockedGoodsDisposition.objects.filter(state="OPEN").order_by("quantity", "kind").first()
+        if b is None:
+            raise Skip
+        total = self.rnd.randint(b.issued_quantity, b.quantity + 1)
+        blocked.goods_issued(self.w.o.caller, blocked_goods_disposition_id=b.pk, issued_quantity=total)
+
+    def come_back(self) -> None:
+        origin = self.rnd.choice(
+            ("REFUSED", "DISPATCH_ENTRY_ERROR", "GRADE_ERROR", "RECEIPT_ENTRY_ERROR", "RECEIPT_ENTRY_ERROR")
+        )
+        receipt = None
+        if origin == "RECEIPT_ENTRY_ERROR":
+            if not self.taken_back:
+                raise Skip
+            receipt, pk, n = self.rnd.choice(self.taken_back)
+            rec, n = Record.objects.get(pk=pk), self.some(n)
+        elif origin == "GRADE_ERROR":
+            rec = self.record("ON_HOLD", likely=self.store)
+            n = self.in_store(rec)
+        else:
+            rec = self.record("ACTIVE", "ON_HOLD", likely=self.shipped)
+            n = self.some(rec.quantity)
+            if rec.deviation_permit_id is None:
+                if self.shipped[rec.pk] < 1:
+                    raise Skip
+                n = self.rnd.randint(1, self.shipped[rec.pk])
+        good = n if origin == "GRADE_ERROR" else self.rnd.randint(0, n)
+        rework = self.rnd.randint(0, n - good)
+        grade, permit = self.graded()
+        parts: list[dict[str, Any]] = []
+        if good:
+            parts.append({"outcome": "RELEASED", "quantity": good, "grade_id": self.g.grades[grade].pk})
+            if permit is not None:
+                parts[0]["deviation_permit_id"] = permit.pk
+        if rework:
+            parts.append({"outcome": "REWORK", "quantity": rework})
+        if n - good - rework:
+            parts.append({"outcome": "SCRAP", "quantity": n - good - rework, "scrap_confirmed": True})
+        back = self.plant.came_back([rec], n, origin, receipt=receipt, taken_back=True, port=self.port)
+        rows = [{**x, "original_release_record_id": rec.pk} for x in parts]
+        self.w.call(returns.decide_return, self.w.a, back, parts=rows, note=NOTE)
+        if origin == "GRADE_ERROR":
+            self.store[rec.pk] -= n
+            self.left[rec.pk] += n
+        elif origin == "RECEIPT_ENTRY_ERROR":
+            self.wrong[rec.pk] += n
+        else:
+            self.shipped[rec.pk] -= n
+        self.out += n - good
+        made = Record.objects.filter(return_part__return_disposition__return_reinspection=back)
+        self.new(list(made.select_related("grade")))
+        for r in made:
+            if r.disposition_id is None:  # in the store of PHASE_09 already
+                self.store[r.pk] += r.quantity
+        self.done[origin] += 1
+
+    def check(self) -> None:
+        super().check()
+        # Production has booked the same decisions, line by line, and the same reversals (P08-INV-31)
+        ours = q.QualityDispositionLine.objects.filter(disposition__qc_submission__in=self.subs)
+        theirs = QcDispositionEntry.objects.filter(qc_submission__in=self.subs)
+        want = sorted((x.disposition_id, x.kind, x.source, x.quantity) for x in ours)
+        assert want == sorted((x.disposition_id, x.outcome, x.source, x.qty) for x in theirs)
+        gone = q.QualityDispositionReversal.objects.values_list("disposition_id", flat=True)
+        assert set(gone) == set(QcDispositionReversal.objects.values_list("disposition_id", flat=True))
+
+
+STEPS = {
+    "decide": 5, "rework": 3, "reverse": 2, "withdraw": 1, "correct": 2, "split": 3, "receive": 7,
+    "unreceive": 2, "ship": 5, "hold": 5, "lift": 2, "block": 2, "issue": 2, "come_back": 7,
+}  # fmt: skip
+
+
+def test_no_sequence_of_commands_makes_pieces_out_of_nothing() -> None:
+    done: Counter[str] = Counter()
+    for seed in range(SEEDS):
+        with transaction.atomic():
+            run = Engine(seed)
+            names = run.rnd.choices(list(STEPS), weights=list(STEPS.values()), k=160)
+            with with_store() as run.port:
+                for name in ["decide", "decide", *names]:
+                    if sum(run.done.values()) - run.done["skipped"] >= 60:
+                        break
+                    try:
+                        run.step(name)
+                    except AssertionError as exc:
+                        raise AssertionError(f"seed {seed}, step {name}: {exc}") from exc
+            done += run.done
+            transaction.set_rollback(True)
+    print(dict(done))  # for the log
+    assert {
+        *STEPS,
+        "held pieces decided",
+        "REFUSED",
+        "DISPATCH_ENTRY_ERROR",
+        "GRADE_ERROR",
+        "RECEIPT_ENTRY_ERROR",
+    } <= set(done), done

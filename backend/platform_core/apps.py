@@ -6,3 +6,8 @@ class PlatformCoreConfig(AppConfig):
     label = "platform_core"
     verbose_name = "Platform core"
     default_auto_field = "django.db.models.BigAutoField"
+
+    def ready(self) -> None:
+        from platform_core.quality import production_port  # needs the loaded models
+
+        production_port.connect()

@@ -1,0 +1,103 @@
+{
+ "phase": "PHASE_08",
+ "step": "08.3",
+ "commit_sha": "PENDING",
+ "status": "PARTIAL",
+ "scope": [
+  "WORK-AHEAD: PHASE_08 not formally started",
+  "08.3b: engine of the product part as services, Quality connected to production.ports; no route, grant or migration",
+  "Not built: incoming decision (N8-4), HTTP operations, permission seed",
+  "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+ ],
+ "changes": [
+  "quality/services/{inspections,dispositions,records,returns,blocked,permit_use,product_reads,goods}.py and quality/production_port.py (new)",
+  "quality/{commands,gates,machines,pure,refusals}.py, quality/services/{__init__,holds,reads,files,defects}.py, engine/events.py, apps.py, api/phase08/serializers.py",
+  "tests: phase08_product_world.py, test_phase08_product_engine{,_returns,_races,_conservation}.py (new); phase08_world.py, test_phase08_{engine_pure,engine_services,product_rework}.py, test_api_phase08_{contract,flows}.py, test_api_contract_planned_phase08.py, two golden files",
+  "Test of another phase: test_phase07_floor_services.py",
+  "docs/api/planned/phase-08.yaml, docs/discovery/PHASE_08_{DISCOVERY,DECISION_INPUTS,INTEGRATION_NOTES}.md"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "ruff, format",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/01_ruff.log"
+  },
+  {
+   "command": "mypy",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/02_mypy.log"
+  },
+  {
+   "command": "makemigrations --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/03_makemigrations_check.log"
+  },
+  {
+   "command": "PHASE_08 without races: 369 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/04_pytest_phase08.log"
+  },
+  {
+   "command": "PHASE_08 races: 53 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/05_pytest_races.log"
+  },
+  {
+   "command": "conservation through the engine, 80 seeds",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/06_conservation_80_seeds.log"
+  },
+  {
+   "command": "PHASE_07: 909 passed, 1 failed (expected unconnected ports; fixed, see next)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-08/step-3b/logs/07a_pytest_phase07.log"
+  },
+  {
+   "command": "test_phase07_floor_services.py after its edit: 30 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/07b_pytest_phase07_floor_services.log"
+  },
+  {
+   "command": "contracts, events, table list: 6037 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/08_pytest_contracts.log"
+  },
+  {
+   "command": "mutation: 33 of 46 detected; REPORT.md section 7",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-08/step-3b/logs/09_mutation.log"
+  },
+  {
+   "command": "INV-31 mutants after a stronger conservation run: 3 of 3",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/09b_mutation_again.log"
+  },
+  {
+   "command": "secret scan",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/10_secret_scan.log"
+  }
+ ],
+ "security_evidence": [
+  "Every command and read answers ACCESS_DENIED in the shipped matrix: test_nobody_reaches_the_product_part_in_the_shipped_matrix",
+  "Events carry ids and states only: test_no_text_grade_or_quantity_leaves_in_an_event",
+  "Synthetic fixtures only; logs redacted"
+ ],
+ "decisions": [
+  "N8-5 DECIDED (a), employer card 2026-12-24 04:36 UTC, no DEC number yet",
+  "DEC-149 (N8-2) PROVISIONAL (a), default of DEC-068, not approved by the employer",
+  "INTERIM rules, not employer decisions: PHASE_08_INTEGRATION_NOTES.md sections 25 and 26"
+ ],
+ "risks": [
+  "One held piece holds the whole work batch (INTERIM)",
+  "Rework and scrap of customer returns need PHASE_09, after a wrong grade an answer of PHASE_07",
+  "Caller of goods_issued needs quality and production rights",
+  "11 engine rules are tested only together with the database rule behind them"
+ ],
+ "evidence_paths": [
+  "reports/phase-08/step-3b/logs/"
+ ],
+ "rollback": "revert the commit; no migration",
+ "review_request": "PASS"
+}

@@ -1,0 +1,295 @@
+"""What the commands on inspected goods share: the figures that the guard migration 0805 keeps as SQL
+functions (one formula, read after the locks), who worked on an inspection, and the check of a released
+quantity.
+
+No command here and nothing public for other modules."""
+
+from __future__ import annotations
+
+import uuid
+from collections import defaultdict
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any, Final
+
+from django.db import connection
+from django.db.models import Exists, OuterRef, Sum
+
+from platform_core.documents.models import DocumentRevision
+from platform_core.engine.context import db_now
+from platform_core.production.models import QcSubmission, WorkBatch
+
+from .. import inputs
+from ..commands import Command, db_guard
+from ..common import DefectSeverity
+from ..models import QualityDefect, QualityDeviationPermit, QualityGrade, QualitySpecGradeCriterion
+from ..product_models import (
+    QualityDeviationPermitUse,
+    QualityInspection,
+    QualityInspectionDefect,
+    QualityProductEvidence,
+    QualityReleaseRecord,
+)
+from ..pure import (
+    GoodsFacts,
+    GradeFacts,
+    PermitFacts,
+    release_refusal,
+)
+from ..refusals import R8, refuse
+
+EVIDENCE: Final = "evidence_document_revision_ids"
+MAX_LINES: Final = 50  # contract maxItems of a decision
+
+
+def sql(query: str, *values: Any) -> tuple[Any, ...]:
+    """One row of a function of 0805."""
+    with connection.cursor() as cur:
+        cur.execute(query, values)
+        row = cur.fetchone()
+    return tuple(row) if row is not None else ()
+
+
+# ------------------------------------------------------------------------------------------- figures
+def open_quantity(qc_submission_id: uuid.UUID) -> tuple[int, int]:
+    """(undecided, held) pieces of a submission after every decision that stands."""
+    undecided, held = sql("SELECT undecided, held FROM public.phase08_open_quantity(%s)", qc_submission_id)
+    return int(undecided), int(held)
+
+
+def net_received(release_record_id: uuid.UUID) -> int:
+    return int(sql("SELECT public.phase08_net_received(%s)", release_record_id)[0])
+
+
+def in_use(r: QualityReleaseRecord) -> bool:
+    """P08-INV-23: goods are received under the record, a return holds it, or a decision that went on with the
+    goods names it. INTERIM: goods that came back from a customer are in the store already."""
+    held, named = sql("SELECT public.phase08_return_holds(%s), public.phase08_record_named(%s)", r.pk, r.pk)
+    return bool(held or named or r.disposition_id is None or net_received(r.pk))
+
+
+@dataclass(frozen=True)
+class Required:
+    text: str | None
+    order_version: int
+    grade: QualityGrade | None
+
+    @property
+    def mapping(self) -> str:
+        if self.text is None:
+            return "NO_REQUIREMENT"
+        return "NOT_MAPPED" if self.grade is None else "EXACT_CODE"
+
+
+def required_grade(serial_id: uuid.UUID) -> Required | None:
+    """What the order asks for now, exactly as written (P08-INV-01). ``None``: the serial has no order
+    line."""
+    row = sql("SELECT grade_text, order_version, grade_id FROM public.phase08_required_grade(%s)", serial_id)
+    if not row or row[1] is None:
+        return None
+    grade = QualityGrade.objects.filter(pk=row[2]).first() if row[2] else None
+    return Required(row[0], int(row[1]), grade)
+
+
+def grade_facts(g: QualityGrade | None) -> GradeFacts | None:
+    return None if g is None else GradeFacts(g.pk, g.applies_to, g.status, g.rank)
+
+
+# ------------------------------------------------------------------------------------------- persons
+def outsider(c: Command, inspection_id: uuid.UUID) -> None:
+    """P08-INV-11, DEC-143: nobody decides on an inspection he worked on."""
+    if sql("SELECT public.phase08_worked_on_inspection(%s, %s)", inspection_id, c.by)[0]:
+        refuse(R8.APPROVER_IS_MAKER, detail="who inspected the goods does not decide on them")
+
+
+# ------------------------------------------------------------------------------------------- defects
+def live_criticals() -> Any:
+    """Critical findings that no later row of their inspection replaced."""
+    replaced = QualityInspectionDefect.objects.filter(supersedes_id=OuterRef("pk"))
+    return QualityInspectionDefect.objects.filter(severity=DefectSeverity.CRITICAL).filter(~Exists(replaced))
+
+
+def critical_found(inspection_id: uuid.UUID) -> bool:
+    return bool(live_criticals().filter(inspection_id=inspection_id).exists())
+
+
+def critical_batch(work_batch_id: uuid.UUID) -> bool:
+    """PROVISIONAL (DEC-149): an inspection of the batch found a critical defect, pieces of its submission are
+    still open, and no later inspection without one was submitted."""
+    found = QualityInspection.objects.filter(
+        Exists(live_criticals().filter(inspection_id=OuterRef("pk"))),
+        qc_submission__work_batch_id=work_batch_id,
+    ).exclude(status="CANCELLED")
+    for insp in found.order_by("created_at", "pk"):
+        assert insp.qc_submission_id is not None
+        clean = (
+            QualityInspection.objects.filter(
+                qc_submission_id=insp.qc_submission_id,
+                created_at__gt=insp.created_at,
+                status__in=("SUBMITTED", "DECIDED"),
+            )
+            .exclude(Exists(live_criticals().filter(inspection_id=OuterRef("pk"))))
+            .exists()
+        )
+        if not clean and any(open_quantity(insp.qc_submission_id)):
+            return True
+    return False
+
+
+def product_defect(value: Any, field: str) -> QualityDefect:
+    d = inputs.exists(QualityDefect, inputs.ident(value, field))
+    if d.status != "APPROVED":
+        refuse(R8.DEFECT_CODE_NOT_APPROVED, field=field)
+    if d.applies_to not in ("PRODUCT", "BOTH"):
+        refuse(R8.SUBJECT_REFERENCE_MISMATCH, field=field, detail="a defect of materials")
+    return d
+
+
+# ------------------------------------------------------------------------------------------- files
+def add_evidence(c: Command, files: Iterable[DocumentRevision], **owner: Any) -> None:
+    for f in files:
+        with db_guard(field=EVIDENCE):
+            QualityProductEvidence.objects.create(document_revision=f, added_by_id=c.by, **owner)
+
+
+def owned(model: str, pk: uuid.UUID) -> inputs.Owner:
+    return (f"quality_{model}", pk)
+
+
+# ------------------------------------------------------------------------------------------- release
+@dataclass(frozen=True)
+class Good:
+    """Pieces to release with one grade; ``at`` is the field prefix of a refusal."""
+
+    grade: QualityGrade
+    quantity: int
+    permit_id: uuid.UUID | None
+    at: str
+
+
+def grade_of(value: Any, field: str) -> QualityGrade:
+    return inputs.exists(QualityGrade, inputs.ident(value, field))
+
+
+def graded_by_standard(insp: QualityInspection, goods: Sequence[Good]) -> None:
+    """DEC-019 Q3: a grade is given only by a criterion of the pinned standard of the customer. No
+    fallback."""
+    if not goods:
+        return
+    if insp.spec_revision_id is None:
+        refuse(R8.NO_APPROVED_SPEC, field=f"{goods[0].at}.grade_id", detail="inspected without a standard")
+    named = set(
+        QualitySpecGradeCriterion.objects.filter(spec_revision_id=insp.spec_revision_id).values_list(
+            "grade_id", flat=True
+        )
+    )
+    for g in goods:
+        if g.grade.pk not in named:
+            refuse(
+                R8.NO_APPROVED_SPEC, field=f"{g.at}.grade_id", detail="the standard does not name the grade"
+            )
+
+
+def permit_releases(permit_id: uuid.UUID) -> list[tuple[int, str, int]]:
+    """(quantity, state, given back) of every release record that names the permit."""
+    back: dict[uuid.UUID, int] = defaultdict(int)
+    uses = QualityDeviationPermitUse.objects.filter(permit_id=permit_id, entry_kind="GIVE_BACK")
+    for row in uses.values("release_record_id").annotate(n=Sum("quantity")):
+        back[row["release_record_id"]] = int(row["n"])
+    rows = QualityReleaseRecord.objects.filter(deviation_permit_id=permit_id)
+    return [(q, state, back[pk]) for pk, q, state in rows.values_list("pk", "quantity", "state")]
+
+
+def permit_facts(p: QualityDeviationPermit) -> PermitFacts:
+    return PermitFacts(
+        p.kind,
+        p.state,
+        p.serial_id,
+        str(p.unit_id),
+        p.required_grade_id,
+        p.accepted_grade_id,
+        p.spec_revision_id,
+        p.technical_package_id,
+        p.valid_from,
+        p.valid_to,
+    )
+
+
+def package_of(work_batch_id: uuid.UUID) -> uuid.UUID | None:
+    return WorkBatch.objects.values_list("work_order__technical_package_id", flat=True).get(pk=work_batch_id)
+
+
+def releasable(
+    c: Command,
+    insp: QualityInspection,
+    goods: Sequence[tuple[Good, uuid.UUID]],
+) -> None:
+    """DEC-019 Q1, Q3, Q6: every part (with its work batch) may be released now. Locks the named permits,
+    which is the last lock of a command; the quantities of several parts on one permit add up."""
+    if not goods:
+        return
+    graded_by_standard(insp, [g for g, _b in goods])
+    required = required_grade(insp.serial_id)
+    want = grade_facts(required.grade if required else None)
+    named = {g.permit_id for g, _b in goods if g.permit_id is not None}
+    permits: Mapping[uuid.UUID, QualityDeviationPermit] = c.lock_all(QualityDeviationPermit, named)
+    now = db_now()
+    taken: dict[uuid.UUID, int] = defaultdict(int)
+    for g, batch in goods:
+        permit = permits[g.permit_id] if g.permit_id is not None else None
+        facts = GoodsFacts(
+            insp.serial_id,
+            unit_of(batch),
+            want.id if want else None,
+            g.grade.pk,
+            insp.spec_revision_id,
+            package_of(batch),
+        )
+        already = permit_releases(permit.pk) if permit else []
+        if permit and taken[permit.pk]:
+            already.append((taken[permit.pk], "ACTIVE", 0))
+        reason = release_refusal(
+            want,
+            facts,
+            grade_facts(g.grade),
+            g.quantity,
+            now,
+            permit=permit_facts(permit) if permit else None,
+            permitted=permit.quantity if permit else 0,
+            releases=already,
+        )
+        if reason is not None:
+            field = (
+                "grade_id"
+                if permit is None and reason != R8.DEVIATION_PERMIT_NOT_NAMED
+                else "deviation_permit_id"
+            )
+            refuse(reason, field=f"{g.at}.{field}")
+        if permit is not None:
+            assert want is not None and want.rank is not None and g.grade.rank is not None
+            if g.grade.rank <= want.rank:
+                refuse(
+                    R8.DEVIATION_DOES_NOT_MATCH,
+                    field=f"{g.at}.deviation_permit_id",
+                    detail="the same or a higher grade names no permit (DEC-019 Q1)",
+                )
+            taken[permit.pk] += g.quantity
+
+
+def unit_of(work_batch_id: uuid.UUID) -> str:
+    return str(WorkBatch.objects.values_list("work_order__uom_id", flat=True).get(pk=work_batch_id))
+
+
+def submission_of(value: Any) -> QcSubmission:
+    return inputs.exists(QcSubmission, inputs.ident(value, "qc_submission_id"))
+
+
+def release_event(c: Command, r: QualityReleaseRecord, verb: str, event: str, reason: str = "") -> None:
+    c.record(
+        r,
+        "quality.release_record",
+        verb,
+        event,
+        payload={"id": str(r.pk), "serial_id": str(r.serial_id), "state": r.state},
+        reason=reason,
+    )

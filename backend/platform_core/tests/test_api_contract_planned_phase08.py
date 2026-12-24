@@ -76,17 +76,7 @@ NEEDS_CUSTOMER_STANDARD = {
 }
 USES_Q3 = NEEDS_CUSTOMER_STANDARD | {"approveQualitySpecRevision", "getEffectiveQualitySpec"}
 REQUIRED_PENDING = {
-    "approveDefectCode": {"N8-2"},
     "decideIncomingInspection": {"N8-4"},
-    "startProductInspection": {"N8-5"},
-    "decideQcDisposition": {"N8-5"},
-    "releaseProductHold": {"N8-5"},
-    "withdrawReleaseRecord": {"N8-5"},
-    "correctReleaseRecord": {"N8-5"},
-    "startReturnInspection": {"N8-5"},
-    "decideReturnDisposition": {"N8-5"},
-    "reverseQcDisposition": {"N8-5"},
-    "decideBlockedGoods": {"N8-5"},
     "approveDeviationPermit": {"N8-8"},
 }
 WAITS_PHASE_07 = {
@@ -337,7 +327,11 @@ def test_blocked_and_pending_sets() -> None:
         "decideIncomingInspection": {"DEC-096"},
         "approveQualityGrade": DEC_019,  # only the material list
     }
-    assert _marker("x-aleekhan-provisional-by") == {"decideIncomingInspection": {"DEC-015"}}
+    provisional = {"decideIncomingInspection": {"DEC-015"}, "approveDefectCode": {"DEC-149"}}
+    assert _marker("x-aleekhan-provisional-by") == provisional
+    assert {k: set(v) for k, v in _conv()["provisional_operations"].items()} == provisional
+    assert "PROVISIONAL" in _ops()["approveDefectCode"]["description"]  # DEC-068, never an approval
+    assert "2026-12-24 04:36 UTC" in _conv()["decided_proposals"]["N8-5"]
     open_questions = OPEN_QUESTIONS | {"approveQualityGrade": {"DEC-019-Q2-MATERIAL"}}
     assert _marker("x-aleekhan-open-questions") == open_questions
     assert OPEN_QUESTIONS.keys() == REQUIRED_BLOCKS.keys()

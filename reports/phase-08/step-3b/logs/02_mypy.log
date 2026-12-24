@@ -1,0 +1,3 @@
+$ mypy platform_core   (backend)
+tree: HEAD d1b113c0 + working tree of slice 1
+Success: no issues found in 649 source files

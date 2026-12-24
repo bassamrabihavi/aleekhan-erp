@@ -1,0 +1,6 @@
+$ PHASE08_CONSERVATION_SEEDS=80 python -m pytest --create-db -q -s --tb=short platform_core/tests/test_phase08_product_engine_conservation.py
+tree: HEAD d1b113c0 + working tree of slice 1 (reports/phase-08/step-3b)
+{'held pieces decided': 80, 'decide': 423, 'refused': 2349, 'skipped': 3663, 'receive': 329, 'unreceive': 131, 'ship': 208, 'DISPATCH_ENTRY_ERROR': 45, 'come_back': 178, 'hold': 301, 'block': 59, 'issue': 23, 'REFUSED': 48, 'lift': 115, 'GRADE_ERROR': 37, 'rework': 182, 'correct': 42, 'withdraw': 41, 'split': 17, 'RECEIPT_ENTRY_ERROR': 48, 'reverse': 72}
+.
+1 passed in 429.02s (0:07:09)
+EXIT 0

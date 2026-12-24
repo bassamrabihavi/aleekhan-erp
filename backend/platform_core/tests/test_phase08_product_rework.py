@@ -658,12 +658,17 @@ def test_rev1313_a_shipment_is_booked_when_the_order_needs_no_permit_any_more() 
 
 
 # ======================================================================================== conservation
+class Skip(Exception):
+    """Nothing to do for this step now."""
+
+
 class World:
     """Random steps, most of them with quantities nobody checked. The world counts the pieces itself: where
     they lie, what was shipped, what is out of the good stock. A step that the database refuses changes
     nothing. Shipping without a permit is not in our tables: there the world plays the store of PHASE_09."""
 
     SUBMITTED = 24
+    REFUSAL: tuple[type[Exception], ...] = (IntegrityError, AleekhanError, Skip)
 
     def __init__(self, seed: int) -> None:
         self.rnd = random.Random(seed)  # noqa: S311 - a repeatable test, no secret
@@ -919,10 +924,13 @@ class World:
             with transaction.atomic():
                 act()
                 p.settle()
-        except (IntegrityError, AleekhanError, Skip) as exc:
+        except self.REFUSAL as exc:
             self.records, self.store, self.shipped, self.out = kept
             self.receipts, self.taken_back, self.subs, self.g.packed = lists
             self.left, self.wrong, self.done = counts
+            assert not str(getattr(exc, "errors", "")).count("code='CK_"), (
+                exc
+            )  # a reason, not a name of a rule
             self.done["skipped" if isinstance(exc, Skip) else "refused"] += 1
             return
         self.done[name] += 1
@@ -932,10 +940,6 @@ class World:
 def _same_order(r: q.QualityReleaseRecord) -> tuple[int, str, int]:
     """New ids are random; the order of the records must not be."""
     return r.quantity, r.grade.code, r.deviation_permit.quantity if r.deviation_permit else 0
-
-
-class Skip(Exception):
-    """Nothing to do for this step now."""
 
 
 STEPS = {

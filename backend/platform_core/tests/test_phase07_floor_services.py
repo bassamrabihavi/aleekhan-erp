@@ -235,11 +235,12 @@ def test_what_stops_a_start_stops_a_resume(
 
 def test_nothing_connected_means_no_start() -> None:
     p = Plant(CHAIN).running(6)
-    with pytest.raises(AleekhanError) as exc:
-        begin(p)
+    with ports.connected(ports.Ports()):  # Quality is connected at start-up (PHASE_08)
+        with pytest.raises(AleekhanError) as exc:
+            begin(p)
+        assert ports.batch_hold(p.sup, p.batch().pk) == Hold.UNKNOWN
     codes = {e.code for e in exc.value.errors}
     assert codes == {str(R7.QUALITY_HOLD_UNKNOWN), str(R7.MATERIAL_NOT_ACCEPTED)}
-    assert ports.batch_hold(p.sup, p.batch().pk) == Hold.UNKNOWN
 
 
 def test_an_operation_waits_for_the_one_before(plant: Plant) -> None:

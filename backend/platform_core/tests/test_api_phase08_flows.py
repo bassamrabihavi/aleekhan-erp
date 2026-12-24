@@ -472,13 +472,11 @@ def test_a_permit_never_rests_on_a_standard_that_is_not_approved(w: World) -> No
 def test_the_open_questions_are_closed_on_records_in_the_right_state(w: World) -> None:
     a = Api(w.a)
     material = f8.grade(applies_to="MATERIAL")
-    code_ = f8.defect(approved=False)
     other = f8.submit(f8.permit(valid_from=db_now() - DAY, valid_to=db_now() + DAY))
     qa = {"capacity": "QA", **note}
     dec = "DEC-019"
     rows: list[tuple[str, Any, dict[str, Any], str, str | None, str]] = [
         (f"{Q}/grades/{{{GRADE}}}/approve", material, note, "GRADE_POLICY_NOT_DECIDED", dec, "DEC-019-Q2"),
-        (f"{Q}/defects/{{{DEFECT}}}/approve", code_, note, "DEFECT_MASTER_NOT_DECIDED", None, "N8-2"),
         (f"{Q}/deviation-permits/{{{PERMIT}}}/approve", other, qa, "DEVIATION_KIND_NOT_DECIDED", None,
          "N8-8"),
     ]  # fmt: skip

@@ -31,6 +31,18 @@ from ..models import (
     QualitySpec,
     QualitySpecRevision,
 )
+from ..product_models import (
+    BlockedGoodsState,
+    InspectionStatus,
+    ProductHoldStatus,
+    QualityBlockedGoodsDisposition,
+    QualityInspection,
+    QualityProductHold,
+    QualityReleaseRecord,
+    QualityReturnReinspection,
+    ReinspectionState,
+    ReleaseState,
+)
 from ..refusals import R8, refuse
 
 MAX_LIMIT: Final = 100
@@ -66,6 +78,19 @@ READS: Final[dict[str, _Read]] = {
     "capa_action": _Read(QualityCapaAction, "quality.ncr.read", "state", CapaState.values, "owner_id"),
     "deviation_permit": _Read(
         QualityDeviationPermit, "quality.deviation.read", "state", DeviationState.values
+    ),
+    "inspection": _Read(QualityInspection, "quality.inspection.read", "status", InspectionStatus.values),
+    "release_record": _Read(
+        QualityReleaseRecord, "quality.release_status.read", "state", ReleaseState.values
+    ),
+    "product_hold": _Read(
+        QualityProductHold, "quality.product_hold.read", "status", ProductHoldStatus.values
+    ),
+    "return_reinspection": _Read(
+        QualityReturnReinspection, "quality.inspection.read", "state", ReinspectionState.values
+    ),
+    "blocked_goods": _Read(
+        QualityBlockedGoodsDisposition, "quality.release_status.read", "state", BlockedGoodsState.values
     ),
 }
 

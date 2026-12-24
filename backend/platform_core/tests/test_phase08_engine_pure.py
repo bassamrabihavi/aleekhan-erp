@@ -28,14 +28,30 @@ from platform_core.quality.pure import (
     PermitFacts,
 )
 from platform_core.quality.refusals import GATE_REASON, R8, REASON_CODE
-from platform_core.quality.services import capa, defects, grades, ncr, permits, sampling, standards
+from platform_core.quality.services import (
+    blocked,
+    capa,
+    defects,
+    dispositions,
+    grades,
+    holds,
+    inspections,
+    ncr,
+    permits,
+    records,
+    returns,
+    sampling,
+    standards,
+)
 from platform_core.warehouse import pure as p6
 from platform_core.warehouse.refusals import R6
 
 from .phase08_world import planned, planned_block
 
 GOLDEN = Path(__file__).parent / "golden" / "phase08_refusals.golden.json"
-SERVICES = (grades, standards, sampling, defects, ncr, capa, permits)
+SERVICES = (grades, standards, sampling, defects, ncr, capa, permits, inspections, dispositions, records,
+holds,
+            returns, blocked)  # fmt: skip
 T0 = dt.datetime(2030, 5, 1, 8, tzinfo=dt.UTC)
 T1 = dt.datetime(2030, 6, 1, 8, tzinfo=dt.UTC)
 RANKED = {c: GradeFacts(c, "PRODUCT", "APPROVED", r) for c, r in pure.DECIDED_PRODUCT_GRADES.items()}
@@ -141,10 +157,10 @@ def test_permit_is_valid_only_while_approved_and_inside_its_window() -> None:
 
 def test_remaining_quantity_formula() -> None:
     assert pure.remaining_quantity(10, []) == 10
-    assert pure.remaining_quantity(10, [(4, "RELEASED"), (3, "WITHDRAWN"), (6, "HELD")]) == 0
+    assert pure.remaining_quantity(10, [(4, "RELEASED", 0), (3, "WITHDRAWN", 0), (8, "HELD", 2)]) == 0
     with pytest.raises(EngineContractError):
-        pure.remaining_quantity(10, [(11, "RELEASED")])
-    for bad in ((0, []), (5, [(0, "RELEASED")]), (5, [(-1, "WITHDRAWN")])):
+        pure.remaining_quantity(10, [(11, "RELEASED", 0)])
+    for bad in ((0, []), (5, [(0, "RELEASED", 0)]), (5, [(-1, "WITHDRAWN", 0)]), (5, [(2, "RELEASED", 3)])):
         with pytest.raises(EngineContractError):
             pure.remaining_quantity(*bad)
 
@@ -154,11 +170,11 @@ def test_remaining_quantity_is_never_negative_whatever_happens() -> None:
     rnd = random.Random(803)  # noqa: S311 - reproducible test data
     for _ in range(300):
         permitted = rnd.randint(1, 30)
-        rows: list[tuple[int, str]] = []
+        rows: list[tuple[int, str, int]] = []
         for _ in range(25):
             if rows and rnd.random() < 0.3:
                 i = rnd.randrange(len(rows))
-                rows[i] = (rows[i][0], "WITHDRAWN")
+                rows[i] = (rows[i][0], "WITHDRAWN", 0)
             else:
                 q = rnd.randint(1, 12)
                 before = pure.remaining_quantity(permitted, rows)
@@ -168,7 +184,7 @@ def test_remaining_quantity_is_never_negative_whatever_happens() -> None:
                 )  # fmt: skip
                 assert (reason is None) == (q <= before)
                 if reason is None:
-                    rows.append((q, "RELEASED"))
+                    rows.append((q, "RELEASED", 0))
                 else:
                     assert reason == R8.DEVIATION_QUANTITY_EXCEEDED
             assert 0 <= pure.remaining_quantity(permitted, rows) <= permitted
@@ -183,6 +199,15 @@ def test_release_needs_the_named_permit_only_for_a_lower_grade() -> None:
     assert pure.release_refusal(None, unknown, RANKED["B"], 1, T0) == R8.REQUIRED_GRADE_NOT_MAPPED
     with pytest.raises(EngineContractError):  # grades that are not those of the goods are a program error
         pure.release_refusal(RANKED["A"], _goods(), RANKED["B"], 1, T0)
+
+
+def test_a_critical_defect_releases_nothing() -> None:
+    """PROVISIONAL (DEC-149, default of DEC-068), not an employer answer."""
+    kinds = ("RELEASED", "REWORK", "HOLD", "SCRAP")
+    for n in range(1, 5):
+        for some in itertools.combinations(kinds, n):
+            want = R8.CRITICAL_DEFECT_HOLDS_WORK if "RELEASED" in some else None
+            assert (pure.critical_refusal(True, some), pure.critical_refusal(False, some)) == (want, None)
 
 
 # ------------------------------------------------------------------------------------------- lots
@@ -221,8 +246,11 @@ def test_a_later_grade_rule_never_lets_an_ungraded_lot_pass() -> None:
 # ------------------------------------------------------------------------------------------- machines
 def test_machines_are_the_lifecycles_of_the_database_guard() -> None:
     db = import_module("platform_core.migrations.0801_phase08_quality_core_guards").LIFECYCLES
-    assert {t for t, _c in db} == {m.name for m in machines.ALL}
-    for m in machines.ALL:
+    product = import_module("platform_core.migrations.0805_phase08_product_quality_guards").LIFECYCLES
+    assert {t for t, _c in product} == {m.name for m in machines.PRODUCT}
+    db = {**db, **product}
+    assert {t for t, _c in db} == {m.name for m in (*machines.ALL, *machines.PRODUCT)}
+    for m in (*machines.ALL, *machines.PRODUCT):
         edges = {f">{machines.INITIAL[m.name]}"} | {f"{s}>{d}" for s, ds in m.transitions.items() for d in ds}
         assert edges == {e for (t, _c), es in db.items() if t == m.name for e in es}, m.name
 
@@ -350,14 +378,22 @@ def test_reasons_are_pinned_and_agree_with_the_planned_contract() -> None:
 
 
 def test_only_the_decided_gate_is_open_and_every_gate_names_one_decision() -> None:
-    assert set(gates.APPROVED_GATES) == {"DEC-019-Q6", "N8-3", "N8-6"}
+    assert set(gates.APPROVED_GATES) == {"DEC-019-Q6", "N8-3", "N8-5", "N8-6"}
+    assert "2026-12-24 04:36 UTC" in gates.APPROVED_GATES["N8-5"]
+    # a default of DEC-068 is open, but never an approval
+    assert set(gates.PROVISIONAL_GATES) == {"N8-2"} and not set(gates.PROVISIONAL_GATES) & set(
+        gates.APPROVED_GATES
+    )
+    assert gates.PROVISIONAL_GATES["N8-2"].startswith("PROVISIONAL (DEC-149") and gates.is_open("N8-2")
     assert "2026-12-23 10:32 UTC" in gates.APPROVED_GATES["N8-6"]
     assert "2026-12-23 06:31 UTC" in gates.APPROVED_GATES["N8-3"]
     # no approved table: all of them; a table never asks for more than there is
     assert [pure.least_inspected(20, n) for n in (None, 5, 50)] == [20, 5, 20]
     reference = gates.APPROVED_GATES["DEC-019-Q6"]
     assert "employer card, 2026-12-23 04:34 UTC" in reference and "two different people" in reference
-    assert set(gates.IMPLEMENTED) == set(GATE_REASON) - set(gates.APPROVED_GATES)
+    assert set(gates.IMPLEMENTED) == set(GATE_REASON) - set(gates.APPROVED_GATES) - set(
+        gates.PROVISIONAL_GATES
+    )
     assert "NOT approved" in gates.IMPLEMENTED_LABEL
     used = {g for gs in gates.OPERATION_GATES.values() for g in gs} | set(gates.CONDITIONAL_GATES.values())
     assert used == set(GATE_REASON) and len(set(GATE_REASON.values())) == len(GATE_REASON)
@@ -402,8 +438,9 @@ def test_every_command_hashes_all_its_arguments_and_is_an_operation_of_the_contr
 
 
 def test_quality_events_are_ids_and_states_only() -> None:
-    allowed = {"id", "spec_id", "sample_plan_id", "ncr_id", "serial_id", "status", "state"}
+    allowed = {"id", "spec_id", "sample_plan_id", "ncr_id", "serial_id", "status", "state", "inspection_id",
+               "qc_submission_id", "release_record_id"}  # fmt: skip
     specs = [CATALOGUE.get(t) for t in CATALOGUE.as_dict() if t.startswith("quality.")]
-    assert len(specs) == 49
+    assert len(specs) == 76
     for spec in specs:
         assert spec is not None and set(spec.versions[1]) <= allowed, spec

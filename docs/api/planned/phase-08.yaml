@@ -1464,8 +1464,8 @@ paths:
       description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect.approve` (N8-1
         decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
         the
-        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). Rule
-        gate: 409 RULE_NOT_APPROVED until N8-2 is decided; nothing is written.'
+        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). PROVISIONAL, not an answer
+        of the employer: N8-2 option (a), DEC-149 by the default of DEC-068.'
       x-aleekhan-permission: quality.defect.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -1508,8 +1508,8 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-pending-proposal:
-      - N8-2
+      x-aleekhan-provisional-by:
+      - DEC-149
       x-aleekhan-build-order: INDEPENDENT
   /quality/defects/{defect_id}/retire:
     x-aleekhan-status: implemented-work-ahead
@@ -1825,9 +1825,8 @@ paths:
       operationId: startProductInspection
       summary: Start the inspection of the undecided and held units of a QC submission
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Rule gate: 409
-        RULE_NOT_APPROVED until
-        N8-5 is decided; nothing is written. Cannot be served before PHASE_07 exists.'
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Decided: N8-5 (employer card,
+        2026-12-24 04:36 UTC). Cannot be served before PHASE_07 exists.'
       x-aleekhan-permission: quality.inspection.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1868,8 +1867,6 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-blocked-by-dependency:
       - PHASE_07
-      x-aleekhan-pending-proposal:
-      - N8-5
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/inspections/{inspection_id}:
     x-aleekhan-status: planned
@@ -2433,7 +2430,8 @@ paths:
         decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA step-up;
         the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written. Cannot be served before PHASE_07 exists.
+        Decided: N8-5 (employer card,
+        2026-12-24 04:36 UTC). Cannot be served before PHASE_07 exists.
         Calls production.services.qc.apply_quality_disposition (idempotent by disposition_id) and, at the final quality gate
         only, creates one release record per RELEASED line in the same transaction. A lower grade without a permit cannot
         be RELEASED; it stays HOLD. A lower grade is covered only by a permit that fits permit_match_rule and that the user
@@ -2485,8 +2483,6 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-blocked-by-dependency:
       - PHASE_07
-      x-aleekhan-pending-proposal:
-      - N8-5
       x-aleekhan-decided-questions:
       - DEC-019-Q1
       - DEC-019-Q2
@@ -2507,7 +2503,8 @@ paths:
         (N8-1 decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA
         step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written. Cannot be served before PHASE_07 exists.
+        Decided: N8-5 (employer card,
+        2026-12-24 04:36 UTC). Cannot be served before PHASE_07 exists.
         The only way to take back a QC entry. Calls production.services.qc.reverse_quality_disposition and withdraws the release
         records in the same transaction. Refused (DISPOSITION_IN_USE) while the net received quantity is not zero (checked
         by PHASE_07 under the batch lock), from the notice of PHASE_09 on that a wrong receipt of one of its release
@@ -2559,8 +2556,6 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-blocked-by-dependency:
       - PHASE_07
-      x-aleekhan-pending-proposal:
-      - N8-5
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/inspections/{inspection_id}/disposition:
     x-aleekhan-status: planned
@@ -2810,7 +2805,8 @@ paths:
         decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA step-up;
         the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written. Cannot be served before PHASE_07 exists.
+        Decided: N8-5 (employer card,
+        2026-12-24 04:36 UTC). Cannot be served before PHASE_07 exists.
         Refused while a blocked-goods disposition of the record is OPEN (BLOCKED_GOODS_STILL_OPEN).'
       x-aleekhan-permission: quality.product_hold.release
       x-aleekhan-mfa-step-up: true
@@ -2856,8 +2852,6 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-blocked-by-dependency:
       - PHASE_07
-      x-aleekhan-pending-proposal:
-      - N8-5
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/release-records:
     x-aleekhan-status: planned
@@ -2974,7 +2968,8 @@ paths:
         (N8-1 decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA
         step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written. Cannot be served before PHASE_07 exists.
+        Decided: N8-5 (employer card,
+        2026-12-24 04:36 UTC). Cannot be served before PHASE_07 exists.
         Allowed only while the net received quantity is zero and neither a notice nor a return of a wrong receipt names
         the record (return_notice_rule), otherwise RELEASE_RECORD_IN_USE. Received by mistake: the goods go through return
         and QC, which gives them a new release (P08-C-38). After a partial dispatch: hold the rest, and use a customer return
@@ -3023,8 +3018,6 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-blocked-by-dependency:
       - PHASE_07
-      x-aleekhan-pending-proposal:
-      - N8-5
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/release-records/{release_record_id}/correct:
     x-aleekhan-status: planned
@@ -3040,12 +3033,14 @@ paths:
         (N8-1 decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA
         step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written. Cannot be served before PHASE_07 exists.
+        Decided: N8-5 (employer card,
+        2026-12-24 04:36 UTC). Cannot be served before PHASE_07 exists.
         Allowed only while the net received quantity is zero and neither a notice nor a return of a wrong receipt names
         the record (return_notice_rule), otherwise RELEASE_RECORD_IN_USE. So it is a correction before the receipt;
         after a wrong
         receipt the grade is given anew by decideReturnDisposition (P08-C-38).
-        Quantity errors are not corrected here (P08-C-34). A lower grade is covered only by a permit that fits permit_match_rule
+        Exception: a held record of which a
+        part is received; then the replacements cover pieces that are not received, and that part is closed for receipt. Quantity errors are not corrected here (P08-C-34). A lower grade is covered only by a permit that fits permit_match_rule
         and that the user names (deviation_permit_id); its remaining quantity covers the whole release (permit_quantity_rule).
         Grades are given only by the approved standard of the customer of the serial (DEC-019 Q3): until it exists, grading
         is refused (409, NO_APPROVED_SPEC). There is no general or family standard to fall back on.'
@@ -3093,8 +3088,6 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-blocked-by-dependency:
       - PHASE_07
-      x-aleekhan-pending-proposal:
-      - N8-5
       x-aleekhan-decided-questions:
       - DEC-019-Q1
       - DEC-019-Q2
@@ -3311,9 +3304,8 @@ paths:
       operationId: startReturnInspection
       summary: Start the re-inspection of returned goods
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Rule gate: 409
-        RULE_NOT_APPROVED until
-        N8-5 is decided; nothing is written. Cannot be served before PHASE_07, PHASE_09 exists.'
+        decided, but not granted before its step; a record outside the caller''s scope answers 404). Decided: N8-5 (employer card,
+        2026-12-24 04:36 UTC). Cannot be served before PHASE_07, PHASE_09 exists.'
       x-aleekhan-permission: quality.inspection.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3355,8 +3347,6 @@ paths:
       x-aleekhan-blocked-by-dependency:
       - PHASE_07
       - PHASE_09
-      x-aleekhan-pending-proposal:
-      - N8-5
       x-aleekhan-build-order: WAITS_PHASE_09
   /quality/inspections/{inspection_id}/decide-return:
     x-aleekhan-status: planned
@@ -3372,7 +3362,8 @@ paths:
         decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA step-up;
         the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written. Cannot be served before PHASE_07, PHASE_09
+        Decided: N8-5 (employer card,
+        2026-12-24 04:36 UTC). Cannot be served before PHASE_07, PHASE_09
         exists. Each RELEASED part creates a new release record naming the return. Reworked goods come back later as a normal
         new release without that mark. A lower grade needs permit coverage again. A lower grade is covered only by a permit
         that fits permit_match_rule and that the user names (deviation_permit_id); its remaining quantity covers the whole
@@ -3428,8 +3419,6 @@ paths:
       x-aleekhan-blocked-by-dependency:
       - PHASE_07
       - PHASE_09
-      x-aleekhan-pending-proposal:
-      - N8-5
       x-aleekhan-decided-questions:
       - DEC-019-Q1
       - DEC-019-Q2
@@ -3487,7 +3476,8 @@ paths:
       description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.decide` (N8-1
         decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA step-up;
         the decider is never
-        the maker (403 SELF_APPROVAL_FORBIDDEN). Rule gate: 409 RULE_NOT_APPROVED until N8-5 is decided; nothing is written.
+        the maker (403 SELF_APPROVAL_FORBIDDEN). Decided: N8-5 (employer card,
+        2026-12-24 04:36 UTC).
         Cannot be served before PHASE_07, PHASE_09 exists. Takes the row lock of the release record. The sum of all such dispositions
         never exceeds the released quantity. After PHASE_09 has posted goods out, Quality calls production.services.qc.open_returned_goods_rework
         with source_kind STORE_BLOCKED, source_id = the id of this disposition and returned_qty = its quantity.'
@@ -3533,8 +3523,6 @@ paths:
       x-aleekhan-blocked-by-dependency:
       - PHASE_07
       - PHASE_09
-      x-aleekhan-pending-proposal:
-      - N8-5
       x-aleekhan-build-order: WAITS_PHASE_09
   /quality/blocked-goods-dispositions/{blocked_goods_disposition_id}:
     x-aleekhan-status: planned
@@ -5404,7 +5392,7 @@ components:
       - CRITICAL
       - MAJOR
       - MINOR
-      description: Class names of page 50 (بحرانی / اساسی / جزئی). What each class means and allows is N8-2; no threshold
+      description: Class names of page 50 (بحرانی / اساسی / جزئی). What each class means comes from the factory; no threshold
         is defined here.
     IncomingDisposition:
       type: string
@@ -6400,7 +6388,7 @@ components:
         row_version:
           type: integer
           minimum: 1
-      description: Defect master (page 25 / 50). Nothing is seeded (N8-2).
+      description: Defect master (page 25 / 50). Nothing is seeded.
     DefectCodePage:
       type: object
       additionalProperties: false
@@ -10151,28 +10139,8 @@ x-aleekhan-conventions:
       getEffectiveQualitySpec:
       - DEC-019
     pending_new_decisions:
-      approveDefectCode:
-      - N8-2
-      startProductInspection:
-      - N8-5
       decideIncomingInspection:
       - N8-4
-      decideQcDisposition:
-      - N8-5
-      reverseQcDisposition:
-      - N8-5
-      releaseProductHold:
-      - N8-5
-      withdrawReleaseRecord:
-      - N8-5
-      correctReleaseRecord:
-      - N8-5
-      startReturnInspection:
-      - N8-5
-      decideReturnDisposition:
-      - N8-5
-      decideBlockedGoods:
-      - N8-5
       approveDeviationPermit:
       - N8-8
     blocked_by_dependency:
@@ -10232,6 +10200,8 @@ x-aleekhan-conventions:
       - PHASE_07
       - PHASE_09
     provisional_operations:
+      approveDefectCode:
+      - DEC-149
       decideIncomingInspection:
       - DEC-015
     approver_access: Approving a permit needs its row version and the consent file of the customer. So both approving
@@ -10264,6 +10234,12 @@ x-aleekhan-conventions:
       - INSPECTION_NOT_SUBMITTED
       - INSPECTION_EVIDENCE_MISSING
       - INSPECTION_ALREADY_OPEN
+      - INSPECTED_QUANTITY_INVALID
+      - MEASUREMENTS_INCOMPLETE
+      - MEASUREMENT_OUTSIDE_LIMITS
+      - CRITICAL_DEFECT_HOLDS_WORK
+      - CORRECTION_GRADE_HIGHER
+      - RETURN_QUANTITY_EXCEEDED
       - LOT_HOLD_NOT_ACTIVE
       - INSTRUMENT_NOT_CALIBRATED
       - REQUIRED_GRADE_NOT_MAPPED
@@ -10309,6 +10285,7 @@ x-aleekhan-conventions:
       - UNIT_MISMATCH
       - HELD_UNITS_ALREADY_HELD
       - RELEASE_NOT_OF_RETURN
+      - SCRAP_NOT_CONFIRMED
       - LIMITS_NOT_ORDERED
       - MATERIAL_GRADE_HAS_NO_RANK
       - SUBJECT_REFERENCE_MISMATCH
@@ -10491,6 +10468,12 @@ x-aleekhan-conventions:
       - B
       - C
       material_list: OPEN
+    decided_proposals:
+      N8-5: 'APPROVED by the employer (card, 2026-12-24 04:36 UTC, no DEC number yet), option (a): production submits a counted
+        quantity; quality divides it into released, rework, held and scrap; every reworked piece is inspected again.'
+    critical_defect_rule: 'PROVISIONAL (DEC-149, default of DEC-068; not an answer of the employer): a critical defect always
+      holds the work. An inspection that found one releases nothing (CRITICAL_DEFECT_HOLDS_WORK) and is not cancelled; the
+      batch is ON_HOLD until a later inspection without one is submitted.'
     decided_questions:
       DEC-019-Q2: 'APPROVED by the employer (card, 2026-12-22 17:30 UTC): product grades A+ > A > B > C; materials get a separate
         list whose content is still open.'

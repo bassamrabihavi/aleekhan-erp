@@ -92,7 +92,8 @@ Today it is one free text on the whole order (P08-C-04).
 - `qa.material_hold.release` is granted to the quality manager by matrix 8.0 (REV-1286, after the merge of 0060).
 - Blocks: nothing any more. Nobody is assigned by a migration.
 
-### N8-2 (P0) — defect list and severity
+### N8-2 (P0) — defect list and severity **PROVISIONAL: (a), DEC-149**
+- **Not an answer of the employer:** (a) is applied as the default of DEC-068 and stays reversible. The list of the factory and the meaning of the classes are still missing; no code is shipped. Still to ask: is a case (NCR) compulsory as well.
 - (a) **the factory supplies the list; every defect has one class (critical / major / minor), approved by the quality manager; a critical defect
   always needs a hold and a case. Recommended «فقط پیشنهاد»**. (b) free text without a list — no statistics, page 50 not possible.
   (c) the severity is chosen per inspection — the same defect is judged differently.
@@ -113,7 +114,8 @@ Today it is one free text on the whole order (P08-C-04).
 - Consequence: under (a) the direct PHASE_06 release needs an agreed guard in PHASE_06; without it the rule could be bypassed.
 - Depends on: DEC-015 (PROVISIONAL), DEC-096 and DEC-099 (open). Blocks: `decideIncomingInspection`. Provisional safe? Yes.
 
-### N8-5 (P0) — hand-over with production
+### N8-5 (P0) — hand-over with production **DECIDED: (a)**
+- **Answer of the employer (card, 2026-12-24 04:36 UTC, no DEC number yet):** production submits a counted quantity; QC divides it into good, rework, held and scrap; every reworked piece is inspected again. Do not ask again.
 - (a) **production submits a counted quantity; QC divides it into released / rework / hold / scrap so that the parts never exceed it; reworked pieces come
   back under a new number and are inspected again; production books scrap and rework. Recommended «فقط پیشنهاد»**. (b) one result for the whole
   batch — one bad piece stops the batch. (c) QC books production quantities — two owners of one ledger.
@@ -186,10 +188,10 @@ Today it is one free text on the whole order (P08-C-04).
 | DEC-019 Q6 | P0 | **DECIDED: (b) quality + commercial manager, two people, with consent** | — (permits for a lower grade) | — | longest window (open) |
 | DEC-019 Q7 | P0 | (b) hold, case by case | — | yes | — |
 | N8-1 roles | P0 | **DECIDED: (a) inspectors inspect, the quality manager decides** (2026-12-23 06:06 UTC) | — | — | substitute of the manager |
-| N8-2 defects | P0 | (a) | defect codes | method only | list, meaning of classes |
+| N8-2 defects | P0 | **PROVISIONAL (a), DEC-149** (DEC-068 default, no employer answer) | — | method only | list, meaning of classes |
 | N8-3 sampling | P0 | (a) all pieces first, **DECIDED 2026-12-23 06:31 UTC, DEC-145** | nothing | — | own table, when wanted |
 | N8-4 incoming | P1 | (a) compulsory | lot decision | yes | exempt groups |
-| N8-5 hand-over | P0 | (a) exact split | product QC | after the 07.1 review | — |
+| N8-5 hand-over | P0 | (a) exact split, **DECIDED 2026-12-24 04:36 UTC** | nothing | — | — |
 | N8-6 cases | P1 | **DECIDED 2026-12-23 10:32 UTC, DEC-147** | nothing | — | substitute of the manager, number format, waiting period |
 | N8-7 effect of calibration | P1 | (a) label, later refuse | — | yes | — (instrument list: N7-13) |
 | N8-8 other permits | P1 | (a) one form | those permits | yes | — |

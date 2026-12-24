@@ -1,0 +1,5 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08*races.py
+tree: HEAD d1b113c0 + working tree of slice 1 (reports/phase-08/step-3b)
+.....................................................                    [100%]
+53 passed in 205.95s (0:03:25)
+EXIT 0

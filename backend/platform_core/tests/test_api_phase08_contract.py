@@ -44,7 +44,7 @@ OPS: list[tuple[str, str, dict[str, Any]]] = [
 WRITES = [o for o in OPS if o[1] != "get"]
 NESTED = {"QualityCharacteristic", "QualityGradeCriterion", "SamplePlanRule"}
 # closed by a gate that is checked before the record is read
-GATED = {"approveDefectCode"}  # closed as a whole; N8-3 and N8-6 are decided
+GATED: set[str] = set()  # none is closed as a whole: N8-3, N8-6 decided, N8-2 open provisionally (DEC-149)
 
 
 def _ids(ops: list[tuple[str, str, dict[str, Any]]]) -> list[str]:

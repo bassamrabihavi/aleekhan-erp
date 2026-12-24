@@ -21,6 +21,10 @@ Abbreviations: `P08` = PHASE_08.md; `ROLES` = `handoff/05_SECURITY/ROLE_PERMISSI
 `SECURITY_BASELINE_FA.md`; `STATE_EVENT`, `DOMAIN` = the files in `handoff/02_DOMAIN_CONTRACTS/`; `ARCH` =
 `ARCHITECTURE_OVERVIEW_FA.md`; `21_28…`, `45_52…` = the two design-catalogue folders; `WH` = `backend/platform_core/warehouse/`.
 
+**Revision 14 (2026-12-24, step 08.3b).** The product part has its engine as services inside the process and Quality is connected to Production; no operation is routed and nobody holds a right.
+**N8-5 is decided** (employer card, 04:36 UTC): production submits a counted quantity, QC divides it into good, rework, held and scrap, every reworked piece is inspected again. N8-2 = DEC-149 is only PROVISIONAL (default of DEC-068).
+Where a text below still calls N8-5 or N8-2 open, this note and `PHASE_08_INTEGRATION_NOTES.md` §26 - §33 count.
+
 **Revision 13 (2026-12-24, rework REV-1310 - REV-1314).** Production books our decision and its reversal in the same transaction (P08-INV-31), so Quality takes nothing back that Production has passed on. A return that was counted
 stays decidable when its receipt is taken back later, and a shipment under a record with a permit is booked even when the order needs the permit no more (REV-1313).
 
@@ -554,9 +558,9 @@ standard 25, defect 9, inspection 21, release 14, NCR 17, deviation 9, overview 
   `x-aleekhan-decided-questions`.
 - N8-3 is decided (DEC-145): `approveSamplePlanRevision` is open, with the second person. Without an approved table the inspected quantity is the submitted quantity.
 - N8-6 is decided (DEC-147): plan approval, effect check, verification, closing and the cancelling of an approved action are open.
-- Waiting for a proposal (12): N8-2 `approveDefectCode`; N8-4 `decideIncomingInspection`; N8-5
-  `startProductInspection`, `decideQcDisposition`, `releaseProductHold`, `withdrawReleaseRecord`, `correctReleaseRecord`,
-  `startReturnInspection`, `decideReturnDisposition`, `reverseQcDisposition`, `decideBlockedGoods`; N8-8 `approveDeviationPermit`. `applyProductHold` has no gate: stopping is always possible.
+- N8-5 is decided and N8-2 is PROVISIONAL (DEC-149): `approveDefectCode` and the nine operations of the hand-over are open (`startProductInspection`, `decideQcDisposition`, `releaseProductHold`, `withdrawReleaseRecord`, `correctReleaseRecord`,
+  `startReturnInspection`, `decideReturnDisposition`, `reverseQcDisposition`, `decideBlockedGoods`), in the engine, not yet as routes.
+- Waiting for a proposal (2): N8-4 `decideIncomingInspection`; N8-8 `approveDeviationPermit` for other kinds. `applyProductHold` has no gate: stopping is always possible.
 - `x-aleekhan-build-order`: INDEPENDENT 62, WAITS_PHASE_06 11 (the inspection table is created with
   the incoming inspection), WAITS_PHASE_07 17, WAITS_PHASE_09 7. 59 operations are independent **and** have no open rule gate.
 - N8-1 is decided: the 62 routed operations have a holder (§10); the 13 permissions that only other operations use follow with their step.
