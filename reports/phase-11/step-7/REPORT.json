@@ -1,0 +1,125 @@
+{
+  "phase": "PHASE_11",
+  "step": "11.7",
+  "commit_sha": "PENDING_COMMIT_SHA",
+  "status": "PARTIAL",
+  "scope": [
+    "PREPARATORY work: PHASE_11 is not formally started. No step status, PASS or Gate is claimed; nothing is signed",
+    "Threats and Gate criteria to tests, privacy, permissions, load, backup, rollback, monitoring, scans, security checklist",
+    "PARTIAL: nothing that needs an open decision, a real provider or the server of the factory"
+  ],
+  "changes": [
+    "FIX params/layouts.py, params/field_values.py: rights of a form asked once per class instead of per field (886 to 74 statements)",
+    "NEW tests test_phase11_step7_privacy, test_phase11_step7_permissions, test_perf_phase11",
+    "NEW ops/backup/drill_phase11.py, drill_verify_phase11.py",
+    "CHANGED ops/backup/drill.sh, drill_seed.py, rollback_rehearsal.sh (scenario M), ops/db/roles_check.sh, tools/ci_local.sh",
+    "NEW docs/security/PHASE_11_SECURITY_CHECKLIST.md; CHANGED docs/ops BACKUP_RESTORE, ROLLBACK, DB_ROLES, JOB_MONITORING, CI"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "pytest: all tests of PHASE_11, planned contract, log redaction (1509 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/pytest_related.log"
+    },
+    {
+      "command": "15 deliberate faults in a copy: 13 caught, 2 held by the second layer",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/deliberate_faults.log"
+    },
+    {
+      "command": "ops/db/roles_check.sh (332 passed, 0 failed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/roles_check.log"
+    },
+    {
+      "command": "ops/backup/drill.sh",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/drill.log"
+    },
+    {
+      "command": "ops/backup/rollback_rehearsal.sh, scenarios A to M (105 checks, 0 failed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/rollback_rehearsal.log"
+    },
+    {
+      "command": "pytest -m perf test_perf_phase11.py (4 passed; measured, no target exists)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/perf_phase11.log"
+    },
+    {
+      "command": "secret scan with history (4342 files, 468 commits), lock, licences, pip-audit and npm audit of shipped packages",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/dependency_and_secret_scan.log"
+    },
+    {
+      "command": "npm audit of build and test tools: 11 findings (2 critical, 1 high, 8 moderate), not shipped",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-7/logs/dependency_and_secret_scan.log"
+    },
+    {
+      "command": "python tools/secret_scan.py on the files at the end",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/secret_scan_final.log"
+    },
+    {
+      "command": "ruff check .",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/ruff_check.log"
+    },
+    {
+      "command": "ruff format --check .",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/ruff_format.log"
+    },
+    {
+      "command": "mypy platform_core (596 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/mypy.log"
+    },
+    {
+      "command": "makemigrations --check --dry-run (no development database to compare with)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/makemigrations_check.log"
+    },
+    {
+      "command": "unittest tools/tests (52)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/tools_unittest.log"
+    },
+    {
+      "command": "full CI (DEC-083), Playwright, frontend tests, tests with private sources",
+      "outcome": "SKIPPED"
+    }
+  ],
+  "security_evidence": [
+    "No text of a person and no data key readable in any table, log, refusal, health page, monitoring command or dump (tested)",
+    "As delivered no role reaches a new operation; a tool never gives more than the page of the same data (every role)",
+    "Question, simulation, rule and layout life run as the least-privilege database role; no grant added",
+    "Data key random, only in the environment of the drill, not in the dump; texts closed without it",
+    "No permission key, provider or outbound call; the assistant stays OFF; checklist not signed"
+  ],
+  "decisions": [
+    "Open and closed in code: DEC-134, 138, 139, 140, 141, 142, 144, 024, Gate of PHASE_06",
+    "DEC-135 PROVISIONAL (DEC-068 default)",
+    "Question for the employer, not opened as a decision: do the 90 days of DEC-137 bind the backups (options A to D)"
+  ],
+  "risks": [
+    "PostgreSQL server log can hold values in readable form with default settings",
+    "Deleted texts survive in older backups",
+    "Dynamic field values and customer data readable in dumps; backup encryption not set up",
+    "A restore brings back revoked tool permissions and an older cost counter",
+    "11 npm findings in build and test tools",
+    "Nobody is told about a cost stop; no timer runs the monitoring",
+    "R-18, R-19 and R-22 cannot be tested",
+    "Load measured on one machine without parallel users; no target exists"
+  ],
+  "evidence_paths": [
+    "docs/security/PHASE_11_SECURITY_CHECKLIST.md",
+    "reports/phase-11/step-7/logs/r18_outgoing_message_samples.txt",
+    "reports/phase-11/step-7/logs/pg_server_log.log",
+    "reports/phase-11/step-7/logs/perf_phase11.json"
+  ],
+  "rollback": "Revert the commit. No migration, no data.",
+  "review_request": "PASS"
+}

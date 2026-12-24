@@ -347,3 +347,29 @@ An assistant that is OFF or was stopped by the owner is no reason.
 hourly pass deletes them again. Whether the 90 days also bind the backups is a question for the employer.
 
 Evidence: `test_phase11_integration.py` (killed and slow processes), `test_phase11_monitoring.py`, `test_phase11_events.py`.
+
+## 11.7 additions (privacy of logs, load of the PHASE_11 jobs)
+
+**Log of the program.** A failed question or simulation is logged with the type of the error and the places in the code, never with its text
+(`test_phase11_step7_privacy.py` crashes an adapter on purpose and searches the log). Gap: these two lines carry no id, because the
+shared list of allowed log keys (`api/logging.py`) does not name one; the id is found through the state and time of the question (page 36).
+
+**Log of PostgreSQL.** The program sends values inside the statement, and PostgreSQL's default settings write a **refused** statement
+into its own log, with the value. That can be a value of a confidential (S2) dynamic field. Slow-statement logging does the
+same for accepted ones. Texts of the assistant are sealed before they reach the statement. IT sets on every server, before real data:
+
+```
+log_min_error_statement = panic          # not the statement of an error; the error itself is still logged
+log_error_verbosity = terse              # not the DETAIL line with the failing row
+log_statement = none
+log_min_duration_statement = -1          # measure slow statements with pg_stat_statements, it stores no values
+log_parameter_max_length_on_error = 0
+```
+
+Measured on a cluster of its own (`reports/phase-11/step-7/logs/pg_server_log.log`): with the default settings the refused value is in the
+log twice, with these settings never; the error itself stays visible in both. The setting is for the whole server, so it concerns every
+phase; until it is set, the server log is as confidential as the database.
+
+**Load** (`reports/phase-11/step-7/logs/perf_phase11.json`, one machine, synthetic): the hourly retention reads the table of questions once,
+also when nothing is to delete, so its cost grows with all questions ever asked. The first run after a long stop deletes in batches of 500 and
+can be broken off at any time. The project has no target for either.

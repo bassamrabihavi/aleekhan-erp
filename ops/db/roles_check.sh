@@ -21,6 +21,8 @@
 #      0054 matrix v6.0 rows migration-only (withheld / cross-duty grants refused), no v6.0 role assigned;
 #      06.7: the 0058 tables (input signals append-only, input needs no hard delete), the 0058 / 0059 guards not
 #      removable, and the PHASE_06 runtime as the app role (seed_phase06, job_status, outbox_status)
+#      PHASE_11 (11.2, 11.7, preparatory): no hard delete, append-only trace, and the runtime as the app role:
+#      rule / layout publish and rollback, values, a simulation, a question, retention, the runner commands
 #   4. as the READONLY role: SELECT works, writes are refused
 #   5. always drop the database and the roles (trap)
 #
@@ -550,6 +552,32 @@ with transaction.atomic():
 assert AiGateway.objects.get().state == 'OFF'
 " >/dev/null 2>"$OUT/app_phase11_rows.err"
 ); then record "app: PHASE_11 rule, field, layout, value and AI trace rows under least privilege (rolled back)" PASS; else record "app: PHASE_11 rows as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied|Violation|Privilege)' "$OUT/app_phase11_rows.err" | tail -n1 | cut -c1-200)"; fi
+echo "== app role: the PHASE_11 runtime (11.7, preparatory)"
+# The proposed permissions and two synthetic roles are written by the administrator (DEC-134 is OPEN, no migration
+# creates them; the app role is refused, see the checks of the catalogue above). Everything after that runs as the
+# app role: rule and layout published and put back by a second person, values, a simulation and a question of the
+# assistant run by their commands (scripted provider, nothing is sent), a note, the retention, the health commands.
+export ALEEKHAN_DATA_KEYS="roles-1:$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')"
+export ALEEKHAN_DATA_KEY_CURRENT="roles-1"  # random, only in the environment of this run
+p11() {  # role action...
+  local role="$1"; shift
+  (cd "$ROOT" && PGDATABASE="$DB" PGOPTIONS="${role:+-c role=$role}" ALEEKHAN_ENV=test "$PYTHON" ops/backup/drill_phase11.py "$@" 2>"$OUT/app_phase11_runtime.err")
+}
+p11_reason() { grep -E '(Error|Exception|Denied|Violation|Privilege|unexpected)' "$OUT/app_phase11_runtime.err" | tail -n1 | cut -c1-200; }
+if p11 "$APP" prepare; then record "app: write the permission catalogue of PHASE_11" FAIL "it was ALLOWED"; else record "app: cannot write the permission catalogue of PHASE_11" PASS "$(p11_reason)"; fi
+p11 "" prepare || record "administrator: synthetic permission rows" FAIL "$(p11_reason)"
+if p11 "$APP" seed; then record "app: rule publish + rollback, layout, values, a simulation and a question run by their commands (11.7) as the app role" PASS; else record "app: PHASE_11 runtime as the app role" FAIL "$(p11_reason)"; fi
+if p11 "$APP" read; then record "app: the texts open for the program" PASS; else record "app: the texts open for the program" FAIL "$(p11_reason)"; fi
+if p11 "$APP" purge; then record "app: run_ai_retention deletes the texts (clock 91 days ahead) as the app role" PASS; else record "app: run_ai_retention as the app role" FAIL "$(p11_reason)"; fi
+if p11 "$RO" purge; then record "ro: run_ai_retention" FAIL "it was ALLOWED"; else record "ro: cannot run the retention" PASS "$(p11_reason)"; fi
+for cmd in "run_ai_requests" "run_rule_simulations" "run_ai_retention" "run_housekeeping --queued" "job_status --json" "outbox_status --json"; do
+  # shellcheck disable=SC2086
+  if (cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py $cmd >/dev/null 2>"$OUT/app_phase11_runtime.err"); then
+    record "app: manage.py $cmd (11.7)" PASS
+  else
+    record "app: manage.py $cmd (11.7)" FAIL "$(p11_reason)"
+  fi
+done
 
 echo "== readonly role"
 expect_ok "ro: SELECT audit" "$RO" "SELECT count(*) FROM platform_audit_event"

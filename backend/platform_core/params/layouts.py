@@ -16,8 +16,9 @@ publication and rollback: five forms, a second person approves, never an author;
 
 from __future__ import annotations
 
+import functools
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final
@@ -504,6 +505,12 @@ def may_use_class(caller: Caller, action: str, security_class: str) -> bool:
     )
 
 
+def class_rights(caller: Caller) -> Callable[[str, str], bool]:
+    """:func:`may_use_class` for one answer about many fields: each action and class is looked up once
+    (11.7: a form of 60 fields took 886 statements)."""
+    return functools.cache(functools.partial(may_use_class, caller))
+
+
 def at_time(scope: str, at: datetime) -> FormLayoutRevision | None:
     return lifecycle.in_force(KIND, KIND.rows.filter(layout__entity_scope=scope), at)
 
@@ -522,6 +529,7 @@ class Shown:
 def shown_to(caller: Caller, own: Form, entries: Sequence[Entry]) -> tuple[Entry, ...]:
     dynamic = _dynamic(own.scope)
     writes = own.update is not None and policy.can(caller, own.update, RecordScope())
+    may = class_rights(caller)
     out: list[Entry] = []
     for e in entries:
         key = e["field_key"]
@@ -533,9 +541,9 @@ def shown_to(caller: Caller, own: Form, entries: Sequence[Entry]) -> tuple[Entry
             edits = writes and own.fields[key].editable
         elif key in dynamic:  # a retired field disappears from the form
             cls = dynamic[key].security_class
-            if not may_use_class(caller, VALUE_READ, cls):
+            if not may(VALUE_READ, cls):
                 continue
-            edits = writes and may_use_class(caller, VALUE_UPDATE, cls)
+            edits = writes and may(VALUE_UPDATE, cls)
         else:
             continue
         out.append({**e, "access": e["access"] if edits else "READ_ONLY"})

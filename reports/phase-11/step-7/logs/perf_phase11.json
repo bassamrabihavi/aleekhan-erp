@@ -1,0 +1,667 @@
+{
+  "reads": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160016,
+    "budget_basis": "none: the project has no target; times are only recorded",
+    "volume": {
+      "platform_rule_definition": 300,
+      "revisions_of_one_rule": 40,
+      "platform_form_layout_revision": 40,
+      "fields_of_the_layout": 60,
+      "platform_dynamic_field_value": 50000,
+      "platform_ai_conversation": 5000,
+      "platform_ai_request": 25000,
+      "platform_ai_tool_call": 50000,
+      "platform_ai_source_reference": 50000,
+      "conversations_of_the_person": 300,
+      "questions_of_one_conversation": 200,
+      "platform_outbox_event": 50000,
+      "dead_letters": 2000,
+      "platform_health_sample": 50000,
+      "open_order_lines": 3000
+    },
+    "statements_per_further_row_of_a_page": {
+      "listRules": 3.0,
+      "listRuleRevisions": 1.0,
+      "listDeadLetters": 1.0,
+      "listAiRequests": 1.0
+    },
+    "results": {
+      "listRules": {
+        "n": 15.0,
+        "p50_ms": 198.6,
+        "p95_ms": 203.7,
+        "max_ms": 207.1,
+        "rows": 50,
+        "statements": {
+          "page_10": 58,
+          "page_50": 178
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getRule": {
+        "n": 15.0,
+        "p50_ms": 39.6,
+        "p95_ms": 41.5,
+        "max_ms": 42.2,
+        "rows": null,
+        "statements": 38,
+        "sequential_scans_of_large_tables": []
+      },
+      "getEffectiveRule": {
+        "n": 15.0,
+        "p50_ms": 38.5,
+        "p95_ms": 43.1,
+        "max_ms": 152.2,
+        "rows": null,
+        "statements": 37,
+        "sequential_scans_of_large_tables": []
+      },
+      "listRuleRevisions": {
+        "n": 15.0,
+        "p50_ms": 111.4,
+        "p95_ms": 120.4,
+        "max_ms": 123.9,
+        "rows": 41,
+        "statements": {
+          "page_10": 46,
+          "page_50": 77
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getRuleRevision": {
+        "n": 15.0,
+        "p50_ms": 39.8,
+        "p95_ms": 41.7,
+        "max_ms": 42.0,
+        "rows": null,
+        "statements": 36,
+        "sequential_scans_of_large_tables": []
+      },
+      "getRuleRevisionDiff": {
+        "n": 15.0,
+        "p50_ms": 40.9,
+        "p95_ms": 43.1,
+        "max_ms": 43.3,
+        "rows": null,
+        "statements": 37,
+        "sequential_scans_of_large_tables": []
+      },
+      "listRuleGoldenCases": {
+        "n": 15.0,
+        "p50_ms": 42.2,
+        "p95_ms": 43.5,
+        "max_ms": 44.3,
+        "rows": 10,
+        "statements": {
+          "page_10": 36,
+          "page_50": 36
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getRuleSimulation": {
+        "n": 15.0,
+        "p50_ms": 37.1,
+        "p95_ms": 40.6,
+        "max_ms": 42.5,
+        "rows": null,
+        "statements": 35,
+        "sequential_scans_of_large_tables": []
+      },
+      "getSubsystemHealth": {
+        "n": 15.0,
+        "p50_ms": 378.1,
+        "p95_ms": 411.9,
+        "max_ms": 413.3,
+        "rows": null,
+        "statements": 209,
+        "sequential_scans_of_large_tables": [
+          {
+            "table": "platform_outbox_event",
+            "filter": "",
+            "rows": 52047
+          },
+          {
+            "table": "platform_outbox_event",
+            "filter": "((dispatched_at <= '2026-12-24 03:34:56.321147+00'::timestamp with time zone) AND ((delivery_status)::text = 'DISPATCHED'::text))",
+            "rows": 52047
+          },
+          {
+            "table": "platform_outbox_event",
+            "filter": "((delivery_status)::text = ANY ('{PENDING,FAILED,DISPATCHED}'::text[]))",
+            "rows": 52047
+          },
+          {
+            "table": "platform_ai_conversation",
+            "filter": "((text_deleted_at IS NULL) AND (created_at < '2026-09-25 00:39:56.321147+00'::timestamp with time zone))",
+            "rows": 5302
+          },
+          {
+            "table": "platform_ai_request",
+            "filter": "",
+            "rows": 25201
+          },
+          {
+            "table": "platform_outbox_event",
+            "filter": "((delivery_status)::text = ANY ('{PENDING,FAILED,DISPATCHED,DEAD_LETTER}'::text[]))",
+            "rows": 52047
+          },
+          {
+            "table": "platform_outbox_event",
+            "filter": "((delivery_status)::text = 'DISCARDED'::text)",
+            "rows": 52047
+          },
+          {
+            "table": "platform_ai_conversation",
+            "filter": "((text_deleted_at IS NULL) AND (created_at < '2026-09-25 00:39:56.578657+00'::timestamp with time zone))",
+            "rows": 5302
+          },
+          {
+            "table": "platform_ai_request",
+            "filter": "((finished_at IS NOT NULL) AND ((state)::text = 'ANSWERED'::text))",
+            "rows": 25201
+          },
+          {
+            "table": "platform_ai_request",
+            "filter": "(finished_at IS NOT NULL)",
+            "rows": 25201
+          },
+          {
+            "table": "platform_ai_conversation",
+            "filter": "((text_deleted_at IS NULL) AND (created_at < '2026-09-25 00:39:56.630759+00'::timestamp with time zone))",
+            "rows": 5302
+          }
+        ]
+      },
+      "listHealthSamples": {
+        "n": 15.0,
+        "p50_ms": 40.8,
+        "p95_ms": 43.0,
+        "max_ms": 44.0,
+        "rows": 50,
+        "statements": {
+          "page_10": 35,
+          "page_50": 35
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "listQueues": {
+        "n": 15.0,
+        "p50_ms": 237.2,
+        "p95_ms": 257.1,
+        "max_ms": 261.4,
+        "rows": null,
+        "statements": 118,
+        "sequential_scans_of_large_tables": [
+          {
+            "table": "platform_outbox_event",
+            "filter": "",
+            "rows": 52047
+          },
+          {
+            "table": "platform_outbox_event",
+            "filter": "((dispatched_at <= '2026-12-24 03:35:04.560625+00'::timestamp with time zone) AND ((delivery_status)::text = 'DISPATCHED'::text))",
+            "rows": 52047
+          },
+          {
+            "table": "platform_outbox_event",
+            "filter": "((delivery_status)::text = ANY ('{PENDING,FAILED,DISPATCHED}'::text[]))",
+            "rows": 52047
+          },
+          {
+            "table": "platform_ai_conversation",
+            "filter": "((text_deleted_at IS NULL) AND (created_at < '2026-09-25 00:40:04.560625+00'::timestamp with time zone))",
+            "rows": 5302
+          },
+          {
+            "table": "platform_ai_request",
+            "filter": "",
+            "rows": 25201
+          },
+          {
+            "table": "platform_outbox_event",
+            "filter": "((delivery_status)::text = ANY ('{PENDING,FAILED,DISPATCHED,DEAD_LETTER}'::text[]))",
+            "rows": 52047
+          },
+          {
+            "table": "platform_outbox_event",
+            "filter": "((delivery_status)::text = 'DISCARDED'::text)",
+            "rows": 52047
+          }
+        ]
+      },
+      "getQueue": {
+        "n": 15.0,
+        "p50_ms": 196.7,
+        "p95_ms": 224.9,
+        "max_ms": 225.8,
+        "rows": null,
+        "statements": 118,
+        "sequential_scans_of_large_tables": [
+          {
+            "table": "platform_outbox_event",
+            "filter": "",
+            "rows": 52047
+          },
+          {
+            "table": "platform_outbox_event",
+            "filter": "((dispatched_at <= '2026-12-24 03:35:09.349539+00'::timestamp with time zone) AND ((delivery_status)::text = 'DISPATCHED'::text))",
+            "rows": 52047
+          },
+          {
+            "table": "platform_outbox_event",
+            "filter": "((delivery_status)::text = ANY ('{PENDING,FAILED,DISPATCHED}'::text[]))",
+            "rows": 52047
+          },
+          {
+            "table": "platform_ai_conversation",
+            "filter": "((text_deleted_at IS NULL) AND (created_at < '2026-09-25 00:40:09.349539+00'::timestamp with time zone))",
+            "rows": 5302
+          },
+          {
+            "table": "platform_ai_request",
+            "filter": "",
+            "rows": 25201
+          },
+          {
+            "table": "platform_outbox_event",
+            "filter": "((delivery_status)::text = ANY ('{PENDING,FAILED,DISPATCHED,DEAD_LETTER}'::text[]))",
+            "rows": 52047
+          },
+          {
+            "table": "platform_outbox_event",
+            "filter": "((delivery_status)::text = 'DISCARDED'::text)",
+            "rows": 52047
+          }
+        ]
+      },
+      "listDeadLetters": {
+        "n": 15.0,
+        "p50_ms": 86.8,
+        "p95_ms": 94.3,
+        "max_ms": 94.4,
+        "rows": 50,
+        "statements": {
+          "page_10": 45,
+          "page_50": 85
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getDynamicFieldOptions": {
+        "n": 15.0,
+        "p50_ms": 29.2,
+        "p95_ms": 32.3,
+        "max_ms": 33.2,
+        "rows": null,
+        "statements": 35,
+        "sequential_scans_of_large_tables": []
+      },
+      "listDynamicFieldRetirements": {
+        "n": 15.0,
+        "p50_ms": 29.3,
+        "p95_ms": 32.5,
+        "max_ms": 32.8,
+        "rows": 0,
+        "statements": {
+          "page_10": 36,
+          "page_50": 36
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "listFormLayouts": {
+        "n": 15.0,
+        "p50_ms": 29.2,
+        "p95_ms": 33.9,
+        "max_ms": 34.0,
+        "rows": 1,
+        "statements": {
+          "page_10": 36,
+          "page_50": 36
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getFormLayout": {
+        "n": 15.0,
+        "p50_ms": 29.6,
+        "p95_ms": 34.1,
+        "max_ms": 34.3,
+        "rows": null,
+        "statements": 36,
+        "sequential_scans_of_large_tables": []
+      },
+      "listFormLayoutFields": {
+        "n": 15.0,
+        "p50_ms": 33.3,
+        "p95_ms": 35.4,
+        "max_ms": 36.2,
+        "rows": 50,
+        "statements": {
+          "page_10": 36,
+          "page_50": 36
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "listFormLayoutRevisions": {
+        "n": 15.0,
+        "p50_ms": 62.3,
+        "p95_ms": 64.3,
+        "max_ms": 65.1,
+        "rows": 41,
+        "statements": {
+          "page_10": 36,
+          "page_50": 36
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getFormLayoutRevision": {
+        "n": 15.0,
+        "p50_ms": 41.5,
+        "p95_ms": 44.8,
+        "max_ms": 44.9,
+        "rows": null,
+        "statements": 35,
+        "sequential_scans_of_large_tables": []
+      },
+      "getFormLayoutRevisionDiff": {
+        "n": 15.0,
+        "p50_ms": 40.2,
+        "p95_ms": 41.8,
+        "max_ms": 45.7,
+        "rows": null,
+        "statements": 37,
+        "sequential_scans_of_large_tables": []
+      },
+      "getFormLayoutValidation": {
+        "n": 15.0,
+        "p50_ms": 41.8,
+        "p95_ms": 44.5,
+        "max_ms": 45.1,
+        "rows": null,
+        "statements": 37,
+        "sequential_scans_of_large_tables": []
+      },
+      "getEffectiveFormLayout": {
+        "n": 15.0,
+        "p50_ms": 79.8,
+        "p95_ms": 88.5,
+        "max_ms": 90.0,
+        "rows": null,
+        "statements": 74,
+        "sequential_scans_of_large_tables": []
+      },
+      "getDynamicFieldValues": {
+        "n": 15.0,
+        "p50_ms": 60.2,
+        "p95_ms": 64.5,
+        "max_ms": 66.6,
+        "rows": null,
+        "statements": 53,
+        "sequential_scans_of_large_tables": []
+      },
+      "listAiConversations": {
+        "n": 15.0,
+        "p50_ms": 38.5,
+        "p95_ms": 42.6,
+        "max_ms": 43.4,
+        "rows": 50,
+        "statements": {
+          "page_10": 35,
+          "page_50": 35
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getAiConversation": {
+        "n": 15.0,
+        "p50_ms": 37.7,
+        "p95_ms": 39.5,
+        "max_ms": 39.5,
+        "rows": null,
+        "statements": 35,
+        "sequential_scans_of_large_tables": []
+      },
+      "listAiRequests": {
+        "n": 15.0,
+        "p50_ms": 131.9,
+        "p95_ms": 138.1,
+        "max_ms": 145.3,
+        "rows": 50,
+        "statements": {
+          "page_10": 61,
+          "page_50": 101
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getAiRequest": {
+        "n": 15.0,
+        "p50_ms": 51.4,
+        "p95_ms": 56.6,
+        "max_ms": 187.4,
+        "rows": null,
+        "statements": 51,
+        "sequential_scans_of_large_tables": []
+      },
+      "getAiTrace": {
+        "n": 15.0,
+        "p50_ms": 35.8,
+        "p95_ms": 38.5,
+        "max_ms": 38.7,
+        "rows": null,
+        "statements": 36,
+        "sequential_scans_of_large_tables": []
+      },
+      "listMyAiTools": {
+        "n": 15.0,
+        "p50_ms": 142.3,
+        "p95_ms": 149.5,
+        "max_ms": 151.7,
+        "rows": null,
+        "statements": 121,
+        "sequential_scans_of_large_tables": []
+      },
+      "listAiActionProposals": {
+        "n": 15.0,
+        "p50_ms": 34.6,
+        "p95_ms": 36.3,
+        "max_ms": 38.0,
+        "rows": 1,
+        "statements": {
+          "page_10": 35,
+          "page_50": 35
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getAiGateway": {
+        "n": 15.0,
+        "p50_ms": 36.1,
+        "p95_ms": 38.3,
+        "max_ms": 38.3,
+        "rows": null,
+        "statements": 37,
+        "sequential_scans_of_large_tables": []
+      },
+      "listAiToolCatalogue": {
+        "n": 15.0,
+        "p50_ms": 33.9,
+        "p95_ms": 37.3,
+        "max_ms": 37.4,
+        "rows": null,
+        "statements": 34,
+        "sequential_scans_of_large_tables": []
+      },
+      "listAiToolPermissions": {
+        "n": 15.0,
+        "p50_ms": 38.5,
+        "p95_ms": 41.7,
+        "max_ms": 43.1,
+        "rows": 18,
+        "statements": {
+          "page_10": 35,
+          "page_50": 35
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getAiToolPermission": {
+        "n": 15.0,
+        "p50_ms": 32.2,
+        "p95_ms": 34.8,
+        "max_ms": 35.8,
+        "rows": null,
+        "statements": 35,
+        "sequential_scans_of_large_tables": []
+      },
+      "getAiBudget": {
+        "n": 15.0,
+        "p50_ms": 33.7,
+        "p95_ms": 37.8,
+        "max_ms": 38.3,
+        "rows": null,
+        "statements": 39,
+        "sequential_scans_of_large_tables": []
+      },
+      "listAiUsage": {
+        "n": 15.0,
+        "p50_ms": 46.6,
+        "p95_ms": 49.2,
+        "max_ms": 51.9,
+        "rows": 1,
+        "statements": {
+          "page_10": 36,
+          "page_50": 36
+        },
+        "sequential_scans_of_large_tables": [
+          {
+            "table": "platform_ai_request",
+            "filter": "((charged_amount = reserved_amount) AND (usage_id = '51662883-e7e5-48c3-93f8-81bc2b1b959e'::uuid) AND (((error_code)::text = 'COST_REPORT_ABOVE_BOUND'::text) OR",
+            "rows": 25201
+          }
+        ]
+      },
+      "listAiRequestAudit": {
+        "n": 15.0,
+        "p50_ms": 36.8,
+        "p95_ms": 38.5,
+        "max_ms": 38.7,
+        "rows": 50,
+        "statements": {
+          "page_10": 36,
+          "page_50": 36
+        },
+        "sequential_scans_of_large_tables": []
+      }
+    }
+  },
+  "rules_and_forms": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160016,
+    "budget_basis": "none: the project has no target; times are only recorded",
+    "evaluate_rule": {
+      "n": 200.0,
+      "p50_ms": 4.2,
+      "p95_ms": 4.9,
+      "max_ms": 5.5,
+      "statements": 4
+    },
+    "evaluate_rule_plan": [],
+    "effective_layout": {
+      "n": 15.0,
+      "p50_ms": 60.1,
+      "p95_ms": 65.9,
+      "max_ms": 69.1,
+      "statements": 55
+    },
+    "simulation": {
+      "orders": 3001,
+      "seconds": 0.29,
+      "statements": 51,
+      "sequential_scans_of_large_tables": []
+    }
+  },
+  "retention": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160016,
+    "budget_basis": "none: the project has no target; times are only recorded",
+    "questions": 25201,
+    "conversations": 5302,
+    "batch_size": 500,
+    "one_batch": {
+      "seconds": 2.198,
+      "statements": 2121
+    },
+    "the_rest": {
+      "seconds": 44.04,
+      "questions_per_s": 561
+    },
+    "nothing_left": {
+      "n": 15.0,
+      "p50_ms": 62.7,
+      "p95_ms": 68.4,
+      "max_ms": 69.5
+    },
+    "overdue_plan": [
+      {
+        "table": "platform_ai_request",
+        "filter": "((text_deleted_at IS NULL) AND (created_at < '2027-04-13 00:41:00.663183+00'::timestamp with time zone))",
+        "rows": 25201
+      },
+      {
+        "table": "platform_ai_request",
+        "filter": "(text_deleted_at IS NULL)",
+        "rows": 25201
+      },
+      {
+        "table": "platform_ai_conversation",
+        "filter": "((text_deleted_at IS NULL) AND (created_at < '2027-04-13 00:41:00.663183+00'::timestamp with time zone))",
+        "rows": 5302
+      }
+    ],
+    "batch_plan": [
+      {
+        "table": "platform_ai_request",
+        "filter": "((text_deleted_at IS NULL) AND (created_at < '2027-04-13 03:41:00.663183+00'::timestamp with time zone) AND ((state)::text = ANY ('{ANSWERED,REFUSED,FAILED,CANC",
+        "rows": 25201
+      },
+      {
+        "table": "platform_ai_conversation",
+        "filter": "((text_deleted_at IS NULL) AND (created_at < '2027-04-13 03:41:00.663183+00'::timestamp with time zone))",
+        "rows": 5302
+      }
+    ],
+    "nothing_left_plan": [
+      {
+        "table": "platform_ai_request",
+        "filter": "((charged_amount IS NULL) AND (usage_id IS NOT NULL) AND (finished_at < '2026-12-24 03:31:49.376223+00'::timestamp with time zone))",
+        "rows": 25201
+      },
+      {
+        "table": "platform_ai_request",
+        "filter": "((text_deleted_at IS NULL) AND (created_at < '2027-04-13 03:41:00.663183+00'::timestamp with time zone) AND ((state)::text = ANY ('{ANSWERED,REFUSED,FAILED,CANC",
+        "rows": 25201
+      },
+      {
+        "table": "platform_ai_conversation",
+        "filter": "((text_deleted_at IS NULL) AND (created_at < '2027-04-13 03:41:00.663183+00'::timestamp with time zone))",
+        "rows": 5302
+      }
+    ]
+  },
+  "a_question": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160016,
+    "budget_basis": "none: the project has no target; times are only recorded",
+    "ms": [
+      464.1,
+      455.7,
+      466.5,
+      452.0,
+      476.5
+    ],
+    "statements": 399,
+    "tool_calls": 2,
+    "note": "scripted provider: no network, no time of a model",
+    "sequential_scans_of_large_tables": []
+  }
+}

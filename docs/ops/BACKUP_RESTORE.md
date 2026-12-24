@@ -199,3 +199,57 @@ archiving above and is not demonstrated by one dump. Repeat on staging with prod
 - Extra checks: migrations `0051`-`0059` recorded; `job_status` reads the `warehouse_inputs` block after the restore
   (no lost input, no import failure).
 - Rollback rehearsal of the PHASE_06 migrations: docs/ops/ROLLBACK.md section 3f.
+
+## 12. PHASE_11 / 11.7 (preparatory; the phase is not formally started)
+
+### What the drill adds
+
+- The seed also writes one PHASE_11 life through the engine (`ops/backup/drill_phase11.py`, `DRILL_PHASE11=1`; synthetic
+  only): a rule and a form layout published and put back by a second person, field values of class S1 and S2, a
+  simulation and a question of the assistant run by their own commands (scripted test provider, nothing is sent), a note.
+  Open decisions are opened in the process of that script only, never in the program.
+- `ops/backup/drill_verify_phase11.py` runs before the dump and after the restore (read-only, counts and booleans only):
+  every publication by a person who is no author, one publication per scope, golden cases, every text sealed with a named
+  key, a deleted text leaves nothing, an answer has a source, spending within the ceiling, the switch ON only with its
+  decisions, all guards enabled.
+- Migrations `1101`-`1104` are recorded, row counts are identical.
+- The plain text of the dump holds **no text of the assistant and no data key** (searched as text, hex and base64).
+
+### The data key and the backup are two things
+
+The texts of the assistant (title, question, answer, note), like the MFA secrets and stored files, are sealed with the data
+key of the server (`ALEEKHAN_DATA_KEYS`). The database knows only the **name** of the key. The drill proves both sides: without
+the key, or with another key of the same name, the restored texts do not open; with the kept key they do.
+
+- The key needs a **backup of its own, in another place** than the dumps. Together they open everything, one alone nothing.
+  Whoever loses the key loses these texts, the MFA secrets and the files, also with a perfect dump.
+- An old key stays configured as long as a dump that uses it is kept.
+- **Not sealed**, so readable in every dump: values of dynamic fields (S1 **and S2**), customer data, orders, reasons typed by
+  people. For them only the encryption of the backup file itself helps (section 3). It is not set up yet (CARRIED OPEN).
+
+### After a restore, before people work again
+
+A restored database has the state of the moment of the backup. For PHASE_11 that means:
+
+1. Turn the assistant off (`disableAiGateway`; the owner). The backup may be from a time when it was on.
+2. Run `manage.py run_ai_retention`: texts whose 90 days ended since the backup are back. The drill measures exactly this.
+3. Compare the tool permissions and the roles with the list the owner keeps: a permission that was revoked **after** the backup is
+   active again.
+4. The cost counter is the old one too. What was spent after the backup is known only to the provider: compare with its account
+   before the owner turns the assistant on again.
+5. Rules and layouts published after the backup are gone: publish them again, by two people.
+
+### Texts older than 90 days in older backups - open, the employer decides
+
+DEC-137 says 90 days. The running system keeps to it. The planned dumps do not: 30 daily and 12 monthly ones (section 2) keep
+the sealed texts for up to about 12 months more, and with the key they open. No option is chosen or built.
+
+| Option | What changes | Price |
+|---|---|---|
+| A. Accept and say so | nothing; 90 days hold for the running system, and step 2 above after every restore | the texts exist up to about a year longer; people must be told |
+| B. A key of its own for the assistant, changed every month and destroyed after its last text is 90 days old | old dumps stay, the texts in them can never be opened again | a small change of the program (today one key serves texts, MFA and files) and a disciplined destruction of keys |
+| C. Leave the assistant out of the monthly dumps | daily dumps keep it 30 days, monthly ones never | its trace and cost evidence is missing there too; needs its own restore drill |
+| D. Keep no dump longer than 90 days | simplest to explain | the long memory is lost for **all** data, orders and stock too |
+
+Technical recommendation: B, and A until it exists. With A or B the texts of the last 90 days are in the backups anyway; that is what a
+backup is for.

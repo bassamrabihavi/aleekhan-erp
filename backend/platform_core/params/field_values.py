@@ -63,10 +63,11 @@ def _view(caller: Caller, own: Form, entity_id: uuid.UUID) -> dict[str, Any]:
     vset = _set_of(own, entity_id)
     rev = layouts.at_time(own.scope, db_now())
     hidden = {e["field_key"] for e in ([] if rev is None else rev.fields) if e["access"] == "HIDDEN"}
+    may = layouts.class_rights(caller)
     values = [
         {"field_key": key, "value": v.value}
         for key, v in _stored(vset).items()
-        if key not in hidden and layouts.may_use_class(caller, layouts.VALUE_READ, v.field.security_class)
+        if key not in hidden and may(layouts.VALUE_READ, v.field.security_class)
     ]
     return {
         "entity_scope": own.scope,

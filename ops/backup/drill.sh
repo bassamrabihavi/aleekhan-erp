@@ -45,6 +45,14 @@
 # hold; migrations 0051-0059 are recorded; job_status still reads the warehouse_inputs block (no lost input, no
 # import failure).
 #
+# PHASE_11 / 11.7 (preparatory): the seed also writes one PHASE_11 life (ops/backup/drill_phase11.py: a rule and a
+# layout published and put back by a second person, field values, a simulation, a question of the assistant through
+# the scripted test provider, a note). The texts are sealed with a random data key that exists only in the
+# environment of this run: it is never written, printed or part of the dump. ops/backup/drill_verify_phase11.py runs
+# before the dump and after the restore; migrations 1101-1104 are recorded; the dump holds no text of a person and no
+# key; after the restore the texts open only with that key; the restored copy still holds texts that the live system
+# would have deleted, and one run of run_ai_retention deletes them again (docs/ops/BACKUP_RESTORE.md, section 12).
+#
 # Connection: libpq env (PGHOST/PGPORT/PGUSER/PGPASSWORD or ~/.pgpass); the password is never printed. The
 # dump holds only synthetic rows and is written to a temporary work dir that is deleted at the end (it is
 # never placed in the repository); only its sha256 and size are reported.
@@ -75,6 +83,9 @@ for v in PGHOST PGPORT PGUSER; do
 done
 export ALEEKHAN_ENV=test
 unset DATABASE_URL || true
+# 11.7: the data key of this run. Only in the environment, like the secret store of a server.
+drill_key() { head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n'; }
+export ALEEKHAN_DATA_KEYS="drill-1:$(drill_key)" ALEEKHAN_DATA_KEY_CURRENT="drill-1"
 
 WORK="$(mktemp -d)"
 DUMP="$WORK/drill.dump"
@@ -123,7 +134,7 @@ admin -d postgres -c "DROP DATABASE IF EXISTS $SRC WITH (FORCE)" >/dev/null 2>&1
 admin -d postgres -c "DROP DATABASE IF EXISTS $DST WITH (FORCE)" >/dev/null 2>&1
 admin -d postgres -c "CREATE DATABASE $SRC ENCODING 'UTF8' TEMPLATE template0" >/dev/null || exit 1
 manage "$SRC" migrate --noinput >/dev/null || { echo "FAIL: migrate" >&2; exit 1; }
-(cd "$ROOT" && PGDATABASE="$SRC" "$PYTHON" ops/backup/drill_seed.py "$ROWS") || { echo "FAIL: seed" >&2; exit 1; }
+(cd "$ROOT" && PGDATABASE="$SRC" DRILL_PHASE11=1 "$PYTHON" ops/backup/drill_seed.py "$ROWS") || { echo "FAIL: seed" >&2; exit 1; }
 
 echo "== [1b] PHASE_02 invariants before the dump"
 (cd "$ROOT" && PGDATABASE="$SRC" "$PYTHON" ops/backup/drill_verify_phase02.py) > "$OUT/phase02_before.json" 2>"$WORK/verify_before.err"   || { echo "FAIL: PHASE_02 invariants of the source"; cat "$OUT/phase02_before.json"; }
@@ -145,6 +156,10 @@ echo "== [1f] PHASE_06 invariants before the dump"
 (cd "$ROOT" && PGDATABASE="$SRC" "$PYTHON" ops/backup/drill_verify_phase06.py) > "$OUT/phase06_before.json" 2>"$WORK/verify06_before.err"   || { echo "FAIL: PHASE_06 invariants of the source"; cat "$OUT/phase06_before.json"; }
 cat "$OUT/phase06_before.json"
 
+echo "== [1g] PHASE_11 invariants before the dump"
+(cd "$ROOT" && PGDATABASE="$SRC" "$PYTHON" ops/backup/drill_verify_phase11.py) > "$OUT/phase11_before.json" 2>"$WORK/verify11_before.err"   || { echo "FAIL: PHASE_11 invariants of the source"; cat "$OUT/phase11_before.json"; }
+cat "$OUT/phase11_before.json"
+
 echo "== [2] fingerprint before"
 fingerprint "$SRC" > "$OUT/fingerprint_before.txt" || { echo "FAIL: fingerprint of $SRC" >&2; exit 1; }
 cat "$OUT/fingerprint_before.txt"
@@ -161,6 +176,13 @@ DUMP_BYTES="$(wc -c < "$DUMP" | tr -d ' ')"
 echo "dump sha256=$SHA_DUMP bytes=$DUMP_BYTES"
 "$PG_RESTORE" --list "$DUMP" > "$WORK/toc.txt" || { echo "FAIL: dump TOC unreadable" >&2; exit 1; }
 TOC_ENTRIES="$(grep -c -v '^;' "$WORK/toc.txt" | tr -d ' ')"
+
+p11() { (cd "$ROOT" && PGDATABASE="$DST" "$PYTHON" ops/backup/drill_phase11.py "$@"); }
+if "$PG_RESTORE" -f - "$DUMP" | p11 scan; then
+  check "dump holds no text of the assistant and no data key, in any spelling (dynamic field values are readable: the backup itself must be encrypted)" PASS
+else
+  check "dump holds no text of the assistant and no data key" FAIL
+fi
 
 echo "== [4] drop source database (simulated loss)"
 admin -d postgres -c "DROP DATABASE $SRC WITH (FORCE)" >/dev/null || exit 1
@@ -273,7 +295,23 @@ m06="$(admin -d "$DST" -c "SELECT count(*) FROM django_migrations WHERE app = 'p
 if [ "$m06" = "9" ]; then check "migrations 0051-0059 recorded in the restored DB" PASS; else check "migrations 0051-0059 recorded in the restored DB" FAIL "found $m06"; fi
 c06="$("$PYTHON" -c 'import json,sys; c=json.load(open(sys.argv[1]))["warehouse_inputs"]; print("%s/%s/%s" % (c["lost_inputs"], c["import"]["failures_since_success"], int(c["consumer"] == "warehouse.material_inputs")))' "$WORK/jobs.json" 2>/dev/null)"
 if [ "$c06" = "0/0/1" ]; then check "warehouse_inputs health readable after restore (no lost input, no import failure)" PASS; else check "warehouse_inputs health after restore" FAIL "lost/failures/consumer=$c06"; fi
+# PHASE_11 / 11.7: rules, layouts, values and the trace of the assistant survive; the key is not in the backup
+if (cd "$ROOT" && PGDATABASE="$DST" "$PYTHON" ops/backup/drill_verify_phase11.py) > "$OUT/phase11_after.json" 2>"$WORK/verify11_after.err"; then
+  check "PHASE_11 invariants after restore (second person on every publication, one publication per scope, put back = new version, texts sealed, answer with source, spent within the ceiling, guards enabled)" PASS
+else
+  check "PHASE_11 invariants after restore" FAIL "see phase11_after.json"
+fi
+b11="$("$PYTHON" -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["counts"], sort_keys=True))' "$OUT/phase11_before.json" 2>/dev/null)"
+a11="$("$PYTHON" -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["counts"], sort_keys=True))' "$OUT/phase11_after.json" 2>/dev/null)"
+if [ -n "$b11" ] && [ "$b11" = "$a11" ]; then check "PHASE_11 row counts identical before dump / after restore" PASS; else check "PHASE_11 counts identical" FAIL; fi
+m11="$(admin -d "$DST" -c "SELECT count(*) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^110[1-4]_'")"
+if [ "$m11" = "4" ]; then check "migrations 1101-1104 recorded in the restored DB" PASS; else check "migrations 1101-1104 recorded in the restored DB" FAIL "found $m11"; fi
+if (unset ALEEKHAN_DATA_KEYS ALEEKHAN_DATA_KEY_CURRENT; p11 read --closed); then check "restored texts do not open without the data key" PASS; else check "restored texts do not open without the data key" FAIL; fi
+if (export ALEEKHAN_DATA_KEYS="drill-1:$(drill_key)"; p11 read --closed); then check "restored texts do not open with another key of the same name" PASS; else check "restored texts do not open with another key" FAIL; fi
+if p11 read; then check "restored texts open with the data key that was kept apart" PASS; else check "restored texts open with the data key" FAIL; fi
 T5="$(ms)"
+# after the measured recovery: a backup older than the retention period brings the texts back
+if p11 purge; then check "91 days later the restored copy still holds the texts, and one run of run_ai_retention deletes them all" PASS; else check "texts older than the retention period deleted after a restore" FAIL; fi
 
 [ "$FAILS" -eq 0 ] && STATUS="PASS"
 DUMP_MS=$((T2 - T1)); RESTORE_MS=$((T4 - T3)); VERIFY_MS=$((T5 - T4)); TOTAL_MS=$((T5 - T0))
