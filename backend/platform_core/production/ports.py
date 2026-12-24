@@ -63,8 +63,9 @@ class GoodsDecision:
     outcome: str  # REWORK, SCRAP or RELEASED
     serial_id: uuid.UUID
     source_work_batch_id: uuid.UUID
-    qty: int  # really posted out of the store for this row until now, not what was decided
+    qty: int  # what was decided for this row
     in_force: bool  # of this row: not taken back
+    posted: int | None = None  # of goods in the store: the pieces posted out so far; None = all of ``qty``
 
 
 @dataclass(frozen=True)

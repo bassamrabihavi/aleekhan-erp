@@ -315,6 +315,27 @@ def test_the_call_says_what_quality_decided(case: Case) -> None:
             call(outcome, 4, 1, scrap_confirmed=True)
 
 
+def test_goods_that_leave_the_store_in_parts_are_opened_as_far_as_they_are_posted_out(case: Case) -> None:
+    case.receive(case.release(4), 4)
+    source = case.quality_decided(uid(), ("REWORK", 3), posted=0)
+    call = partial(case.back, "STORE_BLOCKED", "REWORK", source_id=source)
+
+    def posted(n: int) -> None:
+        row = case.doubles.goods_decisions[source][0]
+        case.doubles.goods_decisions[source] = (replace(row, posted=n),)
+
+    with refuses(R7.RETURN_EXCEEDS_RETURNED_QTY):  # decided, still in the store
+        call(3, 1)
+    posted(2)
+    call(3, 2)
+    with refuses(R7.RETURN_EXCEEDS_RETURNED_QTY):
+        call(3, 1)
+    posted(4)  # never beyond the decision
+    with refuses(R7.RETURN_EXCEEDS_RETURNED_QTY):
+        call(3, 2)
+    call(3, 1)
+
+
 def test_no_right_to_hand_over_named_means_nobody_may(case: Case) -> None:
     case.receive(case.release(1), 1)
     case.doubles.rights = replace(case.doubles.rights, hand_over="")

@@ -451,8 +451,8 @@ def _decision(
     disposition: uuid.UUID, batch: WorkBatch, outcome: str, returned_qty: Any
 ) -> ports.GoodsDecision:
     """The row of Quality's decision this call carries out: the one of this outcome and source batch. Refused
-    when it is not there, names another serial or is not in force. ``qty`` of a row is what was really posted
-    out, so the rows may stay below ``returned_qty``, never above."""
+    when it is not there, names another serial or is not in force. The rows together never exceed
+    ``returned_qty``."""
     rows = ports.goods_decision(disposition)
     if not rows:
         refuse(R7.INVALID, field="source_id", detail="Quality knows no such decision")
@@ -467,8 +467,8 @@ def _decision(
 
 
 def _within(decision: ports.GoodsDecision, kind: SourceKind, qty: int) -> None:
-    """One decision may be carried out in several calls, together never beyond its quantity. The lock of the
-    source batch is held."""
+    """One decision may be carried out in several calls, together never beyond its quantity, and of goods that
+    lay in the store only what is posted out. The lock of the source batch is held."""
     of = WorkBatch.objects.filter(
         source_kind=kind,
         source_id=decision.disposition_id,
@@ -476,7 +476,8 @@ def _within(decision: ports.GoodsDecision, kind: SourceKind, qty: int) -> None:
     )
     reworked = ReworkOrder.objects.filter(batch_operation__work_batch=OuterRef("pk"), origin="RETURNED_GOODS")
     same = of.filter(Exists(reworked) if decision.outcome == Outcome.REWORK else ~Exists(reworked))
-    if (same.aggregate(n=Sum("planned_qty"))["n"] or 0) + qty > decision.qty:
+    there = decision.qty if decision.posted is None else min(decision.qty, decision.posted)
+    if (same.aggregate(n=Sum("planned_qty"))["n"] or 0) + qty > there:
         refuse(R7.RETURN_EXCEEDS_RETURNED_QTY, field="qty")
 
 

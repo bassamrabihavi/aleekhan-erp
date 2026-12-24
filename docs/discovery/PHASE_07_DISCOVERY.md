@@ -992,9 +992,9 @@ Nobody decides units he submitted (`DECIDER_IS_SUBMITTER`, 403 SELF_APPROVAL_FOR
 back, and for returned goods every submission of the source batch. When goods blocked in the store or taken back from it go to
 rework, the one who decided and the one who hands over are two acts: the rule applies to `decided_by` of the disposition, read with
 `ports.goods_decision(disposition_id)` (decided_by, outcome, serial, source batch, quantity, in force). One id gives
-several rows, exactly one per outcome and source batch, each with the quantity **really posted out** so far (it may grow
-between calls). The call finds its row by outcome and source batch; serial and "in force" of that row must fit, and all calls
-together stay within its quantity. RELEASED rows open nothing and give no room. The rows together are never above
+several rows, exactly one per outcome and source batch, each with the decided quantity and, for goods in the store, the
+pieces **really posted out** so far (`posted`; it may grow between calls). The call finds its row by outcome and source batch; serial and "in force" of that row must fit, and all calls
+together stay within its quantity and within `posted`. RELEASED rows open nothing and give no room. The rows together are never above
 `returned_qty`. A decision that is unknown, taken back or for something else is refused. The audit names both people. Neither discovery nor the contract of PHASE_08 says
 otherwise. A receipt is no decision, so there is no such rule for the store. `closeReturn` books the good part
 again with `apply_fg_receipt`; its caller holds `fg.receipt.post` (confirmed).
