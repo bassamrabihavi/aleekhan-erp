@@ -17,8 +17,8 @@ The other numbers: N11-1 = DEC-134, N11-3 (rest) = DEC-135, N11-4 = DEC-136, N11
 N11-9 = DEC-140, N11-10 = DEC-141, N11-11 (retention of health samples) = DEC-142. All are open, except:
 On 2026-12-23 06:07 UTC he answered **N11-6 (DEC-137)**: questions and answers are kept 90 days, then deleted, and only the user reads
 them. The gate opens after the decision log shows it APPROVED.
-**DEC-135 is not answered.** The card got no answer within 2 hours, so the default of DEC-068 applies since 2026-12-24, PROVISIONAL and
-reversible: two people put back a rule or layout and retire a field. Way back: `docs/engine/PHASE_11_ENGINE.md`, section 12.
+**DEC-135 is APPROVED** (employer, 2026-12-24 08:23 UTC): two people put back a rule or layout and retire a field. The card first got no answer
+within 2 hours, so the same rule applied as a default (DEC-068) from 2026-12-24 until he confirmed it. Technical way back to one person: `docs/engine/PHASE_11_ENGINE.md`, section 12.
 On 2026-12-23 he also answered parts of **N11-1 (DEC-134, stays OPEN)**: 08:14 UTC only the owner turns the assistant on and off, IT may
 not stop it; 10:41 UTC the automatic stop after an abnormal cost report stays, the owner is told, and only the owner turns it on
 again. Only the owner may revoke a tool of the assistant (11:04 UTC).
@@ -60,7 +60,7 @@ These three are the only rows with minimum phase 11 in `GLOBAL_ACCEPTANCE_CASES.
 | D9 | The same for lots, receipts, GAP, batches, stations | **yes**, for warehouse forms | **yes**, for production forms | warehouse forms have no page yet (no warehouse page in `frontend/src/pages`); production tables do not exist | **no** |
 | D10 | Rule engine: revision, expression tree, golden cases, approve, publish, rollback | no | no | the revision pattern already exists in four modules (P11-C-01) | **yes** (N11-2 answered; N11-3; N11-12 for two fitting scopes) |
 | D11 | Rule simulation: impact on orders / plan | no | no | PHASE_02 and PHASE_05 data exist | **yes** |
-| D12 | Rule simulation: impact on reservations / output | **yes** | **yes** | reservations are gated by DEC-017, DEC-096, DEC-097 (`warehouse/gates.py`); no production table | **no**: answers `NOT_AVAILABLE` |
+| D12 | Rule simulation: impact on reservations / output | **yes** | **yes** | reservations were gated by DEC-017, DEC-096, DEC-097 (all APPROVED by 2026-12-24), but there is no approved real stock before the PHASE_06 Gate; no production table | **no**: answers `NOT_AVAILABLE` |
 | D13 | Rules owned by warehouse or production | **yes** | **yes** | their rules are reviewed code behind DEC gates, not data (`warehouse/gates.py` OPERATION_GATES) | **no** |
 | D14 | Quality, price and cost rules shown on page 47 | no | no | they need **PHASE_08** (DEC-019) and **PHASE_10** (DEC-021) | **no** |
 | D15 | AI gateway frame: switch, tool policy, audit, limits, refusal, outbound filter, placeholders, fake provider for tests | no | no | nothing exists; it uses only authz, audit and jobs | **yes** |
@@ -68,7 +68,7 @@ These three are the only rows with minimum phase 11 in `GLOBAL_ACCEPTANCE_CASES.
 | D17a | Local lookup: typed order number, serial number or material code → internal id | no | no | the tools below take a UUID, which nobody types. List operations are routed (`listCustomerOrders`, `listSerials`, `listMaterials`), but they match prefixes and other columns (customer order number, material name), so an exact lookup must be added (`api/phase02/commercial_views.py`, `api/phase02/identity_views.py` l.767, `api/phase04/material_views.py` l.63) | **yes**; must be built before D17 and D18 |
 | D17 | AI tools: order, serial, plan | no | no | GET operations are routed (`getCustomerOrder`, `getSerial`, `getSerialTracking`, `listCommitments`, `getPlanningControlTower`); sending approved by N11-5 | **yes, but only together with D17a** and three small read functions that today exist only inside views (P11-C-09); release after D16 |
 | D17b | AI tools: available capacity, machine downtime | no | no | GET operations are routed (`getAvailableCapacity`, `listDowntimes`), but the card did not name them; capacity is covered only inside the plan view | code **yes**; **not releasable to the cloud** before N11-10 |
-| D18 | AI tool: stock | **yes** | no | the read is already routed (`getWarehouseAvailability`) and sending is approved by N11-5, but 06.4 has no PASS, DEC-015 is PROVISIONAL and there is no approved real stock (DEC-016, DEC-017 open) | code **yes** (with D17a), release only after the PHASE_06 Gate |
+| D18 | AI tool: stock | **yes** | no | the read is already routed (`getWarehouseAvailability`) and sending is approved by N11-5, 06.4 has PASS and DEC-015, DEC-016 and DEC-017 are APPROVED (2026-12-23 / 24), but PHASE_06 has no accepted Gate, so there is no approved real stock | code **yes** (with D17a), release only after the PHASE_06 Gate |
 | D18b | AI tool: GAP cases | **yes** | no | the read is routed (`listGapCases`); same PHASE_06 state as D18, and the card did not name GAP | code **yes**; **not releasable to the cloud** before N11-10 and the PHASE_06 Gate |
 | D19 | AI tool: production status / WIP | no | **yes** | planning itself answers "unavailable, PHASE_07": `planning/read_models.py` l.53–57; not named on the card either (N11-10) | **no** |
 | D20 | AI tools: price, cost, payroll | no | no | need PHASE_10, DEC-021, DEC-022; excluded here | **no** |
@@ -98,7 +98,7 @@ production tools and module rules not):
 |---|---|---|
 | P11-C-01 | Page 47 shows all rules in one engine; five kinds of rule already live in their modules (`product_identity/models.py` l.434, `engineering/models.py` l.730, `engineering/bom_models.py` l.167, `engineering/time_models.py` l.85, `planning/snapshot.py` l.124) | ANSWERED by N11-2 (a), 2026-12-23: module rules are shown read-only with a link; nothing is migrated |
 | P11-C-02 | "Publish" on page 47 vs `engine/rules.py` l.7–8: a decision is unlocked only by a reviewed commit | PROPOSED: publishing changes a rule's content; it never unlocks a decision. Publish is refused while the decision is not in the registry |
-| P11-C-03 | "Rollback" vs immutable history | PROPOSED: rollback publishes the earlier content as a **new** revision. Built: the new revision waits for a second person (DEC-135, PROVISIONAL) |
+| P11-C-03 | "Rollback" vs immutable history | PROPOSED: rollback publishes the earlier content as a **new** revision. Built: the new revision waits for a second person (DEC-135, APPROVED) |
 | P11-C-04 | Page 36 offers force cancel; security baseline §4 forbids it until a recovery path exists | OPEN → DEC-024 (continues C-25 / C-31). Refusal-only operation meanwhile |
 | P11-C-05 | A generic "retry" would bypass DEC-073: a failed DXF run is re-queued only by an engineering approver, at most 3 attempts | RESOLVED by DEC-073: module jobs answer `JOB_OWNED_BY_MODULE` |
 | P11-C-06 | Page 36 shows a running migration as a job; no code creates a run for `db_migrate`, `db_backup` or `db_restore` (`enqueue` callers: housekeeping, DXF, BOM, solver) | NOTED: SEC-02 is tested with a synthetic run; making the console commands record runs is proposed for 11.3 |
@@ -207,8 +207,8 @@ Invariants:
 
 ## 6. State machines (proposed)
 - **Rule / layout revision:** `DRAFT → IN_REVIEW → APPROVED → PUBLISHED → SUPERSEDED`; `IN_REVIEW → REJECTED`. Rollback
-  creates a new revision that is `IN_REVIEW` and needs a second person (DEC-135, PROVISIONAL; first proposal: published directly).
-- **Dynamic field:** `DRAFT → PUBLISHED → RETIRED`. Retirement (DEC-135, PROVISIONAL): `PENDING → APPROVED | REJECTED | WITHDRAWN`.
+  creates a new revision that is `IN_REVIEW` and needs a second person (DEC-135, APPROVED; first proposal: published directly).
+- **Dynamic field:** `DRAFT → PUBLISHED → RETIRED`. Retirement (DEC-135, APPROVED): `PENDING → APPROVED | REJECTED | WITHDRAWN`.
 - **Gateway:** `OFF → ON` (N11-9 decided, ceiling set, MFA); `ON → SUSPENDED` (stop by the owner, or by the
   system after an impossible cost report); `SUSPENDED → ON` (as enabling). Only the owner moves it.
 - **AI request:** the local filter runs first: `→ QUEUED` (unchanged text), `→ NEEDS_CONFIRMATION` (text changed or filter

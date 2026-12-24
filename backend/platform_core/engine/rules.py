@@ -13,8 +13,8 @@ answer wins). Open so far, APPROVED by the employer: DEC-015 (a), DEC-016 (c), D
 DEC-097 (a) and (06.8 final wiring, cards of 2026-12-24 ~04:35 UTC) DEC-096 (a), DEC-098 (a), DEC-017 (b),
 DEC-101 (a) and DEC-106 (a) - every PHASE_06 P0 decision; from PHASE_11 DEC-110 (what the assistant may
 send), DEC-111 (who approves and publishes a rule), DEC-133 (what page 47 covers), DEC-136 (dynamic fields and
-form layouts) and DEC-137 (how long the texts of the assistant are kept). PROVISIONAL, not answered by the
-employer: DEC-135 (two people for a rollback and for the retirement of a field).
+form layouts), DEC-137 (how long the texts of the assistant are kept) and DEC-135 (two people for a rollback
+and for the retirement of a field; default since 2026-12-24, confirmed the same day). No PROVISIONAL is left.
 Governance decisions approved in ``control/`` (e.g. DEC-045 about the backup drill) are not business
 rules and do not belong here.
 """
@@ -108,13 +108,13 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # of his answer. The values of a serial also wait for DEC-134. Removing this line closes it.
     "DEC-136": "APPROVED option (a) five forms, second person approves (employer "
     "2026-12-23 11:30 UTC); 11.4; reports/phase-11/step-3/REVIEW.md",
-    # PHASE_11 / 11.6: DEC-135 (the open rest of N11-3) opened as PROVISIONAL (DEC-068 default, 2026-12-24):
-    # the employer did not answer the card within 2 hours, so the recommendation applies until he does.
+    # PHASE_11 / 11.6: DEC-135 (the open rest of N11-3) opened as PROVISIONAL (DEC-068 default, 2026-12-24),
+    # APPROVED by the employer on 2026-12-24 08:23 UTC (he confirmed all provisional items; DECISION_LOG.csv).
     # Putting back an earlier rule or layout and retiring a dynamic field need two people; the second is no
     # author and not the person who asked, the owner included (rules/lifecycle.py, params/fields.py,
-    # migration 1104). A later answer wins. Removing this line closes the three operations again.
-    "DEC-135": "PROVISIONAL (DEC-068 default) two people, never an author or who asked; 11.6; "
-    "reports/phase-11/step-6/REPORT.md",
+    # migration 1104). Removing this line closes the three operations again.
+    "DEC-135": "APPROVED two people, never an author or who asked (employer 2026-12-24 08:23 UTC); 11.6; "
+    "reports/phase-11/step-6/REVIEW_R2.md",
 }
 APPROVED_RULE_DECISIONS: Final[Mapping[str, str]] = MappingProxyType(_APPROVED_RULE_DECISIONS)
 

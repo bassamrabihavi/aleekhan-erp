@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan PHASE_11 API (preparatory, not merged into the main contract)
-  version: 0.10.0-unmerged
+  version: 0.11.0-unmerged
   description: ENGINE BUILT, NOT MERGED. The operations of this file are implemented (11.4) and routed, but the
     file is not part of openapi-draft.yaml and of its CONTRACT_VERSION. PHASE_11 is not formally started (depends
     on PHASE_06, in progress, and PHASE_07, not started); no step status, PASS or Gate is claimed. Permissions marked
@@ -839,12 +839,11 @@ paths:
       summary: Republish the content of an earlier published revision as a new revision
       x-aleekhan-permission: platform.rule.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-provisional-by:
-      - DEC-135
       x-aleekhan-decided-by:
       - DEC-111
+      - DEC-135
       description: 'Requires permission `platform.rule.publish` (PROPOSED, DEC-134; not in the catalogue, nobody
-        holds it: 403). Fresh MFA step-up. Two people, DEC-135 PROVISIONAL (DEC-068 default; a later employer answer wins): the
+        holds it: 403). Fresh MFA step-up. Two people, DEC-135 (approved): the
         answer is a new revision IN_REVIEW; the published one stays in force. Neither the person who asked nor an
         author of the restored content approves or publishes it (403 SELF_APPROVAL_FORBIDDEN), the owner included.
         History is never edited.'
@@ -1418,13 +1417,12 @@ paths:
       summary: Ask for the retirement of a published field
       x-aleekhan-permission: platform.config.field.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-provisional-by:
-      - DEC-135
       x-aleekhan-decided-by:
       - DEC-136
+      - DEC-135
       description: 'Requires permission `platform.config.field.publish` (PROPOSED, DEC-134; not in the catalogue,
         nobody holds it: 403). Fresh MFA step-up. The request; If-Match = the version of the field. Another person
-        decides, DEC-135 PROVISIONAL (DEC-068 default; a later employer answer wins). Until then the field stays in use. 409
+        decides, DEC-135 (approved). Until then the field stays in use. 409
         STATE_TRANSITION_NOT_ALLOWED while a request waits.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1515,12 +1513,11 @@ paths:
       summary: Approve the request; the field becomes RETIRED
       x-aleekhan-permission: platform.config.field.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-provisional-by:
-      - DEC-135
       x-aleekhan-decided-by:
       - DEC-136
+      - DEC-135
       description: 'Requires permission `platform.config.field.publish` (PROPOSED, DEC-134; not in the catalogue,
-        nobody holds it: 403). Fresh MFA step-up. DEC-135 PROVISIONAL (DEC-068 default; a later employer answer wins): neither the person who
+        nobody holds it: 403). Fresh MFA step-up. DEC-135 (approved): neither the person who
         asked nor an author of the field decides (403 SELF_APPROVAL_FORBIDDEN), the owner included. In one
         transaction with the field; its values are kept. 409 with FIELD_MANDATORY_IN_USE while a layout in force now or
         later demands the field, and with FIELD_CONDITION_IN_USE while a condition of such a layout reads it. `errors[].field` names each
@@ -1579,12 +1576,11 @@ paths:
       summary: Reject the request; the field stays in use
       x-aleekhan-permission: platform.config.field.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-provisional-by:
-      - DEC-135
       x-aleekhan-decided-by:
       - DEC-136
+      - DEC-135
       description: 'Requires permission `platform.config.field.publish` (PROPOSED, DEC-134; not in the catalogue,
-        nobody holds it: 403). Fresh MFA step-up. DEC-135 PROVISIONAL (DEC-068 default; a later employer answer wins): neither the person who
+        nobody holds it: 403). Fresh MFA step-up. DEC-135 (approved): neither the person who
         asked nor an author of the field decides (403 SELF_APPROVAL_FORBIDDEN), the owner included.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2344,12 +2340,11 @@ paths:
       summary: Republish an earlier published layout as a new revision
       x-aleekhan-permission: platform.config.layout.publish
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-provisional-by:
-      - DEC-135
       x-aleekhan-decided-by:
       - DEC-136
+      - DEC-135
       description: 'Requires permission `platform.config.layout.publish` (PROPOSED, DEC-134; not in the catalogue,
-        nobody holds it: 403). Fresh MFA step-up. Two people, DEC-135 PROVISIONAL (DEC-068 default; a later employer answer wins):
+        nobody holds it: 403). Fresh MFA step-up. Two people, DEC-135 (approved):
         the answer is a new revision IN_REVIEW; the published one stays in force. Neither the person who asked nor an
         author of the restored content approves or publishes it (403 SELF_APPROVAL_FORBIDDEN), the owner included.'
       parameters:
@@ -7051,17 +7046,7 @@ x-aleekhan-conventions:
     - DEC-140
     setAiBudget:
     - DEC-140
-  provisional_by_decisions:
-    rollbackRule:
-    - DEC-135
-    rollbackFormLayout:
-    - DEC-135
-    retireDynamicField:
-    - DEC-135
-    approveDynamicFieldRetirement:
-    - DEC-135
-    rejectDynamicFieldRetirement:
-    - DEC-135
+  provisional_by_decisions: {}
   blocked_in_part_by_decisions:
     getEffectiveRule:
       DEC-144: 'Two scopes of one rule fit the record: which one wins is open.'

@@ -122,7 +122,7 @@ class RetirementStatus(models.TextChoices):
 
 class DynamicFieldRetirement(AuditColumns):
     """``created_by`` asked for it. Who decides is neither he nor an author of the field (1104 trigger
-    ``phase11_two_people``; DEC-135 PROVISIONAL). A decided row never changes."""
+    ``phase11_two_people``; DEC-135 APPROVED). A decided row never changes."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     field = _fk("platform_core.DynamicFieldDefinition")

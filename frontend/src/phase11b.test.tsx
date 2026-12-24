@@ -124,11 +124,13 @@ describe("page 42: form layouts and fields", () => {
   const published = (retirements: unknown[], more: Record<string, () => Response> = {}, rev = layoutRev()) =>
     config(rev, { "GET /admin/dynamic-fields": () => page([{ ...FIELD, status: "PUBLISHED" }]), "GET /admin/dynamic-fields/syn_one/retirements": () => page(retirements), ...more });
 
-  it("going back to a layout asks for a second person (DEC-135, provisional)", async () => {
+  it("going back to a layout asks for a second person (DEC-135)", async () => {
     const path = `/admin/form-layouts/${LAY}/rollback`;
     const calls = stub(CONFIG, config(layoutRev({ status: "SUPERSEDED" }), { [`POST ${path}`]: () => ok(layoutRev({ status: "IN_REVIEW", restored_from_revision_id: LREV }), 201) }));
     const one = open("#/parameters");
-    expect(await screen.findByTestId("layout-rollback-note")).toHaveTextContent("قاعده موقت تا پاسخ کارفرما (DEC-135)");
+    const note = await screen.findByTestId("layout-rollback-note");
+    expect(note).toHaveTextContent("(DEC-135)");
+    expect(note).not.toHaveTextContent("موقت");
     await userEvent.click(screen.getByTestId("layout-rollback"));
     expect(screen.getByTestId("layout-decide-dialog")).toHaveTextContent("تا آن زمان چیدمان جاری می‌ماند");
     await userEvent.type(screen.getByTestId("reason-input"), "دلیل ساختگی");
@@ -152,7 +154,9 @@ describe("page 42: form layouts and fields", () => {
     }), "owner_admin");
     open("#/parameters");
     await userEvent.click(await screen.findByTestId("field-open-syn_one"));
-    expect(await screen.findByTestId("field-retire-note")).toHaveTextContent("قاعده موقت تا پاسخ کارفرما (DEC-135)");
+    const note = await screen.findByTestId("field-retire-note");
+    expect(note).toHaveTextContent("(DEC-135)");
+    expect(note).not.toHaveTextContent("موقت");
     await userEvent.click(await screen.findByTestId("field-retire"));
     await userEvent.type(screen.getByTestId("reason-input"), "دلیل ساختگی");
     await userEvent.click(screen.getByTestId("reason-submit"));

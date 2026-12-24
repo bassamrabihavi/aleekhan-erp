@@ -39,7 +39,7 @@ gateway without `suspended_by` was stopped by the system because of an impossibl
 
 Revision life (rules and layouts): `DRAFT > IN_REVIEW > APPROVED | REJECTED`, `APPROVED > PUBLISHED > SUPERSEDED`.
 A rollback is a **new** revision that names `restored_from` and has the same content.
-It starts as `IN_REVIEW` (DEC-135, PROVISIONAL by DEC-068; trigger of 1104). Its start moves to the publication (1102, added in 11.3).
+It starts as `IN_REVIEW` (DEC-135, APPROVED; trigger of 1104). Its start moves to the publication (1102, added in 11.3).
 
 **Which revision applies at time t:** of the revisions of one scope with status PUBLISHED or SUPERSEDED and `effective_from
 <= t`, the one published last. The old revision therefore stays in effect until the new one starts.
@@ -51,7 +51,7 @@ Which scope wins over another is DEC-144 (N11-12, open) and is not in the databa
 | `1101_phase11_schema` | tables, CHECK, UNIQUE and indexes inside the CreateModel options (linear reverse, as in 0051); the new columns of the two PHASE_01 tables; `ck_dynamic_field_draft_only` replaced by the lifecycle CHECKs | tables and columns dropped, old CHECK back |
 | `1102_phase11_db_guards` | 33 `phase11_*` functions, their triggers, the generic triggers of 0005 / 0031 / 0047, names of keys and indexes | triggers and functions dropped, names restored |
 | `1103_phase11_seed_rollback_guard` | the gateway row, `OFF` | **refused** (`PHASE11_ROLLBACK_REFUSED`) while a PHASE_11 table has a row (runner heartbeats do not count, 11.3), the gateway was changed, a dynamic field is more than a PHASE_01 draft, a draft has an editor between its creator and its last editor (PHASE_01 would forget him), or a job run is a retry. **One health sample is enough to refuse**, and samples cannot be deleted (§5) |
-| `1104_phase11_two_people` | `platform_dynamic_field_retirement` with its guards; a field is retired only by its approved request, and an approved request without its retired field is refused at commit; two people for a restored revision and a retirement (DEC-135, PROVISIONAL) | **refused** while a request exists, and whenever 1103 would refuse, so the guards never go first; else table, triggers and functions dropped |
+| `1104_phase11_two_people` | `platform_dynamic_field_retirement` with its guards; a field is retired only by its approved request, and an approved request without its retired field is refused at commit; two people for a restored revision and a retirement (DEC-135, APPROVED) | **refused** while a request exists, and whenever 1103 would refuse, so the guards never go first; else table, triggers and functions dropped |
 
 Rollback: `python manage.py migrate platform_core 0061_dec017_matrix_v62`.
 

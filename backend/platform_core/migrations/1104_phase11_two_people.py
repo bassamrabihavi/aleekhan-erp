@@ -1,6 +1,6 @@
 """PHASE_11: two people put an earlier version back or retire a dynamic field (temporary number, reversible).
 
-DEC-135 (N11-3) is PROVISIONAL (DEC-068 default, 2026-12-24): the employer did not answer yet and may answer otherwise.
+DEC-135 (N11-3): applied as a default (DEC-068) on 2026-12-24, APPROVED by the employer the same day at 08:23 UTC.
 
 1. ``platform_dynamic_field_retirement``: a request (PENDING) and its decision (APPROVED, REJECTED, or WITHDRAWN by the
    person who asked). One waiting request per field; a decided row never changes; nothing is deleted.
@@ -81,7 +81,7 @@ BEGIN
 END;
 $fn$;
 
--- DEC-135 PROVISIONAL (DEC-068 default): two people, the owner included
+-- DEC-135 APPROVED: two people, the owner included
 CREATE FUNCTION phase11_two_people() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE

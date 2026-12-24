@@ -1,6 +1,6 @@
 # API runtime of PHASE_11 (11.4)
 
-Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.10.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
+Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.11.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
 General behaviour (request id, errors, cursors, ETag, idempotency): [API_RUNTIME.md](API_RUNTIME.md). Engine:
 [../engine/PHASE_11_ENGINE.md](../engine/PHASE_11_ENGINE.md).
 
@@ -47,9 +47,9 @@ owner, `replayDeadLetter` owner or IT, layouts and values also the right of the 
 | DEC-024 | `requestJobForceCancel`: always |
 
 DEC-136 is open since 2026-12-23: fields, layouts and values wait only for the permissions (DEC-134).
-DEC-135 is open as **PROVISIONAL** (DEC-068 default, 2026-12-24; the employer has not answered): `rollbackRule`, `rollbackFormLayout`,
+DEC-135 is open: a default (DEC-068) since 2026-12-24, **APPROVED** by the employer the same day at 08:23 UTC: `rollbackRule`, `rollbackFormLayout`,
 `retireDynamicField`, `approveDynamicFieldRetirement`, `rejectDynamicFieldRetirement`. The contract marks them with
-`x-aleekhan-provisional-by`, not with `x-aleekhan-decided-by`.
+`x-aleekhan-decided-by`. No operation is left with `x-aleekhan-provisional-by`.
 
 A test compares these markers with `rules/gates.py` and with the decision log.
 

@@ -225,7 +225,7 @@ def restore(
     needs_review: bool,
 ) -> Any:
     """After :func:`check_restorable`. A new revision with the content of ``target``: sent to a second person
-    (``needs_review``; DEC-135, PROVISIONAL), or published at once by one. Its authors are those of
+    (``needs_review``; DEC-135, APPROVED), or published at once by one. Its authors are those of
     ``target`` and, in review, the person who puts it back (1102): none of them approves or publishes it.
     Until then the published revision stays in force."""
     if not needs_review:

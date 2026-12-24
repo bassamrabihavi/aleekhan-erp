@@ -603,7 +603,7 @@ def rollback_rule(
     request_id: uuid.UUID | None = None,
 ) -> RuleRevision:
     """Puts the content of an earlier released revision back, as a new revision that waits for a second person
-    (DEC-135, PROVISIONAL). It is in force from its publication on.
+    (DEC-135, APPROVED). It is in force from its publication on.
     ``expected_version`` is the version of the **rule**: whoever decided on an older view starts again
     (412)."""
     authorize(caller, PUBLISH)

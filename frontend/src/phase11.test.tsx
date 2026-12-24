@@ -112,11 +112,13 @@ describe("page 47: rules and master data", () => {
     expect(note).toHaveAttribute("role", "status");
   });
 
-  it("putting a version back asks for a second person (DEC-135, provisional)", async () => {
+  it("putting a version back asks for a second person (DEC-135)", async () => {
     const one = `/admin/rules/${RULE}/rollback`;
     const calls = stub(RULE_ALL, dossier(revision({ revision_id: OLD, status: "SUPERSEDED" }), { [`POST ${one}`]: () => ok(revision({ status: "IN_REVIEW", restored_from_revision_id: OLD }), 201) }));
     open(`#/rules/${RULE}`);
-    expect(await screen.findByTestId("rollback-note")).toHaveTextContent("قاعده موقت تا پاسخ کارفرما (DEC-135)");
+    const note = await screen.findByTestId("rollback-note");
+    expect(note).toHaveTextContent("(DEC-135)");
+    expect(note).not.toHaveTextContent("موقت");
     await userEvent.click(screen.getByTestId("revision-rollback"));
     expect(screen.getByTestId("decide-dialog")).toHaveTextContent("نفر دوم آن را تأیید و منتشر می‌کند");
     await userEvent.type(screen.getByTestId("reason-input"), "بازگشت ساختگی");

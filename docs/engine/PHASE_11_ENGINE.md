@@ -53,7 +53,7 @@ decides on the committed result of the winner.
 | create a rule | DEC-133: approved (a), gate open |
 | approve, reject, publish a rule | DEC-111: approved, gate open |
 | publish a rule, use its result | also the decision the rule names (`decision_id`) |
-| roll a rule back | DEC-111 and DEC-135 (N11-3, the open rest): PROVISIONAL (DEC-068 default), gate open, section 12 |
+| roll a rule back | DEC-111 and DEC-135 (N11-3, the rest): approved, gate open, section 12 |
 | two scopes of one rule fit one record | DEC-144 (N11-12): which scope wins |
 | publish or retire a field; approve, reject, publish, roll back a layout; write values | DEC-136 (N11-4): approved (a), gate open |
 | roll back a layout; ask for, approve or reject the retirement of a field | also DEC-135, as above |
@@ -85,7 +85,7 @@ condition without a number (`PHASE_06_GATE`) has no `decision_id`: the reason is
 names it: `{"field": "pending_proposal", "code": "PHASE_06_GATE"}`. No number is invented.
 
 **Opening a gate** takes one reviewed line in `engine/rules.APPROVED_RULE_DECISIONS`. DEC-110, DEC-111, DEC-133,
-DEC-136 and DEC-137 (11.4) are there, and DEC-135 with the label `PROVISIONAL (DEC-068 default)`. Every other gate is closed. The planned permissions do not exist either,
+DEC-136, DEC-137 (11.4) and DEC-135 (11.6) are there, all with the label `APPROVED`. Every other gate is closed. The planned permissions do not exist either,
 so every call ends with `ACCESS_DENIED`. (Exception: health, queues and the options of a field use permissions of PHASE_01.)
 
 ## 4. Rules
@@ -360,7 +360,7 @@ gets these values and the refusal; (6) the sentence `NOT_IN_FORMS` of page 42 go
 
 ## 12. Two people for going back and retiring (DEC-135), and the way back to one
 
-**PROVISIONAL (DEC-068 default, 2026-12-24).** The employer did not answer the card in time. He may still answer otherwise; his answer wins.
+**APPROVED (employer, 2026-12-24 08:23 UTC).** Applied as a default (DEC-068) on 2026-12-24, because the card got no answer in time, and confirmed by him the same day.
 
 | Step | First person | Second person |
 |---|---|---|
@@ -372,7 +372,7 @@ owner is no exception. Persons are compared, not roles. The database holds the s
 and checks at commit that an approved request has retired its field.
 All steps use the permissions that existed before (`...publish`, `...approve`); no key was added.
 
-**If the employer wants one person:**
+**Technical note: if the employer ever wants one person:**
 
 1. `rules/gates.py`: `ROLLBACK_NEEDS_REVIEW = False` and `RETIREMENT_NEEDS_REVIEW = False`. A rollback is then published at once; the person
    who asks to retire a field may approve his own request.
@@ -380,5 +380,4 @@ All steps use the permissions that existed before (`...publish`, `...approve`); 
 3. The label in `engine/rules.py`, the markers in the contract, and the texts `TWO_PEOPLE`, `RESTORED_OWN` and `RestoreNote` in `phase11Shared.tsx`.
 
 `test_the_way_back_to_one_person` runs steps 1 and 2 inside a transaction. Even then an author of a restored **rule** cannot publish it (DEC-111).
-**If he wants no decision yet:** remove the DEC-135 line in `engine/rules.py`; the operations answer `RULE_NOT_APPROVED` again.
-**If he confirms two people:** change the label to `APPROVED` and the contract marker to `x-aleekhan-decided-by`.
+**To close the operations:** remove the DEC-135 line in `engine/rules.py`; the operations answer `RULE_NOT_APPROVED` again.

@@ -137,7 +137,7 @@ test("LAYOUT-01 (page 42): field and layout by one person, published by another;
     await expect(c.getByTestId("layout-detail-status")).toContainText("منتشرشده", { timeout: 15_000 });
     await openForm(p, "customer");
   }
-  // going back and retiring need two people (DEC-135, PROVISIONAL): the approver asks, a third person decides
+  // going back and retiring need two people (DEC-135, APPROVED): the approver asks, a third person decides
   const second = await who("second", browser);
   const d = second.page;
   await openForm(c, "customer");

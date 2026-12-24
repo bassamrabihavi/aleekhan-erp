@@ -151,7 +151,7 @@ is 0059, scenario I stops at 0050 and compares with a fresh 0050. Pytest twins: 
 
 | Migration | Reverse | Data note |
 |---|---|---|
-| 1104 two people for a retirement (DEC-135, PROVISIONAL) | yes while no PHASE_11 row exists; **otherwise refused** (`PHASE11_ROLLBACK_REFUSED` + table) | checks for 1103 as well, so the guards of 1104 are not lost when 1103 would refuse |
+| 1104 two people for a retirement (DEC-135, APPROVED) | yes while no PHASE_11 row exists; **otherwise refused** (`PHASE11_ROLLBACK_REFUSED` + table) | checks for 1103 as well, so the guards of 1104 are not lost when 1103 would refuse |
 | 1103 seed and rollback guard | the same refusal | the health samples count too (how long they are kept is DEC-142, open) |
 | 1101-1102 tables, guards | yes, only after 1103 | drops the tables |
 

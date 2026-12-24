@@ -2,7 +2,7 @@
 
 Create and edit label / help: ``params/service.py`` (01.4). Here: the options of an ENUM or REFERENCE field,
 publication and retirement. A retirement is a request and the decision of another person (DEC-135,
-PROVISIONAL; ``DynamicFieldRetirement``). Publication and retirement have the gate of DEC-136 (N11-4;
+APPROVED; ``DynamicFieldRetirement``). Publication and retirement have the gate of DEC-136 (N11-4;
 employer 2026-12-23 11:30 UTC: five forms, a second person, never an author). Key, type, scope
 and security class never change after the creation; nothing is deleted, and the values of a retired field stay
 readable. A class S3 field is not published (a limit of the design, not part of
@@ -234,7 +234,7 @@ def retire_field(
     reason: str,
     request_id: uuid.UUID | None = None,
 ) -> DynamicFieldRetirement:
-    """Asks for the retirement. Another person decides (DEC-135, PROVISIONAL); until then the field stays in
+    """Asks for the retirement. Another person decides (DEC-135, APPROVED); until then the field stays in
     use. ``expected_version`` = version of the **field**."""
     authorize(caller, FIELD_PUBLISH)
     gates.require_operation("retireDynamicField")

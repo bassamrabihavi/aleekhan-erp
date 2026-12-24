@@ -48,7 +48,7 @@ class ConfigRevision(AuditColumns):
     edited or submitted the draft; none of them may decide it. For a rule the authors of its golden cases
     count too, and no author may publish it either, the owner included (DEC-111). A rollback is
     a **new** revision with ``restored_from`` and the same content; it starts as IN_REVIEW, a second
-    person decides (DEC-135, PROVISIONAL; 1104). Without that guard it could also start as PUBLISHED.
+    person decides (DEC-135, APPROVED; 1104). Without that guard it could also start as PUBLISHED.
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

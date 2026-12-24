@@ -62,16 +62,16 @@ REQUIRED_BLOCKS: dict[str, set[str]] = {
 }
 DECIDED: dict[str, set[str]] = {
     "createRule": {"DEC-133"},
-    **{
-        k: {"DEC-111"}
-        for k in ("approveRuleRevision", "rejectRuleRevision", "publishRuleRevision", "rollbackRule")
-    },
+    **{k: {"DEC-111"} for k in ("approveRuleRevision", "rejectRuleRevision", "publishRuleRevision")},
+    "rollbackRule": {"DEC-111", "DEC-135"},
     "approveAiToolPermission": {"DEC-110"},
     **{k: {"DEC-136"} for k in (*_LAYOUT, *_FIELD)},
+    **{k: {"DEC-135", "DEC-136"} for k in ("rollbackFormLayout", *_RETIRE)},
     **{k: {"DEC-137"} for k in _QUESTION},
 }
-# applied by default because nobody answered (DEC-068); never shown as decided by the employer
-PROVISIONAL: dict[str, set[str]] = {k: {"DEC-135"} for k in ("rollbackRule", "rollbackFormLayout", *_RETIRE)}
+# applied by default because nobody answered (DEC-068); never shown as decided by the employer. None is left:
+# DEC-135 was confirmed on 2026-12-24 08:23 UTC
+PROVISIONAL: dict[str, set[str]] = {}
 IN_PART = {"getEffectiveRule": {"DEC-144"}, "updateDynamicFieldValues": {"DEC-134"}}
 # DEC-110: exactly what may leave the company: tool -> (category, fields, fields sent only as a placeholder)
 OUTBOUND: dict[str, tuple[str, set[str], set[str]]] = {
@@ -272,7 +272,7 @@ def _decisions() -> tuple[set[str], dict[str, str]]:
 # ------------------------------------------------------------------------------------------- document
 def test_document_is_valid_and_says_that_it_is_not_merged() -> None:
     validate(doc())
-    assert doc()["openapi"].startswith("3.1") and doc()["info"]["version"] == "0.10.0-unmerged"
+    assert doc()["openapi"].startswith("3.1") and doc()["info"]["version"] == "0.11.0-unmerged"
     for path, item in doc()["paths"].items():
         assert item["x-aleekhan-merged-into-main-contract"] is False, path
         assert not {"x-aleekhan-status", "x-aleekhan-step"} & set(item), (
@@ -380,7 +380,7 @@ def test_blocked_operations_are_refused_and_decided_ones_are_logged() -> None:
     for decision in set().union(*blocked.values(), *part.values()):
         assert decision in registered and status.get(decision) != "APPROVED", decision
     assert {status.get(d) for v in decided.values() for d in v} == {"APPROVED"}
-    assert {status.get(d) for v in applied.values() for d in v} == {"PROVISIONAL"}
+    assert {status.get(d) for v in applied.values() for d in v} <= {"PROVISIONAL"}
 
 
 def test_decision_markers_are_the_gates_of_the_engine() -> None:

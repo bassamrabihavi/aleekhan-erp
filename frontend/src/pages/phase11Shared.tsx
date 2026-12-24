@@ -22,15 +22,12 @@ export function WaitingNote({ decision, children, testId = "waiting-note" }: { d
   );
 }
 
-/** DEC-135 is a provisional default (DEC-068), not an answer of the employer; the pages say so. */
-export const TWO_PEOPLE = "قاعده موقت تا پاسخ کارفرما (DEC-135)";
-
 /** Why the reader may not decide on a revision that was put back. */
-export const RESTORED_OWN = `شما این نسخه را برگردانده‌اید یا در نوشتن محتوای آن نقش داشته‌اید؛ نفر دوم تصمیم می‌گیرد و مالک هم استثنا نیست. ${TWO_PEOPLE}.`;
+export const RESTORED_OWN = `شما این نسخه را برگردانده‌اید یا در نوشتن محتوای آن نقش داشته‌اید؛ نفر دوم تصمیم می‌گیرد و مالک هم استثنا نیست (DEC-135).`;
 
 /** Shown with a version that can be put back. */
 export function RestoreNote({ testId }: { testId: string }) {
-  return <p className="gatenote" data-testid={testId}>بازگشت، نسخه‌ای تازه و «منتظر تأیید» می‌سازد؛ نفر دوم آن را تأیید و منتشر می‌کند و تا آن زمان نسخه جاری می‌ماند. {TWO_PEOPLE}.</p>;
+  return <p className="gatenote" data-testid={testId}>بازگشت، نسخه‌ای تازه و «منتظر تأیید» می‌سازد؛ نفر دوم آن را تأیید و منتشر می‌کند و تا آن زمان نسخه جاری می‌ماند (DEC-135).</p>;
 }
 
 /** A role-sensitive action: never hidden. `blocked` = another reason why it cannot be used now. */

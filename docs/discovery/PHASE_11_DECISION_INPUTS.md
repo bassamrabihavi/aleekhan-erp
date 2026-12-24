@@ -90,13 +90,14 @@ modules; new rules are made and changed on page 47. Logged as DEC-133; `createRu
 - (c) Author may publish alone. Contradicts DEC-032.
 
 **Answered in part = DEC-111 (2026-12-22 17:29 UTC):** the approver and publisher is a second person or the owner, never the
-author; option (c) is therefore out. **Still open:** start time, golden cases as a condition, and whether a rollback needs one
-person (a) or two (b). In both cases the author of the restored rule cannot put it back alone.
+author; option (c) is therefore out. **Open at that time:** start time, golden cases as a condition, and whether a rollback needs one
+person (a) or two (b; answered below). In both cases the author of the restored rule cannot put it back alone.
 
-**Open rest: PROVISIONAL (DEC-068 default, 2026-12-24), not answered by the employer.** The card got no answer within 2 hours. Applied, as the
-coordinator instructed: **two people** put back a rule or layout and retire a field; the second is never an author nor the person who asked, the owner
-included. This is variant (b). The recommendation written above (step 11.1) was (a), one person. The card of 2026-12-23 21:54 UTC recommended two people, after the review (REV-1175) and his answers about a second person; that recommendation applies. His later
-answer wins. What to change for one person: `docs/engine/PHASE_11_ENGINE.md`, section 12. **Blocks nothing in the program any more.**
+**Rest: APPROVED (employer, 2026-12-24 08:23 UTC: he finally confirmed all provisional items).** The card had got no answer within
+2 hours, so this was applied as a default (DEC-068) on 2026-12-24: **two people** put back a rule or layout and retire a field; the second is never an author nor the person who asked, the owner
+included. This is variant (b). The recommendation written above (step 11.1) was (a), one person. The card of 2026-12-23 21:54 UTC recommended two people, after the review (REV-1175) and his answers about a second person; that recommendation applied, and he confirmed it.
+The log names the two people only. The start time and the golden cases are built as in (a); he was not asked about them by name.
+What to change for one person: `docs/engine/PHASE_11_ENGINE.md`, section 12. **Blocks nothing in the program any more.**
 
 ## N11-4 = DEC-136 (P1) — dynamic fields and form layout: ANSWERED (a)
 **Answer (employer, 2026-12-23 11:30 UTC).** Card question: «فرم‌های قابل تنظیم از کجا شروع شود و چه کسی تغییرشان را تأیید کند؟».
@@ -104,7 +105,7 @@ Chosen: «فرم‌های پایه، با تأیید نفر دوم». Meaning: f
 fields, never the author; a mandatory field applies only to records made after its start date.
 - **Not his words:** confidential (S3) fields stay out. This is a limit of our design.
 - **Not asked:** whether the owner may be the second person. Rule built: whoever holds the approve permission and is not an author.
-- Putting back a layout and retiring a field: DEC-135, PROVISIONAL, two people.
+- Putting back a layout and retiring a field: DEC-135, APPROVED, two people.
 - The gate is open in the program. The entry in the decision log follows.
 
 **Question.** On which forms, who approves, and may a new field be mandatory?
@@ -226,7 +227,7 @@ monitoring limits stay as they are in `docs/ops/JOB_MONITORING.md`. No value is 
 | DEC-024 | P1 | (a) no force stop | yes | all |
 | N11-1 = DEC-134 | P0 | answered for rules (second person or owner, never the author) and for the switch of the assistant (owner only); rest (a) | rest yes | engine; no page access |
 | N11-2 = DEC-133 | P1 | answered: (a) | not applicable | catalogue, creating rules |
-| N11-3 = DEC-135 | P0 | approver answered (DEC-111); rest PROVISIONAL (DEC-068): two people, not answered | applied | everything; permissions wait for DEC-134 |
+| N11-3 = DEC-135 | P0 | ANSWERED: approver (DEC-111); two people for going back and retiring (2026-12-24 08:23 UTC) | not applicable | everything; permissions wait for DEC-134 |
 | N11-4 = DEC-136 | P1 | answered: (a) | not applicable | everything; values of a serial wait for DEC-134 |
 | N11-5 = DEC-110 | P0 | answered: option 1, without customer names | not applicable | gateway frame, filter, order / serial / plan tools |
 | N11-6 = DEC-137 | P1 | answered: (a), 90 days; backups: a key per month, destroyed | not applicable | gateway frame |

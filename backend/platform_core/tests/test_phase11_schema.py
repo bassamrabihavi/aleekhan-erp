@@ -492,7 +492,7 @@ def test_rollback_is_a_new_revision_with_the_same_content(make: Any) -> None:
 
 
 def test_a_rollback_passes_through_a_second_person() -> None:
-    """DEC-135 (PROVISIONAL): the restored revision starts IN_REVIEW and is decided by somebody else."""
+    """DEC-135 (APPROVED): the restored revision starts IN_REVIEW and is decided by somebody else."""
     first, by = f.published_rule(), user()
     values = {**f.rollback_values(first, by), "effective_from": f.later()}
     rev = RuleRevision.objects.create(**values)
@@ -711,7 +711,7 @@ def test_layout_problems_are_allowed_in_a_draft_but_not_in_review() -> None:
 
 
 def test_a_field_is_retired_by_two_people_only() -> None:
-    """DEC-135 (PROVISIONAL), held by 1104 whatever the application does."""
+    """DEC-135 (APPROVED), held by 1104 whatever the application does."""
     author, asker, other = user(), user(), user()
     fld = f.dynamic_field(author=author)
     gone = {"status": "RETIRED", "retired_at": Now()}

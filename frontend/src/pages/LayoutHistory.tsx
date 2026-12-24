@@ -1,7 +1,7 @@
 // Page 42, history of one form layout (11.5): revisions, difference to the one in force and the decisions. A second person
 // approves or rejects and publishes; whoever wrote on the revision never decides, the owner included (DEC-136). A roll
 // back repeats an older released revision as a new one in review; neither its authors nor who put it back decide (DEC-135,
-// PROVISIONAL).
+// APPROVED).
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 

@@ -7,7 +7,7 @@ time and the 2-hour deadline (DEC-068), translates, and asks **one question at a
 Asked: `<YYYY-MM-DD HH:MM UTC>`. Default after: `<asked + 2 h>`.
 Never by default: any further data for the cloud (N11-10), provider, account and cost ceiling (N11-9), a rule value, the period for keeping AI text, Gate acceptance.
 
-Order: N11-9, N11-1, N11-3, DEC-024, N11-8, N11-7, N11-12, N11-11; later N11-10.
+Order: N11-9, N11-1, DEC-024, N11-8, N11-7, N11-12, N11-11; later N11-10.
 
 ## DEC-023 (P0) — answered, do not ask again
 The employer chose (b), an external cloud service, on 2026-12-22 16:46 UTC. It covers the kind of service only.
@@ -43,17 +43,18 @@ layouts (07:29 UTC). Only the owner revokes a tool of the assistant (11:04 UTC).
 
 Blocked while open: access to all new pages.
 
-## N11-3 = DEC-135 (P0) — how is a rule approved and undone?
+## N11-3 = DEC-135 (P0) — answered, do not ask again
+The question was: how is a rule approved and undone?
 - (a) A second person approves; tests must pass; it never applies to the past. To undo, one authorised person puts the
   earlier approved version back, with a reason. **Recommended.**
 - (b) As (a), but undoing also needs a second person.
 - (c) The author publishes alone (contradicts DEC-032).
 
-The approver is answered (DEC-111, see N11-1); (c) is out. To ask only: one person or two for undoing, and the two conditions
+The approver is answered (DEC-111, see N11-1); (c) is out. Asked on the card: one person or two for undoing, and the two conditions
 (tests must pass, never in the past).
 
-**No answer in time: (b) applies as PROVISIONAL (DEC-068 default, 2026-12-24)**, also for layouts and for retiring a field. Still to be confirmed or changed
-by the employer. Nothing is blocked by it.
+**(b) is APPROVED (employer, 2026-12-24 08:23 UTC)**, also for layouts and for retiring a field. It had been applied as a default (DEC-068) on
+2026-12-24, because the card got no answer in time.
 
 ## N11-2 = DEC-133 (P1) — answered, do not ask again
 Option (a) («نمایش همه، تغییر جدیدها»), on 2026-12-23 04:34 UTC. The question was: which rules belong on

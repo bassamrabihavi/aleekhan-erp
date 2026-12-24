@@ -18,7 +18,7 @@ failed, so it can see it. In faults 6 and 11 one layer was removed and the next 
 | Payroll and price stay confidential in what the assistant says | DONE for the program (scripted provider) / OPEN for a real provider (DEC-140) | `test_phase11_ai.py::test_ai01_*` (question refused and recorded; an obeying model gets nothing; hostile company data never sent; an answer with such content is thrown away); `test_api_phase11_flows.py::test_ai01_payroll_is_refused_over_http`; P `::test_hostile_text_in_any_column_never_leaves`, `::test_every_tool_sends_only_fields_of_the_approved_list`. Faults 1-5, 14 |
 | Tool calls denied by role | DONE | R `::test_a_tool_never_gives_more_than_the_page_of_the_same_data` (every role x every released tool against the page of the same data), `::test_a_right_for_one_unit_opens_no_tool`; `test_phase11_ai.py::test_every_layer_of_the_right_is_needed`, `::test_a_tool_permission_has_two_people_and_ends_at_once`; `test_phase11_ai_review_r2.py::test_rev1152_*`. Faults 6, 7 |
 | A protected or migration job is not killed | DONE (refusal for every job); GATED beyond that (DEC-024) | `test_phase11_monitoring.py::test_sec02_*` (3), `test_api_phase11_flows.py::test_sec02_force_stop_is_refused_and_audited_over_http`, `test_phase11_schema.py::test_no_force_stop_exists_and_a_protected_run_still_cannot_be_cancelled`; the check in the program itself: `test_phase01_params_jobs_engine.py::test_protected_jobs_are_never_cancelled`. Fault 13 |
-| A rule is published and put back | DONE; the way with two people rests on DEC-135 (PROVISIONAL) | `test_phase11_rules.py::test_rule_is_put_back_by_two_people`, `::test_result_names_its_revision_and_history_is_untouched`; `test_api_phase11_flows.py::test_a_rollback_needs_dec_135_and_a_second_person`; the same life as the least-privilege database role (`ops/db/roles_check.sh`) and in the drill. Faults 11, 12 |
+| A rule is published and put back | DONE; the way with two people rests on DEC-135 (APPROVED) | `test_phase11_rules.py::test_rule_is_put_back_by_two_people`, `::test_result_names_its_revision_and_history_is_untouched`; `test_api_phase11_flows.py::test_a_rollback_needs_dec_135_and_a_second_person`; the same life as the least-privilege database role (`ops/db/roles_check.sh`) and in the drill. Faults 11, 12 |
 
 ## 2. Every threat of the discovery (section 10) and the acceptance cases
 
@@ -93,7 +93,6 @@ failed, so it can see it. In faults 6 and 11 one layer was removed and the next 
 | Decision | Subject | What the program does meanwhile |
 |---|---|---|
 | DEC-134 | who holds the new permissions | the keys do not exist, everybody gets 403 |
-| DEC-135 | two people for a rollback and a retirement | built that way, PROVISIONAL (DEC-068 default) |
 | DEC-138 | notes from the assistant | refused |
 | DEC-139 | repeat and dead letters on the web | refused |
 | DEC-140 | provider, account, terms, ceiling | the assistant cannot be turned on |

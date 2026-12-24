@@ -22,7 +22,7 @@ const PEOPLE = {
   // page 42: the author of a layout and a second person who also holds the author's rights (only DEC-136 separates them)
   designer: [DESIGNER11, ""],
   approver: [APPROVER11, ""],
-  // DEC-135 (PROVISIONAL): who decides on what checker or approver put back or asked for
+  // DEC-135: who decides on what checker or approver put back or asked for
   second: [[...new Set([...CHECKER11, ...APPROVER11])], ""],
   // page 45: one who asks, the owner (the seed adds the keys to owner_admin) and IT holding the switch keys without that role
   asker: [ASK11, ""],

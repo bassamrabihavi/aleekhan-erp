@@ -368,7 +368,7 @@ def test_the_gates_of_a_rule_as_delivered(monkeypatch: pytest.MonkeyPatch) -> No
     assert calls["create"]().pk  # DEC-133 is in the registry
     for op in ("approve", "reject", "publish"):  # DEC-111 is in the registry; this one is still a draft
         refused(calls[op], "STATE_TRANSITION_NOT_ALLOWED")
-    # DEC-135 is in the registry (PROVISIONAL); there is nothing to put back here
+    # DEC-135 is in the registry (APPROVED); there is nothing to put back here
     refused(calls["rollback"], "STATE_TRANSITION_NOT_ALLOWED", R11.NOTHING_TO_RESTORE)
     # drafting and testing are open
     calls["draft"]()
@@ -458,7 +458,7 @@ def test_rollback_needs_an_earlier_release_and_no_author(p: w.People) -> None:
 
 
 def test_rule_is_put_back_by_two_people(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
-    """DEC-135 (PROVISIONAL). An author may ask; neither he nor the person who asked approves, rejects or
+    """DEC-135 (APPROVED). An author may ask; neither he nor the person who asked approves, rejects or
     publishes, the owner included. Until the publication the rule in force does not change."""
     rule = w.new_rule(p.owner)
     mine = w.submitted(p.owner, rule)

@@ -473,7 +473,7 @@ def rollback_layout(
     reason: str,
     request_id: uuid.UUID | None = None,
 ) -> FormLayoutRevision:
-    """The restored revision waits for a second person (DEC-135, PROVISIONAL).
+    """The restored revision waits for a second person (DEC-135, APPROVED).
 
     ``expected_version`` = version of the **layout**. Refused when the old layout names a field that has
     been retired since."""

@@ -150,7 +150,7 @@ function Workspace({ ruleId }: { ruleId: string | null }) {
         <ul className="bullets">
           <li className="bullet"><strong>Diff نسخه</strong><p>قبل و بعد فرمول، دامنه و تاریخ اثر در پرونده هر قانون.</p></li>
           <li className="bullet"><strong>شبیه‌سازی تأثیر</strong><p>تعداد سفارش و سریالی که نتیجه متفاوت می‌گیرد؛ بخشی که داده ندارد «محاسبه نشد» می‌ماند.</p></li>
-          <li className="bullet"><strong>انتشار کنترل‌شده</strong><p>پیش‌نویس، آزمون، تأیید و انتشار با نفر دوم یا مالک (DEC-111)؛ بازگشت به نسخه قبل هم با نفر دوم است (DEC-135، موقت).</p></li>
+          <li className="bullet"><strong>انتشار کنترل‌شده</strong><p>پیش‌نویس، آزمون، تأیید و انتشار با نفر دوم یا مالک (DEC-111)؛ بازگشت به نسخه قبل هم با نفر دوم است (DEC-135).</p></li>
           <li className="bullet"><strong>Formula Builder</strong><p>فقط ورودی‌های تعریف‌شده و عملگرهای بسته؛ واحد و وابستگی حلقه‌ای پیش از ارسال بررسی می‌شود.</p></li>
         </ul>
       </Section>

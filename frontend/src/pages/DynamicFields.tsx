@@ -1,5 +1,5 @@
 // Page 42, dynamic fields (11.5, DEC-136): define a DRAFT, change its label and options, and publish it; two people retire it (DEC-135,
-// PROVISIONAL): one asks, another one decides, and the field stays in use until then. The key
+// APPROVED): one asks, another one decides, and the field stays in use until then. The key
 // and the type never change. Whoever wrote on a field does not publish it, the owner included; personal and payroll data
 // (S3) is never a form field. A published field appears in a form only when a published layout names it.
 import { useQuery } from "@tanstack/react-query";
@@ -19,7 +19,7 @@ import { FIELD_STATUS, FIELD_TYPE, FORM_SCOPE, RETIREMENT_STATUS, SECURITY_CLASS
 import { useDynamicFields } from "../lib/queries11";
 import { useAction } from "../lib/useAction";
 import { Section } from "./phase05Shared";
-import { Action11, NOT_IN_FORMS, TWO_PEOPLE } from "./phase11Shared";
+import { Action11, NOT_IN_FORMS } from "./phase11Shared";
 import { ReasonField, Submit } from "./RuleEditor";
 
 const KEY = /^[a-z][a-z0-9_]{2,63}$/;
@@ -196,7 +196,7 @@ function FieldDialog({ field, onClose }: { field: DynamicField; onClose: () => v
         />
       </div>
       {own && field.status === "DRAFT" ? <p className="gatenote" data-testid="field-author-note">شما در نوشتن این فیلد نقش داشته‌اید؛ نفر دوم باید آن را منتشر کند (DEC-136).</p> : null}
-      {field.status === "PUBLISHED" ? <p className="gatenote" data-testid="field-retire-note">بازنشسته کردن دو نفر می‌خواهد: یکی درخواست می‌دهد و نفر دوم تصمیم می‌گیرد. {TWO_PEOPLE}.</p> : null}
+      {field.status === "PUBLISHED" ? <p className="gatenote" data-testid="field-retire-note">بازنشسته کردن دو نفر می‌خواهد: یکی درخواست می‌دهد و نفر دوم تصمیم می‌گیرد (DEC-135).</p> : null}
       {field.status === "DRAFT" ? null : (
         <DataView query={asked} loading="در حال دریافت درخواست‌ها…" errorTitle="درخواست‌های بازنشستگی دریافت نشد">
           {() => (last ? <Retirement r={last} start={start} /> : null)}
@@ -212,7 +212,7 @@ function Retirement({ r, start }: { r: FieldRetirement; start: (m: "approve" | "
   const { me } = useAuth();
   const id = me?.user.user_id ?? "";
   const who = (x: string) => (x === id ? "شما" : <ShortId id={x} />);
-  const barred = r.barred_ids.includes(id) ? `شما این درخواست را داده‌اید یا در نوشتن فیلد نقش داشته‌اید؛ نفر دوم تصمیم می‌گیرد و مالک هم استثنا نیست. ${TWO_PEOPLE}.` : null;
+  const barred = r.barred_ids.includes(id) ? `شما این درخواست را داده‌اید یا در نوشتن فیلد نقش داشته‌اید؛ نفر دوم تصمیم می‌گیرد و مالک هم استثنا نیست (DEC-135).` : null;
   return (
     <section aria-labelledby="field-retirement" data-testid="field-retirement">
       <h3 id="field-retirement" className="panel__sub">درخواست بازنشستگی <StatusChip {...toneLabel(RETIREMENT_STATUS, r.status)} testId="retirement-status" /></h3>
