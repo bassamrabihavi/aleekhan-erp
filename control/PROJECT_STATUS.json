@@ -3261,13 +3261,13 @@
       "gate": "Phase-7",
       "domain": "Production",
       "issue": "پیشنهاد فاز ۷ — N7-11 (رزرو شماره؛ متن در PHASE_07 thread)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread 2026-12-22",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "card PHASE_07 thread 06:54 UTC 2026-12-24 option (a); material list still open",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-24T08:11:03+00:00"
     },
     {
       "id": "DEC-123",
@@ -7741,7 +7741,15 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "card 04:36:18 UTC 2026-12-24 option (a), relayed by PHASE_07 thread (card not attached to the relay)"
+    },
+    {
+      "at": "2026-12-24T08:11:03+00:00",
+      "kind": "decision",
+      "id": "DEC-122",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card PHASE_07 thread 06:54 UTC 2026-12-24 option (a); material list still open"
     }
   ],
-  "updated_at": "2026-12-24T07:23:49+00:00"
+  "updated_at": "2026-12-24T08:11:03+00:00"
 }

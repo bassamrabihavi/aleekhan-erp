@@ -1,13 +1,14 @@
 // Page 19 «کسری‌ها و پرونده GAP» (MOCK_UI_BINDING §11 / PHASE_06_DISCOVERY §9.2; the 13_20 template): the GAP cases with
 // their open quantity, state, ETA history (read only: an ETA never reduces the open quantity) and the warehouse
 // receipt allocations (WH-04: only a confirmed warehouse receipt reduces a GAP). Raise and refer-to-supply are
-// routed; close / cancel follow DEC-098 (a) APPROVED: a GAP closes only at qty_open = 0 (only warehouse receipts lower
-// it; the close button is disabled with that reason before) and is cancelled with a reason. «بحرانی» / «اولویت» need a priority rule that
+// routed; DEC-098 (a) APPROVED: «تخصیص رسید» (allocateGapReceipt, warehouse.receipt.post) allocates part of a posted
+// receipt and the GAP closes automatically at qty_open = 0 (06.8 GAP allocation), so the manual «بستن» is no longer
+// offered (closeGapCase stays routed, 409 for every GAP); the warehouse manager cancels with a reason. «بحرانی» / «اولویت» need a priority rule that
 // does not exist (question C): shown as not decided, never guessed. Supply orders / ETA entry are PLANNED (DEC-104).
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { g6, get6, GATED6, K6, PERM6, PLANNED6, send6, type GapCase } from "../api/phase06";
+import { g6, get6, GATED6, K6, PERM6, PLANNED6, send6, type GapCase, type GapReceiptCandidate } from "../api/phase06";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
 import { DataView } from "../components/DataView";
@@ -19,7 +20,7 @@ import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { formatJalaliDate } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
-import { GAP_STATE, qty } from "../lib/labels06";
+import { GAP_STATE, qty, REASON6 } from "../lib/labels06";
 import { useAllPages, usePaging } from "../lib/queries06";
 import { navigate } from "../lib/router";
 import { useAction } from "../lib/useAction";
@@ -33,7 +34,7 @@ export function GapPage({ gapId }: { gapId: string | null }) {
   return <GapView gapId={gapId} />;
 }
 
-const RULES = "GAP فقط با تخصیص رسید تأییدشده انبار کم می‌شود؛ وعده تأمین (ETA) هرگز مقدار باز را کم نمی‌کند. بستن فقط در مقدار باز صفر و لغو با دلیل (DEC-098 مصوب). اولویت و «بحرانی» قاعده مصوب ندارند.";
+const RULES = "GAP فقط با تخصیص رسید تأییدشده انبار کم می‌شود؛ وعده تأمین (ETA) هرگز مقدار باز را کم نمی‌کند. با رسیدن مقدار باز به صفر، پرونده خودکار بسته می‌شود؛ لغو فقط با دلیل (DEC-098 مصوب). اولویت و «بحرانی» قاعده مصوب ندارند.";
 const OPEN_STATES = ["OPEN", "REFERRED_TO_SUPPLY", "SUPPLY_ANNOUNCED"];
 const PRIORITY = "قاعده اولویت تصویب نشده";
 
@@ -43,7 +44,9 @@ function GapView({ gapId }: { gapId: string | null }) {
   const [state, setState] = useState("");
   const [term, setTerm] = useState("");
   const [serial, setSerial] = useState("");
-  const [dialog, setDialog] = useState<"raise" | "close" | "cancel" | null>(null);
+  const [dialog, setDialog] = useState<"raise" | "allocate" | "cancel" | null>(null);
+  // the last allocation's status change, shown under the actions (DEC-098 (a): the GAP closes at qty_open = 0)
+  const [change, setChange] = useState<{ gapId: string; from: string; to: string; qtyOpen: string; uom: string } | null>(null);
   const serialId = /^[0-9a-f-]{36}$/i.test(serial.trim()) ? serial.trim() : undefined;
   // REV-0651: the table is cursor-paged; the KPIs read every GAP (all pages; refused past the cap: then «—»)
   const paging = usePaging({ state, serialId });
@@ -70,7 +73,7 @@ function GapView({ gapId }: { gapId: string | null }) {
   const awaiting = whole.filter((x) => x.state === "SUPPLY_ANNOUNCED").length;
   const fig = (n: number) => (every.isPending ? "…" : every.isSuccess ? toFaDigits(n) : "—");
   const mayManage = can(PERM6.gapManage);
-  const mayClose = can(PERM6.gapClose);
+  const mayAllocate = can(PERM6.receiptPost); // 06.8 GAP allocation: allocating is part of receiving (WHO / WHM)
   const mayCancel = can(PERM6.gapCancel); // DEC-098 (a): warehouse manager only (matrix v6.2)
   const step = g ? (g.state === "OPEN" ? 1 : g.state === "REFERRED_TO_SUPPLY" ? 2 : g.state === "SUPPLY_ANNOUNCED" ? 3 : 5) : null;
   return (
@@ -119,10 +122,10 @@ function GapView({ gapId }: { gapId: string | null }) {
             { label: "فقط انبار رسید واقعی را تأیید می‌کند.", ok: true },
             { label: "GAP با وعده شفاهی بسته نمی‌شود.", ok: true },
           ]}
-          note="بستن فقط وقتی رسید انبار کل کسری را پوشانده باشد (مقدار باز صفر)؛ لغو فقط مدیر انبار با دلیل (DEC-098 مصوب)."
+          note="پرونده با تخصیص رسید انبار و رسیدن مقدار باز به صفر خودکار بسته می‌شود؛ لغو فقط مدیر انبار با دلیل (DEC-098 مصوب)."
           extra={
             <>
-              <GateNote compact decisions={GATED6.closeGapCase ?? []} testId="gap-gate-note" />
+              <GateNote compact decisions={GATED6.allocateGapReceipt ?? []} testId="gap-gate-note" />
               <ActionError error={action.error} />
             </>
           }
@@ -156,12 +159,8 @@ function GapView({ gapId }: { gapId: string | null }) {
             g && OPEN_STATES.includes(g.state) ? (
               <>
                 {mayManage && g.state === "OPEN" ? <button type="button" className="btn btn--primary btn--compact" disabled={action.pending || version === null} onClick={() => void action.run((key) => send6(`${base}/refer`, g6.gap, {}, key, version), inv)} data-testid="gap-refer">ارجاع به تأمین</button> : null}
-                {mayClose ? (
-                  Number(g.qty_open) > 0 ? (
-                    <DisabledAction label="بستن" reason="بستن فقط وقتی مقدار باز صفر است؛ فقط رسید انبار مقدار باز را کم می‌کند (DEC-098)." testId="gap-close-disabled" />
-                  ) : (
-                    <button type="button" className="btn btn--outline btn--compact" disabled={version === null} onClick={() => { action.reset(); setDialog("close"); }} data-testid="gap-close">بستن</button>
-                  )
+                {mayAllocate ? (
+                  <button type="button" className="btn btn--outline btn--compact" disabled={version === null} onClick={() => { action.reset(); setDialog("allocate"); }} data-testid="gap-allocate">تخصیص رسید</button>
                 ) : null}
                 {mayCancel ? (
                   <button type="button" className="btn btn--danger-outline btn--compact" disabled={version === null} onClick={() => { action.reset(); setDialog("cancel"); }} data-testid="gap-cancel">لغو</button>
@@ -170,6 +169,12 @@ function GapView({ gapId }: { gapId: string | null }) {
             ) : null
           }
         >
+          {change && g && change.gapId === g.gap_case_id ? (
+            <p className="p6warn" role="status" data-testid="gap-alloc-result">
+              تخصیص رسید ثبت شد · وضعیت: {toneLabel(GAP_STATE, change.from).label} ← {toneLabel(GAP_STATE, change.to).label} · مقدار باز {qty(change.qtyOpen, change.uom)}
+              {change.to === "CLOSED" ? " · پرونده خودکار بسته شد (DEC-098)" : ""}
+            </p>
+          ) : null}
           <DataView query={list} loading="در حال دریافت پرونده‌ها…" errorTitle="پرونده‌های GAP دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "پرونده GAP باز یا بسته‌ای ثبت نشده است." }}>
             {() => (
               <TableWrap>
@@ -197,13 +202,92 @@ function GapView({ gapId }: { gapId: string | null }) {
           {g ? <EtaHistory g={g} /> : null}
         </TablePanel>
       }
-      tasks={<Tasks items={["بستن GAP منوط به تأیید انبار است.", "وعده تأمین تاریخچه تغییر دارد؛ ثبت وعده با موتور تأمین (DEC-104) ساخته نشده است."]} />}
+      tasks={<Tasks items={["بستن GAP فقط با تخصیص رسید انبار (خودکار در مقدار باز صفر).", "وعده تأمین تاریخچه تغییر دارد؛ ثبت وعده با موتور تأمین (DEC-104) ساخته نشده است."]} />}
       process={<Process steps={["GAP", "تأمین", "دریافت انبار", "بستن"]} current={step} />}
     >
       {dialog === "raise" ? <RaiseFree onClose={() => { setDialog(null); }} /> : null}
-      {dialog === "close" && g ? <ReasonDialog title="بستن پرونده GAP" description={<GateNote decisions={GATED6.closeGapCase ?? []} />} submitLabel="بستن" action={action} testId="gap-close-dialog" onClose={() => { setDialog(null); }} onSubmit={async (reason) => !!(await action.run((key) => send6(`${base}/close`, g6.gap, { note: reason }, key, version), inv))} /> : null}
+      {dialog === "allocate" && g && mayAllocate ? (
+        <AllocateReceipt
+          g={g}
+          version={version}
+          onClose={() => { setDialog(null); }}
+          onDone={(after) => { setChange({ gapId: g.gap_case_id, from: g.state, to: after.state, qtyOpen: after.qty_open, uom: after.uom }); setDialog(null); }}
+        />
+      ) : null}
       {dialog === "cancel" && g && mayCancel ? <ReasonDialog title="لغو پرونده GAP" description={<GateNote decisions={GATED6.cancelGapCase ?? []} />} submitLabel="لغو" danger action={action} testId="gap-cancel-dialog" onClose={() => { setDialog(null); }} onSubmit={async (reason) => !!(await action.run((key) => send6(`${base}/cancel`, g6.gap, { reason }, key, version), inv))} /> : null}
     </Shell>
+  );
+}
+
+/** 06.8 GAP allocation (DEC-098 (a)): the posted receipts of the GAP's material with an unallocated rest; one entry and
+ * a quantity (at most the GAP's open quantity and the entry's rest) -> allocateGapReceipt with If-Match. A receipt the
+ * DEC-096 (a) exact match refuses (grade / owner) is listed but cannot be chosen. */
+function AllocateReceipt({ g, version, onClose, onDone }: { g: GapCase; version: number | null; onClose: () => void; onDone: (after: GapCase) => void }) {
+  const act = useAction();
+  const [pick, setPick] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const list = useQuery({
+    queryKey: [...K6.gaps, "candidates", g.gap_case_id, g.row_version],
+    queryFn: async ({ signal }) => (await get6(`/warehouse/gaps/${g.gap_case_id}/receipt-candidates`, g6.gapCandidates, undefined, signal)).data,
+  });
+  const items = list.data?.items ?? [];
+  const chosen = items.find((x) => x.receipt_entry_id === pick) ?? null;
+  const cap = (c: GapReceiptCandidate) => (Number(c.qty_unallocated) < Number(g.qty_open) ? c.qty_unallocated : g.qty_open);
+  const n = Number(q.trim());
+  const valid = !!chosen && /^[0-9]+(\.[0-9]{1,6})?$/.test(q.trim()) && n > 0 && n <= Number(cap(chosen));
+  return (
+    <Dialog title={`تخصیص رسید به ${g.gap_no}`} onClose={onClose} testId="gap-allocate-dialog">
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!chosen) return;
+          void act
+            .run((key) => send6(`/warehouse/gaps/${g.gap_case_id}/allocate-receipt`, g6.gap, { receipt_entry_id: chosen.receipt_entry_id, qty: q.trim(), uom: g.uom }, key, version), [K6.gaps, K6.stock])
+            .then((r) => { if (r) onDone(r.data); });
+        }}
+      >
+        <p className="lead">مقدار باز {qty(g.qty_open, g.uom)}. فقط رسید ثبت‌شده انبار همین ماده کسری را کم می‌کند؛ در مقدار باز صفر پرونده خودکار بسته می‌شود (DEC-098 مصوب).</p>
+        <DataView query={list} loading="در حال دریافت رسیدها…" errorTitle="رسیدها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "رسید ثبت‌شده‌ای با مقدار تخصیص‌نیافته برای این ماده نیست." }}>
+          {() => (
+            <TableWrap>
+              <table className="table table--plain" data-testid="gap-allocate-list">
+                <thead><tr><th scope="col">انتخاب</th><th scope="col">رسید</th><th scope="col">لات</th><th scope="col">دریافت</th><th scope="col">تخصیص‌نیافته</th></tr></thead>
+                <tbody>
+                  {items.map((c) => (
+                    <tr key={c.receipt_entry_id} data-testid="gap-allocate-row">
+                      <td>
+                        <input
+                          type="radio"
+                          name="gap-allocate-pick"
+                          aria-label={`رسید ${c.receipt_no}`}
+                          checked={pick === c.receipt_entry_id}
+                          disabled={c.refusal !== null}
+                          onChange={() => { setPick(c.receipt_entry_id); setQ(cap(c)); }}
+                          data-testid="gap-allocate-pick"
+                        />
+                      </td>
+                      <td><bdi dir="ltr">{c.receipt_no}</bdi> · {formatJalaliDateTime(c.received_at)}</td>
+                      <td><bdi dir="ltr">{c.lot_no}</bdi></td>
+                      <td>{qty(c.qty_received, c.uom)}</td>
+                      <td>{c.refusal ? <span className="muted" data-testid="gap-allocate-refusal">{REASON6[c.refusal] ?? c.refusal}</span> : qty(c.qty_unallocated, c.uom)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableWrap>
+          )}
+        </DataView>
+        <Field label={`مقدار تخصیص (${g.uom})`} hint={chosen ? `حداکثر ${qty(cap(chosen), g.uom)}` : "ابتدا یک رسید را انتخاب کنید."}>
+          {(id, hintId) => <input id={id} aria-describedby={hintId} className="input input--narrow" inputMode="decimal" dir="ltr" value={q} disabled={!chosen} onChange={(e) => { setQ(e.target.value); }} data-testid="gap-allocate-qty" />}
+        </Field>
+        <ActionError error={act.error} />
+        <div className="form__actions">
+          <button type="submit" className="btn btn--primary" disabled={act.pending || !valid || version === null} data-testid="gap-allocate-submit">ثبت تخصیص</button>
+          <button type="button" className="btn btn--secondary" onClick={onClose}>انصراف</button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 

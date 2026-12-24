@@ -287,18 +287,26 @@ describe("06.8 final wiring page 49: the physical receipt follows matrix v6.2 (D
   });
 });
 
-describe("06.8 final wiring page 19: GAP close / cancel follow DEC-098 (a)", () => {
-  it("an open quantity disables «بستن» with the reason; «لغو» (manager: warehouse.gap.cancel) is a real call with a reason and If-Match", async () => {
-    const calls = stub(signedIn(["warehouse.gap.read", "warehouse.gap.close", "warehouse.gap.cancel"], {
+const REC = "e9000000-0000-4000-8000-000000000001";
+const ENT = "e9000000-0000-4000-8000-0000000000e1";
+const ENT2 = "e9000000-0000-4000-8000-0000000000e2";
+const candidate = (entry: string, rest: string, refusal: string | null = null) => ({
+  receipt_id: REC, receipt_no: `SYN-RC-${entry.slice(-2)}`, receipt_entry_id: entry, material_lot_id: LOT, lot_no: `SYN-LOT-${entry.slice(-2)}`, received_at: NOW,
+  qty_received: "5", qty_allocated: "0", qty_unallocated: rest, uom: "M2", refusal,
+});
+
+describe("06.8 page 19: GAP allocation and cancel follow DEC-098 (a)", () => {
+  it("the manager: «تخصیص رسید» (warehouse.receipt.post) and «لغو» with a reason and If-Match; no manual «بستن»", async () => {
+    const calls = stub(signedIn(["warehouse.gap.read", "warehouse.gap.close", "warehouse.gap.cancel", "warehouse.receipt.post"], {
       "GET /warehouse/gaps": page([gapCase("3")]),
       [`GET /warehouse/gaps/${GAP}`]: () => json(gapCase("3"), 200, 2),
       [`POST /warehouse/gaps/${GAP}/cancel`]: () => json({ ...gapCase("3"), state: "CANCELLED", row_version: 3 }, 200, 3),
     }));
     const user = userEvent.setup();
     renderAt(`#/warehouse/gaps/${GAP}`);
-    const closeBtn = await screen.findByTestId("gap-close-disabled");
-    expect(closeBtn).toBeDisabled();
-    expect(closeBtn).toHaveAttribute("title", expect.stringContaining("مقدار باز صفر") as string);
+    expect(await screen.findByTestId("gap-allocate")).toBeEnabled();
+    expect(screen.queryByTestId("gap-close")).toBeNull();
+    expect(screen.queryByTestId("gap-close-disabled")).toBeNull();
     expect(screen.queryByTestId("gap-gate-note")).toBeNull();
     await user.click(screen.getByTestId("gap-cancel"));
     const d = await screen.findByTestId("gap-cancel-dialog");
@@ -310,35 +318,96 @@ describe("06.8 final wiring page 19: GAP close / cancel follow DEC-098 (a)", () 
     expect(post?.headers["if-match"]).toBe('"2"');
   });
 
-  it("matrix v6.2: the officer (warehouse.gap.close only) sees no «لغو» button", async () => {
-    stub(signedIn(["warehouse.gap.read", "warehouse.gap.close"], {
+  it("matrix v6.2: the officer allocates but sees no «لغو»", async () => {
+    stub(signedIn(["warehouse.gap.read", "warehouse.gap.close", "warehouse.receipt.post"], {
       "GET /warehouse/gaps": page([gapCase("3")]),
       [`GET /warehouse/gaps/${GAP}`]: () => json(gapCase("3"), 200, 2),
     }));
     renderAt(`#/warehouse/gaps/${GAP}`);
-    expect(await screen.findByTestId("gap-close-disabled")).toBeDisabled();
+    expect(await screen.findByTestId("gap-allocate")).toBeEnabled();
     expect(screen.queryByTestId("gap-cancel")).toBeNull();
   });
 
-  it("warehouse.gap.cancel alone: «لغو» shows, «بستن» does not", async () => {
-    stub(signedIn(["warehouse.gap.read", "warehouse.gap.cancel"], {
+  it("without warehouse.receipt.post there is no «تخصیص رسید»; warehouse.gap.cancel alone shows «لغو»", async () => {
+    stub(signedIn(["warehouse.gap.read", "warehouse.gap.close", "warehouse.gap.cancel"], {
       "GET /warehouse/gaps": page([gapCase("3")]),
       [`GET /warehouse/gaps/${GAP}`]: () => json(gapCase("3"), 200, 2),
     }));
     renderAt(`#/warehouse/gaps/${GAP}`);
     expect(await screen.findByTestId("gap-cancel")).toBeEnabled();
+    expect(screen.queryByTestId("gap-allocate")).toBeNull();
     expect(screen.queryByTestId("gap-close")).toBeNull();
-    expect(screen.queryByTestId("gap-close-disabled")).toBeNull();
   });
 
-  it("a GAP covered by receipts (qty_open 0): «بستن» is a real call", async () => {
-    stub(signedIn(["warehouse.gap.read", "warehouse.gap.close"], {
-      "GET /warehouse/gaps": page([gapCase("0")]),
-      [`GET /warehouse/gaps/${GAP}`]: () => json(gapCase("0"), 200, 2),
+  it("the dialog lists the receipts with a rest; a refused one cannot be picked; the full allocation closes the GAP", async () => {
+    const calls = stub(signedIn(["warehouse.gap.read", "warehouse.receipt.post"], {
+      "GET /warehouse/gaps": page([gapCase("3")]),
+      [`GET /warehouse/gaps/${GAP}`]: () => json(gapCase("3"), 200, 2),
+      [`GET /warehouse/gaps/${GAP}/receipt-candidates`]: () => json({ items: [candidate(ENT, "5"), candidate(ENT2, "2", "LOT_GRADE_INELIGIBLE")] }),
+      [`POST /warehouse/gaps/${GAP}/allocate-receipt`]: () =>
+        json({ ...gapCase("0"), state: "CLOSED", closed_by: ME, closed_at: NOW, close_reason: "بسته شد با رسید انبار SYN-RC-e1", receipt_allocations: [{ gap_case_id: GAP, receipt_id: REC, qty: "3" }], row_version: 4 }, 200, 4),
     }));
+    const user = userEvent.setup();
     renderAt(`#/warehouse/gaps/${GAP}`);
-    expect(await screen.findByTestId("gap-close")).toBeEnabled();
-    expect(screen.queryByTestId("gap-close-disabled")).toBeNull();
+    await user.click(await screen.findByTestId("gap-allocate"));
+    const d = await screen.findByTestId("gap-allocate-dialog");
+    const rows = await within(d).findAllByTestId("gap-allocate-row");
+    expect(rows).toHaveLength(2);
+    const picks = within(d).getAllByTestId("gap-allocate-pick");
+    expect(picks[1]).toBeDisabled();
+    expect(within(d).getByTestId("gap-allocate-refusal")).toHaveTextContent("گرید");
+    expect(within(d).getByTestId("gap-allocate-submit")).toBeDisabled();
+    await user.click(picks[0] as HTMLElement);
+    // pre-filled with min(GAP open 3, receipt rest 5); more than that is refused in the form
+    const q = within(d).getByTestId("gap-allocate-qty");
+    expect(q).toHaveValue("3");
+    await user.clear(q);
+    await user.type(q, "4");
+    expect(within(d).getByTestId("gap-allocate-submit")).toBeDisabled();
+    await user.clear(q);
+    await user.type(q, "3");
+    await user.click(within(d).getByTestId("gap-allocate-submit"));
+    await waitFor(() => { expect(screen.queryByTestId("gap-allocate-dialog")).toBeNull(); });
+    const post = calls.find((c) => c.method === "POST" && c.path === `/warehouse/gaps/${GAP}/allocate-receipt`);
+    expect(post?.body).toEqual({ receipt_entry_id: ENT, qty: "3", uom: "M2" });
+    expect(post?.headers["if-match"]).toBe('"2"');
+    expect(post?.headers["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/);
+    const result = await screen.findByTestId("gap-alloc-result");
+    expect(result).toHaveTextContent("باز ← بسته");
+    expect(result).toHaveTextContent("خودکار بسته شد");
+  });
+
+  it("a partial allocation keeps the GAP open and says so", async () => {
+    stub(signedIn(["warehouse.gap.read", "warehouse.receipt.post"], {
+      "GET /warehouse/gaps": page([gapCase("3")]),
+      [`GET /warehouse/gaps/${GAP}`]: () => json(gapCase("3"), 200, 2),
+      [`GET /warehouse/gaps/${GAP}/receipt-candidates`]: () => json({ items: [candidate(ENT, "1")] }),
+      [`POST /warehouse/gaps/${GAP}/allocate-receipt`]: () => json({ ...gapCase("2"), receipt_allocations: [{ gap_case_id: GAP, receipt_id: REC, qty: "1" }], row_version: 3 }, 200, 3),
+    }));
+    const user = userEvent.setup();
+    renderAt(`#/warehouse/gaps/${GAP}`);
+    await user.click(await screen.findByTestId("gap-allocate"));
+    const d = await screen.findByTestId("gap-allocate-dialog");
+    await user.click(await within(d).findByTestId("gap-allocate-pick"));
+    expect(within(d).getByTestId("gap-allocate-qty")).toHaveValue("1");
+    await user.click(within(d).getByTestId("gap-allocate-submit"));
+    const result = await screen.findByTestId("gap-alloc-result");
+    expect(result).toHaveTextContent("باز ← باز");
+    expect(result).not.toHaveTextContent("خودکار بسته شد");
+  });
+
+  it("no receipt with a rest: the honest empty state, nothing to submit", async () => {
+    stub(signedIn(["warehouse.gap.read", "warehouse.receipt.post"], {
+      "GET /warehouse/gaps": page([gapCase("3")]),
+      [`GET /warehouse/gaps/${GAP}`]: () => json(gapCase("3"), 200, 2),
+      [`GET /warehouse/gaps/${GAP}/receipt-candidates`]: () => json({ items: [] }),
+    }));
+    const user = userEvent.setup();
+    renderAt(`#/warehouse/gaps/${GAP}`);
+    await user.click(await screen.findByTestId("gap-allocate"));
+    const d = await screen.findByTestId("gap-allocate-dialog");
+    expect(await within(d).findByText("رسید ثبت‌شده‌ای با مقدار تخصیص‌نیافته برای این ماده نیست.")).toBeInTheDocument();
+    expect(within(d).getByTestId("gap-allocate-submit")).toBeDisabled();
   });
 });
 

@@ -344,7 +344,13 @@ info:
     (operation PLANNED) and `qa.material_hold.release` (DEC-143) stay withheld. DEC-098 (a) ("the warehouse manager may
     cancel with a reason"): `cancelGapCase` now requires the new permission `warehouse.gap.cancel` (matrix v6.2, held by
     warehouse_manager only; before it shared `warehouse.gap.close` with warehouse_officer). No path, schema or error code
-    changes.
+    changes. Amended in place (06.8 GAP allocation, DEC-098 (a) "a GAP closes only by a warehouse receipt"): new
+    `allocateGapReceipt` (POST /warehouse/gaps/{gap_case_id}/allocate-receipt, `warehouse.receipt.post`, If-Match +
+    Idempotency-Key, decided by DEC-094 / DEC-096 / DEC-098) allocates part of a posted receipt entry to an open GAP and
+    closes the GAP automatically at qty_open = 0; new read `listGapReceiptCandidates` (GET .../receipt-candidates,
+    `warehouse.receipt.post`) for the page-19 dialog; schemas GapReceiptAllocationRequest / GapReceiptCandidate /
+    GapReceiptCandidateList. `closeGapCase` stays routed but is redundant (409 for every GAP). No new error code or
+    permission.
 
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
@@ -26557,6 +26563,112 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-decided-by:
       - DEC-094
+  /warehouse/gaps/{gap_case_id}/receipt-candidates:
+    parameters:
+    - $ref: '#/components/parameters/GapCaseId'
+    get:
+      tags:
+      - warehouse-gap
+      operationId: listGapReceiptCandidates
+      summary: Posted warehouse receipts that may still lower a GAP (the page-19 allocation dialog)
+      description: 'Requires permission `warehouse.receipt.post` (matrix v6.2, migration 0061: warehouse_officer and warehouse_manager
+        - the same permission as allocateGapReceipt: only an allocator needs the list; GLOBAL record scope - a record outside
+        it answers 404). 06.8 GAP allocation (DEC-098 (a)): the not reversed RECEIPT ledger entries of the GAP''s material and
+        unit with an unallocated rest > 0 that are not yet allocated to this GAP, newest first, at most 100; `refusal` names
+        why allocating the entry would be refused by the DEC-096 (a) exact match (grade / owner), null when it may be allocated.
+        Empty for a CLOSED or CANCELLED GAP. Read only (no stock figure is derived: the quantities are those of the ledger).'
+      x-aleekhan-permission: warehouse.receipt.post
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GapReceiptCandidateList'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
+  /warehouse/gaps/{gap_case_id}/allocate-receipt:
+    parameters:
+    - $ref: '#/components/parameters/GapCaseId'
+    post:
+      tags:
+      - warehouse-gap
+      operationId: allocateGapReceipt
+      summary: Allocate (part of) a posted warehouse receipt to a GAP; the GAP closes automatically at qty_open = 0
+      description: 'Requires permission `warehouse.receipt.post` (matrix v6.2, migration 0061: warehouse_officer and warehouse_manager
+        - allocating is part of receiving; GLOBAL record scope - a record outside it answers 404). If-Match = the row version
+        (ETag) of the GAP (412 on a stale version). DEC-098 (a) is APPROVED (employer, 2026-12-24 04:35 UTC): a GAP falls only
+        by warehouse receipts; this operation allocates `qty` of one posted, not reversed RECEIPT ledger entry (`receipt_entry_id`)
+        to an open GAP (OPEN / REFERRED_TO_SUPPLY / SUPPLY_ANNOUNCED) and, when qty_open reaches 0, closes the GAP in the same
+        transaction (closed_by = the caller, close_reason names the receipt number; audit rows + outbox events `warehouse.gap_case.receipt_allocated`
+        and `warehouse.gap_case.closed`, both naming the receipt). DEC-096 (a) exact match: the entry''s lot must serve the
+        GAP''s demand (the grade its separation requires; a customer-supplied lot only for the serial''s customer). Refusals:
+        400 VALIDATION_FAILED (body; `UOM_MISMATCH` when `uom` is not the GAP''s unit); 409 `GAP_ALLOCATION_EXCEEDS` (more
+        than the GAP''s open quantity or the entry''s unallocated rest), `LOT_MATERIAL_MISMATCH` (another material), `LOT_GRADE_INELIGIBLE`
+        / `LOT_OWNER_INELIGIBLE` (DEC-096 (a)), `GAP_UNCONFIRMED_RECEIPT` (not a RECEIPT entry), `ENTRY_ALREADY_REVERSED`,
+        `GAP_ALREADY_CLOSED` (closed or cancelled GAP), `STATE_NOT_ALLOWED` (the entry is already allocated to this GAP).
+        Idempotent by `Idempotency-Key` (a replay returns the first response and allocates nothing again; another body under
+        the same key 422). Response = the GAP after the allocation.'
+      x-aleekhan-permission: warehouse.receipt.post
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GapReceiptAllocationRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GapCase'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-decided-by:
+      - DEC-094
+      - DEC-096
+      - DEC-098
   /warehouse/gaps/{gap_case_id}/close:
     parameters:
     - $ref: '#/components/parameters/GapCaseId'
@@ -26566,7 +26678,7 @@ paths:
       operationId: closeGapCase
       summary: Close a GAP covered by warehouse-confirmed receipts (never by a supply announcement or ETA)
       description: 'Requires permission `warehouse.gap.close` (matrix v6.0, DEC-094 APPROVED; GLOBAL record scope - a record outside
-        it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). DEC-098 (a) is APPROVED (employer, 2026-12-24 04:35 UTC); its gate is open: a GAP falls only by warehouse receipts and closes at qty_open = 0 (409 GAP_UNCONFIRMED_RECEIPT before; a supply announcement never closes it); cancelling is the separate cancelGapCase (`warehouse.gap.cancel`, warehouse manager).'
+        it answers 404). If-Match = the row version (ETag) of the resource (412 on a stale version). DEC-098 (a) is APPROVED (employer, 2026-12-24 04:35 UTC); its gate is open: a GAP falls only by warehouse receipts and closes at qty_open = 0 (409 GAP_UNCONFIRMED_RECEIPT before; a supply announcement never closes it); cancelling is the separate cancelGapCase (`warehouse.gap.cancel`, warehouse manager). Since the 06.8 GAP allocation the GAP closes automatically when allocateGapReceipt brings qty_open to 0, so this operation is redundant: it answers 409 GAP_ALREADY_CLOSED for a closed GAP and 409 GAP_UNCONFIRMED_RECEIPT for an open one (kept for compatibility; the page-19 UI no longer offers it).'
       x-aleekhan-permission: warehouse.gap.close
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -49029,6 +49141,86 @@ components:
         note:
           type: string
           maxLength: 500
+    GapReceiptAllocationRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - receipt_entry_id
+      - qty
+      - uom
+      properties:
+        receipt_entry_id:
+          type: string
+          format: uuid
+          description: A posted, not reversed RECEIPT ledger entry of the GAP's material (listGapReceiptCandidates).
+        qty:
+          $ref: '#/components/schemas/StockQuantityText'
+        uom:
+          $ref: '#/components/schemas/UomCode'
+      description: 06.8 GAP allocation (DEC-098 (a)) - part of one receipt entry, in the GAP's unit.
+    GapReceiptCandidate:
+      type: object
+      additionalProperties: false
+      required:
+      - receipt_id
+      - receipt_no
+      - receipt_entry_id
+      - material_lot_id
+      - lot_no
+      - received_at
+      - qty_received
+      - qty_allocated
+      - qty_unallocated
+      - uom
+      - refusal
+      properties:
+        receipt_id:
+          type: string
+          format: uuid
+        receipt_no:
+          type: string
+          maxLength: 32
+        receipt_entry_id:
+          type: string
+          format: uuid
+        material_lot_id:
+          type: string
+          format: uuid
+        lot_no:
+          type: string
+          maxLength: 64
+        received_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        qty_received:
+          $ref: '#/components/schemas/StockQuantityText'
+        qty_allocated:
+          $ref: '#/components/schemas/StockQuantityText'
+        qty_unallocated:
+          $ref: '#/components/schemas/StockQuantityText'
+        uom:
+          $ref: '#/components/schemas/UomCode'
+        refusal:
+          type:
+          - string
+          - 'null'
+          enum:
+          - LOT_MATERIAL_MISMATCH
+          - LOT_GRADE_INELIGIBLE
+          - LOT_OWNER_INELIGIBLE
+          - null
+          description: Why allocating this entry would be refused (DEC-096 (a) exact match); null when it may be allocated.
+    GapReceiptCandidateList:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/GapReceiptCandidate'
+      description: 06.8 GAP allocation - at most 100 receipt entries, newest first (not paginated).
     Supplier:
       type: object
       additionalProperties: false
@@ -50556,7 +50748,7 @@ x-aleekhan-conventions:
       section-14 holders: warehouse.issue.post (warehouse_officer, warehouse_manager) and warehouse.opening.post (owner_admin,
       warehouse_manager). Matrix v6.2 (migration 0061, DEC-017 (b) APPROVED 2026-12-24) grants warehouse.receipt.post (warehouse_officer,
       warehouse_manager) and, for DEC-098 (a) APPROVED 2026-12-24, adds the 38th permission warehouse.gap.cancel (cancelGapCase)
-      held by warehouse_manager only; warehouse.gap.close (closeGapCase) stays with warehouse_officer and warehouse_manager. Two WITHHELD grants stay held by nobody (403 for every role): supply.requirement.run (its only operation
+      held by warehouse_manager only; warehouse.gap.close (closeGapCase) stays with warehouse_officer and warehouse_manager. The 06.8 GAP allocation (allocateGapReceipt, listGapReceiptCandidates) reuses warehouse.receipt.post (no new permission). Two WITHHELD grants stay held by nobody (403 for every role): supply.requirement.run (its only operation
       startRequirementRun stays PLANNED) and qa.material_hold.release (DEC-143: the quality manager decides releases; the PHASE_08
       quality_manager role receives it).'
     side_effect_free_operations: []
@@ -50598,6 +50790,9 @@ x-aleekhan-conventions:
       closeGapCase:
       - DEC-098
       cancelGapCase:
+      - DEC-098
+      allocateGapReceipt:
+      - DEC-096
       - DEC-098
       listRawCells:
       - DEC-101

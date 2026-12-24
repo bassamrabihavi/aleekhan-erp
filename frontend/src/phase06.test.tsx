@@ -83,7 +83,7 @@ describe("gates, PLANNED operations and refusals", () => {
     expect(container).toBeEmptyDOMElement();
   });
   it("06.8 final wiring: every gate the employer opened renders no note", () => {
-    for (const op of ["accountSourceSnapshot", "createReconciliation", "issueSeparation", "postMaterialReturn", "postOpeningBalance", "postMaterialReceipt", "reserveSeparation", "setLotGrade", "closeGapCase", "cancelGapCase", "listRawCells", "startRequirementRun"]) {
+    for (const op of ["accountSourceSnapshot", "createReconciliation", "issueSeparation", "postMaterialReturn", "postOpeningBalance", "postMaterialReceipt", "reserveSeparation", "setLotGrade", "closeGapCase", "cancelGapCase", "allocateGapReceipt", "listRawCells", "startRequirementRun"]) {
       const { container, unmount } = render(<GateNote decisions={GATED6[op] ?? []} />);
       expect(container, op).toBeEmptyDOMElement();
       unmount();

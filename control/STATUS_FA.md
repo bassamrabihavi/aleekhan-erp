@@ -121,6 +121,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-24T08:11:03+00:00` decision id=DEC-122 status=APPROVED by=Bassam (employer) note=card PHASE_07 thread 06:54 UTC 2026-12-24 option (a); material list still open
 - `2026-12-24T07:23:49+00:00` decision id=DEC-124 status=APPROVED by=Bassam (employer) note=card 04:36:18 UTC 2026-12-24 option (a), relayed by PHASE_07 thread (card not attached to the relay)
 - `2026-12-24T07:23:49+00:00` decision id=DEC-150 status=APPROVED by=Bassam (employer) note=card PHASE_08 thread 04:36 UTC 2026-12-24 option (a)
 - `2026-12-24T07:23:49+00:00` decision_added id=DEC-150 status=OPEN
@@ -135,4 +136,3 @@ flowchart LR
 - `2026-12-24T01:30:47+00:00` decision_added id=DEC-149 status=OPEN
 - `2026-12-24T00:56:00+00:00` decision id=DEC-101 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread 22:51 UTC 2026-12-23, unanswered 2h; option (a); reversible
 - `2026-12-24T00:25:01+00:00` decision id=DEC-135 status=PROVISIONAL by=DEC-068 default note=PHASE_11 card 21:54 UTC 2026-12-23 unanswered 2h: two people, the second never an author of what is restored/retired
-- `2026-12-23T23:18:23+00:00` decision id=DEC-123 status=PROVISIONAL by=DEC-068 default note=PHASE_07 22:56 UTC (a): an order in production is only put on hold, not cancelled

@@ -1,0 +1,52 @@
+# command: ../.venv/bin/python -m pytest --create-db -q -p no:cacheprovider platform_core/tests/test_phase06_engine_services.py platform_core/tests/test_phase06_engine_races.py platform_core/tests/test_phase06_engine_pure.py platform_core/tests/test_integration_events.py platform_core/tests/test_phase06_integration.py platform_core/tests/test_phase06_schema.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_068x_b
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T07:45:36Z
+# ---- output
+........................F............................................... [ 35%]
+........................................................................ [ 71%]
+.........................................................                [100%]
+=================================== FAILURES ===================================
+_________ test_every_catalogued_phase06_event_is_asserted_in_this_file _________
+
+    def test_every_catalogued_phase06_event_is_asserted_in_this_file() -> None:
+        src = Path(__file__).read_text(encoding="utf-8")
+        phase06 = [
+            s.event_type
+            for s in map(CATALOGUE.get, CATALOGUE.event_types)
+            if s is not None
+            and (
+                s.producer in {"platform_core.warehouse"}
+                or s.event_type.startswith(("integration.import_profile", "integration.reconciliation"))
+                or s.event_type in {"platform.integration.source_cells_stored", "supply.requirement_run.computed"}
+            )
+        ]
+        assert len(phase06) >= 50
+        # 06.6: the input-need events are asserted by the integration tests (outbox row + payload there)
+        integ = (Path(__file__).parent / "test_phase06_integration.py").read_text(encoding="utf-8")
+        missing = [
+            e
+            for e in phase06
+            if f'emitted("{e}"' not in src
+            and not (e.startswith("warehouse.input_need.") and f'event_type="{e}"' in integ)
+        ]
+>       assert missing == [], missing
+E       AssertionError: ['warehouse.gap_case.closed']
+E       assert ['warehouse.gap_case.closed'] == []
+E         
+E         Left contains one more item: 'warehouse.gap_case.closed'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase06_engine_services.py:1147: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase06_engine_services.py::test_every_catalogued_phase06_event_is_asserted_in_this_file
+1 failed, 200 passed in 225.56s (0:03:45)
+# exit code: 1
+# finished (UTC): 2026-12-24T07:49:24Z

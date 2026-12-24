@@ -670,11 +670,17 @@ def test_gap_closes_only_by_receipts_and_is_never_reopened(p: People, gates_open
     _rc, res2 = receive(p, mat, "5", a)
     refused(lambda: gaps.allocate_receipt(p.who.caller, g.pk, receipt_entry_id=res2.entries[0].pk, qty_="3"),
             R6.GAP_ALLOCATION_EXCEEDS)  # fmt: skip
+    # a role without warehouse.receipt.post never allocates (06.8 GAP allocation: allocating is receiving)
+    refused(lambda: gaps.allocate_receipt(p.qa.caller, g.pk, receipt_entry_id=res2.entries[0].pk, qty_="2"),
+            code="ACCESS_DENIED")  # fmt: skip
     gaps.allocate_receipt(p.who.caller, g.pk, receipt_entry_id=res2.entries[0].pk, qty_="2")
     g.refresh_from_db()
-    assert g.qty_open == 0
-    g = gaps.close_gap(p.who.caller, g.pk, expected_version=g.row_version, note="بسته شد ساختگی")
-    emitted("warehouse.gap_case.closed", id=str(g.pk), state="CLOSED")
+    # DEC-098 (a): qty_open 0 -> CLOSED automatically by the allocation, the event names the receipt
+    assert g.qty_open == 0 and g.state == "CLOSED" and g.closed_by_id == p.who.user.pk
+    rid2 = str(res2.entries[0].receipt_id)
+    emitted("warehouse.gap_case.closed", id=str(g.pk), state="CLOSED", receipt_id=rid2)
+    # the manual close is redundant now: a closed GAP answers GAP_ALREADY_CLOSED
+    refused(lambda: gaps.close_gap(p.who.caller, g.pk, expected_version=g.row_version), R6.GAP_ALREADY_CLOSED)
     refused(lambda: gaps.refer_gap(p.who.caller, g.pk, expected_version=g.row_version), R6.GAP_ALREADY_CLOSED)
     refused(
         lambda: gaps.cancel_gap(p.whm.caller, g.pk, expected_version=g.row_version, reason="ساختگی"),
@@ -1296,6 +1302,7 @@ def test_r1_packet_and_contract_pending_p0_decisions_are_all_gated() -> None:
     assert decided["reserveSeparation"] == {"DEC-094", "DEC-015", "DEC-017", "DEC-096", "DEC-097"}
     assert decided["setLotGrade"] == {"DEC-094", "DEC-096"}
     assert decided["closeGapCase"] == decided["cancelGapCase"] == {"DEC-094", "DEC-098"}
+    assert decided["allocateGapReceipt"] == {"DEC-094", "DEC-096", "DEC-098"}  # 06.8 GAP allocation
     assert decided["listRawCells"] == {"DEC-094", "DEC-101"}
     assert decided["startRequirementRun"] == {"DEC-015", "DEC-017", "DEC-106"}  # PLANNED (not routed)
     assert impl["blocked_by_decisions"] == {}
