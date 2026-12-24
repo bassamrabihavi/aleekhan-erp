@@ -16,7 +16,8 @@ figure for them. A refusal such as a division by zero is an outcome too. No resu
 the record, a value the version needs is missing in it, or two scopes fit while DEC-144 is not applied.
 
 **What it cannot see.** An order knows no line and no unit, so versions of a line or unit are left out. Rules
-that use this one are not judged.
+that use this one are not judged. The moment is that of the run, not the start of the revision: a published
+version that has not started yet is left out (REV-1261).
 
 **Deterministic.** The run is a read-only REPEATABLE READ transaction, so all figures describe one state of
 the data, and it fails when the draft changed after the request. Same data, same revision: same figures.

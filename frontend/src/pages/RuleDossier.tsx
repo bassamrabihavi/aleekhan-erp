@@ -319,7 +319,7 @@ export function SimulationResult({ id }: { id: string }) {
                 ))}
               </ul>
             ) : null}
-            {s.impacts.some((i) => i.availability === "COMPUTED") ? <p className="field__hint" data-testid="simulation-scope">برای هر مورد، نتیجه امروز با نتیجه پس از اجرای این نسخه سنجیده می‌شود. موردی که نتیجه‌اش از بین می‌رود یا تازه نتیجه می‌گیرد هم در این عدد است. نسخه‌های خاص خط و واحد در سنجش نیستند.</p> : null}
+            {s.impacts.some((i) => i.availability === "COMPUTED") ? <p className="field__hint" data-testid="simulation-scope">برای هر مورد، نتیجه امروز با نتیجه پس از اجرای این نسخه سنجیده می‌شود. موردی که نتیجه‌اش از بین می‌رود یا تازه نتیجه می‌گیرد هم در این عدد است. نسخه‌های خاص خط و واحد، و نسخه‌های منتشرشده‌ای که هنوز شروع نشده‌اند، در سنجش نیستند.</p> : null}
           </>
         )}
       </DataView>

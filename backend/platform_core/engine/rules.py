@@ -116,7 +116,7 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # migration 1104). Removing this line closes the three operations again.
     "DEC-135": "APPROVED two people, never an author or who asked (employer 2026-12-24 08:23 UTC); 11.6; "
     "reports/phase-11/step-6/REVIEW_R2.md",
-    # PHASE_11 / 11.8: DEC-144 (N11-12) opened as PROVISIONAL (DEC-068 default, 2026-12-24 14:47 UTC): the
+    # PHASE_11 / 11.8: DEC-144 (N11-12) opened as PROVISIONAL (DEC-068 default, 2026-12-24 14:44 UTC): the
     # card of 12:44 UTC got no answer within 2 hours, so (a), the recommendation, applies until he answers.
     # Two or more scopes of one rule fit a record: the more specific one wins, style > product > line > unit >
     # factory (rules/effective.py). Removing this line is option (b): the lookup stops again.

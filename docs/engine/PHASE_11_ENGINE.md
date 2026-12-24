@@ -119,7 +119,8 @@ would apply if this revision were in force in its own scope, all else unchanged.
 and those that get a first one. Two scopes fit while DEC-144 is not applied: no result. The versions of a rule are read once, not per style.
 
 Limits: one figure only, because the guard of migration 1102 allows no further field in `impacts`; an order names no line or unit, so versions for those
-are left out; rules that use this rule are not judged.
+are left out; rules that use this rule are not judged. The figure is for the moment of the run, whatever the start time of the draft: published versions that
+have not started yet are left out, so it can be too high or too low when one of them starts before the draft (REV-1261).
 
 | Domain | Answer |
 |---|---|
@@ -394,7 +395,7 @@ All steps use the permissions that existed before (`...publish`, `...approve`); 
 
 ## 13. Which scope of a rule wins (DEC-144, PROVISIONAL), and the way back
 
-**A default, not an answer of the employer** (DEC-068 default, 2026-12-24 14:47 UTC; the card of 12:44 UTC got no answer; a later answer of the employer wins).
+**A default, not an answer of the employer** (DEC-068 default, 2026-12-24 14:44 UTC; the card of 12:44 UTC got no answer; a later answer of the employer wins).
 
 A rule can have revisions for the factory, a unit, a line, a product and a style. If more than one fits a record, the most specific applies:
 **style > product > line > unit > factory**. Only revisions in force at that time count, so a specific one takes over at its own start and never before. A unit fits only

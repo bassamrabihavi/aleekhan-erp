@@ -18,7 +18,7 @@ reviews of 11.3, DEC-137 (texts are kept 90 days, read by their user only) and D
 since 11.4.
 DEC-135 (two people put a version back or retire a field) is open since 11.6, first as a default of
 DEC-068; APPROVED by the employer on 2026-12-24 08:23 UTC.
-DEC-144 (the more specific scope of a rule wins) is open as PROVISIONAL (DEC-068 default, 2026-12-24 14:47
+DEC-144 (the more specific scope of a rule wins) is open as PROVISIONAL (DEC-068 default, 2026-12-24 14:44
 UTC): the employer has not answered, a later answer wins.
 DEC-024 (force stop) has no gate: there is nothing behind it that could be opened
 (``jobs.service.force_kill``).

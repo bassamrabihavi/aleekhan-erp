@@ -4771,7 +4771,8 @@ components:
       description: Counts come from an adapter of the owning module. Without an adapter the row says NOT_AVAILABLE;
         no figure is estimated. `affected_count` is the number of orders or serials with another outcome, together with
         those that lose their result and those that get a first one; there is no separate figure for these.
-        Versions of a line or unit are left out, because an order names neither.
+        Versions of a line or unit are left out, because an order names neither. Published
+        versions that have not started at the time of the run are left out too.
     RuleSimulationPage:
       type: object
       additionalProperties: false

@@ -14,7 +14,8 @@ only: no Django, no settings, no database. Run it as root or as the user of the 
   Without it, or with another one, nothing is changed: it is the directory of another server, or an empty one.
 * The copy also names its server (``copy-machine``, a hash of ``/etc/machine-id``). A test server that was
   filled from the real key directory has the same ``copy-id`` but is another machine: refused (REV-1253). A
-  new server that takes over runs ``--first-run`` once. A clone that kept the machine id is not recognised.
+  new server that takes over runs ``--first-run`` once; it stops if a key would leave the copy by it
+  (REV-1262). A clone that kept the machine id is not recognised.
 * One of the two not mounted, or two different good keys of one month: nothing is changed, exit code 1.
 
 Prints counts, and the names of the months with a fault. Never a key or a path.
@@ -156,6 +157,12 @@ def pair(source: Path, target: Path) -> None:
     same, other = compared(source, target)
     if other or (months(target)[0] and not same):
         raise Refused("the copy holds keys of another key directory")
+    keys, gone = months(target)
+    if months(source)[1] & (keys - gone):  # by the server of this copy it would have been removed (REV-1262)
+        raise Refused(
+            "a key of the copy is destroyed in this directory: on a test server unmount this copy, "
+            "else BACKUP_RESTORE.md, section 12"
+        )
     mine = id_of(source)
     if mine is None:
         mine = secrets.token_hex(16)
@@ -176,7 +183,10 @@ def belong_together(source: Path, target: Path) -> None:
     if here != there:
         raise Refused("this is the copy of another key directory")
     if server_of(target) != this_server():
-        raise Refused("this is the copy of another server (a new server that takes over: --first-run)")
+        raise Refused(
+            "this is the copy of another server. On a test server: unmount this copy, do not connect it. "
+            "For a new server that takes over: BACKUP_RESTORE.md, section 12"
+        )
 
 
 def copy(source: Path, target: Path) -> dict[str, object]:

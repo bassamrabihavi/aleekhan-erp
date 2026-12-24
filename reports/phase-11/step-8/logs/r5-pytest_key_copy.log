@@ -1,0 +1,6 @@
+# command: python -m pytest -q -p no:cacheprovider --rootdir backend -c backend/pyproject.toml backend/platform_core/tests/test_phase11_key_copy.py
+# started (UTC): 2026-12-24 16:43:22
+# ---- output
+.................................                                        [100%]
+33 passed in 0.32s
+# exit code: 0

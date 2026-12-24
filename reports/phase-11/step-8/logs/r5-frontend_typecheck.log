@@ -1,0 +1,7 @@
+# command: npx tsc -b --noEmit
+# cwd: /home/user/aleekhan-erp/frontend
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=
+# started (UTC): 2026-12-24 16:36:58
+# ---- output
+# exit code: 0
+# finished (UTC): 2026-12-24 16:37:13

@@ -49,7 +49,7 @@ DEC-136 is open since 2026-12-23: fields, layouts and values wait only for the p
 DEC-135 is open: a default (DEC-068) since 2026-12-24, **APPROVED** by the employer the same day at 08:23 UTC: `rollbackRule`, `rollbackFormLayout`,
 `retireDynamicField`, `approveDynamicFieldRetirement`, `rejectDynamicFieldRetirement`. The contract marks them with
 `x-aleekhan-decided-by`.
-DEC-144 is open as **PROVISIONAL** (DEC-068 default, 2026-12-24 14:47 UTC; the card of 12:44 UTC got no answer; a later answer of the employer wins): when two scopes of one rule fit, `getEffectiveRule`
+DEC-144 is open as **PROVISIONAL** (DEC-068 default, 2026-12-24 14:44 UTC; the card of 12:44 UTC got no answer; a later answer of the employer wins): when two scopes of one rule fit, `getEffectiveRule`
 answers the more specific one, style > product > line > unit > factory, and names it in `matched_scope`. The contract marks it with `x-aleekhan-provisional-by`. A client that
 shows the value must say that the order is a temporary default. Way back: `PHASE_11_ENGINE.md` section 13.
 

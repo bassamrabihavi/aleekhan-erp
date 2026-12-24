@@ -25,7 +25,7 @@ GOLDEN_DIR = Path(__file__).parent / "golden"
 # whose implementation was reviewed; a reviewed commit adds a line here (removing it closes the gate again).
 # 06.8: none left of PHASE_06 - DEC-015 (a) was confirmed by the employer (APPROVED 2026-12-23 10:32 UTC)
 # 11.6: DEC-135 was confirmed by the employer (APPROVED 2026-12-24 08:23 UTC)
-# 11.8: DEC-144 (a), the more specific scope wins: no answer within 2 hours (2026-12-24 14:47 UTC)
+# 11.8: DEC-144 (a), the more specific scope wins: no answer within 2 hours (2026-12-24 14:44 UTC)
 PROVISIONAL_DEC068: set[str] = {"DEC-144"}
 # decisions APPROVED by the employer (DECISION_LOG.csv) whose implementation is in the reviewed commit, with
 # the approved option: DEC-095 (c) 2026-12-22 13:33 UTC (06.4); DEC-015 (a) 10:32 UTC and DEC-016 (c)

@@ -126,7 +126,7 @@ Example: a rule has one value for the whole factory and another for one style.
 
 To tell the employer with (a): once a style has its own value, a new factory value never reaches it again, and nothing in the program ends the value of a style yet.
 
-Asked 2026-12-24 12:44 UTC, no answer within 2 hours: (a) applies as a default from 14:47 UTC until he answers. List it in every report and in the Gate packet.
+Asked 2026-12-24 12:44 UTC, no answer within 2 hours: (a) applies as a default from 14:44 UTC until he answers. List it in every report and in the Gate packet.
 
 ## N11-11 = DEC-142 (P1) — how long are health samples kept?
 How many days? No recommendation and no default. Blocked while open: storing samples; the live view works.

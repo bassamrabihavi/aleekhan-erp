@@ -313,7 +313,8 @@ conversation has expired: archive it, so nobody asks a new one.
    **A test server, staging or any other machine that was filled from the real key directory or its copy: delete the file `copy-id` there first, and
    never mount the real copy on it** (REV-1253). It carries the same `copy-id`, so that file does not tell it from the real server. The script also
    refuses because of `copy-machine`, but a cloned machine that kept its machine id (`/etc/machine-id`) passes, and `--first-run` by hand
-   would connect it: then a key that is destroyed on the test server is deleted from the real copy.
+   would connect it: then a key that is destroyed on the test server later is deleted from the real copy. `--first-run` stops only if a key would leave the copy
+   at once, because it is already destroyed here (REV-1262).
 
    | In `faults` | Meaning |
    |---|---|
@@ -345,7 +346,8 @@ systemctl stop aleekhan-ai-key-copy.timer aleekhan-ai-retention.timer
 | a file is open to others or has another owner | `chown aleekhan:aleekhan` and `chmod 0600` for this file. Find out who could read it |
 | a `.destroyed` file is missing | bring it back from the copy; it is empty. No copy: the last line |
 | the script says that the key directory has no `copy-id` | is it the right volume, with its keys? Then bring the file `copy-id` back from the copy. If it is empty: the last lines of "After a restore" |
-| this server is new and takes over (the script speaks of another server) | the old one is off for good; bring the key directory back, then once `--first-run` |
+| this server is new and takes over (the script speaks of another server) | first be sure that it is not a test server. The old one is off for good; bring the key directory back, then once `--first-run`, before `run_ai_retention` runs |
+| `--first-run` says that a key of the copy is destroyed in this directory | on a test server: unmount the copy. On the real server, only if that month was really destroyed (audit `platform.ai_retention.destroy_key`): put an empty file `ai-YYYY-MM.destroyed` into the copy by hand, then `--first-run` again |
 | the copy is lost or on a new disk | mount the new empty volume, then once `--first-run`; it takes over the `copy-id` of the server |
 | a file is damaged (not 32 bytes), or missing without a `.destroyed` file | bring **this file** back from the copy, same name, owner `aleekhan`, 0600 |
 | the same, and there is **no good copy** | `manage.py run_ai_retention --key-lost ai-YYYY-MM --user <username> --reason "..."` for each month |

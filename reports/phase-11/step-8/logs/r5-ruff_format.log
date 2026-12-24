@@ -1,0 +1,5 @@
+# command: ruff format --check backend ops
+# started (UTC): 2026-12-24 16:42:19
+# ---- output
+622 files already formatted
+# exit code: 0

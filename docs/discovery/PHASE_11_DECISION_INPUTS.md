@@ -220,7 +220,7 @@ number. A stored sample blocks the rollback of the PHASE_11 database.
 **To tell him with (a):** once a style has its own value, a new factory value never reaches that style again. Today no button ends the value of a style; it can only get a new one.
 If he wants «back to the factory value», that is a further operation to build.
 
-**Not answered by the employer.** Asked on the card of 2026-12-24 12:44 UTC; no answer within 2 hours, so (a) applies as PROVISIONAL (DEC-068 default) from 14:47 UTC. A later
+**Not answered by the employer.** Asked on the card of 2026-12-24 12:44 UTC; no answer within 2 hours, so (a) applies as PROVISIONAL (DEC-068 default) from 14:44 UTC. A later
 answer wins; the way back is in `PHASE_11_ENGINE.md` section 13. DEC-133 does not answer it. **Blocks:** nothing any more.
 
 ## Known limit to test in the UAT
@@ -251,4 +251,4 @@ The priority is the one this paper proposed. The register (`control/decisions/DE
 | N11-9 = DEC-140 | P0 | none; employer input | **no** | gateway frame |
 | N11-10 = DEC-141 | P1 | (a) keep them inside for now | **no** | the tools with the fake provider |
 | N11-11 = DEC-142 | P1 | none; a number of days | **no** | live health view |
-| N11-12 = DEC-144 | P1 | PROVISIONAL (a) since 2026-12-24 14:47 UTC: the more specific scope wins; no answer of the employer | applied | everything |
+| N11-12 = DEC-144 | P1 | PROVISIONAL (a) since 2026-12-24 14:44 UTC: the more specific scope wins; no answer of the employer | applied | everything |

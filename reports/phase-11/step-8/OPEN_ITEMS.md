@@ -13,7 +13,7 @@ Full texts: `docs/discovery/PHASE_11_DECISION_INPUTS.md`.
 | **DEC-024** | May a running job be stopped by force? This also covers the time and memory limits of two older services | (a) no, safe stop only. (b) a named list, by the owner. (c) every unprotected job | (a) | yes |
 | **DEC-138** | May the assistant make suggestions? | (a) a note with a page number. (b) a prefilled task after confirmation. (c) none | (a) | yes |
 | **DEC-139** | Who repeats failed jobs and events on the web? **Asked 2026-12-24, 15:3x UTC, no answer yet:** who sees page 36 and repeats failed jobs | (a) owner and IT repeat, only the owner discards, housekeeping jobs only. (b) server console only. (c) every job | (a) | yes |
-| **DEC-144** | Two values of one rule fit (factory and style). Which wins? | (a) the more specific one. (b) stop and ask. (c) the more general one | (a) | **applied as PROVISIONAL** since 2026-12-24 14:47 UTC: the card of 12:44 UTC got no answer. He still has to confirm or change it, and to know: once a style has its own value, a new factory value never reaches it again, and no operation ends the value of a style; way back: `PHASE_11_ENGINE.md` 13 |
+| **DEC-144** | Two values of one rule fit (factory and style). Which wins? | (a) the more specific one. (b) stop and ask. (c) the more general one | (a) | **applied as PROVISIONAL** since 2026-12-24 14:44 UTC: the card of 12:44 UTC got no answer. He still has to confirm or change it, and to know: once a style has its own value, a new factory value never reaches it again, and no operation ends the value of a style; way back: `PHASE_11_ENGINE.md` 13 |
 | **DEC-140** (P1 in the register; the discovery papers proposed P0) | Provider, account of the company, written terms, place of the data, cost ceiling, acceptance that it does not work without internet | needed from the employer, not a choice between options | none for the provider | **no** |
 | **DEC-141** | May available capacity, machine downtime, GAP and later production status also be sent? | (a) not now, decide after the pilot of the assistant. (b) yes for those he names | (a) | **no** (data would leave the company) |
 | **DEC-142** | After how many days is a health sample deleted? | a number of days | none | **no** |
@@ -87,6 +87,7 @@ Windows was not tried for the key directory.
 - A simulation counts orders and plan only. Reservations and production answer «not calculated». It compares, per record, the version that applies
   today with the one that would apply (REV-1252). It gives one figure: records that lose their result or get a first one are in it, but not shown apart. That needs another
   guard in migration 1102 (`phase11_simulation_guard`), two contract fields and the page. Versions of a line or unit, and rules that use the rule, are not judged.
+  Published versions that have not started yet are left out too, so the figure can be too high or too low when one of them starts before the draft (REV-1261).
 - A version for a style, product, line or unit, once started, hides the wider one there for good. No operation ends a scope (`PHASE_11_ENGINE.md` 13).
 - `getEffectiveRule` takes one entity, so for a style it does not see a version of a line or unit.
 - `scope_entity_id` tells a reader of rules whether a unit, line or product id exists.

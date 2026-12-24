@@ -1,5 +1,5 @@
-"""REV-1231, 1242, 1243, 1253: the hourly copy of the key directory (``ops/backup/copy_ai_keys.py``). Real
-directories and invented keys; only the question whether a directory is a mount is answered by the test."""
+"""REV-1231, 1242, 1243, 1253, 1262: the hourly copy of the keys (``ops/backup/copy_ai_keys.py``).
+Real directories and invented keys; only whether a directory is a mount is answered by the test."""
 
 from __future__ import annotations
 
@@ -230,7 +230,12 @@ def test_a_test_server_with_the_real_keys_changes_nothing(pair: Pair) -> None:
     pair.on("b" * 32)
     (pair.here / f"{A}.key").unlink()
     pair.put(f"{A}.destroyed")
-    assert "another server" in pair.run(1)["refused"] and pair.copied() == before
+    told = pair.run(1)["refused"]
+    assert "another server" in told and "BACKUP_RESTORE.md" in told and pair.copied() == before
+    assert "--first-run" not in told  # REV-1262: here that is the dangerous step, and it stops
+    name = (pair.copy / "copy-machine").read_text()
+    assert "is destroyed in this directory" in pair.run(1, "--first-run")["refused"]
+    assert pair.copied() == before and (pair.copy / "copy-machine").read_text() == name
     (pair.copy / "copy-machine").unlink()  # the name of the server is lost: not taken as right
     assert "another server" in pair.run(1)["refused"] and pair.copied() == before
     for wrong in ("", "uninitialized"):
@@ -254,6 +259,22 @@ def test_a_new_server_takes_the_copy_over_by_hand(pair: Pair) -> None:
     assert "another server" in pair.run(1)["refused"]
     (pair.here / "copy-id").write_bytes(b"f" * 32)  # the copy of somebody else, with the same keys or not
     assert "already" in pair.run(1, "--first-run")["refused"] and pair.ids() == [b"f" * 32, ID]
+
+
+def test_a_first_run_removes_no_key(pair: Pair) -> None:
+    """REV-1262, also for a copy whose ``copy-id`` is lost. A removal that the copy has begun itself is no
+    obstacle; that is also how a person confirms it (runbook)."""
+    pair.put(f"{A}.key", f"{B}.key")
+    pair.run()
+    (pair.here / f"{A}.key").unlink()
+    pair.put(f"{A}.destroyed")
+    (pair.copy / "copy-id").unlink()
+    before = pair.copied()
+    assert "is destroyed in this directory" in pair.run(1, "--first-run")["refused"]
+    assert pair.copied() == before and pair.ids()[1] is None
+    pair.put(f"{A}.destroyed", where=pair.copy)
+    assert pair.run(0, "--first-run")["removed"] == 1
+    assert pair.copied() == {f"{A}.destroyed": b"", f"{B}.key": KEY[B]}
 
 
 @pytest.mark.parametrize("there", ["none", "same", "other", "different", "mixed"])
