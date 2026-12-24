@@ -219,9 +219,15 @@ test("SEP-01 (page 18): separation lines; reserve is a real call (DEC-017 (b) / 
   });
 });
 
-test("GAP-01 (page 19): GAP detail; close disabled while qty is open (DEC-098 (a)); cancelled with a reason", async ({ browser }) => {
-  const p = (await who("who", browser)).page;
+test("GAP-01 (page 19): GAP detail; close disabled while qty is open (DEC-098 (a)); only the manager cancels, with a reason", async ({ browser }) => {
   const gapId = seed.w6.gap_ids[0] ?? "";
+  // the officer (warehouse.gap.close) sees the disabled close but no cancel (matrix v6.2: warehouse.gap.cancel = manager)
+  const o = (await who("who", browser)).page;
+  await go(o, `/warehouse/gaps/${gapId}`, "gap-page");
+  await expect(o.getByTestId("gap-row").first()).toBeVisible();
+  await expect(o.getByTestId("gap-close-disabled")).toBeDisabled();
+  await expect(o.getByTestId("gap-cancel")).toHaveCount(0);
+  const p = (await who("whm", browser)).page;
   await go(p, `/warehouse/gaps/${gapId}`, "gap-page");
   await expect(p.getByTestId("gap-row").first()).toBeVisible();
   await expect(p.getByTestId("gap-gate-note")).toHaveCount(0);

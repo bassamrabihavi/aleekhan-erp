@@ -492,7 +492,8 @@ def test_reserve_is_gated_and_a_gap_can_be_raised_but_not_closed(
 ) -> None:
     """06.8 final wiring: reserving (DEC-017 (b), DEC-096 (a), DEC-097 (a)) and closing / cancelling a GAP
     (DEC-098 (a)) are open; without stock the reservation leaves the line SHORTAGE, the GAP cannot close while
-    qty_open > 0 (GAP_UNCONFIRMED_RECEIPT; only a warehouse receipt lowers it) and is cancelled with a reason.
+    qty_open > 0 (GAP_UNCONFIRMED_RECEIPT; only a warehouse receipt lowers it) and is cancelled with a reason
+    by the warehouse manager only (matrix v6.2 ``warehouse.gap.cancel``: officer 403, no reason 400).
     Removing a registry line closes its gate again (409 naming it)."""
     mat, _u = w.stock_material()
     sep, line = f6.demand(mat, "10")
@@ -545,7 +546,16 @@ def test_reserve_is_gated_and_a_gap_can_be_raised_but_not_closed(
     cancel = f"{G}/{gap['gap_case_id']}/cancel"
     refused(post(cl(p.supo), cancel, {"reason": "لغو ساختگی"}, **if_match(gap["row_version"])),
             f"{GG}/cancel", "post", 403, "ACCESS_DENIED")  # fmt: skip
-    cancelled = ok(post(c, cancel, {"reason": "لغو ساختگی"}, **if_match(gap["row_version"])), f"{GG}/cancel")
+    # DEC-098 (a), matrix v6.2: the officer closes but never cancels (warehouse.gap.cancel = manager only)
+    refused(post(c, cancel, {"reason": "لغو ساختگی"}, **if_match(gap["row_version"])),
+            f"{GG}/cancel", "post", 403, "ACCESS_DENIED")  # fmt: skip
+    m = cl(p.whm)
+    before = counts()  # (a 403 is itself audited as a denial; the 400s below write nothing)
+    for no_reason in ({}, {"reason": ""}, {"reason": "ab"}):  # the manager without a reason: 400
+        refused(post(m, cancel, no_reason, **if_match(gap["row_version"])),
+                f"{GG}/cancel", "post", 400, "VALIDATION_FAILED")  # fmt: skip
+    assert counts() == before  # nothing written by the validation refusals
+    cancelled = ok(post(m, cancel, {"reason": "لغو ساختگی"}, **if_match(gap["row_version"])), f"{GG}/cancel")
     assert cancelled["state"] == "CANCELLED"
     wrote("warehouse.gap_case.cancelled")
     refused(get(c, f"{G}/{uuid.uuid4()}"), GG, "get", 404, "NOT_FOUND")

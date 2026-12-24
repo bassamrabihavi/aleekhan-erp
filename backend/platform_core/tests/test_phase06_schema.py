@@ -231,9 +231,10 @@ def test_no_phase06_data_is_seeded_and_the_v60_roles_are_held_by_nobody() -> Non
     # (DEC-003), so every PHASE_06 action is still denied to everybody until the owner assigns one
     phase06_only = {p for p in perms if p.split(".")[0] in ("warehouse", "qa", "supply", "integration")}
     assert phase06_only
+    # 06.8 final wiring: matrix v6.2 (0061) adds one row, warehouse.gap.cancel, for DEC-098 (a)
     assert set(
-        Permission.objects.filter(action__in=sorted(phase06_only)).values_list("decision_id", flat=True)
-    ) == {"DEC-094"}
+        Permission.objects.filter(action__in=sorted(phase06_only)).values_list("action", "decision_id")
+    ) == {(p, "DEC-098" if p == "warehouse.gap.cancel" else "DEC-094") for p in phase06_only}
     new_roles = [
         "warehouse_officer",
         "warehouse_manager",

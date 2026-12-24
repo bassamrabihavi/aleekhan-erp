@@ -121,6 +121,9 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-24T07:23:49+00:00` decision id=DEC-124 status=APPROVED by=Bassam (employer) note=card 04:36:18 UTC 2026-12-24 option (a), relayed by PHASE_07 thread (card not attached to the relay)
+- `2026-12-24T07:23:49+00:00` decision id=DEC-150 status=APPROVED by=Bassam (employer) note=card PHASE_08 thread 04:36 UTC 2026-12-24 option (a)
+- `2026-12-24T07:23:49+00:00` decision_added id=DEC-150 status=OPEN
 - `2026-12-24T05:24:13+00:00` decision id=DEC-148 status=APPROVED by=Bassam (employer) note=card in PHASE_09 thread 04:38 UTC 2026-12-24 option (a) (confirms PROVISIONAL)
 - `2026-12-24T04:36:23+00:00` decision id=DEC-106 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 04:36 UTC 2026-12-24 option (a) (replaces PROVISIONAL)
 - `2026-12-24T04:35:57+00:00` decision id=DEC-101 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 04:35 UTC 2026-12-24 option (a) (replaces PROVISIONAL)
@@ -133,6 +136,3 @@ flowchart LR
 - `2026-12-24T00:56:00+00:00` decision id=DEC-101 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread 22:51 UTC 2026-12-23, unanswered 2h; option (a); reversible
 - `2026-12-24T00:25:01+00:00` decision id=DEC-135 status=PROVISIONAL by=DEC-068 default note=PHASE_11 card 21:54 UTC 2026-12-23 unanswered 2h: two people, the second never an author of what is restored/retired
 - `2026-12-23T23:18:23+00:00` decision id=DEC-123 status=PROVISIONAL by=DEC-068 default note=PHASE_07 22:56 UTC (a): an order in production is only put on hold, not cancelled
-- `2026-12-23T23:18:23+00:00` decision id=DEC-121 status=PROVISIONAL by=DEC-068 default note=PHASE_07 20:55 UTC (a); separate display account part stays OPEN (conflicts with DEC-052)
-- `2026-12-23T22:51:22+00:00` decision id=DEC-017 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread 20:46 UTC 2026-12-23, unanswered 2h; option (b); reversible, later answer wins
-- `2026-12-23T21:13:55+00:00` decision id=DEC-148 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card 19:00 UTC unanswered 2h: (a)

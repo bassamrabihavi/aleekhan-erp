@@ -60,6 +60,7 @@ ISSUE_POST: Final = "warehouse.issue.post"
 GAP_READ: Final = "warehouse.gap.read"
 GAP_MANAGE: Final = "warehouse.gap.manage"
 GAP_CLOSE: Final = "warehouse.gap.close"
+GAP_CANCEL: Final = "warehouse.gap.cancel"  # DEC-098 (a): warehouse manager only (matrix v6.2, 0061)
 REQ_READ: Final = "supply.requirement.read"
 
 
@@ -374,7 +375,7 @@ class CloseGapView(Phase06View):
 
 
 class CancelGapView(Phase06View):
-    required_action = GAP_CLOSE
+    required_action = GAP_CANCEL
 
     def post(self, request: Request, gap_case_id: uuid.UUID) -> Response:
         expected = if_match(self)

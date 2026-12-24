@@ -159,10 +159,10 @@ def _grants() -> set[tuple[str, str, str, str]]:
 
 @pytest.mark.django_db
 def test_nothing_of_v61_and_v62_is_lost() -> None:
-    """0060 (DEC-015 (a)) and 0061 (DEC-017 (b)): what they granted stays granted, what 0061 still withholds
-    stays withheld."""
+    """0060 (DEC-015 (a)) and 0061 (DEC-017 (b), DEC-098 (a)): what they granted stays granted, what
+    0061 still withholds stays withheld."""
     held = {(a, r) for r, a, *_ in _grants()}
-    assert {(a, r) for a, codes in (V61.GRANTS | V62.GRANTS).items() for r in codes} <= held
+    assert {(a, r) for a, codes in (V61.GRANTS | V62.GRANTS | V62.NEW_GRANTS).items() for r in codes} <= held
     assert not {a for a, _r in held} & set(V62.STILL_WITHHELD)
     assert {c: v for c, v in V70.PREVIOUS_VERSIONS.items() if c in V61.ROLES} == dict.fromkeys(
         V62.ROLES, V62.MATRIX_VERSION
@@ -182,6 +182,7 @@ def test_reverse_puts_every_role_back() -> None:
         assert not Permission.objects.filter(action__in=list(V70.PERMISSIONS)).exists()
         versions = Role.objects.filter(code__in=list(V70.PREVIOUS_VERSIONS))
         assert dict(versions.values_list("code", "matrix_version")) == V70.PREVIOUS_VERSIONS
+        assert Permission.objects.get(action="warehouse.gap.cancel").matrix_version == "6.2"  # DEC-098 (a)
         assert _grants() == others  # v7.0 only adds: v6.2 before it is v6.2 after it
         now = dict(Role.objects.values_list("code", "matrix_version"))
         assert {c for c, v in now.items() if v == "6.2"} == set(V62.ROLES)

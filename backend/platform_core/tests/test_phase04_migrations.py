@@ -37,6 +37,7 @@ SEED = import_module("platform_core.migrations.0041_phase04_seed_catalogue")
 V40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
+V62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")  # + warehouse.gap.cancel (DEC-098 (a))
 V70 = f7.migration("phase07_matrix_v70")
 P03 = import_module("platform_core.migrations.0031_phase03_db_guards")
 
@@ -145,6 +146,7 @@ def test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema() -> None
             p
             for p in catalogue_before["permissions"]
             if not any(p[0] in v.PERMISSIONS for v in (V40, V50, V60, V70))
+            and p[0] not in V62.NEW_PERMISSIONS
         ]
         assert after["roles"] == [
             (

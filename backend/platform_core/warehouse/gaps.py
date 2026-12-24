@@ -12,7 +12,11 @@ STATE_TRANSITIONS 9.6). DEC-098 (a) APPROVED (06.8, card 2026-12-24 04:35 UTC):
 * ``close_gap`` (``warehouse.gap.close``): only at ``qty_open = 0`` (``GAP_UNCONFIRMED_RECEIPT``); terminal -
   a
   GAP is never re-opened (a receipt allocated to a GAP is never reversed, ``RECEIPT_ALLOCATED_TO_GAP``).
-* ``cancel_gap`` (``warehouse.gap.close``) with a reason.
+* ``cancel_gap`` (``warehouse.gap.cancel``, matrix v6.2 = 0061: the warehouse manager only, DEC-098 (a)) with
+  a mandatory reason (``reason6``: 3..500 characters).
+
+There is no manual close beside the receipt path: ``qty_open`` falls only through ``allocate_receipt`` (DB
+trigger ``ck_warehouse_gap_case_qty_open_by_receipt``), and ``close_gap`` refuses while ``qty_open > 0``.
 """
 
 from __future__ import annotations
@@ -59,6 +63,7 @@ from .w6common import (
 
 MANAGE: Final = "warehouse.gap.manage"
 CLOSE: Final = "warehouse.gap.close"
+CANCEL: Final = "warehouse.gap.cancel"  # DEC-098 (a): warehouse manager only (matrix v6.2)
 GAP_RES: Final = "warehouse.gap_case"
 OPEN_STATES: Final = (GapState.OPEN, GapState.REFERRED_TO_SUPPLY, GapState.SUPPLY_ANNOUNCED)
 
@@ -232,11 +237,11 @@ def close_gap(
 def cancel_gap(
     caller: Caller, gap_id: Any, *, expected_version: int, reason: Any, request_id: uuid.UUID | None = None
 ) -> GapCase:
-    authorize(caller, CLOSE)
-    gates.require_operation("cancelGapCase")  # DEC-098 (N6-5) (a) APPROVED: cancel with a reason
+    authorize(caller, CANCEL)
+    gates.require_operation("cancelGapCase")  # DEC-098 (N6-5) (a) APPROVED: manager cancels with a reason
     why = reason6(reason)
     with unit_of_work(caller.context(request_id)) as uow:
-        g = _step(caller, gap_id, expected_version, CLOSE)
+        g = _step(caller, gap_id, expected_version, CANCEL)
         edge6(GAP, g.state, GapState.CANCELLED, field="state")
         GapCase.objects.filter(pk=g.pk).update(
             state=GapState.CANCELLED,

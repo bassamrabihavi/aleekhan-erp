@@ -71,6 +71,7 @@ function GapView({ gapId }: { gapId: string | null }) {
   const fig = (n: number) => (every.isPending ? "…" : every.isSuccess ? toFaDigits(n) : "—");
   const mayManage = can(PERM6.gapManage);
   const mayClose = can(PERM6.gapClose);
+  const mayCancel = can(PERM6.gapCancel); // DEC-098 (a): warehouse manager only (matrix v6.2)
   const step = g ? (g.state === "OPEN" ? 1 : g.state === "REFERRED_TO_SUPPLY" ? 2 : g.state === "SUPPLY_ANNOUNCED" ? 3 : 5) : null;
   return (
     <Shell
@@ -118,7 +119,7 @@ function GapView({ gapId }: { gapId: string | null }) {
             { label: "فقط انبار رسید واقعی را تأیید می‌کند.", ok: true },
             { label: "GAP با وعده شفاهی بسته نمی‌شود.", ok: true },
           ]}
-          note="بستن فقط وقتی رسید انبار کل کسری را پوشانده باشد (مقدار باز صفر)؛ لغو با دلیل (DEC-098 مصوب)."
+          note="بستن فقط وقتی رسید انبار کل کسری را پوشانده باشد (مقدار باز صفر)؛ لغو فقط مدیر انبار با دلیل (DEC-098 مصوب)."
           extra={
             <>
               <GateNote compact decisions={GATED6.closeGapCase ?? []} testId="gap-gate-note" />
@@ -156,14 +157,14 @@ function GapView({ gapId }: { gapId: string | null }) {
               <>
                 {mayManage && g.state === "OPEN" ? <button type="button" className="btn btn--primary btn--compact" disabled={action.pending || version === null} onClick={() => void action.run((key) => send6(`${base}/refer`, g6.gap, {}, key, version), inv)} data-testid="gap-refer">ارجاع به تأمین</button> : null}
                 {mayClose ? (
-                  <>
-                    {Number(g.qty_open) > 0 ? (
-                      <DisabledAction label="بستن" reason="بستن فقط وقتی مقدار باز صفر است؛ فقط رسید انبار مقدار باز را کم می‌کند (DEC-098)." testId="gap-close-disabled" />
-                    ) : (
-                      <button type="button" className="btn btn--outline btn--compact" disabled={version === null} onClick={() => { action.reset(); setDialog("close"); }} data-testid="gap-close">بستن</button>
-                    )}
-                    <button type="button" className="btn btn--danger-outline btn--compact" disabled={version === null} onClick={() => { action.reset(); setDialog("cancel"); }} data-testid="gap-cancel">لغو</button>
-                  </>
+                  Number(g.qty_open) > 0 ? (
+                    <DisabledAction label="بستن" reason="بستن فقط وقتی مقدار باز صفر است؛ فقط رسید انبار مقدار باز را کم می‌کند (DEC-098)." testId="gap-close-disabled" />
+                  ) : (
+                    <button type="button" className="btn btn--outline btn--compact" disabled={version === null} onClick={() => { action.reset(); setDialog("close"); }} data-testid="gap-close">بستن</button>
+                  )
+                ) : null}
+                {mayCancel ? (
+                  <button type="button" className="btn btn--danger-outline btn--compact" disabled={version === null} onClick={() => { action.reset(); setDialog("cancel"); }} data-testid="gap-cancel">لغو</button>
                 ) : null}
               </>
             ) : null
@@ -201,7 +202,7 @@ function GapView({ gapId }: { gapId: string | null }) {
     >
       {dialog === "raise" ? <RaiseFree onClose={() => { setDialog(null); }} /> : null}
       {dialog === "close" && g ? <ReasonDialog title="بستن پرونده GAP" description={<GateNote decisions={GATED6.closeGapCase ?? []} />} submitLabel="بستن" action={action} testId="gap-close-dialog" onClose={() => { setDialog(null); }} onSubmit={async (reason) => !!(await action.run((key) => send6(`${base}/close`, g6.gap, { note: reason }, key, version), inv))} /> : null}
-      {dialog === "cancel" && g ? <ReasonDialog title="لغو پرونده GAP" description={<GateNote decisions={GATED6.cancelGapCase ?? []} />} submitLabel="لغو" danger action={action} testId="gap-cancel-dialog" onClose={() => { setDialog(null); }} onSubmit={async (reason) => !!(await action.run((key) => send6(`${base}/cancel`, g6.gap, { reason }, key, version), inv))} /> : null}
+      {dialog === "cancel" && g && mayCancel ? <ReasonDialog title="لغو پرونده GAP" description={<GateNote decisions={GATED6.cancelGapCase ?? []} />} submitLabel="لغو" danger action={action} testId="gap-cancel-dialog" onClose={() => { setDialog(null); }} onSubmit={async (reason) => !!(await action.run((key) => send6(`${base}/cancel`, g6.gap, { reason }, key, version), inv))} /> : null}
     </Shell>
   );
 }

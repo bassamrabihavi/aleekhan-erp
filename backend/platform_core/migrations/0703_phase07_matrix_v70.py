@@ -7,7 +7,7 @@ THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = re
 
 * No new role, no user assigned (DEC-003). ``owner_admin`` gets nothing: section 9 gives him no cell, so the guard
   functions stay as 0060 left them, 0061 did not touch them (32 pairs).
-* Built on v6.2 (0061, DEC-017 (b)): this file only adds grants of its own permissions, so every grant of v6.1 and v6.2
+* Built on v6.2 (0061, DEC-017 (b), DEC-098 (a)): this file only adds grants of its own permissions, so every grant of v6.1 and v6.2
   stays. The reverse puts the two warehouse roles back on 6.2.
 * ``own`` cells of the operator are grant mode OWN; all others SCOPE (the own line is the record scope of 07.4).
 * BA permissions are maker != checker with fresh MFA; ``production.terminal_device.manage`` needs MFA only.

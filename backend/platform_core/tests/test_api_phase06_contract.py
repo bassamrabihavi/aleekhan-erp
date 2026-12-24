@@ -170,7 +170,8 @@ SUPO, SUPM, DIO, PO, PM, CM = (
 # matrix v6.0 (DEC-094 APPROVED, PERMISSION_MATRIX_DRAFT section 14) for the routed operations - pinned
 # independently of migrations 0054 / 0060 / 0061; matrix v6.1 (0060, 06.8, DEC-015 (a) APPROVED) granted
 # warehouse.issue.post and warehouse.opening.post, matrix v6.2 (0061, DEC-017 (b) APPROVED)
-# warehouse.receipt.post; the two still WITHHELD permissions are held by nobody
+# warehouse.receipt.post and split warehouse.gap.cancel (DEC-098 (a): warehouse_manager only) off
+# warehouse.gap.close; the two still WITHHELD permissions are held by nobody
 GRANTS: dict[str, set[str]] = {
     "warehouse.snapshot.read": {OA, MGT, WHO, WHM, SUPO, SUPM, DIO, PO, PM},
     "warehouse.snapshot.account": {OA, WHM},
@@ -200,6 +201,7 @@ GRANTS: dict[str, set[str]] = {
     "warehouse.gap.read": {OA, MGT, WHO, WHM, SUPO, SUPM, PO, PM, CM},
     "warehouse.gap.manage": {WHO, WHM},
     "warehouse.gap.close": {WHO, WHM},
+    "warehouse.gap.cancel": {WHM},  # matrix v6.2 (0061): DEC-098 (a), the warehouse manager cancels
     "supply.requirement.read": {OA, MGT, WHM, SUPO, SUPM, PO},
 }
 GRID_ROLES = (OA, MGT, WHO, WHM, QAI, SUPO, SUPM, DIO, PO, PM, CM, "employee")
@@ -564,6 +566,10 @@ def test_seeded_phase06_permissions_equal_the_operations_mfa_flags_and_holders()
         )
     seeded = {p.action: p.mfa_step_up for p in Permission.objects.filter(decision_id="DEC-094")}
     assert len(seeded) == 37
+    # matrix v6.2 (0061): DEC-098 (a) adds exactly one row, the manager's GAP cancel
+    added = {p.action: p.mfa_step_up for p in Permission.objects.filter(decision_id="DEC-098")}
+    assert added == {"warehouse.gap.cancel": False}
+    seeded |= added
     assert {a: {seeded[a]} for a in operations} == operations
     held: dict[str, set[str]] = {a: set() for a in operations}
     for action, role in RolePermission.objects.filter(permission__action__in=list(operations)).values_list(

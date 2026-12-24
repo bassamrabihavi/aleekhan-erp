@@ -87,20 +87,43 @@ def _ensure_matrix_v61() -> None:
 
 
 def _ensure_matrix_v62() -> None:
-    """06.8 final wiring: matrix v6.2 of 0061 (DEC-017 (b) APPROVED) on top of v6.1 - the receipt grant and
-    the two warehouse roles on 6.2. Idempotent."""
-    _ensure_matrix_step(import_module("platform_core.migrations.0061_dec017_matrix_v62"))
+    """06.8 final wiring: matrix v6.2 of 0061 (DEC-017 (b) APPROVED) on top of v6.1 - the receipt grant, the
+    DEC-098 (a) row ``warehouse.gap.cancel`` (+ its manager grant, the close relabelled) and the two warehouse
+    roles on 6.2. Idempotent."""
+    v62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")
+    if not Permission.objects.filter(action__in=list(v62.GRANTS)).exists():
+        return  # v6.0 not seeded (keeps the helper total, like _ensure_matrix_step)
+    for action, (desc, mfa, ba, sod) in v62.NEW_PERMISSIONS.items():
+        Permission.objects.get_or_create(
+            action=action,
+            defaults={
+                "module": action.split(".")[0],
+                "description_fa": desc,
+                "sensitivity": "",
+                "mfa_step_up": mfa,
+                "business_approval": ba,
+                "maker_checker": sod,
+                "matrix_version": v62.MATRIX_VERSION,
+                "decision_id": v62.NEW_PERMISSION_DECISION,
+            },
+        )
+    for action, (_old, new) in v62.RELABEL.items():
+        # nothing to write on a migrated database: the app role may not (ops/db/roles_check.sh)
+        if (row := Permission.objects.filter(action=action).exclude(description_fa=new)).exists():
+            row.update(description_fa=new)
+    _ensure_matrix_step(v62, extra=v62.NEW_GRANTS)
 
 
-def _ensure_matrix_step(v61: Any) -> None:
+def _ensure_matrix_step(v61: Any, *, extra: dict[str, tuple[str, ...]] | None = None) -> None:
     """One additive matrix step (``GRANTS`` / ``ROLES`` / ``PREVIOUS_VERSION`` / ``MATRIX_VERSION`` of the
-    migration module ``v61``) after a transactional flush."""
+    migration module ``v61``, plus ``extra`` grants of rows the step itself adds) after a transactional
+    flush."""
     roles = {r.code: r for r in Role.objects.filter(code__in=list(v61.ROLES))}
     if len(roles) != len(v61.ROLES) or not Permission.objects.filter(action__in=list(v61.GRANTS)).exists():
         return
     todo = [
         (roles[code], action)
-        for action, codes in v61.GRANTS.items()
+        for action, codes in {**v61.GRANTS, **(extra or {})}.items()
         for code in codes
         if not RolePermission.objects.filter(role=roles[code], permission_id=action).exists()
     ]

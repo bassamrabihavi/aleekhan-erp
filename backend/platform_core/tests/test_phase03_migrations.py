@@ -310,7 +310,9 @@ def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
     v61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")  # 06.8, on top of 0054
     v40_grants |= {(role, a, "SCOPE", "") for a, roles in v61.GRANTS.items() for role in roles}
     v62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")  # 06.8 final, on top of 0060
-    v40_grants |= {(role, a, "SCOPE", "") for a, roles in v62.GRANTS.items() for role in roles}
+    v40_grants |= {
+        (role, a, "SCOPE", "") for a, roles in {**v62.GRANTS, **v62.NEW_GRANTS}.items() for role in roles
+    }
     v70 = f7.migration("phase07_matrix_v70")  # 07.2, on top of 0061
     v40_grants |= {
         (role, a, v70.grant_mode(a, role), "") for a, roles in v70.GRANTS.items() for role in roles
