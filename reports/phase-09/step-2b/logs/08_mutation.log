@@ -1,0 +1,233 @@
+PHASE_09 / 09.2 part B: mutation log, 2026-12-24
+Method: a copy of one function in the test database is changed, the tests that name the rule run (stop at the first
+failure), the function is put back. Functions of 0904 and 0907 (final texts). Column after the change: number of tests
+or test groups given to the run. Column after "|": the test that failed first, so the test that killed the change.
+
+=== A. Every RAISE EXCEPTION of a named rule switched off, one at a time: 132 of 132 killed ===
+KILLED phase09_check_return ck_dispatch_return_closes_discrepancy#2 1 | test_a_receipt_that_goes_back_closes_its_discrepancy
+KILLED phase09_check_return ck_dispatch_return_in_quarantine#4 1 | test_a_count_is_whole
+KILLED phase09_check_return ck_dispatch_return_nothing_found#3 2 | test_a_count_of_nothing_closes_the_return
+KILLED phase09_check_return ck_dispatch_return_noticed#1 1 | test_a_wrong_receipt_comes_back_whole
+KILLED phase09_check_return ck_dispatch_return_requested#5 1 | test_a_count_is_whole
+KILLED phase09_check_return ck_dispatch_return_shortfall_open#6 1 | test_a_shortfall_of_a_wrong_grade_opens_a_discrepancy
+KILLED phase09_check_return ck_dispatch_return_taken_out#0 1 | test_a_wrong_receipt_comes_back_whole
+KILLED phase09_check_serial ck_dispatch_serial_closeout_follows#0 2 | test_a_cancelled_return_closes_the_serial_again
+KILLED phase09_check_shipment ck_dispatch_pick_with_picked#0 2 | test_a_pick_row
+KILLED phase09_check_shipment ck_dispatch_shipment_line_refused_returned#3 1 | test_the_state_follows_the_results
+KILLED phase09_check_shipment ck_dispatch_shipment_permit_booked#2 1 | test_the_permit_is_booked_with_the_departure
+KILLED phase09_check_shipment ck_dispatch_shipment_posted#1 2 | test_a_departure_is_whole_and_recorded_by_who_takes_the_step
+KILLED phase09_check_shipment ck_dispatch_shipment_proof#4 2 | test_what_the_customer_said_has_a_proof
+KILLED phase09_check_shipment ck_dispatch_shipment_state_follows#5 1 | test_the_state_follows_the_results
+KILLED phase09_count_complete ck_fg_count_posted#0 2 | test_an_approved_count_posts_exactly_its_differences
+KILLED phase09_count_guard ck_fg_count_decided_by_outsider#3 1 | test_nobody_decides_his_own_count[APPROVED]
+KILLED phase09_count_guard ck_fg_count_difference_needs_reason#5 1 | test_an_approved_count_posts_exactly_its_differences
+KILLED phase09_count_guard ck_fg_count_has_lines#1 1 | test_a_count_is_blind_until_the_submit
+KILLED phase09_count_guard ck_fg_count_location#0 2 | test_a_count_is_blind_until_the_submit
+KILLED phase09_count_guard ck_fg_count_stale#4 2 | test_a_count_is_not_approved_when_the_stock_changed
+KILLED phase09_count_guard ck_fg_count_step_by_actor#2 1 | test_steps_of_a_count
+KILLED phase09_count_line_guard ck_fg_count_line_counter_only#2 1 | test_a_count_is_blind_until_the_submit
+KILLED phase09_count_line_guard ck_fg_count_line_expected_by_submit#1 1 | test_a_count_is_blind_until_the_submit
+KILLED phase09_count_line_guard ck_fg_count_line_open_only#0 2 | test_a_count_is_blind_until_the_submit
+KILLED phase09_count_line_guard ck_fg_count_line_serial#3 1 | test_a_count_is_blind_until_the_submit
+KILLED phase09_delivery_proof_guard ck_dispatch_delivery_proof_after_departure#1 1 | test_a_proof_row
+KILLED phase09_delivery_proof_guard ck_dispatch_delivery_proof_day#2 1 | test_a_proof_row
+KILLED phase09_delivery_proof_guard ck_dispatch_delivery_proof_file#3 1 | test_a_proof_row
+KILLED phase09_delivery_proof_guard ck_dispatch_delivery_proof_superseded_once#0 1 | test_what_the_customer_said_has_a_proof
+KILLED phase09_location_guard ck_fg_location_empty_to_retire#0 3 | test_goods_of_a_return_are_outside_counts_and_moves
+KILLED phase09_pick_guard ck_dispatch_pick_freed_by_shipment#1 2 | test_a_pick_row
+KILLED phase09_pick_guard ck_dispatch_pick_matched_only#0 2 | test_a_pick_row
+KILLED phase09_pick_post ck_dispatch_pick_in_stock#0 1 | test_a_pick_row
+KILLED phase09_prove_goods ck_dispatch_pick_grade#12 2 | test_the_permit_is_booked_with_the_departure
+KILLED phase09_prove_goods ck_dispatch_pick_location#11 2 | test_goods_come_from_an_active_storage_and_from_their_own_serial
+KILLED phase09_prove_goods ck_dispatch_pick_not_blocked#14 1 | test_goods_that_qc_sent_away_are_not_picked
+KILLED phase09_prove_goods ck_dispatch_pick_receipt_stands#13 1 | test_goods_whose_receipt_production_took_back_alone_do_not_leave
+KILLED phase09_prove_goods ck_dispatch_pick_release_active#9 2 | test_a_fact_that_is_gone_stops_the_pick_and_the_departure[release
+KILLED phase09_prove_goods ck_dispatch_pick_serial#10 1 | test_goods_come_from_an_active_storage_and_from_their_own_serial
+KILLED phase09_prove_goods ck_dispatch_shipment_document_fits#4 3 | test_a_fact_that_is_gone_stops_the_pick_and_the_departure[document
+KILLED phase09_prove_goods ck_dispatch_shipment_document_quantity#5 4 | test_a_fact_that_is_gone_stops_the_pick_and_the_departure[document
+KILLED phase09_prove_goods ck_dispatch_shipment_document_usable#3 3 | test_a_fact_that_is_gone_stops_the_pick_and_the_departure[document
+KILLED phase09_prove_goods ck_dispatch_shipment_line_order_line_live#1 2 | test_a_fact_that_is_gone_stops_the_pick_and_the_departure[order
+KILLED phase09_prove_goods ck_dispatch_shipment_line_within_order#8 4 | test_a_fact_that_is_gone_stops_the_pick_and_the_departure[less
+KILLED phase09_prove_goods ck_dispatch_shipment_line_within_outstanding#7 1 | test_a_fact_that_is_gone_stops_the_pick_and_the_departure[less
+KILLED phase09_prove_goods ck_dispatch_shipment_order_released#0 1 | test_a_fact_that_is_gone_stops_the_pick_and_the_departure[order
+KILLED phase09_prove_goods ck_dispatch_shipment_pick_whole#6 1 | test_the_picks_of_a_line_are_its_quantity
+KILLED phase09_prove_goods ck_dispatch_shipment_serial_shippable#2 1 | test_a_fact_that_is_gone_stops_the_pick_and_the_departure[serial]
+KILLED phase09_receipt_complete ck_fg_receipt_in_ledger#0 2 | test_a_receipt_and_its_ledger_entry_belong_together
+KILLED phase09_receipt_complete ck_fg_receipt_shortfall_open#2 2 | test_a_short_receipt_and_a_short_wrong_grade_stand_side_by_side
+KILLED phase09_receipt_complete ck_fg_receipt_stands_in_production#1 1 | test_production_books_the_same_receipt_first
+KILLED phase09_receipt_discrepancy_guard ck_fg_receipt_discrepancy_facts#4 1 | test_a_discrepancy_states_the_facts
+KILLED phase09_receipt_discrepancy_guard ck_fg_receipt_discrepancy_needed#5 1 | test_a_discrepancy_states_the_facts
+KILLED phase09_receipt_discrepancy_guard ck_fg_receipt_discrepancy_of_receipt#3 1 | test_a_discrepancy_states_the_facts
+KILLED phase09_receipt_discrepancy_guard ck_fg_receipt_discrepancy_of_return#2 1 | test_a_shortfall_of_a_wrong_grade_opens_a_discrepancy
+KILLED phase09_receipt_discrepancy_guard ck_fg_receipt_discrepancy_resolver_is_actor#0 1 | test_a_discrepancy_is_resolved_once_by_somebody_who_did_not_count
+KILLED phase09_receipt_discrepancy_guard ck_fg_receipt_discrepancy_resolver_not_counter#1 1 | test_a_discrepancy_is_resolved_once_by_somebody_who_did_not_count
+KILLED phase09_receipt_guard ck_fg_receipt_booked_in_production#8 2 | test_production_books_the_same_receipt_first
+KILLED phase09_receipt_guard ck_fg_receipt_erp_by_actor#1 1 | test_the_rahkaran_number_is_recorded_once_and_blocks_nothing
+KILLED phase09_receipt_guard ck_fg_receipt_erp_later#2 1 | test_the_rahkaran_number_is_recorded_once_and_blocks_nothing
+KILLED phase09_receipt_guard ck_fg_receipt_erp_once#0 1 | test_the_rahkaran_number_is_recorded_once_and_blocks_nothing
+KILLED phase09_receipt_guard ck_fg_receipt_location#7 2 | test_a_receipt_goes_into_an_active_storage_location
+KILLED phase09_receipt_guard ck_fg_receipt_not_from_return#4 1 | test_goods_of_a_return_are_never_received
+KILLED phase09_receipt_guard ck_fg_receipt_of_release#5 1 | test_a_receipt_repeats_serial_batch_and_unit
+KILLED phase09_receipt_guard ck_fg_receipt_release_active#3 2 | test_goods_are_received_only_under_an_active_release
+KILLED phase09_receipt_guard ck_fg_receipt_unit#6 1 | test_a_receipt_repeats_serial_batch_and_unit
+KILLED phase09_receipt_guard ck_fg_receipt_within_receivable#9 1 | test_a_receipt_stays_within_what_phase08_reports_receivable[_blocked_and_issued]
+KILLED phase09_receipt_guard ck_fg_receipt_within_release#10 1 | test_our_own_sum_limits_receipts_too
+KILLED phase09_return_guard ck_dispatch_return_as_decided#4 1 | test_the_store_posts_what_qc_decided
+KILLED phase09_return_guard ck_dispatch_return_booked_in_production#6 1 | test_the_store_posts_what_qc_decided
+KILLED phase09_return_guard ck_dispatch_return_by_other#11 2 | test_a_wrong_grade_takes_all_goods_of_the_held_release
+KILLED phase09_return_guard ck_dispatch_return_by_other#13 2 | test_a_wrong_receipt_comes_back_whole
+KILLED phase09_return_guard ck_dispatch_return_closer_is_actor#5 1 | test_the_store_posts_what_qc_decided
+KILLED phase09_return_guard ck_dispatch_return_counter_is_actor#0 1 | test_a_return_row
+KILLED phase09_return_guard ck_dispatch_return_decided#2 1 | test_the_store_posts_what_qc_decided
+KILLED phase09_return_guard ck_dispatch_return_goods_in_stock#16 3 | test_a_receipt_comes_back_only_while_its_goods_are_here
+KILLED phase09_return_guard ck_dispatch_return_goods_waiting#15 1 | test_goods_in_a_counted_return_keep_their_receipt
+KILLED phase09_return_guard ck_dispatch_return_of_departed_line#7 1 | test_goods_come_back_only_from_a_line_that_has_left
+KILLED phase09_return_guard ck_dispatch_return_reinspected#1 1 | test_a_count_is_whole
+KILLED phase09_return_guard ck_dispatch_return_release_held#10 1 | test_a_wrong_grade_takes_all_goods_of_the_held_release
+KILLED phase09_return_guard ck_dispatch_return_reversed_alone#17 1 | test_production_takes_a_receipt_back_in_the_same_transaction
+KILLED phase09_return_guard ck_dispatch_return_reversed_in_production#18 1 | test_a_wrong_receipt_comes_back_whole
+KILLED phase09_return_guard ck_dispatch_return_serial#9 1 | test_a_wrong_receipt_comes_back_whole
+KILLED phase09_return_guard ck_dispatch_return_whole_receipt#14 1 | test_a_wrong_receipt_comes_back_whole
+KILLED phase09_return_guard ck_dispatch_return_whole_stock#12 1 | test_a_wrong_grade_takes_all_goods_of_the_held_release
+KILLED phase09_return_guard ck_dispatch_return_within_line#8 2 | test_the_limit_of_every_origin
+KILLED phase09_return_guard ck_dispatch_return_within_release#3 1 | test_no_more_comes_back_under_a_release_than_left_under_it
+KILLED phase09_return_outcome_complete ck_dispatch_return_outcome_posted#0 1 | test_the_store_posts_what_qc_decided
+KILLED phase09_return_outcome_guard ck_dispatch_return_outcome_reinspected#0 2 | test_the_store_posts_what_qc_decided
+KILLED phase09_serial_closeout_guard ck_dispatch_serial_closeout_caused#3 2 | test_a_reopening_names_its_cause_and_person
+KILLED phase09_serial_closeout_guard ck_dispatch_serial_closeout_facts#1 2 | test_the_closeout_repeats_the_facts
+KILLED phase09_serial_closeout_guard ck_dispatch_serial_closeout_order#0 2 | test_the_closeout_repeats_the_facts
+KILLED phase09_serial_closeout_guard ck_dispatch_serial_closeout_true#2 2 | test_the_closeout_repeats_the_facts
+KILLED phase09_shipment_line_guard ck_dispatch_shipment_line_customer#6 1 | test_shipment_line_rules
+KILLED phase09_shipment_line_guard ck_dispatch_shipment_line_draft_only#3 1 | test_a_matched_document_and_a_matched_shipment_are_frozen
+KILLED phase09_shipment_line_guard ck_dispatch_shipment_line_only_results#0 1 | test_results_only_grow_and_nothing_else_changes
+KILLED phase09_shipment_line_guard ck_dispatch_shipment_line_order_line_live#7 2 | test_a_cancelled_or_reduced_order_line_is_not_shipped
+KILLED phase09_shipment_line_guard ck_dispatch_shipment_line_results_after_departure#4 1 | test_shipment_line_rules
+KILLED phase09_shipment_line_guard ck_dispatch_shipment_line_results_grow#1 1 | test_results_only_grow_and_nothing_else_changes
+KILLED phase09_shipment_line_guard ck_dispatch_shipment_line_serial_of_order_line#5 1 | test_shipment_line_rules
+KILLED phase09_shipment_line_guard ck_dispatch_shipment_line_waits_for_count#2 1 | test_the_limit_of_every_origin
+KILLED phase09_shipment_line_guard ck_dispatch_shipment_line_within_order#8 4 | test_returned_goods_are_owed_again
+KILLED phase09_stock_balance_guard ck_fg_stock_balance_exact#1 1 | test_nobody_writes_a_balance_directly
+KILLED phase09_stock_balance_guard ck_fg_stock_balance_ledger_only#0 2 | test_goods_of_a_return_are_outside_counts_and_moves
+KILLED phase09_stock_ledger_guard ck_fg_stock_ledger_count_fits#5 3 | test_an_approved_count_posts_exactly_its_differences
+KILLED phase09_stock_ledger_guard ck_fg_stock_ledger_quarantine_kept#4 1 | test_goods_leave_quarantine_only_while_their_release_is_active
+KILLED phase09_stock_ledger_guard ck_fg_stock_ledger_receipt_fits#3 2 | test_a_receipt_and_its_ledger_entry_belong_together
+KILLED phase09_stock_ledger_guard ck_fg_stock_ledger_release_in_force#0 2 | test_a_move_keeps_the_sum
+KILLED phase09_stock_ledger_guard ck_fg_stock_ledger_serial#1 1 | test_a_move_keeps_the_sum
+KILLED phase09_stock_ledger_guard ck_fg_stock_ledger_surplus_restores#6 5 | test_released_goods_go_back_under_the_release_that_names_the_return
+KILLED phase09_stock_ledger_guard ck_fg_stock_ledger_to_location_active#2 2 | test_a_move_keeps_the_sum
+KILLED phase09_stock_ledger_post ck_fg_stock_ledger_within_release#0 1 | test_the_ledger_never_takes_in_more_than_qc_released
+KILLED phase09_unproven_ledger_kind_closed ck_fg_stock_ledger_booked_again#10 2 | test_a_wrong_receipt_comes_back_whole
+KILLED phase09_unproven_ledger_kind_closed ck_fg_stock_ledger_dispatch_fits#0 3 | test_a_departure_is_whole_and_recorded_by_who_takes_the_step
+KILLED phase09_unproven_ledger_kind_closed ck_fg_stock_ledger_issue_fits#1 2 | test_blocked_goods_leave_only_on_the_decision_of_qc
+KILLED phase09_unproven_ledger_kind_closed ck_fg_stock_ledger_issue_quantity#2 2 | test_blocked_goods_leave_only_on_the_decision_of_qc
+KILLED phase09_unproven_ledger_kind_closed ck_fg_stock_ledger_outcome_fits#7 1 | test_the_store_posts_what_qc_decided
+KILLED phase09_unproven_ledger_kind_closed ck_fg_stock_ledger_released_again#8 1 | test_released_goods_go_back_under_the_release_that_names_the_return
+KILLED phase09_unproven_ledger_kind_closed ck_fg_stock_ledger_released_location#9 1 | test_released_goods_go_back_under_the_release_that_names_the_return
+KILLED phase09_unproven_ledger_kind_closed ck_fg_stock_ledger_return_in_fits#6 2 | test_a_count_is_whole
+KILLED phase09_unproven_ledger_kind_closed ck_fg_stock_ledger_return_serial#3 1 | test_a_count_is_whole
+KILLED phase09_unproven_ledger_kind_closed ck_fg_stock_ledger_sent_back_fits#5 1 | test_a_wrong_receipt_comes_back_whole
+KILLED phase09_unproven_ledger_kind_closed ck_fg_stock_ledger_within_return#4 5 | test_a_count_is_whole
+KILLED phase09_unproven_pick_closed ck_fg_stock_balance_pick_exact#0 1 | test_nobody_writes_a_balance_directly
+KILLED phase09_unproven_resolution_closed ck_fg_receipt_discrepancy_goods_found#0 1 | test_a_discrepancy_is_resolved_once_by_somebody_who_did_not_count
+KILLED phase09_unproven_resolution_closed ck_fg_receipt_discrepancy_returned#1 2 | test_a_receipt_that_goes_back_closes_its_discrepancy
+KILLED phase09_unproven_state_closed ck_dispatch_shipment_accounted#4 1 | test_a_shipment_is_reconciled_when_every_piece_is_accounted_for
+KILLED phase09_unproven_state_closed ck_dispatch_shipment_all_received#2 1 | test_the_state_follows_the_results
+KILLED phase09_unproven_state_closed ck_dispatch_shipment_departure_facts#0 1 | test_a_departure_is_whole_and_recorded_by_who_takes_the_step
+KILLED phase09_unproven_state_closed ck_dispatch_shipment_departure_time#1 1 | test_a_departure_is_whole_and_recorded_by_who_takes_the_step
+KILLED phase09_unproven_state_closed ck_dispatch_shipment_no_open_return#5 1 | test_a_shipment_is_reconciled_when_every_piece_is_accounted_for
+KILLED phase09_unproven_state_closed ck_dispatch_shipment_return_exists#3 1 | test_the_state_follows_the_results
+
+=== B. Changes inside the rules and locks, first run: 62 of 71 killed ===
+KILLED phase09_check_return "r.origin = 'GRADE_ERROR' AND r.counted_qty < r.qty"->'false' 1 | test_a_shortfall_of_a_wrong_grade_opens_a_discrepancy
+KILLED phase09_check_return 'AND ended_at IS NULL'->'AND false' 1 | test_nothing_found_of_a_receipt_ends_its_notice
+KILLED phase09_check_return 'OR EXISTS (SELECT 1 FROM public.quality_return_notice_record x WHERE'->'OR EXISTS (SELECT 1 FROM public.quality_' 1 | test_a_count_is_whole
+KILLED phase09_check_shipment ' AND superseded_at IS NULL'->'' 1 | test_what_the_customer_said_has_a_proof
+KILLED phase09_check_shipment ' AND u.shipment_line_id = l.id'->'' 1 | test_the_permit_is_booked_with_the_departure
+KILLED phase09_check_shipment 'OR lines.lost OR EXISTS'->'OR EXISTS' 1 | test_what_the_customer_said_has_a_proof
+KILLED phase09_delivery_proof_guard " AND d.sensitivity <> 'S1'"->'' 1 | test_a_proof_row
+KILLED phase09_delivery_proof_guard "v.scan_status = 'CLEAN' AND "->'' 1 | test_a_proof_row
+KILLED phase09_delivery_proof_guard 'WHERE id = NEW.shipment_id FOR NO KEY UPDATE'->'WHERE id = NEW.shipment_id' 1 | test_a_proof_is_not_taken_away_while_an_answer_is_written
+KILLED phase09_document_line_drawn "AND r.origin = 'DISPATCH_ENTRY_ERROR'"->'' 2 | test_returned_goods_are_owed_again
+KILLED phase09_document_line_drawn 'coalesce(sum(r.counted_qty), 0)'->'0' 1 | test_a_wrong_departure_gives_the_document_back
+KILLED phase09_entered 'WHERE c.qc_release_id = p_release AND r.counted_qty IS NOT NULL'->'WHERE false' 1 | test_a_receipt_that_goes_back_closes_its_discrepancy
+KILLED phase09_free_stock 'on_hand_qty - picked_qty'->'on_hand_qty' 1 | test_a_receipt_comes_back_only_while_its_goods_are_here
+KILLED phase09_grade_allowed 'g.rank <= w.rank'->'g.rank = w.rank' 1 | test_the_same_or_a_higher_grade_leaves
+KILLED phase09_grade_allowed 'g.rank <= w.rank'->'true' 1 | test_a_fact_that_is_gone_stops_the_pick_and_the_departure[higher
+KILLED phase09_grade_allowed 'p_rec.deviation_permit_id IS NOT NULL AND public.phase08_permit_fits(p'->'p_rec.deviation_permit_id IS NOT NULL' 1 | test_the_permit_is_booked_with_the_departure
+KILLED phase09_lock_order_lines 'ORDER BY id FOR NO KEY UPDATE'->'ORDER BY id' 5 | test_a_loss_that_did_not_see_the_last_departure_is_refused
+KILLED phase09_on_hand "AND kind <> 'RETURN_RELEASED'"->'' 3 | test_released_goods_go_back_under_the_release_that_names_the_return
+KILLED phase09_picked 'AND NOT EXISTS (SELECT 1 FROM public.fg_stock_ledger WHERE pick_id = p'->'' 1 | test_the_picks_of_a_line_are_its_quantity
+KILLED phase09_prove_goods "AND status = 'ACTIVE'"->'' 1 | test_a_fact_that_is_gone_stops_the_pick_and_the_departure[place
+KILLED phase09_prove_goods "kind = 'STORAGE' AND "->'' 1 | test_goods_come_from_an_active_storage_and_from_their_own_serial
+KILLED phase09_prove_goods 'ORDER BY id FOR NO KEY UPDATE'->'ORDER BY id' 1 | test_a_departure_waits_for_a_hold_and_a_hold_for_a_departure
+KILLED phase09_receipt_complete ' AND return_id IS NULL'->'' 1 | test_a_short_receipt_and_a_short_wrong_grade_stand_side_by_side
+KILLED phase09_receipt_discrepancy_guard ck_fg_receipt_discrepancy_of_return off 1 | test_a_shortfall_of_a_wrong_grade_opens_a_discrepancy
+KILLED phase09_return_counted 'SET drawn_qty = public.phase09_document_line_drawn(d)'->'SET drawn_qty = drawn_qty' 1 | test_a_wrong_departure_gives_the_document_back
+KILLED phase09_return_guard "'RECEIVED_IN_QUARANTINE', 'REINSPECTED')"->"'RECEIVED_IN_QUARANTINE')" 1 | test_goods_in_a_counted_return_keep_their_receipt
+KILLED phase09_return_guard "(r.id = NEW.id OR r.state IN ('REINSPECTED', 'CLOSED'))"->'r.id = NEW.id' 1 | test_no_more_comes_back_under_a_release_than_left_under_it
+KILLED phase09_return_guard "AND state <> 'CANCELLED'"->'' 1 | test_the_limit_of_every_origin
+KILLED phase09_return_guard ' AND e.qc_release_id = x.original_release_record_id'->'' 1 | test_no_more_comes_back_under_a_release_than_left_under_it
+KILLED phase09_return_guard 'PERFORM public.phase09_lock_order_lines((SELECT shipment_id FROM publi'->'PERFORM 1 FROM public.commercial_custome' 1 | test_a_return_takes_all_order_lines_of_its_shipment
+KILLED phase09_return_guard 'coalesce(counted_qty, qty)'->'qty' 1 | test_the_limit_of_every_origin
+KILLED phase09_return_guard 'id = coalesce(c.qc_release_id, NEW.graded_release_id) FOR NO KEY UPDAT'->'id = coalesce(c.qc_release_id, NEW.grade' 1 | test_a_receipt_does_not_go_back_while_its_goods_leave
+KILLED phase09_return_guard 'source_id IN (NEW.id, decision)'->'source_id IN (decision)' 2 | test_the_store_posts_what_qc_decided
+KILLED phase09_return_guard ck_dispatch_return_decided off 1 | test_the_store_posts_what_qc_decided
+KILLED phase09_serial_closeout_guard '               AND updated_by_id = NEW.triggered_by_id AND updated_at '->'               )' 1 | test_a_reopening_names_its_cause_and_person
+KILLED phase09_serial_closeout_guard ' AND NEW.triggered_by_id = coalesce(updated_by_id, authorized_by_id)'->'' 1 | test_a_reopening_names_its_cause_and_person
+KILLED phase09_serial_closeout_guard ' AND s.dispatched_by_id = NEW.triggered_by_id'->'' 2 | test_the_closeout_repeats_the_facts
+KILLED phase09_serial_closeout_guard ' AND s.updated_at >= transaction_timestamp()'->'' 1 | test_a_closeout_is_caused_by_its_own_transaction
+KILLED phase09_serial_closeout_guard ck_dispatch_serial_closeout_facts off 1 | test_the_closeout_repeats_the_facts
+KILLED phase09_serial_closeout_guard ck_dispatch_serial_closeout_order off 1 | test_the_closeout_repeats_the_facts
+KILLED phase09_serial_closeout_guard ck_dispatch_serial_closeout_true off 1 | test_the_closeout_repeats_the_facts
+KILLED phase09_serial_facts "AND state NOT IN ('CLOSED', 'CANCELLED')"->'' 1 | test_the_whole_path_once
+KILLED phase09_serial_facts 'AND shipment_line_id IS NOT NULL '->'' 1 | test_a_wrong_grade_takes_all_goods_of_the_held_release
+KILLED phase09_serial_planned 'coalesce(sum(r.counted_qty), 0)'->'0' 1 | test_returned_goods_are_owed_again
+KILLED phase09_serial_planned 'l.qty - l.refused_qty - l.lost_qty'->'l.qty - l.lost_qty' 1 | test_returned_goods_are_owed_again
+KILLED phase09_serial_planned 'l.qty - l.refused_qty - l.lost_qty'->'l.qty - l.refused_qty' 1 | test_returned_goods_are_owed_again
+KILLED phase09_shipment_free_picks 'SET freed_at = statement_timestamp()'->'SET freed_at = NULL' 1 | test_a_pick_reserves_the_goods_until_the_shipment_goes_back
+KILLED phase09_shipment_line_guard "AND state = 'AUTHORIZED'"->'' 2 | test_the_limit_of_every_origin
+KILLED phase09_shipment_line_guard '        PERFORM public.phase09_lock_order_lines(NEW.shipment_id);\n'->'' 2 | test_two_shipments_with_crossed_lines_do_not_deadlock
+KILLED phase09_stock_ledger_guard "WHERE qc_release_id = NEW.qc_release_id AND kind IN ('COUNT_IN', 'COUN"->"WHERE kind IN ('COUNT_IN', 'COUNT_OUT')" 2 | test_a_surplus_of_one_release_does_not_use_the_shortage_of_another
+KILLED phase09_unproven_ledger_kind_closed " AND state = 'ACTIVE'"->'' 1 | test_released_goods_go_back_under_the_release_that_names_the_return
+KILLED phase09_unproven_ledger_kind_closed "(kind = NEW.kind OR (kind LIKE 'RETURN\\_%' AND NEW.kind LIKE 'RETURN\\_"->'kind = NEW.kind' 51 | test_the_store_posts_what_qc_decided
+KILLED phase09_unproven_ledger_kind_closed '               AND p.xact_id = pg_current_xact_id()::text::bigint'->'' 1 | test_the_good_part_is_booked_again_in_the_same_transaction
+KILLED phase09_unproven_ledger_kind_closed 'AND customer_return_id = NEW.return_id'->'' 1 | test_released_goods_go_back_under_the_release_that_names_the_return
+KILLED phase09_unproven_ledger_kind_closed 'm.reversal_id IS NULL AND '->'' 1 | test_the_good_part_is_booked_again_in_the_same_transaction
+KILLED phase09_unproven_resolution_closed 'NEW.return_id IS NOT NULL OR EXISTS'->'EXISTS' 1 | test_a_shortfall_of_a_wrong_grade_opens_a_discrepancy
+KILLED phase09_unproven_resolution_closed 'NEW.return_id IS NOT NULL OR public'->'public' 1 | test_a_shortfall_of_a_wrong_grade_opens_a_discrepancy
+KILLED phase09_unproven_state_closed "(NEW.dispatched_at AT TIME ZONE 'Asia/Tehran')::date <> (statement_tim"->'false' 1 | test_a_departure_is_whole_and_recorded_by_who_takes_the_step
+KILLED phase09_unproven_state_closed ' OR NEW.dispatched_at < NEW.document_matched_at'->'' 1 | test_a_departure_is_whole_and_recorded_by_who_takes_the_step
+KILLED phase09_unproven_state_closed 'NEW.dispatched_at > statement_timestamp() OR '->'' 1 | test_a_departure_is_whole_and_recorded_by_who_takes_the_step
+KILLED phase09_unproven_state_closed 'PERFORM public.phase09_prove_goods(NEW.id, NEW.customer_id, false);'->'' 1 | test_a_fact_that_is_gone_stops_the_pick_and_the_departure[order
+KILLED phase09_unproven_state_closed 'PERFORM public.phase09_prove_goods(NEW.id, NEW.customer_id, true);'->'' 2 | test_a_fact_that_is_gone_stops_the_pick_and_the_departure[order
+SURVIVED phase09_entered "'RETURN_RELEASED'"->"'X'" 3 | 3 passed in 5.67s
+SURVIVED phase09_lock_shipment_facts 'FOR NO KEY UPDATE'->'FOR SHARE' 1 | 1 passed in 6.73s
+SURVIVED phase09_pick_guard 'WHERE id = NEW.qc_release_id FOR NO KEY UPDATE'->'WHERE id = NEW.qc_release_id' 2 | 2 passed in 14.09s
+SURVIVED phase09_prove_goods ' AND NOT EXISTS (SELECT 1 FROM public.dispatch_return WHERE receipt_id'->'' 2 | 2 passed in 2.90s
+SURVIVED phase09_return_guard '           FOR NO KEY UPDATE;'->'           ;' 1 | 1 passed in 6.37s
+SURVIVED phase09_return_guard ' AND p.xact_id = pg_current_xact_id()::text::bigint'->'' 1 | 1 passed in 6.09s
+SURVIVED phase09_shipment_draw "NEW.state NOT IN ('DOCUMENT_MATCHED', 'DRAFT', 'CANCELLED')"->'false' 1 | 1 passed in 4.42s
+SURVIVED phase09_unproven_ledger_kind_closed " AND s.state = 'DISPATCHED'"->'' 1 | 1 passed in 2.19s
+SURVIVED phase09_unproven_ledger_kind_closed 'r.qty ELSE r.counted_qty'->'r.qty ELSE r.qty' 51 | 64 passed in 60.75s (0:01:00)
+
+=== C. Run again after tests were added or sharpened, and with two locks or conditions off together: 9 of 10 killed ===
+KILLED phase09_on_hand "AND kind <> 'RETURN_RELEASED'"->'' 3 | test_released_goods_go_back_under_the_release_that_names_the_return
+KILLED phase09_entered "'RETURN_RELEASED'"->"'X'" 3 | test_released_goods_go_back_under_the_release_that_names_the_return
+KILLED phase09_unproven_ledger_kind_closed 'r.qty ELSE r.counted_qty'->'r.qty ELSE r.qty' 1 | test_quarantine_takes_and_gives_a_return_only_once
+KILLED phase09_prove_goods ' AND NOT EXISTS (SELECT 1 FROM public.dispatch_return WHERE receipt_id'->'' 1 | test_nothing_more_leaves_for_a_receipt_that_was_sent_back
+KILLED phase09_return_guard neither shipment nor order lines locked 1 | test_two_returns_of_one_line_never_exceed_it
+KILLED phase09_return_guard no transaction asked of the reversal 1 | test_production_takes_a_receipt_back_in_the_same_transaction
+KILLED phase09_lock_shipment_facts+phase09_lock_order_lines all locks shared 3 | test_departures_under_different_releases_wait_for_the_serial
+SURVIVED phase09_pick_guard+phase09_prove_goods no release lock at a pick 2 | 2 passed in 11.39s
+KILLED phase09_shipment_draw "NEW.state NOT IN ('DOCUMENT_MATCHED', 'DRAFT', 'CANCELLED')"->'false' 1 | test_only_the_match_and_its_undoing_lock_the_document_line
+KILLED phase09_pick_guard+phase09_prove_goods+phase09_unproven_pick_closed release lock off in pick, proof and balance 3 | test_a_departure_waits_for_a_hold_and_a_hold_for_a_departure
+
+=== D. What survives, and why it stays ===
+The change is covered by a second guard; without both, a test fails where C names the pair.
+- phase09_lock_shipment_facts, documents FOR SHARE: the order lines are locked before; pair "all locks shared" is killed.
+- phase09_return_guard without the shipment lock: the order lines are locked too; pair "neither ..." is killed.
+- phase09_return_guard, reversal without transaction id: ck_dispatch_return_reversed_alone refuses it as well; pair killed.
+- phase09_unproven_ledger_kind_closed without state DISPATCHED: before the step dispatched_by is empty, so the person does not fit;
+  by reading, not shown by a pair.
+- phase09_pick_guard without the release lock, also with phase09_prove_goods: two picks of one release wait at the order line of
+  the serial, a pick and a returned receipt at the balance row. By reading; no test fails without this lock. It is kept for the lock order.

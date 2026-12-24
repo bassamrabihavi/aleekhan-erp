@@ -808,6 +808,18 @@ class Migration(migrations.Migration):
             model_name="fgreceiptdiscrepancy",
             index=models.Index(fields=["goods_return"], name="ix_fgdis_goods_return"),
         ),
+        migrations.RemoveConstraint(
+            model_name="fgreceiptdiscrepancy",
+            name="uq_fg_receipt_discrepancy_one_open",
+        ),
+        migrations.AddConstraint(
+            model_name="fgreceiptdiscrepancy",
+            constraint=models.UniqueConstraint(
+                condition=models.Q(("state", "OPEN"), ("goods_return__isnull", True)),
+                fields=("qc_release",),
+                name="uq_fg_receipt_discrepancy_one_open",
+            ),
+        ),
         migrations.AddConstraint(
             model_name="fgreceiptdiscrepancy",
             constraint=models.UniqueConstraint(

@@ -108,25 +108,18 @@ def test_two_receipts_that_fit_are_both_counted() -> None:
     assert f.on_hand(rec, loc) == 10
 
 
-def test_a_receipt_waits_for_a_surplus_and_the_other_way_round() -> None:
-    """Production does not see the surplus: the lock of the release and our own sum stop the second one."""
-    g, rec, loc = _world(7)
-    by, approver = user(), user()
-    c = f.counted(loc, rec, 9)
+def test_one_missing_piece_is_found_only_once() -> None:
+    """Two counts in two places that both find it: the second one waits for the release and is refused."""
+    _g, rec, a = _world(7)
+    b, by = f.location(), user()
+    f.approve_count(f.counted(a, rec, 6))
+    here, there = f.counted(a, rec, 7), f.counted(b, rec, 1)
     result = _second_session_waits_for_first(
-        lambda: f.receive(g, rec, 3, location=f.location(created_by=by), by=by),
-        lambda: f.approve_count(c, approver),
+        lambda: f.approve_count(there, by), lambda: f.approve_count(here)
     )
-    _refused(result, "ck_fg_receipt_within_release")
-    assert f.on_hand(rec, loc) == 9
-
-    g, rec, loc = _world(7, g.grades)
-    c = f.counted(loc, rec, 9)
-    result = _second_session_waits_for_first(
-        lambda: f.approve_count(c, approver), lambda: f.receive(g, rec, 3, location=f.location(), by=by)
-    )
-    _refused(result, "ck_fg_stock_ledger_within_release")
-    assert (f.on_hand(rec, loc), FgCount.objects.get(pk=c.pk).state) == (7, "SUBMITTED")
+    _refused(result, "ck_fg_stock_ledger_surplus_restores")
+    assert (f.on_hand(rec, a), f.on_hand(rec, b)) == (7, 0)
+    assert FgCount.objects.get(pk=there.pk).state == "SUBMITTED"
 
 
 def test_a_receipt_waits_for_a_hold() -> None:

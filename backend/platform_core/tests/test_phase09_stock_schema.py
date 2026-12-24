@@ -450,14 +450,17 @@ def test_a_receipt_stays_within_what_phase08_reports_receivable(
     f.receive(goods, rec, left)
 
 
-def test_a_surplus_leaves_less_to_receive(goods: p.Goods, rec: QualityReleaseRecord) -> None:
-    """Only our own sum sees it: Production and PHASE_08 still report 3."""
+def test_our_own_sum_limits_receipts_too(goods: p.Goods, rec: QualityReleaseRecord) -> None:
+    """The second limit behind that of PHASE_08. No statement reaches it, so the stock is raised by hand."""
     r = f.receive(goods, rec, 7)
-    f.approve_count(f.counted(r.location, rec, 9))
-    assert (_entered(rec), _receivable(rec)) == (9, 3)
-    _receipt_refused("ck_fg_receipt_within_release", goods, rec, 2)
-    f.receive(goods, rec, 1)
-    assert _entered(rec) == 10
+    entry = FgStockLedgerEntry.objects.get(receipt=r)
+    with refused("ck_fg_receipt_within_release"):
+        booked = f.book_production(goods, rec, 2)
+        _triggers_off("fg_stock_ledger")
+        given = {"to_location": r.location, "count_line_id": uuid.uuid4(), "reason": f.REASON}
+        f.entry("COUNT_IN", rec, 2, recorded_by=entry.recorded_by, **given)
+        f.receipt_row(rec, booked, 2)
+    f.receive(goods, rec, 3)
 
 
 def test_the_rahkaran_number_is_recorded_once_and_blocks_nothing(
@@ -861,27 +864,51 @@ def test_a_count_is_not_approved_when_the_stock_changed(goods: p.Goods, rec: Qua
     assert f.on_hand(rec, r.location) == 5
 
 
-def test_a_surplus_stays_within_the_release(goods: p.Goods, rec: QualityReleaseRecord) -> None:
-    """INV-09-02 whatever the source."""
-    loc = f.location()
-    with refused("ck_fg_stock_ledger_surplus_was_received"):  # nothing received yet: receive it
+def test_a_surplus_only_restores_what_counts_took_out(goods: p.Goods, rec: QualityReleaseRecord) -> None:
+    """REV-0971: Production and PHASE_08 do not see a count, so pieces beyond the receipts are received."""
+    loc, rule = f.location(), "ck_fg_stock_ledger_surplus_restores"
+    with refused(rule):  # nothing received yet
         f.approve_count(f.counted(loc, rec, 1))
     f.receive(goods, rec, 8, location=loc)
-    with refused("ck_fg_stock_ledger_within_release"):
-        f.approve_count(f.counted(loc, rec, 11))
-    f.approve_count(f.counted(loc, rec, 5))
-    f.approve_count(f.counted(loc, rec, 10))  # found again, and two more: all ten
-    assert (_entered(rec), f.on_hand(rec, loc)) == (10, 10)
-    with refused("ck_fg_stock_ledger_within_release"):  # one more, wherever it is found
-        f.approve_count(f.counted(f.location(), rec, 1))
-
-
-def test_a_surplus_leaves_out_the_part_closed_for_receipt(goods: p.Goods) -> None:
-    rec, _left = _part_closed(goods)
-    loc = FgReceipt.objects.get(qc_release=rec).location
-    with refused("ck_fg_stock_ledger_within_release"):  # those pieces have another release now
-        f.approve_count(f.counted(loc, rec, 8))
+    c = f.counted(loc, rec, 10)
+    with refused(rule):  # within the release, but nobody received the two
+        f.approve_count(c)
+    f.decide_count(c, "REJECTED")
+    f.receive(goods, rec, 2, location=loc)
+    f.approve_count(f.counted(loc, rec, 10))
+    assert (_entered(rec), _receivable(rec), f.on_hand(rec, loc)) == (10, 0, 10)
     f.approve_count(f.counted(loc, rec, 7))
+    other = f.location()
+    f.approve_count(f.counted(other, rec, 2))  # two of the three lie elsewhere
+    with refused(rule):
+        f.approve_count(f.counted(other, rec, 4))
+    f.approve_count(f.counted(other, rec, 3))
+    with refused(rule):
+        f.approve_count(f.counted(loc, rec, 8))
+    assert (_entered(rec), f.on_hand(rec, loc), f.on_hand(rec, other)) == (10, 7, 3)
+
+
+def test_a_surplus_of_one_release_does_not_use_the_shortage_of_another(
+    goods: p.Goods, rec: QualityReleaseRecord
+) -> None:
+    other, loc = _released(goods, 5), f.location()
+    f.receive(goods, rec, 6, location=loc)
+    f.receive(goods, other, 3, location=loc)
+    f.approve_count(f.counted(loc, rec, 5))
+    with refused("ck_fg_stock_ledger_surplus_restores"):
+        f.approve_count(f.counted(loc, other, 4))
+    f.approve_count(f.counted(loc, rec, 6))
+
+
+def test_the_ledger_never_takes_in_more_than_qc_released(goods: p.Goods, rec: QualityReleaseRecord) -> None:
+    """The last limit, behind the guards of every kind: with those switched off it still holds."""
+    r = f.receive(goods, rec, 10)
+    with refused("ck_fg_stock_ledger_within_release"):
+        p.settle()
+        for name in ("a_closed", "g_guard"):
+            _raw(f"ALTER TABLE public.fg_stock_ledger DISABLE TRIGGER trg_fg_stock_ledger_{name}")
+        given = {"to_location": r.location, "count_line_id": uuid.uuid4(), "reason": f.REASON}
+        f.entry("COUNT_IN", rec, 1, recorded_by=r.counted_by, **given)
 
 
 def test_held_goods_are_counted_withdrawn_ones_are_not_posted(

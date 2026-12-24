@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from importlib import import_module
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -484,13 +484,38 @@ def test_goods_that_qc_sent_away_are_not_picked(w: World) -> None:
     assert _balance(w.rec, w.loc) == (8, 8)
 
 
+def test_goods_whose_receipt_production_took_back_alone_do_not_leave(w: World) -> None:
+    """REV-0975: the two books disagree, so nothing of the release goes until they are reconciled."""
+    sh = w.picked(4)
+    w.g.unreceive(FgReceipt.objects.get(qc_release=w.rec).pk)
+    with refused("ck_dispatch_pick_receipt_stands"):
+        f.depart(sh)
+    f.reopen(sh)
+    f.match(sh, [w.dl])
+    with refused("ck_dispatch_pick_receipt_stands"):
+        f.pick_all(sh, w.rec, w.loc)
+
+
 # ======================================================================================== departure
 def test_a_departure_is_whole_and_recorded_by_who_takes_the_step(w: World) -> None:
     sh, by = w.picked(4), user()
     (row,) = f.living_picks(sh)
-    for over in ({"dispatched_by": user()}, {"dispatched_at": datetime.now(ZoneInfo("UTC")) + timedelta(1)}):
-        with refused("ck_dispatch_shipment_departure_facts"):
-            f.step(sh, by, "DISPATCHED", **{"dispatched_by": by, "dispatched_at": Now(), **over})
+    with refused("ck_dispatch_shipment_departure_facts"):
+        f.step(sh, by, "DISPATCHED", dispatched_by=user(), dispatched_at=Now())
+    now, matched = datetime.now(ZoneInfo("UTC")), _fresh(sh).document_matched_at
+    for wrong_time in (
+        now + timedelta(minutes=5),
+        matched - timedelta(microseconds=1),
+        datetime(2001, 1, 1, tzinfo=UTC),
+    ):
+        with refused("ck_dispatch_shipment_departure_time"):
+            f.step(sh, by, "DISPATCHED", dispatched_by=by, dispatched_at=wrong_time)
+    with refused("ck_dispatch_shipment_departure_time"):  # matched long ago, entered some days late
+        _triggers_off("dispatch_shipment")
+        _set(sh, document_matched_at=now - timedelta(9))
+        p.settle()
+        _raw("ALTER TABLE public.dispatch_shipment ENABLE TRIGGER USER")
+        f.step(sh, by, "DISPATCHED", dispatched_by=by, dispatched_at=now - timedelta(2))
     with refused("ck_fg_stock_ledger_dispatch_fits"):  # not before the step
         f.dispatch_entry(row, by)
 
@@ -815,7 +840,10 @@ def test_a_count_is_whole(w: World) -> None:
     f.count_back(r, 2, place)
     b = FgStockBalance.objects.get(goods_return=r)
     assert (b.qc_release_id, b.on_hand_qty, b.picked_qty, b.location_id) == (None, 2, 0, place.pk)
+    with refused("ck_fg_stock_ledger_within_return"):
+        goods(recorded_by=_fresh(r).received_by)
     with refused("uq_fg_stock_ledger_return_in_once"):
+        _triggers_off("fg_stock_ledger")
         goods(recorded_by=_fresh(r).received_by)
 
 
@@ -916,8 +944,12 @@ def test_the_store_posts_what_qc_decided(w: World) -> None:
     f.close_return(w.g, r, loc, by)
     assert f.on_hand(new, loc) == 2
     assert FgStockBalance.objects.get(goods_return=r).on_hand_qty == 0
+    again = DispatchReturnOutcome.objects.get(disposition="SCRAP")
+    with refused("ck_fg_stock_ledger_within_return"):
+        f.outcome_entry(again)
     with refused("uq_fg_stock_ledger_outcome_once"):
-        f.outcome_entry(DispatchReturnOutcome.objects.get(disposition="SCRAP"))
+        _triggers_off("fg_stock_ledger")
+        f.outcome_entry(again)
     with refused("terminal_immutable"):
         _set(r, state="REINSPECTED")
 
@@ -941,7 +973,8 @@ def test_released_goods_go_back_under_the_release_that_names_the_return(w: World
         close(new, f.location(kind="QUARANTINE"))
     quarantine = FgStockBalance.objects.get(goods_return=r).location
     close(new, w.loc)
-    with refused("ck_fg_stock_ledger_within_release"):  # INV-09-02 holds for the new release too
+    assert _rows("SELECT public.phase09_entered(%s)", [new.pk]) == [(3,)]
+    with refused("ck_fg_stock_ledger_surplus_restores"):
         f.approve_count(f.counted(w.loc, new, 4))
     f.move(new, 2, w.loc, quarantine)  # now as goods of the release, beside the empty balance of the return
     assert (f.on_hand(new, w.loc), f.on_hand(new, quarantine)) == (1, 2)
@@ -974,6 +1007,25 @@ def test_goods_left_with_another_release_than_they_come_back_under(w: World) -> 
     r = f.count_back(f.authorize("DISPATCH_ENTRY_ERROR", _line(sh), 3), 3)
     f.reinspect(w.g, r, [("RELEASED", 2, w.rec, "A+"), ("RELEASED", 1, more, "A+")])
     assert [o.qty for o in f.close_return(w.g, r, w.loc)] == [2, 1]
+
+
+def test_no_more_comes_back_under_a_release_than_left_under_it(w: World) -> None:
+    """REV-0973: 3 left under one release and 1 under another."""
+    more, place = w.more(2)
+    sh = f.matched_shipment(w.line, 4, w.dl)
+    f.depart(f.pick(sh, [(_line(sh), w.rec, w.loc, 3), (_line(sh), more, place, 1)]))
+    first = f.count_back(f.authorize("DISPATCH_ENTRY_ERROR", _line(sh), 2), 2)
+    rule = "ck_dispatch_return_within_release"
+    with refused(rule):
+        f.reinspect(w.g, first, [("RELEASED", 2, more, "A+")])
+    f.reinspect(w.g, first, [("RELEASED", 1, w.rec, "A+"), ("SCRAP", 1, more, None)])
+    second = f.count_back(f.authorize("DISPATCH_ENTRY_ERROR", _line(sh), 2), 2)
+    with refused(rule):  # the only piece of the second release is back already
+        f.reinspect(w.g, second, [("RELEASED", 1, w.rec, "A+"), ("RELEASED", 1, more, "A+")])
+    f.close_return(w.g, first)
+    with refused(rule):  # also after that return is closed
+        f.reinspect(w.g, second, [("RELEASED", 1, w.rec, "A+"), ("RELEASED", 1, more, "A+")])
+    f.reinspect(w.g, second, [("RELEASED", 2, w.rec, "A+")])
 
 
 # ======================================================================================== wrong receipt
@@ -1072,12 +1124,22 @@ def test_the_only_receipt_stays_while_goods_of_the_release_are_out() -> None:
         f.send_receipt_back(w.g, first)
 
 
-def test_the_last_receipt_covers_a_surplus(w: World) -> None:
+def test_found_goods_are_received_before_they_are_shipped_or_sent_back(w: World) -> None:
+    """REV-0971: 6 of 10 received, 10 found. Whatever leaves the stock, QC and Production know it."""
     rec = w.g.released(10)
-    r = f.receive(w.g, rec, 6, location=w.loc)
-    f.approve_count(f.counted(w.loc, rec, 7))  # w.rec is not counted here
-    with refused("ck_dispatch_return_last_receipt"):
-        f.send_receipt_back(w.g, r)
+    f.receive(w.g, rec, 6, location=w.loc)
+    c = f.counted(w.loc, rec, 10)
+    with refused("ck_fg_stock_ledger_surplus_restores"):
+        f.approve_count(c)
+    f.decide_count(c, "REJECTED")
+    f.receive(w.g, rec, 4, location=w.loc)
+    with undone():  # shipped, accepted and all sent back
+        sh = f.shipped(w.g, rec, w.loc, 10, w.dl)
+        f.deliver(sh, received=10)
+        f.count_back(f.authorize("AFTER_ACCEPTANCE", _line(sh), 10), 10)
+    p.hold(rec)
+    r = f.count_back(f.send_grade_back(rec), 10)
+    assert r.counted_qty == 10
 
 
 def test_goods_in_a_counted_return_keep_their_receipt(w: World) -> None:
@@ -1126,17 +1188,6 @@ def test_nothing_found_of_a_receipt_ends_its_notice(w: World) -> None:
     f.count_back(r, 0)
     assert QualityReturnNotice.objects.get(return_id=r.pk).end_kind == "COUNT_ZERO"
     f.receive(w.g, rec, 5, location=w.loc)  # nothing ever was there, so all of it can still come
-
-
-def test_a_surplus_needs_a_receipt_that_stands(w: World) -> None:
-    """Else PHASE_08 sees nothing received and could withdraw the release of goods that lie here."""
-    rec = w.g.released(5)
-    r = f.receive(w.g, rec, 3, location=w.loc)
-    with undone():
-        f.approve_count(f.counted(w.loc, rec, 4))
-    f.count_back(f.send_receipt_back(w.g, r), 0)
-    with refused("ck_fg_stock_ledger_surplus_was_received"):
-        f.approve_count(f.counted(w.loc, rec, 1))
 
 
 # ======================================================================================== wrong grade
@@ -1188,6 +1239,25 @@ def test_a_shortfall_of_a_wrong_grade_opens_a_discrepancy(w: World) -> None:
         with refused(f"ck_fg_receipt_discrepancy_{rule}"):
             f.resolve(d, resolution=resolution)
     f.resolve(d)
+
+
+def test_a_short_receipt_and_a_short_wrong_grade_stand_side_by_side(w: World) -> None:
+    """REV-0976: received 6 of 10 as final, held, sent back, 5 found."""
+    rec = w.g.released(10)
+    f.receive(w.g, rec, 6, location=w.loc, final_count=True)
+    of_receipt = FgReceiptDiscrepancy.objects.get(qc_release=rec)
+    h = p.hold(rec)
+    r = f.count_back(f.send_grade_back(rec), 5)
+    assert FgReceiptDiscrepancy.objects.filter(qc_release=rec, state="OPEN").count() == 2
+    of_grade = FgReceiptDiscrepancy.objects.get(goods_return=r)
+    with refused("uq_fg_receipt_discrepancy_return"):
+        f.discrepancy(rec, r.received_by, goods_return=r, released_qty=6, counted_qty=5)
+    f.resolve(of_receipt)
+    p.lift(h)
+    with refused("ck_fg_receipt_shortfall_open"):  # the other one does not cover a new short receipt
+        x = f.receipt_row(rec, f.book_production(w.g, rec, 1), 1, final_count=True)
+        f.receipt_entry(x)
+    f.resolve(of_grade)
 
 
 def test_the_goods_of_a_wrong_grade_come_back_under_the_right_one() -> None:
@@ -1254,6 +1324,10 @@ def test_the_closeout_repeats_the_facts(w: World) -> None:
         with refused(f"{rule}_cause"):
             _triggers_off("dispatch_serial_closeout")
             f.closeout(w.serial, action, cause, by)
+    for cause, who in (("RETURN_CANCELLED", by), ("RETURN_CLOSED", by), ("DISPATCHED", user())):
+        with refused(f"{rule}_caused"):
+            leave()
+            f.closeout(w.serial, "CLOSE", cause, who)
     f.depart(sh, by)
     with refused(f"{rule}_order"):  # never twice
         f.closeout(w.serial, "CLOSE", "RETURN_CLOSED", by)
@@ -1265,6 +1339,50 @@ def test_the_closeout_repeats_the_facts(w: World) -> None:
         f.step(sh, by, "RETURN_PENDING")
     f.deliver(sh, received=9, lost=1)
     assert _history(w) == [(1, "CLOSE", "DISPATCHED"), (2, "REOPEN", "GOODS_LOST")]
+
+
+def test_a_reopening_names_its_cause_and_person(w: World) -> None:
+    rule = "ck_dispatch_serial_closeout_caused"
+    sh, by = w.shipped(10), user()
+    sl = _line(sh)
+
+    def reopened(cause: str, who: User) -> None:
+        f.closeout(w.serial, "REOPEN", cause, who)
+
+    def opened() -> None:
+        f.goods_return("DISPATCH_ENTRY_ERROR", 1, by, shipment_line=sl)
+        f.step(sh, by, "RETURN_PENDING")
+
+    for cause, who in (("GOODS_REFUSED", by), ("GOODS_LOST", by), ("RETURN_OPENED", user())):
+        with refused(rule):
+            opened()
+            reopened(cause, who)
+
+    def answered(**result: int) -> None:
+        f.proof(sh, by)
+        _result(sh, by, **result)
+        if "refused_qty" in result:
+            f.goods_return("REFUSED", 1, by, shipment_line=sl)
+        f.step(sh, by, "RETURN_PENDING")
+
+    for cause, who in (("RETURN_OPENED", by), ("GOODS_REFUSED", by), ("GOODS_LOST", user())):
+        with refused(rule):
+            answered(lost_qty=1)
+            reopened(cause, who)
+    for cause, who in (("RETURN_OPENED", by), ("GOODS_LOST", by), ("GOODS_REFUSED", user())):
+        with refused(rule):
+            answered(refused_qty=1)
+            reopened(cause, who)
+    with undone():  # a changed order quantity is not ours to prove
+        opened()
+        reopened("ORDER_QTY_CHANGED", user())
+    with undone():
+        answered(lost_qty=1)
+        reopened("GOODS_LOST", by)
+    with undone():
+        answered(refused_qty=1)
+        reopened("GOODS_REFUSED", by)
+    f.authorize("DISPATCH_ENTRY_ERROR", sl, 1)
 
 
 def test_a_cancelled_return_closes_the_serial_again(w: World) -> None:

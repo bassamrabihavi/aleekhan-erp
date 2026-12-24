@@ -12,6 +12,9 @@ import pytest
 from django.db import IntegrityError, connection, transaction
 from django.db.models.functions import Now
 
+from platform_core.devtools import phase05_factories as f5
+from platform_core.devtools import phase06_factories as f6
+from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools import phase08_product_factories as p
 from platform_core.devtools import phase09_factories as f
 from platform_core.devtools.phase01_factories import user
@@ -22,7 +25,8 @@ from platform_core.dispatch.delivery_models import (
     DispatchSerialCloseout,
 )
 from platform_core.dispatch.models import DispatchShipment, DispatchShipmentLine
-from platform_core.dispatch.stock_models import FgReceipt, FgStockBalance, FgStockLedgerEntry
+from platform_core.dispatch.stock_models import FgCountLine, FgReceipt, FgStockBalance, FgStockLedgerEntry
+from platform_core.production.models import QcSubmission, WorkBatch, WorkOrder
 from platform_core.quality.product_models import QualityReleaseRecord
 from platform_core.tests.test_phase05_db_races import _second_session_waits_for_first
 from platform_core.tests.test_phase06_db_races import phase06_race as phase06_race  # pytest fixture
@@ -86,7 +90,7 @@ def test_production_takes_a_receipt_back_in_the_same_transaction(w: World) -> No
     w.g.unreceive(receipt.pk)  # committed alone
     by = user()
     with (
-        pytest.raises(IntegrityError, match="ck_dispatch_return_reversed_in_production"),
+        pytest.raises(IntegrityError, match="ck_dispatch_return_reversed_alone"),
         transaction.atomic(),
     ):
         r = f.goods_return("RECEIPT_ENTRY_ERROR", 10, by, receipt=receipt)
@@ -125,6 +129,119 @@ def test_the_good_part_is_booked_again_in_the_same_transaction(w: World) -> None
     w.g.unreceive(oid)
     f.close_return(w.g, r, w.loc)
     assert f.on_hand(new, w.loc) == 10
+
+
+def test_nothing_more_leaves_for_a_receipt_that_was_sent_back(w: World) -> None:
+    """REV-0970, the case of the review: receipts of 6 and 4 in two places, the 4 go back, later 4 more."""
+    rec, a, b = w.g.released(10), f.location(), f.location()
+    f.receive(w.g, rec, 6, location=a)
+    r = f.send_receipt_back(w.g, f.receive(w.g, rec, 4, location=b))
+    left = {f.on_hand(rec, a), f.on_hand(rec, b)}
+    assert left == {2, 4} or left == {6, 0}
+
+    def more() -> None:
+        for place in (a, b):
+            given = {"from_location": place, "goods_return": r, "receipt": r.receipt, "reason": f.REASON}
+            with pytest.raises(IntegrityError, match="ck_fg_stock_ledger_within_return"):
+                f.entry("RECEIPT_RETURN", rec, 1, recorded_by=r.authorized_by, **given)
+
+    more()
+    f.count_back(r, 4)
+    more()
+    f.reinspect(w.g, r, [("RELEASED", 4, rec, "A+")])
+    f.close_return(w.g, r)
+    more()
+    assert f.on_hand(rec, a) + f.on_hand(rec, b) == 6
+    qty = f.on_hand(rec, a)
+    f.depart(f.pick_all(w.matched(qty), rec, a))  # a receipt that went back in order stops nothing else
+    assert (f.on_hand(rec, a), f.on_hand(rec, b)) == (0, 6 - qty)
+
+
+def test_a_wrong_grade_takes_nothing_later(w: World) -> None:
+    p.hold(w.rec)
+    r = f.send_grade_back(w.rec)
+    given = {"from_location": w.loc, "goods_return": r, "reason": f.REASON}
+    with pytest.raises(IntegrityError, match="ck_fg_stock_ledger_within_return"):
+        f.entry("RECEIPT_RETURN", w.rec, 1, recorded_by=r.authorized_by, **given)
+    f.count_back(r, 10)
+
+
+def test_quarantine_takes_and_gives_a_return_only_once(w: World) -> None:
+    """REV-0970 for the other kinds, in every state of the return."""
+    sh = f.depart(w.picked(6))
+    r, place = f.authorize("DISPATCH_ENTRY_ERROR", _line(sh), 4), f.location(kind="QUARANTINE")
+    f.count_back(r, 3, place)
+    other = f.location(kind="QUARANTINE")
+    into: dict[str, Any] = {"serial": r.serial, "goods_return": r, "recorded_by": r.received_by}
+
+    def refused_again() -> None:
+        for to in (place, other):
+            with pytest.raises(IntegrityError, match="ck_fg_stock_ledger_within_return"):
+                f.entry("RETURN_IN", None, 1, to_location=to, **into)
+
+    refused_again()
+    f.reinspect(w.g, r, [("RELEASED", 1, w.rec, "A+"), ("SCRAP", 2, w.rec, None)])
+    refused_again()
+    outs = f.close_return(w.g, r)
+    refused_again()
+    for o in outs:
+        given = {"from_location": place, "recorded_by": o.recorded_by}
+        with pytest.raises(IntegrityError, match="ck_fg_stock_ledger_within_return"):
+            f.outcome_entry(o, **given)
+        with pytest.raises(IntegrityError, match="ck_dispatch_return_outcome_reinspected"):
+            f.outcome(r, "SCRAP", 1, user())
+    f.deliver(sh, received=3)
+    gone = f.cancel_return(f.authorize("AFTER_ACCEPTANCE", _line(sh), 1))
+    with pytest.raises(IntegrityError, match="ck_fg_stock_ledger_return_in_fits"):  # it was never counted
+        f.entry("RETURN_IN", None, 1, to_location=place, **{**into, "goods_return": gone})
+
+
+def test_a_committed_fact_gets_no_second_entry(w: World) -> None:
+    """The same question for a receipt, a count, a pick and a decision on blocked goods (REV-0970)."""
+    other = f.location()
+    receipt = FgReceipt.objects.get()
+    c = f.counted(w.loc, w.rec, 9)
+    f.approve_count(c)
+    line = FgCountLine.objects.select_related("count").get(count=c)
+    f.depart(w.picked(4))
+    (row,) = DispatchPick.objects.all()
+    by = DispatchShipment.objects.get().dispatched_by
+    assert by is not None
+    blocked = p.blocked(p.hold(w.rec), 2)
+    f.issue_blocked(blocked, w.loc, 2)
+    f.move(w.rec, 2, w.loc, other)
+    acts: list[tuple[str, Callable[[], Any]]] = [
+        ("uq_fg_stock_ledger_receipt_once", lambda: f.receipt_entry(receipt)),
+        ("ck_fg_stock_ledger_receipt_fits", lambda: f.receipt_entry(receipt, to_location=other)),
+        ("uq_fg_stock_ledger_count_once", lambda: f.difference(line)),
+        ("ck_fg_stock_ledger_count_fits", lambda: f.difference(line, from_location=other)),
+        ("uq_fg_stock_ledger_pick_once", lambda: f.dispatch_entry(row, by)),
+        ("ck_fg_stock_ledger_dispatch_fits", lambda: f.dispatch_entry(row, by, from_location=other)),
+        ("ck_fg_stock_ledger_issue_quantity", lambda: f.issue_blocked(blocked, w.loc, 1)),
+        ("ck_fg_stock_ledger_issue_quantity", lambda: f.issue_blocked(blocked, other, 1)),
+    ]
+    for rule, act in acts:
+        with pytest.raises(IntegrityError, match=rule):
+            act()
+    assert w.balance() == (1, 0)
+
+
+def test_a_closeout_is_caused_by_its_own_transaction(w: World) -> None:
+    """REV-0974: an earlier departure of the same person is not the cause."""
+    early, by = user(), user()
+    f.depart(w.picked(3), early)
+    sh = w.picked(7)
+
+    def leave(who: Any) -> None:
+        with transaction.atomic():
+            f.step(sh, by, "DISPATCHED", dispatched_by=by, dispatched_at=Now())
+            for x in f.living_picks(sh):
+                f.dispatch_entry(x, by)
+            f.closeout(w.serial, "CLOSE", "DISPATCHED", who)
+
+    with pytest.raises(IntegrityError, match="ck_dispatch_serial_closeout_caused"):
+        leave(early)
+    leave(by)
 
 
 @pytest.mark.parametrize("level", ["REPEATABLE READ", "SERIALIZABLE"])
@@ -215,6 +332,132 @@ def test_a_conflict_waits_for_a_departure_that_was_first(w: World) -> None:
     result = _second_session_waits_for_first(lambda: f.step(doc, by, "CONFLICT"), lambda: f.depart(sh))
     assert not isinstance(result, BaseException), result
     assert (_state(sh), type(doc).objects.get(pk=doc.pk).state) == ("DISPATCHED", "CONFLICT")
+
+
+def _answer(sh: DispatchShipment, *lines: DispatchShipmentLine) -> None:
+    """The customer took these lines, up to the commit: the checks of the commit have not run."""
+    by = user()
+    f.proof(sh, by)
+    for sl in lines:
+        DispatchShipmentLine.objects.filter(pk=sl.pk).update(received_qty=sl.qty, updated_by=by)
+    f.step(sh, by, "CUSTOMER_RECEIVED")
+
+
+def test_a_delivery_and_a_departure_of_one_serial_do_not_deadlock(w: World) -> None:
+    """REV-0972: the same serial and the same document, in both orders."""
+    three, seven, by = f.depart(w.picked(3)), w.picked(7), user()
+    result = _second_session_waits_for_first(
+        lambda: f.depart(seven, by), lambda: _answer(three, _line(three))
+    )
+    assert isinstance(result, DispatchShipment), result
+    assert (_state(three), _state(seven), w.history()) == ("CUSTOMER_RECEIVED", "DISPATCHED", ["CLOSE"])
+    assert f.drawn(w.dl) == 10
+
+
+def test_only_the_match_and_its_undoing_lock_the_document_line(w: World) -> None:
+    """REV-0972: the commit check locks the order lines after the step, so the step holds no document line."""
+    sh = f.depart(w.picked(3))
+    f.deliver(sh, received=3)
+    sql = "SELECT 1 FROM public.dispatch_sales_document_line WHERE id = %s FOR NO KEY UPDATE NOWAIT"
+    other = connection.copy()
+    try:
+        with transaction.atomic():
+            f.step(sh, user(), "RECONCILED")
+            with other.cursor() as cur:
+                cur.execute(sql, [w.dl.pk])  # refused at once when the line is held
+    finally:
+        other.close()
+
+
+def test_a_delivery_waits_for_a_departure_of_the_same_serial(w: World) -> None:
+    three, seven, who, by = f.depart(w.picked(3)), w.picked(7), user(), user()
+
+    def leave() -> None:
+        f.step(seven, who, "DISPATCHED", dispatched_by=who, dispatched_at=Now())
+        for x in f.living_picks(seven):
+            f.dispatch_entry(x, who)
+        f.follow(w.serial, "DISPATCHED", who)
+
+    result = _second_session_waits_for_first(lambda: f.deliver(three, received=3, by=by), leave)
+    assert result is None, result
+    assert (_state(three), _state(seven), w.history()) == ("CUSTOMER_RECEIVED", "DISPATCHED", ["CLOSE"])
+
+
+class SameRoute(p.Goods):
+    """A batch of another serial of the same style: same package, same route, same standard."""
+
+    def __init__(self, one: p.Goods, line: Any) -> None:
+        self.__dict__.update(one.__dict__)
+        self.line, self.serial, self.packed = line, line.serial, set()
+        order = WorkOrder.objects.create(
+            order_no=f"SYN-WO-{uuid.uuid4().hex[:10]}",
+            serial=self.serial,
+            quantity=20,
+            uom_id="PIECE",
+            created_by=user(),
+        )
+        self.order = f7.release(order, one.package)
+        place = f5.line()
+        self.book(lambda b: b.create_batch(20, self.facts), lines={o.pk: place.pk for o in self.ops.values()})
+        self.batch = WorkBatch.objects.get(work_order=self.order)
+
+    def submission(self, qty: int = 10, gate: str = "gate") -> QcSubmission:
+        super().submission(qty, gate)
+        rows = QcSubmission.objects.filter(batch_operation__work_batch=self.batch)
+        return rows.order_by("-submission_no")[0]
+
+
+class Pair:
+    """Two serials of one order and one customer, 10 of each in the store, one document with both."""
+
+    def __init__(self) -> None:
+        lines = f5.confirmed_lines(2, required_quality_requirement="A+")[0]
+        assert lines[0].serial is not None
+        package = f6.released_package(lines[0].serial.style_revision, user(), user())
+        one = p.Goods(ordered=(lines[0], package))
+        made = one.released(10)  # before the route is shared: it asks for the last submission of the route
+        two = SameRoute(one, lines[1])
+        self.goods = dict(zip((one.line.pk, two.line.pk), (one, two), strict=True))
+        self.store = {k: f.in_store(g, made if g is one else g.released(10)) for k, g in self.goods.items()}
+        # by the id of the order line, which is the order of the locks
+        self.low, self.high = sorted(lines, key=lambda x: x.pk)
+        doc = f.document(self.low.order.customer)
+        self.docs = {ln.pk: f.document_line(doc, ln, 10, no) for no, ln in enumerate(lines, 1)}
+
+    def picked(self, *lines: Any) -> DispatchShipment:
+        sh = f.shipment(self.low.order.customer)
+        for no, ln in enumerate(lines, 1):
+            f.shipment_line(sh, ln, 4, no)
+        f.match(sh, [self.docs[ln.pk] for ln in lines])
+        return f.pick(sh, [(sl, *self.store[sl.order_line_id], 4) for sl in f.sh_lines(sh)])
+
+
+def test_two_shipments_with_crossed_lines_do_not_deadlock() -> None:
+    """REV-0972: a command that touches the last line first still takes all locks in the one order."""
+    x = Pair()
+    left = f.depart(x.picked(x.high, x.low))
+    waiting, by = x.picked(x.low, x.high), user()
+    first = {sl.order_line_id: sl for sl in f.sh_lines(left)}
+    result = _second_session_waits_for_first(
+        lambda: f.depart(waiting, by), lambda: _answer(left, first[x.high.pk], first[x.low.pk])
+    )
+    assert isinstance(result, DispatchShipment), result
+    assert (_state(left), _state(waiting)) == ("CUSTOMER_RECEIVED", "DISPATCHED")
+
+
+def test_a_return_takes_all_order_lines_of_its_shipment() -> None:
+    x = Pair()
+    left, waiting, by = f.depart(x.picked(x.low, x.high)), x.picked(x.high, x.low), user()
+    sl = next(y for y in f.sh_lines(left) if y.order_line_id == x.high.pk)
+
+    def back() -> None:
+        who = user()
+        f.goods_return("DISPATCH_ENTRY_ERROR", 1, who, shipment_line=sl)
+        f.step(left, who, "RETURN_PENDING")
+
+    result = _second_session_waits_for_first(lambda: f.depart(waiting, by), back)
+    assert isinstance(result, DispatchShipment), result
+    assert DispatchReturn.objects.count() == 1
 
 
 # ======================================================================================== picks

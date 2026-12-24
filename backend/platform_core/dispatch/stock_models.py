@@ -126,7 +126,7 @@ class FgReceiptDiscrepancy(AuditColumns):
         constraints = [
             UniqueConstraint(
                 fields=["qc_release"],
-                condition=Q(state=DiscrepancyState.OPEN),
+                condition=Q(state=DiscrepancyState.OPEN) & _null("goods_return"),
                 name="uq_fg_receipt_discrepancy_one_open",
             ),
             UniqueConstraint(

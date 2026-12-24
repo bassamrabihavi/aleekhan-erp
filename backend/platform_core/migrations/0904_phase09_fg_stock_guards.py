@@ -16,7 +16,7 @@ chosen readings: docs/discovery/PHASE_09_INTEGRATION_NOTES.md section 27. Conven
 4. **Balance**: only the ledger trigger writes it, only with the exact sum of the ledger. ``picked_qty`` stays 0 until
    part B2 (``phase09_unproven_pick_closed``).
 5. **INV-09-02**: ``phase09_entered`` (receipts + count surplus - count shortages) stays within the quantity of the
-   release without the part closed for receipt. A surplus needs a release of which something was received.
+   release without the part closed for receipt. A surplus only puts back what counts took out before (REV-0971).
 6. **Count**: blind; the submit writes the expected quantities; decided by a person who neither started, submitted nor
    counted it; not approved when the stock changed since the submit; at commit every difference is posted.
 7. **Location**: not retired while it holds stock.
@@ -378,11 +378,11 @@ BEGIN
         RAISE EXCEPTION 'ck_fg_stock_ledger_count_fits: the entry posts exactly the difference of a line of an APPROVED count, by its approver'
             USING ERRCODE = 'check_violation';
     END IF;
-    -- Production and PHASE_08 do not see a surplus. Goods of which nothing was received yet are received, not counted in:
-    -- else their release could be withdrawn while they lie in the store.
-    IF NEW.kind = 'COUNT_IN' AND NOT EXISTS (
-        SELECT 1 FROM public.fg_stock_ledger WHERE qc_release_id = NEW.qc_release_id AND kind IN ('RECEIPT', 'RETURN_RELEASED')) THEN
-        RAISE EXCEPTION 'ck_fg_stock_ledger_surplus_was_received: a surplus needs a release of which something was received (INV-09-03)'
+    -- Production and PHASE_08 do not see a count, so it never adds goods that they do not know: a surplus only puts back
+    -- what counts of the release took out before. Everything else is received (REV-0971)
+    IF NEW.kind = 'COUNT_IN' AND NEW.qty + (SELECT coalesce(sum(CASE kind WHEN 'COUNT_IN' THEN qty ELSE -qty END), 0) FROM public.fg_stock_ledger
+                                             WHERE qc_release_id = NEW.qc_release_id AND kind IN ('COUNT_IN', 'COUNT_OUT')) > 0 THEN
+        RAISE EXCEPTION 'ck_fg_stock_ledger_surplus_restores: more is found than counts took out before, these pieces are received with a receipt (INV-09-03)'
             USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;

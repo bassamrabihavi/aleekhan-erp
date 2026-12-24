@@ -282,7 +282,8 @@ def receive(goods: p8.Goods, rec: QualityReleaseRecord, qty: int, **over: Any) -
         r = receipt_row(rec, book_production(goods, rec, qty), qty, **over)
         receipt_entry(r)
         if r.final_count and release_facts(rec.pk).receivable_quantity:  # type: ignore[union-attr]
-            if not FgReceiptDiscrepancy.objects.filter(qc_release=rec, state="OPEN").exists():
+            still_open = FgReceiptDiscrepancy.objects.filter(qc_release=rec, state="OPEN", goods_return=None)
+            if not still_open.exists():
                 discrepancy(rec, r.counted_by)
         p8.settle()
     return r
@@ -492,8 +493,8 @@ def depart(sh: DispatchShipment, by: User | None = None) -> DispatchShipment:
             dispatch_entry(p, by)
             if p.qc_release.deviation_permit_id:
                 p8.permit_entry(p.qc_release, p.qty, shipment_line_id=p.shipment_line_id, booked_by=by)
-        for sl in sh_lines(sh):
-            follow(sl.serial, "DISPATCHED", by)
+        for serial in {sl.serial for sl in sh_lines(sh)}:
+            follow(serial, "DISPATCHED", by)
         p8.settle()
     return sh
 

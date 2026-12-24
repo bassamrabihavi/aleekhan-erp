@@ -20,9 +20,9 @@ anything: they now hold the **proof** of what they refused (shipment states, led
 5. **Closeout**: append-only, CLOSE and REOPEN in turn, proved by the quantities, demanded at commit (INV-09-07). The status
    of the serial belongs to PHASE_02 and is not touched.
 
-Lock order: shipment, return, order, order line, serial, document, document line, (work order, batch: Production),
-(notice: PHASE_08), QC release, deviation permit, location, balance; rows of one kind in id order. A wrong order ends in a
-deadlock error, never in a wrong sum. Sums need READ COMMITTED.
+Lock order: shipment, return, order, all order lines of the shipment (``phase09_lock_order_lines``), serial, document,
+document line, (work order, batch: Production), (notice: PHASE_08), QC release, deviation permit, location, balance; rows of
+one kind in id order. A wrong order ends in a deadlock error, never in a wrong sum. Sums need READ COMMITTED.
 
 Tables of other phases are read and locked, never written. Frozen data: this file must not import application code
 (only the frozen texts of 0901, 0904 and the helpers of 0040).
@@ -156,11 +156,13 @@ REPLACED: dict[str, Any] = {
     "phase09_serial_planned": _core,
     "phase09_unproven_state_closed": _core,
     "phase09_shipment_line_guard": _core,
+    "phase09_shipment_draw": _core,
     "phase09_on_hand": _stock,
     "phase09_entered": _stock,
     "phase09_unproven_ledger_kind_closed": _stock,
     "phase09_unproven_pick_closed": _stock,
     "phase09_unproven_resolution_closed": _stock,
+    "phase09_receipt_complete": _stock,
     "phase09_receipt_discrepancy_guard": _stock,
     "phase09_stock_ledger_guard": _stock,
     "phase09_stock_ledger_post": _stock,
@@ -267,6 +269,15 @@ $fn$;
 
 SHIPMENT_SQL = r"""
 -- ------------------------------------------------------------------------------------------ pick and departure
+-- the only way in which a command locks the order lines of a shipment: all of them, by their own id (REV-0972)
+CREATE FUNCTION phase09_lock_order_lines(p_shipment uuid) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    PERFORM 1 FROM public.commercial_customer_order_line
+     WHERE id IN (SELECT order_line_id FROM public.dispatch_shipment_line WHERE shipment_id = p_shipment) ORDER BY id FOR NO KEY UPDATE;
+END;
+$fn$;
+
 -- everything of a shipment that stands before the QC release in the lock order; the caller holds the shipment
 CREATE FUNCTION phase09_lock_shipment_facts(p_shipment uuid) RETURNS void
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
@@ -274,8 +285,7 @@ BEGIN
     PERFORM 1 FROM public.commercial_customer_order WHERE id IN (
         SELECT o.order_id FROM public.dispatch_shipment_line l JOIN public.commercial_customer_order_line o ON o.id = l.order_line_id
          WHERE l.shipment_id = p_shipment) ORDER BY id FOR SHARE;
-    PERFORM 1 FROM public.commercial_customer_order_line
-     WHERE id IN (SELECT order_line_id FROM public.dispatch_shipment_line WHERE shipment_id = p_shipment) ORDER BY id FOR NO KEY UPDATE;
+    PERFORM public.phase09_lock_order_lines(p_shipment);
     PERFORM 1 FROM public.identity_serial
      WHERE id IN (SELECT serial_id FROM public.dispatch_shipment_line WHERE shipment_id = p_shipment) ORDER BY id FOR SHARE;
     PERFORM 1 FROM public.dispatch_sales_document WHERE id IN (
@@ -375,6 +385,11 @@ BEGIN
             RAISE EXCEPTION 'ck_dispatch_pick_grade: GRADE_NOT_ELIGIBLE, the grade is lower than the order requires and no permit covers it, or the order requires no known grade'
                 USING ERRCODE = 'check_violation';
         END IF;
+        IF EXISTS (SELECT 1 FROM public.fg_receipt c JOIN public.production_fg_receipt m ON m.receipt_id = c.id
+                    WHERE c.qc_release_id = rec.id AND m.reversal_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.dispatch_return WHERE receipt_id = c.id)) THEN
+            RAISE EXCEPTION 'ck_dispatch_pick_receipt_stands: STOCK_NOT_AVAILABLE, Production took a receipt of this release back without a return (INV-09-13)'
+                USING ERRCODE = 'check_violation';
+        END IF;
         IF public.phase09_free_stock(rec.id) < 0 THEN
             RAISE EXCEPTION 'ck_dispatch_pick_not_blocked: STOCK_NOT_AVAILABLE, QC sent goods of this release to rework or scrap, they do not go to a customer (INV-09-12)'
                 USING ERRCODE = 'check_violation';
@@ -451,8 +466,12 @@ BEGIN
     IF NEW.state = 'PICKED' THEN
         PERFORM public.phase09_prove_goods(NEW.id, NEW.customer_id, false);
     ELSIF NEW.state = 'DISPATCHED' THEN
-        IF NEW.dispatched_by_id IS DISTINCT FROM NEW.updated_by_id OR NEW.dispatched_at > statement_timestamp() THEN
-            RAISE EXCEPTION 'ck_dispatch_shipment_departure_facts: who records a departure is the person who takes the step, and it has happened'
+        IF NEW.dispatched_by_id IS DISTINCT FROM NEW.updated_by_id THEN
+            RAISE EXCEPTION 'ck_dispatch_shipment_departure_facts: who records a departure is the person who takes the step' USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.dispatched_at > statement_timestamp() OR NEW.dispatched_at < NEW.document_matched_at
+           OR (NEW.dispatched_at AT TIME ZONE 'Asia/Tehran')::date <> (statement_timestamp() AT TIME ZONE 'Asia/Tehran')::date THEN
+            RAISE EXCEPTION 'ck_dispatch_shipment_departure_time: a departure is recorded on its day, after the match of the document and not before it happens'
                 USING ERRCODE = 'check_violation';
         END IF;
         PERFORM public.phase09_prove_goods(NEW.id, NEW.customer_id, true);
@@ -480,14 +499,29 @@ END;
 $fn$;
 """
 
+# only the match and the way back change what a shipment draws; later states must not lock the document line (REV-0972)
+DRAW_SQL = _changed(
+    _core,
+    "phase09_shipment_draw",
+    (
+        "BEGIN\n",
+        """BEGIN
+    IF NEW.state NOT IN ('DOCUMENT_MATCHED', 'DRAFT', 'CANCELLED') THEN
+        RETURN NULL;
+    END IF;
+""",
+    ),
+)
+
 LINE_GUARD_SQL = _changed(
     _core,
     "phase09_shipment_line_guard",
     (
         "    IF s.state IS DISTINCT FROM 'DRAFT' THEN\n",
         """    IF TG_OP = 'UPDATE' AND s.state IN ('DISPATCHED', 'RETURN_PENDING') THEN
-        -- the results of the delivery: totals so far, everything else stays
+        -- the results of the delivery: totals so far, everything else stays. The commit reads the facts of all its serials
         PERFORM public.phase09_require_read_committed();
+        PERFORM public.phase09_lock_order_lines(NEW.shipment_id);
         IF (to_jsonb(NEW) - ARRAY['received_qty', 'refused_qty', 'lost_qty', 'updated_at', 'updated_by_id', 'row_version'])
            IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['received_qty', 'refused_qty', 'lost_qty', 'updated_at', 'updated_by_id', 'row_version']) THEN
             RAISE EXCEPTION 'ck_dispatch_shipment_line_only_results: after the departure only received, refused and lost change'
@@ -566,7 +600,7 @@ BEGIN
         PERFORM 1 FROM public.dispatch_shipment WHERE id = (SELECT shipment_id FROM public.dispatch_shipment_line WHERE id = NEW.shipment_line_id)
            FOR NO KEY UPDATE;
         -- an open return changes what closes the serial (INV-09-07)
-        PERFORM 1 FROM public.commercial_customer_order_line WHERE serial_id = NEW.serial_id FOR NO KEY UPDATE;
+        PERFORM public.phase09_lock_order_lines((SELECT shipment_id FROM public.dispatch_shipment_line WHERE id = NEW.shipment_line_id));
     END IF;
 
     IF TG_OP = 'UPDATE' THEN
@@ -588,6 +622,17 @@ BEGIN
             RAISE EXCEPTION 'ck_dispatch_return_decided: RETURN_NOT_REINSPECTED, QC has not decided on this return' USING ERRCODE = 'check_violation';
         END IF;
         IF NEW.state = 'REINSPECTED' THEN
+            -- PHASE_08 knows shipped pieces only under a permit; the ledger knows what left under each release (REV-0973)
+            IF NEW.shipment_line_id IS NOT NULL AND EXISTS (
+                SELECT 1 FROM public.quality_return_disposition_part x JOIN public.quality_return_disposition d ON d.id = x.return_disposition_id
+                  JOIN public.quality_return_reinspection q ON q.id = d.return_reinspection_id JOIN public.dispatch_return r ON r.id = q.return_id
+                 WHERE r.shipment_line_id = NEW.shipment_line_id AND (r.id = NEW.id OR r.state IN ('REINSPECTED', 'CLOSED'))
+                 GROUP BY x.original_release_record_id
+                HAVING sum(x.quantity) > (SELECT coalesce(sum(e.qty), 0) FROM public.fg_stock_ledger e
+                        WHERE e.kind = 'DISPATCH' AND e.shipment_line_id = NEW.shipment_line_id AND e.qc_release_id = x.original_release_record_id)) THEN
+                RAISE EXCEPTION 'ck_dispatch_return_within_release: RETURN_EXCEEDS_DELIVERED, more would come back under a release than left under it with this line'
+                    USING ERRCODE = 'check_violation';
+            END IF;
             RETURN NEW;
         END IF;
         IF EXISTS (
@@ -666,10 +711,10 @@ BEGIN
         RAISE EXCEPTION 'ck_dispatch_return_goods_in_stock: STOCK_NOT_AVAILABLE, a receipt comes back only while its goods are in the store and not picked'
             USING ERRCODE = 'check_violation';
     END IF;
-    -- else PHASE_08 sees nothing received and could withdraw the release of goods that lie here or were shipped
-    IF public.phase09_standing_receipts(rel.id) = NEW.qty AND (store <> NEW.qty OR EXISTS (
-        SELECT 1 FROM public.fg_stock_ledger WHERE qc_release_id = rel.id AND kind = 'DISPATCH')) THEN
-        RAISE EXCEPTION 'ck_dispatch_return_last_receipt: STOCK_NOT_AVAILABLE, the only receipt of a release stays while more of its goods are here or were shipped'
+    IF EXISTS (
+        SELECT 1 FROM public.production_fg_receipt m JOIN public.production_posting p ON p.id = m.reversal_transaction_id
+         WHERE m.receipt_id = NEW.receipt_id AND p.xact_id <> pg_current_xact_id()::text::bigint) THEN
+        RAISE EXCEPTION 'ck_dispatch_return_reversed_alone: Production took this receipt back earlier without a return, the books are reconciled first (INV-09-13)'
             USING ERRCODE = 'check_violation';
     END IF;
     IF NOT EXISTS (
@@ -840,6 +885,14 @@ BEGIN
     IF r.serial_id <> NEW.serial_id THEN
         RAISE EXCEPTION 'ck_fg_stock_ledger_return_serial: the serial is that of the return' USING ERRCODE = 'check_violation';
     END IF;
+    -- whatever the state of the return, and also when the entry comes in a later transaction: out of storage at most the
+    -- quantity, into quarantine and out of it at most what was counted (REV-0970)
+    IF NEW.qty + (SELECT coalesce(sum(qty), 0) FROM public.fg_stock_ledger WHERE return_id = NEW.return_id
+                     AND (kind = NEW.kind OR (kind LIKE 'RETURN\_%' AND NEW.kind LIKE 'RETURN\_%' AND 'RETURN_IN' NOT IN (kind, NEW.kind))))
+       > (CASE NEW.kind WHEN 'RECEIPT_RETURN' THEN r.qty ELSE r.counted_qty END) THEN
+        RAISE EXCEPTION 'ck_fg_stock_ledger_within_return: RETURN_EXCEEDS_DELIVERED, the entries of a return never exceed it (INV-09-10)'
+            USING ERRCODE = 'check_violation';
+    END IF;
     IF NEW.kind = 'RECEIPT_RETURN' THEN
         IF (r.state, r.release_id, r.receipt_id, r.authorized_by_id) IS DISTINCT FROM ('AUTHORIZED'::varchar, NEW.qc_release_id, NEW.receipt_id, NEW.recorded_by_id) THEN
             RAISE EXCEPTION 'ck_fg_stock_ledger_sent_back_fits: goods leave the storage for a return of this release that is not counted yet, by who sends them back'
@@ -941,6 +994,13 @@ END;
 $fn$;
 """
 
+# the short count of a wrong grade is another discrepancy and does not cover a short receipt (REV-0976)
+RECEIPT_SQL = _changed(
+    _stock,
+    "phase09_receipt_complete",
+    ("AND state = 'OPEN')", "AND state = 'OPEN' AND return_id IS NULL)"),
+)
+
 LEDGER_GUARD_SQL = _changed(
     _stock,
     "phase09_stock_ledger_guard",
@@ -948,11 +1008,6 @@ LEDGER_GUARD_SQL = _changed(
         "    IF coalesce(r.state, '') NOT IN ('ACTIVE', 'ON_HOLD') THEN\n",
         "    -- goods under a return have no release; phase09_unproven_ledger_kind_closed proved the entry\n"
         "    IF coalesce(r.state, '') NOT IN ('ACTIVE', 'ON_HOLD') AND (NEW.qc_release_id IS NOT NULL OR NEW.return_id IS NULL) THEN\n",
-    ),
-    (
-        """        SELECT 1 FROM public.fg_stock_ledger WHERE qc_release_id = NEW.qc_release_id AND kind IN ('RECEIPT', 'RETURN_RELEASED')) THEN""",
-        """        SELECT 1 FROM public.fg_stock_ledger e WHERE e.qc_release_id = NEW.qc_release_id
-           AND (e.kind = 'RETURN_RELEASED' OR (e.kind = 'RECEIPT' AND NOT EXISTS (SELECT 1 FROM public.dispatch_return WHERE receipt_id = e.receipt_id)))) THEN""",
     ),
 )
 
@@ -978,6 +1033,26 @@ BEGIN
         RAISE EXCEPTION 'ck_dispatch_serial_closeout_true: a serial is closed exactly when nothing is outstanding and no return is open (INV-09-07)'
             USING ERRCODE = 'check_violation';
     END IF;
+    -- the row of the command that caused it: of the same person, written since this transaction began. A changed order
+    -- quantity stands in a table of PHASE_02 and is not proved
+    IF NOT (CASE NEW.cause
+        WHEN 'DISPATCHED' THEN EXISTS (
+            SELECT 1 FROM public.dispatch_shipment_line l JOIN public.dispatch_shipment s ON s.id = l.shipment_id WHERE l.serial_id = NEW.serial_id
+               AND s.state = 'DISPATCHED' AND s.dispatched_by_id = NEW.triggered_by_id AND s.updated_at >= transaction_timestamp())
+        WHEN 'GOODS_LOST' THEN EXISTS (
+            SELECT 1 FROM public.dispatch_shipment_line WHERE serial_id = NEW.serial_id AND lost_qty > 0
+               AND updated_by_id = NEW.triggered_by_id AND updated_at >= transaction_timestamp())
+        WHEN 'ORDER_QTY_CHANGED' THEN true
+        ELSE EXISTS (
+            SELECT 1 FROM public.dispatch_return WHERE serial_id = NEW.serial_id AND shipment_line_id IS NOT NULL
+               AND updated_at >= transaction_timestamp() AND NEW.triggered_by_id = coalesce(updated_by_id, authorized_by_id)
+               AND (CASE NEW.cause WHEN 'GOODS_REFUSED' THEN origin = 'REFUSED' AND state = 'AUTHORIZED'
+                                   WHEN 'RETURN_OPENED' THEN origin <> 'REFUSED' AND state = 'AUTHORIZED'
+                                   WHEN 'RETURN_CLOSED' THEN state = 'CLOSED'
+                                   WHEN 'RETURN_CANCELLED' THEN state = 'CANCELLED' END)) END) THEN
+        RAISE EXCEPTION 'ck_dispatch_serial_closeout_caused: the cause and the person are those of the command that changed the quantities'
+            USING ERRCODE = 'check_violation';
+    END IF;
     RETURN NEW;
 END;
 $fn$;
@@ -990,9 +1065,6 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     f record;
 BEGIN
-    -- two commands on one serial that do not see each other: the later one is judged with the result of the first
-    PERFORM public.phase09_require_read_committed();
-    PERFORM 1 FROM public.commercial_customer_order_line WHERE serial_id = p_serial FOR NO KEY UPDATE;
     SELECT * INTO f FROM public.phase09_serial_facts(p_serial);
     IF (f.ever_shipped AND f.ordered = f.in_transit + f.delivered AND f.open_returns = 0) IS DISTINCT FROM
        (coalesce((SELECT action FROM public.dispatch_serial_closeout WHERE serial_id = p_serial ORDER BY seq DESC LIMIT 1), 'REOPEN') = 'CLOSE') THEN
@@ -1117,9 +1189,13 @@ BEGIN
     IF sh IS NOT NULL THEN
         PERFORM public.phase09_check_shipment(sh);
         -- before the departure the facts of a serial do not change; its order line is not locked after the document line then
-        PERFORM public.phase09_check_serial(serial_id) FROM (
-            SELECT DISTINCT l.serial_id FROM public.dispatch_shipment_line l JOIN public.dispatch_shipment s ON s.id = l.shipment_id
-             WHERE s.id = sh AND s.state IN ('DISPATCHED', 'CUSTOMER_RECEIVED', 'RETURN_PENDING', 'RECONCILED') ORDER BY l.serial_id) x;
+        IF EXISTS (SELECT 1 FROM public.dispatch_shipment WHERE id = sh AND state IN ('DISPATCHED', 'CUSTOMER_RECEIVED', 'RETURN_PENDING', 'RECONCILED')) THEN
+            -- held already, except by a mere change of the state or the proof. Two commands on one serial that do not see
+            -- each other: the later one is judged with the result of the first
+            PERFORM public.phase09_require_read_committed();
+            PERFORM public.phase09_lock_order_lines(sh);
+            PERFORM public.phase09_check_serial(serial_id) FROM (SELECT DISTINCT serial_id FROM public.dispatch_shipment_line WHERE shipment_id = sh) x;
+        END IF;
     END IF;
     RETURN NULL;
 END;
@@ -1138,7 +1214,18 @@ CREATE CONSTRAINT TRIGGER trg_dispatch_return_complete AFTER INSERT OR UPDATE ON
 """
 
 FUNCTIONS_SQL = "\n\n".join(
-    (SUMS_SQL, SHIPMENT_SQL, LINE_GUARD_SQL, PROOF_SQL, RETURN_SQL, STOCK_SQL, LEDGER_GUARD_SQL, COMPLETE_SQL)
+    (
+        SUMS_SQL,
+        SHIPMENT_SQL,
+        DRAW_SQL,
+        LINE_GUARD_SQL,
+        PROOF_SQL,
+        RETURN_SQL,
+        RECEIPT_SQL,
+        STOCK_SQL,
+        LEDGER_GUARD_SQL,
+        COMPLETE_SQL,
+    )
 )
 
 
