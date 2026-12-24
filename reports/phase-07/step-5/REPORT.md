@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_07 (work ahead of the formal start, authorised by the project owner)
 STEP: 07.5, part 1 of 2 (pages 21 and 51 are not part of it)
-COMMIT SHA: round 1 = 9ab49b2; rework 1 = not committed yet (unfinished part saved as a179d62f)
+COMMIT SHA: round 1 = 9ab49b2; rework 1 = 6c0582fa (unfinished part saved as a179d62f)
 BRANCH/PR: claude/project-thread-w4pp16
 STATUS: rework 1 of REVIEW.md (REV-1051 to REV-1065) complete; not reviewed again
 TIME OF REPORT (UTC): 2026-12-24
