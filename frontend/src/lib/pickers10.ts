@@ -5,7 +5,6 @@ import { g4, get4 } from "../api/phase04";
 import { g5, get5 } from "../api/phase05";
 import { g10, get10, K10, PERM10 } from "../api/phase10";
 import type { FetchPick } from "../components/SearchPicker";
-import { toFaDigits } from "./format";
 import { offMark } from "./labels10";
 import { fetchAllOptions } from "./paging";
 
@@ -57,15 +56,3 @@ const skillGroups = (permission: string, path: string): PickSource => ({
   },
 });
 export const SKILL_GROUPS: readonly PickSource[] = [skillGroups(PERM10.skillRead, "/hr/skill-groups"), skillGroups(PERM10.ratePropose, "/costing/skill-groups")];
-
-interface BomPick { bom_revision_id: string; style_revision_id: string }
-/** Approved BOM revisions; the style revision of each is remembered so that the form does not ask for it again. */
-export const pickBom = (seen: Map<string, string>): FetchPick => async (_q, cursor, signal) => {
-  const d = (await get4("/engineering/boms", g4.bomRevPage, { status: "APPROVED", cursor, page_size: SIZE }, signal)).data;
-  for (const b of d.items as BomPick[]) seen.set(b.bom_revision_id, b.style_revision_id);
-  return { options: d.items.map((b) => ({ id: b.bom_revision_id, label: `${b.bom_no} — نسخه ${toFaDigits(b.revision_no)}` })), next: d.page.next_cursor };
-};
-export const pickOpc = (style: string): FetchPick => async (_q, cursor, signal) => {
-  const d = (await get4("/engineering/opc", g4.opcRevPage, { status: "APPROVED", style_revision_id: style || undefined, cursor, page_size: SIZE }, signal)).data;
-  return { options: d.items.map((o) => ({ id: o.opc_revision_id, label: `${o.opc_no} — نسخه ${toFaDigits(o.revision_no)}` })), next: d.page.next_cursor };
-};

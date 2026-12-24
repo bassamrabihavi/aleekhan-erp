@@ -8,7 +8,7 @@ import { expect, type Page } from "@playwright/test";
 
 import { SCREENSHOT_DIR, VIEWPORTS } from "./env";
 import { SYN_PW_P2, type Person } from "./phase02-helpers";
-import { GAP_WORLDS10, LABOUR_GROUPS10, OWN_REQUEST10, PERSON10, world10Py, type World10 } from "./phase10-seed";
+import { GAP_WORLDS10, LABOUR_GROUPS10, OWN_REQUEST10, PERSON10, REPLACE_BOM10, world10Py, type World10 } from "./phase10-seed";
 
 export const ROLES10 = {
   cost: "cost_officer",
@@ -36,10 +36,31 @@ export interface Seed10 {
 
 const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../backend");
 
-function seedWith(people: Record<string, { username: string; label: string; roles: readonly string[] }>, more: string): string {
+/** Runs `code` in the console of the throw-away database; the result is what it prints after `P10SEED:`. */
+function consoleRun(code: string): string {
   const python = process.env.E2E_PYTHON;
   if (!python) throw new Error("E2E_PYTHON not set (run through scripts/e2e.sh)");
-  const code = `
+  const r = spawnSync(python, ["manage.py", "shell", "-c", code], { cwd: backendDir, encoding: "utf8", env: process.env });
+  if (r.status !== 0) throw new Error(`P10SEED failed (exit ${String(r.status)}): ${r.stderr.slice(-1800)}`);
+  const line = r.stdout.split(/\r?\n/).find((l) => l.startsWith("P10SEED:"));
+  if (!line) throw new Error("P10SEED printed no result");
+  return line.slice("P10SEED:".length);
+}
+
+/** Engineering approves a newer BOM revision of this style revision (`renew`), or its BOM ends without another one. */
+export function replaceBom10(styleRevisionId: string, renew = true): { id: string; bom_no: string } {
+  return JSON.parse(consoleRun(`
+import json
+from django.db import transaction
+${REPLACE_BOM10}
+with transaction.atomic():
+    done = replace_bom10(${JSON.stringify(styleRevisionId)}, ${renew ? "True" : "False"})
+print("P10SEED:" + json.dumps(done))
+`)) as { id: string; bom_no: string };
+}
+
+function seedWith(people: Record<string, { username: string; label: string; roles: readonly string[] }>, more: string): string {
+  return consoleRun(`
 import json
 ${world10Py()}
 ${more}
@@ -47,12 +68,7 @@ ${PERSON10(SYN_PW_P2)}
 people = {k: person10(p["username"], p["label"], p["roles"]) for k, p in json.loads(${JSON.stringify(JSON.stringify(people))}).items()}
 ${OWN_REQUEST10}
 print("P10SEED:" + json.dumps({"people": people, "w": world10, "gaps": gaps10, "own": own10}))
-`;
-  const r = spawnSync(python, ["manage.py", "shell", "-c", code], { cwd: backendDir, encoding: "utf8", env: process.env });
-  if (r.status !== 0) throw new Error(`P10SEED failed (exit ${String(r.status)}): ${r.stderr.slice(-1800)}`);
-  const line = r.stdout.split(/\r?\n/).find((l) => l.startsWith("P10SEED:"));
-  if (!line) throw new Error("P10SEED printed no result");
-  return line.slice("P10SEED:".length);
+`);
 }
 
 export function seedPhase10(run: string): Seed10 {
@@ -64,10 +80,10 @@ export function seedPhase10(run: string): Seed10 {
  * that the menu and the permissions of the earlier pages' viewer stay as they were measured before. */
 export interface SeedFidelity10 {
   people: Record<"viewer" | "pm" | "owner" | "hrm" | "fin" | "com", Person>;
-  w: Omit<World10, "groups" | "run_pay_markers" | "year_start">;
+  w: Omit<World10, "groups" | "run_pay_markers" | "year_start" | "swap">;
   /** Estimates of more bases: no labour rate; no overhead rate; no labour, machine and overhead rate and material price;
-   * work minutes on a waiting operation (no rule for it). */
-  gaps: { labour: string; overhead: string; inputs: string; waiting: string };
+   * work minutes on a waiting operation (no rule for it); a replaced BOM. */
+  gaps: { labour: string; overhead: string; inputs: string; waiting: string; replaced: string };
 }
 export function seedFidelity10(run: string): SeedFidelity10 {
   const viewer = { username: `syn.fid.p10.${run}`, label: "بیننده", roles: ["cost_officer", "commercial_manager", "hr_officer", "management_viewer"] };

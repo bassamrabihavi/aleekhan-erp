@@ -7,27 +7,26 @@ import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { g10, K10, PERM10, send10, type Estimate, type Quote, type QuoteRevision } from "../api/phase10";
-import { PERM4 } from "../api/phase04";
 import { useAuth } from "../auth/context";
 import { DataView } from "../components/DataView";
-import { Dialog } from "../components/Dialog";
 import { Field } from "../components/Form";
 import { DisabledAction, JalaliDateField, Kpi, PageHead, PageInfoButtons } from "../components/Phase02";
 import { TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
 import { useAction10 } from "../lib/action10";
+import { asBasis, basisName, revisionNames, usePresentBasis, type Basis } from "../lib/basis10";
 import { fixedOffer, useCurrency } from "../lib/currency10";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
-import { COMPLETENESS, COMPONENT_FA, ESTIMATE_STATUS, IN_OVERHEAD, needsNewBasis, outdatedNames, problemName, problemWhy, QUOTE_STATUS, RESTRICTED, UUID } from "../lib/labels10";
+import { COMPLETENESS, COMPONENT_FA, ESTIMATE_STATUS, IN_OVERHEAD, knownOld, needsNewBasis, outdatedNames, problemName, problemWhy, QUOTE_STATUS, RESTRICTED } from "../lib/labels10";
 import { barShare, basisKey, comparison, componentRows, faNumber, newestFirst, problemCounts, quantityInput, type ComponentRow } from "../lib/money10";
-import { pickBom, pickOpc } from "../lib/pickers10";
 import { useCustomerNames, useEstimate, useEstimates, useQuotes } from "../lib/queries10";
 import { navigate } from "../lib/router";
 import { shortId } from "../lib/labels06";
 import { Section, ToggleBar } from "./phase05Shared";
-import { ActionError10, CurrencyField, DeniedPage, Money, P10Tabs, RefField, TextDialog } from "./phase10Shared";
+import { ActionError10, CurrencyField, DeniedPage, Money, P10Tabs, TextDialog } from "./phase10Shared";
+import { BasisDialog } from "./PricingBasis";
 import { NewQuoteDialog, QuoteDialog } from "./PricingQuotes";
 
 const PAGE = "بازرگانی و مالی · صفحه ۳۴";
@@ -47,7 +46,6 @@ export function PricingPage({ estimateId }: { estimateId: string | null }) {
 }
 
 type Dlg = { kind: "quote" } | { kind: "quote-detail"; id: string } | { kind: "review" } | null;
-interface Basis { style_revision_id: string; bom_revision_id: string; opc_revision_id: string }
 
 function Pricing({ estimateId }: { estimateId: string | null }) {
   const { can } = useAuth();
@@ -112,7 +110,7 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
         <Calculator key={selId ?? "none"} list={sorted} selected={e} query={one} listQuery={list} mayRead={mayRead} onReview={() => { setDlg({ kind: "review" }); }} />
         <Curve list={sorted} selected={e} loading={loading} />
       </div>
-      <Versions estimates={sorted} quotes={quotes.data?.items ?? []} selectedId={selId} old={changed(e).length > 0} listQuery={mayRead ? list : quotes} quotesFailed={mayQuotes && quotes.isError} onQuote={(id) => { setDlg({ kind: "quote-detail", id }); }} />
+      <Versions estimates={sorted} quotes={quotes.data?.items ?? []} selectedId={selId} old={e ? changed(e).length > 0 : null} listQuery={mayRead ? list : quotes} quotesFailed={mayQuotes && quotes.isError} onQuote={(id) => { setDlg({ kind: "quote-detail", id }); }} />
       {dlg?.kind === "quote" ? <NewQuoteDialog estimates={sorted} selected={e} quotes={quotes.data?.items ?? []} onClose={() => { setDlg(null); }} onCreated={(id) => { setDlg({ kind: "quote-detail", id }); }} /> : null}
       {dlg?.kind === "quote-detail" ? <QuoteDialog quoteId={dlg.id} estimates={sorted} onClose={() => { setDlg(null); }} /> : null}
       {dlg?.kind === "review" && e ? (
@@ -147,12 +145,13 @@ interface CalcProps {
   onReview: () => void;
 }
 
-/** Short enough for the field on a phone; the longer ids only when two bases would look the same. */
+/** By name where the answers have the names (the opened estimate, a picked basis); else short ids, short enough for the
+ * field on a phone, and longer ones only when two bases would look the same. */
 function basisLabels(all: Iterable<[string, Basis]>): [string, string][] {
   const list = [...all];
   const text = (b: Basis, n: number) => `BOM ${b.bom_revision_id.slice(0, n)} + OPC ${b.opc_revision_id.slice(0, n)}`;
   const seen = list.map(([, b]) => text(b, 4));
-  return list.map(([k, b], i) => [k, seen.indexOf(seen[i] ?? "") === seen.lastIndexOf(seen[i] ?? "") ? (seen[i] ?? "") : text(b, 8)]);
+  return list.map(([k, b], i) => [k, b.names ? basisName(b.names) : seen.indexOf(seen[i] ?? "") === seen.lastIndexOf(seen[i] ?? "") ? (seen[i] ?? "") : text(b, 8)]);
 }
 
 function Calculator({ list, selected, query, listQuery, mayRead, onReview }: CalcProps) {
@@ -166,20 +165,25 @@ function Calculator({ list, selected, query, listQuery, mayRead, onReview }: Cal
   const [asking, setAsking] = useState(false);
   const bases = new Map<string, Basis>();
   if (other) bases.set(basisKey(other), other);
+  if (selected?.basis && !bases.has(basisKey(selected))) bases.set(basisKey(selected), { ...selected, names: selected.basis });
   for (const x of list) if (!bases.has(basisKey(x))) bases.set(basisKey(x), x);
   const key = picked ?? (selected ? basisKey(selected) : [...bases.keys()][0]) ?? "";
-  const basis = bases.get(key) ?? null;
+  // P10-D13: with nothing edited, the button of this form is «calculate again»: the same basis and quantity, the inputs of today
+  const kinds = changed(selected);
+  const sameBasis = !!selected && key === basisKey(selected);
+  // P10-D15: on a replaced style, BOM or OPC revision the present ones of the same style take its place
+  const renew = may && sameBasis && needsNewBasis(kinds);
+  const present = usePresentBasis(selected?.style_revision_id ?? "", renew);
+  const now = renew && present.data ? asBasis(present.data) : null;
+  const basis = renew ? now : (bases.get(key) ?? null);
   const today = todayTehranIso();
   const firstDay = selected && selected.as_of > today ? selected.as_of : today; // an estimate of a future day keeps its day
   const asOf = day === undefined ? firstDay : day;
   const qtyText = qty ?? selected?.quantity ?? "";
   const quantity = quantityInput(qtyText);
   const body = basis && quantity && asOf ? { style_revision_id: basis.style_revision_id, bom_revision_id: basis.bom_revision_id, opc_revision_id: basis.opc_revision_id, quantity, as_of: asOf } : null;
-  // P10-D13: with nothing edited, the button of this form is «calculate again»: the same basis and quantity, the inputs of today
-  const kinds = changed(selected);
-  const sameBasis = !!selected && key === basisKey(selected);
   const again = kinds.length > 0 && sameBasis && day === undefined && (qty === null || quantity === quantityInput(selected.quantity));
-  const why = !may ? "محاسبه با کارشناس بهای تمام‌شده است." : !quantity ? "تعداد باید عدد صحیح بین ۱ و ۱۰٬۰۰۰٬۰۰۰ باشد." : !basis ? "مبنای فنی را انتخاب کنید." : sameBasis && needsNewBasis(kinds) ? "این مبنا دیگر نسخه جاری نیست؛ در «مبنای فنی»، «مبنای دیگر» را انتخاب کنید." : !asOf ? "تاریخ مبنا را وارد کنید." : null;
+  const why = !may ? "محاسبه با کارشناس بهای تمام‌شده است." : !quantity ? "تعداد باید عدد صحیح بین ۱ و ۱۰٬۰۰۰٬۰۰۰ باشد." : renew && present.isFetching ? "در حال یافتن مبنای جاری این استایل…" : renew && present.isError ? "مبنای جاری این استایل خوانده نشد؛" : renew && !now ? "این استایل اکنون مبنای تأییدشده‌ای ندارد: یا فعال نیست، یا BOM و OPC تأییدشده ندارد." : !basis ? "مبنای فنی را انتخاب کنید." : !asOf ? "تاریخ مبنا را وارد کنید." : null;
   return (
     <Section fid="calculator" title="محاسبه و منحنی مقدار سفارش" titleId="p34-calc" testId="calculator" extra={selected ? <EstimateChips e={selected} /> : undefined}>
       <form className="form" onSubmit={(ev) => { ev.preventDefault(); if (body) void action.run((k) => send10("/costing/estimates", g10.estimate, body, k), [K10.estimates], JSON.stringify(body)).then((r) => { if (r) navigate(`/pricing/estimates/${r.data.id}`); }); }}>
@@ -210,10 +214,10 @@ function Calculator({ list, selected, query, listQuery, mayRead, onReview }: Cal
         )}
         <ActionError10 error={action.error} />
         <div className="rowbuttons">
-          {why ? <span className="p10hint" data-testid="calc-why">{why}</span> : <span className="p10hint p10wide">{again ? "برای بازبینی و پیشنهاد قیمت، برآورد تازه لازم است؛ برآورد قبلی می‌ماند." : "برای محاسبه دوباره، تعداد یا مبنا را تغییر دهید؛ برآورد قبلی می‌ماند."}</span>}
+          {why ? <span className="p10hint" data-testid="calc-why" role={renew ? "status" : undefined}>{why}{renew && present.isError && !present.isFetching ? <> <button type="button" className="linkbtn" onClick={() => void present.refetch()} data-testid="present-retry">تلاش دوباره</button></> : null}</span> : <span className={now ? "p10hint" : "p10hint p10wide"}>{now?.names ? <>مبنای جاری: <span data-testid="present-basis">{revisionNames(now.names)}</span>؛ برآورد قبلی می‌ماند.</> : again ? "برای بازبینی و پیشنهاد قیمت، برآورد تازه لازم است؛ برآورد قبلی می‌ماند." : "برای محاسبه دوباره، تعداد یا مبنا را تغییر دهید؛ برآورد قبلی می‌ماند."}</span>}
           <span className="actions6">
             {selected ? <ReviewButton e={selected} onReview={onReview} /> : null}
-            <button type="submit" className="btn btn--outline btn--compact" disabled={why !== null || action.pending} data-testid="calc-submit">{action.pending ? "در حال محاسبه…" : again && may ? "محاسبه دوباره با همین مبنا و تعداد" : "محاسبه"}</button>
+            <button type="submit" className="btn btn--outline btn--compact" disabled={why !== null || action.pending} data-testid="calc-submit">{action.pending ? "در حال محاسبه…" : renew ? "محاسبه دوباره با مبنای جاری" : again && may ? "محاسبه دوباره با همین مبنا و تعداد" : "محاسبه"}</button>
           </span>
         </div>
       </form>
@@ -307,6 +311,7 @@ function LineDetails({ e }: { e: Estimate }) {
   return (
     <details className="p6details" data-testid="line-details">
       <summary>ردیف‌های محاسبه (بها برای کل {faNumber(e.quantity)} عدد)</summary>
+      {e.basis ? <p className="p10hint" data-testid="basis-names">مبنا: {basisName(e.basis)}</p> : null}
       <TableWrap>
         <table className="table table--plain">
           <thead><tr><th scope="col">بخش</th><th scope="col">ورودی</th><th scope="col">بهای کل ردیف</th><th scope="col">منبع</th></tr></thead>
@@ -323,32 +328,6 @@ function LineDetails({ e }: { e: Estimate }) {
         </table>
       </TableWrap>
     </details>
-  );
-}
-
-function BasisDialog({ onClose, onPick }: { onClose: () => void; onPick: (b: Basis) => void }) {
-  const [bom, setBom] = useState("");
-  const [opc, setOpc] = useState("");
-  const [style, setStyle] = useState("");
-  const [seen] = useState(() => new Map<string, string>());
-  const ready = [bom, opc, style].every((x) => UUID.test(x));
-  const fromBom = style !== "" && seen.get(bom) === style; // known from the chosen BOM: nothing to type
-  const styleId = UUID.test(style) ? style : ""; // a half-typed id opens no OPC list
-  return (
-    <Dialog title="مبنای فنی دیگر" onClose={onClose} testId="basis-dialog">
-      <form className="form" onSubmit={(ev) => { ev.preventDefault(); if (ready) onPick({ style_revision_id: style, bom_revision_id: bom, opc_revision_id: opc }); }}>
-        <p className="lead">نسخه تأییدشده BOM و OPC باید از یک نسخه استایل باشند.</p>
-        <RefField label="نسخه BOM" noun="نسخه BOM" testId="basis-bom" value={bom} onChange={(v) => { setBom(v); const s = seen.get(v); if (s) { setStyle(s); setOpc(""); } }} permission={PERM4.bomRead} queryKey={[...K10.ref, "bom"]} fetchPage={pickBom(seen)} searchable={false} />
-        {fromBom ? <p className="p10hint">نسخه استایل این BOM: <code dir="ltr">{shortId(style)}</code></p> : (
-          <Field label="شناسه نسخه استایل" hint="همان نسخه استایل BOM و OPC.">{(id, h) => <input id={id} aria-describedby={h} className="input" dir="ltr" autoComplete="off" value={style} aria-invalid={style !== "" && !UUID.test(style)} onChange={(ev) => { setStyle(ev.target.value.trim()); }} data-testid="basis-style-id" />}</Field>
-        )}
-        <RefField key={styleId} label="نسخه OPC" noun="نسخه OPC" testId="basis-opc" value={opc} onChange={setOpc} permission={PERM4.opcRead} queryKey={[...K10.ref, "opc", styleId]} fetchPage={pickOpc(styleId)} searchable={false} />
-        <div className="form__actions">
-          <button type="submit" className="btn btn--primary" disabled={!ready} data-testid="basis-use">استفاده از این مبنا</button>
-          <button type="button" className="btn btn--secondary" onClick={onClose}>انصراف</button>
-        </div>
-      </form>
-    </Dialog>
   );
 }
 
@@ -388,7 +367,7 @@ function Curve({ list, selected, loading }: { list: Estimate[]; selected: Estima
 // ------------------------------------------------------------------------------------------------ versions
 type View = "all" | "estimates" | "quotes";
 
-function Versions({ estimates, quotes, selectedId, old, listQuery, quotesFailed, onQuote }: { estimates: Estimate[]; quotes: Quote[]; selectedId: string | null; old: boolean; listQuery: UseQueryResult; quotesFailed: boolean; onQuote: (id: string) => void }) {
+function Versions({ estimates, quotes, selectedId, old, listQuery, quotesFailed, onQuote }: { estimates: Estimate[]; quotes: Quote[]; selectedId: string | null; old: boolean | null; listQuery: UseQueryResult; quotesFailed: boolean; onQuote: (id: string) => void }) {
   const [view, setView] = useState<View>("all");
   const [limit, setLimit] = useState(ROWS);
   const names = useCustomerNames();
@@ -421,7 +400,7 @@ function Versions({ estimates, quotes, selectedId, old, listQuery, quotesFailed,
                       <td>برآورد <bdi dir="ltr">{row.e.estimate_no}</bdi></td>
                       <td>{faNumber(row.e.quantity)}</td>
                       <td><Money value={row.e.unit_cost_rial} /></td>
-                      <td><StatusChip {...toneLabel(ESTIMATE_STATUS, row.e.status)} /> {old && row.e.id === selectedId ? <StatusChip tone="warning" label="قدیمی" testId="estimate-old" /> : null}{row.e.completeness === "INCOMPLETE" ? <StatusChip {...toneLabel(COMPLETENESS, "INCOMPLETE")} /> : null}</td>
+                      <td><StatusChip {...toneLabel(ESTIMATE_STATUS, row.e.status)} /> {(row.e.id === selectedId && old !== null ? old : knownOld(row.e)) ? <StatusChip tone="warning" label="قدیمی" testId="estimate-old" /> : null}{row.e.completeness === "INCOMPLETE" ? <StatusChip {...toneLabel(COMPLETENESS, "INCOMPLETE")} /> : null}</td>
                       <td>{formatJalaliDate(row.e.as_of)}</td>
                       <td>{row.e.id === selectedId ? "نمایش داده شده" : <a href={`#/pricing/estimates/${row.e.id}`} data-testid="estimate-open">نمایش</a>}</td>
                     </tr>
@@ -442,7 +421,7 @@ function Versions({ estimates, quotes, selectedId, old, listQuery, quotesFailed,
           </TableWrap>
         )}
       </DataView>
-      {estimates.length > 0 ? <p className="p10hint" data-testid="versions-old-note">وضعیت در این فهرست، قدیمی‌شدن برآورد را نشان نمی‌دهد؛ به‌روز بودن هر برآورد هنگام بازکردن آن بررسی می‌شود.</p> : null}
+      {estimates.length > 0 ? <p className="p10hint" data-testid="versions-old-note">نشان «قدیمی» فقط برای موارد قطعی است؛ به‌روز بودن هر برآورد هنگام بازکردن آن بررسی می‌شود.</p> : null}
     </Section>
   );
 }

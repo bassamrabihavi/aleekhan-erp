@@ -548,3 +548,13 @@
     line-height: 1.5;
   }
 }
+/* the list of bases in its dialog: it scrolls itself, so that the search box and the buttons stay in sight */
+.p10bases {
+  max-height: 46vh;
+  overflow: auto;
+}
+.p10bases small {
+  display: block;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}

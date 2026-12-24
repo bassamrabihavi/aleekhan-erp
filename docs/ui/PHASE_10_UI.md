@@ -60,19 +60,28 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
 - **Always rial:** an offer that is issued, expired, replaced or withdrawn (its whole row and its margin), and pay (page 38). There is no export on these pages.
 
 ## Page 34: an outdated estimate (10.5c; P10-D13, answered by the employer on 2026-12-24)
-- `outdated_kinds` comes only with ONE estimate (`getEstimate`), so lists and the choice of an estimate in an offer carry no mark. Both say so,
-  and that it is checked on opening or choosing (REV-1374); the opened estimate has the mark «قدیمی» in the list.
+- `outdated_kinds` comes only with ONE estimate (`getEstimate`). In lists `known_outdated: true` gives the mark «قدیمی» (versions table, choice of an
+  estimate in an offer, an offer that is still open); `false` gives nothing, because it is no proof, and both places say that only certain cases have
+  the mark and that opening or choosing decides (REV-1374, 10.5f). The opened estimate goes by its own `outdated_kinds`.
 - The calculator shows «این برآورد قدیمی است؛ عوض شده: …» with the Persian kinds. `RATE` is only «نرخ»: the page never says which rate, or that
   one is hidden. An unknown kind is «ورودی دیگر». With an outdated price «وضعیت قیمت منابع» is «قدیمی», not «معتبر».
 - The review is disabled and says why. The button of the form is then «محاسبه دوباره با همین مبنا و تعداد»: one button, with the day of
   today (an estimate of a future day keeps its day). After an edit it is a normal «محاسبه» again.
-- When the style, BOM or OPC revision is not the current one, a calculation on the same basis would be outdated at once. The button is
-  closed and asks for «مبنای دیگر».
+- When the style, BOM or OPC revision is not the current one, a calculation on the same basis would be outdated at once. The page asks
+  `/costing/estimate-bases?style_of_revision_id=…`, names the present BOM and OPC, and the button is «محاسبه دوباره با مبنای جاری» (10.5f, REV-1371).
+  An empty answer says that the style has no approved basis now; a failed one can be asked again. Only a holder of `costing.estimate.manage` asks.
 - **Offers.** The new draft, the new revision, the review and the issue open the estimate they are based on, where the caller holds
   `costing.estimate.read`, and warn before sending. They do not block: the server decides when the form is sent.
 - **Refusals.** `ESTIMATE_OUTDATED` shows one line per kind from `errors[].field` and the next step; the estimate is then read again.
   `MASTER_NOT_ACTIVE` says that the customer is not active and what to do.
 - Approving a rate or a material price reads the estimates again.
+
+## Page 34: the basis by name (10.5f; P10-D15, PROVISIONAL)
+- «مبنای دیگر» is one list with a search on the server (`/costing/estimate-bases`): style, product, group, BOM and OPC with their numbers. No id is typed,
+  and the lists of BOM and OPC are not asked for. Only a row in sight can be used.
+- Where the answer has `basis` (the cost officer, the opened estimate) the field and «ردیف‌های محاسبه» show it by name. Other estimates in that field, and every other role, keep the
+  short ids: their answers have no names.
+- If the employer answers P10-D15 with «stay closed», the server refuses the list and the page needs its former id fields again.
 
 ## Labour rates, overhead and runs (10.5b)
 - **Run (38, `HrLabourRun.tsx`).** «محاسبه نرخ گروه مهارت» opens with `hr.labour_rate.run` alone. HR has no list of runs, so
@@ -143,8 +152,8 @@ names the missing permission, offers the records the PHASE_10 answers already co
 
 | Page, field | Permission | Roles without it (matrix v10.1) |
 |---|---|---|
-| 34 «مبنای دیگر» BOM | `engineering.bom.read` | cost_officer |
-| 34 «مبنای دیگر» OPC; machine group of a new rate card | `engineering.opc.read` | cost_officer (skill groups: open) |
+| 34 «مبنای دیگر» | `costing.estimate.manage` | none: only this role calculates |
+| 34 machine group of a new rate card | `engineering.opc.read` | cost_officer (skill groups: open) |
 | 34 material and unit of a price; material names | `material.master.read` | supply_manager, cost_officer, finance_manager (supply_officer has it) |
 | 38 people | `resource.workforce.read` or `hr.skill.read` | none |
 | 38 skill groups | `engineering.opc.read` or `hr.skill.read` | none |
@@ -163,7 +172,8 @@ may be recorded as one more view (`RequestKind` in `labels10.ts`). After a 412 t
 1. Lists come in random id order and have no creation time: the page sorts by date and number and puts the shown
    estimate first.
 2. No names in the answers (customer, material, resource class; person outside the pay change requests), only ids. HR and the cost officer
-   have own reads for people and skill groups; machine groups, styles, BOM, OPC and materials stay unnamed for them.
+   have own reads for people and skill groups; machine groups and materials stay unnamed for them. The
+   list of estimates has no names of their bases.
 3. The pay request summary has no requester: a maker sees the refusal only after the decision is sent.
 4. No rule or field for «about to expire»; no shift of a person.
 5. The metric source and dimension lists are empty, so no metric can be defined: the OK / STALE / lineage views were

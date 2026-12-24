@@ -118,6 +118,31 @@ export interface Estimate {
   lines?: EstimateLine[];
   /** Only in the answer for ONE estimate: what has changed since it was calculated (P10-D13). Empty = up to date. */
   outdated_kinds?: string[];
+  /** Only in lists: true = outdated for certain; false proves nothing, only the answer for one estimate decides. */
+  known_outdated?: boolean;
+  /** Only in the answer for ONE estimate, and only for a holder of costing.estimate.manage (P10-D15). */
+  basis?: BasisNames;
+}
+/** Names and numbers of a style, BOM and OPC revision; nothing of their contents. */
+export interface BasisNames {
+  product_type_name_fa: string;
+  category_name_fa: string;
+  product_no: string;
+  product_name_fa: string;
+  style_no: string;
+  style_name_fa: string;
+  style_revision_no: number;
+  bom_no: string;
+  bom_revision_no: number;
+  opc_no: string;
+  opc_revision_no: number;
+}
+/** `id` = the style revision. */
+export interface EstimateBasis {
+  id: string;
+  bom_revision_id: string;
+  opc_revision_id: string;
+  names: BasisNames;
 }
 export type QuoteStatus = "DRAFT" | "REVIEWED" | "ISSUED" | "EXPIRED" | "REVISED" | "WITHDRAWN";
 export interface QuoteRevision {
@@ -267,6 +292,8 @@ const rateRevision = shape<RateRevision>("id", "row_version", "card_id", "revisi
 const labourRunItem = shape<LabourRunItem>("id", "resource_class_id", "as_of", "hidden", "hidden_reason");
 const materialPrice = shape<MaterialPrice>("id", "row_version", "material_id", "uom_id", "basis", "amount_rial", "status");
 const estimate = shape<Estimate>("id", "row_version", "estimate_no", "style_revision_id", "bom_revision_id", "opc_revision_id", "quantity", "as_of", "status", "completeness", "problem_count", "in_overhead_rate");
+const basisNames = shape<BasisNames>("product_type_name_fa", "category_name_fa", "product_no", "product_name_fa", "style_no", "style_name_fa", "style_revision_no", "bom_no", "bom_revision_no", "opc_no", "opc_revision_no");
+const estimateBasis = (v: unknown): v is EstimateBasis => shape<EstimateBasis>("id", "bom_revision_id", "opc_revision_id", "names")(v) && basisNames(v.names);
 const quoteRevision = shape<QuoteRevision>("id", "row_version", "quote_id", "revision_no", "estimate_id", "unit_price_rial", "status");
 const quote = (v: unknown): v is Quote => shape<Quote>("id", "row_version", "quote_no", "customer_id", "revisions")(v) && Array.isArray(v.revisions) && v.revisions.every(quoteRevision);
 const hrMember = (v: unknown): v is HrMember => shape<HrMember>("id", "member_name", "active", "skills")(v) && Array.isArray(v.skills) && v.skills.every((s: unknown) => isObj(s) && typeof s.skill_validity_id === "string" && typeof s.resource_class_id === "string");
@@ -290,6 +317,7 @@ export const g10 = {
   materialPricePage: pageOf(materialPrice),
   estimate,
   estimatePage: pageOf(estimate),
+  estimateBasisPage: pageOf(estimateBasis),
   quote,
   quotePage: pageOf(quote),
   quoteRevision,

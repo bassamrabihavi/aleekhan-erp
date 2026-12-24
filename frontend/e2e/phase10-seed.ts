@@ -19,6 +19,7 @@ export interface World10 {
   style_revision_id: string;
   bom_revision_id: string;
   opc_revision_id: string;
+  bom_no: string;
   material_id: string;
   uom: string;
   machine_class_id: string;
@@ -44,6 +45,8 @@ export interface World10 {
   /** COMPLETE estimates of yesterday (300 pieces, reviewed; 600 pieces, not reviewed) on a basis of their own; its material
    *  price is still the one in force. */
   aged: { material_id: string; uom: string; reviewed_id: string; calculated_id: string };
+  /** e2e only: a basis without an estimate; the test calculates on it and then replaces its BOM (REV-1371). */
+  swap: { style_revision_id: string; bom_revision_id: string; bom_no: string; opc_no: string };
   performance_request_id: string;
   performance_request_no: string;
   /** The labels of the people whom these two requests are about. */
@@ -122,7 +125,7 @@ f10.pay_decision(_stage, "PERFORMANCE_REVIEW")
 _perf = f10.pay_request(_f5.member(), start=_dt10.date(2099, 1, 1), value="${PAY_REQUEST_MARKER}", request_no="SYN-PR-P" + f10._n(), requested_by=_maker10, created_by=_maker10)
 f10.submit_pay(_perf)
 world10 = {
-    "style_revision_id": str(wd.bom.style_revision_id), "bom_revision_id": str(wd.bom.pk), "opc_revision_id": str(wd.opc.pk),
+    "style_revision_id": str(wd.bom.style_revision_id), "bom_revision_id": str(wd.bom.pk), "opc_revision_id": str(wd.opc.pk), "bom_no": wd.bom.bom_no,
     "material_id": str(wd.line.material_id), "uom": str(wd.line.qty_uom_id), "machine_class_id": str(_f5.resource_class("MACHINE_CLASS").pk),
     "customer_id": str(_cust.pk), "estimate_id": str(_main.pk), "estimate_no": _main.estimate_no,
     "member_id": str(_m0.pk), "member_label": _m0.display_label, "bare_member_id": str(_bare.pk), "skill_validity_id": str(_ass[0].skill_validity_id),
@@ -135,6 +138,26 @@ world10 = {
 }
 `;
 }
+
+/** Python: the approved BOM revision of a style revision is replaced by an equal one with the next number (the same parts and
+ * materials), or with `renew=False` only ended. Phase 04 does the same when a new revision is approved. */
+export const REPLACE_BOM10 = `
+def replace_bom10(style_revision_id, renew=True):
+    from platform_core.devtools import phase04_factories as f4
+    from platform_core.devtools.phase01_factories import user
+    from platform_core.engineering.bom_models import BomLine, BomRevision
+    old = BomRevision.objects.get(style_revision_id=style_revision_id, status="APPROVED")
+    BomRevision.objects.filter(pk=old.pk).update(status="SUPERSEDED")
+    if not renew:
+        return {"id": "", "bom_no": ""}
+    by = user()
+    new = f4.bom_revision(old.style_revision, by, revision_no=old.revision_no + 1, change_reason="synthetic", parent_revision=old)
+    (ln,) = BomLine.objects.filter(bom_revision=old)
+    part = f4.node(f4.root(new), ln.qty_uom, qty="2")
+    f4.line(part, material=ln.material, qty_uom=ln.qty_uom, net_qty=ln.net_qty, resolution="RESOLVED", waste_rate=ln.waste_rate, waste_source="LINE", waste_reason="synthetic")
+    f4.decide(BomRevision, new, by, user())
+    return {"id": str(new.pk), "bom_no": new.bom_no}
+`;
 
 /** Python after `world10Py`, for the e2e run only: the skill groups for labour rate runs (they add to `world10`). Each
  *  person gets a production line, so in the fidelity run they would lengthen the line list of page 03. */
@@ -153,7 +176,9 @@ _g4 = _f5.resource_class("SKILL")
 _g5, _ = _tl10.group(_pays[6], cal=_tl10.calendar(valid_from=_days[0] + _dt10.timedelta(days=40)))
 _g6, _mp = _tl10.group(_pays[6], cal=_cal)
 f10.approved_pay_request(_mp[0], start=_t, value=_pays[5])  # due today, no pay record yet
+_swap = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="60000", members=3)
 world10.update({
+    "swap": {"style_revision_id": str(_swap.bom.style_revision_id), "bom_revision_id": str(_swap.bom.pk), "bom_no": _swap.bom.bom_no, "opc_no": _swap.opc.opc_no},
     "run_pay_markers": _pays, "groups": {"visible": str(_g1.pk), "comparison": str(_g2.pk), "small": str(_g3.pk), "empty": str(_g4.pk), "gap": str(_g5.pk), "pending": str(_g6.pk)},
     "year_start": _days[0].isoformat(),
 })
@@ -162,7 +187,7 @@ world10.update({
 /** Python after world10Py(), for the fidelity run only: more bases with a rate or price that is not valid yet, one estimate
  * each, calculated by the engine with the shipped policy. Rates and prices are immutable, so the seed moves their
  * first day with the triggers off (tests/phase10_world.unguarded). */
-export const GAP_WORLDS10 = `
+export const GAP_WORLDS10 = `${REPLACE_BOM10}
 from django.db import transaction as _tx10
 def _gap10(*names, overhead=True, **more):
     w = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="60000", members=3, **more)
@@ -177,7 +202,12 @@ from platform_core.tests.test_phase10_outdated import replace_rate as _replace10
 with _tx10.atomic():
     for _which, _amount in (("price", "29000"), ("machine", "61000")):  # from today; the estimates of yesterday become outdated
         _replace10(_wr, _which, _amount)
-gaps10 = {"labour": _gap10("labour"), "overhead": _gap10(overhead=False), "inputs": _gap10("labour", "machine", "price", overhead=False), "waiting": _gap10(wait={"std_person_min_per_unit": _D10("1")})}
+_wn = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="60000", members=3)
+_replaced = [_est10.create_estimate(_caller10(_cost10), style_revision_id=str(_wn.bom.style_revision_id), bom_revision_id=str(_wn.bom.pk), opc_revision_id=str(_wn.opc.pk), quantity=_q, as_of=_t.isoformat()) for _q in ("250", "500", "1000", "2000")]
+assert all(_e.completeness == "COMPLETE" for _e in _replaced)
+with _tx10.atomic():
+    replace_bom10(_wn.bom.style_revision_id)
+gaps10 = {"replaced": str(_replaced[1].pk), "labour": _gap10("labour"), "overhead": _gap10(overhead=False), "inputs": _gap10("labour", "machine", "price", overhead=False), "waiting": _gap10(wait={"std_person_min_per_unit": _D10("1")})}
 `;
 
 /** Python after the people: a request about the production manager and one about the owner, each at the stage of that person. */

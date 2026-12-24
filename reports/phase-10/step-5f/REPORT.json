@@ -1,0 +1,77 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.5",
+ "commit_sha": "455fe62",
+ "status": "COMPLETE",
+ "scope": [
+  "Step 10.5f (the schema pattern allows only 10.5): UI of 10.3f, P10-D15 (PROVISIONAL), REV-1371, REV-1374"
+ ],
+ "changes": [
+  "frontend/src: lib/{basis10 (new),labels10,pickers10}.ts, api/phase10.ts, pages/{PricingBasis (new),PricingPage,PricingQuotes}.tsx, styles/phase10.css, phase10.test.tsx",
+  "frontend/e2e: phase10.spec.ts, phase10-helpers.ts, phase10-seed.ts, fidelity/{fidelity.spec.ts,README.md}",
+  "docs/ui/PHASE_10_UI.md"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "npm run lint",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5f/logs/lint.log"
+  },
+  {
+   "command": "npm run typecheck",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5f/logs/typecheck.log"
+  },
+  {
+   "command": "npm test: 17 files, 314 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5f/logs/vitest.log"
+  },
+  {
+   "command": "npm run build",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5f/logs/build.log"
+  },
+  {
+   "command": "p10_fit_css.py --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5f/logs/fit_css_check.log"
+  },
+  {
+   "command": "scripts/e2e.sh, earlier run: the present basis was hidden on small screens (fixed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-5f/logs/e2e_failed_basis_hidden_on_small_screens.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts): 20 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5f/logs/e2e.log"
+  },
+  {
+   "command": "scripts/fidelity.sh pages 34, 35, 38: 24 rows x 4 widths >= 95",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5f/logs/fidelity_all.log"
+  }
+ ],
+ "security_evidence": [
+  "e2e PRICE-03: the cost officer asks for nothing under /engineering/; a commercial officer gets no names of the basis",
+  "Unit: a role that cannot calculate does not ask for the bases"
+ ],
+ "decisions": [
+  "P10-D15 followed as PROVISIONAL (DEC-068 default); no new rule"
+ ],
+ "risks": [
+  "commit_sha is the base; measured with uncommitted frontend files, not on a clean commit",
+  "P10-D15 is provisional: with the answer «stay closed» the former id fields must come back",
+  "the BOM of the e2e test is replaced by a seed step, not through the pages of PHASE_04"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-5f/logs",
+  "reports/phase-10/step-5f/fidelity",
+  "reports/phase-10/step-5f/screenshots",
+  "docs/ui/PHASE_10_UI.md"
+ ],
+ "rollback": "Revert the commit of this step",
+ "review_request": "PASS"
+}

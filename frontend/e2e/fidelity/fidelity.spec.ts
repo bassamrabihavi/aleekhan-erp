@@ -529,7 +529,7 @@ async function structureOf(browser: Browser, helper: Page, s: Session, spec: Pag
 // The employer's rule is one threshold for every measured cell, so page 34 is scored in each state that changes its
 // content (REV-1221), always, not behind a switch. The mockup and its spec are the same for all of them.
 interface Variant { id: string; title: string; route: string; reasons: number | null; session?: Session; ready?: () => Promise<unknown>; before?: () => Promise<unknown>; after?: () => Promise<unknown> }
-const P34_VARIANTS = 14;
+const P34_VARIANTS = 16;
 const P38_VARIANTS = 7;
 /** Every problem code of the contract with a component that can carry it. */
 const ALL_REASONS: readonly (readonly [string, string])[] = [
@@ -563,6 +563,7 @@ async function p34Variants(viewer: Session, fin: Session, com: Session, sd: Seed
     }),
     after: () => page.unroute(url),
   });
+  const BASES = /\/api\/v1\/costing\/estimate-bases\?/;
   const LISTS = /\/api\/v1\/costing\/(estimates|quotes)\?/;
   const all: Variant[] = [
     { id: "34", title: "COMPLETE, reviewed", route: at(sd.w.estimate_id), reasons: null, ready: () => expect(page.getByTestId("in-overhead")).toHaveCount(4) },
@@ -580,6 +581,13 @@ async function p34Variants(viewer: Session, fin: Session, com: Session, sd: Seed
     { id: "34-commercial", title: "commercial officer, no breakdown", route: at(sd.w.estimate_id), reasons: null, session: com, ready: () => expect(com.page.getByTestId("breakdown-restricted")).toContainText("ریز بها برای نقش شما") },
     { id: "34-outdated", title: "outdated: a price and a rate were replaced", route: at(sd.w.aged.reviewed_id), reasons: null, ready: () => expect(page.getByTestId("calc-submit")).toHaveText("محاسبه دوباره با همین مبنا و تعداد") },
     { id: "34-outdated-fin", title: "finance manager, outdated, review closed", route: at(sd.w.aged.calculated_id), reasons: null, session: fin, ready: () => expect(fin.page.getByTestId("outdated-kinds")).toHaveText("نرخ، قیمت مواد") },
+    { id: "34-replaced", title: "outdated: a newer BOM revision, calculate on the present basis", route: at(sd.gaps.replaced), reasons: null, ready: () => expect(page.getByTestId("present-basis")).toContainText("نسخه ۲") },
+    {
+      id: "34-nobasis", title: "[simulated] outdated, the style has no approved basis now", route: at(sd.gaps.replaced), reasons: null,
+      before: () => page.route(BASES, (r) => r.fulfill({ json: { items: [], page: { page_size: 1, next_cursor: null } } })),
+      after: () => page.unroute(BASES),
+      ready: () => expect(page.getByTestId("calc-why")).toContainText("مبنای تأییدشده‌ای ندارد"),
+    },
     {
       id: "34-empty", title: "[simulated] no estimate and no quote yet", route: "/pricing", reasons: null,
       before: () => page.route(LISTS, (r) => r.fulfill({ json: { items: [], page: { page_size: 100, next_cursor: null } } })),

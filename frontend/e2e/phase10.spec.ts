@@ -4,6 +4,8 @@
 //          per order); with a missing overhead rate every reason is named
 //          in Persian, no total, no zero; the comparison shows only calculated quantities; a finished estimate is not
 //          reviewable while incomplete
+//   PRICE-03 (REV-1371, P10-D15): the cost officer picks a basis by name, calculates, its BOM is replaced, he calculates again
+//          on the present basis without an id; the old one is marked in the lists; a style without an approved basis
 //   RATE-01: a machine rate proposed by the cost officer, approved by the finance manager (MFA)
 //   RATE-02: HR runs, cost proposes from the run, finance approves; a hidden rate shows its general reason and no amount;
 //          refusals of a run with the first day and the members; overhead per labour minute; an estimate with a hidden rate
@@ -25,7 +27,7 @@ import { expect, test, type Locator, type Page, type Response } from "@playwrigh
 
 import { answerStepUp, expectNoAxeViolations, SYN_LABEL } from "./phase01-helpers";
 import { login, type Session } from "./phase02-helpers";
-import { seedPhase10, shots10, type Seed10, type Who10 } from "./phase10-helpers";
+import { replaceBom10, seedPhase10, shots10, type Seed10, type Who10 } from "./phase10-helpers";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(300_000);
@@ -157,15 +159,12 @@ test("PRICE-01 (page 34): an estimate made in the UI is COMPLETE with approved i
   await expect(reasons.first()).toBeHidden();
   await shots10(p, "pricing-incomplete", async () => { await expect(p.getByTestId("why-incomplete")).toBeVisible(); });
 
-  // another basis: this role may not read BOM and OPC, the ids can be typed
+  // another basis: by name; the lists of BOM and OPC stay closed to this role and are not asked for
   await p.getByTestId("calc-basis").selectOption("other");
-  await expect(p.getByTestId("basis-bom-fallback")).toContainText("engineering.bom.read");
-  await expect(p.getByTestId("basis-opc-fallback")).toContainText("engineering.opc.read");
-  await p.getByTestId("basis-bom-id").fill("not-an-id");
   await expect(p.getByTestId("basis-use")).toBeDisabled();
-  await p.getByTestId("basis-bom-id").fill(seed.w.bom_revision_id);
-  await p.getByTestId("basis-style-id").fill(seed.w.style_revision_id);
-  await p.getByTestId("basis-opc-id").fill(seed.w.opc_revision_id);
+  await p.getByTestId("basis-q").fill(seed.w.bom_no);
+  await expect(p.getByTestId("basis-row")).toHaveCount(1);
+  await p.getByTestId("basis-row").getByRole("radio").check();
   await p.getByTestId("basis-use").click();
   await expect(p.getByTestId("basis-dialog")).toBeHidden();
 
@@ -191,6 +190,85 @@ test("PRICE-02: finance reviews a complete synthetic estimate (four eyes)", asyn
   await answerStepUp(p, totp, 2000);
   await expect(p.getByTestId("estimate-review-dialog")).toBeHidden();
   await expect(p.getByTestId("estimate-status")).toContainText("بازبینی");
+});
+
+test("PRICE-03 (REV-1371): a basis picked by name; its BOM is replaced; calculated again on the present one without an id", async ({ browser }) => {
+  const { swap } = seed.w;
+  const p = (await who("cost", browser)).page;
+  const asked: string[] = [];
+  const sent: { style_revision_id: string; bom_revision_id: string }[] = [];
+  p.on("request", (r) => {
+    if (r.url().includes("/api/v1/engineering/")) asked.push(r.url());
+    if (r.method() === "POST" && r.url().endsWith("/costing/estimates")) sent.push(JSON.parse(r.postData() ?? "{}") as (typeof sent)[number]);
+  });
+  await go(p, "/pricing", "page-pricing");
+  await p.getByTestId("calc-basis").selectOption("other");
+  await expect(p.getByTestId("basis-row").first()).toBeVisible();
+  await p.getByTestId("basis-q").fill("نام ناموجود ساختگی");
+  await expect(p.getByTestId("basis-status")).toHaveText("موردی پیدا نشد.");
+  await p.getByTestId("basis-q").fill(swap.bom_no);
+  const row = p.getByTestId("basis-row");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText(swap.opc_no);
+  await expect(row).toContainText("استایل ساختگی");
+  await row.getByRole("radio").focus();
+  await p.keyboard.press("Space");
+  await expect(p.getByTestId("basis-use")).toBeEnabled();
+  await expectNoAxeViolations(p);
+  await shots10(p, "basis-picker", async () => { await expect(row).toBeVisible(); });
+  await p.getByTestId("basis-use").click();
+  await expect(p.getByTestId("basis-dialog")).toBeHidden();
+  await p.getByTestId("calc-quantity").fill("37");
+  await p.getByTestId("calc-submit").click();
+  await expect(p).toHaveURL(/\/pricing\/estimates\//); // /pricing alone shows the newest one
+  await expect(p.getByTestId("kpi-quantity")).toContainText("۳۷");
+  await expect(p.getByTestId("estimate-completeness")).toContainText("کامل");
+  await expect(p.getByTestId("calc-basis").locator("option:checked")).toContainText(swap.bom_no);
+  await expect(p.getByTestId("outdated")).toHaveCount(0);
+  await expect(p.getByTestId("estimate-old")).toHaveCount(0);
+  const oldAt = p.url().split("#")[1] ?? "";
+  const oldId = oldAt.split("/").pop() ?? "";
+  const oldNo = /ES-[A-Z0-9-]+/.exec((await p.getByTestId("estimate-row").first().textContent()) ?? "")?.[0] ?? "";
+  expect(oldNo).not.toBe("");
+
+  // engineering replaces the BOM
+  const next = replaceBom10(swap.style_revision_id);
+  await go(p, oldAt, "page-pricing");
+  await expect(p.getByTestId("outdated-kinds")).toHaveText("نسخه BOM");
+  await expect(p.getByTestId("present-basis")).toContainText(next.bom_no);
+  await expect(p.getByTestId("present-basis")).toContainText("نسخه ۲");
+  await expect(p.getByTestId("calc-submit")).toHaveText("محاسبه دوباره با مبنای جاری");
+  await expectNoAxeViolations(p);
+  await shots10(p, "pricing-basis-replaced", async () => { await expect(p.getByTestId("present-basis")).toBeVisible(); });
+  await p.getByTestId("calc-submit").dblclick();
+  await expect(p).not.toHaveURL(new RegExp(oldId));
+  await expect(p.getByTestId("kpi-quantity")).toContainText("۳۷");
+  await expect(p.getByTestId("estimate-completeness")).toContainText("کامل");
+  await expect(p.getByTestId("outdated")).toHaveCount(0);
+  await expect(p.getByTestId("calc-basis").locator("option:checked")).toContainText(next.bom_no);
+  expect(sent.map((b) => [b.style_revision_id, b.bom_revision_id])).toEqual([[swap.style_revision_id, swap.bom_revision_id], [swap.style_revision_id, next.id]]);
+  expect(asked).toEqual([]);
+  const freshAt = p.url().split("#")[1] ?? "";
+
+  // the lists know the old one for certain, without opening it; nothing at the others
+  await expect(p.getByTestId("estimate-old")).toHaveCount(1);
+  await expect(p.getByTestId("estimate-row").filter({ hasText: oldNo }).getByTestId("estimate-old")).toBeVisible();
+  const com = (await who("com", browser)).page;
+  await go(com, freshAt, "page-pricing");
+  await com.getByTestId("quote-new").click();
+  const option = (id: string) => com.getByTestId("offer-estimate").locator(`option[value="${id}"]`);
+  await expect(option(oldId)).toContainText("(قدیمی)");
+  await expect(option(freshAt.split("/").pop() ?? "")).not.toContainText("قدیمی");
+  await com.keyboard.press("Escape");
+  await expect(com.getByTestId("basis-names")).toHaveCount(0); // the names are for the cost officer only
+
+  // the BOM ends and there is no other: the page says so and offers nothing to calculate on
+  replaceBom10(swap.style_revision_id, false);
+  await go(p, oldAt, "page-pricing");
+  await expect(p.getByTestId("calc-why")).toContainText("این استایل اکنون مبنای تأییدشده‌ای ندارد");
+  await expect(p.getByTestId("calc-submit")).toBeDisabled();
+  await expectNoAxeViolations(p);
+  await shots10(p, "pricing-no-basis", async () => { await expect(p.getByTestId("calc-why")).toBeVisible(); });
 });
 
 test("RATE-01: a machine rate proposed by the cost officer and approved by finance with MFA", async ({ browser }) => {

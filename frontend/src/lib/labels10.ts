@@ -133,6 +133,8 @@ export const OUTDATED_FA: Readonly<Record<string, string>> = {
 };
 export const outdatedName = (kind: string): string => OUTDATED_FA[kind] ?? "ورودی دیگر";
 export const outdatedNames = (kinds: readonly string[]): string => [...new Set(kinds.map(outdatedName))].join("، ");
+/** Outdated for certain, as a list says it (REV-1374); without the mark an estimate can still be outdated. */
+export const knownOld = (e: { status: string; known_outdated?: boolean }): boolean => e.known_outdated === true && (e.status === "CALCULATED" || e.status === "REVIEWED");
 /** With one of these a calculation on the same basis would be outdated again. */
 export const needsNewBasis = (kinds: readonly string[]): boolean => kinds.some((k) => k === "STYLE_REVISION" || k === "BOM" || k === "OPC");
 /** The next step after a refusal that has its own answer wherever it appears on the PHASE_10 pages. */

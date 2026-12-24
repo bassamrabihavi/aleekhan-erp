@@ -17,13 +17,14 @@ import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { formatJalaliDate } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { shortId } from "../lib/labels06";
-import { COMPLETENESS, ESTIMATE_STATUS, outdatedNames, QUOTE_STATUS, UUID } from "../lib/labels10";
+import { COMPLETENESS, ESTIMATE_STATUS, knownOld, outdatedNames, QUOTE_STATUS, UUID } from "../lib/labels10";
 import { faNumber, moneyInput, rial } from "../lib/money10";
 import { pickCustomer } from "../lib/pickers10";
 import { useCustomerNames, useEstimate } from "../lib/queries10";
 import { ActionError10, FormButtons, Money, RefField } from "./phase10Shared";
 
-const estimateLabel = (e: Estimate): string => `${e.estimate_no} · ${faNumber(e.quantity)} عدد · ${formatJalaliDate(e.as_of)} · ${toneLabel(ESTIMATE_STATUS, e.status).label}${e.completeness === "INCOMPLETE" ? ` (${toneLabel(COMPLETENESS, "INCOMPLETE").label})` : ""}`;
+/** `mark`: say «قدیمی» where the list knows it; not for an offer that is fixed on its estimate. */
+const estimateLabel = (e: Estimate, mark: boolean): string => `${e.estimate_no} · ${faNumber(e.quantity)} عدد · ${formatJalaliDate(e.as_of)} · ${toneLabel(ESTIMATE_STATUS, e.status).label}${e.completeness === "INCOMPLETE" ? ` (${toneLabel(COMPLETENESS, "INCOMPLETE").label})` : ""}${mark && knownOld(e) ? " (قدیمی)" : ""}`;
 
 /** Early warning where the role may read the estimate; the server decides again when the form is sent (P10-D13). */
 function OutdatedNote({ estimateId, text }: { estimateId: string; text: string }) {
@@ -46,11 +47,11 @@ function OfferFields({ estimates, value, onChange }: { estimates: Estimate[]; va
   const price = moneyInput(value.unit_price_rial);
   return (
     <>
-      <Field label="برآورد مبنا" {...(usable.length === 0 ? { hint: "برآورد محاسبه‌شده‌ای نیست؛ اول در صفحه برآورد، «محاسبه» را بزنید." } : chosen?.completeness === "INCOMPLETE" ? { hint: "این برآورد ناقص است: پیش‌نویس ساخته می‌شود ولی بازبینی و صادر نمی‌شود." } : { hint: "این فهرست قدیمی‌شدن برآورد را نشان نمی‌دهد؛ پس از انتخاب بررسی می‌شود." })}>
+      <Field label="برآورد مبنا" {...(usable.length === 0 ? { hint: "برآورد محاسبه‌شده‌ای نیست؛ اول در صفحه برآورد، «محاسبه» را بزنید." } : chosen?.completeness === "INCOMPLETE" ? { hint: "این برآورد ناقص است: پیش‌نویس ساخته می‌شود ولی بازبینی و صادر نمی‌شود." } : { hint: "نشان «قدیمی» فقط برای موارد قطعی است؛ برآورد پس از انتخاب دوباره بررسی می‌شود." })}>
         {(id, h) => (
           <select id={id} aria-describedby={h} className="input" value={value.estimate_id} onChange={(e) => { onChange({ ...value, estimate_id: e.target.value }); }} data-testid="offer-estimate">
             <option value="">— انتخاب —</option>
-            {usable.map((e) => <option key={e.id} value={e.id}>{estimateLabel(e)}</option>)}
+            {usable.map((e) => <option key={e.id} value={e.id}>{estimateLabel(e, true)}</option>)}
           </select>
         )}
       </Field>
@@ -142,7 +143,7 @@ function Revisions({ quote, estimates, onMode }: { quote: Quote; estimates: Esti
               <p className="p10rev__head"><strong>نسخه {toFaDigits(r.revision_no)}</strong> <StatusChip {...toneLabel(QUOTE_STATUS, r.status)} testId="quote-status" /></p>
               <dl className="meta meta--rows">
                 <div><dt>قیمت واحد</dt><dd><Money value={r.unit_price_rial} fixed={!open} testId="quote-price" /></dd></div>
-                <div><dt>برآورد مبنا</dt><dd>{e ? estimateLabel(e) : <code dir="ltr">{shortId(r.estimate_id)}</code>}</dd></div>
+                <div><dt>برآورد مبنا</dt><dd>{e ? estimateLabel(e, open) : <code dir="ltr">{shortId(r.estimate_id)}</code>}</dd></div>
                 <div><dt>حاشیه نسبت به بها</dt><dd><Money value={marginOf(r)} fixed={!open} testId="quote-margin" /></dd></div>
                 {r.margin_basis !== undefined ? <div><dt>مبنای حاشیه</dt><dd>{r.margin_basis}</dd></div> : null}
                 <div><dt>آخرین روز اعتبار</dt><dd>{r.valid_until ? formatJalaliDate(r.valid_until) : "ثبت نشده"}</dd></div>

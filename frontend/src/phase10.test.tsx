@@ -174,18 +174,6 @@ describe("page 34", () => {
     expect(await show([line("MATERIAL", "5"), line("MATERIAL", null, "BOM_INCOMPLETE")])).toContain("نیازمند تکمیل");
     expect(await show([line("MATERIAL", "5"), line("LABOUR", null, "RATE_MISSING")])).toContain("معتبر");
   });
-  it("REV-1225: with the BOM permission and a refused BOM list the style id can be typed to its end", async () => {
-    const e = est(1, "10");
-    stubFetch({ ...routes(e), "/api/v1/engineering/boms": () => problem({ code: "PERMISSION_DENIED", message_fa: "مجاز نیست.", request_id: id(9) }, 403) });
-    render(<Shell perms={[PERM10.estimateRead, PERM10.estimateManage, PERM10.breakdownRead, "engineering.bom.read"]} qc={client()}><PricingPage estimateId={e.id} /></Shell>);
-    fireEvent.change(await screen.findByTestId("calc-basis"), { target: { value: "other" } });
-    fireEvent.change(await screen.findByTestId("basis-bom-id"), { target: { value: id(902) } });
-    fireEvent.change(screen.getByTestId("basis-style-id"), { target: { value: "0" } });
-    fireEvent.change(screen.getByTestId("basis-style-id"), { target: { value: id(901) } });
-    fireEvent.change(screen.getByTestId("basis-opc-id"), { target: { value: id(903) } });
-    expect(screen.getByTestId("basis-style-id")).toHaveValue(id(901));
-    expect(screen.getByTestId("basis-use")).toBeEnabled();
-  });
   it("without costing.breakdown.read the figures are «دسترسی محدود», not zero and not «ناقص»", async () => {
     const e = est(1, "10");
     stubFetch(routes(e));
@@ -558,11 +546,6 @@ describe("10.5c outdated estimates (P10-D13)", () => {
   it("an estimate of a future day is calculated again for that day", async () => {
     await show(full(["RATE"], { as_of: "2099-01-01" }));
     expect(screen.getByTestId("calc-asof")).toHaveValue("1477/10/12");
-  });
-  it.each(["STYLE_REVISION", "BOM", "OPC"])("%s: the same basis would be outdated again, so another one is asked for", async (kind) => {
-    await show(full([kind, "RATE"]));
-    expect(screen.getByTestId("calc-submit")).toBeDisabled();
-    expect(screen.getByTestId("calc-why")).toHaveTextContent("مبنای دیگر");
   });
   it("a role that cannot calculate is told who can", async () => {
     await show(full(["MATERIAL_PRICE"]), [PERM10.estimateRead, PERM10.breakdownRead, PERM10.estimateReview]);
@@ -1100,9 +1083,9 @@ describe("review of 10.5d (REV-1372 to REV-1374)", () => {
     await show([]);
     expect(screen.getByTestId("kpi-total")).toHaveTextContent("برای نقش شما بسته است");
   });
-  it("REV-1374: the opened estimate is marked «قدیمی» in the list; for the others the page says that the list does not show it", async () => {
+  it("REV-1374: the opened estimate is marked «قدیمی» in the list; the page says that only certain cases have the mark", async () => {
     await show([PERM10.breakdownRead, PERM10.marginRead], { status: "REVIEWED", total_amount_rial: "500", unit_cost_rial: "50", lines: [line("MATERIAL", "500")], outdated_kinds: ["BOM"] });
-    expect(screen.getByTestId("versions-old-note")).toHaveTextContent(/نشان نمی‌دهد.*بازکردن/);
+    expect(screen.getByTestId("versions-old-note")).toHaveTextContent(/فقط برای موارد قطعی.*بازکردن/);
     expect(screen.getAllByTestId("estimate-old")).toHaveLength(1);
     expect(screen.getAllByTestId("estimate-row")[0]).toContainElement(screen.getByTestId("estimate-old"));
     await show([PERM10.breakdownRead, PERM10.marginRead], { status: "REVIEWED", total_amount_rial: "500", unit_cost_rial: "50", lines: [line("MATERIAL", "500")] });
@@ -1167,5 +1150,121 @@ describe("review of 10.5d (REV-1372 to REV-1374)", () => {
     expect(screen.getByTestId("decision-submit")).toBeDisabled(); // only because the note is empty: not a new block
     fireEvent.change(screen.getByTestId("decision-note"), { target: { value: "یادداشت" } });
     expect(screen.getByTestId("decision-submit")).toBeEnabled();
+  });
+});
+
+describe("10.5f the basis by name and the mark in lists (P10-D15, REV-1371, REV-1374)", () => {
+  const COST = [PERM10.estimateRead, PERM10.estimateManage, PERM10.breakdownRead];
+  const names = (bom: number, more = {}) => ({ product_type_name_fa: "گروه ساختگی", category_name_fa: "دسته ساختگی", product_no: "9001", product_name_fa: "محصول ساختگی", style_no: "0001", style_name_fa: "استایل ساختگی", style_revision_no: 1, bom_no: `BM-SYN-${String(bom)}`, bom_revision_no: bom, opc_no: "OP-SYN", opc_revision_no: 1, ...more });
+  const present = { id: id(901), bom_revision_id: id(912), opc_revision_id: id(903), names: names(2) };
+  const BASES = "/api/v1/costing/estimate-bases";
+  const old = (kinds: string[], over: Partial<Estimate> = {}) => est(1, "300", { total_amount_rial: "900", unit_cost_rial: "3", lines: [line("MATERIAL", "900")], outdated_kinds: kinds, basis: names(1), ...over });
+  const refused = () => problem({ code: "PERMISSION_DENIED", message_fa: "مجاز نیست.", request_id: id(9) }, 403);
+  const show = async (e: Estimate, bases: (url: string) => Response, perms: readonly string[] = COST, others: Estimate[] = []) => {
+    const bodies: unknown[] = [];
+    stubFetch({
+      "/api/v1/costing/estimates": (_u, init) => {
+        if (init?.method === "POST") { bodies.push(JSON.parse(init.body as string)); return problem({ code: "SERVICE_UNAVAILABLE" }, 503); }
+        return json({ items: [{ ...e, outdated_kinds: undefined, basis: undefined, known_outdated: true }, ...others], page: { page_size: 100, next_cursor: null } });
+      },
+      [`/api/v1/costing/estimates/${e.id}`]: () => json(e, 200, { ETag: '"1"' }), "/api/v1/costing/quotes": page([]), [BASES]: bases,
+    });
+    render(<Shell perms={perms} qc={client()}><PricingPage estimateId={e.id} /></Shell>);
+    await screen.findByTestId("component-OVERHEAD");
+    return bodies;
+  };
+  const baseCalls = () => vi.mocked(fetch).mock.calls.map(([u]) => new URL(u as string, "http://x")).filter((u) => u.pathname === BASES);
+
+  it.each(["STYLE_REVISION", "BOM", "OPC"])("%s replaced: the present basis of the same style is found, named and calculated on, once", async (kind) => {
+    const bodies = await show(old([kind, "RATE"]), page([present]));
+    expect(await screen.findByTestId("present-basis")).toHaveTextContent(/BM-SYN-2.*نسخه ۲.*OP-SYN.*نسخه ۱/);
+    expect(baseCalls().map((u) => u.searchParams.get("style_of_revision_id"))).toEqual([id(901)]);
+    const button = screen.getByTestId("calc-submit");
+    expect(button).toHaveTextContent("محاسبه دوباره با مبنای جاری");
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await screen.findByTestId("action-error");
+    expect(bodies).toEqual([{ style_revision_id: id(901), bom_revision_id: id(912), opc_revision_id: id(903), quantity: "300", as_of: todayTehranIso() }]);
+  });
+  it("no present basis: says that the style has none now, and nothing can be sent", async () => {
+    await show(old(["BOM"]), page([]));
+    await waitFor(() => { expect(screen.getByTestId("calc-why")).toHaveTextContent("این استایل اکنون مبنای تأییدشده‌ای ندارد"); });
+    expect(screen.getByTestId("calc-submit")).toBeDisabled();
+  });
+  it("a failed question is not «no basis»: it can be asked again", async () => {
+    let n = 0;
+    await show(old(["OPC"]), () => (++n === 1 ? refused() : page([present])()));
+    const retry = await screen.findByTestId("present-retry");
+    expect(screen.getByTestId("calc-why")).toHaveTextContent("خوانده نشد");
+    expect(screen.getByTestId("calc-why")).not.toHaveTextContent("ندارد");
+    expect(screen.getByTestId("calc-submit")).toBeDisabled();
+    fireEvent.click(retry);
+    expect(await screen.findByTestId("present-basis")).toBeInTheDocument();
+    expect(screen.getByTestId("calc-submit")).toBeEnabled();
+  });
+  it("not asked for while the basis is current, nor by a role that cannot calculate", async () => {
+    await show(old(["RATE"]), page([present]));
+    expect(screen.getByTestId("calc-submit")).toHaveTextContent("با همین مبنا و تعداد");
+    expect(baseCalls()).toEqual([]);
+    cleanup();
+    const bare = old(["BOM"]);
+    delete bare.basis;
+    await show(bare, page([present]), [PERM10.estimateRead, PERM10.breakdownRead]);
+    expect(baseCalls()).toEqual([]);
+    expect(screen.getByTestId("calc-why")).toHaveTextContent("کارشناس بهای تمام‌شده");
+    expect(screen.queryByTestId("basis-names")).toBeNull();
+    expect(screen.getByTestId("calc-basis")).toHaveTextContent("BOM 0000 + OPC 0000");
+  });
+  it("the basis is shown by name where the answer has it", async () => {
+    await show(old([]), page([]));
+    expect(screen.getByTestId("calc-basis")).toHaveTextContent(/استایل ساختگی \(نسخه ۱\) · .*BOM BM-SYN-1.* نسخه ۱/);
+    expect(screen.getByTestId("basis-names")).toHaveTextContent("استایل ساختگی");
+  });
+  it("one picker with search: the server searches, more pages can be asked for, only a visible row can be used", async () => {
+    const second = { ...present, id: id(921), bom_revision_id: id(922), opc_revision_id: id(923), names: names(3, { style_name_fa: "استایل دوم" }) };
+    const answer = (url: string) => {
+      const u = new URL(url, "http://x").searchParams;
+      const q = u.get("q");
+      const [items, next] = q ? [q === "دوم" ? [second] : [], null] : u.get("cursor") ? [[second], null] : [[present], "c2"];
+      return json({ items, page: { page_size: 25, next_cursor: next } });
+    };
+    const bodies = await show(old([]), answer, [...COST, "engineering.bom.read", "engineering.opc.read"]);
+    fireEvent.change(screen.getByTestId("calc-basis"), { target: { value: "other" } });
+    expect(await screen.findAllByTestId("basis-row")).toHaveLength(1);
+    fireEvent.click(screen.getByTestId("basis-more"));
+    await waitFor(() => { expect(screen.getAllByTestId("basis-row")).toHaveLength(2); });
+    fireEvent.click(screen.getAllByRole("radio")[0] as HTMLElement);
+    expect(screen.getByTestId("basis-use")).toBeEnabled();
+    fireEvent.change(screen.getByTestId("basis-q"), { target: { value: " دوم " } });
+    await waitFor(() => { expect(screen.getByTestId("basis-row")).toHaveTextContent("استایل دوم"); });
+    expect(screen.getByTestId("basis-use")).toBeDisabled(); // the chosen row is not in sight any more
+    fireEvent.change(screen.getByTestId("basis-q"), { target: { value: "هیچ" } });
+    await waitFor(() => { expect(screen.getByTestId("basis-status")).toHaveTextContent("موردی پیدا نشد"); });
+    fireEvent.change(screen.getByTestId("basis-q"), { target: { value: "دوم" } });
+    fireEvent.click(within(await screen.findByTestId("basis-row")).getByRole("radio"));
+    fireEvent.click(screen.getByTestId("basis-use"));
+    expect(screen.queryByTestId("basis-dialog")).toBeNull();
+    fireEvent.click(screen.getByTestId("calc-submit"));
+    await screen.findByTestId("action-error");
+    expect(bodies).toEqual([expect.objectContaining({ style_revision_id: id(921), bom_revision_id: id(922), opc_revision_id: id(923) })]);
+    expect(asked()).not.toContain("/engineering/");
+  });
+  it("a refused list of bases is an error with a retry, not an empty list", async () => {
+    await show(old([]), refused);
+    fireEvent.change(screen.getByTestId("calc-basis"), { target: { value: "other" } });
+    expect(await screen.findByTestId("basis-error")).toBeInTheDocument();
+    expect(screen.queryByTestId("basis-status")).toBeNull();
+  });
+  it("«قدیمی» in the list and in the choice of an offer only for known_outdated true; the opened estimate goes by its own answer", async () => {
+    const other = (n: number, more: Partial<Estimate>) => est(n, String(n * 10), more);
+    const others = [other(2, { known_outdated: true, status: "REVIEWED" }), other(3, { known_outdated: false }), other(4, {}), other(5, { known_outdated: true, status: "SUPERSEDED" })];
+    await show(old([]), page([]), [...COST, PERM10.quoteRead, PERM10.quoteManage], others);
+    const marked = screen.getAllByTestId("estimate-row").filter((r) => within(r).queryByTestId("estimate-old"));
+    expect(marked.map((r) => /ES-SYN-\d/.exec(r.textContent)?.[0])).toEqual(["ES-SYN-2"]); // 1 is open and up to date
+    fireEvent.click(screen.getByTestId("quote-new"));
+    const inOffer = within(screen.getByTestId("offer-estimate")).getAllByRole("option").filter((o) => o.textContent.includes("(قدیمی)")).map((o) => o.getAttribute("value"));
+    expect(inOffer).toContain(id(2));
+    expect(inOffer).not.toContain(id(3));
+    expect(inOffer).not.toContain(id(4));
   });
 });
