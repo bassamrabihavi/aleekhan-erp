@@ -445,11 +445,21 @@ function NewBom({ copyOf, onClose }: { copyOf?: BomRevision; onClose: () => void
   );
 }
 
-function NodeDialog({ base, nodes, defaultParent, onClose }: { base: string; nodes: BomNode[]; defaultParent: string | null; onClose: () => void }) {
+/** The value a node select really holds: the user's pick while it is still one of the options, else the default (when
+ * valid), else the first option. Derived on every render so it follows the nodes query - the list is briefly empty
+ * after each change (the query key carries the revision version) and a dialog opened in that gap must not keep "". */
+function pickNode(options: BomNode[], picked: string, fallback: string | null): string {
+  if (picked && options.some((n) => n.bom_node_id === picked)) return picked;
+  if (fallback && options.some((n) => n.bom_node_id === fallback)) return fallback;
+  return options[0]?.bom_node_id ?? "";
+}
+
+export function NodeDialog({ base, nodes, defaultParent, onClose }: { base: string; nodes: BomNode[]; defaultParent: string | null; onClose: () => void }) {
   const action = useAction();
   const uoms = useUoms();
   const parents = nodes.filter((n) => n.node_kind !== "PART");
-  const [parent, setParent] = useState(defaultParent && parents.some((n) => n.bom_node_id === defaultParent) ? defaultParent : (parents[0]?.bom_node_id ?? ""));
+  const [picked, setParent] = useState("");
+  const parent = pickNode(parents, picked, defaultParent);
   const [kind, setKind] = useState("PART");
   const [name, setName] = useState("");
   const [qty, setQty] = useState("1");
@@ -458,6 +468,9 @@ function NodeDialog({ base, nodes, defaultParent, onClose }: { base: string; nod
   const [mirror, setMirror] = useState("NONE");
   const [crop, setCrop] = useState("");
   const [mix, setMix] = useState("");
+  const why = !parent
+    ? (nodes.length === 0 ? "ساختار BOM هنوز بارگذاری نشده است؛ چند لحظه صبر کنید." : "مجموعه یا محصول والد را انتخاب کنید.")
+    : !name.trim() ? "نام را وارد کنید." : !qty.trim() ? "تعداد در والد را وارد کنید." : !uom ? "واحد را انتخاب کنید." : null;
   const submit = () => {
     const body: Record<string, unknown> = { parent_node_id: parent, node_kind: kind, name_fa: name.trim(), qty_per_parent: qty.trim(), qty_uom: uom, mirror };
     if (kind === "PART" && cut.trim()) body.cut_qty_per_unit = Number(cut);
@@ -504,8 +517,9 @@ function NodeDialog({ base, nodes, defaultParent, onClose }: { base: string; nod
           </div>
         ) : null}
         <ActionError error={action.error} />
+        {why ? <p id="node-submit-why" className="field__hint" data-testid="node-submit-why">{why}</p> : null}
         <div className="form__actions">
-          <button type="submit" className="btn btn--primary" disabled={!parent || !name.trim() || !qty.trim() || !uom || action.pending} data-testid="node-submit">افزودن</button>
+          <button type="submit" className="btn btn--primary" disabled={!!why || action.pending} aria-describedby={why ? "node-submit-why" : undefined} data-testid="node-submit">افزودن</button>
           <button type="button" className="btn btn--secondary" onClick={onClose}>انصراف</button>
         </div>
       </form>
@@ -528,14 +542,17 @@ function UomSelect({ value, onChange, uoms, testId, label = "واحد" }: { valu
 
 /** Create / edit one material line (PATCH needs the revision If-Match). The material comes from the master picker;
  * «پیشنهاد تطبیق» lists suggestions the user may pick - nothing is linked automatically (C-127, C-144). */
-function LineDialog({ base, version, nodes, roles, line, defaultNode, onClose }: { base: string; version: number; nodes: BomNode[]; roles: MaterialRole[]; line: BomLine | null; defaultNode: string | null; onClose: () => void }) {
+export function LineDialog({ base, version, nodes, roles, line, defaultNode, onClose }: { base: string; version: number; nodes: BomNode[]; roles: MaterialRole[]; line: BomLine | null; defaultNode: string | null; onClose: () => void }) {
   const action = useAction();
   const match = useAction();
   const uoms = useUoms();
   const parts = nodes.filter((n) => n.node_kind !== "PRODUCT");
-  const firstNode = line?.node_id ?? (defaultNode && parts.some((n) => n.bom_node_id === defaultNode) ? defaultNode : (parts[0]?.bom_node_id ?? nodes[0]?.bom_node_id ?? ""));
-  const [node, setNode] = useState(firstNode);
-  const [role, setRole] = useState(line?.role_code ?? roles.find((r) => r.status === "ACTIVE")?.code ?? "");
+  const [picked, setNode] = useState("");
+  // follows the loaded nodes (see pickNode): default = the selected tree node, else the first part / assembly
+  const node = pickNode(nodes, picked, line?.node_id ?? (defaultNode && parts.some((n) => n.bom_node_id === defaultNode) ? defaultNode : (parts[0]?.bom_node_id ?? null)));
+  const activeRoles = roles.filter((r) => r.status === "ACTIVE");
+  const [pickedRole, setRole] = useState(line?.role_code ?? "");
+  const role = line ? (line.role_code) : activeRoles.some((r) => r.code === pickedRole) ? pickedRole : (activeRoles[0]?.code ?? "");
   const [material, setMaterial] = useState(line?.material_id ?? "");
   const [materialLabel, setMaterialLabel] = useState<PickOption | null>(line?.material_id ? { id: line.material_id, label: `${line.material_code_snapshot ?? ""} · ${line.material_text_raw}` } : null);
   const [raw, setRaw] = useState(line?.material_text_raw ?? "");
@@ -548,6 +565,11 @@ function LineDialog({ base, version, nodes, roles, line, defaultNode, onClose }:
   const [grade, setGrade] = useState(line?.required_grade_text ?? "");
   const [alt, setAlt] = useState(line?.alternative_set_label ?? "");
   const [suggestions, setSuggestions] = useState<{ material_id: string; code: string; canonical_name_fa: string; basis: string; score: string }[] | null>(null);
+  const why = line
+    ? null
+    : !node
+      ? (nodes.length === 0 ? "ساختار BOM هنوز بارگذاری نشده است؛ چند لحظه صبر کنید." : "قطعه یا مجموعه را انتخاب کنید.")
+      : !role ? (roles.length === 0 ? "فهرست نقش‌های ماده هنوز بارگذاری نشده است." : "نقش فعالی برای ماده تعریف نشده است.") : null;
   const submit = () => {
     const body: Record<string, unknown> = {
       material_id: material || null,
@@ -584,7 +606,7 @@ function LineDialog({ base, version, nodes, roles, line, defaultNode, onClose }:
             <Field label="نقش ماده">
               {(id) => (
                 <select id={id} className="input" value={role} onChange={(e) => { setRole(e.target.value); }} data-testid="line-role">
-                  {roles.filter((r) => r.status === "ACTIVE").map((r) => <option key={r.code} value={r.code}>{r.label_fa}</option>)}
+                  {activeRoles.map((r) => <option key={r.code} value={r.code}>{r.label_fa}</option>)}
                 </select>
               )}
             </Field>
@@ -652,8 +674,9 @@ function LineDialog({ base, version, nodes, roles, line, defaultNode, onClose }:
           <Field label="گروه جایگزین">{(id) => <input id={id} className="input" maxLength={60} value={alt} onChange={(e) => { setAlt(e.target.value); }} />}</Field>
         </div>
         <ActionError error={action.error} />
+        {why ? <p id="line-submit-why" className="field__hint" data-testid="line-submit-why">{why}</p> : null}
         <div className="form__actions">
-          <button type="submit" className="btn btn--primary" disabled={(!line && (!node || !role)) || action.pending} data-testid="line-submit">{line ? "ذخیره" : "افزودن ردیف"}</button>
+          <button type="submit" className="btn btn--primary" disabled={!!why || action.pending} aria-describedby={why ? "line-submit-why" : undefined} data-testid="line-submit">{line ? "ذخیره" : "افزودن ردیف"}</button>
           <button type="button" className="btn btn--secondary" onClick={onClose}>انصراف</button>
         </div>
       </form>

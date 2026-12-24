@@ -1,4 +1,4 @@
-# stage tools | 2026-12-24T08:12:09Z | machine cloud-vm | Linux
+# stage tools | 2026-12-24T16:01:27Z | machine cloud-vm | Linux
 # command (bash tools/ci_local.sh <out> tools runs this function):
 #   stage_tools () 
 #   { 
@@ -69,7 +69,7 @@ test_unsafe_path_rejected (test_verify_handoff.VerifyHandoffTest.test_unsafe_pat
 test_windows_drive_path_rejected (test_verify_handoff.VerifyHandoffTest.test_windows_drive_path_rejected) ... ok
 
 ----------------------------------------------------------------------
-Ran 52 tests in 1.601s
+Ran 52 tests in 1.147s
 
 OK
 # exit code: 0

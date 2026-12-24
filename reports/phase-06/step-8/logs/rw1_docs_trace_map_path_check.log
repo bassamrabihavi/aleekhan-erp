@@ -1,0 +1,10 @@
+# command: bash -c echo\ \"HEAD:\ \$\(git\ rev-parse\ --short\ HEAD\)\ \(documents\ uncommitted\)\;\ allowed\ not-yet-existing:\ reports/phase-06/step-8/REVIEW.md\ \(written\ by\ the\ reviewer\)\,\ this\ log\ itself\"\;\ python3\ -I\ /tmp/p068_final/trace_check.py\ .\ reports/phase-06/TRACE_MAP.md\ reports/phase-06/step-8/REVIEW.md\,reports/phase-06/step-8/logs/rw1_docs_trace_map_path_check.log
+# cwd: ~/aleekhan-erp
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T19:23:02Z
+# ---- output
+HEAD: a421e26 (documents uncommitted); allowed not-yet-existing: reports/phase-06/step-8/REVIEW.md (written by the reviewer), this log itself
+checked ok=309 bad=0
+# exit code: 0
+# finished (UTC): 2026-12-24T19:23:03Z
