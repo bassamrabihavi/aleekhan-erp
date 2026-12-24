@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_11 (NOT formally started; preparatory work)
 STEP: 11.7 Security & Ops
-COMMIT SHA: PENDING_COMMIT_SHA (worktree on f5f7255)
+COMMIT SHA: e4d0865 (worktree on f5f7255)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: PARTIAL = the checks of the brief are done; what needs an open decision, a real provider or the server of the factory is not. No step status, PASS or Gate is claimed, nothing is signed.
 TIME OF REPORT (UTC): 2026-12-24
