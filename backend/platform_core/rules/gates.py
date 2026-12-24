@@ -18,6 +18,8 @@ reviews of 11.3, DEC-137 (texts are kept 90 days, read by their user only) and D
 since 11.4.
 DEC-135 (two people put a version back or retire a field) is open since 11.6, first as a default of
 DEC-068; APPROVED by the employer on 2026-12-24 08:23 UTC.
+DEC-144 (the more specific scope of a rule wins) is open as PROVISIONAL (DEC-068 default, 2026-12-24 14:47
+UTC): the employer has not answered, a later answer wins.
 DEC-024 (force stop) has no gate: there is nothing behind it that could be opened
 (``jobs.service.force_kill``).
 """
@@ -44,7 +46,7 @@ PROPOSAL_DECISION: Final[Mapping[str, str | None]] = MappingProxyType(
         "N11-9": "DEC-140",  # provider, account, terms and cost ceiling of the assistant
         "N11-10": "DEC-141",  # more data for the cloud service (capacity, downtime, GAP, production)
         "N11-11": "DEC-142",  # how long health samples are kept (they block the rollback of 1103)
-        "N11-12": "DEC-144",  # two scopes of one rule fit: does the more specific one win? OPEN
+        "N11-12": "DEC-144",  # two scopes of one rule fit: the more specific one wins: PROVISIONAL (a)
         # no number: a condition, not a decision of the log
         "PHASE_06_GATE": None,  # the stock tool of the assistant
     }
@@ -94,7 +96,7 @@ IMPLEMENTED_OPTION: Final[Mapping[str, str]] = MappingProxyType(
         "N11-4": "(a) five forms, second person approves, mandatory only for new records, no S3 field",
         "N11-6": "(a) encrypted, read by its user only, deleted after the period (90 days, ai/policy.py)",
         "N11-7": "(a) a note with a page number; nothing executes it",
-        "N11-12": "(a) the more specific scope wins: style > product > line > unit > factory",
+        "N11-12": "(a) the more specific scope wins: style > product > line > unit > factory (PROVISIONAL)",
         "N11-8": "(a) replay owner / IT, discard owner, retry of housekeeping jobs only",
     }
 )

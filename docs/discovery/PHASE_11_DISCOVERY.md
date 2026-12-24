@@ -12,7 +12,7 @@ are decided. The exact card text is in the decision inputs.
 At 17:29 UTC he answered who approves and publishes a **rule**: a second person or the owner, never its author (approver part of
 N11-1 and N11-3; not layouts). The decision log now has both answers: DEC-110 = N11-5, DEC-111 = N11-3.
 On 2026-12-23 04:34 UTC he answered **N11-2 with option (a)**: page 47 shows all rules, existing rules stay in their modules,
-new ones are changed on page 47. Logged as DEC-133. Which scope wins was not on the card: N11-12, open.
+new ones are changed on page 47. Logged as DEC-133. Which scope wins was not on the card: N11-12 = DEC-144, PROVISIONAL (a) since 2026-12-24 14:47 UTC.
 The other numbers: N11-1 = DEC-134, N11-3 (rest) = DEC-135, N11-4 = DEC-136, N11-6 = DEC-137, N11-7 = DEC-138, N11-8 = DEC-139,
 N11-9 = DEC-140, N11-10 = DEC-141, N11-11 (retention of health samples) = DEC-142. All are open, except:
 On 2026-12-23 06:07 UTC he answered **N11-6 (DEC-137)**: questions and answers are kept 90 days, then deleted, and only the user reads

@@ -69,10 +69,10 @@ DECIDED: dict[str, set[str]] = {
     **{k: {"DEC-135", "DEC-136"} for k in ("rollbackFormLayout", *_RETIRE)},
     **{k: {"DEC-137"} for k in _QUESTION},
 }
-# applied by default because nobody answered (DEC-068); never shown as decided by the employer. None is left:
-# DEC-135 was confirmed on 2026-12-24 08:23 UTC
-PROVISIONAL: dict[str, set[str]] = {}
-IN_PART = {"getEffectiveRule": {"DEC-144"}, "updateDynamicFieldValues": {"DEC-134"}}
+# applied by default because nobody answered (DEC-068); never shown as decided by the employer
+# (DEC-135 was one of them until 2026-12-24 08:23 UTC)
+PROVISIONAL: dict[str, set[str]] = {"getEffectiveRule": {"DEC-144"}}
+IN_PART = {"updateDynamicFieldValues": {"DEC-134"}}
 # DEC-110: exactly what may leave the company: tool -> (category, fields, fields sent only as a placeholder)
 OUTBOUND: dict[str, tuple[str, set[str], set[str]]] = {
     "order_lookup": (
@@ -272,7 +272,7 @@ def _decisions() -> tuple[set[str], dict[str, str]]:
 # ------------------------------------------------------------------------------------------- document
 def test_document_is_valid_and_says_that_it_is_not_merged() -> None:
     validate(doc())
-    assert doc()["openapi"].startswith("3.1") and doc()["info"]["version"] == "0.12.0-unmerged"
+    assert doc()["openapi"].startswith("3.1") and doc()["info"]["version"] == "0.13.0-unmerged"
     for path, item in doc()["paths"].items():
         assert item["x-aleekhan-merged-into-main-contract"] is False, path
         assert not {"x-aleekhan-status", "x-aleekhan-step"} & set(item), (
@@ -399,6 +399,10 @@ def test_decision_markers_are_the_gates_of_the_engine() -> None:
         label = {d: rules.APPROVED_RULE_DECISIONS[d].split(" ")[0] for d in numbers - shut}
         assert decided.get(name, set()) == {d for d, x in label.items() if x == "APPROVED"}, name
         assert applied.get(name, set()) == {d for d, x in label.items() if x == "PROVISIONAL"}, name
+    # a condition, no gate of the operation: open by default, so neither blocked nor decided
+    assert gates.is_open(gates.CONDITIONAL_GATES["scope_precedence"])
+    assert rules.APPROVED_RULE_DECISIONS["DEC-144"].startswith("PROVISIONAL (DEC-068 default)")
+    assert applied["getEffectiveRule"] == {"DEC-144"} and "getEffectiveRule" not in decided
     assert set(blocked) - set(gates.OPERATION_GATES) == {"requestJobForceCancel"}
     assert set(decided) <= set(gates.OPERATION_GATES)
 

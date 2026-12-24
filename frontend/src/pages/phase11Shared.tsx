@@ -31,6 +31,12 @@ export function RestoreNote({ testId }: { testId: string }) {
   return <p className="gatenote" data-testid={testId}>بازگشت، نسخه‌ای تازه و «منتظر تأیید» می‌سازد؛ نفر دوم آن را تأیید و منتشر می‌کند و تا آن زمان نسخه جاری می‌ماند (DEC-135).</p>;
 }
 
+/** DEC-144 (a) is a default of DEC-068, not an answer of the employer: said wherever a scope is chosen or read. */
+export const SCOPE_ORDER = "اگر چند دامنه یک قاعده هم‌زمان جور باشد، دامنه ریزتر به‌کار می‌رود: استایل، محصول، خط، واحد، کارخانه. این پیش‌فرض موقت است تا پاسخ کارفرما (DEC-144).";
+export function ScopeOrderNote({ testId }: { testId: string }) {
+  return <p className="gatenote" data-testid={testId}>{SCOPE_ORDER}</p>;
+}
+
 /** A role-sensitive action: never hidden. `blocked` = another reason why it cannot be used now. */
 export function Action11({ label, perm, blocked, onClick, testId, tone = "outline" }: { label: string; perm: string; blocked?: string | null | undefined; onClick: () => void; testId: string; tone?: "primary" | "outline" | "danger" }) {
   const { can } = useAuth();

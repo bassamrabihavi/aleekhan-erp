@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan PHASE_11 API (preparatory, not merged into the main contract)
-  version: 0.12.0-unmerged
+  version: 0.13.0-unmerged
   description: ENGINE BUILT, NOT MERGED. The operations of this file are implemented (11.4) and routed, but the
     file is not part of openapi-draft.yaml and of its CONTRACT_VERSION. PHASE_11 is not formally started (depends
     on PHASE_06, in progress, and PHASE_07, not started); no step status, PASS or Gate is claimed. Permissions marked
@@ -153,11 +153,12 @@ paths:
       operationId: getEffectiveRule
       summary: Published revision effective at a time and scope
       x-aleekhan-permission: platform.rule.read
-      x-aleekhan-blocked-in-part-by:
-        DEC-144: 'Two scopes of one rule fit the record: which one wins is open.'
+      x-aleekhan-provisional-by:
+      - DEC-144
       description: 'Requires permission `platform.rule.read` (PROPOSED, DEC-134; not in the catalogue, nobody holds
-        it: 403). A rule of origin MODULE answers 409 RULE_OWNED_BY_MODULE. When more than one scope fits, the answer
-        is 409 RULE_NOT_APPROVED (decision_id DEC-144).'
+        it: 403). A rule of origin MODULE answers 409 RULE_OWNED_BY_MODULE. When more than one scope fits, the
+        more specific one wins, STYLE > PRODUCT > LINE > UNIT > FACTORY - DEC-144 PROVISIONAL (DEC-068 default; a later
+        employer answer wins); `matched_scope` names it.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/AtTime'
@@ -4221,7 +4222,7 @@ components:
           - LINE
           - PRODUCT
           - STYLE
-          description: Which of two fitting scopes wins is open (DEC-144).
+          description: When two scopes fit, the more specific one wins (DEC-144 PROVISIONAL).
         entity_id:
           type:
           - string
@@ -7102,10 +7103,10 @@ x-aleekhan-conventions:
     - DEC-140
     setAiBudget:
     - DEC-140
-  provisional_by_decisions: {}
-  blocked_in_part_by_decisions:
+  provisional_by_decisions:
     getEffectiveRule:
-      DEC-144: 'Two scopes of one rule fit the record: which one wins is open.'
+    - DEC-144
+  blocked_in_part_by_decisions:
     updateDynamicFieldValues:
       DEC-134: 'entity_scope serial: no permission to change a serial exists.'
   proposal_decisions:

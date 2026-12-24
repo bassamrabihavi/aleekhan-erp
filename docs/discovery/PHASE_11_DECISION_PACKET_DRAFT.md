@@ -115,13 +115,13 @@ shortage cases (GAP), production status. No default.
 
 Blocked while open: only the assistant's answers about these four.
 
-## N11-12 = DEC-144 (P1), asked 2026-12-24, no answer yet — two values of one rule fit: which one applies?
+## N11-12 = DEC-144 (P1), PROVISIONAL (a), not answered — two values of one rule fit: which one applies?
 Example: a rule has one value for the whole factory and another for one style.
 - (a) The more specific one, here the value of the style. **Recommended.**
 - (b) None; the system stops until somebody corrects it.
 - (c) The more general one.
 
-Default after 2 hours without an answer: (a). Blocked while open: only the case in which two values fit.
+Asked 2026-12-24 12:44 UTC, no answer within 2 hours: (a) applies as a default from 14:47 UTC until he answers. List it in every report and in the Gate packet.
 
 ## N11-11 = DEC-142 (P1) — how long are health samples kept?
 How many days? No recommendation and no default. Blocked while open: storing samples; the live view works.

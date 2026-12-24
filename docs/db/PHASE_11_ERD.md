@@ -43,7 +43,7 @@ It starts as `IN_REVIEW` (DEC-135, APPROVED; trigger of 1104). Its start moves t
 
 **Which revision applies at time t:** of the revisions of one scope with status PUBLISHED or SUPERSEDED and `effective_from
 <= t`, the one published last. The old revision therefore stays in effect until the new one starts.
-Which scope wins over another is DEC-144 (N11-12, open) and is not in the database.
+Which scope wins over another is DEC-144 (PROVISIONAL: the more specific one) and is not in the database (`PHASE_11_ENGINE.md` 13).
 
 ## 2. Migrations
 | Migration | Content | Reverse |

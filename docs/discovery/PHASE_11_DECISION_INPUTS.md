@@ -208,14 +208,14 @@ under the same limits as N11-5? Each one can be answered separately.
 number. A stored sample blocks the rollback of the PHASE_11 database.
 **Default?** no. **Blocks:** storing samples. The live health view works without them.
 
-## N11-12 (P1) — two scopes of one rule fit: which one wins?
+## N11-12 = DEC-144 (P1), PROVISIONAL (a) — two scopes of one rule fit: which one wins?
 **Question.** A rule has one value for the whole factory and another for one style. Which value applies to that style?
 - (a) **The more specific one: style, then product, line, unit, factory. Recommended.**
-- (b) None: the system stops and asks for a correction, as today.
+- (b) None: the system stops and asks for a correction.
 - (c) The more general one.
 
-Not asked yet and without a number. DEC-133 does not answer it. **Default?** (a) after it was asked.
-**Blocks:** only the use of a rule when two of its scopes fit the same record; the answer is then `RULE_NOT_APPROVED`.
+**Not answered by the employer.** Asked on the card of 2026-12-24 12:44 UTC; no answer within 2 hours, so (a) applies as PROVISIONAL (DEC-068 default) from 14:47 UTC. A later
+answer wins; the way back is in `PHASE_11_ENGINE.md` section 13. DEC-133 does not answer it. **Blocks:** nothing any more.
 
 ## Known limit to test in the UAT
 A customer name made only of ordinary words (for example «تولید جدید») is replaced also for a person without the customer
@@ -245,4 +245,4 @@ The priority is the one this paper proposed. The register (`control/decisions/DE
 | N11-9 = DEC-140 | P0 | none; employer input | **no** | gateway frame |
 | N11-10 = DEC-141 | P1 | (a) keep them inside for now | **no** | the tools with the fake provider |
 | N11-11 = DEC-142 | P1 | none; a number of days | **no** | live health view |
-| N11-12 = DEC-144 | P1 | (a) more specific scope wins; asked 2026-12-24, no answer yet | yes, 2 hours after the card | everything with one fitting scope |
+| N11-12 = DEC-144 | P1 | PROVISIONAL (a) since 2026-12-24 14:47 UTC: the more specific scope wins; no answer of the employer | applied | everything |

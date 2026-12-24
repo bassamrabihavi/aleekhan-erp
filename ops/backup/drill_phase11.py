@@ -50,7 +50,7 @@ from django.db import connection, transaction  # noqa: E402
 
 DATABASES = ("aleekhan_drill_", "test_aleekhan_drill_", "aleekhan_roles_check")
 RULE_DECISION = "DEC-999"  # invented
-OPENED = ("DEC-138", "DEC-140", "DEC-144", RULE_DECISION)  # OPEN decisions, tried here only
+OPENED = ("DEC-138", "DEC-140", RULE_DECISION)  # OPEN decisions, tried here only
 TITLE, QUESTION, ANSWER, NOTE = "drillmarktitle", "drillmarkask", "drillmarkreply", "drillmarknote"
 OPEN_VALUE, CLOSED_VALUE = "drillmarkopen", "drillmarkclosed"
 MAKER, CHECKER, OWNER = "syn_drill_maker", "syn_drill_checker", "owner_admin"

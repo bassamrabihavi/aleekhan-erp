@@ -19,7 +19,7 @@ import { useGoldenCases, useLastSimulation, useOlderRevisions, useRevisions } fr
 import { expressionText } from "../lib/ruleExpression";
 import { useAction } from "../lib/useAction";
 import { Section } from "./phase05Shared";
-import { Action11, OlderRows, RESTORED_OWN, RestoreNote } from "./phase11Shared";
+import { Action11, OlderRows, RESTORED_OWN, RestoreNote, ScopeOrderNote } from "./phase11Shared";
 import { GoldenCaseDialog, RevisionDialog } from "./RuleEditor";
 
 const POLL_MS = 5000;
@@ -129,6 +129,7 @@ function RevisionDetail({ rule, rev, rows }: { rule: Rule; rev: RuleRevision; ro
         <div><dt>دلیل</dt><dd>{rev.reason}</dd></div>
         {rev.restored_from_revision_id ? <div><dt>بازگشت از</dt><dd>{source ? `نسخه ${toFaDigits(source.revision_no)}` : <ShortId id={rev.restored_from_revision_id} />}</dd></div> : null}
       </dl>
+      <ScopeOrderNote testId="scope-order-note" />
       <div className="actions6" data-testid="revision-actions">
         {rev.status === "DRAFT" ? (
           <>
@@ -318,6 +319,7 @@ export function SimulationResult({ id }: { id: string }) {
                 ))}
               </ul>
             ) : null}
+            {s.impacts.some((i) => i.availability === "COMPUTED") ? <p className="field__hint" data-testid="simulation-scope">سنجش با نسخه جاری همین دامنه است؛ موردی که دامنه ریزتری نسخه خودش را دارد هم شمرده می‌شود.</p> : null}
           </>
         )}
       </DataView>

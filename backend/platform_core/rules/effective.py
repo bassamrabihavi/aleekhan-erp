@@ -7,9 +7,10 @@ permission check; the read operation of page 47 is ``registry.effective_rule``.
   consumer stores them.
 * **Missing = stop.** No revision in force, or a decision that is not (or no longer) in the reviewed registry:
   ``RULE_NOT_APPROVED``. There is no default value.
-* **Scope.** One fitting scope: it applies. Two or more: which one wins is DEC-144 (open), so the lookup stops
-  at the gate ``scope_precedence``; behind it the more specific scope wins. A unit fits only itself, not the
-  units below it.
+* **Scope.** One fitting scope: it applies. Two or more: the more specific one wins, style > product > line >
+  unit > factory: DEC-144 (a), PROVISIONAL (DEC-068 default, a later answer of the employer wins). While that
+  decision is not in the registry the lookup stops at the gate ``scope_precedence``. A unit fits only itself,
+  not the units below it.
 * **Rules inside rules.** An input that carries the key of a registry rule is the result of that rule, looked
   up at the same time and place. The caller cannot supply it.
 """
@@ -38,7 +39,7 @@ from .models import SCOPE_COLUMNS, RuleDefinition, RuleRevision, RuleScopeLevel
 from .refusals import R11, refuse
 
 L = RuleScopeLevel
-MOST_SPECIFIC_FIRST: Final = (L.STYLE, L.PRODUCT, L.LINE, L.UNIT, L.FACTORY)  # N11-12 (a), behind the gate
+MOST_SPECIFIC_FIRST: Final = (L.STYLE, L.PRODUCT, L.LINE, L.UNIT, L.FACTORY)  # DEC-144 (a), PROVISIONAL
 SCOPE_ID_COLUMNS: Final = tuple(f"{c}_id" for c in SCOPE_COLUMNS.values())
 RULES: Final = Kind(
     model=RuleRevision,

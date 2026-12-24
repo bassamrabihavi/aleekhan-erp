@@ -14,7 +14,8 @@ DEC-097 (a) and (06.8 final wiring, cards of 2026-12-24 ~04:35 UTC) DEC-096 (a),
 DEC-101 (a) and DEC-106 (a) - every PHASE_06 P0 decision; from PHASE_11 DEC-110 (what the assistant may
 send), DEC-111 (who approves and publishes a rule), DEC-133 (what page 47 covers), DEC-136 (dynamic fields and
 form layouts), DEC-137 (how long the texts of the assistant are kept) and DEC-135 (two people for a rollback
-and for the retirement of a field; default since 2026-12-24, confirmed the same day). No PROVISIONAL is left.
+and for the retirement of a field; default since 2026-12-24, confirmed the same day). PROVISIONAL, not
+answered by the employer: DEC-144 (which scope of a rule wins).
 Governance decisions approved in ``control/`` (e.g. DEC-045 about the backup drill) are not business
 rules and do not belong here.
 """
@@ -93,7 +94,7 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # PHASE_11 / 11.3: DEC-133 (N11-2) APPROVED option (a) by the employer (card 2026-12-23 04:34 UTC): page
     # 47 shows all rules, existing rules are changed only in their modules, new ones in the registry
     # (rules/catalogue.py, rules/registry.py). It opens the creation of a rule and nothing else; which scope
-    # wins was not on the card (N11-12 = DEC-144). Removing this line closes it.
+    # wins was not on the card (N11-12 = DEC-144, below). Removing this line closes it.
     "DEC-133": "APPROVED option (a) (employer 2026-12-23 04:34 UTC); 11.3; reports/phase-11/step-3/REVIEW.md",
     # PHASE_11 / 11.4: DEC-137 (N11-6) APPROVED option (a) by the employer (card 2026-12-23 06:07 UTC,
     # DECISION_LOG.md): questions and answers are kept 90 days, then the text is deleted; only the user reads
@@ -115,6 +116,12 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # migration 1104). Removing this line closes the three operations again.
     "DEC-135": "APPROVED two people, never an author or who asked (employer 2026-12-24 08:23 UTC); 11.6; "
     "reports/phase-11/step-6/REVIEW_R2.md",
+    # PHASE_11 / 11.8: DEC-144 (N11-12) opened as PROVISIONAL (DEC-068 default, 2026-12-24 14:47 UTC): the
+    # card of 12:44 UTC got no answer within 2 hours, so (a), the recommendation, applies until he answers.
+    # Two or more scopes of one rule fit a record: the more specific one wins, style > product > line > unit >
+    # factory (rules/effective.py). Removing this line is option (b): the lookup stops again.
+    "DEC-144": "PROVISIONAL (DEC-068 default) option (a) the more specific scope wins; 11.8; "
+    "reports/phase-11/step-8/PHASE_REPORT_DRAFT.md",
 }
 APPROVED_RULE_DECISIONS: Final[Mapping[str, str]] = MappingProxyType(_APPROVED_RULE_DECISIONS)
 

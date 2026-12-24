@@ -13,8 +13,10 @@ from typing import Any
 import pytest
 
 from platform_core.devtools import phase02_factories as f2
+from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase11_factories as f
 from platform_core.devtools.engine_fixtures import caller as caller_of
+from platform_core.devtools.phase01_factories import org_unit
 from platform_core.devtools.phase02_engine import Who, holder
 from platform_core.engine import rules
 from platform_core.engine.context import db_now
@@ -501,9 +503,62 @@ def test_an_older_draft_is_not_published_after_a_later_one(p: w.People) -> None:
 
 
 # --------------------------------------------------------------------------------------- scope, dependencies
-def test_two_fitting_scopes_stop_until_the_order_is_decided(
-    p: w.People, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_most_specific_of_all_fitting_scopes_wins(p: w.People) -> None:
+    """DEC-144 (a), PROVISIONAL: style > product > line > unit > factory. Published in mixed order, so the
+    newest is not simply the winner, and one level after the other is left out."""
+    _t, _c, product, style, _r = f2.styled()
+    unit = org_unit()
+    line = f5.line(org_unit=unit)
+    ids = {"STYLE": style.pk, "PRODUCT": product.pk, "LINE": line.pk, "UNIT": unit.pk, "FACTORY": None}
+    results = {"STYLE": "11", "PRODUCT": "21", "LINE": "31", "UNIT": "41", "FACTORY": "51"}
+    rule = w.new_rule(p.author)
+    for level in ("STYLE", "FACTORY", "PRODUCT", "UNIT", "LINE"):
+        entity = ids[level]
+        last = w.published(
+            p,
+            rule,
+            scope={"level": level, "entity_id": entity and str(entity)},
+            expression=plus(str(int(results[level]) - 1)),
+            cases=[w.case(expected=results[level])],
+        )
+    at = last.effective_from + timedelta(minutes=1)
+
+    def value(place: Place) -> str:
+        return evaluate_rule(rule.rule_key, {"syn_input": "1"}, place=place, at=at).value
+
+    names = {"STYLE": "style_id", "PRODUCT": "product_id", "LINE": "line_id", "UNIT": "unit_id"}
+    order = [*names, "FACTORY"]
+    for n, level in enumerate(order):
+        assert value(Place(**{names[x]: ids[x] for x in order[n:-1]})) == results[level], level
+    assert value(Place(style_id=style.pk, unit_id=unit.pk)) == "11"  # not only neighbours
+    assert value(Place(product_id=product.pk, unit_id=unit.pk)) == "21"
+    # what the reading operation asks for: a style brings its product, a line its unit
+    for level in order[:-1]:
+        found = effective.find(rule.pk, effective.place_of(ids[level]), at)
+        assert found is not None and found.scope_level == level
+    # another style of the same product takes the product; one that nothing names takes the factory
+    assert value(Place(style_id=uuid.uuid4(), product_id=product.pk)) == "21"
+    assert value(Place(style_id=uuid.uuid4(), product_id=uuid.uuid4())) == "51"
+
+
+def test_a_more_specific_scope_wins_from_its_own_start_only(p: w.People) -> None:
+    unit = org_unit()
+    rule = w.new_rule(p.author)
+    w.published(p, rule)
+    own = w.published(
+        p,
+        rule,
+        scope={"level": "UNIT", "entity_id": str(unit.pk)},
+        expression=plus("5"),
+        cases=[w.case(expected="6")],
+        effective_from=f.later(3),
+    )
+    here = Place(unit_id=unit.pk)
+    for at, expected in ((own.effective_from - timedelta(seconds=1), "2"), (own.effective_from, "6")):
+        assert evaluate_rule(rule.rule_key, {"syn_input": "1"}, place=here, at=at).value == expected
+
+
+def test_two_fitting_scopes_stop_without_the_decision(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
     _t, _c, product, style, _r = f2.styled()
     rule = w.new_rule(p.author)
     w.published(p, rule)

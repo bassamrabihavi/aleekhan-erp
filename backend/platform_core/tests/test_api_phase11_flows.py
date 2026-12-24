@@ -267,13 +267,21 @@ def test_a_revision_is_found_only_below_its_own_rule(p: w.People) -> None:
     refused(get(cl(p.stranger), right), REV, "get", 403, "ACCESS_DENIED")
 
 
-def test_two_fitting_scopes_wait_for_dec_144(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_more_specific_scope_is_answered(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
+    """DEC-144 (a), PROVISIONAL; without the decision the operation refuses as before (option (b))."""
     rule, unit = w.new_rule(p.author), str(org_unit().pk)
-    w.published(p, rule)
-    w.published(p, rule, scope={"level": "UNIT", "entity_id": unit})
-    w.open_gates(monkeypatch, *(g for g in w.ALL if g != "N11-12"))
+    wide = w.published(p, rule)
+    own = w.published(p, rule, scope={"level": "UNIT", "entity_id": unit})
     path, tpl = f"{RULES}/{rule.pk}/effective", f"{RULES}/{{rule_id}}/effective"
-    q = {"at": "2099-01-01T00:00:00Z", "scope_entity_id": unit}
+    at = {"at": "2099-01-01T00:00:00Z"}
+    q = {**at, "scope_entity_id": unit}
+    out = ok(get(cl(p.author), path, q), tpl, "get")
+    assert out["matched_scope"] == {"level": "UNIT", "entity_id": unit}
+    assert out["revision"]["revision_id"] == str(own.pk)
+    for elsewhere in (at, {**at, "scope_entity_id": str(org_unit().pk)}):
+        out = ok(get(cl(p.author), path, elsewhere), tpl, "get")
+        assert out["revision"]["revision_id"] == str(wide.pk)
+    w.open_gates(monkeypatch, *(g for g in w.ALL if g != "N11-12"))
     out = refused(get(cl(p.author), path, q), tpl, "get", 409, "RULE_NOT_APPROVED")
     assert out["decision_id"] == "DEC-144"
 

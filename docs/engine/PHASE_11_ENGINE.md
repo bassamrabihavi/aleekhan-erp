@@ -54,7 +54,7 @@ decides on the committed result of the winner.
 | approve, reject, publish a rule | DEC-111: approved, gate open |
 | publish a rule, use its result | also the decision the rule names (`decision_id`) |
 | roll a rule back | DEC-111 and DEC-135 (N11-3, the rest): approved, gate open, section 12 |
-| two scopes of one rule fit one record | DEC-144 (N11-12): which scope wins |
+| two scopes of one rule fit one record | DEC-144 (N11-12): **PROVISIONAL** (a), the more specific scope wins, gate open, section 13 |
 | publish or retire a field; approve, reject, publish, roll back a layout; write values | DEC-136 (N11-4): approved (a), gate open |
 | roll back a layout; ask for, approve or reject the retirement of a field | also DEC-135, as above |
 | write values of a serial | also DEC-134 (N11-1) |
@@ -386,3 +386,27 @@ All steps use the permissions that existed before (`...publish`, `...approve`); 
 
 `test_the_way_back_to_one_person` runs steps 1 and 2 inside a transaction. Even then an author of a restored **rule** cannot publish it (DEC-111).
 **To close the operations:** remove the DEC-135 line in `engine/rules.py`; the operations answer `RULE_NOT_APPROVED` again.
+
+## 13. Which scope of a rule wins (DEC-144, PROVISIONAL), and the way back
+
+**A default, not an answer of the employer** (DEC-068 default, 2026-12-24 14:47 UTC; the card of 12:44 UTC got no answer; a later answer of the employer wins).
+
+A rule can have revisions for the factory, a unit, a line, a product and a style. If more than one fits a record, the most specific applies:
+**style > product > line > unit > factory**. Only revisions in force at that time count, so a specific one takes over at its own start and never before. A unit fits only
+itself, not the units below it. The order is in the program (`rules/effective.py`, `MOST_SPECIFIC_FIRST`), not in the database; every result names the revision it used.
+
+Page 47 says that this is temporary in the list, in the file of a version and where a scope is chosen (`SCOPE_ORDER` in `phase11Shared.tsx`). No page shows the value of
+`getEffectiveRule` itself, and no module uses a registry rule yet.
+
+**A limit of the simulation.** It compares a version with the one in force for the **same** scope. A record for which a more specific scope has its own version is counted
+too, although the wider version does not change it. The page says so.
+
+**The way back**
+
+| Later answer | What to do |
+|---|---|
+| (a) confirmed | the label in `engine/rules.py` becomes `APPROVED ...`; marker `x-aleekhan-decided-by`; the word «موقت» leaves `SCOPE_ORDER` and the hint of `RulesPage.tsx`; the lists in the tests |
+| (b) stop and ask | remove the DEC-144 line in `engine/rules.py`: two fitting scopes answer `RULE_NOT_APPROVED` with `decision_id` DEC-144 again (`test_two_fitting_scopes_stop_without_the_decision`). Then the marker in the contract goes back to `x-aleekhan-blocked-in-part-by`, and the notes of the page go |
+| (c) the more general one | turn `MOST_SPECIFIC_FIRST` round, with its tests, contract text and notes |
+
+No data has to be changed for any of them. Results that were already stored keep the revision they name.

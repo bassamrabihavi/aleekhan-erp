@@ -23,7 +23,7 @@ import { navigate } from "../lib/router";
 import { expressionText } from "../lib/ruleExpression";
 import { useAction } from "../lib/useAction";
 import { Section, ToggleBar } from "./phase05Shared";
-import { Action11, CutHint, P11Tabs } from "./phase11Shared";
+import { Action11, CutHint, P11Tabs, SCOPE_ORDER } from "./phase11Shared";
 import { RuleDossier, SimulationResult } from "./RuleDossier";
 import { NewRuleDialog, RevisionDialog } from "./RuleEditor";
 
@@ -110,7 +110,7 @@ function Workspace({ ruleId }: { ruleId: string | null }) {
         <Section fid="rules" title="فهرست قوانین نسخه‌دار" titleId="p47-rules" testId="rules-panel">
           <div className="toolbar11">
             <ToggleBar value={group} options={GROUP_ORDER.map((id) => ({ id, label: RULE_GROUP[id] }))} onChange={setGroup} label="خانواده قوانین" testId="rule-groups" />
-            <span className="toolbar11__hint">دامنه: کارخانه، واحد، خط، محصول یا استایل</span>
+            <span className="toolbar11__hint" title={SCOPE_ORDER} data-testid="scope-order-list">تقدم موقت: استایل، محصول، خط، واحد، کارخانه</span>
           </div>
           <DataView query={rules} loading="در حال دریافت قوانین…" errorTitle="فهرست قوانین دریافت نشد">
             {() => (

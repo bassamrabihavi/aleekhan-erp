@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_11",
   "step": "11.8",
-  "commit_sha": "abce904d",
+  "commit_sha": "PENDING_COMMIT_SHA",
   "status": "PARTIAL",
   "scope": [
     "DRAFT. PHASE_11 is not formally started. No phase status, step status, PASS or Gate is claimed",
@@ -13,8 +13,9 @@
     "c6cb96e0: REV-1231 to REV-1235 (NEW ops/backup/copy_ai_keys.py; ai/text_keys, ai/retention, ai/texts, authz/policy, run_ai_retention --user)",
     "c6cb96e0: listRuleSimulations (phase-11.yaml 0.12.0-unmerged, 84 operations on 70 paths), last simulation and Jalali times on page 47, Jalali times and parameter cards on page 42",
     "c6cb96e0: templates for job_status, outbox_status and the key copy; ids in two log lines; missing browser and unit tests; step-5/REPORT.json",
-    "Last round, not reviewed yet: REV-1242 to REV-1245 (ops/backup/copy_ai_keys.py --first-run and copy-id; ai/texts, ai/conversations, ai/proposals; page 45)",
-    "Last round: older versions of rules and layouts, up to 100 protected runs of each kind (pages 36, 42, 47); part of DEC-134 recorded, no grant"
+    "abce904d, not reviewed yet: REV-1242 to REV-1245 (ops/backup/copy_ai_keys.py --first-run and copy-id; ai/texts, ai/conversations, ai/proposals; page 45)",
+    "abce904d: older versions of rules and layouts, up to 100 protected runs of each kind (pages 36, 42, 47); part of DEC-134 recorded, no grant",
+    "Last round, not reviewed yet: DEC-144 (a) as PROVISIONAL (engine/rules.py, rules/effective.py), phase-11.yaml 0.13.0-unmerged, notes on page 47"
   ],
   "migrations": [
     "1101_phase11_schema (temporary number, not merged)",
@@ -23,6 +24,46 @@
     "1104_phase11_two_people (temporary number, not merged)"
   ],
   "test_evidence": [
+    {
+      "command": "DEC-144, pytest: rules, expression, planned contract, registry, HTTP flows (193 passed, 2 failed: they wait for the row of DEC-144 in DECISION_LOG.csv)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-8/logs/dec144-pytest_rules.log"
+    },
+    {
+      "command": "DEC-144, the same two tests and the registry in a copy that has the row (44 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/dec144-pytest_with_log_row.log"
+    },
+    {
+      "command": "DEC-144, pytest: HTTP, events, integration, drill, permissions, privacy, contracts, route parity (5371 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/dec144-pytest_api.log"
+    },
+    {
+      "command": "DEC-144, 18 deliberate faults",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/dec144-deliberate_faults.log"
+    },
+    {
+      "command": "DEC-144, ops/backup/drill.sh (55 checks)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/dec144-drill.log"
+    },
+    {
+      "command": "DEC-144, Playwright phase11, phase11b (13 passed, 1 with the server stopped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/dec144-playwright.log"
+    },
+    {
+      "command": "DEC-144, frontend unit tests (290 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/dec144-frontend_unit.log"
+    },
+    {
+      "command": "DEC-144, fidelity of page 47, enforced, modified tree (lowest 96.1 %)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/dec144-fidelity-47.md"
+    },
     {
       "command": "pytest: assistant, keys, copy of the keys, schema (1255 passed)",
       "outcome": "PASS",
@@ -137,13 +178,15 @@
     "reports/phase-11/step-7/logs/deliberate_faults.log",
     "reports/phase-11/step-8/logs/r3-deliberate_faults.log",
     "reports/phase-11/step-7/logs/dependency_and_secret_scan.log",
-    "reports/phase-11/step-8/logs/r3-secret_scan.log"
+    "reports/phase-11/step-8/logs/dec144-secret_scan.log"
   ],
   "decisions": [
     "Answered: DEC-023 in part, DEC-110, DEC-111, DEC-133, DEC-135, DEC-136, DEC-137 with the monthly keys; the switch of the assistant for the owner only and the approval of layouts by a second person or the owner (parts of DEC-134)",
-    "Open: DEC-024, DEC-134 (rest), DEC-138, DEC-139, DEC-140, DEC-141, DEC-142, DEC-144 (asked 2026-12-24, no answer yet), the first real rule and its values"
+    "PROVISIONAL (DEC-068 default, 2026-12-24 14:47 UTC), not answered by the employer: DEC-144 (a), the more specific scope of a rule wins",
+    "Open: DEC-024, DEC-134 (rest), DEC-138, DEC-139, DEC-140, DEC-141, DEC-142, the first real rule and its values"
   ],
   "risks": [
+    "Two tests are red until DECISION_LOG.csv has the row of DEC-144",
     "The third review is PASS (advisory); the fixes of REV-1242 to 1245 and the paging of this round are not reviewed yet",
     "The copy script for the keys never ran on a mount of another machine",
     "The assistant was never tried with a real provider",

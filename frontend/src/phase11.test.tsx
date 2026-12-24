@@ -187,6 +187,24 @@ describe("page 47: rules and master data", () => {
     expect(other).toHaveTextContent(LATER); // text of another field that looks like a time
   });
 
+  it("says that the order of the scopes is a temporary default, where a scope is chosen or read (DEC-144)", async () => {
+    const SIM = "c2000000-0000-4000-8000-000000000002";
+    const impacts = [{ domain: "ORDERS", availability: "COMPUTED", unavailable_reason: null, affected_count: 2 }];
+    const sim = { simulation_id: SIM, revision_id: REV, state: "SUCCEEDED", requested_at: LATER, golden_passed: true, impacts, error_code: null, row_version: 3 };
+    stub(RULE_ALL, dossier(revision(), { [`GET /admin/rules/${RULE}/revisions/${REV}/simulations`]: () => page([sim]), [`GET /admin/rule-simulations/${SIM}`]: () => ok(sim) }));
+    open(`#/rules/${RULE}`);
+    const told = await screen.findByTestId("scope-order-note");
+    await userEvent.click(screen.getByTestId("revision-edit"));
+    for (const note of [told, screen.getByTestId("scope-order-hint")]) {
+      expect(note).toHaveTextContent("استایل، محصول، خط، واحد، کارخانه");
+      expect(note).toHaveTextContent("موقت");
+      expect(note).toHaveTextContent("DEC-144");
+    }
+    expect(screen.getByTestId("scope-order-list")).toHaveTextContent("تقدم موقت: استایل، محصول، خط، واحد، کارخانه");
+    expect(screen.getByTestId("scope-order-list")).toHaveAttribute("title", told.textContent);
+    expect(await screen.findByTestId("simulation-scope")).toHaveTextContent("همین دامنه");
+  });
+
   it("the newest simulation is read back after a reload; an unread list is not «never simulated»", async () => {
     const SIM = "c2000000-0000-4000-8000-000000000001";
     const sim = { simulation_id: SIM, revision_id: REV, state: "SUCCEEDED", requested_at: LATER, golden_passed: true, impacts: [], error_code: null, row_version: 3 };

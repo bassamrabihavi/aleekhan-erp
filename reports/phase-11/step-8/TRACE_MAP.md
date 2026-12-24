@@ -1,6 +1,6 @@
 # PHASE_11 trace map (draft of 11.8)
 
-PHASE_11 is not started; this map claims no PASS and no Gate. It says what exists after the last round (`abce904d`, on top of b01585a2).
+PHASE_11 is not started; this map claims no PASS and no Gate. It says what exists after the last round (`PENDING_COMMIT_SHA`, on top of 62d72dac).
 
 **Sources:** `handoff/03_PHASE_PLAN/PHASE_11.md`; `GLOBAL_ACCEPTANCE_CASES.csv`, rows with `minimum_phase` 11; `UI_PAGE_PHASE_MAP.csv`, pages 36, 42, 45, 47;
 threats and dependencies: `docs/discovery/PHASE_11_DISCOVERY.md`.
@@ -46,7 +46,7 @@ From step 7, because nothing they measure changed (`step-7/logs/`): **B** `keys-
 | N1 | No autonomous business write | `ai/tools.py`, 1102 | `test_phase11_ai.py::test_ai02_a_tool_that_writes_is_stopped_by_the_database`, `test_phase11_ai_static.py::test_only_the_adapter_reads_company_data_and_nothing_imports_a_writer` | E, X | DONE |
 | N2 | Permission-aware reading, defence against prompt injection | `ai/outbound.py`, `ai/tool_policy.py` | `test_phase11_ai.py::test_every_layer_of_the_right_is_needed`, `test_phase11_step7_privacy.py::test_hostile_text_in_any_column_never_leaves` | E, A, X | DONE with a scripted model. There is no search index (RAG); tools read records directly |
 | N3 | Transactional checkpoint of jobs | `jobs/service.py`, `ops/liveness.py` | `test_phase11_integration.py::test_retention_goes_on_after_a_crash` | A | DONE |
-| N4 | Publication of configuration with a scope | `rules/effective.py`, `params/layouts.py` | `test_phase11_rules.py::test_publication_starts_at_its_time_and_the_old_rule_stays_until_then`, `test_phase11_rules.py::test_two_fitting_scopes_stop_until_the_order_is_decided` | E | PARTLY: one fitting scope works; two WAIT FOR DECISION (DEC-144) |
+| N4 | Publication of configuration with a scope | `rules/effective.py`, `params/layouts.py` | `test_phase11_rules.py::test_publication_starts_at_its_time_and_the_old_rule_stays_until_then`, `test_phase11_rules.py::test_the_most_specific_of_all_fitting_scopes_wins`, `test_phase11_rules.py::test_two_fitting_scopes_stop_without_the_decision` | E, `dec144-pytest_rules.log` | DONE with a default: the more specific scope wins, DEC-144 is PROVISIONAL and not confirmed by the employer |
 | N5 | Each rule has a golden test and a decision owner; unknown = blocked | `rules/golden.py`, `rules/gates.py` | `test_phase11_rules.py::test_golden_cases_are_needed_and_must_pass`, `test_phase11_rules.py::test_a_rule_without_an_approved_decision_is_not_published_or_used` | E | DONE as a mechanism; **no real rule exists**: WAITS FOR DECISION (first rule and its values) |
 
 ## 3. Acceptance cases

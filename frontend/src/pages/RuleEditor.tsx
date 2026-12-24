@@ -18,6 +18,7 @@ import { useUnitOptions } from "../lib/queries";
 import { useLines } from "../lib/queries05";
 import { emptyLiteral, expressionText, isComplete, OPS, withOp } from "../lib/ruleExpression";
 import { useAction } from "../lib/useAction";
+import { ScopeOrderNote } from "./phase11Shared";
 
 const KEY = /^[a-z][a-z0-9_]{2,63}$/;
 const DECISION = /^DEC-[0-9]{3}$/;
@@ -237,6 +238,7 @@ export function RevisionDialog({ rules, ruleId, edit, onClose, onDone, onNewRule
           <ScopeFields level={scope.level} entity={scope.entity} onChange={(level, entity) => { setScope({ level, entity }); }} />
           <JalaliDateField label="تاریخ اثر" value={day} onChange={setDay} required testId="revision-date" hint="از ابتدای همان روز به وقت تهران؛ باید در آینده باشد" />
         </div>
+        <ScopeOrderNote testId="scope-order-hint" />
         <fieldset className="expr11">
           <legend>ورودی‌ها</legend>
           {inputs.map((x, i) => (

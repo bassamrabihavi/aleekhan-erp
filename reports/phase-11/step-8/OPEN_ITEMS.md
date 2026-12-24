@@ -13,7 +13,7 @@ Full texts: `docs/discovery/PHASE_11_DECISION_INPUTS.md`.
 | **DEC-024** | May a running job be stopped by force? This also covers the time and memory limits of two older services | (a) no, safe stop only. (b) a named list, by the owner. (c) every unprotected job | (a) | yes |
 | **DEC-138** | May the assistant make suggestions? | (a) a note with a page number. (b) a prefilled task after confirmation. (c) none | (a) | yes |
 | **DEC-139** | Who repeats failed jobs and events on the web? | (a) owner and IT repeat, only the owner discards, housekeeping jobs only. (b) server console only. (c) every job | (a) | yes |
-| **DEC-144** | Two values of one rule fit (factory and style). Which wins? | (a) the more specific one. (b) stop and ask, as today. (c) the more general one | (a) | yes; asked 2026-12-24, no answer yet |
+| **DEC-144** | Two values of one rule fit (factory and style). Which wins? | (a) the more specific one. (b) stop and ask. (c) the more general one | (a) | **applied as PROVISIONAL** since 2026-12-24 14:47 UTC: the card of 12:44 UTC got no answer. He still has to confirm or change it; way back: `PHASE_11_ENGINE.md` 13 |
 | **DEC-140** (P1 in the register; the discovery papers proposed P0) | Provider, account of the company, written terms, place of the data, cost ceiling, acceptance that it does not work without internet | needed from the employer, not a choice between options | none for the provider | **no** |
 | **DEC-141** | May available capacity, machine downtime, GAP and later production status also be sent? | (a) not now, decide after the pilot of the assistant. (b) yes for those he names | (a) | **no** (data would leave the company) |
 | **DEC-142** | After how many days is a health sample deleted? | a number of days | none | **no** |
@@ -30,7 +30,7 @@ What each one opens:
 | DEC-140 | `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`, `enableAiGateway`, `setAiBudget` |
 | DEC-141 | the tools for these four kinds of data |
 | DEC-142 | storing health samples; the live view works |
-| DEC-144 | a rule with two fitting scopes; it answers `RULE_NOT_APPROVED` |
+| DEC-144 | nothing; the default is in use and page 47 says that it is temporary |
 
 Smaller questions without a number, to be asked together with the decision named:
 
@@ -47,7 +47,7 @@ Smaller questions without a number, to be asked together with the decision named
 ## b. Integration at the formal start, in this order
 
 1. [ ] The employer accepts PHASE_06 and PHASE_07 and starts PHASE_11. Read `PHASE_11.md` and the Discovery again: PHASE_07 may have changed tables, roles and error codes.
-2. [ ] Decisions: the answer to DEC-144 (asked 2026-12-24) and the rest of DEC-134; write the answers into `DECISION_LOG` and the registry `engine/rules.py`, one reviewed line each.
+2. [ ] Decisions: the confirmation of DEC-144 (PROVISIONAL since 2026-12-24) and the rest of DEC-134; write the answers into `DECISION_LOG` and the registry `engine/rules.py`, one reviewed line each.
 3. [ ] Migrations: renumber 1101 to 1104 after the last one of that day. Then change the dependency of the first one, the names in 1102, `engine/events.py`,
        `ops/backup/drill.sh`, `ops/backup/rollback_rehearsal.sh`, `ops/db/roles_check.sh`, `ops/db/grants.sql`, the migration tests of phases 03 to 06 and 11, `test_schema.py`,
        `test_phase06_matrix.py`, `docs/ops/ROLLBACK.md` 3g and `docs/ops/BACKUP_RESTORE.md` 12. Write `phase11_guards.txt` again. No database may keep the old numbers.
@@ -84,7 +84,8 @@ Windows was not tried for the key directory.
 **Forms and rules**
 - No form of a module reads a layout. A published layout changes no form today (`PHASE_11_ENGINE.md` 11).
 - Forms of warehouse and production (06, 07), rules owned by them, and quality and cost rules (08, 10) are not built.
-- A simulation counts orders and plan only. Reservations and production answer «not calculated».
+- A simulation counts orders and plan only. Reservations and production answer «not calculated». It compares with the same scope, so it also counts records
+  for which a more specific scope has its own version (DEC-144); the page says so.
 - `scope_entity_id` tells a reader of rules whether a unit, line or product id exists.
 - For a record made under an older layout, a duty is no longer stated if its condition reads a field retired since.
 
