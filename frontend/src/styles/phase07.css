@@ -129,6 +129,11 @@
   color: var(--color-success);
   font-weight: var(--font-weight-bold);
 }
+.p7saved--warn {
+  border-color: var(--color-warning);
+  background: var(--color-warning-tint);
+  color: var(--color-warning);
+}
 .p7saved > span {
   flex: 1;
 }
@@ -352,6 +357,20 @@ dd .p7none {
 .p7table th,
 .p7table td {
   text-align: center;
+}
+/* a long title of a person or an operation wraps instead of pushing the other columns out of view (REV-1065) */
+.p7table td {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.p7table td .btn--link {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+.p7why {
+  margin: 0 0 8px;
+  font-weight: var(--font-weight-bold);
 }
 /* the lines spread evenly over their card, as in the render */
 .p7t [data-fid="tasks"],
@@ -611,9 +630,11 @@ dd .p7none {
 }
 .p7hall__shift {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+.p7hall__shift--long {
+  font-size: 0.6em;
+  line-height: 1.35;
 }
 .p7hall__key {
   display: flex;

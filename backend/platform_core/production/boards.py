@@ -115,14 +115,29 @@ class PublicLine:
     alerts: tuple[str, ...]
 
 
-def public_board(lines: Sequence[LineInstance], now: dt.datetime) -> tuple[list[PublicLine], str | None]:
+@dataclass(frozen=True)
+class PublicShift:
+    """The running shift, when all lines that work have the same one."""
+
+    title_fa: str | None = None
+    start_at: dt.datetime | None = None
+    end_at: dt.datetime | None = None
+
+
+def public_board(lines: Sequence[LineInstance], now: dt.datetime) -> tuple[list[PublicLine], PublicShift]:
     """DEC-121 (a), PROVISIONAL. A stop naming only the line itself stops it; that of a station, an activity
-    or a machine of a running line is an alert. The second value: the title of the running shift, if all lines
-    that work have the same one. The percent waits for the SWU number and is not computed, not even hidden."""
+    or a machine of a running line is an alert. The second value: the running shift; its times are given only
+    if they too are the same everywhere. The percent waits for the SWU number and is not computed, not even
+    hidden."""
     policy_in_force().require("DEC-121")
     ids = [x.pk for x in lines]
     running = ShiftInstance.objects.filter(line_id__in=ids, planned_start_at__lte=now, planned_end_at__gt=now)
-    shifts = dict(running.exclude(status="WITHDRAWN").values_list("line_id", "shift__title_fa"))
+    shifts = {
+        line: (title, start, end)
+        for line, title, start, end in running.exclude(status="WITHDRAWN").values_list(
+            "line_id", "shift__title_fa", "planned_start_at", "planned_end_at"
+        )
+    }
     stops: dict[uuid.UUID, list[ProductionDowntime]] = defaultdict(list)
     for d in ProductionDowntime.objects.filter(line_id__in=ids, status="OPEN", started_at__lte=now):
         stops[d.line_id].append(d)
@@ -143,8 +158,10 @@ def public_board(lines: Sequence[LineInstance], now: dt.datetime) -> tuple[list[
         }
         return PublicLine(line.code, line.title_fa, state, tuple(a for a, on in alerts.items() if on))
 
-    titles = set(shifts.values())
-    return [of(x) for x in lines], titles.pop() if len(titles) == 1 else None
+    titles, times = {t for t, _, _ in shifts.values()}, {(a, b) for _, a, b in shifts.values()}
+    title = titles.pop() if len(titles) == 1 else None
+    start, end = times.pop() if title is not None and len(times) == 1 else (None, None)
+    return [of(x) for x in lines], PublicShift(title, start, end)
 
 
 @dataclass(frozen=True)

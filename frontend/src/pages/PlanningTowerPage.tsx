@@ -296,17 +296,31 @@ function TowerGantt({ rows, lines, from: day0, to: day1 }: { rows: OperationRow[
   );
 }
 
-function LineLoad({ tower, lines }: { tower: TowerQ; lines: Parameters<typeof lineName>[0] }) {
+/** The lines the card has room for on every width; the button in its head names the others and opens them (REV-1058). */
+const LOAD_ROWS = 4;
+
+export function LineLoad({ tower, lines }: { tower: TowerQ; lines: Parameters<typeof lineName>[0] }) {
+  const [all, setAll] = useState(false);
+  // with more lines than rows the fullest come first, and planned work without a known capacity before them
+  const load = (l: ControlTower["line_load"][number]) => decShare(l.demand_person_min, l.available_person_min) ?? (Number(l.demand_person_min) > 0 ? Number.POSITIVE_INFINITY : -1);
+  const every = tower.data?.line_load ?? [];
+  const more = every.length - LOAD_ROWS;
+  const rows = all || more <= 0 ? every : [...every].sort((a, b) => (load(a) === load(b) ? 0 : load(b) - load(a))).slice(0, LOAD_ROWS);
   return (
     <section className="card5" aria-labelledby="tw-load" data-fid="line-load" data-testid="line-load">
-      <div className="card5__head">
+      <div className={more > 0 ? "card5__head card5__head--more" : "card5__head"}>
         <h2 id="tw-load">بار و ظرفیت خطوط</h2>
-        <small>تقاضا ÷ ظرفیت قابل تخصیص (نفر-دقیقه)</small>
+        {more > 0 ? (
+          <button type="button" className="btn btn--link btn--small caplist5__more" aria-expanded={all} onClick={() => { setAll((x) => !x); }} data-testid="line-load-more">
+            {all ? "فقط پربارترین‌ها" : `${toFaDigits(more)} خط دیگر`}
+          </button>
+        ) : null}
+        <small>تقاضا ÷ ظرفیت قابل تخصیص<span className="card5__unit"> (نفر-دقیقه)</span></small>
       </div>
       <DataView query={tower} loading="در حال دریافت بار خطوط…" errorTitle="بار خطوط دریافت نشد" isEmpty={(t) => t.line_load.length === 0} empty={{ title: "برنامه متعهدی برای محاسبه بار نیست." }}>
-        {(t) => (
+        {() => (
           <ul className="caplist5">
-            {t.line_load.map((l) => {
+            {rows.map((l) => {
               const share = decShare(l.demand_person_min, l.available_person_min);
               const pct = share === null ? null : Math.round(share * 100);
               const tone = share === null ? "unknown" : share > 1 ? "over" : share > 0.9 ? "caution" : "good";

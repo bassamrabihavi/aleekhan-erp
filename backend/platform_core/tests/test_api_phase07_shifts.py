@@ -18,6 +18,7 @@ from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.phase01_factories import user
 from platform_core.engine.context import db_now
 from platform_core.maintenance.models import Downtime
+from platform_core.models import IdempotencyRecord
 from platform_core.production import models as m
 from platform_core.production.refusals import R7
 
@@ -35,6 +36,7 @@ SHIFTS, STOPS, REASONS, STATIONS = (
     f"/production/{x}" for x in ("shifts", "downtimes", "reason-codes", "stations")
 )
 ZERO_HASH = "0" * 64
+HOUR = dt.timedelta(hours=1)
 
 
 def text(at: dt.datetime) -> str:
@@ -500,7 +502,10 @@ def test_the_hall_board_names_no_person_and_no_order(doubles: Doubles) -> None:
         out: dict[str, Any] = next(x for x in who.get(path)["lines"] if x["line_code"] == code)
         return out
 
-    assert set(h.pm.get(path)) == {"business_date", "shift_title_fa", "lines", "as_of", "truncated"}
+    empty = h.pm.get(path)
+    assert set(empty) == {"business_date", "shift_title_fa", "shift_start_at", "shift_end_at", "lines",
+                          "as_of", "truncated"}  # fmt: skip
+    assert (empty["shift_start_at"], empty["shift_end_at"]) == (None, None)
     assert h.pm.last["Cache-Control"] == "no-store"
     assert line() == {
         "line_code": code,
@@ -512,6 +517,9 @@ def test_the_hall_board_names_no_person_and_no_order(doubles: Doubles) -> None:
     }
     shift = open_shift(h.p)
     assert line()["state"] == "RUNNING" and h.pm.get(path)["shift_title_fa"] == shift.shift.title_fa
+    on = h.pm.get(path)  # REV-1064: the page needs no second read for the end of the shift
+    assert on["shift_start_at"] == text(shift.planned_start_at)
+    assert on["shift_end_at"] == text(shift.planned_end_at)
     stop = {
         "line_id": str(h.line.pk),
         "station_id": None,
@@ -545,3 +553,90 @@ def test_the_hall_board_names_no_person_and_no_order(doubles: Doubles) -> None:
     assert code not in {x["line_code"] for x in h.other.get(path)["lines"]}  # a supervisor: his lines
     for role in ("operator_terminal", "qa_inspector", "management_viewer", "owner_admin"):
         h.person(role).get(path, 403)
+
+
+# ============================================================================================ rework of 07.5
+def test_now_is_the_clock_of_the_server(doubles: Doubles) -> None:
+    """REV-1053: a device never sends its own time for a stop that begins or ends now."""
+    h = Hall(CHAIN).running(6)
+    open_shift(h.p)
+    body = {"line_id": str(h.line.pk), "station_id": None, "activity_id": None,
+            "reason_code_id": str(f7.reason("LINE_STOP").pk), "machine_downtime_id": None}  # fmt: skip
+    before = db_now()
+    d = h.sup.whole(STOPS, body, other=h.other)
+    assert text(before) <= d["started_at"] <= text(db_now())
+    done = h.sup.whole(f"{STOPS}/{d['production_downtime_id']}/resolve", {}, v=d, other=h.other)
+    assert d["started_at"] < done["ended_at"] <= text(db_now()) and done["status"] == "RESOLVED"
+    by_hand = {**body, "started_at": text(before - dt.timedelta(seconds=1))}
+    assert h.sup.do(STOPS, by_hand)["started_at"] == by_hand["started_at"]
+    h.sup.refused(R7.INVALID, STOPS, {**body, "started_at": text(db_now() + HOUR)}, status=400)
+
+
+def test_every_waiting_handover_names_its_receiver(doubles: Doubles) -> None:
+    """REV-1054: two days wait, with different receivers; each is offered to the right person only."""
+    h = Hall(CHAIN).running(6)
+    calendar = daily_calendar()
+    give_calendar(h.line, calendar)
+    day = {"line_id": str(h.line.pk), "business_date": today().isoformat(), "shift_id": str(calendar.pk)}
+    ids = []
+    for ago in (2, 1):
+        s = h.sup.do(SHIFTS, day)
+        h.sup.do(f"{SHIFTS}/{s['shift_instance_id']}/handover", {"note": ""}, v=s)
+        days_ago(m.ShiftInstance.objects.get(pk=s["shift_instance_id"]), ago)
+        ids.append(s["shift_instance_id"])
+
+    def waiting() -> dict[str, Any]:
+        rows = h.pm.get(SHIFTS, line_id=day["line_id"], status="HANDOVER_PENDING")["items"]
+        return {x["shift_instance_id"]: x["receiver_user_id"] for x in rows}
+
+    me = str(h.sup.caller.user_id)
+    assert waiting() == {ids[0]: me, ids[1]: None}  # the next day is not opened yet
+    h.pm.do(SHIFTS, day)
+    assert waiting() == {ids[0]: me, ids[1]: str(h.pm.caller.user_id)}
+    old = h.sup.get(f"{SHIFTS}/{ids[0]}")
+    given = h.sup.get(f"/production/shift-handovers/{old['handover_id']}")
+    at = f"/production/shift-handovers/{old['handover_id']}/accept"
+    h.pm.do(at, {"counts": [], "note": ""}, v=given, status=403)
+    h.sup.do(at, {"counts": [], "note": ""}, v=given)
+    assert list(waiting()) == [ids[1]]
+    assert h.sup.get(f"{SHIFTS}/{ids[0]}")["receiver_user_id"] is None
+    h.pm.get(SHIFTS, 400, status="NO")
+
+
+def test_what_became_of_an_own_write(doubles: Doubles) -> None:
+    """REV-1051: the page asks before it lets anybody record again. Only the sender learns it."""
+    h, path = Hall(CHAIN).running(6), "/production/command-outcome"
+    open_shift(h.p)
+    a = h.start("cut")
+
+    def became(who: Person, key: str) -> str:
+        out = who.get(path, idempotency_key=key)
+        assert set(out) == {"state", "as_of"} and who.last["Cache-Control"] == "no-store"
+        return str(out["state"])
+
+    good, bad = str(uuid.uuid4()), str(uuid.uuid4())
+    url = f"/production/activities/{a['activity_id']}/outputs"
+    assert became(h.op, good) == "NOT_RECORDED"
+    assert h.op.send("post", url, {"good_qty": 1}, HTTP_IDEMPOTENCY_KEY=good).status_code == 201
+    assert h.op.send("post", url, {"good_qty": 999}, HTTP_IDEMPOTENCY_KEY=bad).status_code == 409
+    assert (became(h.op, good), became(h.op, bad)) == ("RECORDED", "NOT_RECORDED")
+    assert became(h.sup, good) == "NOT_RECORDED"  # the key of another person is an unknown one
+    IdempotencyRecord.objects.filter(key=good).update(
+        state="IN_PROGRESS", response_status=None, response_body=None
+    )
+    assert became(h.op, good) == "IN_PROGRESS"
+    h.op.get(path, 400)
+    h.op.get(path, 400, idempotency_key="no")
+    h.person("management_viewer").get(path, 403, idempotency_key=good)
+
+
+def test_a_finished_batch_is_found_by_its_serial(doubles: Doubles) -> None:
+    """REV-1059: the wrong last count of a finished batch stays correctable (DEC-117 (a))."""
+    h, path = Hall(CHAIN).running(6), "/production/batches"
+    serial = h.p.serial.serial_number
+    found = h.pm.get(path, serial_number=serial[-6:])["items"]
+    assert [(x["work_batch_id"], x["serial_number"]) for x in found] == [(str(h.p.batch().pk), serial)]
+    assert h.pm.get(path, serial_number="999999999")["items"] == []
+    assert h.other.get(path, serial_number=serial)["items"] == []
+    for bad in ("12", "12a4", "۱۲۳۴", "1" * 15):
+        h.pm.get(path, 400, serial_number=bad)

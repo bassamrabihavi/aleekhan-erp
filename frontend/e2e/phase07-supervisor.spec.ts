@@ -83,12 +83,12 @@ test("a line stop with an approved reason, and its end", async ({ browser }) => 
   await p.getByTestId("step-go").click();
   await expect(p.getByTestId("stop-ago")).toHaveValue("۰");
   await p.getByTestId("step-go").dblclick();
-  await saved(p, "توقف خط ثبت شد");
+  await saved(p, "توقف خط از ساعت");
   expect(w).toHaveLength(1);
   await p.getByTestId("stops-open").click();
   await p.getByTestId("stop-end").click();
   await p.getByTestId("step-go").click();
-  await saved(p, "پایان توقف ثبت شد");
+  await saved(p, "پایان توقف ساعت");
   await expect(p.getByTestId("stops-open")).toHaveCount(0);
 });
 

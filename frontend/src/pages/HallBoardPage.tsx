@@ -19,7 +19,6 @@ import { useNow } from "../lib/hooks";
 import { formatJalaliDate } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { clockFa, HALL_ALERT, HALL_STATE } from "../lib/labels07";
-import { fetchAllOptions } from "../lib/paging";
 import { Section, ToggleBar } from "./phase05Shared";
 import { DataTime, NoSwu, OfflineStrip } from "./phase07Shared";
 
@@ -58,20 +57,6 @@ function useHallBoard() {
   });
 }
 
-/** The planned end of today's running shifts; null when the lines end at different times (no invented common end). */
-function useShiftEnd(day: string | undefined, now: number): string | null | undefined {
-  const { can } = useAuth();
-  const q = useQuery({
-    queryKey: [...K7.hall, "shift-end", day],
-    enabled: !!day && can(PERM7.shiftRead),
-    queryFn: async ({ signal }) => (await fetchAllOptions(async (p) => (await get7("/production/shifts", g7.shiftPage, { business_date: day, ...p }, signal)).data, 5)).items,
-    refetchInterval: 60_000,
-  });
-  if (!q.data) return undefined;
-  const ends = new Set(q.data.filter((s) => s.status !== "WITHDRAWN" && Date.parse(s.planned_start_at) <= now && Date.parse(s.planned_end_at) > now).map((s) => s.planned_end_at));
-  return ends.size === 1 ? [...ends][0] ?? null : null;
-}
-
 function useFullScreen() {
   const ref = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(false);
@@ -100,7 +85,7 @@ function Hall() {
   const tick = useNow(15_000);
   // the clock of the server, moved on by the time since the answer came
   const now = b ? Date.parse(b.as_of) + Math.max(0, tick - board.dataUpdatedAt) : tick;
-  const end = useShiftEnd(b?.business_date, now);
+  const end = b?.shift_end_at ?? null; // null too when the lines end at different times (no invented common end)
   const shift = !b ? (board.isPending ? "…" : "—") : b.shift_title_fa ?? (b.lines.some((l) => l.state !== "NO_SHIFT") ? "چند شیفت" : "باز نیست");
   const { ref, full, refused, toggle } = useFullScreen();
   return (
@@ -113,12 +98,12 @@ function Hall() {
           <>
             {full ? null : (
               <PageInfoButtons
-                help={<p>هر کارت یک خط است: در حال کار، متوقف یا بدون شیفت باز. هشدارها فقط توقف باز، خرابی ماشین و توقف کیفی است. درصد تحقق تا رسیدن عدد SWU خالی می‌ماند (DEC-113). داده هر ۳۰ ثانیه تازه می‌شود و ساعت آن بالای کارت‌هاست.</p>}
+                help={<p>هر کارت یک خط است: در حال کار، متوقف یا بدون شیفت باز. هشدارها فقط توقف باز، خرابی ماشین و توقف کیفی است. درصد تحقق تا رسیدن عدد SWU خالی می‌ماند. داده هر ۳۰ ثانیه تازه می‌شود و ساعت آن بالای کارت‌هاست.</p>}
                 owner="تولید"
                 sources={[
                   { label: "وضعیت خط", detail: "شیفت باز امروز و توقف‌های باز" },
                   { label: "هشدارها", detail: "توقف‌ها، خرابی ماشین و دسته‌های در توقف کیفی" },
-                  { label: "حدود نمایش", detail: "DEC-121 (موقت): نام، مشتری، سریال، قیمت و تعداد هرگز از سرور برای این تابلو فرستاده نمی‌شود" },
+                  { label: "حدود نمایش", detail: "موقت، تا تأیید کارفرما: نام، مشتری، سریال، قیمت و تعداد هرگز از سرور برای این تابلو فرستاده نمی‌شود" },
                 ]}
               />
             )}
@@ -134,10 +119,10 @@ function Hall() {
       <OfflineStrip />
       {refused ? <p className="p6warn" role="status" data-testid="full-refused">مرورگر اجازه تمام‌صفحه نداد؛ کلید F11 را بزنید.</p> : null}
       <ul className="kpis" data-fid="kpis" aria-label="خلاصه سالن">
-        <Kpi label="شیفت فعلی" value={<span className="p7hall__shift" title={shift}>{shift}</span>} note={b ? formatJalaliDate(b.business_date) : "—"} testId="kpi-shift" />
+        <Kpi label="شیفت فعلی" value={<span className={shift.length > 14 ? "p7hall__shift p7hall__shift--long" : "p7hall__shift"}>{shift}</span>} note={b ? formatJalaliDate(b.business_date) : "—"} testId="kpi-shift" />
         <Kpi label="تحقق کل خروجی" value={<NoSwu />} note="منتظر عدد SWU" testId="kpi-achieved" />
         <Kpi label="سریال‌های در خطر" value={<span className="p7none">تعیین نشده</span>} note="تعریف «در خطر» داده نشده" tone="critical" testId="kpi-risk" />
-        <Kpi label="مانده شیفت" value={end ? remaining(Date.parse(end) - now) : "—"} note={end ? `پایان ساعت ${clockFa(end)}` : end === null ? "پایان مشترک ندارد" : "ساعت:دقیقه"} testId="kpi-left" />
+        <Kpi label="مانده شیفت" value={end ? remaining(Date.parse(end) - now) : "—"} note={end ? `پایان ساعت ${clockFa(end)}` : b?.lines.some((l) => l.state !== "NO_SHIFT") ? "پایان مشترک ندارد" : "ساعت:دقیقه"} testId="kpi-left" />
       </ul>
       <Wall board={board} full={full} />
       <div className="p7hall__pair">
@@ -181,7 +166,7 @@ function Wall({ board, full }: { board: ReturnType<typeof useHallBoard>; full: b
       <div className="p7hall__bar">
         {pages > 1 ? <ToggleBar value={String(page)} options={Array.from({ length: pages }, (_, i) => ({ id: String(i), label: range(i) }))} onChange={(v) => { setPicked(Number(v)); }} label="خط‌های این صفحه تابلو" testId="hall-pages" /> : null}
         <ul className="p7hall__key" aria-label="راهنمای رنگ">
-          <li className="p7hall__key--plan" title="تا رسیدن عدد SWU هیچ خطی این رنگ را نمی‌گیرد (DEC-113).">طبق برنامه</li>
+          <li className="p7hall__key--plan" title="تا رسیدن عدد SWU هیچ خطی این رنگ را نمی‌گیرد.">طبق برنامه</li>
           <li className="p7hall__key--run">در جریان</li>
           <li className="p7hall__key--risk">ریسک</li>
         </ul>

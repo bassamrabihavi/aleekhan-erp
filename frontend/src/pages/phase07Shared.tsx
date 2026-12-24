@@ -4,6 +4,7 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useId, useState, type ReactNode } from "react";
 
+import { ApiError } from "../api/client";
 import type { ReasonKind } from "../api/phase07";
 import { ActionError } from "../components/ActionError";
 import { Field } from "../components/Form";
@@ -12,9 +13,11 @@ import { DataView, STALE_AFTER_MS } from "../components/DataView";
 import { Dialog } from "../components/Dialog";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { useNow, useOnline } from "../lib/hooks";
-import { NO_SWU, NO_SWU_WHY, pieces } from "../lib/labels07";
+import { clockFa, NO_SWU, NO_SWU_WHY, pieces } from "../lib/labels07";
 import { useReasons } from "../lib/queries07";
 import type { Intent } from "../lib/useIntent";
+import type { Notice } from "../lib/useSaver";
+import type { Changed } from "../lib/useSeen";
 import { Kpis } from "./engTemplate";
 import { P3Head } from "./phase03Shared";
 import { ProductionChips } from "./phase06Shared";
@@ -85,21 +88,25 @@ export function OfflineStrip() {
   );
 }
 
-/** A request without a definitive answer: not saved, send the same one again (one key), or drop it after a look at the
- * list. A refusal of the server is an ordinary error message. */
-export function SaveState({ intent, what }: { intent: Intent; what?: string | undefined }) {
+/** An action without a final answer: not confirmed, send the same one again (one key), or drop it after the server has
+ * said what it holds (lib/useIntent). A refusal of the server is an ordinary error message. */
+export function SaveState({ intent }: { intent: Intent }) {
   if (!intent.unsaved) return intent.error ? <ActionError error={intent.error} /> : null;
+  const busy = intent.pending || intent.checking;
+  const status = intent.error instanceof ApiError ? intent.error.status : null;
   return (
     <div className="p7lost p7lost--action" role="alert" data-testid="not-saved">
       <Icon name="alert" size={22} />
       <div>
-        <strong>ذخیره نشد.</strong> {what ? `${what}: ` : null}تأیید سرور نرسید. شبکه که وصل شد، همین ثبت را دوباره بفرستید؛ دو بار حساب نمی‌شود.
+        <strong>{intent.unknown ? "ذخیره نشد؛ نتیجه معلوم نیست." : "ذخیره نشد."}</strong> {intent.what}{intent.at ? ` (ساعت ${clockFa(new Date(intent.at).toISOString())})` : ""}:{" "}
+        {intent.unknown ? "جواب سرور نرسید." : status === 429 ? "سرور شلوغ بود." : "جلسه شما تمام شده بود."} همین ثبت را دوباره بفرستید؛ دو بار حساب نمی‌شود.
+        {intent.stuck ? <p data-testid="stuck">{intent.stuck}</p> : null}
         <div className="actions">
-          <button type="button" className="btn btn--primary" onClick={() => void intent.retry()} disabled={intent.pending} data-testid="retry-same">
-            {intent.pending ? "در حال ارسال…" : "ارسال دوباره همین ثبت"}
+          <button type="button" className="btn btn--primary" onClick={() => void intent.retry()} disabled={busy} data-testid="retry-same">
+            ارسال دوباره همین ثبت
           </button>
-          <button type="button" className="btn btn--outline" onClick={intent.abandon} disabled={intent.pending} data-testid="abandon">
-            رها کردن (اول فهرست ثبت‌ها را ببینید)
+          <button type="button" className="btn btn--outline" onClick={() => void intent.abandon()} disabled={busy} data-testid="abandon">
+            {intent.checking ? "در حال پرسیدن از سرور…" : "رها کردن و دیدن آنچه ثبت شده"}
           </button>
         </div>
       </div>
@@ -107,14 +114,43 @@ export function SaveState({ intent, what }: { intent: Intent; what?: string | un
   );
 }
 
-export function SavedStrip({ text, onClose }: { text: string | null; onClose: () => void }) {
-  if (!text) return null;
+export function SavedStrip({ notice, onClose }: { notice: Notice | null; onClose: () => void }) {
+  if (!notice) return null;
   return (
-    <p className="p7saved" role="status" data-testid="saved">
-      <Icon name="check" size={22} />
-      <span>{text}</span>
+    <p className={notice.warn ? "p7saved p7saved--warn" : "p7saved"} role="status" data-testid={notice.warn ? "dropped" : "saved"}>
+      <Icon name={notice.warn ? "alert" : "check"} size={22} />
+      <span>{notice.text}</span>
       <button type="button" className="iconbtn" onClick={onClose} aria-label="بستن پیام"><Icon name="close" size={16} /></button>
     </p>
+  );
+}
+
+/** Why buttons are off, in words that a touch screen shows too (REV-1063); each reason once. */
+export function WhyLine({ why, testId = "why" }: { why: readonly (string | null)[]; testId?: string }) {
+  const said = [...new Set(why.filter((x) => x !== null))];
+  return said.length === 0 ? null : <p className="field__hint p7why" data-testid={testId}>{said.join(" ")}</p>;
+}
+
+// ------------------------------------------------------------------------------------------- what changed meanwhile
+function ChangedBox({ changed, refused }: { changed: Changed; refused: boolean }) {
+  const lines = changed.lines.filter((x) => x !== null);
+  return (
+    <div className="notice notice--warning" role="alert" data-testid="changed">
+      <strong>{refused ? "ثبت نشد؛ این داده در این فاصله عوض شده است." : "این داده در این فاصله عوض شده است."}</strong>
+      <ul className="notice__list">{(lines.length > 0 ? lines : ["کس دیگری روی همین مورد چیزی ثبت کرده است."]).map((x) => <li key={x}>{x}</li>)}</ul>
+      <span>اگر هنوز درست است، وضعیت تازه را تأیید کنید و دوباره بزنید.</span>
+    </div>
+  );
+}
+
+/** The record of an open dialog is gone from the fresh lists (somebody else ended or decided it). */
+export function GoneDialog({ title, intent, onClose, children }: { title: string; intent: Intent; onClose: () => void; children: ReactNode }) {
+  return (
+    <Dialog title={title} onClose={onClose} testId="gone-dialog">
+      <p className="lead" role="status">{children}</p>
+      <SaveState intent={intent} />
+      <div className="form__actions"><button type="button" className="btn btn--secondary p7step__go" onClick={onClose}>بستن</button></div>
+    </Dialog>
   );
 }
 
@@ -190,7 +226,7 @@ export function CyclePanel({ steps, hint, strip }: { steps: CycleStep[]; hint: s
           </li>
         ))}
       </ol>
-      <p className="p6trace"><span className="p3pill">Traceability</span> هر ثبت با شخص، زمان و سریال در ممیزی می‌ماند.</p>
+      <p className="p6trace"><span className="p3pill">ردیابی</span> هر ثبت با شخص، زمان و سریال در ممیزی می‌ماند.</p>
     </section>
   );
 }
@@ -311,19 +347,35 @@ export function FactLines({ rows }: { rows: { label: string; value: ReactNode; t
 
 /** The frame of one action: content, the answer of the server, one large button. While an answer is missing only
  * «ارسال دوباره» and «رها کردن» are offered, so nobody types the same number twice. */
-export function StepDialog({ title, onClose, intent, testId, submit, onSubmit, disabled = false, children }: { title: string; onClose: () => void; intent: Intent; testId: string; submit: string; onSubmit: () => Promise<boolean>; disabled?: boolean; children: ReactNode }) {
+export function StepDialog({ title, onClose, intent, testId, submit, onSubmit, disabled = false, changed = null, children }: { title: string; onClose: () => void; intent: Intent; testId: string; submit: string; onSubmit: () => Promise<boolean>; disabled?: boolean; changed?: Changed | null; children: ReactNode }) {
   return (
     <Dialog title={title} onClose={onClose} testId={testId}>
-      <form className="form p7step" onSubmit={(e) => { e.preventDefault(); void onSubmit(); }}>
+      <form className="form p7step" onSubmit={(e) => { e.preventDefault(); if (!changed) void onSubmit(); }}>
         {intent.unsaved ? null : children}
-        <SaveState intent={intent} what={title} />
+        <Answer intent={intent} changed={changed} />
         <div className="form__actions">
-          {intent.unsaved ? null : <button type="submit" className="btn btn--primary p7step__go" disabled={disabled || intent.pending} data-testid="step-go">{intent.pending ? "در حال ارسال…" : submit}</button>}
+          {intent.unsaved || changed ? null : <button type="submit" className="btn btn--primary p7step__go" disabled={disabled || intent.pending} data-testid="step-go">{intent.pending ? "در حال ارسال…" : submit}</button>}
+          {changed && !intent.unsaved ? <LookButton changed={changed} intent={intent} /> : null}
           <button type="button" className="btn btn--secondary p7step__go" onClick={onClose} disabled={intent.pending}>بستن</button>
         </div>
       </form>
     </Dialog>
   );
+}
+
+/** The answer of the server under a dialog; a 412 becomes the list of what changed. */
+export function Answer({ intent, changed }: { intent: Intent; changed: Changed | null }) {
+  const conflict = intent.error instanceof ApiError && intent.error.code === "VERSION_CONFLICT";
+  if (intent.unsaved || !changed) return <SaveState intent={intent} />;
+  return <ChangedBox changed={changed} refused={conflict} />;
+}
+export function LookButton({ changed, intent }: { changed: Changed; intent: Intent }) {
+  return <button key="look" type="button" className="btn btn--primary p7step__go" disabled={intent.pending} onClick={() => { intent.reset(); changed.look(); }} data-testid="look">وضعیت تازه را دیدم</button>;
+}
+
+/** The reason of a correction or a withdrawal. */
+export function WhyField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return <Field label="دلیل (در ممیزی ثبت می‌شود)">{(id) => <textarea id={id} className="input" rows={3} maxLength={500} value={value} onChange={(e) => { onChange(e.target.value); }} data-testid="reason-input" />}</Field>;
 }
 
 export function ReasonChoices({ kind, value, onChange, legend, empty }: { kind: ReasonKind; value: string; onChange: (id: string) => void; legend: string; empty: string }) {

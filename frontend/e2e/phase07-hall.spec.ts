@@ -25,9 +25,17 @@ test("the board shows lines and states only: no person, serial, batch or percent
   const p = await who("pm", browser);
   const w = writes(p);
   await go7(p, URL48, "hall-grid");
-  const lines = p.getByTestId("hall-line");
-  await expect(lines.filter({ hasText: "خط ساختگی یک" })).toHaveAttribute("data-state", "RUNNING");
-  await expect(lines.filter({ hasText: "خط ساختگی دو" })).toHaveAttribute("data-state", "NO_SHIFT");
+  // the two lines of this run, on whichever page of the board they stand: other specs leave lines behind (REV-1057)
+  const states = await p.evaluate(async () => ((await (await fetch("/api/v1/production/public-board")).json()) as { lines: { line_code: string; line_title_fa: string; state: string }[] }).lines);
+  const mine = (n: number) => states.findIndex((l) => l.line_code === `SYN-L${String(n)}-${seed.run.toUpperCase()}`);
+  for (const [n, state] of [[1, "RUNNING"], [2, "NO_SHIFT"]] as const) {
+    const at = mine(n);
+    expect(at).toBeGreaterThanOrEqual(0);
+    if (states.length > 4) await p.getByTestId("hall-pages").getByRole("button").nth(Math.floor(at / 4)).click();
+    const card = p.getByTestId("hall-line").nth(at % 4);
+    await expect(card).toContainText(n === 1 ? "خط ساختگی یک" : "خط ساختگی دو");
+    await expect(card).toHaveAttribute("data-state", state);
+  }
   await expect(p.getByTestId("kpi-achieved")).toContainText("تعیین نشده");
   await expect(p.getByTestId("kpi-risk")).toContainText("تعیین نشده");
   await expect(p.getByTestId("kpi-left").locator("strong")).toHaveText(/^[۰-۹]{2}:[۰-۹]{2}$/);
@@ -63,7 +71,7 @@ test("a stop of the whole line reaches the board, for the supervisor of that lin
   await p.getByTestId("reason-choice-option").first().check();
   await p.getByTestId("step-go").click();
   await p.getByTestId("step-go").click();
-  await expect(p.getByTestId("saved")).toContainText("توقف خط ثبت شد");
+  await expect(p.getByTestId("saved")).toContainText("توقف خط از ساعت");
   await go7(p, URL48, "hall-grid");
   await expect(p.getByTestId("hall-line")).toHaveCount(1);
   await expect(p.getByTestId("hall-line")).toHaveAttribute("data-state", "STOPPED");

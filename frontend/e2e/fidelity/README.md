@@ -38,6 +38,8 @@ Options:
   specs were not rewritten). Without it, the stored specs are used, and the sha256 of every mockup file must still
   match. If a mockup changed, the test fails until the spec is re-extracted.
 - `FIDELITY_PAGES=07,13` scores only those pages (a development aid; the gate run scores all 18 pages and checks that).
+- `FIDELITY_MORE_LINES=6` adds that many synthetic production lines before page 3 (REV-1058: does the page hold in a
+  factory with more lines?). Off by default: the gate run keeps its data.
 - `FIDELITY_ENFORCE=1` makes the run fail unless every page reaches the threshold at every width. Use it as the
   gate after the restyle (REV-0295).
 - Mockup-only run (no backend, no database), to extract or verify the specs:
@@ -272,8 +274,10 @@ Hand specs: `tools/p07_hand_specs.py`; region heights: `tools/p07_fit_css.py` (`
 - 23, header button: listed without the word «نمونه» of the picture (the built button records for real).
 - 48: the line cards and the alerts repeat data (`data_rows`). «شیفت ۱ / شیفت ۲» are not required as texts: the factory
   works one shift a day (DEC-118); the buttons of that place turn the pages of the board, four lines each.
-- The seed (`e2e/phase07-seed.ts`) is synthetic. The viewer supervises and works on its first line. It is
-  seeded right before the first of these pages, so the earlier pages keep the data they were measured with.
+- The seed (`e2e/phase07-seed.ts`) is synthetic. The viewer supervises and works on its first line, and as production
+  manager it sees every line. Page 28 opens on a line whose shift runs, so it is measured filled (REV-1060; before, it
+  opened on a line without a shift, with an empty table). The seed runs right before the first of these pages, so the
+  earlier pages keep the data they were measured with.
 
 ## Score
 

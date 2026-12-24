@@ -12,7 +12,7 @@ import { g7, K7, PERM7, send7, type Activity, type TerminalEntry, type TerminalW
 import { useAuth } from "../auth/context";
 import { DataView } from "../components/DataView";
 import { Dialog } from "../components/Dialog";
-import { Field, ReasonDialog } from "../components/Form";
+import { Field } from "../components/Form";
 import { TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
 import { toFaDigits } from "../lib/format";
@@ -22,13 +22,13 @@ import { clockFa, ENTRY_KIND, ENTRY_STATUS, minutesFa, NO_SWU_WHY, pieces, reaso
 import { useOpenActivities, usePerformance, useStations, useTerminalWork } from "../lib/queries07";
 import type { Intent } from "../lib/useIntent";
 import { useSaver, type Save } from "../lib/useSaver";
+import { moved, useSeen } from "../lib/useSeen";
 import { Denied, InfoButtons, SearchField, StatusFilter } from "./engTemplate";
-import { AlertsPanel, Choices, CyclePanel, DataTime, EventsPanel, FactLines, Kpi7, NoSwu, OfflineStrip, PiecesField, ReasonChoices, RefreshButton, RulesPanel, SavedStrip, SaveState, StepDialog, T7Page, Table7, type Alert7, type CycleStep } from "./phase07Shared";
+import { AlertsPanel, Choices, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, NoSwu, OfflineStrip, PiecesField, ReasonChoices, RefreshButton, RulesPanel, SavedStrip, SaveState, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep } from "./phase07Shared";
 
 const TITLE = "ترمینال اپراتور — ثبت سریع عملیات";
 const OWNER = "مالک: تولید. منبع: کارهای خط شما، دفتر تعداد تولید و شیفت باز خط. فقط کار خودتان نشان داده می‌شود.";
 const RULES = "شروع کار وقتی ممکن است که مواد، ابزار، ماشین و کیفیت مانعی نداشته باشند. خروجی از تعداد رسیده بیشتر نمی‌شود. ثبت اشتباه را تا پایان شیفت خودتان برگردانید؛ بعد از آن با سرپرست یا مدیر تولید است. توقف خط را سرپرست ثبت می‌کند.";
-const INV = [K7.terminal, K7.shift];
 
 export function OperatorTerminalPage() {
   const { can } = useAuth();
@@ -47,7 +47,7 @@ function Terminal() {
   const [step, setStep] = useState<Step | null>(null);
   const [wrong, setWrong] = useState<TerminalEntry | null>(null);
   const close = useCallback(() => { setStep(null); setWrong(null); }, []);
-  const { intent, save, saved, setSaved, doing } = useSaver(INV, close);
+  const { intent, save, saved, setSaved } = useSaver(close);
   const stations = useStations(work.data?.line?.line_id ?? null);
 
   const d = work.data;
@@ -84,8 +84,8 @@ function Terminal() {
       notices={
         <>
           <OfflineStrip />
-          {inDialog ? null : <SaveState intent={intent} what={doing} />}
-          <SavedStrip text={saved} onClose={() => { setSaved(null); }} />
+          {inDialog ? null : <SaveState intent={intent} />}
+          <SavedStrip notice={saved} onClose={() => { setSaved(null); }} />
         </>
       }
       kpiLabel="خلاصه کار فعلی"
@@ -114,6 +114,7 @@ function Terminal() {
                     <Big tone="pause" label="توقف" why={needsRunning} onClick={() => { open("pause"); }} testId="do-pause" />
                     <Big tone="scrap" label="ضایعات" why={needsRunning} onClick={() => { open("scrap"); }} testId="do-scrap" />
                   </div>
+                  <WhyLine why={[startWhy, needsRunning]} testId="pad-why" />
                   {mine.length > 1 ? (
                     <Field label="کارهای باز من">
                       {(id) => (
@@ -143,7 +144,7 @@ function Terminal() {
       main={
         <>
           <CyclePanel
-            hint="Serial · OPC · Shift"
+            hint="سریال، دستور کار، شیفت"
             steps={cycle(d, current, act)}
             strip={
               <p className="p6trace p7strip" data-testid="current-strip">
@@ -169,23 +170,10 @@ function Terminal() {
       {step === "output" && act && current ? <OutputDialog act={act} item={current} intent={intent} save={save} onClose={close} /> : null}
       {step === "pause" && act ? <PauseDialog act={act} intent={intent} save={save} onClose={close} /> : null}
       {step === "scrap" && act && current ? <ScrapDialog act={act} item={current} intent={intent} save={save} onClose={close} /> : null}
-      {step === "close" && act && current ? (
-        <StepDialog title="پایان این کار" onClose={close} intent={intent} testId="close-dialog" submit="کار تمام شد" onSubmit={() => save("پایان کار", "کار بسته شد.", (key) => send7(`/production/activities/${act.activity_id}/close`, g7.activity, undefined, key, act.row_version))}>
-          <p className="lead">سریال <bdi dir="ltr">{toFaDigits(current.serial_number)}</bdi> · {current.operation_title_fa}. اول خروجی و ضایعات را ثبت کنید؛ بعد از پایان، برای کار دوباره باید شروع بزنید.</p>
-        </StepDialog>
-      ) : null}
+      {step === "close" && act && current ? <CloseDialog act={act} item={current} intent={intent} save={save} onClose={close} /> : null}
+      {step && step !== "start" && step !== "mine" && !(act && current) ? <GoneDialog title="این کار دیگر باز نیست" intent={intent} onClose={close}>کار در این فاصله بسته شده است. فهرست کارها تازه شد.</GoneDialog> : null}
       {step === "mine" && shiftNow ? <MineDialog shiftId={shiftNow.shift_instance_id} onClose={close} /> : null}
-      {wrong ? (
-        <ReasonDialog
-          title="اصلاح ثبت اشتباه"
-          description={<>ثبت {toFaDigits(wrong.qty)} عدد «{toneLabel(ENTRY_KIND, wrong.kind).label}» ساعت {clockFa(wrong.occurred_at)} برگشت می‌خورد و در سابقه می‌ماند. بعد، تعداد درست را دوباره ثبت کنید.{intent.unsaved ? <SaveState intent={intent} /> : null}</>}
-          submitLabel="برگرداندن این ثبت"
-          action={intent.unsaved ? { ...intent, error: null } : intent}
-          onClose={close}
-          onSubmit={(reason) => save("برگرداندن ثبت", "ثبت اشتباه برگشت خورد. تعداد درست را ثبت کنید.", (key) => send7(`/production/ledger-entries/${wrong.entry_id}/reverse`, g7.posting, { reason }, key, wrong.batch_operation_row_version))}
-          testId="reverse-dialog"
-        />
-      ) : null}
+      {wrong && d ? <WrongDialog opened={wrong} work={d} intent={intent} save={save} onClose={close} /> : null}
     </T7Page>
   );
 }
@@ -293,7 +281,7 @@ function MineDialog({ shiftId, onClose }: { shiftId: string; onClose: () => void
           {(x) => (
             <TableWrap>
               <table className="p3table p7table" data-testid="mine-table">
-                <thead><tr><th scope="col">عملیات</th><th scope="col">سالم</th><th scope="col">ضایعات</th><th scope="col">دقیقه کار</th><th scope="col">توقف خارج از کنترل (دقیقه)</th><th scope="col">SWU</th></tr></thead>
+                <thead><tr><th scope="col">عملیات</th><th scope="col">سالم</th><th scope="col">ضایعات</th><th scope="col">دقیقه کار</th><th scope="col">از آن، دوباره‌کاری</th><th scope="col">توقف خارج از کنترل (دقیقه)</th><th scope="col">SWU</th></tr></thead>
                 <tbody>
                   {x.rows.map((r) => (
                     <tr key={r.opc_operation_id}>
@@ -301,6 +289,7 @@ function MineDialog({ shiftId, onClose }: { shiftId: string; onClose: () => void
                       <td>{toFaDigits(r.good_qty)}</td>
                       <td>{toFaDigits(r.scrap_qty)}</td>
                       <td>{minutesFa(r.worked_person_min)}</td>
+                      <td data-testid="mine-rework">{minutesFa(r.rework_person_min)}</td>
                       <td>{minutesFa(r.excluded_stop_min)}</td>
                       <td><NoSwu /></td>
                     </tr>
@@ -325,12 +314,7 @@ function StartDialog({ act, current, ready, stations, intent, save, onClose }: {
   const [station, setStation] = useState("");
   const item = ready.find((x) => x.batch_operation_id === id) ?? null;
   if (act?.state === "PAUSED" && current && !other) {
-    return (
-      <StepDialog title="ادامه کار متوقف" onClose={onClose} intent={intent} testId="start-dialog" submit="ادامه بده" onSubmit={() => save("ادامه کار", "کار ادامه یافت.", (key) => send7(`/production/activities/${act.activity_id}/resume`, g7.activity, undefined, key, act.row_version))}>
-        <p className="lead">سریال <bdi dir="ltr">{toFaDigits(current.serial_number)}</bdi> · {current.operation_title_fa}</p>
-        {ready.length > 0 ? <button type="button" className="btn btn--link" onClick={() => { setOther(true); }}>کار دیگری را شروع می‌کنم</button> : null}
-      </StepDialog>
-    );
+    return <ResumeDialog act={act} item={current} other={ready.length > 0 ? () => { setOther(true); } : null} intent={intent} save={save} onClose={onClose} />;
   }
   if (at === "confirm" && item) {
     return (
@@ -380,12 +364,66 @@ function OutputDialog({ act, item, intent, save, onClose }: { act: Activity; ite
   );
 }
 
+const STATE_FA: Record<Activity["state"], string> = { RUNNING: "در حال انجام", PAUSED: "متوقف", CLOSED: "بسته" };
+/** The own work as it was when the dialog opened, and what is different since. */
+function useSeenWork(act: Activity) {
+  const { seen, changed, look } = useSeen(act);
+  return { version: (seen ?? act).row_version, changed: changed ? { lines: [moved("وضعیت کار", seen ? STATE_FA[seen.state] : null, STATE_FA[act.state])], look } : null };
+}
+
 function PauseDialog({ act, intent, save, onClose }: { act: Activity; intent: Intent; save: Save; onClose: () => void }) {
   const [reason, setReason] = useState("");
+  const { version, changed } = useSeenWork(act);
   return (
-    <StepDialog title="توقف کار من" onClose={onClose} intent={intent} testId="pause-dialog" submit="ثبت توقف" disabled={!reason} onSubmit={() => save("توقف کار", "توقف ثبت شد. برای کار دوباره «ادامه» را بزنید.", (key) => send7(`/production/activities/${act.activity_id}/pause`, g7.activity, { reason_code_id: reason }, key, act.row_version))}>
-      <ReasonChoices kind="PAUSE" legend="علت توقف" value={reason} onChange={setReason} empty="فهرست علت‌های توقف هنوز از کارخانه گرفته نشده است (DEC-119)؛ توقف بدون علت ثبت نمی‌شود." />
+    <StepDialog title="توقف کار من" onClose={onClose} intent={intent} changed={changed} testId="pause-dialog" submit="ثبت توقف" disabled={!reason} onSubmit={() => save("توقف کار", "توقف ثبت شد. برای کار دوباره «ادامه» را بزنید.", (key) => send7(`/production/activities/${act.activity_id}/pause`, g7.activity, { reason_code_id: reason }, key, version))}>
+      <ReasonChoices kind="PAUSE" legend="علت توقف" value={reason} onChange={setReason} empty="فهرست علت‌های توقف هنوز از کارخانه گرفته نشده است؛ توقف بدون علت ثبت نمی‌شود." />
       <p className="field__hint">توقف کل خط را سرپرست خط ثبت می‌کند.</p>
+    </StepDialog>
+  );
+}
+
+function CloseDialog({ act, item, intent, save, onClose }: { act: Activity; item: WorkItem; intent: Intent; save: Save; onClose: () => void }) {
+  const { version, changed } = useSeenWork(act);
+  return (
+    <StepDialog title="پایان این کار" onClose={onClose} intent={intent} changed={changed} testId="close-dialog" submit="کار تمام شد" onSubmit={() => save("پایان کار", "کار بسته شد.", (key) => send7(`/production/activities/${act.activity_id}/close`, g7.activity, undefined, key, version))}>
+      <p className="lead">سریال <bdi dir="ltr">{toFaDigits(item.serial_number)}</bdi> · {item.operation_title_fa}. اول خروجی و ضایعات را ثبت کنید؛ بعد از پایان، برای کار دوباره باید شروع بزنید.</p>
+    </StepDialog>
+  );
+}
+
+function ResumeDialog({ act, item, other, intent, save, onClose }: { act: Activity; item: WorkItem; other: (() => void) | null; intent: Intent; save: Save; onClose: () => void }) {
+  const { version, changed } = useSeenWork(act);
+  return (
+    <StepDialog title="ادامه کار متوقف" onClose={onClose} intent={intent} changed={changed} testId="start-dialog" submit="ادامه بده" onSubmit={() => save("ادامه کار", "کار ادامه یافت.", (key) => send7(`/production/activities/${act.activity_id}/resume`, g7.activity, undefined, key, version))}>
+      <p className="lead">سریال <bdi dir="ltr">{toFaDigits(item.serial_number)}</bdi> · {item.operation_title_fa}</p>
+      {other ? <button type="button" className="btn btn--link" onClick={other}>کار دیگری را شروع می‌کنم</button> : null}
+    </StepDialog>
+  );
+}
+
+/** The correction of an own entry (DEC-117 (a)). It carries the version of the operation the person saw; when a colleague
+ * recorded on the same operation meanwhile, the figures before and now are shown and confirmed first (REV-1056). */
+function WrongDialog({ opened, work, intent, save, onClose }: { opened: TerminalEntry; work: TerminalWork; intent: Intent; save: Save; onClose: () => void }) {
+  const [reason, setReason] = useState("");
+  const entry = work.recent_entries.find((e) => e.entry_id === opened.entry_id);
+  const at = work.items.find((x) => x.batch_operation_id === opened.batch_operation_id);
+  const { seen, changed, look } = useSeen(entry ? { row_version: entry.batch_operation_row_version, done: at?.done_qty, left: at?.remaining_qty } : { row_version: opened.batch_operation_row_version, done: at?.done_qty, left: at?.remaining_qty });
+  if (!entry || entry.reversed) {
+    return <GoneDialog title="اصلاح ثبت اشتباه" intent={intent} onClose={onClose}>{entry ? "این ثبت برگشت خورده است؛ دوباره برگردانده نمی‌شود." : "این ثبت دیگر در شیفت باز شما نیست؛ اصلاح آن با سرپرست است."}</GoneDialog>;
+  }
+  return (
+    <StepDialog
+      title="اصلاح ثبت اشتباه"
+      onClose={onClose}
+      intent={intent}
+      changed={changed ? { lines: [moved("سالم این عملیات", seen?.done, at?.done_qty), moved("مانده این عملیات", seen?.left, at?.remaining_qty)], look } : null}
+      testId="reverse-dialog"
+      submit="برگرداندن این ثبت"
+      disabled={reason.trim().length < 3}
+      onSubmit={() => save("برگرداندن ثبت", "ثبت اشتباه برگشت خورد. تعداد درست را ثبت کنید.", (key) => send7(`/production/ledger-entries/${entry.entry_id}/reverse`, g7.posting, { reason: reason.trim() }, key, seen?.row_version ?? null))}
+    >
+      <p className="lead">ثبت {toFaDigits(entry.qty)} عدد «{toneLabel(ENTRY_KIND, entry.kind).label}» ساعت {clockFa(entry.occurred_at)} برگشت می‌خورد و در سابقه می‌ماند. بعد، تعداد درست را دوباره ثبت کنید.</p>
+      <WhyField value={reason} onChange={setReason} />
     </StepDialog>
   );
 }

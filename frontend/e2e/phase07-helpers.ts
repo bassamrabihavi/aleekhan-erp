@@ -1,7 +1,7 @@
 // Helpers of the PHASE_07 E2E suite (07.5): the synthetic shop floor of phase07-seed.ts with synthetic people syn.e2e7.*
 // (an operator and a supervisor per line, the production manager, a management viewer, a quality inspector), enrolled in
-// TOTP like PHASE_06, and the screenshots. Run it with E2E_P07_PORTS_FILE set (e2e/phase07_server.py): the seed lists there
-// the batches for which the test double of Quality and Warehouse answers.
+// TOTP like PHASE_06, and the screenshots. scripts/e2e.sh sets E2E_P07_PORTS_FILE (e2e/phase07_server.py): the seed lists
+// there the batches for which the test double of Quality and Warehouse answers.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -16,6 +16,8 @@ import { world7Py, type World7 } from "./phase07-seed";
 export const WHO7 = ["op", "sup", "op2", "sup2", "pm", "viewer", "qa"] as const;
 export type Who7 = (typeof WHO7)[number];
 export interface Seed7 {
+  /** part of the codes of this run's lines */
+  run: string;
   people: Record<Who7, Person>;
   w7: World7;
 }
@@ -52,15 +54,22 @@ for k, u in who.items():
 print("P7SEED:" + json.dumps({"people": people, "w7": world7}))
 `;
 
-export function seedPhase07(run: string): Seed7 {
+/** Python in the running system's database: what happens at another place of the hall. Returns the text after `mark`. */
+export function python7(code: string, mark?: string): string {
   const python = process.env.E2E_PYTHON;
+  if (!python) throw new Error("run through scripts/e2e.sh");
+  const r = spawnSync(python, ["manage.py", "shell", "-c", code], { cwd: backendDir, encoding: "utf8", env: process.env });
+  if (r.status !== 0) throw new Error(`python7 failed (exit ${String(r.status)}): ${r.stderr.slice(-1500)}`);
+  if (!mark) return "";
+  const line = r.stdout.split(/\r?\n/).find((l) => l.startsWith(mark));
+  if (!line) throw new Error(`python7 printed no ${mark}`);
+  return line.slice(mark.length);
+}
+
+export function seedPhase07(run: string): Seed7 {
   const ports = process.env.E2E_P07_PORTS_FILE;
-  if (!python || !ports) throw new Error("set E2E_P07_PORTS_FILE and run through scripts/e2e.sh (e2e/phase07_server.py)");
-  const r = spawnSync(python, ["manage.py", "shell", "-c", SEED(run)], { cwd: backendDir, encoding: "utf8", env: process.env });
-  if (r.status !== 0) throw new Error(`P7SEED failed (exit ${String(r.status)}): ${r.stderr.slice(-1500)}`);
-  const line = r.stdout.split(/\r?\n/).find((l) => l.startsWith("P7SEED:"));
-  if (!line) throw new Error("P7SEED printed no result");
-  const seed = JSON.parse(line.slice("P7SEED:".length)) as Seed7;
+  if (!ports) throw new Error("E2E_P07_PORTS_FILE is not set: run through scripts/e2e.sh");
+  const seed = { ...(JSON.parse(python7(SEED(run), "P7SEED:")) as Omit<Seed7, "run">), run };
   fs.writeFileSync(ports, JSON.stringify([seed.w7.batch_id, seed.w7.second_batch_id, seed.w7.other_batch_id]));
   return seed;
 }

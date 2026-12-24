@@ -119,6 +119,7 @@ urlpatterns: list[URLPattern] = [
     path(f"{P}/terminal/my-work", T.TerminalWorkView.as_view()),
     path(f"{P}/line-board", T.LineBoardView.as_view()),
     path(f"{P}/cutting-board", T.CuttingBoardView.as_view()),
+    path(f"{P}/command-outcome", T.CommandOutcomeView.as_view()),
     path(f"{P}/public-board", T.PublicBoardView.as_view()),
     # maintenance, part of PHASE_07
     path(f"{M}/orders", T.MaintenanceOrdersView.as_view()),

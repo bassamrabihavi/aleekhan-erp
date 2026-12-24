@@ -60,6 +60,9 @@ def _event(
 
 
 def _past(value: Any, field: str) -> dt.datetime:
+    """``None``: now, by the clock of the server (REV-1053); a device never has to know the time."""
+    if value is None:
+        return db_now()
     at = aware7(value, field=field)
     if at > db_now():
         refuse(R7.INVALID, field=field, detail="a stop is recorded when it happened, not before")
@@ -101,7 +104,7 @@ def start_downtime(
     *,
     line_id: Any,
     reason_code_id: Any,
-    started_at: Any,
+    started_at: Any = None,
     station_id: Any = None,
     activity_id: Any = None,
     machine_downtime_id: Any = None,
@@ -190,7 +193,7 @@ def resolve_downtime(
     caller: Caller,
     production_downtime_id: Any,
     *,
-    ended_at: Any,
+    ended_at: Any = None,
     expected_version: int,
     note: Any = None,
     request_id: uuid.UUID | None = None,

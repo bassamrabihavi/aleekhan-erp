@@ -18,6 +18,8 @@ export interface NavItem {
   page?: number;
   /** Shown when any of these actions is granted (cosmetic: the server re-checks every call). */
   anyOf?: readonly string[];
+  /** Shown also when all of these actions are granted. */
+  orAllOf?: readonly string[];
   /** Side-menu icon (DEC-061 icon rail). */
   icon: IconName;
 }
@@ -72,7 +74,7 @@ export const NAV: readonly NavItem[] = [
   // PHASE_07 (07.5)
   { path: "/production/lines", label: "اجرای خطوط تولید", icon: "source", page: 22, anyOf: [PERM7.batchRead] },
   { path: "/production/terminal", label: "ترمینال اپراتور", icon: "bolt", page: 23, anyOf: [PERM7.activityRecord] },
-  { path: "/production/supervisor", label: "سرپرست خط و تحویل شیفت", icon: "user", page: 28, anyOf: [PERM7.shiftRead] },
+  { path: "/production/supervisor", label: "سرپرست خط و تحویل شیفت", icon: "user", page: 28, anyOf: [PERM7.shiftRead], orAllOf: [PERM7.performanceRead, PERM7.batchRead] },
   { path: "/production/hall-board", label: "تابلوی زنده سالن", icon: "chart", page: 48, anyOf: [PERM7.boardRead] },
   { path: "/documents", label: "اسناد", icon: "documents", page: 40, anyOf: ["platform.document.read"] },
   { path: "/org", label: "درخت سازمانی", icon: "org", anyOf: ["platform.org.read"] },
@@ -98,6 +100,10 @@ export const NAV: readonly NavItem[] = [
   { path: "/me/sessions", label: "جلسه‌های من", icon: "sessions" },
   { path: "/status", label: "وضعیت زیرساخت", icon: "status" },
 ];
+
+export function navAllowed(n: NavItem, can: (action: string) => boolean): boolean {
+  return !n.anyOf || n.anyOf.some(can) || (n.orAllOf?.every(can) ?? false);
+}
 
 export function useVersion() {
   return useQuery({ queryKey: ["platform", "version"], queryFn: ({ signal }) => fetchVersion(signal), staleTime: 300_000 });

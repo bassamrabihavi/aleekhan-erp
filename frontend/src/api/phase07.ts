@@ -92,7 +92,21 @@ export interface BatchOperation {
   title_fa: string;
   line_id: string | null;
   state: string;
+  out_qty: number;
   row_version: number;
+}
+
+/** A batch as the search for a correction needs it (listWorkBatches). */
+export interface WorkBatch {
+  work_batch_id: string;
+  batch_no: string;
+  serial_number: string;
+  status: string;
+}
+/** What became of an own write whose answer was lost (getCommandOutcome). */
+export interface CommandOutcome {
+  state: "RECORDED" | "NOT_RECORDED" | "IN_PROGRESS";
+  as_of: string;
 }
 
 // ------------------------------------------------------------------------------------------- shifts (28)
@@ -115,6 +129,8 @@ export interface ShiftInstance {
   supervisor_user_id: string;
   targets: ShiftTarget[];
   handover_id: string | null;
+  /** While HANDOVER_PENDING: who alone decides it (DEC-118 (a)); null until the next day is opened. */
+  receiver_user_id: string | null;
   row_version: number;
 }
 /** getShiftPlan: the shifts the approved calendar has for the line today (one, on a working day). */
@@ -251,6 +267,8 @@ export interface HallLine {
 export interface HallBoard {
   business_date: string;
   shift_title_fa: string | null;
+  shift_start_at: string | null;
+  shift_end_at: string | null;
   lines: HallLine[];
   as_of: string;
   truncated: boolean;
@@ -262,7 +280,8 @@ const own = shape<TerminalEntry>("entry_id", "batch_operation_row_version", "kin
 const activity = shape<Activity>("activity_id", "batch_operation_id", "state", "participants", "station_id", "row_version");
 const entry = shape<LedgerEntry>("entry_id", "batch_operation_id", "kind", "qty", "reverses_entry_id", "occurred_at");
 const batchOp = shape<BatchOperation>("batch_operation_id", "title_fa", "seq_label", "row_version");
-const shift = shape<ShiftInstance>("shift_instance_id", "line_id", "business_date", "status", "targets", "handover_id", "row_version");
+const shift = shape<ShiftInstance>("shift_instance_id", "line_id", "business_date", "status", "targets", "handover_id", "receiver_user_id", "row_version");
+const batch = shape<WorkBatch>("work_batch_id", "batch_no", "serial_number", "status");
 const reason = shape<ReasonCode>("reason_code_id", "kind", "title_fa", "outside_operator_control", "needs_machine", "status");
 const station = shape<Station>("station_id", "line_id", "title_fa", "status");
 const stop = shape<ProductionStop>("production_downtime_id", "line_id", "reason_code_id", "started_at", "status", "row_version");
@@ -279,6 +298,8 @@ export const g7 = {
   entryPage: pageOf(entry),
   /** every operation of the batch at once: this read has no pages */
   batchOps: (v: unknown): v is { items: BatchOperation[] } => isObj(v) && list(v.items, batchOp),
+  batchPage: pageOf(batch),
+  outcome: (v: unknown): v is CommandOutcome => isObj(v) && ["RECORDED", "NOT_RECORDED", "IN_PROGRESS"].includes(String(v.state)),
   shift,
   shiftPage: pageOf(shift),
   shiftPlan: (v: unknown): v is ShiftPlan => isObj(v) && Array.isArray(v.shifts) && typeof v.calendar_approved === "boolean",
@@ -291,16 +312,19 @@ export const g7 = {
   stop,
   stopPage: pageOf(stop),
   lineBoard: (v: unknown): v is LineBoard => isObj(v) && list(v.items, lineRow) && typeof v.as_of === "string",
-  hallBoard: (v: unknown): v is HallBoard => isObj(v) && list(v.lines, hallLine) && typeof v.as_of === "string" && typeof v.business_date === "string",
+  hallBoard: (v: unknown): v is HallBoard => isObj(v) && list(v.lines, hallLine) && typeof v.as_of === "string" && typeof v.business_date === "string" && "shift_end_at" in v,
 };
 
 // ------------------------------------------------------------------------------------------- requests
+/** The hall network can hang without an error: after this time a request counts as unanswered (REV-1055). */
+export const ANSWER_MS = 15_000;
+
 export function get7<T>(path: string, guard: (v: unknown) => v is T, query?: Query, signal?: AbortSignal): Promise<ApiResponse<T>> {
-  return apiRequest(path, guard, { query, signal });
+  return apiRequest(path, guard, { query, signal, timeoutMs: ANSWER_MS });
 }
 /** POST mutation: Idempotency-Key always; If-Match when a row version is given. */
 export function send7<T>(path: string, guard: (v: unknown) => v is T, body: unknown, key: string, ifMatch?: number | null): Promise<ApiResponse<T>> {
-  return apiRequest(path, guard, { method: "POST", body, idempotencyKey: key, ifMatch });
+  return apiRequest(path, guard, { method: "POST", body, idempotencyKey: key, ifMatch, timeoutMs: ANSWER_MS });
 }
 
 /** Query keys of the PHASE_07 pages (all under "p7": one invalidation refreshes them together). */

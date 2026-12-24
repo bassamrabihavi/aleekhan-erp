@@ -1,7 +1,8 @@
 // Shared PHASE_07 queries (07.5): live reads of the shop floor and the short reference lists.
 import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef } from "react";
 
-import { g7, get7, K7, PERM7, type Activity, type ReasonCode, type ReasonKind, type Station } from "../api/phase07";
+import { g7, get7, K7, PERM7, type Activity, type ReasonCode, type ReasonKind, type ShiftInstance, type Station } from "../api/phase07";
 import { useAuth } from "../auth/context";
 import { fetchAllOptions } from "./paging";
 
@@ -85,6 +86,40 @@ export function useShifts(lineId: string) {
     queryFn: async ({ signal }) => (await get7("/production/shifts", g7.shiftPage, { line_id: lineId, page_size: 20 }, signal)).data,
     ...LIVE,
   });
+}
+
+/** Every day of a line that still waits, the oldest first: handed over but not decided, or never handed over (REV-1054). */
+export function useWaitingShifts(lineId: string) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.shift, "waiting", lineId],
+    enabled: lineId !== "" && can(PERM7.shiftRead),
+    queryFn: async ({ signal }): Promise<ShiftInstance[]> => {
+      const of = (status: string) => fetchAllOptions(async (p) => (await get7("/production/shifts", g7.shiftPage, { line_id: lineId, status, ...p }, signal)).data, 10);
+      const [pending, open] = await Promise.all([of("HANDOVER_PENDING"), of("OPEN")]);
+      return [...pending.items, ...open.items].sort((x, y) => x.business_date.localeCompare(y.business_date));
+    },
+    ...LIVE,
+  });
+}
+
+/** Batches of a line to correct, the newest first, also finished ones (DEC-117 (a)); `serial`: three digits or more. */
+export function useLineBatches(lineId: string, serial: string) {
+  return useQuery({
+    queryKey: [...K7.lines, "batches", lineId, serial],
+    enabled: lineId !== "",
+    queryFn: async ({ signal }) => (await get7("/production/batches", g7.batchPage, { line_id: lineId, serial_number: serial || undefined, page_size: 50 }, signal)).data,
+  });
+}
+
+/** The clock of the server now: its last answer moved on by the monotonic clock of the page. The clock of the device,
+ * which may be wrong, takes no part (REV-1053). */
+export function useServerClock(asOf: string | undefined): () => number | null {
+  const at = useRef<{ server: number; here: number } | null>(null);
+  useEffect(() => {
+    if (asOf) at.current = { server: Date.parse(asOf), here: performance.now() };
+  }, [asOf]);
+  return useCallback(() => (at.current ? at.current.server + performance.now() - at.current.here : null), []);
 }
 
 /** What the calendar has for today (getShiftPlan): needed to open the shift. */

@@ -237,6 +237,15 @@ interface FidSeed {
 /** PHASE_07 (07.5): the synthetic shop floor of e2e/phase07-seed.ts for pages 22 / 23 / 28 / 48. The viewer works on its
  * line, supervises it and is production manager. It is seeded right before the first of these pages: its lines, orders
  * and people would otherwise appear on the earlier pages (planning, QA), which are measured with their own data. */
+const MORE_LINES = Number(process.env.FIDELITY_MORE_LINES ?? "0");
+const moreLines = (n: number): string => `
+from datetime import time
+from platform_core.devtools import phase05_factories as f5
+from platform_core.tests.phase07_calendar import daily_calendar, give_calendar
+for i in range(${String(n)}):
+    ln = f5.line(title_fa=f"خط ساختگی افزوده {i + 1}")
+    give_calendar(ln, daily_calendar(time(0, 0), time(23, 59)))
+`;
 const PAGES7 = ["22", "23", "28", "48"];
 const seed7 = (username: string): string => `
 from platform_core.identity.models import User as _U7
@@ -591,6 +600,8 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   const pages = ["01", "02", "04", "29", "33", "07", "08", "09", "10", "11", "12", "13", "14", "17", "05", "06", "15", "16", "03", "30", "31", "32", "51", "49", "18", "19", "20", "24", "43", "44", "22", "23", "28", "48"].filter((p) => only.length === 0 || only.includes(p));
   let floor = false;
   for (const page of pages) {
+    // REV-1058: does page 3 hold with a factory of more lines? Off in the gate run: its data stays as it is.
+    if (page === "03" && MORE_LINES > 0) runPython(moreLines(MORE_LINES));
     if (!floor && PAGES7.includes(page)) {
       runPython(seed7(sd.person.username));
       floor = true;

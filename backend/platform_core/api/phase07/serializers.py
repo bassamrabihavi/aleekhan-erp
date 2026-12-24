@@ -26,7 +26,7 @@ from platform_core.production.performance import PersonRow
 from platform_core.production.preview import parallel_operations, start_blockers
 from platform_core.production.refusals import R7
 from platform_core.production.routereport import Named, RouteReport, route_warnings
-from platform_core.production.shifts import PlannedShift, presence_list
+from platform_core.production.shifts import PlannedShift, next_shift, presence_list
 from platform_core.resources.models import LineInstance
 from platform_core.warehouse.pure import text6
 
@@ -231,6 +231,7 @@ def work_batches(rows: Sequence[m.WorkBatch]) -> list[Row]:
             "batch_no": b.batch_no,
             "work_order_id": str(b.work_order_id),
             "serial_id": str(b.serial_id),
+            "serial_number": b.serial.serial_number,
             "opc_revision_id": str(b.opc_revision_id),
             "planned_qty": b.planned_qty,
             "uom": b.work_order.uom_id,
@@ -595,6 +596,9 @@ def shifts(rows: Sequence[m.ShiftInstance]) -> list[Row]:
     handed = dict(
         m.ShiftHandover.objects.filter(shift_instance_id__in=pks).values_list("shift_instance_id", "pk")
     )
+    # DEC-118 (a): the supervisor of the next opened day receives, nobody else (REV-1054)
+    receiver = {s.pk: following.supervisor_id for s in rows
+                if s.status == "HANDOVER_PENDING" and (following := next_shift(s))}  # fmt: skip
     return [
         {
             "shift_instance_id": str(s.pk),
@@ -618,6 +622,7 @@ def shifts(rows: Sequence[m.ShiftInstance]) -> list[Row]:
                 for t in reversed(targets[s.pk][:50])  # the latest ones, oldest first
             ],
             "handover_id": sid(handed.get(s.pk)),
+            "receiver_user_id": sid(receiver.get(s.pk)),
             "row_version": s.row_version,
         }
         for s in rows

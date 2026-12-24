@@ -7,7 +7,7 @@ import { useAuth } from "../auth/context";
 import { useOnline } from "../lib/hooks";
 import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
 import { ENVIRONMENT_LABELS } from "../lib/labels";
-import { NAV, useVersion, type NavItem } from "../lib/nav";
+import { NAV, navAllowed, useVersion, type NavItem } from "../lib/nav";
 import { navigate, useRoute } from "../lib/router";
 import { Icon } from "./Icon";
 
@@ -43,7 +43,7 @@ export function AppShell({ children, authenticated = true }: { children: ReactNo
   const version = useVersion();
   const v = version.data;
   const route = useRoute();
-  const { me, can, canAny, logout, status } = useAuth();
+  const { me, can, logout, status } = useAuth();
   // a menu is open for the route it was opened on: navigating closes it (no state reset in an effect)
   const [menuAt, setMenuAt] = useState<string | null>(null);
   const [pinned, setPinned] = useState(readPinned);
@@ -59,7 +59,7 @@ export function AppShell({ children, authenticated = true }: { children: ReactNo
     setUserAt(next ? route : null);
   };
   const showNav = authenticated && status === "ready";
-  const items = NAV.filter((n) => !n.anyOf || canAny(n.anyOf));
+  const items = NAV.filter((n) => navAllowed(n, can));
   const active = activePath(route, items);
   const title = items.find((n) => n.path === active)?.label ?? null;
 

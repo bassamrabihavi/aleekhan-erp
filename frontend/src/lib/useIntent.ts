@@ -1,106 +1,173 @@
 // One intended action = one Idempotency-Key (07.5, WIP-01 / DEC-018 (a)). `useAction` makes a fresh key per attempt; on
 // the shop floor that is not enough: a second tap, or a retry after the network was lost, must never count twice.
 //
-//   * while a request runs, a further `run` is ignored (a ref, so two taps within one frame are one request);
-//   * no definitive answer (no connection, 5xx, an unreadable answer, "in progress"): the key is KEPT and `unsaved` is
-//     true. `retry()` sends the same request with the same key; a `run` with another content does so too, and if the
-//     server did receive the first one it refuses the second (IDEMPOTENCY_PAYLOAD_MISMATCH) instead of counting it;
-//   * a definitive answer (success or a refusal) ends the intent: the next `run` gets a new key;
-//   * nothing is stored on the device: `abandon()` or leaving the page drops the intent.
-import { useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+//   * the action keeps its key until the server has given a FINAL answer to that key (`finalAnswer`). A lost answer, a
+//     timeout, 429, 5xx or a session that ended in between are not final: `unsaved` is true and `retry()` sends the same
+//     request with the same key;
+//   * as long as an action is open no other one can be sent (`run` does nothing), so two taps are one request too;
+//   * `abandon()` first asks the server what became of the key and reads the lists again. Only when both have succeeded is
+//     the action dropped; until then nothing new can be recorded;
+//   * the open action belongs to the signed-in person, not to the page: it is still there after leaving the page or after
+//     signing in again, and nobody else sees it. It lives in the memory of the open page only, never on the device.
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useState, useSyncExternalStore } from "react";
 
 import { ApiError } from "../api/client";
 import { newIdempotencyKey } from "../api/http";
+import { g7, get7, type CommandOutcome } from "../api/phase07";
 import { useAuth } from "../auth/context";
-import type { Action } from "./useAction";
 
-export interface Intent extends Action {
-  /** The last request got no definitive answer: it is not confirmed as saved. */
-  unsaved: boolean;
-  /** Sends the same request again, with the same key. */
-  retry: () => Promise<unknown>;
-  /** Forgets the unanswered request (the caller has checked the list of what is recorded). */
-  abandon: () => void;
+/** What the person meant to do, in words for the messages. */
+export interface Meaning {
+  what: string;
+  /** Said when the server has it. */
+  done: string | ((out: unknown) => string);
 }
 
-/** True when the server may or may not have taken the request. */
-export function noAnswer(e: unknown): boolean {
-  if (!(e instanceof ApiError)) return true;
-  return e.kind !== "problem" || (e.status ?? 0) >= 500 || e.code === "IDEMPOTENCY_IN_PROGRESS";
-}
-
-interface Pending {
+interface Open extends Meaning {
   key: string;
   fn: (key: string) => Promise<unknown>;
-  invalidate: QueryKey[];
+  at: number;
+  phase: "sending" | "unsaved" | "checking";
+  /** At least one request got no answer: the server may have it. */
+  missing: boolean;
+  error: unknown;
+  /** Why it could not be dropped yet. */
+  stuck: string | null;
 }
 
-export function useIntent(onSaved?: (result: unknown) => void): Intent {
-  const { requireStepUp } = useAuth();
+export interface Intent {
+  pending: boolean;
+  /** No final answer yet: not confirmed as saved. */
+  unsaved: boolean;
+  /** The server may have it already (false: it certainly turned the request away, e.g. 429). */
+  unknown: boolean;
+  checking: boolean;
+  stuck: string | null;
+  what: string;
+  at: number | null;
+  /** The final refusal of the last action, or why the open one has no answer. */
+  error: unknown;
+  run: (meaning: Meaning, fn: (key: string) => Promise<unknown>) => Promise<unknown>;
+  retry: () => Promise<unknown>;
+  abandon: () => Promise<void>;
+  reset: () => void;
+}
+
+const NOT_FINAL = new Set(["AUTHENTICATION_REQUIRED", "PASSWORD_CHANGE_REQUIRED", "RATE_LIMITED", "IDEMPOTENCY_IN_PROGRESS"]);
+
+/** Is `e` the last word of the server about this key? `missing`: an earlier request with the key got no answer. Then a
+ * refusal that comes before the server looks at the key (session, CSRF, permission, network zone) says nothing about
+ * that earlier request. */
+export function finalAnswer(e: unknown, missing: boolean): boolean {
+  if (!(e instanceof ApiError) || e.kind !== "problem") return false;
+  const status = e.status ?? 0;
+  if (status >= 500 || status === 408 || status === 429 || NOT_FINAL.has(e.code ?? "")) return false;
+  return !missing || (status !== 401 && status !== 403 && e.code !== "IDEMPOTENCY_KEY_REUSED");
+}
+
+const mine = new Map<string, Open>();
+const watchers = new Set<() => void>();
+const put = (who: string, o: Open | null) => {
+  if (o) mine.set(who, o);
+  else mine.delete(who);
+  watchers.forEach((f) => { f(); });
+};
+const watch = (f: () => void) => {
+  watchers.add(f);
+  return () => { watchers.delete(f); };
+};
+/** For tests: a new browser tab. */
+export const forgetIntents = () => { mine.clear(); };
+
+export function useIntent(onSaved: (m: Meaning, result: unknown) => void, onDropped: (m: Meaning, state: CommandOutcome["state"]) => void): Intent {
+  const { requireStepUp, me } = useAuth();
+  const who = me?.user.user_id ?? "";
   const qc = useQueryClient();
-  const sending = useRef(false);
-  const open = useRef<Pending | null>(null);
-  const [pending, setPending] = useState(false);
-  const [unsaved, setUnsaved] = useState(false);
-  const [error, setError] = useState<unknown>(null);
+  const open = useSyncExternalStore(watch, () => mine.get(who) ?? null);
+  const [refusal, setRefusal] = useState<unknown>(null);
+
+  /** Every list of the page is read again; false when one of them got no answer. */
+  const reread = useCallback(async (): Promise<boolean> => {
+    await qc.invalidateQueries({ queryKey: ["p7"] });
+    return qc.getQueryCache().findAll({ queryKey: ["p7"], type: "active" }).every((q) => q.state.error === null || finalAnswer(q.state.error, false));
+  }, [qc]);
 
   const send = useCallback(
-    async (p: Pending): Promise<unknown> => {
-      if (sending.current) return undefined;
-      sending.current = true;
-      open.current = p;
-      setPending(true);
-      setError(null);
+    async (o: Open): Promise<unknown> => {
+      setRefusal(null);
+      let now: Open = { ...o, phase: "sending", error: null, stuck: null };
+      put(who, now);
       try {
         let out: unknown;
         try {
-          out = await p.fn(p.key);
+          out = await now.fn(now.key);
         } catch (e) {
           if (!(e instanceof ApiError && e.code === "MFA_REQUIRED")) throw e;
-          open.current = null; // refused: nothing was recorded, a cancelled step-up leaves nothing open
           await requireStepUp();
-          p.key = newIdempotencyKey();
-          open.current = p;
-          out = await p.fn(p.key);
+          out = await now.fn(now.key); // the server did not use the key up
         }
-        open.current = null;
-        setUnsaved(false);
-        await Promise.all(p.invalidate.map((k) => qc.invalidateQueries({ queryKey: k })));
-        onSaved?.(out);
+        await reread();
+        put(who, null);
+        onSaved(now, out);
         return out;
       } catch (e) {
-        const lost = open.current !== null && noAnswer(e);
-        if (!lost) open.current = null;
-        setUnsaved(lost);
-        setError(e);
+        if (finalAnswer(e, now.missing)) {
+          await reread(); // the refusal says that the page shows something old
+          put(who, null);
+          setRefusal(e);
+        } else {
+          const status = e instanceof ApiError && e.kind === "problem" ? (e.status ?? 0) : 0;
+          now = { ...now, phase: "unsaved", error: e, missing: now.missing || status === 0 || status >= 500 || (e as ApiError).code === "IDEMPOTENCY_IN_PROGRESS" };
+          put(who, now);
+        }
         return undefined;
-      } finally {
-        sending.current = false;
-        setPending(false);
       }
     },
-    [onSaved, qc, requireStepUp],
+    [onSaved, requireStepUp, reread, who],
   );
 
+  const run = useCallback(
+    (m: Meaning, fn: (key: string) => Promise<unknown>) => (mine.has(who) ? Promise.resolve(undefined) : send({ ...m, key: newIdempotencyKey(), fn, at: Date.now(), phase: "sending", missing: false, error: null, stuck: null })),
+    [send, who],
+  );
+  const retry = useCallback(() => {
+    const o = mine.get(who);
+    return o?.phase === "unsaved" ? send(o) : Promise.resolve(undefined);
+  }, [send, who]);
+
+  const abandon = useCallback(async () => {
+    const o = mine.get(who);
+    if (o?.phase !== "unsaved") return;
+    put(who, { ...o, phase: "checking", stuck: null });
+    let stuck = "سرور هنوز جواب نمی‌دهد. تا معلوم نشود چه چیزی ثبت شده است، ثبت تازه ممکن نیست.";
+    try {
+      const { state } = (await get7("/production/command-outcome", g7.outcome, { idempotency_key: o.key })).data;
+      if (state === "IN_PROGRESS") stuck = "سرور هنوز روی همین ثبت کار می‌کند. چند لحظه بعد دوباره بزنید.";
+      else if (await reread()) {
+        put(who, null);
+        setRefusal(null);
+        onDropped(o, state);
+        return;
+      }
+    } catch {
+      // said below; the action stays open
+    }
+    put(who, { ...o, phase: "unsaved", stuck });
+  }, [onDropped, reread, who]);
+
   return {
-    pending,
-    unsaved,
-    error,
-    run: useCallback(
-      <T,>(fn: (key: string) => Promise<T>, invalidate: QueryKey[] = []) =>
-        send({ key: open.current?.key ?? newIdempotencyKey(), fn, invalidate }) as Promise<T | undefined>,
-      [send],
-    ),
-    retry: useCallback(() => (open.current ? send(open.current) : Promise.resolve(undefined)), [send]),
-    abandon: useCallback(() => {
-      if (sending.current) return;
-      open.current = null;
-      setUnsaved(false);
-      setError(null);
-    }, []),
-    reset: useCallback(() => {
-      if (!open.current) setError(null);
-    }, []),
+    pending: open?.phase === "sending",
+    unsaved: open !== null && open.phase !== "sending",
+    unknown: open?.missing ?? false,
+    checking: open?.phase === "checking",
+    stuck: open?.stuck ?? null,
+    what: open?.what ?? "",
+    at: open?.at ?? null,
+    error: open?.error ?? refusal,
+    run,
+    retry,
+    abandon,
+    reset: useCallback(() => { setRefusal(null); }, []),
   };
 }

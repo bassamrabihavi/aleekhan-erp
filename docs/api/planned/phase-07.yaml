@@ -622,6 +622,13 @@ paths:
         required: false
         schema:
           $ref: '#/components/schemas/WorkBatchStatus'
+      - name: serial_number
+        in: query
+        required: false
+        description: Part of the serial, to find also a finished batch (DEC-117 (a)).
+        schema:
+          type: string
+          pattern: ^[0-9]{3,14}$
       responses:
         '200':
           description: Success
@@ -3298,6 +3305,11 @@ paths:
         schema:
           type: string
           format: date
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/ShiftInstanceStatus'
       responses:
         '200':
           description: Success
@@ -4735,6 +4747,45 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /production/command-outcome:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    get:
+      tags:
+      - production-terminal
+      operationId: getCommandOutcome
+      summary: What became of an own write whose answer was lost
+      description: 'Requires permission `production.activity.read` (deny by default; docs/discovery/PHASE_07_DISCOVERY.md section 9,
+        DEC-112 (a) APPROVED). Only for a key the caller sent himself; the key of another person is answered like an unknown
+        one. Nothing of the write is repeated here. A key is known for 24 hours.'
+      x-aleekhan-permission: production.activity.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: idempotency_key
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandOutcome'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /production/public-board:
     x-aleekhan-status: planned
     x-aleekhan-served: work-ahead
@@ -6057,6 +6108,22 @@ components:
         above EXPIRED, whatever the dates say, and ends only with a PASS of a later day; PASS and FAIL on the same day
         are FAILED. EXPIRED: PASS but the validity is over. VALID: PASS and in force; two PASS on one day count with
         the shorter validity. Only VALID may be used for a measurement.'
+    CommandOutcome:
+      type: object
+      additionalProperties: false
+      required:
+      - state
+      - as_of
+      properties:
+        state:
+          type: string
+          enum:
+          - RECORDED
+          - NOT_RECORDED
+          - IN_PROGRESS
+          description: NOT_RECORDED - refused, rolled back or never received. IN_PROGRESS - the server still works on it.
+        as_of:
+          $ref: '#/components/schemas/UtcTimestamp'
     ConsumptionRequest:
       type: object
       additionalProperties: false
@@ -7521,7 +7588,7 @@ components:
       - activity_id
       - reason_code_id
       - machine_downtime_id
-      - started_at
+      description: Without started_at the stop begins now, by the clock of the server (REV-1053).
       properties:
         line_id:
           type: string
@@ -7566,8 +7633,7 @@ components:
     ProductionDowntimeResolveRequest:
       type: object
       additionalProperties: false
-      required:
-      - ended_at
+      description: Without ended_at the stop ends now, by the clock of the server (REV-1053).
       properties:
         ended_at:
           $ref: '#/components/schemas/UtcTimestamp'
@@ -7909,6 +7975,8 @@ components:
       required:
       - business_date
       - shift_title_fa
+      - shift_start_at
+      - shift_end_at
       - lines
       - as_of
       - truncated
@@ -7922,6 +7990,16 @@ components:
           - string
           - 'null'
           maxLength: 100
+        shift_start_at:
+          description: Null when shift_title_fa is null, or when the lines start or end at different times.
+          anyOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        shift_end_at:
+          description: As shift_start_at.
+          anyOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
         lines:
           type: array
           maxItems: 50
@@ -8734,6 +8812,7 @@ components:
       - supervisor_user_id
       - targets
       - handover_id
+      - receiver_user_id
       - row_version
       properties:
         shift_instance_id:
@@ -8766,6 +8845,13 @@ components:
           items:
             $ref: '#/components/schemas/ShiftTargetRevision'
         handover_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        receiver_user_id:
+          description: While HANDOVER_PENDING the supervisor of the next opened day, who alone decides the handover
+            (DEC-118 (a)); null until that day is opened and in every other status.
           type:
           - string
           - 'null'
@@ -9474,6 +9560,7 @@ components:
       - batch_no
       - work_order_id
       - serial_id
+      - serial_number
       - opc_revision_id
       - planned_qty
       - uom
@@ -9519,6 +9606,9 @@ components:
         serial_id:
           type: string
           format: uuid
+        serial_number:
+          type: string
+          maxLength: 32
         opc_revision_id:
           type: string
           format: uuid

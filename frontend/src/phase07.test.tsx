@@ -7,8 +7,11 @@ import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
 import { App } from "./App";
+import { ApiError } from "./api/client";
+import { apiRequest } from "./api/http";
 import { todayTehranIso } from "./lib/jalali";
 import { minutesFa, minutesInput, pieces, reason7, stopMinutes } from "./lib/labels07";
+import { finalAnswer, forgetIntents } from "./lib/useIntent";
 import { createQueryClient } from "./queryClient";
 
 const id = (n: number) => `a7000000-0000-7000-8000-${String(n).padStart(12, "0")}`;
@@ -56,7 +59,7 @@ function renderAt(hash: string) {
   return render(<QueryClientProvider client={createQueryClient()}><App /></QueryClientProvider>);
 }
 beforeEach(() => { document.cookie = "csrftoken=syn-csrf-token; path=/"; });
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); forgetIntents(); });
 
 const OPERATOR = ["production.activity.read", "production.activity.record", "production.ledger.reverse", "production.performance.read", "production.reason_code.read", "production.station.read"];
 const item = (over: object = {}) => ({ batch_operation_id: OP, batch_no: "SYN-1", serial_number: "63001", operation_title_fa: "برش ساختگی", line_id: LINE, done_qty: 3, remaining_qty: 2, running_activity_id: ACT, start_blockers: [], ...over });
@@ -158,7 +161,7 @@ describe("page 23, operator terminal", () => {
   it("a dialog closed without an answer leaves «ذخیره نشد» on the page until it is retried or dropped", async () => {
     stub(OPERATOR, terminal({ [OUT]: () => Promise.reject(new TypeError("Failed to fetch")) }));
     const user = userEvent.setup();
-    renderAt("#/production/terminal");
+    const { unmount } = renderAt("#/production/terminal");
     await waitFor(() => { expect(screen.getByTestId("do-output")).toBeEnabled(); });
     await user.click(screen.getByTestId("do-output"));
     await user.type(screen.getByTestId("pieces"), "1");
@@ -168,9 +171,108 @@ describe("page 23, operator terminal", () => {
     expect(screen.queryByTestId("output-dialog")).toBeNull();
     expect(screen.getByTestId("not-saved")).toBeInTheDocument();
     expect(screen.getByTestId("do-output")).toBeDisabled();
+    // the server cannot be asked: nothing new can be recorded, not even after signing in again (another mount)
     await user.click(screen.getByTestId("abandon"));
-    expect(screen.queryByTestId("not-saved")).toBeNull();
+    expect(await screen.findByTestId("stuck")).toHaveTextContent("ثبت تازه ممکن نیست");
+    expect(screen.getByTestId("do-output")).toBeDisabled();
+    unmount();
+    renderAt("#/production/terminal");
+    expect(await screen.findByTestId("not-saved")).toHaveTextContent("۱ عدد خروجی سالم");
+    expect(await screen.findByTestId("do-output")).toBeDisabled();
+  });
+
+  const lose = async (outcome: Handler, over: Record<string, Handler> = {}) => {
+    const calls = stub(OPERATOR, terminal({ [OUT]: () => Promise.reject(new TypeError("Failed to fetch")), "GET /production/command-outcome": outcome, ...over }));
+    const user = userEvent.setup();
+    renderAt("#/production/terminal");
+    await waitFor(() => { expect(screen.getByTestId("do-output")).toBeEnabled(); });
+    await user.click(screen.getByTestId("do-output"));
+    await user.type(screen.getByTestId("pieces"), "1");
+    await user.click(screen.getByTestId("step-go"));
+    await screen.findByTestId("not-saved");
+    return { calls, user };
+  };
+
+  it("«رها کردن» asks the server about the key, reads the lists again and says what was recorded", async () => {
+    let reads = 0;
+    const { calls, user } = await lose(() => json({ state: "RECORDED", as_of: NOW }), { "GET /production/terminal/my-work": () => { reads += 1; return json(work(reads === 1 ? {} : { items: [item({ done_qty: 4, remaining_qty: 1 })] })); } });
+    await user.click(screen.getByTestId("abandon"));
+    expect(await screen.findByTestId("dropped")).toHaveTextContent("ثبت شده بود؛ دوباره ثبت نکنید");
+    expect(screen.getByTestId("tile-done")).toHaveTextContent("۴"); // already there when recording opens again
+    expect(screen.queryByTestId("output-dialog")).toBeNull();
     expect(screen.getByTestId("do-output")).toBeEnabled();
+    expect(calls.find((c) => c.path === "/production/command-outcome")?.params.get("idempotency_key")).toBe(posts(calls)[0]?.headers["idempotency-key"]);
+  });
+
+  it("«رها کردن» waits while the server still works on it, and while a list cannot be read", async () => {
+    let state = "IN_PROGRESS";
+    let broken = false;
+    const { user } = await lose(() => json({ state, as_of: NOW }), { "GET /production/terminal/my-work": () => (broken ? problem(503, "UNAVAILABLE") : json(work())) });
+    await user.click(screen.getByTestId("abandon"));
+    expect(await screen.findByTestId("stuck")).toHaveTextContent("هنوز روی همین ثبت کار می‌کند");
+    state = "NOT_RECORDED";
+    broken = true;
+    await user.click(screen.getByTestId("abandon"));
+    await waitFor(() => { expect(screen.getByTestId("stuck")).toHaveTextContent("جواب نمی‌دهد"); }, { timeout: 8000 });
+    expect(screen.getByTestId("do-output")).toBeDisabled();
+    broken = false;
+    await user.click(screen.getByTestId("abandon"));
+    expect(await screen.findByTestId("dropped", {}, { timeout: 8000 })).toHaveTextContent("ثبت نشده است");
+  }, 25_000);
+
+  it("429, 401 and a CSRF refusal on the retry are not the last word: the key stays until one is", async () => {
+    const answers = [() => problem(429, "RATE_LIMITED"), () => problem(401, "AUTHENTICATION_REQUIRED"), () => problem(403, "CSRF_FAILED"), () => json(posting, 201)];
+    let n = -1;
+    const { calls, user } = await lose(() => json({ state: "RECORDED", as_of: NOW }), { [OUT]: () => { n += 1; return n === 0 ? Promise.reject(new TypeError("Failed to fetch")) : (answers[n - 1] ?? answers[0])?.() ?? problem(500, "X"); } });
+    for (let i = 2; i <= 5; i += 1) {
+      const again = await screen.findByTestId("retry-same");
+      await waitFor(() => { expect(again).toBeEnabled(); });
+      expect(screen.getByTestId("do-output")).toBeDisabled();
+      await user.click(screen.getByTestId("retry-same"));
+      await waitFor(() => { expect(posts(calls)).toHaveLength(i); });
+    }
+    expect(await screen.findByTestId("saved")).toBeInTheDocument();
+    expect(new Set(posts(calls).map((c) => c.headers["idempotency-key"])).size).toBe(1);
+  });
+
+  it("which answer is final", () => {
+    const e = (status: number, code: string) => new ApiError({ kind: "problem", status, code });
+    const lost = new ApiError({ kind: "network", status: null });
+    for (const x of [lost, new TypeError("x"), e(500, "INTERNAL"), e(429, "RATE_LIMITED"), e(401, "AUTHENTICATION_REQUIRED"), e(403, "PASSWORD_CHANGE_REQUIRED"), e(409, "IDEMPOTENCY_IN_PROGRESS")]) expect([finalAnswer(x, false), finalAnswer(x, true)]).toEqual([false, false]);
+    for (const x of [e(403, "ACCESS_DENIED"), e(401, "MFA_REQUIRED"), e(422, "IDEMPOTENCY_KEY_REUSED")]) expect([finalAnswer(x, false), finalAnswer(x, true)]).toEqual([true, false]);
+    for (const x of [e(409, "CONFLICT"), e(412, "VERSION_CONFLICT"), e(400, "VALIDATION_FAILED"), e(404, "NOT_FOUND")]) expect([finalAnswer(x, false), finalAnswer(x, true)]).toEqual([true, true]);
+  });
+
+  it("a request that is never answered ends after its time limit", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
+    await expect(apiRequest("/x", (v): v is unknown => v !== null, { timeoutMs: 20 })).rejects.toMatchObject({ kind: "network", code: "TIMEOUT" });
+  });
+
+  it("a colleague recorded meanwhile: 412, the figures before and now, and only a new «yes» sends the new version", async () => {
+    let version = 4;
+    const calls = stub(OPERATOR, terminal({
+      "GET /production/terminal/my-work": () => json(work({ items: [item(version === 4 ? {} : { done_qty: 5, remaining_qty: 0 })], recent_entries: [{ ...entry, batch_operation_row_version: version }] })),
+      [`POST /production/ledger-entries/${ENTRY}/reverse`]: (c) => { version = 9; return c.headers["if-match"] === '"9"' ? json(posting, 201) : problem(412, "VERSION_CONFLICT"); },
+    }));
+    const user = userEvent.setup();
+    renderAt("#/production/terminal");
+    await waitFor(() => { expect(screen.getByTestId("recent-fix")).toBeEnabled(); });
+    await user.click(screen.getByTestId("recent-fix"));
+    await user.type(screen.getByTestId("reason-input"), "اشتباه ساختگی");
+    await user.click(screen.getByTestId("step-go"));
+    expect(await screen.findByTestId("changed")).toHaveTextContent("سالم این عملیات: قبلاً ۳، حالا ۵");
+    expect(screen.queryByTestId("step-go")).toBeNull();
+    await user.click(screen.getByTestId("look"));
+    expect(screen.getByTestId("reason-input")).toHaveValue("اشتباه ساختگی");
+    await user.click(screen.getByTestId("step-go"));
+    expect(await screen.findByTestId("saved")).toHaveTextContent("برگشت خورد");
+    expect(posts(calls).map((c) => c.headers["if-match"])).toEqual(['"4"', '"9"']);
+  });
+
+  it("the reason of a button that is off is written on the page, not only in a tooltip", async () => {
+    stub(OPERATOR, terminal({}, { items: [item({ running_activity_id: null })] }, "NONE"));
+    renderAt("#/production/terminal");
+    expect(await screen.findByText("اول کاری را شروع کنید.", { selector: "[data-testid=pad-why]" })).toBeVisible();
   });
 
   it("a refusal is said in Persian, is not «ذخیره نشد», and ends the intent", async () => {
@@ -214,7 +316,8 @@ describe("page 23, operator terminal", () => {
     const calls = stub(OPERATOR, terminal({ [`POST /production/ledger-entries/${ENTRY}/reverse`]: () => json(posting, 201) }));
     const user = userEvent.setup();
     const { unmount } = renderAt("#/production/terminal");
-    await user.click(await screen.findByTestId("recent-fix"));
+    await waitFor(() => { expect(screen.getByTestId("recent-fix")).toBeEnabled(); });
+    await user.click(screen.getByTestId("recent-fix"));
     const dialog = screen.getByTestId("reverse-dialog");
     await user.type(within(dialog).getByRole("textbox"), "اشتباه ساختگی");
     await user.click(within(dialog).getByRole("button", { name: "برگرداندن این ثبت" }));
@@ -259,17 +362,20 @@ const PREV = id(11);
 const HANDOVER = id(12);
 const M = [id(21), id(22)] as const;
 const lineRow = (over: object = {}) => ({ line_id: LINE, line_code: "SYN-L", line_title_fa: "خط ساختگی", shift_instance_id: SHIFT, work_batch_id: id(13), batch_no: "SYN-1", serial_number: "63001", batch_operation_id: OP, opc_operation_id: id(14), operation_title_fa: "برش ساختگی", wip_ready_qty: 4, out_qty: 3, earned_standard_person_min: null, standard_state: "NO_STANDARD", open_downtime_count: 0, ...over });
-const shiftOf = (over: object = {}) => ({ shift_instance_id: SHIFT, line_id: LINE, business_date: TODAY, shift_id: id(15), planned_start_at: new Date(Date.now() - 3_600_000).toISOString(), planned_end_at: new Date(Date.now() + 3_600_000).toISOString(), status: "OPEN", supervisor_user_id: ME, targets: [], handover_id: null, row_version: 7, ...over });
+const shiftOf = (over: object = {}) => ({ shift_instance_id: SHIFT, line_id: LINE, business_date: TODAY, shift_id: id(15), planned_start_at: new Date(Date.now() - 3_600_000).toISOString(), planned_end_at: new Date(Date.now() + 3_600_000).toISOString(), status: "OPEN", supervisor_user_id: ME, targets: [], handover_id: null, receiver_user_id: null, row_version: 7, ...over });
 const perfRow = (n: 0 | 1, over: object = {}) => ({ member_id: M[n], display_label: `نفر ساختگی ${n === 0 ? "الف" : "ب"}`, opc_operation_id: id(14), operation_title_fa: "برش ساختگی", good_qty: n === 0 ? 1 : 9, scrap_qty: 0, rework_qty: 0, group_work: false, worked_person_min: "12.5", rework_person_min: "0", excluded_stop_min: "0", earned_standard_person_min: null, standard_state: "NO_STANDARD", ...over });
 const handover = (over: object = {}) => ({ handover_id: HANDOVER, shift_instance_id: PREV, status: "SUBMITTED", wip_lines: [{ batch_operation_id: OP, batch_no: "SYN-1", serial_number: "63001", operation_title_fa: "برش ساختگی", ready_qty: 4, rework_open_qty: 0, qc_undecided_qty: 0, counted_qty: null }], open_downtime_ids: [], open_activity_ids: [], open_offline_conflict_count: 0, note: "", given_by: id(30), received_by: null, same_person: false, submitted_at: NOW, decided_at: null, row_version: 3, ...over });
+const waitingDay = (over: object = {}) => shiftOf({ shift_instance_id: PREV, business_date: ago(1), status: "HANDOVER_PENDING", handover_id: HANDOVER, supervisor_user_id: id(30), receiver_user_id: ME, ...over });
+const shiftList = (all: ReturnType<typeof shiftOf>[]): Handler => (c) => page(all.filter((x) => !c.params.get("status") || x.status === c.params.get("status")));
 const supervisor = (over: Record<string, Handler> = {}): Record<string, Handler> => ({
   "GET /production/line-board": () => json({ items: [lineRow()], as_of: new Date().toISOString(), truncated: false }),
-  "GET /production/shifts": () => page([shiftOf(), shiftOf({ shift_instance_id: PREV, business_date: ago(1), status: "HANDOVER_PENDING", handover_id: HANDOVER, supervisor_user_id: id(30) })]),
+  "GET /production/shifts": shiftList([shiftOf(), waitingDay()]),
   [`GET /production/shifts/${SHIFT}/presence`]: () => json({ shift_instance_id: SHIFT, people: [{ member_id: M[0], display_label: "نفر ساختگی الف", present: null }, { member_id: M[1], display_label: "نفر ساختگی ب", present: null }], recorded_at: null, row_version: 7 }),
   [`GET /production/shifts/${SHIFT}/operator-performance`]: () => json({ shift_instance_id: SHIFT, rows: [perfRow(1), perfRow(0)], as_of: new Date().toISOString(), truncated: false }),
   [`GET /production/shift-handovers/${HANDOVER}`]: () => json(handover()),
   ...over,
 });
+const LINE2 = id(40);
 const PAGE28 = "#/production/supervisor";
 
 describe("page 28, line supervisor", () => {
@@ -311,10 +417,10 @@ describe("page 28, line supervisor", () => {
     const user = userEvent.setup();
     renderAt(PAGE28);
     await user.click(await screen.findByTestId("receive-open"));
+    expect(await screen.findByTestId("receive-accept")).toBeEnabled();
     expect(screen.queryByTestId("same-person")).toBeNull();
-    expect(screen.getByTestId("receive-accept")).toBeEnabled();
     expect(screen.getByTestId("receive-dispute")).toBeDisabled();
-    await user.type(screen.getByTestId("receive-count"), "4");
+    await user.type(await screen.findByTestId("receive-count"), "4");
     expect(screen.getByTestId("receive-accept")).toBeEnabled();
     await user.clear(screen.getByTestId("receive-count"));
     await user.type(screen.getByTestId("receive-count"), "۳");
@@ -325,11 +431,97 @@ describe("page 28, line supervisor", () => {
   });
 
   it("who is not the supervisor of today's shift is not asked to receive", async () => {
-    stub(SUPERVISOR, supervisor({ "GET /production/shifts": () => page([shiftOf({ supervisor_user_id: id(31) }), shiftOf({ shift_instance_id: PREV, business_date: ago(1), status: "HANDOVER_PENDING", handover_id: HANDOVER })]) }));
+    stub(SUPERVISOR, supervisor({ "GET /production/shifts": shiftList([shiftOf({ supervisor_user_id: id(31) }), waitingDay({ receiver_user_id: id(31) })]) }));
     renderAt(PAGE28);
     await screen.findByTestId("people-table");
     await waitFor(() => { expect(screen.getByTestId("alerts")).toHaveTextContent("تأیید"); });
     expect(screen.queryByTestId("receive-open")).toBeNull();
+  });
+
+  it("every waiting day is listed, the oldest first, and offered to its receiver only", async () => {
+    const old = id(50), h2 = id(51);
+    stub(SUPERVISOR, supervisor({
+      "GET /production/shifts": shiftList([shiftOf({ supervisor_user_id: id(31) }), waitingDay({ receiver_user_id: id(31) }), waitingDay({ shift_instance_id: old, business_date: ago(2), handover_id: h2 })]),
+      [`GET /production/shift-handovers/${h2}`]: () => json(handover({ handover_id: h2, note: "یادداشت روز قدیمی" })),
+    }));
+    const user = userEvent.setup();
+    renderAt(PAGE28);
+    await screen.findByTestId("receive-open");
+    const days = screen.getAllByTestId("alert").filter((a) => a.textContent.includes("منتظر تأیید"));
+    expect(days).toHaveLength(2);
+    expect(days[0]).toHaveTextContent("با شماست");
+    expect(days[1]).toHaveTextContent("با سرپرست روز کاری بعد");
+    await user.click(screen.getByTestId("receive-open"));
+    expect(await screen.findByText("یادداشت روز قدیمی")).toBeInTheDocument();
+  });
+
+  it("a stop that begins or ends now carries no time of the device; an earlier one is counted from the server's clock", async () => {
+    const stopId = id(60);
+    const server = Date.now() - 3_600_000; // the device is an hour fast
+    const stopRow = (over: object = {}) => ({ production_downtime_id: stopId, line_id: LINE, station_id: null, activity_id: null, reason_code_id: REASON, machine_downtime_id: null, started_at: new Date(server).toISOString(), ended_at: null, status: "OPEN", row_version: 1, ...over });
+    let open: object[] = [];
+    const calls = stub(SUPERVISOR, supervisor({
+      "GET /production/line-board": () => json({ items: [lineRow()], as_of: new Date(server).toISOString(), truncated: false }),
+      "GET /production/reason-codes": () => page([{ reason_code_id: REASON, kind: "LINE_STOP", code: "SYN", title_fa: "علت ساختگی", outside_operator_control: true, needs_machine: false, status: "ACTIVE", row_version: 1 }]),
+      "GET /production/downtimes": () => page(open),
+      "POST /production/downtimes": () => { open = [stopRow()]; return json(stopRow(), 201); },
+      [`POST /production/downtimes/${stopId}/resolve`]: () => { open = []; return json(stopRow({ status: "RESOLVED", ended_at: NOW })); },
+    }));
+    const user = userEvent.setup();
+    renderAt(PAGE28);
+    const start = async (minutes: string | null) => {
+      await waitFor(() => { expect(screen.getByTestId("stop-open")).toBeEnabled(); });
+      await user.click(screen.getByTestId("stop-open"));
+      await user.click(await screen.findByTestId("reason-choice-option"));
+      await user.click(screen.getByTestId("step-go"));
+      if (minutes) { await user.clear(screen.getByTestId("stop-ago")); await user.type(screen.getByTestId("stop-ago"), minutes); }
+      await user.click(screen.getByTestId("step-go"));
+      expect(await screen.findByTestId("saved")).toHaveTextContent("توقف خط از ساعت");
+    };
+    await start(null);
+    expect(posts(calls)[0]?.body).not.toHaveProperty("started_at");
+    await user.click(await screen.findByTestId("stops-open"));
+    await user.click(screen.getByTestId("stop-end"));
+    await user.click(screen.getByTestId("step-go"));
+    await waitFor(() => { expect(posts(calls)).toHaveLength(2); });
+    expect(posts(calls)[1]?.body).toEqual({});
+    await start("۱۰");
+    const sent = Date.parse((posts(calls)[2]?.body as { started_at: string }).started_at);
+    expect(Math.abs(sent - (server - 600_000))).toBeLessThan(60_000);
+  });
+
+  it("a finished batch is found by its serial and corrected after the shift is closed (production manager)", async () => {
+    const done = id(70);
+    const calls = stub(SUPERVISOR, supervisor({
+      "GET /production/shifts": shiftList([shiftOf({ status: "CLOSED" })]),
+      "GET /production/line-board": () => json({ items: [lineRow({ work_batch_id: null, batch_operation_id: null, serial_number: null, batch_no: null, operation_title_fa: null, out_qty: 0 })], as_of: new Date().toISOString(), truncated: false }),
+      "GET /production/batches": (c) => page(c.params.get("serial_number") === "777" ? [{ work_batch_id: done, batch_no: "SYN-9", serial_number: "63777", status: "PACKED" }] : []),
+      [`GET /production/batches/${done}/ledger-entries`]: () => page([{ entry_id: ENTRY, batch_operation_id: OP, kind: "OUTPUT", qty: 2, reverses_entry_id: null, occurred_at: NOW }]),
+      [`GET /production/batches/${done}/operations`]: () => json({ items: [{ batch_operation_id: OP, title_fa: "بسته‌بندی ساختگی", seq_label: "4", out_qty: 2, row_version: 5 }] }),
+      [`POST /production/ledger-entries/${ENTRY}/reverse`]: () => json(posting, 201),
+    }));
+    const user = userEvent.setup();
+    renderAt(PAGE28);
+    await waitFor(() => { expect(screen.getByTestId("fix-open")).toBeEnabled(); });
+    await user.click(screen.getByTestId("fix-open"));
+    await user.type(await screen.findByTestId("fix-serial"), "۷۷۷");
+    await user.click(await screen.findByTestId("fix-option"));
+    await user.type(screen.getByTestId("fix-reason"), "شمارش آخر اشتباه");
+    await user.click(screen.getByTestId("step-go"));
+    expect(await screen.findByTestId("saved")).toHaveTextContent("برگشت خورد");
+    expect(posts(calls)[0]?.headers["if-match"]).toBe('"5"');
+  });
+
+  it("the page opens on a line whose shift runs, and stays on it; rework time stands apart", async () => {
+    stub(SUPERVISOR, supervisor({
+      "GET /production/line-board": () => json({ items: [lineRow({ line_id: LINE2, line_title_fa: "خط بی‌شیفت", shift_instance_id: null }), lineRow()], as_of: new Date().toISOString(), truncated: false }),
+      [`GET /production/shifts/${SHIFT}/operator-performance`]: () => json({ shift_instance_id: SHIFT, rows: [perfRow(0, { rework_person_min: "4" })], as_of: NOW, truncated: false }),
+    }));
+    const user = userEvent.setup();
+    renderAt(PAGE28);
+    expect(await screen.findByTestId("line-pick")).toHaveDisplayValue("خط ساختگی");
+    await user.click(await screen.findByTestId("person-open"));
+    expect(screen.getByTestId("person-rework")).toHaveTextContent("۴");
   });
 
   it("a refusal shows its reason in Persian and is not «ذخیره نشد»", async () => {
@@ -347,6 +539,7 @@ describe("page 28, line supervisor", () => {
     const calls = stub(VIEWER, supervisor());
     renderAt(PAGE28);
     expect(await screen.findAllByTestId("person-row")).toHaveLength(2);
+    expect(document.querySelector('nav a[href="#/production/supervisor"]')).not.toBeNull(); // REV-1061
     for (const t of ["handover-open", "presence-open", "stop-open", "fix-open"]) expect(screen.getByTestId(t)).toBeDisabled();
     expect(calls.filter((c) => c.path.startsWith("/production")).map((c) => c.path).filter((x) => !/line-board|operator-performance/.test(x))).toEqual([]);
   });
@@ -365,7 +558,6 @@ describe("page 28, line supervisor", () => {
 
 // ------------------------------------------------------------------------------------------- page 22
 const MANAGER = ["production.batch.read", "production.activity.read", "production.station.read", "production.downtime.read", "production.reason_code.read", "maintenance.machine.read", "planning.capacity.read", "planning.scenario.manage"];
-const LINE2 = id(40);
 const STATION = id(41);
 const MACHINE = id(42);
 const PAGE22 = "#/production/lines";
@@ -432,9 +624,8 @@ describe("page 22, production lines", () => {
 // ------------------------------------------------------------------------------------------- page 48
 const HALL = "#/production/hall-board";
 const hallLine = (n: number, over: object = {}) => ({ line_code: `SYN-${String(n)}`, line_title_fa: `خط ساختگی ${String(n)}`, state: "RUNNING", achievement_percent: null, achievement_state: "NOT_DECIDED", alert_codes: [], ...over });
-const hall = (lineList: object[], over: Record<string, Handler> = {}): Record<string, Handler> => ({
-  "GET /production/public-board": () => json({ business_date: TODAY, shift_title_fa: "شیفت ساختگی", lines: lineList, as_of: new Date().toISOString(), truncated: false }),
-  "GET /production/shifts": () => page([shiftOf()]),
+const hall = (lineList: object[], over: Record<string, Handler> = {}, end: string | null = new Date(Date.now() + 3_600_000).toISOString()): Record<string, Handler> => ({
+  "GET /production/public-board": () => json({ business_date: TODAY, shift_title_fa: "شیفت ساختگی", shift_start_at: NOW, shift_end_at: end, lines: lineList, as_of: new Date().toISOString(), truncated: false }),
   ...over,
 });
 const BOARD = ["production.public_board.read", "production.shift.read"];
@@ -448,7 +639,7 @@ describe("page 48, hall board", () => {
   });
 
   it("four lines a page, no percent, the alert in words, what is left of the shift by the clock of the server", async () => {
-    stub(BOARD, hall([hallLine(1, { state: "STOPPED", alert_codes: ["STOP_OPEN", "MACHINE_DOWN"] }), ...[2, 3, 4, 5].map((n) => hallLine(n))]));
+    const calls = stub(BOARD, hall([hallLine(1, { state: "STOPPED", alert_codes: ["STOP_OPEN", "MACHINE_DOWN"] }), ...[2, 3, 4, 5].map((n) => hallLine(n))]));
     const user = userEvent.setup();
     renderAt(HALL);
     expect(await screen.findAllByTestId("hall-line")).toHaveLength(4);
@@ -457,10 +648,11 @@ describe("page 48, hall board", () => {
     await waitFor(() => { expect(screen.getByTestId("kpi-left")).toHaveTextContent(/۰۰:۵۹|۰۱:۰۰/); });
     await user.click(within(screen.getByTestId("hall-pages")).getByRole("button", { name: "خط ۵" }));
     expect(screen.getAllByTestId("hall-line")).toHaveLength(1);
+    expect(calls.filter((c) => c.path.startsWith("/production")).every((c) => c.path === "/production/public-board")).toBe(true); // REV-1064
   });
 
   it("shifts that end at different times have no common end; the wall is not told one", async () => {
-    stub(BOARD, hall([hallLine(1)], { "GET /production/shifts": () => page([shiftOf(), shiftOf({ shift_instance_id: PREV, planned_end_at: new Date(Date.now() + 7_200_000).toISOString() })]) }));
+    stub(BOARD, hall([hallLine(1)], {}, null));
     renderAt(HALL);
     await waitFor(() => { expect(screen.getByTestId("kpi-left")).toHaveTextContent("پایان مشترک ندارد"); });
   });

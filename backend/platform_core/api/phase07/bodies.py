@@ -150,11 +150,11 @@ PHASE07_BODIES: Final[dict[str, dict[str, F]]] = {
         "activity_id": F("uuid", required=True, nullable=True),
         "reason_code_id": F("uuid", required=True),
         "machine_downtime_id": F("uuid", required=True, nullable=True),
-        "started_at": F("ts", required=True),
+        "started_at": F("ts"),
         "note": F("str", max_len=500),
     },
     "ProductionDowntimeResolveRequest": {
-        "ended_at": F("ts", required=True),
+        "ended_at": F("ts"),
         "note": F("str", max_len=500),
     },
     "ReasonCodeCreateRequest": {

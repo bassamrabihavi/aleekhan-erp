@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from platform_core.authz.policy import scope_q
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import NotFound
+from platform_core.models import IdempotencyRecord, IdempotencyState
 from platform_core.planning.calendar_windows import local_day
 from platform_core.production import boards, downtimes, lists, performance, shifts
 from platform_core.production import models as m
@@ -23,7 +24,7 @@ from platform_core.production.figures import one_moment
 from platform_core.production.refusals import R7, refuse
 from platform_core.resources.models import LineInstance
 
-from ..phase01.common import NO_STORE, body_of, etag_response, query_choice, utc_req
+from ..phase01.common import NO_STORE, body_of, etag_response, query_choice, query_uuid, utc, utc_req
 from ..phase02.common import scoped
 from ..phase03.common import paginate_batch, write
 from ..phase05.common import NEWEST, line_filter
@@ -51,6 +52,8 @@ class ShiftsView(Phase07View):
         qs = by_ids(request, m.ShiftInstance.objects.filter(on_line(self)), {"line_id": "line_id"})
         if day := optional_date(request, "business_date"):
             qs = qs.filter(business_date=day)
+        if status := query_choice(request, "status", m.ShiftState):
+            qs = qs.filter(status=status)
         return paginate_batch(request, self, qs, S.shifts, ordering=("-planned_start_at", "-id"))
 
     def post(self, request: Request) -> Response:
@@ -412,6 +415,26 @@ class TerminalWorkView(Phase07View):
         return Response(out, headers=NO_STORE)
 
 
+class CommandOutcomeView(Phase07View):
+    """What became of an own write whose answer was lost (07.5, REV-1051), by its ``Idempotency-Key``. Nothing
+    of the write itself is told, and the key of another person looks like an unknown one."""
+
+    required_action = S.ACTIVITY_READ
+
+    def get(self, request: Request) -> Response:
+        key = query_uuid(request, "idempotency_key")
+        if key is None:
+            refuse(R7.REQUIRED, field="idempotency_key")
+        rec = IdempotencyRecord.objects.filter(actor_id=self.caller().user_id, key=key).first()
+        if rec is not None and rec.state == IdempotencyState.IN_PROGRESS:
+            state = "IN_PROGRESS"
+        elif rec is not None and rec.state == IdempotencyState.COMPLETED and (rec.response_status or 0) < 400:
+            state = "RECORDED"
+        else:
+            state = "NOT_RECORDED"
+        return Response({"state": state, "as_of": utc_req(db_now())}, headers=NO_STORE)
+
+
 class LineBoardView(Phase07View):
     required_action = BATCH_READ
 
@@ -457,7 +480,9 @@ class PublicBoardView(Phase07View):
             rows, shift = boards.public_board(some[: boards.MAX_LINES], now)
         out = {
             "business_date": local_day(now).isoformat(),
-            "shift_title_fa": shift,
+            "shift_title_fa": shift.title_fa,
+            "shift_start_at": utc(shift.start_at),
+            "shift_end_at": utc(shift.end_at),
             "lines": [S.public_line(r) for r in rows],
             "as_of": utc_req(now),
             "truncated": len(some) > boards.MAX_LINES,

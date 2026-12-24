@@ -25,7 +25,7 @@ import { AlertsPanel, Bar7, CyclePanel, DataTime, EventsPanel, FactLines, Kpi7, 
 
 const TITLE = "مدیریت اجرای خطوط تولید";
 const OWNER = "مالک: تولید. منبع: دسته‌های آزادشده، کارهای باز، ایستگاه‌ها و توقف‌های خط؛ ماشین‌ها و ظرفیت روز از برنامه‌ریزی و نگهداری. هر کس فقط خط‌های حوزه خودش را می‌بیند.";
-const RULES = "خروجی معادل، هدف و تحقق برنامه تا رسیدن عدد SWU حساب نمی‌شود (DEC-113). نوارها نشان می‌دهند اکنون چند ایستگاه خط مشغول کار است؛ درصد بار زمانی نیستند. جابه‌جایی نفر و ماشین فقط در سناریوی ظرفیت (صفحه ۳۲) پیشنهاد و تأیید می‌شود.";
+const RULES = "خروجی معادل، هدف و تحقق برنامه تا رسیدن عدد SWU حساب نمی‌شود. نوارها نشان می‌دهند اکنون چند ایستگاه خط مشغول کار است؛ درصد بار زمانی نیستند. جابه‌جایی نفر و ماشین فقط در سناریوی ظرفیت (صفحه ۳۲) پیشنهاد و تأیید می‌شود.";
 const STATE: Record<string, ToneLabel> = {
   RUNNING: { label: "در حال انجام", tone: "info" },
   PAUSED: { label: "کار متوقف", tone: "warning" },
@@ -112,7 +112,7 @@ function Lines() {
       side={
         <>
           <section className="panel p3panel" aria-labelledby="resources-title" data-fid="resources" data-testid="resources">
-            <div className="p3panel__head"><div><h2 id="resources-title">بار منابع مشترک</h2><p className="p7sub">ایستگاه‌های مشغول هر خط در این لحظه</p></div></div>
+            <div className="p3panel__head"><div><h2 id="resources-title">بار منابع مشترک</h2><p className="p7sub" data-testid="resources-sub">{lines.length > 3 ? `ایستگاه‌های مشغول؛ ۳ خط از ${toFaDigits(lines.length)} خط، بقیه در جدول` : "ایستگاه‌های مشغول هر خط در این لحظه"}</p></div></div>
             <DataView query={board} loading="در حال دریافت خط‌ها…" errorTitle="خط‌ها دریافت نشد">
               {() => (
                 <>
@@ -141,7 +141,7 @@ function Lines() {
       }
       main={
         <>
-          <CyclePanel hint="OPC + برنامه + تخصیص + اجرای واقعی" steps={cycle(active.length, acts.data, rows)} />
+          <CyclePanel hint="دستور کار، برنامه، تخصیص، اجرای واقعی" steps={cycle(active.length, acts.data, rows)} />
           <LinesTable board={board} rows={table} calendars={can(PERM5.calendarRead)} />
         </>
       }

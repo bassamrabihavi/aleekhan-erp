@@ -123,18 +123,18 @@ export const REASON7: Readonly<Record<string, string>> = {
   DECIDER_IS_SUBMITTER: "رأی کیفیت با کسی جز تحویل‌دهنده است.",
   CANCELLER_IS_RELEASER: "لغو با کسی جز آزادکننده است.",
   OFFLINE_ACTOR_MISMATCH: "این ثبت از شخص دیگری است.",
-  CREDIT_RULE_NOT_APPROVED: "قاعده اعتبار کار تصویب نشده است (DEC-113).",
-  LINE_SPLIT_RULE_NOT_APPROVED: "قاعده کار در دو خط تصویب نشده است (DEC-114).",
-  SCRAP_RULE_NOT_APPROVED: "قاعده ضایعات تصویب نشده است (DEC-115).",
-  START_RULE_NOT_APPROVED: "قاعده شروع کار تصویب نشده است (DEC-116).",
-  REVERSAL_RULE_NOT_APPROVED: "قاعده اصلاح ثبت تصویب نشده است (DEC-117).",
-  CANCEL_RULE_NOT_APPROVED: "قاعده لغو دستور کار تصویب نشده است (DEC-123).",
-  OFFLINE_RULE_NOT_APPROVED: "قاعده کار بدون شبکه تصویب نشده است (DEC-018).",
-  STOP_RULE_NOT_APPROVED: "قاعده توقف تصویب نشده است (DEC-119).",
-  PERSONAL_DATA_RULE_NOT_APPROVED: "قاعده حضور و کارکرد تصویب نشده است (DEC-120).",
-  BOARD_RULE_NOT_APPROVED: "قاعده تابلوی سالن تصویب نشده است (DEC-121).",
-  MATERIAL_RULE_NOT_APPROVED: "قاعده مواد در سالن تصویب نشده است (DEC-122).",
-  MAINTENANCE_RULE_NOT_APPROVED: "قاعده دستور نگهداری تصویب نشده است (DEC-124).",
+  CREDIT_RULE_NOT_APPROVED: "قاعده اعتبار کار تصویب نشده است.",
+  LINE_SPLIT_RULE_NOT_APPROVED: "قاعده کار در دو خط تصویب نشده است.",
+  SCRAP_RULE_NOT_APPROVED: "قاعده ضایعات تصویب نشده است.",
+  START_RULE_NOT_APPROVED: "قاعده شروع کار تصویب نشده است.",
+  REVERSAL_RULE_NOT_APPROVED: "قاعده اصلاح ثبت تصویب نشده است.",
+  CANCEL_RULE_NOT_APPROVED: "قاعده لغو دستور کار تصویب نشده است.",
+  OFFLINE_RULE_NOT_APPROVED: "قاعده کار بدون شبکه تصویب نشده است.",
+  STOP_RULE_NOT_APPROVED: "قاعده توقف تصویب نشده است.",
+  PERSONAL_DATA_RULE_NOT_APPROVED: "قاعده حضور و کارکرد تصویب نشده است.",
+  BOARD_RULE_NOT_APPROVED: "قاعده تابلوی سالن تصویب نشده است.",
+  MATERIAL_RULE_NOT_APPROVED: "قاعده مواد در سالن تصویب نشده است.",
+  MAINTENANCE_RULE_NOT_APPROVED: "قاعده دستور نگهداری تصویب نشده است.",
   IDEMPOTENCY_PAYLOAD_MISMATCH: "ثبت قبلی شما با مقدار دیگری به سرور رسیده است؛ فهرست ثبت‌ها را ببینید.",
 };
 export function reason7(code: string): string {
@@ -169,7 +169,7 @@ export const HALL_ALERT: Record<string, string> = {
 
 /** Why there is no SWU figure: one text for every place that waits for it (DEC-113 (a)). */
 export const NO_SWU = "تعیین نشده";
-export const NO_SWU_WHY = "عدد SWU هنوز داده نشده است (DEC-113)؛ تا آن زمان درصد و معادل حساب نمی‌شود.";
+export const NO_SWU_WHY = "عدد SWU هنوز داده نشده است؛ تا آن زمان درصد و معادل حساب نمی‌شود.";
 
 /** A whole number of pieces from what a person typed: Persian, Arabic-Indic or Latin digits. Anything else, zero, or more
  * than the contract allows is null; nothing is rounded or guessed. */
