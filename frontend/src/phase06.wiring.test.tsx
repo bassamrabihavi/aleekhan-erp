@@ -288,8 +288,8 @@ describe("06.8 final wiring page 49: the physical receipt follows matrix v6.2 (D
 });
 
 describe("06.8 final wiring page 19: GAP close / cancel follow DEC-098 (a)", () => {
-  it("an open quantity disables «بستن» with the reason; «لغو» is a real call with a reason and If-Match", async () => {
-    const calls = stub(signedIn(["warehouse.gap.read", "warehouse.gap.close"], {
+  it("an open quantity disables «بستن» with the reason; «لغو» (manager: warehouse.gap.cancel) is a real call with a reason and If-Match", async () => {
+    const calls = stub(signedIn(["warehouse.gap.read", "warehouse.gap.close", "warehouse.gap.cancel"], {
       "GET /warehouse/gaps": page([gapCase("3")]),
       [`GET /warehouse/gaps/${GAP}`]: () => json(gapCase("3"), 200, 2),
       [`POST /warehouse/gaps/${GAP}/cancel`]: () => json({ ...gapCase("3"), state: "CANCELLED", row_version: 3 }, 200, 3),
@@ -308,6 +308,27 @@ describe("06.8 final wiring page 19: GAP close / cancel follow DEC-098 (a)", () 
     const post = calls.find((c) => c.method === "POST" && c.path === `/warehouse/gaps/${GAP}/cancel`);
     expect(post?.body).toEqual({ reason: "لغو ساختگی" });
     expect(post?.headers["if-match"]).toBe('"2"');
+  });
+
+  it("matrix v6.2: the officer (warehouse.gap.close only) sees no «لغو» button", async () => {
+    stub(signedIn(["warehouse.gap.read", "warehouse.gap.close"], {
+      "GET /warehouse/gaps": page([gapCase("3")]),
+      [`GET /warehouse/gaps/${GAP}`]: () => json(gapCase("3"), 200, 2),
+    }));
+    renderAt(`#/warehouse/gaps/${GAP}`);
+    expect(await screen.findByTestId("gap-close-disabled")).toBeDisabled();
+    expect(screen.queryByTestId("gap-cancel")).toBeNull();
+  });
+
+  it("warehouse.gap.cancel alone: «لغو» shows, «بستن» does not", async () => {
+    stub(signedIn(["warehouse.gap.read", "warehouse.gap.cancel"], {
+      "GET /warehouse/gaps": page([gapCase("3")]),
+      [`GET /warehouse/gaps/${GAP}`]: () => json(gapCase("3"), 200, 2),
+    }));
+    renderAt(`#/warehouse/gaps/${GAP}`);
+    expect(await screen.findByTestId("gap-cancel")).toBeEnabled();
+    expect(screen.queryByTestId("gap-close")).toBeNull();
+    expect(screen.queryByTestId("gap-close-disabled")).toBeNull();
   });
 
   it("a GAP covered by receipts (qty_open 0): «بستن» is a real call", async () => {

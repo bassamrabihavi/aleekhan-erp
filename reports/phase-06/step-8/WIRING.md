@@ -408,3 +408,140 @@ The E2E log shows these real calls:
    lot yet cannot be picked. Proposal: a narrow material lookup for `warehouse.receipt.post` holders.
 5. The snapshot banner still lists DEC-016, because the allowed age is still owed.
 6. 0061 is outside the drill/rollback `^005[1-9]_` counts.
+
+## Gap fixes (DEC-098 (a) cancel permission, DEC-017 (b) exact factor proposals)
+
+Implementer, cloud-vm, working tree on top of c3a92cc, **not committed**. `control/` and `handoff/` not touched.
+Closes gaps 1 and 3 of "Final wiring / Gaps / proposals" above.
+
+### 1. DEC-098 (a): `warehouse.gap.cancel` (warehouse manager only)
+
+- Migration `0061_dec017_matrix_v62` (edited in place; not consumed by any deployment):
+  - new catalogue row `warehouse.gap.cancel` (`NEW_PERMISSIONS`): label «لغو پرونده GAP», module `warehouse`,
+    no MFA / BA / SoD flag, `matrix_version` 6.2, `decision_id` DEC-098;
+  - granted to `warehouse_manager` only (`NEW_GRANTS`), with the same owner-only trigger bypass as the receipt
+    grant;
+  - `RELABEL`: `warehouse.gap.close` «بستن یا لغو پرونده GAP» -> «بستن پرونده GAP» (flags untouched);
+  - reverse: deletes the grant and the row (raw DELETE limited to action + DEC-098 + 6.2) and restores the v6.0
+    label. Module asserts pin the shape (new row not in 0054, no flag, holders within ROLES, old label = 0054).
+  - Docstring updated (no longer "no new permission").
+- Labels: the PHASE_06 catalogue labels are the `description_fa` of the 0054 `PERMISSIONS` dict; 0061 adds and
+  relabels through its own dicts (0054 stays frozen). `frontend/src/lib/labels06.ts` `DECISION_FA["DEC-098"]` is the
+  *decision topic* («بستن یا لغو پرونده GAP»), not a permission label, so it was left unchanged.
+- Engine and API: `warehouse/gaps.py` `cancel_gap` authorizes `warehouse.gap.cancel` (`CANCEL`); the reason stays
+  mandatory (`reason6`: 3..500 characters after trimming). `api/phase06/reservation_views.CancelGapView.required_action`
+  = `warehouse.gap.cancel`; its body is `ReasonRequest` (`reason` required, minLength 3), so a missing / empty / short
+  reason is 400 `VALIDATION_FAILED` before the engine runs.
+- Manual close outside a receipt (verified, no code change needed):
+  - `close_gap` refuses `GAP_UNCONFIRMED_RECEIPT` (409) while `qty_open > 0`;
+  - `qty_open` falls only through `GapReceiptAllocation` rows (0052 trigger
+    `ck_warehouse_gap_case_qty_open_by_receipt` refuses any other change), and `allocate_receipt` only accepts a
+    warehouse RECEIPT ledger entry of the same material, not reversed;
+  - finding: `allocate_receipt` has **no API route** (engine function + test factory only), and closing is a
+    separate manual step after the receipts brought `qty_open` to 0 (no automatic close on the receipt). So through
+    the API a GAP can today only be cancelled, never closed. Proposal (not built): an allocation route or an
+    allocation field on `postMaterialReceipt`, and possibly auto-close at 0.
+- Contract `docs/api/openapi-draft.yaml` (version kept 0.20.0-draft, which is not consumed either; the 0.20.0
+  changelog paragraph and `implemented_phase06.permissions` text now name the split): `cancelGapCase`
+  `x-aleekhan-permission: warehouse.gap.cancel`, summary/description "warehouse manager only, 400 without a reason";
+  `closeGapCase` description points to the separate cancel.
+- Tests:
+  - `test_api_phase06_flows.py::test_reserve_is_gated_and_a_gap_can_be_raised_but_not_closed`: officer cancel 403,
+    manager with `{}` / `""` / `"ab"` 400 (nothing written), manager with a reason 200 + `warehouse.gap_case.cancelled`;
+  - `test_phase06_engine_services.py`: officer `ACCESS_DENIED`, manager blank / short reason `VALIDATION_FAILED`,
+    manager cancels; the gated-operation packet now calls cancel as the manager;
+  - `test_phase06_matrix.py`: planned permissions = v6.0 + the new row (MFA flags), relabelled v6.0 rows, new
+    `test_v62_splits_the_gap_cancel_off_the_close_for_the_warehouse_manager_only` and
+    `test_migrated_v62_gap_cancel_row_and_grant` (incl. `ck_role_permission_draft_only` for an officer grant), 0061
+    round trip (row and grant gone, old label back; then back again);
+  - `test_api_phase06_contract.py` GRANTS + seeded catalogue (37 DEC-094 rows + exactly one DEC-098 row);
+  - `test_phase06_step7_privacy.py` ACTIONS / `_column` / manager column / flags include the new row;
+  - `test_phase06_schema.py`: the PHASE_06 permissions are DEC-094 rows plus the one DEC-098 row.
+  - route parity (`test_authz_route_parity.py`, `test_phase06_step7_privacy` route test,
+    `test_every_phase06_operation_is_routed_with_its_contract_permission`) runs unchanged against the new value.
+- Test support: `devtools/phase06_factories._ensure_matrix_v62` re-creates the new row, the relabel and the
+  manager grant after a transactional flush (`_ensure_matrix_step(..., extra=NEW_GRANTS)`). Without it the 0060 /
+  0054 round-trip tests saw a catalogue difference (found by a failing run).
+- Ops: `ops/db/roles_check.sh`: new `expect_refused` (app role grants the cancel to warehouse_officer ->
+  `ck_role_permission_draft_only`) and a check "warehouse.gap.cancel held by warehouse_manager only" (`bash -n` OK;
+  the script itself was not run). `ops/backup/drill_verify_phase06.py` invariant
+  `matrix_v60_withheld_granted_to_nobody`: the cancel row exists and is held by warehouse_manager only once 0061 is
+  applied, neither before it.
+- Docs: PERMISSION_MATRIX_DRAFT §14 row note and §16 (new table row, split paragraph), PHASE_06 security checklist
+  3.4.
+- UI: `api/phase06.ts` `PERM6.gapCancel`; `GapPage.tsx` shows «لغو» (and opens its dialog) only with
+  `warehouse.gap.cancel`; «بستن» stays tied to `warehouse.gap.close`; gate note text "لغو فقط مدیر انبار با دلیل".
+  vitest: the cancel test now signs in with the cancel permission; new tests "officer sees no «لغو»" and "cancel
+  alone: «لغو» shows, «بستن» does not". E2E GAP-01: the officer sees the disabled close and no cancel; the manager
+  cancels with a reason (log: one `POST .../cancel` 200).
+
+### 2. DEC-017 (b): exact physical factors pre-filled as proposals
+
+- Existing model / workflow (PHASE_04): `material.models.MaterialUomConversion` PROPOSED -> APPROVED / RETIRED;
+  `material/units.py` `propose_conversion` (`material.uom_conversion.propose`) and `decide_conversion`
+  (`material.uom_conversion.approve`, fresh MFA, `DECIDER_IS_PROPOSER`), DB CHECK
+  `ck_material_uom_conversion_decided_by_other` (decided rows need a non-null proposer other than the decider). API:
+  `UomConversionsView` / `ApproveUomConversionView`.
+- Choice: a **management command**, not a data migration, because
+  1. no unit is seeded: units come from the Rahkaran item list, with codes the operator declares in the import
+     layout, so a migration has no unit rows to point to (and does not know the codes);
+  2. an approvable row needs a human proposer (`created_by` NOT NULL by the CHECK above); there is no system user,
+     and users are created only by the owner (DEC-003);
+  3. the proposal should go through the engine (permission, audit + outbox), which a frozen migration must not
+     import.
+- New `backend/platform_core/material/exact_factors.py` + `manage.py propose_exact_unit_factors --proposer <own
+  username> --unit ft=<CODE> --unit m=<CODE> --unit ft2=<CODE> --unit m2=<CODE> [--dry-run]`:
+  - `EXACT_FACTORS`: only `ft -> m` 0.3048 (LENGTH) and `ft2 -> m2` 0.09290304 (AREA), with `0.3048^2 = 0.09290304`
+    asserted. No leather / roll / weight / per-material factor.
+  - Direction: only ft -> m and ft2 -> m2. The inverses (1/0.3048 = 3.2808398950...) are not finite decimals, and the
+    unit engine never derives an inverse; an inverse row is entered by hand (open point below).
+  - Each mapped pair: unit group checked (`UOM_GROUP_MISMATCH`), then `units.propose_conversion` (generic row,
+    PROPOSED, proposer = the named ACTIVE user, basis note "DEC-017 (b) pre-filled exact factor ..."). Never approved.
+  - Idempotent: a generic row with the same factor (PROPOSED / APPROVED / RETIRED) is reported and skipped (a
+    rejection is never re-proposed); an open or approved row with a different factor is `conflict`, never overridden;
+    an unmapped pair is `not_mapped`; `--dry-run` writes nothing. Output: counts + row ids only.
+- Tests `backend/platform_core/tests/test_dec017_exact_factor_proposals.py` (6): only the exact factors exist; a
+  run creates 2 PROPOSED rows (not approved, no conversion possible yet, no inverse row, audit + outbox written);
+  dry run and rerun are idempotent; a second person (engineering_approver) approves and conversion works; the
+  proposer (holding both roles) gets `DECIDER_IS_PROPOSER`, a steward without the approval `ACCESS_DENIED`; rejection
+  and a different factor are never overridden; refusals (unmapped, wrong group, no propose permission, unknown or
+  inactive proposer, bad `--unit`, unknown physical name).
+
+### Checks (logs under `reports/phase-06/step-8/logs/`, written by `tools/run_logged.sh`, redacted)
+
+| Check | Result | Log |
+|---|---|---|
+| A: exact-factor proposals, phase06_matrix (incl. 0061 down/up), rules_state, engine_pure, phase03/04/05/06 migrations, outer-tx guard, phase04_engine_services (DB `test_068y_a`) | 181 passed, 5 failed (round-trip tests of phase03/04/05/06 migrations: their expected catalogue did not know the new row) | `gapfix_pytest_a_matrix_migrations_units.log` |
+| A2: after the fix - phase03/04/05/06 migrations + phase06_matrix (DB `test_068y_a2`) | 41 passed | `gapfix_pytest_a2_migrations_rerun.log` |
+| B: api_phase06_flows, api_phase06_contract, phase06_step7_privacy, authz_route_parity, api_contract, api_contract_planned, api_phase03/04/05_contract, phase03_step7_privacy (DB `test_068y_b`) | 5456 passed, 1 failed (flows: my "nothing written" check also covered the 403, which is itself audited) | `gapfix_pytest_b_contract_flows_privacy.log` |
+| B2: api_phase06_flows after the fix (DB `test_068y_b2`) | 10 passed | `gapfix_pytest_b2_flows_rerun.log` |
+| C: phase06_engine_services, phase06_integration, phase06_schema (DB `test_068y_c`) | 86 passed, 1 failed (schema: PHASE_06 rows all DEC-094) | `gapfix_pytest_c_engine_integration.log` |
+| C2: same files after the fix (DB `test_068y_c2`) | 87 passed | `gapfix_pytest_c2_engine_integration_rerun.log` |
+| ruff check / ruff format --check (backend/) | pass / 513 formatted | `gapfix_ruff_check.log`, `gapfix_ruff_format.log` |
+| mypy platform_core | no issues, 505 files | `gapfix_mypy.log` |
+| makemigrations --check --dry-run | No changes detected | `gapfix_makemigrations_check.log` |
+| frontend lint / typecheck | exit 0 / exit 0 | `gapfix_lint.log`, `gapfix_typecheck.log` |
+| vitest | 18 files, 221 passed | `gapfix_vitest.log` |
+| E2E `E2E_SPECS=e2e/phase06.spec.ts`, DB `e2e_068y` | 12 passed + 1 passed (backend-down); one `POST .../cancel` 200 (manager) | `gapfix_e2e_phase06.log` |
+| fidelity `FIDELITY_ENFORCE=1 FIDELITY_PAGES=19`, DB `e2e_068y_fid` (weights / threshold unchanged) | 2 passed; page 19: 95.8 / 95.5 / 96.0 / 95.4 (1440 / 1180 / 768 / 390) | `gapfix_fidelity_p19.log`, `gapfix_fidelity_baseline.log` (output dir /tmp/w068y/fid) |
+| drill invariant `matrix_v60_withheld_granted_to_nobody` on `e2e_068y` (freshly migrated) | true at head; false with the cancel grant deleted (rolled back) | `gapfix_drill_invariant_probe.log` |
+
+A, B and C ran before the fixes. A2, B2 and C2 rerun only the files that were changed. The lint, mypy and ruff logs
+were taken after the last edit.
+
+Not run: the whole suite; `ops/db/roles_check.sh`, `drill.sh` and `rollback_rehearsal.sh` end to end; fidelity of
+other pages (only page 19 changed).
+
+### Open points / proposals
+
+1. GAP allocation has no API route, so the API cannot close a GAP today (see section 1). Proposal: a receipt-to-GAP
+   allocation route, or an allocation on the receipt, plus an optional auto-close at `qty_open = 0`.
+2. DEC-017 (b) direction: only ft -> m and ft2 -> m2 are pre-filled, because the inverses are not exact decimals.
+   If the factory needs m -> ft, the employer must choose: enter those rows by hand, or accept a rounded factor
+   (which is not "exact").
+3. The command records the operator named in `--proposer` as the proposer without a login, like the other console
+   commands. It must be the operator's own account; this is stated in the help and docstring. A system proposer
+   would need a change to the DB CHECK `ck_material_uom_conversion_decided_by_other`.
+4. Contract version stays 0.20.0-draft (amended in place, like 0061). If 0.20.0 was already shared, a bump to
+   0.20.1 is needed.
+5. The officer no longer sees «لغو» at all (no disabled button with a reason), as briefed.

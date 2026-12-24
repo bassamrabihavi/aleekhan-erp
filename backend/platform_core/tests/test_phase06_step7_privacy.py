@@ -4,8 +4,9 @@ DEC-060).
 
 1. Matrix v6.0 (DEC-094 APPROVED) is the seed: on the migrated database every seeded role holds exactly its
    section-14 column of the 37 PHASE_06 permissions minus the WITHHELD ones (06.8: matrix v6.1 = 0060 granted
-   warehouse.issue.post / warehouse.opening.post, matrix v6.2 = 0061 warehouse.receipt.post; two stay
-   WITHHELD); each of the five roles
+   warehouse.issue.post / warehouse.opening.post, matrix v6.2 = 0061 warehouse.receipt.post and the new
+   38th row warehouse.gap.cancel for warehouse_manager only, DEC-098 (a); two stay WITHHELD); each of the
+   five roles
    created by v6.0 (``warehouse_officer``, ``warehouse_manager``, ``qa_inspector``, ``supply_manager``,
    ``data_integration_officer``) is pinned independently of migration 0054; MFA / BA / SoD flags equal
    ``0054.PERMISSIONS``.
@@ -75,7 +76,8 @@ _V62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")
 ROLES: tuple[str, ...] = tuple(
     sorted({*_SEED.ROLES, *_V20.ROLES, *_V30.ROLES, *_V40.ROLES, *_V50.ROLES, *_V60.ROLES})
 )
-ACTIONS = frozenset(_V60.PERMISSIONS)
+# 06.8 final wiring: matrix v6.2 (0061) adds warehouse.gap.cancel (DEC-098 (a), warehouse_manager only)
+ACTIONS = frozenset(_V60.PERMISSIONS) | frozenset(_V62.NEW_PERMISSIONS)
 WITHHELD = frozenset(_V62.STILL_WITHHELD)  # 06.8: v6.1 (0060) + v6.2 (0061, receipt) granted the others
 GAP_ROLES: tuple[str, ...] = tuple(r for r in ROLES if r not in GRID_ROLES)
 WH = "/warehouse"
@@ -116,6 +118,7 @@ NEW_ROLE_COLUMNS: dict[str, set[str]] = {
         "integration.reconciliation.signoff",
         "warehouse.opening.post",
         "warehouse.count.approve",
+        "warehouse.gap.cancel",  # v6.2 (0061, DEC-098 (a))
         "supply.supplier.read",
         "supply.requisition.manage",
         "supply.requirement.read",
@@ -154,7 +157,8 @@ NEW_ROLE_COLUMNS: dict[str, set[str]] = {
 
 
 def _column(role: str) -> set[str]:
-    return {a for a, codes in _V60.MATRIX.items() if role in codes}
+    """The section-14 cell of ``role`` (0054) plus the v6.2 catalogue row of 0061 (DEC-098 (a))."""
+    return {a for a, codes in {**_V60.MATRIX, **_V62.NEW_GRANTS}.items() if role in codes}
 
 
 # ------------------------------------------------------------------------------- 1. matrix == the seed
@@ -176,6 +180,9 @@ def test_the_five_v60_roles_hold_exactly_their_section_14_column() -> None:
     approvals = {a for a, v in _V60.PERMISSIONS.items() if v[2]}
     assert not NEW_ROLE_COLUMNS["data_integration_officer"] & approvals  # uploads, never approves
     assert not NEW_ROLE_COLUMNS["warehouse_officer"] & approvals  # counts / posts, never approves
+    # DEC-098 (a): the officer closes a GAP covered by receipts, only the manager cancels one
+    assert "warehouse.gap.close" in NEW_ROLE_COLUMNS["warehouse_officer"]
+    assert "warehouse.gap.cancel" not in NEW_ROLE_COLUMNS["warehouse_officer"]
 
 
 @pytest.mark.django_db
@@ -195,7 +202,9 @@ def test_migrated_phase06_grants_and_flags_equal_the_seed_constant() -> None:
         p.action: (p.mfa_step_up, p.business_approval, p.maker_checker)
         for p in Permission.objects.filter(action__in=ACTIONS)
     }
-    assert flags == {a: (mfa, ba, sod) for a, (_d, mfa, ba, sod) in _V60.PERMISSIONS.items()}
+    assert flags == {
+        a: (mfa, ba, sod) for a, (_d, mfa, ba, sod) in {**_V60.PERMISSIONS, **_V62.NEW_PERMISSIONS}.items()
+    }
     # technical / unrelated roles hold no PHASE_06 permission; the owner posts nothing (DEC-003)
     for role in ("employee", "it_ops", "security_auditor", "toolroom_keeper"):
         assert db[role] == set(), role

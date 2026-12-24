@@ -21,7 +21,10 @@ docs/api/openapi-draft.yaml:
   requisitions but does not create them; the data-integration officer holds no business approval; the
   owner decides exactly the six PHASE_06 rows of ``authz.policy.OWNER_BA_ACTIONS`` (v6.1: + the opening
   balance);
-* the reverse of 0061 restores matrix v6.1 exactly (grants, versions); the reverse of 0060 restores matrix
+* v6.2 (0061) also splits ``warehouse.gap.cancel`` (DEC-098 (a), warehouse_manager only) off
+  ``warehouse.gap.close`` and relabels the close;
+* the reverse of 0061 restores matrix v6.1 exactly (grants, versions, the cancel row gone, the v6.0 close
+  label); the reverse of 0060 restores matrix
   v6.0 exactly (grants, versions, the 0054 guard bodies); the reverse
   of 0054 restores matrix v5.0 (no v6.0 row, the re-used roles back on their version, the 0049 guard
   bodies) and is refused while a user holds a v6.0 role.
@@ -121,11 +124,12 @@ def refused(rule: str) -> Iterator[None]:
 def test_v60_permissions_are_the_planned_phase06_permissions_with_the_same_mfa_flag() -> None:
     planned = _planned()
     assert len(V60.PERMISSIONS) == 37
-    assert set(V60.PERMISSIONS) == set(planned) == set(V60.MATRIX)
+    assert set(V60.PERMISSIONS) == set(V60.MATRIX)
+    # v6.2 (0061, DEC-098 (a)): cancelGapCase moved to the new warehouse.gap.cancel row
+    assert set(planned) == set(V60.PERMISSIONS) | set(V62.NEW_PERMISSIONS)
+    catalogue = {**V60.PERMISSIONS, **V62.NEW_PERMISSIONS}
     for action, ops in planned.items():
-        assert {bool(op.get("x-aleekhan-mfa-step-up", False)) for op in ops} == {
-            V60.PERMISSIONS[action][1]
-        }, action
+        assert {bool(op.get("x-aleekhan-mfa-step-up", False)) for op in ops} == {catalogue[action][1]}, action
     mfa = {a for a, (_d, m, _b, _s) in V60.PERMISSIONS.items() if m}
     # 06.4: supply.requisition.approve is used only by PLANNED operations (not in the routed MFA set)
     assert mfa == c06.MFA_PERMISSIONS | {"supply.requisition.approve"} and len(mfa) == 8
@@ -216,7 +220,11 @@ def test_migrated_v60_rows_roles_and_grants_equal_the_seed_constants() -> None:
         p.action: (p.description_fa, p.mfa_step_up, p.business_approval, p.maker_checker)
         for p in Permission.objects.filter(decision_id="DEC-094")
     }
-    assert seeded == V60.PERMISSIONS
+    # the v6.0 rows; 0061 relabels warehouse.gap.close ("یا لغو" is gone, DEC-098 (a)) and keeps its flags
+    assert seeded == {
+        a: (V62.RELABEL[a][1], *v[1:]) if a in V62.RELABEL else v for a, v in V60.PERMISSIONS.items()
+    }
+    assert seeded["warehouse.gap.close"][0] == "بستن پرونده GAP"
     assert set(
         Permission.objects.filter(decision_id="DEC-094").values_list("matrix_version", "module").distinct()
     ) == {("6.0", m) for m in ("warehouse", "integration", "qa", "supply")}
@@ -290,6 +298,42 @@ def _rows(sql: str, params: list[Any] | None = None) -> list[tuple[Any, ...]]:
         return list(cur.fetchall())
 
 
+# ------------------------------------------------------------------- DEC-098 (a): GAP cancel split (0061)
+def test_v62_splits_the_gap_cancel_off_the_close_for_the_warehouse_manager_only() -> None:
+    assert V62.MATRIX_VERSION == "6.2" and V62.NEW_PERMISSION_DECISION == "DEC-098"
+    assert V62.NEW_PERMISSIONS == {"warehouse.gap.cancel": ("لغو پرونده GAP", False, False, False)}
+    assert V62.NEW_GRANTS == {"warehouse.gap.cancel": ("warehouse_manager",)}
+    assert V62.RELABEL == {"warehouse.gap.close": ("بستن یا لغو پرونده GAP", "بستن پرونده GAP")}
+    assert "لغو" not in V62.RELABEL["warehouse.gap.close"][1]
+    # close keeps its section-14 holders (officer + manager); only the manager cancels
+    assert set(EFFECTIVE["warehouse.gap.close"]) == {"warehouse_officer", "warehouse_manager"}
+    ops = {op["operationId"]: a for a, opl in _planned().items() for op in opl}
+    assert ops["cancelGapCase"] == "warehouse.gap.cancel" and ops["closeGapCase"] == "warehouse.gap.close"
+
+
+@pytest.mark.django_db
+def test_migrated_v62_gap_cancel_row_and_grant() -> None:
+    row = Permission.objects.get(action="warehouse.gap.cancel")
+    assert (
+        row.description_fa,
+        row.module,
+        row.mfa_step_up,
+        row.business_approval,
+        row.maker_checker,
+        row.matrix_version,
+        row.decision_id,
+    ) == ("لغو پرونده GAP", "warehouse", False, False, False, "6.2", "DEC-098")
+    assert set(
+        RolePermission.objects.filter(permission_id="warehouse.gap.cancel").values_list(
+            "role__code", "grant_mode", "max_sensitivity"
+        )
+    ) == {("warehouse_manager", "SCOPE", "")}
+    assert Permission.objects.get(action="warehouse.gap.close").description_fa == "بستن پرونده GAP"
+    who = Role.objects.get(code="warehouse_officer")
+    with refused("ck_role_permission_draft_only"):  # ACTIVE role: only a new matrix version grants it
+        RolePermission.objects.create(role=who, permission_id="warehouse.gap.cancel", grant_mode="SCOPE")
+
+
 # ----------------------------------------------------------------------------------- reverse of 0061
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.usefixtures("phase04_tx")
@@ -309,12 +353,21 @@ def test_0061_reverse_restores_matrix_v61_and_forward_restores_v62() -> None:
             )
         )
         assert versions == {c: "6.1" if c in V61.ROLES else "6.0" for c in versions}
-        assert Permission.objects.filter(decision_id="DEC-094").count() == 37  # 0061 adds no row
+        assert Permission.objects.filter(decision_id="DEC-094").count() == 37  # 0061 adds no v6.0 row
+        # DEC-098 (a) split undone: no cancel row / grant, the v6.0 label of the close is back
+        assert not Permission.objects.filter(action__in=list(V62.NEW_PERMISSIONS)).exists()
+        assert Permission.objects.get(action="warehouse.gap.close").description_fa == "بستن یا لغو پرونده GAP"
     finally:
         _migrate(_leaf())
     assert _snapshot() == schema_before
     assert _catalogue() == catalogue_before
     assert _db_grants() == grants_before
+    assert set(
+        RolePermission.objects.filter(permission_id="warehouse.gap.cancel").values_list(
+            "role__code", flat=True
+        )
+    ) == {"warehouse_manager"}
+    assert Permission.objects.get(action="warehouse.gap.close").description_fa == "بستن پرونده GAP"
 
 
 # ----------------------------------------------------------------------------------- reverse of 0060

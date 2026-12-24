@@ -12,6 +12,7 @@ asserted by name in this file. Every value is SYNTHETIC."""
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import uuid
 from collections.abc import Callable
 from decimal import Decimal
@@ -676,13 +677,26 @@ def test_gap_closes_only_by_receipts_and_is_never_reopened(p: People, gates_open
     emitted("warehouse.gap_case.closed", id=str(g.pk), state="CLOSED")
     refused(lambda: gaps.refer_gap(p.who.caller, g.pk, expected_version=g.row_version), R6.GAP_ALREADY_CLOSED)
     refused(
-        lambda: gaps.cancel_gap(p.who.caller, g.pk, expected_version=g.row_version, reason="ساختگی"),
+        lambda: gaps.cancel_gap(p.whm.caller, g.pk, expected_version=g.row_version, reason="ساختگی"),
         R6.GAP_ALREADY_CLOSED,
     )
     g2 = gaps.raise_gap(
         p.who.caller, serial_id=sep.serial_id, material_id=mat.pk, qty_="1", uom=mat.base_uom_id
     )
-    gaps.cancel_gap(p.who.caller, g2.pk, expected_version=g2.row_version, reason="لغو ساختگی")
+    # DEC-098 (a) / matrix v6.2: only the warehouse manager cancels (warehouse.gap.cancel), with a reason
+    refused(
+        lambda: gaps.cancel_gap(p.who.caller, g2.pk, expected_version=g2.row_version, reason="لغو ساختگی"),
+        code="ACCESS_DENIED",
+    )
+    for blank in ("", "  ", "ab"):
+        refused(
+            functools.partial(
+                gaps.cancel_gap, p.whm.caller, g2.pk, expected_version=g2.row_version, reason=blank
+            ),
+            code="VALIDATION_FAILED",
+        )
+    assert GapCase.objects.get(pk=g2.pk).state == "OPEN"
+    gaps.cancel_gap(p.whm.caller, g2.pk, expected_version=g2.row_version, reason="لغو ساختگی")
     emitted("warehouse.gap_case.cancelled", id=str(g2.pk))
     assert GapCase.objects.get(pk=g2.pk).state == "CANCELLED"
 
@@ -1150,7 +1164,7 @@ def _packet_calls(p: People, lt: MaterialLot, graded_sep: Any) -> list[tuple[str
         ("closeGapCase", lambda: gaps.close_gap(p.who.caller, x, expected_version=1, note="ساختگی"),
          "DEC-098"),
         ("cancelGapCase", lambda: gaps.cancel_gap(
-            p.who.caller, x, expected_version=1, reason="لغو ساختگی"), "DEC-098"),
+            p.whm.caller, x, expected_version=1, reason="لغو ساختگی"), "DEC-098"),
         ("listRawCells", lambda: imp.raw_cells(p.dio.caller, x), "DEC-101"),
         ("postOpeningBalance", lambda: postings.post_opening_balance(
             p.whm.caller, method="PHYSICAL_COUNT", reason="افتتاحیه ساختگی", cycle_count_id=x), "DEC-095"),
