@@ -1,0 +1,4 @@
+# DATABASE_URL unset; PGHOST, PGPORT, PGUSER set (a DATABASE_URL overrides the PGDATABASE this test gives its script)
+$ ALEEKHAN_TEST_DB_NAME=test_p10jobb pytest platform_core/tests/test_phase05_integration.py -k ops_script -q --create-db
+.                                                                        [100%]
+1 passed, 11 deselected in 65.96s (0:01:05)

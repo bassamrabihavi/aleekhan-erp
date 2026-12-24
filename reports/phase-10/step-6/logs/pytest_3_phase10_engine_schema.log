@@ -1,0 +1,6 @@
+$ ALEEKHAN_TEST_DB_NAME=test_p10jobb pytest platform_core/tests/test_phase10_schema.py platform_core/tests/test_phase10_hr_services.py platform_core/tests/test_phase10_hr_races.py platform_core/tests/test_phase10_engine_services.py platform_core/tests/test_phase10_engine_races.py platform_core/tests/test_phase10_metrics_engine.py platform_core/tests/test_phase10_known_and_empty.py platform_core/tests/test_phase10_labour.py -q --create-db
+........................................................................ [ 30%]
+........................................................................ [ 61%]
+........................................................................ [ 92%]
+..................                                                       [100%]
+234 passed in 300.34s (0:05:00)

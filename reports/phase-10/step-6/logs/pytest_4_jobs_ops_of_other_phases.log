@@ -1,0 +1,43 @@
+$ ALEEKHAN_TEST_DB_NAME=test_p10jobb pytest platform_core/tests/test_api_contract.py platform_core/tests/test_api_contract_planned_phase10.py platform_core/tests/test_api_phase01_contract.py platform_core/tests/test_api_phase10_pay.py platform_core/tests/test_log_redaction.py platform_core/tests/test_ops_monitoring.py platform_core/tests/test_phase01_params_jobs.py platform_core/tests/test_phase01_params_jobs_engine.py platform_core/tests/test_phase01_schema.py platform_core/tests/test_phase01_step7_dec056_v13.py platform_core/tests/test_phase01_step7_ops.py platform_core/tests/test_phase02_gate_followup.py platform_core/tests/test_phase02_step7_ops.py platform_core/tests/test_phase03_integration_jobs.py platform_core/tests/test_phase03_step7_ops.py platform_core/tests/test_phase04_integration.py platform_core/tests/test_phase04_step7_ops.py platform_core/tests/test_phase04_step8_stale_sweep.py platform_core/tests/test_phase05_integration.py platform_core/tests/test_phase05_schema.py platform_core/tests/test_phase05_step7_ops.py platform_core/tests/test_phase10_engine_pure.py platform_core/tests/test_phase10_hr_pure.py platform_core/tests/test_schema.py -q --create-db
+........................................................................ [ 16%]
+........................................................................ [ 32%]
+........................................................................ [ 48%]
+........................................................................ [ 65%]
+........................................................................ [ 81%]
+...F.................................................................... [ 97%]
+.........                                                                [100%]
+=================================== FAILURES ===================================
+________________ test_ops_script_runs_one_worker_pass_at_a_time ________________
+
+p = {'engo': Who(user=<User: syn.user.a3a00136 [ACTIVE]>, caller=Caller(user_id=UUID('1ec8502c-2e5c-41cd-a535-5f1f1739b36f...ne='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 24, 1, 25, 53, 745022, tzinfo=datetime.timezone.utc))), ...}
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-32/test_ops_script_runs_one_worke0')
+
+    def test_ops_script_runs_one_worker_pass_at_a_time(p: dict[str, Who], tmp_path: Path) -> None:
+        w = _world(p)
+        r = _queued(w)
+        env = _script_env(tmp_path)
+        status = subprocess.run(
+            [str(SCRIPT), "--status"], env=env, capture_output=True, text=True, timeout=120, check=False
+        )
+>       assert status.returncode == 0, status.stderr[-800:]
+E       AssertionError: ackends/utils.py", line 100, in _execute
+E             with self.db.wrap_database_errors:
+E                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/tmp/venv/lib/python3.13/site-packages/django/db/utils.py", line 91, in __exit__
+E             raise dj_exc_value.with_traceback(traceback) from exc_value
+E           File "/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py", line 105, in _execute
+E             return self.cursor.execute(sql, params)
+E                    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+E           File "/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py", line 117, in execute
+E             raise ex.with_traceback(None)
+E         django.db.utils.ProgrammingError: relation "planning_scenario_run" does not exist
+E         LINE 1: ..., COUNT("planning_scenario_run"."id") AS "n" FROM "planning_...
+E                                                                      ^
+E         
+E       assert 1 == 0
+E        +  where 1 = CompletedProcess(args=['/home/user/aleekhan-erp/ops/jobs/run_capacity_solves.sh', '--status'], returncode=1, stdout=''...nning_scenario_run"."id") AS "n" FROM "planning_...\n                                                             ^\n').returncode
+
+platform_core/tests/test_phase05_integration.py:683: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase05_integration.py::test_ops_script_runs_one_worker_pass_at_a_time
+1 failed, 440 passed in 447.88s (0:07:27)

@@ -1,0 +1,47 @@
+$ ALEEKHAN_TEST_DB_NAME=test_p10joba pytest platform_core/tests/test_phase03_migrations.py platform_core/tests/test_phase04_migrations.py platform_core/tests/test_phase05_migrations.py platform_core/tests/test_phase06_migrations.py platform_core/tests/test_phase06_matrix.py platform_core/tests/test_phase10_matrix.py platform_core/tests/test_phase02_migration_0029.py platform_core/tests/test_integration_events.py -q --create-db
+......................................................F...............   [100%]
+=================================== FAILURES ===================================
+_ test_1005_goes_down_and_up_and_not_while_a_run_or_a_charged_overhead_exists __
+
+    @tx
+    @pytest.mark.usefixtures("phase04_tx")
+    def test_1005_goes_down_and_up_and_not_while_a_run_or_a_charged_overhead_exists() -> None:
+        assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+        drop_all_added_kind_counters()
+        schema, catalogue = _snapshot(), _catalogue()
+        before = (APP, "1004_phase10_matrix_v100")
+    
+        def held() -> bool:
+            return RolePermission.objects.filter(
+                role__code="hr_officer", permission_id="hr.labour_rate.run"
+            ).exists()
+    
+        def version() -> str:
+            return str(Role.objects.get(code="hr_officer").matrix_version)
+    
+        assert held() and version() == "10.1"
+        try:
+            _migrate(before)
+            assert not held() and version() == "10.0" and HEAD[1] not in _applied()
+            pay_grants = RolePermission.objects.filter(permission__action__startswith="hr.payroll")
+            assert not pay_grants.filter(role__code="production_manager").exists()
+            assert list(pay_grants.filter(role__code="owner_admin").values_list("permission_id", flat=True)) == [
+                pay.PAY_READ
+            ]
+            assert _snapshot() != schema
+        finally:
+            _migrate(_leaf())
+        assert (_snapshot(), _catalogue()) == (schema, catalogue) and held()
+    
+        f.labour_run()
+        try:
+            with pytest.raises(RuntimeError, match=r"PHASE10_LABOUR_ROLLBACK_REFUSED: .*hr_labour_rate_run"):
+                _migrate(before)
+>           assert HEAD[1] in _applied() and held() and _snapshot() == schema
+E           AssertionError: assert ('1006_phase10_jobs' in {'0001_initial', '0002_db_triggers', '0003_seed_schema_meta', '0004_integration', '0005_integration_triggers', '0006_seed_integration_sources', ...})
+E            +  where {'0001_initial', '0002_db_triggers', '0003_seed_schema_meta', '0004_integration', '0005_integration_triggers', '0006_seed_integration_sources', ...} = _applied()
+
+platform_core/tests/test_phase10_matrix.py:527: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase10_matrix.py::test_1005_goes_down_and_up_and_not_while_a_run_or_a_charged_overhead_exists
+1 failed, 69 passed in 2572.68s (0:42:52)

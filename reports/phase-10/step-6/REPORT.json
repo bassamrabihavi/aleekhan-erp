@@ -1,0 +1,96 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.6",
+ "commit_sha": "7c68303",
+ "status": "PARTIAL",
+ "scope": [
+  "Scheduled jobs: due pay changes, expiry of certificates and quotes",
+  "Retry, recovery, monitoring",
+  "Events of other phases: analysis, no consumer needed",
+  "Not included: everything that needs PHASE_07 or 09"
+ ],
+ "changes": [
+  "NEW jobs/sweeps.py, jobs/phase10.py, command run_phase10_jobs",
+  "NEW ops/jobs/run_phase10_jobs.sh, ops/systemd/aleekhan-phase10-jobs.service and .timer",
+  "MOD costing/quotes.py, hr/pay.py, hr/skills.py, jobs/service.py, job_status",
+  "NEW docs/ops/PHASE_10_JOBS.md; MOD PHASE_10_EVENTS.md, PHASE_10_TABLES.md",
+  "commit_sha is the base; the changes are in the working tree, not committed"
+ ],
+ "migrations": [
+  "1006_phase10_jobs (three job types, no schema change; reverse removes the types and their runs)"
+ ],
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy, makemigrations --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-6/logs/static.log"
+  },
+  {
+   "command": "pytest PHASE_10 jobs (21), API access and contract, PHASE_01 API flows (54 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-6/logs/pytest_1_phase10_jobs.log"
+  },
+  {
+   "command": "pytest migrations PHASE_02 to 06, matrix, events (1 failed, 69 passed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-6/logs/pytest_2_migrations_matrix_events.log"
+  },
+  {
+   "command": "pytest test_phase10_matrix.py after the fix of the test",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-6/logs/pytest_2b_matrix_after_the_fix.log"
+  },
+  {
+   "command": "pytest PHASE_10 schema, services, races, metrics, labour (234 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-6/logs/pytest_3_phase10_engine_schema.log"
+  },
+  {
+   "command": "pytest jobs, ops, schema, contract of PHASE_01 to 05 (1 failed, 440 passed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-6/logs/pytest_4_jobs_ops_of_other_phases.log"
+  },
+  {
+   "command": "the failed test again without DATABASE_URL (1 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-6/logs/pytest_4b_the_failed_test_with_PG_variables.log"
+  },
+  {
+   "command": "script on a migrated throw-away database, 1006 down and up",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-6/logs/smoke_script.log"
+  },
+  {
+   "command": "full test suite; frontend; ops/db/roles_check.sh",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "orchestrator: jobs, matrix",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-6/logs/orch_jobs_matrix.log"
+  },
+  {
+   "command": "orchestrator: HR and costing services, races",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-6/logs/orch_services_races.log"
+  }
+ ],
+ "security_evidence": [
+  "No pay value, price, name or typed text in audit, events, job rows, logs and command output, also when an error message quotes them (tested)",
+  "No event about pay; the pay sweep never decrypts and writes no access log",
+  "The system changes only approved requests; created_by stays the last approver"
+ ],
+ "decisions": [
+  "P10-D7 open: no maximum age built",
+  "Technical defaults: pass every 5 minutes, retry 5 to 240 minutes, dead after 30 minutes"
+ ],
+ "risks": [
+  "Nothing runs until IT installs the timer",
+  "Not run under the restricted database role yet"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-6/logs"
+ ],
+ "rollback": "Stop the timer, migrate platform_core 1005, revert the changes",
+ "review_request": "PASS"
+}

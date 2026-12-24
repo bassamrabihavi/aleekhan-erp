@@ -1,0 +1,28 @@
+migrated to head
+206 objects imported automatically (use -v 2 for details).
+
+seeded 2 due synthetic pay changes
+$ run_phase10_jobs.sh --status
+{"certificate_expiry_sweep": {"done_today": false, "failed_attempts": 0, "next_attempt_at": null, "pending": 0, "running": 0, "stale_running": 0}, "pay_effect_sweep": {"done_today": false, "failed_attempts": 0, "next_attempt_at": null, "pending": 2, "running": 0, "stale_running": 0}, "quote_expiry_sweep": {"done_today": false, "failed_attempts": 0, "next_attempt_at": null, "pending": 0, "running": 0, "stale_running": 0}}
+exit 0
+$ run_phase10_jobs.sh 
+{"certificate_expiry_sweep": {"error_code": "", "result": "SUCCEEDED"}, "pay_effect_sweep": {"error_code": "", "result": "SUCCEEDED"}, "quote_expiry_sweep": {"error_code": "", "result": "SUCCEEDED"}}
+exit 0
+$ run_phase10_jobs.sh 
+{"certificate_expiry_sweep": {"error_code": "", "result": "NOTHING_DUE"}, "pay_effect_sweep": {"error_code": "", "result": "NOTHING_DUE"}, "quote_expiry_sweep": {"error_code": "", "result": "NOTHING_DUE"}}
+exit 0
+$ job_status
+approval_expiry_sweep: last_state=None last_succeeded_at=None overdue=True failing=False
+role_assignment_expiry_sweep: last_state=None last_succeeded_at=None overdue=True failing=False
+session_expiry_sweep: last_state=None last_succeeded_at=None overdue=True failing=False
+change_request_expiry_sweep: last_state=None last_succeeded_at=None overdue=True failing=False
+pay_effect_sweep: last_state=SUCCEEDED last_succeeded_at=2026-12-24T01:18:16.042189+00:00 overdue=False failing=False
+certificate_expiry_sweep: last_state=SUCCEEDED last_succeeded_at=2026-12-24T01:18:16.094277+00:00 overdue=False failing=False
+quote_expiry_sweep: last_state=SUCCEEDED last_succeeded_at=2026-12-24T01:18:16.143841+00:00 overdue=False failing=False
+phase10 pay_effect_sweep: pending=0 running=0 stale_running=0 done_today=True failed_attempts=0 next_attempt_at=None
+phase10 certificate_expiry_sweep: pending=0 running=0 stale_running=0 done_today=True failed_attempts=0 next_attempt_at=None
+phase10 quote_expiry_sweep: pending=0 running=0 stale_running=0 done_today=True failed_attempts=0 next_attempt_at=None
+$ migrate 1005, then head
+exit 0
+exit 0
+No changes detected
