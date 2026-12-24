@@ -18,6 +18,7 @@
 //   PAY-03: Finance and the administrator never see pay: UI, every network answer, direct API calls (403)
 //   REP-01 (page 35): honest empty state; [simulated] OK / STALE / lineage on a rewritten answer (no metric can exist)
 //   PERF-01 (page 37): «PHASE_07», no figure, no request to a performance source
+//   CUR-01 (P10-D2): toman for reading only, one choice; entry and an issued offer in rial
 //   ERR-01 [simulated]: 409 / 412 / 422 / 429 texts, the key kept over a retry, double click makes one request
 //   denied roles, menu, keyboard, axe, screenshots at 1440 / 1180 / 768 / 390.
 import { expect, test, type Locator, type Page, type Response } from "@playwright/test";
@@ -427,6 +428,49 @@ test("QUOTE-01: draft by the officer, reviewed and issued by the manager (MFA), 
   await cm.page.getByTestId("quote-action-submit").click();
   await answerStepUp(cm.page, cm.totp, 1500);
   await expect(cm.page.getByTestId("quote-status")).toContainText("پس‌گرفته");
+});
+
+test("CUR-01 (P10-D2): one choice shows toman on page 34 and the rates, only for reading; entry and an issued offer stay in rial", async ({ browser }) => {
+  const { page: c } = await who("cost", browser);
+  const sent: string[] = [];
+  c.on("request", (r) => { sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ""}`); });
+  await go(c, `/pricing/estimates/${seed.w.estimate_id}`, "page-pricing");
+  const digits = async (): Promise<string> => (/[۰-۹٬٫]+(?= (ریال|تومان))/.exec((await c.getByTestId("kpi-total").textContent()) ?? "")?.[0] ?? "").replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/٬/g, "").replace("٫", ".");
+  await expect(c.getByTestId("kpi-total")).toContainText(/[۰-۹]+ ریال/);
+  const inRial = await digits();
+  await c.getByTestId("calc-currency").selectOption("IRT");
+  await expect(c.getByTestId("kpi-total")).toContainText(/[۰-۹]+ تومان/);
+  expect(Number(await digits()) * 10).toBeCloseTo(Number(inRial), 3); // the exact text is a unit test
+  for (const t of ["kpi-unit", "breakdown-table", "versions-table"]) await expect(c.getByTestId(t)).toContainText("تومان");
+  await expect(c.getByTestId("breakdown-table")).not.toContainText("ریال");
+  await expectNoAxeViolations(c);
+  await shots10(c, "pricing-toman", async () => { await expect(c.getByTestId("kpi-total")).toContainText("تومان"); });
+  await go(c, "/pricing/rates", "page-rates"); // go() reloads: the choice is remembered
+  await expect(c.getByTestId("rates-currency")).toHaveValue("IRT");
+  await expect(c.getByTestId("rate-card").first()).toContainText("تومان /");
+  await go(c, `/pricing/rates/${seed.w.overhead_card_id}`, "page-rates");
+  await expect(c.getByTestId("rate-row").first()).toContainText(/[۰-۹]+ تومان/);
+  await c.getByTestId("rate-propose").click();
+  await c.getByTestId("rate-amount").fill("61005");
+  await expect(c.getByTestId("rate-dialog")).toContainText("۶۱٬۰۰۵ ریال (۶٬۱۰۰٫۵ تومان)");
+  await expectNoAxeViolations(c);
+  await shots10(c, "rate-entry-toman", async () => { await expect(c.getByTestId("rate-amount")).toHaveValue("61005"); });
+  await c.keyboard.press("Escape");
+  await c.getByTestId("rates-currency").selectOption("IRR");
+  await expect(c.getByTestId("rate-row").first()).toContainText(/[۰-۹]+ ریال/);
+  expect(sent.filter((x) => /IRT|toman|تومان/i.test(x))).toEqual([]);
+
+  const { page: m } = await who("cm", browser); // QUOTE-01 left an offer that was issued and withdrawn
+  await go(m, "/pricing", "page-pricing");
+  await m.getByTestId("calc-currency").selectOption("IRT");
+  const row = m.getByTestId("quote-row").filter({ hasText: "پس‌گرفته" }).first();
+  await expect(row).toContainText("قیمت: ۲۱۰٬۰۰۰ ریال");
+  await expect(row).not.toContainText("تومان");
+  await row.getByTestId("quote-open").click();
+  await expect(m.getByTestId("quote-price").first()).toHaveText("۲۱۰٬۰۰۰ ریال");
+  await expect(m.getByTestId("quote-readonly").first()).toContainText("همیشه به ریال");
+  await m.keyboard.press("Escape");
+  await m.getByTestId("calc-currency").selectOption("IRR");
 });
 
 test("QUOTE-02 (P10-D13): a replaced price makes an estimate outdated; the offer is refused at issue and works on a fresh estimate", async ({ browser }) => {

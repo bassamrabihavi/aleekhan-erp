@@ -411,7 +411,7 @@ issue and revisions) only **below all mockup content**, or in a separate tab or 
 
 Pages 34, 35 (sheet `29_36_commercial_planning_admin`) and 37, 38 (`37_44_hr_workflow_docs_data`) have HTML mockups;
 their specs are extracted (`MOCKUPS_P10` in `config.ts`). Weights, threshold and tolerances are unchanged. The full run
-has 34 pages (page 34 in thirteen states, page 38 in seven); its run-time limit is 2700 s.
+has 34 pages (page 34 in fourteen states, page 38 in seven); its run-time limit is 2700 s.
 
 - **Seed and page 03.** The skill groups for labour rate runs are seeded for the e2e run only: each of their people gets a
   production line, and the line list of page 03 grows with the number of lines (with 11 lines instead of 4 it scored 95.0 /
@@ -419,14 +419,15 @@ has 34 pages (page 34 in thirteen states, page 38 in seven); its run-time limit 
 - **Own viewers.** The PHASE_10 pages are opened by a separate synthetic person (`seedFidelity10`: cost officer,
   commercial manager, HR officer, management viewer), so the menu of the earlier pages' viewer does not change. Some
   states are opened by a person with ONE role: finance manager, commercial officer, production manager, HR manager, owner.
-- **Page 34 states (REV-1221, 10.3c).** Every full run, and `FIDELITY_PAGES=34`, scores page 34 in thirteen states against the
-  same mockup; the threshold holds for each. A full run therefore has 34 pages and 52 result rows (with page 38 below).
+- **Page 34 states (REV-1221, 10.3c).** Every full run, and `FIDELITY_PAGES=34`, scores page 34 in fourteen states against the
+  same mockup; the threshold holds for each. A full run therefore has 34 pages and 53 result rows (with page 38 below).
   All seeded estimates come from the engine with the shipped cost policy; no policy is changed anywhere.
 
   | Row | State | Data |
   |---|---|---|
   | `34` | COMPLETE and reviewed, compared at 100 / 250 / 500 / 1000 / 2000 pieces | seeded |
   | `34-new` | COMPLETE, not reviewed | made through the UI by the running server |
+  | `34-toman` | the estimate of `34`, amounts shown in toman (P10-D2); its column head says «تومان / واحد», the mockup «ریال / واحد» | seeded; chosen in the UI |
   | `34-labour` | INCOMPLETE: no labour rate | seeded |
   | `34-overhead` | INCOMPLETE: no overhead rate on that day; also outdated, the rate exists since | seeded |
   | `34-inputs` | INCOMPLETE: no labour, machine and overhead rate and no material price | seeded |

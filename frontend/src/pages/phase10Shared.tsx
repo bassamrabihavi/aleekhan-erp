@@ -15,7 +15,7 @@ import { SearchPicker, type FetchPick, type PickOption } from "../components/Sea
 import { useAction10, useOnConflict, type Action10 } from "../lib/action10";
 import { shortId } from "../lib/labels06";
 import { NEXT10, nextStep, problemName, RESTRICTED, UUID, type RequestKind } from "../lib/labels10";
-import { faNumber } from "../lib/money10";
+import { CURRENCY_FA, moneyParts, setCurrency, useCurrency } from "../lib/currency10";
 import type { PickSource } from "../lib/pickers10";
 
 
@@ -24,11 +24,29 @@ export function Restricted({ testId = "restricted" }: { testId?: string }) {
   return <span className="p10restricted" data-testid={testId}>{RESTRICTED}</span>;
 }
 
-/** Rial, always labelled. `undefined` = absent from the answer (not visible), null = could not be calculated. */
-export function Money({ value, problem, testId, unit = true }: { value: string | null | undefined; problem?: string | null; testId?: string; unit?: boolean }) {
+/** Money in the chosen unit, always labelled; `fixed` = rial whatever is chosen (an issued offer). `undefined` = absent
+ * from the answer (not visible), null = could not be calculated. */
+export function Money({ value, problem, testId, fixed = false }: { value: string | null | undefined; problem?: string | null; testId?: string; fixed?: boolean }) {
+  const { currency } = useCurrency();
   if (value === undefined) return <Restricted {...(testId ? { testId } : {})} />;
   if (value === null) return <span className="p10missing" data-testid={testId}>{problem ? problemName(problem) : "ناقص — محاسبه نشد"}</span>;
-  return <span className="p10money" data-testid={testId}><bdi>{faNumber(value)}</bdi>{unit ? " ریال" : ""}</span>;
+  const [figure, unit] = moneyParts(value, fixed ? "IRR" : currency);
+  return <span className="p10money" data-testid={testId}><bdi>{figure}</bdi> {unit}</span>;
+}
+
+/** «واحد پول»: how money is shown, for everybody who reads the page; entry stays in rial. */
+export function CurrencyField({ testId }: { testId: string }) {
+  const { currency } = useCurrency();
+  return (
+    <Field label="واحد پول">
+      {(id) => (
+        <select id={id} className="input" value={currency} title="فقط برای نمایش؛ مبلغ به ریال ثبت و وارد می‌شود." onChange={(e) => { setCurrency(e.target.value === "IRT" ? "IRT" : "IRR"); }} data-testid={testId}>
+          <option value="IRR">{CURRENCY_FA.IRR}</option>
+          <option value="IRT">{CURRENCY_FA.IRT}</option>
+        </select>
+      )}
+    </Field>
+  );
 }
 
 /** The refusal of an action and what to do next (409 / 412 / 422 / 429 / no answer). `next` replaces the general advice

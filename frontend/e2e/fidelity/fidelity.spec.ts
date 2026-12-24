@@ -529,7 +529,7 @@ async function structureOf(browser: Browser, helper: Page, s: Session, spec: Pag
 // The employer's rule is one threshold for every measured cell, so page 34 is scored in each state that changes its
 // content (REV-1221), always, not behind a switch. The mockup and its spec are the same for all of them.
 interface Variant { id: string; title: string; route: string; reasons: number | null; session?: Session; ready?: () => Promise<unknown>; before?: () => Promise<unknown>; after?: () => Promise<unknown> }
-const P34_VARIANTS = 13;
+const P34_VARIANTS = 14;
 const P38_VARIANTS = 7;
 /** Every problem code of the contract with a component that can carry it. */
 const ALL_REASONS: readonly (readonly [string, string])[] = [
@@ -567,6 +567,11 @@ async function p34Variants(viewer: Session, fin: Session, com: Session, sd: Seed
   const all: Variant[] = [
     { id: "34", title: "COMPLETE, reviewed", route: at(sd.w.estimate_id), reasons: null, ready: () => expect(page.getByTestId("in-overhead")).toHaveCount(4) },
     { id: "34-new", title: "COMPLETE, made through the UI, not reviewed", route: fresh, reasons: null, ready: () => expect(page.getByTestId("estimate-completeness")).toContainText("کامل") },
+    {
+      id: "34-toman", title: "the estimate of 34, amounts shown in toman", route: at(sd.w.estimate_id), reasons: null,
+      ready: async () => { await page.getByTestId("calc-currency").selectOption("IRT"); await expect(page.getByTestId("kpi-total")).toContainText("تومان"); },
+      after: async () => { await page.getByTestId("calc-currency").selectOption("IRR"); },
+    },
     { id: "34-labour", title: "INCOMPLETE: no labour rate", route: at(sd.gaps.labour), reasons: 1 },
     { id: "34-overhead", title: "INCOMPLETE: no overhead rate", route: at(sd.gaps.overhead), reasons: 1 },
     { id: "34-inputs", title: "INCOMPLETE: no labour, machine and overhead rate, no material price", route: at(sd.gaps.inputs), reasons: 2 },

@@ -15,18 +15,19 @@ import { DisabledAction, JalaliDateField, PageHead, PageInfoButtons } from "../c
 import { TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
 import { useAction10 } from "../lib/action10";
+import { bothUnits, CURRENCY_FA, RIAL_ENTRY, useCurrency } from "../lib/currency10";
 import { toFaDigits } from "../lib/format";
 import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { shortId } from "../lib/labels06";
-import { hiddenWhy, MASKED, OVERHEAD_NOTICE, PERIOD_STATUS, RATE_KIND, RATE_UNIT, UUID } from "../lib/labels10";
-import { moneyInput, rial } from "../lib/money10";
+import { hiddenWhy, MASKED, OVERHEAD_NOTICE, PERIOD_STATUS, RATE_KIND, rateUnit, UUID } from "../lib/labels10";
+import { moneyInput } from "../lib/money10";
 import { pickResourceClass, SKILL_GROUPS } from "../lib/pickers10";
 import { fetchAllOptions } from "../lib/paging";
 import { liveRow, useAll10, useClassNames } from "../lib/queries10";
 import { navigate } from "../lib/router";
 import { Section } from "./phase05Shared";
-import { ActionError10, DecideCell, DecisionDialog, DeniedPage, FormButtons, Money, P10Tabs, RefField } from "./phase10Shared";
+import { ActionError10, CurrencyField, DecideCell, DecisionDialog, DeniedPage, FormButtons, Money, P10Tabs, RefField } from "./phase10Shared";
 
 const PAGE = "بازرگانی و مالی · صفحه ۳۴";
 const TITLE = "نرخ دستمزد، ماشین و سربار";
@@ -56,6 +57,7 @@ export function RatesPage({ cardId }: { cardId: string | null }) {
   const may = can(PERM10.rateRead);
   const cards = useAll10([...K10.rates, "cards"], "/costing/rate-cards", g10.rateCardPage, {}, may);
   const [creating, setCreating] = useState(false);
+  const money = useCurrency();
   if (!may) return <DeniedPage page={PAGE} title={TITLE} text="دسترسی به نرخ‌ها برای نقش شما تعریف نشده است (costing.rate.read)." testId="page-rates" />;
   const items = [...(cards.data?.items ?? [])].sort((a, b) => a.code.localeCompare(b.code));
   const sel = items.find((c) => c.id === cardId) ?? (cardId === null ? items[0] : undefined) ?? null;
@@ -89,7 +91,7 @@ export function RatesPage({ cardId }: { cardId: string | null }) {
                   <li key={c.id} data-testid="rate-card">
                     <a href={`#/pricing/rates/${c.id}`} aria-current={c.id === sel?.id ? "page" : undefined}>{c.name_fa}</a>
                     <span className="chip chip--neutral chip--inline">{RATE_KIND[c.kind]}</span>
-                    <span className="cell-sub"><bdi dir="ltr">{c.code}</bdi> · {RATE_UNIT[c.rate_unit]}</span>
+                    <span className="cell-sub"><bdi dir="ltr">{c.code}</bdi> · {rateUnit(c.rate_unit, money.unit)}</span>
                   </li>
                 ))}
               </ul>
@@ -117,6 +119,7 @@ function Revisions({ card }: { card: RateCard }) {
   return (
     <Section title={`نسخه‌های نرخ ${card.name_fa}`} titleId="rates-revs" testId="rate-revisions" extra={why ? <DisabledAction label="پیشنهاد نرخ تازه" reason={why} testId="rate-propose-disabled" /> : <button type="button" className="btn btn--outline btn--compact" onClick={() => { setDlg({ kind: "propose" }); }} data-testid="rate-propose">پیشنهاد نرخ تازه</button>}>
       <p className="p10hint" data-testid="rate-how">{HOW[card.kind]}</p>
+      <div className="formgrid formgrid--two"><CurrencyField testId="rates-currency" /></div>
       <DataView query={q} loading="در حال دریافت نسخه‌ها…" errorTitle="نسخه‌های نرخ دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "این کارت هنوز نرخی ندارد." }}>
         {() => (
           <TableWrap>
@@ -150,7 +153,7 @@ function DecideSummary({ card, rev }: { card: RateCard; rev: RateRevision }) {
   const from = formatJalaliDate(rev.effective_from);
   return (
     <>
-      <p>{card.name_fa} · {rev.hidden_reason ? "مبلغ پنهان" : rev.amount_rial ? rial(rev.amount_rial) : "دسترسی محدود"} از {from}</p>
+      <p>{card.name_fa} · {rev.hidden_reason ? "مبلغ پنهان" : rev.amount_rial ? bothUnits(rev.amount_rial) : "دسترسی محدود"} از {from}</p>
       {card.kind === "LABOUR" ? <p className="ruleline ruleline--tight" data-testid="decide-computed">این مبلغ را سامانه از پرداخت واقعی گروه حساب کرده است و کسی آن را وارد نکرده است.{rev.hidden_reason ? ` ${hiddenWhy(rev.hidden_reason)}؛ پس بدون دیدن مبلغ تصمیم می‌گیرید.` : ""}</p> : null}
       {card.kind === "OVERHEAD" ? <OverheadNotice /> : null}
     </>
@@ -202,7 +205,7 @@ function ProposeDialog({ card, onClose }: { card: RateCard; onClose: () => void 
   return (
     <Dialog title={`پیشنهاد نرخ تازه — ${card.name_fa}`} onClose={onClose} testId="rate-dialog">
       <form className="form" onSubmit={(e) => { e.preventDefault(); if (body) void action.run((key) => send10(`/costing/rate-cards/${card.id}/revisions`, g10.rateRevision, body, key), [K10.rates], JSON.stringify(body)).then((r) => { if (r) onClose(); }); }}>
-        {labour ? <RunField card={card} value={run} onChange={setRun} /> : <Field label={`نرخ (${RATE_UNIT[card.rate_unit] ?? "ریال"})`} hint={rate ? rial(rate) : "عدد به ریال؛ تومان وارد نکنید."}>{(id, h) => <input id={id} aria-describedby={h} className="input" dir="ltr" inputMode="decimal" autoComplete="off" value={amount} aria-invalid={amount !== "" && !rate} onChange={(e) => { setAmount(e.target.value); }} data-testid="rate-amount" />}</Field>}
+        {labour ? <RunField card={card} value={run} onChange={setRun} /> : <Field label={`نرخ (${rateUnit(card.rate_unit, CURRENCY_FA.IRR)})`} hint={rate ? bothUnits(rate) : RIAL_ENTRY}>{(id, h) => <input id={id} aria-describedby={h} className="input" dir="ltr" inputMode="decimal" autoComplete="off" value={amount} aria-invalid={amount !== "" && !rate} onChange={(e) => { setAmount(e.target.value); }} data-testid="rate-amount" />}</Field>}
         {card.kind === "OVERHEAD" ? <OverheadNotice /> : null}
         <JalaliDateField label="اثر از" required value={from} onChange={setFrom} testId="rate-from" />
         <Field label="دلیل و مستند نرخ">{(id) => <textarea id={id} className="input" rows={3} maxLength={2000} value={reason} onChange={(e) => { setReason(e.target.value); }} data-testid="rate-reason" />}</Field>

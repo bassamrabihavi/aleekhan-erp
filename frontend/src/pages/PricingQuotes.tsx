@@ -12,6 +12,7 @@ import { Field } from "../components/Form";
 import { DisabledAction, JalaliDateField } from "../components/Phase02";
 import { StatusChip } from "../components/StatusChip";
 import { useAction10 } from "../lib/action10";
+import { bothUnits, fixedOffer, RIAL_ENTRY } from "../lib/currency10";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { formatJalaliDate } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
@@ -54,7 +55,7 @@ function OfferFields({ estimates, value, onChange }: { estimates: Estimate[]; va
         )}
       </Field>
       <OutdatedNote estimateId={value.estimate_id} text="پیشنهاد روی آن ساخته نمی‌شود؛ برآورد تازه‌ای انتخاب کنید یا از کارشناس بهای تمام‌شده بخواهید." />
-      <Field label="قیمت واحد پیشنهادی (ریال)" hint={price ? rial(price) : "عدد به ریال؛ تومان وارد نکنید."}>
+      <Field label="قیمت واحد پیشنهادی (ریال)" hint={price ? bothUnits(price) : RIAL_ENTRY}>
         {(id, h) => <input id={id} aria-describedby={h} className="input" inputMode="decimal" dir="ltr" autoComplete="off" value={value.unit_price_rial} aria-invalid={value.unit_price_rial !== "" && !price} onChange={(e) => { onChange({ ...value, unit_price_rial: e.target.value }); }} data-testid="offer-price" />}
       </Field>
       <Field label="مبنای حاشیه سود" hint="توضیح دهید این قیمت بر چه پایه‌ای است؛ سامانه درصدی پیشنهاد نمی‌دهد.">
@@ -135,19 +136,19 @@ function Revisions({ quote, estimates, onMode }: { quote: Quote; estimates: Esti
       <ul className="p10revs">
         {revs.map((r) => {
           const e = estimates.find((x) => x.id === r.estimate_id);
-          const open = r.status === "DRAFT" || r.status === "REVIEWED";
+          const open = !fixedOffer(r);
           return (
             <li key={r.id} className="p10rev" data-testid="quote-revision" data-status={r.status}>
               <p className="p10rev__head"><strong>نسخه {toFaDigits(r.revision_no)}</strong> <StatusChip {...toneLabel(QUOTE_STATUS, r.status)} testId="quote-status" /></p>
               <dl className="meta meta--rows">
-                <div><dt>قیمت واحد</dt><dd><Money value={r.unit_price_rial} testId="quote-price" /></dd></div>
+                <div><dt>قیمت واحد</dt><dd><Money value={r.unit_price_rial} fixed={!open} testId="quote-price" /></dd></div>
                 <div><dt>برآورد مبنا</dt><dd>{e ? estimateLabel(e) : <code dir="ltr">{shortId(r.estimate_id)}</code>}</dd></div>
-                <div><dt>حاشیه نسبت به بها</dt><dd><Money value={marginOf(r)} testId="quote-margin" /></dd></div>
+                <div><dt>حاشیه نسبت به بها</dt><dd><Money value={marginOf(r)} fixed={!open} testId="quote-margin" /></dd></div>
                 {r.margin_basis !== undefined ? <div><dt>مبنای حاشیه</dt><dd>{r.margin_basis}</dd></div> : null}
                 <div><dt>آخرین روز اعتبار</dt><dd>{r.valid_until ? formatJalaliDate(r.valid_until) : "ثبت نشده"}</dd></div>
                 {r.issued_at ? <div><dt>صدور</dt><dd>{formatJalaliDateTime(r.issued_at)} · <code dir="ltr">{shortId(r.issued_by)}</code></dd></div> : null}
               </dl>
-              {!open ? <p className="p10hint" data-testid="quote-readonly">این نسخه ثابت است و ویرایش نمی‌شود.</p> : null}
+              {!open ? <p className="p10hint" data-testid="quote-readonly">این نسخه ثابت است و ویرایش نمی‌شود؛ مبلغ‌های آن همیشه به ریال است.</p> : null}
               <div className="actions6">
                 {r.status === "DRAFT" && manage && mine(r) ? <DisabledAction label="بازبینی" reason="سازنده پیش‌نویس آن را بازبینی نمی‌کند؛ شخص دیگری با همین نقش لازم است." testId="quote-review-disabled" /> : null}
                 {r.status === "DRAFT" && manage && !mine(r) ? <button type="button" className="btn btn--outline btn--small" onClick={() => { onMode({ kind: "review", rev: r }); }} data-testid="quote-review">بازبینی</button> : null}
@@ -178,7 +179,7 @@ function RevisionAction({ mode, rev, onBack }: { mode: "review" | "issue" | "wit
   const ready = t.length >= 3 && (mode !== "issue" || until !== null);
   return (
     <form className="form" data-testid={`quote-${mode}-form`} onSubmit={(e) => { e.preventDefault(); void action.run((key) => send10(`/costing/quote-revisions/${rev.id}/${mode}`, g10.quoteRevision, body, key, rev.row_version), [K10.quotes], `${mode}:${rev.id}:${String(rev.row_version)}:${JSON.stringify(body)}`).then((r) => { if (r) onBack(); }); }}>
-      <h3 className="p10part">{TEXT[mode].title} — نسخه {toFaDigits(rev.revision_no)} · {rial(rev.unit_price_rial)}</h3>
+      <h3 className="p10part">{TEXT[mode].title} — نسخه {toFaDigits(rev.revision_no)} · {fixedOffer(rev) ? rial(rev.unit_price_rial) : bothUnits(rev.unit_price_rial)}</h3>
       {mode !== "withdraw" ? <OutdatedNote estimateId={rev.estimate_id} text="این نسخه بازبینی یا صادر نمی‌شود؛ نسخه تازه‌ای روی برآورد تازه بسازید." /> : null}
       {mode === "issue" ? <p className="ruleline ruleline--warning">پس از صدور، قیمت و مبنای این نسخه تغییر نمی‌کند و نسخه صادرشده قبلی «نسخه تازه دارد» می‌شود.</p> : null}
       {mode === "issue" ? <JalaliDateField label="آخرین روز اعتبار" required value={until} onChange={setUntil} testId="issue-valid-until" /> : null}

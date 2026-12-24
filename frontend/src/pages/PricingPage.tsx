@@ -2,7 +2,7 @@
 // comparison only at quantities somebody asked for, and the versions of estimates and quotes. Every figure comes from
 // the server; a missing input is a named text (never zero, never a partial sum), a figure the reader may not see is
 // «دسترسی محدود». Not built because rejected: «تخمین بدون OPC», a copied similar sample, a drawn curve between
-// quantities. The currency is rial only (P10-D2 open).
+// quantities. Money is stored in rial; «واحد پول» only changes how it is shown (P10-D2, lib/currency10.ts).
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -16,17 +16,18 @@ import { DisabledAction, JalaliDateField, Kpi, PageHead, PageInfoButtons } from 
 import { TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
 import { useAction10 } from "../lib/action10";
+import { fixedOffer, useCurrency } from "../lib/currency10";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { COMPLETENESS, COMPONENT_FA, ESTIMATE_STATUS, IN_OVERHEAD, needsNewBasis, outdatedNames, problemName, problemWhy, QUOTE_STATUS, RESTRICTED, UUID } from "../lib/labels10";
-import { barShare, basisKey, comparison, componentRows, faNumber, newestFirst, problemCounts, quantityInput, rial, type ComponentRow } from "../lib/money10";
+import { barShare, basisKey, comparison, componentRows, faNumber, newestFirst, problemCounts, quantityInput, type ComponentRow } from "../lib/money10";
 import { pickBom, pickOpc } from "../lib/pickers10";
 import { useCustomerNames, useEstimate, useEstimates, useQuotes } from "../lib/queries10";
 import { navigate } from "../lib/router";
 import { shortId } from "../lib/labels06";
 import { Section, ToggleBar } from "./phase05Shared";
-import { ActionError10, DeniedPage, Money, P10Tabs, RefField, TextDialog } from "./phase10Shared";
+import { ActionError10, CurrencyField, DeniedPage, Money, P10Tabs, RefField, TextDialog } from "./phase10Shared";
 import { NewQuoteDialog, QuoteDialog } from "./PricingQuotes";
 
 const PAGE = "بازرگانی و مالی · صفحه ۳۴";
@@ -50,6 +51,7 @@ interface Basis { style_revision_id: string; bom_revision_id: string; opc_revisi
 
 function Pricing({ estimateId }: { estimateId: string | null }) {
   const { can } = useAuth();
+  const money = useCurrency();
   const mayRead = can(PERM10.estimateRead);
   const mayQuotes = can(PERM10.quoteRead);
   const list = useEstimates(mayRead);
@@ -66,7 +68,7 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
   const unpriced = material.filter((l) => l.amount_rial === null).length;
   const oldPrice = changed(e).includes("MATERIAL_PRICE");
   const stateText = !e ? (loading ? "…" : "—") : e.lines ? (oldPrice ? "قدیمی" : unpriced > 0 ? "نیازمند تکمیل" : material.length > 0 ? "معتبر" : "—") : RESTRICTED;
-  const figure = (v: string | null | undefined): string => (!e ? (loading ? "…" : "—") : v === undefined ? RESTRICTED : v === null ? "ناقص" : rial(v));
+  const figure = (v: string | null | undefined): string => (!e ? (loading ? "…" : "—") : v === undefined ? RESTRICTED : v === null ? "ناقص" : money.text(v));
   // no figure although the role may see the breakdown: a labour rate in it is hidden (REV-1263)
   const closedNote = can(PERM10.breakdownRead) ? "نرخ دستمزد پنهان است" : "برای نقش شما بسته است";
   const versionsNote = e ? `قیمت و نرخ ${formatJalaliDate(e.as_of)}` : "برآوردی انتخاب نشده است";
@@ -86,7 +88,7 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
                 { label: "مقدار مواد", detail: "نسخه تأییدشده BOM" },
                 { label: "زمان", detail: "نسخه تأییدشده OPC و زمان استاندارد منتشرشده" },
                 { label: "قیمت و نرخ", detail: "نسخه‌های تأییدشده قیمت مواد و کارت نرخ، با تاریخ اثر" },
-                { label: "پول", detail: "ریال؛ نمایش تومان هنوز تصمیم گرفته نشده است" },
+                { label: "پول", detail: "ثبت و ورود به ریال؛ «واحد پول» فقط نمایش را عوض می‌کند (تومان = ریال ÷ ۱۰). پیشنهاد صادرشده همیشه به ریال است" },
               ]}
             />
             {mayQuote ? (
@@ -192,14 +194,7 @@ function Calculator({ list, selected, query, listQuery, mayRead, onReview }: Cal
               </select>
             )}
           </Field>
-          <Field label="واحد پول">
-            {(id) => (
-              <select id={id} className="input" value="IRR" disabled={!may} onChange={() => undefined} data-testid="calc-currency">
-                <option value="IRR">ریال</option>
-                <option value="IRT" disabled>تومان — در انتظار تصمیم</option>
-              </select>
-            )}
-          </Field>
+          <CurrencyField testId="calc-currency" />
           <JalaliDateField key={firstDay} label="تاریخ مبنای قیمت و نرخ" value={asOf} onChange={setDay} testId="calc-asof" />
         </div>
         {selected ? <OutdatedWarning kinds={kinds} /> : null}
@@ -248,7 +243,8 @@ function ReviewButton({ e, onReview }: { e: Estimate; onReview: () => void }) {
 }
 
 function Head() {
-  return <thead><tr><th scope="col">بخش هزینه</th><th scope="col">ریال / واحد</th><th scope="col">مبنای محاسبه</th></tr></thead>;
+  const { unit } = useCurrency();
+  return <thead><tr><th scope="col">بخش هزینه</th><th scope="col">{unit} / واحد</th><th scope="col">مبنای محاسبه</th></tr></thead>;
 }
 
 function EmptyBreakdown() {
@@ -357,6 +353,7 @@ function BasisDialog({ onClose, onPick }: { onClose: () => void; onPick: (b: Bas
 // ------------------------------------------------------------------------------------------------ comparison
 function Curve({ list, selected, loading }: { list: Estimate[]; selected: Estimate | null; loading: boolean }) {
   const items = selected ? comparison(list, selected).slice(-8) : [];
+  const money = useCurrency();
   const values = items.map((e) => e.unit_cost_rial);
   const none = values.every((v) => !v);
   return (
@@ -365,7 +362,7 @@ function Curve({ list, selected, loading }: { list: Estimate[]; selected: Estima
         {items.length === 0 ? <li className="p10chart__empty">{loading ? "در حال دریافت…" : "تیراژی محاسبه نشده است."}</li> : null}
         {items.map((e) => {
           const share = barShare(e.unit_cost_rial, values);
-          const text = e.unit_cost_rial === undefined ? RESTRICTED : e.unit_cost_rial === null ? "ناقص" : rial(e.unit_cost_rial);
+          const text = e.unit_cost_rial === undefined ? RESTRICTED : e.unit_cost_rial === null ? "ناقص" : money.text(e.unit_cost_rial);
           return (
             <li key={e.id} className="p10chart__group" title={`${faNumber(e.quantity)} عدد: ${text}`} data-testid="curve-bar" data-known={share !== null}>
               <span className={share === null ? "p10chart__bar p10chart__bar--none" : "p10chart__bar"} style={share === null ? undefined : { height: `${String(Math.max(2, share))}%` }} aria-hidden="true" />
@@ -430,7 +427,7 @@ function Versions({ estimates, quotes, selectedId, listQuery, quotesFailed, onQu
                     <tr key={row.r.id} data-testid="quote-row" data-status={row.r.status}>
                       <td>پیشنهاد <bdi dir="ltr">{row.q.quote_no}</bdi> · نسخه {toFaDigits(row.r.revision_no)} · {names.get(row.q.customer_id) ?? <>مشتری <code dir="ltr" title={row.q.customer_id}>{shortId(row.q.customer_id)}</code></>}</td>
                       <td>{byId.has(row.r.estimate_id) ? faNumber(byId.get(row.r.estimate_id)?.quantity ?? "") : "—"}</td>
-                      <td>{byId.has(row.r.estimate_id) ? <Money value={byId.get(row.r.estimate_id)?.unit_cost_rial} /> : "—"} <span className="p10price">قیمت: <Money value={row.r.unit_price_rial} /></span></td>
+                      <td>{byId.has(row.r.estimate_id) ? <Money value={byId.get(row.r.estimate_id)?.unit_cost_rial} fixed={fixedOffer(row.r)} /> : "—"} <span className="p10price">قیمت: <Money value={row.r.unit_price_rial} fixed={fixedOffer(row.r)} /></span></td>
                       <td><StatusChip {...toneLabel(QUOTE_STATUS, row.r.status)} testId="quote-row-status" /></td>
                       <td>{row.r.issued_at ? formatJalaliDateTime(row.r.issued_at) : row.r.valid_until ? `اعتبار تا ${formatJalaliDate(row.r.valid_until)}` : "—"}</td>
                       <td><button type="button" className="linkbtn" onClick={() => { onQuote(row.q.id); }} data-testid="quote-open">{row.r.status === "ISSUED" || row.r.status === "WITHDRAWN" || row.r.status === "EXPIRED" || row.r.status === "REVISED" ? "جزئیات" : "جزئیات و اقدام"}</button></td>

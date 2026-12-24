@@ -18,6 +18,7 @@ import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { shortId } from "../lib/labels06";
 import { METRIC_STATE, METRIC_STATUS, OPEN10 } from "../lib/labels10";
+import { CURRENCY_FA, moneyParts, useCurrency } from "../lib/currency10";
 import { faNumber } from "../lib/money10";
 import { periodOf, type Span } from "../lib/period10";
 import { useMetrics } from "../lib/queries10";
@@ -163,12 +164,14 @@ function Trend({ published, loading, failed, onLineage }: { published: MetricRev
 /** One stored value with everything that says how far it can be trusted. */
 function Value({ v, unit, onLineage }: { v: MetricValue; unit: string; onLineage: (v: MetricValue) => void }) {
   const usable = v.state === "OK" || v.state === "STALE";
+  const { currency } = useCurrency();
+  const figure = (x: string) => (unit === CURRENCY_FA.IRR ? moneyParts(x, currency) : [faNumber(x), unit] as const); // a metric in rial follows the choice of page 34
   return (
     <li className="p10value" data-testid="metric-value" data-state={v.state}>
       <p className="p10value__head"><StatusChip {...toneLabel(METRIC_STATE, v.state)} testId="metric-state" /> <span>پوشش: {toFaDigits(v.coverage_known)} از {toFaDigits(v.coverage_total)} رکورد</span> <span>محاسبه: {formatJalaliDateTime(v.computed_at)}</span></p>
       {v.state === "STALE" ? <p className="ruleline ruleline--warning ruleline--tight">داده یک یا چند منبع هنگام محاسبه کهنه بوده است؛ پیش از تصمیم، زمان منبع را ببینید.</p> : null}
       <ul className="p10value__points">
-        {v.points.map((p, i) => <li key={`${p.dimension_values.join("|")}-${String(i)}`}>{p.dimension_values.length > 0 ? <span>{p.dimension_values.join(" · ")}: </span> : null}<strong>{usable && p.value !== null ? faNumber(p.value) : "بدون مقدار"}</strong>{usable && p.value !== null ? ` ${unit}` : ""}</li>)}
+        {v.points.map((p, i) => <li key={`${p.dimension_values.join("|")}-${String(i)}`}>{p.dimension_values.length > 0 ? <span>{p.dimension_values.join(" · ")}: </span> : null}<strong>{usable && p.value !== null ? figure(p.value)[0] : "بدون مقدار"}</strong>{usable && p.value !== null ? ` ${figure(p.value)[1]}` : ""}</li>)}
       </ul>
       <p className="p10hint">منبع: {v.source_watermarks.length === 0 ? "ثبت نشده" : v.source_watermarks.map((s, i) => <span key={s.source}>{i > 0 ? "، " : ""}<bdi dir="ltr">{s.source}</bdi> ({s.as_of ? formatJalaliDateTime(s.as_of) : "زمان نامعلوم"}{s.stale ? "، کهنه" : ""})</span>)}</p>
       <button type="button" className="btn btn--outline btn--small" onClick={() => { onLineage(v); }} data-testid="metric-lineage">پیگیری تا منبع</button>

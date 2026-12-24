@@ -20,7 +20,7 @@ A closed page asks the server for nothing.
 |---|---|---|---|
 | 34 | «تخمین بدون OPC», copied similar sample | not built | rejected (discovery §9) |
 | 34 | curve between quantities | bars only for calculated quantities; no figure = dashed bar | no interpolation |
-| 34 | تومان | option visible and disabled; every amount says «ریال» | P10-D2 open |
+| 34 | «واحد پول» | changes how amounts are shown, not what is stored or sent; open to everybody who reads the page | P10-D2, answered 2026-12-24 |
 | 34 | cost rows with demo amounts | one row per contract component; a gap has a name; a component with one missing line has no partial sum | never zero |
 | 34 | «سرشکن» rows (tooling, packaging, waiting, fixed order cost) | one row each, «در نرخ سربار», no amount and no zero | rule `p10-standard-cost-4` (approved by the employer on 2026-12-24): the overhead rate pays for them |
 | 34 | set-up | own rows for person and machine, «یک بار در سفارش × نرخ» | one set-up per order |
@@ -48,6 +48,16 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
 - «وضعیت قیمت منابع» is «معتبر» only when every material line has an amount.
 - At 390 px the cost table wraps and shows its three columns; it scrolls down inside its panel. The number of lines per
   component is left out there; it is in «ردیف‌های محاسبه».
+
+## Rial and toman (10.5e; P10-D2, answered by the employer on 2026-12-24)
+- Amounts are stored, sent and entered in rial. «واحد پول» on page 34 chooses rial or toman for reading; the unit stands beside every amount.
+- **One choice** (`src/lib/currency10.ts`) for page 34, offers, rates, material prices and page 35. Rates and material prices have the same field, because some
+  roles never open page 34 (supply). On page 35 it changes only a metric whose unit is «ریال»; none exists yet.
+- It is remembered in this browser (`aleekhan.money.unit`), like the pin of the menu, also after a logout. It holds no data. An unknown stored value means rial.
+- Toman = rial with the decimal point one digit to the left, on text: nothing is rounded. A share per unit that was rounded to a whole rial keeps its «≈».
+- **Entry** says «ریال» and shows both readings, «۲۱۰٬۰۰۰ ریال (۲۱٬۰۰۰ تومان)». So do the dialogs that decide a rate or a material price and those that review or
+  issue an offer.
+- **Always rial:** an offer that is issued, expired, replaced or withdrawn (its whole row and its margin), and pay (page 38). There is no export on these pages.
 
 ## Page 34: an outdated estimate (10.5c; P10-D13, answered by the employer on 2026-12-24)
 - `outdated_kinds` comes only with ONE estimate (`getEstimate`), so lists and the choice of an estimate in an offer carry no mark.

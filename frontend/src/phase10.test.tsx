@@ -14,8 +14,9 @@ import { COMPONENTS, PERM10, type Estimate, type EstimateLine } from "./api/phas
 import { AuthCtx, type AuthState, type AuthStatus } from "./auth/context";
 import { outcomeUnknown, useAction10 } from "./lib/action10";
 import { COMPONENT_FA, IN_OVERHEAD, LABOUR_AGAIN, LABOUR_FIX, LABOUR_RUN_429, LABOUR_UNKNOWN, NEXT10, nextStep, OLD_RULE_WHY, OPEN10, OUTDATED_FA, PROBLEM_FA, problemWhy, REASON10, RESTRICTED } from "./lib/labels10";
+import { bothUnits, CURRENCY_KEY, moneyText, setCurrency } from "./lib/currency10";
 import { todayTehranIso } from "./lib/jalali";
-import { barShare, comparison, componentRows, faNumber, moneyInput, perUnit, quantityInput, rial, scaled } from "./lib/money10";
+import { barShare, comparison, componentRows, faNumber, moneyInput, perUnit, quantityInput, rial, scaled, tomanOf } from "./lib/money10";
 import { NAV } from "./lib/nav";
 import { PAY_VISIBLE_MS } from "./lib/payReveal";
 import { periodOf } from "./lib/period10";
@@ -60,6 +61,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  setCurrency("IRR");
   localStorage.clear();
   sessionStorage.clear();
 });
@@ -966,5 +968,113 @@ describe("10.5d names for HR and the cost officer (P10-D14)", () => {
   });
   it("each source is bound to its own permission", () => {
     expect([HR_MEMBERS, ...SKILL_GROUPS].map((x) => x.permission)).toEqual([PERM10.skillRead, PERM10.skillRead, PERM10.ratePropose]);
+  });
+});
+
+describe("10.5e toman for reading (P10-D2)", () => {
+  it("the decimal point moves by text: big amounts, decimals, less than one toman, negative; never rounded", () => {
+    for (const [rialText, toman] of [
+      ["9007199254740993.0001", "900719925474099.30001"], ["999999999999999999", "99999999999999999.9"], ["1200", "120.0"], ["12", "1.2"], ["7", "0.7"], ["0", "0.0"], ["0.0001", "0.00001"], ["-15", "-1.5"], ["-7.25", "-0.725"],
+    ] as const) expect(tomanOf(rialText)).toBe(toman);
+    expect(tomanOf("1e5")).toBeNull();
+    expect(moneyText("9007199254740993.0001", "IRT")).toBe("۹۰۰٬۷۱۹٬۹۲۵٬۴۷۴٬۰۹۹٫۳۰۰۰۱ تومان");
+    expect(moneyText("-1250", "IRT")).toBe("−۱۲۵ تومان");
+    expect(moneyText("-1250", "IRR")).toBe("−۱٬۲۵۰ ریال");
+    expect(moneyText("not a number", "IRT")).toBe("not a number ریال"); // unknown text is never passed off as toman
+    expect(bothUnits("210000")).toBe("۲۱۰٬۰۰۰ ریال (۲۱٬۰۰۰ تومان)");
+  });
+  const revision = (status: string) => ({ id: id(21), row_version: 1, quote_id: id(20), revision_no: 1, estimate_id: id(1), currency: "IRR", unit_price_rial: "1000", margin_basis: "مبنا", margin_amount_rial: "-15", valid_until: null, status, created_by: id(5), reviewed_by: null, reviewed_at: null, review_note: null, issued_by: null, issued_at: null, issue_note: null, withdrawn_by: null, withdrawn_at: null, withdraw_reason: null });
+  const quote = (status: string) => ({ id: id(20), row_version: 1, quote_no: "Q-SYN-1", customer_id: id(6), commercial_request_id: null, revisions: [revision(status)] });
+  const open = async (status = "DRAFT") => {
+    const e = est(1, "10", { total_amount_rial: "925", unit_cost_rial: "92.5", lines: [line("MATERIAL", "920"), line("LABOUR", "5")] });
+    const post = vi.fn(() => json(quote("DRAFT"), 201));
+    stubFetch({
+      "/api/v1/costing/estimates": page([e]), [`/api/v1/costing/estimates/${e.id}`]: () => json(e, 200, { ETag: '"1"' }),
+      "/api/v1/costing/quotes": (_u: string, init?: RequestInit) => (init?.method === "POST" ? post() : page([quote(status)])()),
+    });
+    // reads the page and may not calculate: the choice is for everybody
+    render(<Shell perms={[PERM10.estimateRead, PERM10.breakdownRead, PERM10.quoteRead, PERM10.quoteManage]} qc={client()}><PricingPage estimateId={e.id} /></Shell>);
+    await screen.findByTestId("quote-row");
+    await screen.findByTestId("component-MATERIAL");
+    return post;
+  };
+  it("one choice on page 34 changes every amount and its unit, asks the server for nothing and is remembered", async () => {
+    await open();
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("۹۲۵ ریال");
+    const before = vi.mocked(fetch).mock.calls.length;
+    fireEvent.change(screen.getByTestId("calc-currency"), { target: { value: "IRT" } });
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("۹۲٫۵ تومان");
+    expect(screen.getByTestId("kpi-unit")).toHaveTextContent("۹٫۲۵ تومان");
+    expect(screen.getByTestId("component-MATERIAL")).toHaveTextContent("۹٫۲ تومان");
+    expect(screen.getByTestId("component-LABOUR")).toHaveTextContent("≈ ۰٫۱ تومان"); // 0.5 rial per unit was rounded to a rial, and still says so
+    expect(screen.getByTestId("breakdown-table")).toHaveTextContent("تومان / واحد");
+    expect(screen.getByTestId("curve-bar")).toHaveTextContent("۹٫۲۵ تومان");
+    expect(screen.getByTestId("quote-row")).toHaveTextContent("قیمت: ۱۰۰ تومان"); // a draft follows the choice
+    for (const t of ["kpi-total", "breakdown-table", "versions-table"]) expect(screen.getByTestId(t)).not.toHaveTextContent("ریال");
+    expect(vi.mocked(fetch).mock.calls).toHaveLength(before);
+    expect(localStorage.getItem(CURRENCY_KEY)).toBe("IRT");
+  });
+  it.each([["DRAFT", "۱۰۰ تومان", "−۱٫۵ تومان"], ["ISSUED", "۱٬۰۰۰ ریال", "−۱۵ ریال"], ["WITHDRAWN", "۱٬۰۰۰ ریال", "−۱۵ ریال"]])("an offer that is %s shows %s and a negative margin of %s", async (status, price, margin) => {
+    setCurrency("IRT");
+    stubFetch({ [`/api/v1/costing/quotes/${id(20)}`]: () => json(quote(status)) });
+    render(<Shell perms={[PERM10.quoteRead]} qc={client()}><QuoteDialog quoteId={id(20)} estimates={[]} onClose={vi.fn()} /></Shell>);
+    expect(await screen.findByTestId("quote-price")).toHaveTextContent(price);
+    expect(screen.getByTestId("quote-margin")).toHaveTextContent(margin);
+  });
+  it("the whole row of an issued offer stays in rial", async () => {
+    setCurrency("IRT");
+    await open("ISSUED");
+    expect(screen.getByTestId("quote-row")).toHaveTextContent(/۹۲٫۵ ریال.*قیمت: ۱٬۰۰۰ ریال/);
+    expect(screen.getByTestId("quote-row")).not.toHaveTextContent("تومان");
+  });
+  it("entry is in rial under either choice, with the toman reading beside it; the typed rial is sent", async () => {
+    setCurrency("IRT");
+    const sent: unknown[] = [];
+    stubFetch({
+      "/api/v1/costing/rate-cards": page([{ id: id(30), row_version: 1, code: "SYN-M", name_fa: "کارت ساختگی", kind: "MACHINE", resource_class_id: id(40), rate_unit: "PER_MACHINE_MINUTE", overhead_driver: null }]),
+      [`/api/v1/costing/rate-cards/${id(30)}/revisions`]: (_u: string, init?: RequestInit) => { if (init?.method === "POST") sent.push(JSON.parse(typeof init.body === "string" ? init.body : "null")); return page([])(); },
+    });
+    render(<Shell perms={[PERM10.rateRead, PERM10.ratePropose]} qc={client()}><RatesPage cardId={null} /></Shell>);
+    expect(await screen.findByTestId("rate-card")).toHaveTextContent("تومان / ماشین-دقیقه");
+    expect(screen.getByTestId("rates-currency")).toHaveValue("IRT"); // the same choice as on page 34
+    fireEvent.click(screen.getByTestId("rate-propose"));
+    const dialog = screen.getByTestId("rate-dialog");
+    expect(dialog).toHaveTextContent("نرخ (ریال / ماشین-دقیقه)");
+    expect(dialog).toHaveTextContent("تومان وارد نکنید");
+    fireEvent.change(screen.getByTestId("rate-amount"), { target: { value: "61005" } });
+    expect(dialog).toHaveTextContent("۶۱٬۰۰۵ ریال (۶٬۱۰۰٫۵ تومان)");
+    fireEvent.change(screen.getByTestId("rate-reason"), { target: { value: "دلیل ساختگی" } });
+    fireEvent.click(screen.getByTestId("rate-submit"));
+    await waitFor(() => { expect(sent).toHaveLength(1); });
+    expect(sent[0]).toMatchObject({ amount_rial: "61005" });
+    expect(JSON.stringify(sent[0])).not.toMatch(/IRT|toman|6100\.5/);
+  });
+  it("a change in another tab is followed; an unknown stored value is rial", async () => {
+    await open();
+    localStorage.setItem(CURRENCY_KEY, "IRT");
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: CURRENCY_KEY })); });
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("تومان");
+    localStorage.setItem(CURRENCY_KEY, "XXX");
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: CURRENCY_KEY })); });
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("ریال");
+  });
+  it("page 35 follows the choice only for a metric in rial; any other unit stays as defined", async () => {
+    setCurrency("IRT");
+    const metric = (unit: string) => ({ id: id(1), metric_id: id(2), metric_code: "syn_metric", revision_no: 1, name_fa: "شاخص ساختگی", formula_key: "syn", formula_text: "ساختگی", unit, required_sources: ["syn_source"], allowed_dimensions: [], owner_unit: "ساختگی", status: "PUBLISHED", row_version: 1, proposed_by: id(3), decided_by: null, decided_at: null, published_at: null });
+    const value = { snapshot_id: id(4), metric_code: "syn_metric", metric_revision_no: 1, state: "STALE", period_from: "2026-01-01", period_to: "2026-01-01", computed_at: "2026-01-02T08:00:00Z", coverage_known: 1, coverage_total: 1, source_watermarks: [{ source: "syn_source", as_of: "2026-01-01T07:00:00Z", stale: true }], points: [{ dimension_values: [], value: "1234" }], lineage_count: 0 };
+    for (const [unit, text] of [["ریال", "۱۲۳٫۴ تومان"], ["عدد", "۱٬۲۳۴ عدد"]] as const) {
+      stubFetch({ "/api/v1/analytics/metrics": page([metric(unit)]), "/api/v1/analytics/query": () => json({ items: [value] }) });
+      render(<Shell perms={[PERM10.metricRead]} qc={client()}><ManagementReportPage /></Shell>);
+      expect(await screen.findByTestId("metric-value")).toHaveTextContent(text);
+      cleanup();
+    }
+  });
+  it("pay stays in rial", async () => {
+    setCurrency("IRT");
+    stubFetch({});
+    render(<Shell perms={[PERM10.payRead, PERM10.payRequestCreate]} qc={client()}><HrSkillsPage /></Shell>);
+    fireEvent.click(await screen.findByTestId("pay-new"));
+    expect(screen.getByTestId("pay-new-dialog")).toHaveTextContent("مبلغ پیشنهادی (ریال)");
+    expect(screen.getByTestId("pay-new-dialog")).not.toHaveTextContent("تومان");
   });
 });

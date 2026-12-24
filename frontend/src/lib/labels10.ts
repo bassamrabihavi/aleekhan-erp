@@ -1,5 +1,5 @@
 // Persian labels of the PHASE_10 pages (PHASE_10_DISCOVERY §9) and the texts of its refusals. Machine values stay in
-// the API. Money is rial and always labelled; an unknown figure is a named text, a figure the reader may not see is
+// the API. Money is always labelled (lib/currency10.ts); an unknown figure is a named text, a figure the reader may not see is
 // «دسترسی محدود» - never 0 and never a sample number.
 import { toFaDigits } from "./format";
 import type { ToneLabel } from "./labels";
@@ -10,7 +10,6 @@ export const RESTRICTED = "دسترسی محدود";
 /** What is still open and closes a part of the pages. The ids are the packet's temporary ones where no DEC exists. */
 export const OPEN10 = {
   costing: { id: "DEC-021", text: "روش محاسبه بهای استاندارد" },
-  currency: { id: "P10-D2", text: "نمایش تومان" },
   skillLevels: { id: "P10-D6", text: "مقیاس سطح مهارت" },
   metrics: { id: "P10-D7", text: "شاخص‌های اول داشبورد و منبع آن‌ها" },
   performance: { id: "P10-D5", text: "نمایش عملکرد فردی" },
@@ -167,11 +166,13 @@ export const PERIOD_STATUS: Record<string, ToneLabel> = {
   SUPERSEDED: { label: "جایگزین‌شده", tone: "neutral" },
 };
 export const RATE_KIND: Record<RateKind, string> = { LABOUR: "دستمزد", MACHINE: "ماشین", OVERHEAD: "سربار" };
-export const RATE_UNIT: Record<string, string> = {
-  PER_PERSON_MINUTE: "ریال / نفر-دقیقه",
-  PER_MACHINE_MINUTE: "ریال / ماشین-دقیقه",
-  PER_OVERHEAD_DRIVER_UNIT: "ریال / دقیقه کار",
+/** What a rate is per; the unit of money stands before it. */
+export const RATE_PER: Record<string, string> = {
+  PER_PERSON_MINUTE: "نفر-دقیقه",
+  PER_MACHINE_MINUTE: "ماشین-دقیقه",
+  PER_OVERHEAD_DRIVER_UNIT: "دقیقه کار",
 };
+export const rateUnit = (per: string, money: string): string => (RATE_PER[per] ? `${money} / ${RATE_PER[per]}` : money);
 export const PRICE_BASIS: Record<PriceBasis, string> = {
   LAST_PURCHASE: "آخرین خرید",
   SUPPLIER_QUOTATION: "پیش‌فاکتور تأمین‌کننده",

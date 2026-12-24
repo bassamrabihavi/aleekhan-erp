@@ -12,16 +12,17 @@ import { DisabledAction, JalaliDateField, PageHead, PageInfoButtons } from "../c
 import { TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
 import { useAction10 } from "../lib/action10";
+import { bothUnits, RIAL_ENTRY } from "../lib/currency10";
 import { toFaDigits } from "../lib/format";
 import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { shortId } from "../lib/labels06";
 import { PERIOD_STATUS, PRICE_BASIS, UUID } from "../lib/labels10";
-import { moneyInput, rial } from "../lib/money10";
+import { moneyInput } from "../lib/money10";
 import { pickMaterial, pickUom } from "../lib/pickers10";
 import { liveRow, useAll10, useMaterialNames } from "../lib/queries10";
 import { Section, ToggleBar } from "./phase05Shared";
-import { ActionError10, DecideCell, DecisionDialog, DeniedPage, FormButtons, Money, P10Tabs, RefField } from "./phase10Shared";
+import { ActionError10, CurrencyField, DecideCell, DecisionDialog, DeniedPage, FormButtons, Money, P10Tabs, RefField } from "./phase10Shared";
 
 const PAGE = "بازرگانی و مالی · صفحه ۳۴";
 const TITLE = "قیمت مواد";
@@ -59,7 +60,10 @@ export function MaterialPricesPage() {
       />
       <P10Tabs group="pricing" current="prices" />
       <Section title="نسخه‌های قیمت" titleId="prices-title" testId="prices" extra={<ToggleBar value={filter} options={[{ id: "all", label: "همه" }, { id: "open", label: "منتظر تأیید" }, { id: "valid", label: "قابل استفاده امروز" }]} onChange={setFilter} label="فیلتر قیمت" />}>
-        <Field label="ماده">{(id) => <select id={id} className="input input--narrow" value={material} onChange={(e) => { setMaterial(e.target.value); }} data-testid="price-material-filter"><option value="">همه مواد این فهرست</option>{known.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select>}</Field>
+        <div className="formgrid formgrid--two">
+          <Field label="ماده">{(id) => <select id={id} className="input" value={material} onChange={(e) => { setMaterial(e.target.value); }} data-testid="price-material-filter"><option value="">همه مواد این فهرست</option>{known.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select>}</Field>
+          <CurrencyField testId="prices-currency" />
+        </div>
         <DataView query={q} loading="در حال دریافت قیمت‌ها…" errorTitle="قیمت‌ها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "هنوز قیمتی ثبت نشده است.", hint: "بدون قیمت، بخش مواد اولیه در برآورد «قیمت ماده ثبت نشده» می‌ماند." }}>
           {() => (
             <TableWrap>
@@ -88,7 +92,7 @@ export function MaterialPricesPage() {
       </Section>
       {dlg?.kind === "propose" ? <PriceDialog known={known} units={[...new Set(all.map((p) => p.uom_id))]} onClose={() => { setDlg(null); }} /> : null}
       {dlg?.kind === "decide" ? (
-        <DecisionDialog title="تصمیم قیمت ماده" summary={<p>{label(dlg.price.material_id) ?? shortId(dlg.price.material_id)} · {rial(dlg.price.amount_rial)} برای هر <bdi dir="ltr">{dlg.price.uom_id}</bdi> · {PRICE_BASIS[dlg.price.basis]} · از {formatJalaliDate(dlg.price.effective_from)}<br />دلیل: {dlg.price.reason}</p>} send={(body, key) => send10(`/costing/material-prices/${dlg.price.id}/decide`, g10.materialPrice, body, key, liveRow(all, dlg.price).row_version)} invalidate={[K10.prices, K10.estimates]} onClose={() => { setDlg(null); }} />
+        <DecisionDialog title="تصمیم قیمت ماده" summary={<p>{label(dlg.price.material_id) ?? shortId(dlg.price.material_id)} · {bothUnits(dlg.price.amount_rial)} برای هر <bdi dir="ltr">{dlg.price.uom_id}</bdi> · {PRICE_BASIS[dlg.price.basis]} · از {formatJalaliDate(dlg.price.effective_from)}<br />دلیل: {dlg.price.reason}</p>} send={(body, key) => send10(`/costing/material-prices/${dlg.price.id}/decide`, g10.materialPrice, body, key, liveRow(all, dlg.price).row_version)} invalidate={[K10.prices, K10.estimates]} onClose={() => { setDlg(null); }} />
       ) : null}
     </div>
   );
@@ -112,7 +116,7 @@ function PriceDialog({ known, units, onClose }: { known: { id: string; label: st
         <RefField label="ماده" noun="ماده" testId="price-material" value={material} onChange={setMaterial} permission={PERM4.materialRead} queryKey={[...K10.ref, "material"]} fetchPage={pickMaterial} known={known} />
         <RefField label="واحد" noun="واحد" testId="price-uom" value={uom} onChange={setUom} permission={PERM4.materialRead} queryKey={[...K10.ref, "uom"]} fetchPage={pickUom} searchable={false} known={units.map((u) => ({ id: u, label: u }))} pattern={uomCode} patternHint="کد واحد را وارد کنید؛ مانند PIECE." />
         <Field label="مبنای قیمت">{(id) => <select id={id} className="input" value={basis} onChange={(e) => { setBasis(e.target.value as PriceBasis); }} data-testid="price-basis">{(Object.keys(PRICE_BASIS) as PriceBasis[]).map((b) => <option key={b} value={b}>{PRICE_BASIS[b]}</option>)}</select>}</Field>
-        <Field label="قیمت هر واحد (ریال)" hint={price ? rial(price) : "عدد به ریال؛ تومان وارد نکنید."}>{(id, h) => <input id={id} aria-describedby={h} className="input" dir="ltr" inputMode="decimal" autoComplete="off" value={amount} aria-invalid={amount !== "" && !price} onChange={(e) => { setAmount(e.target.value); }} data-testid="price-amount" />}</Field>
+        <Field label="قیمت هر واحد (ریال)" hint={price ? bothUnits(price) : RIAL_ENTRY}>{(id, h) => <input id={id} aria-describedby={h} className="input" dir="ltr" inputMode="decimal" autoComplete="off" value={amount} aria-invalid={amount !== "" && !price} onChange={(e) => { setAmount(e.target.value); }} data-testid="price-amount" />}</Field>
         <JalaliDateField label="اثر از" required value={from} onChange={setFrom} testId="price-from" />
         <JalaliDateField label="آخرین روز اعتبار (اختیاری)" value={until} onChange={setUntil} testId="price-until" />
         <Field label="دلیل و مستند قیمت">{(id) => <textarea id={id} className="input" rows={2} maxLength={2000} value={reason} onChange={(e) => { setReason(e.target.value); }} data-testid="price-reason" />}</Field>

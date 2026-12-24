@@ -1,0 +1,121 @@
+== e2e environment
+PGHOST=127.0.0.1 PGPORT=5432 PGPASSWORD set: no (value never printed)
+PG_BIN set: no | E2E_DB=test_p10ui5e_fid | E2E_PYTHON: python
+E2E_BROWSER_CHANNEL=(unset: bundled chromium)
+E2E_SCREENSHOT_DIR set: no | E2E_HTML_REPORT set: no | E2E_OUTPUT_DIR set: no
+playwright: 1.64.1
+node: v24.24.0 (linux/x64)
+browser channel: (bundled chromium)
+PLAYWRIGHT_BROWSERS_PATH set: yes
+browser version: 159.0.8154.112
+== server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+== create throw-away database test_p10ui5e_fid
+NOTICE:  database "test_p10ui5e_fid" does not exist, skipping
+== migrate (ALEEKHAN_ENV=dev, db=test_p10ui5e_fid)
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+  Applying platform_core.0001_initial... OK
+  Applying platform_core.0002_db_triggers... OK
+  Applying platform_core.0003_seed_schema_meta... OK
+  Applying platform_core.0004_integration... OK
+  Applying platform_core.0005_integration_triggers... OK
+  Applying platform_core.0006_seed_integration_sources... OK
+  Applying platform_core.0007_phase01_platform_schema... OK
+  Applying platform_core.0008_phase01_db_guards... OK
+  Applying platform_core.0009_phase01_constraint_names... OK
+  Applying platform_core.0010_seed_phase01_catalogue... OK
+  Applying platform_core.0011_phase01_engine... OK
+  Applying platform_core.0012_phase01_engine_rework... OK
+  Applying platform_core.0013_dec055_bootstrap_self_approval... OK
+  Applying platform_core.0014_dec056_owner_approval_rights... OK
+  Applying platform_core.0015_dec056_matrix_v12... OK
+  Applying platform_core.0016_outbox_provenance_and_order... OK
+  Applying platform_core.0017_dec056_matrix_v13... OK
+  Applying platform_core.0018_outbox_discard_and_orphan_job... OK
+  Applying platform_core.0019_phase02_identity_commercial_schema... OK
+  Applying platform_core.0020_phase02_db_guards... OK
+  Applying platform_core.0021_phase02_seed_catalogue... OK
+  Applying platform_core.0022_dec057_matrix_v20... OK
+  Applying platform_core.0023_phase02_engine... OK
+  Applying platform_core.0024_dec057_dec059_matrix_v21... OK
+  Applying platform_core.0025_phase02_api_numbers... OK
+  Applying platform_core.0026_phase02_planning_catalogue_source... OK
+  Applying platform_core.0027_dec057_matrix_v22... OK
+  Applying platform_core.0028_phase02_golden_summary... OK
+  Applying platform_core.0029_dec059_cr_open_expiry... OK
+  Applying platform_core.0030_phase03_engineering_schema... OK
+  Applying platform_core.0031_phase03_db_guards... OK
+  Applying platform_core.0032_phase03_seed_sources... OK
+  Applying platform_core.0033_dec062_matrix_v30... OK
+  Applying platform_core.0034_phase03_engine_numbers... OK
+  Applying platform_core.0035_dec008_die_code_reissue... OK
+  Applying platform_core.0036_dec062_engineering_read_rights... OK
+  Applying platform_core.0037_phase03_integration... OK
+  Applying platform_core.0038_dec073_dxf_run_retry... OK
+  Applying platform_core.0039_phase04_schema... OK
+  Applying platform_core.0040_phase04_db_guards... OK
+  Applying platform_core.0041_phase04_seed_catalogue... OK
+  Applying platform_core.0042_dec074_matrix_v40... OK
+  Applying platform_core.0043_phase04_engine_guards... OK
+  Applying platform_core.0044_package_release_pins... OK
+  Applying platform_core.0045_phase04_integration... OK
+  Applying platform_core.0046_phase05_schema... OK
+  Applying platform_core.0047_phase05_db_guards... OK
+  Applying platform_core.0048_phase05_seed_catalogue... OK
+  Applying platform_core.0049_dec084_matrix_v50... OK
+  Applying platform_core.0050_phase05_integration... OK
+  Applying platform_core.0051_phase06_schema... OK
+  Applying platform_core.0052_phase06_db_guards... OK
+  Applying platform_core.0053_phase06_rollback_guard... OK
+  Applying platform_core.0054_dec094_matrix_v60... OK
+  Applying platform_core.0055_phase06_snapshot_same_as_of... OK
+  Applying platform_core.0056_phase06_unlotted_opening... OK
+  Applying platform_core.0057_phase06_count_entry_mark... OK
+  Applying platform_core.1001_phase10_schema... OK
+  Applying platform_core.1002_phase10_db_guards... OK
+  Applying platform_core.1003_phase10_rollback_guard... OK
+  Applying platform_core.1004_phase10_matrix_v100... OK
+  Applying platform_core.1005_phase10_labour_overhead... OK
+  Applying platform_core.1006_phase10_jobs... OK
+== playwright: fidelity harness (build commit 34384a8476be)
+
+Running 2 tests using 1 worker
+
+  ✓  1 [chromium] › e2e/fidelity/fidelity.spec.ts:634:1 › @fidelity mockup specs: extracted (FIDELITY_EXTRACT=1) or verified against the mockup sha256 (379ms)
+  ✘  2 [chromium] › e2e/fidelity/fidelity.spec.ts:651:1 › @fidelity built pages: score per page per width, baseline + side-by-side screenshots (23.9s)
+
+
+  1) [chromium] › e2e/fidelity/fidelity.spec.ts:651:1 › @fidelity built pages: score per page per width, baseline + side-by-side screenshots 
+
+    Error: expect(received).toHaveLength(expected)
+
+    Expected length: 13
+    Received length: 14
+    Received array:  [{"id": "34", "ready": [Function ready], "reasons": null, "route": "/pricing/estimates/eef6ce15-ef44-4852-99c4-f69369c5d15f", "title": "COMPLETE, reviewed"}, {"id": "34-new", "ready": [Function ready], "reasons": null, "route": "/pricing/estimates/2559e0ec-3a6f-49ee-8708-c643041e60f6", "title": "COMPLETE, made through the UI, not reviewed"}, {"after": [Function after], "id": "34-toman", "ready": [Function ready], "reasons": null, "route": "/pricing/estimates/eef6ce15-ef44-4852-99c4-f69369c5d15f", "title": "the estimate of 34, amounts shown in toman"}, {"id": "34-labour", "reasons": 1, "route": "/pricing/estimates/5e6ba4e1-836e-4e9b-8cd2-96434f6a26ad", "title": "INCOMPLETE: no labour rate"}, {"id": "34-overhead", "reasons": 1, "route": "/pricing/estimates/96df5138-9260-4f45-97a6-df5e445085a1", "title": "INCOMPLETE: no overhead rate"}, {"id": "34-inputs", "reasons": 2, "route": "/pricing/estimates/45ae5af1-bce7-4c73-b185-186d0dcde201", "title": "INCOMPLETE: no labour, machine and overhead rate, no material price"}, {"id": "34-waiting", "reasons": 1, "route": "/pricing/estimates/59ff4bec-1200-4e91-bb50-a0d15b463e44", "title": "INCOMPLETE: work minutes on a waiting operation, no rule"}, {"id": "34-hidden", "ready": [Function ready], "reasons": null, "route": "/pricing/estimates/ae083dbd-5b17-487b-89c1-cf62c0fed6c5", "session": {"ctx": {"_guid": "browser-context@c74cb9cda62fc396c6ffb2539f98d977", "_type": "BrowserContext"}, "page": {"_guid": "page@c9ba13667a4ba1665b041a53e79744f2", "_type": "Page"}, "totp": {"last": 59937371}}, "title": "finance manager, hidden labour rate: no amount"}, {"id": "34-commercial", "ready": [Function ready], "reasons": null, "route": "/pricing/estimates/eef6ce15-ef44-4852-99c4-f69369c5d15f", "session": {"ctx": {"_guid": "browser-context@67109ff20a61fd222d2733368f9737ae", "_type": "BrowserContext"}, "page": {"_guid": "page@7e4beab1b12b38474ab4521c8f087e92", "_type": "Page"}, "totp": {"last": -1}}, "title": "commercial officer, no breakdown"}, {"id": "34-outdated", "ready": [Function ready], "reasons": null, "route": "/pricing/estimates/24562f2b-2e5a-45ad-8bd4-62e0a83456ad", "title": "outdated: a price and a rate were replaced"}, …]
+
+      590 |     rewritten("34-old", "[simulated] an estimate of the older rule: these costs have no rule", OLD_RULE, { rule_version: "p10-standard-cost-3", in_overhead_rate: [], outdated_kinds: ["CALCULATION_RULE"] }),
+      591 |   ];
+    > 592 |   expect(all).toHaveLength(P34_VARIANTS);
+          |               ^
+      593 |   return all;
+      594 | }
+      595 |
+        at p34Variants (<worktree>/frontend/e2e/fidelity/fidelity.spec.ts:592:15)
+        at <worktree>/frontend/e2e/fidelity/fidelity.spec.ts:669:45
+
+    Error Context: test-results/fidelity-fidelity--fidelit-ff685-ne-side-by-side-screenshots-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/fidelity-fidelity--fidelit-ff685-ne-side-by-side-screenshots-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/fidelity-fidelity--fidelit-ff685-ne-side-by-side-screenshots-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › e2e/fidelity/fidelity.spec.ts:651:1 › @fidelity built pages: score per page per width, baseline + side-by-side screenshots 
+  1 passed (31.0s)
+== results: fidelity rc=1
+== drop throw-away database test_p10ui5e_fid

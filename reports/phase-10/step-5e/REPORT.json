@@ -1,0 +1,76 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.5",
+ "commit_sha": "34384a8",
+ "status": "COMPLETE",
+ "scope": [
+  "Step 10.5e (the schema pattern allows only 10.5): toman for reading, P10-D2"
+ ],
+ "changes": [
+  "frontend/src: lib/{currency10 (new),labels10,money10}.ts, pages/{ManagementReportPage,MaterialPricesPage,PricingPage,PricingQuotes,RatesPage,phase10Shared}.tsx, phase10.test.tsx",
+  "frontend/e2e: phase10.spec.ts, fidelity/{fidelity.spec.ts,README.md}",
+  "docs/ui/PHASE_10_UI.md"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "npm run lint",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5e/logs/lint.log"
+  },
+  {
+   "command": "npm run typecheck",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5e/logs/typecheck.log"
+  },
+  {
+   "command": "npm test: 17 files, 303 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5e/logs/vitest.log"
+  },
+  {
+   "command": "npm run build",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5e/logs/build.log"
+  },
+  {
+   "command": "p10_fit_css.py --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5e/logs/fit_css_check.log"
+  },
+  {
+   "command": "scripts/fidelity.sh page 34: the harness expected 13 states",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-5e/logs/fidelity_failed_state_count.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts): 19 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5e/logs/e2e.log"
+  },
+  {
+   "command": "scripts/fidelity.sh: 34 pages, 53 rows x 4 widths >= 95",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5e/logs/fidelity_all.log"
+  }
+ ],
+ "security_evidence": [
+  "Unit: pay stays in rial and the choice holds no data",
+  "e2e CUR-01: no request carries the choice; PAY-01 to PAY-03 in logs/e2e.log"
+ ],
+ "decisions": [
+  "P10-D2 followed as answered; no new rule"
+ ],
+ "risks": [
+  "commit_sha is the base; measured with uncommitted frontend files, not on a clean commit",
+  "the choice is kept per browser, not per person"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-5e/logs",
+  "reports/phase-10/step-5e/fidelity",
+  "reports/phase-10/step-5e/screenshots",
+  "docs/ui/PHASE_10_UI.md"
+ ],
+ "rollback": "Revert the commit of this step",
+ "review_request": "PASS"
+}

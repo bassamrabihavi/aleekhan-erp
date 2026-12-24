@@ -1,4 +1,53 @@
 VERDICT: PASS
+PHASE/STEP: PHASE_10 / 10.7, second review R2 (advisory: work ahead of the formal start) COMMIT: 948905a (parent ee9929b), checked at 60d4716
+
+No P0, P1 or P2 is open. Four new P3. The checklist is prepared, not signed: the six risks marked ACCEPT? wait for the employer, and this verdict accepts none of them.
+
+EARLIER ISSUES:
+- REV-1336 ✔ fixed in ee9929b, judged in step-3e/REVIEW.md. T15 and the runbook describe the present state.
+- REV-1337 ✔ fixed. T2 and T3 say the truth, compared with the code. T2: owner, HR officer and HR manager hold `hr.payroll.read`; 30 views a minute. T3: `identity/users.py` and `identity/mfa.py` let the owner alone reset password and MFA of others, with fresh MFA, a reason, the end of their sessions and an audit row under the names given. Both are ACCEPT? and in section 4.
+- REV-1338 ✔ fixed. The read-only role is refused on `platform_idempotency_record`; the search for a labour rate in all tables it may read has a positive control.
+- REV-1339 ✔ fixed, see DRILL.
+- REV-1340 ✔ fixed. A dump with the read-only role is tried and refused; there is a role for backups, see BACKUP ROLE.
+- REV-1287 ✔ fixed in `PHASE_10_EVENTS.md`.
+- REV-1357 ✔ fixed. REV-1358 ✔ fixed in the documents (packet and matrix say that HR sees approved skills, also of inactive people; the matrix also names skills that start later); no code change, which the finding allowed as "say so".
+- REV-1359 ✔ fixed. Own probe through the command layer: the same key is refused twice with `LABOUR_DATA_PENDING` (record `FAILED_RETRYABLE`), the job applies the change, the same key then makes one run, and a fourth call replays it. The committed test checks only the flag, not this sequence; enough, because the shared mechanism has its own tests.
+
+BACKUP ROLE (tried with a real login as this role on a migrated database, not only `SET ROLE`):
+- Reads every table, view and sequence; `pg_dump` works. INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER on no relation, also no single column; no sequence can be moved. Refused: table, schema or temporary table, changing a trigger, exclusive lock, server files, programs, becoming another role, making itself superuser or giving itself away.
+- No function with the rights of its owner can be called, so there is no way round. No password in the file, created without login.
+- Two things are wider than the text says: REV-1341.
+
+DRILL (own run: 29 passed, 0 failed, 5 min 42 s):
+- Rows and schema of source and restored database are compared separately; a failing `pg_dump` cannot pass (pipefail, and one guard function must be in the text). The search for pay reads the dump to its end, must find 11 known texts, and is shown to fail on a damaged dump and on a planted hex value.
+- Can the normalising hide a real difference? No. It changes 440 lines, all of them constraints or index conditions, none in a function, and only where the cast from varchar to text stands. List values, operators, names and column types stay. Own mutations on a copy, each seen by the comparison: a list value changed, a constraint removed, the list written with another type, a guard function replaced, a trigger disabled, one right granted. An array it does not understand stays as it is, so it would alarm and not hide.
+- Rollback part unchanged and passed.
+
+CHECKLIST AND THE EMPLOYER'S GENERAL APPROVAL: ✔ kept apart. The head says that his approval of 2026-12-24 08:23 UTC decides rules and is not an acceptance of these risks. Only 2.3, T4 ("the rule itself") and T12 use it. T2, T3, T4, T6, T8 and T11 are still ACCEPT?, and the sign-off table is empty. Packet and matrix claim no accepted risk either.
+
+CHECKS:
+- R01 ✔ only the findings, the backup role and the dump scan; `roles.sql` changed in a comment. R02 ✔ P10-D2 is recorded with card and time. R03 ✔ no migration. R04, R05, R09, R10 ✔ unchanged. R07 n/a here.
+- R06 ✔ own run of `roles_check.sh`: 348 passed, 0 failed.
+- R08 ✔ no secret and no value in scripts, logs or output. R11 ✔ restore guide names the owner and connect rights that a dump does not carry (the drill prints it: PUBLIC may connect).
+- R12 ✔ own runs: labour, security, HR races, matrix 80 passed; one probe passed and removed; ruff, format, mypy (hr) clean. Not run: full suite, frontend, `drill.sh` and `rollback_rehearsal.sh` of all phases.
+- R13 ✔ apart from the P3 below. R14 n/a: left to the employer.
+
+ISSUES:
+- REV-1341 [P3] ops/db/backup_role.sql:1, 9-11, docs/ops/DB_ROLES.md — `pg_read_all_data` belongs to the whole cluster, and the text speaks of one database. (a) The role also reads `pg_authid`, so the password hashes of all database roles, the superuser included, and every other database that lets PUBLIC connect (tried: `postgres`). DB_ROLES says "reads everything, pay only encrypted" and does not name this. (b) "Writes nothing" is not quite true: it can create large objects (tried: `lo_create`), which cannot change our data but fill the disk; the read-only role has `default_transaction_read_only`, this one has not. (c) "Run ONCE per database" stops at the second database, because the role exists already. — Expected: name (a), or give SELECT on schema public and default privileges instead of `pg_read_all_data`; set `default_transaction_read_only = on` for the role; for a further database only the GRANT CONNECT line. — Regression test: REV-1342.
+- REV-1342 [P3] ops/db/roles_check.sh, ops/backup/phase10_drill.sh:107 — that the backup role cannot write is claimed in the file, in DB_ROLES and in the report, but no script checks it; the drill only takes a dump with it. My own checks above are not repeatable by the project. — Expected: in `phase10_role_checks.sh` or the drill: no write privilege on any relation, UPDATE of pay and CREATE TABLE refused. — Regression test: these checks.
+- REV-1343 [P3] docs/security/PHASE_10_SECURITY_CHECKLIST.md, T8 — it says only that the server or database administrator can **read** all pay. With the keys and superuser rights he can also change it past the three stages and switch off the triggers that protect the log. The person who accepts T8 should know. The holder of the backup role belongs in this row too. — Expected: two sentences. — No test.
+- REV-1344 [P3] ops/db/roles.sql:46-47, ops/db/grants.sql:41 — older than this step (PHASE_00), found on the way: "default privileges revoke EXECUTE" is not so. In a database made with `roles.sql` and migrated by the owner role, every role may execute all 356 functions of schema public, because a REVOKE inside `IN SCHEMA` does not take back the general right of PUBLIC. Harmless today: no callable function has the rights of its owner. — Repro: `has_function_privilege` for the backup role: 356 of 356. — Expected: `ALTER DEFAULT PRIVILEGES FOR ROLE owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC` without `IN SCHEMA`, after checking which functions app and read-only role need; or correct the comment. To be done with the shared scripts, not necessarily here. — Regression test: a role check that no function with owner rights is executable by PUBLIC.
+
+EMPLOYER ATTENTION:
+- شش خطر چک‌لیست (T2، T3، T4، T6، T8، T11) هنوز پذیرفته نشده‌اند. تأیید کلی شما درباره تصمیم‌ها به معنی پذیرش این خطرها نیست؛ باید یکی‌یکی «می‌پذیرم» یا «نمی‌پذیرم» بگویید.
+- مهم‌ترین: هر کس حساب مالک سیستم را در دست بگیرد، می‌تواند به‌تنهایی حقوق را تغییر دهد.
+- یک نفر غیر از مالک باید برای بررسی منظم گزارش «چه کسی حقوق را دید» و بازنشانی رمزها تعیین شود.
+
+---
+
+# R1 (first review, commit b13b285)
+
+VERDICT R1: PASS
 PHASE/STEP: PHASE_10 / 10.7, part without PHASE_07 and 09 (advisory: work ahead of the formal start) COMMIT: b13b285 and the read-only-role part of a5f5efa, checked at 1b502d4
 
 No P0 or P1. Two P2: REV-1336 (lock of a labour rate run) before rates are calculated from real pay, REV-1337 (threat list) before anybody signs the

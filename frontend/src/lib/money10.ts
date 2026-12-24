@@ -28,6 +28,14 @@ export function faNumber(text: string): string {
   return toFaDigits(`${m[1] ? "−" : ""}${group(m[2] ?? "0")}${frac ? `٫${frac}` : ""}`);
 }
 
+/** Rial -> toman: the decimal point moves one digit to the left. Text only, so nothing is rounded; null = not a number. */
+export function tomanOf(rialText: string): string | null {
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(rialText);
+  if (!m) return null;
+  const int = (m[2] ?? "0").padStart(2, "0");
+  return `${m[1] ?? ""}${int.slice(0, -1).replace(/^0+(?=\d)/, "")}.${int.slice(-1)}${m[3] ?? ""}`;
+}
+
 /** Money with its unit; never without «ریال». */
 export function rial(text: string): string {
   return `${faNumber(text)} ریال`;
