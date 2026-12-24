@@ -14,7 +14,7 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_11 (دستیار AI، قوانین پویا و مانیتورینگ)
-COMMIT SHA: f170ef1c (last round, on top of 62d72dac; includes PHASE_06 up to 000b4cc7)
+COMMIT SHA: PENDING_COMMIT_SHA (last round, on top of 031ab334; includes PHASE_06 up to 000b4cc7)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: PREPARATORY, not started. PARTIAL in the sense of the report schema
 TIME OF REPORT (UTC): 2026-12-24
@@ -50,15 +50,24 @@ Acceptance: AI-01, AI-02 and SEC-02 have tests and evidence (`TRACE_MAP.md` sect
 | 11.7 Security & Ops | e4d0865, 485670a | `step-7/REVIEW.md` PASS |
 | 11.7 monthly keys | 8e947cb, e67ada9, acb446f, bd570737, 79acd09 | `step-7/REVIEW_KEYS.md` REWORK (REV-1221..1226), `REVIEW_KEYS_R2.md` PASS with five new issues (REV-1231..1235) |
 | 11.8 Report; REV-1231..1235, six small open items | 2ea06ab, c6cb96e0, baf98513, b01585a2 | `step-8/REVIEW_DRAFT.md` PASS with five new issues (REV-1241..1245); 1241 is fixed in b01585a2 |
-| REV-1242..1245, part of DEC-134, older versions | abce904d | **none yet** |
-| Last round: DEC-144 (a) as a default | f170ef1c | **none yet** |
+| REV-1242..1245, part of DEC-134, older versions | abce904d | `step-8/REVIEW_R2.md` PASS with REV-1251..1255 |
+| DEC-144 (a) as a default | f170ef1c | the same |
+| Last round: REV-1252..1255 | PENDING_COMMIT_SHA | **none yet** |
 
 `step-5/REPORT.json` was written afterwards from its `REPORT.md`; it has no new claim.
 
-The last round: **DEC-144 (a) is PROVISIONAL** (DEC-068 default, 2026-12-24 14:47 UTC; the employer did not answer the card of 12:44 UTC, a later answer wins). When
+The last round:
+
+- **Simulation (REV-1252):** for each order it compares the version that applies today over all scopes with the one that would apply. Before, it compared one scope only and could say
+  0 although an order would lose its result. It gives one figure; losses and first results are in it, not apart. An apart figure needs a change of the guard in migration 1102.
+- **Lookup (REV-1254):** a style brings its product and a line its unit. Written down: a value for one style hides the factory value there for good.
+- **Copy of the keys (REV-1253):** refused on another machine that carries the same `copy-id`.
+- **REV-1255:** «the same people also publish a layout» is marked as our reading. **REV-1251** (log row of DEC-144) is not part of this round and still open.
+
+The round before (`f170ef1c`): **DEC-144 (a) is PROVISIONAL** (DEC-068 default, 2026-12-24 14:47 UTC; the employer did not answer the card of 12:44 UTC, a later answer wins). When
 several scopes of one rule fit, the most specific applies. Page 47 says that this is temporary. Way back: `docs/engine/PHASE_11_ENGINE.md` section 13. **For the Gate packet.**
 
-The round before (`abce904d`):
+Before that (`abce904d`):
 
 - **Copy of the keys:** a file in the copy that cannot be read is no longer replaced (REV-1242). The key directory and its copy carry the same id, written once by hand
   (`--first-run`); without it, or with different keys of one month, nothing is changed (REV-1243). Tried on real local mounts too.
@@ -121,6 +130,7 @@ readable field values and customer data in dumps, the log of the database server
 |---|---|---|
 | Deliberate faults, 11.7 | 15: 13 caught by a test, 2 held by a second layer | `deliberate_faults.log` |
 | Deliberate faults, follow-up | 7 of 7 caught | `followup-deliberate_faults.log` |
+| Deliberate faults, last round | 23 in the first run: 19 caught; the other four were gaps in the tests, closed, and caught since | `step-8/logs/r4-deliberate_faults.log`, `step-8/logs/r4-deliberate_faults_2.log` |
 | Deliberate faults, DEC-144 | 18: 17 caught; one is caught only by a test that is red until the log has its row, shown in a copy that has the row | `step-8/logs/dec144-deliberate_faults.log` |
 | Deliberate faults, `abce904d` | 25: 21 caught in the first run; two real gaps, closed by new test cases; one caught by a test that the first run had not selected; one held by a second layer | `step-8/logs/r3-deliberate_faults.log` |
 | Deliberate faults, `c6cb96e0` | 35 in the first run: 32 caught; one real gap, closed by a new test and caught since; two held by a second layer, caught when both layers are taken away | `step-8/logs/r2-deliberate_faults.log` |
@@ -129,11 +139,26 @@ readable field values and customer data in dumps, the log of the database server
 | Shipped packages, known vulnerabilities | none on the day of the scan | `dependency_and_secret_scan.log` |
 | Build and test tools (npm) | **11 findings: 2 critical, 1 high, 8 moderate; open** | the same |
 | Secrets, with history (at 11.7) | 0 | the same |
-| Secrets, files only | 0 | `step-8/logs/dec144-secret_scan.log` |
+| Secrets, files only | 0 | `step-8/logs/r4-secret_scan.log` |
 
 ## 5. Test evidence
 
-**Last round (DEC-144)**, on 62d72dac plus its uncommitted changes. Logs: `step-8/logs/`.
+**Last round (REV-1252..1255)**, on 031ab334 plus its uncommitted changes. Logs: `step-8/logs/`.
+
+| Group | Result | Log |
+|---|---|---|
+| Rules, expression, planned contract, registry, HTTP flows, copy of the keys, races | 253 passed, **2 failed** (the two below) | `r4-pytest_rules.log` |
+| Rules and copy of the keys again, after the last test cases | 80 passed, **1 failed** (one of the two) | `r4-pytest_rules_final.log` |
+| HTTP, events, integration, monitoring, drill, permissions, privacy, contracts, route parity | 5406 passed | `r4-pytest_api.log` |
+| Queries of a simulation with 1 and with 5 styles | before 86 and 98, now 83 and 83 | `r4-queries_before.log`, `r4-queries_after.log` |
+| Performance, 3001 orders, one style | 51 queries before and now; no target exists | `r4-perf_before.log`, `r4-perf_after.log` |
+| Copy of the keys on real tmpfs mounts, second machine id | as expected | `r4-key_copy_real_mounts.log` |
+| Restore drill | PASS, 55 checks | `r4-drill.log` |
+| Browser tests of the four pages | 13 passed, 1 with the server stopped | `r4-playwright.log` |
+| Frontend unit tests | 290 passed | `r4-frontend_unit.log` |
+| ruff, format, mypy, missing migrations, type check, eslint, secrets (files) | clean | `r4-*.log` |
+
+**The round of DEC-144**, on 62d72dac plus its uncommitted changes:
 
 | Group | Result | Log |
 |---|---|---|
@@ -149,7 +174,7 @@ readable field values and customer data in dumps, the log of the database server
 `test_phase11_rules.py::test_the_numbers_of_the_proposals_are_those_of_the_decision_log` and
 `test_api_contract_planned_phase11.py::test_blocked_operations_are_refused_and_decided_ones_are_logged`.
 
-**The round before** (`abce904d`) covers what it touched, on b01585a2 plus its uncommitted changes:
+**Before that** (`abce904d`) covers what it touched, on b01585a2 plus its uncommitted changes:
 
 | Group | Result | Log |
 |---|---|---|
@@ -166,7 +191,7 @@ From c6cb96e0, not repeated: races, expression, migrations and related tests of 
 migration tests in `r2-pytest_api.log`, and the roles check (`r2-roles_check.log`).
 
 Not repeated since the second review of the keys, because no migration and no measured read changed (`step-7/logs/`): rollback rehearsal A to M, PASS, 105 checks
-(`keys-r2-rollback_rehearsal.log`, `keys-r2-rehearsal_report.json`); performance, 4 passed, no target exists (`keys-r2-perf.log`).
+(`keys-r2-rollback_rehearsal.log`, `keys-r2-rehearsal_report.json`); performance of that time, 4 passed (`keys-r2-perf.log`).
 
 Earlier runs are in the step reports. They are not added up here, because the groups overlap.
 
@@ -182,7 +207,7 @@ Earlier runs are in the step reports. They are not added up here, because the gr
 | 36 | 97.3 | 97.1 | 98.7 | 98.5 | `step-8/logs/r3-fidelity.md` |
 | 42 | 96.6 | 97.2 | 98.1 | 96.1 | `step-8/logs/r3-fidelity.md` |
 | 45 | 98.0 | 98.6 | 98.8 | 98.6 | `step-8/logs/r3-fidelity.md` |
-| 47 | 98.2 | 96.1 | 96.4 | 96.5 | `step-8/logs/dec144-fidelity-47.md` |
+| 47 | 98.2 | 96.1 | 96.4 | 96.5 | `step-8/logs/r4-fidelity-47.md` |
 All are above 95 %, but **they are not a Gate baseline**: the tree had uncommitted files. The reviewer measured pages 42 (96.6, 97.2, 98.1, 96.1) and 47 (98.2, 96.1, 96.4, 96.5) on the clean commit
 `baf98513` (`REVIEW_DRAFT.md`). Pages 36, 42 and 47 also depend on long lists scrolling inside a fixed
 height. Without that limit pages 36 (87.8 to 91.1) and partly 42 and 47 fall below 95 % (`step-5/REPORT.md`).
@@ -202,7 +227,7 @@ height. Without that limit pages 36 (87.8 to 91.1) and partly 42 and 47 fall bel
 
 ## 9. Review request
 
-An advisory review of `abce904d` (REV-1242..1245, the older versions, the record of DEC-134) and of the default for DEC-144: does each row of `TRACE_MAP.md` say the truth, is anything missing from `OPEN_ITEMS.md`? No Gate review is asked for.
+An advisory review of the last round (REV-1252..1255): does each row of `TRACE_MAP.md` say the truth, is anything missing from `OPEN_ITEMS.md`? No Gate review is asked for.
 
 ## 10. Next step
 

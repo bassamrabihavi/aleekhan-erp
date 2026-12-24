@@ -1,6 +1,6 @@
 # PHASE_11 trace map (draft of 11.8)
 
-PHASE_11 is not started; this map claims no PASS and no Gate. It says what exists after the last round (`f170ef1c`, on top of 62d72dac).
+PHASE_11 is not started; this map claims no PASS and no Gate. It says what exists after the last round (`PENDING_COMMIT_SHA`, on top of 031ab334).
 
 **Sources:** `handoff/03_PHASE_PLAN/PHASE_11.md`; `GLOBAL_ACCEPTANCE_CASES.csv`, rows with `minimum_phase` 11; `UI_PAGE_PHASE_MAP.csv`, pages 36, 42, 45, 47;
 threats and dependencies: `docs/discovery/PHASE_11_DISCOVERY.md`.
@@ -13,7 +13,7 @@ threats and dependencies: `docs/discovery/PHASE_11_DISCOVERY.md`.
 
 Code paths are under `backend/platform_core/` and test files under `backend/platform_core/tests/` unless they start with `frontend/`, `ops/` or `docs/`.
 **Evidence sets** (logs in `step-8/logs/`): **E** `r3-pytest_assistant_keys.log`, `r3-pytest_contracts_rules.log` and `r2-pytest_engine.log`, **A** `r3-pytest_api.log` and
-`r2-pytest_api.log` (migrations), **W** `r3-playwright.log`, **F** `r3-frontend_unit.log`, **D** `r3-drill.log`, **R** `r2-roles_check.log`, **X** `r3-deliberate_faults.log`, `r2-deliberate_faults.log` and the fault logs of step 7.
+`r2-pytest_api.log` (migrations), **W** `r3-playwright.log`, **F** `r3-frontend_unit.log`, **D** `r3-drill.log`, **R** `r2-roles_check.log`, **X** `r3-deliberate_faults.log`, `r2-deliberate_faults.log`, `r4-deliberate_faults.log` and the fault logs of step 7. The newest runs are `r4-*`.
 From step 7, because nothing they measure changed (`step-7/logs/`): **B** `keys-r2-rollback_rehearsal.log`, **P** `keys-r2-perf.log`.
 
 ## 1. Data
@@ -38,7 +38,7 @@ From step 7, because nothing they measure changed (`step-7/logs/`): **B** `keys-
 | B1b | Tool: stock | `ai/tools.py` | `test_phase11_ai.py::test_the_stock_tool_behind_its_condition` | E | WAITS FOR 06\|07 (Gate of PHASE_06); code exists |
 | B1c | Tools: capacity, downtime, GAP, production | none; only the names of the kinds of data in `ai/models.py` | `test_api_contract_planned_phase11.py::test_no_unapproved_category_or_customer_name_is_sendable` | E | WAITS FOR DECISION (DEC-141); production also WAITS FOR 06\|07 |
 | B1d | Suggestions | `ai/proposals.py` | `test_phase11_ai.py::test_a_suggestion_is_a_note_without_effect` | E | WAITS FOR DECISION (DEC-138); code exists |
-| B2 | Rule simulator | `rules/simulation.py`, `rules/adapters.py`, `frontend/src/pages/RuleDossier.tsx` | `test_phase11_rules.py::test_simulation_counts_orders_and_is_repeatable`, `test_phase11_rules.py::test_simulation_never_guesses`, `test_api_phase11_flows.py::test_the_simulations_of_a_revision_are_listed_newest_first` | E, A, W | PARTLY: orders and plan only; reservations and output WAIT FOR 06\|07 |
+| B2 | Rule simulator | `rules/simulation.py`, `rules/adapters.py`, `frontend/src/pages/RuleDossier.tsx` | `test_phase11_rules.py::test_simulation_counts_orders_and_is_repeatable`, `test_phase11_rules.py::test_simulation_never_guesses`, `test_phase11_rules.py::test_simulation_counts_a_result_that_disappears`, `test_phase11_rules.py::test_simulation_leaves_out_what_a_narrower_version_decides`, `test_phase11_rules.py::test_simulation_reads_no_version_per_style`, `test_api_phase11_flows.py::test_the_simulations_of_a_revision_are_listed_newest_first` | E, A, W | PARTLY: orders and plan only; reservations and output WAIT FOR 06\|07 |
 | B3 | Job view | `api/phase11/ops_views.py`, `frontend/src/pages/OpsPage.tsx` | `test_api_phase11_flows.py::test_health_and_queues_for_the_existing_permissions` | A, W | DONE |
 | B3a | Retry; replay and discard of events | `jobs/retry.py`, `ops/dead_letters.py` | `test_phase11_monitoring.py::test_a_retry_is_a_new_run_and_happens_once`, `test_api_phase11_flows.py::test_dead_letters_and_retry` | A | WAITS FOR DECISION (DEC-139); code exists |
 | B3b | Cancel | `jobs/service.py` | `test_phase01_params_jobs_engine.py::test_protected_jobs_are_never_cancelled` | step-2 `pytest-existing-1-params-jobs-ops.txt` | DONE: safe cancel of PHASE_01; force stop WAITS FOR DECISION (DEC-024) |
@@ -46,7 +46,7 @@ From step 7, because nothing they measure changed (`step-7/logs/`): **B** `keys-
 | N1 | No autonomous business write | `ai/tools.py`, 1102 | `test_phase11_ai.py::test_ai02_a_tool_that_writes_is_stopped_by_the_database`, `test_phase11_ai_static.py::test_only_the_adapter_reads_company_data_and_nothing_imports_a_writer` | E, X | DONE |
 | N2 | Permission-aware reading, defence against prompt injection | `ai/outbound.py`, `ai/tool_policy.py` | `test_phase11_ai.py::test_every_layer_of_the_right_is_needed`, `test_phase11_step7_privacy.py::test_hostile_text_in_any_column_never_leaves` | E, A, X | DONE with a scripted model. There is no search index (RAG); tools read records directly |
 | N3 | Transactional checkpoint of jobs | `jobs/service.py`, `ops/liveness.py` | `test_phase11_integration.py::test_retention_goes_on_after_a_crash` | A | DONE |
-| N4 | Publication of configuration with a scope | `rules/effective.py`, `params/layouts.py` | `test_phase11_rules.py::test_publication_starts_at_its_time_and_the_old_rule_stays_until_then`, `test_phase11_rules.py::test_the_most_specific_of_all_fitting_scopes_wins`, `test_phase11_rules.py::test_two_fitting_scopes_stop_without_the_decision` | E, `dec144-pytest_rules.log` | DONE with a default: the more specific scope wins, DEC-144 is PROVISIONAL and not confirmed by the employer |
+| N4 | Publication of configuration with a scope | `rules/effective.py`, `params/layouts.py` | `test_phase11_rules.py::test_publication_starts_at_its_time_and_the_old_rule_stays_until_then`, `test_phase11_rules.py::test_the_most_specific_of_all_fitting_scopes_wins`, `test_phase11_rules.py::test_two_fitting_scopes_stop_without_the_decision`, `test_phase11_rules.py::test_a_style_brings_its_product_and_a_line_its_unit` | E, `dec144-pytest_rules.log` | DONE with a default: the more specific scope wins, DEC-144 is PROVISIONAL and not confirmed by the employer |
 | N5 | Each rule has a golden test and a decision owner; unknown = blocked | `rules/golden.py`, `rules/gates.py` | `test_phase11_rules.py::test_golden_cases_are_needed_and_must_pass`, `test_phase11_rules.py::test_a_rule_without_an_approved_decision_is_not_published_or_used` | E | DONE as a mechanism; **no real rule exists**: WAITS FOR DECISION (first rule and its values) |
 
 ## 3. Acceptance cases
@@ -76,7 +76,7 @@ No page has a row in `docs/ui/MOCKUP_SIGNOFF.md`: the employer has not approved 
 | G2 | Tool calls refused by role | `test_phase11_step7_permissions.py::test_a_right_for_one_unit_opens_no_tool`, `test_phase11_ai.py::test_two_people_get_two_answers`, `test_phase11_ai.py::test_the_right_is_checked_during_the_question` | E, A | PARTLY: enforced and tested with the proposed table; the table WAITS FOR DECISION (DEC-134) |
 | G3 | No forced stop of a migration | SEC-02 | A | DONE |
 | G4 | Rules: publication and rollback test | `test_phase11_rules.py::test_life_of_a_rule_leaves_audit_and_events`, `test_phase11_rules.py::test_rule_is_put_back_by_two_people`, `test_phase11_rules.py::test_result_names_its_revision_and_history_is_untouched` | E, D | DONE with invented rules |
-| G5 | No Critical or P0 open | review files | `OPEN_ITEMS.md` | PARTLY: DEC-140 is open (P1 in the register, P0 proposed in the discovery papers); the third review is PASS (advisory, `step-8/REVIEW_DRAFT.md`), its issues are fixed and REV-1242..1245 not yet reviewed again; 2 critical findings in npm tools |
+| G5 | No Critical or P0 open | review files | `OPEN_ITEMS.md` | PARTLY: DEC-140 is open (P1 in the register, P0 proposed in the discovery papers); the third review is PASS (advisory, `step-8/REVIEW_DRAFT.md`), its issues are fixed and reviewed (`step-8/REVIEW_R2.md`, PASS, advisory); REV-1251 is open, the fixes of REV-1252..1255 are not reviewed yet; 2 critical findings in npm tools |
 | G6 | No mandatory test failed or skipped without reason | E, A | one skip: no virus scanner here | PARTLY: full CI not run |
 | G7 | Reversible migrations | `test_phase11_migrations.py::test_reverse_is_refused_while_phase11_is_used` | A, B | DONE; again after renumbering |
 | G8 | Approved permission matrix | none | none | WAITS FOR DECISION (DEC-134) |
@@ -95,7 +95,7 @@ No page has a row in `docs/ui/MOCKUP_SIGNOFF.md`: the employer has not approved 
 | UI: right to left, four sizes, accessibility, roles | `frontend/e2e/phase11.spec.ts`, `frontend/e2e/phase11b.spec.ts` (axe, keyboard, denied roles) | W | DONE; what is only unit tested: `OPEN_ITEMS.md` part d |
 | ENGINE: deterministic, golden, traceable | `test_phase11_expression.py::test_a_well_typed_rule_gives_its_type_or_a_known_refusal`, `test_phase11_expression.py::test_arithmetic_is_exact` | E | DONE with synthetic values; golden from private sources: none |
 | SEC: access, threats, redaction, logs, scan | `docs/security/PHASE_11_SECURITY_CHECKLIST.md`; `test_phase11_step7_privacy.py::test_no_text_of_a_person_is_readable_outside_its_place` | A, X, R | PARTLY: rows for IT and the employer open, unsigned |
-| SEC: texts and their keys | `test_phase11_text_keys.py::test_a_key_is_destroyed_when_the_last_text_of_its_month_can_be_gone`, `test_phase11_text_keys.py::test_no_key_leaves_its_file`, `test_phase11_key_copy.py::test_keys_and_destructions_reach_the_copy`, `test_phase11_key_copy.py::test_a_directory_of_another_server_changes_nothing` | E, D | DONE in the program; volume and copy: IT |
+| SEC: texts and their keys | `test_phase11_text_keys.py::test_a_key_is_destroyed_when_the_last_text_of_its_month_can_be_gone`, `test_phase11_text_keys.py::test_no_key_leaves_its_file`, `test_phase11_key_copy.py::test_keys_and_destructions_reach_the_copy`, `test_phase11_key_copy.py::test_a_directory_of_another_server_changes_nothing`, `test_phase11_key_copy.py::test_a_test_server_with_the_real_keys_changes_nothing` | E, D | DONE in the program; volume and copy: IT |
 | QA: races | `test_phase11_ai_races.py::test_many_runners_never_pass_the_ceiling`, `test_phase11_engine_races.py::test_two_revisions_published_together` | E | DONE |
 | OPS: backup, restore, rollback | `ops/backup/drill.sh`, `ops/backup/rollback_rehearsal.sh`, `docs/ops/ROLLBACK.md` | D, B | DONE locally, synthetic |
 | OPS: load | `test_perf_phase11.py::test_perf_phase11_reads` | P | PARTLY: measured, no target exists |

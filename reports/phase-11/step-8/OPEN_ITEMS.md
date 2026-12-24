@@ -9,11 +9,11 @@ Full texts: `docs/discovery/PHASE_11_DECISION_INPUTS.md`.
 
 | Decision | Question | Options | Recommendation | Default |
 |---|---|---|---|---|
-| **DEC-134** (rest) | Who publishes a new field, besides `config_approver` also the owner? Who operates page 36? Which roles carry the rights? **Answered:** rules (DEC-111) and, 2026-12-24 11:33 UTC, layouts: «نفر دوم یا شما», so `config_approver` or the owner, never an author | (a) the table in Discovery section 9: new roles «rule editor» and «AI user». (b) as (a), and the owner may also publish fields, never his own. (c) existing roles only | (a) | yes; no user gets a role by it |
+| **DEC-134** (rest) | Who publishes a new field, besides `config_approver` also the owner? Who sees page 36 (asked 2026-12-24, 15:3x UTC, together with DEC-139; no answer yet; recommended: owner and IT)? Which roles carry the rights? To confirm: those who approve a layout also publish it (our reading, his answer names approving only). **Answered:** rules (DEC-111) and, 2026-12-24 11:33 UTC, layouts: «نفر دوم یا شما», so `config_approver` or the owner, never an author | (a) the table in Discovery section 9: new roles «rule editor» and «AI user». (b) as (a), and the owner may also publish fields, never his own. (c) existing roles only | (a) | yes; no user gets a role by it |
 | **DEC-024** | May a running job be stopped by force? This also covers the time and memory limits of two older services | (a) no, safe stop only. (b) a named list, by the owner. (c) every unprotected job | (a) | yes |
 | **DEC-138** | May the assistant make suggestions? | (a) a note with a page number. (b) a prefilled task after confirmation. (c) none | (a) | yes |
-| **DEC-139** | Who repeats failed jobs and events on the web? | (a) owner and IT repeat, only the owner discards, housekeeping jobs only. (b) server console only. (c) every job | (a) | yes |
-| **DEC-144** | Two values of one rule fit (factory and style). Which wins? | (a) the more specific one. (b) stop and ask. (c) the more general one | (a) | **applied as PROVISIONAL** since 2026-12-24 14:47 UTC: the card of 12:44 UTC got no answer. He still has to confirm or change it; way back: `PHASE_11_ENGINE.md` 13 |
+| **DEC-139** | Who repeats failed jobs and events on the web? **Asked 2026-12-24, 15:3x UTC, no answer yet:** who sees page 36 and repeats failed jobs | (a) owner and IT repeat, only the owner discards, housekeeping jobs only. (b) server console only. (c) every job | (a) | yes |
+| **DEC-144** | Two values of one rule fit (factory and style). Which wins? | (a) the more specific one. (b) stop and ask. (c) the more general one | (a) | **applied as PROVISIONAL** since 2026-12-24 14:47 UTC: the card of 12:44 UTC got no answer. He still has to confirm or change it, and to know: once a style has its own value, a new factory value never reaches it again, and no operation ends the value of a style; way back: `PHASE_11_ENGINE.md` 13 |
 | **DEC-140** (P1 in the register; the discovery papers proposed P0) | Provider, account of the company, written terms, place of the data, cost ceiling, acceptance that it does not work without internet | needed from the employer, not a choice between options | none for the provider | **no** |
 | **DEC-141** | May available capacity, machine downtime, GAP and later production status also be sent? | (a) not now, decide after the pilot of the assistant. (b) yes for those he names | (a) | **no** (data would leave the company) |
 | **DEC-142** | After how many days is a health sample deleted? | a number of days | none | **no** |
@@ -84,8 +84,11 @@ Windows was not tried for the key directory.
 **Forms and rules**
 - No form of a module reads a layout. A published layout changes no form today (`PHASE_11_ENGINE.md` 11).
 - Forms of warehouse and production (06, 07), rules owned by them, and quality and cost rules (08, 10) are not built.
-- A simulation counts orders and plan only. Reservations and production answer «not calculated». It compares with the same scope, so it also counts records
-  for which a more specific scope has its own version (DEC-144); the page says so.
+- A simulation counts orders and plan only. Reservations and production answer «not calculated». It compares, per record, the version that applies
+  today with the one that would apply (REV-1252). It gives one figure: records that lose their result or get a first one are in it, but not shown apart. That needs another
+  guard in migration 1102 (`phase11_simulation_guard`), two contract fields and the page. Versions of a line or unit, and rules that use the rule, are not judged.
+- A version for a style, product, line or unit, once started, hides the wider one there for good. No operation ends a scope (`PHASE_11_ENGINE.md` 13).
+- `getEffectiveRule` takes one entity, so for a style it does not see a version of a line or unit.
 - `scope_entity_id` tells a reader of rules whether a unit, line or product id exists.
 - For a record made under an older layout, a duty is no longer stated if its condition reads a field retired since.
 
@@ -115,7 +118,7 @@ Windows was not tried for the key directory.
 - A row that cannot be deleted stops its own batch of the retention.
 - In an old backup a text can be opened up to 31 days longer than its 90 days. `--key-lost` cannot tell a lost key from a volume that is not mounted;
   since REV-1233 a wrong declaration does no harm and can be repeated.
-- The copy script was tested with directories and by the reviewer on local mounts, never on a server or a mount of another machine. The first run (`--first-run`) is done by hand.
+- The copy script was tested with directories and by the reviewer on local mounts, never on a server or a mount of another machine. The first run (`--first-run`) is done by hand, and again on a new server. The script refuses the copy on another machine (REV-1253); a clone that kept its machine id is not recognised.
 
 **Speed** (measured, no target exists; `step-7/logs/perf_phase11.json` and `step-7/REPORT.md`)
 - Four lists read 1 to 3 further statements per row; the list of rules needs 178 for 50 rows and took 199 ms (median).

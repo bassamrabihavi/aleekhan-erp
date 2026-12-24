@@ -1,0 +1,8 @@
+# command: ruff check backend ops
+# cwd: /home/user/aleekhan-erp/.
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=
+# started (UTC): 2026-12-24 16:19:09
+# ---- output
+All checks passed!
+# exit code: 0
+# finished (UTC): 2026-12-24 16:19:09

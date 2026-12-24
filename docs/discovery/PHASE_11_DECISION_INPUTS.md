@@ -68,9 +68,9 @@ by a migration of 11.2; the grants follow with a later matrix. Logged as DEC-111
 
 **Answered in part: who approves a new layout (2026-12-24 11:33 UTC; DEC-134 stays OPEN).** Exact card text. Question: «چه کسی چیدمان جدید فرم‌ها را
 تأیید کند؟». Chosen: «نفر دوم یا شما». Consequence text of that option: «مثل قوانین: تأییدکننده تنظیمات یا مالک تأیید می‌کند، ولی هیچ‌کس کار خودش را.»
-This is option (b) for **layouts** too: `config_approver` and `owner_admin`, never an author (the database refuses it by person). Publishing follows approving, as
-for rules. No grant is seeded.
-**Still open:** whether the owner also publishes a new **field** (`platform.config.field.publish`; the card named layouts only), who operates page 36, how the owner is told
+This is option (b) for **layouts** too: `config_approver` and `owner_admin`, never an author (the database refuses it by person). No grant is seeded.
+**Our reading, not his word:** the same people also publish a layout. The card names approving only (for rules it named both). To be confirmed with the rest of DEC-134.
+**Still open:** whether the owner also publishes a new **field** (`platform.config.field.publish`; the card named layouts only), who operates page 36 (asked, see N11-8), who publishes a layout, how the owner is told
 about a cost stop, and the roles and grants themselves.
 
 ## N11-2 = DEC-133 (P1) — what the rule engine covers: ANSWERED (a)
@@ -174,6 +174,9 @@ No option lets the assistant execute anything. **Default?** (a) yes. **Blocks:**
 - (b) Keep it on the server console only. No new web risk; IT needs server access for each case.
 - (c) Retry for all jobs. Would bypass DEC-073.
 
+**Asked on 2026-12-24, 15:3x UTC, no answer yet:** who sees page 36 and repeats failed jobs. Recommended on the card: the owner and IT; only the owner discards for good. This is (a),
+and it also answers «who operates page 36» of DEC-134.
+
 **Default?** (a) yes. **Blocks:** `replayDeadLetter`, `discardDeadLetter`, `retryJob`.
 
 ## N11-9 = DEC-140 (P0 proposed here, P1 in the register) — provider, account and cost ceiling
@@ -213,6 +216,9 @@ number. A stored sample blocks the rollback of the PHASE_11 database.
 - (a) **The more specific one: style, then product, line, unit, factory. Recommended.**
 - (b) None: the system stops and asks for a correction.
 - (c) The more general one.
+
+**To tell him with (a):** once a style has its own value, a new factory value never reaches that style again. Today no button ends the value of a style; it can only get a new one.
+If he wants «back to the factory value», that is a further operation to build.
 
 **Not answered by the employer.** Asked on the card of 2026-12-24 12:44 UTC; no answer within 2 hours, so (a) applies as PROVISIONAL (DEC-068 default) from 14:47 UTC. A later
 answer wins; the way back is in `PHASE_11_ENGINE.md` section 13. DEC-133 does not answer it. **Blocks:** nothing any more.

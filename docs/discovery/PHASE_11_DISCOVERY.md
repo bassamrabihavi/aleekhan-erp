@@ -274,7 +274,7 @@ The matrix version number is the coordinator's. No migration of 11.2 grants anyt
 | `platform.rule.approve`, `platform.rule.publish` | MFA, BA, SoD | CFGA **and OA** (DEC-111, 2026-12-22 17:29 UTC: a second person or the owner, never an author of the rule; checked by person in the database) |
 | `platform.config.layout.read` | | OA, IT, CFGA, RED |
 | `platform.config.layout.draft` | | RED |
-| `platform.config.layout.approve`, `.publish` | MFA, BA, SoD | CFGA **and OA** (employer, 2026-12-24 11:33 UTC: a second person or the owner; never an author, also when the author is the owner: DEC-136) |
+| `platform.config.layout.approve`, `.publish` | MFA, BA, SoD | CFGA **and OA** (employer, 2026-12-24 11:33 UTC: a second person or the owner; never an author, also when the author is the owner: DEC-136). He named approving; that the same people publish is our reading, to be confirmed |
 | `platform.config.field.publish` | MFA, BA, SoD | CFGA. A second person, never an author (DEC-136). Whether OA too: the answer of 11:33 UTC names layouts only, so this is open |
 | `platform.config.layout.use`, `platform.config.field_value.read`, `.update` | | ALL, always together with the owning module's permission for the record |
 | `platform.ops.dead_letter.read` | | OA, IT |

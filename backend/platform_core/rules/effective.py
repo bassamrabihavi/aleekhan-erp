@@ -10,7 +10,9 @@ permission check; the read operation of page 47 is ``registry.effective_rule``.
 * **Scope.** One fitting scope: it applies. Two or more: the more specific one wins, style > product > line >
   unit > factory: DEC-144 (a), PROVISIONAL (DEC-068 default, a later answer of the employer wins). While that
   decision is not in the registry the lookup stops at the gate ``scope_precedence``. A unit fits only itself,
-  not the units below it.
+  not the units below it. A style belongs to one product and a line to at most one unit: a place that names
+  only the style or the line is completed from the master data (:func:`scopes_of`, REV-1254). A version of a
+  narrower scope, once started, hides the wider one there for good: no operation ends a scope.
 * **Rules inside rules.** An input that carries the key of a registry rule is the result of that rule, looked
   up at the same time and place. The caller cannot supply it.
 """
@@ -34,7 +36,7 @@ from platform_core.resources.models import LineInstance
 from . import expression as X
 from . import gates
 from .common import RELEASED
-from .lifecycle import Kind, in_force
+from .lifecycle import Kind, in_force_each
 from .models import SCOPE_COLUMNS, RuleDefinition, RuleRevision, RuleScopeLevel
 from .refusals import R11, refuse
 
@@ -68,12 +70,26 @@ class Place:
     line_id: uuid.UUID | None = None
     unit_id: uuid.UUID | None = None
 
-    def scopes(self) -> list[tuple[str, uuid.UUID | None]]:
-        ids = {L.STYLE: self.style_id, L.PRODUCT: self.product_id, L.LINE: self.line_id, L.UNIT: self.unit_id}
-        return [(lv, ids.get(lv)) for lv in MOST_SPECIFIC_FIRST if lv == L.FACTORY or ids[lv] is not None]
 
-
+Scope = tuple[str, uuid.UUID | None]  # level and entity; the entity of FACTORY is None
 NOWHERE: Final = Place()
+
+
+def scopes_of(place: Place) -> list[Scope]:
+    """Every scope that fits the place, in the order of the lookup. A product or unit that the caller left out
+    is read from the style or line: without it a version of that product would be skipped in silence."""
+    product_id, unit_id = place.product_id, place.unit_id
+    if place.style_id is not None and product_id is None:
+        product_id = Style.objects.filter(pk=place.style_id).values_list("product_id", flat=True).first()
+        if product_id is None:
+            refuse(R11.RULE_SCOPE_INVALID, field="style_id", detail="no such style")
+    if place.line_id is not None and unit_id is None:  # a line may have no unit
+        line = LineInstance.objects.filter(pk=place.line_id).only("org_unit_id").first()
+        if line is None:
+            refuse(R11.RULE_SCOPE_INVALID, field="line_id", detail="no such line")
+        unit_id = line.org_unit_id
+    ids = {L.STYLE: place.style_id, L.PRODUCT: product_id, L.LINE: place.line_id, L.UNIT: unit_id}
+    return [(lv, ids.get(lv)) for lv in MOST_SPECIFIC_FIRST if lv == L.FACTORY or ids[lv] is not None]
 
 
 def place_of(entity_id: uuid.UUID | None) -> Place:
@@ -111,16 +127,34 @@ def scope_key(rev: RuleRevision) -> tuple[Any, ...]:
     return tuple(getattr(rev, c) for c in RULES.scope)
 
 
-def find(rule_id: uuid.UUID, place: Place, at: datetime) -> RuleRevision | None:
-    found: list[RuleRevision] = []
-    for level, entity_id in place.scopes():
-        rows = RULES.rows.filter(rule_id=rule_id, **scope_filter(level, entity_id))
-        rev = in_force(RULES, rows, at)
-        if rev is not None:
-            found.append(rev)
+def scope_of(rev: RuleRevision) -> Scope:
+    return rev.scope_level, scope_entity(rev)
+
+
+def versions(
+    rule_id: uuid.UUID, at: datetime, only: Iterable[Scope] | None = None
+) -> dict[Scope, RuleRevision]:
+    """The revision in force of every scope of the rule (or of the scopes ``only``), in one query."""
+    rows = RULES.rows.filter(rule_id=rule_id)
+    if only is not None:
+        fits = Q()
+        for level, entity_id in only:
+            fits |= Q(**scope_filter(level, entity_id))
+        rows = rows.filter(fits)
+    return {scope_of(rev): rev for rev in in_force_each(RULES, rows, at)}
+
+
+def choose(scopes: Iterable[Scope], among: Mapping[Scope, RuleRevision]) -> RuleRevision | None:
+    """The one place that says which of the fitting revisions applies (DEC-144)."""
+    found = [among[scope] for scope in scopes if scope in among]
     if len(found) > 1:
         gates.require_condition("scope_precedence")
     return found[0] if found else None
+
+
+def find(rule_id: uuid.UUID, place: Place, at: datetime) -> RuleRevision | None:
+    scopes = scopes_of(place)
+    return choose(scopes, versions(rule_id, at, scopes))
 
 
 def compiled(rev: Any) -> X.Compiled:
@@ -140,10 +174,13 @@ class RuleResult:
 
 
 class RuleBook:
-    """Rules as of one moment. Caches lookups, so many records are judged by the same revisions."""
+    """Rules as of one moment. Caches lookups, so many records are judged by the same revisions.
+    ``many_places``: read every scope of a rule at once, so that a further place needs no further query."""
 
-    def __init__(self, at: datetime) -> None:
+    def __init__(self, at: datetime, *, many_places: bool = False) -> None:
         self.at = at
+        self._many = many_places
+        self._versions: dict[uuid.UUID, dict[Scope, RuleRevision]] = {}
         self._ids: dict[str, RuleDefinition | None] = {}
         self._found: dict[tuple[str, Place], RuleRevision | None] = {}
         self._compiled: dict[uuid.UUID, X.Compiled] = {}
@@ -153,6 +190,16 @@ class RuleBook:
         if rule_key not in self._ids:
             self._ids[rule_key] = RuleDefinition.objects.filter(rule_key=rule_key).first()
         return self._ids[rule_key]
+
+    def versions(self, rule_id: uuid.UUID) -> dict[Scope, RuleRevision]:
+        if rule_id not in self._versions:
+            self._versions[rule_id] = versions(rule_id, self.at)
+        return self._versions[rule_id]
+
+    def _find(self, rule_id: uuid.UUID, place: Place) -> RuleRevision | None:
+        if self._many:
+            return choose(scopes_of(place), self.versions(rule_id))
+        return find(rule_id, place, self.at)
 
     def revision(self, rule_key: str, place: Place) -> RuleRevision:
         rule = self.definition(rule_key)
@@ -165,7 +212,7 @@ class RuleBook:
                 decision_id=rule.decision_id,
             )
         if (rule_key, place) not in self._found:
-            self._found[(rule_key, place)] = find(rule.pk, place, self.at)
+            self._found[(rule_key, place)] = self._find(rule.pk, place)
         rev = self._found[(rule_key, place)]
         if rev is None:
             refuse(

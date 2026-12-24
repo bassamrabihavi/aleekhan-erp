@@ -1,8 +1,9 @@
-"""REV-1231, 1242, 1243: the hourly copy of the key directory (``ops/backup/copy_ai_keys.py``). Real
+"""REV-1231, 1242, 1243, 1253: the hourly copy of the key directory (``ops/backup/copy_ai_keys.py``). Real
 directories and invented keys; only the question whether a directory is a mount is answered by the test."""
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -17,6 +18,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 A, B, C = "ai-2026-11", "ai-2026-12", "ai-2027-01"
 ID = b"0123456789abcdef" * 2
+OWN = {"copy-id", "copy-machine"}  # files that belong to the pairing, not to the keys
 KEY = {A: b"\x0a" * 32, B: b"\x0b" * 32, C: b"\x0c" * 32}
 
 
@@ -38,7 +40,14 @@ class Pair:
         for d in (self.here, self.copy):
             d.mkdir(mode=0o700)
             (d / "copy-id").write_bytes(ID)  # as after --first-run
+        self.machine = tmp / "machine-id"
+        monkeypatch.setattr(self.script, "MACHINE_ID", self.machine)
+        self.on("a" * 32)
+        (self.copy / "copy-machine").write_text(self.script.this_server())
         monkeypatch.setattr(self.script.os.path, "ismount", lambda p: str(p) in self.mounted)
+
+    def on(self, machine_id: str) -> None:
+        self.machine.write_text(machine_id + "\n")
 
     def put(self, *files: str, where: Path | None = None) -> None:
         for name in files:
@@ -53,7 +62,7 @@ class Pair:
         return result
 
     def copied(self) -> dict[str, bytes]:
-        return {p.name: p.read_bytes() for p in self.copy.iterdir() if p.name != "copy-id"}
+        return {p.name: p.read_bytes() for p in self.copy.iterdir() if p.name not in OWN}
 
     def ids(self) -> list[bytes | None]:
         files = [d / "copy-id" for d in (self.here, self.copy)]
@@ -210,6 +219,41 @@ def test_the_first_run_connects_both_once(pair: Pair) -> None:
     for p in pair.copy.iterdir():
         p.unlink()
     assert pair.run(0, "--first-run")["copied"] == 1 and pair.ids() == [here, here]
+
+
+def test_a_test_server_with_the_real_keys_changes_nothing(pair: Pair) -> None:
+    """REV-1253: filled from the real key directory, so with its ``copy-id``; a key is destroyed there and
+    then the real copy is mounted."""
+    pair.put(f"{A}.key", f"{B}.key")
+    pair.run()
+    before = pair.copied()
+    pair.on("b" * 32)
+    (pair.here / f"{A}.key").unlink()
+    pair.put(f"{A}.destroyed")
+    assert "another server" in pair.run(1)["refused"] and pair.copied() == before
+    (pair.copy / "copy-machine").unlink()  # the name of the server is lost: not taken as right
+    assert "another server" in pair.run(1)["refused"] and pair.copied() == before
+    for wrong in ("", "uninitialized"):
+        pair.on(wrong)
+        assert "machine id" in pair.run(1)["refused"] and pair.copied() == before
+
+
+def test_a_new_server_takes_the_copy_over_by_hand(pair: Pair) -> None:
+    pair.put(f"{A}.key", f"{B}.key")
+    pair.run()
+    pair.on("b" * 32)
+    pair.run(1)
+    (pair.here / f"{B}.key").write_bytes(KEY[C])  # not the same keys: not taken over
+    assert "another key directory" in pair.run(1, "--first-run")["refused"]
+    pair.put(f"{B}.key")
+    assert pair.run(0, "--first-run")["unchanged"] == 2 and pair.run()["unchanged"] == 2
+    name = (pair.copy / "copy-machine").read_text()
+    assert re.fullmatch(r"[0-9a-f]{64}", name) and name != hashlib.sha256(b"b" * 32).hexdigest()
+    assert not (pair.here / "copy-machine").exists()  # else a copied key directory would bring it along
+    pair.on("a" * 32)  # the old one must not come back unnoticed
+    assert "another server" in pair.run(1)["refused"]
+    (pair.here / "copy-id").write_bytes(b"f" * 32)  # the copy of somebody else, with the same keys or not
+    assert "already" in pair.run(1, "--first-run")["refused"] and pair.ids() == [b"f" * 32, ID]
 
 
 @pytest.mark.parametrize("there", ["none", "same", "other", "different", "mixed"])

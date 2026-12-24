@@ -40,7 +40,8 @@ Answered for the **switch of the assistant**, 2026-12-23: only the owner turns i
 automatic stop after an abnormal cost report stays, the owner is told and only he turns it on again (10:41 UTC).
 Answered on 2026-12-23 too: only people named by the owner use the assistant (06:31 UTC), and only such people draft rules and
 layouts (07:29 UTC). Only the owner revokes a tool of the assistant (11:04 UTC). Answered for **layouts**, 2026-12-24 11:33 UTC («نفر دوم یا شما»): the configuration approver or the owner approves, nobody his own work.
-To ask: whether the owner also publishes a new field, who operates page 36, how the owner is told.
+To confirm: that the same people also publish a layout (our reading; the card said approve only).
+To ask: whether the owner also publishes a new field, who operates page 36 (asked on 2026-12-24, see N11-8), how the owner is told.
 
 Blocked while open: access to all new pages.
 
@@ -88,6 +89,8 @@ Not part of the answer: no confidential (S3) fields, a limit of our design. Not 
 - (b) Only from the server console, as today.
 - (c) Repeat any job (bypasses DEC-073).
 
+Asked 2026-12-24, 15:3x UTC, together with «who sees page 36» (DEC-134); no answer yet. Recommended: owner and IT, discarding for good only the owner.
+
 Blocked while open: repeat and discard buttons.
 
 ## N11-6 = DEC-137 (P1) — keeping questions and answers — answered, do not ask again
@@ -120,6 +123,8 @@ Example: a rule has one value for the whole factory and another for one style.
 - (a) The more specific one, here the value of the style. **Recommended.**
 - (b) None; the system stops until somebody corrects it.
 - (c) The more general one.
+
+To tell the employer with (a): once a style has its own value, a new factory value never reaches it again, and nothing in the program ends the value of a style yet.
 
 Asked 2026-12-24 12:44 UTC, no answer within 2 hours: (a) applies as a default from 14:47 UTC until he answers. List it in every report and in the Gate packet.
 

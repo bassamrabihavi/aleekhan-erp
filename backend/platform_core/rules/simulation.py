@@ -8,10 +8,15 @@ second. The rule is not changed and no business record is written.
 :data:`LEASE` (``ops/liveness``: a slow runner that is alive is left alone); it is not computed again by
 itself, the person asks again. A late runner finds the run closed and changes nothing.
 
-**What the figure means.** Every record in the scope of the revision is judged twice: by this revision and by
-the one in force now for the **same scope** (nothing in force: no result). ``affected_count`` = orders or
-serials with a different outcome. A refusal such as a division by zero is an outcome too. If a needed value is
-missing in the record, the rule says nothing about it and it does not count.
+**What the figure means.** Every record is judged twice, each time by the version that the lookup of the
+modules (``effective.choose``) finds for it among all scopes: once as things are now, once as if this revision
+were in force in its own scope and everything else unchanged. ``affected_count`` = orders or serials with a
+different outcome, so also those that lose their result or get a first one; the stored format has no own
+figure for them. A refusal such as a division by zero is an outcome too. No result: nothing is in force for
+the record, a value the version needs is missing in it, or two scopes fit while DEC-144 is not applied.
+
+**What it cannot see.** An order knows no line and no unit, so versions of a line or unit are left out. Rules
+that use this one are not judged.
 
 **Deterministic.** The run is a read-only REPEATABLE READ transaction, so all figures describe one state of
 the data, and it fails when the draft changed after the request. Same data, same revision: same figures.
@@ -34,7 +39,7 @@ from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller, RecordScope, can
 from platform_core.engine.context import Actor, RequestContext, db_now
-from platform_core.engine.errors import AleekhanError, NotFound, StateTransitionNotAllowed
+from platform_core.engine.errors import AleekhanError, NotFound, RuleNotApproved, StateTransitionNotAllowed
 from platform_core.engine.uow import NothingToDo, unit_of_work, unit_of_work_or_nothing
 from platform_core.ops import liveness
 
@@ -248,48 +253,59 @@ def _impact(a: adapters.Adapter, rev: RuleRevision, at: datetime, user: Caller) 
     return _row(a.domain, "COMPUTED", affected_count=count, as_of=as_of)
 
 
-def _in_scope(rev: RuleRevision, f: adapters.Fact) -> bool:
-    level = rev.scope_level
-    return level == "FACTORY" or E.scope_entity(rev) == (f.style_id if level == "STYLE" else f.product_id)
-
-
 def _count(a: adapters.Adapter, rev: RuleRevision, at: datetime) -> int:
     if rev.scope_level not in adapters.SCOPE_LEVELS:
         raise NotAvailable("SCOPE_NOT_PROVIDED")
-    book = E.RuleBook(at)
-    others = lifecycle.same_scope(E.RULES, rev).exclude(pk=rev.pk)
-    current: RuleRevision | None = lifecycle.in_force(E.RULES, others, at)
-    if rev.status in ("PUBLISHED", "SUPERSEDED"):  # compared with what is in force, also when that is itself
-        current = lifecycle.in_force(E.RULES, lifecycle.same_scope(E.RULES, rev), at)
+    book = E.RuleBook(at, many_places=True)
+    key = rev.rule.rule_key
+    today = book.versions(rev.rule_id)
+    then = {**today, E.scope_of(rev): rev}  # a revision that is in force now replaces itself: no difference
     affected: set[uuid.UUID] = set()
     for f in a.facts():
-        if _in_scope(rev, f) and _outcome(book, a, rev, f) != _outcome(book, a, current, f):
+        scopes = E.scopes_of(_place(f))
+        before, after = _applies(scopes, today), _applies(scopes, then)
+        if before == after:  # this revision does not decide about the record
+            continue
+        if _outcome(book, a, key, before, f) != _outcome(book, a, key, after, f):
             affected.add(f.counted_as)
     return len(affected)
 
 
-def _outcome(book: E.RuleBook, a: adapters.Adapter, rev: RuleRevision | None, f: adapters.Fact) -> str | None:
+def _place(f: adapters.Fact) -> E.Place:
+    return E.Place(style_id=f.style_id, product_id=f.product_id)
+
+
+def _applies(scopes: list[E.Scope], among: Mapping[E.Scope, RuleRevision]) -> RuleRevision | None:
+    try:
+        return E.choose(scopes, among)
+    except RuleNotApproved:  # two scopes fit and DEC-144 is not applied: a module gets no result either
+        return None
+
+
+def _outcome(
+    book: E.RuleBook, a: adapters.Adapter, key: str, rev: RuleRevision | None, f: adapters.Fact
+) -> str | None:
     """The result as text, a refusal as its code, ``None`` = the rule says nothing about this record."""
     if rev is None:
         return None
-    place = E.Place(style_id=f.style_id, product_id=f.product_id)
+    place = _place(f)
     try:
-        needed = book.external(rev, place, (rev.rule.rule_key,))
-    except AleekhanError as exc:  # a used rule is not in force, not approved, or has two scopes here
+        needed = book.external(rev, place, (key,))
+    except AleekhanError as exc:  # a used rule is not in force, or its decision is not in the registry
         raise NotAvailable("USED_RULE_NOT_RESOLVED") from exc
     values: dict[str, X.Value] = {}
-    for key, ty in needed.items():
-        kind = a.inputs.get(key)
+    for name, ty in needed.items():
+        kind = a.inputs.get(name)
         if kind is None or X.CLASS_OF[kind] is not ty.cls or (kind, ty.kind) == ("DECIMAL", "INTEGER"):
             raise NotAvailable("INPUT_NOT_PROVIDED")
-        if ty.uom != f.units.get(key):
+        if ty.uom != f.units.get(name):
             raise NotAvailable("UNIT_NOT_COMPARABLE")
-        value = f.values[key]
+        value = f.values[name]
         if value is None:
             return None
-        values[key] = value
+        values[name] = value
     try:
-        out = book.run(rev, values, place, None, (rev.rule.rule_key,))
+        out = book.run(rev, values, place, None, (key,))
     except AleekhanError as exc:
         return f"!{exc.errors[0].code}"
     return f"={X.format_value(out, rev.result_type)}"

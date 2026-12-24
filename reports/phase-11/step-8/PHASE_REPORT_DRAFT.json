@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_11",
   "step": "11.8",
-  "commit_sha": "f170ef1c",
+  "commit_sha": "PENDING_COMMIT_SHA",
   "status": "PARTIAL",
   "scope": [
     "DRAFT. PHASE_11 is not formally started. No phase status, step status, PASS or Gate is claimed",
@@ -13,9 +13,10 @@
     "c6cb96e0: REV-1231 to REV-1235 (NEW ops/backup/copy_ai_keys.py; ai/text_keys, ai/retention, ai/texts, authz/policy, run_ai_retention --user)",
     "c6cb96e0: listRuleSimulations (phase-11.yaml 0.12.0-unmerged, 84 operations on 70 paths), last simulation and Jalali times on page 47, Jalali times and parameter cards on page 42",
     "c6cb96e0: templates for job_status, outbox_status and the key copy; ids in two log lines; missing browser and unit tests; step-5/REPORT.json",
-    "abce904d, not reviewed yet: REV-1242 to REV-1245 (ops/backup/copy_ai_keys.py --first-run and copy-id; ai/texts, ai/conversations, ai/proposals; page 45)",
+    "abce904d: REV-1242 to REV-1245 (ops/backup/copy_ai_keys.py --first-run and copy-id; ai/texts, ai/conversations, ai/proposals; page 45)",
     "abce904d: older versions of rules and layouts, up to 100 protected runs of each kind (pages 36, 42, 47); part of DEC-134 recorded, no grant",
-    "Last round, not reviewed yet: DEC-144 (a) as PROVISIONAL (engine/rules.py, rules/effective.py), phase-11.yaml 0.13.0-unmerged, notes on page 47"
+    "f170ef1c: DEC-144 (a) as PROVISIONAL (engine/rules.py, rules/effective.py), phase-11.yaml 0.13.0-unmerged, notes on page 47",
+    "Last round, not reviewed yet: REV-1252 (rules/simulation.py, rules/effective.py: comparison over all scopes), REV-1253 (copy_ai_keys.py: copy-machine), REV-1254, REV-1255; no migration, no contract version"
   ],
   "migrations": [
     "1101_phase11_schema (temporary number, not merged)",
@@ -24,6 +25,66 @@
     "1104_phase11_two_people (temporary number, not merged)"
   ],
   "test_evidence": [
+    {
+      "command": "Last round, pytest: rules, expression, planned contract, registry, HTTP flows, copy of the keys, races (253 passed, 2 failed: they wait for the row of DEC-144 in DECISION_LOG.csv)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-8/logs/r4-pytest_rules.log"
+    },
+    {
+      "command": "Last round, rules and copy of the keys after the last test cases (80 passed, 1 failed: one of the same two)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-8/logs/r4-pytest_rules_final.log"
+    },
+    {
+      "command": "Last round, pytest: HTTP, events, integration, monitoring, drill, permissions, privacy, contracts, route parity (5406 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-pytest_api.log"
+    },
+    {
+      "command": "Last round, 23 deliberate faults: 19 caught in the first run; the other four were gaps in the tests, closed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-deliberate_faults.log"
+    },
+    {
+      "command": "Last round, those four again: caught",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-deliberate_faults_2.log"
+    },
+    {
+      "command": "Last round, pytest -m perf (4 passed; no target exists)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-perf_after.log"
+    },
+    {
+      "command": "Last round, queries of a simulation with 1 and 5 styles: before 86 and 98, now 83 and 83",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-queries_after.log"
+    },
+    {
+      "command": "Last round, copy_ai_keys.py on real tmpfs mounts with a second machine id",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-key_copy_real_mounts.log"
+    },
+    {
+      "command": "Last round, ops/backup/drill.sh (55 checks)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-drill.log"
+    },
+    {
+      "command": "Last round, Playwright phase11, phase11b (13 passed, 1 with the server stopped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-playwright.log"
+    },
+    {
+      "command": "Last round, frontend unit tests (290 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-frontend_unit.log"
+    },
+    {
+      "command": "Last round, fidelity of page 47, enforced, modified tree (lowest 96.1 %)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-fidelity-47.md"
+    },
     {
       "command": "DEC-144, pytest: rules, expression, planned contract, registry, HTTP flows (193 passed, 2 failed: they wait for the row of DEC-144 in DECISION_LOG.csv)",
       "outcome": "FAIL",
@@ -178,7 +239,8 @@
     "reports/phase-11/step-7/logs/deliberate_faults.log",
     "reports/phase-11/step-8/logs/r3-deliberate_faults.log",
     "reports/phase-11/step-7/logs/dependency_and_secret_scan.log",
-    "reports/phase-11/step-8/logs/dec144-secret_scan.log"
+    "reports/phase-11/step-8/logs/r4-secret_scan.log",
+    "reports/phase-11/step-8/logs/r4-deliberate_faults.log"
   ],
   "decisions": [
     "Answered: DEC-023 in part, DEC-110, DEC-111, DEC-133, DEC-135, DEC-136, DEC-137 with the monthly keys; the switch of the assistant for the owner only and the approval of layouts by a second person or the owner (parts of DEC-134)",
@@ -187,7 +249,7 @@
   ],
   "risks": [
     "Two tests are red until DECISION_LOG.csv has the row of DEC-144",
-    "The third review is PASS (advisory); the fixes of REV-1242 to 1245 and the paging of this round are not reviewed yet",
+    "The review of round 2 is PASS (advisory) with REV-1251..1255; REV-1251 is open, the fixes of REV-1252 to 1255 are not reviewed yet",
     "The copy script for the keys never ran on a mount of another machine",
     "The assistant was never tried with a real provider",
     "No form of a module reads a layout yet",

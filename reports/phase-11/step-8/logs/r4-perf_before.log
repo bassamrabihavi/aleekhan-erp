@@ -1,0 +1,9 @@
+# command: python -m pytest -q -p no:cacheprovider --create-db -m perf platform_core/tests/test_perf_phase11.py -k rules_and_forms
+# cwd: /tmp/s9/old/backend
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_p11old
+# started (UTC): 2026-12-24 15:47:39
+# ---- output
+.                                                                        [100%]
+1 passed, 3 deselected in 103.43s (0:01:43)
+# exit code: 0
+# finished (UTC): 2026-12-24 15:49:24

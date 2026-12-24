@@ -202,7 +202,8 @@ describe("page 47: rules and master data", () => {
     }
     expect(screen.getByTestId("scope-order-list")).toHaveTextContent("تقدم موقت: استایل، محصول، خط، واحد، کارخانه");
     expect(screen.getByTestId("scope-order-list")).toHaveAttribute("title", told.textContent);
-    expect(await screen.findByTestId("simulation-scope")).toHaveTextContent("همین دامنه");
+    const counted = await screen.findByTestId("simulation-scope");
+    for (const part of ["نتیجه امروز", "از بین می‌رود", "تازه نتیجه می‌گیرد", "خط و واحد"]) expect(counted).toHaveTextContent(part);
   });
 
   it("the newest simulation is read back after a reload; an unread list is not «never simulated»", async () => {

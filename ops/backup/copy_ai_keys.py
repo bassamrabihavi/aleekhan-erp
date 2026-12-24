@@ -12,6 +12,9 @@ only: no Django, no settings, no database. Run it as root or as the user of the 
 * Only a whole key (32 bytes) is copied, and a good key in the copy is never replaced by another one.
 * Both directories carry the same ``copy-id`` (a random word, no secret), written once by ``--first-run``.
   Without it, or with another one, nothing is changed: it is the directory of another server, or an empty one.
+* The copy also names its server (``copy-machine``, a hash of ``/etc/machine-id``). A test server that was
+  filled from the real key directory has the same ``copy-id`` but is another machine: refused (REV-1253). A
+  new server that takes over runs ``--first-run`` once. A clone that kept the machine id is not recognised.
 * One of the two not mounted, or two different good keys of one month: nothing is changed, exit code 1.
 
 Prints counts, and the names of the months with a fault. Never a key or a path.
@@ -19,6 +22,7 @@ Prints counts, and the names of the months with a fault. Never a key or a path.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -29,6 +33,8 @@ from pathlib import Path
 
 KEY_BYTES = 32
 ID = "copy-id"  # which copy belongs to which key directory (REV-1243)
+SERVER = "copy-machine"  # in the copy only: which server it is of (REV-1253)
+MACHINE_ID = Path("/etc/machine-id")
 ID_FORM = re.compile(r"[0-9a-f]{32}")
 FILE = re.compile(r"(ai-\d{4}-(?:0[1-9]|1[0-2]))\.(key|destroyed)")
 
@@ -83,6 +89,18 @@ def id_of(root: Path) -> str | None:
     return text
 
 
+def this_server() -> str:
+    """Not the machine id itself: that is not for other machines (``man machine-id``)."""
+    content = read(MACHINE_ID)
+    if content is None or not ID_FORM.fullmatch(text := content.decode("ascii", "replace").strip()):
+        raise Refused("this machine has no machine id")
+    return hashlib.sha256(f"aleekhan ai key copy {text}".encode()).hexdigest()
+
+
+def server_of(target: Path) -> str:
+    return (read(target / SERVER) or b"").decode("ascii", "replace").strip()
+
+
 def sync(root: Path) -> None:
     fd = os.open(root, os.O_RDONLY)
     try:
@@ -132,7 +150,8 @@ def compared(source: Path, target: Path) -> tuple[set[str], set[str]]:
 
 def pair(source: Path, target: Path) -> None:
     """``--first-run``: say once, by hand, that this copy belongs to this key directory."""
-    if id_of(target) is not None:
+    server, there = this_server(), id_of(target)
+    if there is not None and (there != id_of(source) or server_of(target) == server):
         raise Refused("this copy belongs to a key directory already")
     same, other = compared(source, target)
     if other or (months(target)[0] and not same):
@@ -144,6 +163,7 @@ def pair(source: Path, target: Path) -> None:
         # the program and a repair by its user must be able to read it like the keys beside it
         owner = source.stat()
         os.chown(source / ID, owner.st_uid, owner.st_gid)
+    put(target, SERVER, server.encode())
     put(target, ID, mine.encode())  # last: an interrupted first run is repeated
 
 
@@ -155,6 +175,8 @@ def belong_together(source: Path, target: Path) -> None:
         raise Refused("the key directory has no copy-id: another directory, or an empty one after a loss")
     if here != there:
         raise Refused("this is the copy of another key directory")
+    if server_of(target) != this_server():
+        raise Refused("this is the copy of another server (a new server that takes over: --first-run)")
 
 
 def copy(source: Path, target: Path) -> dict[str, object]:

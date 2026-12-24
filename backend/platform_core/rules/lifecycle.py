@@ -93,10 +93,21 @@ def same_scope(kind: Kind, rev: Any) -> models.QuerySet[Any]:
     return kind.rows.filter(**where)
 
 
+LATEST_FIRST = ("-published_at", "-revision_no")
+
+
+def _started(revisions: models.QuerySet[Any], at: datetime) -> models.QuerySet[Any]:
+    return revisions.filter(status__in=RELEASED, effective_from__lte=at)
+
+
 def in_force(kind: Kind, revisions: models.QuerySet[Any], at: datetime) -> Any | None:
     """Of the released revisions of ONE scope that have started at ``at``, the one published last."""
-    started = revisions.filter(status__in=RELEASED, effective_from__lte=at)
-    return started.order_by("-published_at", "-revision_no").first()
+    return _started(revisions, at).order_by(*LATEST_FIRST).first()
+
+
+def in_force_each(kind: Kind, revisions: models.QuerySet[Any], at: datetime) -> list[Any]:
+    """The same for revisions of several scopes of one owner: one revision per scope, in one query."""
+    return list(_started(revisions, at).order_by(*kind.scope, *LATEST_FIRST).distinct(*kind.scope))
 
 
 def payload(kind: Kind, rev: Any) -> dict[str, Any]:

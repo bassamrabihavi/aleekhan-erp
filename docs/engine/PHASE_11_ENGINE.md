@@ -113,8 +113,13 @@ so every call ends with `ACCESS_DENIED`. (Exception: health, queues and the opti
 
 `request_simulation` stores the request; `run_simulation(id)` computes it. `manage.py run_rule_simulations`
 calls the second and closes a run whose runner died (`RUN_STALE`: 30 minutes old **and** no living process, section 11). A closed run is not computed again.
-The run is a read-only REPEATABLE READ transaction. It counts orders or serials whose outcome differs between the
-revision and the one in force for the same scope.
+The run is a read-only REPEATABLE READ transaction. For each record it takes the version that applies today over all scopes, and the one that
+would apply if this revision were in force in its own scope, all else unchanged. Both come from the lookup of the modules
+(`effective.choose`, section 13). It counts the orders or serials whose outcome differs, also those that lose their result (a needed value is missing)
+and those that get a first one. Two scopes fit while DEC-144 is not applied: no result. The versions of a rule are read once, not per style.
+
+Limits: one figure only, because the guard of migration 1102 allows no further field in `impacts`; an order names no line or unit, so versions for those
+are left out; rules that use this rule are not judged.
 
 | Domain | Answer |
 |---|---|
@@ -398,8 +403,11 @@ itself, not the units below it. The order is in the program (`rules/effective.py
 Page 47 says that this is temporary in the list, in the file of a version and where a scope is chosen (`SCOPE_ORDER` in `phase11Shared.tsx`). No page shows the value of
 `getEffectiveRule` itself, and no module uses a registry rule yet.
 
-**A limit of the simulation.** It compares a version with the one in force for the **same** scope. A record for which a more specific scope has its own version is counted
-too, although the wider version does not change it. The page says so.
+**A specific version stays.** Once a version for one style (product, line, unit) has started, the wider one no longer applies there. No operation ends a scope: there are only new
+versions of it, or an earlier one put back inside it. To follow the factory value again, its content must be repeated for the style, at every change.
+
+**A style alone, a line alone.** A caller that names only the style or the line gets the product or unit from the master data (`scopes_of`); an unknown one is refused.
+`getEffectiveRule` takes one entity: for a style it cannot see a version of a line or unit.
 
 **The way back**
 

@@ -536,7 +536,8 @@ paths:
       x-aleekhan-permission: platform.rule.simulate
       description: 'Requires permission `platform.rule.simulate` (PROPOSED, DEC-134; not in the catalogue, nobody
         holds it: 403). Reads business data, writes only the simulation record. 202: a runner of the server computes
-        it.'
+        it. Per record the version that applies today, over all scopes, is compared with the one that would apply if this
+        revision were in force.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -4768,7 +4769,9 @@ components:
           - $ref: '#/components/schemas/UtcTimestamp'
           - type: 'null'
       description: Counts come from an adapter of the owning module. Without an adapter the row says NOT_AVAILABLE;
-        no figure is estimated.
+        no figure is estimated. `affected_count` is the number of orders or serials with another outcome, together with
+        those that lose their result and those that get a first one; there is no separate figure for these.
+        Versions of a line or unit are left out, because an order names neither.
     RuleSimulationPage:
       type: object
       additionalProperties: false

@@ -431,7 +431,7 @@ def test_perf_phase11_reads(filled: Filled) -> None:
             "sequential_scans_of_large_tables": large_scans(many),
         }
     _record("reads", {"volume": VOLUME, "statements_per_further_row_of_a_page": grows, "results": results})
-    assert len(results) == 38
+    assert len(results) == 39
     # a page has at most 100 rows; more than three statements for one row would be a new fault
     assert set(grows) <= {"listRules", "listRuleRevisions", "listDeadLetters", "listAiRequests"}, grows
     assert max(grows.values(), default=0) <= 3, grows

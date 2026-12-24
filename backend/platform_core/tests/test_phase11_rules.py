@@ -8,7 +8,7 @@ import uuid
 from datetime import timedelta
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -536,9 +536,38 @@ def test_the_most_specific_of_all_fitting_scopes_wins(p: w.People) -> None:
     for level in order[:-1]:
         found = effective.find(rule.pk, effective.place_of(ids[level]), at)
         assert found is not None and found.scope_level == level
+    # REV-1254: a style without its product, a line without its unit: completed, not skipped
+    assert value(Place(line_id=line.pk)) == "31"
+    for alone in (Place(style_id=uuid.uuid4()), Place(line_id=uuid.uuid4())):
+        refused(partial(value, alone), "VALIDATION_FAILED", R11.RULE_SCOPE_INVALID)
     # another style of the same product takes the product; one that nothing names takes the factory
     assert value(Place(style_id=uuid.uuid4(), product_id=product.pk)) == "21"
     assert value(Place(style_id=uuid.uuid4(), product_id=uuid.uuid4())) == "51"
+
+
+@pytest.mark.parametrize("level", ["PRODUCT", "UNIT"])
+def test_a_style_brings_its_product_and_a_line_its_unit(p: w.People, level: str) -> None:
+    """REV-1254: the factory value must not answer in silence for a caller that named only the style."""
+    _t, _c, product, style, _r = f2.styled()
+    unit = org_unit()
+    line = f5.line(org_unit=unit)
+    wide, narrow = (
+        (product, Place(style_id=style.pk)) if level == "PRODUCT" else (unit, Place(line_id=line.pk))
+    )
+    rule = w.new_rule(p.author)
+    w.published(p, rule)
+    own = w.published(
+        p,
+        rule,
+        scope={"level": level, "entity_id": str(wide.pk)},
+        expression=plus("5"),
+        cases=[w.case(expected="6")],
+    )
+    at = own.effective_from + timedelta(minutes=1)
+    assert evaluate_rule(rule.rule_key, {"syn_input": "1"}, place=narrow, at=at).revision_id == own.pk
+    assert RuleBook(at, many_places=True).revision(rule.rule_key, narrow) == own
+    without = Place(line_id=f5.line(org_unit=None).pk)  # a line need not have a unit
+    assert evaluate_rule(rule.rule_key, {"syn_input": "1"}, place=without, at=at).value == "2"
 
 
 def test_a_more_specific_scope_wins_from_its_own_start_only(p: w.People) -> None:
@@ -722,6 +751,162 @@ def test_simulation_against_the_rule_in_force(p: w.People) -> None:
     other = w.draft(p.author, rule, inputs=rev.inputs, expression=above("50"))
     counts = [_simulated(p.author, rule, r)["impacts"][0]["affected_count"] for r in (same, other)]
     assert counts == [0, 1]
+
+
+# ------------------------------------------------------------ simulation with several scopes (REV-1252)
+class Scopes:
+    """One order (quantity 10, no due date) of one style, and versions of one rule for some scopes."""
+
+    def __init__(self, p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
+        from platform_core.commercial.models import CustomerOrderLine
+        from platform_core.devtools.phase02_engine import draft_order
+
+        self.p, self.monkeypatch = p, monkeypatch
+        order = draft_order(holder("commercial_officer"))
+        self.line = CustomerOrderLine.objects.select_related("style").get(order=order)
+        w.grant(w.AUTHOR, "commercial.order.read")
+        self.rule = w.new_rule(p.author)
+        self.last: Any = None
+
+    def over(self, level: str, limit: str | None) -> dict[str, Any]:
+        """``limit``: 10 above it, else 20. ``None``: the rule asks for the due date."""
+        ids = {"STYLE": self.line.style_id, "PRODUCT": self.line.style.product_id, "FACTORY": None}
+        entity = ids[level]
+        content: dict[str, Any] = {
+            "inputs": [f.inp("order_line_quantity", "INTEGER", self.line.uom_id)],
+            "expression": above(limit or "0"),
+        }
+        if limit is None:
+            due = f.var("order_line_due_date")
+            same = {"op": "IF", "args": [{"op": "EQ", "args": [due, due]}, f.lit("10"), f.lit("20")]}
+            content = {"inputs": [f.inp("order_line_due_date", "DATE")], "expression": same}
+        return {"scope": {"level": level, "entity_id": entity and str(entity)}, **content}
+
+    def publish(self, level: str, limit: str) -> RuleRevision:
+        case = w.case(inputs={"order_line_quantity": "0"}, expected="20")
+        self.last = w.published(self.p, self.rule, cases=[case], **self.over(level, limit))
+        return cast(RuleRevision, self.last)
+
+    def draft(self, level: str, limit: str | None) -> RuleRevision:
+        return w.draft(self.p.author, self.rule, **self.over(level, limit))
+
+    def count(self, rev: RuleRevision) -> Any:
+        """At a time when every published version has started."""
+        at = (self.last.effective_from if self.last else db_now()) + timedelta(minutes=1)
+        s = simulation.request_simulation(
+            self.p.author.caller, self.rule.pk, rev.pk, expected_version=rev.row_version
+        )
+        with self.monkeypatch.context() as m:
+            m.setattr(simulation, "db_now", lambda: at)
+            simulation.run_simulation(s.pk)
+        impacts = simulation.get_simulation(self.p.author.caller, s.pk)["impacts"]
+        [orders] = [i for i in impacts if i["domain"] == "ORDERS"]
+        return (
+            orders["affected_count"] if orders["unavailable_reason"] is None else orders["unavailable_reason"]
+        )
+
+
+@pytest.fixture
+def s(p: w.People, monkeypatch: pytest.MonkeyPatch) -> Scopes:
+    return Scopes(p, monkeypatch)
+
+
+def test_simulation_counts_a_result_that_disappears(s: Scopes) -> None:
+    """The first case of the review: it said 0 although the order would lose its result."""
+    s.publish("FACTORY", "5")
+    assert s.count(s.draft("STYLE", None)) == 1
+
+
+def test_simulation_counts_a_result_that_is_new(s: Scopes) -> None:
+    assert s.count(s.draft("STYLE", None)) == 0  # nothing before, nothing after
+    assert s.count(s.draft("STYLE", "5")) == 1
+
+
+@pytest.mark.parametrize("narrow", ["STYLE", "PRODUCT"])
+def test_simulation_compares_with_the_version_that_applies(s: Scopes, narrow: str) -> None:
+    """The second case: the same content as the wider version changes nothing (it said 1)."""
+    s.publish("FACTORY", "5")
+    assert [s.count(s.draft(narrow, limit)) for limit in ("5", "50")] == [0, 1]
+
+
+@pytest.mark.parametrize("own", ["STYLE", "PRODUCT"])
+def test_simulation_leaves_out_what_a_narrower_version_decides(s: Scopes, own: str) -> None:
+    """The third case (it said 1), and an input that no order has does not matter there either."""
+    s.publish("FACTORY", "5")
+    s.publish(own, "5")
+    assert s.count(s.draft("FACTORY", "50")) == 0
+    other = w.draft(s.p.author, s.rule)  # needs syn_input
+    assert s.count(other) == 0
+    assert s.count(s.draft(own, "50")) == 1
+    needs_more = w.draft(s.p.author, s.rule, scope=s.over(own, "5")["scope"])
+    assert s.count(needs_more) == "INPUT_NOT_PROVIDED"
+
+
+def test_simulation_does_not_ask_for_the_input_of_a_version_that_stays(s: Scopes) -> None:
+    """The style keeps its own version, which needs a value no order has: the factory draft can be judged."""
+    s.publish("FACTORY", "5")
+    s.last = w.published(s.p, s.rule, scope=s.over("STYLE", "5")["scope"])  # needs syn_input
+    assert s.count(s.draft("FACTORY", "50")) == 0
+
+
+def test_simulation_of_a_released_version(s: Scopes) -> None:
+    """In force now: no difference. Replaced: what would change if it were in force again."""
+    s.publish("FACTORY", "5")
+    old = s.publish("STYLE", "50")
+    new = s.publish("STYLE", "5")
+    assert s.count(new) == 0
+    old.refresh_from_db()
+    assert old.status == "SUPERSEDED" and s.count(old) == 1
+
+
+def test_simulation_while_two_fitting_scopes_have_no_result(s: Scopes) -> None:
+    """DEC-144 not applied (any more): a second fitting scope takes the result away, also with the same
+    content; where two fit already, a further version changes nothing."""
+    s.publish("FACTORY", "5")
+    refs = ("DEC-111", "N11-1", "N11-2", "N11-3", "N11-4")
+    w.open_gates(s.monkeypatch, *refs)
+    assert s.count(s.draft("STYLE", "5")) == 1  # loses its result
+    assert s.count(s.draft("FACTORY", "50")) == 1  # one scope only: judged as always
+    w.open_gates(s.monkeypatch, *w.ALL)
+    s.publish("PRODUCT", "5")
+    w.open_gates(s.monkeypatch, *refs)
+    assert s.count(s.draft("STYLE", "50")) == 0  # no result before and after
+    assert s.count(s.draft("FACTORY", "50")) == 0
+
+
+def test_simulation_reads_no_version_per_style(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The number of queries does not grow with the styles, their versions, or the versions of a used rule."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from platform_core.commercial.models import CustomerOrderLine
+    from platform_core.devtools.phase02_engine import draft_order
+
+    base, used = Scopes(p, monkeypatch), w.new_rule(p.author)
+    co = holder("commercial_officer")
+
+    def versions_for(style: Any, *rules_: RuleDefinition) -> None:
+        for rule in rules_:
+            over = {**base.over("FACTORY", "5"), "scope": {"level": "STYLE", "entity_id": str(style)}}
+            case = w.case(inputs={"order_line_quantity": "0"}, expected="20")
+            base.last = w.published(p, rule, cases=[case], **over)
+
+    base.publish("FACTORY", "5")
+    versions_for(base.line.style_id, used)
+    top = {"op": "ADD", "args": [f.var(used.rule_key), f.lit("1")]}
+    rev = w.draft(p.author, base.rule, inputs=[f.inp(used.rule_key)], expression=top)
+    counted: list[int] = []
+    style = base.over("STYLE", "5")["scope"]
+    for more in (0, 4):
+        for n in range(more):  # the draft decides about every second style, there with the used rule
+            line = CustomerOrderLine.objects.get(order=draft_order(co))
+            versions_for(line.style_id, used, *([base.rule] if n % 2 else []))
+        narrow = w.draft(p.author, base.rule, inputs=rev.inputs, expression=top, scope=style)
+        for one in (rev, narrow):
+            with CaptureQueriesContext(connection) as seen:
+                base.count(one)
+            counted.append(len(seen))
+    assert counted[0] == counted[2] and counted[1] == counted[3], counted
 
 
 def test_simulation_never_guesses(p: w.People) -> None:
