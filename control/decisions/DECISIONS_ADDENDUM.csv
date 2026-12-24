@@ -118,3 +118,5 @@ DEC-151,P1,G08,quality,N8-4 every incoming material needs a recorded inspection 
 DEC-152,P1,G13,governance,"Employer hands-on UAT (T-005, T-006 and later) deferred to the pilot; Claude runs the UAT steps meanwhile with synthetic data, recorded as run by Claude, never as employer PASS; no Gate accepted by it",APPROVED,dashboard thread 2026-12-24,Employer,PHASE_13
 DEC-153,P1,G08,quality,Critical defect makes an NCR compulsory; no decision on those goods until the case is opened,APPROVED,PHASE_08 thread,Employer,PHASE_08
 DEC-154,P1,G07,production,Shift not handed over: after the day ends only the production manager corrects that day entries; late handover by the supervisor stays possible,APPROVED,PHASE_07 thread,Employer,PHASE_07
+DEC-155,P1,G09,dispatch,Wrongly recorded customer delivered quantity: who corrects it,PROVISIONAL,PHASE_09 thread,Employer,PHASE_09
+DEC-156,P1,G08,quality,Material without an approved standard: may it be released,PROVISIONAL,PHASE_08 thread,Employer,PHASE_08

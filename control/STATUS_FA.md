@@ -121,6 +121,10 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-24T17:20:21+00:00` decision id=DEC-156 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 13:29 UTC, no answer in 2h: option (b) release after a recorded inspection with written result, quality manager gives a reason, lot marked without standard until approved; card open
+- `2026-12-24T17:20:21+00:00` decision id=DEC-155 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card asked 13:57 UTC, no answer in 2h: option (a) warehouse manager corrects with a reason, old number and reason kept in history; card open
+- `2026-12-24T17:20:21+00:00` decision_added id=DEC-156 status=OPEN
+- `2026-12-24T17:20:21+00:00` decision_added id=DEC-155 status=OPEN
 - `2026-12-24T16:00:50+00:00` decision id=DEC-154 status=APPROVED by=Bassam (employer) note=card PHASE_07 thread 14:07:36 UTC 2026-12-24
 - `2026-12-24T16:00:50+00:00` decision_added id=DEC-154 status=OPEN
 - `2026-12-24T15:30:37+00:00` decision id=DEC-144 status=PROVISIONAL by=DEC-068 default note=card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhURRMXxaTmLrvjdw3dBiXw8 asked 12:44 UTC, no answer in 2h: option (a) more specific scope wins (style, product, line, unit, factory); card stays open
@@ -132,7 +136,3 @@ flowchart LR
 - `2026-12-24T12:53:11+00:00` decision id=DEC-134 status=OPEN by=Bassam (employer) note=partial 2026-12-24 11:33 UTC card: new form layout approved by the settings approver or the owner, never its own author; other rows open
 - `2026-12-24T12:41:21+00:00` decision id=DEC-152 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 11:35 UTC cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh52cg1tJj1G1FF5NGZh6fQS
 - `2026-12-24T12:41:21+00:00` decision_added id=DEC-152 status=OPEN
-- `2026-12-24T08:58:47+00:00` decision id=DEC-151 status=APPROVED by=Bassam (employer) note=card PHASE_08 thread 08:13 UTC 2026-12-24 option (a)
-- `2026-12-24T08:58:47+00:00` decision_added id=DEC-151 status=OPEN
-- `2026-12-24T08:32:05+00:00` decision id=DEC-034 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; holidays entered by production + second-person approval, overtime not counted until its rule is given
-- `2026-12-24T08:32:04+00:00` decision id=DEC-121 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; hall-board display account still OPEN (conflict with DEC-052)
