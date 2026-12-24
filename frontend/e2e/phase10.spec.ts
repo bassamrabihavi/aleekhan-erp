@@ -210,6 +210,11 @@ test("PRICE-03 (REV-1371): a basis picked by name; its BOM is replaced; calculat
   const row = p.getByTestId("basis-row");
   await expect(row).toHaveCount(1);
   await expect(row).toContainText(swap.opc_no);
+  // several words, each in another name or number, and Persian digits (10.3g)
+  await p.getByTestId("basis-q").fill(`${swap.opc_no} نوع ${swap.bom_no.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹".charAt(Number(d)))}`);
+  await p.keyboard.press("Enter"); // searches and does not use a row (REV-1416)
+  await expect(p.getByTestId("basis-status")).toHaveText("۱ مورد");
+  await expect(row).toContainText(swap.bom_no);
   await expect(row).toContainText("استایل ساختگی");
   await row.getByRole("radio").focus();
   await p.keyboard.press("Space");
@@ -240,6 +245,19 @@ test("PRICE-03 (REV-1371): a basis picked by name; its BOM is replaced; calculat
   await expect(p.getByTestId("calc-submit")).toHaveText("محاسبه دوباره با مبنای جاری");
   await expectNoAxeViolations(p);
   await shots10(p, "pricing-basis-replaced", async () => { await expect(p.getByTestId("present-basis")).toBeVisible(); });
+  // REV-1418: on a phone the mark and the unit cost are in the visible part of the list, without scrolling sideways
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.getByTestId("versions-old-note").scrollIntoViewIfNeeded();
+  await expect.poll(() => p.getByTestId("estimate-row").first().evaluate((row) => {
+    const el = row.querySelector('[data-testid="estimate-old"]');
+    const cost = row.children[2]?.firstElementChild;
+    const wrap = row.closest(".p3tablewrap");
+    if (!el || !cost || !wrap) return "missing";
+    const w = wrap.getBoundingClientRect();
+    const out = [el, cost].map((x) => x.getBoundingClientRect()).filter((m) => m.width === 0 || m.left < w.left || m.right > w.right || m.top < w.top || m.bottom > w.bottom);
+    return out.length === 0 ? "in sight" : JSON.stringify([w, ...out]);
+  })).toBe("in sight");
+  await p.setViewportSize({ width: 1440, height: 900 });
   await p.getByTestId("calc-submit").dblclick();
   await expect(p).not.toHaveURL(new RegExp(oldId));
   await expect(p.getByTestId("kpi-quantity")).toContainText("۳۷");

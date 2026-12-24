@@ -62,7 +62,7 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
 ## Page 34: an outdated estimate (10.5c; P10-D13, answered by the employer on 2026-12-24)
 - `outdated_kinds` comes only with ONE estimate (`getEstimate`). In lists `known_outdated: true` gives the mark «قدیمی» (versions table, choice of an
   estimate in an offer, an offer that is still open); `false` gives nothing, because it is no proof, and both places say that only certain cases have
-  the mark and that opening or choosing decides (REV-1374, 10.5f). The opened estimate goes by its own `outdated_kinds`.
+  the mark and that opening or choosing decides (REV-1374, 10.5f). In the table it stands at the number (on a phone under it), so that a phone shows it and the unit cost (REV-1418). The opened estimate goes by its own `outdated_kinds`.
 - The calculator shows «این برآورد قدیمی است؛ عوض شده: …» with the Persian kinds. `RATE` is only «نرخ»: the page never says which rate, or that
   one is hidden. An unknown kind is «ورودی دیگر». With an outdated price «وضعیت قیمت منابع» is «قدیمی», not «معتبر».
 - The review is disabled and says why. The button of the form is then «محاسبه دوباره با همین مبنا و تعداد»: one button, with the day of
@@ -78,7 +78,9 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
 
 ## Page 34: the basis by name (10.5f; P10-D15, PROVISIONAL)
 - «مبنای دیگر» is one list with a search on the server (`/costing/estimate-bases`): style, product, group, BOM and OPC with their numbers. No id is typed,
-  and the lists of BOM and OPC are not asked for. Only a row in sight can be used.
+  and the lists of BOM and OPC are not asked for. Several words, the type and the category, and Persian digits work (10.3g). Enter searches at once
+  and never uses a row (REV-1416). Only a row in sight, of a good answer to the present question, can be used: nothing of an earlier opening is
+  kept, and an error stands above the rows with a retry (REV-1417).
 - Where the answer has `basis` (the cost officer, the opened estimate) the field and «ردیف‌های محاسبه» show it by name. Other estimates in that field, and every other role, keep the
   short ids: their answers have no names.
 - If the employer answers P10-D15 with «stay closed», the server refuses the list and the page needs its former id fields again.

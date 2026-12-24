@@ -1,15 +1,17 @@
 {
  "phase": "PHASE_10",
  "step": "10.5",
- "commit_sha": "455fe62",
+ "commit_sha": "55604e3",
  "status": "COMPLETE",
  "scope": [
-  "Step 10.5f (the schema pattern allows only 10.5): UI of 10.3f, P10-D15 (PROVISIONAL), REV-1371, REV-1374"
+  "Step 10.5f (the schema pattern allows only 10.5): UI of 10.3f, P10-D15 (PROVISIONAL), REV-1371, REV-1374",
+  "Rework of REVIEW.md: REV-1416 to REV-1419, and the hint for the search of 10.3g; measured on 12ba9c2 (PHASE_06 merged)"
  ],
  "changes": [
   "frontend/src: lib/{basis10 (new),labels10,pickers10}.ts, api/phase10.ts, pages/{PricingBasis (new),PricingPage,PricingQuotes}.tsx, styles/phase10.css, phase10.test.tsx",
   "frontend/e2e: phase10.spec.ts, phase10-helpers.ts, phase10-seed.ts, fidelity/{fidelity.spec.ts,README.md}",
-  "docs/ui/PHASE_10_UI.md"
+  "docs/ui/PHASE_10_UI.md",
+  "Rework, frontend: src/pages/{PricingBasis,PricingPage}.tsx, src/styles/phase10.css, src/phase10.test.tsx, e2e/phase10.spec.ts; docs/ui/PHASE_10_UI.md"
  ],
  "migrations": [],
  "test_evidence": [
@@ -52,6 +54,41 @@
    "command": "scripts/fidelity.sh pages 34, 35, 38: 24 rows x 4 widths >= 95",
    "outcome": "PASS",
    "log_path": "reports/phase-10/step-5f/logs/fidelity_all.log"
+  },
+  {
+   "command": "Rework: npm run lint",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5f/logs/rework/lint.log"
+  },
+  {
+   "command": "Rework: npm run typecheck",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5f/logs/rework/typecheck.log"
+  },
+  {
+   "command": "Rework: npm test: 20 files, 354 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5f/logs/rework/vitest.log"
+  },
+  {
+   "command": "Rework: npm run build",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5f/logs/rework/build.log"
+  },
+  {
+   "command": "Rework: p10_fit_css.py --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5f/logs/rework/fit_css_check.log"
+  },
+  {
+   "command": "Rework: scripts/e2e.sh (phase10.spec.ts): 20 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5f/logs/rework/e2e.log"
+  },
+  {
+   "command": "Rework: scripts/fidelity.sh: 34 pages, 55 rows x 4 widths >= 95",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5f/logs/rework/fidelity_all.log"
   }
  ],
  "security_evidence": [
@@ -62,9 +99,10 @@
   "P10-D15 followed as PROVISIONAL (DEC-068 default); no new rule"
  ],
  "risks": [
-  "commit_sha is the base; measured with uncommitted frontend files, not on a clean commit",
+  "first delivery is 55604e3 (measured on 455fe62); the rework was measured on 12ba9c2 with uncommitted frontend files, not on a clean commit",
   "P10-D15 is provisional: with the answer «stay closed» the former id fields must come back",
-  "the BOM of the e2e test is replaced by a seed step, not through the pages of PHASE_04"
+  "the BOM of the e2e test is replaced by a seed step, not through the pages of PHASE_04",
+  "the e2e suites of other phases were not run on the merged tree"
  ],
  "evidence_paths": [
   "reports/phase-10/step-5f/logs",

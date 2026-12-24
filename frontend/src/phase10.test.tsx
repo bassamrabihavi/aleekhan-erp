@@ -1160,7 +1160,7 @@ describe("10.5f the basis by name and the mark in lists (P10-D15, REV-1371, REV-
   const BASES = "/api/v1/costing/estimate-bases";
   const old = (kinds: string[], over: Partial<Estimate> = {}) => est(1, "300", { total_amount_rial: "900", unit_cost_rial: "3", lines: [line("MATERIAL", "900")], outdated_kinds: kinds, basis: names(1), ...over });
   const refused = () => problem({ code: "PERMISSION_DENIED", message_fa: "مجاز نیست.", request_id: id(9) }, 403);
-  const show = async (e: Estimate, bases: (url: string) => Response, perms: readonly string[] = COST, others: Estimate[] = []) => {
+  const show = async (e: Estimate, bases: (url: string) => Response, perms: readonly string[] = COST, others: Estimate[] = [], qc = client()) => {
     const bodies: unknown[] = [];
     stubFetch({
       "/api/v1/costing/estimates": (_u, init) => {
@@ -1169,7 +1169,7 @@ describe("10.5f the basis by name and the mark in lists (P10-D15, REV-1371, REV-
       },
       [`/api/v1/costing/estimates/${e.id}`]: () => json(e, 200, { ETag: '"1"' }), "/api/v1/costing/quotes": page([]), [BASES]: bases,
     });
-    render(<Shell perms={perms} qc={client()}><PricingPage estimateId={e.id} /></Shell>);
+    render(<Shell perms={perms} qc={qc}><PricingPage estimateId={e.id} /></Shell>);
     await screen.findByTestId("component-OVERHEAD");
     return bodies;
   };
@@ -1249,6 +1249,74 @@ describe("10.5f the basis by name and the mark in lists (P10-D15, REV-1371, REV-
     expect(bodies).toEqual([expect.objectContaining({ style_revision_id: id(921), bom_revision_id: id(922), opc_revision_id: id(923) })]);
     expect(asked()).not.toContain("/engineering/");
   });
+  const openPicker = () => { fireEvent.change(screen.getByTestId("calc-basis"), { target: { value: "other" } }); };
+  const firstRadio = () => within(screen.getAllByTestId("basis-row")[0] as HTMLElement).getByRole("radio");
+  it("REV-1416: Enter in the search box searches at once and never uses the row chosen before; nothing can be used while another word is typed", async () => {
+    await show(old([]), page([present]));
+    openPicker();
+    await screen.findByTestId("basis-row");
+    fireEvent.click(firstRadio());
+    expect(screen.getByTestId("basis-use")).toBeEnabled();
+    const box = screen.getByTestId("basis-q");
+    expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(false); // the browser does not submit the form
+    fireEvent.change(box, { target: { value: "دیگر" } });
+    expect(screen.getByTestId("basis-use")).toBeDisabled();
+    fireEvent.submit(box.closest("form") as HTMLFormElement); // also not in another way
+    expect(screen.getByTestId("basis-dialog")).toBeInTheDocument();
+    expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(false);
+    expect(baseCalls().map((u) => u.searchParams.get("q"))).toEqual([null, "دیگر"]); // without the wait of the typing
+    await waitFor(() => { expect(screen.getByTestId("basis-use")).toBeEnabled(); }); // the same row, found again by the new word
+  });
+  it("REV-1417: opened again, a failed or slow answer shows no row of the opening before; the error has a retry", async () => {
+    const down = () => problem({ code: "SERVICE_UNAVAILABLE", message_fa: "سامانه در دسترس نیست.", request_id: id(9) }, 503);
+    let answer: () => Response | Promise<Response> = page([present]);
+    await show(old([]), () => answer() as Response);
+    openPicker();
+    await screen.findByTestId("basis-row");
+    fireEvent.keyDown(screen.getByTestId("basis-dialog"), { key: "Escape" });
+    await waitFor(() => { expect(screen.queryByTestId("basis-dialog")).toBeNull(); });
+    await act(() => new Promise((r) => setTimeout(r, 5))); // a person needs longer to open it again
+    let late: (r: Response) => void = () => undefined;
+    answer = () => new Promise<Response>((r) => { late = r; });
+    openPicker();
+    await waitFor(() => { expect(baseCalls()).toHaveLength(2); });
+    expect(screen.queryByTestId("basis-row")).toBeNull();
+    expect(screen.getByTestId("basis-status")).toHaveTextContent("در حال دریافت");
+    act(() => { late(down()); });
+    expect(await screen.findByTestId("basis-error")).toBeInTheDocument();
+    expect(screen.queryByTestId("basis-row")).toBeNull();
+    expect(screen.getByTestId("basis-use")).toBeDisabled();
+    answer = page([present]);
+    fireEvent.click(screen.getByTestId("basis-retry"));
+    expect(await screen.findByTestId("basis-row")).toBeInTheDocument();
+    expect(screen.queryByTestId("basis-error")).toBeNull();
+  });
+  it("REV-1417: a repeated question that fails or waits closes the rows on the screen; a failed next page leaves the good ones", async () => {
+    let answer: (url: string) => Response | Promise<Response> = () => json({ items: [present], page: { page_size: 25, next_cursor: "c2" } });
+    const qc = client();
+    await show(old([]), (u) => answer(u) as Response, COST, [], qc);
+    openPicker();
+    await screen.findByTestId("basis-row");
+    fireEvent.click(firstRadio());
+    const good = answer;
+    answer = refused;
+    fireEvent.click(screen.getByTestId("basis-more"));
+    expect(await screen.findByTestId("basis-error")).toBeInTheDocument();
+    expect(screen.getByTestId("basis-use")).toBeEnabled();
+    act(() => { void qc.invalidateQueries({ queryKey: ["p10", "estimates", "bases"] }); }); // as after a return to the window
+    await waitFor(() => { expect(screen.getByTestId("basis-status")).toHaveTextContent("این فهرست تازه نیست"); });
+    expect(screen.getByTestId("basis-row")).toBeInTheDocument();
+    expect(screen.getByTestId("basis-error")).toBeInTheDocument();
+    expect(screen.getByTestId("basis-use")).toBeDisabled();
+    let late: (r: Response) => void = () => undefined;
+    answer = () => new Promise<Response>((r) => { late = r; });
+    fireEvent.click(screen.getByTestId("basis-retry"));
+    await waitFor(() => { expect(screen.getByTestId("basis-status")).toHaveTextContent("در حال دریافت"); });
+    expect(screen.getByTestId("basis-use")).toBeDisabled();
+    act(() => { late(good("") as Response); });
+    await waitFor(() => { expect(screen.getByTestId("basis-use")).toBeEnabled(); });
+    expect(screen.queryByTestId("basis-error")).toBeNull();
+  });
   it("a refused list of bases is an error with a retry, not an empty list", async () => {
     await show(old([]), refused);
     fireEvent.change(screen.getByTestId("calc-basis"), { target: { value: "other" } });
@@ -1260,6 +1328,7 @@ describe("10.5f the basis by name and the mark in lists (P10-D15, REV-1371, REV-
     const others = [other(2, { known_outdated: true, status: "REVIEWED" }), other(3, { known_outdated: false }), other(4, {}), other(5, { known_outdated: true, status: "SUPERSEDED" })];
     await show(old([]), page([]), [...COST, PERM10.quoteRead, PERM10.quoteManage], others);
     const marked = screen.getAllByTestId("estimate-row").filter((r) => within(r).queryByTestId("estimate-old"));
+    expect(marked.every((r) => within(within(r).getAllByRole("cell")[0] as HTMLElement).queryByTestId("estimate-old"))).toBe(true); // REV-1418: beside the number
     expect(marked.map((r) => /ES-SYN-\d/.exec(r.textContent)?.[0])).toEqual(["ES-SYN-2"]); // 1 is open and up to date
     fireEvent.click(screen.getByTestId("quote-new"));
     const inOffer = within(screen.getByTestId("offer-estimate")).getAllByRole("option").filter((o) => o.textContent.includes("(قدیمی)")).map((o) => o.getAttribute("value"));

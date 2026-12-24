@@ -44,7 +44,7 @@ employer's approval of the provisional decisions on 2026-12-24 08:23 UTC is a de
 |---|---|---|---|
 | 3.1 | Secret scan, licences, known vulnerabilities of the shipped packages | DONE | `logs/ci/11_security.log` |
 | 3.2 | Restore of PHASE_10 rows, pay with the right, a wrong and no key | DONE on small synthetic data | `ops/backup/phase10_drill.sh`, `logs/r3_drill.log` |
-| 3.3 | Rollback: down to 0057 without rows, refused with rows, forward again | DONE | `logs/r3_drill.log`, `logs/db_roundtrip.log` |
+| 3.3 | Rollback: down to 0061 (before the merge of PHASE_06: 0057) without rows, refused with rows, forward again | DONE | `logs/r3_drill.log`, `../step-3g/logs/`, `logs/db_roundtrip.log` |
 | 3.4 | Encrypted backups, second copy of the data keys, TLS | OPEN | needs the server and IT |
 | 3.5 | Jobs are monitored | DONE (command) / OPEN (timer is not installed) | `docs/ops/PHASE_10_JOBS.md`; `tests/test_phase10_jobs.py` |
 | 3.6 | Performance | DONE on synthetic volume, technical limits | `tests/test_perf_phase10.py`; reads and jobs `logs/perf_phase10.json`; labour rate runs `reports/phase-10/step-3e/logs/perf_after.json` |

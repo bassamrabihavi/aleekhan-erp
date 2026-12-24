@@ -543,6 +543,10 @@
   .p10wide {
     display: none;
   }
+  /* under the number: beside it, it would push the unit cost out of sight */
+  .p10mark {
+    display: block;
+  }
   .p10fit .kpi__value {
     font-size: 17px;
     line-height: 1.5;

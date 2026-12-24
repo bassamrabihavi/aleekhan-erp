@@ -397,10 +397,11 @@ function Versions({ estimates, quotes, selectedId, old, listQuery, quotesFailed,
                 {rows.slice(0, limit).map((row) =>
                   row.kind === "estimate" ? (
                     <tr key={row.e.id} aria-selected={row.e.id === selectedId} data-testid="estimate-row">
-                      <td>برآورد <bdi dir="ltr">{row.e.estimate_no}</bdi></td>
+                      {/* the mark beside the number: this column is in sight on a phone (REV-1418) */}
+                      <td>برآورد <bdi dir="ltr">{row.e.estimate_no}</bdi> {(row.e.id === selectedId && old !== null ? old : knownOld(row.e)) ? <span className="p10mark"><StatusChip tone="warning" label="قدیمی" testId="estimate-old" /></span> : null}</td>
                       <td>{faNumber(row.e.quantity)}</td>
                       <td><Money value={row.e.unit_cost_rial} /></td>
-                      <td><StatusChip {...toneLabel(ESTIMATE_STATUS, row.e.status)} /> {(row.e.id === selectedId && old !== null ? old : knownOld(row.e)) ? <StatusChip tone="warning" label="قدیمی" testId="estimate-old" /> : null}{row.e.completeness === "INCOMPLETE" ? <StatusChip {...toneLabel(COMPLETENESS, "INCOMPLETE")} /> : null}</td>
+                      <td><StatusChip {...toneLabel(ESTIMATE_STATUS, row.e.status)} /> {row.e.completeness === "INCOMPLETE" ? <StatusChip {...toneLabel(COMPLETENESS, "INCOMPLETE")} /> : null}</td>
                       <td>{formatJalaliDate(row.e.as_of)}</td>
                       <td>{row.e.id === selectedId ? "نمایش داده شده" : <a href={`#/pricing/estimates/${row.e.id}`} data-testid="estimate-open">نمایش</a>}</td>
                     </tr>
