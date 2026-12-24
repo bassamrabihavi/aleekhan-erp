@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_11 (NOT formally started; preparatory work)
 STEP: 11.6 Integration: timers, dead runs, monitoring, events, retention
-COMMIT SHA: PENDING_COMMIT_SHA (base 54d0ec9)
+COMMIT SHA: 7ff3578 (base 54d0ec9)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: PARTIAL = the five gaps of the brief are closed and tested; what needs PHASE_06/07 or an open decision is not built. No step status, PASS or Gate is claimed.
 TIME OF REPORT (UTC): 2026-12-24
