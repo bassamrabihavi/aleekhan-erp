@@ -14267,7 +14267,7 @@
    "event_type": "warehouse.gap_case.closed",
    "producer": "platform_core.warehouse",
    "aggregate_type": "warehouse.gap_case",
-   "description": "GAP case closed (closed only by receipts, DEC-098)",
+   "description": "GAP case closed (closed only by receipts, DEC-098; automatically by the allocation that brought qty_open to 0 - receipt_id names it)",
    "sensitivity": "S1",
    "current_version": 1,
    "accepted_versions": [
@@ -14280,6 +14280,7 @@
      "required": [
       "id",
       "material_id",
+      "receipt_id",
       "serial_id",
       "state"
      ],
@@ -14291,6 +14292,17 @@
       "material_id": {
        "type": "string",
        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "receipt_id": {
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
       },
       "serial_id": {
        "type": "string",
@@ -14362,6 +14374,8 @@
      "required": [
       "id",
       "material_id",
+      "receipt_entry_id",
+      "receipt_id",
       "serial_id",
       "state"
      ],
@@ -14371,6 +14385,14 @@
        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
       },
       "material_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "receipt_entry_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "receipt_id": {
        "type": "string",
        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
       },

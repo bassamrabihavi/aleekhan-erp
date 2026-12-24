@@ -4,8 +4,9 @@ the warehouse input freshness / input-need operations; 06.8 moves the APPROVED D
 DEC-017 (b), DEC-101 (a) and DEC-106 (a) as well - no PHASE_06 operation is blocked any more - and grants
 matrix v6.2).
 
-Successor of ``test_api_contract_planned_phase06`` (06.1 planned rules): 63 of the 81 PHASE_06 operations are
-IMPLEMENTED, so the rules pin what is served:
+Successor of ``test_api_contract_planned_phase06`` (06.1 planned rules): 69 of the 87 PHASE_06 operations are
+IMPLEMENTED (06.8 GAP allocation: + allocateGapReceipt, listGapReceiptCandidates), so the rules pin what is
+served:
 
 * the 18 operations kept PLANNED (supply engine of DEC-104, requirement-run list / start, batch re-validation,
   ERP adjustment task, location update) carry ``x-aleekhan-planned-reason`` and are not routed; every other
@@ -96,7 +97,7 @@ PROVISIONAL: dict[str, set[str]] = {}
 USABLE_WITH_DEC015 = {"postMaterialReturn", "approveCountAdjustment", "releaseQualityHold", "issueSeparation",
                       "getWarehouseAvailability", "postOpeningBalance", "accountSourceSnapshot",
                       "createReconciliation", "postMaterialReceipt", "reserveSeparation", "setLotGrade",
-                      "closeGapCase", "cancelGapCase", "listRawCells"}  # fmt: skip
+                      "closeGapCase", "cancelGapCase", "allocateGapReceipt", "listRawCells"}  # fmt: skip
 # decisions APPROVED by the employer that decide an operation besides DEC-094 (x-aleekhan-decided-by): DEC-095
 # option (c) (06.4, card 2026-12-22 13:33 UTC); DEC-015 option (a) (card 2026-12-23 10:32 UTC) and DEC-016
 # option (c) (card 2026-12-23 11:30 UTC), 06.8
@@ -122,6 +123,8 @@ DECIDED["reserveSeparation"] |= {"DEC-017", "DEC-096"}
 DECIDED["setLotGrade"] = {"DEC-096"}
 DECIDED["closeGapCase"] = {"DEC-098"}
 DECIDED["cancelGapCase"] = {"DEC-098"}
+# 06.8 GAP allocation (DEC-098 (a)): a receipt lowers / closes the GAP; its lot matches exactly (DEC-096 a)
+DECIDED["allocateGapReceipt"] = {"DEC-096", "DEC-098"}
 DECIDED["listRawCells"] = {"DEC-101"}
 # the planned run (not routed) names its three APPROVED gate decisions (no DEC-094: its permission is
 # withheld)
@@ -277,7 +280,8 @@ def test_phase06_operations_are_implemented_except_the_kept_planned() -> None:
     every = all_phase06_operations()
     # 06.6: + getWarehouseInputFreshness, listWarehouseInputNeeds, getWarehouseInputNeed,
     #       resolveWarehouseInputNeed
-    assert len(every) == 85 and len(phase06_operations()) == 67
+    # 06.8 GAP allocation: + allocateGapReceipt, listGapReceiptCandidates
+    assert len(every) == 87 and len(phase06_operations()) == 69
     planned = oc.planned_paths()
     for path, _m, op in every:
         item = oc.spec()["paths"][path]

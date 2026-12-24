@@ -161,6 +161,9 @@ describe("PHASE_06 gating table vs contract 0.20.0-draft", () => {
     expect(DECIDED6.setLotGrade).toEqual(["DEC-096"]);
     expect(DECIDED6.closeGapCase).toEqual(["DEC-098"]);
     expect(DECIDED6.cancelGapCase).toEqual(["DEC-098"]);
+    expect(sorted(DECIDED6.allocateGapReceipt ?? [])).toEqual(["DEC-096", "DEC-098"]); // 06.8 GAP allocation
+    expect(ops.allocateGapReceipt?.permission).toBe(PERM6.receiptPost);
+    expect(ops.listGapReceiptCandidates?.permission).toBe(PERM6.receiptPost);
     expect(DECIDED6.listRawCells).toEqual(["DEC-101"]);
     expect(DECIDED6.startRequirementRun).toEqual(["DEC-015", "DEC-017", "DEC-106"]);
   });

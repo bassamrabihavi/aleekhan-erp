@@ -175,6 +175,12 @@ PHASE06_BODIES: Final[dict[str, dict[str, F]]] = {
         "uom": UOM_REQ,
         "note": NOTE,
     },
+    # 06.8 GAP allocation (DEC-098 (a)): part of one posted RECEIPT entry, in the GAP's unit
+    "GapReceiptAllocationRequest": {
+        "receipt_entry_id": F("uuid", required=True),
+        "qty": QTY_REQ,
+        "uom": UOM_REQ,
+    },
     # ---------------------------------------------------------------------------- 06.6 input needs
     "WarehouseInputNeedResolveRequest": {
         "outcome": F("str", required=True, choices=("RESOLVED", "DISMISSED")),

@@ -660,6 +660,12 @@ becomes «بستن پرونده GAP» (no «یا لغو»). The cancel is the ne
 `decision_id` DEC-098), held by `warehouse_manager` only. The reverse of 0061 removes the row and its grant and
 restores the v6.0 label.
 
+06.8 GAP allocation (DEC-098 (a), no matrix change): allocating a posted receipt to a GAP (`allocateGapReceipt`) and
+listing the receipts that may still lower it (`listGapReceiptCandidates`) reuse `warehouse.receipt.post`
+(`warehouse_officer`, `warehouse_manager`): allocating is part of receiving. The GAP closes automatically when an
+allocation brings `qty_open` to 0, so `warehouse.gap.close` (`closeGapCase`) is kept but no longer reachable in
+practice (409 for every GAP; the page-19 UI no longer offers it). No new permission was added.
+
 Owner: no change (the 32 business-approval pairs of v6.1 stay 32; receipt posting has no MFA / BA flag and the owner
 never posts a receipt). `warehouse_officer` and `warehouse_manager` move to `matrix_version` 6.2; `owner_admin` stays
 on 6.1; every other role keeps its version; the 37 catalogue rows stay `matrix_version` 6.0 / DEC-094 (38 PHASE_06

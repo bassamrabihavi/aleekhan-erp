@@ -166,7 +166,7 @@ def test_scope_every_role_and_every_phase06_operation() -> None:
     assert len(ROLES) == 30, ROLES
     assert set(GRID_ROLES) <= set(ROLES) and len(GAP_ROLES) == 18, GAP_ROLES
     assert set(_V60.ROLES) == set(NEW_ROLE_COLUMNS)
-    assert len(ALL_OPS) == 67
+    assert len(ALL_OPS) == 69  # 06.8 GAP allocation: + allocateGapReceipt, listGapReceiptCandidates
     assert {op["x-aleekhan-permission"] for _p, _m, op in ALL_OPS} <= ACTIONS
 
 

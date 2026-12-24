@@ -44,9 +44,10 @@ employer has not been asked about:
   open.
 * DEC-097 (N6-4, P0): reserving (``reserveSeparation``). **06.8: APPROVED option (a)** by the employer (card
   2026-12-23 11:46 UTC): its registry line is open.
-* DEC-098 (N6-5, P0): closing a GAP (``closeGapCase``) and cancelling one (``cancelGapCase``). **06.8 final
-  wiring: APPROVED option (a)** (card 2026-12-24 04:35 UTC): a GAP closes only on warehouse receipts
-  (qty_open = 0), cancel with a reason; registry line open.
+* DEC-098 (N6-5, P0): closing a GAP (``closeGapCase``), cancelling one (``cancelGapCase``) and allocating a
+  warehouse receipt to it (``allocateGapReceipt``, 06.8 GAP allocation; with DEC-096 for the exact match of
+  the receipt's lot). **06.8 final wiring: APPROVED option (a)** (card 2026-12-24 04:35 UTC): a GAP closes
+  only on warehouse receipts (automatically at qty_open = 0), cancel with a reason; registry line open.
 * DEC-101 (N6-8, P0): showing raw cells incl. formula text (``listRawCells``, permission
   ``integration.raw_cell.read`` = owner, warehouse manager, data-integration officer). **06.8 final wiring:
   APPROVED option (a)** (card 2026-12-24 04:36 UTC); registry line open.
@@ -92,6 +93,9 @@ OPERATION_GATES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
         "setLotGrade": ("DEC-096",),
         "closeGapCase": ("DEC-098",),
         "cancelGapCase": ("DEC-098",),
+        # 06.8 GAP allocation: a GAP falls (and closes) only by receipts (DEC-098 (a)); the receipt's lot must
+        # match the GAP's demand exactly (DEC-096 (a): grade / owner)
+        "allocateGapReceipt": ("DEC-098", "DEC-096"),
         "listRawCells": ("DEC-101",),
     }
 )

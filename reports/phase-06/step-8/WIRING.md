@@ -545,3 +545,132 @@ other pages (only page 19 changed).
 4. Contract version stays 0.20.0-draft (amended in place, like 0061). If 0.20.0 was already shared, a bump to
    0.20.1 is needed.
 5. The officer no longer sees «لغو» at all (no disabled button with a reason), as briefed.
+
+## GAP allocation (DEC-098 (a): "a GAP closes only by a warehouse receipt")
+
+Implementer, cloud-vm, working tree on top of 6161e15, **not committed**. `control/` and `handoff/` not touched.
+Closes open point 1 of "Gap fixes" above.
+
+### Choices
+
+- **Separate route, not a field on `postMaterialReceipt`.** The receipt engine replays by comparing a canonical
+  document of the receipt (`receipt_doc` / `stored_doc` built from the ledger entries); an allocation inside the
+  receipt body would have to enter that document and its replay check. A separate action on the GAP reuses the
+  existing engine function, the HTTP idempotency of every phase06 write and the GAP's If-Match, and also serves
+  receipts posted earlier.
+- **Permission: `warehouse.receipt.post`** (WHO, WHM), as briefed; no new permission. The engine
+  `allocate_receipt` previously authorized `warehouse.gap.manage` (same holders); it now authorizes
+  `warehouse.receipt.post`. The candidate list uses the same permission: only an allocator needs it, and with
+  `warehouse.stock.read` (held by almost every role, QA included) a role without GAP access could have probed GAP
+  ids (found by the first HTTP test run: QA got 200).
+- **Auto-close** at `qty_open = 0` in the same transaction: state CLOSED, `closed_by` = allocator, `closed_at`,
+  `close_reason` = «بسته شد با رسید انبار <receipt_no>».
+- **Manual close (`closeGapCase`)**: kept routed and in the contract (no route / matrix change), documented as
+  redundant: a GAP covered by receipts is already CLOSED -> 409 `GAP_ALREADY_CLOSED`; an open GAP has
+  `qty_open > 0` -> 409 `GAP_UNCONFIRMED_RECEIPT`. **Removed from the page-19 UI** («بستن» and its disabled
+  variant are gone; «تخصیص رسید» takes the slot).
+- **Rule gate**: `OPERATION_GATES["allocateGapReceipt"] = ("DEC-098", "DEC-096")`. DEC-096 (a) because the
+  receipt's lot must match the GAP's demand exactly: the new pure `lot_match_refusal` is the material / owner /
+  grade part of `lot_refusal` (factored out, same order and result for the reservation path); quality status and
+  expiry are not checked (a received lot is normally still in QUARANTINE). Grade = the separation's
+  `required_grade_text` when the GAP has a separation line, none otherwise; owner = the serial's customer.
+
+### Backend
+
+- `warehouse/gaps.py`: `allocate_receipt(caller, gap_id, *, receipt_entry_id, qty_, uom=None,
+  expected_version=None, request_id=None)`; refusals: not a RECEIPT entry `GAP_UNCONFIRMED_RECEIPT`, other
+  material `LOT_MATERIAL_MISMATCH` (was `GAP_UNCONFIRMED_RECEIPT`), other unit `UOM_MISMATCH` (400; body `uom`
+  or the entry's unit), reversed `ENTRY_ALREADY_REVERSED`, DEC-096 `LOT_GRADE_INELIGIBLE` /
+  `LOT_OWNER_INELIGIBLE`, more than `qty_open` or the entry's unallocated rest `GAP_ALLOCATION_EXCEEDS`, the same
+  entry twice on one GAP `STATE_NOT_ALLOWED`, closed / cancelled `GAP_ALREADY_CLOSED`, stale version 412. The 0052
+  trigger still re-checks under the GAP and lot locks. Audit `warehouse.gap_case.allocate_receipt` (after:
+  receipt_id, receipt_entry_id, qty, qty_open) + event `receipt_allocated`; on close a second audit
+  `warehouse.gap_case.close` (after names the receipt, reason = the close reason) + event `closed`.
+  New read helper `receipt_candidates(g)` (same material and unit, not reversed, rest > 0, not yet on this GAP,
+  newest first, max 100, with the DEC-096 `refusal`). `close_gap` emits `receipt_id: null`.
+- `engine/events.py` + golden `tests/golden/event_catalogue.golden.json` + `docs/integration/EVENT_CATALOGUE.md`:
+  `warehouse.gap_case.receipt_allocated` v1 gains `receipt_id`, `receipt_entry_id` (required);
+  `warehouse.gap_case.closed` v1 gains `receipt_id` (uuid or null). **Amended in v1 in place**, not v2: neither type
+  had been emitted outside the test suite (no route allocated before; a close needed `qty_open = 0`, which no
+  route could reach). If any consumer outside this repo already stores these events, this needs a v2 instead.
+- API: `POST /warehouse/gaps/{id}/allocate-receipt` (`AllocateGapReceiptView`, body
+  `GapReceiptAllocationRequest` {receipt_entry_id, qty, uom}, If-Match, Idempotency-Key, response = GapCase + ETag);
+  `GET /warehouse/gaps/{id}/receipt-candidates` (`GapReceiptCandidatesView`, `{items: [...]}`, no-store).
+- No migration (no schema change; `makemigrations --check`: No changes detected).
+
+### Contract (0.20.0-draft, amended in place)
+
+`allocateGapReceipt` (`x-aleekhan-permission: warehouse.receipt.post`, decided-by DEC-094 / DEC-096 / DEC-098,
+400/401/403/404/409/412/422/428/429 with the refusal reasons named) and `listGapReceiptCandidates`
+(`warehouse.receipt.post`, decided-by DEC-094); schemas `GapReceiptAllocationRequest`, `GapReceiptCandidate`,
+`GapReceiptCandidateList`; `implemented_phase06.decided_operations.allocateGapReceipt = [DEC-096, DEC-098]`;
+permissions text and the 0.20.0 changelog paragraph; `closeGapCase` description says it is redundant. No new error
+code, no new permission. Tests: PHASE_06 operations 85 -> 87 (implemented 67 -> 69) in
+`test_api_phase06_contract.py` and `test_phase06_step7_privacy.py`; `DECIDED`, `USABLE_WITH_DEC015`;
+`test_phase06_engine_services` decided assertion. Route parity runs unchanged against the two new routes.
+
+### UI (page 19)
+
+- `api/phase06.ts`: `GapReceiptCandidate`, `g6.gapCandidates`, `OPERATION_GATES6.allocateGapReceipt`.
+- `GapPage.tsx`: «تخصیص رسید» (`gap-allocate`) for `warehouse.receipt.post` holders on an open GAP; dialog
+  `gap-allocate-dialog`: candidates table (radio per receipt entry; a DEC-096-refused one is disabled with its
+  Persian reason), quantity pre-filled with min(open, rest) and limited to it, honest empty state; POST with
+  If-Match + Idempotency-Key. After success a status line `gap-alloc-result` «تخصیص رسید ثبت شد · وضعیت: باز ←
+  بسته · … · پرونده خودکار بسته شد (DEC-098)». Gate note, rules text and tasks text updated; «بستن» removed.
+- vitest (`phase06.wiring.test.tsx`, page-19 block rewritten, 6 tests): manager sees allocate + cancel and no
+  close; officer allocates, no cancel; no receipt permission -> no allocate; dialog lists candidates, refused one
+  disabled, quantity capped, POST body / If-Match / key, CLOSED result text; partial keeps OPEN; empty state.
+  `phase06.gating.test.ts`: decided + permissions of the two new operations; `phase06.test.tsx` op list.
+- E2E GAP-01 extended: the officer opens the referred GAP (2 open), picks the receipt the manager posted in
+  STOCK-01 (`SYN-RCV-<run>`, 2 units), allocates 2 -> POST 200 with state CLOSED, result line shows «خودکار بسته
+  شد», no actions left; the manager still cancels the other GAP with a reason. Denied viewer: no `gap-allocate`.
+
+### Tests added (HTTP, `test_api_phase06_flows.py`)
+
+- `test_receipt_allocation_lowers_a_gap_and_closes_it_at_zero`: candidates (only the GAP's material, rests,
+  QA 403, unknown 404); 403 for supply officer / planning officer / QA; wrong material 409
+  `LOT_MATERIAL_MISMATCH`; over the open quantity and over the receipt 409 `GAP_ALLOCATION_EXCEEDS`; wrong unit /
+  bad body / negative 400; stale If-Match 412; nothing written by those; partial 2 of 5 -> OPEN, qty_open 3, audit
+  + outbox naming the receipt; replay with the same key -> same body, `Idempotent-Replayed`, one allocation, no new
+  rows; other body same key 422; same entry twice 409 `STATE_NOT_ALLOWED`; second GAP sees the rest and is refused
+  above it; manager allocates the rest -> CLOSED, closed_by, close_reason with the receipt no, `closed` event payload
+  with receipt_id, close audit naming the receipt; closed GAP: no candidates, allocate 409 and manual close 409
+  `GAP_ALREADY_CLOSED`.
+- `test_receipt_allocation_follows_the_dec096_exact_match_of_the_gap_demand`: graded line, ungraded lot refused
+  `LOT_GRADE_INELIGIBLE` (also shown as candidate refusal), graded lot closes the GAP.
+- Engine test `test_gap_closes_only_by_receipts_and_is_never_reopened` adjusted: QA cannot allocate, the second
+  allocation auto-closes (event names the receipt), manual close then `GAP_ALREADY_CLOSED`. Race test
+  `test_two_gap_allocations_of_one_receipt` unchanged and passing.
+
+### Checks (logs under `reports/phase-06/step-8/logs/`, `tools/run_logged.sh`, then `tools/redact_paths.py --in-place`)
+
+| Check | Result | Log |
+|---|---|---|
+| A: api_phase06_flows, api_phase06_contract, phase06_step7_privacy, authz_route_parity, api_contract, api_contract_planned, api_phase03/04/05_contract, phase03_step7_privacy (DB `test_068x_a`) | 5483 passed | `gapalloc_pytest_a_flows_contract_privacy.log` |
+| A2: api_phase06_flows on the final code (after ruff format / mypy fix of a test helper) (DB `test_068x_a2`) | 12 passed | `gapalloc_pytest_a2_flows_rerun.log` |
+| B: phase06_engine_services, engine_races, engine_pure, integration_events (golden), phase06_integration, phase06_schema (DB `test_068x_b`) | 200 passed, 1 failed (`test_every_catalogued_phase06_event_is_asserted_in_this_file`: ruff format had split my `emitted("warehouse.gap_case.closed", ...)` call over lines; the test greps for it on one line) | `gapalloc_pytest_b_engine_events.log` |
+| B2: phase06_engine_services after the fix (DB `test_068x_b2`) | 44 passed | `gapalloc_pytest_b2_engine_services_rerun.log` |
+| ruff check / ruff format --check (backend/) | pass / 513 formatted | `gapalloc_ruff_check.log`, `gapalloc_ruff_format.log` |
+| mypy platform_core | no issues, 505 files | `gapalloc_mypy.log` |
+| makemigrations --check --dry-run | No changes detected | `gapalloc_makemigrations_check.log` |
+| frontend lint / typecheck | exit 0 / exit 0 | `gapalloc_lint.log`, `gapalloc_typecheck.log` |
+| vitest | 18 files, 223 passed | `gapalloc_vitest.log` |
+| E2E `E2E_SPECS=e2e/phase06.spec.ts`, DB `e2e_068x` | 12 passed + 1 passed (backend-down); one `POST .../allocate-receipt` 200 | `gapalloc_e2e_phase06.log` |
+| fidelity `FIDELITY_ENFORCE=1 FIDELITY_PAGES=19`, DB `e2e_068x_fid`, weights / threshold unchanged | 2 passed; page 19: 95.8 / 95.5 / 95.9 / 95.4 (1440 / 1180 / 768 / 390) | `gapalloc_fidelity_p19.log`, `gapalloc_fidelity_baseline.log` (output dir /tmp/w068x/fid) |
+
+Test databases dropped at the end. Not run: the whole suite; phase06 matrix / migrations tests (no migration
+touched); fidelity of other pages (only page 19 changed); `ops/` scripts.
+
+### Open points / proposals
+
+1. Event schema amended in v1 in place (see Backend). A v2 with an upcaster would be needed if these events were
+   already consumed anywhere.
+2. `closeGapCase` and `warehouse.gap.close` are now dead in practice. Proposal: mark `closeGapCase` deprecated (or
+   PLANNED-remove it) and drop the permission in a later matrix version. That needs a contract and matrix
+   decision, so it was not done here.
+3. `warehouse.gap.manage` no longer guards the allocation (`warehouse.receipt.post` does). Today both have the same
+   holders (WHO, WHM), so nothing changes for any seeded role.
+4. Allocation is not offered from the receipt dialog on page 49. Receipts are allocated afterwards from page 19.
+   An optional "allocate to GAP" step after posting could be added later.
+5. A GAP cancelled after partial allocations keeps its allocations. The receipt entries stay non-reversible
+   (`RECEIPT_ALLOCATED_TO_GAP`), as before.

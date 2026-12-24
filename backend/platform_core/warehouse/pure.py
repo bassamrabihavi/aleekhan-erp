@@ -211,6 +211,15 @@ def lot_refusal(lot: LotFacts, line: LineFacts, today: dt.date) -> R6 | None:
         return _STATUS_REASON.get(lot.quality_status, R6.LOT_ON_QUALITY_HOLD)
     if lot.expiry_date is not None and lot.expiry_date < today:
         return R6.LOT_EXPIRED
+    return lot_match_refusal(lot, line)
+
+
+def lot_match_refusal(lot: LotFacts, line: LineFacts) -> R6 | None:
+    """The DEC-096 (a) exact-match part of :func:`lot_refusal` (material, owner, grade) without the quality
+    status and expiry: also the eligibility of a receipt allocated to a GAP (DEC-098 (a), 06.8 GAP
+    allocation), whose lot is normally still in QUARANTINE when it is received."""
+    if lot.material_id != line.material_id:
+        return R6.LOT_MATERIAL_MISMATCH
     if lot.owner_kind == "CUSTOMER_SUPPLIED" and lot.owner_customer_id != line.customer_id:
         return R6.LOT_OWNER_INELIGIBLE
     want = (line.required_grade_text or "").strip()
