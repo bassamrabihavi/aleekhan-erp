@@ -940,6 +940,8 @@ def test_a_released_part_has_its_record_and_scrap_is_confirmed(goods: p.Goods) -
 # ======================================================================================== blocked goods
 def test_inv25_blocked_goods_leave_only_under_the_hold(goods: p.Goods) -> None:
     rec, other = goods.released(6), goods.released(2)
+    for r in (rec, other):
+        goods.receive(r, r.quantity)
     h, alien = p.hold(rec), p.hold(other)
     with refused("ck_quality_blocked_goods_disposition_held"):
         p.blocked(alien, 1, release_record=rec)
@@ -947,13 +949,16 @@ def test_inv25_blocked_goods_leave_only_under_the_hold(goods: p.Goods) -> None:
         p.blocked(h, 1, scrap_confirmed=False)
     with refused("scrap_confirmed"):
         p.blocked(h, 1, "REWORK", scrap_confirmed=True)
+    for bad in (f.defect(approved=False), f.defect(applies_to="MATERIAL")):  # N8-2, for products
+        with refused("ck_quality_blocked_goods_disposition_defect"):
+            p.blocked(h, 1, defect=bad)
     first = p.blocked(h, 4)
     with refused("ck_quality_blocked_goods_disposition_quantity"):
         p.blocked(h, 3, "REWORK")
     with refused("BLOCKED_GOODS_STILL_OPEN"):
         p.lift(h)
     h.refresh_from_db()
-    with refused("ck_quality_release_record_named"):
+    with refused("ck_quality_release_record_in_use"):
         p.withdraw(rec)
     p.issue(first, 3)
     with refused("issued_grows"):

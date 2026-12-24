@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from django.db import connection
-from django.db.models import Exists, OuterRef, Sum
+from django.db.models import Exists, OuterRef, Q, Sum
 
 from platform_core.documents.models import DocumentRevision
 from platform_core.engine.context import db_now
@@ -22,9 +22,18 @@ from platform_core.production.models import QcSubmission, WorkBatch
 from .. import inputs
 from ..commands import Command, db_guard
 from ..common import DefectSeverity
-from ..models import QualityDefect, QualityDeviationPermit, QualityGrade, QualitySpecGradeCriterion
+from ..models import (
+    NcrState,
+    QualityDefect,
+    QualityDeviationPermit,
+    QualityGrade,
+    QualityNcr,
+    QualitySpecGradeCriterion,
+)
 from ..product_models import (
     QualityDeviationPermitUse,
+    QualityDisposition,
+    QualityDispositionReversal,
     QualityInspection,
     QualityInspectionDefect,
     QualityProductEvidence,
@@ -55,6 +64,15 @@ def open_quantity(qc_submission_id: uuid.UUID) -> tuple[int, int]:
     """(undecided, held) pieces of a submission after every decision that stands."""
     undecided, held = sql("SELECT undecided, held FROM public.phase08_open_quantity(%s)", qc_submission_id)
     return int(undecided), int(held)
+
+
+def in_store(release_record_id: uuid.UUID) -> int:
+    """At most this many pieces of the record lie in the good stock, as far as Quality can see: received and
+    not blocked, returned or shipped under a permit. Other shipments are known to PHASE_09 only."""
+    row = sql(
+        "SELECT public.phase08_returnable(%s, 'GRADE_ERROR', NULL, statement_timestamp())", release_record_id
+    )
+    return int(row[0] or 0)
 
 
 def net_received(release_record_id: uuid.UUID) -> int:
@@ -113,27 +131,73 @@ def critical_found(inspection_id: uuid.UUID) -> bool:
     return bool(live_criticals().filter(inspection_id=inspection_id).exists())
 
 
+def _criticals() -> Any:
+    """Critical findings, also one that its inspector replaced: only a decision confirms the replacement."""
+    return QualityInspectionDefect.objects.filter(severity=DefectSeverity.CRITICAL)
+
+
+def critical_ever(inspection_id: uuid.UUID) -> bool:
+    return bool(_criticals().filter(inspection_id=inspection_id).exists())
+
+
+def _with_criticals(**of: Any) -> Any:
+    rows = QualityInspection.objects.filter(Exists(_criticals().filter(inspection_id=OuterRef("pk"))), **of)
+    return rows.exclude(status="CANCELLED")
+
+
 def critical_batch(work_batch_id: uuid.UUID) -> bool:
-    """PROVISIONAL (DEC-149): an inspection of the batch found a critical defect, pieces of its submission are
-    still open, and no later inspection without one was submitted."""
-    found = QualityInspection.objects.filter(
-        Exists(live_criticals().filter(inspection_id=OuterRef("pk"))),
-        qc_submission__work_batch_id=work_batch_id,
-    ).exclude(status="CANCELLED")
-    for insp in found.order_by("created_at", "pk"):
-        assert insp.qc_submission_id is not None
-        clean = (
-            QualityInspection.objects.filter(
-                qc_submission_id=insp.qc_submission_id,
-                created_at__gt=insp.created_at,
-                status__in=("SUBMITTED", "DECIDED"),
-            )
-            .exclude(Exists(live_criticals().filter(inspection_id=OuterRef("pk"))))
-            .exists()
-        )
-        if not clean and any(open_quantity(insp.qc_submission_id)):
-            return True
-    return False
+    """DEC-149 (APPROVED, option a): an inspection of the batch found a critical defect and no decision ended
+    the hold. What an inspector does alone never ends it (REV-1330): not a further inspection, not its
+    submission, not the replacement of the entry."""
+    return any(_still_critical(i) for i in _with_criticals(qc_submission__work_batch_id=work_batch_id))
+
+
+def _still_critical(found: QualityInspection) -> bool:
+    """Ended by decisions that stand: no piece of the submission is open any more; or a later inspection
+    without a critical finding is decided and no piece is held; or the inspection itself is decided after its
+    wrong entry was replaced. Held pieces are not told apart, so every held piece of the submission counts."""
+    undecided, held = open_quantity(submission_id := found.qc_submission_id)  # type: ignore[arg-type]
+    if not undecided + held:
+        return False
+    stands = QualityDisposition.objects.filter(inspection_id=OuterRef("pk")).filter(
+        ~Exists(QualityDispositionReversal.objects.filter(disposition_id=OuterRef("pk")))
+    )
+    clean = (
+        QualityInspection.objects.filter(Exists(stands), qc_submission_id=submission_id, status="DECIDED")
+        .exclude(Exists(live_criticals().filter(inspection_id=OuterRef("pk"))))
+        .filter(Q(pk=found.pk) | Q(created_at__gt=found.created_at))
+    )
+    if clean.filter(pk=found.pk).exists():
+        return False
+    return bool(held) or not clean.exists()
+
+
+def decided_by_another(c: Command, i: QualityInspection) -> None:
+    """P08-INV-11 for the inspection, and for every inspection of the same pieces that found a critical
+    defect: who found it does not end its hold by deciding on somebody else's inspection (REV-1330)."""
+    outsider(c, i.pk)
+    if i.qc_submission_id is not None:
+        for other in _with_criticals(qc_submission_id=i.qc_submission_id):
+            outsider(c, other.pk)
+
+
+def of_record(c: Command, r: QualityReleaseRecord) -> None:
+    """Who decides on released pieces neither inspected them nor handed them in to Quality (REV-1337, the rule
+    that Production keeps for the first decision)."""
+    outsider(c, r.inspection_id)
+    submitted = QcSubmission.objects.filter(pk=r.qc_submission_id, transaction__recorded_by_id=c.by)
+    if submitted.exists():
+        refuse(R8.APPROVER_IS_MAKER, detail="who submitted the pieces does not decide on them")
+
+
+def case_of(ncr_id: Any, field: str, serial_id: uuid.UUID) -> uuid.UUID | None:
+    """The case that a decision or a hold names: open, and not of another serial (REV-1336)."""
+    pk = inputs.optional_ident(ncr_id, field)
+    if pk is not None:
+        case = inputs.exists(QualityNcr, pk)
+        if case.state == NcrState.CLOSED or case.serial_id not in (None, serial_id):
+            refuse(R8.SUBJECT_REFERENCE_MISMATCH, field=field, detail="closed, or of another serial")
+    return pk
 
 
 def product_defect(value: Any, field: str) -> QualityDefect:

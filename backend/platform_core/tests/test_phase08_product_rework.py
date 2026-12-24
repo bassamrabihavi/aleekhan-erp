@@ -141,8 +141,12 @@ def test_rev1290_a_shipped_record_keeps_its_part_of_the_permit(goods: p.Goods) -
 
 def test_rev1290_a_record_with_blocked_goods_is_not_withdrawn(goods: p.Goods) -> None:
     rec = goods.released(6)
+    receipt = goods.receive(rec, 2)
     h = p.hold(rec)
+    with refused("ck_quality_blocked_goods_disposition_quantity"):  # four are not in the store (REV-1332)
+        p.blocked(h, 3)
     p.issue(p.blocked(h, 2), 2)
+    goods.unreceive(receipt)  # Production takes it back, although the pieces have gone
     with refused("ck_quality_release_record_named"):
         p.withdraw(rec)
 

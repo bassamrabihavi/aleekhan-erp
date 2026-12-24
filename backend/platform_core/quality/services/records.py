@@ -100,7 +100,7 @@ def withdraw(
         )
         if r.state == "WITHDRAWN":
             refuse(R8.RELEASE_RECORD_WITHDRAWN, field="release_record_id")
-        goods.outsider(c, r.inspection_id)
+        goods.of_record(c, r)
         if goods.in_use(r):
             refuse(R8.RELEASE_RECORD_IN_USE, field="release_record_id")
         _not_split(r)
@@ -143,7 +143,7 @@ def correct(
         files = inputs.files_of(
             caller, evidence_document_revision_ids, required=True, owner=goods.owned("release_record", r.pk)
         )
-        goods.outsider(c, r.inspection_id)
+        goods.of_record(c, r)
         for p in parts:
             if p.grade.rank is not None and r.grade.rank is not None and p.grade.rank < r.grade.rank:
                 refuse(R8.CORRECTION_GRADE_HIGHER, field=f"{p.at}.grade_id", detail="inspect the goods again")

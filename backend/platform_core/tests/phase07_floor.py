@@ -112,6 +112,9 @@ class Doubles:
         lot = of.get("material_lot_id")
         return self.hold if lot is None else self.lot_holds[lot]
 
+    def goods_decision(self, disposition_id: uuid.UUID) -> tuple[ports.GoodsDecision, ...]:
+        return ()
+
     def customer_return(self, return_id: uuid.UUID) -> ports.CustomerReturn | None:
         return self.returns.get(return_id)
 

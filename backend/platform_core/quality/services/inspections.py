@@ -6,8 +6,9 @@ counted goods of a return, recorded while it is DRAFT, submitted, and then decid
   uses is DEC-019 Q5 (open). Without a standard the goods can be held, reworked or scrapped, never graded.
 * Every open piece is inspected unless the approved sampling table of the standard names a number (N8-3).
 * The calibration state of an instrument is recorded as the register says; its effect is N8-7 (open).
-* PROVISIONAL (DEC-149): a product inspection that found a critical defect is not cancelled, it is decided;
-  otherwise the hold would end without a decision. A wrong entry is replaced by a new one while DRAFT.
+* DEC-149: an inspection that found a critical defect is not cancelled, it is decided, also one of a return
+  (REV-1333) and also when the entry was replaced by a new one while DRAFT; otherwise one person alone would
+  end the hold or hide the finding.
 * INTERIM: every write of the inspection raises its version, so nobody submits or decides on content that he
   has not seen, and whoever recorded something never decides (P08-INV-11)."""
 
@@ -269,7 +270,7 @@ def record_defect(
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
-    """An approved code with its own severity (N8-2, PROVISIONAL: DEC-149); the inspector never chooses it."""
+    """An approved code with its own severity (N8-2 = DEC-149); the inspector never chooses it."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
@@ -370,11 +371,11 @@ def cancel_inspection(
         i = c.versioned(QualityInspection, i.pk, expected_version)
         if i.status not in OPEN:
             refuse(R8.STATE_NOT_ALLOWED, field="inspection_id", detail="decided or cancelled already")
-        if q is None and goods.critical_found(i.pk):
+        if goods.critical_ever(i.pk):
             refuse(
                 R8.CRITICAL_DEFECT_HOLDS_WORK,
                 field="inspection_id",
-                detail="a critical defect was found: the goods are held by a decision (PROVISIONAL, DEC-149)",
+                detail="a critical defect was found: another person decides on the goods (DEC-149)",
             )
         c.step(
             machines.INSPECTION, i, "CANCELLED", cancelled_by_id=c.by, cancelled_at=Now(), cancel_reason=why

@@ -1,9 +1,9 @@
 """PHASE_08 / slice 1 (WORK-AHEAD): inspection, QC decision, release records and holds through the services,
 with the booking of Production in the same transaction. Synthetic data only.
 
-N8-5 = DEC-150 is decided (employer card, 2026-12-24 04:36 UTC). The rule for critical defects is PROVISIONAL
-(DEC-149); the rules that the module docstrings of the services call INTERIM are no employer decisions
-either."""
+N8-5 = DEC-150 is decided (employer card, 2026-12-24 04:36 UTC). The rule for critical defects is DEC-149
+(APPROVED, option a, employer 2026-12-24 08:23 UTC); the rules that the module docstrings of the services call
+INTERIM are no employer decisions."""
 
 from __future__ import annotations
 
@@ -279,9 +279,11 @@ def test_nobody_reaches_the_product_part_in_the_shipped_matrix() -> None:
         ),
         "applyProductHold": lambda: holds.apply_hold(who, release_record_id=x, reason=NOTE, **kw),
         "releaseProductHold": lambda: holds.release_hold(who, x, note=NOTE, **v),
-        "decideReturnDisposition": lambda: returns.decide_return(who, x, parts=[], note=NOTE, **v),
+        "decideReturnDisposition": lambda: returns.decide_return(
+            who, x, parts=[], note=NOTE, inspection_version=1, **v
+        ),
         "decideBlockedGoods": lambda: blocked.decide_blocked(
-            who, product_hold_id=x, kind="SCRAP", quantity=1, reason=NOTE, **kw
+            who, product_hold_id=x, kind="SCRAP", quantity=1, reason=NOTE, **v
         ),
     }
     from .phase08_names import V80
@@ -298,7 +300,9 @@ def test_nobody_reaches_the_product_part_in_the_shipped_matrix() -> None:
         refused(call, code="ACCESS_DENIED")
         assert name
     assert ports.quality_rights() == ports.QualityRights(
-        "quality.qc_disposition.decide", "quality.qc_disposition.reverse"
+        "quality.qc_disposition.decide",
+        "quality.qc_disposition.reverse",
+        "quality.blocked_goods.hand_over",
     )
 
 
@@ -485,7 +489,7 @@ def test_only_the_standard_of_the_customer_in_force_is_pinned(w: World, plant: P
 
 # ======================================================================================== critical defects
 def test_a_critical_defect_always_holds_the_work(w: World, plant: Plant) -> None:
-    """PROVISIONAL (DEC-149, default of DEC-068), not an employer answer."""
+    """DEC-149. The hold ends by the decision of another person, never by a submission (REV-1330)."""
     port = ports._connected.quality
     assert port is not None
     sub = plant.g.submission(5)
@@ -528,9 +532,12 @@ def test_a_critical_defect_always_holds_the_work(w: World, plant: Plant) -> None
     assert state() == Hold.ON_HOLD  # a new inspection that only began clears nothing
     plant.answer(clean)
     w.call(inspections.submit_inspection, w.m, clean, inspected_quantity=5, note=NOTE)
-    assert state() == Hold.CLEAR
+    assert state() == Hold.ON_HOLD  # nobody decided yet
     clean.refresh_from_db()
-    plant.decide(clean, ("RELEASED", "UNDECIDED", 5, "A+"))
+    d = plant.decide(clean, ("RELEASED", "UNDECIDED", 4, "A+"))
+    assert goods.open_quantity(sub.pk) == (1, 0) and state() == Hold.CLEAR
+    plant.reverse(d)
+    assert state() == Hold.ON_HOLD  # the decision that ended it is gone
 
 
 def test_a_wrong_critical_entry_is_replaced_while_the_inspection_is_a_draft(w: World, plant: Plant) -> None:
@@ -865,7 +872,7 @@ def test_production_itself_still_refuses_a_start_beside_held_pieces(w: World, pl
 
 
 def test_a_critical_defect_stops_the_good_pieces_as_well(w: World, plant: Plant) -> None:
-    """PROVISIONAL (DEC-149)."""
+    """DEC-149."""
     shop = Shop(plant)
     plant.released(2)
     with with_store():

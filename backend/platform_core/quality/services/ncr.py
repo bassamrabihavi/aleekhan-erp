@@ -52,6 +52,14 @@ def record_case(
     return Outcome.of(case)
 
 
+def seen_anew(c: Command, case: QualityNcr) -> None:
+    """The version of the locked case follows its actions and the reports linked to it: who approves the plan,
+    verifies or closes has seen all of them, or gets 412 (REV-1331). Not while the case is OPEN, where every
+    write makes its person an editor of the case; nothing is approved or verified from there."""
+    if case.state != "OPEN":
+        c.update(case)
+
+
 def record_action(
     c: Command, a: QualityCapaAction, verb: str, event: str, reason: str = "", **after: Any
 ) -> None:
@@ -237,7 +245,8 @@ def contain_ncr(
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
     """Names an ACTIVE hold of the same lot, or says why none is needed. The hold itself is applied with the
-    PHASE_06 service (P08-INV-03). Whether a critical defect always needs one is N8-2 (open, not enforced)."""
+    PHASE_06 service (P08-INV-03). DEC-149 holds the work without a case; a compulsory case for a critical
+    defect is not enforced."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:

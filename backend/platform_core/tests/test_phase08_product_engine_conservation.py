@@ -207,7 +207,7 @@ class Engine(Rows):
                 if self.shipped[rec.pk] < 1:
                     raise Skip
                 n = self.rnd.randint(1, self.shipped[rec.pk])
-        good = n if origin == "GRADE_ERROR" else self.rnd.randint(0, n)
+        good = self.rnd.randint(0, n)
         rework = self.rnd.randint(0, n - good)
         grade, permit = self.graded()
         parts: list[dict[str, Any]] = []
@@ -252,7 +252,9 @@ class Engine(Rows):
         for x in q.QualityReturnDispositionPart.objects.exclude(outcome="RELEASED"):
             d = x.return_disposition
             back = d.return_reinspection
-            want[d.pk if back.origin == "RECEIPT_ENTRY_ERROR" else back.return_id] += x.quantity
+            want[d.pk if back.origin in ("RECEIPT_ENTRY_ERROR", "GRADE_ERROR") else back.return_id] += (
+                x.quantity
+            )
         for b in q.QualityBlockedGoodsDisposition.objects.exclude(issued_quantity=0):
             want[b.pk] += b.issued_quantity
         opened = Counter[uuid.UUID]()

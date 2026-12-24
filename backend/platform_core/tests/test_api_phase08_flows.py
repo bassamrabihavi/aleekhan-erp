@@ -390,6 +390,8 @@ def test_a_case_from_report_to_closure(w: World) -> None:
                     done[ACTION], done["row_version"])  # fmt: skip
     assert checked["effectiveness_checks"][0]["result"] == "EFFECTIVE" and checked == a.get(A, done[ACTION])
     close = {**verify, "evidence_document_revision_ids": files(w.a), "verification_acknowledged": True}
+    seen, now = now, a.get(one, n[NCR])["row_version"]
+    a.no(f"{one}/verify", verify, (412, "VERSION_CONFLICT", None), n[NCR], seen)  # older than the check
     a.no(f"{one}/close", close, (*CONFLICT, "NCR_NOT_VERIFIED"), n[NCR], now)
     a.no(f"{one}/verify", {**note, "evidence_document_revision_ids": []}, (*BAD, None), n[NCR], now)
     assert step(a, "verify", verify)["verification"]["verified_by"] == str(w.a.pk)

@@ -202,7 +202,7 @@ def test_release_needs_the_named_permit_only_for_a_lower_grade() -> None:
 
 
 def test_a_critical_defect_releases_nothing() -> None:
-    """PROVISIONAL (DEC-149, default of DEC-068), not an employer answer."""
+    """DEC-149."""
     kinds = ("RELEASED", "REWORK", "HOLD", "SCRAP")
     for n in range(1, 5):
         for some in itertools.combinations(kinds, n):
@@ -378,13 +378,12 @@ def test_reasons_are_pinned_and_agree_with_the_planned_contract() -> None:
 
 
 def test_only_the_decided_gate_is_open_and_every_gate_names_one_decision() -> None:
-    assert set(gates.APPROVED_GATES) == {"DEC-019-Q6", "N8-3", "N8-5", "N8-6"}
+    assert set(gates.APPROVED_GATES) == {"DEC-019-Q6", "N8-2", "N8-3", "N8-5", "N8-6"}
     assert "2026-12-24 04:36 UTC (DEC-150 APPROVED, option a)" in gates.APPROVED_GATES["N8-5"]
     # a default of DEC-068 is open, but never an approval
-    assert set(gates.PROVISIONAL_GATES) == {"N8-2"} and not set(gates.PROVISIONAL_GATES) & set(
-        gates.APPROVED_GATES
-    )
-    assert gates.PROVISIONAL_GATES["N8-2"].startswith("PROVISIONAL (DEC-149") and gates.is_open("N8-2")
+    assert not gates.PROVISIONAL_GATES  # DEC-149 was one until 2026-12-24 08:23 UTC
+    assert gates.APPROVED_GATES["N8-2"].startswith("DEC-149 APPROVED, option a") and gates.is_open("N8-2")
+    assert "2026-12-24 08:23 UTC" in gates.APPROVED_GATES["N8-2"]
     assert "2026-12-23 10:32 UTC" in gates.APPROVED_GATES["N8-6"]
     assert "2026-12-23 06:31 UTC" in gates.APPROVED_GATES["N8-3"]
     # no approved table: all of them; a table never asks for more than there is

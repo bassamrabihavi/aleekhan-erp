@@ -1239,7 +1239,6 @@ CREATE FUNCTION phase08_blocked_goods_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     r record;
-    bal record;
 BEGIN
     IF TG_OP = 'UPDATE' THEN
         IF NEW.issued_quantity < OLD.issued_quantity THEN
@@ -1254,9 +1253,13 @@ BEGIN
     IF public.phase08_worked_on_inspection(r.inspection_id, NEW.decided_by_id) THEN
         RAISE EXCEPTION 'ck_quality_blocked_goods_disposition_by_outsider: who inspected the goods does not decide on them (P08-INV-11)' USING ERRCODE = 'check_violation';
     END IF;
-    SELECT * INTO bal FROM public.phase08_record_balance(r.id, NULL);
-    IF bal.gone + bal.not_here + NEW.quantity > r.quantity - r.closed_for_receipt_quantity THEN
-        RAISE EXCEPTION 'ck_quality_blocked_goods_disposition_quantity: blocked, returned, shipped and closed pieces together never exceed the record' USING ERRCODE = 'check_violation';
+    IF NEW.defect_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM public.quality_defect WHERE id = NEW.defect_id AND status = 'APPROVED' AND applies_to IN ('PRODUCT', 'BOTH')) THEN
+        RAISE EXCEPTION 'ck_quality_blocked_goods_disposition_defect: an APPROVED defect code for products (N8-2)' USING ERRCODE = 'check_violation';
+    END IF;
+    -- received and not gone, as after a wrong grade: pieces that are not in the store cannot leave it (REV-1332)
+    IF NEW.quantity > public.phase08_returnable(r.id, 'GRADE_ERROR', NULL, statement_timestamp()) THEN
+        RAISE EXCEPTION 'ck_quality_blocked_goods_disposition_quantity: at most the received pieces that are not blocked, returned or shipped already' USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
 END;

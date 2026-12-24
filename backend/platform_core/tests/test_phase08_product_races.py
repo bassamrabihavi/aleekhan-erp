@@ -165,7 +165,9 @@ def test_a_notice_and_a_withdrawal_wait_for_each_other_on_the_record() -> None:
 
 def test_a_hold_is_not_lifted_over_a_decision_on_blocked_goods() -> None:
     g = p.Goods()
-    h, by = p.hold(g.released(5)), user()
+    rec = g.released(5)
+    g.receive(rec, 5)
+    h, by = p.hold(rec), user()
     result = _second_session_waits_for_first(lambda: p.lift(h, by), lambda: p.blocked(h, 2))
     _refused(result, "BLOCKED_GOODS_STILL_OPEN")
     result = _second_session_waits_for_first(

@@ -1,7 +1,11 @@
 """Goods in the store under a held release (P08-INV-25). They leave the store only on :func:`decide_blocked`;
 PHASE_09 posts them out and tells :func:`goods_issued` how many, inside its own transaction. Exactly the
 posted pieces then go to rework or scrap in Production (source STORE_BLOCKED, this decision). The hold cannot
-be lifted while a decision is not posted out completely."""
+be lifted while a decision is not posted out completely.
+
+A decision covers at most what Quality can still see in the store (REV-1332) and is never taken back: neither
+a part nor the rest can be ended without posting it out. PHASE_09 therefore refuses to take a receipt back
+while pieces of it are in an open decision."""
 
 from __future__ import annotations
 
@@ -13,7 +17,6 @@ from platform_core.production import interfaces as production
 
 from .. import inputs, machines
 from ..commands import Command, Outcome, run
-from ..models import QualityNcr
 from ..product_models import (
     BlockedGoodsKind,
     QualityBlockedGoodsDisposition,
@@ -41,9 +44,12 @@ def decide_blocked(
     defect_id: Any = None,
     ncr_id: Any = None,
     scrap_confirmed: Any = False,
+    expected_version: int | None,
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
+    """``expected_version`` is the version of the **hold**: every decision raises it, so nobody decides on
+    goods that another decision, which he has not seen, takes already (REV-1331)."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
@@ -54,17 +60,17 @@ def decide_blocked(
         if scrap and scrap_confirmed is not True:
             refuse(R8.SCRAP_NOT_CONFIRMED, field="scrap_confirmed", detail="scrap is final")
         defect = None if defect_id is None else goods.product_defect(defect_id, "defect_id")
-        case = inputs.optional_ident(ncr_id, "ncr_id")
-        if case is not None:
-            inputs.exists(QualityNcr, case)
         pk = inputs.ident(product_hold_id, "product_hold_id")
         of = inputs.exists(QualityProductHold, pk).release_record
+        case = goods.case_of(ncr_id, "ncr_id", of.serial_id)
         c.goods([of.work_batch_id])
         r = c.lock(QualityReleaseRecord, of.pk)
-        h = c.lock(QualityProductHold, pk)
+        h = c.versioned(QualityProductHold, pk, expected_version)
         if h.status != "ACTIVE":
             refuse(R8.RELEASE_NOT_ON_HOLD, field="product_hold_id")
-        goods.outsider(c, r.inspection_id)
+        goods.of_record(c, r)
+        if qty > goods.in_store(r.pk):
+            refuse(R8.BLOCKED_GOODS_QUANTITY_EXCEEDED, field="quantity", detail="more than the store holds")
         b = c.create(
             QualityBlockedGoodsDisposition,
             release_record=r,
@@ -77,6 +83,7 @@ def decide_blocked(
             scrap_confirmed=scrap,
             decided_by_id=c.by,
         )
+        c.update(h)
         _event(c, b, "decide", "decided", why)
         c.settle()
         return Outcome.of(b)

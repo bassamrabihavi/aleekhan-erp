@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_08 (NOT formally started)
 STEP: 08.3, second part: inspection, QC decision, release record, hold, returns, blocked goods, permit use
-COMMIT SHA: 53ee25b6 (slice 1); rework 1320 PENDING (on 46fdb2e5)
+COMMIT SHA: 53ee25b6 (slice 1); da06f6d8 (rework 1320); rework 1330 PENDING (on da06f6d8)
 BRANCH/PR: claude/project-thread-30sdj2
 STATUS: services inside the process, connected to Production; no HTTP route, no grant, no migration
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
@@ -15,9 +15,10 @@ MACHINE: cloud-vm — ALEEKHAN_PRIVATE_DIR NOT set (no private source read, no f
 | Decision | State | Effect here |
 |---|---|---|
 | N8-5 (a) = DEC-150 | **APPROVED**, employer card 2026-12-24 04:36 UTC | its gate is open |
-| N8-2 (a) = DEC-149 | **PROVISIONAL**, default of DEC-068, no employer answer | gate open; one severity per defect; a critical defect holds the work. No defect code is shipped |
+| N8-2 (a) = DEC-149 | **APPROVED**, employer message 2026-12-24 08:23 UTC ("what went ahead provisionally is approved") | gate open; one severity per defect; a critical defect holds the work. No defect code is shipped |
 | DEC-019 Q1, Q2 (products), Q3, Q6; DEC-143, DEC-145 | decided earlier | applied |
-| N8-4 (asked on a card, 2026-12-24 about 07:40 UTC, recommendation (a)), N8-7, DEC-019 Q4, Q5 | open | no command applies them. A calibration state is recorded and refuses nothing; the inspector names the standard, the system chooses none |
+| N8-4 (a): every material needs a recorded inspection before its release | **decided**, employer card 2026-12-24 08:13 UTC, no DEC number yet | not built, the next slice (it changes the release of PHASE_06) |
+| N8-7, DEC-019 Q4, Q5, Q7 | open | no command applies them. A calibration state is recorded and refuses nothing; the inspector names the standard, the system chooses none |
 
 ## 2. What was built (`backend/platform_core/quality/`)
 | File | Content |
@@ -39,17 +40,17 @@ The five INTERIM rules of the notes §25 stay INTERIM. New, also INTERIM (notes 
 - (Gone with rework 1320: one held piece or one product hold no longer holds the whole work batch, section 11.)
 - A record of which a part was replaced and under which nothing is received any more is not withdrawn or corrected alone (0805 allows it only behind a receipt).
 
-PROVISIONAL (DEC-149): a product inspection with a critical finding releases nothing and is not cancelled; the batch is free again when its pieces are decided or a later inspection without such a finding is submitted.
+DEC-149: an inspection with a critical finding releases nothing and is not cancelled; the batch is free again only by the decision of another person (section 12).
 The recommended option also named a case (NCR); it is **not** enforced.
 
 ## 4. Not connected or not possible yet
 | What | Answer today |
 |---|---|
 | Rework or scrap of goods that a customer sent back | `INTERFACE_NOT_CONNECTED` (Production asks PHASE_09), nothing written |
-| Rework or scrap after a wrong grade | `UPSTREAM_PHASE_NOT_AVAILABLE`: PHASE_07 has not said which source it wants |
+| Rework or scrap after a wrong grade | works since rework 1330 (source STORE_BLOCKED) |
 | Release of the goods in these cases, and wrong receipts with all outcomes | work |
-| The caller of `blocked.goods_issued` | needs `quality.qc_disposition.decide` and `production.batch.read` in Production; which person PHASE_09 passes is open |
-| Hold state of a material lot for an operator | needs `qa.material_hold.read`, which he lacks; matters once the material port is connected |
+| The caller of `blocked.goods_issued` | needs `quality.qc_disposition.decide` and `production.batch.read` in Production until PHASE_07 checks the recorded decision instead (agreed 2026-12-24) |
+| Hold state of a material lot for an operator | UNKNOWN without `qa.material_hold.read`, which blocks; matters once the material port is connected |
 
 ## 5. Found while testing
 - A correction after the reversal of its decision came out with the name of a database rule instead of a reason. It is now `DISPOSITION_ALREADY_REVERSED`; the conservation run fails on any such name.
@@ -89,13 +90,13 @@ because a second check gives it: the rules of 0805, which have their own mutatio
 
 ## 9. Questions
 1. Answered by DEC-150: a held piece stops only itself. PHASE_07 still has to change one rule (section 11).
-2. Employer: is a case (NCR) compulsory for a critical defect? DEC-149 itself still waits for his answer.
-3. PHASE_07: which source for rework and scrap after a wrong grade?
-4. PHASE_07 / PHASE_09: whose right counts when blocked goods are posted out?
+2. Employer: is a case (NCR) compulsory for a critical defect? The text of the approved option says so; it is not enforced.
+3. Answered by PHASE_07: STORE_BLOCKED with our decision.
+4. Agreed: the officer who hands over, with `quality.blocked_goods.hand_over` (proposed, not granted). PHASE_07 builds its side.
 5. Done: N8-5 is DEC-150. In this tree the register does not list DEC-149 and DEC-150 yet.
 
 ## 10. Rollback
-Revert the commit. Slice 1 has no migration; rework 1320 changed 0805 in place, so databases that applied an earlier state are recreated. Rows written by these services stay and are read by the database rules of 0805.
+Revert the commit. Slice 1 has no migration; reworks 1320 and 1330 changed 0805 in place, so databases that applied an earlier state are recreated. Rows written by these services stay and are read by the database rules of 0805.
 
 ## 11. Rework 1320 (2026-12-24, on 46fdb2e5)
 | Point | Result | Test |
@@ -140,3 +141,45 @@ The 12th (a second inspection that also finds a critical defect does not clear t
 
 ### Not run
 The full suite (DEC-083), the tests of PHASE_01 - 06 except contracts and events, the migration tests of PHASE_07, `roles_check.sh` (no grant changed), end-to-end tests of the UI. The frontend checks ran with node 22; the project asks for 24.
+
+## 12. Rework 1330 (2026-12-24, on da06f6d8)
+| Point | Result | Test (`test_phase08_product_engine_review.py`) |
+|---|---|---|
+| REV-1330 | The hold of a critical defect ends only by a standing decision of another person, and not while a piece of that submission is held. Submitting an inspection or replacing the entry ends nothing; whoever found it decides on no other inspection of the same pieces. The old test is turned round | `test_rev1330_*` (4) |
+| REV-1331 | `decideReturnDisposition` checks the version of the inspection as well, `decideBlockedGoods` that of the hold. The version of a case follows its actions, checks and linked reports, so plan approval, verification and closing check them. All commands looked at: notes §26 | `test_rev1331_*` (3) |
+| REV-1332 | At most the pieces that Quality can see in the store, in the engine and in 0805. Written decision: the rest of such a decision cannot be ended; PHASE_09 has to refuse to take back a receipt that an open decision needs (notes §31) | `test_rev1332_*`, raw rows in `test_inv25_*`, `test_rev1290_*` |
+| REV-1333 | An inspection with a critical finding is not cancelled, for a return either, also after the entry was replaced | `test_rev1333_*` |
+| REV-1334 | PHASE_07 has been asked; `start.py` not touched. Packing pieces of a held record is not wanted, Production cannot tell them apart; their receipt stays refused (notes §32) | - |
+| REV-1335 | Defect code of blocked goods (now also in 0805), reversal without a file, correction by the inspector | `test_rev1335_*` (3) |
+| REV-1336 | A case that is closed or of another serial is refused on a decision line, a hold and blocked goods | `test_rev1336_*` |
+| REV-1337 | Whoever handed the pieces in decides nothing about them later | `test_rev1337_*` |
+| REV-1338 | UNKNOWN instead of 403 for a lot | `test_rev1338_*` |
+| REV-1339 | Notes, discovery (revision 16), decision inputs, planned contract | contract tests |
+
+**Decisions:** the gate of N8-2 (DEC-149) moved from provisional to approved. The INTERIM rules (notes §25, §26) stay INTERIM. N8-4 is recorded as decided and not built.
+**Port:** `production.ports.goods_decision(disposition_id)` and `quality_rights().hand_over`. It returns one row per outcome and source batch, not a single row, because a return can have several.
+**Opened:** rework and scrap after a wrong grade; it works against the code of PHASE_07 on this branch. `CUSTOMER_RETURN` stays closed (`INTERFACE_NOT_CONNECTED`), it needs PHASE_09.
+0805 changed in place once more; no new migration.
+
+**The long conservation run** (`PHASE08_CONSERVATION_SEEDS=80`, about 7 minutes) is needed because the 6 seeds of the suite do not demand the rare steps. Make it with at least 40 seeds before every Gate and after every change of the product engine or of 0804 - 0806.
+
+### Results (`logs/rework1330/`)
+| Check | Result | Log |
+|---|---|---|
+| ruff, format (repo root); mypy (650 files); makemigrations --check | clean | 01, 02, 03 |
+| All PHASE_08 tests without races | 393 passed | 04 |
+| All PHASE_08 race tests | 53 passed | 05 |
+| Conservation, 80 seeds | passed, 457 decisions, 186 reworks, 28 decisions on blocked goods, 23 wrong grades, 32 splits, 2412 refused commands | 06 |
+| All PHASE_07 tests except its migration tests | 910 passed | 07 |
+| Contracts, events, table list | 6037 passed | 08 |
+| Migrations back to 0057 and forward again | no difference | 09 |
+| Mutations of the new rules: 18 in the engine, 2 in 0805 | all detected. In the first run one was not applied (its text occurred twice); it was corrected and run alone | 10, 10b, 11 |
+| Secret scan | no finding | 13 |
+
+The mutation scripts are beside the logs. The 48 mutations of rework 1320 were not repeated.
+### Not run, not certain
+- Not run: the full suite (DEC-083), the tests of PHASE_01 - 06 except contracts and events, the migration tests of PHASE_07, `roles_check.sh` (no grant changed), the frontend (unchanged).
+- The parts of PHASE_09 are still played by the tests. That it checks its own stock and refuses such a receipt reversal are duties on paper only.
+- PHASE_07 has not built its side of `goods_decision` yet, so no test runs against it.
+- A critical finding takes no lock on the batch: a start at the same moment counts as earlier.
+- A return with a critical finding can only go to rework or scrap as a whole.

@@ -1,0 +1,22 @@
+$ python ~/aleekhan-erp/reports/phase-08/step-3b/logs/rework1330/mutation_rework1330.py <copy> test_imp5
+tree: da06f6d8 + rework 1330, uncommitted; database test_imp5
+KILLED    REV-1330 submission ends the hold: 2 failed, 2 passed, 12 deselected in 74.81s (0:01:14)
+KILLED    REV-1330 held pieces do not count: 1 failed, 3 passed, 12 deselected in 4.48s
+NOT APPLIED REV-1330 a replaced entry ends the hold: the text occurs 2 times
+KILLED    REV-1330 the finder decides on the other inspection: 1 failed, 3 passed, 12 deselected in 4.64s
+KILLED    REV-1331 return without the inspection version: 1 failed, 2 passed, 13 deselected in 3.38s
+KILLED    REV-1331 blocked goods without the hold version: 1 failed, 2 passed, 13 deselected in 3.66s
+KILLED    REV-1331 a decision leaves the hold version: 1 failed, 2 passed, 13 deselected in 3.61s
+KILLED    REV-1331 the case does not follow: 1 failed, 2 passed, 13 deselected in 3.19s
+KILLED    REV-1332 more than the store: 1 failed, 15 deselected in 1.41s
+KILLED    REV-1333 a critical inspection is cancelled: 2 failed, 3 passed, 11 deselected in 5.86s
+KILLED    REV-1335 defect of blocked goods: 1 failed, 2 passed, 13 deselected in 3.21s
+KILLED    REV-1335 correction by the inspector: 1 failed, 2 passed, 13 deselected in 3.19s
+KILLED    REV-1336 closed case: 1 failed, 15 deselected in 2.28s
+KILLED    REV-1336 other serial: 1 failed, 15 deselected in 2.09s
+KILLED    REV-1337 who submitted decides: 1 failed, 15 deselected in 1.77s
+KILLED    REV-1338 403 instead of UNKNOWN: 1 failed, 15 deselected in 1.08s
+KILLED    port: decision of a wrong quantity: 1 failed, 15 deselected in 1.54s
+KILLED    wrong grade sent as a customer return: 1 failed, 14 deselected in 1.66s
+survived: 0 []
+EXIT 0

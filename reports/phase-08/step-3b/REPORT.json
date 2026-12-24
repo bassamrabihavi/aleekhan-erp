@@ -15,10 +15,11 @@
   "tests: phase08_product_world.py, test_phase08_product_engine{,_returns,_races,_conservation}.py (new); phase08_world.py, test_phase08_{engine_pure,engine_services,product_rework}.py, test_api_phase08_{contract,flows}.py, test_api_contract_planned_phase08.py, two golden files",
   "Test of another phase: test_phase07_floor_services.py",
   "docs/api/planned/phase-08.yaml, docs/discovery/PHASE_08_{DISCOVERY,DECISION_INPUTS,INTEGRATION_NOTES}.md",
-  "Rework 1320 (uncommitted on 46fdb2e5): 0805 in place, quality/services/holds.py, test helper and tests, one frontend test, planned contract, notes; REPORT.md section 11"
+  "Rework 1320 (da06f6d8): 0805 in place, quality/services/holds.py, test helper and tests, one frontend test, planned contract, notes; REPORT.md section 11",
+  "Rework 1330 (uncommitted on da06f6d8): 0805 in place, quality/services/*, quality gates, production/ports.py (goods_decision, hand_over), tests with test_phase08_product_engine_review.py, planned contract, notes; REPORT.md section 12"
  ],
  "migrations": [
-  "0805_phase08_product_quality_guards changed in place in rework 1320; databases that applied an earlier state must be recreated"
+  "0805_phase08_product_quality_guards changed in place in reworks 1320 and 1330; databases that applied an earlier state must be recreated"
  ],
  "test_evidence": [
   {
@@ -150,6 +151,71 @@
    "command": "rework 1320: secret scan",
    "outcome": "PASS",
    "log_path": "reports/phase-08/step-3b/logs/rework1320/13_secret_scan.log"
+  },
+  {
+   "command": "rework 1330: ruff, format",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/rework1330/01_ruff.log"
+  },
+  {
+   "command": "rework 1330: mypy",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/rework1330/02_mypy.log"
+  },
+  {
+   "command": "rework 1330: makemigrations --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/rework1330/03_makemigrations_check.log"
+  },
+  {
+   "command": "rework 1330: PHASE_08 without races: 393 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/rework1330/04_pytest_phase08.log"
+  },
+  {
+   "command": "rework 1330: PHASE_08 races: 53 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/rework1330/05_pytest_races.log"
+  },
+  {
+   "command": "rework 1330: conservation, 80 seeds",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/rework1330/06_conservation_80_seeds.log"
+  },
+  {
+   "command": "rework 1330: PHASE_07 without migration tests: 910 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/rework1330/07_pytest_phase07.log"
+  },
+  {
+   "command": "rework 1330: contracts, events, table list: 6037 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/rework1330/08_pytest_contracts.log"
+  },
+  {
+   "command": "rework 1330: migration round trip",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/rework1330/09_migrate_roundtrip.log"
+  },
+  {
+   "command": "rework 1330: mutation of the engine, 17 of 17 applied detected, 1 not applied (see next)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/rework1330/10_mutation.log"
+  },
+  {
+   "command": "rework 1330: the remaining mutation after its correction: detected",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/rework1330/10b_mutation_replaced_entry.log"
+  },
+  {
+   "command": "rework 1330: mutation of 0805, 2 of 2",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/rework1330/11_mutation_0805.log"
+  },
+  {
+   "command": "rework 1330: secret scan",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-3b/logs/rework1330/13_secret_scan.log"
   }
  ],
  "security_evidence": [
@@ -159,14 +225,16 @@
  ],
  "decisions": [
   "DEC-150 (N8-5) APPROVED (a), employer card 2026-12-24 04:36 UTC",
-  "DEC-149 (N8-2) PROVISIONAL (a), default of DEC-068, not approved by the employer",
-  "INTERIM rules, not employer decisions: PHASE_08_INTEGRATION_NOTES.md sections 25 and 26",
-  "N8-4 asked on a card 2026-12-24 about 07:40 UTC; gate closed"
+  "DEC-149 (N8-2) APPROVED (a), employer message 2026-12-24 08:23 UTC",
+  "N8-4 decided (a), employer card 2026-12-24 08:13 UTC, no DEC number yet; not built, gate closed",
+  "INTERIM rules, not employer decisions: PHASE_08_INTEGRATION_NOTES.md sections 25 and 26"
  ],
  "risks": [
-  "Production still refuses every start in a batch with held pieces (production/start.py); PHASE_07 must change it for DEC-150",
-  "Rework and scrap of customer returns need PHASE_09, after a wrong grade an answer of PHASE_07",
-  "Caller of goods_issued needs quality and production rights",
+  "Production still refuses every start in a batch with held pieces (production/start.py); PHASE_07 has been asked to change it",
+  "Rework and scrap of customer returns need PHASE_09",
+  "Until PHASE_07 checks goods_decision, the caller of goods_issued needs quality and production rights",
+  "PHASE_09 must check its own stock and refuse to take back a receipt whose pieces are in an open decision on blocked goods",
+  "A compulsory NCR for a critical defect (text of the approved option) is not enforced; to confirm",
   "Production could reverse a booking alone; no table of ours can refuse it (REV-1320)"
  ],
  "evidence_paths": [

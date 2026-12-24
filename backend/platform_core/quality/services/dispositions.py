@@ -11,7 +11,8 @@ the inspection, the release records, the permits (P08-INV-27); Production then f
 * A released line of the final gate has one grade, given by the pinned standard of the customer (DEC-019 Q3),
   and becomes one release record. A lower grade names its permit (Q1, Q6). A gate in the middle releases
   without both.
-* PROVISIONAL (DEC-149): an inspection that found a critical defect releases nothing.
+* DEC-149: an inspection that found a critical defect releases nothing, and whoever found it decides on no
+  other inspection of the same pieces.
 * Reworked pieces come back as a new submission of Production and are inspected again."""
 
 from __future__ import annotations
@@ -33,7 +34,6 @@ from platform_core.production.refusals import R7
 
 from .. import inputs, machines, pure
 from ..commands import Command, Outcome, run
-from ..models import QualityNcr
 from ..product_models import (
     DispositionKind,
     DispositionSource,
@@ -99,7 +99,7 @@ class _Line:
     note: str | None
 
 
-def _lines(value: Any, *, final_gate: bool) -> list[_Line]:
+def _lines(value: Any, *, final_gate: bool, serial_id: uuid.UUID) -> list[_Line]:
     rows = inputs.rows(value, "lines", _LINE)
     if not rows:
         refuse(R8.REQUIRED, field="lines")
@@ -129,9 +129,7 @@ def _lines(value: Any, *, final_gate: bool) -> list[_Line]:
                 R8.INVALID, field=at, detail="only a released line of the final gate has a grade or a permit"
             )
         defect = r.get("defect_id")
-        case = inputs.optional_ident(r.get("ncr_id"), f"{at}.ncr_id")
-        if case is not None:
-            inputs.exists(QualityNcr, case)
+        case = goods.case_of(r.get("ncr_id"), f"{at}.ncr_id", serial_id)
         out.append(
             _Line(
                 kind,
@@ -177,10 +175,10 @@ def deciding(c: Command, i: QualityInspection, outcomes: list[str]) -> None:
     """What must hold before any decision on an inspection."""
     if i.status != "SUBMITTED":
         refuse(R8.INSPECTION_NOT_SUBMITTED, field="inspection_id")
-    goods.outsider(c, i.pk)
+    goods.decided_by_another(c, i)
     reason = pure.critical_refusal(goods.critical_found(i.pk), outcomes)
     if reason is not None:
-        refuse(reason, detail="no piece is released on this inspection (PROVISIONAL, DEC-149)")
+        refuse(reason, detail="no piece is released on this inspection (DEC-149)")
 
 
 def _event(c: Command, d: QualityDisposition, verb: str, event: str, reason: str) -> None:
@@ -213,7 +211,7 @@ def decide(
         if i.qc_submission is None:
             refuse(R8.INVALID, field="inspection_id", detail="a return has its own decision")
         sub = i.qc_submission
-        wanted = _lines(lines, final_gate=sub.is_final_gate)
+        wanted = _lines(lines, final_gate=sub.is_final_gate, serial_id=i.serial_id)
         inspections.lock_goods(c, i)
         i = c.versioned(QualityInspection, i.pk, expected_version)
         deciding(c, i, [ln.kind for ln in wanted])

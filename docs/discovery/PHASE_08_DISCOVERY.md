@@ -21,11 +21,15 @@ Abbreviations: `P08` = PHASE_08.md; `ROLES` = `handoff/05_SECURITY/ROLE_PERMISSI
 `SECURITY_BASELINE_FA.md`; `STATE_EVENT`, `DOMAIN` = the files in `handoff/02_DOMAIN_CONTRACTS/`; `ARCH` =
 `ARCHITECTURE_OVERVIEW_FA.md`; `21_28…`, `45_52…` = the two design-catalogue folders; `WH` = `backend/platform_core/warehouse/`.
 
+**Revision 16 (2026-12-24, rework 1330).** N8-2 = **DEC-149 is APPROVED** (employer message, 08:23 UTC) and **N8-4 is decided**, option (a) (employer card, 08:13 UTC, no DEC number yet; not built, the next slice).
+The hold of a critical defect ends only by the decision of another person, never by a further inspection alone (REV-1330). A decision checks the version of everything that somebody else can still change (REV-1331).
+Blocked goods are decided only as far as the store holds them (REV-1332). Rework and scrap after a wrong grade go to Production with source STORE_BLOCKED. Where a text below says otherwise, this note and the notes §26 - §33 count.
+
 **Revision 15 (2026-12-24, rework 1320).** N8-5 = **DEC-150** (APPROVED, option a). Held pieces stop only themselves and an active product hold stops only its own release record; `quality_hold_state` answers ON_HOLD
-for a batch only while a critical defect holds it (DEC-149, PROVISIONAL). §4.1 is corrected. Production still refuses every start in a batch with held pieces by a rule of its own: notes §32.
+for a batch only while a critical defect holds it (DEC-149). §4.1 is corrected. Production still refuses every start in a batch with held pieces by a rule of its own: notes §32.
 
 **Revision 14 (2026-12-24, step 08.3b).** The product part has its engine as services inside the process and Quality is connected to Production; no operation is routed and nobody holds a right.
-**N8-5 = DEC-150 is decided** (employer card, 04:36 UTC): production submits a counted quantity, QC divides it into good, rework, held and scrap, every reworked piece is inspected again. N8-2 = DEC-149 is only PROVISIONAL (default of DEC-068).
+**N8-5 = DEC-150 is decided** (employer card, 04:36 UTC): production submits a counted quantity, QC divides it into good, rework, held and scrap, every reworked piece is inspected again. N8-2 = DEC-149 was a default of DEC-068 then; approved since (revision 16).
 Where a text below still calls N8-5 or N8-2 open, this note and `PHASE_08_INTEGRATION_NOTES.md` §26 - §33 count.
 
 **Revision 13 (2026-12-24, rework REV-1310 - REV-1314).** Production books our decision and its reversal in the same transaction (P08-INV-31), so Quality takes nothing back that Production has passed on. A return that was counted
@@ -37,7 +41,7 @@ outside its limits; a correction never raises the grade; the inspector of the go
 
 **Revision 11 (2026-12-23, step 08.2b).** The tables of the product part exist: migrations 0804 (17 tables), 0805 (rules), 0806 (rollback guard). They have no engine, no
 operation and no connected port yet. §5 describes the design; where the built form differs, `PHASE_08_INTEGRATION_NOTES.md` §20 says so. The rule of DEC-145 is a database rule.
-The lock order starts with the work order (P08-INV-27). Incoming (lot) inspection is not built (N8-4).
+The lock order starts with the work order (P08-INV-27). Incoming (lot) inspection is not built (N8-4, decided 2026-12-24).
 
 **Revision 10 (2026-12-23, integration).** The branches of PHASE_06 (to 0059, later 0060) and PHASE_07 (0700 - 0703) are merged; the migrations are 0800 - 0803. N8-1 is DEC-143.
 **N8-3 is decided** (DEC-145, employer card, 06:31 UTC): every product is inspected until a sampling table of the factory is registered and approved. The hold read uses the
@@ -92,7 +96,7 @@ Tables are logical names; 08.2 fixes the DDL.
 | **Grade code** → `quality_grade` | QA | code, name and (product only) rank | **product: A+ > A > B > C, DECIDED (DEC-019 Q2, employer card 2026-12-22 17:30 UTC)**; material: a separate list | entered, then approved by a second person; unknown or unranked = refuse; material has no rank | content of the material list (rest of Q2) |
 | **QualitySpec + version** → `quality_spec`, `quality_spec_revision`, `…_characteristic`, `…_grade_criterion` | QA | product: standard of **one customer**; material: one standard of the factory, no customer (**DECIDED**, employer card, 2026-12-23 04:32 UTC, §5.1); characteristics Target / Lower / Upper / UOM; grade criteria as factory text | **per customer only, no general or family standard, no fallback (DEC-019 Q3, employer card 2026-12-22 19:55 UTC)**; versioned (P08 l.15); measurement needs Target / Lower / Upper / UOM (`app.js` l.45) | draft → review → approved, immutable; source document linked; **optional narrowing by product type inside one customer's standard (§5.1)** | the criteria of each customer (factory); which revision applies **Q5** |
 | **SamplePlan** → `quality_sample_plan`, `…_revision`, `…_rule` | QA | full inspection or a factory table (quantity range → sample size, accept / reject numbers) | sample size and limits must come from the valid standard (page 24 alert) | versioned, second-person approval | all numbers **N8-3** |
-| **Inspection, incoming** → `quality_inspection` kind INCOMING | QA | one material lot; measurements, defects, evidence, decision through the PHASE_06 service | QA holds, only QA releases (STATE_EVENT l.26) | one open inspection per lot | is it compulsory for release: **N8-4** |
+| **Inspection, incoming** → `quality_inspection` kind INCOMING | QA | one material lot; measurements, defects, evidence, decision through the PHASE_06 service | QA holds, only QA releases (STATE_EVENT l.26) | one open inspection per lot | compulsory for every material (N8-4, decided 2026-12-24) |
 | **Inspection, product** → `quality_inspection` kind PRODUCT | QC | one QC submission of a batch | QC gives the product grade; planner cannot override (STATE_EVENT l.27) | inspector proposes, second person decides | hand-over **N8-5** |
 | **Measurement** → `quality_measurement` | QA / QC | append-only value per characteristic and sample, instrument reference | typed, with UOM (45_52 `DATA_MODEL.md` l.93) | judgement derived from the pinned revision; correction = superseding row | register: PHASE_07 (its N7-13); effect of a missing calibration **N8-7** |
 | **Defect master** → `quality_defect` | QA | code, name, severity class | classes Critical / Major / Minor (`app.js` l.44) | second-person approval; nothing seeded | list and meaning of classes **N8-2** |
@@ -206,7 +210,7 @@ RESOLVED cites a rule; PROPOSED is a technical proposal; OPEN names its decision
 - **Read for PHASE_07 (its P07-C-29 and §18 no. 6, before every start; in their text, ebb2820):**
   `quality.services.holds.quality_hold_state(caller, *, work_batch_id=None, material_lot_id=None) -> CLEAR | ON_HOLD | UNKNOWN`, exactly one id.
   Lot part: delegates to the quality status that PHASE_06 keeps with `warehouse_quality_hold`. Batch part (ours): ON_HOLD while a critical
-  defect holds the batch (DEC-149, PROVISIONAL). Held units and an ACTIVE product hold stop only themselves (DEC-150, revision 15). UNKNOWN blocks like ON_HOLD. No HTTP operation; it returns no
+  defect holds the batch (DEC-149). Held units and an ACTIVE product hold stop only themselves (DEC-150, revision 15). UNKNOWN blocks like ON_HOLD. No HTTP operation; it returns no
   reason text.
 
 **4.2 PHASE_09. Lock protocol, shared by 07, 08 and 09: work batch → QC release record → deviation permit → stock balance** (P08-INV-27; PHASE_09: AGREED,
@@ -561,9 +565,9 @@ standard 25, defect 9, inspection 21, release 14, NCR 17, deviation 9, overview 
   `x-aleekhan-decided-questions`.
 - N8-3 is decided (DEC-145): `approveSamplePlanRevision` is open, with the second person. Without an approved table the inspected quantity is the submitted quantity.
 - N8-6 is decided (DEC-147): plan approval, effect check, verification, closing and the cancelling of an approved action are open.
-- N8-5 is decided and N8-2 is PROVISIONAL (DEC-149): `approveDefectCode` and the nine operations of the hand-over are open (`startProductInspection`, `decideQcDisposition`, `releaseProductHold`, `withdrawReleaseRecord`, `correctReleaseRecord`,
+- N8-5 and N8-2 (DEC-149) are decided: `approveDefectCode` and the nine operations of the hand-over are open (`startProductInspection`, `decideQcDisposition`, `releaseProductHold`, `withdrawReleaseRecord`, `correctReleaseRecord`,
   `startReturnInspection`, `decideReturnDisposition`, `reverseQcDisposition`, `decideBlockedGoods`), in the engine, not yet as routes.
-- Waiting for a proposal (2): N8-4 `decideIncomingInspection`; N8-8 `approveDeviationPermit` for other kinds. `applyProductHold` has no gate: stopping is always possible.
+- N8-4 is decided, `decideIncomingInspection` is not built. Waiting for an answer: N8-8 `approveDeviationPermit` for other kinds. `applyProductHold` has no gate: stopping is always possible.
 - `x-aleekhan-build-order`: INDEPENDENT 62, WAITS_PHASE_06 11 (the inspection table is created with
   the incoming inspection), WAITS_PHASE_07 17, WAITS_PHASE_09 7. 59 operations are independent **and** have no open rule gate.
 - N8-1 is decided: the 62 routed operations have a holder (§10); the 13 permissions that only other operations use follow with their step.
@@ -661,7 +665,7 @@ phase.** A decision blocks *use*, not building: gated operations are built close
 | Deviation permit | draft, submit, reject, revoke, expiry, use arithmetic | — | coverage check at release; use at dispatch (PHASE_09) | approve: none for a lower grade (Q6 decided); other kinds and effect on lots N8-8 |
 | Reversal of a disposition | — | — | ledger service `reverse_quality_disposition` | N8-5 |
 | Blocked-goods disposition | pure limit rule; table and rules built (0804 / 0805) | — | operations; also **waits for 09** | N8-5 |
-| Hold state for PHASE_07 (`quality_hold_state`) | — | lot status read | critical defect of a batch | DEC-149 PROVISIONAL |
+| Hold state for PHASE_07 (`quality_hold_state`) | — | lot status read | critical defect of a batch | DEC-149, decided |
 | Return re-inspection | pure rule: parts = counted, mark inherited; tables and rules built (0804 / 0805) | — | operations; also **waits for 09** (return, shipment line) | decide: N8-5; PHASE_09 N9-5; needs the customer's approved criteria |
 | Summary / activity | NCR, CAPA, permit figures | lot figures | QC figures | — |
 

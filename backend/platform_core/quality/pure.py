@@ -169,7 +169,7 @@ def release_refusal(
 
 
 def critical_refusal(critical_found: bool, outcomes: Iterable[str]) -> R8 | None:
-    """PROVISIONAL (DEC-149, default of DEC-068; not an employer answer): a critical defect always holds the
+    """DEC-149 (APPROVED, option a): a critical defect always holds the
     work. No piece is released on an inspection that found one; the pieces are held, reworked or scrapped, and
     held ones are inspected again. Whether a case (NCR) is compulsory as well is not applied."""
     return R8.CRITICAL_DEFECT_HOLDS_WORK if critical_found and "RELEASED" in set(outcomes) else None

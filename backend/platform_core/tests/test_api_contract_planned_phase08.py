@@ -327,10 +327,11 @@ def test_blocked_and_pending_sets() -> None:
         "decideIncomingInspection": {"DEC-096"},
         "approveQualityGrade": DEC_019,  # only the material list
     }
-    provisional = {"decideIncomingInspection": {"DEC-015"}, "approveDefectCode": {"DEC-149"}}
+    provisional = {"decideIncomingInspection": {"DEC-015"}}
     assert _marker("x-aleekhan-provisional-by") == provisional
     assert {k: set(v) for k, v in _conv()["provisional_operations"].items()} == provisional
-    assert "PROVISIONAL" in _ops()["approveDefectCode"]["description"]  # DEC-068, never an approval
+    assert "PROVISIONAL" not in _ops()["approveDefectCode"]["description"]  # DEC-149 is APPROVED
+    assert _conv()["decided_proposals"]["N8-2"].startswith("DEC-149, APPROVED by the employer")
     assert _conv()["decided_proposals"]["N8-5"].startswith(
         "DEC-150, APPROVED by the employer (card, 2026-12-24 04:36 UTC), option (a)"
     )
@@ -708,7 +709,9 @@ def test_customer_returns_are_inspected_again_into_a_new_marked_release() -> Non
     assert [m for p, m, _o in operations() if "/return-reinspections" in p] == ["get", "get"]
     part = {"outcome": "SCRAP", "quantity": 1, "original_release_record_id": UUID_A}
     released = {**part, "outcome": "RELEASED", "grade_id": UUID_B}
-    assert _valid("ReturnDispositionRequest", {"parts": [part, released], "note": "synthetic"})
+    seen = {"note": "synthetic", "inspection_row_version": 1}  # the version of the inspection that was seen
+    assert _valid("ReturnDispositionRequest", {"parts": [part, released], **seen})
+    assert not _valid("ReturnDispositionRequest", {"parts": [part, released], "note": "synthetic"})
     for bad in (
         {**part, "outcome": "HOLD"},
         {**part, "outcome": "RELEASED"},  # no grade
@@ -716,7 +719,7 @@ def test_customer_returns_are_inspected_again_into_a_new_marked_release() -> Non
         {**part, "grade_id": UUID_B},  # a grade on scrap
         {"outcome": "SCRAP", "quantity": 1},
     ):
-        assert not _valid("ReturnDispositionRequest", {"parts": [bad], "note": "synthetic"})
+        assert not _valid("ReturnDispositionRequest", {"parts": [bad], **seen})
 
 
 class _PermitBook:
@@ -803,9 +806,10 @@ def test_a_release_names_its_permit_and_the_system_never_chooses() -> None:
     assert not _valid("QcDispositionRequest", {"lines": [scrap], "note": "synthetic"})
     part = {"outcome": "SCRAP", "quantity": 1, "original_release_record_id": UUID_A}
     released = {**part, "outcome": "RELEASED", "grade_id": UUID_B, "deviation_permit_id": UUID_A}
-    assert _valid("ReturnDispositionRequest", {"parts": [released], "note": "synthetic"})
+    seen = {"note": "synthetic", "inspection_row_version": 1}
+    assert _valid("ReturnDispositionRequest", {"parts": [released], **seen})
     scrapped = {**part, "deviation_permit_id": UUID_A}
-    assert not _valid("ReturnDispositionRequest", {"parts": [scrapped], "note": "synthetic"})
+    assert not _valid("ReturnDispositionRequest", {"parts": [scrapped], **seen})
 
 
 def test_every_release_has_a_work_batch_and_a_submission_names_its_source() -> None:
@@ -887,7 +891,7 @@ def test_goods_of_a_wrong_receipt_or_a_wrong_grade_follow_the_agreed_way() -> No
     assert "RECEIPT_REVERSED" in _ops()["decideReturnDisposition"]["description"]
     grade = conv["grade_error_rule"]
     assert "the receipt is not taken back" in grade and "ON_HOLD" in grade
-    assert len(conv["wrong_receipt_open_points"]) == 2  # the only points still open
+    assert len(conv["wrong_receipt_open_points"]) == 1  # the only point still open
 
 
 def test_blocked_goods_leave_the_store_only_on_a_quality_disposition() -> None:

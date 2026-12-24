@@ -1464,8 +1464,8 @@ paths:
       description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.defect.approve` (N8-1
         decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
         the
-        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). PROVISIONAL, not an answer
-        of the employer: N8-2 option (a), DEC-149 by the default of DEC-068.'
+        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
+        Decided: N8-2 = DEC-149, option (a) (employer, 2026-12-24 08:23 UTC).'
       x-aleekhan-permission: quality.defect.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -1508,8 +1508,6 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-provisional-by:
-      - DEC-149
       x-aleekhan-build-order: INDEPENDENT
   /quality/defects/{defect_id}/retire:
     x-aleekhan-status: implemented-work-ahead
@@ -3369,7 +3367,7 @@ paths:
         that fits permit_match_rule and that the user names (deviation_permit_id); its remaining quantity covers the whole
         release (permit_quantity_rule). REWORK and SCRAP parts call production.services.qc.open_returned_goods_rework in the
         same transaction, with source_kind RECEIPT_REVERSED, the id of this decision and the receipt id after a wrong
-        receipt, otherwise with source_kind CUSTOMER_RETURN (GRADE_ERROR: open, wrong_receipt_open_points), always with
+        receipt, STORE_BLOCKED and the id of this decision after a wrong grade, otherwise with source_kind CUSTOMER_RETURN, always with
         the counted quantity as returned_qty (the first call
         of a return fixes it). Moves no stock. Grades are given only by the approved standard of the customer of the serial
         (DEC-019 Q3): until it exists, grading is refused (409, NO_APPROVED_SPEC). There is no general or family standard
@@ -3478,14 +3476,16 @@ paths:
         the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). Decided: N8-5 = DEC-150 (employer card,
         2026-12-24 04:36 UTC).
+        If-Match = the row version of the product hold; every such decision raises it (412 on a stale version).
         Cannot be served before PHASE_07, PHASE_09 exists. Takes the row lock of the release record. The sum of all such dispositions
-        never exceeds the released quantity. After PHASE_09 has posted goods out, Quality calls production.services.qc.open_returned_goods_rework
+        never exceeds what was received and is still there. A decision is never taken back or shortened. After PHASE_09 has posted goods out, Quality calls production.services.qc.open_returned_goods_rework
         with source_kind STORE_BLOCKED, source_id = the id of this disposition and returned_qty = its quantity.'
       x-aleekhan-permission: quality.qc_disposition.decide
       x-aleekhan-mfa-step-up: true
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
         content:
@@ -3514,6 +3514,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
         '422':
           $ref: '#/components/responses/IdempotencyKeyReused'
         '428':
@@ -3973,7 +3975,7 @@ paths:
         (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is
         never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
-        N8-6 is decided (DEC-147, 2026-12-23), so no rule gate.'
+        The version of a case also changes with its actions and linked reports. N8-6 is decided (DEC-147, 2026-12-23), so no rule gate.'
       x-aleekhan-permission: quality.ncr.approve_action
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -4030,7 +4032,7 @@ paths:
       description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.verify` (N8-1
         decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
         the
-        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). N8-6 is decided (DEC-147, 2026-12-23), so no rule gate.'
+        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). The version of a case also changes with its actions and linked reports. N8-6 is decided (DEC-147, 2026-12-23), so no rule gate.'
       x-aleekhan-permission: quality.ncr.verify
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -4087,7 +4089,7 @@ paths:
       description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.close` (N8-1
         decided, matrix 8.0; a record outside the caller''s scope answers 404). Fresh MFA step-up; the decider is never
         the
-        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). N8-6 is decided (DEC-147, 2026-12-23), so no rule gate.'
+        maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version). The version of a case also changes with its actions and linked reports. N8-6 is decided (DEC-147, 2026-12-23), so no rule gate.'
       x-aleekhan-permission: quality.ncr.close
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -7856,7 +7858,12 @@ components:
       required:
       - parts
       - note
+      - inspection_row_version
       properties:
+        inspection_row_version:
+          type: integer
+          minimum: 1
+          description: Row version of the inspection that the user saw; If-Match covers only the return. 412 when stale.
         parts:
           type: array
           minItems: 1
@@ -10200,8 +10207,6 @@ x-aleekhan-conventions:
       - PHASE_07
       - PHASE_09
     provisional_operations:
-      approveDefectCode:
-      - DEC-149
       decideIncomingInspection:
       - DEC-015
     approver_access: Approving a permit needs its row version and the consent file of the customer. So both approving
@@ -10328,6 +10333,10 @@ x-aleekhan-conventions:
       RECEIPT_REVERSED.
       A submission carries source_kind ORDER | CUSTOMER_RETURN | STORE_BLOCKED | RECEIPT_REVERSED and source_id (null
       for ORDER).
+      STORE_BLOCKED names our disposition: decideBlockedGoods, or decideReturnDisposition after GRADE_ERROR. production.ports.goods_decision(disposition_id)
+      gives Production the recorded decision, one row per outcome and source batch (disposition_id, decided_by, outcome, serial_id,
+      source_work_batch_id, qty, in_force). quality_rights().hand_over names the right of who hands blocked goods over, quality.blocked_goods.hand_over
+      (proposed, not granted).
       All proposed until 07.1 is reviewed.'
     release_record_rule: Grade, quantity, serial and batch of a release record are immutable; correction = withdrawal + new
       record. State ACTIVE / ON_HOLD / WITHDRAWN is changed by Quality and read by PHASE_09 under the same row lock (QC-02
@@ -10360,9 +10369,6 @@ x-aleekhan-conventions:
       release record. The
       old record stays for the part that was shipped.'
     wrong_receipt_open_points:
-    - Whether PHASE_07 wants a source_kind of its own for rework and scrap after a GRADE_ERROR; its text uses
-      STORE_BLOCKED with our
-      disposition id.
     - Pieces of a release with a wrong grade that were not received yet; the hold blocks their receipt.
     permit_match_rule:
       applies_to:
@@ -10441,7 +10447,8 @@ x-aleekhan-conventions:
       its quantity; PHASE_09 posts them and emits fg.stock.issued_blocked with its id.
     hold_read_rule: 'quality.services.holds.quality_hold_state(caller, *, work_batch_id=None, material_lot_id=None) answers
       CLEAR, ON_HOLD or UNKNOWN; exactly one id. Lot: the PHASE_06 quality status of the lot. Batch: ON_HOLD only for a critical defect
-      (critical_defect_rule); held units and an ACTIVE product hold stop only themselves (DEC-150). UNKNOWN blocks. Service for PHASE_07, no HTTP operation.'
+      (critical_defect_rule); held units and an ACTIVE product hold stop only themselves (DEC-150). UNKNOWN blocks; it is also
+      the answer for a lot when the caller lacks the right to read lot holds. Service for PHASE_07, no HTTP operation.'
     event_types:
       consumed:
       - production.qc_submission.submitted
@@ -10469,11 +10476,17 @@ x-aleekhan-conventions:
       - C
       material_list: OPEN
     decided_proposals:
+      N8-2: 'DEC-149, APPROVED by the employer (message, 2026-12-24 08:23 UTC), option (a): a fixed list of defects, each
+        with one severity, approved by the quality manager; a critical defect always holds the work.'
+      N8-4: 'APPROVED by the employer (card, 2026-12-24 08:13 UTC, no DEC number yet), option (a): every material needs a recorded
+        inspection before its release; groups of materials may be exempted later. Not built yet.'
       N8-5: 'DEC-150, APPROVED by the employer (card, 2026-12-24 04:36 UTC), option (a): production submits a counted
         quantity; quality divides it into released, rework, held and scrap; every reworked piece is inspected again.'
-    critical_defect_rule: 'PROVISIONAL (DEC-149, default of DEC-068; not an answer of the employer): a critical defect always
-      holds the work. An inspection that found one releases nothing (CRITICAL_DEFECT_HOLDS_WORK) and is not cancelled; the
-      batch is ON_HOLD until a later inspection without one is submitted.'
+    critical_defect_rule: 'DEC-149: a critical defect always
+      holds the work. An inspection that found one releases nothing (CRITICAL_DEFECT_HOLDS_WORK) and is not cancelled, also
+      not one of a return. The batch is ON_HOLD until another person has decided: every open piece of the submission, or a later
+      inspection without such a finding while no piece is held. Submitting an inspection never ends the hold, and whoever found
+      the defect decides on no other inspection of the same pieces.'
     decided_questions:
       DEC-019-Q2: 'APPROVED by the employer (card, 2026-12-22 17:30 UTC): product grades A+ > A > B > C; materials get a separate
         list whose content is still open.'

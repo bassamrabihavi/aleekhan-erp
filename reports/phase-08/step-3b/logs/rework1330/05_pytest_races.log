@@ -1,0 +1,5 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08*races.py
+tree: da06f6d8 + rework 1330, uncommitted; database test_imp7
+.....................................................                    [100%]
+53 passed in 209.68s (0:03:29)
+EXIT 0

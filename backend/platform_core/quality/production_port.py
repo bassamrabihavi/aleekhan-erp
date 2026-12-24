@@ -13,10 +13,12 @@ from platform_core.authz.policy import Caller
 from platform_core.production import ports
 from platform_core.production.start import Hold
 
-from .services import holds, releases
+from .services import holds, releases, returns
 
 RIGHTS: Final = ports.QualityRights(
-    decide="quality.qc_disposition.decide", reverse="quality.qc_disposition.reverse"
+    decide="quality.qc_disposition.decide",
+    reverse="quality.qc_disposition.reverse",
+    hand_over="quality.blocked_goods.hand_over",  # proposed only: neither seeded nor granted
 )
 
 
@@ -27,6 +29,9 @@ class QualityOfProduction:
 
     def qc_release(self, qc_release_id: uuid.UUID) -> ports.QcRelease | None:
         return releases.qc_release(qc_release_id)
+
+    def goods_decision(self, disposition_id: uuid.UUID) -> tuple[ports.GoodsDecision, ...]:
+        return returns.goods_decision(disposition_id)
 
     def quality_hold_state(
         self,

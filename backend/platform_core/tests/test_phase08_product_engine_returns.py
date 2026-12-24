@@ -225,19 +225,31 @@ def test_a_wrong_receipt_goes_back_under_the_same_decision(w: World, plant: Plan
             receive(new, 1)
 
 
-def test_a_wrong_grade_is_released_anew_and_rework_waits_for_an_agreement(w: World) -> None:
+def test_a_wrong_grade_is_released_anew_or_goes_to_rework_and_scrap(w: World) -> None:
     plant = Plant(w, required="B")
     with with_store():
         rec = shipped(plant, code="A")
         plant.hold(rec)
         back = plant.came_back([rec], 6, "GRADE_ERROR")
-        refused(lambda: decide(plant, back, part(plant, "REWORK", 6, rec)), R8.UPSTREAM_PHASE_NOT_AVAILABLE)
-        decide(plant, back, part(plant, "RELEASED", 6, rec, "B"))
-    assert Record.objects.get(return_part__isnull=False).grade.code == "B"
+        out = decide(
+            plant,
+            back,
+            part(plant, "RELEASED", 3, rec, "B"),
+            part(plant, "REWORK", 2, rec),
+            part(plant, "SCRAP", 1, rec, scrap_confirmed=True),
+        )
+    new = Record.objects.get(return_part__isnull=False)
+    assert (new.grade.code, new.quantity) == ("B", 3)
+    made = WorkBatch.objects.filter(source_id=out.related["return_disposition_id"])
+    assert sorted(made.values_list("source_kind", "planned_qty")) == [
+        ("STORE_BLOCKED", 1),
+        ("STORE_BLOCKED", 2),
+    ]
+    assert ReworkOrder.objects.get(batch_operation__work_batch__in=made).qty == 2
 
 
 def test_a_critical_defect_in_a_return_releases_nothing(w: World, plant: Plant) -> None:
-    """PROVISIONAL (DEC-149)."""
+    """DEC-149."""
     from platform_core.devtools import phase08_factories as f8
 
     with with_store():
@@ -296,6 +308,7 @@ def test_blocked_goods_leave_the_store_piece_by_piece(w: World, plant: Plant) ->
         )
         refused(lambda: w.call(blocked.decide_blocked, w.m, kind="REWORK", **cut), R8.APPROVER_IS_MAKER)
         out = w.do(blocked.decide_blocked, w.a, kind="REWORK", **cut)
+        h.refresh_from_db()
         refused(lambda: w.call(holds.release_hold, w.a2, h, note=NOTE), R8.BLOCKED_GOODS_STILL_OPEN)
 
         def issue(total: int) -> str:

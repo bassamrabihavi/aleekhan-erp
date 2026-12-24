@@ -21,7 +21,7 @@ from platform_core.quality.refusals import R8
 from platform_core.quality.services import blocked, dispositions, goods, holds, inspections, records, returns
 
 from .phase08_product_world import Plant, Store, file_for, receive, unreceive, with_store
-from .phase08_world import NOTE, World, world
+from .phase08_world import NOTE, World, refused, world
 from .test_phase05_db_races import _second_session_waits_for_first
 from .test_phase06_db_races import phase06_race as phase06_race  # pytest fixture
 from .test_phase08_db_races import phase08_race as phase08_race  # pytest fixture
@@ -183,7 +183,9 @@ def test_a_hold_is_not_lifted_while_blocked_goods_are_decided(w: World, plant: P
         w.call, blocked.decide_blocked, w.a, product_hold_id=h.pk, kind="REWORK", quantity=2, reason=NOTE
     )
     lift = partial(w.call, holds.release_hold, w.a2, h, note=NOTE)
-    assert race(decide, lift) == R8.BLOCKED_GOODS_STILL_OPEN
+    assert race(decide, lift) == "VERSION_CONFLICT"  # the decision raised the version of the hold
+    h.refresh_from_db()
+    refused(lambda: w.call(holds.release_hold, w.a2, h, note=NOTE), R8.BLOCKED_GOODS_STILL_OPEN)
     b = q.QualityBlockedGoodsDisposition.objects.get()
 
     def issue() -> str:

@@ -8,9 +8,10 @@ refused.
 part gets a new release record; rework and scrap go to Production, exactly the decided pieces, once per part:
 
 * a wrong receipt: source RECEIPT_REVERSED, this decision and the receipt that was taken back;
+* a wrong grade: source STORE_BLOCKED and this decision; the receipt of the source batch stays (agreed with
+  PHASE_07, 2026-12-24);
 * refused or sent back goods and a wrong dispatch: source CUSTOMER_RETURN. Production asks PHASE_09 for the
-  case; that port is not connected, so it answers ``INTERFACE_NOT_CONNECTED`` and nothing is written;
-* a wrong grade: refused here, because PHASE_07 has not said which source it wants (open point).
+  case; that port is not connected, so it answers ``INTERFACE_NOT_CONNECTED`` and nothing is written.
 
 INTERIM (not employer decisions): never more pieces than the notice says; one receipt, one return."""
 
@@ -18,21 +19,24 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Final
 
 from django.db import connection
+from django.db.models import Sum
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
 from platform_core.engine.errors import EngineContractError
 from platform_core.engine.uow import NothingToDo, unit_of_work_or_nothing
 from platform_core.production import interfaces as production
+from platform_core.production.ports import GoodsDecision
 
 from .. import inputs, machines
 from ..commands import Command, Outcome, run
 from ..models import QualityDeviationPermit
 from ..product_models import (
+    QualityBlockedGoodsDisposition,
     QualityDeviationPermitUse,
     QualityInspection,
     QualityReleaseRecord,
@@ -55,6 +59,13 @@ WRONG_ENTRY: Final = (
     ReturnOrigin.RECEIPT_ENTRY_ERROR,
     ReturnOrigin.GRADE_ERROR,
 )
+
+
+# origin -> source of Production that names our decision; the others name the return of PHASE_09
+_OUR_SOURCE: Final[Mapping[str, str]] = {
+    ReturnOrigin.RECEIPT_ENTRY_ERROR: "RECEIPT_REVERSED",
+    ReturnOrigin.GRADE_ERROR: "STORE_BLOCKED",
+}
 
 
 def joined[T](
@@ -213,6 +224,34 @@ def counted_zero(caller: Caller, *, return_id: Any, request_id: uuid.UUID | None
     return joined(caller, "countedZero", request_id, work)
 
 
+# ------------------------------------------------------------------------------------------- PHASE_07 asks
+def goods_decision(disposition_id: uuid.UUID) -> tuple[GoodsDecision, ...]:
+    """The recorded decision on blocked or returned goods, for Production (``ports.goods_decision``); no
+    permission of its own, the caller is a module. A return can have several outcomes and batches, so there is
+    one row for each. Decisions of these two kinds are never taken back: a row that exists is in force."""
+    b = (
+        QualityBlockedGoodsDisposition.objects.select_related("release_record")
+        .filter(pk=disposition_id)
+        .first()
+    )
+    if b is not None:
+        r = b.release_record
+        return (GoodsDecision(b.pk, b.decided_by_id, b.kind, r.serial_id, r.work_batch_id, b.quantity, True),)
+    d = (
+        QualityReturnDisposition.objects.select_related("return_reinspection")
+        .filter(pk=disposition_id)
+        .first()
+    )
+    if d is None:
+        return ()
+    of = QualityReturnDispositionPart.objects.filter(return_disposition=d).order_by()
+    rows = of.values_list("outcome", "original_release_record__work_batch_id").annotate(n=Sum("quantity"))
+    serial = d.return_reinspection.serial_id
+    return tuple(
+        GoodsDecision(d.pk, d.decided_by_id, o, serial, batch, int(n), True) for o, batch, n in sorted(rows)
+    )
+
+
 # ------------------------------------------------------------------------------------------- decision
 class _Part:
     def __init__(self, n: int, r: Any) -> None:
@@ -252,10 +291,13 @@ def decide_return(
     *,
     parts: Any,
     note: Any,
+    inspection_version: int | None,
     expected_version: int | None,
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
+    """``expected_version`` is the version of the return, ``inspection_version`` that of its inspection:
+    values, defects, files and the proposal raise only the second one (REV-1331)."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
@@ -273,7 +315,7 @@ def decide_return(
         i = QualityInspection.objects.filter(return_reinspection=q, status="SUBMITTED").first()
         if i is None:
             refuse(R8.INSPECTION_NOT_SUBMITTED, field="return_reinspection_id")
-        i = c.lock(QualityInspection, i.pk)
+        i = c.versioned(QualityInspection, i.pk, inspection_version)
         dispositions.deciding(c, i, [p.outcome for p in wanted])
         if sum(p.quantity for p in wanted) != q.counted_quantity:
             refuse(R8.QUANTITY_SUM_MISMATCH, field="parts", detail="the parts sum to the counted quantity")
@@ -281,12 +323,8 @@ def decide_return(
         for p in wanted:
             if p.record_id not in old:
                 refuse(R8.RELEASE_NOT_OF_RETURN, field=f"{p.at}.original_release_record_id")
-            if p.good is None and q.origin == ReturnOrigin.GRADE_ERROR:
-                refuse(
-                    R8.UPSTREAM_PHASE_NOT_AVAILABLE,
-                    field=f"{p.at}.outcome",
-                    detail="rework and scrap after a wrong grade: the source is not agreed with production",
-                )
+        for r in old.values():
+            goods.of_record(c, r)
         good = [p.good for p in wanted if p.good is not None]
         goods.graded_by_standard(i, good)
         # every permit first, ascending: those that get pieces back and those that the new releases name
@@ -388,11 +426,12 @@ def _to_production(
     request_id: uuid.UUID | None,
 ) -> None:
     receipt = q.origin == ReturnOrigin.RECEIPT_ENTRY_ERROR
+    ours = _OUR_SOURCE.get(q.origin)
     with dispositions.booked_by_production():
         production.open_returned_goods_rework(
             caller,
-            source_kind="RECEIPT_REVERSED" if receipt else "CUSTOMER_RETURN",
-            source_id=d.pk if receipt else q.return_id,
+            source_kind=ours or "CUSTOMER_RETURN",
+            source_id=d.pk if ours else q.return_id,
             serial_id=q.serial_id,
             source_work_batch_id=old.work_batch_id,
             outcome=p.outcome,

@@ -681,6 +681,7 @@ def seed_product_quality(
     later = g.decide(g.inspected(sub, 1), [("RELEASED", "HELD", 1, "A+", None)])
     reverse(later)
     good, lower = (q.QualityReleaseRecord.objects.get(disposition=d, grade=g.grades[c]) for c in ("A+", "A"))
+    g.receive(good, 2)
     issue(blocked(hold(good), 2), 2)
     g.receive(lower, 3)
     permit_entry(lower, 3)

@@ -16,14 +16,13 @@ from typing import Any, Final
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
-from platform_core.engine.errors import NotFound
+from platform_core.engine.errors import AccessDenied, NotFound
 from platform_core.production.models import WorkBatch
 from platform_core.warehouse.models import LotQualityStatus
 from platform_core.warehouse.reads import lot_quality_status
 
 from .. import inputs, machines
 from ..commands import Command, Outcome, run
-from ..models import NcrState, QualityNcr
 from ..product_models import QualityBlockedGoodsDisposition, QualityProductHold, QualityReleaseRecord
 from ..refusals import R8, refuse
 from . import goods, records
@@ -49,14 +48,14 @@ def quality_hold_state(
     """CLEAR, ON_HOLD or UNKNOWN for exactly one batch or lot; never a reason text.
 
     Lot: the public read of PHASE_06 (``warehouse.reads``), with its permission ``qa.material_hold.read``.
-    An active hold wins over a status that says released. An unknown lot is UNKNOWN.
-    Batch: ON_HOLD only while an inspection found a critical defect that no later inspection cleared
-    (PROVISIONAL, DEC-149); otherwise CLEAR; an unknown batch is UNKNOWN. **Held pieces stop only
-    themselves** (DEC-150): Production keeps them in a bucket of their own, from which only a decision takes
-    them. An ACTIVE product hold stops its own release record: no receipt and no shipment (``releases``,
-    0805). No permission of its own: Production asks after it checked its caller, and an operator who starts
-    work has no right to read batches. The answer is what is committed now: a start that must not pass a
-    decision holds the batch lock."""
+    An active hold wins over a status that says released. An unknown lot is UNKNOWN, and so is every lot for a
+    caller without that permission (REV-1338): his start is refused with a reason and never fails.
+    Batch: ON_HOLD only while a critical defect holds it (DEC-149, ``goods.critical_batch``); otherwise
+    CLEAR; an unknown batch is UNKNOWN. **Held pieces stop only themselves** (DEC-150): Production keeps them
+    in a bucket of their own, from which only a decision takes them. An ACTIVE product hold stops its own
+    release record: no receipt and no shipment (``releases``, 0805). No permission of its own: Production asks
+    after it checked its caller, and an operator who starts work has no right to read batches. The answer is
+    what is committed now: a start that must not pass a decision holds the batch lock."""
     batch = inputs.optional_ident(work_batch_id, "work_batch_id")
     lot = inputs.optional_ident(material_lot_id, "material_lot_id")
     if (batch is None) == (lot is None):
@@ -66,7 +65,7 @@ def quality_hold_state(
     try:
         assert lot is not None
         facts = lot_quality_status(caller, material_lot_id=lot)
-    except NotFound:
+    except (NotFound, AccessDenied):
         return HoldState.UNKNOWN
     if facts.has_active_hold:
         return HoldState.ON_HOLD
@@ -96,11 +95,7 @@ def apply_hold(
         why = inputs.reason(reason)
         pk = inputs.ident(release_record_id, "release_record_id")
         first = inputs.exists(QualityReleaseRecord, pk)
-        case = inputs.optional_ident(ncr_id, "ncr_id")
-        if case is not None:
-            ncr = inputs.exists(QualityNcr, case)
-            if ncr.state == NcrState.CLOSED or ncr.serial_id not in (None, first.serial_id):
-                refuse(R8.SUBJECT_REFERENCE_MISMATCH, field="ncr_id", detail="closed, or of another serial")
+        case = goods.case_of(ncr_id, "ncr_id", first.serial_id)
         c.goods([first.work_batch_id])
         r = c.lock(QualityReleaseRecord, pk)
         if r.state == "WITHDRAWN":
@@ -143,7 +138,7 @@ def release_hold(
             refuse(R8.RELEASE_NOT_ON_HOLD, field="product_hold_id")
         if h.applied_by_id == c.by:
             refuse(R8.HOLD_RELEASED_BY_APPLIER, detail="another person lifts a hold")
-        goods.outsider(c, r.inspection_id)
+        goods.of_record(c, r)
         if QualityBlockedGoodsDisposition.objects.filter(release_record=r, state="OPEN").exists():
             refuse(R8.BLOCKED_GOODS_STILL_OPEN, field="product_hold_id")
         c.step(machines.RELEASE, r, "ACTIVE")
