@@ -34,7 +34,7 @@
 | DEC-103 | P1 | محرمانگی قیمت و مالیات (بدون قیمت در فاز ۶) — N6-10 | کارفرما | OPEN |
 | DEC-104 | P1 | ثبت تأمین‌کننده و پیگیری خرید — N6-11 | کارفرما | OPEN |
 | DEC-105 | P2 | رول چرم، پرت، سطح قابل‌استفاده، انقضا/FEFO — N6-12 | کارفرما | OPEN |
-| DEC-106 | P0 | قانون نیاز خالص (صفحه ۲۰، PLAN-01) — N6-13 | کارفرما | OPEN |
+| DEC-106 | P0 | قانون نیاز خالص (صفحه ۲۰، PLAN-01) — N6-13 | کارفرما | PROVISIONAL |
 
 ## گراف وابستگی فازها
 
@@ -126,6 +126,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-24T03:00:38+00:00` decision id=DEC-106 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread 00:56 UTC 2026-12-24, unanswered 2h; option (a); reversible
 - `2026-12-24T01:30:47+00:00` decision id=DEC-149 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card ~20:38 UTC 2026-12-23 unanswered 2h: (a)
 - `2026-12-24T01:30:47+00:00` decision_added id=DEC-149 status=OPEN
 - `2026-12-24T00:56:00+00:00` decision id=DEC-101 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread 22:51 UTC 2026-12-23, unanswered 2h; option (a); reversible
@@ -140,4 +141,3 @@ flowchart LR
 - `2026-12-23T18:39:48+00:00` decision id=DEC-096 status=PROVISIONAL by=DEC-068 default note=card asked in PHASE_06 thread ~15:45 UTC 2026-12-23, unanswered 2h; option (a) exact match only; reversible, later answer wins
 - `2026-12-23T18:39:48+00:00` decision id=DEC-136 status=APPROVED by=Bassam (employer) note=PHASE_11 card 11:30 UTC 2026-12-23 (a): base forms first (customer, product, style, order, serial), second-person approval, mandatory field only for new records
 - `2026-12-23T15:19:25+00:00` decision id=DEC-097 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 11:46 UTC 2026-12-23 option (a): warehouse reserves specific rolls/lots per serial (system suggests nearest expiry then oldest); missing = shortage; order of two serials as warehouse confirms; release needs a reason
-- `2026-12-23T11:41:34+00:00` decision id=DEC-016 status=APPROVED by=Bassam (employer) note=card in PHASE_06 thread 11:30 UTC 2026-12-23 option (c): warehouse manager accepts each export after checking totals; same-date files flagged; missing items only counted; age limit = technical default 24h (labelled)
