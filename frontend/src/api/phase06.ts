@@ -499,7 +499,8 @@ export const PERM6 = {
 // backend. They mirror the backend exactly and are pinned against the contract markers by src/phase06.gating.test.ts:
 //   DECISIONS6   = warehouse/gates.py DECISION_STATE + engine/rules.py _APPROVED_RULE_DECISIONS (reviewed registry);
 //   OPERATION_GATES6 = warehouse/gates.py OPERATION_GATES (every decision an operation's rule gate needs);
-//   WITHHELD6    = migration 0060 STILL_WITHHELD (matrix v6.1 permissions granted to nobody).
+//   WITHHELD6    = migration 0060 STILL_WITHHELD (matrix v6.1 permissions granted to nobody) without
+//                  qa.material_hold.release, which matrix v8.0 grants to the quality manager (DEC-143).
 // The server stays the authority: an open action is a real call, a closed one still answers 409 RULE_NOT_APPROVED.
 
 /** State of each decision named by a PHASE_06 rule gate. APPROVED opens its gate line; OPEN keeps it closed. */
@@ -554,13 +555,12 @@ export function gateOpen(operation: string): boolean {
   return (GATED6[operation] ?? []).length === 0;
 }
 
-/** Matrix v6.1 permissions granted to NOBODY (migration 0060 STILL_WITHHELD): the decision that holds each one and
- * the Persian reason shown on its disabled action. warehouse.issue.post and warehouse.opening.post were withheld in
+/** Permissions granted to NOBODY (migration 0060 STILL_WITHHELD, less the hold release: matrix v8.0): the decision that
+ * holds each one and the Persian reason shown on its disabled action. warehouse.issue.post and warehouse.opening.post were withheld in
  * v6.0 for DEC-015 only and are granted by v6.1 (issue: warehouse officer / manager; opening: owner / manager). */
 export const WITHHELD6: Readonly<Record<string, { decisions: readonly string[]; reason: string }>> = {
   [PERM6.receiptPost]: { decisions: ["DEC-017"], reason: "تا تصمیم DEC-017 (جدول تبدیل واحد مواد)" },
   [PERM6.requirementRun]: { decisions: ["DEC-017"], reason: "تا تصمیم DEC-017 (جدول تبدیل واحد مواد)" },
-  [PERM6.holdRelease]: { decisions: ["DEC-143"], reason: "تا نقش مدیر کیفیت در فاز ۸؛ تصمیم آزادسازی با مدیر کیفیت است (DEC-143)" },
 };
 
 /** The reason of an action behind a WITHHELD permission of matrix v6.1, or null when the permission is not withheld. */

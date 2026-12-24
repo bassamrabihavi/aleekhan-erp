@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_08",
   "step": "08.2",
-  "commit_sha": "376003ff",
+  "commit_sha": "PENDING",
   "status": "PARTIAL",
   "scope": [
     "WORK-AHEAD: PHASE_08 not formally started",
@@ -9,7 +9,8 @@
     "Not built: incoming (lot) inspection (N8-4)",
     "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set",
     "Merge of 1382cc0 (0060_dec015_matrix_v61) into 7660262; REV-1286 closed",
-    "Rework 1: REV-1290..1300 and a conservation test"
+    "Rework 1: REV-1290..1300 and a conservation test",
+    "Rework 2: REV-1310..1314 and the three points of PHASE_07"
   ],
   "changes": [
     "quality/product_models.py, migrations 0804-0806, devtools/phase08_product_factories.py, test_phase08_product_schema.py, test_phase08_product_races.py (new)",
@@ -18,7 +19,8 @@
     "docs/discovery/PHASE_08_DISCOVERY.md, PHASE_08_INTEGRATION_NOTES.md sections 20-25",
     "Rework: quality/product_models.py, 0803, 0804, 0805 changed in place; quality/services/releases.py (new); production/ports.py and production/interfaces.py (PHASE_07 has to confirm)",
     "Rework tests: test_phase08_product_rework.py (new), test_phase08_product_schema.py, test_phase08_product_races.py, test_phase08_matrix.py; tests of other phases: REPORT.md section 10",
-    "ops/db/roles_check.sh; ops/backup/drill_verify_phase06.py (not executed)"
+    "ops/db/roles_check.sh; ops/backup/drill_verify_phase06.py (not executed)",
+    "Rework 2: 0805 changed in place (P08-INV-31, REV-1313); phase08_product_factories.py; test_phase08_product_{schema,rework,races}.py; frontend phase06.ts, MaterialQaPage.tsx, phase06.gating.test.ts, e2e/phase06.spec.ts"
   ],
   "migrations": [
     "0803_phase08_matrix_v80 (changed: qa.material_hold.release and production.batch.read for quality_manager)",
@@ -263,7 +265,87 @@
       "log_path": "reports/phase-08/step-2b/logs/rework1290/08b_db_roundtrip.log"
     },
     {
-      "command": "full suite, frontend, Playwright, backup drill and rollback rehearsal scripts, golden tests with factory data",
+      "command": "rework 2: ruff",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/01_ruff.log"
+    },
+    {
+      "command": "rework 2: mypy",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/02_mypy.log"
+    },
+    {
+      "command": "rework 2: makemigrations --check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/03_makemigrations_check.log"
+    },
+    {
+      "command": "rework 2: product tests: 106 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/04_pytest_product.log"
+    },
+    {
+      "command": "rework 2: rework and races after stronger tests: 53 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/04e_pytest_product_after_test_changes.log"
+    },
+    {
+      "command": "rework 2: other PHASE_08 schema, races, matrix, lists: 107 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/04b_pytest_phase08_rest.log"
+    },
+    {
+      "command": "rework 2: migrations PHASE_07, 08: 6 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/04c_pytest_migrations_08.log"
+    },
+    {
+      "command": "rework 2: PHASE_08 engine and API: 128 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/04d_pytest_phase08_engine_api.log"
+    },
+    {
+      "command": "rework 2: round trip",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/08_migrate_roundtrip.log"
+    },
+    {
+      "command": "rework 2: db_roundtrip.sh",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/08b_db_roundtrip.log"
+    },
+    {
+      "command": "rework 2: roles_check.sh: 418 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/09_roles_check.log"
+    },
+    {
+      "command": "rework 2: mutation: 118 of 120",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/10_mutation.log"
+    },
+    {
+      "command": "rework 2: the 2 missed after stronger tests: 5 of 5",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/10b_mutation_missed_again.log"
+    },
+    {
+      "command": "rework 2: secret scan",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/11_secret_scan.log"
+    },
+    {
+      "command": "rework 2: conservation, 250 seeds",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/13_conservation_250_seeds.log"
+    },
+    {
+      "command": "rework 2: frontend type check, lint, unit tests: 211 passed (Node 22)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-08/step-2b/logs/rework1310/20_frontend.log"
+    },
+    {
+      "command": "full suite, Playwright, backup drill, golden tests with factory data",
       "outcome": "SKIPPED"
     }
   ],
@@ -283,7 +365,7 @@
     "Temporary migration numbers",
     "Databases with the old 0803-0805 must be created again",
     "Shipping without a permit and taking back a receipt of shipped goods must be refused by PHASE_09",
-    "Four frontend and document places still call the hold release withheld (integration notes section 19)"
+    "openapi-draft.yaml and the PHASE_06 checklist still call the hold release withheld (integration)"
   ],
   "evidence_paths": [
     "reports/phase-08/step-2b/logs/"

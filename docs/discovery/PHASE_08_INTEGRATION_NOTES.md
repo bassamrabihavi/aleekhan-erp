@@ -302,7 +302,8 @@ For the other registers:
   Text of `openapi-draft.yaml` ("matrix v6.0" of `setLotGrade` and `releaseQualityHold`) and of `PERMISSION_MATRIX_DRAFT.md` section 14 to be updated by the orchestrator:
   replace every "WITHHELD / granted to nobody" for `qa.material_hold.release` by "granted to `quality_manager` alone (matrix 8.0, DEC-143); whoever applied the hold may not release it".
   The same text stands in `frontend/src/api/phase06.ts` (`WITHHELD6`), `MaterialQaPage.tsx`, `phase06.gating.test.ts` and `PHASE_06_SECURITY_CHECKLIST.md` line 31. The UI test compares it with
-  `openapi-draft.yaml`, so the four change together; not changed here. The page has no release action yet.
+  `openapi-draft.yaml`, so the four change together; the three frontend files are corrected (REV-1314), together with the test text and the QA-01 step of `e2e/phase06.spec.ts`. **Left for the integration: `openapi-draft.yaml` and the PHASE_06 checklist.** Until then the
+  contract text and the UI differ in this point. The page has no release action yet; the quality manager sees the disabled button with that reason.
 - PHASE_07: matrix 8.0 gives `production.batch.read` to `quality_manager` as well (its disposition port asks for it); `PERMISSION_MATRIX_DRAFT.md`, row `production.batch.read`: add him. Not given to `qc_inspector` (DISCOVERY §10).
 - PHASE_06 UI: the refusal text of the grade form names the quality manager; the end-to-end spec QA-01 sets the grade as `quality_manager` (edited, not run here).
 - Every matrix migration above this one must restore its versions in the same way; the migration tests of PHASE_03 – 06 read `phase08_names.V80`.
@@ -366,9 +367,17 @@ For the other registers:
 - **Lock order**: work order, work batch, QC release record, deviation permit, stock balance; several rows of one kind in ascending id. `phase08_lock_batches` takes all orders, then all batches.
 - **Receipt (REV-1300).** The tables of PHASE_07 alone accept a receipt under a held or withdrawn record and of a closed part. `quality.services.releases.release_facts(id)` locks the record and returns state,
   closed and **receivable** quantity; `quality.services.releases.qc_release(id)` is the answer for the port. For that `production.ports.QcRelease` got `state` (default ACTIVE) and `receivable_qty` (default: not told), and
-  `apply_fg_receipt` refuses with `STATE_NOT_ALLOWED` / `RECEIPT_EXCEEDS_RELEASED`. **PHASE_07 has to confirm this small change.** The port is not connected yet; the joint test does it for itself.
+  `apply_fg_receipt` refuses with `STATE_NOT_ALLOWED` / `RECEIPT_EXCEEDS_RELEASED`. **PHASE_07 confirmed it (2026-12-24)** with three conditions, each tested:
+  a booked receipt repeats its result when the release is held or reported as withdrawn; state and receivable quantity are read under the lock of the record, after work order and batches; the quantity is what is open now,
+  earlier receipts counted once. The port is not connected yet; the joint test does it for itself.
 - **For PHASE_09 to do**: take a receipt back only while its goods are still in the store; ship without a permit, block and return only what the stock ledger holds; name the records of a notice in ascending id;
-  ask for a permit use only while a permit is needed (when the order asks for a lower grade later, the use is refused, because the permit no longer fits).
+  **book a permit use for every shipped piece of a record that names a permit**, also when the order asks for a lower grade by now (REV-1313: then it is accepted without a valid permit). Without the entry the pieces can never come back.
+- **Sent to PHASE_09 (2026-12-24, by the orchestrator, REV-1312)**: "received + closed ≤ quantity" is not enough, returned, blocked and wrongly received pieces count too: use `release_facts(...).receivable_quantity`; and
+  0804 / 0805 changed in place, so databases that merged 6190f9e must be created again. 0805 changed once more with REV-1310 - 1313: the same holds for databases that merged 376003f. 0806 is still the last migration.
+  PHASE_09 has tables 0900 - 0902 on its own branch; both duties above are in its Discovery (`returnFgReceipt`, INV-09-03 / -04).
+- **A receipt of goods that wait in a counted return** (REV-1313): `returnFgReceipt` should be refused, the goods are in quarantine and not in stock. If it happens all the same, our decision stays possible.
+- **QC decision and Production (REV-1310, P08-INV-31)**: the engine calls `apply_quality_disposition` / `reverse_quality_disposition` in the same transaction with the ids of our rows; at commit the database refuses
+  a decision that is not booked with the same pieces, and a reversal that Production did not take back under the same id.
 - A raw UPDATE of a release record locks the record before the trigger can lock its batch. Two such statements may deadlock; they never give a wrong sum. The engine locks the batch first.
 - The reversal of a disposition has its own UUID; it is the id that the PHASE_07 reversal stores.
 

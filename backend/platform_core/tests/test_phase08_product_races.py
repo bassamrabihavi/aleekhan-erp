@@ -16,13 +16,17 @@ from django.db.models.functions import Now
 
 from platform_core.devtools import phase08_factories as f
 from platform_core.devtools import phase08_product_factories as p
+from platform_core.devtools.engine_fixtures import with_role
 from platform_core.devtools.phase01_factories import user
+from platform_core.engine.errors import AleekhanError
 from platform_core.production.models import WorkBatch, WorkOrder
+from platform_core.production.refusals import reason_of
 from platform_core.quality import product_models as q
 from platform_core.tests.test_phase05_db_races import _second_session_waits_for_first
 from platform_core.tests.test_phase06_db_races import phase06_race as phase06_race  # pytest fixture
 from platform_core.tests.test_phase08_db_races import _refused
 from platform_core.tests.test_phase08_db_races import phase08_race as phase08_race  # pytest fixture
+from platform_core.tests.test_phase08_product_rework import _Connected, _receive
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("phase08_race")]
 
@@ -239,3 +243,65 @@ def test_a_reversal_and_a_decision_on_its_held_pieces_wait_for_each_other() -> N
     _refused(result, "ck_quality_disposition_reversal_held_decided")
     with transaction.atomic():
         assert not q.QualityDispositionReversal.objects.exists()
+
+
+def test_rev1310_a_reversal_and_the_returning_rework_wait_for_each_other() -> None:
+    g, by = p.Goods(), user()
+
+    def to_rework() -> q.QualityDisposition:
+        insp = g.inspected(g.submission(5), 5)
+        return g.decide(insp, [("REWORK", "UNDECIDED", 5, None, None)], by)
+
+    d = to_rework()
+    result = _second_session_waits_for_first(lambda: p.reverse(d), lambda: g.rework(5))
+    assert isinstance(result, AleekhanError), result
+    assert str(reason_of(result)) == "DISPOSITION_REWORK_STARTED"
+    d = to_rework()
+    result = _second_session_waits_for_first(lambda: g.rework(5, 1), lambda: p.reverse(d))
+    assert isinstance(result, AleekhanError), result
+    assert str(reason_of(result)) == "REWORK_EXCEEDS_OPEN"
+    assert q.QualityDispositionReversal.objects.count() == 1
+
+
+def test_rev1310_a_reversal_without_production_is_refused_behind_the_returning_rework() -> None:
+    g = p.Goods()
+    d = g.decide(g.inspected(g.submission(5), 5), [("REWORK", "UNDECIDED", 5, None, None)])
+    result = _second_session_waits_for_first(lambda: p.reverse(d, booked=False), lambda: g.rework(5))
+    _refused(result, "ck_quality_disposition_reversal_booked")
+
+
+def test_a_count_and_a_decision_on_blocked_goods_wait_for_each_other_on_the_record() -> None:
+    """Two counts wait on the batch already (REV-1313); a decision on blocked goods locks only the record."""
+    g, by = p.Goods(), user()
+    rec = g.released(5)
+    g.receive(rec, 5)
+    h, n = p.hold(rec), p.notice([rec], 3)
+    result = _second_session_waits_for_first(
+        lambda: p.request(n, 3, "GRADE_ERROR", created_by=by), lambda: p.blocked(h, 3)
+    )
+    _refused(result, "ck_quality_return_reinspection_counted")
+
+
+def test_rev1313_a_count_waits_for_the_receipt_that_is_taken_back() -> None:
+    g, by = p.Goods(), user()
+    rec = g.released(5)
+    receipt = g.receive(rec, 5)
+    n = p.notice([rec], 3)
+    result = _second_session_waits_for_first(
+        lambda: p.request(n, 3, created_by=by), lambda: g.unreceive(receipt)
+    )
+    _refused(result, "ck_quality_return_reinspection_counted")
+
+
+def test_a_receipt_waits_for_a_withdrawal_and_reads_the_new_state() -> None:
+    """Asked by PHASE_07: the port answers under the lock of the record, behind work order and batch."""
+    g = p.Goods()
+    rec = g.released(5)
+    assert rec.disposition is not None
+    g.tell(rec.disposition)
+    keeper = with_role("warehouse_officer")[1]
+    result = _second_session_waits_for_first(
+        lambda: _receive(_Connected(), rec, 5, keeper), lambda: p.withdraw(rec)
+    )
+    assert isinstance(result, AleekhanError), result
+    assert str(reason_of(result)) == "STATE_NOT_ALLOWED"

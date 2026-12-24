@@ -26,6 +26,7 @@ from platform_core.identity.models import User
 from platform_core.production import models as m
 from platform_core.production import store
 from platform_core.production.book import Line, Outcome, Source
+from platform_core.production.p7common import lock_rows
 from platform_core.quality import product_models as q
 from platform_core.quality.models import (
     QualityDeviationPermit,
@@ -117,7 +118,7 @@ class Goods:
             lambda b: b.create_batch(quantity, self.facts), lines={o.pk: line.pk for o in self.ops.values()}
         )
         self.batch = m.WorkBatch.objects.get(work_order=self.order)
-        self.told: set[uuid.UUID] = set()
+        self.packed: set[uuid.UUID] = set()
 
     def _standard(self, sample: tuple[int, int] | None, silent_class: bool) -> Any:
         """``silent_class``: the table has a row per class, and the second one names no sample size."""
@@ -148,14 +149,7 @@ class Goods:
 
     # ------------------------------------------------------------------------------- Production
     def book(self, act: Callable[[Any], Any], **info: Any) -> Any:
-        """One action of the engine of Production, stored as its services store it."""
-        with transaction.atomic():
-            posting = f7.posting(self.order)
-            s = store.Store(self.order.pk)
-            out = act(s.book)
-            s.save(posting, store.Info(**info))
-            settle()
-        return out
+        return book(self.order, act, **info)
 
     def submission(self, qty: int = 10, gate: str = "gate") -> m.QcSubmission:
         if gate != "gate" or "mid" not in self.ops:
@@ -164,25 +158,33 @@ class Goods:
         rows = m.QcSubmission.objects.filter(batch_operation__opc_operation=self.ops[gate])
         return rows.order_by("-submission_no")[0]
 
-    def tell(self, d: q.QualityDisposition, *, pack: bool = True) -> None:
-        """What ``apply_quality_disposition`` would book for our decision; then the pieces are packed."""
+    def tell(self, d: q.QualityDisposition, *, pack: bool = True, booked_as: Line | None = None) -> None:
+        """What ``apply_quality_disposition`` books for our decision; then the pieces are packed."""
         rows = list(q.QualityDispositionLine.objects.filter(disposition=d).order_by("line_no"))
         reason = {"reason_code_id": f7.reason("SCRAP").pk} if any(r.kind == "SCRAP" for r in rows) else {}
         parts = [Line(Outcome(r.kind), Source(r.source), r.quantity, None) for r in rows]
+        if booked_as is not None:  # Production is told something else
+            parts = [booked_as]
 
         def act(b: Any) -> None:
             s = store.Store(self.order.pk)
             b.apply_disposition(s.submissions.index(d.qc_submission_id), d.pk, parts)
 
-        self.book(act, **reason)
+        if not m.QcDispositionEntry.objects.filter(disposition_id=d.pk).exists():
+            self.book(act, **reason)
         good = sum(r.quantity for r in rows if r.kind == "RELEASED")
-        if pack and good:
+        if pack and good and d.pk not in self.packed:
             self.book(lambda b: b.output(0, self.ops["pack"].pk, good, key=_n()))
-        self.told.add(d.pk)
+            self.packed.add(d.pk)
+
+    def rework(self, back: int, no: int = 0) -> m.QcSubmission:
+        """``back`` pieces of the rework order ``no`` (in the order of the books) come to the gate again."""
+        at = self.book(lambda b: b.complete_rework(no, returned=back, key=_n()))
+        return m.QcSubmission.objects.get(pk=store.Store(self.order.pk).submissions[at])
 
     def receive(self, rec: q.QualityReleaseRecord, qty: int) -> uuid.UUID:
         """A receipt of finished goods under a release record; returns its id."""
-        if rec.disposition is not None and rec.disposition_id not in self.told:
+        if rec.disposition is not None:
             self.tell(rec.disposition)
         rid = uuid.uuid4()
 
@@ -249,9 +251,15 @@ class Goods:
         return submit_inspection(self.inspection(subject, **over), qty)
 
     def decide(
-        self, insp: q.QualityInspection, parts: Sequence[Part], by: User | None = None
+        self,
+        insp: q.QualityInspection,
+        parts: Sequence[Part],
+        by: User | None = None,
+        *,
+        booked: bool = True,
+        booked_as: Line | None = None,
     ) -> q.QualityDisposition:
-        """The whole decision: status, final grades, lines and release records."""
+        """The whole decision: status, final grades, lines, release records and the booking of Production."""
         with transaction.atomic():
             by = self._final(insp, [(p[3], p[2]) for p in parts], by)
             d = disposition(insp, by)
@@ -267,6 +275,8 @@ class Goods:
                 )
                 if code:
                     self.record(line)
+            if booked:
+                self.tell(d, pack=False, booked_as=booked_as)
             settle()
         return d
 
@@ -472,8 +482,23 @@ def withdraw(rec: q.QualityReleaseRecord, by: User | None = None) -> q.QualityRe
     return rec
 
 
-def reverse(d: q.QualityDisposition, by: User | None = None) -> q.QualityDispositionReversal:
-    """The records first (each is locked before it changes), then the reversal with its evidence."""
+def book(order: m.WorkOrder, act: Callable[[Any], Any], **info: Any) -> Any:
+    """One action of the engine of Production, stored as its services store it."""
+    with transaction.atomic():
+        lock_rows(order.pk)
+        posting = f7.posting(order)
+        s = store.Store(order.pk)
+        out = act(s.book)
+        s.save(posting, store.Info(**info))
+        settle()
+    return out
+
+
+def reverse(
+    d: q.QualityDisposition, by: User | None = None, *, booked: bool = True
+) -> q.QualityDispositionReversal:
+    """The records first (each is locked before it changes), then the reversal with its evidence, then
+    Production's reversal of the same decision under the same id."""
     by = by or user()
     with transaction.atomic():
         records = q.QualityReleaseRecord.objects.filter(disposition=d).exclude(state="WITHDRAWN")
@@ -481,6 +506,8 @@ def reverse(d: q.QualityDisposition, by: User | None = None) -> q.QualityDisposi
             withdraw(rec, by)
         r = q.QualityDispositionReversal.objects.create(disposition=d, reason=NOTE, reversed_by=by)
         evidence(disposition_reversal=r)
+        if booked:
+            book(d.qc_submission.work_batch.work_order, lambda b: b.reverse_disposition(d.pk, r.pk, NOTE))
         settle()
     return r
 

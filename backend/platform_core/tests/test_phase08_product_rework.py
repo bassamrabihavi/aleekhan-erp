@@ -6,15 +6,18 @@ inspector who lifts the hold are interim cautious choices, not employer decision
 
 from __future__ import annotations
 
+import os
 import random
 import uuid
 from collections import Counter
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 
 import pytest
 from django.db import IntegrityError, connection, transaction
+from django.test.utils import CaptureQueriesContext
 
 from platform_core.commercial.models import CustomerOrder
 from platform_core.devtools import phase08_factories as f
@@ -24,7 +27,14 @@ from platform_core.devtools.phase01_factories import user
 from platform_core.engine.errors import AleekhanError
 from platform_core.engineering.models import TechnicalPackage
 from platform_core.production import interfaces as production
-from platform_core.production import ports
+from platform_core.production import ports, store
+from platform_core.production.book import Line, Outcome, Source
+from platform_core.production.models import (
+    FgReceiptMirror,
+    QcDispositionReversal,
+    QcSubmission,
+    ReworkOrder,
+)
 from platform_core.production.refusals import reason_of
 from platform_core.quality import product_models as q
 from platform_core.quality.services import releases
@@ -229,6 +239,7 @@ def _order_requires(g: p.Goods, text: str) -> None:
             [text, CustomerOrder.objects.get(pk=g.line.order_id).pk],
         )
         cur.execute("SET session_replication_role = origin")
+    g.line.refresh_from_db()
 
 
 def test_rev1293_a_shipment_is_compared_with_the_grade_required_now() -> None:
@@ -460,6 +471,192 @@ def test_rev1300_production_receives_only_what_the_record_still_allows(goods: p.
     assert releases.release_facts(uuid.uuid4()) is None
 
 
+class _Withdrawn(_Connected):
+    """Quality answers that the release is withdrawn. Its tables refuse that while a receipt stands."""
+
+    def qc_release(self, qc_release_id: uuid.UUID) -> ports.QcRelease | None:
+        found = releases.qc_release(qc_release_id)
+        return found and replace(found, state="WITHDRAWN", receivable_qty=0)
+
+
+def _receive(doubles: Doubles, rec: q.QualityReleaseRecord, qty: int, keeper: Any, **ids: Any) -> Any:
+    with transaction.atomic(), ports.connected(doubles.ports):
+        return production.apply_fg_receipt(
+            keeper,
+            receipt_id=ids.get("receipt") or uuid.uuid4(),
+            work_batch_id=rec.work_batch_id,
+            qc_submission_id=rec.qc_submission_id,
+            qc_release_id=rec.pk,
+            qty=qty,
+            idempotency_key=ids.get("key") or uuid.uuid4().hex,
+        )
+
+
+def test_a_booked_receipt_is_repeated_after_the_release_ended(goods: p.Goods) -> None:
+    """Asked by PHASE_07. With the same key, and with a new key and the same receipt id."""
+    rec = goods.released(10)
+    assert rec.disposition is not None
+    goods.tell(rec.disposition)
+    keeper = with_role("warehouse_officer")[1]
+    ids = {"receipt": uuid.uuid4(), "key": uuid.uuid4().hex}
+    first = _receive(_Connected(), rec, 6, keeper, **ids)
+    with refused("ck_quality_release_record_in_use"):
+        p.withdraw(rec)
+    p.hold(rec)
+    for doubles in (_Connected(), _Withdrawn()):
+        assert _receive(doubles, rec, 6, keeper, **ids) == first
+        assert _receive(doubles, rec, 6, keeper, receipt=ids["receipt"]) == first
+        with pytest.raises(AleekhanError) as exc:
+            _receive(doubles, rec, 1, keeper)
+        assert str(reason_of(exc.value)) == "STATE_NOT_ALLOWED"
+    assert FgReceiptMirror.objects.filter(qc_release_id=rec.pk).count() == 1
+
+
+LOCKED = ("production_work_order", "production_work_batch", "quality_release_record")
+
+
+def test_the_receivable_quantity_is_what_is_open_now(goods: p.Goods) -> None:
+    """Asked by PHASE_07: an earlier receipt counts once, one that was taken back not at all."""
+    rec = goods.released(10)
+    assert rec.disposition is not None
+    goods.tell(rec.disposition)
+    keeper, doubles = with_role("warehouse_officer")[1], _Connected()
+
+    def left() -> int | None:
+        found = releases.qc_release(rec.pk)
+        assert found is not None
+        return found.receivable_qty
+
+    assert left() == 10
+    with CaptureQueriesContext(connection) as seen:
+        _receive(doubles, rec, 6, keeper)
+    sql = [x["sql"] for x in seen.captured_queries]
+    locks = [next(i for i, x in enumerate(sql) if f'FROM "{t}"' in x and "FOR " in x) for t in LOCKED]
+    told = next(i for i, x in enumerate(sql) if "phase08_receivable" in x)
+    assert locks == sorted(locks) and locks[-1] < told  # order, batch, record, and only then the figures
+    assert left() == 4
+    second = _receive(doubles, rec, 4, keeper)  # exactly the rest
+    assert left() == 0
+    with pytest.raises(AleekhanError) as exc:
+        _receive(doubles, rec, 1, keeper)
+    assert str(reason_of(exc.value)) == "RECEIPT_EXCEEDS_RELEASED"
+    goods.unreceive(second.receipt_id)
+    assert left() == 4
+
+
+# ======================================================================================== REV-1310
+def _reworked(g: p.Goods) -> tuple[q.QualityDisposition, Any, Any]:
+    """10 pieces go to rework and come to the gate again."""
+    first = g.submission(10)
+    d = g.decide(g.inspected(first, 10), [("REWORK", "UNDECIDED", 10, None, None)])
+    again = g.rework(10)
+    assert again.parent_submission_id == first.pk
+    return d, first, again
+
+
+def _not_reversed(d: q.QualityDisposition, reason: str) -> None:
+    """Alone the database refuses; together with Production its engine does."""
+    with refused("ck_quality_disposition_reversal_booked"):
+        p.reverse(d, booked=False)
+    with pytest.raises(AleekhanError) as exc, transaction.atomic():
+        p.reverse(d)
+    assert str(reason_of(exc.value)) == reason
+    assert not q.QualityDispositionReversal.objects.filter(disposition=d).exists()
+
+
+def test_rev1310_a_decision_stands_once_its_rework_came_back(goods: p.Goods) -> None:
+    """(a) of the review."""
+    d, first, again = _reworked(goods)
+    goods.decide(goods.inspected(again, 10), [("RELEASED", "UNDECIDED", 10, "A+", None)])
+    _not_reversed(d, "DISPOSITION_REWORK_STARTED")
+    with refused("ck_quality_inspection_quantity"):  # nothing is open under the first submission
+        goods.inspected(first, 10)
+
+
+def test_rev1310_the_same_pieces_are_not_shipped_twice_under_a_permit(goods: p.Goods) -> None:
+    """(b) of the review."""
+    dp = goods.permit("A", 20)
+    d, _first, again = _reworked(goods)
+    second = goods.decide(goods.inspected(again, 10), [("RELEASED", "UNDECIDED", 10, "A", dp)])
+    p.permit_entry(Record.objects.get(disposition=second), 10)
+    _not_reversed(d, "DISPOSITION_REWORK_STARTED")
+
+
+def test_rev1310_a_middle_gate_stands_once_the_pieces_went_on() -> None:
+    """(c) of the review."""
+    g = p.Goods(mid_gate=True)
+    d = g.decide(g.inspected(g.submission(10, "mid"), 10), [("RELEASED", "UNDECIDED", 10, None, None)])
+    final = g.submission(10)
+    g.decide(g.inspected(final, 10), [("RELEASED", "UNDECIDED", 10, "A+", None)])
+    _not_reversed(d, "REVERSAL_BREAKS_NEXT_OPERATION")
+
+
+def test_rev1310_both_reversals_in_one_transaction_with_one_id(goods: p.Goods) -> None:
+    sub = goods.submission(10)
+    parts: list[p.Part] = [
+        ("RELEASED", "UNDECIDED", 6, "A+", None),
+        ("REWORK", "UNDECIDED", 3, None, None),
+        ("SCRAP", "UNDECIDED", 1, None, None),
+    ]
+    d = goods.decide(goods.inspected(sub, 10), parts)
+    with refused("ck_quality_disposition_reversal_booked"):  # another id
+        p.book(goods.order, lambda b: b.reverse_disposition(d.pk, uuid.uuid4(), f.NOTE))
+        p.reverse(d, booked=False)
+    r = p.reverse(d)
+    assert QcDispositionReversal.objects.get(disposition_id=d.pk).reversal_id == r.pk
+    assert _rows("SELECT * FROM public.phase08_open_quantity(%s)", [sub.pk]) == [(10, 0)]
+    goods.decide(goods.inspected(sub, 10), parts)
+
+
+def test_rev1310_a_decision_is_booked_in_its_own_transaction(goods: p.Goods) -> None:
+    """Found by the search for the same class: a decision that was taken back could still be booked later."""
+    insp = goods.inspected(goods.submission(5), 5)
+    parts: list[p.Part] = [("RELEASED", "UNDECIDED", 5, "A+", None)]
+    with refused("ck_quality_disposition_booked"):
+        goods.decide(insp, parts, booked=False)
+
+    for outcome, qty in ((Outcome.RELEASED, 4), (Outcome.HOLD, 5)):
+        with refused("ck_quality_disposition_booked"):
+            goods.decide(insp, parts, booked_as=Line(outcome, Source.UNDECIDED, qty, None))
+    goods.decide(insp, parts)
+
+
+# ======================================================================================== REV-1313
+@pytest.mark.parametrize("origin", ["GRADE_ERROR", "REFUSED"])
+def test_rev1313_a_counted_return_is_decided_after_its_receipt_was_taken_back(
+    goods: p.Goods, origin: str
+) -> None:
+    rec = goods.released(10)
+    receipt = goods.receive(rec, 10)
+    h = p.hold(rec) if origin == "GRADE_ERROR" else None
+    insp = goods.inspected(p.request(p.notice([rec], 6), 6, origin), 6)
+    goods.unreceive(receipt)
+    with refused("ck_quality_return_disposition_part_of_record"):
+        goods.decide_return(insp, [("SCRAP", 11, rec, None, None)])
+    goods.decide_return(insp, [("RELEASED", 6, rec, "A+", None)])
+    if h is not None:
+        h.refresh_from_db()
+        p.lift(h)
+    facts = releases.release_facts(rec.pk)
+    assert facts is not None and facts.receivable_quantity == 4  # 6 came back, 4 were never received
+    with refused("ck_quality_return_reinspection_counted"):  # taken back before this count
+        back(goods, rec, 1)
+
+
+def test_rev1313_a_shipment_is_booked_when_the_order_needs_no_permit_any_more() -> None:
+    g = p.Goods()
+    rec = g.released(5, "A", g.permit("A", 10))
+    g.receive(rec, 5)
+    _order_requires(g, "A")
+    p.permit_entry(rec, 4)
+    with refused("ck_quality_deviation_permit_use_quantity"):
+        p.permit_entry(rec, 2)
+    back(g, rec, 4)  # the customer sends them back
+    _order_requires(g, "SYN-NO-GRADE")  # nothing can be compared
+    with refused("ck_quality_deviation_permit_use_in_force"):
+        p.permit_entry(rec, 1)
+
+
 # ======================================================================================== conservation
 class World:
     """Random steps, most of them with quantities nobody checked. The world counts the pieces itself: where
@@ -475,6 +672,8 @@ class World:
         self.records: list[uuid.UUID] = []
         self.store: Counter[uuid.UUID] = Counter()
         self.shipped: Counter[uuid.UUID] = Counter()
+        self.left: Counter[uuid.UUID] = Counter()  # its good stock: shipped, blocked, regraded
+        self.wrong: Counter[uuid.UUID] = Counter()  # never received: returned after a wrong receipt
         self.out = 0
         self.receipts: list[tuple[uuid.UUID, uuid.UUID, int]] = []
         self.taken_back: list[tuple[uuid.UUID, uuid.UUID, int]] = []
@@ -505,7 +704,7 @@ class World:
     # ---- steps
     def decide(self) -> None:
         sub = self.rnd.choice(self.subs)
-        undecided, held = _rows("SELECT * FROM public.phase08_open_quantity(%s)", [sub.pk])[0]
+        undecided, held = self.open_of(sub)
         parts: list[p.Part] = []
         for source, top in (("UNDECIDED", undecided), ("HELD", held)):
             while top > 0 and self.rnd.random() < 0.8:
@@ -517,11 +716,37 @@ class World:
         self.out += sum(x[2] for x in parts if x[0] in ("SCRAP", "REWORK"))
         self.new(list(Record.objects.filter(disposition=d).select_related("grade")))
 
-    def reverse(self) -> None:
-        d = self.record("ACTIVE", "ON_HOLD", "WITHDRAWN").disposition
-        if d is None:
+    def open_of(self, sub: QcSubmission) -> tuple[int, int]:
+        """Undecided and held, counted from the lines and not by the function under test."""
+        gone = q.QualityDispositionReversal.objects.values("disposition_id")
+        lines = q.QualityDispositionLine.objects.filter(disposition__qc_submission=sub)
+        kept = list(lines.exclude(disposition_id__in=gone))
+        held = sum(x.quantity for x in kept if x.kind == "HOLD")
+        held -= sum(x.quantity for x in kept if x.source == "HELD")
+        undecided = sub.submitted_qty - sum(x.quantity for x in kept if x.source == "UNDECIDED")
+        assert undecided >= 0 and held >= 0
+        return undecided, held
+
+    def rework(self) -> None:
+        """Some pieces of a rework order come to the gate again and wait there for a new decision."""
+        orders = list(ReworkOrder.objects.filter(batch_operation__work_batch=self.g.batch))
+        todo = [(r.qty - r.returned_qty, r.pk) for r in orders if r.state in ("OPEN", "IN_PROGRESS")]
+        if not todo:
             raise Skip
-        p.reverse(d)
+        rest, pk = max(todo, key=lambda x: x[0])
+        n = self.rnd.randint(1, rest)
+        self.subs.append(self.g.rework(n, store.Store(self.g.order.pk).reworks.index(pk)))
+        self.out -= n
+
+    def reverse(self) -> None:
+        """Any decision, also one without a release. Often without Production: always refused."""
+        found = q.QualityDisposition.objects.filter(qc_submission__in=self.subs)
+        rows = sorted(found, key=lambda d: (self.subs.index(d.qc_submission), d.sequence_no))
+        if not rows:
+            raise Skip
+        d, booked = self.rnd.choice(rows), self.rnd.random() < 0.6
+        p.reverse(d, booked=booked)
+        self.done["reverse alone"] += not booked
         lines = q.QualityDispositionLine.objects.filter(disposition=d, kind__in=("SCRAP", "REWORK"))
         self.out -= sum(x.quantity for x in lines)
 
@@ -585,6 +810,7 @@ class World:
             p.permit_entry(rec, n)
         self.store[rec.pk] -= n
         self.shipped[rec.pk] += n
+        self.left[rec.pk] += n
 
     def hold(self) -> None:
         p.hold(self.record(likely=self.store))
@@ -601,6 +827,7 @@ class World:
         if self.rnd.random() < 0.4:
             p.issue(b, n)
         self.store[rec.pk] -= n
+        self.left[rec.pk] += n
         self.out += n
 
     def issue(self) -> None:
@@ -649,7 +876,10 @@ class World:
         d = self.g.decide_return(insp, [x for x in parts if x[1]])
         if origin == "GRADE_ERROR":
             self.store[rec.pk] -= n
-        elif origin != "RECEIPT_ENTRY_ERROR":
+            self.left[rec.pk] += n
+        elif origin == "RECEIPT_ENTRY_ERROR":
+            self.wrong[rec.pk] += n
+        else:
             self.shipped[rec.pk] -= n
         self.out += n - good
         rows = list(Record.objects.filter(return_part__return_disposition=d).select_related("grade"))
@@ -661,23 +891,17 @@ class World:
 
     # ---- the invariant
     def check(self) -> None:
-        opened = sum(
-            sum(_rows("SELECT * FROM public.phase08_open_quantity(%s)", [s.pk])[0]) for s in self.subs
-        )
+        """Counted from the rows and from what the world did itself, never by a function of 0805."""
+        opened = sum(sum(self.open_of(s)) for s in self.subs)
         usable = 0
         for r in Record.objects.filter(pk__in=self.records):
             if r.state == "WITHDRAWN":
-                assert max(self.store[r.pk], 0) == self.shipped[r.pk] == 0
+                assert max(self.store[r.pk], 0) == self.shipped[r.pk] == self.left[r.pk] == 0
                 continue
-            # a held record is lifted one day: then the rest of it may be received
-            sql = (
-                "SELECT r.quantity - r.closed_for_receipt_quantity - b.not_here"
-                " - greatest(b.received, b.gone) FROM public.quality_release_record r,"
-                " public.phase08_record_balance(r.id, NULL) b WHERE r.id = %s"
-            )
-            rest = _rows(sql, [r.pk])[0][0] if r.disposition_id else 0
-            assert rest >= 0
-            usable += rest + max(self.store[r.pk], 0)
+            # everything that did not leave: in the store, or to be received one day (a hold may be lifted)
+            rest = r.quantity - r.closed_for_receipt_quantity - self.wrong[r.pk] - self.left[r.pk]
+            assert rest >= 0, (r.quantity, r.closed_for_receipt_quantity, self.wrong[r.pk], self.left[r.pk])
+            usable += max(rest, self.store[r.pk])
         shipped = sum(self.shipped.values())
         assert opened + usable + shipped + self.out <= self.SUBMITTED, (opened, usable, shipped, self.out)
         for permit in self.permits:
@@ -688,7 +912,8 @@ class World:
 
     def step(self, name: str) -> None:
         kept = (list(self.records), Counter(self.store), Counter(self.shipped), self.out)
-        lists = list(self.receipts), list(self.taken_back)
+        lists = list(self.receipts), list(self.taken_back), list(self.subs), set(self.g.packed)
+        counts = Counter(self.left), Counter(self.wrong), Counter(self.done)
         act: Callable[[], None] = getattr(self, name)
         try:
             with transaction.atomic():
@@ -696,7 +921,8 @@ class World:
                 p.settle()
         except (IntegrityError, AleekhanError, Skip) as exc:
             self.records, self.store, self.shipped, self.out = kept
-            self.receipts, self.taken_back = lists
+            self.receipts, self.taken_back, self.subs, self.g.packed = lists
+            self.left, self.wrong, self.done = counts
             self.done["skipped" if isinstance(exc, Skip) else "refused"] += 1
             return
         self.done[name] += 1
@@ -713,8 +939,8 @@ class Skip(Exception):
 
 
 STEPS = {
-    "decide": 4, "reverse": 2, "withdraw": 1, "correct": 2, "split": 3, "receive": 6, "unreceive": 2,
-    "ship": 5, "hold": 5, "lift": 2, "block": 2, "issue": 1, "come_back": 6,
+    "decide": 4, "rework": 3, "reverse": 3, "withdraw": 1, "correct": 2, "split": 3, "receive": 6,
+    "unreceive": 2,    "ship": 5, "hold": 5, "lift": 2, "block": 2, "issue": 1, "come_back": 6,
 }  # fmt: skip
 
 
@@ -736,8 +962,8 @@ def test_no_sequence_makes_pieces_out_of_nothing() -> None:
             done += world.done
             transaction.set_rollback(True)
     origins = {"REFUSED", "DISPATCH_ENTRY_ERROR", "GRADE_ERROR", "RECEIPT_ENTRY_ERROR"}
-    print(sorted(done.items()))
+    assert not done["reverse alone"], done
     assert {*STEPS, *origins, "refused"} <= set(done), done  # every step was accepted at least once
 
 
-SEEDS = 14
+SEEDS = int(os.environ.get("PHASE08_CONSERVATION_SEEDS", "14"))

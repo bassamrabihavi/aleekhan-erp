@@ -43,8 +43,8 @@ Nothing is seeded. List, ERD text and notes for PHASE_07 / PHASE_09: `docs/disco
 7. An invalid or unchecked calibration is recorded truthfully and refuses nothing (N8-7).
 
 ## 4. Known limits
-- PHASE_09 has no tables: return, receipt and shipment line ids are plain UUIDs, and a record that comes from a customer return has no receipt that the database can see.
-- Shipping without a permit is not visible to our tables; the stock ledger of PHASE_09 has to stop it, and has to take a receipt back only while its goods are in the store.
+- PHASE_09 has no tables on this branch (it has 0900 - 0902 on its own): return, receipt and shipment line ids are plain UUIDs, and a record that comes from a customer return has no receipt that the database can see.
+- Shipping without a permit is not visible to our tables, nor is a receipt that is taken back after its goods left the store; the stock ledger of PHASE_09 has to stop it, and has to take a receipt back only while its goods are in the store.
 - Whether the releaser may withdraw his own release is not specified; it is not refused.
 - A raw UPDATE of a release record locks the record before its batch. Two of them may deadlock; the sum is never wrong. The engine must lock the batch first.
 
@@ -118,11 +118,12 @@ Full suite (DEC-083), frontend and Playwright tests, golden tests with factory d
 
 **Conservation test** (`test_no_sequence_makes_pieces_out_of_nothing`): random steps (decision, reversal, withdrawal, correction, split, receipt, receipt taken back, shipment, hold, blocked goods, returns of four origins),
 many with quantities that must be refused. A model that counts the pieces itself checks after every step: not decided + usable + shipped + scrapped or sent to rework ≤ submitted, and no permit covers more than its
-quantity. 14 seeds in the suite, 250 seeds once by hand. For shipments without a permit the model plays the store of PHASE_09.
+quantity. 14 seeds in the suite. For shipments without a permit the model plays the store of PHASE_09. **Too wide a claim, corrected in section 11:** at this time no rework came back in it, and two sums were read from the
+functions under test.
 
 **Found by these tests, not in the review:** a correction that comes later was at first not checked for being whole (the check ran only on the replaced record). Fixed.
 
-**Edited code of other phases:** `production/ports.py` (two fields with defaults), `production/interfaces.py` (two refusals in `apply_fg_receipt`). PHASE_07 has to confirm them.
+**Edited code of other phases:** `production/ports.py` (two fields with defaults), `production/interfaces.py` (two refusals in `apply_fg_receipt`). PHASE_07 confirmed them (section 11).
 **0804 and 0805 were changed in place**: databases that hold the old version have to be created again.
 
 ### Results of the merge and the rework
@@ -183,3 +184,59 @@ Not run again, because the grant does not touch them: product tables, engines, r
 
 **Not run:** full suite (DEC-083); frontend unit tests, type check and Playwright (no `node_modules`; four frontend and document places still say that the hold release is withheld, text in the integration notes §19);
 backup drill and rollback rehearsal scripts (`drill_verify_phase06.py` was edited and **not executed**); golden tests with factory data; a real deadlock of two returns.
+
+## 11. Rework 2 (REVIEW_R2.md, REV-1310 - REV-1314)
+| Finding | What changed | Test |
+|---|---|---|
+| REV-1310 | At commit a reversal needs Production's reversal of the same decision with the same id. Also new: a decision is booked by Production in its own transaction, with the same pieces (P08-INV-31) | (a), (b), (c), both reversals in one transaction, another id, not booked or booked differently: `test_rev1310_*` (5); concurrent: reversal and returning rework both ways, reversal without Production |
+| REV-1311 | The conservation test has a step where rework comes back and is decided again, and reverses any decision, 40 % of the times without Production. Undecided, held and usable pieces are counted from the rows and from what the test did itself, by no function of 0805 | `test_no_sequence_makes_pieces_out_of_nothing` |
+| REV-1312 | Notes §24: both points marked as sent to PHASE_09, and the new in-place change of 0805 | - |
+| REV-1313 (a) | Resolved: a receipt that is taken back after the count still counts for this return. The count waits for the lock of the batch | `test_rev1313_a_counted_return_*` (2), race |
+| REV-1313 (b) | Resolved: the shipment of a record with a permit is booked also when the order needs no permit any more, so the pieces can come back | `test_rev1313_a_shipment_*` |
+| REV-1314 | The three frontend files, and the matching step of `e2e/phase06.spec.ts`. **Not changed: `openapi-draft.yaml`, PHASE_06 checklist** (integration) | type check, lint, 211 unit tests |
+| PHASE_07 | Repeated receipt; reading order of the locks; receivable quantity | `test_a_booked_receipt_*`, `test_the_receivable_quantity_*`, race withdrawal / receipt |
+
+**The repeated receipt**: our tables never let a release be withdrawn while a receipt under it stands. The test therefore repeats it under a held release, and with a port that answers "withdrawn".
+
+**The same class once more: what Quality can undo while Production depends on it**
+| Fact of Quality | Can it be undone | Result |
+|---|---|---|
+| QC decision, any gate and outcome | yes, whole | REV-1310, fixed: only with Production |
+| QC decision that Production books after we took it back | was possible | **Found here, fixed**: booked in the same transaction or not at all |
+| Held pieces of a decision, decided later | the first decision not | refused before already (`…_reversal_held_decided`) |
+| Release record: withdrawal, also of the decision | yes | refused while net received ≠ 0, a return is open or anything names it; receipt and withdrawal wait on the batch |
+| Correction of a record | a withdrawal with replacement | same conditions; whole; the decision stands |
+| Split (part closed for receipt) | never opened again | closed at most what is not received, returned, blocked or shipped |
+| Hold | lifted | takes nothing back; a receipt that is booked already stands, new ones are refused by the port |
+| Return decision, blocked-goods decision | never (append only; issued quantity only grows) | rework or scrap that Production opened from it cannot lose its reason |
+| Notice that ends without goods | never opened again | nothing in Production comes from it |
+| Inspection cancelled | only before its decision | nothing in Production comes from it |
+
+**Not visible to our tables**, in the hands of the port or of the other phase: a raw receipt under a held or withdrawn record (the port refuses); Production reversing a decision alone (its command asks for our
+right and only our engine calls it; the pieces are then blocked, not doubled); the quantity with which rework of returned or blocked goods is opened (our engine must pass exactly the decided part). The conservation test covers one gate
+and rework from QC decisions; the middle gate has its own test, rework of returned goods has none yet.
+
+### Results
+Logs: `logs/rework1310/` (tree e2896af6 + this rework; the first two lines of each log name command and tree).
+
+| Check | Result | Log |
+|---|---|---|
+| ruff, format, mypy, makemigrations --check | clean | 01, 02, 03 |
+| Product schema, rework, races | 106 passed | 04 |
+| Rework and races after two tests were strengthened | 53 passed | 04e |
+| Other PHASE_08 schema and race tests, matrix, table list, event catalogue | 107 passed | 04b |
+| PHASE_08 engine and API | 128 passed | 04d |
+| Migration tests PHASE_08 and PHASE_07 | 6 passed | 04c |
+| Round trip to 0703 and to 0057_phase06 | 0 differences | 08 |
+| `db_roundtrip.sh` | exit 0 | 08b |
+| `roles_check.sh` | 418 passed, 0 failed | 09 |
+| Mutation, 120 weakened rules | **118 detected, 2 missed**; the two tests were strengthened, then 5 of 5 | 10, 10b |
+| Conservation test with 250 seeds | passed | 13 |
+| Frontend type check, lint, all unit tests | clean, 211 passed (1) | 20 |
+| Secret scan | 0 findings | 11 |
+
+1. In a copy outside the repository, with Node 22; the project asks for Node 24.
+
+The two missed ones: a reversal under another id (the test failed for a missing booking, not for the id), and a count without the lock of the record (two counts wait on the batch now; a decision on blocked goods needs the lock).
+
+**Not run:** full suite (DEC-083); PHASE_01 - 06 and the PHASE_07 suite except its migration tests (their code did not change); Playwright (one step of `phase06.spec.ts` was edited); backup drill; golden tests with factory data; a real deadlock of two returns.

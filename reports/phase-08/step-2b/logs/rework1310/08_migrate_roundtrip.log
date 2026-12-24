@@ -1,0 +1,31 @@
+# cd .. && bash reports/phase-08/step-2/logs/integration/migrate_roundtrip_phase08.sh
+# e2896af6 + rework REV-1310..1314, uncommitted, 2026-12-24T05:02:35Z
+NOTICE:  database "test_imp_rt" does not exist, skipping
+NOTICE:  database "test_imp_rt_base" does not exist, skipping
+== target 0703_phase07_matrix_v70
+  Applying platform_core.0803_phase08_matrix_v80... OK
+  Applying platform_core.0804_phase08_product_quality... OK
+  Applying platform_core.0805_phase08_product_quality_guards... OK
+  Applying platform_core.0806_phase08_product_quality_rollback_guard... OK
+  Unapplying platform_core.0800_phase08_quality_core... OK
+quality tables: 0, phase08 functions: 0
+  Applying platform_core.0703_phase07_matrix_v70... OK
+  Applying platform_core.0806_phase08_product_quality_rollback_guard... OK
+schema reversed vs fresh 0703_phase07_matrix_v70: diff 0 lines of 46856
+roles, permissions, grants reversed vs fresh 0703_phase07_matrix_v70: diff 0 lines of 1023
+schema at head before vs after: diff 0 lines of 55626
+roles, permissions, grants at head before vs after: diff 0 lines of 1116
+== target 0057_phase06_count_entry_mark
+  Applying platform_core.0803_phase08_matrix_v80... OK
+  Applying platform_core.0804_phase08_product_quality... OK
+  Applying platform_core.0805_phase08_product_quality_guards... OK
+  Applying platform_core.0806_phase08_product_quality_rollback_guard... OK
+  Unapplying platform_core.0058_phase06_integration... OK
+quality tables: 0, phase08 functions: 0
+  Applying platform_core.0057_phase06_count_entry_mark... OK
+  Applying platform_core.0806_phase08_product_quality_rollback_guard... OK
+schema reversed vs fresh 0057_phase06_count_entry_mark: diff 0 lines of 37035
+roles, permissions, grants reversed vs fresh 0057_phase06_count_entry_mark: diff 0 lines of 881
+schema at head before vs after: diff 0 lines of 55626
+roles, permissions, grants at head before vs after: diff 0 lines of 1116
+# exit 0

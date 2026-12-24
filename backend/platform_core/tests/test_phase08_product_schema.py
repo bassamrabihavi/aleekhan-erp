@@ -421,7 +421,7 @@ def test_inv06_a_line_takes_at_most_what_its_source_holds(goods: p.Goods) -> Non
         with refused("ck_quality_disposition_line_quantity"):
             goods.decide(insp, parts)
     with refused("ck_quality_disposition_has_lines"):
-        goods.decide(insp, [])
+        goods.decide(insp, [], booked=False)
     first = goods.decide(insp, [("HOLD", "UNDECIDED", 4, None, None), ("SCRAP", "UNDECIDED", 1, None, None)])
     second = goods.decide(goods.inspected(sub, 9), [("REWORK", "HELD", 3, None, None)])
     assert (first.sequence_no, second.sequence_no) == (1, 2)
@@ -510,6 +510,9 @@ def test_a_decision_belongs_to_its_inspection_and_is_numbered(goods: p.Goods) ->
     goods.record(line)
     with refused("uq_quality_release_record_line"):
         goods.record(line)
+    with refused("ck_quality_disposition_booked"):
+        pass
+    goods.tell(d, pack=False)
     _commit_checks()
 
 
@@ -535,6 +538,9 @@ def test_inv24_a_decision_is_taken_back_once_and_whole(goods: p.Goods) -> None:
     r = bare()
     assert r.pk != d.pk  # its own id
     p.evidence(disposition_reversal=r)
+    with refused("ck_quality_disposition_reversal_booked"):
+        pass
+    p.book(goods.order, lambda b: b.reverse_disposition(d.pk, r.pk, f.NOTE))
     _commit_checks()
     with refused("uq_quality_disposition_reversal_once"):
         p.reverse(later)

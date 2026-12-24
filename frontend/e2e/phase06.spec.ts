@@ -253,7 +253,7 @@ test("QA-01 (page 24): hold applied by QA; the inspector neither releases nor re
   await expect(d.getByTestId("qa-lot-holds")).toContainText(`توقف کیفی ساختگی ${RUN}`);
   for (const id of ["qa-release-withheld", "qa-reject-withheld"]) {
     await expect(d.getByTestId(id)).toBeDisabled();
-    await expect(d.getByTestId(id)).toHaveAttribute("title", /v6\.1.*WITHHELD.*DEC-143/);
+    await expect(d.getByTestId(id)).toHaveAttribute("title", /qa\.material_hold\.release به نقش شما داده نشده/);
   }
   // matrix 8.0 (DEC-143): the inspector no longer sets the lot grade, the quality manager does
   await expect(d.getByTestId("qa-grade-disabled")).toBeDisabled();

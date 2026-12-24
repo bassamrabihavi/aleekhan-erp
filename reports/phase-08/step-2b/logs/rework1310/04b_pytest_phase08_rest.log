@@ -1,0 +1,6 @@
+# python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_schema.py platform_core/tests/test_phase08_db_races.py platform_core/tests/test_phase08_matrix.py platform_core/tests/test_schema.py platform_core/tests/test_integration_events.py
+# e2896af6 + rework REV-1310..1314, uncommitted, 2026-12-24T04:50:55Z
+........................................................................ [ 67%]
+...................................                                      [100%]
+107 passed in 313.80s (0:05:13)
+# exit 0

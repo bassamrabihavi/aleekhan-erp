@@ -21,6 +21,9 @@ Abbreviations: `P08` = PHASE_08.md; `ROLES` = `handoff/05_SECURITY/ROLE_PERMISSI
 `SECURITY_BASELINE_FA.md`; `STATE_EVENT`, `DOMAIN` = the files in `handoff/02_DOMAIN_CONTRACTS/`; `ARCH` =
 `ARCHITECTURE_OVERVIEW_FA.md`; `21_28…`, `45_52…` = the two design-catalogue folders; `WH` = `backend/platform_core/warehouse/`.
 
+**Revision 13 (2026-12-24, rework REV-1310 - REV-1314).** Production books our decision and its reversal in the same transaction (P08-INV-31), so Quality takes nothing back that Production has passed on. A return that was counted
+stays decidable when its receipt is taken back later, and a shipment under a record with a permit is booked even when the order needs the permit no more (REV-1313).
+
 **Revision 12 (2026-12-23, rework REV-1290 - REV-1300).** The database counts the pieces of a release record as one sum (P08-INV-29), and a record that later steps name is never withdrawn (P08-INV-23).
 Choices marked **INTERIM** are cautious rules of this step. **They are not employer decisions** and may be relaxed: a count above the notice is refused; a grade needs a value for every characteristic and no value
 outside its limits; a correction never raises the grade; the inspector of the goods does not lift their hold; the record of goods that a customer sent back is never withdrawn. 0060 is merged and `quality_manager` releases lot holds (REV-1286).
@@ -236,7 +239,8 @@ A missing fact refuses. A permit of another kind never changes the grade answer.
 - **One formula: remaining = permitted quantity − Σ (quantity − given back) of the release records that name the permit and are not WITHDRAWN.**
 - Release: the remaining quantity covers the whole new release, read under the lock of the permit row.
 - Dispatch: the whole match rule of §4.2a again, with the grade that the order requires now (REV-1293), and quantity **inside the reservation of its release record**: Σ USE of the record + new quantity ≤ quantity of
-  that record − blocked goods − returns of a wrong receipt or grade − part closed for receipt (REV-1292). The remaining quantity does not change, so goods are never subtracted twice. Example (synthetic): permit 20, release 10, dispatch 10,
+  that record − blocked goods − returns of a wrong receipt or grade − part closed for receipt (REV-1292). When the grade needs no permit any more, because the order asks for less by now, only the quantity is checked and
+  the shipment is still booked (REV-1313). The remaining quantity does not change, so goods are never subtracted twice. Example (synthetic): permit 20, release 10, dispatch 10,
   release 10 more: allowed, remaining 0.
 - **Given back** (employer card, 2026-12-23 04:33 UTC; agreed with PHASE_09): only by **our decision** on a return of origin DISPATCH_ENTRY_ERROR or
   RECEIPT_ENTRY_ERROR (GRADE_ERROR the same, PROPOSED), per original release record, for the **counted** quantity, whatever the outcome (RELEASED, REWORK, SCRAP). These goods did not
@@ -409,6 +413,8 @@ Invariants:
 - **P08-INV-29** (REV-1291, -1292; `phase08_record_balance`) Per release record, read under its row lock: blocked goods + returned for a wrong grade + max(shipped under the permit, sent back by the customer) + returned after a
   wrong receipt + closed for receipt ≤ quantity. A return brings back at most what is received and not gone yet (as far as the database sees receipts), under a permit at most what was shipped, and (INTERIM) never more
   than its notice says. One receipt is corrected by one return. An undecided return keeps its room. What Production may still receive is `phase08_receivable`.
+- **P08-INV-31** (REV-1310) A QC decision is booked by Production in its own transaction, with the same pieces per outcome and source; its reversal together with Production's reversal of the same decision under
+  the same id. Both are checked at commit. Production refuses its part once rework started, the pieces went on, were packed or received, or their scrap was replaced.
 - **P08-INV-30** (INTERIM, REV-1297) A FINAL grade needs at least one value for every characteristic of the pinned standard, and no value outside its limits that was not replaced. How many values a characteristic needs, and whether a
   found defect stops a grade, is not decided. Way out: scrap or rework the bad pieces, hold the others, inspect again.
 - **P08-INV-27** (PROPOSED, state of agreement §4.4) Locks are taken in the order work order → work batch → QC release record → deviation permit → stock balance, never backwards;

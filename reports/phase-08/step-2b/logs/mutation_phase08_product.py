@@ -101,7 +101,7 @@ MUTANTS = [
     ("R 1291 count above the notice", P, "IF NEW.counted_quantity > n.received_quantity THEN", "IF false THEN", X, "rev1291"),
     ("R 1291 count above the received pieces", P, "IF NEW.counted_quantity > (SELECT sum(", "IF false AND NEW.counted_quantity > (SELECT sum(", X, "rev1291"),
     ("R 1291 closing forgets what came back", P, "used := greatest(bal.received, bal.gone) + bal.not_here;", "used := bal.received + bal.not_here;", X, "rev1291"),
-    ("R 1291 two counts at once", P, "    PERFORM 1 FROM public.quality_release_record WHERE id = ANY (named) ORDER BY id FOR NO KEY UPDATE;\n", "", R, "rev1291"),
+    ("R 1291 count without the record lock", P, "    PERFORM 1 FROM public.quality_release_record WHERE id = ANY (named) ORDER BY id FOR NO KEY UPDATE;\n", "", R, "blocked_goods_wait"),
     ("R 1292 shipped pieces forgotten", P, "s.blocked + s.graded + greatest(s.used, s.customer), s.receipt", "s.blocked + s.graded, s.receipt", X, "rev1292"),
     ("R 1292 blocked goods forgotten", P, "s.blocked + s.graded + greatest(", "s.graded + greatest(", X, "rev1292"),
     ("R 1292 an undecided return keeps no room", P, "AND (q.id IS NOT NULL OR n.receipt_id IS NOT NULL)", "AND false", X, "keeps_its_room"),
@@ -129,6 +129,16 @@ MUTANTS = [
     ("R conservation: blocked goods", P, "IF bal.gone + bal.not_here + NEW.quantity >", "IF false AND NEW.quantity >", X, "no_sequence"),
     ("R conservation: shipments", P, "IF bal.gone - greatest(", "IF false AND bal.gone - greatest(", X, "no_sequence"),
     ("a line in a later transaction", P, "IF d.decided_at IS DISTINCT FROM transaction_timestamp() THEN\n        RAISE EXCEPTION 'ck_quality_disposition_line_whole", "IF false THEN\n        RAISE EXCEPTION 'ck_quality_disposition_line_whole", R, "written_whole"),
+    ("S 1310 reversal without Production", P, "IF NOT EXISTS (SELECT 1 FROM public.production_qc_disposition_reversal WHERE", "IF false AND NOT EXISTS (SELECT 1 FROM public.production_qc_disposition_reversal WHERE", X, "rev1310"),
+    ("S 1310 reversal under another id", P, " AND reversal_id = NEW.id)", ")", X, "rev1310"),
+    ("S 1310 decision not booked", P, "WHERE a.n IS DISTINCT FROM b.n", "WHERE false", X, "rev1310"),
+    ("S 1310 decision booked with other pieces", P, "WHERE a.n IS DISTINCT FROM b.n", "WHERE a.n IS NULL OR b.n IS NULL", X, "rev1310"),
+    ("S conservation: reversal without Production", P, "IF NOT EXISTS (SELECT 1 FROM public.production_qc_disposition_reversal WHERE", "IF false AND NOT EXISTS (SELECT 1 FROM public.production_qc_disposition_reversal WHERE", X, "no_sequence"),
+    ("S 1313 receipt taken back after the count", P, "d.origin, d.notice_id, d.counted_at)", "d.origin, d.notice_id, NULL)", X, "rev1313"),
+    ("S 1313 receipt taken back before the count", P, " AND reversed_at > p_counted_at) c", " AND reversed_at IS NOT NULL) c", X, "rev1313"),
+    ("S 1313 shipment without need of a permit", P, "NOT (no_permit_needed OR public.phase08_permit_fits(r))", "NOT public.phase08_permit_fits(r)", X, "rev1313"),
+    ("S 1313 any shipment", P, "NOT (no_permit_needed OR public.phase08_permit_fits(r))", "false", X, "rev1293 or rev1313"),
+    ("S 1313 count without the batch lock", P, "    PERFORM public.phase08_lock_batches(ARRAY(\n        SELECT r.work_batch_id FROM public.quality_return_notice_record x", "    PERFORM (ARRAY(\n        SELECT r.work_batch_id FROM public.quality_return_notice_record x", R, "rev1313"),
 ]  # fmt: skip
 
 

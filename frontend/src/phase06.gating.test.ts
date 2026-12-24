@@ -164,8 +164,8 @@ describe("PHASE_06 gating table vs contract 0.19.0-draft", () => {
     });
   });
 
-  it("WITHHELD6 = matrix v6.1 (migration 0060 STILL_WITHHELD) as stated in the contract conventions", () => {
-    expect(Object.keys(WITHHELD6).sort()).toEqual([PERM6.holdRelease, PERM6.receiptPost, PERM6.requirementRun].sort());
+  it("WITHHELD6 = migration 0060 STILL_WITHHELD, less the hold release that matrix v8.0 grants to the quality manager", () => {
+    expect(Object.keys(WITHHELD6).sort()).toEqual([PERM6.receiptPost, PERM6.requirementRun].sort());
     const perms = /\n {4}permissions: '([\s\S]*?)'\n/.exec(contract.slice(contract.indexOf("  implemented_phase06:")))?.[1]?.replace(/\s+/g, " ") ?? "";
     expect(perms).toContain("Matrix v6.1");
     expect(perms).toContain("warehouse.issue.post (warehouse_officer, warehouse_manager)");
@@ -177,7 +177,8 @@ describe("PHASE_06 gating table vs contract 0.19.0-draft", () => {
     expect(ops.issueSeparation?.permission).toBe(PERM6.issuePost);
     expect(ops.postMaterialReturn?.permission).toBe(PERM6.issuePost);
     expect(ops.postOpeningBalance?.permission).toBe(PERM6.openingPost);
-    expect(withheldReason(PERM6.holdRelease)).toMatch(/v6\.1.*WITHHELD.*DEC-143/);
+    // granted since matrix v8.0 (0803, DEC-143); the contract text above still says withheld until the integration
+    expect(withheldReason(PERM6.holdRelease)).toBeNull();
     expect(withheldReason(PERM6.receiptPost)).toContain("DEC-017");
   });
 });
