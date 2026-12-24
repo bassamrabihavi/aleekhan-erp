@@ -1,7 +1,7 @@
-"""Synthetic PHASE_09 world for the 09.3 engine tests, part A (not a test module). Every value is SYNTHETIC
-(«محیط آزمایشی — داده ساختگی»).
+"""Synthetic PHASE_09 world for the 09.3 engine tests (not a test module; the stock side:
+``phase09_stock_world``). Every value is SYNTHETIC («محیط آزمایشی — داده ساختگی»).
 
-* :func:`seed_permissions` - TEST-ONLY: the permissions of the part A operations and their planned roles, read
+* :func:`seed_permissions` - TEST-ONLY: the permissions of the built operations and their planned roles, read
   from ``docs/api/planned/phase-09.yaml``. The product has none of them.
 * :class:`World` - people, and :meth:`World.do`, which runs a command and at once proves for this very call:
   audit and event written with ids and states only, every UPDATE names the person (REV-0948), the same key
@@ -25,7 +25,8 @@ from platform_core.devtools import phase09_factories as f9
 from platform_core.devtools.engine_fixtures import caller, give_role, person
 from platform_core.devtools.phase01_factories import SYN, org_unit
 from platform_core.devtools.phase02_engine import Who, holder
-from platform_core.dispatch.commands import PERMISSION, Outcome
+from platform_core.dispatch import stock_models
+from platform_core.dispatch.commands import ACTION, Outcome
 from platform_core.dispatch.models import (
     DispatchSalesDocument,
     DispatchSalesDocumentLine,
@@ -38,6 +39,8 @@ from platform_core.dispatch.services import documents, locations, shipments
 from platform_core.engine.errors import AleekhanError, IdempotencyKeyReused
 from platform_core.identity.models import Permission, Role, RolePermission
 from platform_core.models import AuditEvent, IdempotencyRecord, OutboxEvent
+from platform_core.production.models import FgReceiptMirror, WorkBatch
+from platform_core.quality.product_models import QualityBlockedGoodsDisposition, QualityReleaseRecord
 
 from .test_api_contract_planned_phase09 import by_id
 
@@ -59,6 +62,22 @@ TABLES: tuple[type[models.Model], ...] = (
     DispatchShipment,
     DispatchShipmentLine,
 )
+# everything a command may write, here and at the partners it calls
+EFFECTS: tuple[type[models.Model], ...] = (
+    *TABLES,
+    stock_models.FgReceipt,
+    stock_models.FgReceiptDiscrepancy,
+    stock_models.FgStockLedgerEntry,
+    stock_models.FgStockBalance,
+    stock_models.FgCount,
+    stock_models.FgCountLine,
+    FgReceiptMirror,
+    WorkBatch,
+    QualityReleaseRecord,
+    QualityBlockedGoodsDisposition,
+)
+OURS = ("fg.", "dispatch.")
+PARTNERS = ("production.", "quality.")
 NOTE = f9.REASON
 YEAR = f9.YEAR
 _UPDATE = re.compile(r'^UPDATE "(?:fg|dispatch)_\w+" SET (.*?) WHERE ', re.S)
@@ -69,13 +88,23 @@ def seed_permissions() -> None:
     from .conftest import assert_throwaway_test_db
 
     assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
-    roles = {PERMISSION[o]: op["x-aleekhan-planned-roles"] for o, op in by_id().items() if o in PERMISSION}
-    for action in roles:
-        Permission.objects.create(
-            action=action, module=action.partition(".")[0], description_fa=f"مجوز ساختگی {SYN}",
-            mfa_step_up=False, business_approval=False, maker_checker=True, matrix_version="99.0",
-            decision_id="DEC-032",
-        )  # fmt: skip
+    built = {ACTION[o]: op for o, op in by_id().items() if o in ACTION}
+    roles = {action: op["x-aleekhan-planned-roles"] for action, op in built.items()}
+    for action, op in built.items():
+        permission(action, mfa=bool(op.get("x-aleekhan-mfa-step-up")))
+    grant(roles)
+
+
+def permission(action: str, *, mfa: bool = False) -> None:
+    Permission.objects.create(
+        action=action, module=action.partition(".")[0], description_fa=f"مجوز ساختگی {SYN}",
+        mfa_step_up=mfa, business_approval=False, maker_checker=True, matrix_version="99.0",
+        decision_id="DEC-032",
+    )  # fmt: skip
+
+
+def grant(roles: dict[str, list[str]]) -> None:
+    """TEST-ONLY: permission -> role codes, past the guard that lets only a migration do it."""
     with transaction.atomic(), connection.cursor() as cur:
         cur.execute("ALTER TABLE platform_role_permission DISABLE TRIGGER trg_role_permission_guard")
         try:
@@ -90,7 +119,7 @@ def seed_permissions() -> None:
 
 def rows() -> list[list[Any]]:
     """Everything a command may write, for "a refused command writes nothing"."""
-    written = [list(m._default_manager.order_by("pk").values_list()) for m in TABLES]
+    written = [list(m._default_manager.order_by("pk").values_list()) for m in EFFECTS]
     counts = [m._default_manager.count() for m in (AuditEvent, OutboxEvent, IdempotencyRecord)]
     return [*written, counts]
 
@@ -163,9 +192,11 @@ class World:
             cur.execute("SET CONSTRAINTS ALL DEFERRED")
         new = [e for e in OutboxEvent.objects.all() if (e.pk,) not in events]
         assert new and AuditEvent.objects.count() - audit == len(new) and not out.replayed
+        assert any(e.event_type.startswith(OURS) for e in new)
         for e in new:
-            assert e.event_type.startswith(("fg.", "dispatch.")) and e.actor_id == who.pk
-            assert set(e.payload) <= {"id", "customer_id", "state", "kind", "status"}
+            assert e.event_type.startswith((*OURS, *PARTNERS)) and e.actor_id == who.pk
+            if e.event_type.startswith(OURS):  # ids and states, nothing else
+                assert all(k in {"id", "state", "kind", "status"} or k.endswith("_id") for k in e.payload)
         done = rows()
         again = self.call(fn, who, *args, **kw, idempotency_key=key)
         assert again.replayed and again.as_body() == out.as_body()

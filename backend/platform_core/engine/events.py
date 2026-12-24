@@ -1897,6 +1897,7 @@ _PHASE08: Final[tuple[EventSpec, ...]] = (
 # moves stock.
 DSP: Final = "platform_core.dispatch"
 _DOCUMENT = {"id": U, "customer_id": U, "state": CODE}
+_GOODS = {"id": U, "qc_release_id": U, "serial_id": U}
 _PHASE09: tuple[EventSpec, ...] = (
     *(
         _spec(f"fg.location.{v}", DSP, "fg.location", f"finished-goods location {v}", _LOC)
@@ -1921,6 +1922,52 @@ _PHASE09: tuple[EventSpec, ...] = (
             _DOCUMENT,
         )
         for v in ("created", "updated", "document_matched", "reopened", "cancelled")
+    ),
+    # 09.3 part B, the stock side. No quantity: a consumer reads the ledger with its own right
+    *(
+        _spec(f"fg.receipt.{v}", DSP, "fg.receipt", text, {**_GOODS, "work_batch_id": U})
+        for v, text in (
+            ("confirmed", "goods of a QC release counted into storage"),
+            ("document_matched", "Rahkaran receipt number recorded; nothing waits for it"),
+        )
+    ),
+    *(
+        _spec(f"fg.discrepancy.{v}", DSP, "fg.discrepancy", text, {**_GOODS, "state": CODE})
+        for v, text in (
+            ("opened", "fewer pieces counted than QC released"),
+            ("resolved", "answered by a person who did not count"),
+        )
+    ),
+    _spec(
+        "fg.stock.moved",
+        DSP,
+        "fg.stock",
+        "goods moved between two locations",
+        {**_GOODS, "kind": CODE, "from_location_id": U, "to_location_id": U},
+    ),
+    _spec(
+        "fg.stock.issued_blocked",
+        DSP,
+        "fg.stock",
+        "blocked goods handed to rework or scrap; never a delivery",
+        {**_GOODS, "kind": CODE, "qc_disposition_id": U, "from_location_id": U},
+    ),
+    _spec(
+        "fg.stock.adjusted",
+        DSP,
+        "fg.stock",
+        "differences of an approved count posted",
+        {"id": U, "count_id": U, "location_id": U},
+    ),
+    *(
+        _spec(
+            f"fg.count.{v}",
+            DSP,
+            "fg.count",
+            f"count of a location: {v.replace('_', ' ')}",
+            {"id": U, "location_id": U, "state": CODE},
+        )
+        for v in ("started", "line_recorded", "submitted", "approved", "rejected")
     ),
 )
 

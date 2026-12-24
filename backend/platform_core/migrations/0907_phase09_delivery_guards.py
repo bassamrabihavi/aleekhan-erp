@@ -11,7 +11,8 @@ anything: they now hold the **proof** of what they refused (shipment states, led
    A departure is complete at commit: one DISPATCH entry per pick, one permit USE of PHASE_08 per line and release that
    names a permit. PHASE_08 has no single function "may this grade ship": ``phase09_grade_allowed`` joins
    ``phase08_required_grade``, the grade ranks and ``phase08_permit_fits`` exactly as ``phase08_permit_use_guard`` does.
-2. **Results**: received, refused and lost only grow; refused pieces have a return; a valid delivery proof stands behind
+2. **Results**: received, refused and lost grow; they fall only with a correcting delivery proof (N9-14), never below what a
+   return uses. The old numbers stay on the superseded proof. Refused pieces have a return; a valid delivery proof stands behind
    received and lost pieces. CUSTOMER_RECEIVED, RETURN_PENDING and RECONCILED follow from the quantities.
 3. **Return**: limits per origin, a count into QUARANTINE, the request to PHASE_08 in the same transaction, a close that
    repeats PHASE_08's decision and Production's bookings. Goods under a return have a balance of their own.
@@ -62,6 +63,8 @@ IMMUTABLE = {
         "received_on",
         "document_revision_id",
         "receiver_name_masked",
+        "correction_reason",
+        "created_at",
         "created_by_id",
     ),
     "dispatch_return": (
@@ -90,6 +93,13 @@ STEPS: dict[str, tuple[str, dict[str, str]]] = {
         },
     ),
 }
+# a corrected result (N9-14) can take back what the state said; nothing else opens these edges
+CORRECTION_EDGES = (
+    "CUSTOMER_RECEIVED>DISPATCHED",
+    "RETURN_PENDING>DISPATCHED",
+    "RETURN_PENDING>CUSTOMER_RECEIVED",
+)
+LATE = "late_entry_reason"  # the column that 0906 added to dispatch_shipment; written with the departure
 # tables of 0903 whose list of unchangeable columns grows by the return
 WIDER = ("fg_receipt_discrepancy", "fg_stock_balance")
 
@@ -126,6 +136,26 @@ def _generic_sql() -> tuple[str, str]:
         create = f"CREATE TRIGGER {name} BEFORE UPDATE ON public.{t} FOR EACH ROW EXECUTE FUNCTION platform_immutable_columns"
         fwd.append(f"{drop}\n{create}({args(*cols, 'return_id')});")
         rev.append(f"{drop}\n{create}({args(*cols)});")
+    # the shipment triggers of 0901 again, with the new edges and the new column
+    t = "dispatch_shipment"
+    col, open_state, steps = _core.STEPS[t]
+    edges = _core.LIFECYCLES[t, col]
+    flat = [v for item in steps.items() for v in item]
+    for name, when, call, old, new in (
+        ("c_lifecycle", "BEFORE INSERT OR UPDATE", "phase03_state_guard", (col, *edges), CORRECTION_EDGES),
+        (
+            "d_frozen",
+            "BEFORE UPDATE",
+            "phase09_frozen_content",
+            (col, open_state, col, *steps, *_core._VOL),
+            (LATE,),
+        ),
+        ("d_step_columns", "BEFORE UPDATE", "phase09_set_on_transition", (col, *flat), (LATE, "DISPATCHED")),
+    ):
+        drop = f"DROP TRIGGER trg_{t}_{name} ON public.{t};"
+        create = f"CREATE TRIGGER trg_{t}_{name} {when} ON public.{t} FOR EACH ROW EXECUTE FUNCTION {call}"
+        fwd.append(f"{drop}\n{create}({args(*old, *new)});")
+        rev.append(f"{drop}\n{create}({args(*old)});")
     return "\n".join(fwd), "\n".join(reversed(rev))
 
 
@@ -236,7 +266,8 @@ $fn$;
 CREATE FUNCTION phase09_free_stock(p_release uuid) RETURNS bigint
 LANGUAGE sql VOLATILE SET search_path = pg_catalog, pg_temp AS $fn$
     SELECT (SELECT coalesce(sum(on_hand_qty - picked_qty), 0) FROM public.fg_stock_balance WHERE qc_release_id = p_release)::bigint
-         - (SELECT coalesce(sum(quantity), 0) FROM public.quality_blocked_goods_disposition WHERE release_record_id = p_release)::bigint
+         - (SELECT coalesce(sum(CASE state WHEN 'ENDED' THEN issued_quantity ELSE quantity END), 0)
+              FROM public.quality_blocked_goods_disposition WHERE release_record_id = p_release)::bigint
          + (SELECT coalesce(sum(qty), 0) FROM public.fg_stock_ledger WHERE qc_release_id = p_release AND kind IN ('ISSUE_REWORK', 'ISSUE_SCRAP'))::bigint
 $fn$;
 
@@ -385,8 +416,9 @@ BEGIN
             RAISE EXCEPTION 'ck_dispatch_pick_grade: GRADE_NOT_ELIGIBLE, the grade is lower than the order requires and no permit covers it, or the order requires no known grade'
                 USING ERRCODE = 'check_violation';
         END IF;
-        IF EXISTS (SELECT 1 FROM public.fg_receipt c JOIN public.production_fg_receipt m ON m.receipt_id = c.id
-                    WHERE c.qc_release_id = rec.id AND m.reversal_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.dispatch_return WHERE receipt_id = c.id)) THEN
+        -- whatever booked it: a receipt of ours, or the good part of a returned one, which Production books under the id of the outcome (REV-0977)
+        IF EXISTS (SELECT 1 FROM public.production_fg_receipt m
+                    WHERE m.qc_release_id = rec.id AND m.reversal_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.dispatch_return WHERE receipt_id = m.receipt_id)) THEN
             RAISE EXCEPTION 'ck_dispatch_pick_receipt_stands: STOCK_NOT_AVAILABLE, Production took a receipt of this release back without a return (INV-09-13)'
                 USING ERRCODE = 'check_violation';
         END IF;
@@ -463,16 +495,32 @@ BEGIN
         RETURN NEW;
     END IF;
     PERFORM public.phase09_require_read_committed();
+    IF (OLD.state = 'CUSTOMER_RECEIVED' AND NEW.state = 'DISPATCHED') OR (OLD.state = 'RETURN_PENDING' AND NEW.state IN ('DISPATCHED', 'CUSTOMER_RECEIVED')) THEN
+        IF NOT public.phase09_correcting(NEW.id, NEW.updated_by_id) THEN
+            RAISE EXCEPTION 'ck_dispatch_shipment_back_by_correction: a shipment becomes % again only with a corrected delivery result (N9-14)', NEW.state
+                USING ERRCODE = 'check_violation';
+        END IF;
+        IF (NEW.dispatched_by_id, NEW.dispatched_at, NEW.late_entry_reason) IS DISTINCT FROM (OLD.dispatched_by_id, OLD.dispatched_at, OLD.late_entry_reason) THEN
+            RAISE EXCEPTION 'ck_dispatch_shipment_departure_kept: a corrected delivery result does not change the departure' USING ERRCODE = 'restrict_violation';
+        END IF;
+        IF NEW.state = 'DISPATCHED' THEN
+            RETURN NEW;
+        END IF;
+    END IF;
     IF NEW.state = 'PICKED' THEN
         PERFORM public.phase09_prove_goods(NEW.id, NEW.customer_id, false);
     ELSIF NEW.state = 'DISPATCHED' THEN
         IF NEW.dispatched_by_id IS DISTINCT FROM NEW.updated_by_id THEN
             RAISE EXCEPTION 'ck_dispatch_shipment_departure_facts: who records a departure is the person who takes the step' USING ERRCODE = 'check_violation';
         END IF;
-        IF NEW.dispatched_at > statement_timestamp() OR NEW.dispatched_at < NEW.document_matched_at
-           OR (NEW.dispatched_at AT TIME ZONE 'Asia/Tehran')::date <> (statement_timestamp() AT TIME ZONE 'Asia/Tehran')::date THEN
-            RAISE EXCEPTION 'ck_dispatch_shipment_departure_time: a departure is recorded on its day, after the match of the document and not before it happens'
+        IF NEW.dispatched_at > statement_timestamp() OR NEW.dispatched_at < NEW.document_matched_at THEN
+            RAISE EXCEPTION 'ck_dispatch_shipment_departure_time: goods leave after the match of the document, and a departure is recorded once it happened'
                 USING ERRCODE = 'check_violation';
+        END IF;
+        -- the real time stays; who entered it late and when stand in dispatched_by and in the ledger (REV-0979)
+        IF NEW.late_entry_reason IS NULL
+           AND (NEW.dispatched_at AT TIME ZONE 'Asia/Tehran')::date <> (statement_timestamp() AT TIME ZONE 'Asia/Tehran')::date THEN
+            RAISE EXCEPTION 'ck_dispatch_shipment_late_entry_reasoned: a departure of an earlier day is entered with a reason' USING ERRCODE = 'check_violation';
         END IF;
         PERFORM public.phase09_prove_goods(NEW.id, NEW.customer_id, true);
     ELSIF NEW.state = 'CUSTOMER_RECEIVED' THEN
@@ -518,7 +566,8 @@ LINE_GUARD_SQL = _changed(
     "phase09_shipment_line_guard",
     (
         "    IF s.state IS DISTINCT FROM 'DRAFT' THEN\n",
-        """    IF TG_OP = 'UPDATE' AND s.state IN ('DISPATCHED', 'RETURN_PENDING') THEN
+        """    IF TG_OP = 'UPDATE' AND (s.state IN ('DISPATCHED', 'RETURN_PENDING')
+                              OR s.state = 'CUSTOMER_RECEIVED' AND public.phase09_correcting(NEW.shipment_id, NEW.updated_by_id)) THEN
         -- the results of the delivery: totals so far, everything else stays. The commit reads the facts of all its serials
         PERFORM public.phase09_require_read_committed();
         PERFORM public.phase09_lock_order_lines(NEW.shipment_id);
@@ -527,8 +576,25 @@ LINE_GUARD_SQL = _changed(
             RAISE EXCEPTION 'ck_dispatch_shipment_line_only_results: after the departure only received, refused and lost change'
                 USING ERRCODE = 'restrict_violation';
         END IF;
-        IF NEW.received_qty < OLD.received_qty OR NEW.refused_qty < OLD.refused_qty OR NEW.lost_qty < OLD.lost_qty THEN
-            RAISE EXCEPTION 'ck_dispatch_shipment_line_results_grow: received, refused and lost are totals so far, they never fall'
+        IF (NEW.received_qty < OLD.received_qty OR NEW.refused_qty < OLD.refused_qty OR NEW.lost_qty < OLD.lost_qty)
+           AND NOT public.phase09_correcting(NEW.shipment_id, NEW.updated_by_id) THEN
+            RAISE EXCEPTION 'ck_dispatch_shipment_line_results_grow: received, refused and lost are totals so far, they fall only with a correcting delivery proof of the same person and transaction (N9-14)'
+                USING ERRCODE = 'check_violation';
+        END IF;
+        -- counted and authorised returns stand; refused_qty also holds the counted wrong departures, which nobody corrects
+        IF NEW.received_qty < (SELECT coalesce(sum(coalesce(counted_qty, qty)), 0) FROM public.dispatch_return
+                                WHERE shipment_line_id = NEW.id AND origin = 'AFTER_ACCEPTANCE' AND state <> 'CANCELLED')
+           OR NEW.refused_qty < (SELECT coalesce(sum(CASE origin WHEN 'REFUSED' THEN qty ELSE counted_qty END), 0) FROM public.dispatch_return
+                                  WHERE shipment_line_id = NEW.id AND origin IN ('REFUSED', 'DISPATCH_ENTRY_ERROR') AND state <> 'CANCELLED') THEN
+            RAISE EXCEPTION 'ck_dispatch_shipment_line_used_by_return: RETURN_EXCEEDS_DELIVERED, a result does not fall below what its returns use'
+                USING ERRCODE = 'check_violation';
+        END IF;
+        -- refused and lost pieces are owed again: what replaces them may be planned or gone already (INV-09-05)
+        IF (NEW.refused_qty + NEW.lost_qty) < (OLD.refused_qty + OLD.lost_qty)
+           AND public.phase09_serial_planned(NEW.serial_id, NEW.id) + NEW.qty - NEW.refused_qty - NEW.lost_qty
+               - (SELECT coalesce(sum(counted_qty), 0) FROM public.dispatch_return WHERE shipment_line_id = NEW.id AND origin = 'AFTER_ACCEPTANCE')
+               > (SELECT quantity FROM public.commercial_customer_order_line WHERE id = NEW.order_line_id) THEN
+            RAISE EXCEPTION 'ck_dispatch_shipment_line_replaced: SHIP_EXCEEDS_ORDER, other shipments already replace the pieces that were refused or lost'
                 USING ERRCODE = 'check_violation';
         END IF;
         -- more results than pieces is the CHECK of the table
@@ -548,6 +614,15 @@ LINE_GUARD_SQL = _changed(
 
 PROOF_SQL = r"""
 -- ------------------------------------------------------------------------------------------ delivery proof
+-- This transaction corrects the results of the shipment: its valid proof has a correction_reason, is of this person and
+-- was written since the transaction began (the database writes created_at). The caller holds the shipment.
+CREATE FUNCTION phase09_correcting(p_shipment uuid, p_person uuid) RETURNS boolean
+LANGUAGE sql VOLATILE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT EXISTS (SELECT 1 FROM public.dispatch_delivery_proof
+                    WHERE shipment_id = p_shipment AND superseded_at IS NULL AND correction_reason IS NOT NULL
+                      AND created_by_id = p_person AND created_at >= transaction_timestamp())
+$fn$;
+
 CREATE FUNCTION phase09_delivery_proof_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
@@ -558,7 +633,21 @@ BEGIN
         IF OLD.superseded_at IS NOT NULL AND NEW.superseded_at IS DISTINCT FROM OLD.superseded_at THEN
             RAISE EXCEPTION 'ck_dispatch_delivery_proof_superseded_once: a superseded proof does not come back' USING ERRCODE = 'restrict_violation';
         END IF;
+        -- the numbers that stood under this proof until now: the lines forget them when they are corrected
+        NEW.results_when_superseded := OLD.results_when_superseded;
+        IF OLD.superseded_at IS NULL AND NEW.superseded_at IS NOT NULL THEN
+            NEW.results_when_superseded := (
+                SELECT jsonb_agg(jsonb_build_object('shipment_line_id', id, 'received_qty', received_qty, 'refused_qty', refused_qty, 'lost_qty', lost_qty) ORDER BY line_no)
+                  FROM public.dispatch_shipment_line WHERE shipment_id = NEW.shipment_id);
+        END IF;
         RETURN NEW;
+    END IF;
+    NEW.created_at := statement_timestamp();  -- phase09_correcting rests on it
+    IF NEW.results_when_superseded IS NOT NULL THEN
+        RAISE EXCEPTION 'ck_dispatch_delivery_proof_results_by_database: the old numbers are written when the proof is superseded' USING ERRCODE = 'restrict_violation';
+    END IF;
+    IF NEW.correction_reason IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.dispatch_delivery_proof WHERE shipment_id = NEW.shipment_id) THEN
+        RAISE EXCEPTION 'ck_dispatch_delivery_proof_corrects: a correction follows an earlier proof of the shipment' USING ERRCODE = 'check_violation';
     END IF;
     IF s.state NOT IN ('DISPATCHED', 'CUSTOMER_RECEIVED', 'RETURN_PENDING') OR NEW.superseded_at IS NOT NULL THEN
         RAISE EXCEPTION 'ck_dispatch_delivery_proof_after_departure: a proof belongs to a shipment that has left and is not reconciled (it is %)', s.state
@@ -606,6 +695,11 @@ BEGIN
     IF TG_OP = 'UPDATE' THEN
         IF NEW.state = 'RECEIVED_IN_QUARANTINE' AND NEW.received_by_id IS DISTINCT FROM NEW.updated_by_id THEN
             RAISE EXCEPTION 'ck_dispatch_return_counter_is_actor: who counts is the person who takes the step' USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.state = 'CANCELLED' AND NEW.origin = 'REFUSED' AND NOT public.phase09_correcting(
+            (SELECT shipment_id FROM public.dispatch_shipment_line WHERE id = NEW.shipment_line_id), NEW.updated_by_id) THEN
+            RAISE EXCEPTION 'ck_dispatch_return_refusal_corrected: refused goods that are not counted yet are cancelled only with a corrected delivery result (N9-14)'
+                USING ERRCODE = 'check_violation';
         END IF;
         IF NEW.state = 'CLOSED' AND OLD.state = 'RECEIVED_IN_QUARANTINE' THEN
             IF NEW.counted_qty <> 0 THEN
@@ -871,6 +965,9 @@ BEGIN
             RAISE EXCEPTION 'ck_fg_stock_ledger_issue_fits: blocked goods leave only on a decision of QC on this release, to rework or scrap as it says (INV-09-12)'
                 USING ERRCODE = 'check_violation';
         END IF;
+        IF o.state = 'ENDED' THEN
+            RAISE EXCEPTION 'ck_fg_stock_ledger_issue_open: STATE_NOT_ALLOWED, QC ended the rest of this decision' USING ERRCODE = 'check_violation';
+        END IF;
         IF NEW.qty + (SELECT coalesce(sum(qty), 0) FROM public.fg_stock_ledger WHERE blocked_disposition_id = o.id) > o.quantity THEN
             RAISE EXCEPTION 'ck_fg_stock_ledger_issue_quantity: DISPOSITION_QTY_EXCEEDED, more than QC decided (INV-09-12)' USING ERRCODE = 'check_violation';
         END IF;
@@ -1038,9 +1135,13 @@ BEGIN
     IF NOT (CASE NEW.cause
         WHEN 'DISPATCHED' THEN EXISTS (
             SELECT 1 FROM public.dispatch_shipment_line l JOIN public.dispatch_shipment s ON s.id = l.shipment_id WHERE l.serial_id = NEW.serial_id
-               AND s.state = 'DISPATCHED' AND s.dispatched_by_id = NEW.triggered_by_id AND s.updated_at >= transaction_timestamp())
+               AND s.state = 'DISPATCHED' AND (s.dispatched_by_id, s.updated_by_id) = (NEW.triggered_by_id, NEW.triggered_by_id) AND s.updated_at >= transaction_timestamp()
+               AND NOT public.phase09_correcting(s.id, NEW.triggered_by_id))
         WHEN 'GOODS_LOST' THEN EXISTS (
             SELECT 1 FROM public.dispatch_shipment_line WHERE serial_id = NEW.serial_id AND lost_qty > 0
+               AND updated_by_id = NEW.triggered_by_id AND updated_at >= transaction_timestamp())
+        WHEN 'RESULT_CORRECTED' THEN EXISTS (
+            SELECT 1 FROM public.dispatch_shipment_line WHERE serial_id = NEW.serial_id AND public.phase09_correcting(shipment_id, NEW.triggered_by_id)
                AND updated_by_id = NEW.triggered_by_id AND updated_at >= transaction_timestamp())
         WHEN 'ORDER_QTY_CHANGED' THEN true
         ELSE EXISTS (
@@ -1106,7 +1207,7 @@ BEGIN
     END IF;
     IF EXISTS (SELECT 1 FROM public.dispatch_shipment_line l WHERE l.shipment_id = p_shipment AND l.refused_qty <> (
                 SELECT coalesce(sum(CASE origin WHEN 'REFUSED' THEN qty WHEN 'DISPATCH_ENTRY_ERROR' THEN counted_qty END), 0)
-                  FROM public.dispatch_return WHERE shipment_line_id = l.id)) THEN
+                  FROM public.dispatch_return WHERE shipment_line_id = l.id AND state <> 'CANCELLED')) THEN
         RAISE EXCEPTION 'ck_dispatch_shipment_line_refused_returned: refused pieces are exactly those of its returns, opened at once' USING ERRCODE = 'check_violation';
     END IF;
     SELECT bool_and(received_qty = qty) AS received, bool_or(received_qty > 0) AS some, bool_or(lost_qty > 0) AS lost INTO lines
@@ -1118,7 +1219,10 @@ BEGIN
     END IF;
     SELECT count(*) INTO live FROM public.dispatch_return r JOIN public.dispatch_shipment_line l ON l.id = r.shipment_line_id
      WHERE l.shipment_id = p_shipment AND r.state <> 'CANCELLED';
-    IF (st = 'DISPATCHED' AND (lines.received OR lines.lost OR live > 0)) OR (st = 'CUSTOMER_RECEIVED' AND live > 0) THEN
+    IF (st = 'DISPATCHED' AND (lines.received OR lines.lost OR live > 0)) OR (st = 'CUSTOMER_RECEIVED' AND (live > 0 OR NOT lines.received))
+       OR (st = 'RETURN_PENDING' AND NOT lines.lost AND live = 0 AND EXISTS (  -- a correction took back the refusal or the loss
+           SELECT 1 FROM public.dispatch_delivery_proof WHERE shipment_id = p_shipment AND superseded_at IS NULL
+              AND correction_reason IS NOT NULL AND created_at >= transaction_timestamp())) THEN
         RAISE EXCEPTION 'ck_dispatch_shipment_state_follows: % does not fit any more: all accepted = CUSTOMER_RECEIVED, a return or a loss = RETURN_PENDING', st
             USING ERRCODE = 'check_violation';
     END IF;

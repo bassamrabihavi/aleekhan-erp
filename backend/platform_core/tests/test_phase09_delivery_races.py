@@ -574,3 +574,47 @@ def test_a_proof_is_not_taken_away_while_an_answer_is_written(w: World) -> None:
     )
     _refused(result, "ck_dispatch_shipment_proof")
     assert DispatchDeliveryProof.objects.get().superseded_at is None
+
+
+# ==================================================================== correction of a result (N9-14)
+def _numbers(sh: DispatchShipment) -> tuple[int, int, int]:
+    sl = _line(sh)
+    return sl.received_qty, sl.refused_qty, sl.lost_qty
+
+
+def test_a_correction_is_one_transaction(w: World) -> None:
+    """The proof of an earlier transaction, also of the same person, lowers nothing."""
+    sh, by = f.depart(w.picked(10)), user()
+    f.deliver(sh, received=10)
+    with transaction.atomic():
+        f.proof(sh, by, correction_reason=f.REASON)  # committed alone
+    mine = DispatchShipmentLine.objects.filter(shipment=sh)
+    with pytest.raises(IntegrityError, match="ck_dispatch_shipment_line_draft_only"):  # all was accepted
+        mine.update(received_qty=7, updated_by=by)
+    f.correct(sh, received=7, by=by)
+    assert (_numbers(sh), _state(sh)) == ((7, 0, 0), "DISPATCHED")
+    with pytest.raises(IntegrityError, match="ck_dispatch_shipment_line_results_grow"):
+        mine.update(received_qty=6, updated_by=by)  # the correction above is committed and over
+    f.correct(sh, received=7, lost=3, by=by)
+    assert (_numbers(sh), _state(sh), w.history()) == ((7, 0, 3), "RETURN_PENDING", ["CLOSE", "REOPEN"])
+    f.correct(sh, received=10, by=by)
+    assert (_numbers(sh), _state(sh)) == ((10, 0, 0), "CUSTOMER_RECEIVED")
+    assert w.history() == ["CLOSE", "REOPEN", "CLOSE"]
+    kept = DispatchDeliveryProof.objects.filter(shipment=sh).exclude(results_when_superseded=None)
+    assert kept.count() == 4 == DispatchDeliveryProof.objects.count() - 1
+
+
+def test_a_correction_waits_for_a_return_and_a_return_for_a_correction(w: World) -> None:
+    sh = f.depart(w.picked(10))
+    f.deliver(sh, received=10)
+    result = _second_session_waits_for_first(
+        lambda: f.correct(sh, received=5), lambda: f.authorize("AFTER_ACCEPTANCE", _line(sh), 8)
+    )
+    _refused(result, "ck_dispatch_shipment_line_used_by_return")
+    assert _numbers(sh) == (10, 0, 0)
+    f.cancel_return(DispatchReturn.objects.get())
+    result = _second_session_waits_for_first(
+        lambda: f.authorize("AFTER_ACCEPTANCE", _line(sh), 8), lambda: f.correct(sh, received=5)
+    )
+    _refused(result, "ck_dispatch_return_within_line")
+    assert _numbers(sh) == (5, 0, 0)

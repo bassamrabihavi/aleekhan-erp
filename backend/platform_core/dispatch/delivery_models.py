@@ -91,7 +91,8 @@ class DispatchPick(AuditColumns):
 class DispatchDeliveryProof(AuditColumns):
     """What the customer signed or said (N9-9): a date, an optional file, an optional name. The name is stored
     masked; the full one stands only in the file (C9-11). A later answer supersedes the row, nothing changes
-    it."""
+    it. With ``correction_reason`` the new row corrects the results, also downwards (N9-14, ``created_by`` =
+    who corrects); the numbers of the lines until then stay in ``results_when_superseded`` of the old one."""
 
     id = _uuid()
     shipment = _fk("platform_core.DispatchShipment")
@@ -99,6 +100,8 @@ class DispatchDeliveryProof(AuditColumns):
     document_revision = _fk("platform_core.DocumentRevision", null=True)
     receiver_name_masked = models.CharField(max_length=RECEIVER_MAX, null=True, blank=True)
     superseded_at = models.DateTimeField(null=True, blank=True)
+    correction_reason = _reason()
+    results_when_superseded = models.JSONField(null=True, blank=True)  # written by the database
 
     class Meta:
         db_table = "dispatch_delivery_proof"
@@ -113,6 +116,10 @@ class DispatchDeliveryProof(AuditColumns):
                 condition=_null("receiver_name_masked")
                 | trimmed_nonempty("receiver_name_masked") & Q(receiver_name_masked__contains="*"),
                 name="ck_dispatch_delivery_proof_receiver_masked",
+            ),
+            CheckConstraint(
+                condition=_null("correction_reason") | _reason_text("correction_reason"),
+                name="ck_dispatch_delivery_proof_correction_reason",
             ),
             _row_version("dispatch_delivery_proof"),
         ]
@@ -138,11 +145,13 @@ class DispatchReturnState(models.TextChoices):
     RECEIVED_IN_QUARANTINE = "RECEIVED_IN_QUARANTINE", "Counted into quarantine, waits for QC"
     REINSPECTED = "REINSPECTED", "Decided by QC, not posted yet"
     CLOSED = "CLOSED", "Posted, or nothing was found"
-    CANCELLED = "CANCELLED", "Did not come (only after acceptance)"
+    CANCELLED = "CANCELLED", "Did not come (after acceptance), or was not refused (corrected result)"
 
 
 _O, _S = DispatchReturnOrigin, DispatchReturnState
 LINE_ORIGINS: Final = [_O.REFUSED.value, _O.AFTER_ACCEPTANCE.value, _O.DISPATCH_ENTRY_ERROR.value]
+# refused goods only with a corrected delivery result (0907)
+CANCEL_ORIGINS: Final = [_O.AFTER_ACCEPTANCE.value, _O.REFUSED.value]
 COUNTED_STATES: Final = [_S.RECEIVED_IN_QUARANTINE.value, _S.REINSPECTED.value, _S.CLOSED.value]
 
 
@@ -216,8 +225,8 @@ class DispatchReturn(AuditColumns):
                 name="ck_dispatch_return_counted_by_other",
             ),
             CheckConstraint(
-                condition=~Q(state=_S.CANCELLED) | Q(origin=_O.AFTER_ACCEPTANCE),
-                name="ck_dispatch_return_cancel_after_acceptance_only",
+                condition=~Q(state=_S.CANCELLED) | Q(origin__in=CANCEL_ORIGINS),
+                name="ck_dispatch_return_cancel_origin",
             ),
             _set_exactly_when("ck_dispatch_return_cancelled", Q(state=_S.CANCELLED), "cancel_reason"),
             CheckConstraint(
@@ -288,6 +297,7 @@ class CloseoutCause(models.TextChoices):
     GOODS_REFUSED = "GOODS_REFUSED", "The customer refused goods"
     GOODS_LOST = "GOODS_LOST", "Goods were lost"
     ORDER_QTY_CHANGED = "ORDER_QTY_CHANGED", "The ordered quantity changed"
+    RESULT_CORRECTED = "RESULT_CORRECTED", "A result of the delivery was corrected"
 
 
 _C = CloseoutCause
@@ -296,6 +306,7 @@ CLOSE_CAUSES: Final = [
     _C.RETURN_CANCELLED.value,
     _C.RETURN_CLOSED.value,
     _C.ORDER_QTY_CHANGED.value,
+    _C.RESULT_CORRECTED.value,
 ]
 REOPEN_CAUSES: Final = [
     _C.RETURN_OPENED.value,

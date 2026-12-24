@@ -563,6 +563,43 @@ def deliver(
     return back
 
 
+def correct(
+    sh: DispatchShipment, received: int = 0, refused: int = 0, lost: int = 0, by: User | None = None
+) -> DispatchReturn | None:
+    """New **totals** of a shipment of one line, also lower ones (N9-14): a proof with a reason, then the
+    uncounted refusals are cancelled, the line, a new refusal, the state, the closeout. ``refused`` is without
+    counted wrong departures."""
+    by = by or user()
+    (sl,) = sh_lines(sh)
+    sh.refresh_from_db()
+    back = None
+    with transaction.atomic():
+        proof(sh, by, correction_reason=REASON)
+        of_line = DispatchReturn.objects.filter(shipment_line=sl)
+        old = of_line.filter(origin="REFUSED").exclude(state="CANCELLED")
+        wrong = of_line.filter(origin="DISPATCH_ENTRY_ERROR").aggregate(s=Sum("counted_qty"))["s"] or 0
+        if refused != (old.aggregate(s=Sum("qty"))["s"] or 0):
+            for r in old.filter(state="AUTHORIZED"):
+                step(r, by, "CANCELLED", cancel_reason=REASON)
+        refused_before = old.aggregate(s=Sum("qty"))["s"] or 0
+        DispatchShipmentLine.objects.filter(pk=sl.pk).update(
+            received_qty=received, refused_qty=refused + wrong, lost_qty=lost, updated_by=by
+        )
+        if refused > refused_before:
+            back = goods_return("REFUSED", refused - refused_before, by, shipment_line=sl)
+        if lost or of_line.exclude(state="CANCELLED").exists():
+            state = "RETURN_PENDING"
+        else:
+            state = "CUSTOMER_RECEIVED" if received == sl.qty else "DISPATCHED"
+        if sh.state != state:
+            step(sh, by, state)
+        f = facts(sl.serial)
+        closes = f["ordered"] == f["in_transit"] + f["delivered"] and not f["open_returns"]
+        follow(sl.serial, "RESULT_CORRECTED" if closes else "GOODS_LOST" if lost else "GOODS_REFUSED", by)
+        p8.settle()
+    return back
+
+
 def reconcile(sh: DispatchShipment, by: User | None = None) -> DispatchShipment:
     return step(sh, by or user(), "RECONCILED")  # type: ignore[no-any-return]
 

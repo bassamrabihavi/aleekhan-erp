@@ -3,7 +3,8 @@
 
 TEMPORARY NAME, see ``0900_phase09_dispatch_core``. Five tables (docs/discovery/PHASE_09_DISCOVERY.md section 5): pick,
 delivery proof, return with its outcomes, closeout history. The stock tables of 0903 get the return (``return_id`` on
-ledger, balance and discrepancy), the pick and the outcome of an entry. Triggers and the FK names follow in 0907, the
+ledger, balance and discrepancy), the pick and the outcome of an entry; ``dispatch_shipment`` gets
+``late_entry_reason`` (REV-0979). Triggers and the FK names follow in 0907, the
 rollback guard in 0908. Seeds nothing.
 
 Reverse: drops the tables and columns (the 0908 reverse refuses first while anything uses them).
@@ -169,6 +170,8 @@ class Migration(migrations.Migration):
                 ),
                 ("receiver_name_masked", models.CharField(blank=True, max_length=100, null=True)),
                 ("superseded_at", models.DateTimeField(blank=True, null=True)),
+                ("correction_reason", models.CharField(blank=True, max_length=500, null=True)),
+                ("results_when_superseded", models.JSONField(blank=True, null=True)),
             ],
             options={
                 "db_table": "dispatch_delivery_proof",
@@ -202,6 +205,26 @@ class Migration(migrations.Migration):
                             _connector="OR",
                         ),
                         name="ck_dispatch_delivery_proof_receiver_masked",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("correction_reason__isnull", True),
+                            models.Q(
+                                models.Q(("correction_reason", ""), _negated=True),
+                                (
+                                    "correction_reason",
+                                    django.db.models.functions.text.Trim("correction_reason"),
+                                ),
+                                django.db.models.lookups.GreaterThanOrEqual(
+                                    django.db.models.functions.text.Length("correction_reason"), 3
+                                ),
+                                django.db.models.lookups.LessThanOrEqual(
+                                    django.db.models.functions.text.Length("correction_reason"), 500
+                                ),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_dispatch_delivery_proof_correction_reason",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(("row_version__gte", 1)),
@@ -311,7 +334,10 @@ class Migration(migrations.Migration):
                             ("RECEIVED_IN_QUARANTINE", "Counted into quarantine, waits for QC"),
                             ("REINSPECTED", "Decided by QC, not posted yet"),
                             ("CLOSED", "Posted, or nothing was found"),
-                            ("CANCELLED", "Did not come (only after acceptance)"),
+                            (
+                                "CANCELLED",
+                                "Did not come (after acceptance), or was not refused (corrected result)",
+                            ),
                         ],
                         db_default="AUTHORIZED",
                         max_length=22,
@@ -485,10 +511,10 @@ class Migration(migrations.Migration):
                     models.CheckConstraint(
                         condition=models.Q(
                             models.Q(("state", "CANCELLED"), _negated=True),
-                            ("origin", "AFTER_ACCEPTANCE"),
+                            ("origin__in", ["AFTER_ACCEPTANCE", "REFUSED"]),
                             _connector="OR",
                         ),
-                        name="ck_dispatch_return_cancel_after_acceptance_only",
+                        name="ck_dispatch_return_cancel_origin",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
@@ -659,6 +685,7 @@ class Migration(migrations.Migration):
                             ("GOODS_REFUSED", "The customer refused goods"),
                             ("GOODS_LOST", "Goods were lost"),
                             ("ORDER_QTY_CHANGED", "The ordered quantity changed"),
+                            ("RESULT_CORRECTED", "A result of the delivery was corrected"),
                         ],
                         max_length=17,
                     ),
@@ -689,7 +716,13 @@ class Migration(migrations.Migration):
                                 ("action", "CLOSE"),
                                 (
                                     "cause__in",
-                                    ["DISPATCHED", "RETURN_CANCELLED", "RETURN_CLOSED", "ORDER_QTY_CHANGED"],
+                                    [
+                                        "DISPATCHED",
+                                        "RETURN_CANCELLED",
+                                        "RETURN_CLOSED",
+                                        "ORDER_QTY_CHANGED",
+                                        "RESULT_CORRECTED",
+                                    ],
                                 ),
                             ),
                             models.Q(
@@ -705,6 +738,32 @@ class Migration(migrations.Migration):
                     ),
                 ],
             },
+        ),
+        migrations.AddField(
+            model_name="dispatchshipment",
+            name="late_entry_reason",
+            field=models.CharField(blank=True, max_length=500, null=True),
+        ),
+        migrations.AddConstraint(
+            model_name="dispatchshipment",
+            constraint=models.CheckConstraint(
+                condition=models.Q(
+                    ("late_entry_reason__isnull", True),
+                    models.Q(
+                        models.Q(("late_entry_reason", ""), _negated=True),
+                        ("late_entry_reason", django.db.models.functions.text.Trim("late_entry_reason")),
+                        django.db.models.lookups.GreaterThanOrEqual(
+                            django.db.models.functions.text.Length("late_entry_reason"), 3
+                        ),
+                        django.db.models.lookups.LessThanOrEqual(
+                            django.db.models.functions.text.Length("late_entry_reason"), 500
+                        ),
+                        ("state__in", ["DISPATCHED", "CUSTOMER_RECEIVED", "RETURN_PENDING", "RECONCILED"]),
+                    ),
+                    _connector="OR",
+                ),
+                name="ck_dispatch_shipment_late_entry_reason",
+            ),
         ),
         migrations.RemoveConstraint(
             model_name="fgstockledgerentry",

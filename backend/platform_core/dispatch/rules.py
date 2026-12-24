@@ -64,6 +64,16 @@ SHIPMENT_MACHINE: Final = StateMachine(
 )
 
 
+# Opened only by a corrected delivery result (N9-14, PROVISIONAL), never by a normal command.
+CORRECTION_EDGES: Final = frozenset(
+    {
+        (_S.CUSTOMER_RECEIVED, _S.DISPATCHED),
+        (_S.RETURN_PENDING, _S.DISPATCHED),
+        (_S.RETURN_PENDING, _S.CUSTOMER_RECEIVED),
+    }
+)
+
+
 def _whole(name: str, value: int, *, minimum: int = 0) -> None:
     if isinstance(value, bool) or not isinstance(value, int):
         raise TypeError(f"{name} must be a whole number")

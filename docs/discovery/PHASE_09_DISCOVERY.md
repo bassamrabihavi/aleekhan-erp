@@ -297,6 +297,7 @@ id, qty and unit), `fg.discrepancy.opened`, `fg.stock.adjusted`,
 `dispatch.return.received`, `dispatch.serial.delivered`, `dispatch.serial.closed`, `dispatch.serial.reopened`. Since DEC-020 `dispatch.serial.delivered` and
 `…closed` are sent when the last goods leave, so they may still be on the way.
 Consumed: PHASE_08 release / hold events, only to refresh lists; the binding check is the lock (C9-9).
+As built (09.3 part B): ids and states only, so no event carries a quantity or a unit; a consumer reads the ledger. The list of the stock side is in the notes, section 29.
 
 ## 8. Refusal reasons (under existing top-level codes; `ErrorCode` unchanged)
 `QC_RELEASE_NOT_ACTIVE`, `QC_HOLD_ACTIVE`, `GRADE_NOT_ELIGIBLE`, `RECEIPT_EXCEEDS_RELEASE`, `ERP_DOCUMENT_REQUIRED`,
@@ -305,6 +306,7 @@ Consumed: PHASE_08 release / hold events, only to refresh lists; the binding che
 `RECEIPT_QTY_MISMATCH`, `RETURN_EXCEEDS_DELIVERED`, `RETURN_NOT_REINSPECTED`, `SALES_DOCUMENT_NOT_VALID`,
 `SALES_DOCUMENT_IN_USE`, `RECEIPT_ALREADY_RETURNED`, `DISPOSITION_QTY_EXCEEDED`, `QTY_BELOW_SHIPPED`.
 As in the other modules (09.4): `REQUIRED`, `INVALID`, `CODE_ALREADY_EXISTS`, `STATE_NOT_ALLOWED`, `APPROVER_IS_MAKER`.
+Added with the stock engine (09.3 part B): `LOCATION_NOT_EMPTY`, `GOODS_NOT_RECEIVED`, `COUNT_EMPTY`, `COUNT_STALE`, `COUNT_SURPLUS_NOT_RECEIVED`.
 
 ## 9. UI binding (pages 26 and 27)
 | Mockup element | Binding | Status |

@@ -249,6 +249,7 @@ class DispatchShipment(AuditColumns):
     cancel_reason = _reason()
     dispatched_by = _user_fk()
     dispatched_at = models.DateTimeField(null=True, blank=True)
+    late_entry_reason = _reason()  # why a departure of an earlier day is entered only now (0906)
 
     class Meta:
         db_table = "dispatch_shipment"
@@ -269,6 +270,11 @@ class DispatchShipment(AuditColumns):
                 Q(state__in=AFTER_DEPARTURE),
                 "dispatched_by",
                 "dispatched_at",
+            ),
+            CheckConstraint(
+                condition=_null("late_entry_reason")
+                | _reason_text("late_entry_reason") & Q(state__in=AFTER_DEPARTURE),
+                name="ck_dispatch_shipment_late_entry_reason",
             ),
             _set_exactly_when("ck_dispatch_shipment_cancelled", Q(state=CANCELLED), "cancel_reason"),
             CheckConstraint(

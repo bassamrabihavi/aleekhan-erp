@@ -60,12 +60,21 @@ def uid(value: Any, *, field: str) -> uuid.UUID:
         refuse(R9.INVALID, field=field)
 
 
-def number(value: Any, *, field: str) -> int:
-    """A whole number 1 .. MAX_NUMBER; ``True``, a float and a text are refused."""
+def number(value: Any, *, field: str, low: int = 1) -> int:
+    """A whole number ``low`` .. MAX_NUMBER; ``True``, a float and a text are refused."""
     if value is None:
         refuse(R9.REQUIRED, field=field)
-    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_NUMBER:
+    if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= MAX_NUMBER:
         refuse(R9.INVALID, field=field, detail="a whole number within the limits")
+    return value
+
+
+def flag(value: Any, *, field: str) -> bool:
+    """``True`` or ``False``, never a guess from another value."""
+    if value is None:
+        refuse(R9.REQUIRED, field=field)
+    if not isinstance(value, bool):
+        refuse(R9.INVALID, field=field)
     return value
 
 

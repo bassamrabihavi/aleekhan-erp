@@ -1,9 +1,10 @@
-"""Refusal reasons of the PHASE_09 engine, part A (09.3, work-ahead). Same style as ``warehouse/refusals.py``:
+"""Refusal reasons of the PHASE_09 engine (09.3, work-ahead). Same style as ``warehouse/refusals.py``:
 the top-level code is a stable one of ``engine/errors.py``, the reason is the machine code in
 ``errors[].code``.
 
 Reasons of ``docs/api/planned/phase-09.yaml`` keep their name and code. The five under "repository" are used
-by the other modules too. Reasons of part B are added with the commands that need them.
+by the other modules too. What Production or Quality refuses inside one of our commands keeps its own reason,
+unless :mod:`.partners` translates it.
 
 ``detail`` texts are generic: never a person, a customer, a document number or a quantity.
 """
@@ -35,6 +36,26 @@ class R9(StrEnum):
     SERIAL_NOT_SHIPPABLE = "SERIAL_NOT_SHIPPABLE"
     SALES_DOCUMENT_NOT_VALID = "SALES_DOCUMENT_NOT_VALID"
     SALES_DOCUMENT_IN_USE = "SALES_DOCUMENT_IN_USE"
+    QC_RELEASE_NOT_ACTIVE = "QC_RELEASE_NOT_ACTIVE"
+    QC_HOLD_ACTIVE = "QC_HOLD_ACTIVE"
+    RECEIPT_EXCEEDS_RELEASE = "RECEIPT_EXCEEDS_RELEASE"
+    STOCK_NOT_AVAILABLE = "STOCK_NOT_AVAILABLE"
+    LOCATION_IN_QUARANTINE = "LOCATION_IN_QUARANTINE"
+    LOCATION_NOT_EMPTY = "LOCATION_NOT_EMPTY"
+    DISPOSITION_QTY_EXCEEDED = "DISPOSITION_QTY_EXCEEDED"
+    GOODS_NOT_RECEIVED = "GOODS_NOT_RECEIVED"  # GOODS_FOUND before the found goods are received
+    COUNT_EMPTY = "COUNT_EMPTY"
+    COUNT_STALE = "COUNT_STALE"
+    COUNT_SURPLUS_NOT_RECEIVED = "COUNT_SURPLUS_NOT_RECEIVED"  # reject, receive the pieces, count again
+    # of the delivery side: only the database guards of 0907 give them until its commands exist
+    GRADE_NOT_ELIGIBLE = "GRADE_NOT_ELIGIBLE"
+    ORDER_ON_HOLD = "ORDER_ON_HOLD"
+    PICK_INCOMPLETE = "PICK_INCOMPLETE"
+    SHIPMENT_HAS_OPEN_RETURN = "SHIPMENT_HAS_OPEN_RETURN"
+    RECEIPT_QTY_MISMATCH = "RECEIPT_QTY_MISMATCH"
+    RETURN_EXCEEDS_DELIVERED = "RETURN_EXCEEDS_DELIVERED"
+    RETURN_NOT_REINSPECTED = "RETURN_NOT_REINSPECTED"
+    RECEIPT_ALREADY_RETURNED = "RECEIPT_ALREADY_RETURNED"
     # repository
     REQUIRED = "REQUIRED"
     INVALID = "INVALID"
@@ -45,6 +66,11 @@ class R9(StrEnum):
 
 _EXCEPTION: Final[Mapping[R9, type[AleekhanError]]] = {
     R9.DOCUMENT_SERIAL_MISMATCH: ValidationFailed,
+    R9.RECEIPT_EXCEEDS_RELEASE: ValidationFailed,
+    R9.DISPOSITION_QTY_EXCEEDED: ValidationFailed,
+    R9.PICK_INCOMPLETE: ValidationFailed,
+    R9.RECEIPT_QTY_MISMATCH: ValidationFailed,
+    R9.RETURN_EXCEEDS_DELIVERED: ValidationFailed,
     R9.REQUIRED: ValidationFailed,
     R9.INVALID: ValidationFailed,
     R9.CODE_ALREADY_EXISTS: ValidationFailed,

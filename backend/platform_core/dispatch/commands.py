@@ -1,4 +1,4 @@
-"""How every dispatch command of part A runs (09.3, work-ahead). A service hands ``dict(locals())`` and its
+"""How every dispatch command runs (09.3, work-ahead). A service hands ``dict(locals())`` and its
 work to :func:`run`:
 
 1. permission of the operation (403), record scope (404), fresh MFA where the permission asks for it (401);
@@ -11,11 +11,13 @@ work to :func:`run`:
 so a shipment refused for quantity would stay refused after the quantity became free. The key is stored under
 a derived id, because the API layer keeps the same HTTP key for its own response in the same table.
 
-**Lock order:** shipment, order lines, sales documents, document lines; rows of one kind in id order
-(:data:`LOCK_RANK` refuses a step backwards). READ COMMITTED: after a lock wait the newest committed row is
-read.
+**Lock order:** count, shipment, order lines, sales documents, document lines, work orders, batches, QC
+release, receipt, discrepancy, location; rows of one kind in id order (:data:`LOCK_RANK` refuses a step
+backwards). The balance is locked last, by the ledger trigger. READ COMMITTED: after a lock wait the newest
+committed row is read.
 
 **Every UPDATE names its person** (REV-0948): :meth:`Command.update` is the only place that writes one.
+The stock ledger is written only by :meth:`Command.post`.
 """
 
 from __future__ import annotations
@@ -27,7 +29,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Final
 
-from django.db import IntegrityError, models, transaction
+from django.db import IntegrityError, connection, models, transaction
 
 from platform_core.authz.policy import Caller
 from platform_core.commercial.models import CustomerOrderLine
@@ -43,8 +45,11 @@ from platform_core.engine.state import StateMachine
 from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work_or_nothing
 from platform_core.engineering.common import record
 from platform_core.product_identity.usecase import authorize, check_version
+from platform_core.production.models import WorkBatch, WorkOrder
+from platform_core.quality.product_models import QualityReleaseRecord
 
 from . import inputs
+from .guard_names import STOCK_AND_DELIVERY
 from .models import (
     DispatchSalesDocument,
     DispatchSalesDocumentLine,
@@ -54,8 +59,15 @@ from .models import (
 )
 from .refusals import R9, error, refuse
 from .rules import SHIPMENT_MACHINE, ShipmentState
+from .stock_models import (
+    FgCount,
+    FgCountState,
+    FgReceipt,
+    FgReceiptDiscrepancy,
+    FgStockLedgerEntry,
+)
 
-# operation (contract operationId) -> permission (contract x-aleekhan-permission)
+# operation (contract operationId) -> permission (contract x-aleekhan-permission); part A, served by the API
 PERMISSION: Final[Mapping[str, str]] = {
     "createFgLocation": "fg.location.manage",
     "updateFgLocation": "fg.location.manage",
@@ -74,12 +86,41 @@ PERMISSION: Final[Mapping[str, str]] = {
     "listOpenCommitments": "dispatch.shipment.read",
     "checkShipmentEligibility": "dispatch.shipment.read",
 }
+# the stock side (part B, first half); no HTTP route yet
+STOCK_PERMISSION: Final[Mapping[str, str]] = {
+    "postFgReceipt": "fg.receipt.post",
+    "matchReceiptDocument": "fg.receipt.match_document",
+    "listReceivableReleases": "fg.stock.read",
+    "listFgReceipts": "fg.stock.read",
+    "getFgReceipt": "fg.stock.read",
+    "listFgDiscrepancies": "fg.stock.read",
+    "resolveFgDiscrepancy": "fg.discrepancy.resolve",
+    "listFgStock": "fg.stock.read",
+    "listFgLedger": "fg.stock.read",
+    "moveFgStock": "fg.stock.move",
+    "issueBlockedStock": "fg.stock.issue_blocked",
+    "startFgCount": "fg.count.manage",
+    "recordFgCountLine": "fg.count.manage",
+    "submitFgCount": "fg.count.manage",
+    "getFgCount": "fg.stock.read",
+    "listFgCounts": "fg.stock.read",
+    "approveFgCount": "fg.count.approve",
+    "rejectFgCount": "fg.count.approve",
+    "getFgSummary": "fg.stock.read",
+}
+ACTION: Final[Mapping[str, str]] = {**PERMISSION, **STOCK_PERMISSION}
 LOCK_RANK: Final[Mapping[type[models.Model], int]] = {
-    FgLocation: 5,
+    FgCount: 5,
     DispatchShipment: 10,
     CustomerOrderLine: 20,
     DispatchSalesDocument: 30,
     DispatchSalesDocumentLine: 40,
+    WorkOrder: 50,
+    WorkBatch: 55,
+    QualityReleaseRecord: 60,
+    FgReceipt: 65,
+    FgReceiptDiscrepancy: 70,
+    FgLocation: 80,
 }
 _KEY_NAMESPACE: Final = uuid.UUID("3d0c7f5e-52c1-5b0e-8a7b-09030903aa01")
 _NOT_PAYLOAD: Final = ("caller", "idempotency_key", "request_id")
@@ -120,6 +161,18 @@ SALES_DOCUMENT: Final = StateMachine(
         _D.CONFLICT: frozenset({_D.CANCELLED}),
     },
 )
+_C = FgCountState
+COUNT: Final = StateMachine(
+    "fg.count",
+    frozenset(_C.values),
+    {
+        _C.OPEN: frozenset({_C.SUBMITTED}),
+        _C.SUBMITTED: frozenset({_C.APPROVED, _C.REJECTED}),
+    },
+)
+DISCREPANCY: Final = StateMachine(
+    "fg.discrepancy", frozenset({"OPEN", "RESOLVED"}), {"OPEN": frozenset({"RESOLVED"})}
+)
 # Part B opens the other states. Until then they are refused here too: going back from PICKED frees picks
 # first.
 PART_A_STATES: Final = frozenset(
@@ -140,7 +193,8 @@ def db_guard() -> Iterator[None]:
         with transaction.atomic():
             yield
     except IntegrityError as exc:
-        reason = DB_RULES.get(rule_name(exc) or "")
+        name = rule_name(exc) or ""
+        reason = DB_RULES.get(name) or STOCK_AND_DELIVERY.get(name)
         if reason is not None:
             raise error(reason, detail="refused by the database guard") from None
         with db_rules():
@@ -242,7 +296,36 @@ class Command:
         check_version(obj, expected)
         return obj
 
+    def goods(self, *work_batch_ids: uuid.UUID) -> None:
+        """The work orders of these batches, then **all** batches of these orders (``production.locks``):
+        before the QC release, when Production posts in this command."""
+        of = WorkBatch.objects.filter(pk__in=work_batch_ids).values_list("work_order_id", flat=True)
+        orders = set(of)
+        self.lock_all(WorkOrder, orders)
+        batches = WorkBatch.objects.filter(work_order_id__in=orders).values_list("pk", flat=True)
+        self.lock_all(WorkBatch, batches)
+
     # --- writes
+    def post(self, kind: str, release: QualityReleaseRecord, qty: int, **values: Any) -> FgStockLedgerEntry:
+        """One entry of the stock ledger; the database writes the balance."""
+        with db_guard():
+            entry = FgStockLedgerEntry.objects.create(
+                kind=kind,
+                qc_release=release,
+                serial_id=release.serial_id,
+                qty=qty,
+                recorded_by_id=self.by,
+                **values,
+            )
+        entry.refresh_from_db()
+        return entry
+
+    def settle(self) -> None:
+        """The rules that wait for the commit speak now, as a refusal and not as an error at COMMIT."""
+        with db_guard(), connection.cursor() as cur:
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            cur.execute("SET CONSTRAINTS ALL DEFERRED")
+
     def create[M: models.Model](self, model: type[M], **values: Any) -> M:
         with db_guard():
             obj = model._default_manager.create(**values, created_by_id=self.by, updated_by_id=self.by)
@@ -270,11 +353,12 @@ class Command:
         reason: str = "",
         old: Mapping[str, Any] | None = None,
         new: Mapping[str, Any] | None = None,
+        what: tuple[str, Mapping[str, Any]] | None = None,
     ) -> None:
         """Audit row ``<resource>.<verb>`` and outbox event ``<resource>.<event>``: ids and states. The audit
         row, never the event, also keeps ``old`` and ``new``: the content that the tables forget (REV-0950,
-        REV-0957)."""
-        resource, payload = _describe(obj)
+        REV-0957). ``what``: resource and payload of a record that has no state of its own."""
+        resource, payload = _describe(obj) if what is None else (what[0], _texts(what[1]))
         record(
             self.uow,
             action=f"{resource}.{verb}",
@@ -283,14 +367,24 @@ class Command:
             event=f"{resource}.{event}",
             payload=payload,
             before={"state": before, **(old or {})} if before is not None else None,
-            after={"state": _state_of(obj), **(new or {})},
+            after={**({"state": _state_of(obj)} if what is None else {}), **(new or {})},
             reason=reason,
         )
+
+
+def _texts(values: Mapping[str, Any]) -> dict[str, Any]:
+    return {k: str(v) if isinstance(v, uuid.UUID) else v for k, v in values.items()}
 
 
 def _describe(obj: Any) -> tuple[str, dict[str, Any]]:
     if isinstance(obj, FgLocation):
         return "fg.location", {"id": str(obj.pk), "kind": obj.kind, "status": obj.status}
+    if isinstance(obj, FgCount):
+        ids: dict[str, Any] = {"id": obj.pk, "location_id": obj.location_id, "state": obj.state}
+        return "fg.count", _texts(ids)
+    if isinstance(obj, FgReceiptDiscrepancy):
+        ids = {"id": obj.pk, "qc_release_id": obj.qc_release_id, "serial_id": obj.qc_release.serial_id}
+        return "fg.discrepancy", _texts({**ids, "state": obj.state})
     payload = {"id": str(obj.pk), "customer_id": str(obj.customer_id), "state": obj.state}
     return ("dispatch.shipment" if isinstance(obj, DispatchShipment) else "dispatch.sales_document"), payload
 
@@ -298,7 +392,7 @@ def _describe(obj: Any) -> tuple[str, dict[str, Any]]:
 def run(operation: str, arguments: Mapping[str, Any], work: Callable[[Command], Outcome]) -> Outcome:
     """Run one command (module docstring). ``arguments`` = ``dict(locals())`` of the service, taken first."""
     caller: Caller = arguments["caller"]
-    authorize(caller, PERMISSION[operation])
+    authorize(caller, ACTION[operation])
     key: uuid.UUID | None = arguments["idempotency_key"]
     if key is None:
         raise IdempotencyKeyRequired()

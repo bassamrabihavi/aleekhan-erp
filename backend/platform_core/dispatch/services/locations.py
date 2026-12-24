@@ -11,6 +11,7 @@ from .. import inputs
 from ..commands import LOCATION, Command, Outcome, run
 from ..models import FgLocation, FgLocationKind, FgLocationStatus
 from ..refusals import R9, refuse
+from ..stock_models import FgStockBalance
 
 
 def trace(loc: FgLocation) -> dict[str, Any]:
@@ -52,8 +53,7 @@ def update_location(
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
-    """Rename or retire; an argument left out stays as it is. That a location with stock is not retired comes
-    with the stock balance (part B); today no location can hold stock."""
+    """Rename or retire; an argument left out stays as it is. A location that holds goods is not retired."""
     arguments = dict(locals())
 
     def work(cmd: Command) -> Outcome:
@@ -69,6 +69,8 @@ def update_location(
         retire = status is not None and (
             inputs.choice(status, FgLocationStatus.values, field="status") == FgLocationStatus.RETIRED
         )
+        if retire and FgStockBalance.objects.filter(location=loc, on_hand_qty__gt=0).exists():
+            refuse(R9.LOCATION_NOT_EMPTY, field="status", detail="the location still holds goods")
         if retire:
             cmd.step(LOCATION, loc, FgLocationStatus.RETIRED, **values)
             cmd.record(loc, "retire", "retired", before=before, old=old, new=trace(loc))

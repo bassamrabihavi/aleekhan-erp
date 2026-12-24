@@ -40,6 +40,7 @@ from platform_core.dispatch.delivery_models import (
     DispatchSerialCloseout,
 )
 from platform_core.dispatch.models import DispatchShipment, DispatchShipmentLine, FgLocation
+from platform_core.dispatch.rules import CORRECTION_EDGES, SHIPMENT_MACHINE
 from platform_core.dispatch.stock_models import (
     FgReceipt,
     FgReceiptDiscrepancy,
@@ -496,6 +497,25 @@ def test_goods_whose_receipt_production_took_back_alone_do_not_leave(w: World) -
         f.pick_all(sh, w.rec, w.loc)
 
 
+def test_a_second_booking_that_production_took_back_alone_does_not_leave(w: World) -> None:
+    """REV-0977: the good part of a returned receipt stands in Production under the id of its outcome."""
+    back = f.send_receipt_back(w.g, FgReceipt.objects.get(qc_release=w.rec))
+    f.count_back(back, 10)
+    f.reinspect(w.g, back, [("RELEASED", 10, w.rec, "A+")])
+    (again,) = f.close_return(w.g, back, w.loc)
+    assert again.new_qc_release is not None
+    with undone():  # while the second booking stands, its goods go; the first one, sent back, stops nothing
+        f.depart(f.pick_all(w.matched(4), again.new_qc_release, w.loc))
+    sh = f.pick_all(w.matched(4), again.new_qc_release, w.loc)
+    w.g.unreceive(again.pk)
+    with refused("ck_dispatch_pick_receipt_stands"):
+        f.depart(sh)
+    f.reopen(sh)
+    f.match(sh, [w.dl])
+    with refused("ck_dispatch_pick_receipt_stands"):
+        f.pick_all(sh, again.new_qc_release, w.loc)
+
+
 # ======================================================================================== departure
 def test_a_departure_is_whole_and_recorded_by_who_takes_the_step(w: World) -> None:
     sh, by = w.picked(4), user()
@@ -510,12 +530,6 @@ def test_a_departure_is_whole_and_recorded_by_who_takes_the_step(w: World) -> No
     ):
         with refused("ck_dispatch_shipment_departure_time"):
             f.step(sh, by, "DISPATCHED", dispatched_by=by, dispatched_at=wrong_time)
-    with refused("ck_dispatch_shipment_departure_time"):  # matched long ago, entered some days late
-        _triggers_off("dispatch_shipment")
-        _set(sh, document_matched_at=now - timedelta(9))
-        p.settle()
-        _raw("ALTER TABLE public.dispatch_shipment ENABLE TRIGGER USER")
-        f.step(sh, by, "DISPATCHED", dispatched_by=by, dispatched_at=now - timedelta(2))
     with refused("ck_fg_stock_ledger_dispatch_fits"):  # not before the step
         f.dispatch_entry(row, by)
 
@@ -541,6 +555,59 @@ def test_a_departure_is_whole_and_recorded_by_who_takes_the_step(w: World) -> No
     f.depart(sh, by)
     with refused("uq_fg_stock_ledger_pick_once"):  # INV-09-06: once
         f.dispatch_entry(row, by)
+
+
+def _matched_earlier(sh: DispatchShipment, at: datetime) -> None:
+    """TEST-ONLY: a match of an earlier day."""
+    _triggers_off("dispatch_shipment")
+    _set(sh, document_matched_at=at)
+    p.settle()
+    _raw("ALTER TABLE public.dispatch_shipment ENABLE TRIGGER USER")
+
+
+def test_a_departure_entered_late_keeps_its_real_time_and_says_why(w: World) -> None:
+    """REV-0979: left at 23:50, entered after midnight."""
+    sh, by, now = w.picked(4), user(), datetime.now(ZoneInfo("Asia/Tehran"))
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    left = midnight - timedelta(minutes=10)
+
+    def leave(at: Any, **over: Any) -> None:
+        f.step(sh, by, "DISPATCHED", dispatched_by=by, dispatched_at=at, **over)
+        for row in f.living_picks(sh):
+            f.dispatch_entry(row, by)
+
+    for reason in (f.REASON, None):  # yesterday, but before the match
+        with refused("ck_dispatch_shipment_departure_time"):
+            leave(left, late_entry_reason=reason)
+    _matched_earlier(sh, left - timedelta(1))
+    with refused("ck_dispatch_shipment_late_entry_reasoned"):
+        leave(left)
+    with refused("ck_dispatch_shipment_late_entry_reasoned"):  # the last moment of yesterday
+        leave(midnight - timedelta(microseconds=1))
+    for text in ("", "xx", " spaced "):
+        with refused("ck_dispatch_shipment_late_entry_reason"):
+            leave(left, late_entry_reason=text)
+    with refused("ck_dispatch_shipment_departure_time"):  # a reason opens neither the future
+        leave(now + timedelta(minutes=5), late_entry_reason=f.REASON)
+    with refused("ck_dispatch_shipment_departure_time"):  # nor the time before the match
+        leave(left - timedelta(1, seconds=1), late_entry_reason=f.REASON)
+    with refused("ck_dispatch_shipment_"):  # written with the departure only
+        _set(sh, late_entry_reason=f.REASON)
+    with refused("ck_dispatch_shipment_"):
+        f.step(sh, by, "DRAFT", reopen_reason=f.REASON, late_entry_reason=f.REASON)
+    with undone():  # the first moment of today is not late
+        leave(max(midnight, left))
+    with undone():  # a reason on the same day does no harm
+        leave(Now(), late_entry_reason=f.REASON)
+    leave(left, late_entry_reason=f.REASON)
+    p.settle()
+    sh = _fresh(sh)
+    entered = FgStockLedgerEntry.objects.get(kind="DISPATCH", shipment_line__shipment=sh)
+    assert sh.dispatched_at == left and sh.dispatched_by == by == entered.recorded_by
+    assert entered.recorded_at >= midnight  # when it was entered stays visible
+    for change in ({"late_entry_reason": None}, {"dispatched_at": Now()}):
+        with refused("ck_dispatch_shipment_step_columns"):
+            _set(sh, **change)
 
 
 def test_goods_that_left_never_come_back_by_a_state(w: World) -> None:
@@ -604,6 +671,224 @@ def test_results_only_grow_and_nothing_else_changes(w: World) -> None:
     assert _fresh(sh).state == "CUSTOMER_RECEIVED" and _facts(w) == (0, 4, 0)
     with refused("ck_dispatch_shipment_line_"):  # nothing is still on the way
         _result(sh, lost_qty=1)
+
+
+def _numbers(sh: DispatchShipment) -> tuple[str, int, int, int]:
+    sl = _line(sh)
+    return _fresh(sh).state, sl.received_qty, sl.refused_qty, sl.lost_qty
+
+
+def test_the_edges_of_a_correction_are_those_of_the_rules() -> None:
+    mine = {tuple(e.split(">")) for e in GUARDS.CORRECTION_EDGES}
+    assert mine == {(str(a), str(b)) for a, b in CORRECTION_EDGES}
+    assert not any(SHIPMENT_MACHINE.can(a, b) for a, b in CORRECTION_EDGES)
+
+
+def test_a_corrected_result_supersedes_the_proof_and_keeps_the_old_numbers(w: World) -> None:
+    """N9-14. The states, the closeout and the drawn quantity stay exact at every step."""
+    sh, by = w.shipped(10), user()
+    line = str(_line(sh).pk)
+    f.deliver(sh, received=10)
+    assert _numbers(sh) == ("CUSTOMER_RECEIVED", 10, 0, 0)
+    f.correct(sh, received=7, by=by)  # three pieces are on the way again
+    assert _numbers(sh) == ("DISPATCHED", 7, 0, 0) and _facts(w) == (3, 7, 0)
+    f.correct(sh, received=7, lost=3)
+    assert _numbers(sh) == ("RETURN_PENDING", 7, 0, 3)
+    f.correct(sh, received=9)
+    assert _numbers(sh) == ("DISPATCHED", 9, 0, 0)
+    refusal = f.correct(sh, received=7, refused=3)
+    assert _numbers(sh) == ("RETURN_PENDING", 7, 3, 0) and refusal is not None
+    f.correct(sh, received=8, refused=2)
+    assert _fresh(refusal).state == "CANCELLED"
+    f.correct(sh, received=10)
+    assert _numbers(sh) == ("CUSTOMER_RECEIVED", 10, 0, 0)
+    assert [x[1:] for x in _history(w)] == [
+        ("CLOSE", "DISPATCHED"),
+        ("REOPEN", "GOODS_LOST"),
+        ("CLOSE", "RESULT_CORRECTED"),
+        ("REOPEN", "GOODS_REFUSED"),
+        ("CLOSE", "RESULT_CORRECTED"),
+    ]
+    assert _fresh(w.dl).drawn_qty == 10  # no correction gives the document anything back
+    proofs = list(DispatchDeliveryProof.objects.filter(shipment=sh).order_by("created_at"))
+    old = [tuple((x.results_when_superseded or [{}])[0].values()) for x in proofs[:-1]]
+    keys = {"shipment_line_id", "received_qty", "refused_qty", "lost_qty"}
+    assert all(set((x.results_when_superseded or [{}])[0]) == keys for x in proofs[:-1])
+    told = [(10, 0, 0), (7, 0, 0), (7, 0, 3), (9, 0, 0), (7, 3, 0), (8, 2, 0)]
+    assert [set(map(str, x)) for x in old] == [{line, *map(str, t)} for t in told]
+    assert proofs[-1].results_when_superseded is None and proofs[0].correction_reason is None
+    assert proofs[1].created_by == by and proofs[1].correction_reason == f.REASON
+    f.reconcile(sh)
+    with refused("ck_dispatch_delivery_proof_after_departure"):  # reconciled is final
+        f.correct(sh, received=9)
+
+
+def test_a_result_falls_only_with_the_proof_that_corrects_it(w: World) -> None:
+    sh, by = w.shipped(4), user()
+    with refused("ck_dispatch_delivery_proof_corrects"):  # nothing to correct yet
+        f.proof(sh, by, correction_reason=f.REASON)
+    f.deliver(sh, received=3)
+    rule = "ck_dispatch_shipment_line_results_grow"
+    with refused(rule):
+        f.proof(sh, by)  # a new proof without a reason corrects nothing
+        _result(sh, by, received_qty=1)
+    with refused(rule):  # somebody else's correction
+        f.proof(sh, by, correction_reason=f.REASON)
+        _result(sh, user(), received_qty=1)
+    for reason in ("", "xx"):
+        with refused("ck_dispatch_delivery_proof_correction_reason"):
+            f.proof(sh, by, correction_reason=reason)
+    with refused("ck_dispatch_delivery_proof_results_by_database"):
+        f.proof(sh, by, results_when_superseded=[])
+    f.correct(sh, received=2, by=by)
+    one = DispatchDeliveryProof.objects.get(shipment=sh, superseded_at=None)
+    with refused("immutable"):
+        _set(one, correction_reason=None)
+    with refused("immutable"):
+        _set(one, created_at=Now())
+    _set(one, results_when_superseded=[1])
+    assert _fresh(one).results_when_superseded is None  # nobody writes it by hand
+    f.deliver(sh, received=2)
+    done = DispatchDeliveryProof.objects.get(pk=one.pk).results_when_superseded
+    assert done is not None and done[0]["received_qty"] == 2
+    _set(one, results_when_superseded=None)
+    assert _fresh(one).results_when_superseded == done
+    assert _numbers(sh)[0] == "CUSTOMER_RECEIVED"
+    with refused("ck_dispatch_shipment_line_"):  # accepted by the customer, no correction
+        _result(sh, by, received_qty=1)
+
+
+def _older_proof(sh: DispatchShipment) -> None:
+    """TEST-ONLY: as if this transaction had begun after the valid proof (a test is one transaction)."""
+    _triggers_off("dispatch_delivery_proof")
+    one = DispatchDeliveryProof.objects.get(shipment=sh, superseded_at=None)
+    _set(one, created_at=datetime.now(UTC) - timedelta(hours=1))
+    p.settle()
+    _raw("ALTER TABLE public.dispatch_delivery_proof ENABLE TRIGGER USER")
+
+
+def test_the_proof_of_an_earlier_transaction_corrects_nothing(w: World) -> None:
+    """The time of a proof is written by the database, so a later one cannot be claimed."""
+    sh, by = w.shipped(4), user()
+    f.deliver(sh, received=3)
+    f.correct(sh, received=2, by=by)
+    _older_proof(sh)
+    with refused("ck_dispatch_shipment_line_results_grow"):
+        _result(sh, by, received_qty=1)
+    future = datetime.now(UTC) + timedelta(hours=1)
+    claimed = f.proof(sh, by, created_at=future)
+    assert _fresh(claimed).created_at < future
+
+
+def test_a_correction_never_falls_below_what_a_return_uses(w: World) -> None:
+    sh = w.shipped(8)
+    refusal = f.deliver(sh, received=4, refused=1)
+    assert refusal is not None
+    wrong = f.authorize("DISPATCH_ENTRY_ERROR", _line(sh), 1)
+    f.count_back(wrong, 1)
+    back = f.authorize("AFTER_ACCEPTANCE", _line(sh), 2)
+    rule = "ck_dispatch_shipment_line_used_by_return"
+    with refused(rule):  # authorised, not counted yet
+        f.correct(sh, received=1, refused=1)
+    f.count_back(back, 1)
+    with refused(rule):  # one was counted
+        f.correct(sh, received=0, refused=1)
+    drawn = _fresh(w.dl).drawn_qty
+    f.correct(sh, received=1, refused=1)
+    f.correct(sh, received=1)  # the refusal is taken back, the counted wrong departure stays in refused_qty
+    assert _numbers(sh) == ("RETURN_PENDING", 1, 1, 0) and _fresh(w.dl).drawn_qty == drawn == 7
+    by = user()
+    with refused(rule):
+        f.proof(sh, by, correction_reason=f.REASON)
+        _result(sh, by, refused_qty=0)
+    f.correct(sh, received=1, refused=2)
+    open_refusal = DispatchReturn.objects.get(origin="REFUSED", state="AUTHORIZED")
+    f.count_back(open_refusal, 1)
+    with refused(rule):  # counted goods are here, whatever the customer says
+        f.correct(sh, received=1)
+
+
+def test_refused_goods_are_cancelled_only_by_a_correction(w: World) -> None:
+    sh = w.shipped(4)
+    refusal = f.deliver(sh, refused=2)
+    assert refusal is not None
+    with refused("ck_dispatch_return_refusal_corrected"):
+        f.cancel_return(refusal)
+    by = user()
+    with refused("ck_dispatch_return_refusal_corrected"):  # a proof that corrects nothing
+        f.proof(sh, by)
+        f.cancel_return(refusal, by)
+    with refused("ck_dispatch_shipment_line_refused_returned"):  # the line follows its returns
+        f.proof(sh, by, correction_reason=f.REASON)
+        f.cancel_return(refusal, by)
+
+
+def test_the_state_follows_a_correction(w: World) -> None:
+    sh, by = w.shipped(4), user()
+    f.deliver(sh, received=2, lost=2)
+
+    def corrected(**cols: int) -> None:
+        f.proof(sh, by, correction_reason=f.REASON)
+        _result(sh, by, **cols)
+
+    with refused("ck_dispatch_shipment_state_follows"):  # nothing is lost any more
+        corrected(lost_qty=0)
+    for state in ("DISPATCHED", "CUSTOMER_RECEIVED"):
+        with refused("ck_dispatch_shipment_back_by_correction"):
+            f.step(sh, by, state)
+    with refused("ck_dispatch_shipment_all_received"):
+        corrected(lost_qty=0)
+        f.step(sh, by, "CUSTOMER_RECEIVED")
+    with refused("ck_dispatch_shipment_state_follows"):  # one is still lost
+        corrected(lost_qty=1)
+        f.step(sh, by, "DISPATCHED")
+    for over in ({"dispatched_at": Now()}, {"dispatched_by": user()}, {"late_entry_reason": f.REASON}):
+        with refused("ck_dispatch_shipment_departure_kept"):
+            corrected(lost_qty=0)
+            f.step(sh, by, "DISPATCHED", **over)
+    f.correct(sh, received=4)
+    with refused("ck_dispatch_shipment_state_follows"):  # not everything is accepted any more
+        corrected(received_qty=3)
+    _older_proof(sh)
+    r = f.authorize("AFTER_ACCEPTANCE", _line(sh), 1)
+    f.cancel_return(r)  # a cancelled return leaves the state, as before
+    assert _numbers(sh) == ("RETURN_PENDING", 4, 0, 0)
+
+
+def test_a_correction_does_not_ship_twice_what_was_replaced(w: World) -> None:
+    """INV-09-05: the lost pieces were owed again and their replacement is planned."""
+    sh = w.shipped(10)
+    f.deliver(sh, received=8, lost=2)
+    plan = f.shipment_for(w.line, 2)
+    with refused("ck_dispatch_shipment_line_replaced"):
+        f.correct(sh, received=9, lost=1)
+    f.correct(sh, received=7, lost=3)  # still less has arrived: nothing is in the way
+    f.cancel(plan)
+    f.correct(sh, received=10)
+    assert _facts(w) == (0, 10, 0)
+
+
+def test_a_corrected_closing_names_its_cause(w: World) -> None:
+    sh, by = w.shipped(10), user()
+    f.deliver(sh, received=8, lost=2, by=by)
+
+    def corrected(who: User, cause: str) -> None:
+        f.proof(sh, by, correction_reason=f.REASON)
+        _result(sh, by, lost_qty=0)
+        f.step(sh, by, "DISPATCHED")
+        f.closeout(w.serial, "CLOSE", cause, who)
+
+    left_by = _fresh(sh).dispatched_by
+    for who, cause in ((user(), "RESULT_CORRECTED"), (by, "DISPATCHED"), (left_by, "DISPATCHED")):
+        with refused("ck_dispatch_serial_closeout_caused"):
+            corrected(who, cause)
+    with undone():
+        corrected(by, "RESULT_CORRECTED")
+    with refused("ck_dispatch_serial_closeout_caused"):  # who sent the goods corrects: still no departure
+        f.proof(sh, left_by, correction_reason=f.REASON)
+        _result(sh, left_by, lost_qty=0)
+        f.step(sh, left_by, "DISPATCHED")
+        f.closeout(w.serial, "CLOSE", "DISPATCHED", left_by)
 
 
 def test_the_state_follows_the_results(w: World) -> None:
@@ -780,7 +1065,7 @@ def test_only_a_return_after_acceptance_is_cancelled(w: World) -> None:
     sh = w.shipped(4)
     f.deliver(sh, received=2)
     wrong = f.authorize("DISPATCH_ENTRY_ERROR", _line(sh), 1)
-    with refused("ck_dispatch_return_cancel_after_acceptance_only"):
+    with refused("ck_dispatch_return_cancel_origin"):
         f.cancel_return(wrong)
     r = f.authorize("AFTER_ACCEPTANCE", _line(sh), 1)
     for reason in (None, "x"):
@@ -1291,6 +1576,21 @@ def test_blocked_goods_leave_only_on_the_decision_of_qc(w: World) -> None:
         f.issue_blocked(b, w.loc, 2)
     f.issue_blocked(b, w.loc, 1)
     assert f.on_hand(w.rec, w.loc) == 7
+
+
+def test_the_ended_rest_of_a_blocked_decision_is_free_again(w: World) -> None:
+    """REV-1341 of PHASE_08: only what was posted out counts from then on."""
+    h = p.hold(w.rec)
+    b = p.blocked(h, 6, "SCRAP")
+    f.issue_blocked(b, w.loc, 2)
+    p.issue(b, 2)
+    assert _rows("SELECT public.phase09_free_stock(%s)", [w.rec.pk]) == [(4,)]
+    _set(b, state="ENDED", ended_by=user(), ended_at=Now(), end_reason=f.REASON)
+    with refused("ck_fg_stock_ledger_issue_open"):
+        f.issue_blocked(b, w.loc, 1)
+    p.lift(h)
+    assert _rows("SELECT public.phase09_free_stock(%s)", [w.rec.pk]) == [(8,)]
+    f.depart(f.pick_all(w.matched(8), w.rec, w.loc))
 
 
 # ======================================================================================== closeout

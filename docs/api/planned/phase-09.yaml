@@ -38,6 +38,11 @@ x-aleekhan-fragment:
     INVALID: VALIDATION_FAILED
     CODE_ALREADY_EXISTS: VALIDATION_FAILED
     STATE_NOT_ALLOWED: STATE_TRANSITION_NOT_ALLOWED
+    LOCATION_NOT_EMPTY: STATE_TRANSITION_NOT_ALLOWED
+    GOODS_NOT_RECEIVED: STATE_TRANSITION_NOT_ALLOWED
+    COUNT_EMPTY: STATE_TRANSITION_NOT_ALLOWED
+    COUNT_STALE: STATE_TRANSITION_NOT_ALLOWED
+    COUNT_SURPLUS_NOT_RECEIVED: STATE_TRANSITION_NOT_ALLOWED
     APPROVER_IS_MAKER: SELF_APPROVAL_FORBIDDEN
   rules:
     stock_out: dispatchShipment is the only operation that takes goods out of stock for a customer; a sales document
@@ -1157,8 +1162,9 @@ paths:
       operationId: approveFgCount
       summary: Approve and post the differences
       description: 'Requires permission `fg.count.approve` (planned roles: warehouse_manager; no role holds it before
-        the matrix is seeded). A record outside the caller''s scope answers 404. The approver is not a counter;
-        a surplus above what QC released is refused (INV-09-02).'
+        the matrix is seeded). A record outside the caller''s scope answers 404. The approver is not a counter.
+        A difference needs a reason (DEC-131). A surplus only puts back what an earlier count took out; other pieces
+        are received with a receipt (COUNT_SURPLUS_NOT_RECEIVED).'
       x-aleekhan-permission: fg.count.approve
       x-aleekhan-planned-roles:
       - warehouse_manager
@@ -1167,6 +1173,12 @@ paths:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgCountApproveRequest'
       responses:
         '200':
           description: Success
@@ -2904,6 +2916,7 @@ components:
       - state
       - location_id
       - lines
+      - uncounted_release_ids
       - counted_by
       - decided_by
       - row_version
@@ -2924,6 +2937,16 @@ components:
           maxItems: 500
           items:
             $ref: '#/components/schemas/FgCountLine'
+        uncounted_release_ids:
+          type:
+          - array
+          - 'null'
+          maxItems: 500
+          description: Releases with goods in the location that no line names; nothing is posted for them. Null while
+            OPEN (blind) and after the decision.
+          items:
+            type: string
+            format: uuid
         counted_by:
           type: array
           maxItems: 50
@@ -2938,6 +2961,16 @@ components:
         row_version:
           type: integer
           minimum: 1
+    FgCountApproveRequest:
+      type: object
+      description: The reason is required when a line differs from the books, else REQUIRED on the field reason.
+      additionalProperties: false
+      required: []
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
     FgCountCreateRequest:
       type: object
       description: The counter is the signed-in user, never typed.
@@ -3492,12 +3525,17 @@ components:
       - INVALID
       - CODE_ALREADY_EXISTS
       - STATE_NOT_ALLOWED
+      - LOCATION_NOT_EMPTY
+      - GOODS_NOT_RECEIVED
+      - COUNT_EMPTY
+      - COUNT_STALE
+      - COUNT_SURPLUS_NOT_RECEIVED
       - APPROVER_IS_MAKER
       description: Field-level codes in Problem.errors[]; top-level ErrorCode is unchanged.
     FgStockRow:
       type: object
-      description: dispatchable = on hand - picked when INV-09-04 holds, else 0 with the reasons; 0 for every row
-        while the grade rule (DEC-019) is undecided. A returned row has a return and no release (INV-09-10).
+      description: dispatchable = on hand - picked, at most what is free of the release, when INV-09-04 holds, else
+        0 with the reasons. Rows of one release share its free pieces; the summary counts them once. A returned row has a return and no release (INV-09-10).
       additionalProperties: false
       required:
       - serial_id
@@ -4095,6 +4133,7 @@ components:
                 - GOODS_REFUSED
                 - GOODS_LOST
                 - ORDER_QTY_CHANGED
+                - RESULT_CORRECTED
               net_shipped_qty:
                 type: integer
                 minimum: 0

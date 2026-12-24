@@ -16,7 +16,15 @@ import pytest
 
 from platform_core.dispatch import commands, inputs
 from platform_core.dispatch import models as dispatch_models
-from platform_core.dispatch.commands import DB_RULES, LOCATION, LOCK_RANK, PERMISSION, SALES_DOCUMENT, edge
+from platform_core.dispatch.commands import (
+    ACTION,
+    DB_RULES,
+    LOCATION,
+    LOCK_RANK,
+    PERMISSION,
+    SALES_DOCUMENT,
+    edge,
+)
 from platform_core.dispatch.models import SalesDocumentState
 from platform_core.dispatch.refusals import R9, REASON_CODE
 from platform_core.dispatch.rules import SHIPMENT_MACHINE, ShipmentState
@@ -43,15 +51,15 @@ def test_operations_and_permissions_are_those_of_the_contract() -> None:
     for operation, permission in PERMISSION.items():
         assert api[operation]["x-aleekhan-permission"] == permission, operation
     assert set(COMMANDS) == {o for o in PERMISSION if not o.startswith(("list", "get", "check"))}
-    # part B has no function here that could look like a working one
+    # the delivery side of part B has no function here that could look like a working one
     later = {
         "pickShipment",
         "dispatchShipment",
         "confirmCustomerReceipt",
         "reconcileShipment",
-        "postFgReceipt",
+        "receiveReturn",
     }
-    assert later <= set(api) and not later & set(PERMISSION)
+    assert later <= set(api) and not later & set(ACTION)
 
 
 def test_commands_take_exactly_the_contract_input() -> None:
@@ -141,11 +149,17 @@ def test_every_database_rule_is_mapped_or_known_as_unreachable() -> None:
 def test_lock_order() -> None:
     names = [m.__name__ for m, _r in sorted(LOCK_RANK.items(), key=lambda x: x[1])]
     assert names == [
-        "FgLocation",
+        "FgCount",
         "DispatchShipment",
         "CustomerOrderLine",
         "DispatchSalesDocument",
         "DispatchSalesDocumentLine",
+        "WorkOrder",
+        "WorkBatch",
+        "QualityReleaseRecord",
+        "FgReceipt",
+        "FgReceiptDiscrepancy",
+        "FgLocation",
     ]
     assert len(set(LOCK_RANK.values())) == len(LOCK_RANK)
     cmd = commands.Command.__new__(commands.Command)
@@ -187,11 +201,23 @@ def test_events_say_nothing_but_ids_and_states() -> None:
         "dispatch.shipment.document_matched",
         "dispatch.shipment.reopened",
         "dispatch.shipment.cancelled",
+        "fg.receipt.confirmed",
+        "fg.receipt.document_matched",
+        "fg.discrepancy.opened",
+        "fg.discrepancy.resolved",
+        "fg.stock.moved",
+        "fg.stock.issued_blocked",
+        "fg.stock.adjusted",
+        "fg.count.started",
+        "fg.count.line_recorded",
+        "fg.count.submitted",
+        "fg.count.approved",
+        "fg.count.rejected",
     }
     for t in ours:
         spec = CATALOGUE.get(t)
         assert spec is not None
-        assert set(spec.versions[1]) <= {"id", "customer_id", "state", "kind", "status"}, t
+        assert all(k in {"id", "state", "kind", "status"} or k.endswith("_id") for k in spec.versions[1]), t
 
 
 def test_documented_gaps_cover_the_contract() -> None:

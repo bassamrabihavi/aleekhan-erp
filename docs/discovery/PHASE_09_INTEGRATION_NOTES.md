@@ -367,7 +367,7 @@ changes `phase08_receivable`, `phase09_receipt_guard` changes with it.** The sec
   per line with a difference, recorded by the approver, in the same transaction. Post shortages before surpluses: a piece found in another place must first leave the sum.
 - `ck_fg_stock_ledger_surplus_restores` needs a reason of its own: reject the count, receive the pieces, count again.
 - A location that is retired while it holds goods: `ck_fg_location_empty_to_retire`; give it a reason in `DB_RULES`.
-- Contract gap: `approveFgCount` has no body, but a difference is posted with a reason. The operation needs `reason` (required when there is a difference).
+- Contract gap: `approveFgCount` has no body, but a difference is posted with a reason. The operation needs `reason` (required when there is a difference). Done in the fragment (§29).
 - A stock row that no line names is not reported by the database (as PHASE_06). The engine should list it at the submit.
 
 **For B2.**
@@ -425,6 +425,7 @@ differ. The commit refuses a missing one.
 | Pick | INSERT the picks, then the step PICKED. A pick without the step does not survive the commit |
 | Reopen, cancel | Only the step: the database frees the picks and gives the drawn quantity back |
 | Departure | Step DISPATCHED (`dispatched_by` = actor) → one DISPATCH entry per pick → PHASE_08's USE per line and release that names a permit → closeout per serial |
+| Correction of a delivery (N9-14) | Supersede the old proof (the database keeps the numbers of the lines on it), INSERT the new one with `correction_reason` → cancel REFUSED returns that nobody counted, when the refused number changes → new totals on the lines → REFUSED return for more refused pieces → step, also back (CUSTOMER_RECEIVED → DISPATCHED, RETURN_PENDING → DISPATCHED or CUSTOMER_RECEIVED) → closeout with the cause RESULT_CORRECTED when it closes again. All in one transaction of one person |
 | Delivery | Supersede the old proof, INSERT the new one → totals on the lines → REFUSED return for refused pieces → step (CUSTOMER_RECEIVED only when all is accepted and nothing came back, RETURN_PENDING for a refusal or a loss) → closeout |
 | Authorise a return | INSERT → shipment to RETURN_PENDING, unless it is already or is RECONCILED → closeout |
 | Wrong receipt | `reverse_fg_receipt` first → INSERT the return → RECEIPT_RETURN entries (one per place) → notice of PHASE_08 with exactly this release → an OPEN discrepancy of that counter: RECEIPT_RETURNED |
@@ -439,7 +440,11 @@ differ. The commit refuses a missing one.
 |---|---|
 | No single function of PHASE_08 answers "may this grade ship". Ours joins `phase08_required_grade`, the grade ranks and `phase08_permit_fits`. An order without a known required grade ships nothing. An expired permit stops the departure | `phase09_grade_allowed` |
 | A release that names a permit is booked on it for every shipped piece, also when the order does not need it any more | `ck_dispatch_shipment_permit_booked` |
-| Results are totals that only grow; a wrong answer of the customer is not corrected downwards | `ck_dispatch_shipment_line_results_grow` |
+| Results are totals that only grow, except in a correction (N9-14, PROVISIONAL): then they may fall, but not below what a counted or authorised return of the line uses, and not when the lost or refused pieces were replaced by another shipment already | `phase09_correcting`, `ck_dispatch_shipment_line_results_grow`, `…_used_by_return`, `…_replaced` |
+| A correction is proved by a valid proof with a reason, written by the same person since the transaction began. It needs an earlier proof. After RECONCILED nothing is corrected. The part of `refused_qty` that the database wrote (counted wrong departures) stays | `phase09_correcting`, `ck_dispatch_delivery_proof_corrects` |
+| The old numbers stay readable: the database writes them per line on the proof when it is superseded; nobody else can write or change them | `results_when_superseded` |
+| A REFUSED return that nobody counted is cancelled only by a correction; otherwise a wrong refusal could never be taken back | `ck_dispatch_return_refusal_corrected` |
+| Goods of a decision that QC ended (PHASE_08, REV-1341) block only what was posted out, and nothing more is posted out on it | `phase09_free_stock`, `ck_fg_stock_ledger_issue_open` |
 | Pieces whose departure is reported as a mistake are counted before anything else is said of them | `ck_dispatch_shipment_line_waits_for_count` |
 | `refused_qty` holds refusals and counted wrong departures; the database writes the second part, together with `drawn_qty` | `phase09_return_counted` |
 | Received, refused and lost pieces need a valid proof; its day lies between the departure and today (Tehran). File: CLEAN, not S1. The name must contain `*` | `phase09_check_shipment`, `phase09_delivery_proof_guard` |
@@ -447,7 +452,7 @@ differ. The commit refuses a missing one.
 | A wrong receipt is judged by quantity (pieces cannot be told apart): enough unpicked goods of the release are here, none waits in a counted return | `phase09_return_guard` |
 | The entries of a return never exceed it, in any state and in any later transaction: out of storage ≤ `qty`, into quarantine ≤ `counted_qty`, out of quarantine (three kinds together) ≤ `counted_qty` (REV-0970) | `ck_fg_stock_ledger_within_return` |
 | Per shipment line and release never more comes back than left under it, over all decided returns of the line (REV-0973). QC names the release at its decision, so this is judged at REINSPECTED | `ck_dispatch_return_within_release` |
-| A departure is recorded on its own day (Tehran), not before the match of its document and not in the future (REV-0974) | `ck_dispatch_shipment_departure_time` |
+| A departure keeps its real time: not before the match of its document, not in the future. On another day (Tehran) than the entry it needs `late_entry_reason`. Who entered it is `dispatched_by`; when, is `recorded_at` of its ledger entries (REV-0974, REV-0979) | `ck_dispatch_shipment_departure_time`, `ck_dispatch_shipment_late_entry_reasoned` |
 | The short count of a wrong grade is a second discrepancy, at most one per return, beside the one of the receipts, at most one OPEN per release. Neither blocks or covers the other (REV-0976) | `uq_fg_receipt_discrepancy_one_open`, `uq_fg_receipt_discrepancy_return`, `phase09_receipt_complete` |
 | Who counted a receipt does not send it back; who sends goods of the store back does not count them | `ck_dispatch_return_by_other`, `ck_dispatch_return_counted_by_other` |
 | Goods that QC blocked and the store has not issued are not free: they lower what can be picked or sent back | `phase09_free_stock` |
@@ -464,6 +469,8 @@ differ. The commit refuses a missing one.
 - **QC's decision on a return, before it is refused here.** PHASE_08 checks shipped pieces only under a permit. If QC decides more pieces under a release than left under it, step REINSPECTED
   is refused and the decision of PHASE_08 stands: the return stays in quarantine. The engine must offer the quantity per release before QC decides (DISPATCH entries of the line per
   release, less decided returns), and PHASE_08 should ask for it.
+- **A second end without a way out (REV-0978).** A wrong grade of 10 pieces is counted 9; the tenth is found later. It cannot be counted in (the return is counted once) and not received (its release is held for the wrong grade). No agreed rule gives a way out,
+  so the discrepancy of the return keeps the fact and the piece waits outside the books until somebody decides.
 - A second entry for a committed fact was looked for everywhere (REV-0970). RECEIPT, COUNT_*, DISPATCH and outcome entries are unique per receipt, count line, pick and outcome, and the guard compares
   place and quantity with the fact. ISSUE_* is limited by QC's decision under the lock of the release. A second USE of a permit is a table of PHASE_08 and is not seen here.
 - `shipment_line_id`, `return_id` and `receipt_id` in tables of PHASE_08 are plain ids. A USE or a notice for a line or return that does not exist is not seen from here.
@@ -473,13 +480,67 @@ differ. The commit refuses a missing one.
 
 **What part A must change in the engine.** `DB_RULES` maps the names of 0901; the names of 0907 are not mapped, so they reach the user as a generic refusal. New since the review, each with its own
 reason: `ck_fg_stock_ledger_within_return`, `ck_dispatch_return_within_release`, `ck_dispatch_shipment_departure_time`, `ck_dispatch_serial_closeout_caused`, `ck_dispatch_return_reversed_alone`,
-`ck_dispatch_pick_receipt_stands`. `ck_dispatch_shipment_pick_not_provable` does
+`ck_dispatch_pick_receipt_stands`. Done for all of them in `dispatch/guard_names.py` (§29). `ck_dispatch_shipment_pick_not_provable` does
 not occur any more.
 
-**Contract gaps.** No ledger kind of its own for goods that leave because of a wrong grade (RECEIPT_RETURN without a receipt is used). `approveFgCount` has no `reason` (§27).
+**Contract gaps.** `dispatchShipment` needs `late_entry_reason`, `confirmCustomerReceipt` a way to correct (`correction_reason`, new totals); both come with their commands. No ledger kind of its own for goods that leave because of a wrong grade (RECEIPT_RETURN without a receipt is used).
 
 **Time.** See §27 on the 90 s limit of the PHASE_07 rollback test: three more migrations make it slower still.
 
-**Open questions.** (1) May a result of a delivery be corrected downwards, and by whom? (2) After a loss: is there an insurance or damage step before RECONCILED? (3) A pick has no expiry: who
-frees goods that wait for a shipment that never leaves? (4) A lorry that leaves shortly before midnight and is entered
-after it is refused by the day rule, and so is any late entry: is that wanted, or does a named person record it later with a reason? (5) §27 question 1 stays open; 2 is settled, 3 is answered (a receipt is needed).
+**Open questions.** (1) Provisional (N9-14): the warehouse manager corrects a result, with a reason; confirm. After RECONCILED too? (2) After a loss: is there an insurance or damage step before RECONCILED? (3) A pick has no expiry: who
+frees goods that wait for a shipment that never leaves? (4) Built (REV-0979): a late entry keeps its real time and
+needs a reason. How many days late may it be, and may every warehouse officer do it? (5) §27 question 1 stays open; 2 is settled, 3 is answered (a receipt is needed).
+
+## 29. The stock side of the engine: 09.3 part B, first half (2026-12-24)
+**What exists.** Services without HTTP: `dispatch/services/receipts.py`, `stock.py`, `counts.py`, `stock_reads.py`, the retirement rule in `locations.py`; `dispatch/partners.py` (all calls into
+Production and Quality), `dispatch/production_port.py` (built, **not connected**, see Ports), `dispatch/guard_names.py` (rule names of 0904 / 0907 → reasons). Tests: `test_phase09_stock_engine.py`,
+`…_pure.py`, `…_races.py`, world in `phase09_stock_world.py`. Not here: returns, pick, departure, delivery and its correction, closeout, reconcile. `updateFgLocation` refuses LOCATION_NOT_EMPTY.
+No permission is seeded: the product answers 403 for all of them. `STOCK_PERMISSION` holds the 19 operations, apart from `PERMISSION`, which says what is routed.
+
+| Command | Order inside the transaction | Events |
+|---|---|---|
+| `postFgReceipt` | work order, all its batches, release, location locked → Production books with a new receipt id → `fg_receipt` with this id → RECEIPT entry → with `final_count` and a rest: discrepancy, unless one is open | `fg.receipt.confirmed`, `fg.discrepancy.opened` |
+| `matchReceiptDocument` | receipt; the number once | `fg.receipt.document_matched` |
+| `resolveFgDiscrepancy` | release, discrepancy; moves no stock | `fg.discrepancy.resolved` |
+| `moveFgStock` | release, both locations in id order → MOVE entry | `fg.stock.moved` |
+| `issueBlockedStock` | work order, batches, release, location → ISSUE_* entry → `quality.blocked.goods_issued` with the **total** of our ledger → Production opens the batch | `fg.stock.issued_blocked` |
+| `startFgCount`, `recordFgCountLine`, `submitFgCount` | count; the submit locks all releases in id order, the database writes the expected quantities | `fg.count.started`, `…line_recorded`, `…submitted` |
+| `approveFgCount`, `rejectFgCount` | count, all releases → decision → one COUNT_IN / COUNT_OUT entry per difference | `fg.count.approved` and, with a difference, one `fg.stock.adjusted`; `fg.count.rejected` |
+
+Events carry ids and states only. Discovery §7.5 names quantity and unit for some of them; that was not built, because no event of this module carries a quantity. A consumer reads the ledger.
+
+**Lock order** (`LOCK_RANK`): count, shipment, order lines, sales document, document line, work order, batches, QC release, receipt, discrepancy, location, balance. The location moved from the first to the last place.
+It agrees with §28. The second half puts the return behind the shipment, and serial and permit in their places there.
+
+**Readings.**
+- A receipt is limited by the release **and** by the good output of its batch that nobody received (`partners.receivable`).
+- A held release is listed as receivable goods with the quantity 0, so the store sees why nothing can be done.
+- Nobody who counted any receipt of a release answers its discrepancy; GOODS_FOUND needs the receipt first (`GOODS_NOT_RECEIVED`).
+- Every line raises the version of the count, so nobody submits over a line that he has not seen. Goods in the location that no line names are a warning (`STOCK_NOT_COUNTED`) and are listed for the approver (`uncounted_release_ids`); nothing is posted for them.
+- Two counts of one location may run at the same time; the second approval is stale when the first changed something.
+- Missing pieces that are picked for a shipment stop the approval (`STOCK_NOT_AVAILABLE`): first reopen the shipment.
+- Held goods may move between storages and into quarantine, never out of it.
+- `dispatchable_qty` of a row uses the rule of the pick without the sales document, which belongs to a shipment. Rows of one release share its free pieces; the summary counts them once.
+- A receipt that was sent back is in no figure of the summary. "Today" is the day of Tehran.
+- The matching of the Rahkaran number may be done by the counter himself: no rule asks for a second person.
+
+**Ports.** The integration must call `dispatch.production_port.connect()` in `apps.py`, beside Quality. It was tried and works, but two cases of `test_phase08_product_engine_returns.py::test_refused_goods_for_rework_wait_for_the_port_of_phase_09` then fail:
+they expect INTERFACE_NOT_CONNECTED and get INVALID (no such customer return). Still refused and nothing written; the owner of that test changes it. Until then `postFgReceipt` answers INTERFACE_NOT_CONNECTED. Our tests connect the port themselves.
+`FinishedGoodsPort`: receipts need `fg.receipt.post` / `fg.receipt.return`; `customer_return` answers for a counted return of a shipment line with the counted quantity, and for nothing else. For PHASE_08 §31 ("check your own stock"):
+`dispatch.partners.free_in_store(release_id)` = in the store, not picked and in no decision, including departures without a permit. The caller holds the release record. Quality does not call it yet: to connect in `decide_blocked` and before `end_blocked`.
+
+**Contract** (fragment only). `approveFgCount` takes an optional body with `reason`; `FgCount.uncounted_release_ids`; five reasons (discovery §8); `RESULT_CORRECTED` as a cause of the closing history.
+
+**What the API (09.4) needs.** Views have the field names of the contract; `query_*` are made for its cursor. `moveFgStock` and `issueBlockedStock` answer with the transaction id: read `stock_reads.get_posting(caller, operation, id)`. The two decisions on counts and the discrepancy need a fresh MFA.
+`counted_by` of a count has at most 50 names in the contract, a count may have 500 lines.
+
+**What the second half needs.**
+- `guard_names.DELIVERY` is a proposal; the pure test lists every rule that is still unmapped (`SECOND_HALF`).
+- `returnFgReceipt` must refuse while pieces of the receipt are in an open decision on blocked goods (PHASE_08 §31).
+- `cmd.goods`, `cmd.post`, `cmd.settle` and `partners` are ready for it.
+
+**Gaps.**
+- **Nobody with the planned role can issue blocked goods or hand them over**: Production asks the caller of `goods_issued` for `quality.qc_disposition.decide`. `QualityRights.hand_over` (`quality.blocked_goods.hand_over`) exists, but Production does not use it yet. Until then: ACCESS_DENIED and nothing is written.
+- The caller of a receipt also needs `production.batch.read` (both warehouse roles have it).
+- `getFgSummary` and `listReceivableReleases` ask functions of PHASE_07 / 08 per release. Measure them with real numbers of releases before the pilot.
+- For the shared registers at the merge: the 12 events above in `docs/integration/EVENT_CATALOGUE.md`, one line in `CHANGELOG.md`.

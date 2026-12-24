@@ -22,7 +22,7 @@ from platform_core.product_identity.models import SerialStatus
 from platform_core.product_identity.usecase import authorize
 
 from .. import inputs
-from ..commands import PERMISSION
+from ..commands import ACTION
 from ..models import (
     DispatchSalesDocument,
     DispatchSalesDocumentLine,
@@ -59,13 +59,13 @@ DONE_SERIALS: Final = (SerialStatus.CANCELLED, SerialStatus.DELIVERED, SerialSta
 
 
 def _scoped[M: Model](caller: Caller, operation: str, model: type[M]) -> QuerySet[M]:
-    action = PERMISSION[operation]
+    action = ACTION[operation]
     require_permission(caller, action)
     return model._default_manager.filter(scope_q(caller, action, unit_field=None, owner_fields=()))
 
 
 def _one[M: Model](caller: Caller, operation: str, model: type[M], pk: Any, field: str) -> M:
-    authorize(caller, PERMISSION[operation])
+    authorize(caller, ACTION[operation])
     obj = model._default_manager.filter(pk=inputs.uid(pk, field=field)).first()
     if obj is None:
         raise NotFound()
