@@ -3,6 +3,8 @@
 import { DISPLAY_TIME_ZONE, toFaDigits } from "./format";
 import { toLatinDigits } from "./jalali";
 import type { ToneLabel } from "./labels";
+import type { Downtime, Machine } from "../api/phase05";
+import type { MaintenanceOrder, MeasuringInstrument } from "../api/phase07";
 
 /** Topic of the decisions the PHASE_07 rule gates name. */
 export const DECISION7: Readonly<Record<string, string>> = {
@@ -215,4 +217,89 @@ export function stopMinutes(stops: readonly { started_at: string; ended_at: stri
     end = b;
   }
   return Math.floor(total / 60_000);
+}
+
+// ------------------------------------------------------------------------------------------- maintenance (51)
+export const ORDER_KIND: Record<string, string> = { REPAIR: "تعمیر", PLANNED_SERVICE: "سرویس" };
+export const ORDER_STATUS: Record<string, ToneLabel> = {
+  OPEN: { label: "باز", tone: "warning" },
+  DONE: { label: "پایان‌یافته", tone: "success" },
+  CANCELLED: { label: "لغوشده", tone: "neutral" },
+};
+export const CALIBRATION: Record<string, ToneLabel> = {
+  FAILED: { label: "مردود", tone: "danger" },
+  EXPIRED: { label: "منقضی", tone: "danger" },
+  NEVER_CALIBRATED: { label: "کالیبره نشده", tone: "warning" },
+  VALID: { label: "معتبر", tone: "success" },
+};
+export const NO_CERTIFICATE = "بدون گواهی";
+/** Persian names of the fields the server refuses on page 51. */
+export const FIELD51: Readonly<Record<string, string>> = {
+  machine_id: "ماشین",
+  machine_downtime_id: "توقف مرتبط",
+  due_on: "روز برنامه",
+  description: "شرح",
+  qty: "مقدار",
+  uom: "واحد",
+  material_id: "ماده",
+  result_note: "نتیجه کار",
+  completed_at: "زمان پایان",
+  reason: "دلیل",
+  status: "وضعیت",
+  spare_parts: "قطعه‌ها",
+  instrument_no: "شماره ابزار",
+  title_fa: "نام ابزار",
+  instrument_id: "ابزار",
+  calibrated_on: "روز کالیبراسیون",
+  valid_until: "پایان اعتبار",
+  result: "نتیجه",
+  certificate_document_revision_id: "گواهی",
+  reason_text: "شرح",
+  start_at: "شروع توقف",
+  estimated_recovery_at: "برآورد بازگشت",
+  actual_recovery_at: "زمان واقعی بازگشت",
+  note: "یادداشت",
+};
+
+export const machineCode = (machines: readonly Machine[], id: string): string => machines.find((m) => m.machine_id === id)?.code ?? id.slice(0, 8);
+
+/** A quantity as typed ("۲٫۵", "2.5") as decimal text of the contract, or null; nothing is rounded. */
+export function quantityInput(text: string): string | null {
+  const t = toLatinDigits(text.trim()).replace("٫", ".");
+  return /^[0-9]{1,18}(\.[0-9]{1,6})?$/.test(t) && /[1-9]/.test(t) ? t : null;
+}
+/** «۲٫۵» of "2.500000". */
+export function quantityFa(v: string): string {
+  return toFaDigits(v.includes(".") ? v.replace(/0+$/, "").replace(/\.$/, "") : v).replace(".", "٫");
+}
+const DAY_MS = 86_400_000;
+/** Whole days from one ISO day to another. */
+export const daysBetween = (from: string, to: string): number => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
+
+const isService = (o: MaintenanceOrder) => o.status === "OPEN" && o.kind === "PLANNED_SERVICE";
+/** Planned service of the next seven days: open service orders by their day and recorded service stops; a stop that belongs
+ * to a counted order is not counted again. `late`: orders whose day is over; `undated`: orders without a day. */
+export function servicesAhead(orders: readonly MaintenanceOrder[], stops: readonly Downtime[], today: string, now: number) {
+  const mine = orders.filter(isService);
+  const days = (o: MaintenanceOrder) => (o.due_on === null ? null : daysBetween(today, o.due_on));
+  const soon = mine.filter((o) => { const d = days(o); return d !== null && d >= 0 && d <= 7; });
+  const linked = new Set(soon.map((o) => o.machine_downtime_id));
+  const ahead = stops.filter((s) => s.kind === "PLANNED_SERVICE" && Date.parse(s.start_at) > now && Date.parse(s.start_at) <= now + 7 * DAY_MS && !linked.has(s.downtime_id));
+  return { soon: soon.length + ahead.length, late: mine.filter((o) => (days(o) ?? 0) < 0).length, undated: mine.filter((o) => o.due_on === null).length };
+}
+/** The nearest planned service of a machine: the day of an order or the start of a recorded stop. */
+export function nextServiceOf(machineId: string, orders: readonly MaintenanceOrder[], stops: readonly Downtime[], today: string, now: number): { day: string; late: boolean } | { at: string } | "UNDATED" | null {
+  const mine = orders.filter((o) => isService(o) && o.machine_id === machineId);
+  const day = mine.flatMap((o) => (o.due_on === null ? [] : [o.due_on])).sort()[0];
+  const stop = stops.filter((s) => s.machine_id === machineId && s.kind === "PLANNED_SERVICE" && Date.parse(s.start_at) > now).map((s) => s.start_at).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+  if (day !== undefined && (stop === undefined || Date.parse(`${day}T00:00:00+03:30`) <= Date.parse(stop))) return { day, late: day < today };
+  if (stop !== undefined) return { at: stop };
+  return mine.length > 0 ? "UNDATED" : null;
+}
+
+const RANK: Record<string, number> = { FAILED: 0, EXPIRED: 1, NEVER_CALIBRATED: 2, VALID: 3 };
+/** What needs attention first, then the validity that ends first; retired instruments last. */
+export function byUrgency(a: MeasuringInstrument, b: MeasuringInstrument): number {
+  const rank = (i: MeasuringInstrument) => (i.status === "RETIRED" ? 9 : (RANK[i.calibration_state] ?? 4));
+  return rank(a) - rank(b) || (a.calibration_valid_until ?? "").localeCompare(b.calibration_valid_until ?? "") || a.instrument_no.localeCompare(b.instrument_no);
 }

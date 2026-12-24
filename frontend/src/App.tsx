@@ -75,7 +75,7 @@ const TITLES: Record<string, string> = {
   "/planning/schedule": "زمان‌بندی تفصیلی",
   "/planning/scenarios": "شبیه‌ساز ظرفیت",
   "/resources/calendars": "تقویم کاری و شیفت‌ها",
-  "/maintenance/machines": "نگهداری ماشین‌ها",
+  "/maintenance/machines": "نگهداری ماشین‌ها و کالیبراسیون",
   "/warehouse": "انبار مواد",
   "/warehouse/stock": "موجودی و شمارش",
   "/warehouse/separations": "جداسازی و رزرو مواد",

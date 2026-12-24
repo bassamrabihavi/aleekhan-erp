@@ -23,6 +23,7 @@ import { capturePlan, clampToView, gridFor, structureSimilarity, type CapturePla
 import { login, SYN_PW_P2, type Person, type Session } from "../phase02-helpers";
 import { worldPy, type World5 } from "../phase05-seed";
 import { world6Py, type World6 } from "../phase06-seed";
+import { maint51Py } from "../phase07-maint-seed";
 import { world7Py } from "../phase07-seed";
 
 test.describe.configure({ mode: "serial" });
@@ -252,6 +253,23 @@ from platform_core.resources.models import LineInstance
 for i, ln in enumerate(LineInstance.objects.order_by("title_fa")):
     more = " دوخت سفارشی مجلسی" + (" زنانه با پرداخت دستی" if i % 2 else "")
     LineInstance.objects.filter(pk=ln.pk).update(title_fa=f"{ln.title_fa}{more}")
+`;
+/** Page 51 (07.5): orders and instruments of the maintenance officer, seeded right before the page like the shop floor below.
+ * The two aids above count here too: more machines, orders and instruments, and long names. */
+const seed51 = (username: string): string => `
+from platform_core.identity.models import User as _U51
+from platform_core.devtools import phase05_factories as f5
+from platform_core.devtools.engine_fixtures import give_role
+from platform_core.maintenance.models import Downtime, Machine
+u = _U51.objects.get(username="${username}")
+give_role(u, "maintenance_officer")
+if ${process.env.FIDELITY_LONG_NAMES === "1" ? "True" : "False"}:
+    Machine.objects.update(title_fa="ماشین ساختگی دوخت سنگین دو سوزن با نام بلند برای آزمون نمایش (داده ساختگی)")
+for i in range(${String(MORE_LINES)}):
+    f5.machine(u, title_fa=f"ماشین ساختگی افزوده {i + 1}")
+broken = Machine.objects.filter(pk__in=Downtime.objects.filter(kind="BREAKDOWN", status="OPEN").values("machine"))
+rest = Machine.objects.exclude(pk__in=broken.values("pk")).order_by("code")
+${maint51Py(RUN, { mnt: "u", machines: "[*broken, *rest]", more: MORE_LINES, long: process.env.FIDELITY_LONG_NAMES === "1" })}
 `;
 const PAGES7 = ["22", "23", "28", "48"];
 const seed7 = (username: string): string => `
@@ -610,6 +628,10 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
     // REV-1058: does page 3 hold with a factory of more lines? Off in the gate run: its data stays as it is.
     if (page === "03" && MORE_LINES > 0) runPython(moreLines(MORE_LINES));
     if (page === "03" && process.env.FIDELITY_LONG_NAMES === "1") runPython(LONG_NAMES);
+    if (page === "51") {
+      runPython(seed51(sd.person.username));
+      await s.page.reload(); // the viewer is maintenance officer now
+    }
     if (!floor && PAGES7.includes(page)) {
       runPython(seed7(sd.person.username));
       floor = true;

@@ -62,7 +62,7 @@ export const NAV: readonly NavItem[] = [
   { path: "/planning/schedule", label: "زمان‌بندی تفصیلی", icon: "clock", page: 31, anyOf: [PERM5.scheduleRead] },
   { path: "/planning/scenarios", label: "شبیه‌ساز ظرفیت", icon: "layers", page: 32, anyOf: [PERM5.scenarioRead] },
   { path: "/resources/calendars", label: "تقویم کاری و شیفت‌ها", icon: "calendar", anyOf: [PERM5.calendarRead] },
-  { path: "/maintenance/machines", label: "نگهداری ماشین‌ها", icon: "gear", page: 51, anyOf: [PERM5.machineRead] },
+  { path: "/maintenance/machines", label: "نگهداری و کالیبراسیون", icon: "gear", page: 51, anyOf: [PERM5.machineRead, PERM7.repairRead, PERM7.instrumentRead] },
   // PHASE_06 (06.5)
   { path: "/warehouse/stock", label: "موجودی و شمارش", icon: "cube", page: 49, anyOf: [PERM6.stockRead] },
   { path: "/warehouse/separations", label: "جداسازی و رزرو مواد", icon: "inbox", page: 18, anyOf: [PERM6.reservationRead] },

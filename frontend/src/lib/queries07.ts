@@ -1,8 +1,10 @@
 // Shared PHASE_07 queries (07.5): live reads of the shop floor and the short reference lists.
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
 
-import { g7, get7, K7, PERM7, type Activity, type ReasonCode, type ReasonKind, type ShiftInstance, type Station } from "../api/phase07";
+import { g4, PERM4, type MaterialUom } from "../api/phase04";
+import { g5, PERM5 } from "../api/phase05";
+import { g7, get7, K7, PERM7, type Activity, type OrderStatus, type ReasonCode, type ReasonKind, type ShiftInstance, type Station } from "../api/phase07";
 import { useAuth } from "../auth/context";
 import { fetchAllOptions } from "./paging";
 
@@ -173,4 +175,85 @@ export function useReasonNames() {
     queryFn: async ({ signal }): Promise<ReadonlyMap<string, ReasonCode>> => new Map((await fetchAllOptions(async (p) => (await get7("/production/reason-codes", g7.reasonPage, p, signal)).data, 10)).items.map((r) => [r.reason_code_id, r])),
     staleTime: 60_000,
   });
+}
+
+// ------------------------------------------------------------------------------------------- maintenance (51)
+export function useMachines7() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.maint, "machines"],
+    enabled: can(PERM5.machineRead),
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get7("/maintenance/machines", g5.machinePage, p, signal)).data, 10),
+    ...LIVE,
+  });
+}
+export function useMachineStops() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.maint, "stops"],
+    enabled: can(PERM5.machineRead),
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get7("/maintenance/downtimes", g5.downtimePage, { ...p, status: "OPEN" }, signal)).data, 10),
+    ...LIVE,
+  });
+}
+/** Every open order: the figures, the alerts and the next service of a machine need all of them. */
+export function useOpenOrders() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.maint, "orders", "OPEN"],
+    enabled: can(PERM7.repairRead),
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get7("/maintenance/orders", g7.repairPage, { ...p, status: "OPEN" }, signal)).data, 10),
+    ...LIVE,
+  });
+}
+/** Ended orders, the newest first, page by page. */
+export function useEndedOrders(status: OrderStatus, machineId: string) {
+  const { can } = useAuth();
+  return useInfiniteQuery({
+    queryKey: [...K7.maint, "orders", status, machineId],
+    enabled: status !== "OPEN" && can(PERM7.repairRead),
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => (await get7("/maintenance/orders", g7.repairPage, { status, machine_id: machineId || undefined, cursor: pageParam, page_size: 20 }, signal)).data,
+    getNextPageParam: (last) => last.page.next_cursor ?? undefined,
+  });
+}
+export function useInstruments() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.maint, "instruments"],
+    enabled: can(PERM7.instrumentRead),
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get7("/maintenance/instruments", g7.instrumentPage, p, signal)).data, 10),
+    ...LIVE,
+  });
+}
+/** The calibrations of one instrument, the latest first. `latest`: the few that decide its state today (the list of
+ * instruments does not say whether a certificate exists); otherwise the whole history. */
+export function useCalibrations(instrumentId: string, latest: boolean, enabled = true) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.maint, "calibrations", instrumentId, latest ? "latest" : "all"],
+    enabled: enabled && can(PERM7.instrumentRead),
+    queryFn: ({ signal }) => {
+      const read = async (p: object) => (await get7(`/maintenance/instruments/${instrumentId}/calibrations`, g7.calibrationPage, { ...p }, signal)).data;
+      return latest ? read({ page_size: 5 }) : fetchAllOptions(read, 10);
+    },
+    staleTime: 60_000,
+  });
+}
+/** The units a part need can be counted in. THE ONE PLACE to connect a narrow read of units for the maintenance officer:
+ * today only the read of the material master has them, and that role does not hold it. */
+export function useNeedUnits() {
+  const { can } = useAuth();
+  const may = can(PERM4.materialRead);
+  const query = useQuery({
+    queryKey: [...K7.ref, "units"],
+    enabled: may,
+    queryFn: async ({ signal }): Promise<MaterialUom[]> => (await get7("/materials/uoms", g4.uomList, undefined, signal)).data.items.filter((u) => u.status === "ACTIVE"),
+    staleTime: 300_000,
+  });
+  const why = !may
+    ? "فهرست واحدهای اندازه‌گیری هنوز برای نقش شما باز نیست. هر قطعه به واحد نیاز دارد؛ تا آن زمان قطعه ثبت نمی‌شود."
+    : query.isError ? "فهرست واحدها از سرور نرسید؛ قطعه ثبت نمی‌شود."
+    : query.data?.length === 0 ? "هنوز هیچ واحدی در سامانه تعریف نشده است؛ قطعه ثبت نمی‌شود." : null;
+  return { units: query.data ?? [], why, mayMaterials: may };
 }
