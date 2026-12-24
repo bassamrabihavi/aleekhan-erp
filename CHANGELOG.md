@@ -1151,3 +1151,18 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   `PERMISSION_MATRIX_DRAFT.md` section 15; drill invariant updated.
 - Synthetic sources / parameters in generic tests use the still-open DEC-017 instead of DEC-016; REV-0672 guard test
   for `in_outer_transaction`; report fixes (step headers, step-2 `review_request`, BASELINE heading, ERD section 11).
+
+### 06.8 final wiring (employer approvals of 2026-12-24; not committed by the implementer)
+- DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a) and DEC-106 (a) APPROVED (cards 04:34 .. 04:36 UTC, each
+  replacing its PROVISIONAL DEC-068 default): registry lines in `engine/rules._APPROVED_RULE_DECISIONS`,
+  `warehouse/gates.DECISION_STATE` = APPROVED, `gates.PROVISIONAL` texts. Every PHASE_06 P0 gate is open: receipt,
+  reservation, lot grade, GAP close / cancel, raw cells and the `unit_conversion_used` / `grade_not_exact` paths.
+  No operation is gated by a P1 decision (DEC-099 .. DEC-105, DEC-033). `startRequirementRun` stays PLANNED.
+- Contract 0.20.0-draft: the five markers moved from `x-aleekhan-blocked-by` to `x-aleekhan-decided-by`;
+  `blocked_by_decisions` empty; `startRequirementRun` names DEC-015 / DEC-017 / DEC-106 (its N6-13 pending proposal
+  is gone).
+- Matrix v6.2, migration `0061_dec017_matrix_v62` (reversible): `warehouse.receipt.post` -> warehouse_officer,
+  warehouse_manager; the two roles on 6.2. Still withheld: `supply.requirement.run` (operation PLANNED),
+  `qa.material_hold.release` (DEC-143). `PERMISSION_MATRIX_DRAFT.md` section 16; drill invariant and roles check
+  probe updated; event-catalogue schema head = 0061.
+- Generic tests use the open P1 DEC-099 as the "unapproved" example instead of DEC-017.
