@@ -176,3 +176,69 @@ Commit: not committed yet.
 | HTTP of the shifts and of the grid, stops, boards, planned contract | 91 passed, 1 failed: my new contract text had lost the reference to DEC-112 | `tests.log` |
 | planned contract after the correction | 35 passed | `planned_contract_rerun.log` |
 | ruff, format, mypy | pass, 590 files (two earlier runs found one line too long, a docstring) | `static.txt` |
+
+## 13. DEC-124 (a): repair orders and calibration (page 51), and two merges of PHASE_06
+Commit: not committed yet (first version as WIP `05edf0d3`; merge up to c3a92cc: `ea737a5a`; merge up to 6161e15: in the index).
+
+### 13.1 Merges
+| Conflict of substance | Resolution |
+|---|---|
+| Migration order | 0700 depends on `0061_dec017_matrix_v62`; 0703 starts from 6.2 for the two warehouse roles and puts them back on 6.2. `owner_admin` stays 6.1 |
+| 0061 changed in place (6161e15): `warehouse.gap.cancel` for `warehouse_manager`, new label of the close | 0703 only adds rows of its own, so its code needs no change. `test_nothing_of_v61_and_v62_is_lost` and the reverse test hold the new grant and row too; the migration tests of PHASE_03 to 05 take out the rows of 0061 and of 0703 |
+| Approved rules | PHASE_06's nine decisions and ours side by side; PHASE_06's texts for its own |
+| Two text checks for one thing (REV-1028, REV-0956) | PHASE_06's body parser stays, it covers keys, nested text and depth. Ours in `api/phase01/common.py` is removed; the answer is now 400 `INVALID`, not `INVALID_CHARACTER`, and nothing in the frontend read the old code |
+| `test_phase06_engine_services`: "the registry is exactly the PHASE_06 decisions" (no conflict, failed) | "contains them"; the exact list stays in `test_engine_rules_state` |
+| `_ensure_matrix_v62` of PHASE_06 (6161e15; no conflict) rewrites the label of the GAP close even when it is right; the app role may not, so `roles_check.sh` failed | written only when it differs (`devtools/phase06_factories.py`). PHASE_06 needs the same correction on its branch |
+
+A database that has the earlier 0061 (before 6161e15) must be recreated: the file changed in place.
+
+### 13.2 What was built
+| | |
+|---|---|
+| Services | `production/maintenance.py`: open, add a part need, complete, cancel; register an instrument, record a calibration |
+| HTTP | the six operations of page 51; new reads `listCalibrationRecords` (history with certificates) and `status` of `listMaintenanceOrders`. Contract: 107 operations on 96 paths; `completed_at` may be left out, then the server's clock counts |
+| Rights | `maintenance.order.manage`, `maintenance.instrument.manage`: `maintenance_officer` only; 39 permissions granted, 5 withheld. Quality reads instruments and calibrations. No new role or permission |
+| Permanent key | new table `maintenance_posting` (append-only) for the four commands that add a record: `production_posting` belongs to a work order. 44 tables. Complete and cancel take the version |
+| Database | no order for a retired machine or a cancelled stop, none closed before it was opened, no need on an ended order, no calibration ahead of time or for a retired instrument, the key names its row |
+| Locking | adding a need raises the version of the order: who completes it without having seen the need gets 412 |
+| Audit, events | `maintenance.order.opened/.completed/.cancelled`, `.spare_part_need.added`, `.instrument.registered`, `.calibration.recorded`; ids and codes only |
+
+An order neither stops nor releases a machine. A part need reserves, buys and moves nothing. No machine, instrument, interval or reason is seeded or proposed.
+`production_qc_submission` and `production_fg_receipt`, `ports.py` and `interfaces.py` did not change.
+
+### 13.3 Our stricter readings, for the employer
+1. **Certificate.** A PASS without a certificate is accepted and shown as missing. This one is the reading of the contract, not the stricter one: the maintenance officer has no right to upload a document, so a duty would stop every
+   calibration. To decide: is it a duty, and who uploads it?
+2. **Units.** The officer may not read the material list (`material.master.read`), which also holds the units. The page cannot offer him a unit or a material for a part need until he gets the right.
+3. A planned day in the past is refused; without a day it is shown as missing.
+4. An order ends neither before it was opened nor ahead of time: a repair done earlier is entered with the time of entry, the real time in the note.
+5. An officer bound to one line sees only its machines; instruments, and machines without a line, need the factory-wide role.
+6. A calibration is never corrected or deleted. A wrong FAIL ends with a PASS of a later day; a PASS with a too long validity is limited by a second one of the same day.
+7. Missing in the design, not built: retiring or renaming an instrument, changing the day or text of an open order, filling `supply_reference`.
+8. From the factory (F-11): the instruments, certificates and ends of validity.
+
+### 13.4 Tests
+Runs on the tree after 6161e15 (`logs/dec124/after_6161e15/`):
+
+| Check | Result | Log |
+|---|---|---|
+| matrices 6.x and 7.0, schema 01 to 07, migrations of PHASE_07 | 160 passed | `matrix.log` |
+| warehouse, exact-factor proposals | 168 passed | `warehouse.log` |
+| maintenance, shifts, guards, HTTP grid, planned contract | 134 passed | `maintenance_shifts.log` |
+| registries | 162 passed | `registries.log` |
+| contracts and route parity; privacy | 6173; 135 passed | `contracts.log`, `privacy.log` |
+| migrations of PHASE_03, 04, 05, 06 | 5, 9, 5, 9 passed | `migrations03.log` to `migrations06.log` |
+| 2xx per working operation | 94 of 94 | `api07_success_coverage.txt` |
+| roles of the database first run 355 passed, 1 failed (13.1, last row); then 356 passed; the tests that use the corrected helper again: 65 passed | `roles_check_first_run.log`, `roles_check.log`, `races_and_flows.log` |
+| round trip up, to zero, up | pass, schema difference empty | `roundtrip.log` |
+| ruff, format, mypy (598 files), makemigrations, secret scan, frontend | pass; 268 frontend tests | `static.txt` |
+
+Not repeated, because 6161e15 touches nothing they use (`logs/dec124/`): services of PHASE_07 194, database rules 164, races 37, engine 443, orders and floor in `api07.log` (93). The first
+merge alone (`logs/merge0061/`): all groups pass; the warehouse group had 1 failure of 353 (row 5 of 13.1), 44 passed after the correction (`warehouse_rerun.log`).
+The runs of PHASE_03 and 04 that the coordinator stopped are not evidence and were removed.
+In the first version five test expectations (`first_run_services.log`, `first_run_http.log`) and one syntax error in a new trigger were corrected before these runs.
+
+Not run: full CI (DEC-083), browser tests, load.
+
+**Outside production, additive:** `engine/events.py`, `engine/rules.py`, `ops/db/grants.sql`, `ops/db/roles_check.sh`, `backend/scripts/db_roundtrip.sh`, `test_engine_rules_state.py`, `test_api_phase06_contract.py`.
+**Rollback:** revert the files; a database goes back to 0061 with these files, refused while a PHASE_07 table has rows.

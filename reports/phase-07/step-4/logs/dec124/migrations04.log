@@ -1,2 +1,0 @@
-$ pytest -q --reuse-db phase04_migrations
-...exit 143
