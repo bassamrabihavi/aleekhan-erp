@@ -3,11 +3,17 @@
 import { isDocumentConflict, PERM9 } from "../api/phase09";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
+import { STALE_AFTER_MS } from "../components/DataView";
 import { ShortId } from "../components/Form";
+import type { IconName } from "../components/Icon";
 import { CustomerName, Num } from "../components/Phase02";
+import { IconKpi } from "../components/Phase03";
+import { StaleBadge } from "../components/States";
+import { toFaDigits } from "../lib/format";
+import { useNow } from "../lib/hooks";
 import { CONFLICT_TITLE9, REASON9_HERE, REPLAYED9, wholeNumber } from "../lib/labels09";
 import { useCustomerNames } from "../lib/queries02";
-import { useFgLocations, useSerialNumber, type Command9 } from "../lib/queries09";
+import { current, useFgLocations, useSerialNumber, type Command9, type Reading } from "../lib/queries09";
 
 export function Failure({ error, reasons }: { error: unknown; reasons?: Readonly<Record<string, string>> }) {
   return <ActionError error={error} reasons={{ ...REASON9_HERE, ...reasons }} title={isDocumentConflict(error) ? CONFLICT_TITLE9 : undefined} />;
@@ -17,6 +23,27 @@ export function Failure({ error, reasons }: { error: unknown; reasons?: Readonly
 export function Replayed({ commands }: { commands: Readonly<Record<string, Command9>> }) {
   if (!Object.values(commands).some((c) => c.replayed)) return null;
   return <p className="notice notice--warning" role="status" data-testid="replayed">{REPLAYED9}</p>;
+}
+
+/** Marks figures that a panel draws outside a `DataView` as old, with the time of the last good read. */
+export function StaleMark({ queries }: { queries: readonly Reading[] }) {
+  const now = useNow(5000);
+  const shown = queries.filter((q) => q.data !== undefined);
+  const failed = shown.find((q) => q.isError);
+  const old = failed ?? shown.find((q) => now - q.dataUpdatedAt > STALE_AFTER_MS);
+  return old ? <StaleBadge updatedAt={old.dataUpdatedAt} now={now} reason={failed ? "failed" : "age"} /> : null;
+}
+
+/** One card of a summary: «…» before the first answer, «—» when the last read failed, never an old number as if it were new. */
+export function SummaryKpi<T>({ query, of, missing, ...card }: { query: { data: T | undefined; isError: boolean; isPending: boolean; dataUpdatedAt: number }; of: (d: T) => number; missing: string; icon: IconName; label: string; tone?: "good" | "critical" | "warn" | undefined; note?: string; testId: string }) {
+  const { data } = current(query);
+  return <IconKpi {...card} value={data !== undefined ? toFaDigits(of(data)) : query.isPending ? "…" : <span title={missing}>—<span className="sr-only"> دریافت نشد</span></span>} />;
+}
+
+/** On a phone the main table is a window with its own scroll: said, and one tap shows all of it (REV-1931). */
+export function PhoneRows({ rows, all, onToggle }: { rows: number; all: boolean; onToggle: () => void }) {
+  if (rows === 0) return null;
+  return <button type="button" className="btn btn--link btn--small p9phonerows" aria-expanded={all} onClick={onToggle} data-testid="phone-rows">{all ? "کوتاه کردن جدول" : "جدول پیمایش دارد؛ نمایش کامل"}</button>;
 }
 
 export function CustomerRef({ id }: { id: string }) {
@@ -32,7 +59,7 @@ export function SerialRef({ id }: { id: string }) {
 export function PlaceRef({ id }: { id: string | null }) {
   const q = useFgLocations();
   const l = q.data?.items.find((x) => x.location_id === id);
-  return l ? <bdi dir="ltr" title={l.name_fa}>{l.code}</bdi> : <ShortId id={id} />;
+  return l ? <bdi dir="ltr" className="p9code" title={l.name_fa}>{l.code}</bdi> : <ShortId id={id} />;
 }
 
 export function PlaceSelect({ id, value, onChange, kind, except, testId }: { id: string; value: string; onChange: (v: string) => void; kind?: "STORAGE" | "QUARANTINE"; except?: string; testId: string }) {

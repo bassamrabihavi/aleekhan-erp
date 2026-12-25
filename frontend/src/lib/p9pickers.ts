@@ -28,17 +28,19 @@ export const customerPick: FetchPick = async (q, cursor, signal) => {
 export const goodsLabel = (g: { serial_number: string; actual_grade: string | null; qc_release_id: string | null }): string =>
   `سریال ${g.serial_number} · گرید ${g.actual_grade ?? "—"} · آزادسازی ${(g.qc_release_id ?? "").slice(0, 8)}`;
 
-/** Goods for a line of a blind count, WITHOUT any quantity: what lies in the store by the books, then every receipt, so that
- * goods found in a wrong place can be counted too. The id starts with `release|serial|`; one release can come twice. */
-export const countGoods: FetchPick = async (_q, cursor, signal) => {
-  const [where, at] = cursor ? [cursor.slice(0, 1), cursor.slice(2) || undefined] : ["s", undefined];
-  if (where === "s") {
-    const d = (await get9("/fg/stock", g9.stockPage, { cursor: at, page_size: 100 }, signal)).data;
-    const found = new Map(d.items.filter((x) => x.qc_release_id !== null).map((x) => [x.qc_release_id, { id: `${x.qc_release_id ?? ""}|${x.serial_id}|${x.location_id}`, label: goodsLabel(x) }]));
-    return { options: [...found.values()], next: d.page.next_cursor ? `s:${d.page.next_cursor}` : "r:" };
-  }
-  const d = (await get9("/fg/receipts", g9.receiptPage, { cursor: at, page_size: 100 }, signal)).data;
-  return { options: d.items.map((x) => ({ id: `${x.qc_release_id}|${x.serial_id}|${x.receipt_id}`, label: `${goodsLabel(x)} · رسید ${x.receipt_no}` })), next: d.page.next_cursor ? `r:${d.page.next_cursor}` : null };
+/** Serials for a line of a blind count. Never `/fg/stock`: its answer has the quantity of the books (REV-1924). The server
+ * search when the caller may read serials, otherwise the serials of the receipts, page by page. */
+export const countSerials = (maySearch: boolean): FetchPick => async (q, cursor, signal) => {
+  if (maySearch) return serialPick(true)(q, cursor, signal);
+  const d = (await get9("/fg/receipts", g9.receiptPage, { cursor, page_size: 100 }, signal)).data;
+  return { options: [...new Map(d.items.map((x) => [x.serial_id, { id: x.serial_id, label: x.serial_number }])).values()], next: d.page.next_cursor };
+};
+
+/** The releases of one serial that ever came into the store, without any quantity in the label. The API gives the id of a
+ * release only together with the quantity of its receipt; that is what once came in, not what a place holds now. */
+export const countReleases = (serial_id: string): FetchPick => async (_q, cursor, signal) => {
+  const d = (await get9("/fg/receipts", g9.receiptPage, { serial_id, cursor, page_size: 100 }, signal)).data;
+  return { options: [...new Map(d.items.map((x) => [x.qc_release_id, { id: x.qc_release_id, label: `گرید ${x.actual_grade} · آزادسازی ${x.qc_release_id.slice(0, 8)}` }])).values()], next: d.page.next_cursor };
 };
 
 /** Documents that can be a proof of delivery: S2 or higher (the file has personal data). */

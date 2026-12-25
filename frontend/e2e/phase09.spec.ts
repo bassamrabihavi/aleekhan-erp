@@ -8,7 +8,7 @@
 //   refuses 2, count into quarantine, QC releases 1 and scraps 1 (QC is played by the seed), close, reconcile, correction,
 //   history. A short final count with its discrepancy, move, blind count, send back.
 //   [simulated failure] loading / error / offline; keyboard; axe; screenshots at 1440 / 1180 / 768 / 390.
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Response } from "@playwright/test";
 
 import { answerStepUp, expectNoAxeViolations, SYN_LABEL } from "./phase01-helpers";
 import { login, type Session } from "./phase02-helpers";
@@ -48,7 +48,7 @@ async function store(page: Page, tab = "stock"): Promise<void> {
   await page.getByTestId(`tab-${tab}`).click();
   await expect(page.locator(".state--loading")).toHaveCount(0, { timeout: 30_000 });
 }
-const A = `SYN-A-${RUN}`;
+const A = `SYN-A-${RUN}-`.padEnd(32, "W"); // the longest code: every dialog and table that names it has to hold it (REV-1929)
 const B = `SYN-B-${RUN}`;
 const Q = `SYN-Q-${RUN}`;
 /** Chooses the first enabled option whose text has `text`; waits for the list. */
@@ -500,7 +500,9 @@ test("3 of 10: plan, document, match, pick from the store, departure now", async
   await p.getByTestId("pick-qty").fill("3");
   await expectNoAxeViolations(wo);
   await shots9(wo, "pick-dialog", async () => { await expect(p.getByTestId("pick-submit")).toBeEnabled(); }, true);
-  await p.getByTestId("pick-submit").click();
+  await p.getByTestId("pick-submit").press("Enter");
+  await expect(p).toBeHidden();
+  expect(await s1.evaluate((x) => x.contains(document.activeElement))).toBe(true); // the button that opened the pick is gone (REV-1932)
   await expect(s1.getByTestId("shipment-state")).toContainText("برداشت شد");
   await expect(s1.getByTestId("line-picks")).toContainText(A);
   await s1.getByTestId("shipment-depart").click();
@@ -596,8 +598,10 @@ test("the customer takes 4, later one more and refuses 2: totals so far, and the
   await expect(r.getByTestId("receipt-received")).toHaveValue("4"); // what is recorded, not an empty form
   await r.getByTestId("receipt-received").fill("3");
   await expect(r.getByTestId("receipt-lower")).toBeVisible();
+  await expect(r.getByTestId("receipt-name-lost")).toContainText("*"); // the recorded name does not stay by itself (REV-1923)
   await r.getByTestId("receipt-received").fill("5");
   await r.getByTestId("receipt-refused").fill("2");
+  await shots9(co, "receipt-second", async () => { await expect(r.getByTestId("receipt-name-lost")).toBeVisible(); }, true);
   await r.getByTestId("receipt-date").fill(day);
   await r.getByTestId("receipt-submit").click();
   await expect(d.getByTestId("shipment-state")).toContainText("برگشت باز");
@@ -758,17 +762,24 @@ test("a short final count opens a discrepancy; the manager closes it; a move bet
 test("blind count: no book quantity for the counters, not even after the submit; another person approves the difference", async ({ browser }) => {
   const wo = await who("wo", browser);
   await store(wo, "counts");
+  const told: string[] = []; // REV-1924: what the browser of the counter is told while he counts
   await wo.getByTestId("count-new").click();
+  const listen = (r: Response) => { if (r.url().includes("/api/v1/") && r.request().method() === "GET") void r.text().then((t) => told.push(`${r.url()} ${t}`)).catch(() => undefined); };
+  wo.on("response", listen);
   await choose(wo.getByTestId("count-place"), B);
   await wo.getByTestId("count-start").click();
   const d = wo.getByTestId("count-dialog");
   await expect(d.getByTestId("count-empty")).toBeVisible();
   await expect(d.getByTestId("count-submit")).toBeDisabled();
-  await choose(d.getByTestId("count-goods"), seed.short);
+  await choose(d.getByTestId("count-serial"), seed.short);
+  await d.getByTestId("count-goods").selectOption({ index: 1 });
   await d.getByTestId("count-qty").fill("1");
   await d.getByTestId("count-add").click();
   await expect(d.getByTestId("count-line")).toHaveCount(1);
   await expect(d.getByTestId("count-expected")).toHaveCount(0);
+  expect(told.some((t) => t.includes("/fg/receipts"))).toBe(true);
+  expect(told.filter((t) => t.includes("/fg/stock") || t.includes("on_hand_qty"))).toEqual([]);
+  wo.off("response", listen);
   await expectNoAxeViolations(wo);
   await shots9(wo, "count-blind", async () => { await expect(d.getByTestId("count-line")).toBeVisible(); }, true);
   await d.getByTestId("count-submit").click();

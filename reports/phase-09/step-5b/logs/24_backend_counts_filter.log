@@ -1,0 +1,7 @@
+commit 8a68ba5f + uncommitted follow-ups of REV-1921..1932 | cd backend; ALEEKHAN_TEST_DB_NAME=test_p09_mc3 python -m pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/{test_api_phase09_store_flows,test_api_contract_planned_phase09,test_api_phase09_contract}.py; ruff check; ruff format --check; mypy
+................................................                         [100%]
+48 passed in 478.23s (0:07:58)
+All checks passed!
+727 files already formatted
+Success: no issues found in 32 source files
+exit=0

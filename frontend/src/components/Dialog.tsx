@@ -1,5 +1,5 @@
 // Accessible modal: role="dialog" + aria-modal, labelled by its title, focus moved inside on open, Tab kept
-// inside, Escape closes, focus returned to the opener on close.
+// inside, Escape closes, focus returned on close to the opener, or to the dialog below when the opener is gone.
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
 interface Props {
@@ -25,6 +25,11 @@ export function Dialog({ title, onClose, children, testId, closeOnEscape = true 
     (first ?? box)?.focus();
     return () => {
       opener?.focus();
+      // REV-1932: the opener may be gone or disabled by what was done here; then the dialog below gets the focus
+      if (document.activeElement !== null && document.activeElement !== document.body) return;
+      const modals = document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]');
+      const below = modals[modals.length - 1];
+      (below?.querySelector<HTMLElement>(FOCUSABLE) ?? below)?.focus();
     };
   }, []);
 

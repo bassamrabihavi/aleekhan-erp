@@ -698,16 +698,25 @@ The goods of a return are counted on page 27, also when the return began with a 
 **Readings.**
 - A departure at another time asks for a reason when its day is not today (Asia/Tehran). The time of the server decides "now".
 - The customer receipt takes totals so far; the form starts from the totals that are stored. The parts of `closeReturn` come from `decided_parts` and cannot be changed; only the place of sound goods is chosen.
-- `expected_qty: null` shows no column at all to the counter, not an empty or zero one.
+- `expected_qty: null` is never an empty or zero figure: while the count is OPEN the two columns of the books are not there at all; after the submit the counter sees them with «به شمارنده نشان داده نمی‌شود».
 - Figures that did not arrive, and grades and releases that the API does not give, are «—» or «معلوم نیست».
+- A figure whose last read failed is «—», also when an older answer is still in memory; what is drawn from an old list, or has not been read for two minutes, has the badge «داده قدیمی» (REV-1921).
+- The same `Idempotency-Key` only repeats the unanswered request itself. Once another write to the same path is stored (or may be, on a record with a version) the old key is forgotten (REV-1925). A dialog that stays open says itself that an answer was the stored one.
+- The alert about waiting counts asks `listFgCounts` with the new optional `state=SUBMITTED` (§31 had only the whole list). «هشدار بازی نیست» is never said while an answer has a next page (REV-1922).
+- «همین حالا» needs the time of the server; without it only a typed time can be sent, and the reason for another day is offered and not demanded (REV-1927).
+- The receiver name belongs to one result: a later result or a correction has only the name that is typed again. The form says so and shows the masked one; the server is unchanged (REV-1923).
+- `refused_qty` also has the counted pieces of a departure recorded by mistake; the page names their number from the returns and ticks «تأیید مشتری» only with a `delivery` (REV-1928).
 - After a 409 or a lost answer the page reads everything of PHASE_09 again. A 412 waits until the user asks for the new version.
 
 **Known limits, all on the side of the API or of open decisions.**
 - `pickShipment` and `dispatchShipment` are 403 until DEC-019 (§32). The denied button says so. The Gate story runs in E2E with the TEST-ONLY permissions of `frontend/e2e/phase09-seed.ts`; Quality has no page, so the seed takes its decision.
 - No operation lists the decisions on blocked goods, so `issueBlockedStock` needs the id typed by hand; the planned warehouse role alone gets 403 (§29).
 - Discrepancies, ledger, returns and counts carry `serial_id` without the number; the page asks for it separately. Releases and batches have only an id, shown by its first characters.
-- Whoever holds `fg.stock.read` sees the book quantity on page 26, also while counting (§31).
+- Whoever holds `fg.stock.read` sees the book quantity on page 26, also while counting (§31). The count dialog itself no longer asks `/fg/stock`, and the panel behind it waits (REV-1924).
+- No operation lists goods without a quantity. The counter chooses the serial (server search with `identity.serial.read`, which the planned `warehouse_officer` does not hold; otherwise the serials of the receipts), then the release. The id of a release comes only
+  with its receipt, so that answer still has `counted_qty`, `released_qty` and the place of the receipt; for goods that never moved this equals the books. Wanted from the API: serial, grade and release id without any quantity.
 - No operation gives the events of one shipment; «مشاهده تاریخچه» shows the serial closeout. Customer names need `identity.customer.read`; a proof of delivery needs `platform.document.read` and a clean scan.
 
 **Fidelity (DEC-061).** `page-26.json` is hand-authored like page 27: only 1440 has a mockup; the boxes of 1180, 768 and 390 are assumptions. «افزودن نمونه», «فاکتور» and «صدور فاکتور» are not built, stay required and cost points. Results: `reports/phase-09/step-5b/fidelity/BASELINE.md`.
+On a phone the main table stays a window of 150 px; a button under it says that it scrolls and opens it completely (REV-1931). Page 24 has the same window and was not changed.
 **For later pages.** The shared class of both pages is `p3page--ph9`; `p3page--p9` is page 9 (die file).

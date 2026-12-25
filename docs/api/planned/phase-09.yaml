@@ -937,6 +937,11 @@ paths:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/PageSize'
+      - name: state
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/FgCountState'
       responses:
         '200':
           description: Success

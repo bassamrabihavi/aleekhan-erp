@@ -28,7 +28,13 @@ from platform_core.authz import policy as P
 from platform_core.authz.policy import Caller
 from platform_core.dispatch.commands import ACTION, Outcome
 from platform_core.dispatch.services import counts, receipts, returns, stock, stock_reads
-from platform_core.dispatch.stock_models import FgCount, FgCountLine, FgReceipt, FgReceiptDiscrepancy
+from platform_core.dispatch.stock_models import (
+    FgCount,
+    FgCountLine,
+    FgCountState,
+    FgReceipt,
+    FgReceiptDiscrepancy,
+)
 from platform_core.engine.errors import NotFound
 
 from ..phase01.common import NO_STORE, etag_response, query_choice, query_uuid
@@ -228,7 +234,8 @@ class CountsView(Phase09View):
 
     def get(self, request: Request) -> Response:
         caller = self.caller()
-        return listing(self, stock_reads.query_counts(caller), functools.partial(count_views, caller))
+        rows = stock_reads.query_counts(caller, state=query_choice(request, "state", FgCountState.values))
+        return listing(self, rows, functools.partial(count_views, caller))
 
     def post(self, request: Request) -> Response:
         return _count(self, counts.start_count, schema="FgCountCreateRequest", status=201)

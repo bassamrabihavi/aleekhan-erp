@@ -61,6 +61,23 @@ print("P9SEED:" + json.dumps({"people": people, "serials": [ln.serial.serial_num
 }
 export { decideReturn9, seedPermissions9 };
 
+/** The shell moves its content for a moment when the width class changes: wait until two samples 100 ms apart are equal and
+ * nothing is moving, as the fidelity run does (REV-1930). */
+async function settled(page: Page): Promise<void> {
+  let last = "";
+  for (let i = 0; i < 50; i++) {
+    const now = await page.evaluate(() => {
+      const boxes = ["main#main", ".page", '[role="dialog"]'].map((x) => { const r = document.querySelector(x)?.getBoundingClientRect(); return [r?.x, r?.y, r?.width, r?.height]; });
+      const moving = document.getAnimations().filter((a) => a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime)).length;
+      return JSON.stringify([boxes, moving, document.documentElement.scrollHeight, document.documentElement.scrollWidth]);
+    });
+    if (now === last && (JSON.parse(now) as unknown[])[1] === 0) return;
+    last = now;
+    await page.waitForTimeout(100);
+  }
+  throw new Error("layout did not settle within 5 s");
+}
+
 /** Screenshots at 1440 / 1180 / 768 / 390 (phase09-<name>-<size>.png); no page may be wider than the screen. An open dialog is
  * a fixed layer, so it is taken as the visible screen; a page is taken in full. */
 export async function shots9(page: Page, name: string, ready: () => Promise<void>, dialog = false): Promise<void> {
@@ -69,6 +86,7 @@ export async function shots9(page: Page, name: string, ready: () => Promise<void
     await ready();
     await expect(page.locator(".state--loading")).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
+    await settled(page);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(wide, `phase09-${name}: page wider than ${String(vp.width)} px`).toBeLessThanOrEqual(vp.width);
     if (dialog) {

@@ -38,3 +38,4 @@ Not run: race, schema and migration tests (nothing of them changed), frontend, f
 | 1915 | texts: a refusal before the engine does not use the key |
 
 Checked by the orchestrator, not by a second review: logs 21 to 26. In log 21 one new test had a wrong address and failed; it passes in log 24.
+Log 26 (shared API tests of other phases, for the parser and the cursor) stopped at its time limit at about 85% without a failure; it is repeated in parts, logs 27 to 29.

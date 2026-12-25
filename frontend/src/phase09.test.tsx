@@ -459,6 +459,18 @@ const receipt = (i: number, more: Partial<FgReceipt> = {}): FgReceipt => ({ rece
 const back = (more: Partial<DispatchReturn> = {}): DispatchReturn => ({ return_id: uid("9e", 1), return_no: "RT-1300-1", shipment_line_id: uid("52", 1), receipt_id: null, graded_release_id: null, serial_id: uid("5e", 1), origin: "REFUSED", qty: 3, counted_qty: null, reason: "REFUSED_BY_CUSTOMER", state: "AUTHORIZED", authorized_by: ME, received_by: null, decided_parts: [], outcomes: [], row_version: 1, ...more });
 const count = (more: Partial<FgCount> = {}): FgCount => ({ count_id: uid("c0", 1), count_no: "FC-1300-1", state: "OPEN", location_id: uid("10", 1), lines: [], uncounted_release_ids: null, counted_by: [OTHER], decided_by: null, row_version: 1, ...more });
 const PLACES = { "GET /fg/locations": () => page([place(1), place(2), place(3, { kind: "QUARANTINE" }), place(4, { status: "RETIRED" })]) };
+/** The serial and then the release of the goods that a counter found. */
+async function pickGoods(d: HTMLElement) {
+  const option = async (id: string, value: string) => {
+    const select = await within(d).findByTestId(id);
+    await waitFor(() => { expect([...select.querySelectorAll("option")].map((o) => o.value)).toContain(value); });
+    await userEvent.selectOptions(select, value);
+  };
+  await option("count-serial", uid("5e", 1));
+  await option("count-goods", uid("4e", 1));
+}
+const summary26 = (more: object = {}) => json({ receivable_qty: 0, dispatchable_qty: 8, open_discrepancies: 0, receipts_today: 1, matched_receipts: 1, total_receipts: 1, as_of: NOW, ...more });
+const refresh = () => { act(() => { window.dispatchEvent(new Event("visibilitychange")); }); };
 const type = async (el: HTMLElement, text: string) => { await userEvent.clear(el); await userEvent.type(el, text); };
 
 describe("pick and departure", () => {
@@ -727,10 +739,8 @@ describe("page 26, the store", () => {
     await userEvent.click(await screen.findByTestId("tab-counts"));
     await userEvent.click(await screen.findByTestId("count-open"));
     const d = await screen.findByTestId("count-dialog");
-    const goods = await within(d).findByTestId("count-goods");
-    await waitFor(() => { expect(within(goods).getAllByRole("option").length).toBeGreaterThan(1); });
-    expect(goods.textContent).not.toContain("۵"); // the choice of goods must not tell the quantity
-    await userEvent.selectOptions(goods, `${uid("4e", 1)}|${uid("5e", 1)}|${uid("10", 1)}`);
+    await pickGoods(d);
+    expect(within(d).getByTestId("count-goods").textContent).not.toMatch(/5|10|۵|۱۰/); // the choice of goods must not tell a quantity
     await type(within(d).getByTestId("count-qty"), "۴");
     await userEvent.click(within(d).getByTestId("count-add"));
     expect(await within(d).findByTestId("count-line")).toHaveTextContent("۴");
@@ -753,5 +763,246 @@ describe("page 26, the store", () => {
     expect(await screen.findByTestId("receive-new-denied")).toBeDisabled();
     expect(await screen.findByTestId("stock-row")).toHaveTextContent("کالا در توقف کیفی است");
     for (const id of ["stock-move", "stock-grade", "issue-open"]) expect(screen.queryByTestId(id)).toBeNull();
+  });
+});
+
+describe("after the review of 09.5 part B", () => {
+  const PH = "/dispatch/shipments";
+  const gone = (more: Partial<Shipment> = {}, line: Partial<Shipment["lines"][number]> = {}) => {
+    const x = ship(1, { state: "DISPATCHED", dispatched_at: "2026-06-01T08:00:00Z", row_version: 5, ...more });
+    return { ...x, lines: x.lines.map((l) => ({ ...l, qty: 7, actual_grades: ["A"], ...line })) };
+  };
+  it("REV-1921 page 26: a figure whose re-read failed is «—» in the cards, the ring and the flow", async () => {
+    let fail = false;
+    serve(ALL, {
+      "GET /fg/summary": () => (fail ? refusal(500, "INTERNAL_ERROR") : summary26()),
+      "GET /fg/receipts": () => (fail ? lost() : page([receipt(1)])),
+      "GET /fg/stock": () => (fail ? lost() : page([row()])),
+      "POST /fg/locations": () => { fail = true; return json(place(9), 201); },
+    });
+    open("#/fg/store");
+    await waitFor(() => { expect(screen.getByTestId("kpi-dispatchable_qty")).toHaveTextContent("۸"); });
+    await waitFor(() => { expect(screen.getByTestId("flow")).toHaveTextContent("موجود است"); });
+    expect(screen.getByTestId("ring")).toHaveTextContent("۱۰۰٪");
+    expect(screen.queryByTestId("state-stale")).toBeNull();
+    await userEvent.click(screen.getByTestId("tab-locations"));
+    await userEvent.click(await screen.findByTestId("location-new"));
+    await userEvent.type(await screen.findByTestId("location-code"), "SYN-FG-9");
+    await userEvent.type(screen.getByTestId("location-name"), "محل ساختگی");
+    await userEvent.click(screen.getByTestId("location-submit"));
+    await waitFor(() => { expect(screen.getByTestId("kpi-dispatchable_qty")).toHaveTextContent("—"); });
+    expect(screen.getByTestId("kpi-dispatchable_qty")).not.toHaveTextContent("۸");
+    expect(screen.getByTestId("ring")).toHaveTextContent("—");
+    await waitFor(() => { expect(screen.getByTestId("flow")).toHaveTextContent("نامعلوم"); });
+    expect(within(screen.getByTestId("flow")).getByTestId("state-stale")).toBeInTheDocument(); // the receipt itself is old too
+  });
+  it("REV-1921 page 27: the same for the cards, the flow, the check before the departure and the open work", async () => {
+    let fail = false;
+    const s = { now: ship(1, { state: "DOCUMENT_MATCHED" }) };
+    const or = (h: Handler): Handler => (c) => (fail ? lost() : h(c));
+    serve(ALL, one(s, {
+      "GET /dispatch/summary": or(() => json({ open_shipments: 4, complete_shipments: 0, partial_shipments: 2, quality_blocked_shipments: 0, as_of: NOW })),
+      "GET /dispatch/shipments": or(() => page([s.now])),
+      [`GET ${PH}/${s.now.shipment_id}/eligibility`]: or(() => eligibility(s.now)),
+      [`GET /dispatch/serials/${uid("5e", 1)}/closeout`]: or(() => json({ serial_id: uid("5e", 1), serial_number: "900001", serial_status: "X", quantities: commit(1).quantities, open_returns: 0, open_discrepancies: 0, history: [] })),
+    }));
+    open();
+    await waitFor(() => { expect(screen.getByTestId("kpi-open_shipments")).toHaveTextContent("۴"); });
+    await waitFor(() => { expect(screen.getByTestId("precheck-outstanding")).toHaveTextContent("۱۰"); });
+    await waitFor(() => { expect(screen.getByTestId("flow")).toHaveTextContent("موجود است"); });
+    fail = true;
+    refresh();
+    await waitFor(() => { expect(screen.getByTestId("kpi-open_shipments")).toHaveTextContent("—"); });
+    await waitFor(() => { expect(screen.getByTestId("precheck-outstanding")).toHaveTextContent("نامعلوم"); });
+    expect(within(screen.getByTestId("precheck-conditions")).getAllByRole("listitem").every((x) => x.dataset.state === "unknown")).toBe(true);
+    expect(screen.getByTestId("flow")).not.toHaveTextContent("موجود است");
+    for (const id of ["flow", "precheck", "tasks"]) expect(within(screen.getByTestId(id)).getByTestId("state-stale")).toBeInTheDocument();
+  });
+  it("REV-1921: figures that nobody has read again for a long time are marked, not hidden", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      serve(ALL, { "GET /fg/summary": () => summary26() });
+      open("#/fg/store");
+      await waitFor(() => { expect(screen.getByTestId("kpi-dispatchable_qty")).toHaveTextContent("۸"); });
+      expect(within(screen.getByTestId("matching")).queryByTestId("state-stale")).toBeNull();
+      act(() => { vi.advanceTimersByTime(130_000); });
+      expect(within(screen.getByTestId("matching")).getByTestId("state-stale")).toHaveTextContent("به‌روزرسانی انجام نشده");
+      expect(screen.getByTestId("kpi-dispatchable_qty")).toHaveTextContent("۸");
+    } finally { vi.useRealTimers(); }
+  });
+  it("REV-1922: a waiting count behind ten newer ones is found; a cut answer never says «no alert»", async () => {
+    let ignored = false; // a server that does not know the filter
+    const newer = Array.from({ length: 10 }, (_, i) => count({ count_id: uid("c0", i + 1), state: "APPROVED" }));
+    const calls = serve(ALL, { "GET /fg/summary": () => summary26(), "GET /fg/counts": (c) => (!ignored && c.query.get("state") === "SUBMITTED" ? page([count({ count_id: uid("c0", 11), state: "SUBMITTED" })]) : page(newer, "next")) });
+    const { unmount } = open("#/fg/store");
+    expect(await screen.findByTestId("alert-count")).toHaveTextContent("۱ شمارش در انتظار تأیید است.");
+    expect(screen.queryByTestId("alerts-none")).toBeNull();
+    expect(calls.filter((c) => c.path === "/fg/counts").map((c) => c.query.get("state"))).toEqual(["SUBMITTED"]);
+    unmount();
+    ignored = true;
+    open("#/fg/store");
+    expect(await screen.findByTestId("alerts-cut")).toHaveTextContent("فقط ۱۰ شمارش تازه‌تر");
+    expect(screen.queryByTestId("alerts-none")).toBeNull();
+  });
+  it("REV-1926: with three open alerts the third is named too", async () => {
+    serve(ALL, {
+      "GET /fg/summary": () => summary26({ open_discrepancies: 1, matched_receipts: 2, total_receipts: 5 }),
+      "GET /fg/discrepancies": () => page([{ discrepancy_id: uid("dc", 1), qc_release_id: uid("4e", 1), serial_id: uid("5e", 1), released_qty: 10, counted_qty: 9, state: "OPEN", resolution: null, reason: null, resolved_by: null, row_version: 1 }]),
+      "GET /fg/counts": () => page([count({ state: "SUBMITTED" })]),
+    });
+    open("#/fg/store");
+    await waitFor(() => { expect(screen.getByTestId("alert-unmatched")).toHaveTextContent("و ۱ مورد دیگر: ۳ رسید هنوز شماره راهکاران ندارد."); });
+    expect(screen.getByTestId("alert-discrepancy")).toBeInTheDocument();
+    expect(screen.getByTestId("alert-count")).toBeInTheDocument();
+  });
+  it.each([["receipt", "confirm"], ["correct", "correct"]])("REV-1923: the %s form says that the recorded name and proof do not stay by themselves", async (button, verb) => {
+    const s = { now: gone({ delivery: { received_on: "2026-06-02", document_revision_id: uid("f1", 1), receiver_name_masked: "گ*** س***", corrected: false } }, { received_qty: 4 }) };
+    const base = `${PH}/${s.now.shipment_id}`;
+    const calls = serve(ALL.filter((p) => p !== PERM9.fileRead), one(s, { [`POST ${base}/${verb}-customer-receipt`]: () => json(s.now) }));
+    open(`#${base}`);
+    await userEvent.click(await screen.findByTestId(`shipment-${button}`));
+    const d = await screen.findByTestId("receipt-dialog");
+    expect(within(d).getByTestId("receipt-name-lost")).toHaveTextContent("گ*** س***");
+    expect(within(d).getByTestId("receipt-name-lost")).toHaveTextContent("بدون نام گیرنده ثبت می‌شود");
+    expect(within(d).getByTestId("receipt-proof-lost")).toBeInTheDocument(); // without the right to read documents it starts unticked
+    await userEvent.click(within(d).getByTestId("receipt-keep-proof"));
+    expect(within(d).queryByTestId("receipt-proof-lost")).toBeNull();
+    await userEvent.type(within(d).getByTestId("receipt-name"), "گیرنده ساختگی");
+    expect(within(d).queryByTestId("receipt-name-lost")).toBeNull();
+    await type(within(d).getByTestId("receipt-received"), "5");
+    await type(within(d).getByTestId("receipt-date"), "1405/03/13");
+    if (button === "correct") await userEvent.type(within(d).getByTestId("receipt-reason"), "دلیل ساختگی");
+    await userEvent.click(within(d).getByTestId("receipt-submit"));
+    await waitFor(() => { expect(writes(calls)).toHaveLength(1); });
+    expect(writes(calls)[0]?.body).toMatchObject({ receiver_name: "گیرنده ساختگی", proof_document_revision_id: uid("f1", 1) });
+  });
+  it.each([[true], [false]])("REV-1924: while a count is open nothing asks for the quantities of the books (serial search: %s)", async (search) => {
+    const c = { now: count() };
+    const base = `/fg/counts/${c.now.count_id}`;
+    const calls = serve(search ? [...ALL, "identity.serial.read"] : ALL, {
+      ...PLACES,
+      "GET /fg/stock": () => page([row({ on_hand_qty: 5 })]),
+      "GET /fg/counts": () => page([c.now]),
+      "GET /fg/receipts": () => page([receipt(1), receipt(2, { qc_release_id: uid("4e", 1) })]),
+      "GET /identity/serials": () => page([{ serial_id: uid("5e", 1), serial_number: "900001", serial_namespace: "X", customer_id: CUST, style_id: "x", style_revision_id: "x", status: "OPEN", current_snapshot_version: 1, allocated_at: NOW, row_version: 1, order_id: null, order_line_id: null, line_no: null, product_code: null }]),
+      [`GET ${base}`]: () => json(c.now),
+      [`POST ${base}/lines`]: () => { c.now = { ...c.now, row_version: c.now.row_version + 1 }; return json(c.now); },
+    });
+    open("#/fg/store");
+    await userEvent.click(await screen.findByTestId("tab-counts"));
+    const opener = await screen.findByTestId("count-open");
+    await screen.findByTestId("receipts");
+    const before = calls.length;
+    await userEvent.click(opener);
+    const d = await screen.findByTestId("count-dialog");
+    await pickGoods(d);
+    expect(within(d).getByTestId("count-goods").querySelectorAll("option")).toHaveLength(2); // one release, two receipts
+    await type(within(d).getByTestId("count-qty"), "4");
+    await userEvent.click(within(d).getByTestId("count-add"));
+    await waitFor(() => { expect(within(d).getByTestId("count-qty")).toHaveValue(""); });
+    refresh();
+    await waitFor(() => { expect(calls.slice(before).filter((x) => x.path === base).length).toBeGreaterThan(1); });
+    expect(calls.slice(before).map((x) => x.path)).not.toContain("/fg/stock");
+    if (search) expect(calls.slice(before).map((x) => x.path)).toContain("/identity/serials");
+    await userEvent.click(within(d).getByTestId("count-close"));
+    await waitFor(() => { expect(calls.slice(before).map((x) => x.path)).toContain("/fg/stock"); }); // the page reads again
+  });
+  it("REV-1925: 5 (answer lost), 6, 5 again: the third is a new request; the note of a repeat stands in the dialog", async () => {
+    const c = { now: count() };
+    const base = `/fg/counts/${c.now.count_id}`;
+    const stored = new Map<string, FgCount>();
+    let lose = 1;
+    const calls = serve(ALL, {
+      ...PLACES,
+      "GET /fg/counts": () => page([c.now]),
+      "GET /fg/receipts": () => page([receipt(1)]),
+      [`GET ${base}`]: () => json(c.now),
+      [`POST ${base}/lines`]: (x) => {
+        const old = stored.get(x.key ?? "");
+        const n = (x.body as { counted_qty: number }).counted_qty;
+        if (!old) {
+          c.now = count({ row_version: c.now.row_version + 1, lines: [{ line_id: uid("cc", 1), serial_id: uid("5e", 1), qc_release_id: uid("4e", 1), location_id: uid("10", 1), counted_qty: n, expected_qty: null }] });
+          stored.set(x.key ?? "", c.now);
+        }
+        if (lose > 0) { lose -= 1; return lost(); }
+        const r = json(old ?? c.now);
+        if (old) r.headers.set("Idempotent-Replayed", "true");
+        return r;
+      },
+    });
+    open("#/fg/store");
+    await userEvent.click(await screen.findByTestId("tab-counts"));
+    await userEvent.click(await screen.findByTestId("count-open"));
+    const d = await screen.findByTestId("count-dialog");
+    const enter = async (n: string) => {
+      if ((await within(d).findByTestId<HTMLSelectElement>("count-serial")).value === "") await pickGoods(d);
+      await type(within(d).getByTestId("count-qty"), n);
+      await userEvent.click(within(d).getByTestId("count-add"));
+    };
+    await enter("5");
+    await within(d).findByTestId("action-error");
+    await enter("6");
+    await waitFor(() => { expect(within(d).getByTestId("count-line")).toHaveTextContent("۶"); });
+    await waitFor(() => { expect(within(d).getByTestId("count-qty")).toHaveValue(""); });
+    await enter("5");
+    await waitFor(() => { expect(within(d).getByTestId("count-line")).toHaveTextContent("۵"); });
+    expect(new Set(writes(calls).map((x) => x.key)).size).toBe(3);
+    expect(within(d).queryByTestId("replayed")).toBeNull();
+    // the unanswered request itself, sent again: same key, and the note is inside the dialog
+    await waitFor(() => { expect(within(d).getByTestId("count-qty")).toHaveValue(""); });
+    lose = 1;
+    await enter("7");
+    await within(d).findByTestId("action-error");
+    await userEvent.click(within(d).getByTestId("count-add"));
+    expect(await within(d).findByTestId("replayed")).toHaveTextContent("چیز تازه‌ای ثبت نشد");
+    expect(writes(calls).at(-1)?.key).toBe(writes(calls).at(-2)?.key);
+  });
+  it("REV-1927: without the time of the server there is no «now»; the clock of the PC is not used", async () => {
+    let fail = true;
+    const s = { now: ship(1, { state: "PICKED" }) };
+    const base = `${PH}/${s.now.shipment_id}`;
+    const calls = serve(ALL, one(s, {
+      [`GET ${base}/eligibility`]: () => (fail ? refusal(500, "INTERNAL_ERROR") : eligibility(s.now, [], { checked_at: "2026-06-01T08:00:00Z" })),
+      [`POST ${base}/dispatch`]: () => json({ ...s.now, state: "DISPATCHED", dispatched_at: "2026-06-01T08:00:00Z", row_version: 2 }),
+    }));
+    open(`#${base}`);
+    await userEvent.click(await screen.findByTestId("shipment-depart"));
+    const d = await screen.findByTestId("depart-dialog");
+    await waitFor(() => { expect(within(d).getByTestId("depart-clock")).toHaveTextContent("زمان سرور دریافت نشد"); });
+    expect(within(d).getByTestId("depart-now")).toBeDisabled();
+    expect(within(d).getByTestId("depart-submit")).toBeDisabled();
+    await userEvent.click(within(d).getByTestId("depart-other"));
+    await userEvent.type(within(d).getByTestId("depart-date"), "1405/03/11");
+    await userEvent.type(within(d).getByTestId("depart-time"), "11:00");
+    expect(within(d).getByTestId("depart-late")).toHaveValue(""); // offered; the server knows whether it is needed
+    expect(within(d).getByTestId("depart-submit")).toBeEnabled();
+    fail = false;
+    await userEvent.click(within(d).getByTestId("depart-clock-retry"));
+    await waitFor(() => { expect(within(d).queryByTestId("depart-clock")).toBeNull(); });
+    await userEvent.click(within(d).getByTestId("depart-now"));
+    await userEvent.click(within(d).getByTestId("depart-submit"));
+    await waitFor(() => { expect(writes(calls)).toHaveLength(1); });
+    expect((writes(calls)[0]?.body as { left_at: string }).left_at).toMatch(/^2026-06-01T08:00:/);
+  });
+  it("REV-1928: pieces of a departure recorded by mistake are not called refused, and the customer has not answered", async () => {
+    const s = { now: gone({ state: "RETURN_PENDING" }, { qty: 2, refused_qty: 2 }) };
+    const base = `${PH}/${s.now.shipment_id}`;
+    serve(ALL, one(s, { "GET /dispatch/returns": () => page([back({ origin: "DISPATCH_ENTRY_ERROR", state: "CLOSED", qty: 2, counted_qty: 2 }), back({ return_id: uid("9e", 2), origin: "DISPATCH_ENTRY_ERROR", state: "CANCELLED", qty: 1, counted_qty: 1 })]) }));
+    open(`#${base}`);
+    await waitFor(() => { expect(screen.getByTestId("line-refused")).toHaveTextContent("۲ (۲ خروج اشتباه)"); });
+    const last = within(screen.getByTestId("flow")).getAllByRole("listitem").at(-1);
+    expect(last?.dataset.step).toBe("idle");
+    expect(last).toHaveTextContent("پاسخی ثبت نشده");
+    await userEvent.click(screen.getByTestId("shipment-receipt"));
+    expect(await screen.findByTestId("receipt-wrong")).toHaveTextContent("۲ عدد خروج اشتباه است و مشتری آن را رد نکرده است");
+  });
+  it("REV-1931: the table of a phone says that it scrolls and opens completely", async () => {
+    serve(ALL, { "GET /fg/receipts": () => page([receipt(1), receipt(2)]) });
+    open("#/fg/store");
+    const b = await screen.findByTestId("phone-rows");
+    expect(b).toHaveTextContent("جدول پیمایش دارد؛ نمایش کامل");
+    await userEvent.click(b);
+    expect(b).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByTestId("receipts-panel")).toHaveClass("p9table--all");
   });
 });

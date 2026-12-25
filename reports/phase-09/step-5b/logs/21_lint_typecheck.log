@@ -1,0 +1,10 @@
+commit 8a68ba5f + uncommitted follow-ups of REV-1921..1932 | cd frontend; npm run lint; npm run typecheck
+
+> aleekhan-frontend@0.0.0 lint
+> eslint --max-warnings=0 .
+
+
+> aleekhan-frontend@0.0.0 typecheck
+> tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json
+
+exit=0

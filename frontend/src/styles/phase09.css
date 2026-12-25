@@ -202,6 +202,11 @@
 }
 
 /* ---- dialogs ---- */
+/* a code of 32 characters has no place to break: it breaks anywhere instead of leaving the dialog */
+.dialog .p9code,
+.dialog:has(.p9code, [data-testid="retire-submit"], [data-testid="location-name"]) :is(.dialog__title, .lead) {
+  overflow-wrap: anywhere;
+}
 .dialog:has(.p9wide) {
   width: min(880px, 100%);
 }
@@ -316,6 +321,20 @@
   max-width: 84px;
   color: var(--color-muted);
   font-size: 10px;
+}
+
+/* the main table on a phone is a window; this says so and opens it */
+.p9phonerows {
+  display: none;
+}
+@media (max-width: 600px) {
+  .p9phonerows {
+    display: block;
+    margin-inline: auto;
+  }
+  .page.p3page--ph9 .p9table--all .p3tablewrap {
+    max-height: none;
+  }
 }
 
 /* ---- phone: every table of this page is a list of cards ---- */

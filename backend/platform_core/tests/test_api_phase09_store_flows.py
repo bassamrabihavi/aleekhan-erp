@@ -208,6 +208,20 @@ def test_an_open_count_hides_what_an_older_count_of_the_place_knew(w: Shop) -> N
     assert _expected(ok(call(cl(w.wm2), "getFgCount", first), "getFgCount")) == [10]
 
 
+def test_the_counts_that_wait_are_found_behind_newer_ones(w: Shop) -> None:
+    """REV-1922: the alert of page 26 asks for one state; the list alone is cut at its newest page."""
+    w.receive(10)
+    count, wo, name = w.counted(9), cl(w.wo), "listFgCounts"
+    ok(call(wo, "startFgCount", None, {"location_id": w.b.pk}), "startFgCount", 201)
+    newest = ok(call(wo, name, None, {"page_size": 1}), name)
+    assert newest["items"][0]["state"] == "OPEN" and newest["page"]["next_cursor"]
+    waiting = ok(call(wo, name, None, {"state": "SUBMITTED"}), name)
+    assert [c["count_id"] for c in waiting["items"]] == [str(count.pk)]
+    assert _expected(waiting["items"][0]) == [None]  # the filter does not lift the blindness
+    assert ok(call(wo, name, None, {"state": "REJECTED"}), name)["items"] == []
+    refused(call(wo, name, None, {"state": "DONE"}), name, 400, BAD)
+
+
 def test_unreadable_input_is_400_and_never_500(w: Shop) -> None:
     """REV-1912, REV-1913: a body nested too deeply, a cursor with a NUL."""
     path, deep = "/api/v1" + url("startFgCount"), "[" * 20_000 + "]" * 20_000

@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "threshold": 0.95,
-  "commit": "9c9ff91f64c1",
-  "date": "2026-12-24",
+  "commit": "8a68ba5f05dd",
+  "date": "2026-12-25",
   "channel": "chromium",
-  "tree": "modified (backend/platform_core/dispatch/commands.py, backend/platform_core/dispatch/partners.py, backend/platform_core/dispatch/rules.py, backend/platform_core/dispatch/services/returns.py, backend/platform_core/tests/phase08_product_world.py, backend/platform_core/tests/test_api_contract_planned_phase09.py, backend/platform_core/tests/test_phase08_migrations.py, backend/platform_core/tests/test_phase08_product_engine_conservation.py, backend/platform_core/tests/test_phase08_product_races.py, backend/platform_core/tests/test_phase08_product_rework.py, backend/platform_core/tests/test_phase08_product_schema.py, backend/platform_core/tests/test_phase09_delivery_engine.py, backend/platform_core/tests/test_phase09_delivery_engine_races.py, backend/platform_core/tests/test_phase09_engine_pure.py, backend/platform_core/tests/test_phase09_rules_pure.py, docs/api/planned/phase-09.yaml, docs/discovery/PHASE_09_DECISION_INPUTS.md, docs/discovery/PHASE_09_INTEGRATION_NOTES.md, frontend/e2e/fidelity/README.md, frontend/e2e/fidelity/config.ts, frontend/e2e/fidelity/fidelity.spec.ts, frontend/e2e/fidelity/tools/p09_fit_css.py, frontend/e2e/fidelity/tools/p09_hand_specs.py, frontend/e2e/phase09-helpers.ts, frontend/e2e/phase09-reasons.vitest.ts, frontend/e2e/phase09-seed.ts, frontend/e2e/phase09.spec.ts, frontend/src/App.tsx, frontend/src/api/phase09.ts, frontend/src/components/AppShell.tsx, frontend/src/lib/labels09.ts, frontend/src/lib/nav.ts, frontend/src/lib/p9pickers.ts, frontend/src/lib/queries09.ts, frontend/src/pages/DispatchPage.tsx, frontend/src/pages/dispatchDialogs.tsx, frontend/src/pages/phase06Shared.tsx, frontend/src/phase09.test.tsx, frontend/src/styles/phase09-fit.css, frontend/src/styles/phase09.css)",
+  "tree": "modified (backend/platform_core/api/phase09/stock_views.py, backend/platform_core/dispatch/services/stock_reads.py, backend/platform_core/tests/test_api_phase09_store_flows.py, docs/api/planned/phase-09.yaml, docs/discovery/PHASE_09_INTEGRATION_NOTES.md, frontend/e2e/phase09-helpers.ts, frontend/e2e/phase09.spec.ts, frontend/src/components/Dialog.test.tsx, frontend/src/components/Dialog.tsx, frontend/src/lib/p9pickers.ts, frontend/src/lib/queries09.ts, frontend/src/pages/DispatchPage.tsx, frontend/src/pages/FinishedGoodsPage.tsx, frontend/src/pages/deliveryDialogs.tsx, frontend/src/pages/dispatchDialogs.tsx, frontend/src/pages/fgDialogs.tsx, frontend/src/pages/p9Shared.tsx, frontend/src/phase09.test.tsx, frontend/src/styles/phase09.css)",
   "env": "node v24.24.0, browser 159.0.8154.112, reduced motion, Vazirmatn loaded",
   "results": [
     {
@@ -14,7 +14,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.9708222222222223,
+          "score": 0.9708211111111111,
           "presence": 0.9944444444444444,
           "layout": 1,
           "layout_in_place": 1,
@@ -25,8 +25,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.7248888888888889,
-          "form": 0.9082962962962962,
+          "structure": 0.7248777777777777,
+          "form": 0.9082925925925924,
           "regions": [
             {
               "id": "side-menu",
@@ -208,7 +208,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2491
+              "ssim": 0.2487
             },
             {
               "id": "table",
@@ -238,7 +238,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5254
+              "ssim": 0.5272
             },
             {
               "id": "matching",
@@ -292,7 +292,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5139
+              "ssim": 0.5124
             },
             {
               "id": "rules",
@@ -353,7 +353,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9642866666666666,
+          "score": 0.9642088888888889,
           "presence": 0.9944444444444444,
           "layout": 1,
           "layout_in_place": 1,
@@ -364,8 +364,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6595333333333334,
-          "form": 0.8865111111111111,
+          "structure": 0.6587555555555556,
+          "form": 0.8862518518518518,
           "regions": [
             {
               "id": "side-menu",
@@ -547,7 +547,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2666
+              "ssim": 0.267
             },
             {
               "id": "table",
@@ -577,7 +577,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4706
+              "ssim": 0.4671
             },
             {
               "id": "matching",
@@ -631,7 +631,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3902
+              "ssim": 0.3863
             },
             {
               "id": "rules",
@@ -692,7 +692,7 @@
         },
         {
           "width": 768,
-          "score": 0.9669732600732601,
+          "score": 0.9669386446886447,
           "presence": 0.994047619047619,
           "layout": 1,
           "layout_in_place": 1,
@@ -703,8 +703,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6875897435897436,
-          "form": 0.8958632478632478,
+          "structure": 0.6872435897435897,
+          "form": 0.8957478632478632,
           "regions": [
             {
               "id": "topbar",
@@ -884,7 +884,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5812
+              "ssim": 0.5821
             },
             {
               "id": "table",
@@ -914,7 +914,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.513
+              "ssim": 0.5117
             },
             {
               "id": "matching",
@@ -968,7 +968,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4773
+              "ssim": 0.475
             },
             {
               "id": "rules",
@@ -1029,7 +1029,7 @@
         },
         {
           "width": 390,
-          "score": 0.9560117216117217,
+          "score": 0.9559553113553114,
           "presence": 0.994047619047619,
           "layout": 1,
           "layout_in_place": 1,
@@ -1040,8 +1040,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.577974358974359,
-          "form": 0.8593247863247863,
+          "structure": 0.5774102564102565,
+          "form": 0.859136752136752,
           "regions": [
             {
               "id": "topbar",
@@ -1221,13 +1221,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3519
+              "ssim": 0.3543
             },
             {
               "id": "table",
               "label_fa": "رسیدها و موجودی محصول نهایی",
               "presence": 0.9166666666666666,
-              "iou": 0.9563649384807676,
+              "iou": 0.8785669256848768,
               "in_place": true,
               "missing_children": [
                 "افزودن نمونه"
@@ -1251,13 +1251,13 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.3224
+              "ssim": -0.1731
             },
             {
               "id": "matching",
               "label_fa": "تطبیق فیزیکی و اسنادی",
               "presence": 1,
-              "iou": 0.9537986671853085,
+              "iou": 0.837717696005111,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -1275,7 +1275,7 @@
               "id": "alerts",
               "label_fa": "هشدارها و تصمیم‌های لازم",
               "presence": 1,
-              "iou": 0.9022056288097156,
+              "iou": 0.6654797899177665,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -1293,7 +1293,7 @@
               "id": "tasks",
               "label_fa": "تسک‌ها و رویدادهای اخیر",
               "presence": 1,
-              "iou": 0.9278411341637143,
+              "iou": 0.6673282996044217,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -1305,13 +1305,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.1874
+              "ssim": 0.1806
             },
             {
               "id": "rules",
               "label_fa": "قواعد تخصصی این صفحه",
               "presence": 1,
-              "iou": 0.9629074864337867,
+              "iou": 0.6934935065906942,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -1365,7 +1365,7 @@
           ]
         }
       ],
-      "min": 0.9560117216117217,
+      "min": 0.9559553113553114,
       "passed": true
     },
     {
@@ -1375,7 +1375,7 @@
       "widths": [
         {
           "width": 1440,
-          "score": 0.962921746031746,
+          "score": 0.9629061904761904,
           "presence": 0.9793650793650794,
           "layout": 1,
           "layout_in_place": 1,
@@ -1387,8 +1387,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6911222222222222,
-          "form": 0.8970407407407407,
+          "structure": 0.6909666666666665,
+          "form": 0.8969888888888887,
           "regions": [
             {
               "id": "side-menu",
@@ -1570,7 +1570,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2758
+              "ssim": 0.2765
             },
             {
               "id": "table",
@@ -1601,7 +1601,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4615
+              "ssim": 0.4622
             },
             {
               "id": "precheck",
@@ -1657,7 +1657,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5302
+              "ssim": 0.5274
             },
             {
               "id": "rules",
@@ -1718,7 +1718,7 @@
         },
         {
           "width": 1180,
-          "score": 0.9559161904761904,
+          "score": 0.9558495238095237,
           "presence": 0.9793650793650794,
           "layout": 1,
           "layout_in_place": 1,
@@ -1730,8 +1730,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6210666666666668,
-          "form": 0.873688888888889,
+          "structure": 0.6204,
+          "form": 0.8734666666666665,
           "regions": [
             {
               "id": "side-menu",
@@ -1913,7 +1913,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2499
+              "ssim": 0.2516
             },
             {
               "id": "table",
@@ -1944,7 +1944,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3954
+              "ssim": 0.3936
             },
             {
               "id": "precheck",
@@ -2000,7 +2000,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.3754
+              "ssim": 0.3695
             },
             {
               "id": "rules",
@@ -2061,7 +2061,7 @@
         },
         {
           "width": 768,
-          "score": 0.9603622187336475,
+          "score": 0.9603135007849295,
           "presence": 0.9778911564625851,
           "layout": 1,
           "layout_in_place": 1,
@@ -2073,8 +2073,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.6699487179487179,
-          "form": 0.8899829059829059,
+          "structure": 0.6694615384615386,
+          "form": 0.8898205128205128,
           "regions": [
             {
               "id": "topbar",
@@ -2254,7 +2254,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5665
+              "ssim": 0.5672
             },
             {
               "id": "table",
@@ -2285,7 +2285,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4306
+              "ssim": 0.4279
             },
             {
               "id": "precheck",
@@ -2341,7 +2341,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.5425
+              "ssim": 0.5407
             },
             {
               "id": "rules",
@@ -2402,7 +2402,7 @@
         },
         {
           "width": 390,
-          "score": 0.9524468341182628,
+          "score": 0.9538199110413397,
           "presence": 0.9778911564625851,
           "layout": 1,
           "layout_in_place": 1,
@@ -2414,8 +2414,8 @@
           ],
           "style": 1,
           "form_checks": 1,
-          "structure": 0.5907948717948718,
-          "form": 0.8635982905982905,
+          "structure": 0.604525641025641,
+          "form": 0.8681752136752137,
           "regions": [
             {
               "id": "topbar",
@@ -2595,13 +2595,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.4438
+              "ssim": 0.4474
             },
             {
               "id": "table",
               "label_fa": "ارسال‌ها و مدارک مرتبط",
               "presence": 0.8333333333333334,
-              "iou": 0.9789520166373139,
+              "iou": 0.9442520934214739,
               "in_place": true,
               "missing_children": [
                 "افزودن نمونه",
@@ -2626,13 +2626,13 @@
                 }
               ],
               "form": 1,
-              "ssim": -0.0566
+              "ssim": 0.1107
             },
             {
               "id": "precheck",
               "label_fa": "کنترل پیش از خروج",
               "presence": 0.8571428571428571,
-              "iou": 0.9796357000187916,
+              "iou": 0.9274095694161928,
               "in_place": true,
               "missing_children": [
                 "صدور فاکتور"
@@ -2646,13 +2646,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.484
+              "ssim": 0.4849
             },
             {
               "id": "alerts",
               "label_fa": "هشدارها و تصمیم‌های لازم",
               "presence": 1,
-              "iou": 0.955707950064232,
+              "iou": 0.8675108407931685,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -2664,13 +2664,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.6711
+              "ssim": 0.6686
             },
             {
               "id": "tasks",
               "label_fa": "تسک‌ها و رویدادهای اخیر",
               "presence": 1,
-              "iou": 0.9172220014981015,
+              "iou": 0.8880298882922606,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -2682,13 +2682,13 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.2394
+              "ssim": 0.2306
             },
             {
               "id": "rules",
               "label_fa": "قواعد تخصصی این صفحه",
               "presence": 1,
-              "iou": 0.9040775101764529,
+              "iou": 0.8131849597264675,
               "in_place": true,
               "missing_children": [],
               "note": "",
@@ -2700,7 +2700,7 @@
                 }
               ],
               "form": 1,
-              "ssim": 0.0279
+              "ssim": 0.0286
             }
           ],
           "style_checks": [
@@ -2742,7 +2742,7 @@
           ]
         }
       ],
-      "min": 0.9524468341182628,
+      "min": 0.9538199110413397,
       "passed": true
     }
   ]

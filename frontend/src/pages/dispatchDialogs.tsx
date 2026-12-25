@@ -20,7 +20,7 @@ import { toneLabel } from "../lib/labels";
 import { conditionLabel, CONDITIONS, conditionState, CONDITION_TEXT, DOCUMENT_STATE, DOCUMENT_STOPPED, DOCUMENT_WARNING, REPLAYED9, reasonText, SHIPMENT_STATE, warningText, wholeNumber } from "../lib/labels09";
 import { documentNo, hasInvalidField } from "../lib/p9pickers";
 import { usePaging } from "../lib/queries06";
-import { useDocumentsOf, useEligibility, useShipment, type Command9 } from "../lib/queries09";
+import { useDocumentsOf, useEligibility, useShipment, useWrongEntries, type Command9 } from "../lib/queries09";
 import { CustomerReceiptDialog, DepartDialog, PickDialog, ReturnDialog, ReturnRequestDialog, ReturnsOfShipment } from "./deliveryDialogs";
 import { Buttons, CustomerRef, Failure, PlaceRef, Replayed } from "./p9Shared";
 import { P6Pager } from "./phase06Shared";
@@ -359,6 +359,7 @@ export function ShipmentDialog({ id, commands, onClose, onHistory }: { id: strin
   const q = useShipment(id);
   const s = q.data;
   const docs = useDocumentsOf(s?.lines.map((l) => l.serial_id) ?? []);
+  const wrong = useWrongEntries(s);
   const [open, setOpen] = useState<Work | null>(null);
   const [back, setBack] = useState<string | null>(null);
   const [warned, setWarned] = useState<string[]>([]);
@@ -404,7 +405,7 @@ export function ShipmentDialog({ id, commands, onClose, onHistory }: { id: strin
                             {hasLeft(x) ? (
                               <>
                                 <td data-label="تحویل" data-testid="line-received">{toFaDigits(l.received_qty)}</td>
-                                <td data-label="پذیرفته‌نشده" data-testid="line-refused">{toFaDigits(l.refused_qty)}</td>
+                                <td data-label="پذیرفته‌نشده" data-testid="line-refused">{toFaDigits(l.refused_qty)}{wrong.of(l) > 0 ? <small> ({toFaDigits(wrong.of(l))} خروج اشتباه)</small> : wrong.unknown && l.refused_qty > 0 ? <small> (شاید با خروج اشتباه)</small> : null}</td>
                                 <td data-label="گم‌شده" data-testid="line-lost">{toFaDigits(l.lost_qty)}</td>
                               </>
                             ) : <td data-label="برداشت" data-testid="line-picks">{l.picks.length === 0 ? "برداشت نشده" : l.picks.map((p, i) => <span key={`${p.qc_release_id}:${p.location_id}`}>{i > 0 ? "، " : ""}{toFaDigits(p.qty)} از <PlaceRef id={p.location_id} /></span>)}</td>}

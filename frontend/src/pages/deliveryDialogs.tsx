@@ -1,6 +1,6 @@
 // Dialogs of page 27 from the goods on: pick, departure with the real time, what the customer got (totals so far) and its
 // correction, returns (request, count into quarantine, close with the parts that QC decided) and the history of a serial.
-import { useRef, useState, type SyntheticEvent } from "react";
+import { useId, useState, type SyntheticEvent } from "react";
 
 import { g9, isPlan, onTheWay, outcomeUnknown, PERM9, type DispatchReturn, type FgStockRow, type ReturnOutcome, type Shipment, type ShipmentLine } from "../api/phase09";
 import { useAuth } from "../auth/context";
@@ -15,8 +15,8 @@ import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { localInputToUtc, tehranIsoDate } from "../lib/labels05";
 import { CLOSE_CAUSE, DISPOSITION, reasonText, RETURN_ORIGIN, returnReason, returnState, wholeNumber } from "../lib/labels09";
 import { clockTime, hasInvalidField, proofDocuments, proofRevisions } from "../lib/p9pickers";
-import { serverNow, useCloseout, useEligibility, useReturn, useReturnsOf, useStockOf, type Command9 } from "../lib/queries09";
-import { Buttons, Failure, PlaceRef, PlaceSelect, QtyInput, SerialRef } from "./p9Shared";
+import { serverNow, useCloseout, useEligibility, useReturn, useReturnsOf, useStockOf, useWrongEntries, type Command9 } from "../lib/queries09";
+import { Buttons, Failure, PlaceRef, PlaceSelect, QtyInput, Replayed, SerialRef } from "./p9Shared";
 
 const sum = (values: readonly (number | null)[]): number => values.reduce<number>((a, b) => a + (b ?? 0), 0);
 
@@ -92,18 +92,25 @@ export function DepartDialog({ shipment, command, onClose, onDone }: { shipment:
   const [date, setDate] = useState<string | null>(null);
   const [time, setTime] = useState("");
   const [late, setLate] = useState("");
+  const clockId = useId();
   /** «همین حالا» of an attempt without an answer: the retry has to repeat exactly that moment. */
-  const sent = useRef<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
   const hhmm = clockTime(time);
   const chosen = !now && date && hhmm ? localInputToUtc(`${date}T${hhmm}`) : null;
-  const otherDay = !now && date !== null && date !== tehranIsoDate(serverNow(clock).getTime());
+  const server = serverNow(clock);
+  const repeat = command.error !== null && outcomeUnknown(command.error);
+  const nowOk = server !== null || (repeat && sent !== null);
+  // without the day of the server the reason is offered and not demanded: the server asks for it when it needs one
+  const otherDay = !now && date !== null && (server === null || date !== tehranIsoDate(server.getTime()));
+  const why = late.trim();
   const submit = (e: SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (hasInvalidField(e.currentTarget)) return;
-    const again = command.error !== null && outcomeUnknown(command.error) ? sent.current : null;
-    const left_at = now ? again ?? serverNow(clock).toISOString() : chosen;
-    if (now) sent.current = left_at;
-    const body = { left_at, ...(otherDay ? { late_entry_reason: late.trim() } : {}) };
+    const again = repeat ? sent : null;
+    const left_at = now ? again ?? serverNow(clock)?.toISOString() ?? null : chosen;
+    if (left_at === null) return;
+    if (now) setSent(left_at);
+    const body = { left_at, ...(otherDay && why ? { late_entry_reason: why } : {}) };
     void command.send({ method: "POST", path: `/dispatch/shipments/${shipment.shipment_id}/dispatch`, body }, g9.shipment, shipment.row_version).then((r) => { if (r) onDone(r.data.warnings ?? []); });
   };
   return (
@@ -112,18 +119,23 @@ export function DepartDialog({ shipment, command, onClose, onDone }: { shipment:
         <p className="lead">با ثبت خروج، {toFaDigits(sum(shipment.lines.map((l) => l.qty)))} عدد از موجودی انبار کم می‌شود. زمان واقعی خروج را ثبت کنید، نه زمان ورود اطلاعات را.</p>
         <fieldset className="p9choice">
           <legend>زمان خروج</legend>
-          <label><input type="radio" name="when" checked={now} onChange={() => { setNow(true); }} data-testid="depart-now" /> همین حالا</label>
+          <label><input type="radio" name="when" checked={now} disabled={!nowOk} aria-describedby={nowOk ? undefined : clockId} onChange={() => { setNow(true); }} data-testid="depart-now" /> همین حالا</label>
           <label><input type="radio" name="when" checked={!now} onChange={() => { setNow(false); }} data-testid="depart-other" /> زمان دیگر</label>
         </fieldset>
+        {nowOk ? null : (
+          <div className="notice notice--info" role="status" id={clockId} data-testid="depart-clock">
+            {clock.isFetching ? "در حال پرسیدن زمان از سرور…" : <>زمان سرور دریافت نشد، پس «همین حالا» ممکن نیست؛ ساعت این دستگاه جای آن را نمی‌گیرد. دوباره بپرسید یا «زمان دیگر» را خودتان بنویسید. <button type="button" className="btn btn--link btn--small" onClick={() => { void clock.refetch(); }} data-testid="depart-clock-retry">پرسیدن دوباره</button></>}
+          </div>
+        )}
         {now ? null : (
           <div className="p9pair">
             <JalaliDateField label="روز خروج" required value={null} onChange={setDate} testId="depart-date" />
             <Field label="ساعت خروج (تهران)" hint="مثلاً ۱۴:۳۰">{(id, hint) => <input id={id} aria-describedby={hint} className="input" dir="ltr" inputMode="text" maxLength={5} value={time} aria-invalid={time !== "" && hhmm === null} onChange={(e) => { setTime(e.target.value); }} data-testid="depart-time" />}</Field>
           </div>
         )}
-        {otherDay ? <Field label="دلیل ثبت در روز دیگر" hint="خروج امروز نبوده است؛ دلیل دیر ثبت شدن در سابقه می‌ماند.">{(id, hint) => <textarea id={id} aria-describedby={hint} className="input" rows={2} maxLength={500} value={late} onChange={(e) => { setLate(e.target.value); }} data-testid="depart-late" />}</Field> : null}
+        {otherDay ? <Field label="دلیل ثبت در روز دیگر" hint={server === null ? "روز سرور معلوم نیست؛ اگر خروج امروز نبوده است، دلیل را بنویسید." : "خروج امروز نبوده است؛ دلیل دیر ثبت شدن در سابقه می‌ماند."}>{(id, hint) => <textarea id={id} aria-describedby={hint} className="input" rows={2} maxLength={500} value={late} onChange={(e) => { setLate(e.target.value); }} data-testid="depart-late" />}</Field> : null}
         <Failure error={command.error} />
-        <Buttons submit="ثبت خروج" disabled={!isPlan(shipment) && !(command.error !== null && outcomeUnknown(command.error)) ? true : !now && (chosen === null || (otherDay && late.trim().length < 3))} pending={command.pending} onClose={onClose} testId="depart-submit" />
+        <Buttons submit="ثبت خروج" disabled={(!isPlan(shipment) && !repeat) || (now ? !nowOk : chosen === null || (otherDay && why.length < 3 && (server !== null || why !== "")))} pending={command.pending} onClose={onClose} testId="depart-submit" />
       </form>
     </Dialog>
   );
@@ -158,6 +170,8 @@ export function CustomerReceiptDialog({ shipment, correcting, command, onClose }
   const [reason, setReason] = useState("");
   const [keep, setKeep] = useState(can(PERM9.fileRead));
   const old = base.delivery?.document_revision_id ?? null;
+  const named = base.delivery?.receiver_name_masked ?? null;
+  const wrong = useWrongEntries(base);
   const unknown = command.error !== null && outcomeUnknown(command.error);
   const moved = shipment.row_version !== base.row_version && !unknown;
   const rows = base.lines.map((l) => {
@@ -191,7 +205,7 @@ export function CustomerReceiptDialog({ shipment, correcting, command, onClose }
         <ul className="p9lines">
           {rows.map(({ l, t, whole, left, lower }) => (
             <li key={l.shipment_line_id} className="p9lines__item" data-testid="receipt-line">
-              <span className="p9lines__serial">سریال <Num value={l.serial_number} /> · ارسال‌شده {toFaDigits(l.qty)}<br /><small data-testid="receipt-left">{!whole ? "هر سه عدد لازم است (اگر چیزی نبود، صفر)." : left < 0 ? `${toFaDigits(-left)} عدد بیشتر از مقدار ارسال است.` : left === 0 ? "برای همه پاسخ ثبت می‌شود." : `هنوز در راه: ${toFaDigits(left)}`}</small>{lower ? <small className="p9bad" data-testid="receipt-lower"> جمع از مقدار ثبت‌شده قبلی کمتر است؛ برای کم کردن از «اصلاح نتیجه تحویل» استفاده کنید.</small> : null}</span>
+              <span className="p9lines__serial">سریال <Num value={l.serial_number} /> · ارسال‌شده {toFaDigits(l.qty)}<br /><small data-testid="receipt-left">{!whole ? "هر سه عدد لازم است (اگر چیزی نبود، صفر)." : left < 0 ? `${toFaDigits(-left)} عدد بیشتر از مقدار ارسال است.` : left === 0 ? "برای همه پاسخ ثبت می‌شود." : `هنوز در راه: ${toFaDigits(left)}`}</small>{wrong.of(l) > 0 ? <small data-testid="receipt-wrong"> از عدد «نپذیرفت»، {toFaDigits(wrong.of(l))} عدد خروج اشتباه است و مشتری آن را رد نکرده است؛ این عدد از آن کمتر نمی‌شود.</small> : wrong.unknown && l.refused_qty > 0 ? <small data-testid="receipt-wrong-unknown"> معلوم نشد چند عدد از «نپذیرفت» خروج اشتباه است.</small> : null}{lower ? <small className="p9bad" data-testid="receipt-lower"> جمع از مقدار ثبت‌شده قبلی کمتر است؛ برای کم کردن از «اصلاح نتیجه تحویل» استفاده کنید.</small> : null}</span>
               {KINDS.map(([k, label]) => <span key={k} className="p9lines__field"><span aria-hidden="true">{label}</span> <QtyInput low={0} label={`${label}: سریال ${l.serial_number}`} value={t[k]} onChange={(v) => { set(l.shipment_line_id, { [k]: v }); }} testId={`receipt-${k}`} /></span>)}
               {left > 0 && whole ? <button type="button" className="btn btn--link btn--small" onClick={() => { set(l.shipment_line_id, { received: String((wholeNumber(t.received, 0) ?? 0) + left) }); }} data-testid="receipt-all">بقیه هم تحویل شد</button> : null}
             </li>
@@ -201,6 +215,8 @@ export function CustomerReceiptDialog({ shipment, correcting, command, onClose }
           <JalaliDateField key={base.row_version} label="روز تحویل" required value={on} onChange={setOn} testId="receipt-date" hint="از روز خروج تا امروز." />
           <Field label="نام گیرنده (اختیاری)" hint="نام کامل نگه داشته نمی‌شود؛ فقط شکل پوشیده آن.">{(id, hint) => <input id={id} aria-describedby={hint} className="input" maxLength={100} autoComplete="off" value={name} onChange={(e) => { setName(e.target.value); }} data-testid="receipt-name" />}</Field>
         </div>
+        {named && name.trim() === "" ? <p className="notice notice--warning" role="status" data-testid="receipt-name-lost">گیرنده ثبت‌شده «{named}» است. نتیجه تازه فقط نامی را دارد که اینجا نوشته شود؛ اگر همان شخص گیرنده است، نام کامل او را دوباره بنویسید، وگرنه این نتیجه بدون نام گیرنده ثبت می‌شود.</p> : null}
+        {old && !proof && !keep ? <p className="notice notice--warning" role="status" data-testid="receipt-proof-lost">با این انتخاب، نتیجه تازه مدرک تحویل قبلی را ندارد.</p> : null}
         {old && !proof ? <label className="p9check"><input type="checkbox" checked={keep} onChange={(e) => { setKeep(e.target.checked); }} data-testid="receipt-keep-proof" /> مدرک تحویل قبلی برای این نتیجه هم می‌ماند</label> : null}
         <ProofPicker value={proof} onChange={setProof} />
         {correcting ? <Field label="دلیل اصلاح">{(id) => <textarea id={id} className="input" rows={2} maxLength={500} value={reason} onChange={(e) => { setReason(e.target.value); }} data-testid="receipt-reason" />}</Field> : null}
@@ -353,6 +369,7 @@ export function ReturnDialog({ id, command, onClose }: { id: string; command: Co
     <>
       <Dialog title={q.data ? `برگشت ${q.data.return_no}` : "برگشت"} onClose={onClose} testId="return-dialog">
         <div className="p9wide">
+          <Replayed commands={{ command }} />
           <DataView query={q} loading="در حال دریافت برگشت…" errorTitle="برگشت دریافت نشد">
             {(r) => (
               <>

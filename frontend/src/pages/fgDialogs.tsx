@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type SyntheticEvent } from "react";
 
 import { g9, get9, K9, PERM9, type FgCount, type FgDiscrepancy, type FgLocation, type FgReceipt, type FgStockRow } from "../api/phase09";
+import { PERM } from "../api/phase02";
 import { useAuth } from "../auth/context";
 import { DataView } from "../components/DataView";
 import { Dialog } from "../components/Dialog";
@@ -15,9 +16,9 @@ import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toneLabel } from "../lib/labels";
 import { COUNT_STATE, LOCATION_KIND9, NOT_SHOWN, RECEIPT_STATE, RESOLUTION, wholeNumber } from "../lib/labels09";
-import { countGoods, goodsLabel } from "../lib/p9pickers";
+import { countReleases, countSerials, goodsLabel } from "../lib/p9pickers";
 import { useReceivable, type Command9 } from "../lib/queries09";
-import { Buttons, Failure, PlaceRef, PlaceSelect, QtyInput, SerialRef } from "./p9Shared";
+import { Buttons, Failure, PlaceRef, PlaceSelect, QtyInput, Replayed, SerialRef } from "./p9Shared";
 
 // ------------------------------------------------------------------------------------------- receipt
 export function ReceiveDialog({ command, release: first = "", onClose }: { command: Command9; release?: string; onClose: () => void }) {
@@ -76,6 +77,7 @@ export function ReceiptDialog({ id, match, back, onClose }: { id: string; match:
   return (
     <>
       <Dialog title={q.data ? `رسید ${q.data.receipt_no}` : "رسید محصول"} onClose={onClose} testId="receipt-detail">
+        <Replayed commands={{ match, back }} />
         <DataView query={q} loading="در حال دریافت رسید…" errorTitle="رسید دریافت نشد">
           {(r) => (
             <>
@@ -205,19 +207,22 @@ export function StartCountDialog({ command, onClose, onStarted }: { command: Com
 }
 
 function CountEntry({ count, command }: { count: FgCount; command: Command9 }) {
-  const [goods, setGoods] = useState("");
+  const { can } = useAuth();
+  const search = can(PERM.serialRead);
+  const [serial, setSerial] = useState("");
+  const [release, setRelease] = useState("");
   const [qty, setQty] = useState("");
   const submit = (e: SyntheticEvent) => {
     e.preventDefault();
-    const [release, serial] = goods.split("|");
-    void command.send({ method: "POST", path: `/fg/counts/${count.count_id}/lines`, body: { serial_id: serial, qc_release_id: release, counted_qty: wholeNumber(qty, 0) } }, g9.count, count.row_version).then((x) => { if (x) { setGoods(""); setQty(""); } });
+    void command.send({ method: "POST", path: `/fg/counts/${count.count_id}/lines`, body: { serial_id: serial, qc_release_id: release, counted_qty: wholeNumber(qty, 0) } }, g9.count, count.row_version).then((x) => { if (x) { setSerial(""); setRelease(""); setQty(""); } });
   };
   return (
     <form className="form" onSubmit={submit} data-testid="count-entry">
       <h3 className="dialog__sub">ثبت یک کالا</h3>
-      <SearchPicker label="کالای پیداشده" testId="count-goods" value={goods} onChange={setGoods} queryKey={[...K9.store, "count-goods"]} fetchPage={countGoods} searchable={false} emptyLabel="— انتخاب کالا —" noneHint="هنوز کالایی دریافت نشده است." />
+      <SearchPicker label="سریال کالای پیداشده" testId="count-serial" value={serial} onChange={(x) => { setSerial(x); setRelease(""); }} queryKey={[...K9.store, "count-serials", search]} fetchPage={countSerials(search)} searchable={search} emptyLabel="— انتخاب سریال —" noneHint="هنوز کالایی دریافت نشده است." />
+      {serial ? <SearchPicker key={serial} label="آزادسازی (روی برچسب کالا)" testId="count-goods" value={release} onChange={setRelease} queryKey={[...K9.store, "count-releases", serial]} fetchPage={countReleases(serial)} searchable={false} emptyLabel="— انتخاب آزادسازی —" noneHint="از این سریال هیچ رسیدی در انبار نیست؛ اول با رسید دریافت شود." /> : null}
       <Field label="تعداد شمرده‌شده" hint="اگر این کالا در محل نبود، صفر بنویسید. ثبت دوباره همان کالا، عدد خود شما را عوض می‌کند.">{(id, hint) => <span aria-describedby={hint}><QtyInput id={id} low={0} value={qty} onChange={setQty} testId="count-qty" /></span>}</Field>
-      <div className="form__actions"><button type="submit" className="btn btn--outline" disabled={command.pending || goods === "" || wholeNumber(qty, 0) === null} data-testid="count-add">ثبت این کالا</button></div>
+      <div className="form__actions"><button type="submit" className="btn btn--outline" disabled={command.pending || release === "" || wholeNumber(qty, 0) === null} data-testid="count-add">ثبت این کالا</button></div>
     </form>
   );
 }
@@ -230,6 +235,7 @@ export function CountDialog({ id, command, onClose }: { id: string; command: Com
   return (
     <Dialog title={q.data ? `شمارش ${q.data.count_no}` : "شمارش"} onClose={onClose} testId="count-dialog">
       <div className="p9wide">
+        <Replayed commands={{ command }} />
         <DataView query={q} loading="در حال دریافت شمارش…" errorTitle="شمارش دریافت نشد">
           {(c) => {
             const open = c.state === "OPEN";

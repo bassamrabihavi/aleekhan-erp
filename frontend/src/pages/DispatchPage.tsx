@@ -12,7 +12,7 @@ import { Dialog } from "../components/Dialog";
 import { Field, ReasonDialog } from "../components/Form";
 import { Icon } from "../components/Icon";
 import { DisabledAction, Num } from "../components/Phase02";
-import { IconKpi, TableWrap } from "../components/Phase03";
+import { TableWrap } from "../components/Phase03";
 import { SearchPicker } from "../components/SearchPicker";
 import { StatusChip } from "../components/StatusChip";
 import { toFaDigits } from "../lib/format";
@@ -21,13 +21,13 @@ import { toneLabel } from "../lib/labels";
 import { conditionLabel, CONDITIONS, conditionState, CONDITION_TEXT, DOCUMENT_STATE, DOCUMENT_STOPPED, reasonText, SHIPMENT_STATE, warningText } from "../lib/labels09";
 import { customerPick, documentNo, serialPick } from "../lib/p9pickers";
 import { usePaging } from "../lib/queries06";
-import { useCloseout, useCommand9, useEligibility } from "../lib/queries09";
+import { current, useCloseout, useCommand9, useEligibility, type Reading } from "../lib/queries09";
 import { navigate } from "../lib/router";
 import { CloseoutDialog, ReturnDialog, ReturnTable } from "./deliveryDialogs";
 import { CreatePlanDialog, DocumentDialog, ShipmentDialog, type Commands } from "./dispatchDialogs";
 import { Denied, InfoButtons, Kpis, SearchField } from "./engTemplate";
 import { P3Head } from "./phase03Shared";
-import { CustomerRef, Replayed } from "./p9Shared";
+import { CustomerRef, PhoneRows, Replayed, StaleMark, SummaryKpi } from "./p9Shared";
 import { P6Pager, ProductionChips } from "./phase06Shared";
 
 const TITLE = "ارسال، حواله و تحویل مشتری";
@@ -50,6 +50,7 @@ function DispatchView({ shipmentId }: { shipmentId: string | null }) {
   const [dialog, setDialog] = useState<"plan" | "document" | "data" | null>(null);
   const [history, setHistory] = useState<string | null>(null);
   const [back, setBack] = useState<string | null>(null);
+  const [allRows, setAllRows] = useState(false);
   const commands: Commands = { plan: useCommand9(), edit: useCommand9(), document: useCommand9(), match: useCommand9(), step: useCommand9(), pick: useCommand9(), depart: useCommand9(), receipt: useCommand9(), correct: useCommand9(), returns: useCommand9() };
   const summary = useQuery({ queryKey: [...K9.shipments, "summary"], queryFn: async ({ signal }) => (await get9("/dispatch/summary", g9.dispatchSummary, undefined, signal)).data });
   const filters = { state: state || undefined, serial_id: serial || undefined, customer_id: customer || undefined };
@@ -83,13 +84,14 @@ function DispatchView({ shipmentId }: { shipmentId: string | null }) {
           />
           <ProductionChips active="27" />
           <Replayed commands={commands} />
+          <StaleMark queries={[current(summary)]} />
           <Kpis label="خلاصه ارسال">
-            {KPIS.map(([label, key, tone]) => <IconKpi key={key} icon="truck" label={label} tone={tone} testId={`kpi-${key}`} value={summary.data ? toFaDigits(summary.data[key]) : summary.isPending ? "…" : <span title="خلاصه ارسال دریافت نشد.">—<span className="sr-only"> دریافت نشد</span></span>} />)}
+            {KPIS.map(([label, key, tone]) => <SummaryKpi key={key} icon="truck" label={label} tone={tone} testId={`kpi-${key}`} query={summary} of={(d) => d[key]} missing="خلاصه ارسال دریافت نشد." />)}
           </Kpis>
           <div className="p6qa__grid p9grid">
             <div className="p6qa__main">
-              <Flow shipment={shown} />
-              <section className="panel p3panel" aria-labelledby="p27-table" data-fid="table" data-testid="shipments-panel">
+              <Flow shipment={shown} list={list} />
+              <section className={allRows ? "panel p3panel p9table--all" : "panel p3panel"} aria-labelledby="p27-table" data-fid="table" data-testid="shipments-panel">
                 <div className="p3panel__head">
                   <h2 id="p27-table">ارسال‌ها و مدارک مرتبط{rows.length > 1 ? <small className="p9count"> ({toFaDigits(rows.length)} ردیف)</small> : null}</h2>
                   <div className="p3panel__actions">
@@ -117,16 +119,17 @@ function DispatchView({ shipmentId }: { shipmentId: string | null }) {
                 <DataView query={list} loading="در حال دریافت ارسال‌ها…" errorTitle="ارسال‌ها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: state || serial || customer ? "ارسالی با این فیلتر نیست." : "هنوز برنامه ارسالی ثبت نشده است.", hint: state || serial || customer ? undefined : "از «ایجاد برنامه ارسال» شروع کنید." }}>
                   {() => <ShipmentTable rows={rows} shown={shown} onOpen={open} />}
                 </DataView>
+                <PhoneRows rows={rows.length} all={allRows} onToggle={() => { setAllRows(!allRows); }} />
                 <P6Pager paging={paging} next={list.data?.page.next_cursor} label="ارسال‌ها" />
               </section>
             </div>
             <div className="p6qa__side">
-              <Precheck shipment={shown} />
-              <Alerts shipment={shown} loading={list.isPending} onOpen={open} />
+              <Precheck shipment={shown} list={list} />
+              <Alerts shipment={shown} list={list} loading={list.isPending} onOpen={open} />
             </div>
           </div>
           <div className="p6qa__bottom">
-            <OpenWork rows={all} loaded={list.isSuccess} onOpen={open} onHistory={shown?.lines[0] ? () => { setHistory(shown.lines[0]?.serial_id ?? null); } : null} />
+            <OpenWork rows={all} list={list} loaded={list.isSuccess} onOpen={open} onHistory={shown?.lines[0] ? () => { setHistory(shown.lines[0]?.serial_id ?? null); } : null} />
             <section className="panel p3panel" aria-labelledby="p27-rules" data-fid="rules" data-testid="dispatch-rules">
               <div className="p3panel__head"><h2 id="p27-rules">قواعد تخصصی این صفحه</h2></div>
               <ul className="p9rules">
@@ -202,7 +205,8 @@ function ShipmentTable({ rows, shown, onOpen }: { rows: Shipment[]; shown: Shipm
 /** The pictures of the six steps in the mockup's order; a finished step shows a tick instead. */
 const STEP_ICONS = ["order", "cube", "documents", "inbox", "truck", "user"] as const;
 type Step = "done" | "now" | "later" | "idle" | "stopped";
-/** A step is ticked only for what is recorded. «تأیید موجودی» of a plan is what the store could give at this moment. */
+/** A step is ticked only for what is recorded. The answer of the customer is `delivery`: goods of a departure recorded by mistake
+ * are not on the way any more either, but no customer has answered for them (REV-1928). «تأیید موجودی» of a plan is what the store could give at this moment. */
 function steps(s: Shipment | null, e: Eligibility | undefined): (readonly [string, Step, string])[] {
   const live = s !== null && s.state !== "CANCELLED";
   const idle = (label: string): readonly [string, Step, string] => [label, "idle", "—"];
@@ -218,19 +222,20 @@ function steps(s: Shipment | null, e: Eligibility | undefined): (readonly [strin
     !gone && documentStopped(s) ? ["حواله راهکاران", "stopped", "متوقف است"] : ["حواله راهکاران", matched ? "done" : "now", matched ? "تطبیق شد" : "در انتظار"],
     ["تحویل فروش", picked ? "done" : matched ? "now" : "idle", picked ? "انجام شد" : matched ? "در انتظار" : "—"],
     ["ارسال", gone ? "done" : s.state === "PICKED" ? "now" : "idle", gone ? "خارج شد" : s.state === "PICKED" ? "آماده خروج" : "—"],
-    ["تأیید مشتری", !gone ? "idle" : waiting === 0 ? "done" : "now", !gone ? "—" : waiting === 0 ? "ثبت شد" : `${toFaDigits(waiting)} در راه`],
+    ["تأیید مشتری", !gone ? "idle" : waiting > 0 ? "now" : s.delivery ? "done" : "idle", !gone ? "—" : waiting > 0 ? `${toFaDigits(waiting)} در راه` : s.delivery ? "ثبت شد" : "پاسخی ثبت نشده"],
   ];
 }
 
-function Flow({ shipment }: { shipment: Shipment | null }) {
+function Flow({ shipment, list }: { shipment: Shipment | null; list: Reading }) {
   const plan = shipment !== null && isPlan(shipment);
-  const q = useEligibility(plan ? shipment.shipment_id : null);
+  const q = current(useEligibility(plan ? shipment.shipment_id : null));
   return (
     <section className="panel p3panel p9flow" aria-labelledby="p27-flow" data-fid="flow" data-testid="flow">
       <div className="p3panel__head">
         <h2 id="p27-flow">چرخه و جریان عملیاتی</h2>
         <span className="muted" data-testid="flow-of">{shipment ? <>ارسال <bdi dir="ltr">{shipment.shipment_no}</bdi>{shipment.state === "CANCELLED" ? " (لغو شد)" : ""}</> : "ارسالی انتخاب نشده است"}</span>
       </div>
+      <StaleMark queries={[list, q]} />
       <ol className="p9rail" aria-label="گام‌های ارسال">
         {steps(shipment, q.data).map(([label, step, note], i) => (
           <li key={label} className={`p9rail__step p9rail__step--${step}`} data-step={step} data-fid-item>
@@ -248,16 +253,19 @@ function Flow({ shipment }: { shipment: Shipment | null }) {
 const MARK = { ok: "✓", broken: "✕", warning: "!", unknown: "؟" } as const;
 const MARK_STEP = { ok: "done", broken: "stopped", warning: "now", unknown: "idle" } as const;
 
-function Precheck({ shipment }: { shipment: Shipment | null }) {
+function Precheck({ shipment, list }: { shipment: Shipment | null; list: Reading }) {
   const plan = shipment !== null && isPlan(shipment);
   const live = shipment !== null && shipment.state !== "CANCELLED";
   const q = useEligibility(plan ? shipment.shipment_id : null);
   const serials = [...new Set(live ? shipment.lines.map((l) => l.serial_id) : [])];
   const close = useCloseout(serials.length === 1 ? serials[0] ?? null : null);
-  const e = plan ? q.data : undefined;
+  const checked = current(q);
+  const owed = current(close);
+  const e = plan ? checked.data : undefined;
   return (
     <section className="panel p3panel p9pre" aria-labelledby="p27-pre" data-fid="precheck" data-testid="precheck">
       <div className="p3panel__head"><h2 id="p27-pre">کنترل پیش از خروج</h2></div>
+      <StaleMark queries={[list, checked, owed]} />
       <ol className="p9rail p9rail--small" aria-label="شرط‌های خروج" data-testid="precheck-conditions">
         {Object.keys(CONDITIONS).map((c) => {
           const st = e ? conditionState(e, c) : "unknown";
@@ -274,13 +282,13 @@ function Precheck({ shipment }: { shipment: Shipment | null }) {
         <div><dt>حواله رسمی</dt><dd>{!live ? "—" : plan && documentStopped(shipment) ? DOCUMENT_STOPPED.label : shipment.lines.every((l) => l.document_line_id) ? "تطبیق شد" : "هنوز تطبیق نشده"}</dd></div>
         <div><dt>تحویل فروش</dt><dd>{!live ? "—" : shipment.state === "PICKED" || hasLeft(shipment) ? "برداشت شد" : "هنوز برداشت نشده"}</dd></div>
         <div><dt>گرید قابل تحویل</dt><dd data-testid="precheck-grade">{live && gradesOf(shipment) ? <bdi dir="ltr">{gradesOf(shipment)}</bdi> : live ? "تا برداشت معلوم نیست" : "—"}</dd></div>
-        <div><dt>مانده سریال</dt><dd data-testid="precheck-outstanding">{!live ? "—" : serials.length > 1 ? "چند سریال؛ در جزئیات" : close.data ? toFaDigits(close.data.quantities.outstanding_qty) : close.isPending ? "…" : "نامعلوم"}</dd></div>
+        <div><dt>مانده سریال</dt><dd data-testid="precheck-outstanding">{!live ? "—" : serials.length > 1 ? "چند سریال؛ در جزئیات" : owed.data ? toFaDigits(owed.data.quantities.outstanding_qty) : close.isPending ? "…" : "نامعلوم"}</dd></div>
       </dl>
     </section>
   );
 }
 
-function Alerts({ shipment, loading, onOpen }: { shipment: Shipment | null; loading: boolean; onOpen: (id: string) => void }) {
+function Alerts({ shipment, list, loading, onOpen }: { shipment: Shipment | null; list: Reading; loading: boolean; onOpen: (id: string) => void }) {
   const live = shipment !== null && shipment.state !== "CANCELLED";
   const plan = shipment !== null && isPlan(shipment);
   const q = useEligibility(plan ? shipment.shipment_id : null);
@@ -309,6 +317,8 @@ function Alerts({ shipment, loading, onOpen }: { shipment: Shipment | null; load
           }}
         </DataView>
       ) : (
+        <>
+        <StaleMark queries={[list]} />
         <ul className="p6alerts" data-testid="alerts-after">
           {!live ? info(loading ? "در حال دریافت…" : "ارسال فعالی برای بررسی انتخاب نشده است.") : null}
           {live && shipment.state === "RETURN_PENDING" ? <li className="p6alerts__item" data-testid="alert-return"><Icon name="alert" size={16} /><span>این ارسال برگشت باز دارد یا برگشت آن تازه بسته شده است؛ بعد از بسته شدن همه برگشت‌ها آن را تسویه کنید.</span></li> : null}
@@ -316,6 +326,7 @@ function Alerts({ shipment, loading, onOpen }: { shipment: Shipment | null; load
           {live && !shipment.delivery?.document_revision_id && shipment.delivery ? <li className="p6alerts__item p6alerts__item--decision"><Icon name="alertCircle" size={16} /><span>تحویل مشتری بدون مدرک ثبت شده است.</span></li> : null}
           {live && shipment.state === "RECONCILED" ? info("این ارسال تسویه شده است.") : null}
         </ul>
+        </>
       )}
     </section>
   );
@@ -323,7 +334,7 @@ function Alerts({ shipment, loading, onOpen }: { shipment: Shipment | null; load
 
 const NEXT: Partial<Record<Shipment["state"], string>> = { DRAFT: "تطبیق حواله", DOCUMENT_MATCHED: "برداشت از انبار", PICKED: "ثبت خروج", DISPATCHED: "ثبت تحویل مشتری", CUSTOMER_RECEIVED: "تسویه", RETURN_PENDING: "بستن برگشت و تسویه" };
 
-function OpenWork({ rows, loaded, onOpen, onHistory }: { rows: Shipment[]; loaded: boolean; onOpen: (id: string) => void; onHistory: (() => void) | null }) {
+function OpenWork({ rows, list, loaded, onOpen, onHistory }: { rows: Shipment[]; list: Reading; loaded: boolean; onOpen: (id: string) => void; onHistory: (() => void) | null }) {
   const waiting = rows.filter((s) => NEXT[s.state]).slice(0, 3);
   return (
     <section className="panel p3panel" aria-labelledby="p27-tasks" data-fid="tasks" data-testid="tasks">
@@ -331,6 +342,7 @@ function OpenWork({ rows, loaded, onOpen, onHistory }: { rows: Shipment[]; loade
         <h2 id="p27-tasks">تسک‌ها و رویدادهای اخیر</h2>
         <button type="button" className="btn btn--outline btn--small" disabled={onHistory === null} onClick={() => { onHistory?.(); }} data-testid="history-open">مشاهده تاریخچه</button>
       </div>
+      <StaleMark queries={[list]} />
       <ul className="p9rules">
         {waiting.map((s) => (
           <li key={s.shipment_id} className="p9rules__item" data-testid="task"><span className="p3tasks__dot" aria-hidden="true" /><span>در انتظار {NEXT[s.state]}: <button type="button" className="linkbtn" onClick={() => { onOpen(s.shipment_id); }}><bdi dir="ltr">{s.shipment_no}</bdi></button></span></li>

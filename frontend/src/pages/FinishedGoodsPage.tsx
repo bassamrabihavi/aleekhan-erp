@@ -12,7 +12,7 @@ import { Dialog } from "../components/Dialog";
 import { Field, ReasonDialog, ShortId, TabPanel, Tabs } from "../components/Form";
 import { Icon } from "../components/Icon";
 import { DisabledAction, Num } from "../components/Phase02";
-import { IconKpi, TableWrap } from "../components/Phase03";
+import { TableWrap } from "../components/Phase03";
 import { SearchPicker } from "../components/SearchPicker";
 import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
@@ -21,10 +21,10 @@ import { toneLabel } from "../lib/labels";
 import { COUNT_STATE, LEDGER_KIND9, LOCATION_KIND9, LOCATION_STATUS9, reasonText, RECEIPT_STATE, RELEASE_STATE, RESOLUTION } from "../lib/labels09";
 import { serialPick } from "../lib/p9pickers";
 import { usePaging } from "../lib/queries06";
-import { useCommand9, useStockOf, type Command9 } from "../lib/queries09";
+import { current, useCommand9, useStockOf, type Command9, type Reading } from "../lib/queries09";
 import { Denied, InfoButtons, Kpis, SearchField } from "./engTemplate";
 import { CountDialog, IssueBlockedDialog, LocationDialog, MoveDialog, ReceiptDialog, ReceiveDialog, ResolveDialog, RetireDialog, StartCountDialog } from "./fgDialogs";
-import { PlaceRef, Replayed, SerialRef } from "./p9Shared";
+import { PhoneRows, PlaceRef, Replayed, SerialRef, StaleMark, SummaryKpi } from "./p9Shared";
 import { P3Head } from "./phase03Shared";
 import { P6Pager, ProductionChips } from "./phase06Shared";
 
@@ -62,6 +62,8 @@ function StoreView() {
   const [receive, setReceive] = useState<string | null>(null);
   const [data, setData] = useState(false);
   const [tab, setTab] = useState<Tab>("stock");
+  const [counting, setCounting] = useState<string | null>(null);
+  const [allRows, setAllRows] = useState(false);
   const commands: Commands = { receive: useCommand9(), match: useCommand9(), back: useCommand9(), resolve: useCommand9(), move: useCommand9(), grade: useCommand9(), issue: useCommand9(), count: useCommand9(), location: useCommand9() };
   const filters = { state: state || undefined, serial_id: serial || undefined };
   const paging = usePaging(filters);
@@ -97,15 +99,16 @@ function StoreView() {
           />
           <ProductionChips active="26" />
           <Replayed commands={commands} />
+          <StaleMark queries={[current(summary)]} />
           <Kpis label="خلاصه انبار محصول">
             {([["آماده دریافت", "receivable_qty", "warn", "عدد آزادشده QC"], ["موجودی قابل ارسال", "dispatchable_qty", "good", "عدد آزاد در انبار"], ["مغایرت دریافت", "open_discrepancies", "critical", "مغایرت باز"], ["رسیدهای امروز", "receipts_today", undefined, "رسید ثبت‌شده"]] as const).map(([label, key, tone, note]) => (
-              <IconKpi key={key} icon="cube" label={label} tone={tone} note={note} testId={`kpi-${key}`} value={summary.data ? toFaDigits(summary.data[key]) : summary.isPending ? "…" : <span title="خلاصه انبار دریافت نشد.">—<span className="sr-only"> دریافت نشد</span></span>} />
+              <SummaryKpi key={key} icon="cube" label={label} tone={tone} note={note} testId={`kpi-${key}`} query={summary} of={(d) => d[key]} missing="خلاصه انبار دریافت نشد." />
             ))}
           </Kpis>
           <div className="p6qa__grid p9grid">
             <div className="p6qa__main">
-              <Flow receipt={shown} />
-              <section className="panel p3panel" aria-labelledby="p26-table" data-fid="table" data-testid="receipts-panel">
+              <Flow receipt={shown} list={list} paused={counting !== null} />
+              <section className={allRows ? "panel p3panel p9table--all" : "panel p3panel"} aria-labelledby="p26-table" data-fid="table" data-testid="receipts-panel">
                 <div className="p3panel__head">
                   <h2 id="p26-table">رسیدها و موجودی محصول نهایی{rows.length > 1 ? <small className="p9count"> ({toFaDigits(rows.length)} ردیف)</small> : null}</h2>
                   <div className="p3panel__actions"><button type="button" className="btn btn--outline btn--compact" onClick={() => { setData(true); }} data-testid="data-control">کنترل داده‌ها</button></div>
@@ -123,6 +126,7 @@ function StoreView() {
                 <DataView query={list} loading="در حال دریافت رسیدها…" errorTitle="رسیدها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: filtered ? "رسیدی با این فیلتر نیست." : "هنوز رسیدی ثبت نشده است.", hint: filtered ? undefined : "از «ثبت دریافت فیزیکی» شروع کنید." }}>
                   {() => <ReceiptTable rows={rows} shown={shown} onOpen={open} />}
                 </DataView>
+                <PhoneRows rows={rows.length} all={allRows} onToggle={() => { setAllRows(!allRows); }} />
                 <P6Pager paging={paging} next={list.data?.page.next_cursor} label="رسیدها" />
               </section>
             </div>
@@ -147,7 +151,7 @@ function StoreView() {
             {tab === "stock" ? <Stock commands={commands} /> : null}
             {tab === "receivable" ? <Receivable onReceive={start} /> : null}
             {tab === "discrepancies" ? <Discrepancies command={commands.resolve} /> : null}
-            {tab === "counts" ? <Counts command={commands.count} /> : null}
+            {tab === "counts" ? <Counts command={commands.count} open={counting} setOpen={setCounting} /> : null}
             {tab === "ledger" ? <Ledger /> : null}
             {tab === "locations" ? <Locations command={commands.location} /> : null}
           </TabPanel>
@@ -194,8 +198,10 @@ function ReceiptTable({ rows, shown, onOpen }: { rows: FgReceipt[]; shown: FgRec
 type Step = "done" | "now" | "idle" | "stopped";
 const ICONS = ["quality", "inbox", "cube", "documents", "truck"] as const;
 
-function Flow({ receipt }: { receipt: FgReceipt | null }) {
-  const stock = useStockOf(receipt ? [receipt.serial_id] : []);
+/** `paused` while a count is open: this read has the quantity of the books, and the counter must not get it (REV-1924). */
+function Flow({ receipt, list, paused }: { receipt: FgReceipt | null; list: Reading; paused: boolean }) {
+  const read = useStockOf(receipt ? [receipt.serial_id] : [], !paused);
+  const stock = current(read);
   const free = stock.data?.some((s) => s.qc_release_id === receipt?.qc_release_id && s.dispatchable_qty > 0);
   const steps: (readonly [string, Step, string])[] = receipt === null
     ? ["QC بسته‌بندی", "اعلام به انبار", "شمارش فیزیکی", "تطبیق راهکاران", "موجودی قابل ارسال"].map((l): readonly [string, Step, string] => [l, "idle", "—"])
@@ -204,7 +210,7 @@ function Flow({ receipt }: { receipt: FgReceipt | null }) {
         ["اعلام به انبار", "done", "انجام شد"],
         receipt.state === "DISCREPANCY" ? ["شمارش فیزیکی", "stopped", "مغایرت باز"] : receipt.state === "RETURNED" ? ["شمارش فیزیکی", "stopped", "برگشت خورد"] : ["شمارش فیزیکی", "done", `${toFaDigits(receipt.counted_qty)} عدد`],
         receipt.erp_document_ref ? ["تطبیق راهکاران", "done", "شماره ثبت شد"] : receipt.state === "RETURNED" ? ["تطبیق راهکاران", "idle", "—"] : ["تطبیق راهکاران", "now", "در انتظار"],
-        free === undefined ? ["موجودی قابل ارسال", "idle", stock.isError ? "نامعلوم" : "…"] : free ? ["موجودی قابل ارسال", "done", "موجود است"] : ["موجودی قابل ارسال", "idle", "کالای آزاد نیست"],
+        free === undefined ? ["موجودی قابل ارسال", "idle", read.isError ? "نامعلوم" : "…"] : free ? ["موجودی قابل ارسال", "done", "موجود است"] : ["موجودی قابل ارسال", "idle", "کالای آزاد نیست"],
       ];
   return (
     <section className="panel p3panel p9flow" aria-labelledby="p26-flow" data-fid="flow" data-testid="flow">
@@ -212,6 +218,7 @@ function Flow({ receipt }: { receipt: FgReceipt | null }) {
         <h2 id="p26-flow">چرخه و جریان عملیاتی</h2>
         <span className="muted" data-testid="flow-of">{receipt ? <>رسید <bdi dir="ltr">{receipt.receipt_no}</bdi></> : "رسیدی انتخاب نشده است"}</span>
       </div>
+      <StaleMark queries={[list, stock]} />
       <ol className="p9rail" aria-label="گام‌های تحویل به انبار">
         {steps.map(([label, step, note], i) => (
           <li key={label} className={`p9rail__step p9rail__step--${step}`} data-step={step} data-fid-item>
@@ -230,11 +237,12 @@ type Summary = ReturnType<typeof useSummary>;
 
 /** Share of the receipts that have their Rahkaran number. No receipts: no share. */
 function Matching({ summary }: { summary: Summary }) {
-  const d = summary.data;
+  const d = current(summary).data;
   const share = d && d.total_receipts > 0 ? Math.floor((d.matched_receipts / d.total_receipts) * 100) : null;
   return (
     <section className="panel p3panel p9match" aria-labelledby="p26-match" data-fid="matching" data-testid="matching">
       <div className="p3panel__head"><h2 id="p26-match">تطبیق فیزیکی و اسنادی</h2></div>
+      <StaleMark queries={[current(summary)]} />
       <div className="p9ring" data-testid="ring" role="img" aria-label={share === null ? "درصد تطبیق معلوم نیست" : `${toFaDigits(share)} درصد رسیدها شماره راهکاران دارند`}>
         <svg viewBox="0 0 100 100" aria-hidden="true"><circle className="p9ring__track" cx="50" cy="50" r="42" /><circle className="p9ring__value" cx="50" cy="50" r="42" pathLength={100} strokeDasharray={`${String(share ?? 0)} 100`} /></svg>
         <strong>{share === null ? "—" : `${toFaDigits(share)}٪`}</strong>
@@ -257,28 +265,36 @@ function useDiscrepancies(cursor: string | undefined) {
 function useCounts(cursor: string | undefined) {
   return useQuery({ queryKey: [...K9.store, "counts", cursor], queryFn: async ({ signal }) => (await get9("/fg/counts", g9.countPage, { cursor, page_size: 10 }, signal)).data });
 }
+/** The counts that wait for a decision, wherever they stand in the list. */
+function useWaitingCounts() {
+  return useQuery({ queryKey: [...K9.store, "counts", "waiting"], queryFn: async ({ signal }) => (await get9("/fg/counts", g9.countPage, { state: "SUBMITTED", page_size: 10 }, signal)).data });
+}
 function useLedger(cursor: string | undefined) {
   return useQuery({ queryKey: [...K9.store, "ledger", cursor], queryFn: async ({ signal }) => (await get9("/fg/ledger-entries", g9.ledgerPage, { cursor, page_size: 10 }, signal)).data });
 }
 
 function Alerts({ summary, onGo }: { summary: Summary; onGo: (t: Tab) => void }) {
   const open = useDiscrepancies(undefined);
-  const counts = useCounts(undefined);
+  const counts = useWaitingCounts();
   const wrong = open.data?.items.filter((d) => d.state === "OPEN") ?? [];
   const waiting = counts.data?.items.filter((c) => c.state === "SUBMITTED") ?? [];
-  const unmatched = summary.data ? summary.data.total_receipts - summary.data.matched_receipts : 0;
+  const more = counts.data !== undefined && counts.data.page.next_cursor !== null;
+  const figures = current(summary).data;
+  const unmatched = figures ? figures.total_receipts - figures.matched_receipts : 0;
   const failed = open.isError || counts.isError || summary.isError;
   const known = open.isSuccess && counts.isSuccess && summary.isSuccess;
   const first = wrong[0];
   return (
     <section className="panel p3panel" aria-labelledby="p26-alerts" data-fid="alerts" data-testid="fg-alerts">
       <div className="p3panel__head"><h2 id="p26-alerts">هشدارها و تصمیم‌های لازم</h2><button type="button" className="btn btn--outline btn--small" onClick={() => { onGo("discrepancies"); }} data-testid="alerts-open">پیگیری</button></div>
+      <StaleMark queries={[open, counts, current(summary)].map((q) => ({ ...q, isError: false }))} />
       <ul className="p6alerts">
-        {failed ? <li className="p6alerts__item" role="alert" data-testid="alerts-failed"><Icon name="alert" size={16} /><span>بخشی از هشدارها دریافت نشد؛ نبود هشدار را به معنی نبود مشکل نگیرید.</span></li> : null}
-        {first ? <li className="p6alerts__item" data-testid="alert-discrepancy"><Icon name="alert" size={16} /><span>سریال <SerialRef id={first.serial_id} />: {toFaDigits(Math.abs(first.released_qty - first.counted_qty))} عدد اختلاف بین QC و انبار{(summary.data?.open_discrepancies ?? 0) > 1 ? ` و ${toFaDigits((summary.data?.open_discrepancies ?? 1) - 1)} مغایرت دیگر` : ""}</span></li> : null}
-        {waiting.length > 0 ? <li className="p6alerts__item p6alerts__item--decision" data-testid="alert-count"><Icon name="alertCircle" size={16} /><span>{toFaDigits(waiting.length)} شمارش در انتظار تأیید است.</span></li> : null}
-        {unmatched > 0 && !(first && waiting.length > 0) ? <li className="p6alerts__item p6alerts__item--decision" data-testid="alert-unmatched"><Icon name="alertCircle" size={16} /><span>{toFaDigits(unmatched)} رسید هنوز شماره راهکاران ندارد.</span></li> : null}
-        {known && !first && waiting.length === 0 && unmatched === 0 ? <li className="p6alerts__item p6alerts__item--info" data-testid="alerts-none"><Icon name="check" size={16} /><span>هشدار بازی نیست.</span></li> : null}
+        {failed ? <li className="p6alerts__item" role="alert" data-testid="alerts-failed"><Icon name="alert" size={16} /><span>بخشی از هشدارها دریافت نشد؛ نبود هشدار را به معنی نبود مشکل نگیرید و هشدارهای زیر را شاید قدیمی بدانید.</span></li> : null}
+        {first ? <li className="p6alerts__item" data-testid="alert-discrepancy"><Icon name="alert" size={16} /><span>سریال <SerialRef id={first.serial_id} />: {toFaDigits(Math.abs(first.released_qty - first.counted_qty))} عدد اختلاف بین QC و انبار{(figures?.open_discrepancies ?? 0) > 1 ? ` و ${toFaDigits((figures?.open_discrepancies ?? 1) - 1)} مغایرت دیگر` : ""}</span></li> : null}
+        {waiting.length > 0 ? <li className="p6alerts__item p6alerts__item--decision" data-testid="alert-count"><Icon name="alertCircle" size={16} /><span>{more ? "بیش از " : ""}{toFaDigits(waiting.length)} شمارش در انتظار تأیید است.</span></li> : null}
+        {unmatched > 0 ? <li className="p6alerts__item p6alerts__item--decision" data-testid="alert-unmatched"><Icon name="alertCircle" size={16} /><span>{first && waiting.length > 0 ? "و ۱ مورد دیگر: " : ""}{toFaDigits(unmatched)} رسید هنوز شماره راهکاران ندارد.</span></li> : null}
+        {known && !first && waiting.length === 0 && more ? <li className="p6alerts__item p6alerts__item--decision" data-testid="alerts-cut"><Icon name="alertCircle" size={16} /><span>فقط {toFaDigits(counts.data.items.length)} شمارش تازه‌تر دیده شد؛ شاید شمارش قدیمی‌تری در انتظار تأیید باشد.</span></li> : null}
+        {known && !first && waiting.length === 0 && !more && unmatched === 0 ? <li className="p6alerts__item p6alerts__item--info" data-testid="alerts-none"><Icon name="check" size={16} /><span>هشدار بازی نیست.</span></li> : null}
       </ul>
     </section>
   );
@@ -415,11 +431,10 @@ function Discrepancies({ command }: { command: Command9 }) {
   );
 }
 
-function Counts({ command }: { command: Command9 }) {
+function Counts({ command, open, setOpen }: { command: Command9; open: string | null; setOpen: (id: string | null) => void }) {
   const { can } = useAuth();
   const paging = usePaging("counts");
   const q = useCounts(paging.cursor);
-  const [open, setOpen] = useState<string | null>(null);
   return (
     <Section title={can(PERM9.countManage) ? <button type="button" className="btn btn--outline btn--compact" onClick={() => { command.reset(); setOpen("new"); }} data-testid="count-new">شروع شمارش</button> : <DisabledAction label="شروع شمارش" reason="شمارش مجوز شمارش انبار می‌خواهد." testId="count-new-denied" />}>
       <DataView query={q} loading="در حال دریافت شمارش‌ها…" errorTitle="شمارش‌ها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "شمارشی ثبت نشده است." }}>

@@ -296,8 +296,11 @@ def get_posting(caller: Caller, operation: str, transaction_id: uuid.UUID) -> di
 
 
 # ------------------------------------------------------------------------------------------- counts
-def query_counts(caller: Caller) -> QuerySet[FgCount]:
-    return _scoped(caller, "listFgCounts", FgCount).order_by("-created_at", "pk")
+def query_counts(caller: Caller, *, state: Any = None) -> QuerySet[FgCount]:
+    rows = _scoped(caller, "listFgCounts", FgCount)
+    if state is not None:
+        rows = rows.filter(state=inputs.choice(state, FgCountState.values, field="state"))
+    return rows.order_by("-created_at", "pk")
 
 
 def _uncounted(c: FgCount) -> list[uuid.UUID] | None:

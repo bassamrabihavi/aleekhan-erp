@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from "react";
 
 import { ApiError } from "../api/client";
 import { newIdempotencyKey, type ApiResponse } from "../api/http";
-import { fingerprint, g9, get9, K9, outcomeUnknown, send9, PERM9, type DispatchReturn, type FgStockRow, type SalesDocument, type Write9 } from "../api/phase09";
+import { fingerprint, g9, get9, K9, outcomeUnknown, send9, PERM9, type DispatchReturn, type FgStockRow, type SalesDocument, type ShipmentLine, type Write9 } from "../api/phase09";
 import { useAuth } from "../auth/context";
 import { fetchAllOptions } from "./paging";
 import type { Action } from "./useAction";
@@ -16,10 +16,19 @@ export interface Command9 extends Action {
   send: <T>(w: Write9, guard: (v: unknown) => v is T, ifMatch?: number) => Promise<ApiResponse<T> | undefined>;
 }
 
+interface Sent {
+  print: string;
+  path: string;
+  versioned: boolean;
+}
+
 /**
  * Like `useAction`, but the key survives an attempt whose outcome is unknown: the same write is then repeated with the same
  * key and the server answers with the first result instead of writing twice. After every stored answer, accepted or refused
  * (412 included), the key is dropped. Keep the hook in the page and not in a dialog, so closing the dialog does not forget it.
+ *
+ * A changed value is a new request. Once another write to the same path is stored, or may be stored on a record with a
+ * version, the older unanswered one is over: 5 (lost), 6, 5 again is a third request and not a repeat of the first (REV-1925).
  */
 export function useCommand9(): Command9 {
   const { requireStepUp } = useAuth();
@@ -27,24 +36,28 @@ export function useCommand9(): Command9 {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [replayed, setReplayed] = useState(false);
-  const keys = useRef(new Map<string, string>());
+  const keys = useRef(new Map<string, { key: string; path: string }>());
   const busy = useRef(false);
 
-  const attempt = useCallback(async <T,>(print: string, fn: (key: string) => Promise<T>): Promise<T> => {
-    const key = keys.current.get(print) ?? newIdempotencyKey();
-    keys.current.set(print, key);
+  const attempt = useCallback(async <T,>(w: Sent, fn: (key: string) => Promise<T>): Promise<T> => {
+    const kept = keys.current;
+    const key = kept.get(w.print)?.key ?? newIdempotencyKey();
+    kept.set(w.print, { key, path: w.path });
+    const forgetOthers = () => { for (const [print, k] of kept) if (k.path === w.path && print !== w.print) kept.delete(print); };
     try {
       const out = await fn(key);
-      keys.current.delete(print);
+      kept.delete(w.print);
+      forgetOthers();
       return out;
     } catch (e) {
-      if (!outcomeUnknown(e)) keys.current.delete(print);
+      if (!outcomeUnknown(e)) kept.delete(w.print);
+      else if (w.versioned) forgetOthers(); // without a version the older key still protects against writing twice
       throw e;
     }
   }, []);
 
   const run = useCallback(
-    async <T,>(fn: (key: string) => Promise<T>, print: string): Promise<T | undefined> => {
+    async <T,>(fn: (key: string) => Promise<T>, w: Sent): Promise<T | undefined> => {
       if (busy.current) return undefined; // a second click before the button is disabled
       busy.current = true;
       setPending(true);
@@ -53,11 +66,11 @@ export function useCommand9(): Command9 {
       try {
         let out: T;
         try {
-          out = await attempt(print, fn);
+          out = await attempt(w, fn);
         } catch (e) {
           if (!(e instanceof ApiError && e.code === "MFA_REQUIRED")) throw e;
           await requireStepUp();
-          out = await attempt(print, fn);
+          out = await attempt(w, fn);
         }
         await qc.invalidateQueries({ queryKey: K9.all });
         return out;
@@ -80,9 +93,9 @@ export function useCommand9(): Command9 {
     error,
     replayed,
     reset: useCallback(() => { setError(null); setReplayed(false); }, []),
-    run: (fn) => run(fn, "action"),
+    run: (fn) => run(fn, { print: "action", path: "action", versioned: false }),
     send: async (w, guard, ifMatch) => {
-      const r = await run((key) => send9(w.method, w.path, guard, w.body, key, ifMatch), fingerprint(w));
+      const r = await run((key) => send9(w.method, w.path, guard, w.body, key, ifMatch), { print: fingerprint(w), path: `${w.method} ${w.path}`, versioned: ifMatch !== undefined });
       if (r?.replayed) setReplayed(true);
       return r;
     },
@@ -123,10 +136,22 @@ export function useDocumentsOf(serials: readonly string[], enabled = true) {
   });
 }
 
+/** What a panel needs to know about one of its reads. */
+export interface Reading {
+  data: unknown;
+  isError: boolean;
+  dataUpdatedAt: number;
+}
+/** A read for figures: after a failed re-read the old answer is not shown as the present one, it is «—» (REV-1921). */
+export function current<T>(q: { data: T | undefined; isError: boolean; dataUpdatedAt: number }): { data: T | undefined; isError: false; dataUpdatedAt: number } {
+  return { data: q.isError ? undefined : q.data, isError: false, dataUpdatedAt: q.dataUpdatedAt };
+}
+
 /** The time of the server, so that a wrong clock of the PC does not become a departure in the future: the server's own time
- * in the eligibility answer plus what has passed here since. It is late by the way of that answer, never early. */
-export function serverNow(q: { data: { checked_at: string } | undefined; dataUpdatedAt: number }): Date {
-  return new Date(q.data ? Date.parse(q.data.checked_at) + (Date.now() - q.dataUpdatedAt) : Date.now());
+ * in the eligibility answer plus what has passed here since. It is late by the way of that answer, never early. Without that
+ * answer it is not known, and the clock of the PC does not take its place (REV-1927). */
+export function serverNow(q: { data: { checked_at: string } | undefined; dataUpdatedAt: number }): Date | null {
+  return q.data ? new Date(Date.parse(q.data.checked_at) + (Date.now() - q.dataUpdatedAt)) : null;
 }
 
 /** Every location of finished goods, for names and choices; nothing without fg.stock.read. */
@@ -141,12 +166,12 @@ export function useFgLocations() {
 }
 
 /** Every place that holds goods of these serials. */
-export function useStockOf(serials: readonly string[]) {
+export function useStockOf(serials: readonly string[], enabled = true) {
   const { can } = useAuth();
   const ids = [...new Set(serials)].sort();
   return useQuery({
     queryKey: [...K9.store, "stock-of", ids],
-    enabled: ids.length > 0 && can(PERM9.stockRead),
+    enabled: enabled && ids.length > 0 && can(PERM9.stockRead),
     queryFn: async ({ signal }) => {
       const out: FgStockRow[] = [];
       for (const serial_id of ids) out.push(...(await fetchAllOptions(async (p) => (await get9("/fg/stock", g9.stockPage, { serial_id, ...p }, signal)).data, 20)).items);
@@ -167,6 +192,16 @@ export function useReturnsOf(serials: readonly string[]) {
       return out;
     },
   });
+}
+
+/** `refused_qty` also holds the counted pieces of a departure that was recorded by mistake: how many of a line those are. */
+export function useWrongEntries(s: { lines: readonly ShipmentLine[] } | undefined) {
+  const q = useReturnsOf((s?.lines ?? []).filter((l) => l.refused_qty > 0).map((l) => l.serial_id));
+  const { data } = current(q);
+  return {
+    unknown: q.isError,
+    of: (l: ShipmentLine): number => (data ?? []).filter((r) => r.shipment_line_id === l.shipment_line_id && r.origin === "DISPATCH_ENTRY_ERROR" && r.state !== "CANCELLED").reduce((n, r) => n + (r.counted_qty ?? 0), 0),
+  };
 }
 
 /** Released goods that the store has not received yet; held ones are in the list and cannot be received. */

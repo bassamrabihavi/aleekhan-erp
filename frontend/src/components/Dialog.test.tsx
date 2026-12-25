@@ -42,6 +42,27 @@ describe("Dialog with the focus lost to <body>", () => {
     expect(outer).not.toHaveBeenCalled();
   });
 
+  it("REV-1932: the dialog below gets the focus when its button that opened this one is gone; otherwise the button", () => {
+    const view = (opened: boolean, button: boolean) => (
+      <>
+        <Dialog title="بیرونی" onClose={vi.fn()}>
+          <button type="button">بستن</button>
+          {button ? <button type="button">باز کن</button> : null}
+        </Dialog>
+        {opened ? <Dialog title="درونی" onClose={vi.fn()}><button type="button">ثبت</button></Dialog> : null}
+      </>
+    );
+    const { rerender } = render(view(false, true));
+    screen.getByRole("button", { name: "باز کن" }).focus();
+    rerender(view(true, true));
+    rerender(view(false, true));
+    expect(screen.getByRole("button", { name: "باز کن" })).toHaveFocus();
+    rerender(view(true, true));
+    rerender(view(true, false));
+    rerender(view(false, false));
+    expect(screen.getByRole("button", { name: "بستن" })).toHaveFocus();
+  });
+
   it("closeOnEscape=false keeps it open", () => {
     const onClose = vi.fn();
     render(

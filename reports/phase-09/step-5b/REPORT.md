@@ -40,3 +40,32 @@ The other E2E suites, the full fidelity gate, real phones, Edge, the full suite 
 - Discrepancies, ledger, returns and counts carry no serial number, so the page asks for it separately.
 - A counter with `fg.stock.read` can see the book quantity on page 26 while counting.
 - The mockup labels «افزودن نمونه», «فاکتور» and «صدور فاکتور» are not built. The mockups are DRAFT, not signed off by the employer.
+
+## After the review (REV-1921 to 1932)
+State: base 8a68ba5f + uncommitted follow-ups. Logs 21 to 26. Details: notes section 33. Not reviewed again yet.
+
+| REV | What was done | Test |
+|---|---|---|
+| 1921 | figures of a failed re-read are «—»; what is drawn from an old list carries «داده قدیمی»; both pages, all panels | vitest: both pages, and age |
+| 1922 | optional `state` on `listFgCounts` (view, engine query, fragment); never «هشدار بازی نیست» with a next page | vitest, API test |
+| 1923 | both forms show the masked name and say that it goes unless typed again; the same for the proof. Server unchanged | vitest: both forms, E2E |
+| 1924 | the count asks for no `/fg/stock`, also not the panel behind it; serial, then release. **Rest open:** the id of a release comes only with its receipt quantities | vitest, E2E |
+| 1925 | another stored write to the path ends the old key; the note stands in the dialogs that stay open | vitest 5 / 6 / 5 |
+| 1926 | the third alert is named («و ۱ مورد دیگر: …») | vitest |
+| 1927 | no «همین حالا» without the time of the server, with reason and retry | vitest |
+| 1928 | pieces of a wrong departure are named; the step is ticked only with a `delivery` | vitest |
+| 1929 | codes break inside dialogs | E2E: a place with a code of 32 characters |
+| 1930 | screenshots wait for the settled layout and were taken again; they carry build 8a68ba5f because nothing is committed | `shots9` |
+| 1931 | a button under the table says that it scrolls and opens it; the window stays (boxes unchanged). Page 24 not changed | vitest |
+| 1932 | note corrected; the dialog below gets the focus (shared `Dialog`) | vitest, E2E |
+
+| Check | Result | Log |
+|---|---|---|
+| lint, typecheck | clean | 21 |
+| vitest, whole frontend | 264 passed | 22 |
+| build, generated CSS | exit 0 (chunk over 500 kB as before) | 23 |
+| backend: store flows, planned contract, API contract; ruff, mypy | 48 passed; clean | 24 |
+| Playwright `phase09.spec.ts`; backend down | 21 passed; 1 passed | 25 |
+| fidelity, enforced at 95% | page 26: 97.1 / 96.4 / 96.7 / 95.6; page 27: 96.3 / 95.6 / 96.0 / 95.4 | 26 |
+
+Not run: E2E suites of the other phases, although the shared `Dialog` changed (only its vitest and those of all pages ran).
