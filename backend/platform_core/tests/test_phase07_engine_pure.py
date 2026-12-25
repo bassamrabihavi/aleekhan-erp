@@ -39,6 +39,7 @@ from platform_core.production.refusals import (
     ENGINE_ONLY,
     GATE_REASON,
     LATE_STOP,
+    OWN_LINE,
     R7,
     REASON_CODE,
     SEND_BACK,
@@ -187,8 +188,10 @@ def test_nothing_is_decided_by_default_and_unbuilt_options_are_refused() -> None
     assert dict(APPROVED.options) == dict.fromkeys(
         [f"DEC-{n}" for n in ("113", "114", "115", "116", "117", "119", "121", "124", "018")], "a"
     ) | {"DEC-120": "c"}
-    # one rule is PROVISIONAL, and has no DEC number yet
-    assert dict(IN_FORCE.options) == dict(APPROVED.options) | {SEND_BACK: "a", LATE_STOP: "a"}
+    # three rules are PROVISIONAL, and have no DEC number yet
+    new = {SEND_BACK: "a", LATE_STOP: "a", OWN_LINE: "a"}
+    assert dict(IN_FORCE.options) == dict(APPROVED.options) | new
+    refused(partial(APPROVED.require, OWN_LINE), R7.OWN_LINE_RULE_NOT_APPROVED)
     refused(partial(APPROVED.require, LATE_STOP), R7.LATE_STOP_RULE_NOT_APPROVED)
     exc = refused(partial(APPROVED.require, SEND_BACK), R7.SEND_BACK_RULE_NOT_APPROVED)
     assert (exc.code, exc.decision_id) == (ErrorCode.RULE_NOT_APPROVED, "DEC-068")

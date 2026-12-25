@@ -439,6 +439,17 @@ def test_tool_and_quality_hold_are_fixed_start_blockers() -> None:
         assert "start_blocker_rule" in _by_id()[op_id]["description"], op_id
 
 
+def test_the_rule_of_the_own_line_is_told_where_work_begins() -> None:
+    """Packet part 4, question 7 (a), PROVISIONAL."""
+    rule = _conv()["own_line_rule"]
+    assert "PROVISIONAL" in rule and "question 7" in rule
+    for reason in ("LINE_NOT_OWN", "PERSON_HAS_NO_LINE"):
+        assert _conv()["refusal_reasons"][reason] == "STATE_TRANSITION_NOT_ALLOWED" and reason in rule
+        for op_id in ("startOperation", "startReworkActivity", "resumeActivity"):
+            text = _by_id()[op_id]["description"]
+            assert reason in text and "own_line_rule" in text, op_id
+
+
 def test_no_earned_figure_is_readable_without_a_state_while_the_swu_number_is_open() -> None:
     """REV-0904: earned minutes are a credit. DEC-113 (a) settles who earns, not the number."""
     assert "NOT_DECIDED" in _schema("StandardState")["enum"]

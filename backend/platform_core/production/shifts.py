@@ -29,7 +29,7 @@ from platform_core.planning import calendar_windows
 from platform_core.planning.calendar_windows import local_day
 from platform_core.planning.capacity import load_calendars, revision_on
 from platform_core.resources.models import CalendarShift, LineInstance
-from platform_core.workforce.models import ShiftAssignment, WorkforceMember
+from platform_core.workforce.models import WorkforceMember
 
 from .batches import active_line
 from .book import pieces
@@ -42,6 +42,7 @@ from .models import (
     ShiftPresence,
     ShiftTargetRevision,
 )
+from .ownline import assigned
 from .p7common import (
     authorize,
     changing,
@@ -280,9 +281,7 @@ def _presence(values: Any) -> dict[uuid.UUID, bool]:
 
 def people_of(line_id: uuid.UUID, day: dt.date) -> QuerySet[WorkforceMember]:
     """Who belongs to the line on this day: it is his home line, or he is assigned to it."""
-    lent = ShiftAssignment.objects.filter(
-        Q(valid_to__isnull=True) | Q(valid_to__gt=day), line_id=line_id, status="ACTIVE", valid_from__lte=day
-    )
+    lent = assigned(day).filter(line_id=line_id)
     return WorkforceMember.objects.filter(
         Q(home_line_id=line_id) | Q(pk__in=lent.values("member_id")), status="ACTIVE"
     )

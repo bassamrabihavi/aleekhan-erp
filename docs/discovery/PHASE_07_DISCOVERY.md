@@ -670,6 +670,14 @@ quality hold (batch or one of its material lots, ON_HOLD or not known) that arri
 and submission (REV-1004); pieces already made may still be recorded and the activity closed, because they are facts. A hold of the
 *work order* stops starts and resuming only: finished pieces may still be handed over and given to Quality.
 
+**Own line (packet part 4, question 7 (a), PROVISIONAL since 2026-12-24 23:23 UTC, `ownline.py`).** An operator starts and resumes
+only on his own lines. They come from the roster: the home line and every line he is assigned to today; all of them count, as in the
+presence of a shift. Another line: `LINE_NOT_OWN`; no line recorded at all: `PERSON_HAS_NO_LINE`. The scope of his role is not used:
+it says where he may be given a right, not where he works. Help on another line is started, and after a pause resumed, by the supervisor of
+that line (`production.activity.record` for the line itself), who names the helper. What runs is paused, counted and closed by everybody
+who takes part. A repeated key of a start that was accepted before still answers with it. The two reasons depend on the person, so
+they stand among the `start_blockers` of the own work (page 23) and not in the lists of a line. Switch: `policy.PROVISIONAL`, "b" = every line as before.
+
 `resumeActivity` reads the same facts as a start, the people (still active) and the station included (REV-1008). When somebody
 left, the work is closed and started again.
 
@@ -799,7 +807,7 @@ Operator terminal: large touch targets, one action per step, Persian digits show
 
 `docs/api/planned/phase-07.yaml`: valid OpenAPI 3.1; all operations `planned`, step 07.4, session required,
 `Idempotency-Key` on every mutation, `If-Match` on every action on an existing record, no DELETE. 6 operations blocked by
-DEC-018, 3 wait for open proposals (DEC-122, DEC-123), 96 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
+DEC-018, 3 wait for open proposals (DEC-122, DEC-123), 98 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
 are exact copies of the shared contract (listed in the file, dropped at the merge); the test proves equality and that
 nothing else collides.
 

@@ -24,6 +24,7 @@ from .models import (
     ShiftInstance,
     WorkBatch,
 )
+from .ownline import lines_of, refused_lines
 from .p7common import policy_in_force
 from .policy import CorrectedBy
 from .preview import start_blockers
@@ -207,8 +208,9 @@ class WorkItem:
 
 
 def my_work(caller: Caller) -> tuple[list[WorkItem], bool]:
-    """Own work that is not ended, then what stands ready on the line of the caller. Only facts of the pieces:
-    nothing about another person. A caller who is in no list of people has no work here."""
+    """Own work that is not ended, then what stands ready on the lines of the caller. Only facts of the
+    pieces: nothing about another person. A caller who is in no list of people has no work here. ``blockers``
+    begins with the rule of the own line: help on another line is resumed by the supervisor there."""
     me = WorkforceMember.objects.filter(user_id=caller.user_id, status="ACTIVE").first()
     if me is None:
         return [], False
@@ -219,9 +221,10 @@ def my_work(caller: Caller) -> tuple[list[WorkItem], bool]:
     known = BatchOperation.objects.select_related(*_FULL, "opc_operation")
     order = ("work_batch__created_at", "work_batch_id", "route_position")
     ops = list(known.filter(pk__in=running).order_by(*order))
-    if me.home_line_id is not None:
+    own = lines_of(me)
+    if own:
         ops += list(
-            known.filter(line_id=me.home_line_id, state__in=("OPEN", "IN_PROGRESS"), is_quality_gate=False)
+            known.filter(line_id__in=own, state__in=("OPEN", "IN_PROGRESS"), is_quality_gate=False)
             .filter(work_batch__work_order__status__in=("RELEASED", "IN_PROGRESS", "ON_HOLD"))
             .exclude(work_batch__status__in=_OVER)
             .exclude(pk__in=running)
@@ -236,11 +239,13 @@ def my_work(caller: Caller) -> tuple[list[WorkItem], bool]:
                 break
     shown = chosen[:MAX_WORK]
     blockers = start_blockers(caller, shown, figures)
+    refused = refused_lines(caller, {o.line_id for o in shown})
 
     def item(o: BatchOperation) -> WorkItem:
         f: OpFigures | None = figures.get(o.pk)
         done, left = (0, 0) if f is None else (f.out, f.ceiling - f.intake)
-        return WorkItem(o, done, left, running.get(o.pk), blockers[o.pk])
+        no = [] if o.line_id not in refused else [str(refused[o.line_id])]
+        return WorkItem(o, done, left, running.get(o.pk), (*no, *blockers[o.pk]))
 
     return [item(o) for o in shown], len(chosen) > MAX_WORK
 
@@ -267,21 +272,23 @@ class OwnDay:
 
 
 def my_day(caller: Caller, now: dt.datetime) -> OwnDay:
-    """The home line, its shift that runs now, and what the caller himself recorded in that shift, the latest
-    first. An operator reads neither the shifts nor the ledger, so this is where he finds the shift of his own
-    figures and the entry he may correct (DEC-117 (a)). Without a running shift there are no entries: whose
-    turn a correction is then is no longer his."""
-    me = WorkforceMember.objects.select_related("home_line").filter(user_id=caller.user_id, status="ACTIVE")
+    """The home line (without one, the line he is assigned to), its shift that runs now, and what the caller
+    himself recorded in that shift, the latest first. An operator reads neither the shifts nor the ledger, so
+    this is where he finds the shift of his own figures and the entry he may correct (DEC-117 (a)). Without a
+    running shift there are no entries: whose turn a correction is then is no longer his."""
+    me = WorkforceMember.objects.filter(user_id=caller.user_id, status="ACTIVE")
     member = me.first()
-    if member is None or member.home_line is None:
+    lines = [] if member is None else lines_of(member)
+    if not lines:
         return OwnDay()
-    shift = shift_of(member.home_line_id, now)
+    line = LineInstance.objects.get(pk=lines[0])
+    shift = shift_of(line.pk, now)
     if shift is None:
-        return OwnDay(member.home_line)
+        return OwnDay(line)
     rows = QuantityLedgerEntry.objects.filter(
         recorded_by_id=caller.user_id,
         kind__in=_RECORDED,
-        batch_operation__line_id=member.home_line_id,
+        batch_operation__line_id=line.pk,
         occurred_at__gte=shift.planned_start_at,
         occurred_at__lt=shift.planned_end_at,
     ).select_related("batch_operation__opc_operation", "work_batch__serial")
@@ -292,4 +299,4 @@ def my_day(caller: Caller, now: dt.datetime) -> OwnDay:
         )
     )
     shown = tuple(OwnEntry(e, e.pk in back) for e in found[:MAX_ENTRIES])
-    return OwnDay(member.home_line, shift, shown, len(found) > MAX_ENTRIES, turn_of(shift, now))
+    return OwnDay(line, shift, shown, len(found) > MAX_ENTRIES, turn_of(shift, now))

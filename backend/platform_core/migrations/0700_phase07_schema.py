@@ -19,10 +19,15 @@ device, instrument, line, quantity, limit or number (the six decided reasons of 
 One table of PHASE_01 changes, additive: ``platform_user.account_kind`` gets DISPLAY, the account of the hall screen
 (DEC-121, employer 2026-12-24 08:28:33 UTC, the exception to one account per person of DEC-052).
 
+The 49 steps are one operation (:class:`InOneStep`): the statements and their order are those of the single operations, but
+Django builds its historical models once, not once per step. Going back to 0061 took 43 s before and takes a few now.
+
 Reverse: drops the tables (``phase07_rollback_guard`` refuses first while one of them has a row).
 """
 
 import uuid
+from collections.abc import Sequence
+from typing import Any
 
 import django.db.models.deletion
 import django.db.models.expressions
@@ -30,6 +35,33 @@ import django.db.models.functions.datetime
 import django.db.models.functions.text
 import django.db.models.lookups
 from django.db import migrations, models
+from django.db.migrations.operations.base import Operation
+
+
+class InOneStep(Operation):
+    """``steps`` one after the other, each between the state before all of them and the state after all of them.
+
+    That is exact only for steps that do not build on one another's change of the same table, as here: every table is created
+    complete, after those it refers to, and what changes on ``platform_user`` is one column and constraints of their own."""
+
+    def __init__(self, steps: Sequence[Operation]) -> None:
+        self.steps = list(steps)
+
+    def state_forwards(self, app_label: str, state: Any) -> None:
+        state.__dict__.pop("apps", None)  # else every step builds the models of the whole application again
+        for step in self.steps:
+            step.state_forwards(app_label, state)
+
+    def database_forwards(self, app_label: str, schema_editor: Any, from_state: Any, to_state: Any) -> None:
+        for step in self.steps:
+            step.database_forwards(app_label, schema_editor, from_state, to_state)
+
+    def database_backwards(self, app_label: str, schema_editor: Any, from_state: Any, to_state: Any) -> None:
+        for step in reversed(self.steps):
+            step.database_backwards(app_label, schema_editor, from_state, to_state)
+
+    def describe(self) -> str:
+        return "; ".join(step.describe() for step in self.steps)
 
 
 class Migration(migrations.Migration):
@@ -5623,3 +5655,4 @@ class Migration(migrations.Migration):
             ),
         ),
     ]
+    operations = [InOneStep(operations)]

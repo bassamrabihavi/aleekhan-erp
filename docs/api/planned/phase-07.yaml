@@ -1559,7 +1559,8 @@ paths:
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). The fixed start
         blockers apply (start_blocker_rule): tool, quality hold of the batch or its lots, machine, material, package, earlier
         operation, order on hold. DEC-116 (a) APPROVED:
-        no skill record stops a start, no committed plan only warns.'
+        no skill record stops a start, no committed plan only warns. The caller starts his own work only
+        on his own line (own_line_rule): LINE_NOT_OWN, PERSON_HAS_NO_LINE.'
       x-aleekhan-permission: production.activity.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1711,7 +1712,8 @@ paths:
       description: 'Requires permission `production.activity.record` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). The fixed start
         blockers apply (start_blocker_rule): tool, quality hold of the batch or its lots, machine, material, package, earlier
-        operation, order on hold. If-Match = the row version (ETag) of the resource.'
+        operation, order on hold. The caller resumes only on his own line (own_line_rule): LINE_NOT_OWN, PERSON_HAS_NO_LINE.
+        If-Match = the row version (ETag) of the resource.'
       x-aleekhan-permission: production.activity.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2368,7 +2370,8 @@ paths:
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). The fixed start
         blockers apply (start_blocker_rule): tool, quality hold of the batch or its lots, machine, material, package, earlier
         operation, order on hold. DEC-116 (a) APPROVED:
-        no skill record stops a start, no committed plan only warns.'
+        no skill record stops a start, no committed plan only warns. The caller starts his own work only
+        on his own line (own_line_rule): LINE_NOT_OWN, PERSON_HAS_NO_LINE.'
       x-aleekhan-permission: production.activity.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -9901,7 +9904,7 @@ components:
     TerminalWork:
       type: object
       additionalProperties: false
-      description: 'Own unfinished work first, then work that is ready on the own line. offline_capture_allowed is false:
+      description: 'Own unfinished work first, then work that is ready on the own lines (own_line_rule). offline_capture_allowed is false:
         DEC-018 offline part (a), APPROVED 2026-12-23.'
       required:
       - items
@@ -9919,7 +9922,7 @@ components:
           items:
             $ref: '#/components/schemas/TerminalWorkItem'
         line:
-          description: The home line of the caller; null without one.
+          description: The home line of the caller, without one the line he is assigned to today; null without any.
           oneOf:
           - $ref: '#/components/schemas/TerminalLine'
           - type: 'null'
@@ -9987,6 +9990,7 @@ components:
           - 'null'
           format: uuid
         start_blockers:
+          description: What would refuse the caller to start or resume it now; LINE_NOT_OWN or PERSON_HAS_NO_LINE first (own_line_rule).
           type: array
           maxItems: 20
           items:
@@ -10543,7 +10547,12 @@ x-aleekhan-conventions:
       LOT_ON_QUALITY_HOLD, QUALITY_HOLD_UNKNOWN (the hold read answers UNKNOWN), MACHINE_DOWN, MATERIAL_NOT_ACCEPTED, PACKAGE_NOT_RELEASED,
       OUTPUT_EXCEEDS_INPUT, WORK_ORDER_ON_HOLD, TRANSFER_NOT_RECEIVED. SKILL_NOT_VALID (expired, revoked or learner) blocks
       too. SKILL_NOT_APPROVED (no record) blocks and PLAN_NOT_COMMITTED
-      only warns: DEC-116 (a) APPROVED.'
+      only warns: DEC-116 (a) APPROVED. Whose line it is: own_line_rule.'
+    own_line_rule: 'PROVISIONAL (packet part 4, question 7 (a), two-hour rule; one line in production/policy.py switches it).
+      An operator starts and resumes work only on his own lines - his home line in the list of people and every line he is
+      assigned to today, all of them count. On any other line LINE_NOT_OWN; when no line is recorded for him, PERSON_HAS_NO_LINE. The
+      supervisor of that line (production.activity.record for the line itself) starts it for the helper with member_ids, and
+      resumes it. Pausing, counting and closing stay with everybody who takes part, on every line.'
     earned_figures_pending:
       getLineBoard:
       - DEC-113
@@ -10741,6 +10750,8 @@ x-aleekhan-conventions:
       OFFLINE_EARLIER_CONFLICT: STATE_TRANSITION_NOT_ALLOWED
       OPERATION_HAS_NO_LINE: STATE_TRANSITION_NOT_ALLOWED
       STATION_ON_OTHER_LINE: STATE_TRANSITION_NOT_ALLOWED
+      LINE_NOT_OWN: STATE_TRANSITION_NOT_ALLOWED
+      PERSON_HAS_NO_LINE: STATE_TRANSITION_NOT_ALLOWED
       CODE_ALREADY_USED: STATE_TRANSITION_NOT_ALLOWED
       QUANTITY_NOT_INTEGER: VALIDATION_FAILED
       UOM_MISMATCH: VALIDATION_FAILED

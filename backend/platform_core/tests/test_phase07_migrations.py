@@ -81,7 +81,9 @@ def test_reverse_leaves_nothing_and_forward_restores_everything() -> None:
     finally:
         _migrate(_leaf())
     assert (_snapshot(), _catalogue(), _rows(earlier)) == (*whole, rows_before)
-    assert took < 90, f"the rollback took {took:.0f} s (about 15 s on 2026-12-23)"
+    assert took < 40, (
+        f"the rollback took {took:.0f} s (4 s on 2026-12-24, 43 s before 0700 was one operation)"
+    )
 
 
 def test_a_used_schema_is_not_reversed_and_is_complete_after_the_refusal() -> None:

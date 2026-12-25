@@ -27,7 +27,7 @@ from typing import Final
 
 from platform_core.planning.calendar_windows import TEHRAN
 
-from .refusals import GATE_REASON, LATE_STOP, SEND_BACK, UNNUMBERED, refuse
+from .refusals import GATE_REASON, LATE_STOP, OWN_LINE, SEND_BACK, UNNUMBERED, refuse
 
 # options with an implementation; every other option is refused like an open decision
 IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
@@ -49,6 +49,8 @@ IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
         SEND_BACK: frozenset({"a"}),
         # a stop of an earlier day that nobody recorded: the production manager, with a reason, marked
         LATE_STOP: frozenset({"a"}),
+        # own work (``ownline``): (a) on the own lines only, (b) on every line, as before the question
+        OWN_LINE: frozenset({"a", "b"}),
     }
 )
 
@@ -88,6 +90,9 @@ PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType(  # DEC-068 default, no
         # asked 2026-12-24 19:04 UTC, applied 21:19. Without this line late_reason is refused (409
         # RULE_NOT_APPROVED) and an earlier day follows only DEC-154 and REV-1031 again; marks stay
         LATE_STOP: "a",
+        # asked 2026-12-24 21:22 UTC, applied 23:23. "b" lets everybody start on every line again; without
+        # this line a start on another line is refused as undecided. Work that runs is not touched by either
+        OWN_LINE: "a",
     }
 )
 IN_FORCE: Final = Policy(MappingProxyType({**APPROVED.options, **PROVISIONAL}))

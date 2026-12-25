@@ -382,6 +382,41 @@ describe("page 23, operator terminal", () => {
     expect(screen.getByTestId("step-go")).toBeDisabled();
   });
 
+  it("help on another line: a paused work is not resumed here, and the page says who does; the own line still starts", async () => {
+    const away = item({ start_blockers: ["LINE_NOT_OWN"] });
+    const free = item({ batch_operation_id: OP2, running_activity_id: null });
+    const user = userEvent.setup();
+    stub(OPERATOR, terminal({}, { items: [away] }, "PAUSED"));
+    const { unmount } = renderAt("#/production/terminal");
+    await waitFor(() => { expect(screen.getByTestId("pad-why")).toHaveTextContent(reason7("LINE_NOT_OWN")); });
+    expect(screen.getByTestId("do-start")).toBeDisabled();
+    expect(screen.getByTestId("alerts")).toHaveTextContent(reason7("LINE_NOT_OWN"));
+    expect(screen.getByTestId("do-close")).toBeEnabled(); // it is ended by whoever works on it
+    unmount();
+    stub(OPERATOR, terminal({}, { items: [away, free] }, "PAUSED"));
+    renderAt("#/production/terminal");
+    await waitFor(() => { expect(screen.getByTestId("do-start")).toBeEnabled(); });
+    await user.click(screen.getByTestId("do-start"));
+    expect(screen.getByTestId("resume-why")).toHaveTextContent(reason7("LINE_NOT_OWN"));
+    expect(screen.getByTestId("step-go")).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "کار دیگری را شروع می‌کنم" }));
+    expect(screen.getByTestId("work-choice-option")).toBeEnabled();
+  });
+
+  it("a running work on another line is counted and paused as always", async () => {
+    stub(OPERATOR, terminal({}, { items: [item({ start_blockers: ["LINE_NOT_OWN"] })] }));
+    renderAt("#/production/terminal");
+    await waitFor(() => { expect(screen.getByTestId("do-output")).toBeEnabled(); });
+    for (const t of ["do-pause", "do-scrap", "do-close"]) expect(screen.getByTestId(t)).toBeEnabled();
+  });
+
+  it("no line recorded: starting is off and says so", async () => {
+    stub(OPERATOR, terminal({}, { items: [], line: null, shift: null, recent_entries: [] }, "NONE"));
+    renderAt("#/production/terminal");
+    await waitFor(() => { expect(screen.getByTestId("pad-why")).toHaveTextContent(reason7("PERSON_HAS_NO_LINE")); });
+    expect(screen.getByTestId("do-start")).toBeDisabled();
+  });
+
   it("the day is over and nobody handed the shift over: the page says that only the production manager corrects", async () => {
     stub(OPERATOR, terminal({}, { shift: { ...work().shift, corrected_by: "PRODUCTION_MANAGER" } }));
     renderAt("#/production/terminal");

@@ -7,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { expectNoAxeViolations, SYN_LABEL } from "./phase01-helpers";
 import { login, type Session } from "./phase02-helpers";
-import { go7, seedPhase07, shots7, status, writes, type Seed7, type Who7 } from "./phase07-helpers";
+import { go7, python7, seedPhase07, shots7, status, writes, type Seed7, type Who7 } from "./phase07-helpers";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(240_000);
@@ -173,6 +173,58 @@ test("the operator of another line sees his own line only", async ({ browser }) 
   await expect(p.getByTestId("alerts")).toContainText("شیفت امروز این خط هنوز باز نشده است");
   expect(await status(p, `/production/activities/${seed.w7.running_activity_id}`)).toBe(404);
   expect(await status(p, `/production/shifts/${seed.w7.shift_id}/operator-performance`)).toBe(404);
+});
+
+test("help on another line: its supervisor starts it; the helper counts and pauses, resuming is off with the reason", async ({ browser }) => {
+  // what the supervisor of the first line does at another place of the hall, through the real service
+  python7(`
+from platform_core.devtools.engine_fixtures import caller
+from platform_core.identity.models import User
+from platform_core.production import floor, ports
+from platform_core.production.models import BatchOperation
+from platform_core.production.start import Hold
+from platform_core.workforce.models import WorkforceMember
+class Goods:
+    def quality_hold_state(self, caller, **of): return Hold.CLEAR
+    def material_accepted(self, work_batch_id): return True
+    def lots(self, work_batch_id): return []
+    def open_returns(self, work_order_id): return False
+g = Goods()
+op = BatchOperation.objects.get(work_batch_id="${seed.w7.second_batch_id}", opc_operation__title_fa="برش ساختگی")
+helper = WorkforceMember.objects.get(user_id="${seed.people.op2.user_id}")
+with ports.connected(ports.Ports(quality=g, material=g)):
+    floor.start_operation(caller(User.objects.get(pk="${seed.people.sup.user_id}")), op.pk, member_ids=[helper.pk], idempotency_key="syn-help-${seed.run}")
+`);
+  const p = await who("op2", browser);
+  await go7(p, URL23, "recent-table");
+  await expect(p.getByTestId("fact-line")).toContainText("خط ساختگی دو"); // his own line stays his own
+  await output(p, "1");
+  await p.getByTestId("step-go").click();
+  await expect(p.getByTestId("saved")).toContainText("۱ عدد سالم ثبت شد");
+  await p.getByTestId("do-pause").click();
+  await p.getByTestId("reason-choice-option").first().check();
+  await p.getByTestId("step-go").click();
+  await expect(p.getByTestId("saved")).toContainText("توقف ثبت شد");
+  const why = "این کار روی خط شما نیست؛ شروع یا ادامه آن با سرپرست همان خط است.";
+  await expect(p.getByTestId("saved")).toContainText(why); // and not "press resume"
+  await expect(p.getByTestId("pad-why")).toContainText(why);
+  await expect(p.getByTestId("alerts")).toContainText(why);
+  await p.getByTestId("do-start").click(); // the ready work of his own line may still be started
+  await expect(p.getByTestId("resume-why")).toHaveText(why);
+  await expect(p.getByTestId("step-go")).toBeDisabled();
+  await expectNoAxeViolations(p);
+  await shots7(p, "23-help-paused");
+  await p.keyboard.press("Escape");
+  const a = JSON.parse(await p.evaluate(async () => (await fetch("/api/v1/production/activities?state=PAUSED")).text())) as { items: { activity_id: string; row_version: number }[] };
+  const refused = await p.evaluate(async ({ id, v }) => {
+    const csrf = document.cookie.split("; ").find((c) => c.startsWith("csrftoken="))?.slice(10) ?? "";
+    const r = await fetch(`/api/v1/production/activities/${id}/resume`, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": csrf, "Idempotency-Key": crypto.randomUUID(), "If-Match": `"${String(v)}"` }, body: "{}" });
+    return { status: r.status, body: await r.text() };
+  }, { id: a.items[0]?.activity_id ?? "", v: a.items[0]?.row_version ?? 0 });
+  expect([refused.status, refused.body.includes("LINE_NOT_OWN")]).toEqual([409, true]); // the server says the same
+  await p.getByTestId("do-close").click(); // ending stays with whoever works on it
+  await p.getByTestId("step-go").click();
+  await expect(p.getByTestId("saved")).toContainText("کار بسته شد");
 });
 
 test("roles without the shop floor: an honest page without data", async ({ browser }) => {

@@ -425,3 +425,57 @@ Not repeated since part 5, because nothing they use changed: the machine stops o
 Not run: full CI (DEC-083), load, a real virus scanner.
 
 **Rollback:** revert the files; a database goes back to 0061 with these files, refused while a PHASE_07 table has rows.
+
+## 17. Starting only on the own line, and a faster way back over 0700 (part 7, 2026-12-25)
+Commit: not committed yet; on `f5a75025`.
+
+### 17.1 Own line (packet part 4, question 7 (a), PROVISIONAL by the two-hour rule)
+| Point | Built |
+|---|---|
+| Rule (`production/ownline.py`) | `startOperation`, `startReworkActivity` and `resumeActivity` only on an own line: the home line and every line he is assigned to today (roster of PHASE_05, the same reading as the presence of a shift). Checked behind the locks |
+| Refusals (409) | `LINE_NOT_OWN`; `PERSON_HAS_NO_LINE` when the roster knows no line of him. Texts in `labels07.ts` |
+| Help | the supervisor of that line starts it with `member_ids`, and resumes it. Counting, pausing and closing stay with everybody who takes part |
+| Page 23 | offers ready work of all own lines; a paused work on another line says why "ادامه" is off; the same without a line. A person with an assignment but no home line sees the assigned line |
+| Switch | one line in `policy.PROVISIONAL`; "b" = every line as before; without the line a start elsewhere answers `OWN_LINE_RULE_NOT_APPROVED` |
+
+Contract: `own_line_rule`, 98 refusal reasons (before 96). No table, right or migration for it.
+
+**Our readings, for the employer.** (1) The scope of the role is not used as "his line". (2) The rule looks at who presses the button: a colleague of the line who
+takes part in the same group work may resume it for the helper too. (3) Whoever supervises a line may start his own work there.
+(4) Work accepted before the person was moved stays his; after a pause the supervisor resumes it.
+
+**Gap.** No page lets a supervisor start or resume work for a helper; only the API does. Until one has it, help on another line cannot be started from the screens.
+
+### 17.2 Migration 0700
+Every key and constraint already stood in its `CreateModel`, so what PHASE_08 did (moving them there) had nothing left to join. The time went into Django: it
+built the historical models of the whole application again for each of the 49 steps. They now run as one operation (`InOneStep`, in the file itself).
+
+| | before | after |
+|---|---|---|
+| back from 0703 to 0061 | 43.4 s | 4.0 s |
+| 0700 alone, back | 37.0 s | 3.4 s |
+| forward from 0061 to 0703 | 22.0 s | 4.2 s |
+
+The dumps at 0700, at 0703, back at 0061 and after a round trip are identical, as is the one from an empty database; so are the SQL statements and their order in both directions
+(`migration_0700.log`). A database that has the earlier 0700 needs nothing: same name, same schema. The test of the way back now allows 40 s instead of 90.
+
+### 17.3 Tests (`logs/part7/`)
+| Check | Result | Log |
+|---|---|---|
+| services of PHASE_07 and rules state, two halves | 166 and 122 passed | `phase07_services.log`, `phase07_services_2.log` |
+| HTTP and planned contract | 116 passed | `api07.log` |
+| two sessions at once | 39 passed | `phase07_races.log` |
+| engine, equivalence, schema, matrix; database rules | 535; 62 passed | `phase07_engine_schema.log`, `phase07_guards.log` |
+| migrations of PHASE_07; 06 | 3; 9 passed | `phase07_migrations.log`, `migrations_06.log` |
+| round trip | pass, schema difference empty, 47 400 lines | `roundtrip.log` |
+| roles of the database | 358 passed | `roles_check.log` |
+| ruff, format, mypy (610 files), makemigrations, secret scan (tree) | pass | `static.log` |
+| frontend lint, typecheck, build; unit tests | pass; 330 passed | `frontend_static.log`, `frontend_vitest.log` |
+| E2E page 23, final tree | 12 passed | `e2e_terminal_final.log` |
+| E2E pages 23, writes; hall, late answers (before the last two texts of page 23) | 22; 12 passed | `e2e.log`, `e2e_hall_late.log` |
+| fidelity of page 23, enforced | 95.3 % at the lowest width | `fidelity.log`, `fidelity.md` |
+
+The first run of the new tests failed in three places, all in the tests (a client inside an outer transaction, an assignment created as ended); corrected. Chromium 1243 stands in for 1248 as in part 6.
+Not run: contracts and privacy of phases 01 to 06, migrations of 03 to 05, the other E2E specs of PHASE_07, full CI (DEC-083), and the branches of PHASE_08 and PHASE_09 with this 0700.
+
+**Rollback:** revert the files; nothing in a database changes.

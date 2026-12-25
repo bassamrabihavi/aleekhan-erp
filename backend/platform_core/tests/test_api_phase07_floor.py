@@ -14,6 +14,7 @@ from platform_core.production import interfaces, ports
 from platform_core.production import models as m
 from platform_core.production.refusals import R7
 from platform_core.production.start import Hold
+from platform_core.workforce.models import WorkforceMember
 
 from .phase07_api import WHY, Hall, Person
 from .phase07_calendar import daily_calendar, give_calendar
@@ -21,6 +22,7 @@ from .phase07_floor import Doubles, days_ago, doubles, key, new_line
 from .test_api_phase07_orders import pairs
 from .test_phase07_floor_services import CHAIN, open_shift
 from .test_phase07_guards import LINE
+from .test_phase07_own_line import lend
 from .test_phase07_shifts import today
 from .test_phase07_walk import dispose
 
@@ -28,6 +30,7 @@ __all__ = ["doubles"]
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("api_db", "clear_cache")]
 REASON = {"reason": WHY}
 ACT = "/production/activities"
+MY_WORK = "/production/terminal/my-work"
 
 
 def of(a: dict[str, Any], verb: str) -> str:
@@ -419,3 +422,46 @@ def test_a_text_the_database_cannot_keep_is_refused(doubles: Doubles, bad: str) 
     ):
         out = who.do(path, data, v=v, status=400)
         assert [(e["field"], e["code"]) for e in out["errors"]] == [(field, "INVALID")]
+
+
+# ------------------------------------------------------------------------------------------- page 23
+def test_the_terminal_offers_the_own_lines_and_says_why_the_rest_is_off(doubles: Doubles) -> None:
+    h = Hall(CHAIN).running(6)
+    who, member = h.p.person(h.other_line)
+    helper, cut = Person(who), str(h.p.op("cut").pk)
+    path = f"{h.operation('cut')}/activities"
+    assert helper.get(MY_WORK)["items"] == []
+    before = m.ProductionActivity.objects.count()
+    helper.refused(R7.LINE_NOT_OWN, path, {"member_ids": []})
+    assert m.ProductionActivity.objects.count() == before
+    a = h.sup.do(path, {"member_ids": [str(member.pk)]})
+    of = f"/production/activities/{a['activity_id']}"
+    (item,) = helper.get(MY_WORK)["items"]
+    assert (item["running_activity_id"], item["start_blockers"]) == (a["activity_id"], ["LINE_NOT_OWN"])
+    h.make(a, 1, helper)
+    a = helper.do(f"{of}/pause", {"reason_code_id": str(h.p.reasons["PAUSE"].pk)}, v=a)
+    helper.refused(R7.LINE_NOT_OWN, f"{of}/resume", v=a)
+    a = h.sup.do(f"{of}/resume", v=a)
+    helper.do(f"{of}/close", v=a)
+    assert helper.get(MY_WORK)["items"] == []
+    lend(member, h.line)
+    (item,) = helper.get(MY_WORK)["items"]  # now it is offered, and may be started
+    assert (item["batch_operation_id"], item["start_blockers"]) == (cut, [])
+    assert helper.get(MY_WORK)["line"]["line_id"] == str(h.other_line.pk)
+    helper.do(path, {"member_ids": []}, status=201)
+
+
+def test_the_terminal_of_a_person_without_a_home_line(doubles: Doubles) -> None:
+    h = Hall(CHAIN).running(6)
+    a = h.start("cut")
+    WorkforceMember.objects.filter(pk=h.p.member.pk).update(home_line=None)
+    out = h.op.get(MY_WORK)
+    assert out["line"] is None and out["items"][0]["start_blockers"][0] == "PERSON_HAS_NO_LINE"
+    h.op.refused(R7.PERSON_HAS_NO_LINE, f"{h.operation('cut')}/activities", {"member_ids": []})
+    h.make(a, 1)  # what runs is counted
+    lend(h.p.member, h.line)
+    out = h.op.get(MY_WORK)
+    assert (
+        out["line"]["line_id"] == str(h.line.pk)
+        and "PERSON_HAS_NO_LINE" not in out["items"][0]["start_blockers"]
+    )

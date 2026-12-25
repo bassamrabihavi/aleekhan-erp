@@ -120,6 +120,8 @@ export const REASON7: Readonly<Record<string, string>> = {
   OFFLINE_EARLIER_CONFLICT: "ثبت قبلی همین کار منتظر تصمیم است.",
   OPERATION_HAS_NO_LINE: "خط این عملیات تعیین نشده است.",
   STATION_ON_OTHER_LINE: "این ایستگاه روی خط دیگری است.",
+  LINE_NOT_OWN: "این کار روی خط شما نیست؛ شروع یا ادامه آن با سرپرست همان خط است.",
+  PERSON_HAS_NO_LINE: "خطی برای شما ثبت نشده است؛ تا ثبت خط، شروع یا ادامه کار فقط با سرپرست خط است.",
   CODE_ALREADY_USED: "این کد قبلاً استفاده شده است.",
   INTERFACE_NOT_CONNECTED: "بخش مربوط هنوز وصل نشده است.",
   SCRAP_NOT_CONFIRMED: "ضایعات شدن کالای برگشتی تأیید نشده است.",
@@ -141,10 +143,13 @@ export const REASON7: Readonly<Record<string, string>> = {
   BOARD_RULE_NOT_APPROVED: "قاعده تابلوی سالن تصویب نشده است.",
   MATERIAL_RULE_NOT_APPROVED: "قاعده مواد در سالن تصویب نشده است.",
   MAINTENANCE_RULE_NOT_APPROVED: "قاعده دستور نگهداری تصویب نشده است.",
+  OWN_LINE_RULE_NOT_APPROVED: "قاعده شروع کار روی خط دیگر تصویب نشده است.",
   SEND_BACK_RULE_NOT_APPROVED: "قاعده برگرداندن شمارش تحویل بین دو خط تصویب نشده است.",
   LATE_STOP_RULE_NOT_APPROVED: "قاعده ثبت دیرهنگام توقف خط تصویب نشده است.",
   IDEMPOTENCY_PAYLOAD_MISMATCH: "ثبت قبلی شما با مقدار دیگری به سرور رسیده است؛ فهرست ثبت‌ها را ببینید.",
 };
+/** The start blockers that forbid the person the line itself: they are true of a paused work too. */
+export const LINE_BLOCKERS: readonly string[] = ["LINE_NOT_OWN", "PERSON_HAS_NO_LINE", "OWN_LINE_RULE_NOT_APPROVED"];
 export function reason7(code: string): string {
   return REASON7[code] ?? code;
 }

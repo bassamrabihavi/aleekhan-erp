@@ -148,6 +148,10 @@ class R7(StrEnum):
     OPERATION_HAS_NO_LINE = "OPERATION_HAS_NO_LINE"
     # the station stands on another line than the operation
     STATION_ON_OTHER_LINE = "STATION_ON_OTHER_LINE"
+    # own work begins and goes on only on an own line (packet part 4, question 7)
+    LINE_NOT_OWN = "LINE_NOT_OWN"
+    # the same rule, and the roster knows no line of the person at all
+    PERSON_HAS_NO_LINE = "PERSON_HAS_NO_LINE"
     # the code of a reason or a station is taken
     CODE_ALREADY_USED = "CODE_ALREADY_USED"
     # a read of another phase that is not connected here (``ports``): refused, never assumed
@@ -176,6 +180,8 @@ class R7(StrEnum):
     BOARD_RULE_NOT_APPROVED = "BOARD_RULE_NOT_APPROVED"  # DEC-121 public board
     MATERIAL_RULE_NOT_APPROVED = "MATERIAL_RULE_NOT_APPROVED"  # DEC-122 material on the floor
     MAINTENANCE_RULE_NOT_APPROVED = "MAINTENANCE_RULE_NOT_APPROVED"  # DEC-124 maintenance orders
+    # packet part 4, question 7: starting on a line that is not one's own
+    OWN_LINE_RULE_NOT_APPROVED = "OWN_LINE_RULE_NOT_APPROVED"
     # packet part 4, question 9: sending an accepted count back to the line that handed over
     SEND_BACK_RULE_NOT_APPROVED = "SEND_BACK_RULE_NOT_APPROVED"
     # packet part 4, question 10: a stop of an earlier day that nobody recorded
@@ -202,10 +208,12 @@ GATE_REASON: Final[Mapping[str, R7]] = MappingProxyType(
 )
 # Rules the register holds without a DEC number of their own, by its name for them. A refusal has to carry a
 # number, so it names the one such a rule is in force by: the two-hour default.
+OWN_LINE: Final = "packet part 4, question 7"
 SEND_BACK: Final = "packet part 4, question 9"
 LATE_STOP: Final = "packet part 4, question 10"
 UNNUMBERED: Final[Mapping[str, tuple[R7, str]]] = MappingProxyType(
     {
+        OWN_LINE: (R7.OWN_LINE_RULE_NOT_APPROVED, "DEC-068"),
         SEND_BACK: (R7.SEND_BACK_RULE_NOT_APPROVED, "DEC-068"),
         LATE_STOP: (R7.LATE_STOP_RULE_NOT_APPROVED, "DEC-068"),
     }
