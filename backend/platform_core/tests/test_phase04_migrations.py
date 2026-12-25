@@ -22,7 +22,7 @@ from platform_core.tests.migration_helpers import (
     drop_all_added_kind_counters as _drop_synthetic_new_kind_counters,
 )
 from platform_core.tests.phase08_names import HEAD as P08_HEAD
-from platform_core.tests.phase08_names import V80, without_v80
+from platform_core.tests.phase08_names import V81, without_v80
 
 APP = "platform_core"
 BEFORE = (APP, "0038_dec073_dxf_run_retry")
@@ -228,8 +228,8 @@ def test_0042_0043_reverse_to_0041_and_forward_restore_the_same_schema_and_matri
     assert _snapshot() == schema_before
     assert _catalogue() == catalogue_before
     owner = {r[0]: r[3] for r in _catalogue()["roles"]}
-    # v4.0 (0042) moved on by v5.0 (0049), v6.0 (0054), v6.1 (0060, DEC-015 (a)) and v8.0 (PHASE_08)
-    assert owner["owner_admin"] == V80.MATRIX_VERSION
+    # v4.0 (0042) moved on by v5.0 (0049), v6.0 (0054), v6.1 (0060, DEC-015 (a)) and v8.0 / v8.1 (PHASE_08)
+    assert owner["owner_admin"] == V81.MATRIX_VERSION
 
 
 def test_0042_reverse_is_refused_while_a_user_holds_a_v40_role() -> None:

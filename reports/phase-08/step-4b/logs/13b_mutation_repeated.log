@@ -1,0 +1,5 @@
+$ python <tmp>/mut4b.py <tmp>/s4m 'only the sum of all'
+tree: HEAD c59afcc7 + 08.4b + review points; database test_imp_c2
+detected | only the sum of all records counts | FAILED platform_core/tests/test_phase08_product_engine_returns.py::test_rev1360_two_releases_on_one_line
+1 of 1 detected
+EXIT 0

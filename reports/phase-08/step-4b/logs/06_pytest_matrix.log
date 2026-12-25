@@ -1,0 +1,8 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_matrix.py platform_core/tests/test_phase07_matrix.py platform_core/tests/test_phase06_matrix.py platform_core/tests/test_phase01_schema.py platform_core/tests/test_phase01_step5_backend.py platform_core/tests/test_phase01_step7_dec056_v13.py platform_core/tests/test_phase02_schema.py platform_core/tests/test_phase03_schema.py platform_core/tests/test_phase04_schema.py platform_core/tests/test_api_phase02_integration_access.py
+tree: HEAD c59afcc7 + 08.4b + review points; database test_imp_c1
+........................................................................ [ 31%]
+........................................................................ [ 62%]
+........................................................................ [ 94%]
+.............                                                            [100%]
+229 passed in 1447.00s (0:24:06)
+EXIT 0

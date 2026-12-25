@@ -6,6 +6,7 @@ decision."""
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 from collections.abc import Callable
 from decimal import Decimal
@@ -30,6 +31,7 @@ from platform_core.quality.lot_models import (
     QualityLotInspection,
     QualityLotMeasurement,
 )
+from platform_core.quality.models import QualitySpecRevision
 from platform_core.quality.refusals import R8
 from platform_core.quality.services import files, lots, product_reads, reads, standards
 from platform_core.warehouse import holds as wh
@@ -40,7 +42,7 @@ from platform_core.warehouse.refusals import R6
 from platform_core.warehouse.refusals import REASON_CODE as R6_CODE
 
 from . import phase06_world as w6
-from .phase08_names import V80
+from .phase08_names import V81
 from .phase08_world import NOTE, World, refused, world
 from .test_phase08_schema import _catalogue as _catalogue  # pytest fixture (autouse)
 
@@ -288,6 +290,114 @@ def test_a_standard_that_came_before_the_decision_is_used(w: World, lot: LotAndH
     assert status(lt) == "RELEASED" and not marked(lt)
 
 
+def ended(rev: Any) -> None:
+    f8.end_revision(rev, "RETIRED")
+
+
+def test_rev1361_a_lot_inspected_by_an_ended_standard_is_inspected_again(w: World, lot: LotAndHold) -> None:
+    """INTERIM. The result by the old revision releases nothing, whether or not a new one is in force."""
+    lt, h = lot
+    i = inspect(w, lt)
+    ended(lf.material_standard(lt.material))
+    no = refused(lambda: decide(w, i, h), R8.INSPECTION_OUTDATED, at="disposition")
+    assert "STANDARD_ENDED" in str(no.detail)
+    with (
+        pytest.raises(IntegrityError, match=r"ck_warehouse_quality_hold_inspected.*STANDARD_ENDED"),
+        transaction.atomic(),
+    ):
+        lf.decide(i, h, w.a.user)
+        lf.lift(h, w.a.user)
+    i.refresh_from_db()
+    h.refresh_from_db()
+    decide(w, i, h, "KEEP_ON_HOLD")
+    old = QualitySpecRevision.objects.get(spec__material=lt.material)
+    new = f8.spec_revision(old.spec, revision_no=old.revision_no + 1)
+    f8.characteristic(new)
+    f8.approve_revision(f8.submit(new))
+    i = inspect(w, lt)
+    assert i.spec_revision == new
+    decide(w, i, h)
+    assert status(lt) == "RELEASED"
+
+
+def test_rev1361_a_newer_revision_between_submission_and_decision(w: World, lot: LotAndHold) -> None:
+    lt, h = lot
+    i = inspect(w, lt)
+    old = lf.material_standard(lt.material)
+    new = f8.spec_revision(old.spec, revision_no=2)
+    f8.characteristic(new)
+    f8.submit(new)
+    f8.end_revision(old, "SUPERSEDED")
+    f8.approve_revision(new)
+    no = refused(lambda: decide(w, i, h), R8.INSPECTION_OUTDATED, at="disposition")
+    assert "STANDARD_ENDED" in str(no.detail) and status(lt) == "QUARANTINE"
+
+
+def test_rev1364_an_empty_lot_is_not_released(w: World, lot: LotAndHold) -> None:
+    """INTERIM. The wrong receipt is taken back after the submission: kept or rejected, never released."""
+    lt, h = lot
+    i = inspect(w, lt)
+    empty(lt)
+    no = refused(lambda: decide(w, i, h), R8.INSPECTION_OUTDATED, at="disposition")
+    assert "LOT_EMPTY" in str(no.detail)
+    with (
+        pytest.raises(IntegrityError, match=r"ck_warehouse_quality_hold_inspected.*LOT_EMPTY"),
+        transaction.atomic(),
+    ):
+        lf.decide(i, h, w.a.user)
+        lf.lift(h, w.a.user)
+    i.refresh_from_db()
+    h.refresh_from_db()
+    decide(w, i, h, "REJECT_LOT")
+    assert status(lt) == "REJECTED"
+
+
+def test_rev1362_the_mark_goes_when_a_standard_was_in_force_after_the_start(
+    w: World, lot: LotAndHold
+) -> None:
+    lt, h = lot
+    decide(w, submit(w, bare(w, lt)), h, without_standard_reason=NOTE)
+    assert marked(lt)
+    spec = f8.spec(subject="MATERIAL", material=lt.material)
+
+    def approved(no: int, **cols: Any) -> Any:
+        rev = f8.spec_revision(spec, revision_no=no)
+        f8.characteristic(rev)
+        return f8.approve_revision(f8.submit(rev), **cols)
+
+    later = Now() + dt.timedelta(days=2)
+    first = approved(1, effective_from=later)
+    assert marked(lt)  # approved, but its day has not come
+    first.refresh_from_db()
+    f8.step(first, user(), "RETIRED", effective_to=first.effective_from)
+    assert marked(lt)  # it never came into force
+    second = approved(2)
+    assert not marked(lt)
+    ended(second)
+    assert not marked(lt)  # was in force after the start: the mark does not come back
+
+
+def test_rev1362_a_standard_taken_back_before_its_day_never_was_in_force(w: World, lot: LotAndHold) -> None:
+    """Also not once its day is over: its window is empty."""
+    lt, h = lot
+    decide(w, submit(w, bare(w, lt)), h, without_standard_reason=NOTE)
+    rev = f8.spec_revision(f8.spec(subject="MATERIAL", material=lt.material))
+    f8.characteristic(rev)
+    f8.approve_revision(f8.submit(rev), effective_from=Now() + dt.timedelta(seconds=2))
+    rev.refresh_from_db()
+    f8.step(rev, user(), "RETIRED", effective_to=rev.effective_from)
+    with connection.cursor() as cur:
+        cur.execute("SELECT pg_sleep(2.1)")
+    assert marked(lt)
+
+
+def test_rev1362_a_standard_that_ended_before_the_start_leaves_the_mark(w: World, lot: LotAndHold) -> None:
+    lt, h = lot
+    ended(lf.material_standard(lt.material))
+    decide(w, submit(w, bare(w, lt)), h, without_standard_reason=NOTE)
+    assert marked(lt)
+
+
 def test_every_other_rule_holds_without_a_standard(w: World, lot: LotAndHold) -> None:
     """DEC-151, DEC-149, DEC-153 and the interim rules on the hold and the quantity."""
     lt, h = lot
@@ -511,15 +621,17 @@ def test_rights(w: World, lot: LotAndHold) -> None:
     lt, h = lot
     assert PERMISSION["startIncomingInspection"] == "quality.inspection.record"
     assert PERMISSION["decideIncomingInspection"] == "quality.incoming_inspection.decide"
-    # outside the tests nobody holds them: they are not seeded by matrix 8.0
-    assert {"quality.inspection.record", "quality.incoming_inspection.decide"} <= set(V80.LATER)
+    # matrix 8.1 (DEC-143): who inspects never decides
+    assert V81.GRANTS["quality.inspection.record"] == ("qa_inspector", "qc_inspector")
+    assert V81.GRANTS["quality.incoming_inspection.decide"] == ("quality_manager",)
     refused(lambda: start(w, lt, w.nobody), code="ACCESS_DENIED")
     refused(lambda: start(w, lt, holder("syn_quality_all")), code="ACCESS_DENIED")  # may not see holds
     i = inspect(w, lt)
     inspector = holder("qa_inspector")
     for who in (w.nobody, inspector):
         refused(lambda x=who: decide(w, i, h, by=x), code="ACCESS_DENIED")  # type: ignore[misc]
-        refused(lambda x=who: reads.get_record(x.caller, "lot_inspection", i.pk), code="ACCESS_DENIED")  # type: ignore[misc]
+    refused(lambda: reads.get_record(w.nobody.caller, "lot_inspection", i.pk), code="ACCESS_DENIED")
+    assert reads.get_record(inspector.caller, "lot_inspection", i.pk) == i
     # the right of Quality alone does not lift a hold: the warehouse asks for its own
     half = holder("syn_quality_all", "qa_inspector")
     with pytest.raises(AleekhanError) as exc:
@@ -692,6 +804,8 @@ def test_every_refusal_names_whose_rule_it_is(w: World, lot: LotAndHold) -> None
         "REJECTED_BY_INSPECTOR",
         "INSPECTION_OUTDATED",
         "STANDARD_CAME_LATER",
+        "STANDARD_ENDED",
+        "LOT_EMPTY",
         "MEASUREMENTS_INCOMPLETE",
         "MEASUREMENT_OUTSIDE_LIMITS",
     }

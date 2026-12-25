@@ -57,7 +57,7 @@ def _n() -> str:
 
 
 def ensure_phase08_catalogue() -> None:
-    """After a transactional flush: the permission matrix of the quality core, part d (frozen values). Call
+    """After a transactional flush: the permission matrices of the quality core (frozen values). Call
     after ``ensure_phase06_catalogue`` (re-used roles move on from 6.0)."""
     from .phase03_factories import _ensure_matrix_v30
 
@@ -81,6 +81,9 @@ def ensure_phase08_catalogue() -> None:
                 cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
             finally:
                 cur.execute("ALTER TABLE platform_role_permission ENABLE TRIGGER trg_role_permission_guard")
+    later = import_module("platform_core.migrations.0808_phase08_matrix_v81")
+    if not Permission.objects.filter(action__in=list(later.PERMISSIONS)).exists():
+        _ensure_matrix_v30(later)
 
 
 def step(obj: Any, by: User, state: str, **cols: Any) -> Any:

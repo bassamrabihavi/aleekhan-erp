@@ -18,7 +18,7 @@ from .services import holds, releases, returns
 RIGHTS: Final = ports.QualityRights(
     decide="quality.qc_disposition.decide",
     reverse="quality.qc_disposition.reverse",
-    hand_over="quality.blocked_goods.hand_over",  # proposed only: neither seeded nor granted
+    hand_over="quality.blocked_goods.hand_over",  # matrix 8.1 (0808)
 )
 
 

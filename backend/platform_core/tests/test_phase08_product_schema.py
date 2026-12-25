@@ -885,6 +885,40 @@ def test_a_part_of_a_return_stays_within_what_was_shipped(goods: p.Goods) -> Non
     goods.decide_return(insp, [("REWORK", 1, a, None, None), ("REWORK", 3, b, None, None)])
 
 
+def test_rev1360_the_returns_of_one_shipment_line_for_every_writer(goods: p.Goods) -> None:
+    a, b = goods.released(5), goods.released(5)
+    for rec in (a, b):
+        goods.receive(rec, 5)
+    line, both = uuid.uuid4(), {str(a.pk): 3, str(b.pk): 2}
+
+    def ask(n: int, of: dict[str, int]) -> Any:
+        named = [r for r in (a, b) if str(r.pk) in of]
+        return p.request(p.notice(named, n), n, shipment_line_id=line, shipped_quantities=of)
+
+    def rework(*parts: tuple[q.QualityReleaseRecord, int]) -> Any:
+        return [("REWORK", n, rec, None, None) for rec, n in parts]
+
+    one = goods.inspected(ask(2, both), 2)
+    for n, of, rule in (
+        (4, both, "ck_quality_return_reinspection_line_sum"),
+        (1, {str(b.pk): 1}, "ck_quality_return_reinspection_line_gross"),
+        (3, {str(a.pk): 4}, "ck_quality_return_reinspection_line_gross"),
+    ):
+        with refused(rule):
+            ask(n, of)
+    two = goods.inspected(ask(2, {str(a.pk): 3}), 2)
+    with refused("ck_quality_return_disposition_line_sum"):  # the open return needs two pieces of a
+        goods.decide_return(one, rework((a, 2)))
+    goods.decide_return(one, rework((a, 1), (b, 1)))
+    goods.decide_return(two, rework((a, 2)))
+    last = goods.inspected(ask(1, both), 1)
+    with refused("ck_quality_return_disposition_part_shipped"):
+        goods.decide_return(last, rework((a, 1)))
+    goods.decide_return(last, rework((b, 1)))
+    with refused("ck_quality_return_reinspection_line_sum"):
+        ask(1, both)
+
+
 def test_the_state_of_a_return_follows_its_inspection(goods: p.Goods) -> None:
     rec = goods.released(5)
     goods.receive(rec, 5)

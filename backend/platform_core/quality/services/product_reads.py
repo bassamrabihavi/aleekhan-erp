@@ -7,12 +7,15 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from django.db.models import Exists, OuterRef, QuerySet, Sum
+from django.db.models import Exists, IntegerField, OuterRef, QuerySet, Sum
+from django.db.models.expressions import RawSQL
 
 from platform_core.authz.policy import Caller
+from platform_core.commercial.models import CustomerOrderLine
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import NotFound
 from platform_core.product_identity.models import Serial
@@ -20,6 +23,7 @@ from platform_core.product_identity.usecase import authorize
 from platform_core.production.models import QcSubmission
 
 from .. import inputs
+from ..commands import Outcome
 from ..lot_models import QualityLotDefect, QualityLotMeasurement
 from ..models import QualityDeviationPermit, QualityGrade
 from ..product_models import (
@@ -32,20 +36,26 @@ from ..product_models import (
     QualityInspectionDefect,
     QualityMeasurement,
     QualityReleaseRecord,
+    QualityReturnDisposition,
 )
 from ..pure import GoodsFacts, GradeAnswer, compare_grades, permit_refusal, remaining_quantity
 from ..refusals import R8
 from . import goods, inspections
-from .reads import get_record
+from .reads import get_record, visible
 
 INSPECTION_READ = "quality.inspection.read"
 RELEASE_READ = "quality.release_status.read"
+INCOMING = "INCOMING"  # the kind of an inspection of a lot; a product has PRODUCT or RETURN
 
 
 # ------------------------------------------------------------------------------------------- inspection
 def measurements(caller: Caller, inspection_id: Any) -> QuerySet[QualityMeasurement]:
     i = get_record(caller, "inspection", inspection_id)
-    return QualityMeasurement.objects.filter(inspection=i).order_by("recorded_at", "pk")
+    return (
+        QualityMeasurement.objects.select_related("characteristic")
+        .filter(inspection=i)
+        .order_by("recorded_at", "pk")
+    )
 
 
 def defects_found(caller: Caller, inspection_id: Any) -> QuerySet[QualityInspectionDefect]:
@@ -57,15 +67,31 @@ def replaced_criticals(caller: Caller, inspection_id: Any, *, kind: str = "inspe
     """Critical entries that the inspector replaced before he submitted. The decision page shows them: who
     decides confirms the replacement, and with it the end of the hold (REV-1344, DEC-149)."""
     i = get_record(caller, kind, inspection_id)
-    rows: Any = (QualityLotDefect if kind == "lot_inspection" else QualityInspectionDefect).objects
-    later = rows.filter(supersedes_id=OuterRef("pk"))
-    found = rows.filter(Exists(later), inspection=i, severity="CRITICAL").order_by("recorded_at", "pk")
-    return list(found.values_list("pk", flat=True))
+    of = ((), (i.pk,)) if kind == "lot_inspection" else ((i.pk,), ())
+    return replaced_criticals_of(*of).get(i.pk, [])
+
+
+def replaced_criticals_of(
+    product_ids: Sequence[uuid.UUID], lot_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, list[uuid.UUID]]:
+    """The same for a page of inspections that the caller may read; no permission of its own."""
+    out: dict[uuid.UUID, list[uuid.UUID]] = {}
+    for model, ids in ((QualityInspectionDefect, product_ids), (QualityLotDefect, lot_ids)):
+        rows: Any = model._default_manager
+        later = rows.filter(supersedes_id=OuterRef("pk"))
+        found = rows.filter(Exists(later), inspection_id__in=ids, severity="CRITICAL")
+        for pk, of in found.order_by("recorded_at", "pk").values_list("pk", "inspection_id"):
+            out.setdefault(of, []).append(pk)
+    return out
 
 
 def lot_measurements(caller: Caller, inspection_id: Any) -> QuerySet[QualityLotMeasurement]:
     i = get_record(caller, "lot_inspection", inspection_id)
-    return QualityLotMeasurement.objects.filter(inspection=i).order_by("recorded_at", "pk")
+    return (
+        QualityLotMeasurement.objects.select_related("characteristic")
+        .filter(inspection=i)
+        .order_by("recorded_at", "pk")
+    )
 
 
 def lot_defects(caller: Caller, inspection_id: Any) -> QuerySet[QualityLotDefect]:
@@ -79,6 +105,8 @@ class GradeSheet:
     open_quantity: int
     lines: tuple[QualityGradeResult, ...]  # the final grades, before the decision the newest proposal
     row_version: int
+    unit: str
+    proposed_by: uuid.UUID | None  # of the newest proposal; None: decided without one
 
     @property
     def ungraded_quantity(self) -> int:
@@ -86,15 +114,25 @@ class GradeSheet:
 
 
 def actual_grades(caller: Caller, inspection_id: Any) -> GradeSheet:
-    i: QualityInspection = get_record(caller, "inspection", inspection_id)
+    return grade_sheet(get_record(caller, "inspection", inspection_id))
+
+
+def grade_sheet_after(out: Outcome) -> GradeSheet:
+    return grade_sheet(QualityInspection.objects.get(pk=out.id))
+
+
+def grade_sheet(i: QualityInspection) -> GradeSheet:
+    """Also the answer of a command that was allowed; no permission of its own."""
     rows = QualityGradeResult.objects.filter(inspection=i).order_by("grade__rank", "pk")
     lines = tuple(rows.filter(stage="FINAL"))
-    if not lines:
-        proposed = list(rows.filter(stage="PROPOSED"))
-        newest = max((x.proposal_no for x in proposed), default=0)
-        lines = tuple(x for x in proposed if x.proposal_no == newest)
+    proposed = list(rows.filter(stage="PROPOSED"))
+    newest = max((x.proposal_no for x in proposed), default=0)
+    last = tuple(x for x in proposed if x.proposal_no == newest)
     there = i.open_quantity if i.open_quantity is not None else inspections.open_pieces(i)
-    return GradeSheet(i.pk, there, lines, i.row_version)
+    of = i.qc_submission or i.return_reinspection
+    unit = str(of.uom_id if isinstance(of, QcSubmission) else of.unit_id)
+    by = last[0].recorded_by_id if last else None
+    return GradeSheet(i.pk, there, lines or last, i.row_version, unit, by)
 
 
 @dataclass(frozen=True)
@@ -125,6 +163,55 @@ def submissions_to_inspect(caller: Caller, *, limit: Any = 50, offset: Any = 0) 
     return out
 
 
+_LEFT = "(SELECT {} FROM public.phase08_open_quantity(production_qc_submission.id))"
+
+
+def submissions(caller: Caller, *, open_only: bool = False) -> QuerySet[QcSubmission]:
+    """Every submission with ``undecided_now`` and ``held_now``, counted by the database for each row, so that
+    a page of 100 reads 100. ``open_only``: undecided or held pieces are left."""
+    authorize(caller, INSPECTION_READ)
+    rows = QcSubmission.objects.select_related("work_batch").annotate(
+        undecided_now=RawSQL(_LEFT.format("undecided"), (), output_field=IntegerField()),  # noqa: S611 - fixed
+        held_now=RawSQL(_LEFT.format("held"), (), output_field=IntegerField()),  # noqa: S611 - fixed
+    )
+    if not open_only:
+        return rows
+    left = RawSQL(_LEFT.format("undecided + held"), (), output_field=IntegerField())  # noqa: S611 - fixed
+    return rows.annotate(open_now=left).filter(open_now__gt=0)
+
+
+def inspections_of(
+    caller: Caller,
+    *,
+    kind: str | None = None,
+    status: str | None = None,
+    serial_id: uuid.UUID | None = None,
+    material_lot_id: uuid.UUID | None = None,
+) -> tuple[QuerySet[Any], QuerySet[Any]]:
+    """The inspections of products and those of lots; a filter that one cannot have leaves none of it."""
+    of_products = visible(caller, "inspection")
+    of_lots = visible(caller, "lot_inspection").select_related("material_lot")
+    if kind is not None:
+        of_products = of_products.filter(kind=kind)
+        of_lots = of_lots if kind == INCOMING else of_lots.none()
+    if status is not None:
+        of_products, of_lots = of_products.filter(status=status), of_lots.filter(status=status)
+    if serial_id is not None:
+        of_products, of_lots = of_products.filter(serial_id=serial_id), of_lots.none()
+    if material_lot_id is not None:
+        of_products, of_lots = of_products.none(), of_lots.filter(material_lot_id=material_lot_id)
+    return of_products, of_lots
+
+
+def decision_on(caller: Caller, inspection_id: Any) -> Decision:
+    """The decision on one inspection of products; 404 while there is none."""
+    i = get_record(caller, "inspection", inspection_id)
+    d = QualityDisposition.objects.filter(inspection=i).first()
+    if d is None:
+        raise NotFound()
+    return decision(caller, d.pk)
+
+
 @dataclass(frozen=True)
 class Decision:
     disposition: QualityDisposition
@@ -136,6 +223,11 @@ class Decision:
 
 def decision(caller: Caller, disposition_id: Any) -> Decision:
     authorize(caller, INSPECTION_READ)
+    return decision_made(disposition_id)
+
+
+def decision_made(disposition_id: Any) -> Decision:
+    """Also the answer of a command that was allowed; no permission of its own."""
     d = inputs.exists(QualityDisposition, inputs.ident(disposition_id, "disposition_id"))
     of = QualityReleaseRecord.objects.filter(disposition=d)
     back = QualityDispositionReversal.objects.filter(disposition=d).first()
@@ -149,6 +241,31 @@ def decision(caller: Caller, disposition_id: Any) -> Decision:
 
 
 # ------------------------------------------------------------------------------------------- release
+def release_records(caller: Caller, *, awaiting_correction: bool | None = None) -> QuerySet[Any]:
+    """``awaiting_correction``: only :func:`uncorrected`, or only the others."""
+    rows = visible(caller, "release_record")
+    if awaiting_correction is None:
+        return rows
+    waiting = uncorrected(caller).order_by().values("pk")
+    return rows.filter(pk__in=waiting) if awaiting_correction else rows.exclude(pk__in=waiting)
+
+
+def corrected(out: Outcome) -> list[QualityReleaseRecord]:
+    """The record of a correction, then its replacements in their order; no permission of its own."""
+    made = [out.related[f"replacement_{n}"] for n in range(1, len(out.related) + 1)]
+    of = {str(r.pk): r for r in QualityReleaseRecord.objects.filter(pk__in=[out.id, *made])}
+    return [of[pk] for pk in (str(out.id), *made)]
+
+
+def return_decided(out: Outcome) -> QualityReturnDisposition:
+    return QualityReturnDisposition.objects.get(pk=out.related["return_disposition_id"])
+
+
+def blocked_goods(caller: Caller, release_record_id: Any) -> QuerySet[Any]:
+    r = get_record(caller, "release_record", release_record_id)
+    return visible(caller, "blocked_goods").filter(release_record=r)
+
+
 def uncorrected(caller: Caller) -> QuerySet[QualityReleaseRecord]:
     """Records withdrawn alone whose decision stands: their pieces have no release until the correction."""
     authorize(caller, RELEASE_READ)
@@ -180,6 +297,14 @@ class ReleaseStatus:
     submission_held_quantity: int
     grades: tuple[Allowance, ...]
     computed_at: dt.datetime
+
+
+def unit_of_serial(serial_id: Any) -> str:
+    """The unit of its order line; 404 for a serial without one, of which no release exists."""
+    unit = CustomerOrderLine.objects.filter(serial_id=serial_id).values_list("uom_id", flat=True).first()
+    if unit is None:
+        raise NotFound()
+    return str(unit)
 
 
 def _quantity(rows: QuerySet[QualityReleaseRecord]) -> int:
@@ -269,4 +394,8 @@ def release_status(caller: Caller, serial_id: Any) -> ReleaseStatus:
 
 def permit_uses(caller: Caller, permit_id: Any) -> QuerySet[QualityDeviationPermitUse]:
     p = get_record(caller, "deviation_permit", permit_id)
-    return QualityDeviationPermitUse.objects.filter(permit=p).order_by("booked_at", "pk")
+    return (
+        QualityDeviationPermitUse.objects.select_related("return_reinspection")
+        .filter(permit=p)
+        .order_by("booked_at", "pk")
+    )

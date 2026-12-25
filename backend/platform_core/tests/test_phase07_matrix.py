@@ -200,7 +200,7 @@ def test_reverse_puts_every_role_back() -> None:
         assert Permission.objects.get(action="warehouse.gap.cancel").matrix_version == "6.2"  # DEC-098 (a)
         # v7.0 only adds: v6.2 before it is v6.2 after it. The quality matrix above it is gone as well
         given = {(role, action) for role, action in p08.V80.EXTRA_GRANTS}
-        kept = {g for g in others if g[1] not in p08.V80.PERMISSIONS and g[:2] not in given}
+        kept = {g for g in others if g[1] not in p08.PERMISSIONS and g[:2] not in given}
         assert _grants() == kept | {(role, action, "SCOPE", "") for role, action in p08.V80.TAKEN}
         now = dict(Role.objects.values_list("code", "matrix_version"))
         assert {c for c, v in now.items() if v == "6.2"} == set(V62.ROLES)

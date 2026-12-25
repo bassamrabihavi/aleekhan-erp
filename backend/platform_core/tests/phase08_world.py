@@ -2,7 +2,7 @@
 («محیط آزمایشی — داده ساختگی»); only the four product grades are decided values (DEC-019 Q2).
 
 * :func:`seed_permissions` - TEST-ONLY, on top of the product's matrix (``test_phase08_matrix.py`` tests that
-  one): the permissions of the operations that are not routed yet, a role ``syn_quality_all`` with every
+  one): the permission of the operation that is not routed yet, a role ``syn_quality_all`` with every
   quality permission, so that one engine test can take both sides of a case, a role for the own records of a
   person outside quality, and the engineering capacity. Nothing here is a proposal for the matrix.
 * :func:`open_gates` - TEST-ONLY: the named rule gates open for one test; the product constant is unchanged.
@@ -39,11 +39,11 @@ from platform_core.quality.production_port import RIGHTS
 from platform_core.quality.refusals import GATE_REASON, R8, REASON_CODE
 
 from .openapi_contract import REPO_ROOT
-from .phase08_names import V80
+from .phase08_names import V81
 
 CONTRACT = REPO_ROOT / "docs" / "api" / "planned" / "phase-08.yaml"
 OWN_ONLY = ("quality.capa.complete", "quality.defect_report.create", "quality.defect_report.read")
-LATER = V80.LATER
+LATER = V81.LATER
 HAND_OVER = RIGHTS.hand_over  # asked by Production, no operation of ours has it
 TEST_ROLES = ("syn_quality_all", "syn_action_owner")
 ALL_GATES = tuple(GATE_REASON)
@@ -79,7 +79,7 @@ def seed_permissions() -> None:
 
     assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
     block = planned_block()
-    for action in (*LATER, HAND_OVER):
+    for action in LATER:
         Permission.objects.create(
             action=action,
             module="quality",

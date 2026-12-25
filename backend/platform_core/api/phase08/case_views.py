@@ -1,12 +1,11 @@
-"""``/quality/defect-reports``, ``/ncrs``, ``/capa-actions`` and ``/deviation-permits`` (PHASE_08 / 08.4,
-independent part).
+"""``/quality/defect-reports``, ``/ncrs``, ``/capa-actions`` and ``/deviation-permits`` (PHASE_08 / 08.4).
 
 Closed until decided (409 ``RULE_NOT_APPROVED``): the approval of a permit that is not about a grade (N8-8).
 Closing a case is decided (N8-6): a corrective action that was done, evidence, and the quality manager who did
 not carry it out. A permit for a lower grade is approved by quality and commercial (DEC-019 Q6, decided).
-A field that needs PHASE_07 (batch, submission, inspection, product hold) is refused by name while it
-carries a value.
-``/deviation-permits/{id}/uses`` is not routed: the use ledger needs PHASE_07 and PHASE_09."""
+The engine keeps no batch, submission, inspection or product hold on a report or a case: these fields of the
+contract are refused by name while they carry a value. (A decision or a hold names its case instead.)
+``/deviation-permits/{id}/uses`` is in :mod:`.release_views`."""
 
 from __future__ import annotations
 

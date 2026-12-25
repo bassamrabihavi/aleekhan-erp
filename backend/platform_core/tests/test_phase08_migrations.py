@@ -87,8 +87,8 @@ def test_reverse_of_the_product_tables_alone_is_refused_while_a_row_exists() -> 
     insp = row.inspection(row.submission(2))
     with pytest.raises(RuntimeError, match=r"PHASE08_PRODUCT_ROLLBACK_REFUSED: .*quality_inspection"):
         _migrate((names.APP, names.MATRIX))
-    # the empty tables of the lot inspection went first, then the guard refused
-    assert set(names.MIGRATIONS) - _applied() == {names.INCOMING}
+    # the rights of 8.1 and the empty tables of the lot inspection went first, then the guard refused
+    assert set(names.MIGRATIONS) - _applied() == {names.INCOMING, names.MATRIX_V81}
     assert _rows("SELECT id FROM quality_inspection") == [(insp.pk,)]
     _migrate(_leaf())
 
@@ -106,8 +106,9 @@ def test_reverse_of_the_lot_inspection_is_refused_while_a_row_exists() -> None:
         row = lf.draft(lt)
     with pytest.raises(RuntimeError, match="PHASE08_LOT_INSPECTION_ROLLBACK_REFUSED"):
         _migrate((names.APP, names.PRODUCT_ROLLBACK_GUARD))
-    assert set(names.MIGRATIONS) <= _applied()
+    assert set(names.MIGRATIONS) - _applied() == {names.MATRIX_V81}
     assert _rows("SELECT id FROM quality_lot_inspection") == [(row.pk,)]
+    _migrate(_leaf())
 
 
 def test_the_rollback_guard_covers_every_table_and_the_names_fit_the_outbox_format() -> None:

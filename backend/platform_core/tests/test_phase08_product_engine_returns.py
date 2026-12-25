@@ -187,6 +187,52 @@ def test_no_record_gets_more_back_than_was_shipped_under_it(w: World, plant: Pla
         assert back.state == "DECIDED"
 
 
+def test_rev1360_all_returns_of_a_shipment_line_stay_within_what_left(w: World, plant: Plant) -> None:
+    """The probe of the review: 5 of 10 pieces left on the line, and 3 come back three times."""
+    line = uuid.uuid4()
+    with with_store():
+        rec = shipped(plant, 10)
+
+        def back(n: int, gross: int = 5, on: uuid.UUID = line) -> q.QualityReturnReinspection:
+            return plant.came_back([rec], n, "AFTER_ACCEPTANCE", shipped=[(rec.pk, gross)], line=on)
+
+        first = back(3)
+        no = refused(lambda: back(3), R8.RETURN_QUANTITY_EXCEEDED, at="counted_quantity")
+        assert "together" in str(no.detail)
+        decide(plant, first, part(plant, "RELEASED", 3, rec))
+        refused(lambda: back(3), R8.RETURN_QUANTITY_EXCEEDED, at="counted_quantity")  # decided pieces count
+        for gross in (9, 2, 4):  # 2: what is left; the number is not net
+            refused(lambda: back(2, gross), R8.RETURN_REQUEST_CONTENT_DIFFERS, at="shipped_quantities")  # noqa: B023
+        decide(plant, back(2), part(plant, "RELEASED", 2, rec))
+        refused(lambda: back(1), R8.RETURN_QUANTITY_EXCEEDED, at="counted_quantity")
+        back(4, on=uuid.uuid4())  # another line has its own number
+
+
+def test_rev1360_two_releases_on_one_line(w: World, plant: Plant) -> None:
+    """A notice names only the records it knows, so the lists of one line can differ in their records."""
+    line, good = uuid.uuid4(), partial(part, plant, "RELEASED")
+    with with_store():
+        a, b = shipped(plant), shipped(plant)
+        both = [(a.pk, 3), (b.pk, 2)]
+
+        def back(n: int, *of: tuple[uuid.UUID, int]) -> q.QualityReturnReinspection:
+            named = [r for r in (a, b) if r.pk in {pk for pk, _n in of}]
+            return plant.came_back(named, n, shipped=list(of), line=line)
+
+        one = back(2, *both)
+        refused(lambda: back(4, *both), R8.RETURN_QUANTITY_EXCEEDED, at="counted_quantity")
+        two = back(2, both[0])  # two of the three pieces of a are bound now
+        refused(lambda: back(2, both[0]), R8.RETURN_QUANTITY_EXCEEDED, at="counted_quantity")
+        refused(lambda: back(1, (b.pk, 1)), R8.RETURN_REQUEST_CONTENT_DIFFERS, at="shipped_quantities")
+        no = refused(lambda: decide(plant, one, good(2, a)), R8.RETURN_QUANTITY_EXCEEDED, at="parts")
+        assert "open return" in str(no.detail)
+        decide(plant, one, good(1, a), good(1, b))
+        decide(plant, two, good(2, a))
+        last = back(1, *both)
+        refused(lambda: decide(plant, last, good(1, a)), R8.RETURN_QUANTITY_EXCEEDED, at="parts[0].quantity")
+        decide(plant, last, good(1, b))
+
+
 @pytest.mark.parametrize("origin", ["RECEIPT_ENTRY_ERROR", "GRADE_ERROR"])
 def test_goods_that_were_not_shipped_name_no_shipped_quantity(w: World, plant: Plant, origin: str) -> None:
     rec = plant.released(5)

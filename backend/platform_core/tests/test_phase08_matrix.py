@@ -1,8 +1,10 @@
 """PHASE_08 (WORK-AHEAD): permission matrix of the routed quality operations (N8-1, employer card 2026-12-23
-06:06 UTC, DEC-143), version 8.0 on top of the production matrix 7.0.
+06:06 UTC, DEC-143), versions 8.0 (0803) and 8.1 (0808) on top of the production matrix 7.0.
 
-* the 28 permissions are exactly those of the routed operations of ``docs/api/planned/phase-08.yaml``, with
-  the same MFA flag; the permissions of all other planned operations are listed as ``LATER`` and not seeded;
+* the 28 + 12 permissions are exactly those of the routed operations of
+  ``docs/api/planned/phase-08.yaml``, with the same MFA flag; 8.1 adds
+  the hand-over of blocked goods, which only Production asks. What no routed
+  operation asks is listed as ``LATER`` and not seeded;
 * :data:`GRID` is written out here a second time, independently of the migration;
 * no role both prepares and decides; one person with both roles still never decides on his own record;
 * the owner reads and decides nothing (DEC-003); no user is assigned; the grants of 6.0 and 7.0 do not change;
@@ -46,12 +48,13 @@ from .test_api_phase08_contract import OPS, _call
 from .test_phase04_migrations import _applied, _catalogue, _leaf, _migrate, _rows, _snapshot
 from .test_phase04_migrations import phase04_tx as phase04_tx  # pytest fixture
 
-M = names.V80
+M, M81 = names.V80, names.V81
 DAY = timedelta(days=1)
 V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
 V70 = import_module(f"platform_core.migrations.{names.BEFORE}")
 OWNER, QAI, QCI, QM = "owner_admin", "qa_inspector", "qc_inspector", "quality_manager"
 CM, OPERATOR = "commercial_manager", "operator_terminal"
+STORE = ("warehouse_officer", "warehouse_manager")
 P07_HEAD = (names.APP, names.BEFORE)
 
 # permission (without "quality.") -> roles; "*" = own records only. Pinned independently of the migration.
@@ -84,11 +87,26 @@ GRID: dict[str, str] = {
     "deviation.request": "qc_inspector",
     "deviation.approve": "quality_manager commercial_manager",
     "deviation.revoke": "quality_manager",
+    # 8.1
+    "inspection.read": "owner_admin qa_inspector qc_inspector quality_manager",
+    "inspection.record": "qa_inspector qc_inspector",
+    "actual_grade.propose": "qc_inspector",
+    "incoming_inspection.decide": "quality_manager",
+    "qc_disposition.decide": "quality_manager",
+    "qc_disposition.reverse": "quality_manager",
+    "release_status.read": "owner_admin qc_inspector quality_manager commercial_manager",
+    "release_record.withdraw": "quality_manager",
+    "release_record.correct": "quality_manager",
+    "product_hold.read": "owner_admin qc_inspector quality_manager commercial_manager",
+    "product_hold.apply": "qc_inspector quality_manager",
+    "product_hold.release": "quality_manager",
+    "blocked_goods.hand_over": "warehouse_officer warehouse_manager quality_manager",
 }
+HAND_OVER = "quality.blocked_goods.hand_over"
 CELLS = {(f"quality.{a}", r.rstrip("*"), "OWN" if r[-1] == "*" else "SCOPE")
          for a, roles in GRID.items() for r in roles.split()}  # fmt: skip
 HELD: dict[str, set[str]] = {
-    role: {a for a, r, _mode in CELLS if r == role} for role in (OWNER, QAI, QCI, QM, CM, OPERATOR)
+    role: {a for a, r, _mode in CELLS if r == role} for role in (OWNER, QAI, QCI, QM, CM, OPERATOR, *STORE)
 }
 # cells of earlier phases that this matrix changes, written out a second time. The quality manager decides on
 # the material grade (DEC-143). No right on documents: the files of a record come with the record (REV-1280)
@@ -103,8 +121,19 @@ GIVEN = {
     )
 }
 TAKEN = {(QAI, "qa.material_grade.set", "SCOPE", "")}
-DECIDES = {a for a, v in M.PERMISSIONS.items() if v[2]} | {"quality.defect_report.triage"}
-PREPARES = {a for a in M.PERMISSIONS if a.endswith((".manage", ".create", ".request", ".complete"))}
+DECIDES = {a for a, v in names.PERMISSIONS.items() if v[2]} | {"quality.defect_report.triage"}
+PREPARES = {
+    a
+    for a in names.PERMISSIONS
+    if a.endswith((".manage", ".create", ".request", ".complete", ".record", ".propose"))
+}
+SHOWN_BY = {  # the read right of a record that has none of its own name
+    "quality.actual_grade": "quality.inspection",
+    "quality.incoming_inspection": "quality.inspection",
+    "quality.qc_disposition": "quality.inspection",
+    "quality.release_record": "quality.release_status",
+}
+NEITHER = {"quality.product_hold.apply", HAND_OVER}  # stops or moves goods, says nothing about their quality
 
 
 # --------------------------------------------------------------------------- constants vs contract (no DB)
@@ -112,28 +141,32 @@ def test_the_permissions_are_those_of_the_routed_operations_with_the_same_mfa_fl
     routed: dict[str, set[bool]] = {}
     for _p, _m, op in OPS:
         routed.setdefault(op["x-aleekhan-permission"], set()).add(bool(op.get("x-aleekhan-mfa-step-up")))
-    assert routed == {a: {v[1]} for a, v in M.PERMISSIONS.items()} and len(routed) == 28
+    assert (len(M.PERMISSIONS), len(M81.PERMISSIONS)) == (28, 13)
+    assert routed == {a: {v[1]} for a, v in names.PERMISSIONS.items() if a != HAND_OVER} and len(routed) == 40
     block = planned_block()
-    assert set(M.LATER) == set(block["permissions"]) - set(routed) and len(M.LATER) == 13
-    assert {a for a, v in M.PERMISSIONS.items() if v[1]} == set(block["mfa_permissions"]) - set(M.LATER)
+    assert set(M81.LATER) == set(block["permissions"]) - set(routed) == {"quality.summary.read"}
+    assert set(M.LATER) - set(M81.LATER) == set(M81.PERMISSIONS) - {HAND_OVER}
+    assert HAND_OVER in block["permission_without_operation"] and not names.PERMISSIONS[HAND_OVER][1]
+    assert {a for a, v in names.PERMISSIONS.items() if v[1]} == set(block["mfa_permissions"])
     # MFA, business approval and maker != checker come together or not at all (DB CHECK, DEC-032)
-    assert {v[1:] for v in M.PERMISSIONS.values()} == {(True, True, True), (False, False, False)}
+    assert {v[1:] for v in names.PERMISSIONS.values()} == {(True, True, True), (False, False, False)}
 
 
 def test_no_role_prepares_and_decides_and_the_quality_manager_decides_everything() -> None:
-    assert {a for a in M.PERMISSIONS if not a.endswith(".read")} == DECIDES | PREPARES
+    assert {a for a in names.PERMISSIONS if not a.endswith(".read")} == DECIDES | PREPARES | NEITHER
     assert not DECIDES & PREPARES
     for role, held in HELD.items():
         assert not (held & DECIDES and held & PREPARES), role
         # nobody works with a record that he cannot open
         for action in held - {"quality.capa.manage", "quality.capa.complete",
-                              "quality.capa.verify_effectiveness"}:  # fmt: skip
-            assert action.rsplit(".", 1)[0] + ".read" in held, (role, action)
+                              "quality.capa.verify_effectiveness", HAND_OVER}:  # fmt: skip
+            record = action.rsplit(".", 1)[0]
+            assert SHOWN_BY.get(record, record) + ".read" in held, (role, action)
         if {a for a in held if a.startswith("quality.capa.")}:
             assert "quality.ncr.read" in held, role
     assert HELD[QM] & DECIDES == DECIDES
     assert HELD[CM] & DECIDES == {"quality.deviation.approve"}
-    assert HELD[OWNER] == {a for a in M.PERMISSIONS if a.endswith(".read")}
+    assert HELD[OWNER] == {a for a in names.PERMISSIONS if a.endswith(".read")}
     for capacity in ("QA", "COMMERCIAL"):  # DEC-019 Q6: both capacities can really act
         assert all("quality.deviation.approve" in HELD[r] for r in permits.CAPACITY_ROLES[capacity])
 
@@ -143,14 +176,16 @@ def test_no_role_prepares_and_decides_and_the_quality_manager_decides_everything
 def test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned() -> None:
     rows = Permission.objects.filter(action__startswith="quality.")
     seeded = {p.action: (p.description_fa, p.mfa_step_up, p.business_approval, p.maker_checker) for p in rows}
-    assert seeded == M.PERMISSIONS
-    assert {(p.module, p.matrix_version, p.decision_id) for p in rows} == {("quality", "8.0", "DEC-143")}
+    assert seeded == names.PERMISSIONS
+    assert {(p.module, p.decision_id) for p in rows} == {("quality", "DEC-143")}
+    assert {p.action for p in rows if p.matrix_version == "8.1"} == set(M81.PERMISSIONS)
+    assert {p.action for p in rows if p.matrix_version == "8.0"} == set(M.PERMISSIONS)
     grants = RolePermission.objects.filter(permission__action__startswith="quality.")
     assert set(grants.values_list("permission_id", "role__code", "grant_mode")) == CELLS
     assert set(grants.values_list("max_sensitivity", flat=True)) == {""}
     new = Role.objects.filter(code__in=(QCI, QM))
     assert {(r.code, r.name_fa, r.kind, r.status, r.matrix_version, r.provenance) for r in new} == {
-        (c, n, "BUSINESS", "ACTIVE", "8.0", "MIGRATION_SEED") for c, n in M.ROLES.items()
+        (c, n, "BUSINESS", "ACTIVE", "8.1", "MIGRATION_SEED") for c, n in M.ROLES.items()
     }
     # outside quality exactly the given cells; no user holds the new roles (DEC-003)
     outside = RolePermission.objects.exclude(permission__action__startswith="quality.")
@@ -162,9 +197,14 @@ def test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned() -> None:
     release = RolePermission.objects.filter(permission_id="qa.material_hold.release")
     assert list(release.values_list("role__code", "grant_mode")) == [(QM, "SCOPE")]
     assert not RoleAssignment.objects.filter(role__in=new).exists()
-    assert dict(
-        Role.objects.filter(code__in=M.PREVIOUS_VERSIONS).values_list("code", "matrix_version")
-    ) == dict.fromkeys((OWNER, QAI, CM, OPERATOR), "8.0")
+    assert dict(Role.objects.filter(code__in=M.PREVIOUS_VERSIONS).values_list("code", "matrix_version")) == {
+        OWNER: "8.1",
+        QAI: "8.1",
+        CM: "8.1",
+        OPERATOR: "8.0",
+    }
+    store = Role.objects.filter(code__in=STORE)
+    assert set(store.values_list("matrix_version", flat=True)) == {"8.1"}
 
 
 @pytest.mark.django_db
@@ -188,13 +228,15 @@ def test_the_owner_gets_no_quality_decision_and_an_active_role_is_frozen() -> No
         (tech, "quality.ncr.close", "ck_role_technical_no_business_approval"),
         (Role.objects.get(code=OWNER), "quality.grade.approve", "ck_role_permission_draft_only"),
         (Role.objects.get(code=QCI), "quality.defect.approve", "ck_role_permission_draft_only"),
+        (Role.objects.get(code=QAI), "quality.incoming_inspection.decide", "ck_role_permission_draft_only"),
+        (Role.objects.get(code=OWNER), "quality.qc_disposition.decide", "ck_role_permission_draft_only"),
     ):
         with pytest.raises(IntegrityError, match=rule), transaction.atomic():
             RolePermission.objects.create(role=role, permission_id=action, grant_mode="SCOPE")
 
 
 # ------------------------------------------------------------------------------------------- HTTP grid
-ALL_ROLES = (*M.PREVIOUS_VERSIONS, *M.ROLES)
+ALL_ROLES = (*M.PREVIOUS_VERSIONS, *M.ROLES, *STORE)
 # roles of the earlier phases that got nothing here: one user with all of them
 NO_CELL = "every other role"
 
@@ -234,7 +276,7 @@ def test_every_role_reaches_exactly_the_operations_of_its_cells(role: str, setti
             assert (r.status_code, code(r)) == (403, "ACCESS_DENIED"), (op_id, r.content)
         oc.validate_response(path, method, r)
     assert allowed == sum(op["x-aleekhan-permission"] in held for _p, _m, op in OPS)
-    assert (allowed > 0) is (role != NO_CELL)
+    assert (allowed > 0) is (role not in (NO_CELL, *STORE))  # the hand-over has no operation here
 
 
 # --------------------------------------------------------------------------------- people, not only roles
@@ -527,6 +569,67 @@ def test_rev1282_the_owner_of_an_action_can_complete_it() -> None:
 
 
 # ------------------------------------------------------------------------------------------- reverse
+def _versions() -> dict[str, str]:
+    return {c: v for c, _k, _s, v in _catalogue()["roles"] if c in M81.PREVIOUS_VERSIONS}
+
+
+def _cells() -> set[tuple[Any, ...]]:
+    return set(
+        _rows(
+            "SELECT r.code, g.permission_action, g.grant_mode, g.max_sensitivity "
+            "FROM platform_role_permission g JOIN platform_role r ON r.id = g.role_id"
+        )
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("phase04_tx")
+def test_the_reverse_of_v81_restores_v80_also_with_people_in_the_roles() -> None:
+    schema, catalogue, before = _snapshot(), _catalogue(), _cells()
+    try:
+        _migrate((names.APP, names.INCOMING))
+        assert names.MATRIX_V81 not in _applied() and names.MATRIX in _applied()
+        assert _versions() == {OWNER: "8.0", QAI: "8.0", CM: "8.0", QCI: "8.0", QM: "8.0"} | dict.fromkeys(
+            STORE, "7.0"
+        )
+        assert _cells() == {c for c in before if c[1] not in M81.PERMISSIONS}
+        assert _snapshot() == schema
+        assert not _rows("SELECT tgname FROM pg_trigger WHERE tgname LIKE 'trg_role%%' AND tgenabled = 'D'")
+    finally:
+        _migrate(_leaf())
+    assert (_snapshot(), _catalogue(), _cells()) == (schema, catalogue, before)
+    assert not _rows("SELECT tgname FROM pg_trigger WHERE tgname LIKE 'trg_role%%' AND tgenabled = 'D'")
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("phase04_tx")
+def test_v81_never_replaces_a_newer_version_of_another_phase() -> None:
+    assert_throwaway_test_db(connection.settings_dict, django_settings.ALEEKHAN_ENV)
+
+    def set_version(version: str) -> None:
+        with transaction.atomic(), connection.cursor() as cur:
+            cur.execute("ALTER TABLE platform_role DISABLE TRIGGER trg_role_kind_guard")
+            cur.execute(
+                "UPDATE platform_role SET matrix_version = %s WHERE code = 'warehouse_officer'", [version]
+            )
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            cur.execute("ALTER TABLE platform_role ENABLE TRIGGER trg_role_kind_guard")
+
+    try:
+        _migrate((names.APP, names.INCOMING))
+        set_version("7.1")
+        with pytest.raises(
+            RuntimeError, match=r"PHASE08_MATRIX_VERSION_CONFLICT: .*warehouse_officer.* 7\.1"
+        ):
+            _migrate(_leaf())
+        assert names.MATRIX_V81 not in _applied()
+        assert not Permission.objects.filter(action=HAND_OVER).exists()
+    finally:
+        set_version("7.0")
+        _migrate(_leaf())
+    assert _leaf() == names.HEAD
+
+
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.usefixtures("phase04_tx")
 def test_the_reverse_restores_matrix_v70_and_forward_the_same_rows() -> None:

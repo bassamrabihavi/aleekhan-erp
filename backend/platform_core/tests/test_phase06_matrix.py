@@ -51,7 +51,7 @@ from platform_core.tests.migration_helpers import (
     drop_all_added_kind_counters as _drop_synthetic_new_kind_counters,
 )
 from platform_core.tests.phase08_names import HEAD as P08_HEAD
-from platform_core.tests.phase08_names import V80
+from platform_core.tests.phase08_names import MOVED_ON
 from platform_core.tests.phase08_names import holders as holders_on_top
 from platform_core.tests.test_phase04_migrations import _applied, _catalogue, _leaf, _migrate, _snapshot
 from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx  # pytest fixture
@@ -92,9 +92,9 @@ STILL_WITHHELD = {"supply.requirement.run", "qa.material_hold.release"}
 
 
 def _version(code: str) -> str:
-    """matrix_version of a PHASE_06 role now: 0060, 0061, then v7.0 (07.2) and v8.0 moved some of them on."""
-    if code in V80.PREVIOUS_VERSIONS:
-        return str(V80.MATRIX_VERSION)
+    """matrix_version of a PHASE_06 role now: 0060, 0061, v7.0 (07.2), v8.0 and v8.1 moved some of them on."""
+    if code in MOVED_ON:
+        return MOVED_ON[code]
     if code in V70.PREVIOUS_VERSIONS:
         return str(V70.MATRIX_VERSION)
     return "6.2" if code in V62.ROLES else "6.1" if code in V61.ROLES else "6.0"

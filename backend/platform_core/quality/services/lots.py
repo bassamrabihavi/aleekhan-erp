@@ -81,6 +81,14 @@ _WHY: Final[dict[str, tuple[R8, str]]] = {
         R8.INSPECTION_OUTDATED,
         "interim rule: the material has an approved standard now; inspect the lot by it",
     ),
+    "STANDARD_ENDED": (
+        R8.INSPECTION_OUTDATED,
+        "interim rule: the standard of this inspection is not in force any more; inspect the lot again",
+    ),
+    "LOT_EMPTY": (
+        R8.INSPECTION_OUTDATED,
+        "interim rule: nothing lies in the lot any more, so there is nothing to release",
+    ),
     "MEASUREMENTS_INCOMPLETE": (
         R8.MEASUREMENTS_INCOMPLETE,
         "interim rule: every characteristic of the standard has a value",

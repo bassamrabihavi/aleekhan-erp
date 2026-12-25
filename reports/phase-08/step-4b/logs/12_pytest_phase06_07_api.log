@@ -1,0 +1,9 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_api_phase06*.py platform_core/tests/test_api_phase07*.py platform_core/tests/test_phase07_interfaces.py platform_core/tests/test_phase06_engine_services.py
+tree: HEAD c59afcc7 + 08.4b + review points; database test_imp_c1
+........................................................................ [ 24%]
+........................................................................ [ 49%]
+........................................................................ [ 73%]
+........................................................................ [ 98%]
+.....                                                                    [100%]
+293 passed in 701.45s (0:11:41)
+EXIT 0

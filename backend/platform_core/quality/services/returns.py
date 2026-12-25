@@ -13,10 +13,15 @@ part gets a new release record; rework and scrap go to Production, exactly the d
 * refused or sent back goods and a wrong dispatch: source CUSTOMER_RETURN. Production asks PHASE_09 for the
   case; that port is not connected, so it answers ``INTERFACE_NOT_CONNECTED`` and nothing is written.
 
+``shipped_quantities`` is GROSS: everything that left on that shipment line under each release record, the
+same in every request of the line. The subtraction is ours (REV-1360): all returns of the line together never
+bring back more than left, under a lock of the line.
+
 INTERIM (not employer decisions): never more pieces than the notice says; one receipt, one return."""
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
@@ -26,11 +31,12 @@ from django.db import connection
 from django.db.models import Sum
 from django.db.models.functions import Now
 
+from platform_core.authz import policy
 from platform_core.authz.policy import Caller
-from platform_core.engine.errors import EngineContractError
+from platform_core.engine.errors import AccessDenied, EngineContractError
 from platform_core.engine.uow import NothingToDo, unit_of_work_or_nothing
 from platform_core.production import interfaces as production
-from platform_core.production.ports import GoodsDecision
+from platform_core.production.ports import GoodsDecision, quality_rights
 
 from .. import inputs, machines
 from ..commands import Command, Outcome, run
@@ -166,20 +172,22 @@ def request_reinspection(
     request_id: uuid.UUID | None = None,
 ) -> uuid.UUID:
     """After the count, in the same transaction. Serial, unit, receipt and records are those of the notice.
-    ``shipped_quantities``: (release record id, pieces shipped under it), exactly for goods that were shipped.
+    ``shipped_quantities``: (release record id, pieces that left on this shipment line under it, GROSS:
+    earlier returns are not subtracted), exactly for goods that were shipped.
     It is fixed here; a record that is not listed shipped nothing, and no decision gives it pieces back."""
     back = inputs.ident(return_id, "return_id")
     kind = inputs.choice(origin, "origin", ReturnOrigin.values)
     counted = inputs.integer(counted_quantity, "counted_quantity")
+    line = inputs.optional_ident(shipment_line_id, "shipment_line_id")
     content = {
         "origin": kind,
         "counted_quantity": counted,
         "reason": inputs.reason(reason),
         "received_at": inputs.moment(received_at, "received_at"),
-        "shipment_line_id": inputs.optional_ident(shipment_line_id, "shipment_line_id"),
+        "shipment_line_id": line,
     }
     own_reference = kind in (ReturnOrigin.RECEIPT_ENTRY_ERROR, ReturnOrigin.GRADE_ERROR)
-    if own_reference != (content["shipment_line_id"] is None):
+    if own_reference != (line is None):
         refuse(R8.INVALID, field="shipment_line_id", detail="named exactly for goods that were shipped")
     shipped = _shipped(shipped_quantities)
     if own_reference != (shipped is None):
@@ -206,6 +214,8 @@ def request_reinspection(
                 refuse(R8.RELEASE_NOT_OF_RETURN, field="shipped_quantities")
             if counted > sum(shipped.values()):
                 refuse(R8.RETURN_QUANTITY_EXCEEDED, field="counted_quantity", detail="more than was shipped")
+            assert line is not None  # both or none, above
+            _within_line(line, shipped, counted)
         graded = _named(n)[0] if kind == ReturnOrigin.GRADE_ERROR else None
         q = c.create(
             QualityReturnReinspection,
@@ -222,6 +232,28 @@ def request_reinspection(
         return q.pk, True
 
     return joined(caller, "requestReinspection", request_id, work)
+
+
+def _within_line(line: uuid.UUID, shipped: dict[str, int], counted: int) -> None:
+    """REV-1360: with every earlier return of the line. The second of two requests waits here."""
+    goods.sql("SELECT public.phase08_lock_shipment_line(%s)", line)
+    earlier = QualityReturnReinspection.objects.filter(shipment_line_id=line)
+    for said in earlier.values_list("shipped_quantities", flat=True):
+        if any(shipped.get(pk, n) != n for pk, n in (said or {}).items()):
+            refuse(
+                R8.RETURN_REQUEST_CONTENT_DIFFERS,
+                field="shipped_quantities",
+                detail="an earlier return of this shipment line says another gross number",
+            )
+    own = json.dumps(shipped)
+    if goods.sql(
+        "SELECT public.phase08_line_exceeded(%s, %s::jsonb, %s, NULL, NULL)", line, own, counted
+    ) != (False,):
+        refuse(
+            R8.RETURN_QUANTITY_EXCEEDED,
+            field="counted_quantity",
+            detail="all returns of this shipment line together are more than was shipped",
+        )
 
 
 def _shipped(rows: Sequence[tuple[Any, Any]] | None) -> dict[str, int] | None:
@@ -347,6 +379,7 @@ def decide_return(
         q = c.versioned(QualityReturnReinspection, pk, expected_version)
         if q.state == "DECIDED":
             refuse(R8.RETURN_ALREADY_DECIDED, field="return_reinspection_id")
+        _may_hand_over(caller, q, wanted)
         i = QualityInspection.objects.filter(return_reinspection=q, status="SUBMITTED").first()
         if i is None:
             refuse(R8.INSPECTION_NOT_SUBMITTED, field="return_reinspection_id")
@@ -357,6 +390,8 @@ def decide_return(
             goods.case_opened(case, "ncr_id", serial_id=i.serial_id)
         if sum(p.quantity for p in wanted) != q.counted_quantity:
             refuse(R8.QUANTITY_SUM_MISMATCH, field="parts", detail="the parts sum to the counted quantity")
+        if q.shipment_line_id is not None:
+            goods.sql("SELECT public.phase08_lock_shipment_line(%s)", q.shipment_line_id)
         old = c.lock_all(QualityReleaseRecord, _named(n))
         for p in wanted:
             if p.record_id not in old:
@@ -416,11 +451,28 @@ def decide_return(
     return run("decideReturnDisposition", arguments, work)
 
 
+def _may_hand_over(caller: Caller, q: QualityReturnReinspection, parts: list[_Part]) -> None:
+    """Production asks this right for rework and scrap of goods that never left (REV-1363). Asked here first,
+    so that the refusal names it and comes before any work."""
+    if q.origin not in _OUR_SOURCE or all(p.good is not None for p in parts):
+        return
+    with dispositions.booked_by_production():
+        right = quality_rights().hand_over
+    if not policy.decide(caller, right).allowed:
+        raise AccessDenied(f"rework and scrap of goods that never left the factory need the right {right}")
+
+
 def _within_shipped(q: QualityReturnReinspection, parts: list[_Part]) -> None:
-    """Per release record, all its parts together; 0805 says the same to every other writer."""
+    """Per release record, its parts in all returns of the shipment line together (REV-1360); 0805 says the
+    same to every other writer. The caller holds the lock of the line."""
     if q.shipped_quantities is None:
         return
     left = {uuid.UUID(pk): n for pk, n in q.shipped_quantities.items()}
+    decided = QualityReturnDispositionPart.objects.filter(
+        return_disposition__return_reinspection__shipment_line_id=q.shipment_line_id
+    )
+    for pk, n in decided.order_by().values_list("original_release_record_id").annotate(n=Sum("quantity")):
+        left[pk] = left.get(pk, 0) - n
     for p in parts:
         left[p.record_id] = left.get(p.record_id, 0) - p.quantity
         if left[p.record_id] < 0:
@@ -429,6 +481,18 @@ def _within_shipped(q: QualityReturnReinspection, parts: list[_Part]) -> None:
                 field=f"{p.at}.quantity",
                 detail="more than was shipped under this release record",
             )
+    mine: dict[str, int] = defaultdict(int)
+    for p in parts:
+        mine[str(p.record_id)] += p.quantity
+    if goods.sql(
+        "SELECT public.phase08_line_exceeded(%s, NULL, NULL, %s, %s::jsonb)",
+        q.shipment_line_id, q.pk, json.dumps(mine),
+    ) != (False,):  # fmt: skip
+        refuse(
+            R8.RETURN_QUANTITY_EXCEEDED,
+            field="parts",
+            detail="an open return of this shipment line needs the pieces of one of these release records",
+        )
 
 
 def _give_back(

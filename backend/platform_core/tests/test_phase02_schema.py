@@ -923,12 +923,12 @@ def test_matrix_v20_seed_equals_section_7_of_the_matrix_document_cell_by_cell() 
     # v4.0 (0042, DEC-074 (a) APPROVED): planning_officer, product_data_steward gained PHASE_04 cells
     # v5.0 (0049, DEC-084 (a) APPROVED): planning_officer, commercial_manager gained PHASE_05 cells
     # v6.0 (0054, DEC-094 APPROVED): planning_officer, commercial_manager gained PHASE_06 cells
-    # PHASE_08 matrix (temporary label 8.0): commercial_manager approves deviation permits
+    # PHASE_08 matrix (temporary labels 8.0 and 8.1): commercial_manager approves deviation permits
     assert {c: r.matrix_version for c, r in new.items()} == {
         **{c: "2.0" for c in new},
         "planning_officer": "7.0",  # 07.2 (DEC-112)
         "product_data_steward": "4.0",
-        "commercial_manager": "8.0",
+        "commercial_manager": "8.1",
     }
     # nobody else holds a PHASE_02 permission (employee, technical roles, other business roles); the only
     # extension is matrix v3.1 (0036): the two engineering roles read products, nothing else of PHASE_02

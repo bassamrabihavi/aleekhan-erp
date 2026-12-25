@@ -1,4 +1,4 @@
-"""08.4 contract parity and access grid of the routed PHASE_08 operations (independent part, WORK-AHEAD).
+"""08.4 contract parity and access grid of the routed PHASE_08 operations (WORK-AHEAD).
 
 The operations are described in ``docs/api/planned/phase-08.yaml`` (``implemented-work-ahead``), not yet in
 ``openapi-draft.yaml``. Pinned here:
@@ -24,7 +24,7 @@ from django.test import Client
 
 from platform_core.api import permissions
 from platform_core.api.phase01.common import BODIES
-from platform_core.api.phase08 import case_views, standard_views
+from platform_core.api.phase08 import case_views, inspection_views, release_views, standard_views
 from platform_core.api.phase08.bodies import PHASE08_BODIES
 from platform_core.devtools.engine_fixtures import INTERNAL_CIDRS
 
@@ -42,7 +42,15 @@ OPS: list[tuple[str, str, dict[str, Any]]] = [
     if m in SPEC["paths"][p]
 ]
 WRITES = [o for o in OPS if o[1] != "get"]
-NESTED = {"QualityCharacteristic", "QualityGradeCriterion", "SamplePlanRule"}
+NESTED = {
+    "ActualGradeProposalLine",
+    "QcDispositionRequestLine",
+    "QualityCharacteristic",
+    "QualityGradeCriterion",
+    "ReleaseReplacementRequest",
+    "ReturnDispositionRequestPart",
+    "SamplePlanRule",
+}
 # closed by a gate that is checked before the record is read
 GATED: set[str] = set()  # none is closed as a whole: N8-2, N8-3, N8-6 are decided
 
@@ -119,7 +127,7 @@ def test_each_view_uses_the_body_of_its_operation() -> None:
     for path, method, op in WRITES:
         source = inspect.getsource(getattr(routed[path], method))
         assert f'"{_body_name(op)}"' in source, op["operationId"]
-    for module in (standard_views, case_views):
+    for module in (standard_views, case_views, inspection_views, release_views):
         assert "objects." not in inspect.getsource(module)  # reads and writes only through the engine
 
 
@@ -153,7 +161,16 @@ def test_a_role_reaches_only_the_operations_of_its_own_permissions() -> None:
     w = phase08_world.world()
     for who, held in (
         (w.op, set(phase08_world.OWN_ONLY)),
-        (w.com, {"quality.deviation.approve", "quality.deviation.read", "quality.grade.read"}),
+        (
+            w.com,
+            {
+                "quality.deviation.approve",
+                "quality.deviation.read",
+                "quality.grade.read",
+                "quality.release_status.read",
+                "quality.product_hold.read",
+            },
+        ),
         (w.eng, {"quality.deviation.approve"}),
     ):
         c = session_client(who.user)
@@ -193,6 +210,7 @@ def _sample(name: str) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for prop in schema.get("required", []):
         node = oc._resolve(schema["properties"][prop], SPEC)
+        node = {"type": "string", **node}
         kind = node["type"] if isinstance(node["type"], str) else node["type"][0]
         if "enum" in node:
             out[prop] = node["enum"][0]
@@ -200,11 +218,17 @@ def _sample(name: str) -> dict[str, Any]:
             by_format = {"uuid": str(uuid.uuid4()), "date-time": "2030-05-01T08:00:00Z"}
             out[prop] = by_format.get(node.get("format", ""), "synthetic")
         elif kind == "array":
-            out[prop] = [str(uuid.uuid4())] if node.get("minItems") else []
+            item = node["items"].get("$ref", "").rsplit("/", 1)[-1]
+            one = _sample(item) if item else str(uuid.uuid4())
+            out[prop] = [one] if node.get("minItems") else []
         else:
             out[prop] = {"integer": 1, "boolean": True}[kind]
     if name == "DefectReportTriageRequest":
         out["outcome"] = "DISMISS"  # LINK_TO_NCR needs a case
+    if name == "InspectionSubmitRequest":
+        out["inspected_quantity"] = 1  # an unknown id counts as an inspection of products
+    if name == "InspectionDefectCreateRequest":
+        out["quantity"] = 1
     if name == "NcrContainRequest":
         out["no_hold_reason"] = "synthetic"
     return out

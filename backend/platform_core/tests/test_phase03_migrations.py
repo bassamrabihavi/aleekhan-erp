@@ -18,7 +18,7 @@ from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.engine_fixtures import ensure_catalogue
 from platform_core.tests.migration_helpers import ALL_ADDED_COUNTER_KINDS, drop_all_added_kind_counters
 from platform_core.tests.phase08_names import HEAD as P08_HEAD
-from platform_core.tests.phase08_names import V80
+from platform_core.tests.phase08_names import V80, V81
 
 APP = "platform_core"
 BEFORE = (APP, "0029_dec059_cr_open_expiry")
@@ -322,6 +322,7 @@ def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
     v40_grants |= {  # 08.2, on top of v7.0
         (role, a, V80.grant_mode(a, role), "") for a, roles in V80.GRANTS.items() for role in roles
     }
+    v40_grants |= {(role, a, "SCOPE", "") for a, roles in V81.GRANTS.items() for role in roles}  # 08.4
     v40_grants |= {(role, a, "SCOPE", cap) for (role, a), cap in V80.EXTRA_GRANTS.items()}
     v40_grants -= {(role, a, "SCOPE", "") for role, a in V80.TAKEN}
     try:

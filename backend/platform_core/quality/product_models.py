@@ -854,6 +854,7 @@ class QualityReturnReinspection(AuditColumns):
         ]
         indexes = [
             models.Index(fields=["state", "created_at"], name="ix_qrreq_list"),
+            models.Index(fields=["shipment_line_id"], name="ix_qrreq_shipment_line_id"),
             *_ix("qrreq", "graded_release_record", "serial", "unit"),
             *_audit_indexes("qrreq"),
         ]

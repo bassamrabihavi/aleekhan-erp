@@ -5,7 +5,7 @@ info:
   version: 0.7.0-planned
   summary: PLANNED and work-ahead operations of PHASE_08 (QA / QC / NCR / CAPA).
   description: 'Work-ahead draft of step 08.1 (2026-12-22). PHASE_08 is NOT formally started. Every operation is a proposal
-    for step 08.4. Paths with x-aleekhan-status implemented-work-ahead are routed (62 operations); who may use them says
+    for step 08.4. Paths with x-aleekhan-status implemented-work-ahead are routed (101 operations); who may use them says
     the permission matrix of the quality core (DEC-143). The other paths are
     not routed. No grade criterion, defect code, sample size, AQL figure, tolerance or severity threshold is contained
     in this file. Sources and open questions: docs/discovery/PHASE_08_DISCOVERY.md and PHASE_08_DECISION_INPUTS.md.'
@@ -1710,15 +1710,16 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: INDEPENDENT
   /quality/inspections:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     get:
       tags:
       - quality-inspection
       operationId: listInspections
       summary: 'List inspections (page 24: INCOMING, page 25: PRODUCT, RETURN)'
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). Both kinds in one
+        list, newest first. serial_id leaves only inspections of products, material_lot_id only those of lots.'
       x-aleekhan-permission: quality.inspection.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1766,17 +1767,18 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: WAITS_PHASE_06
   /quality/incoming-inspections:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     post:
       tags:
       - quality-inspection
       operationId: startIncomingInspection
       summary: Start the inspection of a material lot
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Decided: N8-4 = DEC-151
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.record` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). Decided: N8-4 = DEC-151
         (employer card, 2026-12-24 08:13 UTC). The lot has an ACTIVE hold. The standard is the one of the material that is in force; spec_revision_id
-        only confirms it. No sample size (incoming_inspection_rule).'
+        only confirms it. No sample size (incoming_inspection_rule).
+        The caller also needs qa.material_hold.read (submitting, cancelling and deciding too).'
       x-aleekhan-permission: quality.inspection.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1817,16 +1819,16 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: WAITS_PHASE_06
   /quality/product-inspections:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     post:
       tags:
       - quality-inspection
       operationId: startProductInspection
       summary: Start the inspection of the undecided and held units of a QC submission
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Decided: N8-5 = DEC-150 (employer card,
-        2026-12-24 04:36 UTC). Cannot be served before PHASE_07 exists.'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.record` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). Decided: N8-5 = DEC-150 (employer card,
+        2026-12-24 04:36 UTC).'
       x-aleekhan-permission: quality.inspection.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1865,11 +1867,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/inspections/{inspection_id}:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/InspectionId'
@@ -1878,8 +1878,8 @@ paths:
       - quality-inspection
       operationId: getInspection
       summary: Get an inspection
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.inspection.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1907,7 +1907,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: WAITS_PHASE_06
   /quality/inspections/{inspection_id}/measurements:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/InspectionId'
@@ -1916,8 +1916,8 @@ paths:
       - quality-inspection
       operationId: listInspectionMeasurements
       summary: List measurements
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.inspection.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1949,11 +1949,10 @@ paths:
       - quality-inspection
       operationId: recordInspectionMeasurement
       summary: Record a measurement (append-only)
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). An instrument with
-        an expired or missing
-        calibration is refused (INSTRUMENT_NOT_CALIBRATED); until the PHASE_07 register is live the row is NOT_VERIFIED (recommendation
-        of N8-7).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.record` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). The state of the
+        instrument is copied from the register of PHASE_07 and only recorded: what an expired or missing calibration does is open
+        (N8-7), so INSTRUMENT_NOT_CALIBRATED is never given yet. The ETag is the row version of the inspection, which the entry raises.'
       x-aleekhan-permission: quality.inspection.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -1994,7 +1993,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: WAITS_PHASE_06
   /quality/inspections/{inspection_id}/defects:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/InspectionId'
@@ -2003,8 +2002,8 @@ paths:
       - quality-inspection
       operationId: listInspectionDefects
       summary: List the defects found
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.inspection.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2036,8 +2035,10 @@ paths:
       - quality-inspection
       operationId: recordInspectionDefect
       summary: Record a defect found (approved code only)
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.record` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). Products: quantity; a lot:
+        quantity_text, in the unit of the lot. The severity is the one of the code. The ETag is the row version of the inspection, which
+        the entry raises.'
       x-aleekhan-permission: quality.inspection.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2078,7 +2079,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: WAITS_PHASE_06
   /quality/inspections/{inspection_id}/attach-evidence:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/InspectionId'
@@ -2087,8 +2088,8 @@ paths:
       - quality-inspection
       operationId: attachInspectionEvidence
       summary: Attach evidence files
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). If-Match = the row
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.record` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). If-Match = the row
         version (ETag) of
         the resource (412 on a stale version).'
       x-aleekhan-permission: quality.inspection.record
@@ -2133,8 +2134,97 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: WAITS_PHASE_06
+  /quality/inspections/{inspection_id}/files:
+    x-aleekhan-status: implemented-work-ahead
+    x-aleekhan-step: '08.4'
+    parameters:
+    - $ref: '#/components/parameters/InspectionId'
+    get:
+      tags:
+      - quality-inspection
+      operationId: listInspectionFiles
+      summary: Files of an inspection and of its defects
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).
+        Only files of this record: attached to it, or registered in the documents module with this record as owner entity.
+        Only scan CLEAN and at most sensitivity S2. The quality roles hold no right on the documents module (REV-1280).'
+      x-aleekhan-permission: quality.inspection.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityRecordFilePage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: WAITS_PHASE_06
+  /quality/inspections/{inspection_id}/files/{document_revision_id}/content:
+    x-aleekhan-status: implemented-work-ahead
+    x-aleekhan-step: '08.4'
+    parameters:
+    - $ref: '#/components/parameters/InspectionId'
+    - name: document_revision_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - quality-inspection
+      operationId: downloadInspectionFile
+      summary: Download one file of an inspection (attachment, nosniff)
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).
+        A file that does not belong to this record, or is above S2, answers 404. Sent as downloadDocumentRevision sends it:
+        never rendered inline, and every download is audited.'
+      x-aleekhan-permission: quality.inspection.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: File bytes
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                contentMediaType: application/octet-stream
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: WAITS_PHASE_06
   /quality/inspections/{inspection_id}/submit:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/InspectionId'
@@ -2143,10 +2233,11 @@ paths:
       - quality-inspection
       operationId: submitInspection
       summary: Submit the inspection for a decision
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). If-Match = the row
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.record` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). If-Match = the row
         version (ETag) of
-        the resource (412 on a stale version).'
+        the resource (412 on a stale version). Products: inspected_quantity,
+        whole pieces; a lot: inspected_quantity_text, decimal text in its unit. written_result: material_without_standard_rule.'
       x-aleekhan-permission: quality.inspection.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2157,7 +2248,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/QualityNoteRequest'
+              $ref: '#/components/schemas/InspectionSubmitRequest'
       responses:
         '200':
           description: Success
@@ -2190,7 +2281,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: WAITS_PHASE_06
   /quality/inspections/{inspection_id}/cancel:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/InspectionId'
@@ -2199,8 +2290,8 @@ paths:
       - quality-inspection
       operationId: cancelInspection
       summary: Cancel an undecided inspection
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). If-Match = the row
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.record` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). If-Match = the row
         version (ETag) of
         the resource (412 on a stale version).'
       x-aleekhan-permission: quality.inspection.record
@@ -2246,7 +2337,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: WAITS_PHASE_06
   /quality/inspections/{inspection_id}/decide-incoming:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/InspectionId'
@@ -2255,8 +2346,8 @@ paths:
       - quality-inspection
       operationId: decideIncomingInspection
       summary: Release, keep on hold or reject the lot through the PHASE_06 hold service
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.incoming_inspection.decide`
-        (N8-1 decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.incoming_inspection.decide` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). Fresh MFA
         step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Decided: N8-4 = DEC-151 (employer card, 2026-12-24 08:13 UTC), see incoming_inspection_rule. RELEASE and REJECT_LOT also need
@@ -2308,7 +2399,7 @@ paths:
       - DEC-019
       x-aleekhan-build-order: WAITS_PHASE_06
   /quality/inspections/{inspection_id}/actual-grades:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/InspectionId'
@@ -2317,9 +2408,8 @@ paths:
       - quality-inspection
       operationId: getActualGrades
       summary: Get the actual-grade lines
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
-        before PHASE_07 exists.'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.inspection.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2345,11 +2435,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/inspections/{inspection_id}/propose-grades:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/InspectionId'
@@ -2358,10 +2446,10 @@ paths:
       - quality-inspection
       operationId: proposeActualGrades
       summary: Propose actual grades per quantity (QC only)
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.actual_grade.propose` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). If-Match = the row
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.actual_grade.propose` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). If-Match = the row
         version (ETag) of
-        the resource (412 on a stale version). Cannot be served before PHASE_07 exists. Grades are given only by the approved
+        the resource (412 on a stale version). Grades are given only by the approved
         standard of the customer of the serial (DEC-019 Q3): until it exists, grading is refused (409, NO_APPROVED_SPEC).
         There is no general or family standard to fall back on.'
       x-aleekhan-permission: quality.actual_grade.propose
@@ -2405,15 +2493,13 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       x-aleekhan-decided-questions:
       - DEC-019-Q2
       - DEC-019-Q3
       x-aleekhan-needs-customer-standard: true
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/inspections/{inspection_id}/decide-disposition:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/InspectionId'
@@ -2422,19 +2508,20 @@ paths:
       - quality-inspection
       operationId: decideQcDisposition
       summary: 'Finalise grades and decide undecided or held units: RELEASED / REWORK / SCRAP / HOLD'
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.decide` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA step-up;
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.qc_disposition.decide` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). Fresh MFA step-up;
         the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Decided: N8-5 = DEC-150 (employer card,
-        2026-12-24 04:36 UTC). Cannot be served before PHASE_07 exists.
+        2026-12-24 04:36 UTC).
         Calls production.services.qc.apply_quality_disposition (idempotent by disposition_id) and, at the final quality gate
         only, creates one release record per RELEASED line in the same transaction. A lower grade without a permit cannot
         be RELEASED; it stays HOLD. A lower grade is covered only by a permit that fits permit_match_rule and that the user
         names (deviation_permit_id); its remaining quantity covers the whole release (permit_quantity_rule). Grades are given
         only by the approved standard of the customer of the serial (DEC-019 Q3): until it exists, grading is refused (409,
         NO_APPROVED_SPEC). There is no general or family standard to fall back on. HOLD, REWORK and SCRAP lines carry no grade
-        and do not wait for the standard.'
+        and do not wait for the standard.
+        The ETag is the new row version of the inspection.'
       x-aleekhan-permission: quality.qc_disposition.decide
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -2477,8 +2564,6 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       x-aleekhan-decided-questions:
       - DEC-019-Q1
       - DEC-019-Q2
@@ -2486,7 +2571,7 @@ paths:
       x-aleekhan-needs-customer-standard: true
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/dispositions/{qc_disposition_id}/reverse:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/QcDispositionId'
@@ -2495,19 +2580,20 @@ paths:
       - quality-inspection
       operationId: reverseQcDisposition
       summary: Take back a whole disposition
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.reverse`
-        (N8-1 decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.qc_disposition.reverse` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). Fresh MFA
         step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Decided: N8-5 = DEC-150 (employer card,
-        2026-12-24 04:36 UTC). Cannot be served before PHASE_07 exists.
+        2026-12-24 04:36 UTC).
         The only way to take back a QC entry. Calls production.services.qc.reverse_quality_disposition and withdraws the release
         records in the same transaction. Refused (DISPOSITION_IN_USE) while the net received quantity is not zero (checked
         by PHASE_07 under the batch lock), from the notice of PHASE_09 on that a wrong receipt of one of its release
         records is taken back (return_notice_rule, checked by Quality), once the next operation or packing used the
         units, once rework from it started,
         and in the other cases PHASE_07 lists (held units decided later, batch split or merged, scrap used by a replacement,
-        work order closed).'
+        work order closed).
+        If-Match and the ETag are the row version of the inspection of this decision.'
       x-aleekhan-permission: quality.qc_disposition.reverse
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -2550,11 +2636,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/inspections/{inspection_id}/disposition:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/InspectionId'
@@ -2563,9 +2647,10 @@ paths:
       - quality-inspection
       operationId: getQcDisposition
       summary: Get the disposition of a product inspection
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
-        before PHASE_07 exists.'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).
+        404 while the inspection is not decided. The ETag is the row version of the inspection: a decision has none, and
+        reverseQcDisposition compares it.'
       x-aleekhan-permission: quality.inspection.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2591,20 +2676,18 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/qc-submissions:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     get:
       tags:
       - quality-release
       operationId: listSubmissionsForInspection
       summary: List batches submitted to QC (read model of PHASE_07)
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
-        before PHASE_07 exists.'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).
+        Oldest first. open_only: undecided or held pieces are left. The figures come from the decisions of Quality that stand.'
       x-aleekhan-permission: quality.inspection.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2639,20 +2722,17 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/product-holds:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     get:
       tags:
       - quality-release
       operationId: listProductHolds
       summary: List holds on release records
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.product_hold.read` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
-        before PHASE_07 exists.'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.product_hold.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.product_hold.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2693,17 +2773,14 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       x-aleekhan-build-order: WAITS_PHASE_07
     post:
       tags:
       - quality-release
       operationId: applyProductHold
       summary: Put a release record ON_HOLD, also after FG receipt (adds a restriction only)
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.product_hold.apply` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
-        before PHASE_07 exists.
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.product_hold.apply` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).
         Takes the row lock of the release record first; a dispatch that waits on the lock then sees ON_HOLD.'
       x-aleekhan-permission: quality.product_hold.apply
       parameters:
@@ -2743,11 +2820,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/product-holds/{product_hold_id}:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/ProductHoldId'
@@ -2756,9 +2831,8 @@ paths:
       - quality-release
       operationId: getProductHold
       summary: Get a hold
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.product_hold.read` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
-        before PHASE_07 exists.'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.product_hold.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.product_hold.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2784,11 +2858,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/product-holds/{product_hold_id}/release:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/ProductHoldId'
@@ -2797,12 +2869,12 @@ paths:
       - quality-release
       operationId: releaseProductHold
       summary: 'Lift a hold: the release record is ACTIVE again (not by the person who applied it)'
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.product_hold.release` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA step-up;
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.product_hold.release` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). Fresh MFA step-up;
         the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Decided: N8-5 = DEC-150 (employer card,
-        2026-12-24 04:36 UTC). Cannot be served before PHASE_07 exists.
+        2026-12-24 04:36 UTC).
         Refused while a blocked-goods disposition of the record is OPEN (BLOCKED_GOODS_STILL_OPEN).'
       x-aleekhan-permission: quality.product_hold.release
       x-aleekhan-mfa-step-up: true
@@ -2846,20 +2918,18 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/release-records:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     get:
       tags:
       - quality-release
       operationId: listReleaseRecords
       summary: List QC release records
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
-        before PHASE_07 exists.'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.release_status.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).
+        awaiting_correction: withdrawn alone, while its decision stands: its pieces have no release until correctReleaseRecord.'
       x-aleekhan-permission: quality.release_status.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2888,6 +2958,11 @@ paths:
         required: false
         schema:
           $ref: '#/components/schemas/ReleaseRecordState'
+      - name: awaiting_correction
+        in: query
+        required: false
+        schema:
+          type: boolean
       responses:
         '200':
           description: Success
@@ -2906,11 +2981,9 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/release-records/{release_record_id}:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/ReleaseRecordId'
@@ -2919,9 +2992,8 @@ paths:
       - quality-release
       operationId: getReleaseRecord
       summary: Get a QC release record
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
-        before PHASE_07 exists.'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.release_status.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.release_status.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2947,11 +3019,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/release-records/{release_record_id}/withdraw:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/ReleaseRecordId'
@@ -2960,12 +3030,12 @@ paths:
       - quality-release
       operationId: withdrawReleaseRecord
       summary: Withdraw a release record (restriction only, terminal)
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_record.withdraw`
-        (N8-1 decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.release_record.withdraw` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). Fresh MFA
         step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Decided: N8-5 = DEC-150 (employer card,
-        2026-12-24 04:36 UTC). Cannot be served before PHASE_07 exists.
+        2026-12-24 04:36 UTC).
         Allowed only while the net received quantity is zero and neither a notice nor a return of a wrong receipt names
         the record (return_notice_rule), otherwise RELEASE_RECORD_IN_USE. Received by mistake: the goods go through return
         and QC, which gives them a new release (P08-C-38). After a partial dispatch: hold the rest, and use a customer return
@@ -3012,11 +3082,9 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/release-records/{release_record_id}/correct:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/ReleaseRecordId'
@@ -3025,12 +3093,12 @@ paths:
       - quality-release
       operationId: correctReleaseRecord
       summary: 'Correct the grade: withdraw the record and create replacements in one transaction'
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_record.correct`
-        (N8-1 decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.release_record.correct` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). Fresh MFA
         step-up; the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Decided: N8-5 = DEC-150 (employer card,
-        2026-12-24 04:36 UTC). Cannot be served before PHASE_07 exists.
+        2026-12-24 04:36 UTC).
         Allowed only while the net received quantity is zero and neither a notice nor a return of a wrong receipt names
         the record (return_notice_rule), otherwise RELEASE_RECORD_IN_USE. So it is a correction before the receipt;
         after a wrong
@@ -3039,7 +3107,8 @@ paths:
         part is received; then the replacements cover pieces that are not received, and that part is closed for receipt. Quantity errors are not corrected here (P08-C-34). A lower grade is covered only by a permit that fits permit_match_rule
         and that the user names (deviation_permit_id); its remaining quantity covers the whole release (permit_quantity_rule).
         Grades are given only by the approved standard of the customer of the serial (DEC-019 Q3): until it exists, grading
-        is refused (409, NO_APPROVED_SPEC). There is no general or family standard to fall back on.'
+        is refused (409, NO_APPROVED_SPEC). There is no general or family standard to fall back on.
+        The ETag is the row version of the corrected record.'
       x-aleekhan-permission: quality.release_record.correct
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -3082,8 +3151,6 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       x-aleekhan-decided-questions:
       - DEC-019-Q1
       - DEC-019-Q2
@@ -3091,16 +3158,15 @@ paths:
       x-aleekhan-needs-customer-standard: true
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/release-status:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     get:
       tags:
       - quality-release
       operationId: getReleaseStatus
       summary: Quality release status of a serial
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
-        before PHASE_07 exists.
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.release_status.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).
         Fail closed: no data, no approved rank or an unmapped required grade never means allowed.'
       x-aleekhan-permission: quality.release_status.read
       parameters:
@@ -3117,8 +3183,6 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
-            ETag:
-              $ref: '#/components/headers/ETag'
           content:
             application/json:
               schema:
@@ -3129,25 +3193,24 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       x-aleekhan-decided-questions:
       - DEC-019-Q1
       - DEC-019-Q2
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/grade-allowance:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     get:
       tags:
       - quality-release
       operationId: getGradeAllowance
       summary: Is this grade allowed for this serial, and for what quantity
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
-        before PHASE_07 exists.
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.release_status.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).
         Same service function PHASE_09 calls inside its transaction. Fail closed: until the product grades are approved in
         the system every answer is REFUSED. A lower grade is covered only by a permit that fits permit_match_rule. It lists
         the permits that fit; it never chooses one.'
@@ -3172,8 +3235,6 @@ paths:
           headers:
             X-Request-ID:
               $ref: '#/components/headers/X-Request-ID'
-            ETag:
-              $ref: '#/components/headers/ETag'
           content:
             application/json:
               schema:
@@ -3184,26 +3245,24 @@ paths:
           $ref: '#/components/responses/AuthenticationRequired'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       x-aleekhan-decided-questions:
       - DEC-019-Q1
       - DEC-019-Q2
       x-aleekhan-build-order: WAITS_PHASE_07
   /quality/return-reinspections:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     get:
       tags:
       - quality-inspection
       operationId: listReturnReinspections
       summary: List re-inspection requests for customer returns
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
-        before PHASE_07, PHASE_09
-        exists.'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). Goods come back or are blocked in the store only once PHASE_09 is connected.'
       x-aleekhan-permission: quality.inspection.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3245,11 +3304,10 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       - PHASE_09
       x-aleekhan-build-order: WAITS_PHASE_09
   /quality/return-reinspections/{return_reinspection_id}:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/ReturnReinspectionId'
@@ -3258,10 +3316,8 @@ paths:
       - quality-inspection
       operationId: getReturnReinspection
       summary: Get a re-inspection request with its result
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.read` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
-        before PHASE_07, PHASE_09
-        exists.'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). Goods come back or are blocked in the store only once PHASE_09 is connected.'
       x-aleekhan-permission: quality.inspection.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3288,20 +3344,19 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       - PHASE_09
       x-aleekhan-build-order: WAITS_PHASE_09
   /quality/return-inspections:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     post:
       tags:
       - quality-inspection
       operationId: startReturnInspection
       summary: Start the re-inspection of returned goods
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.inspection.record` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Decided: N8-5 = DEC-150 (employer card,
-        2026-12-24 04:36 UTC). Cannot be served before PHASE_07, PHASE_09 exists.'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.record` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). Decided: N8-5 = DEC-150 (employer card,
+        2026-12-24 04:36 UTC). Goods come back or are blocked in the store only once PHASE_09 is connected.'
       x-aleekhan-permission: quality.inspection.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3341,11 +3396,10 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       - PHASE_09
       x-aleekhan-build-order: WAITS_PHASE_09
   /quality/inspections/{inspection_id}/decide-return:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/InspectionId'
@@ -3354,13 +3408,12 @@ paths:
       - quality-inspection
       operationId: decideReturnDisposition
       summary: 'Decide returned goods: RELEASED / REWORK / SCRAP, summing to the counted quantity'
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.decide` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA step-up;
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.qc_disposition.decide` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). Fresh MFA step-up;
         the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Decided: N8-5 = DEC-150 (employer card,
-        2026-12-24 04:36 UTC). Cannot be served before PHASE_07, PHASE_09
-        exists. Each RELEASED part creates a new release record naming the return. Reworked goods come back later as a normal
+        2026-12-24 04:36 UTC). Goods come back or are blocked in the store only once PHASE_09 is connected. Each RELEASED part creates a new release record naming the return. Reworked goods come back later as a normal
         new release without that mark. A lower grade needs permit coverage again. A lower grade is covered only by a permit
         that fits permit_match_rule and that the user names (deviation_permit_id); its remaining quantity covers the whole
         release (permit_quantity_rule). REWORK and SCRAP parts call production.services.qc.open_returned_goods_rework in the
@@ -3369,7 +3422,9 @@ paths:
         the counted quantity as returned_qty (the first call
         of a return fixes it). Moves no stock. Grades are given only by the approved standard of the customer of the serial
         (DEC-019 Q3): until it exists, grading is refused (409, NO_APPROVED_SPEC). There is no general or family standard
-        to fall back on.'
+        to fall back on.
+        The path names the inspection, If-Match and the ETag are the row version of the return re-inspection.
+        Production asks quality.blocked_goods.hand_over of the caller for REWORK and SCRAP after a wrong receipt or a wrong grade.'
       x-aleekhan-permission: quality.qc_disposition.decide
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -3413,7 +3468,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       - PHASE_09
       x-aleekhan-decided-questions:
       - DEC-019-Q1
@@ -3422,7 +3476,7 @@ paths:
       x-aleekhan-needs-customer-standard: true
       x-aleekhan-build-order: WAITS_PHASE_09
   /quality/release-records/{release_record_id}/blocked-goods-dispositions:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/ReleaseRecordId'
@@ -3431,10 +3485,8 @@ paths:
       - quality-release
       operationId: listBlockedGoodsDispositions
       summary: List what may leave the FG store although the release is on hold
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
-        before PHASE_07, PHASE_09
-        exists.'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.release_status.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). Goods come back or are blocked in the store only once PHASE_09 is connected.'
       x-aleekhan-permission: quality.release_status.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3461,7 +3513,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       - PHASE_09
       x-aleekhan-build-order: WAITS_PHASE_09
     post:
@@ -3469,15 +3520,16 @@ paths:
       - quality-release
       operationId: decideBlockedGoods
       summary: Decide REWORK or SCRAP for goods in the FG store under an ON_HOLD release
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.decide` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA step-up;
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.qc_disposition.decide` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). Fresh MFA step-up;
         the decider is never
         the maker (403 SELF_APPROVAL_FORBIDDEN). Decided: N8-5 = DEC-150 (employer card,
         2026-12-24 04:36 UTC).
         If-Match = the row version of the product hold; every such decision raises it (412 on a stale version).
-        Cannot be served before PHASE_07, PHASE_09 exists. Takes the row lock of the release record. The sum of all such dispositions
+        Goods come back or are blocked in the store only once PHASE_09 is connected. Takes the row lock of the release record. The sum of all such dispositions
         never exceeds what was received and is still there. A decision is never taken back; only the part that cannot be posted out can be ended (endBlockedGoodsDisposition). After PHASE_09 has posted goods out, Quality calls production.services.qc.open_returned_goods_rework
-        with source_kind STORE_BLOCKED, source_id = the id of this disposition and returned_qty = its quantity.'
+        with source_kind STORE_BLOCKED, source_id = the id of this disposition and returned_qty = its quantity.
+        The hold belongs to the release record of the path (SUBJECT_REFERENCE_MISMATCH otherwise). The ETag is the row version of the disposition.'
       x-aleekhan-permission: quality.qc_disposition.decide
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -3521,11 +3573,10 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       - PHASE_09
       x-aleekhan-build-order: WAITS_PHASE_09
   /quality/blocked-goods-dispositions/{blocked_goods_disposition_id}:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/BlockedGoodsDispositionId'
@@ -3534,10 +3585,8 @@ paths:
       - quality-release
       operationId: getBlockedGoodsDisposition
       summary: Get a blocked-goods disposition
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.release_status.read` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Cannot be served
-        before PHASE_07, PHASE_09
-        exists.'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.release_status.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). Goods come back or are blocked in the store only once PHASE_09 is connected.'
       x-aleekhan-permission: quality.release_status.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3564,11 +3613,10 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       - PHASE_09
       x-aleekhan-build-order: WAITS_PHASE_09
   /quality/blocked-goods-dispositions/{blocked_goods_disposition_id}/end:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     parameters:
     - $ref: '#/components/parameters/BlockedGoodsDispositionId'
@@ -3577,15 +3625,15 @@ paths:
       - quality-release
       operationId: endBlockedGoodsDisposition
       summary: End the part of a blocked-goods disposition that cannot be posted out
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.qc_disposition.decide` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404). Fresh MFA step-up.
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.qc_disposition.decide` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). Fresh MFA step-up.
         INTERIM, not decided by the employer (REV-1341): for pieces that left the store before without a permit, which only
         PHASE_09 sees. Another person than the decider, the inspector and who handed the pieces in ends the rest, with a reason
         (403 SELF_APPROVAL_FORBIDDEN otherwise). Nothing is booked: posted pieces stay posted, the ended ones are neither released
         nor reworked, and the release stays ON_HOLD. Whoever ended the rest does not lift that hold.
         If-Match = the row version of the disposition; every posting raises it (412 on a stale version). 409
         STATE_NOT_ALLOWED when it is ISSUED or ENDED already. PHASE_09 confirms first that the pieces are not in its store.
-        Cannot be served before PHASE_07, PHASE_09 exists.'
+        Goods come back or are blocked in the store only once PHASE_09 is connected.'
       x-aleekhan-permission: quality.qc_disposition.decide
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -3629,7 +3677,6 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-blocked-by-dependency:
-      - PHASE_07
       - PHASE_09
       x-aleekhan-build-order: WAITS_PHASE_09
   /quality/ncrs:
@@ -5118,7 +5165,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: INDEPENDENT
   /quality/deviation-permits/{deviation_permit_id}/uses:
-    x-aleekhan-status: planned
+    x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
     x-aleekhan-planned-reason: The use ledger of a permit needs the release record of PHASE_07 and the shipment line of PHASE_09; neither table exists yet.
     parameters:
@@ -5128,8 +5175,8 @@ paths:
       - quality-deviation
       operationId: listDeviationUses
       summary: List what consumed the permit
-      description: 'PLANNED (PHASE_08 work-ahead, not routed). Requires permission `quality.deviation.read` (N8-1
-        decided, but not granted before its step; a record outside the caller''s scope answers 404).'
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).'
       x-aleekhan-permission: quality.deviation.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -6728,6 +6775,18 @@ components:
       - sample_plan_revision_id
       - sample_size
       - inspected_quantity
+      - inspected_quantity_text
+      - lot_quantity_text
+      - uom
+      - written_result
+      - without_standard_reason
+      - lot_without_standard
+      - covered_hold_ids
+      - ncr_id
+      - decision_note
+      - cancelled_by
+      - cancelled_at
+      - cancel_reason
       - required_grade
       - evidence_document_revision_ids
       - inspected_by
@@ -6793,6 +6852,81 @@ components:
           - integer
           - 'null'
           minimum: 1
+          description: Pieces that were looked at; null before the submission and always for a lot.
+        inspected_quantity_text:
+          oneOf:
+          - $ref: '#/components/schemas/StockQuantityText'
+          - type: 'null'
+          description: The same for a lot, in uom; null before the submission and always for products.
+        lot_quantity_text:
+          oneOf:
+          - $ref: '#/components/schemas/StockQuantityText'
+          - type: 'null'
+          description: What lay in the lot when the inspection was submitted. The database writes it.
+        uom:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 16
+          description: Unit of the lot; null for products, whose unit is the one of the submission.
+        written_result:
+          type:
+          - string
+          - 'null'
+          minLength: 3
+          maxLength: 2000
+          description: What was found, for a lot whose material has no approved standard (DEC-156, PROVISIONAL).
+        without_standard_reason:
+          type:
+          - string
+          - 'null'
+          minLength: 3
+          maxLength: 500
+          description: Why the lot was released without an approved standard (DEC-156, PROVISIONAL).
+        lot_without_standard:
+          type:
+          - boolean
+          - 'null'
+          description: The lot carries the mark "without standard" now (material_without_standard_rule); null for products.
+        covered_hold_ids:
+          type:
+          - array
+          - 'null'
+          maxItems: 1000
+          items:
+            type: string
+            format: uuid
+          description: Holds of the lot that were ACTIVE at the submission; only these can be lifted on this inspection. Null before
+            the submission and for products.
+        ncr_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The case that the decision on the lot names. For products each line of the disposition names its own.
+        decision_note:
+          type:
+          - string
+          - 'null'
+          minLength: 3
+          maxLength: 500
+          description: Note of the decision on the lot; null for products.
+        cancelled_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        cancelled_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        cancel_reason:
+          type:
+          - string
+          - 'null'
+          minLength: 3
+          maxLength: 500
         required_grade:
           oneOf:
           - $ref: '#/components/schemas/RequiredGradeSnapshot'
@@ -6800,7 +6934,7 @@ components:
         evidence_document_revision_ids:
           type: array
           minItems: 0
-          maxItems: 20
+          maxItems: 1000
           uniqueItems: true
           items:
             type: string
@@ -6842,7 +6976,7 @@ components:
         replaced_critical_defect_ids:
           type: array
           minItems: 0
-          maxItems: 100
+          maxItems: 1000
           uniqueItems: true
           items:
             type: string
@@ -6861,6 +6995,64 @@ components:
           minimum: 1
       description: INCOMING inspects one material lot (PHASE_06), PRODUCT inspects one QC submission (PHASE_07), RETURN one
         re-inspection request (PHASE_09). quality_hold_id points to the hold owned by PHASE_06.
+        One schema for both kinds. Products are counted (integer), a lot is measured (decimal text in its unit). What a kind does
+        not have is null.
+      if:
+        properties:
+          kind:
+            const: INCOMING
+      then:
+        properties:
+          material_lot_id:
+            type: string
+          uom:
+            type: string
+          lot_without_standard:
+            type: boolean
+          qc_submission_id:
+            type: 'null'
+          return_reinspection_id:
+            type: 'null'
+          serial_id:
+            type: 'null'
+          sample_plan_revision_id:
+            type: 'null'
+          sample_size:
+            type: 'null'
+          inspected_quantity:
+            type: 'null'
+          required_grade:
+            type: 'null'
+      else:
+        properties:
+          serial_id:
+            type: string
+          required_grade:
+            type: object
+          material_lot_id:
+            type: 'null'
+          inspected_quantity_text:
+            type: 'null'
+          lot_quantity_text:
+            type: 'null'
+          uom:
+            type: 'null'
+          written_result:
+            type: 'null'
+          without_standard_reason:
+            type: 'null'
+          lot_without_standard:
+            type: 'null'
+          covered_hold_ids:
+            type: 'null'
+          ncr_id:
+            type: 'null'
+          decision_note:
+            type: 'null'
+          incoming_disposition:
+            type: 'null'
+          quality_hold_id:
+            type: 'null'
     InspectionPage:
       type: object
       additionalProperties: false
@@ -7063,6 +7255,7 @@ components:
       - defect_id
       - severity
       - quantity
+      - quantity_text
       - note
       - evidence_document_revision_ids
       - supersedes_inspection_defect_id
@@ -7081,8 +7274,16 @@ components:
         severity:
           $ref: '#/components/schemas/DefectSeverity'
         quantity:
-          type: integer
+          type:
+          - integer
+          - 'null'
           minimum: 1
+          description: Pieces; null for a lot.
+        quantity_text:
+          oneOf:
+          - $ref: '#/components/schemas/StockQuantityText'
+          - type: 'null'
+          description: In the unit of the lot; null for products.
         note:
           type:
           - string
@@ -7128,14 +7329,21 @@ components:
       additionalProperties: false
       required:
       - defect_id
-      - quantity
       properties:
         defect_id:
           type: string
           format: uuid
         quantity:
-          type: integer
+          type:
+          - integer
+          - 'null'
           minimum: 1
+          description: Pieces; compulsory for products and refused for a lot.
+        quantity_text:
+          oneOf:
+          - $ref: '#/components/schemas/StockQuantityText'
+          - type: 'null'
+          description: In the unit of the lot; compulsory for a lot and refused for products.
         note:
           type:
           - string
@@ -7156,6 +7364,34 @@ components:
           - string
           - 'null'
           format: uuid
+    InspectionSubmitRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - note
+      properties:
+        inspected_quantity:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          description: Products, compulsory there and refused for a lot.
+        inspected_quantity_text:
+          oneOf:
+          - $ref: '#/components/schemas/StockQuantityText'
+          - type: 'null'
+          description: A lot, in its unit; compulsory there and refused for products.
+        written_result:
+          type:
+          - string
+          - 'null'
+          minLength: 3
+          maxLength: 2000
+          description: Compulsory for a lot whose material has no approved standard, refused otherwise (DEC-156, PROVISIONAL).
+        note:
+          type: string
+          minLength: 3
+          maxLength: 500
     EvidenceRequest:
       type: object
       additionalProperties: false
@@ -7215,7 +7451,8 @@ components:
           - 'null'
           minLength: 1
           maxLength: 64
-          description: Grade text exactly as written (max 64 = the order header field, DEC-058).
+          description: 'Refused by name (409 RULE_NOT_APPROVED) while it carries a value: the list of material grades is open (DEC-019
+            Q2).'
         note:
           type: string
           minLength: 3
@@ -7255,8 +7492,11 @@ components:
           - PROPOSED
           - FINAL
         proposed_by:
-          type: string
+          type:
+          - string
+          - 'null'
           format: uuid
+          description: Whoever made the newest proposal; null when it was decided without one.
         finalised_by:
           type:
           - string
@@ -7292,6 +7532,19 @@ components:
         row_version:
           type: integer
           minimum: 1
+    ActualGradeProposalLine:
+      type: object
+      additionalProperties: false
+      required:
+      - grade_id
+      - quantity
+      properties:
+        grade_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
     ActualGradeProposeRequest:
       type: object
       additionalProperties: false
@@ -7303,18 +7556,7 @@ components:
           minItems: 1
           maxItems: 20
           items:
-            type: object
-            additionalProperties: false
-            required:
-            - grade_id
-            - quantity
-            properties:
-              grade_id:
-                type: string
-                format: uuid
-              quantity:
-                type: integer
-                minimum: 1
+            $ref: '#/components/schemas/ActualGradeProposalLine'
       description: Replaces the PROPOSED lines. The sum may not exceed open_quantity.
     InspectionSubmission:
       type: object
@@ -7595,6 +7837,72 @@ components:
             type: string
             format: uuid
           description: Document revision ids (scan CLEAN only; otherwise 409 FILE_NOT_RELEASED).
+    QcDispositionRequestLine:
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - source
+      - quantity
+      properties:
+        kind:
+          $ref: '#/components/schemas/QcDispositionKind'
+        source:
+          $ref: '#/components/schemas/DispositionSource'
+        quantity:
+          type: integer
+          minimum: 1
+        grade_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: 'Compulsory for RELEASED at the final gate: one actual grade per line and per release record.
+            Null at an intermediate gate, which creates no release record.'
+        deviation_permit_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Compulsory for a grade lower than the required one, otherwise null. Chosen by the user among
+            the permits that fit, never filled in automatically; one permit per release record.
+        defect_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        ncr_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        note:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 500
+      if:
+        properties:
+          kind:
+            const: HOLD
+        required:
+        - kind
+      then:
+        properties:
+          source:
+            const: UNDECIDED
+      allOf:
+      - if:
+          properties:
+            kind:
+              const: RELEASED
+          required:
+          - kind
+        else:
+          properties:
+            deviation_permit_id:
+              type: 'null'
     QcDispositionRequest:
       type: object
       additionalProperties: false
@@ -7607,71 +7915,7 @@ components:
           minItems: 1
           maxItems: 50
           items:
-            type: object
-            additionalProperties: false
-            required:
-            - kind
-            - source
-            - quantity
-            properties:
-              kind:
-                $ref: '#/components/schemas/QcDispositionKind'
-              source:
-                $ref: '#/components/schemas/DispositionSource'
-              quantity:
-                type: integer
-                minimum: 1
-              grade_id:
-                type:
-                - string
-                - 'null'
-                format: uuid
-                description: 'Compulsory for RELEASED at the final gate: one actual grade per line and per release record.
-                  Null at an intermediate gate, which creates no release record.'
-              deviation_permit_id:
-                type:
-                - string
-                - 'null'
-                format: uuid
-                description: Compulsory for a grade lower than the required one, otherwise null. Chosen by the user among
-                  the permits that fit, never filled in automatically; one permit per release record.
-              defect_id:
-                type:
-                - string
-                - 'null'
-                format: uuid
-              ncr_id:
-                type:
-                - string
-                - 'null'
-                format: uuid
-              note:
-                type:
-                - string
-                - 'null'
-                minLength: 1
-                maxLength: 500
-            if:
-              properties:
-                kind:
-                  const: HOLD
-              required:
-              - kind
-            then:
-              properties:
-                source:
-                  const: UNDECIDED
-            allOf:
-            - if:
-                properties:
-                  kind:
-                    const: RELEASED
-                required:
-                - kind
-              else:
-                properties:
-                  deviation_permit_id:
-                    type: 'null'
+            $ref: '#/components/schemas/QcDispositionRequestLine'
         note:
           type: string
           minLength: 3
@@ -7759,9 +8003,10 @@ components:
               quantity:
                 type: integer
                 minimum: 1
-          description: What was shipped under each original release record, fixed by PHASE_09 with the request; null exactly for the
-            origins RECEIPT_ENTRY_ERROR and GRADE_ERROR. A record that is not listed shipped nothing. decideReturnDisposition gives no record
-            more pieces back (409 RETURN_QUANTITY_EXCEEDED).
+          description: GROSS, what left on this shipment line under each original release record, earlier returns not subtracted. Fixed
+            by PHASE_09 with the request; null exactly for the origins RECEIPT_ENTRY_ERROR and GRADE_ERROR. A record that is not
+            listed shipped nothing as far as this return knows. All returns of one shipment line together never bring back more,
+            per record and in sum (409 RETURN_QUANTITY_EXCEEDED).
         origin:
           $ref: '#/components/schemas/ReturnOrigin'
         reason:
@@ -7971,6 +8216,69 @@ components:
           $ref: '#/components/schemas/UtcTimestamp'
       description: Immutable, exactly one per return. The parts sum exactly to the counted quantity. PHASE_09 reads this result
         in closeReturn and never types it again.
+    ReturnDispositionRequestPart:
+      type: object
+      additionalProperties: false
+      required:
+      - outcome
+      - quantity
+      - original_release_record_id
+      properties:
+        outcome:
+          $ref: '#/components/schemas/ReinspectionOutcome'
+        quantity:
+          type: integer
+          minimum: 1
+        original_release_record_id:
+          type: string
+          format: uuid
+          description: One of the records of the request; gives the work batch.
+        grade_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Exactly one actual grade for RELEASED, otherwise null.
+        scrap_confirmed:
+          type: boolean
+          description: Must be true for SCRAP (SCRAP_NOT_CONFIRMED otherwise); scrap is final.
+        deviation_permit_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Compulsory for a grade lower than the required one, otherwise null. Chosen by the user among
+            the permits that fit, never filled in automatically; one permit per release record.
+        defect_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        note:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 500
+      if:
+        properties:
+          outcome:
+            const: RELEASED
+        required:
+        - outcome
+      then:
+        required:
+        - grade_id
+        properties:
+          grade_id:
+            type: string
+            format: uuid
+      else:
+        properties:
+          grade_id:
+            type: 'null'
+          deviation_permit_id:
+            type: 'null'
     ReturnDispositionRequest:
       type: object
       additionalProperties: false
@@ -7994,65 +8302,7 @@ components:
           minItems: 1
           maxItems: 20
           items:
-            type: object
-            additionalProperties: false
-            required:
-            - outcome
-            - quantity
-            - original_release_record_id
-            properties:
-              outcome:
-                $ref: '#/components/schemas/ReinspectionOutcome'
-              quantity:
-                type: integer
-                minimum: 1
-              original_release_record_id:
-                type: string
-                format: uuid
-                description: One of the records of the request; gives the work batch.
-              grade_id:
-                type:
-                - string
-                - 'null'
-                format: uuid
-                description: Exactly one actual grade for RELEASED, otherwise null.
-              deviation_permit_id:
-                type:
-                - string
-                - 'null'
-                format: uuid
-                description: Compulsory for a grade lower than the required one, otherwise null. Chosen by the user among
-                  the permits that fit, never filled in automatically; one permit per release record.
-              defect_id:
-                type:
-                - string
-                - 'null'
-                format: uuid
-              note:
-                type:
-                - string
-                - 'null'
-                minLength: 1
-                maxLength: 500
-            if:
-              properties:
-                outcome:
-                  const: RELEASED
-              required:
-              - outcome
-            then:
-              required:
-              - grade_id
-              properties:
-                grade_id:
-                  type: string
-                  format: uuid
-            else:
-              properties:
-                grade_id:
-                  type: 'null'
-                deviation_permit_id:
-                  type: 'null'
+            $ref: '#/components/schemas/ReturnDispositionRequestPart'
         note:
           type: string
           minLength: 3
@@ -8074,6 +8324,7 @@ components:
       - grade_id
       - deviation_permit_id
       - quantity
+      - closed_for_receipt_quantity
       - unit
       - released_by
       - released_at
@@ -8143,6 +8394,11 @@ components:
           type: integer
           minimum: 1
           description: Released quantity, integer, never changed.
+        closed_for_receipt_quantity:
+          type: integer
+          minimum: 0
+          description: Part of quantity that correctReleaseRecord replaced while another part was received already; never received
+            under this record.
         unit:
           $ref: '#/components/schemas/ProductUnitCode'
         released_by:
@@ -8203,6 +8459,26 @@ components:
             type: string
             format: uuid
           description: Document revision ids (scan CLEAN only; otherwise 409 FILE_NOT_RELEASED).
+    ReleaseReplacementRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - grade_id
+      - quantity
+      properties:
+        grade_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+        deviation_permit_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Compulsory for a grade lower than the required one, otherwise null. Chosen by the user among
+            the permits that fit, never filled in automatically; one permit per release record.
     ReleaseRecordCorrectRequest:
       type: object
       additionalProperties: false
@@ -8229,25 +8505,7 @@ components:
           minItems: 1
           maxItems: 20
           items:
-            type: object
-            additionalProperties: false
-            required:
-            - grade_id
-            - quantity
-            properties:
-              grade_id:
-                type: string
-                format: uuid
-              quantity:
-                type: integer
-                minimum: 1
-              deviation_permit_id:
-                type:
-                - string
-                - 'null'
-                format: uuid
-                description: Compulsory for a grade lower than the required one, otherwise null. Chosen by the user among
-                  the permits that fit, never filled in automatically; one permit per release record.
+            $ref: '#/components/schemas/ReleaseReplacementRequest'
       description: 'The replacements sum exactly to the withdrawn quantity: a correction changes the grade, never the quantity
         PHASE_07 booked as released.'
     ReleaseRecordCorrection:
@@ -8259,6 +8517,7 @@ components:
       properties:
         withdrawn:
           $ref: '#/components/schemas/ReleaseRecord'
+          description: The corrected record. WITHDRAWN, or still ON_HOLD when only the part that is not received yet was replaced.
         replacements:
           type: array
           minItems: 1
@@ -8414,6 +8673,9 @@ components:
           - 'null'
           format: uuid
           description: The open case (NCR) of this serial. Compulsory with a critical defect (compulsory_case_rule); 409 NCR_REQUIRED without it.
+        scrap_confirmed:
+          type: boolean
+          description: Must be true for SCRAP (SCRAP_NOT_CONFIRMED otherwise); scrap is final.
         reason:
           type: string
           minLength: 3
@@ -10231,9 +10493,9 @@ x-aleekhan-conventions:
     - quality-ncr
     - quality-deviation
     - quality-overview
-    operation_count: 102
-    routed_operation_count: 62
-    path_count: 83
+    operation_count: 104
+    routed_operation_count: 101
+    path_count: 85
     permissions:
     - quality.actual_grade.propose
     - quality.capa.complete
@@ -10276,8 +10538,9 @@ x-aleekhan-conventions:
     - quality.spec.manage
     - quality.spec.read
     - quality.summary.read
-    permission_without_operation: 'quality.blocked_goods.hand_over (proposed, not granted): Production asks it of whoever carries out
-      a decision on goods that were in the store: the officer who posts them out, and the quality manager for a return he decides.'
+    permission_without_operation: 'quality.blocked_goods.hand_over (matrix 8.1; its holders are a proposal of PHASE_08, not an employer
+      decision): Production asks it of whoever carries out a decision on goods that were in the store: the officer who posts them out,
+      and the quality manager for a return he decides.'
     mfa_permissions:
     - quality.capa.verify_effectiveness
     - quality.defect.approve
@@ -10309,63 +10572,21 @@ x-aleekhan-conventions:
       approveDeviationPermit:
       - N8-8
     blocked_by_dependency:
-      startProductInspection:
-      - PHASE_07
-      getActualGrades:
-      - PHASE_07
-      proposeActualGrades:
-      - PHASE_07
-      decideQcDisposition:
-      - PHASE_07
-      reverseQcDisposition:
-      - PHASE_07
-      getQcDisposition:
-      - PHASE_07
-      listSubmissionsForInspection:
-      - PHASE_07
-      listProductHolds:
-      - PHASE_07
-      applyProductHold:
-      - PHASE_07
-      getProductHold:
-      - PHASE_07
-      releaseProductHold:
-      - PHASE_07
-      listReleaseRecords:
-      - PHASE_07
-      getReleaseRecord:
-      - PHASE_07
-      withdrawReleaseRecord:
-      - PHASE_07
-      correctReleaseRecord:
-      - PHASE_07
-      getReleaseStatus:
-      - PHASE_07
-      getGradeAllowance:
-      - PHASE_07
       listReturnReinspections:
-      - PHASE_07
       - PHASE_09
       getReturnReinspection:
-      - PHASE_07
       - PHASE_09
       startReturnInspection:
-      - PHASE_07
       - PHASE_09
       decideReturnDisposition:
-      - PHASE_07
       - PHASE_09
       listBlockedGoodsDispositions:
-      - PHASE_07
       - PHASE_09
       decideBlockedGoods:
-      - PHASE_07
       - PHASE_09
       getBlockedGoodsDisposition:
-      - PHASE_07
       - PHASE_09
       endBlockedGoodsDisposition:
-      - PHASE_07
       - PHASE_09
     provisional_operations: {}
     incoming_inspection_rule: 'DEC-151, APPROVED by the employer (card, 2026-12-24 08:13 UTC), option (a): no material lot
@@ -10380,8 +10601,8 @@ x-aleekhan-conventions:
       the lot; who worked on the newest inspection of a lot does not reject it. Groups of materials may be
       exempted later: there is no list and no switch. Built as services in tables of their own (quality_lot_inspection and three
       more); recordInspectionMeasurement, recordInspectionDefect, attachInspectionEvidence, submitInspection and cancelInspection
-      serve both kinds, the id tells which. The answer of these operations for a lot (decimal quantity, disposition, no serial, no
-      required grade) is settled when they are routed.'
+      serve both kinds, the id tells which. The schema Inspection serves both: a lot has decimal text in its unit, a disposition and
+      no serial or required grade.'
     material_without_standard_rule: 'DEC-156, PROVISIONAL option (b) by the 2-hour rule DEC-068, not answered by the employer: a
       material without an approved standard may be released after a recorded inspection with a written result. submitInspection of
       such a lot needs written_result (3 to 2000 characters), decideIncomingInspection needs without_standard_reason for RELEASE;
@@ -10520,7 +10741,7 @@ x-aleekhan-conventions:
       STORE_BLOCKED names our disposition: decideBlockedGoods, or decideReturnDisposition after GRADE_ERROR. production.ports.goods_decision(disposition_id)
       gives Production the recorded decision, one row per outcome and source batch (disposition_id, decided_by, outcome, serial_id,
       source_work_batch_id, qty, in_force). quality_rights().hand_over names the right of who hands blocked goods over, quality.blocked_goods.hand_over
-      (proposed, not granted).
+      (matrix 8.1).
       All proposed until 07.1 is reviewed.'
     release_record_rule: Grade, quantity, serial and batch of a release record are immutable; correction = withdrawal + new
       record. State ACTIVE / ON_HOLD / WITHDRAWN is changed by Quality and read by PHASE_09 under the same row lock (QC-02
@@ -10663,7 +10884,7 @@ x-aleekhan-conventions:
       N8-2: 'DEC-149, APPROVED by the employer (message, 2026-12-24 08:23 UTC), option (a): a fixed list of defects, each
         with one severity, approved by the quality manager; a critical defect always holds the work.'
       N8-4: 'DEC-151, APPROVED by the employer (card, 2026-12-24 08:13 UTC), option (a): every material needs a recorded
-        inspection before its release; groups of materials may be exempted later. Built as services, not routed.'
+        inspection before its release; groups of materials may be exempted later. Routed since step 08.4b.'
       N8-5: 'DEC-150, APPROVED by the employer (card, 2026-12-24 04:36 UTC), option (a): production submits a counted
         quantity; quality divides it into released, rework, held and scrap; every reworked piece is inspected again.'
     critical_defect_rule: 'DEC-149: a critical defect always

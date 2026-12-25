@@ -255,6 +255,53 @@ def test_the_same_return_is_decided_once(w: World, plant: Plant, keeper: Who) ->
     assert Record.objects.filter(origin="CUSTOMER_RETURN").count() == 1
 
 
+def test_rev1360_two_returns_of_one_shipment_line(w: World, plant: Plant, keeper: Who) -> None:
+    """Commands of the engine wait for each other at the audit chain already; whoever writes past the engine
+    waits at the lock of the line, which the last race holds alone."""
+    a = packed(plant)
+    receive(a, 6, keeper)
+    line = uuid.uuid4()
+
+    def ask(rec: Record, n: int, gross: int) -> uuid.UUID:
+        back = uuid.uuid4()
+        with transaction.atomic():
+            returns.announce(w.o.caller, return_id=back, release_record_ids=[rec.pk], received_quantity=n)
+            return returns.request_reinspection(
+                w.o.caller,
+                return_id=back,
+                origin="REFUSED",
+                counted_quantity=n,
+                reason=NOTE,
+                received_at=db_now(),
+                shipment_line_id=line,
+                shipped_quantities=[(rec.pk, gross)],
+            )
+
+    assert race(lambda: ask(a, 2, 3), lambda: ask(a, 2, 3)) == R8.RETURN_QUANTITY_EXCEEDED
+    hold_line = partial(goods.sql, "SELECT public.phase08_lock_shipment_line(%s)", line)
+    assert race(hold_line, lambda: ask(a, 1, 3)) == ""  # it waited, and there was room
+    assert q.QualityReturnReinspection.objects.filter(shipment_line_id=line).count() == 2
+
+
+def test_rev1360_a_decision_and_a_request_on_one_line(w: World, plant: Plant, keeper: Who) -> None:
+    a, b = packed(plant), packed(plant)
+    for rec in (a, b):
+        receive(rec, 6, keeper)
+    line, gross = uuid.uuid4(), [(a.pk, 3), (b.pk, 2)]
+    with transaction.atomic():
+        one = plant.came_back([a, b], 2, shipped=gross, line=line)
+        two = plant.came_back([a, b], 2, shipped=gross, line=line)
+
+    def decide(back: q.QualityReturnReinspection) -> Any:
+        parts = [{"outcome": "RELEASED", "quantity": 2, "original_release_record_id": a.pk,
+                  "grade_id": plant.g.grades["A+"].pk}]  # fmt: skip
+        return w.call(returns.decide_return, w.a, back, parts=parts, note=NOTE)
+
+    assert race(lambda: decide(one), lambda: decide(two)) == R8.RETURN_QUANTITY_EXCEEDED
+    two.refresh_from_db()
+    assert two.state != "DECIDED"
+
+
 def test_everybody_at_once_meets_no_deadlock(w: World, plant: Plant, keeper: Who) -> None:
     """Free order, no staging: every call works or is refused with a reason of ours."""
     recs = [packed(plant, 4) for _ in range(3)]
