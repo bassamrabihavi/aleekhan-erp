@@ -8,7 +8,19 @@ import uuid
 from collections.abc import Iterable
 from typing import Any, Final
 
-from django.db.models import BigIntegerField, Case, ExpressionWrapper, F, Func, QuerySet, Value, When
+from django.db.models import (
+    BigIntegerField,
+    Case,
+    Exists,
+    ExpressionWrapper,
+    F,
+    Func,
+    OuterRef,
+    Q,
+    QuerySet,
+    Value,
+    When,
+)
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -16,7 +28,7 @@ from platform_core.authz import policy as P
 from platform_core.authz.policy import Caller
 from platform_core.dispatch.commands import ACTION, Outcome
 from platform_core.dispatch.services import counts, receipts, returns, stock, stock_reads
-from platform_core.dispatch.stock_models import FgCount, FgReceipt, FgReceiptDiscrepancy
+from platform_core.dispatch.stock_models import FgCount, FgCountLine, FgReceipt, FgReceiptDiscrepancy
 from platform_core.engine.errors import NotFound
 
 from ..phase01.common import NO_STORE, etag_response, query_choice, query_uuid
@@ -31,15 +43,25 @@ def _receipt_answer(_caller: Caller, out: Outcome) -> dict[str, Any]:
     return stock_reads.receipt_views(stock_reads._with_state(FgReceipt.objects.filter(pk=out.id)))[0]
 
 
+def _counting_now(caller: Caller) -> set[uuid.UUID]:
+    """Locations with an open count that this person started or counted in."""
+    mine = Q(created_by=caller.user_id) | Exists(
+        FgCountLine.objects.filter(count=OuterRef("pk"), counted_by=caller.user_id)
+    )
+    return set(FgCount.objects.filter(mine, state="OPEN").values_list("location_id", flat=True))
+
+
 def count_views(caller: Caller, rows: Iterable[FgCount]) -> list[dict[str, Any]]:
     """What the books say is for the person who decides (``fg.count.approve``) and never for one who started,
-    counted or submitted, also after the decision: a rejected location is counted again. As in PHASE_06."""
+    counted or submitted, also after the decision: a rejected location is counted again. As in PHASE_06.
+    Who has a hand in an open count of the same location is a counter as well (REV-1914)."""
     given = list(rows)
     decides = P.can(caller, ACTION["approveFgCount"], GLOBAL)
     out = stock_reads.count_views(given)
+    counting = _counting_now(caller) if decides else set()
     for c, view in zip(given, out, strict=True):
         makers = {c.created_by_id, c.submitted_by_id, *view["counted_by"]}
-        if not decides or caller.user_id in makers:
+        if not decides or caller.user_id in makers or c.location_id in counting:
             view["lines"] = [{**line, "expected_qty": None} for line in view["lines"]]
     return out
 

@@ -27,3 +27,14 @@ Not run: race, schema and migration tests (nothing of them changed), frontend, f
 - `issueBlockedStock` answers 403 for the planned warehouse role alone (notes section 29).
 - `listReceivableReleases` asks one query per batch, `listFgCounts` one per submitted count (at most 100 each).
 - The serial status of PHASE_02 is not written (09.6).
+
+## After the review (PASS, advisory): REV-1911 to 1915
+| REV | Change |
+|---|---|
+| 1911 | the masked receiver name needs a GLOBAL right to confirm or correct (`services/reads.py`) |
+| 1912 | shared `api/parsers.py`: a body nested too deeply is 400 for the whole API |
+| 1913 | shared `api/pagination.py`: a cursor with a NUL is 400 |
+| 1914 | who has a hand in an open count of a location no longer sees the books in another count of it |
+| 1915 | texts: a refusal before the engine does not use the key |
+
+Checked by the orchestrator, not by a second review: logs 21 to 26. In log 21 one new test had a wrong address and failed; it passes in log 24.

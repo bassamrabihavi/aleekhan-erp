@@ -1,0 +1,20 @@
+# orchestrator, fixes of REV-1911..1915 on 93e0cf91, 2026-12-24T23:52:08Z: pytest platform_core/tests/test_api_phase09_store_flows.py
+........F.......                                                         [100%]
+=================================== FAILURES ===================================
+__________________ test_unreadable_input_is_400_and_never_500 __________________
+platform_core/tests/test_api_phase09_store_flows.py:215: in test_unreadable_input_is_400_and_never_500
+    refused(r, "startFgCount", 400, BAD)
+platform_core/tests/phase09_api.py:124: in refused
+    assert r.status_code == status, (operation, r.status_code, r.content[:800])
+           ^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: ('startFgCount', 404, b'{"type": "https://errors.aleekhan.invalid/NOT_FOUND", "title": "Not found", "status": 404, "code": "NOT_FOUND", "message_fa": "\xd9\x85\xd9\x88\xd8\xb1\xd8\xaf \xd8\xaf\xd8\xb1\xd8\xae\xd9\x88\xd8\xa7\xd8\xb3\xd8\xaa\xdb\x8c \xd9\xbe\xdb\x8c\xd8\xaf\xd8\xa7 \xd9\x86\xd8\xb4\xd8\xaf.", "request_id": "56cc9115-b26a-49c7-b73b-89db439395a0"}')
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-24T23:56:23.826+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "56cc9115-b26a-49c7-b73b-89db439395a0", "event": "http_request", "method": "POST", "path": "/fg/counts", "status": 404, "duration_ms": 0.3, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T23:56:23.826+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /fg/counts", "request_id": "56cc9115-b26a-49c7-b73b-89db439395a0"}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /fg/counts
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase09_store_flows.py::test_unreadable_input_is_400_and_never_500
+1 failed, 15 passed in 305.94s (0:05:05)
+exit=1

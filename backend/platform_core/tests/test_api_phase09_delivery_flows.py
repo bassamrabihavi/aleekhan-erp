@@ -17,6 +17,8 @@ from django.test.utils import CaptureQueriesContext
 from platform_core.api.logging import JsonFormatter
 from platform_core.devtools import phase08_factories as f8
 from platform_core.devtools import phase08_product_factories as p8
+from platform_core.devtools.engine_fixtures import give_role, person
+from platform_core.devtools.phase01_factories import org_unit
 from platform_core.devtools.phase02_engine import holder
 from platform_core.dispatch.delivery_models import DispatchReturn
 from platform_core.dispatch.models import DispatchShipment
@@ -26,7 +28,7 @@ from platform_core.engine.context import db_now
 from platform_core.identity.models import RolePermission
 from platform_core.models import OutboxEvent
 
-from .phase01_api import idem
+from .phase01_api import idem, session_client
 from .phase09_api import Unchanged, call, cl, document, match, ok, plan, refused
 from .phase09_delivery_world import Depot, depot
 from .phase09_world import NOTE
@@ -192,6 +194,12 @@ def test_the_name_of_the_receiver_is_shown_masked_in_one_place(w: Depot) -> None
     answers += [call(co, "listShipments"), call(cl(holder("qa_inspector")), "getShipment", sh)]
     for r in answers:
         assert "***" not in r.content.decode() and NAME[:4] not in r.content.decode()
+    # REV-1911: who reads everywhere and may record deliveries of one org unit only
+    u = person()
+    give_role(u, "qa_inspector")
+    give_role(u, "commercial_officer", scope_kind="ORG_UNIT", scope_unit=org_unit())
+    seen = ok(call(session_client(u), "getShipment", sh), "getShipment")
+    assert seen["delivery"]["receiver_name_masked"] is None
     for who in (co, cl(w.wm)):
         seen = ok(call(who, "getShipment", sh), "getShipment")
         assert seen["delivery"]["receiver_name_masked"] == MASKED

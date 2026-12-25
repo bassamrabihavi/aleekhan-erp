@@ -6,8 +6,9 @@
   permission asks for it (401), ``Idempotency-Key`` (428 / 400), record scope (404), ``If-Match`` (428 / 400 /
   412 for a weak tag), body (400), then the engine.
 * :func:`command` runs an engine command inside the shared idempotent write, so record, audit, event and
-  stored answer commit together. As everywhere in this API, a refusal (4xx) is also the stored answer of its
-  key: after a refusal the client sends a new key.
+  stored answer commit together. As everywhere in this API, a refusal of the **engine** (4xx) is also the
+  stored answer of its key. A refusal before the engine (headers, scope, shape of the body) does not use the
+  key. A client that sends a new key after every refusal is always right.
 * An answer is the read view of the engine. Only a count is cut (:func:`..stock_views.count_views`).
 * An answer with one versioned record has its row version as ``ETag``, for the next ``If-Match``. No answer is
   ever 304: values that are derived (what a document has given, the state of a receipt) change without a new

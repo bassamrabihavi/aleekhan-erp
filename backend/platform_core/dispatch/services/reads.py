@@ -242,7 +242,9 @@ def list_shipments(
 
 def get_shipment(caller: Caller, shipment_id: Any) -> dict[str, Any]:
     sh = _one(caller, "getShipment", DispatchShipment, shipment_id, field="shipment_id")
-    named = any(policy.can(caller, ACTION[op]) for op in ("confirmCustomerReceipt", "correctCustomerReceipt"))
+    everywhere = policy.RecordScope()  # a right for one org unit cannot record this delivery either
+    recorders = (ACTION["confirmCustomerReceipt"], ACTION["correctCustomerReceipt"])
+    named = any(policy.can(caller, action, everywhere) for action in recorders)
     return shipment_views([sh], named=named)[0]
 
 

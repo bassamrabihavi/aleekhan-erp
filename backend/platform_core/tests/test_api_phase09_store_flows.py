@@ -26,7 +26,7 @@ from platform_core.dispatch.stock_models import (
 from platform_core.production.models import FgReceiptMirror
 
 from .phase01_api import idem
-from .phase09_api import Unchanged, call, cl, ok, refused
+from .phase09_api import Unchanged, call, cl, ok, refused, url
 from .phase09_stock_world import Shop, shop
 from .phase09_world import NOTE
 
@@ -191,6 +191,31 @@ def test_a_manager_who_counted_is_a_counter(w: Shop) -> None:
     for name, data in (("recordFgCountLine", w.line(9)), ("submitFgCount", None)):
         ok(call(cl(w.wo), name, count, data), name)
     assert _expected(ok(call(c, "getFgCount", count), "getFgCount")) == [None]
+
+
+def test_an_open_count_hides_what_an_older_count_of_the_place_knew(w: Shop) -> None:
+    """REV-1914: two counts of one location. Who counts it now must not read the books in the other count."""
+    w.receive(10)
+    ok(call(cl(w.wo), "startFgCount", None, {"location_id": w.a.pk}), "startFgCount", 201)
+    first = FgCount.objects.get()
+    for name, data in (("recordFgCountLine", w.line(9)), ("submitFgCount", None)):
+        ok(call(cl(w.wo2), name, first, data), name)
+    c = cl(w.all)
+    assert _expected(ok(call(c, "getFgCount", first), "getFgCount")) == [10]
+    ok(call(c, "startFgCount", None, {"location_id": w.a.pk}), "startFgCount", 201)
+    assert _expected(ok(call(c, "getFgCount", first), "getFgCount")) == [None]
+    assert all(_expected(x) in ([], [None]) for x in items(c, "listFgCounts"))
+    assert _expected(ok(call(cl(w.wm2), "getFgCount", first), "getFgCount")) == [10]
+
+
+def test_unreadable_input_is_400_and_never_500(w: Shop) -> None:
+    """REV-1912, REV-1913: a body nested too deeply, a cursor with a NUL."""
+    path, deep = "/api/v1" + url("startFgCount"), "[" * 20_000 + "]" * 20_000
+    r = cl(w.wo).post(path, deep, content_type="application/json", **idem())
+    refused(r, "startFgCount", 400, BAD)
+    assert not FgCount.objects.exists()
+    r = call(cl(w.wo), "listFgStock", None, {"cursor": "cD0lMDA="})
+    assert [e["code"] for e in refused(r, "listFgStock", 400, BAD)["errors"]] == ["INVALID_CURSOR"]
 
 
 def test_a_count_is_stale_when_goods_moved_and_names_what_nobody_counted(w: Shop) -> None:

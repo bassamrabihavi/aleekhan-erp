@@ -55,9 +55,12 @@ class AleekhanCursorPagination(CursorPagination):
         if raw is not None and len(raw) > MAX_CURSOR_LEN:
             raise _invalid_cursor()
         try:
-            return super().decode_cursor(request)
+            cursor = super().decode_cursor(request)
         except DrfNotFound:
             raise _invalid_cursor() from None
+        if cursor is not None and "\x00" in str(cursor.position or ""):
+            raise _invalid_cursor()  # PostgreSQL would refuse the comparison itself
+        return cursor
 
     def encode_cursor(self, cursor: Cursor) -> str:
         """Return only the opaque token (``next_cursor``), not a full URL."""

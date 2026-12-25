@@ -1,0 +1,8 @@
+# orchestrator, fixes of REV-1911..1915 on 93e0cf91, 2026-12-24T23:57:51Z: pytest platform_core/tests/test_api_integration.py platform_core/tests/test_api_phase01_flows.py platform_core/tests/test_api_phase02_flows.py platform_core/tests/test_api_phase03_flows.py platform_core/tests/test_api_phase04_flows.py platform_core/tests/test_api_phase05_flows.py platform_core/tests/test_api_phase06_flows.py platform_core/tests/test_api_phase08_flows.py platform_core/tests/test_engine_rules_state.py platform_core/tests/test_perf_phase02.py platform_core/tests/test_perf_phase04.py platform_core/tests/test_phase02_golden_harness.py platform_core/tests/test_phase06_integration.py
+........................................................................ [ 42%]
+........................................................................ [ 85%]
+........................s                                                [100%]
+=========================== short test summary info ============================
+SKIPPED [1] platform_core/tests/test_phase02_golden_harness.py:323: ALEEKHAN_GOLDEN_FILE is not set: the real Planning golden file exists only on the work machine (R-38)
+168 passed, 1 skipped, 8 deselected in 700.54s (0:11:40)
+exit=0

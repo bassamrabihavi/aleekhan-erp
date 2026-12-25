@@ -210,7 +210,7 @@ Nine commands and seven reads of the contract; `commands.PERMISSION` lists them.
 1. A **missing** `Idempotency-Key` is 428 `IDEMPOTENCY_KEY_REQUIRED`, as in the whole API and in the fragment; a malformed one is 400.
 2. An identical repeat of `enterSalesDocument` writes one audit row (`…repeat`, no event) over HTTP. The engine alone writes none (§14.2), but the shared write
    demands that every accepted write is audited.
-3. A refusal is the stored answer of its key for 24 hours (REV-0012), unlike in the engine, which keeps the key free. After a refusal the client sends a new key.
+3. A refusal of the engine is the stored answer of its key for 24 hours (REV-0012), unlike in the engine itself, which keeps the key free. A refusal before it (headers, scope, shape of the body) does not use the key (REV-1915). After a refusal the client sends a new key.
    `If-Match` is not part of the compared content: the same key with another version gives the stored answer.
 4. The version of a document does not rise when a further shipment draws from it, so `If-Match` of `cancelSalesDocument` does not notice that. The rule
    `SALES_DOCUMENT_IN_USE` does.
