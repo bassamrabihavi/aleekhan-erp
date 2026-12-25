@@ -19,7 +19,7 @@ from platform_core.production import ports, reads
 from platform_core.production.refusals import R7, reason_of
 
 from .phase06_world import catalogue
-from .phase07_floor import Doubles, key
+from .phase07_floor import Doubles, key, refuses
 from .test_phase05_db_races import _second_session_waits_for_first
 from .test_phase07_interfaces import Case, lines, released
 
@@ -105,13 +105,17 @@ def test_goods_are_not_sent_back_and_unreceived_at_once(case: Case) -> None:
     refused(race(back, partial(case.unreceive, r)), R7.RECEIPT_GOODS_SENT_BACK)
 
 
-def test_one_source_over_two_orders_is_limited_across_sessions(case: Case) -> None:
+def test_one_decision_is_used_up_once_across_sessions(case: Case) -> None:
+    """A decision of Quality names one batch, so two orders never share it; that the database would hold also
+    for two orders is in ``test_phase07_db_races``."""
     other = in_tx(lambda: Case(case.doubles))
     for c in (case, other):
         in_tx(partial(c.receive, in_tx(partial(c.release, 2)), 2))
     source = uid()
-    calls = [partial(c.back, "STORE_BLOCKED", "REWORK", 2, 2, source_id=source) for c in (case, other)]
-    refused(race(calls[0], calls[1]), R7.RETURN_EXCEEDS_RETURNED_QTY)
+    call = partial(case.back, "STORE_BLOCKED", "REWORK", 2, 2, source_id=source)
+    refused(race(call, partial(call, idempotency_key=key())), R7.RETURN_EXCEEDS_RETURNED_QTY)
+    with refuses(R7.DISPOSITION_CONTENT_DIFFERS):
+        in_tx(partial(other.back, "STORE_BLOCKED", "REWORK", 2, 2, source_id=source))
 
 
 def test_the_same_opening_key_opens_one_batch(case: Case) -> None:

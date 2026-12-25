@@ -17,6 +17,8 @@ export interface RequestOptions {
   /** UUID; required by the server for every mutating, non-ceremony request. */
   idempotencyKey?: string | undefined;
   signal?: AbortSignal | undefined;
+  /** Without an answer after this time the request is given up: ApiError "network" with the code TIMEOUT (07.5). */
+  timeoutMs?: number | undefined;
 }
 
 export interface ApiResponse<T> {
@@ -64,6 +66,29 @@ export async function apiRequest<T>(
   guard: (body: unknown) => body is T,
   opts: RequestOptions = {},
 ): Promise<ApiResponse<T>> {
+  const { timeoutMs, signal } = opts;
+  if (timeoutMs === undefined) return request(path, guard, opts);
+  const stop = new AbortController();
+  const forward = () => { stop.abort(signal?.reason); };
+  if (signal?.aborted) forward();
+  signal?.addEventListener("abort", forward);
+  let timer = 0;
+  // a race, not only an abort: also a body that stops half-way ends here
+  const late = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => {
+      reject(new ApiError({ kind: "network", status: null, code: "TIMEOUT", messageFa: "سرور در زمان مقرر جواب نداد." }));
+      stop.abort();
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([request(path, guard, { ...opts, signal: stop.signal }), late]);
+  } finally {
+    window.clearTimeout(timer);
+    signal?.removeEventListener("abort", forward);
+  }
+}
+
+async function request<T>(path: string, guard: (body: unknown) => body is T, opts: RequestOptions): Promise<ApiResponse<T>> {
   const method = opts.method ?? "GET";
   const headers: Record<string, string> = { Accept: "application/json, application/problem+json" };
   let body: BodyInit | null = null;

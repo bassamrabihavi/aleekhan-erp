@@ -1,0 +1,6 @@
+$ python3 e2e/fidelity/tools/p05_fit_css.py --check
+phase05-fit.css up to date
+exit code: 0
+$ python3 e2e/fidelity/tools/p07_fit_css.py --check
+phase07-fit.css up to date
+exit code: 0

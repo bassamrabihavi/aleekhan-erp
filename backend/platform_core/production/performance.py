@@ -14,6 +14,8 @@ decided; nothing is deleted here.
 * Minutes are those of the clock: two works at once on the same operation count each minute once (REV-1018).
 * ``excluded``: minutes of his work during a stop outside the control of the operator, each minute once. The
   minutes of a stopped machine are read from Maintenance (P07-INV-12).
+* ``undecided``: the same for stops whose reason has no answer yet to "outside the control of the operator?"
+  (the six reasons of F-3). They are neither excluded nor held against him; whoever reads the row sees them.
 * What a person earned needs the SWU number and is not computed.
 """
 
@@ -48,12 +50,14 @@ class PersonRow:
     member_id: uuid.UUID
     display_label: str
     opc_operation_id: uuid.UUID
+    operation_title_fa: str
     good: int
     scrap: int
     rework: int
     worked_min: Decimal
     rework_min: Decimal  # part of worked_min
     excluded_min: Decimal
+    undecided_min: Decimal
     group_work: bool
 
 
@@ -88,6 +92,7 @@ class _Stop:
     station_id: uuid.UUID | None
     activity_id: uuid.UUID | None
     machine_id: uuid.UUID | None
+    outside: bool | None  # None: not decided
 
     def holds(self, p: ActivityParticipant) -> bool:
         """The narrowest thing the stop names; a stop that names only the line holds everybody on it."""
@@ -101,9 +106,10 @@ class _Stop:
 
 def _stops(line_id: uuid.UUID, window: Span) -> list[_Stop]:
     rows = (
-        ProductionDowntime.objects.filter(line_id=line_id, reason_code__outside_operator_control=True)
+        ProductionDowntime.objects.filter(line_id=line_id)
+        .exclude(reason_code__outside_operator_control=False)
         .exclude(status="CANCELLED")
-        .select_related("machine_downtime")
+        .select_related("machine_downtime", "reason_code")
     )
     out = []
     for d in rows.filter(
@@ -126,7 +132,8 @@ def _stops(line_id: uuid.UUID, window: Span) -> list[_Stop]:
         else:
             span = _cut(stop.start_at, stop.actual_recovery_at, window)
         if span is not None:
-            out.append(_Stop(span, d.station_id, d.activity_id, stop and stop.machine_id))
+            outside = d.reason_code.outside_operator_control
+            out.append(_Stop(span, d.station_id, d.activity_id, stop and stop.machine_id, outside))
     return out
 
 
@@ -156,7 +163,7 @@ def shift_performance(caller: Caller, shift_instance_id: Any) -> tuple[ShiftInst
                 Q(to_at__isnull=True) | Q(to_at__gt=window[0]),
                 activity__batch_operation__line_id=shift.line_id,
                 from_at__lt=window[1],
-            ).select_related("member", "activity__batch_operation")
+            ).select_related("member", "activity__batch_operation__opc_operation")
         )
     if whom and not stretches:
         raise NotFound()  # he took no part: the shift is not his
@@ -192,6 +199,7 @@ def _rows(shift: ShiftInstance, window: Span, stretches: list[ActivityParticipan
         worked: list[Span] = []
         rework: list[Span] = []
         excluded: list[Span] = []
+        undecided: list[Span] = []
         for p in mine:
             span = _cut(p.from_at, p.to_at, window)
             if span is None:
@@ -199,7 +207,9 @@ def _rows(shift: ShiftInstance, window: Span, stretches: list[ActivityParticipan
             worked.append(span)
             if p.activity.pass_kind == PassKind.REWORK:
                 rework.append(span)
-            excluded += [c for x in stops if x.holds(p) and (c := _cut(*x.span, span))]
+            for x in stops:
+                if x.holds(p) and (c := _cut(*x.span, span)):
+                    (excluded if x.outside else undecided).append(c)
         own = {p.activity_id for p in mine}
         good, scrap, faulty = (sum(counted[a, kind] for a in own) for kind in _COUNTED)
         out.append(
@@ -207,12 +217,15 @@ def _rows(shift: ShiftInstance, window: Span, stretches: list[ActivityParticipan
                 member_id=member,
                 display_label=mine[0].member.display_label,
                 opc_operation_id=operation,
+                operation_title_fa=mine[0].activity.batch_operation.opc_operation.title_fa,
                 good=good,
                 scrap=scrap,
                 rework=faulty,
                 worked_min=_minutes(seconds(union(worked))),
                 rework_min=_minutes(seconds(union(rework))),
                 excluded_min=_minutes(seconds(union(excluded))),
+                # a minute that is excluded anyway is not open
+                undecided_min=_minutes(seconds(union(excluded + undecided)) - seconds(union(excluded))),
                 group_work=any(len(people[a]) > 1 for a in own),
             )
         )

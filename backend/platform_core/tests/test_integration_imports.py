@@ -349,14 +349,14 @@ def test_reject_requires_user_and_reason_and_is_terminal() -> None:
 @pytest.mark.django_db
 @pytest.mark.parametrize("fn", [im.apply_batch, im.supersede_batch])
 def test_apply_and_supersede_are_blocked_with_the_source_decision(fn: Any) -> None:
-    src = factories.integration_source(policy_decision_id="DEC-017")  # OPEN (06.8: DEC-016 APPROVED)
+    src = factories.integration_source(policy_decision_id="DEC-099")  # OPEN P1 (06.8: DEC-016 / 017 APPROVED)
     batch = _staged(src, _rows(1))
     with pytest.raises(StateTransitionNotAllowed):  # not VALIDATED yet
         fn(_ctx(user=True), batch.id)
     im.validate_batch(_ctx(), batch.id)
     with pytest.raises(RuleNotApproved) as exc:
         fn(_ctx(user=True), batch.id)
-    assert exc.value.decision_id == "DEC-017"
+    assert exc.value.decision_id == "DEC-099"
     batch.refresh_from_db()
     assert batch.status == BatchStatus.VALIDATED
 

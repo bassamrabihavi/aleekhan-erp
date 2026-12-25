@@ -1,0 +1,5 @@
+$ pg_dump --schema-only of a database with the 0804 and 0807 of the merge before and after the change; diff
+EXIT 0
+57169
+cd73ac1b86ab1514dc223b2c41516c14a570cc0a34c455cbe8dbef180398496c  old.sql
+cd73ac1b86ab1514dc223b2c41516c14a570cc0a34c455cbe8dbef180398496c  new.sql

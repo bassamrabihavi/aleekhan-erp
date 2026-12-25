@@ -1,0 +1,20 @@
+# command: ../.venv/bin/python -m pytest --create-db -q -p no:cacheprovider platform_core/tests/test_phase01_params_jobs.py platform_core/tests/test_phase01_params_jobs_engine.py platform_core/tests/test_phase01_step6_dec056.py platform_core/tests/test_phase01_schema.py platform_core/tests/test_phase01_step5_backend.py platform_core/tests/test_phase01_step7_dec056_v13.py platform_core/tests/test_phase01_authz_engine.py platform_core/tests/test_api_phase02_integration_access.py platform_core/tests/test_phase02_schema.py platform_core/tests/test_phase03_schema.py platform_core/tests/test_phase04_schema.py platform_core/tests/test_phase05_schema.py platform_core/tests/test_phase06_schema.py platform_core/tests/test_schema.py platform_core/tests/test_phase03_step7_privacy.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_068z_d_phase01_schema
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T04:49:53Z
+# ---- output
+........................................................................ [ 21%]
+........................................................................ [ 43%]
+........................................................................ [ 64%]
+........................................................................ [ 86%]
+.............................................                            [100%]
+333 passed in 292.32s (0:04:52)
+# exit code: 0
+# finished (UTC): 2026-12-24T04:54:47Z

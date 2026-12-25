@@ -1,0 +1,14 @@
+# final full CI (cloud-vm): batch 1 lint..contract on 38cac85 (/tmp/ciH1), batch 2 authz..ops on 07013c9 (/tmp/ciH2; delta = devtools read-first fix + control files)
+lint	PASS	0	1	01_lint.log	
+type	PASS	0	8	02_type.log	
+tools	PASS	0	2	03_tools.log	
+unit	PASS	0	5029	04_unit.log	
+migration	PASS	0	729	05_migration.log	
+contract	PASS	0	78	06_contract.log	
+authz	PASS	0	93	07_authz.log	
+frontend	PASS	0	139	08_frontend.log	
+e2e	PASS	0	613	09_e2e.log	
+perf	PASS	0	779	10_perf.log	
+security	PASS	0	264	11_security.log	
+ops	PASS	0	2703	12_ops.log	
+# batch 3 on 9e96829: artifacts	PASS	0	4	13_artifacts.log	

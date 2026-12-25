@@ -3,18 +3,21 @@
 THE NUMBERS 0700 - 0703 ARE TEMPORARY: PHASE_07 is work ahead and is renumbered when PHASE_06 is accepted. That is a
 rename of the files plus the ``dependencies`` of each; no other file names them (tests and fixtures look a migration up by
 the part after the number, ``platform_core.devtools.phase07_factories.migration``).
-Until then the four files are also edited in place: a database that applied them is recreated, or goes back to 0060 first
+Until then the four files are also edited in place: a database that applied them is recreated, or goes back to 0061 first
 (REV-0971; today only scratch databases did).
 
-43 tables (docs/discovery/PHASE_07_DISCOVERY.md section 6, docs/db/PHASE_07_ERD.md). Not here, because they reference the
+45 tables (docs/discovery/PHASE_07_DISCOVERY.md section 6, docs/db/PHASE_07_ERD.md). Not here, because they reference the
 warehouse tables of the not yet accepted PHASE_06 (part B): ``production_material_receipt`` with its batches,
 ``production_material_consumption``, ``production_material_return_request``. Ids of PHASE_08 / PHASE_09 are UUID columns
 without a foreign key; their comment says so.
 
 Every key, foreign key (PROTECT), CHECK and index stands in the ``CreateModel`` options, so the way back is linear.
 Triggers, composite foreign keys and the naming of the foreign keys follow in ``phase07_db_guards``, the rollback guard in
-``phase07_rollback_guard``, the rights in ``phase07_matrix_v70``. Nothing about the factory is seeded: no station, reason,
-device, instrument, line, quantity, limit or number.
+``phase07_rollback_guard``, the rights in ``phase07_matrix_v70``. Nothing about the factory is seeded here: no station,
+device, instrument, line, quantity, limit or number (the six decided reasons of a line stop: ``phase07_rollback_guard``).
+
+One table of PHASE_01 changes, additive: ``platform_user.account_kind`` gets DISPLAY, the account of the hall screen
+(DEC-121, employer 2026-12-24 08:28:33 UTC, the exception to one account per person of DEC-052).
 
 Reverse: drops the tables (``phase07_rollback_guard`` refuses first while one of them has a row).
 """
@@ -31,7 +34,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("platform_core", "0060_dec015_matrix_v61"),
+        ("platform_core", "0061_dec017_matrix_v62"),
     ]
 
     operations = [
@@ -1917,7 +1920,14 @@ class Migration(migrations.Migration):
                 ),
                 ("code", models.CharField(max_length=40)),
                 ("title_fa", models.CharField(max_length=200)),
-                ("outside_operator_control", models.BooleanField()),
+                (
+                    "outside_operator_control",
+                    models.BooleanField(
+                        blank=True,
+                        db_comment="NULL: not decided yet (only a row that comes from a decision).",
+                        null=True,
+                    ),
+                ),
                 ("needs_machine", models.BooleanField()),
                 (
                     "status",
@@ -1927,10 +1937,13 @@ class Migration(migrations.Migration):
                         max_length=20,
                     ),
                 ),
+                ("decision_id", models.CharField(blank=True, db_default="", max_length=16)),
                 (
                     "proposed_by",
                     models.ForeignKey(
+                        blank=True,
                         db_index=False,
+                        null=True,
                         on_delete=django.db.models.deletion.PROTECT,
                         related_name="+",
                         to="platform_core.user",
@@ -1994,11 +2007,32 @@ class Migration(migrations.Migration):
                             models.Q(
                                 models.Q(("status", "PROPOSED"), _negated=True),
                                 ("approved_at__isnull", False),
-                                ("approved_by__isnull", False),
+                                models.Q(
+                                    ("approved_by__isnull", False),
+                                    models.Q(("decision_id", ""), _negated=True),
+                                    _connector="OR",
+                                ),
                             ),
                             _connector="OR",
                         ),
                         name="ck_production_reason_code_approved",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                ("decision_id", ""),
+                                ("outside_operator_control__isnull", False),
+                                ("proposed_by__isnull", False),
+                            ),
+                            models.Q(
+                                ("approved_by__isnull", True),
+                                ("decision_id__regex", "^DEC-[0-9]{3}$"),
+                                ("proposed_by__isnull", True),
+                                models.Q(("status", "PROPOSED"), _negated=True),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_production_reason_code_source",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
@@ -5093,6 +5127,14 @@ class Migration(migrations.Migration):
                         name="ck_maintenance_order_closed",
                     ),
                     models.CheckConstraint(
+                        condition=models.Q(
+                            ("closed_at__isnull", True),
+                            ("closed_at__gte", models.F("created_at")),
+                            _connector="OR",
+                        ),
+                        name="ck_maintenance_order_closed_after_opened",
+                    ),
+                    models.CheckConstraint(
                         condition=models.Q(("row_version__gte", 1)),
                         name="ck_maintenance_order_row_version_pos",
                     ),
@@ -5336,5 +5378,162 @@ class Migration(migrations.Migration):
                     ),
                 ],
             },
+        ),
+        migrations.CreateModel(
+            name="CalibrationCertificate",
+            fields=[
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
+                (
+                    "calibration_record",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.calibrationrecord",
+                    ),
+                ),
+                (
+                    "document_revision",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.documentrevision",
+                    ),
+                ),
+                (
+                    "attached_by",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                ("attached_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+            ],
+            options={
+                "db_table": "maintenance_calibration_certificate",
+                "indexes": [
+                    models.Index(fields=["calibration_record"], name="ix_mcert_calibration_record"),
+                    models.Index(fields=["attached_by"], name="ix_mcert_attached_by"),
+                ],
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("document_revision",), name="uq_maintenance_calibration_certificate_document"
+                    ),
+                ],
+            },
+        ),
+        migrations.CreateModel(
+            name="MaintenancePosting",
+            fields=[
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
+                ("posting_key", models.CharField(max_length=128)),
+                (
+                    "command",
+                    models.CharField(
+                        choices=[
+                            ("OPEN_ORDER", "OPEN_ORDER"),
+                            ("ADD_SPARE_PART_NEED", "ADD_SPARE_PART_NEED"),
+                            ("REGISTER_INSTRUMENT", "REGISTER_INSTRUMENT"),
+                            ("RECORD_CALIBRATION", "RECORD_CALIBRATION"),
+                            ("ATTACH_CERTIFICATE", "ATTACH_CERTIFICATE"),
+                        ],
+                        max_length=32,
+                    ),
+                ),
+                ("content_hash", models.CharField(max_length=64)),
+                (
+                    "record_id",
+                    models.UUIDField(
+                        db_comment="The row the command added, by command: maintenance_order, maintenance_spare_part_need, maintenance_instrument, maintenance_calibration_record or maintenance_calibration_certificate (checked by a trigger)."
+                    ),
+                ),
+                (
+                    "recorded_by",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                ("recorded_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+            ],
+            options={
+                "db_table": "maintenance_posting",
+                "indexes": [
+                    models.Index(fields=["recorded_by"], name="ix_mpost_recorded_by"),
+                ],
+                "constraints": [
+                    models.UniqueConstraint(fields=("posting_key",), name="uq_maintenance_posting_key"),
+                    models.UniqueConstraint(fields=("record_id",), name="uq_maintenance_posting_record"),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(("posting_key", ""), _negated=True),
+                            ("posting_key", django.db.models.functions.text.Trim("posting_key")),
+                        ),
+                        name="ck_maintenance_posting_key",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            (
+                                "command__in",
+                                [
+                                    "OPEN_ORDER",
+                                    "ADD_SPARE_PART_NEED",
+                                    "REGISTER_INSTRUMENT",
+                                    "RECORD_CALIBRATION",
+                                    "ATTACH_CERTIFICATE",
+                                ],
+                            )
+                        ),
+                        name="ck_maintenance_posting_command",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("content_hash__regex", "^[0-9a-f]{64}$")),
+                        name="ck_maintenance_posting_content_hash",
+                    ),
+                ],
+            },
+        ),
+        # the hall screen, DEC-121: no rewrite of a row, the two CHECKs are read once
+        migrations.AlterField(
+            model_name="user",
+            name="account_kind",
+            field=models.CharField(
+                choices=[
+                    ("PERSON", "Personal account"),
+                    ("OPERATOR", "Personal shop-floor operator account (internal network only, DEC-052)"),
+                    ("DISPLAY", "Hall screen, not a person: one board, internal network only (DEC-121)"),
+                ],
+                max_length=16,
+            ),
+        ),
+        migrations.RemoveConstraint(model_name="user", name="ck_user_account_kind"),
+        migrations.AddConstraint(
+            model_name="user",
+            constraint=models.CheckConstraint(
+                condition=models.Q(("account_kind__in", ["PERSON", "OPERATOR", "DISPLAY"])),
+                name="ck_user_account_kind",
+            ),
+        ),
+        migrations.AddConstraint(
+            model_name="user",
+            constraint=models.CheckConstraint(
+                condition=models.Q(
+                    models.Q(("account_kind", "DISPLAY"), _negated=True),
+                    ("network_policy", "INTERNAL_ONLY"),
+                    _connector="OR",
+                ),
+                name="ck_user_display_internal_only",
+            ),
         ),
     ]

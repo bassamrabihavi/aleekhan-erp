@@ -1149,6 +1149,52 @@ def test_reasons_are_approved_by_another_person_and_stops_use_them() -> None:
     )
 
 
+def test_maintenance_orders_and_their_keys() -> None:
+    """07.4, DEC-124: what the service refuses, the database refuses too."""
+    by, machine = user(), f5.machine(user())
+
+    def order(no: str, **over: Any) -> m.MaintenanceOrder:
+        given = {"machine": machine, "kind": "REPAIR", "description": "synthetic", "opened_by": by, **over}
+        return m.MaintenanceOrder.objects.create(order_no=no, **given)
+
+    old = f5.machine(user())
+    change(old, status="RETIRED")()
+    refused("machine_in_use", lambda: order("SYN-1", machine=old))
+    down = Downtime.objects.create(
+        machine=machine, kind="BREAKDOWN", reason_text="synthetic", start_at=f7.T0, recorded_by=by
+    )
+    change(down, status="CANCELLED", cancel_reason="synthetic")()
+    refused("downtime_machine", lambda: order("SYN-1", machine_downtime=down))
+    o = order("SYN-1")
+    o.refresh_from_db()
+    end = {"status": "DONE", "closed_by": by, "result_note": "synthetic"}
+    early = o.created_at - timedelta(seconds=1)
+    refused("closed_after_opened", change(o, closed_at=early, **end))
+
+    def need() -> m.SparePartNeed:
+        return m.SparePartNeed.objects.create(
+            maintenance_order=o, description="synthetic", qty=1, uom=f4.uom()
+        )
+
+    def posting(command: str, record: Any, no: str) -> Callable[[], m.MaintenancePosting]:
+        return lambda: m.MaintenancePosting.objects.create(
+            posting_key=no, command=command, content_hash=f4.sha("syn"), record_id=record, recorded_by=by
+        )
+
+    part = need()
+    refused("posting_row", posting("OPEN_ORDER", uuid.uuid4(), "syn-1"))
+    refused("posting_row", posting("RECORD_CALIBRATION", o.pk, "syn-1"))
+    refused("posting_command", posting("SOMETHING", o.pk, "syn-1"))
+    kept = posting("OPEN_ORDER", o.pk, "syn-1")()
+    refused("uq_maintenance_posting_key", posting("ADD_SPARE_PART_NEED", part.pk, "syn-1"))
+    refused("uq_maintenance_posting_record", posting("OPEN_ORDER", o.pk, "syn-2"))
+    refused("append|mutation|not allowed", change(kept, posting_key="syn-3"))
+    refused("append|mutation|not allowed", erase(kept))
+    change(o, closed_at=Now(), **end)()
+    refused("open_only", need)
+    refused("lifecycle|terminal|not allowed", change(o, status="OPEN", closed_at=None, closed_by=None))
+
+
 def test_offline_events_count_once_and_wait_in_order() -> None:
     s = Shop()
     a = start(s)
@@ -1238,6 +1284,15 @@ def test_stations_labels_and_instruments() -> None:
     record = calibrate("PASS", day)()
     calibrate("FAIL", None)()
     refused("append|mutation|not allowed", erase(record))
+    ahead = Now() + timedelta(days=2)
+    refused(
+        "not_ahead",
+        lambda: m.CalibrationRecord.objects.create(
+            instrument=tool, calibrated_on=ahead, result="FAIL", recorded_by=user()
+        ),
+    )
+    change(tool, status="RETIRED")()
+    refused("open_only", calibrate("FAIL", None))
 
 
 def test_an_applied_quantity_has_its_own_posting() -> None:

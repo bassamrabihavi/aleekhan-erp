@@ -1,0 +1,6 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_product_schema.py platform_core/tests/test_api_contract_planned_phase08.py
+tree: 2a8262d4 + merge of 3d03c126 + step 3d, uncommitted; database test_imp5
+........................................................................ [ 81%]
+................                                                         [100%]
+88 passed in 157.20s (0:02:37)
+EXIT 0

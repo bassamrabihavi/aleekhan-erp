@@ -586,7 +586,7 @@ PHASE_06 permission; `it_ops` holds none (job health only).
 | warehouse.reservation.confirm |  | — | — | ● | ● | — | — | — | — | — | — | — | reserve (BLOCKED DEC-015, DEC-017; PENDING N6-3, N6-4), release, cancel |
 | warehouse.gap.read |  | ● | ● | ● | ● | — | ● | ● | — | ● | ● | ● | GAP cases with ETA history |
 | warehouse.gap.manage |  | — | — | ● | ● | — | — | — | — | — | — | — | raise, refer to supply |
-| warehouse.gap.close |  | — | — | ● | ● | — | — | — | — | — | — | — | close only when covered by receipts (PENDING N6-5); cancel with reason (WHM per N6-5 (a): engine check) |
+| warehouse.gap.close |  | — | — | ● | ● | — | — | — | — | — | — | — | close only when covered by receipts (PENDING N6-5); cancel with reason (WHM per N6-5 (a): engine check) — v6.2 (§16): cancel split off into `warehouse.gap.cancel` (WHM only) |
 | supply.supplier.read |  | ● | ● | — | ● | — | ● | ● | — | — | — | — | no contact / bank / price |
 | supply.supplier.manage |  | — | — | — | — | — | ● | ● | — | — | — | — | PENDING N6-11 |
 | supply.requisition.read |  | ● | ● | ● | ● | — | ● | ● | — | ● | — | — | purchase requisitions |
@@ -630,3 +630,43 @@ Owner: the `ck_role_technical_no_business_approval` exception grows from 31 to 3
 the section-14 OA cell; `authz.policy.OWNER_BA_ACTIONS`). The owner still never posts a receipt / move / issue and
 never releases a QA hold. `owner_admin`, `warehouse_officer` and `warehouse_manager` move to `matrix_version` 6.1;
 every other role keeps its version; the 37 catalogue rows stay `matrix_version` 6.0 / DEC-094.
+
+## 16. Matrix v6.2 — grant released by DEC-017 (b) (APPROVED 2026-12-24; seeded in 06.8 final wiring by 0061)
+**Status: APPROVED basis** — DEC-017 option (b) was approved by the employer (card 2026-12-24 04:35 UTC,
+`control/decisions/DECISION_LOG.md`; it replaces the PROVISIONAL DEC-068 default of 2026-12-23). Seeded by
+`backend/platform_core/migrations/0061_dec017_matrix_v62.py` (reversible; one new permission for DEC-098 (a), no
+new role; no user assigned, DEC-003), pinned by `backend/platform_core/tests/test_phase06_matrix.py`.
+
+| permission | flags | granted to (v6.2) | why now |
+|---|---|---|---|
+| warehouse.receipt.post |  | warehouse_officer, warehouse_manager | withheld in v6.0 for DEC-015 + DEC-017, both APPROVED; only Warehouse posts a receipt (`RECEIPT_NOT_BY_SUPPLY`) |
+| warehouse.gap.cancel (new row, «لغو پرونده GAP», DEC-098) |  | warehouse_manager | DEC-098 (a) APPROVED 2026-12-24: "a GAP closes only by a warehouse receipt; the warehouse manager may cancel it with a reason". `cancelGapCase` requires it (reason 3..500 chars, 400 without) |
+
+Still **withheld** (granted to nobody, 403 for every role):
+- `supply.requirement.run` — DEC-017 (b) and DEC-106 (a) are APPROVED and its rule gates are open, but its only
+  operation `startRequirementRun` stays PLANNED in the contract (the input assembly from the database is not built,
+  not routed). It goes to its section-14 holders (`supply_officer`, `planning_officer`) with the step that implements
+  the run.
+- `qa.material_hold.release` — per DEC-143 the quality manager decides on releases; the PHASE_08 thread grants it to
+  its new `quality_manager` role (unchanged from v6.1).
+
+`qa.material_grade.set` keeps its v6.0 holder (`qa_inspector`) on this branch: per DEC-143 the quality manager
+decides, and PHASE_08 moves it to `quality_manager` in its matrix 8.0.
+
+DEC-098 (a): the v6.0 cell `warehouse.gap.close` ("close or cancel a GAP", `warehouse_officer` and
+`warehouse_manager`) is split. `warehouse.gap.close` keeps its holders and now only closes (`closeGapCase`, refused
+with `GAP_UNCONFIRMED_RECEIPT` while `qty_open > 0`; only a warehouse receipt allocation lowers `qty_open`); its label
+becomes «بستن پرونده GAP» (no «یا لغو»). The cancel is the new row `warehouse.gap.cancel` (`matrix_version` 6.2,
+`decision_id` DEC-098), held by `warehouse_manager` only. The reverse of 0061 removes the row and its grant and
+restores the v6.0 label.
+
+06.8 GAP allocation (DEC-098 (a), no matrix change): allocating a posted receipt to a GAP (`allocateGapReceipt`) and
+listing the receipts that may still lower it (`listGapReceiptCandidates`) reuse `warehouse.receipt.post`
+(`warehouse_officer`, `warehouse_manager`): allocating is part of receiving. The GAP closes automatically when an
+allocation brings `qty_open` to 0, so `warehouse.gap.close` (`closeGapCase`) is kept but no longer reachable in
+practice (409 for every GAP; the page-19 UI no longer offers it). No new permission was added.
+
+Owner: no change (the 32 business-approval pairs of v6.1 stay 32; receipt posting has no MFA / BA flag and the owner
+never posts a receipt). `warehouse_officer` and `warehouse_manager` move to `matrix_version` 6.2; `owner_admin` stays
+on 6.1; every other role keeps its version; the 37 catalogue rows stay `matrix_version` 6.0 / DEC-094 (38 PHASE_06
+rows with `warehouse.gap.cancel`).

@@ -1,0 +1,5 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no $(ls platform_core/tests/test_phase08*races*.py)
+tree: 8a51c8e5 + merge of b1c741d4 + step 3e, uncommitted; database test_imp3
+............................................................             [100%]
+60 passed in 213.51s (0:03:33)
+EXIT 0

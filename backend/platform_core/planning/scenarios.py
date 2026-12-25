@@ -1,5 +1,5 @@
 """Capacity scenarios, scope, schedule repair, resource transfers and planning estimates (PHASE_05 / 05.3;
-STATE_TRANSITIONS 8.4 / 8.7; Gate (c) / (d); INV-05-03, -09, -13; DEC-091 (a), DEC-085 (a) PROVISIONAL).
+STATE_TRANSITIONS 8.4 / 8.7; Gate (c) / (d); INV-05-03, -09, -13; DEC-091 (a), DEC-085 (a) APPROVED).
 
 * :func:`create_scenario` (``planning.scenario.manage``): kind WHAT_IF / WHAT_IF_UNVERIFIED / COMMIT_CANDIDATE
   (REPAIR only through :func:`start_schedule_repair`); the kind never changes (DB). Horizon at most

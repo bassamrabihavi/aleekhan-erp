@@ -617,3 +617,172 @@
   padding-block: 0;
   text-overflow: ellipsis;
 }
+/* page 24 (06.8 fidelity fix): the 21_28 render's panel language at every width. The KPI cards read from the start
+   edge with a large value and a toned rule along their foot; the cycle steps sit on one rail in the middle of their
+   panel with the traceability note below; the rule rows are quiet ruled-off lines. */
+.p6qa.p3page--p24 .p3kpi {
+  align-items: flex-start;
+  justify-content: space-evenly;
+  text-align: start;
+  border-block-end-width: 3px;
+}
+.p6qa.p3page--p24 .p3kpi--warn,
+.p6qa.p3page--p24 .p3kpi--later {
+  border-block-end-color: var(--color-brand-gold);
+}
+.p6qa.p3page--p24 .p3kpi--critical {
+  border-block-end-color: var(--color-danger);
+}
+.p6qa.p3page--p24 .p3kpi--good {
+  border-block-end-color: var(--color-success);
+}
+.p6qa.p3page--p24 .p3kpi__icon {
+  display: none;
+}
+.p6qa.p3page--p24 .p3kpi__value {
+  font-size: 28px;
+  line-height: 1.2;
+}
+.p6qa.p3page--p24 [data-fid="flow"] {
+  display: flex;
+  flex-direction: column;
+}
+.p6qa.p3page--p24 .p6cycle {
+  position: relative;
+  margin-block: auto 0;
+}
+.p6qa.p3page--p24 .p6cycle::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 16px;
+  inset-inline: 10%;
+  border-block-start: 1px solid var(--color-line);
+}
+.p6qa.p3page--p24 .p6cycle__dot {
+  position: relative;
+  background: var(--color-surface);
+}
+.p6qa.p3page--p24 .p6trace {
+  margin-block: auto;
+}
+.p6qa.p3page--p24 [data-fid="rules"] {
+  display: flex;
+  flex-direction: column;
+}
+.p6qa.p3page--p24 [data-fid="rules"] .p3tasks {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 0;
+}
+.p6qa.p3page--p24 [data-fid="rules"] .p3tasks__item:last-child {
+  border-block-end: 0;
+}
+.p6qa.p3page--p24 [data-fid="rules"] .p3tasks__item {
+  padding-block: 8px;
+  border-block-end: 1px solid var(--color-line);
+  color: var(--color-muted);
+  font-size: 11px;
+}
+@media (max-width: 600px) {
+  .p6qa.p3page--p24 .p3kpi__value {
+    font-size: 22px;
+  }
+}
+/* page 24: the standard panel closes with its key facts as ruled-off label / value rows (21_28 render) */
+.p6facts {
+  margin: 8px 0 0;
+  font-size: var(--font-size-xs);
+}
+.p6facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 7px;
+  border-block-end: 1px solid var(--color-line);
+}
+.p6facts > div:last-child {
+  border-block-end: 0;
+}
+.p6facts dt {
+  color: var(--color-muted);
+}
+.p6facts dd {
+  margin: 0;
+  font-weight: var(--font-weight-bold);
+}
+/* page 24 tablet: the four KPI cards keep the render's single row */
+@media (min-width: 601px) and (max-width: 900px) {
+  .p6qa.p3page--p24 .p3kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+/* page 24: a muted one-line subtitle under a panel title; the standard panel head is ruled off and its note is the
+   render's quiet info box (the gold edge still marks it) */
+.p6sub {
+  margin: 2px 0 0;
+  color: var(--color-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.p6qa.p3page--p24 [data-fid="standard"] .p3panel__head {
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--color-line);
+}
+.p6qa.p3page--p24 [data-fid="standard"] .p6grades__card {
+  min-height: 76px;
+}
+.p6qa.p3page--p24 [data-fid="standard"] .p6warn {
+  border: 1px solid var(--color-line);
+  border-inline-start: 3px solid var(--color-brand-gold);
+  background: var(--color-surface-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+/* page 24: the standard panel's fact rows take the free height of the panel (phone / tablet stacked layout) */
+.p6qa.p3page--p24 [data-fid="standard"] {
+  display: flex;
+  flex-direction: column;
+}
+.p6qa.p3page--p24 [data-fid="standard"] .p6facts {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+}
+/* page 24: the rule rows keep to the start side of their card, and the lot filters are the render's compact bar
+   (small muted labels, low inputs) */
+.p6qa.p3page--p24 [data-fid="rules"] .p3tasks__item {
+  padding-inline-end: 30%;
+}
+.p6qa.p3page--p24 [data-fid="table"] .p6qa__filters .field__label {
+  font-size: 11px;
+  color: var(--color-muted);
+}
+.p6qa.p3page--p24 [data-fid="table"] .p6qa__filters .input {
+  min-height: 30px;
+  padding-block: 2px;
+}
+/* page 18 (06.8 fidelity fix): the 13_20 render's QA-gate note is a tinted info box; on desktop the gate and task
+   heads and the gate checks are ruled off; the stock diagram sits on a muted band */
+.p3page--p18 [data-fid="qa-gate"] .p3qa__note {
+  background: var(--color-info-tint);
+}
+@media (min-width: 901px) {
+  .p3page--p18 [data-fid="qa-gate"] .p3panel__head,
+  .p3page--p18 [data-fid="tasks"] .p3panel__head {
+    padding-block-end: 8px;
+    border-block-end: 1px solid var(--color-line);
+  }
+  .p3page--p18 .p3gate__item {
+    padding-block-end: 8px;
+    border-block-end: 1px solid var(--color-line);
+  }
+}
+.p3page--p18 [data-fid="visual"] .p6flow {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--color-surface-muted);
+}

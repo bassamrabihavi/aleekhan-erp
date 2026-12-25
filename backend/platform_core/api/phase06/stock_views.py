@@ -2,7 +2,7 @@
 balance and cycle counts (PHASE_06 / 06.4, page 49) over the 06.3 engine (``warehouse/postings.py``).
 
 * Gates (``warehouse/gates.py``, 409 ``RULE_NOT_APPROVED`` naming the decision): DEC-015 (meaning of stock) is
-  PROVISIONAL (DEC-068 default) and its gate is open; a receipt stays refused by DEC-017 (units), the
+  APPROVED (a) and its gate is open; a receipt also needs DEC-017 (units, APPROVED (b), open, 06.8), the
   opening balance follows DEC-095 (c) APPROVED (unlotted opening, then counts in waves). ``moveStock`` is not
   gated (it changes no lot quantity).
 * Every posting is one ledger transaction, idempotent by the HTTP ``Idempotency-Key`` (engine key: same key +
@@ -179,7 +179,7 @@ class StockLedgerView(Phase06View):
 
 
 class AvailabilityView(Phase06View):
-    """Free = RELEASED on hand - reserved per lot and location (DEC-015 (a), PROVISIONAL), next to the
+    """Free = RELEASED on hand - reserved per lot and location (DEC-015 (a), APPROVED), next to the
     Rahkaran snapshot banner (as_of + freshness; never available-to-promise)."""
 
     required_action = STOCK_READ

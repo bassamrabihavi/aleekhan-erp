@@ -1,0 +1,4 @@
+$ pytest -q --reuse-db phase06_migrations
+.........                                                                [100%]
+9 passed in 448.84s (0:07:28)
+exit 0

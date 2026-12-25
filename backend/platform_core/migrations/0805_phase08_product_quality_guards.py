@@ -168,6 +168,7 @@ IMMUTABLE = {
         "graded_release_record_id",
         "serial_id",
         "counted_quantity",
+        "shipped_quantities",
         "uom_code",
         "reason",
         "received_at",
@@ -282,6 +283,27 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
                     WHERE e.added_by_id = p_person
                       AND (e.inspection_id = p_inspection OR e.inspection_defect_id IN (
                            SELECT id FROM public.quality_inspection_defect WHERE inspection_id = p_inspection)))
+$fn$;
+
+-- DEC-153 (employer card 2026-12-24 11:33 UTC, option (a)): a critical defect makes a case (NCR) compulsory.
+-- Until one is opened, no decision on those goods is recorded; it need not be closed. An entry that its inspector replaced
+-- counts too (INTERIM): only a decision confirms the replacement.
+CREATE FUNCTION phase08_case_covers(p_ncr uuid, p_serial uuid, p_lot uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT EXISTS (SELECT 1 FROM public.quality_ncr WHERE id = p_ncr AND state <> 'CLOSED' AND (serial_id = p_serial OR material_lot_id = p_lot))
+$fn$;
+
+-- in this inspection, or in another one of the same submitted pieces
+CREATE FUNCTION phase08_critical_seen(p_inspection uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT EXISTS (SELECT 1 FROM public.quality_inspection i JOIN public.quality_inspection o ON o.id = i.id OR o.qc_submission_id = i.qc_submission_id
+                     JOIN public.quality_inspection_defect f ON f.inspection_id = o.id
+                    WHERE i.id = p_inspection AND o.status <> 'CANCELLED' AND f.severity = 'CRITICAL')
+$fn$;
+
+CREATE FUNCTION phase08_critical_code(p_defect uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT EXISTS (SELECT 1 FROM public.quality_defect WHERE id = p_defect AND severity = 'CRITICAL')
 $fn$;
 
 -- what the order asks for now: text exactly as written, version, the approved product grade with this code (or none)
@@ -689,7 +711,7 @@ DECLARE
     own record;
 BEGIN
     -- the insert of the decision holds the order and the batch until the end of this transaction
-    SELECT x.*, s.is_final_gate, i.open_quantity INTO d FROM public.quality_disposition x
+    SELECT x.*, s.is_final_gate, i.open_quantity, i.serial_id INTO d FROM public.quality_disposition x
       JOIN public.production_qc_submission s ON s.id = x.qc_submission_id JOIN public.quality_inspection i ON i.id = x.inspection_id
      WHERE x.id = NEW.disposition_id;
     IF d.decided_at IS DISTINCT FROM transaction_timestamp() THEN
@@ -703,6 +725,11 @@ BEGIN
     IF NEW.defect_id IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM public.quality_defect WHERE id = NEW.defect_id AND status = 'APPROVED' AND applies_to IN ('PRODUCT', 'BOTH')) THEN
         RAISE EXCEPTION 'ck_quality_disposition_line_defect: an APPROVED defect code for products (N8-2)'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    IF (public.phase08_critical_seen(d.inspection_id) OR public.phase08_critical_code(NEW.defect_id))
+       AND NOT public.phase08_case_covers(NEW.ncr_id, d.serial_id, NULL) THEN
+        RAISE EXCEPTION 'ck_quality_disposition_line_case: after a critical defect every line names an open case of this serial (DEC-153)'
             USING ERRCODE = 'check_violation';
     END IF;
     SELECT * INTO q FROM public.phase08_open_quantity(d.qc_submission_id);
@@ -1154,6 +1181,19 @@ BEGIN
          WHERE receipt_id = NEW.receipt_id AND qc_release_id = named[1] AND reversal_id IS NOT NULL AND qty >= NEW.counted_quantity)) THEN
         RAISE EXCEPTION 'ck_quality_return_reinspection_receipt: the receipt of the only named record is taken back, and covers the counted pieces' USING ERRCODE = 'check_violation';
     END IF;
+    -- what was shipped under each record, fixed by PHASE_09 with the request; a record that is not listed shipped nothing
+    IF NEW.shipped_quantities IS NOT NULL THEN
+        IF jsonb_typeof(NEW.shipped_quantities) <> 'object' THEN
+            RAISE EXCEPTION 'ck_quality_return_reinspection_shipped: a list of release records with their shipped quantity' USING ERRCODE = 'check_violation';
+        END IF;
+        IF EXISTS (SELECT 1 FROM jsonb_each_text(NEW.shipped_quantities) e LEFT JOIN public.quality_release_record r ON r.id = ANY (named) AND r.id::text = e.key
+                    WHERE CASE WHEN r.id IS NOT NULL AND e.value ~ '^[1-9][0-9]{0,8}$' THEN e.value::int > r.quantity ELSE true END) THEN
+            RAISE EXCEPTION 'ck_quality_return_reinspection_shipped: whole pieces under a record of the notice, at most those of the record' USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.counted_quantity > (SELECT coalesce(sum(e.value::int), 0) FROM jsonb_each_text(NEW.shipped_quantities) e) THEN
+            RAISE EXCEPTION 'ck_quality_return_reinspection_shipped_sum: more is counted than was shipped' USING ERRCODE = 'check_violation';
+        END IF;
+    END IF;
     IF NEW.counted_quantity > (SELECT sum(public.phase08_returnable(x, NEW.origin, NEW.notice_id, NULL)) FROM unnest(named) x) THEN
         RAISE EXCEPTION 'ck_quality_return_reinspection_counted: more is counted than can come back under the named records' USING ERRCODE = 'check_violation';
     END IF;
@@ -1170,6 +1210,11 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM public.quality_inspection WHERE id = NEW.inspection_id AND kind = 'RETURN' AND status = 'DECIDED'
                       AND return_reinspection_id = NEW.return_reinspection_id AND decided_by_id = NEW.decided_by_id) THEN
         RAISE EXCEPTION 'ck_quality_return_disposition_of_inspection: a decision belongs to the DECIDED inspection of its return, by the same person'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    IF public.phase08_critical_seen(NEW.inspection_id) AND NOT public.phase08_case_covers(
+        NEW.ncr_id, (SELECT serial_id FROM public.quality_inspection WHERE id = NEW.inspection_id), NULL) THEN
+        RAISE EXCEPTION 'ck_quality_return_disposition_case: after a critical defect the decision names an open case of this serial (DEC-153)'
             USING ERRCODE = 'check_violation';
     END IF;
     PERFORM public.phase08_lock_batches(ARRAY(
@@ -1189,7 +1234,7 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     d record;
 BEGIN
-    SELECT x.id, x.decided_at, x.inspection_id, q.notice_id, q.origin, q.created_at AS counted_at INTO d FROM public.quality_return_disposition x
+    SELECT x.id, x.decided_at, x.inspection_id, x.ncr_id, q.serial_id, q.notice_id, q.origin, q.shipped_quantities, q.created_at AS counted_at INTO d FROM public.quality_return_disposition x
       JOIN public.quality_return_reinspection q ON q.id = x.return_reinspection_id WHERE x.id = NEW.return_disposition_id;
     IF d.decided_at IS DISTINCT FROM transaction_timestamp() THEN
         RAISE EXCEPTION 'ck_quality_return_disposition_part_whole: a decision is written whole, in one transaction' USING ERRCODE = 'restrict_violation';
@@ -1201,9 +1246,18 @@ BEGIN
         SELECT 1 FROM public.quality_defect WHERE id = NEW.defect_id AND status = 'APPROVED' AND applies_to IN ('PRODUCT', 'BOTH')) THEN
         RAISE EXCEPTION 'ck_quality_return_disposition_part_defect: an APPROVED defect code for products (N8-2)' USING ERRCODE = 'check_violation';
     END IF;
+    IF public.phase08_critical_code(NEW.defect_id) AND NOT public.phase08_case_covers(d.ncr_id, d.serial_id, NULL) THEN
+        RAISE EXCEPTION 'ck_quality_return_disposition_part_case: after a critical defect the decision names an open case of this serial (DEC-153)' USING ERRCODE = 'check_violation';
+    END IF;
     -- a piece leaves a record once: it comes back under another record or not at all
     IF NEW.quantity > public.phase08_returnable(NEW.original_release_record_id, d.origin, d.notice_id, d.counted_at) THEN
         RAISE EXCEPTION 'ck_quality_return_disposition_part_of_record: a record gets back at most what was received or shipped under it and is not gone already' USING ERRCODE = 'check_violation';
+    END IF;
+    IF d.shipped_quantities IS NOT NULL AND NEW.quantity + (
+        SELECT coalesce(sum(quantity), 0) FROM public.quality_return_disposition_part
+         WHERE return_disposition_id = d.id AND original_release_record_id = NEW.original_release_record_id)
+        > coalesce((d.shipped_quantities ->> NEW.original_release_record_id::text)::int, 0) THEN
+        RAISE EXCEPTION 'ck_quality_return_disposition_part_shipped: a record gets back at most what was shipped under it' USING ERRCODE = 'check_violation';
     END IF;
     IF NEW.grade_id IS NOT NULL AND NEW.quantity + (
         SELECT coalesce(sum(quantity), 0) FROM public.quality_return_disposition_part WHERE return_disposition_id = d.id AND grade_id = NEW.grade_id) > (
@@ -1271,6 +1325,9 @@ BEGIN
     IF NEW.defect_id IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM public.quality_defect WHERE id = NEW.defect_id AND status = 'APPROVED' AND applies_to IN ('PRODUCT', 'BOTH')) THEN
         RAISE EXCEPTION 'ck_quality_blocked_goods_disposition_defect: an APPROVED defect code for products (N8-2)' USING ERRCODE = 'check_violation';
+    END IF;
+    IF public.phase08_critical_code(NEW.defect_id) AND NOT public.phase08_case_covers(NEW.ncr_id, r.serial_id, NULL) THEN
+        RAISE EXCEPTION 'ck_quality_blocked_goods_disposition_case: after a critical defect the decision names an open case of this serial (DEC-153)' USING ERRCODE = 'check_violation';
     END IF;
     -- received and not gone, as after a wrong grade: pieces that are not in the store cannot leave it (REV-1332)
     IF NEW.quantity > public.phase08_returnable(r.id, 'GRADE_ERROR', NULL, statement_timestamp()) THEN

@@ -1,0 +1,6 @@
+$ pytest -q --reuse-db phase07_matrix phase06_matrix phase07_migrations phase07_schema phase06_schema phase05_schema phase03_schema phase01_schema schema
+........................................................................ [ 45%]
+........................................................................ [ 90%]
+................                                                         [100%]
+160 passed in 352.49s (0:05:52)
+exit 0

@@ -78,6 +78,8 @@ urlpatterns: list[URLPattern] = [
     path(f"{WH}/gaps", R.GapsView.as_view()),
     path(f"{WH}/gaps/{U('gap_case_id')}", R.GapView.as_view()),
     path(f"{WH}/gaps/{U('gap_case_id')}/refer", R.ReferGapView.as_view()),
+    path(f"{WH}/gaps/{U('gap_case_id')}/receipt-candidates", R.GapReceiptCandidatesView.as_view()),
+    path(f"{WH}/gaps/{U('gap_case_id')}/allocate-receipt", R.AllocateGapReceiptView.as_view()),
     path(f"{WH}/gaps/{U('gap_case_id')}/close", R.CloseGapView.as_view()),
     path(f"{WH}/gaps/{U('gap_case_id')}/cancel", R.CancelGapView.as_view()),
     # 06.6: warehouse input freshness (incl. the Rahkaran queue) and the input-need queue

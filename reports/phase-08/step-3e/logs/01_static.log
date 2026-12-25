@@ -1,0 +1,10 @@
+$ ruff check . && ruff format --check . && mypy platform_core && python manage.py makemigrations --check --dry-run 2>/dev/null && cd .. && python tools/secret_scan.py
+tree: 8a51c8e5 + merge of 7c6fbcf0 + step 3e, uncommitted (working tree); database none
+All checks passed!
+682 files already formatted
+Success: no issues found in 674 source files
+No changes detected
+secret_scan: rules=11 text_files=4981 (tracked + untracked non-ignored) env_values_checked=0
+secret_scan: history scan skipped (pass --history)
+secret_scan: findings=0 -> PASS
+EXIT 0

@@ -1,9 +1,9 @@
 // Page 18 «جداسازی و رزرو مواد» (MOCK_UI_BINDING §11 / PHASE_06_DISCOVERY §9.1; the 13_20 engineering template of
 // pages 13-17): one serial's separation from its released BOM, its lines with the reserved / issued / short
 // quantities, the lot lookup (keyboard scan), raising a GAP for an uncovered rest and the reserve / issue actions.
-// The gating comes from the one table of api/phase06: reserving stays closed by DEC-017 / DEC-096 (DEC-097 (a) is
-// APPROVED; the server answers 409 RULE_NOT_APPROVED with the decision); the issue (warehouse.issue.post, matrix v6.1:
-// warehouse officer / manager; DEC-015 (a) APPROVED) is a real call against the serial's active reservations. The
+// The gating comes from the one table of api/phase06: reserving (DEC-015 (a), DEC-017 (b), DEC-096 (a) exact match,
+// DEC-097 (a), all APPROVED) is a real call for warehouse.reservation.confirm; the issue (warehouse.issue.post, matrix
+// v6.1: warehouse officer / manager; DEC-015 (a) APPROVED) is a real call against the serial's active reservations. The
 // «انبار آزاد / انبار سبز / GAP» figures come from getWarehouseAvailability (DEC-015 (a)) and the GAP cases.
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -36,7 +36,7 @@ export function SeparationPage({ separationId }: { separationId: string | null }
   return <SeparationView separationId={separationId} />;
 }
 
-const RULES = "انبار سبز رزرو فیزیکی است، نه موجودی آزاد. فقط Lot مجاز (آزادشده از QA) با گرید و مالک هم‌خوان رزرو می‌شود (DEC-096، تصویب‌نشده). کسری پوشش‌نشده به پرونده GAP می‌رود. حواله فقط از رزرو و با ثبت در دفتر موجودی؛ تطبیق با راهکاران در صفحه ۴۴.";
+const RULES = "انبار سبز رزرو فیزیکی است، نه موجودی آزاد. فقط Lot مجاز (آزادشده از QA) با گرید و مالک دقیقاً هم‌خوان رزرو می‌شود (DEC-096 مصوب). کسری پوشش‌نشده به پرونده GAP می‌رود. حواله فقط از رزرو و با ثبت در دفتر موجودی؛ تطبیق با راهکاران در صفحه ۴۴.";
 
 function SeparationView({ separationId }: { separationId: string | null }) {
   const { can } = useAuth();
@@ -100,7 +100,9 @@ function SeparationView({ separationId }: { separationId: string | null }) {
       : (GATED6.issueSeparation ?? []).length > 0
         ? `حواله تا تصمیم ${(GATED6.issueSeparation ?? []).join("، ")} بسته است.`
         : issuable.length === 0
-          ? `رزرو فعالی برای حواله نیست (رزرو تا تصمیم ${(GATED6.reserveSeparation ?? []).join("، ") || "—"} بسته است).`
+          ? (GATED6.reserveSeparation ?? []).length > 0
+            ? `رزرو فعالی برای حواله نیست (رزرو تا تصمیم ${(GATED6.reserveSeparation ?? []).join("، ")} بسته است).`
+            : "رزرو فعالی برای حواله نیست؛ ابتدا «رزرو منتخب» را بزنید."
           : null;
   const reserve = () => {
     if (!s) return;
@@ -155,7 +157,7 @@ function SeparationView({ separationId }: { separationId: string | null }) {
         <Gate
           items={[
             { label: "انبار سبز رزرو فیزیکی است؛ موجودی آزاد نیست.", ok: true },
-            { label: "Lot نامناسب برای گرید سفارش رزرو نمی‌شود (DEC-096).", ok: null },
+            { label: "Lot نامناسب برای گرید سفارش رزرو نمی‌شود (DEC-096 مصوب: فقط هم‌گرید).", ok: true },
             { label: "صدور مواد باید در Ledger ثبت و با ERP تطبیق شود.", ok: null },
           ]}
           note="رزرو و حواله فقط با نقش انبار و قاعده مصوب."

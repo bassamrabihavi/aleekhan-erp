@@ -13,6 +13,10 @@
   ``ACCESS_DENIED`` (the reason text is never returned).
 * Views may set ``allow_mfa_pending`` (``verifyMfa``, ``logout``) and ``allow_password_change``
   (``changeMyPassword``, ``logout``, ``getCurrentSession``, ``verifyMfa``).
+* ``allow_display``: the only views the account of the hall screen (DISPLAY, DEC-121) reaches. They are its
+  board and what the browser needs for a session of its own: ``getCurrentSession``, ``getMe``,
+  ``getMyPermissions``, ``logout`` and ``changeMyPassword`` (the first password is a one-time one, DEC-051).
+  A new view is closed to it.
 """
 
 from __future__ import annotations
@@ -106,6 +110,7 @@ class SessionCookieAuthentication(BaseAuthentication):
                 request_id=request_id_of(request),
                 allow_mfa_pending=bool(getattr(view, "allow_mfa_pending", False)),
                 allow_password_change=bool(getattr(view, "allow_password_change", False)),
+                allow_display=bool(getattr(view, "allow_display", False)),
             )
             if request.method not in SAFE_METHODS:
                 enforce_csrf(request)

@@ -283,7 +283,8 @@ requirement run use this catalogue (services under `warehouse/`, `integration/ph
 `x-aleekhan-blocked-by`, plus `reverseEntry` DEC-015 and `startRequirementRun` DEC-106, plus - 06.3 R1,
 REV-0631 - every operation the DEC-094 packet lists as "blocked while open" gated by its own decision:
 `postOpeningBalance` DEC-095, `setLotGrade` and `reserveSeparation` DEC-096, `reserveSeparation` DEC-097,
-`closeGapCase` / `cancelGapCase` DEC-098, `listRawCells` DEC-101) answers 409 `RULE_NOT_APPROVED` with the
+`closeGapCase` / `cancelGapCase` DEC-098, `allocateGapReceipt` DEC-098 + DEC-096 (06.8 GAP allocation),
+`listRawCells` DEC-101) answers 409 `RULE_NOT_APPROVED` with the
 decision id and the reason below, and writes nothing, until the decision is in the reviewed registry
 `engine/rules._APPROVED_RULE_DECISIONS` (one reviewed line per decision; no env / DB toggle, REV-0010). In 06.3
 the registry is empty: DEC-015, DEC-016, DEC-017, DEC-095, DEC-096, DEC-097, DEC-098, DEC-101 and DEC-106 are

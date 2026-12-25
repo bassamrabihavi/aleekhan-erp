@@ -1,0 +1,5 @@
+$ pytest -q --reuse-db phase06_step7_privacy phase05_step7_privacy phase04_step7_privacy phase03_step7_privacy phase04_privacy_grid
+........................................................................ [ 53%]
+...............................................................          [100%]
+135 passed in 266.37s (0:04:26)
+exit 0

@@ -526,6 +526,7 @@ def test_a_critical_defect_always_holds_the_work(w: World, plant: Plant) -> None
         [("RELEASED", "UNDECIDED", 1, "A+")],
     ):
         refused(partial(plant.decide, i, *parts), R8.CRITICAL_DEFECT_HOLDS_WORK)
+    plant.open_case()
     # the bad piece is scrapped, the others are not held by name; the work still is
     d = plant.decide(i, ("SCRAP", "UNDECIDED", 1, None))
     assert goods.open_quantity(sub.pk) == (4, 0) and state() == Hold.ON_HOLD
@@ -552,6 +553,7 @@ def test_a_wrong_critical_entry_is_replaced_while_the_inspection_is_a_draft(w: W
     i.refresh_from_db()
     w.call(inspections.submit_inspection, w.m, i, inspected_quantity=2, note=NOTE)
     i.refresh_from_db()
+    plant.open_case()  # INTERIM: a replaced entry needs a case as well
     plant.decide(i, ("RELEASED", "UNDECIDED", 2, "A+"))
 
 
@@ -859,19 +861,18 @@ def test_held_pieces_stop_only_themselves(w: World, plant: Plant) -> None:
         assert goods.open_quantity(sub.pk) == (0, 3)
 
 
-def test_production_itself_still_refuses_a_start_beside_held_pieces(w: World, plant: Plant) -> None:
-    """GAP against DEC-150, a rule of PHASE_07 (``start.start_check``: ``units_held > 0``), not of the port:
-    Quality says CLEAR. When PHASE_07 drops that condition this test fails and is turned round."""
+def test_a_start_goes_on_beside_held_pieces(w: World, plant: Plant) -> None:
+    """DEC-150, both sides: Quality says CLEAR and Production counts held pieces as no work."""
     shop, sub = Shop(plant), plant.g.submission(6)
     plant.decide(plant.inspect(sub), ("HOLD", "UNDECIDED", 3, None), ("RELEASED", "UNDECIDED", 3, "A+"))
     with with_store():
         shop.give(3)
         assert ports.batch_hold(w.nobody.caller, plant.g.batch.pk) == Hold.CLEAR
+        a = shop.start()
+        shop.pack(a, 3)
         with pytest.raises(AleekhanError) as exc:
-            shop.start()
-        assert [e.code for e in exc.value.errors] == [str(R7.BATCH_ON_QUALITY_HOLD)]
-        plant.decide(plant.inspect(sub), ("SCRAP", "HELD", 3, None))
-        shop.pack(shop.start(), 3)
+            shop.pack(a, 1)  # a held one
+        assert reason_of(exc.value) == R7.OUTPUT_EXCEEDS_INPUT
 
 
 def test_a_critical_defect_stops_the_good_pieces_as_well(w: World, plant: Plant) -> None:

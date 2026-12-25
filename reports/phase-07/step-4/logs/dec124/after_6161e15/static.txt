@@ -1,0 +1,12 @@
+$ ruff check . ; ruff format --check . ; mypy . ; manage.py check ; makemigrations --check --dry-run ; tools/secret_scan.py
+All checks passed!
+598 files already formatted
+Success: no issues found in 598 source files
+System check identified no issues (0 silenced).
+No changes detected
+secret_scan: rules=11 text_files=4373 (tracked + untracked non-ignored) env_values_checked=0
+secret_scan: history scan skipped (pass --history)
+secret_scan: findings=0 -> PASS
+frontend typecheck pass
+ Test Files  20 passed (20)
+      Tests  268 passed (268)

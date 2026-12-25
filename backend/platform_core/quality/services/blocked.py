@@ -73,6 +73,8 @@ def decide_blocked(
         if h.status != "ACTIVE":
             refuse(R8.RELEASE_NOT_ON_HOLD, field="product_hold_id")
         goods.of_record(c, r)
+        if goods.critical_code(defect):
+            goods.case_opened(case, "ncr_id", serial_id=r.serial_id)
         if qty > goods.in_store(r.pk):
             refuse(R8.BLOCKED_GOODS_QUANTITY_EXCEEDED, field="quantity", detail="more than the store holds")
         b = c.create(
@@ -141,7 +143,8 @@ def goods_issued(
     request_id: uuid.UUID | None = None,
 ) -> str:
     """``issued_quantity``: how many pieces PHASE_09 has posted out **altogether**, so a repetition changes
-    nothing. The caller needs the right of a quality decision in Production as well. Returns the state."""
+    nothing. The caller needs ``quality.blocked_goods.hand_over`` and ``production.batch.read``
+    (Production asks). Returns the state."""
     total = inputs.integer(issued_quantity, "issued_quantity")
     pk = inputs.ident(blocked_goods_disposition_id, "blocked_goods_disposition_id")
 

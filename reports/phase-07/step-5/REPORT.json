@@ -1,0 +1,180 @@
+{
+  "phase": "PHASE_07",
+  "step": "07.5",
+  "commit_sha": "not committed yet",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK AHEAD: PHASE_07 is not formally started; authorised by the project owner",
+    "Pages 23, 28, 22, 48 (the part of 07.5 that needs no warehouse data)",
+    "Not in this part: pages 21 and 51",
+    "Mockups PROVISIONAL (DEC-068 default); no answer of the employer yet",
+    "Rework 1: REV-1051 to REV-1065 (round 1 = 9ab49b2, unfinished rework saved as a179d62f)",
+    "Rework 2: REV-1071 to REV-1074 (rework 1 = 6c0582fa); REV-1075 left to the older phases"
+  ],
+  "changes": [
+    "NEW frontend/src/pages/{OperatorTerminalPage,ShiftSupervisorPage,ProductionLinesPage,HallBoardPage,phase07Shared}.tsx",
+    "NEW frontend/src/api/phase07.ts, lib/{labels07,queries07,useIntent,useSaver}.ts, styles/phase07.css, styles/phase07-fit.css (generated)",
+    "CHANGED frontend/src: App.tsx, main.tsx, lib/nav.ts, components/{AppShell,ActionError}.tsx, pages/phase06Shared.tsx (chips 22, 23, 28 are links), pages/engTemplate.tsx (optional placeholder)",
+    "NEW tests: frontend/src/phase07.test.tsx, phase07.contract.test.ts, e2e/phase07-*.ts, e2e/phase07_server.py (E2E only)",
+    "CHANGED frontend/playwright.config.ts, e2e/fidelity/{config.ts,fidelity.spec.ts,README.md}; NEW specs page-22/23/28/48.json, tools/p07_hand_specs.py, tools/p07_fit_css.py",
+    "CHANGED backend, additive: production/{boards,performance,shifts}.py, api/phase07/{serializers,shift_views,urls}.py and tests",
+    "CHANGED docs/api/planned/phase-07.yaml (getShiftPresence, getShiftPlan, new fields), docs/discovery/PHASE_07_DISCOVERY.md",
+    "REWORK 1: one design for all writes (lib/useIntent.ts, useSaver.ts, useSeen.ts, api/http.ts time limit), pages 22, 23, 28, 48, lib/nav.ts, scripts/e2e.sh, NEW e2e/phase07-writes.spec.ts",
+    "REWORK 1, backend, additive: getCommandOutcome; optional stop times; status filter and receiver_user_id of shifts; serial_number filter and field of batches; shift times in the public board",
+    "REWORK 1, page 3 (can be taken over alone): frontend/src/pages/PlanningTowerPage.tsx, frontend/src/styles/phase05.css, frontend/src/phase05.test.tsx; measuring aid FIDELITY_MORE_LINES in e2e/fidelity/fidelity.spec.ts and README.md",
+    "REWORK 2: NEW backend/platform_core/production/closed_keys.py, POST /production/command-outcome (closeCommand) instead of getCommandOutcome, reason COMMAND_CANCELLED; frontend lib/{useIntent,useSaver,useSeen}.ts, phase07Shared.tsx, styles/phase05.css (page 3); NEW e2e/phase07-late.spec.ts, tests/test_api_phase07_closed_keys.py. No migration"
+  ],
+  "migrations": [],
+  "decisions": [
+    "DEC-018 (a) nothing recorded offline",
+    "DEC-052 no display account",
+    "DEC-113 no SWU figure until its number is given",
+    "DEC-117 corrections, DEC-118 handover, DEC-119 stops, DEC-120 (c) figures of one person",
+    "DEC-121 (a) PROVISIONAL hall board"
+  ],
+  "test_evidence": [
+    {
+      "command": "REWORK 2: npm run lint",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework2_lint.log"
+    },
+    {
+      "command": "REWORK 2: npm run typecheck",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework2_typecheck.log"
+    },
+    {
+      "command": "REWORK 2: npm test: 269 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework2_vitest.log"
+    },
+    {
+      "command": "REWORK 2: npm run build",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework2_build.log"
+    },
+    {
+      "command": "REWORK 2: E2E six PHASE_07 specs: 45 passed + backend-down 1 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework2_e2e_phase07.log"
+    },
+    {
+      "command": "REWORK 2: E2E phase05.spec.ts (page 3): 10 passed + backend-down 1 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework2_e2e_page3.log"
+    },
+    {
+      "command": "REWORK 2: FIDELITY_ENFORCE=1, pages 03, 22, 23, 28, 48 >= 95",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework2_fidelity.log"
+    },
+    {
+      "command": "REWORK 2: pytest, PHASE_07 set, contract, idempotency engine, route parity: 5803 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework2_backend_tests.log"
+    },
+    {
+      "command": "REWORK 2: ruff check, ruff format --check, mypy",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework2_backend_lint.log"
+    },
+    {
+      "command": "REWORK 2: p05/p07_fit_css.py --check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework2_fit_css_check.log"
+    },
+    {
+      "command": "REWORK 2: python3 tools/secret_scan.py",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework2_secret_scan.log"
+    },
+    {
+      "command": "npm run lint",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework1_lint.log"
+    },
+    {
+      "command": "npm run typecheck",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework1_typecheck.log"
+    },
+    {
+      "command": "npm test: 258 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework1_vitest.log"
+    },
+    {
+      "command": "npm run build",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework1_build.log"
+    },
+    {
+      "command": "p05_fit_css.py --check, p07_fit_css.py --check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework1_fit_css_check.log"
+    },
+    {
+      "command": "tools/ci_local.sh <out> e2e, complete suite: 109 passed + backend-down 1 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework1_e2e_ci.log"
+    },
+    {
+      "command": "all spec files in reversed order: 86 passed, 3 failed (phase04, phase02, phase01), 20 did not run; PHASE_07 and PHASE_06 all passed",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-07/step-5/logs/rework1_e2e_reversed.log"
+    },
+    {
+      "command": "control: reversed order without PHASE_07 specs: the same 3 fail",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-07/step-5/logs/rework1_e2e_reversed_without_phase07.log"
+    },
+    {
+      "command": "FIDELITY_ENFORCE=1: 34 pages x 4 widths >= 95",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework1_fidelity.log"
+    },
+    {
+      "command": "page 3 with two / six more lines: lowest 96.2 (second record: rework1_page03_plus6.md)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework1_page03_plus2.md"
+    },
+    {
+      "command": "pytest, PHASE_07 related set incl. planned contract: 195 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework1_backend_tests.log"
+    },
+    {
+      "command": "ruff check, ruff format --check, mypy",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework1_backend_lint.log"
+    },
+    {
+      "command": "python3 tools/secret_scan.py",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-5/logs/rework1_secret_scan.log"
+    }
+  ],
+  "security_evidence": [
+    "E2E: operator, management, QA and the supervisor of another line are refused per page and per read (403 / 404)",
+    "E2E: the answer and the page of the hall board hold no person, serial or batch",
+    "presence and shift plan need production.shift.manage and the line scope (backend tests)",
+    "one Idempotency-Key per intended action, also for two taps and a retry after a lost answer (unit and E2E)",
+    "no private source used; seeds and fixtures synthetic and labelled"
+  ],
+  "risks": [
+    "mockups PROVISIONAL (DEC-068), not answered by the employer",
+    "no approved reason code = no stop, pause or scrap; there is no page to approve reasons",
+    "starting work is refused by the real server until PHASE_06 material and PHASE_08 quality are connected; E2E uses a stand-in for named batches",
+    "thin fidelity margins: page 24 at 1180, pages 22 and 23 at 390",
+    "phase01, phase02 and phase04 specs do not pass after later specs (older than this step; CI order passes)",
+    "a browser reload drops an open entry from memory; the server knows its key for 24 h",
+    "page 22 at 390 has almost no fidelity margin (95.04)"
+  ],
+  "evidence_paths": [
+    "reports/phase-07/step-5/logs/",
+    "reports/phase-07/step-5/screenshots/",
+    "reports/phase-07/step-5/fidelity/"
+  ],
+  "review_request": "PASS",
+  "rollback": "remove the new files and revert the edited ones; no migration"
+}

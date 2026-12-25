@@ -70,7 +70,7 @@ def at(hours: float) -> datetime:
 
 # ----------------------------------------------------------------------------------------- catalogue
 def ensure_phase05_catalogue() -> None:
-    """After a transactional flush: the 0048 solver job type and the 0049 matrix v5.0 (DEC-084 PROVISIONAL),
+    """After a transactional flush: the 0048 solver job type and the 0049 matrix v5.0 (DEC-084 (a) APPROVED),
     same
     frozen values. The 0047 guard functions are DDL (not flushed)."""
     from platform_core.jobs.models import JobDefinition

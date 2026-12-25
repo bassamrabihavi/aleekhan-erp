@@ -60,6 +60,9 @@ def _event(
 
 
 def _past(value: Any, field: str) -> dt.datetime:
+    """``None``: now, by the clock of the server (REV-1053); a device never has to know the time."""
+    if value is None:
+        return db_now()
     at = aware7(value, field=field)
     if at > db_now():
         refuse(R7.INVALID, field=field, detail="a stop is recorded when it happened, not before")
@@ -69,7 +72,10 @@ def _past(value: Any, field: str) -> dt.datetime:
 def _not_before(line_id: uuid.UUID, machine_downtime_id: uuid.UUID | None) -> dt.datetime:
     """How far back a stop may begin (REV-1031), read from records: the day of the last shift of the line, or
     of an older one that is still open; without any shift today; and the stop of the machine it stands for, if
-    that began earlier."""
+    that began earlier.
+
+    ASSUMPTION of ours, not a decision (REV-1042): asked in the decision packet, part 4, question 10. It also
+    refuses yesterday's stop once yesterday is handed over and today's shift is open."""
     today = local_day(db_now())
     rows = ShiftInstance.objects.filter(line_id=line_id, business_date__lte=today)
     days = rows.exclude(status="WITHDRAWN").values_list("business_date", flat=True)
@@ -98,7 +104,7 @@ def start_downtime(
     *,
     line_id: Any,
     reason_code_id: Any,
-    started_at: Any,
+    started_at: Any = None,
     station_id: Any = None,
     activity_id: Any = None,
     machine_downtime_id: Any = None,
@@ -187,7 +193,7 @@ def resolve_downtime(
     caller: Caller,
     production_downtime_id: Any,
     *,
-    ended_at: Any,
+    ended_at: Any = None,
     expected_version: int,
     note: Any = None,
     request_id: uuid.UUID | None = None,

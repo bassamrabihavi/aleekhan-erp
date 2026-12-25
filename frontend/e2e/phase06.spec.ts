@@ -1,25 +1,29 @@
 // PHASE_06 / 06.5 E2E against the real stack (scripts/e2e.sh: Django runserver + throw-away PostgreSQL DB + Vite
 // proxy). Serial: a synthetic warehouse world and synthetic people (one per matrix v6.1 role used, a second warehouse
 // manager) are seeded on the console (phase06-helpers.ts), then the pages are used through the UI by distinct people.
-// 06.8 UI wiring: DEC-015 (a), DEC-016 (c) and DEC-097 (a) are APPROVED and matrix v6.1 grants warehouse.issue.post
-// (warehouse officer / manager) and warehouse.opening.post (owner / manager); every action they opened is exercised
-// as a REAL backend call (a success where the seed allows it, otherwise the server's business refusal, never a 409
-// RULE_NOT_APPROVED); every gate still closed keeps its 409 with the decision id.
+// 06.8 UI wiring: DEC-015 (a), DEC-016 (c), DEC-097 (a) and (final wiring) DEC-017 (b), DEC-096 (a), DEC-098 (a),
+// DEC-101 (a), DEC-106 (a) are APPROVED; matrix v6.1 grants warehouse.issue.post (warehouse officer / manager) and
+// warehouse.opening.post (owner / manager), matrix v6.2 grants warehouse.receipt.post (warehouse officer / manager).
+// Every action they opened is exercised as a REAL backend call (a success where the seed allows it, otherwise the
+// server's business refusal, never a 409 RULE_NOT_APPROVED); no rule gate of an implemented operation stays closed.
 //   STOCK-01 (page 49): stock from the API, the FRESH snapshot banner (WH-01, its basis and flags visible), a lot's
-//          availability; a cycle count created / counted / submitted by one warehouse manager, approved by ANOTHER
+//          availability; a material receipt posted by the manager (a new quarantined lot); a cycle count created / counted / submitted by one warehouse manager, approved by ANOTHER
 //          (four-eyes, MFA; DEC-015 count adjustment open), the counter cannot approve; a return from production posted
-//          by the manager (open; refused RETURN_EXCEEDS_ISSUE: nothing was issued to the serial, reserving stays closed);
+//          by the manager (open; refused RETURN_EXCEEDS_ISSUE: nothing was issued to the serial yet);
 //          the unlotted opening balance posted by the second manager after the MFA step-up (open; the server's
 //          business refusal: the only matched material already holds stock)
-//   SEP-01 (page 18): separation lines; «رزرو منتخب» is a real call refused 409 RULE_NOT_APPROVED (DEC-017 / DEC-096);
-//          the issue is open for the officer but disabled with its reason (no active reservation to issue)
-//   GAP-01 (page 19): GAP list / detail; closing is refused 409 RULE_NOT_APPROVED (DEC-098) with the decision id
+//   SEP-01 (page 18): separation lines; the issue is disabled with its reason before any reservation; «رزرو منتخب» is a
+//          real call (200; exact grade match only, DEC-096 (a)); when stock was reserved the issue opens and posts
+//   GAP-01 (page 19): GAP detail; DEC-098 (a) (06.8 GAP allocation): the officer allocates the receipt the manager
+//          posted in STOCK-01 to the referred GAP («تخصیص رسید», a real call) and the GAP closes automatically at
+//          qty_open = 0 (no manual «بستن» any more); the other GAP is cancelled by the manager with a reason
 //   REQ-01 (page 20): no requirement run can exist (supply.requirement.run WITHHELD): honest empty table, PLANNED list,
 //          the run / PR actions disabled with their reasons
-//   QA-01 (page 24): a quality hold applied by the QA inspector; release / reject stay WITHHELD in matrix v6.1 (DEC-143:
-//          the PHASE_08 quality manager decides; disabled with reason); the lot grade is refused 409 (DEC-096) after MFA
+//   QA-01 (page 24): a quality hold applied by the QA inspector; release / reject stay WITHHELD in matrix v6.2 (DEC-143:
+//          the PHASE_08 quality manager decides; disabled with reason); the lot grade is set (a real call) after MFA
 //   IMP-01 (page 43): a mapping revision proposed by the data integration officer, approved by the warehouse manager
-//          (role separation, MFA); raw cells refused 409 (DEC-101); the ERP write-back / validate stay PLANNED
+//          (role separation, MFA); raw cells listed (DEC-101 (a), formula text shown, never run); the ERP write-back /
+//          validate stay PLANNED
 //   REC-01 (page 44): findings decided by the data integration officer, signed off by a warehouse manager who is not the
 //          creator (MFA); a new reconciliation is created (DEC-015 / DEC-016 APPROVED) and opens with its findings
 //   SNAP-01 (page 43): a STAGED Rahkaran export accounted by a warehouse manager who is not its uploader (DEC-016 (c),
@@ -51,14 +55,6 @@ async function go(page: Page, hash: string, testId: string): Promise<void> {
   await page.reload();
   await expect(page.getByTestId(testId).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".state--loading")).toHaveCount(0, { timeout: 30_000 });
-}
-
-/** A 409 RULE_NOT_APPROVED shown inline, naming the decision and its Persian topic. */
-async function expectRuleBlocked(scope: Page | ReturnType<Page["getByTestId"]>, decision: RegExp): Promise<void> {
-  const box = scope.getByTestId("rule-blocked").first();
-  await expect(box).toBeVisible({ timeout: 15_000 });
-  await expect(box).toContainText(decision);
-  await expect(box).toContainText("تصویب نشده");
 }
 
 test.beforeAll(() => {
@@ -95,6 +91,23 @@ test("STOCK-01 (page 49): stock, FRESH banner, cycle count counted by one manage
   await expect(p.getByTestId("lot-availability")).toBeVisible();
   await p.keyboard.press("Escape");
   await expect(p.getByTestId("lot-dialog")).toBeHidden();
+
+  // 06.8 final wiring: the manager posts a material receipt (warehouse.receipt.post, matrix v6.2; no rule gate): the
+  // warehouse roles do not read the material master, so the dialog offers the materials of the existing lots
+  await expect(p.getByTestId("receipt-disabled")).toHaveCount(0);
+  await p.getByTestId("receipt-new").click();
+  const rcd = p.getByTestId("receipt-dialog");
+  await expect(rcd.getByTestId("receipt-gate-note")).toHaveCount(0);
+  await expect(rcd.getByTestId("receipt-material").locator(`option[value="${seed.w6.material_id}"]`)).toHaveCount(1, { timeout: 15_000 });
+  await rcd.getByTestId("receipt-material").selectOption(seed.w6.material_id);
+  await rcd.getByTestId("receipt-lot-no").fill(`SYN-RCV-${RUN.toUpperCase()}`);
+  await rcd.getByTestId("receipt-qty").fill("2");
+  await rcd.getByTestId("receipt-to").selectOption(seed.w6.bin_id);
+  await rcd.getByTestId("receipt-ref").fill(`SYN-REF-${RUN}`);
+  await rcd.getByTestId("receipt-submit").click();
+  await expect(rcd).toBeHidden({ timeout: 15_000 });
+  await expect(p.getByTestId("rule-blocked")).toHaveCount(0);
+  await expect(p.getByTestId("lot-row").filter({ hasText: `SYN-RCV-${RUN.toUpperCase()}` })).toHaveCount(1, { timeout: 15_000 });
 
   // the manager opens a cycle count, counts a line and submits it
   const before = await p.getByTestId("count-row").count();
@@ -135,7 +148,7 @@ test("STOCK-01 (page 49): stock, FRESH banner, cycle count counted by one manage
   await whm2.page.keyboard.press("Escape");
 
   // 06.8: the return from production is open for the manager (warehouse.issue.post, matrix v6.1): a real call that the
-  // server refuses on the business rule (nothing was issued to the serial: reserving stays closed by DEC-017 / DEC-096)
+  // server refuses on the business rule (nothing was issued to the serial yet: SEP-01 runs after this test)
   await expect(p.getByTestId("return-disabled")).toHaveCount(0);
   await p.getByTestId("return-new").click();
   const rd = p.getByTestId("return-dialog");
@@ -174,40 +187,79 @@ test("STOCK-01 (page 49): stock, FRESH banner, cycle count counted by one manage
   });
 });
 
-test("SEP-01 (page 18): separation lines; reserve refused 409 (DEC-017 / DEC-096); issue open but nothing reserved", async ({ browser }) => {
+test("SEP-01 (page 18): separation lines; reserve is a real call (DEC-017 (b) / DEC-096 (a) APPROVED); issue after it", async ({ browser }) => {
   const x = await who("who", browser);
   const p = x.page;
   await go(p, `/warehouse/separations/${seed.w6.separation_id}`, "separation-page");
   await expect(p.getByTestId("sep-no").first()).toContainText(seed.w6.separation_no);
   await expect(p.getByTestId("sep-row").first()).toBeVisible();
-  await expect(p.getByTestId("sep-gate-note")).toContainText("DEC-017");
-  await expect(p.getByTestId("sep-gate-note")).toContainText("DEC-096");
-  await expect(p.getByTestId("sep-gate-note")).not.toContainText("DEC-097");
-  // 06.8: the officer holds warehouse.issue.post (v6.1); with no active reservation the issue says why (not WITHHELD)
+  await expect(p.getByTestId("sep-gate-note")).toHaveCount(0);
+  // the officer holds warehouse.issue.post (v6.1); with no active reservation the issue says why (not WITHHELD)
   const issue = p.getByTestId("sep-issue-disabled");
   await expect(issue).toBeDisabled();
-  await expect(issue).toHaveAttribute("title", /رزرو فعالی برای حواله نیست.*DEC-017/);
+  await expect(issue).toHaveAttribute("title", /رزرو فعالی برای حواله نیست/);
   await expect(issue).not.toHaveAttribute("title", /WITHHELD/);
+  const reserved = p.waitForResponse((r) => r.request().method() === "POST" && /\/separations\/[0-9a-f-]+\/reserve$/.test(new URL(r.url()).pathname));
   await p.getByTestId("sep-reserve").click();
-  await expectRuleBlocked(p, /DEC-0(17|96)/);
+  expect((await reserved).status()).toBe(200);
+  await expect(p.getByTestId("rule-blocked")).toHaveCount(0);
+  await expect(p.getByTestId("action-error")).toHaveCount(0);
+  // exact match only: when an eligible lot was reserved the issue opens and posts one unit
+  await expect(p.getByTestId("sep-issue").or(p.getByTestId("sep-issue-disabled"))).toBeVisible({ timeout: 15_000 });
+  if ((await p.getByTestId("sep-issue").count()) > 0) {
+    await p.getByTestId("sep-issue").click();
+    const d = p.getByTestId("sep-issue-dialog");
+    await d.getByTestId("sep-issue-qty").first().fill("1");
+    await d.getByTestId("sep-issue-submit").click();
+    await expect(d).toBeHidden({ timeout: 15_000 });
+    await expect(p.getByTestId("rule-blocked")).toHaveCount(0);
+  }
   await expectNoAxeViolations(p);
   await shots6(p, "separation", async () => {
     await expect(p.getByTestId("sep-table")).toBeVisible();
   });
 });
 
-test("GAP-01 (page 19): GAP detail; closing refused 409 RULE_NOT_APPROVED (DEC-098)", async ({ browser }) => {
-  const p = (await who("who", browser)).page;
+test("GAP-01 (page 19): receipt -> «تخصیص رسید» -> the GAP closes automatically (DEC-098 (a)); only the manager cancels, with a reason", async ({ browser }) => {
   const gapId = seed.w6.gap_ids[0] ?? "";
+  const referred = seed.w6.gap_ids[1] ?? "";
+  // the officer (warehouse.receipt.post) allocates; no cancel (matrix v6.2: warehouse.gap.cancel = manager) and no manual close
+  const o = (await who("who", browser)).page;
+  await go(o, `/warehouse/gaps/${referred}`, "gap-page");
+  await expect(o.getByTestId("gap-row").first()).toBeVisible();
+  await expect(o.getByTestId("gap-cancel")).toHaveCount(0);
+  await expect(o.getByTestId("gap-close")).toHaveCount(0);
+  await expect(o.getByTestId("gap-close-disabled")).toHaveCount(0);
+  await o.getByTestId("gap-allocate").click();
+  const ad = o.getByTestId("gap-allocate-dialog");
+  // the receipt the manager posted in STOCK-01 (2 units of the seeded material) covers the referred GAP (2 open)
+  const row = ad.getByTestId("gap-allocate-row").filter({ hasText: `SYN-RCV-${RUN.toUpperCase()}` });
+  await expect(row).toHaveCount(1, { timeout: 15_000 });
+  await row.getByTestId("gap-allocate-pick").check();
+  await expect(ad.getByTestId("gap-allocate-qty")).toHaveValue("2");
+  const allocated = o.waitForResponse((r) => r.request().method() === "POST" && /\/gaps\/[0-9a-f-]+\/allocate-receipt$/.test(new URL(r.url()).pathname));
+  await ad.getByTestId("gap-allocate-submit").click();
+  const res = await allocated;
+  expect(res.status()).toBe(200);
+  expect(((await res.json()) as { state: string; qty_open: string }).state).toBe("CLOSED");
+  await expect(ad).toBeHidden({ timeout: 15_000 });
+  await expect(o.getByTestId("gap-alloc-result")).toContainText("بسته");
+  await expect(o.getByTestId("gap-alloc-result")).toContainText("خودکار بسته شد");
+  await expect(o.getByTestId("gap-allocate")).toHaveCount(0, { timeout: 15_000 }); // a closed GAP offers no action
+  await expect(o.getByTestId("rule-blocked")).toHaveCount(0);
+  const p = (await who("whm", browser)).page;
   await go(p, `/warehouse/gaps/${gapId}`, "gap-page");
   await expect(p.getByTestId("gap-row").first()).toBeVisible();
-  await expect(p.getByTestId("gap-gate-note")).toContainText("DEC-098");
-  await p.getByTestId("gap-close").click();
-  const d = p.getByTestId("gap-close-dialog");
-  await d.getByTestId("reason-input").fill(`بستن ساختگی ${RUN} (${SYN_LABEL})`);
+  await expect(p.getByTestId("gap-gate-note")).toHaveCount(0);
+  await expect(p.getByTestId("gap-close-disabled")).toHaveCount(0);
+  await expect(p.getByTestId("gap-allocate")).toBeEnabled();
+  await p.getByTestId("gap-cancel").click();
+  const d = p.getByTestId("gap-cancel-dialog");
+  await d.getByTestId("reason-input").fill(`لغو ساختگی ${RUN} (${SYN_LABEL})`);
   await d.getByTestId("reason-submit").click();
-  await expectRuleBlocked(d, /DEC-098/);
-  await p.keyboard.press("Escape");
+  await expect(d).toBeHidden({ timeout: 15_000 });
+  await expect(p.getByTestId("rule-blocked")).toHaveCount(0);
+  await expect(p.getByTestId("gap-cancel")).toHaveCount(0, { timeout: 15_000 });
   await expectNoAxeViolations(p);
   await shots6(p, "gap", async () => {
     await expect(p.getByTestId("gap-table")).toBeVisible();
@@ -219,7 +271,7 @@ test("REQ-01 (page 20): no run can exist (WITHHELD): honest empty table, PLANNED
   await go(p, "/supply/requirements", "requirements-page");
   await expect(p.getByTestId("req-empty")).toBeVisible();
   await expect(p.getByTestId("req-list-planned")).toContainText("هنوز در دسترس نیست");
-  await expect(p.getByTestId("req-gate-note")).toContainText("DEC-017");
+  await expect(p.getByTestId("req-gate-note")).toHaveCount(0);
   for (const id of ["req-run-disabled", "req-pr-disabled"]) await expect(p.getByTestId(id)).toBeDisabled();
   await expect(p.getByTestId("req-run-disabled")).toHaveAttribute("title", /.+/);
   // an unknown run id: the honest not-found / error state, never sample data
@@ -234,7 +286,7 @@ test("REQ-01 (page 20): no run can exist (WITHHELD): honest empty table, PLANNED
   });
 });
 
-test("QA-01 (page 24): hold applied by QA; the inspector neither releases nor rejects (DEC-143); grade by the quality manager refused 409 (DEC-096) after MFA", async ({ browser }) => {
+test("QA-01 (page 24): hold applied by QA; the inspector neither releases nor rejects (DEC-143); grade set by the quality manager after MFA (DEC-096 (a))", async ({ browser }) => {
   const qa = await who("qa", browser);
   const p = qa.page;
   await go(p, "/qa/materials", "qa-page");
@@ -261,11 +313,16 @@ test("QA-01 (page 24): hold applied by QA; the inspector neither releases nor re
   await go(qm.page, "/qa/materials", "qa-page");
   await qm.page.getByTestId("qa-row").filter({ hasText: seed.w6.quarantine_lot_no }).getByTestId("qa-open").click();
   const g = qm.page.getByTestId("qa-lot-dialog");
-  await g.getByTestId("qa-grade").fill("A");
+  await expect(g.getByTestId("qa-grade-gate")).toHaveCount(0);
+  await g.getByTestId("qa-grade").fill(`SYN-A-${RUN}`);
+  const graded = qm.page.waitForResponse((r) => r.request().method() === "POST" && /\/qa\/material-lots\/[0-9a-f-]+\/grade$/.test(new URL(r.url()).pathname) && r.status() !== 401 && r.status() !== 403, { timeout: 60_000 });
   await g.getByTestId("qa-grade-submit").click();
   await answerStepUp(qm.page, qm.totp, 4000);
-  await expectRuleBlocked(g, /DEC-096/);
+  expect((await graded).status()).toBe(200);
+  await expect(g.getByTestId("action-error")).toHaveCount(0, { timeout: 15_000 });
+  await expect(g.getByTestId("rule-blocked")).toHaveCount(0);
   await p.keyboard.press("Escape");
+  await expect(p.getByTestId("qa-row").filter({ hasText: seed.w6.quarantine_lot_no })).toContainText(`SYN-A-${RUN}`, { timeout: 15_000 });
   await expect(p.getByTestId("qa-alert")).toHaveCount(holdsBefore + 1, { timeout: 15_000 });
   await expectNoAxeViolations(p);
   await shots6(p, "qa-materials", async () => {
@@ -273,7 +330,7 @@ test("QA-01 (page 24): hold applied by QA; the inspector neither releases nor re
   });
 });
 
-test("IMP-01 (page 43): mapping revision proposed by data integration, approved by the warehouse manager (MFA); raw cells 409", async ({ browser }) => {
+test("IMP-01 (page 43): mapping revision proposed by data integration, approved by the warehouse manager (MFA); raw cells listed (DEC-101 (a))", async ({ browser }) => {
   const dio = await who("dio", browser);
   const p = dio.page;
   await go(p, "/integration/imports", "page-imports");
@@ -286,15 +343,17 @@ test("IMP-01 (page 43): mapping revision proposed by data integration, approved 
   await rd.getByTestId("revision-submit").click();
   await expect(rd).toBeHidden({ timeout: 15_000 });
   await expect(p.getByTestId("revision-approve-disabled")).toBeDisabled();
-  // raw cells: a real call refused 409 (DEC-101)
+  // raw cells: a real call (DEC-101 (a)): every cell kept, formula text shown to the data integration officer
   await p.getByTestId("batch-row").first().getByTestId("batch-open").click();
   await expect(p.getByTestId("batch-detail")).toBeVisible();
   await expect(p.getByTestId("batch-validate-planned")).toBeDisabled();
   await expect(p.getByTestId("batch-validate-planned")).toHaveAttribute("title", /ساخته نشده/);
   await p.getByTestId("raw-cells").click();
   const raw = p.getByTestId("raw-cells-state");
-  await expect(raw.getByTestId("raw-gate-note")).toContainText("DEC-101");
-  await expect(raw.getByTestId("state-error")).toContainText(/DEC-101|تصویب/, { timeout: 15_000 });
+  await expect(raw.getByTestId("raw-gate-note")).toHaveCount(0);
+  await expect(raw.getByTestId("raw-cells-table")).toBeVisible({ timeout: 15_000 });
+  await expect(raw.getByTestId("raw-cell-row").first()).toBeVisible();
+  await expect(raw.getByTestId("state-error")).toHaveCount(0);
   await expectNoAxeViolations(p);
 
   const whm = await who("whm", browser);
@@ -442,6 +501,9 @@ test("denied roles: the viewer sees read-only pages, disabled actions and the ho
   await expect(v.getByTestId("return-disabled")).toBeDisabled();
   await expect(v.getByTestId("return-new")).toHaveCount(0);
   await expect(v.getByTestId("opening-new")).toHaveCount(0);
+  await expect(v.getByTestId("receipt-disabled")).toBeDisabled();
+  await expect(v.getByTestId("receipt-disabled")).toHaveAttribute("title", /warehouse\.receipt\.post/);
+  await expect(v.getByTestId("receipt-new")).toHaveCount(0);
   await go(v, `/warehouse/separations/${seed.w6.separation_id}`, "separation-page");
   await expect(v.getByTestId("sep-reserve-disabled")).toBeDisabled();
   await expect(v.getByTestId("sep-reserve")).toHaveCount(0);
@@ -449,6 +511,8 @@ test("denied roles: the viewer sees read-only pages, disabled actions and the ho
   await expect(v.getByTestId("sep-issue")).toHaveCount(0);
   await go(v, `/warehouse/gaps/${seed.w6.gap_ids[0] ?? ""}`, "gap-page");
   await expect(v.getByTestId("gap-close")).toHaveCount(0);
+  await expect(v.getByTestId("gap-allocate")).toHaveCount(0);
+  await expect(v.getByTestId("gap-cancel")).toHaveCount(0);
   await go(v, "/qa/materials", "qa-page");
   await v.getByTestId("qa-row").first().getByTestId("qa-open").click();
   await expect(v.getByTestId("qa-hold-disabled")).toBeDisabled();

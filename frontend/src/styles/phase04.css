@@ -809,3 +809,17 @@
 .p4sheet [data-testid="sheet-aggregate"] {
   margin-block-start: 16px;
 }
+/* page 16 tablet (06.8 fidelity fix): the eight page chips share one row like pages 18 / 19 / 20 (the full title
+   stays in the tooltip) */
+@media (min-width: 601px) and (max-width: 900px) {
+  .p3page--p16 .p3chips {
+    overflow: hidden;
+  }
+  .p3page--p16 .p3chips__item {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

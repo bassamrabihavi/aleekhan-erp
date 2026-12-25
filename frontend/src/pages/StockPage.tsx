@@ -1,10 +1,11 @@
 // Page 49 «موجودی، شمارش دوره‌ای و مرجوعی مواد» (MOCK_UI_BINDING §11 / PHASE_06_DISCOVERY §9.7): the operational lots
 // with their place, quality and grade beside the Rahkaran snapshot banner (WH-01; Rahkaran stays the official stock,
 // read only), the cycle counts (start, count lines, submit, approve / reject by another person with MFA) and the
-// remnant lots, the return from production and the opening balance. The gating comes from the one table of
-// api/phase06 (GATED6 / WITHHELD6): DEC-015 (a) and DEC-095 (c) are APPROVED, so the return (warehouse.issue.post) and
-// the opening balance (warehouse.opening.post, MFA) are real calls for the roles of matrix v6.1; every other role sees
-// them disabled with the reason. Free stock is the DEC-015 (a) figure; a quarantined or held lot is never free.
+// remnant lots, the physical receipt, the return from production and the opening balance. The gating comes from the
+// one table of api/phase06 (GATED6 / WITHHELD6): DEC-015 (a), DEC-017 (b) and DEC-095 (c) are APPROVED, so the receipt
+// (warehouse.receipt.post, matrix v6.2), the return (warehouse.issue.post) and the opening balance
+// (warehouse.opening.post, MFA) are real calls for their roles; every other role sees them disabled with the reason.
+// Free stock is the DEC-015 (a) figure; a quarantined or held lot is never free.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -67,7 +68,7 @@ function StockWorkspace() {
   const [lotOpen, setLotOpen] = useState<MaterialLot | null>(null);
   const [countOpen, setCountOpen] = useState<string | null>(null);
   const [newCount, setNewCount] = useState(false);
-  const [posting, setPosting] = useState<"return" | "opening" | null>(null);
+  const [posting, setPosting] = useState<"receipt" | "return" | "opening" | null>(null);
   const banner = useSnapshotBanner();
   const reserved = useCount("/warehouse/reservations", { state: "RESERVED" }, can(PERM6.reservationRead));
   const quarantine = useCount("/warehouse/lots", { quality_status: "QUARANTINE" }, true);
@@ -169,7 +170,7 @@ function StockWorkspace() {
             )}
           </DataView>
           <P6Pager paging={lotPaging} next={lots.data?.page.next_cursor} />
-          <p className="alert6" role="note">موجودی آزاد فقط از Lot «مجاز» منهای رزرو است (DEC-015 مصوب)؛ Lot قرنطینه یا Hold هرگز آزاد نیست و موجودی A برای سفارش A+ تخصیص نمی‌یابد (DEC-096 تصویب نشده).</p>
+          <p className="alert6" role="note">موجودی آزاد فقط از Lot «مجاز» منهای رزرو است (DEC-015 مصوب)؛ Lot قرنطینه یا Hold هرگز آزاد نیست و موجودی A برای سفارش A+ تخصیص نمی‌یابد (DEC-096 مصوب: فقط هم‌گرید).</p>
         </Section>
         <Section fid="counts" title="شمارش، بازگشت و Remnant چرم" titleId="p49-counts" testId="counts-panel">
           <DataView query={counts} loading="در حال دریافت شمارش‌ها…" errorTitle="شمارش‌ها دریافت نشد">
@@ -203,6 +204,11 @@ function StockWorkspace() {
           <P6Pager paging={countPaging} next={counts.data?.page.next_cursor} label="شمارش‌ها" />
           <P6Pager paging={remPaging} next={remnants.data?.page.next_cursor} label="Remnantها" />
           <div className="actions6">
+            {can(PERM6.receiptPost) ? (
+              <button type="button" className="btn btn--outline btn--compact" onClick={() => { setPosting("receipt"); }} data-testid="receipt-new">ثبت رسید مواد</button>
+            ) : (
+              <DisabledAction label="ثبت رسید مواد" reason="رسید فیزیکی فقط با کارشناس یا مدیر انبار مواد است (warehouse.receipt.post)؛ تأمین رسید ثبت نمی‌کند." testId="receipt-disabled" />
+            )}
             {can(PERM6.issuePost) ? (
               <button type="button" className="btn btn--outline btn--compact" onClick={() => { setPosting("return"); }} data-testid="return-new">ثبت بازگشت مواد</button>
             ) : (
@@ -227,6 +233,7 @@ function StockWorkspace() {
       </Section>
       {lotOpen ? <LotDialog lot={lotOpen} onClose={() => { setLotOpen(null); }} /> : null}
       {countOpen ? <CountDialog id={countOpen} onClose={() => { setCountOpen(null); }} /> : null}
+      {posting === "receipt" ? <ReceiptDialog onClose={() => { setPosting(null); }} /> : null}
       {posting === "return" ? <ReturnDialog onClose={() => { setPosting(null); }} /> : null}
       {posting === "opening" ? <OpeningDialog onClose={() => { setPosting(null); }} /> : null}
       {newCount ? <NewCountDialog onClose={() => { setNewCount(false); }} onDone={(id) => { setNewCount(false); setCountOpen(id); }} /> : null}
@@ -328,7 +335,64 @@ function MoveDialog({ lot, onClose }: { lot: MaterialLot; onClose: () => void })
   );
 }
 
-// ------------------------------------------------------------------------------------------------ return / opening
+// ------------------------------------------------------------------------------------------------ receipt / return / opening
+/** A physical receipt (postMaterialReceipt, warehouse.receipt.post; DEC-015 (a) and DEC-017 (b) APPROVED): one line in
+ * the material's stock unit, or in another unit only through an APPROVED factor row (the server refuses
+ * UOM_CONVERSION_MISSING). The new lot starts in quarantine with an incoming hold (DEC-099 (a), recommended option). */
+function ReceiptDialog({ onClose }: { onClose: () => void }) {
+  const act = useAction();
+  const locs = useLocations();
+  const mats = useMaterials();
+  // the warehouse roles do not read the material master (matrix v4.0): then the materials of the existing lots are
+  // offered (code unknown: short id), with their stock unit
+  const lots = useAllPages([...K6.stock, "receipt-lots"], "/warehouse/lots", g6.lotPage);
+  const fromMaster = (mats.data?.items ?? []).map((m) => ({ id: m.material_id, label: `${m.code} · ${m.canonical_name_fa}`, uom: m.base_uom }));
+  const fromLots = [...new Map((lots.data?.items ?? []).filter((l) => l.lot_kind !== "UNLOTTED").map((l) => [l.material_id, { id: l.material_id, label: `ماده ${l.material_id.slice(0, 8)}`, uom: l.uom }])).values()];
+  const choices = fromMaster.length > 0 ? fromMaster : fromLots;
+  const [materialId, setMaterialId] = useState("");
+  const [lotNo, setLotNo] = useState("");
+  const [kind, setKind] = useState<"LOT" | "ROLL">("LOT");
+  const [q, setQ] = useState("");
+  const [uom, setUom] = useState("");
+  const [to, setTo] = useState("");
+  const [ref, setRef] = useState("");
+  const mat = choices.find((m) => m.id === materialId);
+  const unit = uom.trim() || mat?.uom || "";
+  const ok = !!mat && lotNo.trim() !== "" && q.trim() !== "" && unit !== "" && !!to;
+  return (
+    <Dialog title="ثبت رسید فیزیکی مواد" onClose={onClose} testId="receipt-dialog">
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!mat) return;
+          const body = {
+            received_at: new Date().toISOString(),
+            external_ref: ref.trim() || null,
+            lines: [{ material_id: mat.id, lot_no: lotNo.trim(), lot_kind: kind, qty: q.trim(), uom: unit, to_location_id: to, owner_kind: "COMPANY" }],
+          };
+          void act.run((key) => send6("/warehouse/receipts", g6.receipt, body, key), [K6.stock, K6.qa, K6.gaps]).then((r) => { if (r) onClose(); });
+        }}
+      >
+        <GateNote decisions={GATED6.postMaterialReceipt ?? []} testId="receipt-gate-note" />
+        <Field label="ماده">{(id) => <select id={id} className="input" value={materialId} onChange={(e) => { setMaterialId(e.target.value); setUom(""); }} data-testid="receipt-material"><option value="">— انتخاب —</option>{choices.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>}</Field>
+        <Field label="شماره Lot / Roll">{(id) => <input id={id} className="input" dir="ltr" value={lotNo} onChange={(e) => { setLotNo(e.target.value); }} data-testid="receipt-lot-no" />}</Field>
+        <Field label="نوع">{(id) => <select id={id} className="input" value={kind} onChange={(e) => { setKind(e.target.value as typeof kind); }} data-testid="receipt-kind"><option value="LOT">Lot</option><option value="ROLL">Roll (اندازه اندازه‌گیری‌شده)</option></select>}</Field>
+        <Field label="مقدار">{(id) => <input id={id} className="input" inputMode="decimal" value={q} onChange={(e) => { setQ(e.target.value); }} data-testid="receipt-qty" />}</Field>
+        <Field label={`واحد${mat ? ` (واحد موجودی ${mat.uom})` : ""}`}>{(id) => <input id={id} className="input" dir="ltr" value={uom} placeholder={mat?.uom ?? ""} onChange={(e) => { setUom(e.target.value); }} data-testid="receipt-uom" />}</Field>
+        <Field label="به مکان">{(id) => <select id={id} className="input" value={to} onChange={(e) => { setTo(e.target.value); }} data-testid="receipt-to"><option value="">— انتخاب —</option>{(locs.data?.items ?? []).filter((l) => l.status === "ACTIVE").map((l) => <option key={l.warehouse_location_id} value={l.warehouse_location_id}>{l.code} · {LOCATION_KIND[l.kind] ?? l.kind}</option>)}</select>}</Field>
+        <Field label="مرجع بیرونی (اختیاری)">{(id) => <input id={id} className="input" dir="ltr" value={ref} onChange={(e) => { setRef(e.target.value); }} data-testid="receipt-ref" />}</Field>
+        <p className="field__hint">واحد دیگر فقط با ضریب تبدیل تأییدشده (پیشنهاد و تأیید دو نفر، DEC-017 مصوب) پذیرفته می‌شود؛ Lot تازه در قرنطینه باز می‌شود.</p>
+        <ActionError error={act.error} />
+        <div className="form__actions">
+          <button type="submit" className="btn btn--primary" disabled={act.pending || !ok} data-testid="receipt-submit">ثبت رسید</button>
+          <button type="button" className="btn btn--secondary" onClick={onClose}>انصراف</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 /** A return from production (postMaterialReturn, warehouse.issue.post; DEC-015 (a) APPROVED, DEC-105 (a) for the
  * remnant): never more than was issued from the lot to the serial (the server refuses RETURN_EXCEEDS_ISSUE). */
 function ReturnDialog({ onClose }: { onClose: () => void }) {

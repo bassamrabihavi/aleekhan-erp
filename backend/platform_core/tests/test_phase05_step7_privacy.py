@@ -2,7 +2,7 @@
 Real session authentication, real PostgreSQL, synthetic users and data only (R-38, DEC-060, DEC-086 (a)).
 
 1. The matrix is the seed: on the migrated database (non-transactional), the grants of every PHASE_05 action
-   for every seeded role equal the frozen constant ``0049.GRANTS`` (DEC-084 PROVISIONAL); MFA / BA / SoD
+   for every seeded role equal the frozen constant ``0049.GRANTS`` (DEC-084 (a) APPROVED); MFA / BA / SoD
    flags equal ``0049.PERMISSIONS``. Threat rows of docs/security/PHASE_05_SECURITY_CHECKLIST.md pinned here:
    the planning officer approves nothing (it applies an approved run only); a run approval and a schedule
    apply are both needed (two rights, two people by the engine: ``APPROVER_IS_SCENARIO_CREATOR``);

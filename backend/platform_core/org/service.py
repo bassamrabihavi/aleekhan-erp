@@ -327,7 +327,7 @@ def assign_position(
     request_id: uuid.UUID | None = None,
 ) -> PositionAssignment:
     """PRIMARY (one per person at any instant, up to the position capacity) or ACTING (always ends)."""
-    from platform_core.identity.models import User
+    from platform_core.identity.models import AccountKind, User
 
     _guard(caller)
     text = _reason(reason)
@@ -341,6 +341,11 @@ def assign_position(
             or not User.objects.filter(pk=user_id).exists()
         ):
             raise NotFound()
+        if User.objects.filter(pk=user_id, account_kind=AccountKind.DISPLAY).exists():
+            raise ValidationFailed(
+                "the account of the hall screen is not a person (DEC-121)",
+                errors=[FieldError("user_id", "ACCOUNT_IS_NOT_A_PERSON")],
+            )
         values: dict[str, Any] = {
             "position_id": position_id,
             "user_id": user_id,

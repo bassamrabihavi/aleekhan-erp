@@ -701,7 +701,7 @@ an allocation insert waits for a retiring transaction and re-reads the committed
 Engine rules (solver, consumption period match, frozen-window carry-over, transfer donor checks, TOOL / RACK
 resource existence), audit / outbox event types of PHASE_05 (05.3 / 05.6), API (05.4), UI (05.5).
 
-## 11. PHASE_06 tables (migrations 0051-0054, step 06.2; 0055-0060 in 06.3 - 06.8)
+## 11. PHASE_06 tables (migrations 0051-0054, step 06.2; 0055-0061 in 06.3 - 06.8)
 
 Status: built in 06.2 (2026-12-22, `cloud-vm`, no `ALEEKHAN_PRIVATE_DIR`) from the 06.1 logical model
 (`docs/discovery/PHASE_06_DISCOVERY.md` section 7, INV-06-01 … INV-06-14; machines `STATE_TRANSITIONS.md` §9).
@@ -758,6 +758,7 @@ supply_order_line_received_v = Σ not reversed RECEIPT entries of the line's lot
 | `0058_phase06_integration` | 06.6: `warehouse_input_signal` (append-only, UNIQUE source event + delivery) and `warehouse_input_need` (OPEN -> RESOLVED / DISMISSED, one OPEN need per reason + target), `fk_` names, generic triggers | **refused** (`PHASE06_INTEGRATION_ROLLBACK_REFUSED`) while a row exists in either table |
 | `0059_phase06_profile_revision_decision_guard` | 06.6 (PHASE_08 thread request): `trg_integration_import_profile_revision_d_decision_only` - a status change of an import-profile revision changes only the decision columns (`ck_integration_import_profile_revision_decision_only`) | trigger and function dropped (0052 behaviour) |
 | `0060_dec015_matrix_v61` | 06.8, matrix v6.1 (DEC-015 (a) APPROVED 2026-12-23): grants `warehouse.issue.post` (warehouse_officer, warehouse_manager) and `warehouse.opening.post` (owner_admin, warehouse_manager); owner exception of `ck_role_technical_no_business_approval` 31 -> 32 pairs; the three roles -> 6.1; `warehouse.receipt.post`, `supply.requirement.run` (DEC-017) and `qa.material_hold.release` (DEC-143) stay granted to nobody | the four grants removed, the three roles back on 6.0, the 0054 guard bodies restored byte-identically (not refused: no role or catalogue row is removed) |
+| `0061_dec017_matrix_v62` | 06.8 final wiring, matrix v6.2 (DEC-017 (b) APPROVED 2026-12-24): grants `warehouse.receipt.post` (warehouse_officer, warehouse_manager); the two roles -> 6.2 (owner_admin stays 6.1); `supply.requirement.run` (operation PLANNED) and `qa.material_hold.release` (DEC-143) stay granted to nobody; no SQL guard change | the two grants removed, the two roles back on 6.1 (not refused: no role or catalogue row is removed) |
 
 ### 11.2 Stock guards and lock order
 - `phase06_ledger_post` (AFTER INSERT on the ledger): lot `FOR SHARE`, the balance rows of the touched locations

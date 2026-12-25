@@ -1,0 +1,68 @@
+...............F........................................................ [ 77%]
+.....................                                                    [100%]
+=================================== FAILURES ===================================
+______________ test_who_sends_no_write_closes_no_key[it_ops-200] _______________
+
+w = <platform_core.tests.test_api_phase07_closed_keys.Work object at 0x7fd5f43b0140>
+role = 'it_ops', status = 200
+
+    @pytest.mark.parametrize(
+        ("role", "status"),
+        [
+            ("line_supervisor", 200),
+            ("production_manager", 200),
+            ("planning_manager", 200),  # decides line splits
+            ("planning_officer", 200),
+            ("it_ops", 200),  # registers the devices
+            ("qa_inspector", 403),
+            ("warehouse_officer", 403),
+            ("management_viewer", 403),
+            ("owner_admin", 403),
+        ],
+    )
+    def test_who_sends_no_write_closes_no_key(w: Work, role: str, status: int) -> None:
+        """No fresh second factor is asked for, also where the write itself needs one."""
+        key = uuid.uuid4()
+>       out = w.h.person(role).do(OUTCOME, key=key, status=status)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+platform_core/tests/test_api_phase07_closed_keys.py:300: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <platform_core.tests.phase07_api.Person object at 0x7fd5f508af00>
+path = '/production/command-outcome', data = None, v = None, status = 200
+key = UUID('3068a2e9-1bf1-495d-8ca5-39465bb7165e'), method = 'post'
+
+    def do(
+        self,
+        path: str,
+        data: Any = None,
+        *,
+        v: Any = None,
+        status: int | None = None,
+        key: Any = None,
+        method: str = "post",
+    ) -> Any:
+        """A write; ``v``: a version, or an answer that carries one. Any success if no ``status`` is given."""
+        headers = {"HTTP_IDEMPOTENCY_KEY": str(key or uuid.uuid4())}
+        if v is not None:
+            headers["HTTP_IF_MATCH"] = f'"{v["row_version"] if isinstance(v, dict) else v}"'
+        r = self.send(method, path, data, **headers)
+>       assert r.status_code == status if status else r.status_code in (200, 201), r.content
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: b'{"type":"https://errors.aleekhan.invalid/ACCESS_DENIED","title":"Access denied","status":403,"code":"ACCESS_DENIED","message_fa":"\xd8\xb4\xd9\x85\xd8\xa7 \xd9\x85\xd8\xac\xd9\x88\xd8\xb2 \xd8\xa7\xd9\x86\xd8\xac\xd8\xa7\xd9\x85 \xd8\xa7\xdb\x8c\xd9\x86 \xda\xa9\xd8\xa7\xd8\xb1 \xd8\xb1\xd8\xa7 \xd9\x86\xd8\xaf\xd8\xa7\xd8\xb1\xdb\x8c\xd8\xaf.","request_id":"45de52eb-6689-4028-9b07-8ee4aa4fe5e4"}'
+
+platform_core/tests/phase07_api.py:100: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+{"ts": "2026-12-24T15:45:50.560+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4df16612-9b4f-4fe8-983a-ccf43703cd5c", "event": "http_request", "method": "POST", "path": "/api/v1/production/batch-operations/496e59b1-010c-4fbf-9ee2-f9e31f5cbaca/activities", "status": 201, "duration_ms": 200.4}
+------------------------------ Captured log setup ------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-24T15:45:50.751+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "45de52eb-6689-4028-9b07-8ee4aa4fe5e4", "event": "http_request", "method": "POST", "path": "/api/v1/production/command-outcome", "status": 403, "duration_ms": 147.1, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T15:45:50.751+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/production/command-outcome", "request_id": "45de52eb-6689-4028-9b07-8ee4aa4fe5e4"}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/production/command-outcome
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase07_closed_keys.py::test_who_sends_no_write_closes_no_key[it_ops-200]
+1 failed, 92 passed in 287.12s (0:04:47)

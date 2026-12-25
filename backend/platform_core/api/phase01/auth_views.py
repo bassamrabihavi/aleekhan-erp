@@ -128,6 +128,7 @@ class LogoutView(SessionView):
     idempotent = False  # authentication ceremony (C-27)
     allow_mfa_pending = True
     allow_password_change = True
+    allow_display = True
 
     def post(self, request: Request) -> Response:
         sessions.logout(self.caller(), request_id=self.rid())
@@ -138,6 +139,7 @@ class LogoutView(SessionView):
 
 class CurrentSessionView(SessionView):
     allow_password_change = True
+    allow_display = True
 
     def get(self, request: Request) -> Response:
         caller = self.caller()
@@ -172,6 +174,7 @@ class RevokeMySessionView(SessionView):
 class ChangePasswordView(SessionView):
     idempotent = False  # authentication ceremony (C-27)
     allow_password_change = True
+    allow_display = True
 
     def post(self, request: Request) -> Response:
         data = body_of(request, "PasswordChangeRequest")
@@ -199,6 +202,8 @@ class MfaEnrolmentConfirmView(SessionView):
 
 
 class MeView(SessionView):
+    allow_display = True
+
     def get(self, request: Request) -> Response:
         caller = self.caller()
         user = User.objects.get(pk=caller.user_id)
@@ -217,6 +222,8 @@ class MeView(SessionView):
 
 
 class MyPermissionsView(SessionView):
+    allow_display = True
+
     def get(self, request: Request) -> Response:
         caller = self.caller()
         body = S.effective_permissions(caller.user_id, db_now())

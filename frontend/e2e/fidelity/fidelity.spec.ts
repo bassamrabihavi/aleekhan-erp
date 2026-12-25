@@ -23,11 +23,13 @@ import { capturePlan, clampToView, gridFor, structureSimilarity, type CapturePla
 import { login, SYN_PW_P2, type Person, type Session } from "../phase02-helpers";
 import { worldPy, type World5 } from "../phase05-seed";
 import { world6Py, type World6 } from "../phase06-seed";
+import { maint51Py } from "../phase07-maint-seed";
+import { world7Py } from "../phase07-seed";
 import { fidelity9Py, seedPermissions9, seedStore9 } from "../phase09-seed";
 
 test.describe.configure({ mode: "serial" });
 test.use({ trace: "off" });
-test.setTimeout(1_800_000); // 06.5: 31 pages x 4 widths take ~20 min (23 pages fitted 15 min); a run-time limit, not a scoring parameter
+test.setTimeout(1_800_000); // 06.5: 36 pages x 4 widths take ~20 min (23 pages fitted 15 min); a run-time limit, not a scoring parameter
 
 const RUN = Date.now().toString(36).slice(-5);
 const ONLY = (process.env.FIDELITY_PAGES ?? "").split(",").filter(Boolean);
@@ -240,12 +242,61 @@ interface FidSeed {
   production_sheet_id: string;
 }
 
-function seed(): FidSeed {
+/** PHASE_07 (07.5): the synthetic shop floor of e2e/phase07-seed.ts for pages 22 / 23 / 28 / 48. The viewer works on its
+ * line, supervises it and is production manager. It is seeded right before the first of these pages: its lines, orders
+ * and people would otherwise appear on the earlier pages (planning, QA), which are measured with their own data. */
+const MORE_LINES = Number(process.env.FIDELITY_MORE_LINES ?? "0");
+const moreLines = (n: number): string => `
+from datetime import time
+from platform_core.devtools import phase05_factories as f5
+from platform_core.tests.phase07_calendar import daily_calendar, give_calendar
+for i in range(${String(n)}):
+    ln = f5.line(title_fa=f"خط ساختگی افزوده {i + 1}")
+    give_calendar(ln, daily_calendar(time(0, 0), time(23, 59)))
+`;
+/** The same aid for long names (REV-1074): every line gets one of 35 to 60 characters. */
+const LONG_NAMES = `
+from platform_core.resources.models import LineInstance
+for i, ln in enumerate(LineInstance.objects.order_by("title_fa")):
+    more = " دوخت سفارشی مجلسی" + (" زنانه با پرداخت دستی" if i % 2 else "")
+    LineInstance.objects.filter(pk=ln.pk).update(title_fa=f"{ln.title_fa}{more}")
+`;
+/** Page 51 (07.5): orders and instruments of the maintenance officer, seeded right before the page like the shop floor below.
+ * The two aids above count here too: more machines, orders and instruments, and long names. */
+const seed51 = (username: string): string => `
+from platform_core.identity.models import User as _U51
+from platform_core.devtools import phase05_factories as f5
+from platform_core.devtools.engine_fixtures import give_role
+from platform_core.maintenance.models import Downtime, Machine
+u = _U51.objects.get(username="${username}")
+give_role(u, "maintenance_officer")
+if ${process.env.FIDELITY_LONG_NAMES === "1" ? "True" : "False"}:
+    Machine.objects.update(title_fa="ماشین ساختگی دوخت سنگین دو سوزن با نام بلند برای آزمون نمایش (داده ساختگی)")
+for i in range(${String(MORE_LINES)}):
+    f5.machine(u, title_fa=f"ماشین ساختگی افزوده {i + 1}")
+broken = Machine.objects.filter(pk__in=Downtime.objects.filter(kind="BREAKDOWN", status="OPEN").values("machine"))
+rest = Machine.objects.exclude(pk__in=broken.values("pk")).order_by("code")
+${maint51Py(RUN, { mnt: "u", machines: "[*broken, *rest]", more: MORE_LINES, long: process.env.FIDELITY_LONG_NAMES === "1" })}
+`;
+const PAGES7 = ["22", "23", "28", "48"];
+const seed7 = (username: string): string => `
+from platform_core.identity.models import User as _U7
+from platform_core.devtools.engine_fixtures import give_role
+u = _U7.objects.get(username="${username}")
+${world7Py(RUN, { op: "u", sup: "u" })}
+give_role(u, "production_manager")
+`;
+
+function runPython(code: string): string {
   const python = process.env.E2E_PYTHON;
   if (!python) throw new Error("E2E_PYTHON not set (run through scripts/e2e.sh / npm run fidelity)");
-  const r = spawnSync(python, ["manage.py", "shell", "-c", SEED], { cwd: path.join(REPO, "backend"), encoding: "utf8", env: process.env });
+  const r = spawnSync(python, ["manage.py", "shell", "-c", code], { cwd: path.join(REPO, "backend"), encoding: "utf8", env: process.env });
   if (r.status !== 0) throw new Error(`fidelity seed failed (exit ${String(r.status)}): ${r.stderr.slice(-800)}`);
-  const line = r.stdout.split(/\r?\n/).find((l) => l.startsWith("FIDSEED:"));
+  return r.stdout;
+}
+
+function seed(): FidSeed {
+  const line = runPython(SEED).split(/\r?\n/).find((l) => l.startsWith("FIDSEED:"));
   if (!line) throw new Error("fidelity seed printed no result");
   return JSON.parse(line.slice("FIDSEED:".length)) as FidSeed;
 }
@@ -580,8 +631,21 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   await helper.setContent("<!doctype html><html><body></body></html>");
   const only = ONLY;
   let stored = false;
-  const pages = ["01", "02", "04", "29", "33", "07", "08", "09", "10", "11", "12", "13", "14", "17", "05", "06", "15", "16", "03", "30", "31", "32", "51", "49", "18", "19", "20", "24", "43", "44", "26", "27"].filter((p) => only.length === 0 || only.includes(p));
+  const pages = ["01", "02", "04", "29", "33", "07", "08", "09", "10", "11", "12", "13", "14", "17", "05", "06", "15", "16", "03", "30", "31", "32", "51", "49", "18", "19", "20", "24", "43", "44", "22", "23", "28", "48", "26", "27"].filter((p) => only.length === 0 || only.includes(p));
+  let floor = false;
   for (const page of pages) {
+    // REV-1058: does page 3 hold with a factory of more lines? Off in the gate run: its data stays as it is.
+    if (page === "03" && MORE_LINES > 0) runPython(moreLines(MORE_LINES));
+    if (page === "03" && process.env.FIDELITY_LONG_NAMES === "1") runPython(LONG_NAMES);
+    if (page === "51") {
+      runPython(seed51(sd.person.username));
+      await s.page.reload(); // the viewer is maintenance officer now
+    }
+    if (!floor && PAGES7.includes(page)) {
+      runPython(seed7(sd.person.username));
+      floor = true;
+      await s.page.reload(); // the viewer has new roles
+    }
     if (WITH_9 && !stored && (page === "26" || page === "27")) { seedStore9(); stored = true; } // the last pages: its orders are on no other page
     const spec = readSpec(page);
     const route = spec.route.replace(/\{(\w+)\}/g, (_m, k: string) => vars[k] ?? `{${k}}`);
@@ -615,6 +679,6 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   );
   fs.writeFileSync(path.join(OUT_DIR, "BASELINE.md"), renderMarkdown(results, meta), "utf8");
   for (const r of results) expect(r.widths).toHaveLength(WIDTHS.length);
-  if (only.length === 0) expect(results).toHaveLength(32); // the gate run scores every page
+  if (only.length === 0) expect(results).toHaveLength(36); // the gate run scores every page
   if (process.env.FIDELITY_ENFORCE === "1") for (const r of results) expect(r.min, `page ${r.page}`).toBeGreaterThanOrEqual(THRESHOLD);
 });

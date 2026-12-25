@@ -7,6 +7,7 @@ import { PERM3 } from "../api/phase03";
 import { PERM4 } from "../api/phase04";
 import { PERM5 } from "../api/phase05";
 import { PERM6 } from "../api/phase06";
+import { PERM7 } from "../api/phase07";
 import { PERM9 } from "../api/phase09";
 import type { IconName } from "../components/Icon";
 import { fetchVersion } from "../api/platform";
@@ -18,6 +19,8 @@ export interface NavItem {
   page?: number;
   /** Shown when any of these actions is granted (cosmetic: the server re-checks every call). */
   anyOf?: readonly string[];
+  /** Shown also when all of these actions are granted. */
+  orAllOf?: readonly string[];
   /** Side-menu icon (DEC-061 icon rail). */
   icon: IconName;
 }
@@ -60,7 +63,7 @@ export const NAV: readonly NavItem[] = [
   { path: "/planning/schedule", label: "زمان‌بندی تفصیلی", icon: "clock", page: 31, anyOf: [PERM5.scheduleRead] },
   { path: "/planning/scenarios", label: "شبیه‌ساز ظرفیت", icon: "layers", page: 32, anyOf: [PERM5.scenarioRead] },
   { path: "/resources/calendars", label: "تقویم کاری و شیفت‌ها", icon: "calendar", anyOf: [PERM5.calendarRead] },
-  { path: "/maintenance/machines", label: "نگهداری ماشین‌ها", icon: "gear", page: 51, anyOf: [PERM5.machineRead] },
+  { path: "/maintenance/machines", label: "نگهداری و کالیبراسیون", icon: "gear", page: 51, anyOf: [PERM5.machineRead, PERM7.repairRead, PERM7.instrumentRead] },
   // PHASE_06 (06.5)
   { path: "/warehouse/stock", label: "موجودی و شمارش", icon: "cube", page: 49, anyOf: [PERM6.stockRead] },
   { path: "/warehouse/separations", label: "جداسازی و رزرو مواد", icon: "inbox", page: 18, anyOf: [PERM6.reservationRead] },
@@ -69,6 +72,11 @@ export const NAV: readonly NavItem[] = [
   { path: "/qa/materials", label: "QA مواد و قرنطینه", icon: "quality", page: 24, anyOf: [PERM6.holdRead] },
   { path: "/integration/imports", label: "ورود اطلاعات راهکاران", icon: "source", page: 43, anyOf: [PERM6.importRead] },
   { path: "/integration/reconciliation", label: "مغایرت و تطبیق", icon: "check", page: 44, anyOf: [PERM6.reconRead] },
+  // PHASE_07 (07.5)
+  { path: "/production/lines", label: "اجرای خطوط تولید", icon: "source", page: 22, anyOf: [PERM7.batchRead] },
+  { path: "/production/terminal", label: "ترمینال اپراتور", icon: "bolt", page: 23, anyOf: [PERM7.activityRecord] },
+  { path: "/production/supervisor", label: "سرپرست خط و تحویل شیفت", icon: "user", page: 28, anyOf: [PERM7.shiftRead], orAllOf: [PERM7.performanceRead, PERM7.batchRead] },
+  { path: "/production/hall-board", label: "تابلوی زنده سالن", icon: "chart", page: 48, anyOf: [PERM7.boardRead] },
   // PHASE_09
   { path: "/fg/store", label: "انبار محصول نهایی", icon: "inbox", page: 26, anyOf: [PERM9.stockRead] },
   { path: "/dispatch/shipments", label: "ارسال و حواله مشتری", icon: "truck", page: 27, anyOf: [PERM9.shipmentRead] },
@@ -96,6 +104,10 @@ export const NAV: readonly NavItem[] = [
   { path: "/me/sessions", label: "جلسه‌های من", icon: "sessions" },
   { path: "/status", label: "وضعیت زیرساخت", icon: "status" },
 ];
+
+export function navAllowed(n: NavItem, can: (action: string) => boolean): boolean {
+  return !n.anyOf || n.anyOf.some(can) || (n.orAllOf?.every(can) ?? false);
+}
 
 export function useVersion() {
   return useQuery({ queryKey: ["platform", "version"], queryFn: ({ signal }) => fetchVersion(signal), staleTime: 300_000 });

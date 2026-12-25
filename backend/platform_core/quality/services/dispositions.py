@@ -13,6 +13,7 @@ the inspection, the release records, the permits (P08-INV-27); Production then f
   without both.
 * DEC-149: an inspection that found a critical defect releases nothing, and whoever found it decides on no
   other inspection of the same pieces and takes none of these decisions back.
+* After a critical defect every line names an open case (NCR) of the serial (``goods.case_opened``).
 * Reworked pieces come back as a new submission of Production and are inspected again."""
 
 from __future__ import annotations
@@ -215,6 +216,10 @@ def decide(
         inspections.lock_goods(c, i)
         i = c.versioned(QualityInspection, i.pk, expected_version)
         deciding(c, i, [ln.kind for ln in wanted])
+        critical = goods.critical_seen(i)
+        for n, ln in enumerate(wanted):
+            if critical or goods.critical_code(ln.defect):
+                goods.case_opened(ln.ncr_id, f"lines[{n}].ncr_id", serial_id=i.serial_id)
         assert i.open_quantity is not None
         _fits(wanted, *goods.open_quantity(sub.pk), i.open_quantity)
         good = [ln.good for ln in wanted if ln.good is not None]

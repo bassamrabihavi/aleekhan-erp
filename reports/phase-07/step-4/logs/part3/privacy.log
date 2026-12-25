@@ -1,0 +1,73 @@
+...................FF................................................... [ 39%]
+........................................................................ [ 78%]
+.......................................                                  [100%]
+=================================== FAILURES ===================================
+________________ test_migrated_grants_equal_the_seed_constants _________________
+
+    @pytest.mark.django_db
+    def test_migrated_grants_equal_the_seed_constants() -> None:
+        """Non-transactional: the database as the migrations left it (0001-head), not a test re-creation."""
+        # matrix v3.0 (0033, DEC-062) adds commercial.cliche_artwork.approve: a PHASE_03 action, not of this scope
+        rows = (
+            RolePermission.objects.filter(permission__action__regex=SCOPE_ACTION.pattern)
+            .exclude(permission__decision_id="DEC-062")
+            .values_list("role__code", "permission__action")
+        )
+        # matrix v3.1 (0036, DEC-062 amendment 2026-12-15): the two engineering roles read products - exactly the
+        # 0036 grants inside this scope, nothing else (document.read is outside the scope regex)
+        v31 = import_module("platform_core.migrations.0036_dec062_engineering_read_rights")
+        v31_in_scope = frozenset(a for a in v31.ADDED_GRANTS if SCOPE_ACTION.match(a))
+        assert v31_in_scope == {"identity.product.read"}
+        db: dict[str, set[str]] = {r: set() for r in ROLES}
+        v31_db: dict[str, set[str]] = {r: set() for r in v31.ROLES}
+        for role, action in rows:
+            (v31_db if role in v31_db else db)[role].add(action)
+        assert {r: frozenset(a) for r, a in db.items()} == MATRIX
+        assert {r: frozenset(a) for r, a in v31_db.items()} == dict.fromkeys(v31.ROLES, v31_in_scope)
+        v30_roles = set(import_module("platform_core.migrations.0033_dec062_matrix_v30").ROLES)
+        v40_roles = set(import_module("platform_core.migrations.0042_dec074_matrix_v40").ROLES)
+        v50_roles = set(import_module("platform_core.migrations.0049_dec084_matrix_v50").ROLES)
+        v60_roles = set(import_module("platform_core.migrations.0054_dec094_matrix_v60").ROLES)
+>       assert (
+            set(Role.objects.values_list("code", flat=True))
+            == set(ROLES) | v30_roles | v40_roles | v50_roles | v60_roles
+        )
+E       AssertionError: assert {'code_rule_a...pprover', ...} == {'code_rule_a...pprover', ...}
+E         
+E         Extra items in the left set:
+E         'hall_display'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase02_step7_privacy.py:136: AssertionError
+________________ test_migrated_grants_equal_the_seed_constants _________________
+
+    @pytest.mark.django_db
+    def test_migrated_grants_equal_the_seed_constants() -> None:
+        """Non-transactional: the database as the migrations left it (0001-0043), not a test re-creation."""
+        rows = RolePermission.objects.filter(permission__action__in=PHASE03_ACTIONS).values_list(
+            "role__code", "permission__action"
+        )
+        db: dict[str, set[str]] = {r: set() for r in ROLES}
+        for role, action in rows:
+            db[role].add(action)
+        assert {r: frozenset(a) for r, a in db.items()} == MATRIX
+        # the two PHASE_04 roles of 0042 hold no PHASE_03 permission (checked by the matrix above)
+        # the three PHASE_05 roles of 0049 (matrix v5.0, DEC-084) exist too
+        v50_roles = set(import_module("platform_core.migrations.0049_dec084_matrix_v50").ROLES)
+        # and the five PHASE_06 roles of 0054 (matrix v6.0, DEC-094)
+        v60_roles = set(import_module("platform_core.migrations.0054_dec094_matrix_v60").ROLES)
+>       assert (
+            set(Role.objects.values_list("code", flat=True))
+            == set(ROLES) | set(_V40.ROLES) | v50_roles | v60_roles
+        )
+E       AssertionError: assert {'code_rule_a...pprover', ...} == {'code_rule_a...pprover', ...}
+E         
+E         Extra items in the left set:
+E         'hall_display'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase03_step7_privacy.py:149: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase02_step7_privacy.py::test_migrated_grants_equal_the_seed_constants
+FAILED platform_core/tests/test_phase03_step7_privacy.py::test_migrated_grants_equal_the_seed_constants
+2 failed, 181 passed in 444.02s (0:07:24)

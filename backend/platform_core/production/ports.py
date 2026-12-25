@@ -5,7 +5,7 @@ Nothing is connected in this step. A read that decides about goods then refuses
 (discovery 8.1). The owning phase connects its port when it is integrated; test doubles exist only in tests.
 
 * :class:`QualityPort` (PHASE_08): the release record behind a receipt, the hold state of a batch or lot, the
-  recorded decision on returned or blocked goods, and the names of its rights.
+  decision behind goods it blocked or that came back, and the names of its rights.
 * :class:`FinishedGoodsPort` (PHASE_09): the case of a customer return, and the names of its rights
   to receive.
 * :class:`MaterialPort` (07.6, needs the accepted PHASE_06): is the material of a batch accepted, which lots.
@@ -49,7 +49,7 @@ class CustomerReturn:
 class QualityRights:
     """Permissions of PHASE_08 that its calls into Production need as well (REV-1005)."""
 
-    decide: str  # apply_quality_disposition, open_returned_goods_rework
+    decide: str  # apply_quality_disposition; open_returned_goods_rework of a CUSTOMER_RETURN
     reverse: str  # reverse_quality_disposition
     # who hands blocked goods over after the decision (agreed 2026-12-24); empty = nobody may
     hand_over: str = ""
@@ -66,6 +66,7 @@ class GoodsDecision:
     source_work_batch_id: uuid.UUID
     qty: int
     in_force: bool
+    posted: int | None = None  # of goods in the store: the pieces posted out so far; None = all of ``qty``
 
 
 @dataclass(frozen=True)

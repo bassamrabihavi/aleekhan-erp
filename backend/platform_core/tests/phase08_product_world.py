@@ -43,6 +43,11 @@ class Plant:
 
     def __init__(self, w: World, goods: p.Goods | None = None, **kw: Any) -> None:
         self.w, self.g = w, goods or p.Goods(**kw)
+        self.case: uuid.UUID | None = None  # the open case that every line names
+
+    def open_case(self, **over: Any) -> uuid.UUID:
+        self.case = f8.ncr(self.g.serial, **over).pk
+        return self.case
 
     def inspect(
         self,
@@ -86,6 +91,8 @@ class Plant:
                 row["grade_id"] = self.g.grades[code].pk
                 if permit is not None and code == permit.accepted_grade.code:
                     row["deviation_permit_id"] = permit.pk
+            if self.case is not None:
+                row["ncr_id"] = self.case
             out.append(row)
         return out
 
@@ -131,10 +138,13 @@ class Plant:
         receipt: uuid.UUID | None = None,
         taken_back: bool = False,
         port: Doubles | None = None,
+        shipped: list[tuple[uuid.UUID, int]] | None = None,
     ) -> q.QualityReturnReinspection:
         """Notice, count and the submitted inspection of the counted goods. A wrong receipt is taken back
         between notice and count; a wrongly graded record is held before (both are rules of 0805)."""
-        back, shipped = uuid.uuid4(), origin in ("REFUSED", "AFTER_ACCEPTANCE", "DISPATCH_ENTRY_ERROR")
+        back, sent = uuid.uuid4(), origin in ("REFUSED", "AFTER_ACCEPTANCE", "DISPATCH_ENTRY_ERROR")
+        if sent and shipped is None:
+            shipped = [(r.pk, r.quantity) for r in records]
         w = self.w
         if port is not None:  # what PHASE_09 will answer to Production
             port.returns[back] = ports.CustomerReturn(back, self.g.serial.pk, qty)
@@ -148,7 +158,8 @@ class Plant:
                 unreceive(receipt, back=back)
             pk = returns.request_reinspection(
                 w.o.caller, return_id=back, origin=origin, counted_quantity=qty, reason=NOTE,
-                received_at=db_now(), shipment_line_id=uuid.uuid4() if shipped else None,
+                received_at=db_now(), shipment_line_id=uuid.uuid4() if sent else None,
+                shipped_quantities=shipped,
             )  # fmt: skip
         spec = None if self.g.spec is None else self.g.spec.pk
         out = w.call(

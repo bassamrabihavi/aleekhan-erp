@@ -1,0 +1,9 @@
+# command: ../.venv/bin/mypy platform_core
+# cwd: ~/aleekhan-erp/backend
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-23T23:08:41Z
+# ---- output
+Success: no issues found in 501 source files
+# exit code: 0
+# finished (UTC): 2026-12-23T23:08:42Z

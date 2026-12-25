@@ -61,7 +61,8 @@ def test_operator_accounts_are_internal_only() -> None:
 
 
 def test_no_directory_or_shared_account_kinds() -> None:
-    """DEC-003 (no AD/LDAP/SSO) and DEC-052 (no shared terminal account): only PERSON / OPERATOR exist."""
+    """DEC-003 (no AD/LDAP/SSO) and DEC-052 (no shared terminal account). The one exception is
+    DISPLAY, the account of the hall screen (DEC-121; ``test_phase07_display``)."""
     for kind in ("SERVICE", "SHARED_TERMINAL", "LDAP"):
         with db_refuses("ck_user_account_kind"):
             user(account_kind=kind)

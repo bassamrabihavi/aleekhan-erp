@@ -1,0 +1,220 @@
+# command: ../.venv/bin/python -m pytest --create-db -q -p no:cacheprovider platform_core/tests/test_api_phase06_flows.py platform_core/tests/test_api_phase06_contract.py platform_core/tests/test_phase06_step7_privacy.py platform_core/tests/test_authz_route_parity.py platform_core/tests/test_api_contract.py platform_core/tests/test_api_contract_planned.py platform_core/tests/test_api_phase03_contract.py platform_core/tests/test_api_phase04_contract.py platform_core/tests/test_api_phase05_contract.py platform_core/tests/test_phase03_step7_privacy.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_068y_b
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/tmp/pwb
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T05:44:44Z
+# ---- output
+........................................................................ [  1%]
+........................................................................ [  2%]
+........................................................................ [  3%]
+........................................................................ [  5%]
+........................................................................ [  6%]
+........................................................................ [  7%]
+........................................................................ [  9%]
+........................................................................ [ 10%]
+........................................................................ [ 11%]
+........................................................................ [ 13%]
+........................................................................ [ 14%]
+........................................................................ [ 15%]
+........................................................................ [ 17%]
+........................................................................ [ 18%]
+........................................................................ [ 19%]
+........................................................................ [ 21%]
+........................................................................ [ 22%]
+........................................................................ [ 23%]
+........................................................................ [ 25%]
+........................................................................ [ 26%]
+........................................................................ [ 27%]
+........................................................................ [ 29%]
+........................................................................ [ 30%]
+........................................................................ [ 31%]
+........................................................................ [ 32%]
+........................................................................ [ 34%]
+........................................................................ [ 35%]
+........................................................................ [ 36%]
+........................................................................ [ 38%]
+........................................................................ [ 39%]
+........................................................................ [ 40%]
+........................................................................ [ 42%]
+........................................................................ [ 43%]
+........................................................................ [ 44%]
+........................................................................ [ 46%]
+........................................................................ [ 47%]
+........................................................................ [ 48%]
+........................................................................ [ 50%]
+........................................................................ [ 51%]
+........................................................................ [ 52%]
+........................................................................ [ 54%]
+........................................................................ [ 55%]
+........................................................................ [ 56%]
+........................................................................ [ 58%]
+........................................................................ [ 59%]
+........................................................................ [ 60%]
+........................................................................ [ 62%]
+........................................................................ [ 63%]
+........................................................................ [ 64%]
+........................................................................ [ 65%]
+........................................................................ [ 67%]
+........................................................................ [ 68%]
+........................................................................ [ 69%]
+........................................................................ [ 71%]
+........................................................................ [ 72%]
+........................................................................ [ 73%]
+........................................................................ [ 75%]
+........................................................................ [ 76%]
+........................................................................ [ 77%]
+........................................................................ [ 79%]
+........................................................................ [ 80%]
+........................................................................ [ 81%]
+........................................................................ [ 83%]
+........................................................................ [ 84%]
+........................................................................ [ 85%]
+........................................................................ [ 87%]
+........................................................................ [ 88%]
+........................................................................ [ 89%]
+........................................................................ [ 91%]
+........................................................................ [ 92%]
+........................................................................ [ 93%]
+.............F.......................................................... [ 94%]
+........................................................................ [ 96%]
+........................................................................ [ 97%]
+........................................................................ [ 98%]
+.........................................................                [100%]
+=================================== FAILURES ===================================
+_________ test_reserve_is_gated_and_a_gap_can_be_raised_but_not_closed _________
+
+p = People(who=Who(user=<User: syn.user.71f3bee0 [ACTIVE]>, caller=Caller(user_id=UUID('8edd1124-b6e8-4651-b69f-ba09fd222a...ork_zone='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 24, 5, 48, 2, 434456, tzinfo=datetime.timezone.utc))))
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f759c3c7380>
+
+    def test_reserve_is_gated_and_a_gap_can_be_raised_but_not_closed(
+        p: People, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """06.8 final wiring: reserving (DEC-017 (b), DEC-096 (a), DEC-097 (a)) and closing / cancelling a GAP
+        (DEC-098 (a)) are open; without stock the reservation leaves the line SHORTAGE, the GAP cannot close while
+        qty_open > 0 (GAP_UNCONFIRMED_RECEIPT; only a warehouse receipt lowers it) and is cancelled with a reason
+        by the warehouse manager only (matrix v6.2 ``warehouse.gap.cancel``: officer 403, no reason 400).
+        Removing a registry line closes its gate again (409 naming it)."""
+        mat, _u = w.stock_material()
+        sep, line = f6.demand(mat, "10")
+        c = cl(p.who)
+        SG = f"{WH}/separations/{{separation_id}}"
+        s = ok(get(c, f"{WH}/separations/{sep.pk}"), SG, "get")
+        assert s["lines"][0]["separation_line_id"] == str(line.pk)
+        RS = f"{SG}/reserve"
+        sep.refresh_from_db()
+        production = dict(rules.APPROVED_RULE_DECISIONS)
+        w.open_rules(monkeypatch, *(d for d in production if d != "DEC-017"))
+        gated(
+            post(c, f"{WH}/separations/{sep.pk}/reserve", {}, **if_match(sep.row_version)), RS, "post", "DEC-017"
+        )
+        w.open_rules(monkeypatch, *production)  # the reviewed registry as is
+        reserved = ok(post(c, f"{WH}/separations/{sep.pk}/reserve", {}, **if_match(sep.row_version)), RS)
+        assert [ln["state"] for ln in reserved["lines"]] == ["SHORTAGE"]  # no stock: nothing reserved
+        G = f"{WH}/gaps"
+        gap_body = {
+            "separation_line_id": str(line.pk),
+            "serial_id": str(sep.serial_id),
+            "material_id": str(mat.pk),
+            "qty": "3",
+            "uom": mat.base_uom_id,
+            "note": "کمبود ساختگی",
+        }
+        refused(post(cl(p.po), G, gap_body, **idem()), G, "post", 403, "ACCESS_DENIED")
+        gap = ok(post(c, G, gap_body, **idem()), G, status=201)
+        wrote("warehouse.gap_case.raised")
+        GG = f"{WH}/gaps/{{gap_case_id}}"
+        assert ok(get(cl(p.supo), f"{G}/{gap['gap_case_id']}"), GG, "get")["gap_case_id"] == gap["gap_case_id"]
+        close = f"{G}/{gap['gap_case_id']}/close"
+        w.open_rules(monkeypatch, *(d for d in production if d != "DEC-098"))
+        gated(
+            post(c, close, {"note": "بستن ساختگی"}, **if_match(gap["row_version"])),
+            f"{GG}/close",
+            "post",
+            "DEC-098",
+        )
+        w.open_rules(monkeypatch, *production)
+        # DEC-098 (a): a GAP closes only when warehouse receipts covered it (qty_open = 0)
+        refused(
+            post(c, close, {"note": "بستن ساختگی"}, **if_match(gap["row_version"])),
+            f"{GG}/close",
+            "post",
+            409,
+            "STATE_TRANSITION_NOT_ALLOWED",
+            "GAP_UNCONFIRMED_RECEIPT",
+        )
+        cancel = f"{G}/{gap['gap_case_id']}/cancel"
+        refused(post(cl(p.supo), cancel, {"reason": "لغو ساختگی"}, **if_match(gap["row_version"])),
+                f"{GG}/cancel", "post", 403, "ACCESS_DENIED")  # fmt: skip
+        # DEC-098 (a), matrix v6.2: the officer closes but never cancels (warehouse.gap.cancel = manager only)
+        before = counts()
+        refused(post(c, cancel, {"reason": "لغو ساختگی"}, **if_match(gap["row_version"])),
+                f"{GG}/cancel", "post", 403, "ACCESS_DENIED")  # fmt: skip
+        m = cl(p.whm)
+        for no_reason in ({}, {"reason": ""}, {"reason": "ab"}):  # the manager without a reason: 400
+            refused(post(m, cancel, no_reason, **if_match(gap["row_version"])),
+                    f"{GG}/cancel", "post", 400, "VALIDATION_FAILED")  # fmt: skip
+>       assert counts() == before  # nothing written by the refusals
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert (14, 13, 0) == (12, 11, 0)
+E         
+E         At index 0 diff: 14 != 12
+E         Use -v to get more diff
+
+platform_core/tests/test_api_phase06_flows.py:557: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-24T05:48:02.605+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "eea11b5a-dda6-4ac7-9bfd-52295d22826a", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/separations/ec2897cb-47d0-41a8-944c-aa2c8af25f48", "status": 200, "duration_ms": 30.4}
+{"ts": "2026-12-24T05:48:02.628+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "00353cde-7d27-4e13-b806-3c8a60e8fcc4", "event": "http_request", "method": "POST", "path": "/api/v1/warehouse/separations/ec2897cb-47d0-41a8-944c-aa2c8af25f48/reserve", "status": 409, "duration_ms": 20.4, "error_code": "RULE_NOT_APPROVED"}
+{"ts": "2026-12-24T05:48:02.628+00:00", "level": "WARNING", "logger": "django.request", "msg": "Conflict: /api/v1/warehouse/separations/ec2897cb-47d0-41a8-944c-aa2c8af25f48/reserve", "request_id": "00353cde-7d27-4e13-b806-3c8a60e8fcc4"}
+{"ts": "2026-12-24T05:48:02.680+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "eb5cbdcf-fa7f-4ba4-ba45-44d64e8257ce", "event": "http_request", "method": "POST", "path": "/api/v1/warehouse/separations/ec2897cb-47d0-41a8-944c-aa2c8af25f48/reserve", "status": 200, "duration_ms": 51.2}
+{"ts": "2026-12-24T05:48:02.712+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b464ddbe-201f-4f4a-8860-dce385b5a3ae", "event": "http_request", "method": "POST", "path": "/api/v1/warehouse/gaps", "status": 403, "duration_ms": 14.4, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T05:48:02.712+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/warehouse/gaps", "request_id": "b464ddbe-201f-4f4a-8860-dce385b5a3ae"}
+{"ts": "2026-12-24T05:48:02.766+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a6abc1a5-03ef-4e3b-9e21-4a884add117e", "event": "http_request", "method": "POST", "path": "/api/v1/warehouse/gaps", "status": 201, "duration_ms": 53.2}
+{"ts": "2026-12-24T05:48:03.091+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7640298e-a949-43ea-950e-f781ac016e34", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a", "status": 200, "duration_ms": 305.3}
+{"ts": "2026-12-24T05:48:03.124+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d5d202be-33dc-4e01-b56d-5abb56a2685c", "event": "http_request", "method": "POST", "path": "/api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/close", "status": 409, "duration_ms": 32.0, "error_code": "RULE_NOT_APPROVED"}
+{"ts": "2026-12-24T05:48:03.125+00:00", "level": "WARNING", "logger": "django.request", "msg": "Conflict: /api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/close", "request_id": "d5d202be-33dc-4e01-b56d-5abb56a2685c"}
+{"ts": "2026-12-24T05:48:03.169+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "62ed3b87-60dd-49b0-8ac6-ba9c3a71d366", "event": "http_request", "method": "POST", "path": "/api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/close", "status": 409, "duration_ms": 43.8, "error_code": "STATE_TRANSITION_NOT_ALLOWED"}
+{"ts": "2026-12-24T05:48:03.169+00:00", "level": "WARNING", "logger": "django.request", "msg": "Conflict: /api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/close", "request_id": "62ed3b87-60dd-49b0-8ac6-ba9c3a71d366"}
+{"ts": "2026-12-24T05:48:03.202+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "830023d8-7611-4ab0-ad23-854e64a8eb06", "event": "http_request", "method": "POST", "path": "/api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/cancel", "status": 403, "duration_ms": 15.5, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T05:48:03.202+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/cancel", "request_id": "830023d8-7611-4ab0-ad23-854e64a8eb06"}
+{"ts": "2026-12-24T05:48:03.221+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b142e8f3-c3d5-4b8c-8609-e3fcd3d52c5c", "event": "http_request", "method": "POST", "path": "/api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/cancel", "status": 403, "duration_ms": 14.2, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T05:48:03.221+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/cancel", "request_id": "b142e8f3-c3d5-4b8c-8609-e3fcd3d52c5c"}
+{"ts": "2026-12-24T05:48:03.253+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5555160c-9532-4f07-af67-e773c0326921", "event": "http_request", "method": "POST", "path": "/api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/cancel", "status": 400, "duration_ms": 14.4, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:48:03.253+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/cancel", "request_id": "5555160c-9532-4f07-af67-e773c0326921"}
+{"ts": "2026-12-24T05:48:03.269+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5985305d-cf73-4524-b412-2ce9a2c55faf", "event": "http_request", "method": "POST", "path": "/api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/cancel", "status": 400, "duration_ms": 15.2, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:48:03.270+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/cancel", "request_id": "5985305d-cf73-4524-b412-2ce9a2c55faf"}
+{"ts": "2026-12-24T05:48:03.284+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d00f4472-fc77-4a5c-a1cf-a80144108b70", "event": "http_request", "method": "POST", "path": "/api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/cancel", "status": 400, "duration_ms": 13.3, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T05:48:03.284+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/cancel", "request_id": "d00f4472-fc77-4a5c-a1cf-a80144108b70"}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Conflict: /api/v1/warehouse/separations/ec2897cb-47d0-41a8-944c-aa2c8af25f48/reserve
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/warehouse/gaps
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Conflict: /api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/close
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Conflict: /api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/close
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/cancel
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/cancel
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/cancel
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/cancel
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/warehouse/gaps/8b5cb310-b178-469e-ab08-1ba6d3ab0d9a/cancel
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase06_flows.py::test_reserve_is_gated_and_a_gap_can_be_raised_but_not_closed
+1 failed, 5456 passed in 979.07s (0:16:19)
+# exit code: 1
+# finished (UTC): 2026-12-24T06:01:06Z

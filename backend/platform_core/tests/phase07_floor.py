@@ -69,7 +69,7 @@ def _other_phases(d: Doubles) -> None:
     contracts)."""
     held = {
         "qa_inspector": (d.rights.decide, d.rights.reverse),
-        "warehouse_officer": (d.receipt_rights.receive, d.receipt_rights.reverse),
+        "warehouse_officer": (d.receipt_rights.receive, d.receipt_rights.reverse, d.rights.hand_over),
     }
     with as_owner():  # a grant is a migration's matter
         for role, actions in held.items():
@@ -101,7 +101,12 @@ class Doubles:
         self.material: bool | None = True
         self.returns_open: bool | None = False
         self.lot_holds: dict[uuid.UUID, Hold] = {}
-        self.rights = ports.QualityRights("quality.qc_disposition.decide", "quality.qc_disposition.reverse")
+        self.goods_decisions: dict[uuid.UUID, tuple[ports.GoodsDecision, ...]] = {}
+        self.rights = ports.QualityRights(
+            "quality.qc_disposition.decide",
+            "quality.qc_disposition.reverse",
+            "quality.blocked_goods.hand_over",
+        )
         self.receipt_rights = ports.ReceiptRights("fg.receipt.post", "fg.receipt.return")
         _other_phases(self)
 
@@ -113,7 +118,7 @@ class Doubles:
         return self.hold if lot is None else self.lot_holds[lot]
 
     def goods_decision(self, disposition_id: uuid.UUID) -> tuple[ports.GoodsDecision, ...]:
-        return ()
+        return self.goods_decisions.get(disposition_id, ())
 
     def customer_return(self, return_id: uuid.UUID) -> ports.CustomerReturn | None:
         return self.returns.get(return_id)

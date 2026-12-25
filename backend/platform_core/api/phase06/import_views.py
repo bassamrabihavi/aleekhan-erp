@@ -7,12 +7,13 @@
   ``expected_sha256``, imported against the profile's CURRENT APPROVED revision (``PROFILE_NOT_APPROVED``).
   The workbook is read as data only (no macro, no link, formulas never evaluated); the same file twice is the
   same batch and the same snapshot (WH-01, 200 instead of 201). Nothing is written to Rahkaran.
-* ``listRawCells`` (DEC-101 gate, 409 until decided): ``offset`` >= 0, 1 <= ``limit`` <= 100 (REV-0635).
-* Snapshots: accounting is gated by DEC-016 (409); every list carries the stale banner (``banner``: as_of,
-  FRESH / STALE / UNKNOWN, threshold and its basis - TECHNICAL_DEFAULT while DEC-016 is open - and flags such
-  as SAME_AS_OF).
-* Reconciliation (gated by DEC-016; DEC-015 PROVISIONAL): differences only; never adjusts the ledger or
-  Rahkaran; sign-off by another person than the creator with fresh MFA.
+* ``listRawCells`` (DEC-101 (a) APPROVED, gate open, 06.8): ``offset`` >= 0, 1 <= ``limit`` <= 100
+  (REV-0635).
+* Snapshots: accounting is gated by DEC-016 (APPROVED (c), open); every list carries the stale banner
+  (``banner``: as_of, FRESH / STALE / UNKNOWN, threshold and its basis - TECHNICAL_DEFAULT until the employer
+  gives the allowed age - and flags such as SAME_AS_OF).
+* Reconciliation (gated by DEC-015 / DEC-016, both APPROVED and open): differences only; never adjusts the
+  ledger or Rahkaran; sign-off by another person than the creator with fresh MFA.
 """
 
 from __future__ import annotations

@@ -235,6 +235,40 @@ test("TOWER (page 3): control tower from the API, committed schedule and honest 
   });
 });
 
+test("TOWER, more lines [simulated answer]: on a phone the names are whole and the button fits a finger (REV-1074)", async ({ browser }) => {
+  const p = (await who("plm", browser)).page;
+  const title = (n: number) => `خط ساختگی دوخت کفش سفارشی مجلسی شماره ${String(n)}`;
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.route("**/planning/control-tower", async (route) => {
+    const r = await route.fetch();
+    const body = (await r.json()) as { line_load: { line_id: string }[] };
+    const first = body.line_load[0];
+    const load = [1, 2, 3, 4, 5, 6].map((n) => ({ ...first, line_id: `00000000-0000-7000-8000-00000000000${String(n)}` }));
+    await route.fulfill({ response: r, json: { ...body, line_load: load } });
+  });
+  await p.route("**/resources/lines**", async (route) => {
+    const r = await route.fetch();
+    const body = (await r.json()) as { items: object[] };
+    await route.fulfill({ response: r, json: { ...body, items: [1, 2, 3, 4, 5, 6].map((n) => ({ ...body.items[0], line_id: `00000000-0000-7000-8000-00000000000${String(n)}`, title_fa: title(n) })) } });
+  });
+  await go(p, "/planning", "tower-page");
+  const names = p.getByTestId("line-load-row").locator("strong");
+  await expect(names).toHaveText([1, 2, 3, 4].map(title));
+  for (const x of await names.all()) expect(await x.evaluate((e) => [e.scrollWidth > e.clientWidth, e.scrollHeight > e.clientHeight + 1])).toEqual([false, false]);
+  const more = p.getByTestId("line-load-more");
+  const box = await more.boundingBox();
+  expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+  // the whole height answers, not only the text in the middle
+  await more.click({ position: { x: 22, y: 2 } });
+  await expect(names).toHaveCount(6);
+  await more.click({ position: { x: 22, y: 42 } });
+  await expect(names).toHaveCount(4);
+  await p.getByTestId("line-load").screenshot({ path: `${process.env.E2E_SCREENSHOT_DIR ?? "test-results"}/phase07-03-long-names-390.png` });
+  expect(await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await p.unrouteAll({ behavior: "ignoreErrors" });
+  await p.setViewportSize({ width: 1440, height: 900 });
+});
+
 test("FT-01 (page 31): FastTrack requested by the commercial manager; approval CLOSED (DEC-014)", async ({ browser }) => {
   const cm = await who("cm", browser);
   await go(cm.page, "/planning/schedule", "fasttrack-panel");

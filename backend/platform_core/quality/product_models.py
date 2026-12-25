@@ -805,6 +805,8 @@ class QualityReturnReinspection(AuditColumns):
     graded_release_record = _fk("platform_core.QualityReleaseRecord", null=True)
     serial = _fk("platform_core.Serial")
     counted_quantity = models.IntegerField()
+    # {release record id: pieces shipped under it}, exactly for goods that were shipped (PHASE_09 fixes it)
+    shipped_quantities = models.JSONField(null=True, blank=True)
     unit = _unit()
     reason = models.CharField(max_length=500)
     received_at = models.DateTimeField()
@@ -829,16 +831,16 @@ class QualityReturnReinspection(AuditColumns):
                 condition=(
                     Q(origin=ReturnOrigin.RECEIPT_ENTRY_ERROR)
                     & all_set("receipt_id")
-                    & all_null("shipment_line_id", "graded_release_record")
+                    & all_null("shipment_line_id", "graded_release_record", "shipped_quantities")
                 )
                 | (
                     Q(origin=ReturnOrigin.GRADE_ERROR)
                     & all_set("graded_release_record")
-                    & all_null("shipment_line_id", "receipt_id")
+                    & all_null("shipment_line_id", "receipt_id", "shipped_quantities")
                 )
                 | (
                     ~states("origin", [ReturnOrigin.RECEIPT_ENTRY_ERROR, ReturnOrigin.GRADE_ERROR])
-                    & all_set("shipment_line_id")
+                    & all_set("shipment_line_id", "shipped_quantities")
                     & all_null("receipt_id", "graded_release_record")
                 ),
                 name="ck_quality_return_reinspection_reference",
@@ -866,6 +868,7 @@ class QualityReturnDisposition(models.Model):
     id = _uuid()
     return_reinspection = _fk("platform_core.QualityReturnReinspection")
     inspection = _fk("platform_core.QualityInspection")
+    ncr = _fk("platform_core.QualityNcr", null=True)  # compulsory after a critical defect (DEC-153)
     note = models.CharField(max_length=500)
     decided_by = _user_fk(null=False)
     decided_at = models.DateTimeField(db_default=Now())  # set by the database: start of the transaction
@@ -879,7 +882,7 @@ class QualityReturnDisposition(models.Model):
             UniqueConstraint(fields=["inspection"], name="uq_quality_return_disposition_inspection"),
             CheckConstraint(condition=text_len("note", 3, 500), name="ck_quality_return_disposition_note"),
         ]
-        indexes = _ix("qrdisp", "decided_by")
+        indexes = _ix("qrdisp", "ncr", "decided_by")
 
     def __str__(self) -> str:
         return f"decision on {self.return_reinspection_id}"

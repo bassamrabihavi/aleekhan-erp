@@ -2,9 +2,9 @@
 aggregate demand and the firm demand list (PHASE_05 / 05.4, pages 30 / 32) over the 05.3 engine.
 
 * A program version is DRAFT -> SUBMITTED -> APPROVED (``planning.program.approve``, fresh MFA, approver !=
-  maker, DEC-090 (a) PROVISIONAL) / REJECTED; forecast lines change only while DRAFT and are versioned by the
+  maker, DEC-090 (a) APPROVED) / REJECTED; forecast lines change only while DRAFT and are versioned by the
   version (its ``row_version`` is the ``ETag`` / ``If-Match`` of a line write).
-* Forecast consumption (DEC-089 (a) PROVISIONAL) runs only on an APPROVED version: preview (side-effect free,
+* Forecast consumption (DEC-089 (a) APPROVED) runs only on an APPROVED version: preview (side-effect free,
   ``preview_hash``) then apply with the same hash (a different hash = ``CONSUMPTION_PREVIEW_STALE``).
 * Aggregate demand (INV-05-01): per forecast line ``total = firm + max(0, forecast - consumed)``; ``firm`` is
   every matching firm order line (REV-0536) and a matching order without a ledger row while forecast remains

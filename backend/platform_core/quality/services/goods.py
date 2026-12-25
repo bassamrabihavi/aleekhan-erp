@@ -217,6 +217,25 @@ def case_of(ncr_id: Any, field: str, serial_id: uuid.UUID) -> uuid.UUID | None:
     return pk
 
 
+def case_opened(ncr_id: uuid.UUID | None, field: str, **subject: uuid.UUID) -> None:
+    """DEC-153 (employer card 2026-12-24 11:33 UTC, option (a)): after a critical defect no
+    decision on the goods is recorded until a case (NCR) is opened, and the decision names it. The case is of
+    this serial or this lot; it need not be closed. 0805 and 0807 say the same."""
+    of = QualityNcr.objects.filter(**subject).exclude(state=NcrState.CLOSED)
+    if ncr_id is None or not of.filter(pk=ncr_id).exists():
+        refuse(R8.NCR_REQUIRED, field=field, detail="a critical defect: name an open case of these goods")
+
+
+def critical_code(d: QualityDefect | None) -> bool:
+    return d is not None and d.severity == DefectSeverity.CRITICAL
+
+
+def critical_seen(i: QualityInspection) -> bool:
+    """In this inspection or another one of the same submitted pieces. An entry that its inspector replaced
+    counts too (INTERIM), or he alone could spare the goods the case."""
+    return bool(sql("SELECT public.phase08_critical_seen(%s)", i.pk)[0])
+
+
 def product_defect(value: Any, field: str) -> QualityDefect:
     d = inputs.exists(QualityDefect, inputs.ident(value, field))
     if d.status != "APPROVED":

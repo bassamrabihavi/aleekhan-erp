@@ -627,6 +627,8 @@ def request(
         data["graded_release_record"] = q.QualityReturnNoticeRecord.objects.get(notice=n).release_record
     elif origin != "RECEIPT_ENTRY_ERROR":
         data["shipment_line_id"] = uuid.uuid4()
+        named = q.QualityReturnNoticeRecord.objects.filter(notice=n).select_related("release_record")
+        data["shipped_quantities"] = {str(x.release_record_id): x.release_record.quantity for x in named}
     data.update(over)
     return q.QualityReturnReinspection.objects.create(**data)
 

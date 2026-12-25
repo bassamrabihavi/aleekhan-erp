@@ -61,7 +61,7 @@ APPROVED_GATES: Mapping[str, str] = MappingProxyType(
             "employer card, 2026-12-24 08:13 UTC (DEC-151 APPROVED, option a): every material needs a "
             "recorded inspection before it is released from the quarantine. He may exempt material groups "
             "later: there is no list and no switch for it. Interim rules of this step: integration notes, "
-            "section 34. No grade: the list of material grades is open (DEC-096)"
+            "section 34. No grade: the list of material grades is open (DEC-019 Q2)"
         ),
         "N8-5": (
             "employer card, 2026-12-24 04:36 UTC (DEC-150 APPROVED, option a): production submits a "

@@ -4,7 +4,8 @@ week pattern, crew rotation and exceptions.
 
 Design: docs/discovery/DATA_TABLE.md "PHASE_05 / 05.1 additions" section 3, STATE_TRANSITIONS.md 8.2,
 docs/db/ERD.md
-section 10. Decisions (PROVISIONAL, DEC-068 default, 2026-12-19): DEC-013 (a) / DEC-034 (a) - the calendar is
+section 10. Decisions (DEC-068 default 2026-12-19, APPROVED by the employer): DEC-013 (a) / DEC-034 (a) -
+the calendar is
 approved data entered by the factory, N shifts and crew rotation as rows; **nothing is seeded** (no shift
 time,
 break, holiday, crew or line). A calendar revision is approved by a second person (CHECK + 0047); its content

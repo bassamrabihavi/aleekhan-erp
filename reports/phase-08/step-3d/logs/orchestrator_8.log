@@ -1,0 +1,20 @@
+........................................................................ [ 26%]
+........................................................................ [ 52%]
+.......................................................................F [ 78%]
+............................................................             [100%]
+=================================== FAILURES ===================================
+_________________ test_decided_proposals_are_no_longer_pending _________________
+
+    def test_decided_proposals_are_no_longer_pending() -> None:
+        decided = _decided()
+        approved = {f"DEC-{n}" for n in (*range(112, 121), 124)}
+        for item in approved:
+            option = "(c)" if item == "DEC-120" else "(a)"
+>           assert "APPROVED" in decided[item] and option in decided[item], item
+E           AssertionError: DEC-119
+E           assert ('APPROVED' in '| F-3, line stops (DEC-119) | P1 | 2026-12-24 (card, dashboard thread) | **APPROVED** (employer card, 2026-12-24 08:2...ل کیفیت، تعویض قالب یا مدل. Only line stops: reasons for pauses, scrap and rework are still open and never defaulted |' and '(a)' in '| F-3, line stops (DEC-119) | P1 | 2026-12-24 (card, dashboard thread) | **APPROVED** (employer card, 2026-12-24 08:2...ل کیفیت، تعویض قالب یا مدل. Only line stops: reasons for pauses, scrap and rework are still open and never defaulted |')
+
+platform_core/tests/test_api_contract_planned_phase07.py:332: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_contract_planned_phase07.py::test_decided_proposals_are_no_longer_pending
+1 failed, 275 passed in 430.54s (0:07:10)

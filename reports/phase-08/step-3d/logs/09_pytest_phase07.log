@@ -1,0 +1,25 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no $(ls platform_core/tests/test_*phase07*.py | grep -v 'migrations')
+tree: 2a8262d4 + merge of 3d03c126 + step 3d, uncommitted; database test_imp7
+........................................................................ [  7%]
+........................................................................ [ 15%]
+........................................................................ [ 23%]
+........................................................................ [ 30%]
+........................................................................ [ 38%]
+........................................................................ [ 46%]
+..................................F..................................... [ 53%]
+........................................................................ [ 61%]
+........................................................................ [ 69%]
+........................................................................ [ 77%]
+........................................................................ [ 84%]
+........................................................................ [ 92%]
+......................................................................   [100%]
+=================================== FAILURES ===================================
+_________________ test_decided_proposals_are_no_longer_pending _________________
+~/aleekhan-erp/backend/platform_core/tests/test_api_contract_planned_phase07.py:332: in test_decided_proposals_are_no_longer_pending
+    assert "APPROVED" in decided[item] and option in decided[item], item
+E   AssertionError: DEC-119
+E   assert ('APPROVED' in '| F-3, line stops (DEC-119) | P1 | 2026-12-24 (card, dashboard thread) | **APPROVED** (employer card, 2026-12-24 08:2...ل کیفیت، تعویض قالب یا مدل. Only line stops: reasons for pauses, scrap and rework are still open and never defaulted |' and '(a)' in '| F-3, line stops (DEC-119) | P1 | 2026-12-24 (card, dashboard thread) | **APPROVED** (employer card, 2026-12-24 08:2...ل کیفیت، تعویض قالب یا مدل. Only line stops: reasons for pauses, scrap and rework are still open and never defaulted |')
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_contract_planned_phase07.py::test_decided_proposals_are_no_longer_pending
+1 failed, 933 passed in 1040.93s (0:17:20)
+EXIT 1

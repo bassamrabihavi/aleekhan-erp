@@ -30,7 +30,8 @@ _PATHS = {
 }
 
 
-# the commands on quantities: their key is kept for ever (P07-INV-05), longer than the stored answers
+# the commands on quantities and those that add a maintenance record: their key is kept
+# for ever (P07-INV-05), longer than the stored answers
 KEYED = (
     "/production/batch-operations/{batch_operation_id}/activities",
     "/production/activities/{activity_id}/outputs",
@@ -46,6 +47,10 @@ KEYED = (
     "/production/batches/{work_batch_id}/split",
     "/production/batches/{work_batch_id}/merge",
     "/production/work-orders/{work_order_id}/line-split-requests",
+    "/maintenance/orders",
+    "/maintenance/orders/{maintenance_order_id}/spare-part-needs",
+    "/maintenance/instruments",
+    "/maintenance/instruments/{instrument_id}/calibrations",
 )
 
 

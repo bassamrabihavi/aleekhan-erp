@@ -1282,7 +1282,7 @@ _PHASE05: tuple[EventSpec, ...] = (
         )
         for v in ("requested", "impact_recorded", "rejected", "withdrawn")
     ),
-    # 05.4: line, roster and machine registers (DEC-086 / DEC-087 (a) PROVISIONAL). Ids / codes only: never a
+    # 05.4: line, roster and machine registers (DEC-086 / DEC-087 (a) APPROVED). Ids / codes only: never a
     # person's label, a crew, a date, a reason or a slot count of a source (S1).
     *(
         _spec(
@@ -1469,7 +1469,24 @@ _PHASE06: tuple[EventSpec, ...] = (
             f"GAP case {v} (closed only by receipts, DEC-098)",
             _GAP,
         )
-        for v in ("raised", "referred", "receipt_allocated", "closed", "cancelled")
+        for v in ("raised", "referred", "cancelled")
+    ),
+    # 06.8 GAP allocation (DEC-098 (a)): the allocation and the close name the receipt (v1 amended in place:
+    # neither type had been emitted outside the test suite - no route allocated a receipt before 06.8)
+    _spec(
+        "warehouse.gap_case.receipt_allocated",
+        WH,
+        "warehouse.gap_case",
+        "GAP case receipt_allocated (closed only by receipts, DEC-098)",
+        {**_GAP, "receipt_id": U, "receipt_entry_id": U},
+    ),
+    _spec(
+        "warehouse.gap_case.closed",
+        WH,
+        "warehouse.gap_case",
+        "GAP case closed (closed only by receipts, DEC-098; automatically by the allocation that brought "
+        "qty_open to 0 - receipt_id names it)",
+        {**_GAP, "receipt_id": _NU},
     ),
     *(
         _spec(
@@ -1620,6 +1637,30 @@ _FLOOR: Mapping[str, tuple[str, Mapping[str, F], tuple[str, ...]]] = {
     ),
     "production.station": ("station of a line", {"station_id": U, "line_id": U}, ("created", "updated")),
 }
+# 07.4, DEC-124 (a): page 51. No description, quantity, certificate or date.
+_REPAIR: Mapping[str, tuple[str, Mapping[str, F], tuple[str, ...]]] = {
+    "maintenance.order": (
+        "repair or planned service of one machine",
+        {"maintenance_order_id": U, "machine_id": U, "kind": CODE},
+        ("opened", "completed", "cancelled"),
+    ),
+    "maintenance.spare_part_need": (
+        "part needed for a maintenance order; no reservation and no purchase",
+        {"spare_part_need_id": U, "maintenance_order_id": U},
+        ("added",),
+    ),
+    "maintenance.instrument": ("measuring instrument", {"instrument_id": U}, ("registered",)),
+    "maintenance.calibration": (
+        "calibration of a measuring instrument",
+        {"calibration_record_id": U, "instrument_id": U, "result": CODE},
+        ("recorded",),
+    ),
+    "maintenance.calibration_certificate": (
+        "certificate that came after its calibration; it counts once the virus scan passed",
+        {"calibration_certificate_id": U, "calibration_record_id": U, "instrument_id": U},
+        ("attached",),
+    ),
+}
 
 _PHASE07: tuple[EventSpec, ...] = (
     _spec(
@@ -1669,6 +1710,11 @@ _PHASE07: tuple[EventSpec, ...] = (
     *(
         _spec(f"{resource}.{v}", PR, resource, f"{what}: {v.replace('_', ' ')}", fields)
         for resource, (what, fields, verbs) in _FLOOR.items()
+        for v in verbs
+    ),
+    *(
+        _spec(f"{resource}.{v}", MNT, resource, f"{what}: {v}", fields)
+        for resource, (what, fields, verbs) in _REPAIR.items()
         for v in verbs
     ),
     _spec(

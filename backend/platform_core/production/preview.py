@@ -116,9 +116,6 @@ def start_blockers(
     ``figures`` of the whole batches."""
     if not ops:
         return {}
-    held: dict[uuid.UUID, int] = defaultdict(int)
-    for f in figures.values():
-        held[f.work_batch_id] += f.held
     batches = {o.work_batch_id for o in ops}
     hold = {b: ports.batch_hold(caller, b) for b in batches}
     lots = {b: ports.lot_holds(caller, b) for b in batches}
@@ -141,7 +138,6 @@ def start_blockers(
                 machine_up=True,
                 batch_hold=hold[b.pk],
                 lot_holds=lots[b.pk],
-                units_held=held[b.pk],
                 material_accepted=material[b.pk],
                 transfer_received=handed.get(o.pk, 1) > 0,
                 skill=Skill.NOT_REQUIRED,

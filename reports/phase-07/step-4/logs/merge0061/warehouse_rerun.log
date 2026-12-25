@@ -1,0 +1,4 @@
+$ pytest -q --reuse-db phase06_engine_services
+............................................                             [100%]
+44 passed in 38.95s
+exit 0

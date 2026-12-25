@@ -179,7 +179,7 @@ def _references(caller: Caller, given: Mapping[str, Any]) -> dict[str, Any]:
 def _check_criteria(r: QualitySpecRevision) -> None:
     """A product standard says what a grade is. A material standard says what is accepted (one factory
     standard per material): its characteristics; the list of material grades is open (DEC-019 Q2), so a grade
-    criterion cannot be demanded from it."""
+    criterion cannot be demanded from it. That one characteristic is enough is INTERIM (notes, section 34)."""
     if r.spec.subject == SubjectKind.MATERIAL:
         if not QualitySpecCharacteristic.objects.filter(spec_revision=r).exists():
             refuse(

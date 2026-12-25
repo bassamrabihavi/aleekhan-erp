@@ -4,7 +4,9 @@ DEC-060).
 
 1. Matrix v6.0 (DEC-094 APPROVED) is the seed: on the migrated database every seeded role holds exactly its
    section-14 column of the 37 PHASE_06 permissions minus the WITHHELD ones (06.8: matrix v6.1 = 0060 granted
-   warehouse.issue.post / warehouse.opening.post, three stay WITHHELD); each of the five roles
+   warehouse.issue.post / warehouse.opening.post, matrix v6.2 = 0061 warehouse.receipt.post and the new
+   38th row warehouse.gap.cancel for warehouse_manager only, DEC-098 (a); two stay WITHHELD); each of the
+   five roles
    created by v6.0 (``warehouse_officer``, ``warehouse_manager``, ``qa_inspector``, ``supply_manager``,
    ``data_integration_officer``) is pinned independently of migration 0054; MFA / BA / SoD flags equal
    ``0054.PERMISSIONS``.
@@ -13,9 +15,9 @@ DEC-060).
 3. HTTP allow / deny for the roles the 06.4 grid (12 roles) does not walk: every implemented PHASE_06
    operation answers 403 ``ACCESS_DENIED`` (no other role holds a PHASE_06 permission); together with 06.4:
    every seeded role x every operation.
-4. WITHHELD: every operation behind the three still WITHHELD permissions of matrix v6.1 answers 403 to every
-   role of its section-14 cell (receipt posting / requirement run: DEC-017 open; QA release: DEC-143, the
-   PHASE_08 quality_manager role).
+4. WITHHELD: every operation behind the two still WITHHELD permissions of matrix v6.2 answers 403 to every
+   role of its section-14 cell (QA release: DEC-143, the PHASE_08 quality_manager role; the requirement run
+   has no routed operation - startRequirementRun stays PLANNED).
 5. Fresh MFA over HTTP: every MFA-flagged operation answers 401 ``MFA_REQUIRED`` to every holder whose session
    has no fresh MFA verification.
 6. Four eyes over HTTP, by one person who holds both duties: the proposer of an import-profile revision who
@@ -71,13 +73,14 @@ _V30 = import_module("platform_core.migrations.0033_dec062_matrix_v30")
 _V40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")
 _V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 _V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
-_V61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
+_V62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")
 
 ROLES: tuple[str, ...] = tuple(
     sorted({*_SEED.ROLES, *_V20.ROLES, *_V30.ROLES, *_V40.ROLES, *_V50.ROLES, *_V60.ROLES, *V80.ROLES})
 )
-ACTIONS = frozenset(_V60.PERMISSIONS)
-WITHHELD = frozenset(_V61.STILL_WITHHELD)  # 06.8: matrix v6.1 (0060) granted the two DEC-015-only ones
+# 06.8 final wiring: matrix v6.2 (0061) adds warehouse.gap.cancel (DEC-098 (a), warehouse_manager only)
+ACTIONS = frozenset(_V60.PERMISSIONS) | frozenset(_V62.NEW_PERMISSIONS)
+WITHHELD = frozenset(_V62.STILL_WITHHELD)  # 06.8: v6.1 (0060) + v6.2 (0061, receipt) granted the others
 GAP_ROLES: tuple[str, ...] = tuple(r for r in ROLES if r not in GRID_ROLES)
 WH = "/warehouse"
 IN = "/integration"
@@ -117,6 +120,7 @@ NEW_ROLE_COLUMNS: dict[str, set[str]] = {
         "integration.reconciliation.signoff",
         "warehouse.opening.post",
         "warehouse.count.approve",
+        "warehouse.gap.cancel",  # v6.2 (0061, DEC-098 (a))
         "supply.supplier.read",
         "supply.requisition.manage",
         "supply.requirement.read",
@@ -155,7 +159,8 @@ NEW_ROLE_COLUMNS: dict[str, set[str]] = {
 
 
 def _column(role: str) -> set[str]:
-    return {a for a, codes in _V60.MATRIX.items() if role in codes}
+    """The section-14 cell of ``role`` (0054) plus the v6.2 catalogue row of 0061 (DEC-098 (a))."""
+    return {a for a, codes in {**_V60.MATRIX, **_V62.NEW_GRANTS}.items() if role in codes}
 
 
 # ------------------------------------------------------------------------------- 1. matrix == the seed
@@ -163,7 +168,7 @@ def test_scope_every_role_and_every_phase06_operation() -> None:
     assert len(ROLES) == 32, ROLES  # with the two of matrix v8.0
     assert set(GRID_ROLES) <= set(ROLES) and len(GAP_ROLES) == 19, GAP_ROLES
     assert set(_V60.ROLES) == set(NEW_ROLE_COLUMNS)
-    assert len(ALL_OPS) == 67
+    assert len(ALL_OPS) == 69  # 06.8 GAP allocation: + allocateGapReceipt, listGapReceiptCandidates
     assert {op["x-aleekhan-permission"] for _p, _m, op in ALL_OPS} <= ACTIONS
 
 
@@ -177,6 +182,9 @@ def test_the_five_v60_roles_hold_exactly_their_section_14_column() -> None:
     approvals = {a for a, v in _V60.PERMISSIONS.items() if v[2]}
     assert not NEW_ROLE_COLUMNS["data_integration_officer"] & approvals  # uploads, never approves
     assert not NEW_ROLE_COLUMNS["warehouse_officer"] & approvals  # counts / posts, never approves
+    # DEC-098 (a): the officer closes a GAP covered by receipts, only the manager cancels one
+    assert "warehouse.gap.close" in NEW_ROLE_COLUMNS["warehouse_officer"]
+    assert "warehouse.gap.cancel" not in NEW_ROLE_COLUMNS["warehouse_officer"]
 
 
 @pytest.mark.django_db
@@ -201,7 +209,9 @@ def test_migrated_phase06_grants_and_flags_equal_the_seed_constant() -> None:
         p.action: (p.mfa_step_up, p.business_approval, p.maker_checker)
         for p in Permission.objects.filter(action__in=ACTIONS)
     }
-    assert flags == {a: (mfa, ba, sod) for a, (_d, mfa, ba, sod) in _V60.PERMISSIONS.items()}
+    assert flags == {
+        a: (mfa, ba, sod) for a, (_d, mfa, ba, sod) in {**_V60.PERMISSIONS, **_V62.NEW_PERMISSIONS}.items()
+    }
     # technical / unrelated roles hold no PHASE_06 permission; the owner posts nothing (DEC-003)
     for role in ("employee", "it_ops", "security_auditor", "toolroom_keeper"):
         assert db[role] == set(), role
@@ -257,8 +267,9 @@ WITHHELD_CASES = [
 @pytest.mark.usefixtures("api_db", "clear_cache")
 def test_withheld_operations_are_refused_to_every_role_of_their_cell() -> None:
     ops = {op["operationId"] for _p, _m, op, _r in WITHHELD_CASES}
-    assert {"postMaterialReceipt", "releaseQualityHold"} <= ops
+    assert ops == {"releaseQualityHold"}  # the requirement run's only operation is PLANNED (not routed)
     assert not ops & {"postOpeningBalance", "issueSeparation", "postMaterialReturn"}  # granted by v6.1
+    assert "postMaterialReceipt" not in ops  # granted by v6.2
     clients: dict[str, Any] = {}
     for path, method, op, role in WITHHELD_CASES:
         c = clients.setdefault(role, session_client(with_roles(role)))

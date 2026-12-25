@@ -1,0 +1,7 @@
+$ ruff check .. && ruff format --check .. && mypy platform_core && python manage.py makemigrations --check --dry-run 2>/dev/null
+tree: 2a8262d4 + merge of 3d03c126 + step 3d with the number DEC-153, uncommitted; database none
+All checks passed!
+1041 files already formatted
+Success: no issues found in 669 source files
+No changes detected
+EXIT 0

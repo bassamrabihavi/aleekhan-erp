@@ -1,0 +1,9 @@
+$ ruff check ..
+All checks passed!
+exit code: 0
+$ ruff format --check ..
+920 files already formatted
+exit code: 0
+$ mypy .
+Success: no issues found in 597 source files
+exit code: 0

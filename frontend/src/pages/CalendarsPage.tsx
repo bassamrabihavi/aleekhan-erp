@@ -1,6 +1,7 @@
 // Calendar revision editor (MOCK_UI_BINDING §10.7: no catalogue mockup — shared layout of the signed-off pages, no new
 // visual design). Calendars and their revisions: DRAFT -> SUBMITTED -> APPROVED / REJECTED (DEC-013 / DEC-034 (a)
-// PROVISIONAL: approval by another holder of resource.calendar.approve with fresh MFA). A DRAFT is edited (validity,
+// APPROVED by the employer: approval by another holder of resource.calendar.approve with fresh MFA; DEC-034 open
+// part: overtime is not counted until its rule is given). A DRAFT is edited (validity,
 // shifts with breaks, week pattern, exceptions) and previewed through its working windows before it is submitted.
 // Only an APPROVED revision gives capacity; nothing here invents a working hour.
 import { useQuery } from "@tanstack/react-query";
@@ -68,7 +69,7 @@ function CalendarsWorkspace({ calendarId }: { calendarId: string | null }) {
         actions={
           <>
             <PageInfoButtons
-              help={<p>نسخه پیش‌نویس ویرایش و پیش‌نمایش می‌شود، سپس برای تأیید ارسال می‌شود. تأیید با فرد دیگری غیر از ارسال‌کننده و با تأیید هویت دوباره انجام می‌شود (DEC-013 / DEC-034 موقت). روزی که تقویم تأییدشده ندارد ظرفیت نامشخص دارد، نه صفر.</p>}
+              help={<p>نسخه پیش‌نویس ویرایش و پیش‌نمایش می‌شود، سپس برای تأیید ارسال می‌شود. تأیید با فرد دیگری غیر از ارسال‌کننده و با تأیید هویت دوباره انجام می‌شود (DEC-013 / DEC-034 تأییدشده). اضافه‌کاری تا اعلام قاعده آن در ظرفیت حساب نمی‌شود. روزی که تقویم تأییدشده ندارد ظرفیت نامشخص دارد، نه صفر.</p>}
               owner="مدیر تولید / برنامه‌ریزی"
               sources={[
                 { label: "تقویم", detail: "ResourceCalendar, CalendarRevision (شیفت، استراحت، الگوی هفته، چرخش، استثنا)" },

@@ -3,7 +3,8 @@
 * Users exist only inside the system: created by a holder of ``platform.identity.user.create`` (owner_admin)
   or, for the very first owner, by the console bootstrap command (no AD/LDAP/SSO, no self-registration).
 * The initial password is set by the admin, is one-time (72 h) and must be changed at first login (DEC-051).
-* OPERATOR accounts are personal and always INTERNAL_ONLY (DEC-052).
+* OPERATOR accounts are personal and always INTERNAL_ONLY (DEC-052). DISPLAY is the account of the hall screen
+  (DEC-121): no person, always INTERNAL_ONLY; its one role is granted like any other (``roles.grant_role``).
 * Disable revokes every session in the same transaction; the last ACTIVE holder of
   ``platform.identity.user.disable`` cannot be disabled (TECH lock-out protection).
 * Unlock: ``platform.identity.user.unlock`` (owner_admin, it_ops; DEC-049 item 2) - never changes a password.
@@ -120,6 +121,8 @@ def create_user(
     policy = network_policy or NetworkPolicy.ANY_WITH_MFA_OUTSIDE
     if account_kind == AccountKind.OPERATOR:
         policy = NetworkPolicy.INTERNAL_ONLY  # DEC-052: operators never outside
+    if account_kind == AccountKind.DISPLAY:
+        policy = NetworkPolicy.INTERNAL_ONLY  # DEC-121: the hall screen neither
     if policy not in NetworkPolicy.values:
         raise ValidationFailed(errors=[FieldError("network_policy", "INVALID")])
     name, shown = _validate_identity(username, display_name)
@@ -366,6 +369,11 @@ def update_user(
                 raise ValidationFailed(
                     "operator accounts are always INTERNAL_ONLY (DEC-052)",
                     errors=[FieldError("network_policy", "OPERATOR_INTERNAL_ONLY")],
+                )
+            if target.account_kind == AccountKind.DISPLAY:
+                raise ValidationFailed(
+                    "the hall screen works in the factory network only (DEC-121)",
+                    errors=[FieldError("network_policy", "DISPLAY_INTERNAL_ONLY")],
                 )
             values["network_policy"] = network_policy
         if not values:

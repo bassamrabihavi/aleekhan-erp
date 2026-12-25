@@ -1,0 +1,35 @@
+$ pytest -q --reuse-db api_phase07_contract api_phase07_shifts api_contract_planned_phase07 api_contract engine_rules_state api_phase06_contract integration_events
+........................................................................ [ 30%]
+........................................................................ [ 60%]
+..........F.........................F................................... [ 90%]
+........................                                                 [100%]
+=================================== FAILURES ===================================
+_________ test_part_is_valid_openapi_and_marked_as_planned_work_ahead __________
+
+    def test_part_is_valid_openapi_and_marked_as_planned_work_ahead() -> None:
+        validate(part())
+        assert part()["openapi"] == oc.spec()["openapi"]
+        assert part()["servers"] == oc.spec()["servers"]
+        assert _conv()["formally_started"] is False and _conv()["step"] == STEP
+        assert "not formally started" in part()["info"]["summary"]
+>       assert (len(list(_ops())), len(part()["paths"])) == (106, 96)
+E       assert (107, 96) == (106, 96)
+E         
+E         At index 0 diff: 107 != 106
+E         Use -v to get more diff
+
+platform_core/tests/test_api_contract_planned_phase07.py:185: AssertionError
+___________ test_numbers_quoted_in_the_documents_match_the_contract ____________
+
+    def test_numbers_quoted_in_the_documents_match_the_contract() -> None:
+        conv, text = _conv(), " ".join(DISCOVERY.read_text(encoding="utf-8").split())
+        ops, permissions = list(_ops()), {op["x-aleekhan-permission"] for _p, _m, op in _ops()}
+>       assert f"({len(ops)} operations on {len(part()['paths'])} paths, {len(part()['tags'])} tags, " in text
+E       assert '(107 operations on 96 paths, 12 tags, ' in '# PHASE_07 / 07.1 — Discovery & Contract (Cutting & Production MES) Status: DRAFT, reviewed PASS for 07.1; sections 6...dy made" on the BOM part would answer most questions of separate pieces at each release (7.2.1); no such field exists.'
+
+platform_core/tests/test_api_contract_planned_phase07.py:635: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_contract_planned_phase07.py::test_part_is_valid_openapi_and_marked_as_planned_work_ahead
+FAILED platform_core/tests/test_api_contract_planned_phase07.py::test_numbers_quoted_in_the_documents_match_the_contract
+2 failed, 238 passed in 248.48s (0:04:08)
+exit 1

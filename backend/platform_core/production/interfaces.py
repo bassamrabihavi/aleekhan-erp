@@ -8,7 +8,9 @@ Who may give a disposition or book a receipt is a right of the calling phase, wi
 checks. So that a caller that forgets them fails closed (REV-1005), every write here needs both: the caller
 sees the batch (``production.batch.read``; out of scope or unknown is "not found") and holds the right that
 the connected phase names in its port (403). Nobody decides units that he submitted himself
-(``DECIDER_IS_SUBMITTER``).
+(``DECIDER_IS_SUBMITTER``). For goods Quality blocked in the store, the person who decided and the person who
+hands them over differ: the decision is read from Quality (``ports.goods_decision``) and compared with the
+call.
 
 Dispositions, their reversals, receipts and theirs are idempotent for ever on their own id, whatever the key;
 returned goods on the key (``opening_key``), because one source may need several calls.
@@ -22,10 +24,10 @@ from dataclasses import dataclass
 from typing import Any, NoReturn
 
 from django.db import connection
-from django.db.models import QuerySet, Sum
+from django.db.models import Exists, OuterRef, QuerySet, Sum
 
 from platform_core.authz.policy import Caller
-from platform_core.engine.errors import EngineContractError, NotFound
+from platform_core.engine.errors import AccessDenied, EngineContractError, NotFound
 from platform_core.engine.uow import UnitOfWork
 
 from . import ports
@@ -105,8 +107,8 @@ def _may(caller: Caller, batch: WorkBatch, right: str) -> Callable[[], None]:
     return check
 
 
-def _not_the_submitter(caller: Caller, submissions: QuerySet[QcSubmission]) -> None:
-    if submissions.filter(transaction__recorded_by_id=caller.user_id).exists():
+def _not_the_submitter(decider: uuid.UUID | None, submissions: QuerySet[QcSubmission]) -> None:
+    if submissions.filter(transaction__recorded_by_id=decider).exists():
         refuse(R7.DECIDER_IS_SUBMITTER, detail="who submitted the units does not decide them")
 
 
@@ -179,7 +181,7 @@ def apply_quality_disposition(
         return _disposition_result(decision)
 
     def act(uow: UnitOfWork, posting: ProductionPosting) -> DispositionResult:
-        _not_the_submitter(caller, QcSubmission.objects.filter(pk=sub.pk))
+        _not_the_submitter(caller.user_id, QcSubmission.objects.filter(pk=sub.pk))
         s = store[0]
         s.book.apply_disposition(s.submissions.index(sub.pk), decision, wanted)
         s.save(posting)
@@ -266,7 +268,7 @@ def reverse_quality_disposition(
         return result(decision, reversal, batch.pk, row.transaction_id)
 
     def act(uow: UnitOfWork, posting: ProductionPosting) -> DispositionReversalResult:
-        _not_the_submitter(caller, QcSubmission.objects.filter(pk=line.qc_submission_id))
+        _not_the_submitter(caller.user_id, QcSubmission.objects.filter(pk=line.qc_submission_id))
         s = Store(batch.work_order_id)
         i, o = s.place(line.qc_submission.batch_operation_id)
         with keeps_handed(s, i, o):
@@ -449,6 +451,43 @@ def _others(kind: SourceKind, source_id: uuid.UUID, order_id: uuid.UUID, returne
         refuse(R7.RETURN_EXCEEDS_RETURNED_QTY, field="qty")
 
 
+def _decision(
+    disposition: uuid.UUID, batch: WorkBatch, outcome: str, returned_qty: Any
+) -> ports.GoodsDecision:
+    """The part of Quality's decision this call carries out; refused when the two do not say the same."""
+    rows = ports.goods_decision(disposition)
+    if not rows:
+        refuse(R7.INVALID, field="source_id", detail="Quality knows no such decision")
+    mine = [
+        r
+        for r in rows
+        if (r.disposition_id, r.source_work_batch_id, r.serial_id, r.outcome)
+        == (disposition, batch.pk, batch.serial_id, outcome)
+    ]
+    if len(mine) != 1:
+        refuse(R7.DISPOSITION_CONTENT_DIFFERS, field="source_id", detail="Quality decided something else")
+    if not all(r.in_force for r in rows):
+        refuse(R7.DISPOSITION_REVERSED, field="source_id")
+    if sum(r.qty for r in rows) != returned_qty:
+        refuse(R7.RETURN_EXCEEDS_RETURNED_QTY, field="returned_qty")
+    return mine[0]
+
+
+def _within(decision: ports.GoodsDecision, kind: SourceKind, qty: int) -> None:
+    """One decision may be carried out in several calls, together never beyond its quantity, and of goods that
+    lay in the store only what is posted out. The lock of the source batch is held."""
+    of = WorkBatch.objects.filter(
+        source_kind=kind,
+        source_id=decision.disposition_id,
+        source_work_batch_id=decision.source_work_batch_id,
+    )
+    reworked = ReworkOrder.objects.filter(batch_operation__work_batch=OuterRef("pk"), origin="RETURNED_GOODS")
+    same = of.filter(Exists(reworked) if decision.outcome == Outcome.REWORK else ~Exists(reworked))
+    there = decision.qty if decision.posted is None else min(decision.qty, decision.posted)
+    if (same.aggregate(n=Sum("planned_qty"))["n"] or 0) + qty > there:
+        refuse(R7.RETURN_EXCEEDS_RETURNED_QTY, field="qty")
+
+
 def open_returned_goods_rework(
     caller: Caller,
     *,
@@ -467,9 +506,17 @@ def open_returned_goods_rework(
     """Goods that came back go to rework or scrap in a batch of their own.
 
     ``scrap_confirmed``: SCRAP cannot be taken back by any command, so the caller states that the person
-    was asked; without it the call is refused (``SCRAP_NOT_CONFIRMED``)."""
+    was asked; without it the call is refused (``SCRAP_NOT_CONFIRMED``).
+
+    STORE_BLOCKED and RECEIPT_REVERSED carry out a decision of Quality (``source_id``): the caller needs its
+    right to hand goods over, and "not your own submission" is asked of the person who decided. A
+    CUSTOMER_RETURN names the return and no decision, so there the caller decides."""
     _inside()
-    right = ports.quality_rights().decide
+    rights = ports.quality_rights()
+    decided_before = source_kind in (SourceKind.STORE_BLOCKED, SourceKind.RECEIPT_REVERSED)
+    right = rights.hand_over if decided_before else rights.decide
+    if not right:
+        raise AccessDenied("Quality names no right to hand goods over")
     has_action(caller, right)
     if source_kind not in SourceKind.__members__ or source_kind == SourceKind.ORDER:
         refuse(R7.INVALID, field="source_kind")
@@ -489,13 +536,15 @@ def open_returned_goods_rework(
         return ReturnedGoodsResult(new.pk, batch.pk, None if rework is None else rework.pk, posting.pk)
 
     def act(uow: UnitOfWork, posting: ProductionPosting) -> ReturnedGoodsResult:
-        if kind == SourceKind.CUSTOMER_RETURN:
+        decision = _decision(source, batch, outcome, returned_qty) if decided_before else None
+        if decision is None:
             case = ports.customer_return(source)
             if case is None or case.serial_id != batch.serial_id:
                 refuse(R7.INVALID, field="source_id", detail="no such customer return of this serial")
             if case.returned_qty != returned_qty:
                 refuse(R7.RETURN_EXCEEDS_RETURNED_QTY, field="returned_qty")
-        _not_the_submitter(caller, QcSubmission.objects.filter(work_batch=batch))
+        decider = caller.user_id if decision is None else decision.decided_by
+        _not_the_submitter(decider, QcSubmission.objects.filter(work_batch=batch))
         s = Store(batch.work_order_id)
         s.book.open_returned_goods(
             kind,
@@ -507,6 +556,8 @@ def open_returned_goods_rework(
             key=posting.posting_key,
             source_receipt=receipt,
         )
+        if decision is not None:
+            _within(decision, kind, qty)
         _others(kind, source, batch.work_order_id, returned_qty, qty)
         s.save(posting, Info(opening_key=posting.posting_key))
         out = result(posting)
@@ -523,7 +574,13 @@ def open_returned_goods_rework(
                 "source_id": source,
                 "rework_order_id": out.rework_order_id,
             },
-            after={"outcome": str(outcome), "qty": qty, "returned_qty": returned_qty},
+            after={
+                "outcome": str(outcome),
+                "qty": qty,
+                "returned_qty": returned_qty,
+                "decided_by": str(decider),
+                "handed_over_by": str(caller.user_id),
+            },
         )
         return out
 

@@ -24,8 +24,11 @@ PHASE_01,
 from __future__ import annotations
 
 import functools
+import hashlib
 import time
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Final
@@ -293,30 +296,52 @@ def create_document(
     if sensitivity not in ("S1", "S2", "S3"):
         raise ValidationFailed(errors=[FieldError("sensitivity", "INVALID")])
     with unit_of_work(caller.context(request_id)) as uow:
-        doc = Document.objects.create(
+        doc = _new_document(
+            uow,
+            caller,
             document_type=document_type,
             title_fa=title_fa,
             sensitivity=sensitivity,
             owner_entity_type=owner_entity_type,
             owner_entity_id=owner_entity_id,
-            created_by_id=caller.user_id,
-            updated_by_id=caller.user_id,
         )
-        doc.refresh_from_db()
-        uow.audit(
-            action="platform.document.create",
-            resource_type="platform.document",
-            resource_id=str(doc.pk),
-            resource_version=doc.row_version,
-            after={"document_type": document_type, "sensitivity": sensitivity},
-        )
-        uow.emit(
-            event_type="platform.document.created",
-            aggregate_type="platform.document",
-            aggregate_id=str(doc.pk),
-            aggregate_version=doc.row_version,
-            payload={"id": str(doc.pk)},
-        )
+    return doc
+
+
+def _new_document(
+    uow: UnitOfWork,
+    caller: Caller,
+    *,
+    document_type: str,
+    title_fa: str,
+    sensitivity: str,
+    owner_entity_type: str,
+    owner_entity_id: str,
+) -> Document:
+    doc = Document.objects.create(
+        document_type=document_type,
+        title_fa=title_fa,
+        sensitivity=sensitivity,
+        owner_entity_type=owner_entity_type,
+        owner_entity_id=owner_entity_id,
+        created_by_id=caller.user_id,
+        updated_by_id=caller.user_id,
+    )
+    doc.refresh_from_db()
+    uow.audit(
+        action="platform.document.create",
+        resource_type="platform.document",
+        resource_id=str(doc.pk),
+        resource_version=doc.row_version,
+        after={"document_type": document_type, "sensitivity": sensitivity},
+    )
+    uow.emit(
+        event_type="platform.document.created",
+        aggregate_type="platform.document",
+        aggregate_id=str(doc.pk),
+        aggregate_version=doc.row_version,
+        payload={"id": str(doc.pk)},
+    )
     return doc
 
 
@@ -340,14 +365,38 @@ def upload_revision(
     """``expected_parent_id`` (optional lost-update guard): the latest revision the client based this upload
     on. Checked after the document row lock, so of two concurrent uploads on the same parent exactly one wins;
     the other gets 409 ``STATE_TRANSITION_NOT_ALLOWED`` (REV-0120)."""
-    import hashlib
-
     action = "platform.document.upload"
     require_permission(caller, action)
     doc = Document.objects.filter(pk=document_id).first()
     if doc is None:
         raise NotFound()
     require_record(caller, action, document_scope(doc))
+    with received_file(filename, data) as file, unit_of_work(caller.context(request_id)) as uow:
+        doc = _lock_doc(document_id)
+        last = DocumentRevision.objects.filter(document=doc).order_by("-revision_no").first()
+        if expected_parent_id is not None and (last is None or last.pk != expected_parent_id):
+            raise StateTransitionNotAllowed("parent_revision_id is not the latest revision")
+        rev = _add_revision(uow, caller, doc, file, last=last, change_note=change_note)
+    return rev
+
+
+@dataclass
+class ReceivedFile:
+    """An accepted file whose encrypted bytes are stored, but which no document names yet."""
+
+    name: str
+    upload_type: UploadType
+    size_bytes: int
+    sha256: str
+    storage_key: str
+    key_ref: str
+    kept: bool = False
+
+
+@contextmanager
+def received_file(filename: str, data: bytes) -> Iterator[ReceivedFile]:
+    """Size, allow-list and content check, then the encrypted bytes. They are removed again when the block
+    fails or ends without a revision that names them."""
     if len(data) > effective_int("document_upload_max_bytes"):
         raise PayloadTooLarge("the file exceeds document_upload_max_bytes (DEC-053)")
     name = filetypes.sanitise_filename(filename)
@@ -359,40 +408,79 @@ def upload_revision(
         )
     filetypes.check_content(utype.content_check, data)
     key = storage.new_storage_key()
-    key_ref = storage.write(key, data)  # encrypted bytes first; removed again if the DB write fails
+    key_ref = storage.write(key, data)
+    file = ReceivedFile(name, utype, len(data), hashlib.sha256(data).hexdigest(), key, key_ref)
     try:
-        with unit_of_work(caller.context(request_id)) as uow:
-            doc = _lock_doc(document_id)
-            last = DocumentRevision.objects.filter(document=doc).order_by("-revision_no").first()
-            if expected_parent_id is not None and (last is None or last.pk != expected_parent_id):
-                raise StateTransitionNotAllowed("parent_revision_id is not the latest revision")
-            obj = StoredObject.objects.create(
-                storage_key=key,
-                volume=storage.volume_name(),
-                size_bytes=len(data),
-                sha256=hashlib.sha256(data).hexdigest(),
-                encryption_scheme="ENCRYPTED_VOLUME",
-                key_ref=key_ref,
-            )
-            rev = DocumentRevision.objects.create(
-                document=doc,
-                revision_no=(last.revision_no + 1) if last else 1,
-                parent_revision=last,
-                stored_object=obj,
-                upload_type=utype,
-                sha256=obj.sha256,
-                size_bytes=obj.size_bytes,
-                media_type_detected=utype.media_type,
-                original_name=name,
-                change_note=change_note.strip()[:500],
-                uploaded_by_id=caller.user_id,
-            )
-            rev.refresh_from_db()
-            _audit(uow, "upload", rev, before=None)
+        yield file
     except BaseException:
         storage.delete(key)
         raise
+    if not file.kept:
+        storage.delete(key)
+
+
+def _add_revision(
+    uow: UnitOfWork,
+    caller: Caller,
+    doc: Document,
+    file: ReceivedFile,
+    *,
+    last: DocumentRevision | None = None,
+    change_note: str = "",
+) -> DocumentRevision:
+    obj = StoredObject.objects.create(
+        storage_key=file.storage_key,
+        volume=storage.volume_name(),
+        size_bytes=file.size_bytes,
+        sha256=file.sha256,
+        encryption_scheme="ENCRYPTED_VOLUME",
+        key_ref=file.key_ref,
+    )
+    rev = DocumentRevision.objects.create(
+        document=doc,
+        revision_no=(last.revision_no + 1) if last else 1,
+        parent_revision=last,
+        stored_object=obj,
+        upload_type=file.upload_type,
+        sha256=obj.sha256,
+        size_bytes=obj.size_bytes,
+        media_type_detected=file.upload_type.media_type,
+        original_name=file.name,
+        change_note=change_note.strip()[:500],
+        uploaded_by_id=caller.user_id,
+    )
+    rev.refresh_from_db()
+    _audit(uow, "upload", rev, before=None)
+    file.kept = True
     return rev
+
+
+def add_owned_document(
+    uow: UnitOfWork,
+    caller: Caller,
+    file: ReceivedFile,
+    *,
+    document_type: str,
+    title_fa: str,
+    sensitivity: str,
+    owner_entity_type: str,
+    owner_entity_id: str,
+) -> DocumentRevision:
+    """For a module, inside its own unit of work and after it checked **its own** permission: one new document
+    of one of its records, with its first revision in quarantine. It never touches an existing document and
+    gives the caller no right to read, list or download anything (PHASE_07, N7-13b: the certificate)."""
+    if not owner_entity_type or not owner_entity_id:
+        raise ValueError("a document of a module names the record it belongs to")
+    doc = _new_document(
+        uow,
+        caller,
+        document_type=document_type,
+        title_fa=title_fa,
+        sensitivity=sensitivity,
+        owner_entity_type=owner_entity_type,
+        owner_entity_id=owner_entity_id,
+    )
+    return _add_revision(uow, caller, doc, file)
 
 
 def _lock_rev(revision_id: uuid.UUID) -> DocumentRevision:

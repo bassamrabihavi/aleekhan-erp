@@ -1,0 +1,11 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase07_interfaces.py platform_core/tests/test_phase07_held.py platform_core/tests/test_phase07_matrix.py --durations=5
+tree: 8a51c8e5 + merge of b1c741d4 + step 3e, uncommitted; database test_imp3
+........................................................                 [100%]
+============================= slowest 5 durations ==============================
+81.27s setup    platform_core/tests/test_phase07_interfaces.py::test_a_disposition_moves_the_units_and_tells_it
+68.14s call     platform_core/tests/test_phase07_matrix.py::test_reverse_puts_every_role_back
+4.87s call     platform_core/tests/test_phase07_interfaces.py::test_the_services_answer_as_the_engine_does[2]
+3.93s call     platform_core/tests/test_phase07_interfaces.py::test_the_services_answer_as_the_engine_does[1]
+3.68s call     platform_core/tests/test_phase07_interfaces.py::test_the_services_answer_as_the_engine_does[3]
+56 passed in 207.28s (0:03:27)
+EXIT 0

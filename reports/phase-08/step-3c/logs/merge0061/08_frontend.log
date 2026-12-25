@@ -1,0 +1,21 @@
+# typecheck, lint, vitest on a copy of frontend/ and docs/ outside the repository, node v24.24.0
+# tree: 2a8262d4 + merge of 3d03c126
+# npm run -s typecheck
+# exit 0
+# npm run -s lint
+# exit 0
+# npx vitest run --no-color
+
+ RUN  v5.0.5 <tmp>/fe/frontend
+
+Not implemented: navigation to another Document
+
+ Test Files  20 passed (20)
+      Tests  275 passed (275)
+   Start at  14:12:32
+   Duration  28.83s (tests 54%, environment 23%, transform 11%, import 9%, setup 3%)
+
+    Isolate  20 workers spawned · ~1.16s startup each (spawn + environment, per file)
+             at least ~6.56s faster with isolate: false — reuses workers across files instead of one per file
+
+# exit 0

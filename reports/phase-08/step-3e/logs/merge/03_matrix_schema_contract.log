@@ -1,0 +1,78 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase0[678]_matrix.py platform_core/tests/test_phase01_schema.py platform_core/tests/test_schema.py platform_core/tests/test_phase0[236]_step7_privacy.py platform_core/tests/test_api_contract*.py platform_core/tests/test_api_phase0[678]*contract.py platform_core/tests/test_integration_events.py platform_core/tests/test_phase0[678]_engine_pure.py
+tree: 8a51c8e5 + merge of b1c741d4, uncommitted; database test_imp1
+........................................................................ [ 10%]
+........................................................................ [ 20%]
+.......F................................................................ [ 31%]
+........................................................................ [ 41%]
+........................................................................ [ 52%]
+........................................................................ [ 62%]
+........................................................................ [ 73%]
+........................................................................ [ 83%]
+........................................................................ [ 94%]
+......................................                                   [100%]
+=================================== FAILURES ===================================
+_ test_every_role_reaches_exactly_the_operations_of_its_cells[every other role] _
+../../venv/lib/python3.13/site-packages/django/db/backends/utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.CheckViolation: ck_role_assignment_display: INVALID (the hall screen holds the role hall_display only, and nobody else holds it)
+E   CONTEXT:  PL/pgSQL function public.phase07_refuse(text,text,text) line 3 at RAISE
+E   SQL statement "SELECT public.phase07_refuse('ck_role_assignment_display', 'INVALID',
+E               'the hall screen holds the role hall_display only, and nobody else holds it')"
+E   PL/pgSQL function public.phase07_display_role() line 5 at PERFORM
+
+The above exception was the direct cause of the following exception:
+platform_core/tests/test_phase08_matrix.py:213: in test_every_role_reaches_exactly_the_operations_of_its_cells
+    user = with_roles(*codes)
+           ^^^^^^^^^^^^^^^^^^
+platform_core/tests/phase01_api.py:68: in with_roles
+    give_role(u, code, **scope)
+platform_core/devtools/engine_fixtures.py:77: in give_role
+    ra = RoleAssignment.objects.create(
+../../venv/lib/python3.13/site-packages/django/db/models/manager.py:87: in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../venv/lib/python3.13/site-packages/django/db/models/query.py:665: in create
+    obj.save(force_insert=True, using=self.db)
+../../venv/lib/python3.13/site-packages/django/db/models/base.py:902: in save
+    self.save_base(
+../../venv/lib/python3.13/site-packages/django/db/models/base.py:1008: in save_base
+    updated = self._save_table(
+../../venv/lib/python3.13/site-packages/django/db/models/base.py:1169: in _save_table
+    results = self._do_insert(
+../../venv/lib/python3.13/site-packages/django/db/models/base.py:1210: in _do_insert
+    return manager._insert(
+../../venv/lib/python3.13/site-packages/django/db/models/manager.py:87: in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../venv/lib/python3.13/site-packages/django/db/models/query.py:1873: in _insert
+    return query.get_compiler(using=using).execute_sql(returning_fields)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../venv/lib/python3.13/site-packages/django/db/models/sql/compiler.py:1882: in execute_sql
+    cursor.execute(sql, params)
+../../venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+../../venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+../../venv/lib/python3.13/site-packages/django/db/backends/utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: ck_role_assignment_display: INVALID (the hall screen holds the role hall_display only, and nobody else holds it)
+E   CONTEXT:  PL/pgSQL function public.phase07_refuse(text,text,text) line 3 at RAISE
+E   SQL statement "SELECT public.phase07_refuse('ck_role_assignment_display', 'INVALID',
+E               'the hall screen holds the role hall_display only, and nobody else holds it')"
+E   PL/pgSQL function public.phase07_display_role() line 5 at PERFORM
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase08_matrix.py::test_every_role_reaches_exactly_the_operations_of_its_cells[every other role]
+1 failed, 685 passed in 1623.22s (0:27:03)
+EXIT 1

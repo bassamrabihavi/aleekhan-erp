@@ -6,6 +6,9 @@ matrix version: matrix v1.0 (DEC-049) is exactly the seeded catalogue, so a role
 approved permission set and its activation is refused with ``RULE_NOT_APPROVED`` (DEC-049) until a new matrix
 version is approved and shipped as a reviewed migration (PERMISSION_MATRIX section 6).
 
+The hall screen (account kind DISPLAY, DEC-121) holds the role ``hall_display`` and no other, and no person
+holds that role (:func:`_fits_account`; DB guard ``ck_role_assignment_display``).
+
 Assignments (``platform.identity.assignment.grant``, MFA step-up, reason):
 
 * role ACTIVE; scope GLOBAL / ORG_UNIT / ORG_UNIT_SUBTREE; optional end; no overlapping live duplicate (DB).
@@ -44,6 +47,7 @@ from platform_core.workflow import approvals
 from platform_core.workflow.models import ApprovalRequest, ApprovalStatus
 
 from .models import (
+    AccountKind,
     AssignmentStatus,
     GrantedVia,
     Permission,
@@ -59,6 +63,7 @@ from .models import (
 GRANT: Final = "platform.identity.assignment.grant"
 MANAGE: Final = "platform.identity.role.manage"
 RESOURCE: Final = "role_assignment"
+DISPLAY_ROLE: Final = "hall_display"
 
 ROLE_MACHINE: Final = StateMachine(
     name="role",
@@ -276,6 +281,14 @@ def _audit_assignment(
     )
 
 
+def _fits_account(user: User, role: Role) -> None:
+    if (user.account_kind == AccountKind.DISPLAY) != (role.code == DISPLAY_ROLE):
+        raise ValidationFailed(
+            "the account of the hall screen holds its own role only, and nobody else holds it (DEC-121)",
+            errors=[FieldError("role_id", "ROLE_NOT_FOR_ACCOUNT_KIND")],
+        )
+
+
 def grant_role(
     caller: Caller,
     *,
@@ -302,8 +315,10 @@ def grant_role(
         raise ValidationFailed(errors=[FieldError("scope", "INVALID")])
     with unit_of_work(caller.context(request_id)) as uow:
         role = Role.objects.filter(code=role_code).first()
-        if role is None or not User.objects.filter(pk=user_id).exists():
+        user = User.objects.filter(pk=user_id).first()
+        if role is None or user is None:
             raise NotFound()
+        _fits_account(user, role)
         if scope_unit_id is not None and not OrgUnit.objects.filter(pk=scope_unit_id).exists():
             raise NotFound()
         if role.status != RoleStatus.ACTIVE:

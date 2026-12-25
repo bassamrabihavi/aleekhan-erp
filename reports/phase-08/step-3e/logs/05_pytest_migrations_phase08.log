@@ -1,0 +1,18 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no --durations=12 platform_core/tests/test_phase08*migrations*.py
+tree: 8a51c8e5 + merge of b1c741d4 + step 3e, uncommitted; database test_imp3
+.....                                                                    [100%]
+============================= slowest 12 durations =============================
+81.59s setup    platform_core/tests/test_phase08_migrations.py::test_reverse_to_the_phase07_head_and_forward_restore_the_same_schema
+64.13s call     platform_core/tests/test_phase08_migrations.py::test_reverse_to_the_phase07_head_and_forward_restore_the_same_schema
+44.73s call     platform_core/tests/test_phase08_migrations.py::test_reverse_is_refused_while_a_quality_row_exists
+17.02s call     platform_core/tests/test_phase08_migrations.py::test_reverse_of_the_product_tables_alone_is_refused_while_a_row_exists
+13.48s call     platform_core/tests/test_phase08_migrations.py::test_reverse_of_the_lot_inspection_is_refused_while_a_row_exists
+1.21s teardown platform_core/tests/test_phase08_migrations.py::test_the_rollback_guard_covers_every_table_and_the_names_fit_the_outbox_format
+1.06s teardown platform_core/tests/test_phase08_migrations.py::test_reverse_of_the_product_tables_alone_is_refused_while_a_row_exists
+0.88s teardown platform_core/tests/test_phase08_migrations.py::test_reverse_of_the_lot_inspection_is_refused_while_a_row_exists
+0.88s teardown platform_core/tests/test_phase08_migrations.py::test_reverse_is_refused_while_a_quality_row_exists
+0.86s setup    platform_core/tests/test_phase08_migrations.py::test_the_rollback_guard_covers_every_table_and_the_names_fit_the_outbox_format
+0.82s teardown platform_core/tests/test_phase08_migrations.py::test_reverse_to_the_phase07_head_and_forward_restore_the_same_schema
+0.74s setup    platform_core/tests/test_phase08_migrations.py::test_reverse_of_the_lot_inspection_is_refused_while_a_row_exists
+5 passed in 228.97s (0:03:48)
+EXIT 0

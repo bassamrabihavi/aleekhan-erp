@@ -1,7 +1,7 @@
 """PHASE_05 / 05.4 HTTP flows against PostgreSQL (real sessions, committed rows, no DB mock). Synthetic data
 only (``SYN`` codes, synthetic people, orders, styles, shift times, skills and machines - never a factory
 value). Covers the PHASE_05 pages through the HTTP layer with response-schema validation: matrix v5.0
-(DEC-084 PROVISIONAL) on the decisive writes, fresh MFA on the approvals, maker != checker from the engine,
+(DEC-084 (a) APPROVED) on the decisive writes, fresh MFA on the approvals, maker != checker from the engine,
 ETag / If-Match 412 on real records, idempotent replay (same response, ``Idempotent-Replayed``, one effect;
 another body -> 422), validation 400, pagination, request id, rate limit, the LINE scope of the line
 supervisor (BOLA: another line's record is 404), roster privacy (label only on the roster endpoints, ids in

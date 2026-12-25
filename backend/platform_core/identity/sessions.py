@@ -101,7 +101,10 @@ class Timeouts:
 
 
 def operator_zone_refused(user: User, zone: str) -> bool:
-    """DEC-042 / DEC-052: INTERNAL_ONLY accounts (all operators) never work from outside."""
+    """DEC-042 / DEC-052: INTERNAL_ONLY accounts (all operators) never work from outside; the hall screen
+    neither (DEC-121), whatever its policy or a parameter says."""
+    if user.account_kind == AccountKind.DISPLAY and zone != NetworkZone.INTERNAL:
+        return True
     if user.network_policy == "INTERNAL_ONLY" and zone != NetworkZone.INTERNAL:
         return True
     return (
@@ -322,13 +325,15 @@ def authenticate(
     request_id: uuid.UUID | None = None,
     allow_mfa_pending: bool = False,
     allow_password_change: bool = False,
+    allow_display: bool = False,
 ) -> Caller:
     """Validate a session token for one request and return the :class:`Caller`.
 
     401 ``AUTHENTICATION_REQUIRED`` for unknown/ended/expired sessions (an expired live session is moved to
     EXPIRED, audited); 403 ``NETWORK_POLICY_DENIED`` for internal-only accounts outside; 401 ``MFA_REQUIRED``
     for an MFA_PENDING session (except the MFA ceremony itself) and for a session that moved outside the
-    factory network without MFA; 403 ``PASSWORD_CHANGE_REQUIRED`` while the password must be changed.
+    factory network without MFA; 403 ``PASSWORD_CHANGE_REQUIRED`` while the password must be changed; 403
+    ``ACCESS_DENIED`` for the account of the hall screen on every operation that is not opened to it.
     """
     session = lookup(token)
     if session.state not in LIVE:
@@ -346,6 +351,8 @@ def authenticate(
     zone = network.classify(client_ip)
     if operator_zone_refused(user, zone):
         raise NetworkPolicyDenied()
+    if user.account_kind == AccountKind.DISPLAY and not allow_display:
+        raise AccessDenied("the hall screen reads its board and nothing else (DEC-121)")
     if session.state == SessionState.MFA_PENDING and not allow_mfa_pending:
         raise MfaRequired("complete the MFA verification first")
     if (

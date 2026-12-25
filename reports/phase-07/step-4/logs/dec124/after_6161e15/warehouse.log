@@ -1,0 +1,6 @@
+$ pytest -q --reuse-db api_phase06_flows phase06_engine_pure phase06_engine_services dec017_exact_factor_proposals phase01_step5_backend phase01_step6_dec056
+........................................................................ [ 42%]
+........................................................................ [ 85%]
+........................                                                 [100%]
+168 passed in 80.05s (0:01:20)
+exit 0

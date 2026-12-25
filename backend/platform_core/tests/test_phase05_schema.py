@@ -1,5 +1,5 @@
 """PHASE_05 / 05.2 schema contract: tables, names, CHECK / UNIQUE / FK / EXCLUDE / trigger guards, the
-non-sensitive seed (0048) and the matrix v5.0 seed (0049, DEC-084 = N5-1 (a) PROVISIONAL). Synthetic data only
+non-sensitive seed (0048) and the matrix v5.0 seed (0049, DEC-084 = N5-1 (a) APPROVED). Synthetic data only
 (``phase05_factories``): no real line, calendar, shift time, holiday, crew, headcount, person, skill, machine,
 downtime, program, forecast or SWU value.
 
@@ -321,7 +321,9 @@ def test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned() ->
     # APPROVED, matrix v6.1) the owner on to 6.1
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
     v61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
+    v62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")  # warehouse roles only: 6.2
     later = dict.fromkeys(v60.PREVIOUS_VERSIONS, "6.0") | dict.fromkeys(v61.ROLES, "6.1")
+    later |= dict.fromkeys(v62.ROLES, "6.2")
     later |= dict.fromkeys(f7.migration("phase07_matrix_v70").PREVIOUS_VERSIONS, "7.0")  # 07.2
     assert versions == versions_on_top({c: later.get(c, "5.0") for c in V50.PREVIOUS_VERSIONS})  # matrix v8.0
     # nobody else holds a PHASE_05 permission (employee, it_ops, security_auditor, other business roles)

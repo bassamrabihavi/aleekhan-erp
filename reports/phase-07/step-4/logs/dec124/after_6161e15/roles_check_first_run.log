@@ -1,0 +1,22 @@
+== server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+== throw-away database test_p7s_roles, roles owner/app/ro with suffix 610adb74 (NOLOGIN, no password)
+NOTICE:  database "test_p7s_roles" does not exist, skipping
+== migrate as the owner role
+== app role: allowed runtime path
+== app role: audit bypass and DDL must be refused
+== app role: PHASE_01 tables (01.2)
+== app role: PHASE_02 tables (02.2)
+== app role: PHASE_03 tables (03.2 grants, checked in 03.7 - REV-0324)
+== app role: PHASE_04 tables (04.2 grants)
+== app role: PHASE_04 objects of 0042-0045 (04.7)
+== app role: PHASE_05 tables (05.2 grants)
+== app role: PHASE_06 tables (06.2 grants)
+== app role: PHASE_07 tables (07.2 part A grants)
+== app role: PHASE_05 objects of 0049-0050 and the PHASE_05 runtime (05.7)
+== app role: PHASE_06 objects of 0058-0059 and the PHASE_06 runtime (06.7)
+FAIL app: PHASE_06 runtime as the app role  (django.db.utils.ProgrammingError: permission denied for table platform_permission)
+== readonly role
+== audit trigger still enabled and rows intact
+== roles check: passed=355 failed=1
+== cleanup: drop test_p7s_roles and roles *_610adb74
+exit 1

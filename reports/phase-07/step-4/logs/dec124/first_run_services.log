@@ -1,0 +1,203 @@
+$ pytest -q --reuse-db phase07_maintenance phase07_guards phase07_schema phase07_engine_pure phase07_matrix phase07_migrations phase07_downtimes
+..F.........................................F........F.................. [ 33%]
+........................................................................ [ 67%]
+......................................................................   [100%]
+=================================== FAILURES ===================================
+__________________________ test_what_an_order_refuses __________________________
+
+self = <django.db.backends.utils.CursorWrapper object at 0x7f31bd57ae40>
+sql = 'INSERT INTO "maintenance_machine" ("created_at", "updated_at", "created_by_id", "updated_by_id", "row_version", "id",...ine"."updated_at", "maintenance_machine"."row_version", "maintenance_machine"."shared", "maintenance_machine"."status"'
+params = (UUID('7d980fe1-4c46-4850-a459-c2d83f325450'), None, UUID('324c771d-88d1-4b83-b2db-e3a9cdccf4b3'), 'SYN-M-038E40A9', 'ماشین ساختگی (محیط آزمایشی — داده ساختگی)', UUID('b5bd5d6c-e3f7-4a61-9a26-d8d7f194491c'), ...)
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='postgresql' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x7f31bd57ae40>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+                return self.cursor.execute(sql)
+            else:
+>               return self.cursor.execute(sql, params)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:105: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.backends.postgresql.base.Cursor [closed] [INERROR] (host=127.0.0.1 user=postgres database=test_p7s_rservices) at 0x7f31bcd041d0>
+query = 'INSERT INTO "maintenance_machine" ("created_at", "updated_at", "created_by_id", "updated_by_id", "row_version", "id",...ine"."updated_at", "maintenance_machine"."row_version", "maintenance_machine"."shared", "maintenance_machine"."status"'
+params = (UUID('7d980fe1-4c46-4850-a459-c2d83f325450'), None, UUID('324c771d-88d1-4b83-b2db-e3a9cdccf4b3'), 'SYN-M-038E40A9', 'ماشین ساختگی (محیط آزمایشی — داده ساختگی)', UUID('b5bd5d6c-e3f7-4a61-9a26-d8d7f194491c'), ...)
+prepare = None, binary = None
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool | None = None,
+    ) -> Self:
+        """
+        Execute a query or command to the database.
+        """
+        try:
+            with self._conn.lock:
+                self._conn.wait(
+                    self._execute_gen(query, params, prepare=prepare, binary=binary)
+                )
+        except e._NO_TRACEBACK as ex:
+>           raise ex.with_traceback(None)
+E           psycopg.errors.CheckViolation: ck_maintenance_machine_lifecycle: maintenance_machine.status cannot start as RETIRED
+E           CONTEXT:  PL/pgSQL function public.phase03_state_guard() line 10 at RAISE
+
+../.venv/lib/python3.12/site-packages/psycopg/cursor.py:117: CheckViolation
+
+The above exception was the direct cause of the following exception:
+
+    def test_what_an_order_refuses() -> None:
+        me, machine, unit = officer(), f5.machine(user()), f4.uom()
+        o = opened(me, machine)
+        before, stop = everything(), broken(machine)
+        Downtime.objects.filter(pk=stop.pk).update(status="CANCELLED", cancel_reason=WHY)
+>       gone = f5.machine(user(), status="RETIRED")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+platform_core/tests/test_phase07_maintenance.py:137: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+platform_core/devtools/phase05_factories.py:166: in machine
+    return Machine.objects.create(**data)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/db/models/manager.py:87: in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/db/models/query.py:665: in create
+    obj.save(force_insert=True, using=self.db)
+../.venv/lib/python3.12/site-packages/django/db/models/base.py:902: in save
+    self.save_base(
+../.venv/lib/python3.12/site-packages/django/db/models/base.py:1008: in save_base
+    updated = self._save_table(
+../.venv/lib/python3.12/site-packages/django/db/models/base.py:1169: in _save_table
+    results = self._do_insert(
+../.venv/lib/python3.12/site-packages/django/db/models/base.py:1210: in _do_insert
+    return manager._insert(
+../.venv/lib/python3.12/site-packages/django/db/models/manager.py:87: in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/db/models/query.py:1873: in _insert
+    return query.get_compiler(using=using).execute_sql(returning_fields)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/db/models/sql/compiler.py:1882: in execute_sql
+    cursor.execute(sql, params)
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+../.venv/lib/python3.12/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.backends.postgresql.base.Cursor [closed] [INERROR] (host=127.0.0.1 user=postgres database=test_p7s_rservices) at 0x7f31bcd041d0>
+query = 'INSERT INTO "maintenance_machine" ("created_at", "updated_at", "created_by_id", "updated_by_id", "row_version", "id",...ine"."updated_at", "maintenance_machine"."row_version", "maintenance_machine"."shared", "maintenance_machine"."status"'
+params = (UUID('7d980fe1-4c46-4850-a459-c2d83f325450'), None, UUID('324c771d-88d1-4b83-b2db-e3a9cdccf4b3'), 'SYN-M-038E40A9', 'ماشین ساختگی (محیط آزمایشی — داده ساختگی)', UUID('b5bd5d6c-e3f7-4a61-9a26-d8d7f194491c'), ...)
+prepare = None, binary = None
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool | None = None,
+    ) -> Self:
+        """
+        Execute a query or command to the database.
+        """
+        try:
+            with self._conn.lock:
+                self._conn.wait(
+                    self._execute_gen(query, params, prepare=prepare, binary=binary)
+                )
+        except e._NO_TRACEBACK as ex:
+>           raise ex.with_traceback(None)
+E           django.db.utils.IntegrityError: ck_maintenance_machine_lifecycle: maintenance_machine.status cannot start as RETIRED
+E           CONTEXT:  PL/pgSQL function public.phase03_state_guard() line 10 at RAISE
+
+../.venv/lib/python3.12/site-packages/psycopg/cursor.py:117: IntegrityError
+____________________ test_maintenance_orders_and_their_keys ____________________
+
+    def test_maintenance_orders_and_their_keys() -> None:
+        """07.4, DEC-124: what the service refuses, the database refuses too."""
+        by, machine = user(), f5.machine(user())
+    
+        def order(no: str, **over: Any) -> m.MaintenanceOrder:
+            given = {"machine": machine, "kind": "REPAIR", "description": "synthetic", "opened_by": by, **over}
+            return m.MaintenanceOrder.objects.create(order_no=no, **given)
+    
+>       refused("machine_in_use", lambda: order("SYN-1", machine=f5.machine(user(), status="RETIRED")))
+
+platform_core/tests/test_phase07_guards.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+match = 'machine_in_use'
+act = <function test_maintenance_orders_and_their_keys.<locals>.<lambda> at 0x7f31bcd4f100>
+
+    def refused(match: str, act: Callable[[], Any]) -> None:
+        """The write, or the end of its transaction, is refused with this rule or reason."""
+>       with pytest.raises(DatabaseError, match=match), transaction.atomic():
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'machine_in_use'
+E         Actual message: 'ck_maintenance_machine_lifecycle: maintenance_machine.status cannot start as RETIRED\nCONTEXT:  PL/pgSQL function public.phase03_state_guard() line 10 at RAISE'
+
+platform_core/tests/test_phase07_guards.py:144: AssertionError
+________________ test_ids_of_later_phases_are_plain_and_say_so _________________
+
+    def test_ids_of_later_phases_are_plain_and_say_so() -> None:
+        linked = {
+            (t, c)
+            for t, c in _rows(
+                "SELECT t.relname, a.attname FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid "
+                "JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = ANY(c.conkey) "
+                "WHERE c.contype IN ('f', 'p') AND t.relname = ANY(%s)",
+                [TABLES],
+            )
+        }
+        plain = {
+            (t, c): note
+            for t, c, note in _rows(
+                "SELECT t.relname, a.attname, col_description(t.oid, a.attnum) FROM pg_attribute a "
+                "JOIN pg_class t ON t.oid = a.attrelid JOIN pg_type y ON y.oid = a.atttypid "
+                "WHERE t.relname = ANY(%s) AND a.attnum > 0 AND NOT a.attisdropped AND y.typname = 'uuid'",
+                [TABLES],
+            )
+            if (t, c) not in linked
+        }
+        own = {("production_offline_event", "device_event_id")}  # made by the device
+        assert own < set(plain)
+>       assert {k: v for k, v in plain.items() if k not in own and not re.search("PHASE_0[89]", v or "")} == {}
+E       AssertionError: assert {('maintenanc... a trigger).'} == {}
+E         
+E         Left contains 1 more item:
+E         {('maintenance_posting', 'record_id'): 'The row the command added, by command: '
+E                                                'maintenance_order, '
+E                                                'maintenance_spare_part_need, '
+E                                                'maintenance_instrument or '
+E                                                'maintenance_calibration_record '
+E                                                '(checked by a trigger).'}
+E         Use -v to get more diff
+
+platform_core/tests/test_phase07_schema.py:132: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase07_maintenance.py::test_what_an_order_refuses
+FAILED platform_core/tests/test_phase07_guards.py::test_maintenance_orders_and_their_keys
+FAILED platform_core/tests/test_phase07_schema.py::test_ids_of_later_phases_are_plain_and_say_so
+3 failed, 211 passed in 111.62s (0:01:51)
+exit 1

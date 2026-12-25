@@ -28,6 +28,7 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+from django.db import transaction
 
 from platform_core.devtools import phase06_factories as f6
 from platform_core.devtools import phase08_lot_factories as lf
@@ -82,10 +83,11 @@ def _released(p: People, q: str, mat: Any = None, loc: Any = None) -> tuple[Any,
     )  # fmt: skip
     lt = res.lots[0]
     h = QualityHold.objects.get(lot=lt)
-    lf.inspected(lt)  # DEC-151
-    holds.release_quality_hold(
-        p.qm.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
-    )
+    with transaction.atomic():
+        lf.cleared(lt)  # DEC-151
+        holds.release_quality_hold(
+            p.qm.caller, h.pk, disposition="RELEASE", note="ساختگی", expected_version=h.row_version
+        )
     return lt, loc, res.entries[0]
 
 
