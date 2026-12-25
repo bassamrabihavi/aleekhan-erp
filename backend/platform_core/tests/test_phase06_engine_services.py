@@ -1243,8 +1243,9 @@ def test_production_registry_opens_the_approved_decisions_and_keeps_the_others_c
         "DEC-101",
         "DEC-106",
     }
-    phase11 = {"DEC-110", "DEC-111", "DEC-133", "DEC-135", "DEC-136", "DEC-137"}
-    assert set(rules.APPROVED_RULE_DECISIONS) == opened | phase11
+    phase11 = {"DEC-110", "DEC-111", "DEC-133", "DEC-135", "DEC-136", "DEC-137", "DEC-144"}
+    # + DEC-011 (PHASE_04 time-study method sheet, signed 2026-12-24; not a PHASE_06 gate)
+    assert set(rules.APPROVED_RULE_DECISIONS) == opened | {"DEC-011"} | phase11
     for op in gates.OPERATION_GATES:
         assert gates.closed_decisions(op) == [], op
         gates.require_operation(op)

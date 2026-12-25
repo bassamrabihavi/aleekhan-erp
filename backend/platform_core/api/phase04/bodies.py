@@ -276,6 +276,7 @@ PHASE04_BODIES: Final[dict[str, dict[str, F]]] = {
         "machine_ref": F("str", nullable=True, max_len=64),
         "condition_note": F("str", max_len=1000),
         "source_hash": F("str", nullable=True, pattern=r"^[0-9a-f]{64}$"),
+        "operator_no": F("int", nullable=True, minimum=1, maximum=99),
     },
     "TimePolicyAllowanceRow": {
         "condition": F("str", required=True, min_len=1, max_len=200),
@@ -299,6 +300,18 @@ PHASE04_BODIES: Final[dict[str, dict[str, F]]] = {
         "time_study_id": F("uuid", required=True),
         "method_key": F("str", required=True, min_len=1, max_len=64),
         "change_reason": F("str", required=True, min_len=3, max_len=1000),
+        "allowance_class": F("str", required=True, choices=("SEATED", "STANDING", "HEAVY_OR_HOT")),
+        "basis": F("str", choices=("MEASURED", "ESTIMATE")),
+    },
+    "TimeStandardRevalidationRequest": {
+        "reason": F("str", required=True, min_len=3, max_len=500),
+        # MATERIAL is accepted by the schema and always refused by the engine (DEC-011 item 8:
+        # MATERIAL_CHANGE_NEEDS_NO_RESTUDY), so the caller learns why
+        "cause": F(
+            "str",
+            required=True,
+            choices=("MACHINE_OR_TOOL", "METHOD", "PERSON_COUNT", "PART_SHAPE", "MATERIAL"),
+        ),
     },
     "TimeStandardPublishRequest": {
         "effective_from_utc": F("ts", nullable=True),

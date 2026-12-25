@@ -1,0 +1,21 @@
+# command: npx vitest run src/phase04.bomdialog.test.tsx src/phase04.observers.test.tsx src/errorLabels.phase0405.test.ts src/phase04.test.tsx src/phase04.rework.test.tsx src/phase05.test.tsx
+# cwd: ~/aleekhan-erp/frontend
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T21:00:49Z
+# ---- output
+
+ RUN  v5.0.5 ~/aleekhan-erp/frontend
+
+
+ Test Files  6 passed (6)
+      Tests  62 passed (62)
+   Start at  21:00:50
+   Duration  4.63s (tests 42%, environment 26%, transform 17%, import 11%, setup 3%)
+
+Environment  jsdom was created 6 times · 3.20s total, 26% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+# exit code: 0
+# finished (UTC): 2026-12-24T21:00:54Z

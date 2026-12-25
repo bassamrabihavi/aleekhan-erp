@@ -91,6 +91,9 @@ def expected_matrix_versions() -> dict[str, str]:
     # 0061 (06.8 final wiring, DEC-017 (b) APPROVED) moved the two PHASE_06 warehouse roles on to 6.2
     v62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")
     out.update({r: v62.MATRIX_VERSION for r in v62.ROLES if r in out})
+    # 0062 (DEC-011 signed sheet, matrix v6.3) moved production_manager (and planning_manager) on to 6.3
+    v63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")
+    out.update({r: v63.MATRIX_VERSION for r in v63.ROLES if r in out})
     return out
 
 

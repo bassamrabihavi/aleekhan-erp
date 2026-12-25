@@ -298,8 +298,8 @@ fi
 b06="$("$PYTHON" -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["counts"], sort_keys=True))' "$OUT/phase06_before.json" 2>/dev/null)"
 a06="$("$PYTHON" -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["counts"], sort_keys=True))' "$OUT/phase06_after.json" 2>/dev/null)"
 if [ -n "$b06" ] && [ "$b06" = "$a06" ]; then check "PHASE_06 row counts identical before dump / after restore" PASS; else check "PHASE_06 counts identical" FAIL; fi
-m06="$(admin -d "$DST" -c "SELECT count(*) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^00(5[1-9]|6[01])_'")"
-if [ "$m06" = "11" ]; then check "migrations 0051-0061 recorded in the restored DB" PASS; else check "migrations 0051-0061 recorded in the restored DB" FAIL "found $m06"; fi
+m06="$(admin -d "$DST" -c "SELECT count(*) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^00(5[1-9]|6[0-3])_'")"
+if [ "$m06" = "13" ]; then check "migrations 0051-0063 recorded in the restored DB" PASS; else check "migrations 0051-0063 recorded in the restored DB" FAIL "found $m06"; fi
 c06="$("$PYTHON" -c 'import json,sys; c=json.load(open(sys.argv[1]))["warehouse_inputs"]; print("%s/%s/%s" % (c["lost_inputs"], c["import"]["failures_since_success"], int(c["consumer"] == "warehouse.material_inputs")))' "$WORK/jobs.json" 2>/dev/null)"
 if [ "$c06" = "0/0/1" ]; then check "warehouse_inputs health readable after restore (no lost input, no import failure)" PASS; else check "warehouse_inputs health after restore" FAIL "lost/failures/consumer=$c06"; fi
 # PHASE_11 / 11.7: rules, layouts, values and the trace of the assistant survive; the key is not in the backup

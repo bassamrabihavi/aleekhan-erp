@@ -4,9 +4,9 @@
 PROJECT: Aleekhan
 PHASE: PHASE_06
 STEP: 06.8
-COMMIT SHA: 000b4cc (last code commit before 06.8 rework 1; the rework-1 commit and the report commit are made by the orchestrator)
+COMMIT SHA: 887d637 (06.8 rework 1, the last code commit; full CI and final fidelity ran on it). Later commits change only `control/` (DEC-155, DEC-156 PROVISIONAL defaults from PHASE_08/09) and these reports
 BRANCH/PR: claude/project-thread-gezt1z
-STATUS: COMPLETE. Full CI FINAL_CI_PENDING (section 5). All ten PHASE_06 P0 decisions APPROVED. Only Gate precondition left: the employer's own Gate acceptance (GATE_PACKET_FA.md §4)
+STATUS: COMPLETE. Full CI 13/13 PASS on 887d637 (section 5). All ten PHASE_06 P0 decisions APPROVED. Only Gate precondition left: the employer's own Gate acceptance (GATE_PACKET_FA.md §4)
 TIME OF REPORT (UTC): 2026-12-24
 IMPLEMENTER: Claude Code (aleekhan-implementer; documents only in this update); verification by the orchestrator; machine cloud-vm (ALEEKHAN_PRIVATE_DIR not set)
 SOURCE BASELINE: handoff v1.0; 06.7 PASS (8e328ce); 06.8 wiring in step-8/WIRING.md; DECISION_LOG up to 2026-12-24 (final approval 08:23 UTC, DEC-152 11:35 UTC)
@@ -22,7 +22,7 @@ issues; **STOP** and wait for PASS / REWORK / BLOCKED.
 - `reports/phase-06/GATE_PACKET_FA.md` (Persian, for the employer)
 - this report and `REPORT.json`
 - `reports/phase-06/step-8/WIRING.md`: the wiring of the employer's approved decisions after 06.7 (code commits
-  `90c3aa3` … `000b4cc`, see §2)
+  `90c3aa3` … `000b4cc`, then rework 1 `887d637`, see §2)
 
 ## 2. Actual changes
 **Code after the 06.7 PASS (wiring, described in `WIRING.md`, verified by the orchestrator per part):**
@@ -46,8 +46,9 @@ issues; **STOP** and wait for PASS / REWORK / BLOCKED.
   fullest lines, the unknown ones before them, a count of hidden lines and «all» on request),
   `frontend/src/styles/phase05.css` and `frontend/src/phase05.test.tsx` (vitest «page 3 with many lines (REV-1058)»).
   The three files at `38cac85` are identical to `6c0582fa`. It was reviewed in the PHASE_07 thread (REV-1058), not in
-  PHASE_06. Final fidelity of page 03 (`logs/fidfix_fidelity_all30_BASELINE.md`): 97.1 / 97.1 / 96.7 / 96.3
-  (1440 / 1180 / 768 / 390), all ≥ 95. Rework 1 re-measured it: 97.1 / 97.1 / 96.7 / 96.2
+  PHASE_06. Final fidelity of page 03 on `887d637` (`fidelity_final_887/BASELINE.md`): 97.08 / 97.07 / 96.68 / 96.21
+  (1440 / 1180 / 768 / 390), all ≥ 95. History, superseded by that run: 97.1 / 97.1 / 96.7 / 96.3
+  (`logs/fidfix_fidelity_all30_BASELINE.md`) and the rework-1 re-measure 97.1 / 97.1 / 96.7 / 96.2
   (`logs/rw1_fidelity_p31_p03_BASELINE.md`).
 
 **06.8 rework 1 (REV-1100 … REV-1102; `WIRING.md` «Rework 1»):**
@@ -76,20 +77,32 @@ wrote `logs/docs_final_*.log`.
 No code in this update. Phase-level evidence: `PHASE_REPORT.md` §3, `TRACE_MAP.md` §3–§4.
 
 ## 4. Security evidence
-- Full CI security and ops stages: FINAL_CI_PENDING. The separate roles check of the read-first fix: 292 / 0
-  (`logs/rolescheck_fix.log`). The psycopg LGPL-3.0 exception still needs the auditor's sign-off.
+- Full CI security stage on `887d637`: secret scan findings=0; licences packages=32 pass=30 reviewed=2 fail=0;
+  pip-audit runtime lock no known vulnerabilities; npm audit 0 (`logs/ci_final/11_security.log`). Ops stage: roles
+  passed=292 failed=0, backup / restore drill PASS, rollback rehearsal PASS with failures 0 (`logs/ci_final/12_ops.log`).
+  The earlier separate roles check of the read-first fix (292 / 0, `logs/rolescheck_fix.log`) is history. The psycopg
+  LGPL-3.0 exception still needs the auditor's sign-off.
 - No private source read; no password, customer, price or salary data in the documents.
 - `handoff/` and `control/` untouched.
 
 ## 5. Test evidence
 | Check | Result | Log |
 |---|---|---|
-| Full CI (`tools/ci_local.sh`, all 13 stages) on one final commit | FINAL_CI_PENDING | FINAL_CI_PENDING |
-| Enforced fidelity, 30 pages, on `07013c9` | FAIL: one cell, page 24 @390 = 94.999 | `fidelity_final/BASELINE.md`, `fidelity_final/run_tail.log` |
-| `000b4cc` (frontend only, after the CI): lint / typecheck | exit 0 / exit 0 | `logs/fidfix_lint.log`, `logs/fidfix_typecheck.log` |
+| Full CI (`tools/ci_local.sh`, all 13 stages) on ONE commit `887d637`, clean worktree (batch 1 lint, type, tools, unit; batch 2 migration … artifacts) | 13/13 PASS, exit 0 | `logs/ci_final/summary.tsv` + one log per stage |
+| CI unit | 3486 passed, 8 skipped (7 private golden files not on cloud-vm, 1 clamd), 26 deselected | `logs/ci_final/04_unit.log` |
+| CI migration | ROUNDTRIP OK, schema diff empty, No changes detected | `logs/ci_final/05_migration.log` |
+| CI contract | OpenAPI 0.21.0-draft valid; 20 passed | `logs/ci_final/06_contract.log` |
+| CI authz | 4631 passed | `logs/ci_final/07_authz.log` |
+| CI frontend | vitest 19 files, 229 passed; build OK | `logs/ci_final/08_frontend.log` |
+| CI e2e | 68 passed + backend-down 1 passed | `logs/ci_final/09_e2e.log` |
+| CI perf | 3 passed | `logs/ci_final/10_perf.log` |
+| CI security / ops / artifacts | see §4; artifacts: commit 887d637, modified tracked files 0, SBOM python + frontend | `logs/ci_final/11_security.log`, `12_ops.log`, `13_artifacts.log` |
+| Final enforced fidelity on `887d637`, clean tree, 30 pages × 4 widths | all ≥ 95; lowest page 16 @768 = 95.20; PHASE_06 mins 18 95.27, 19 95.34, 20 95.35, 24 95.84, 43 95.39, 44 96.74, 49 95.33; page 03 min 96.21 | `fidelity_final_887/BASELINE.md`, `fidelity_final_887/baseline.json`, `fidelity_final_887/run_tail.log` |
+| History (superseded by the 887d637 run): enforced fidelity, 30 pages, on `07013c9` | FAIL: one cell, page 24 @390 = 94.999 | `fidelity_final/BASELINE.md`, `fidelity_final/run_tail.log` |
+| History (superseded by the 887d637 CI): `000b4cc` (frontend only): lint / typecheck | exit 0 / exit 0 | `logs/fidfix_lint.log`, `logs/fidfix_typecheck.log` |
 | `000b4cc`: vitest | 18 files, 225 passed | `logs/fidfix_vitest.log` |
 | `000b4cc`: E2E phase06 + phase04 | 19 passed + backend-down 1 passed | `logs/fidfix_e2e_phase06_phase04.log` |
-| `000b4cc`: enforced fidelity, 30 pages × 4 widths | exit 0; every page ≥ 95; min 95.17 (page 05 @390); PHASE_06 mins 18 95.30, 19 95.36, 20 95.35, 24 95.84, 43 95.36, 44 96.76, 49 95.34 | `logs/fidfix_fidelity_all30.log`, `logs/fidfix_fidelity_all30_BASELINE.md`, `logs/fidfix_fidelity_all30_baseline.json` |
+| History (superseded by the 887d637 run): `000b4cc` enforced fidelity, 30 pages × 4 widths | exit 0; every page ≥ 95; min 95.17 (page 05 @390); PHASE_06 mins 18 95.30, 19 95.36, 20 95.35, 24 95.84, 43 95.36, 44 96.76, 49 95.34 | `logs/fidfix_fidelity_all30.log`, `logs/fidfix_fidelity_all30_BASELINE.md`, `logs/fidfix_fidelity_all30_baseline.json` |
 | Wiring checks (related tests per part, DEC-083) | see `WIRING.md` §5, §7, «Hardening», «Final wiring», «Gap fixes», «GAP allocation», «Fidelity fix» | `logs/wiring_*`, `uiwiring_*`, `hardening_*`, `final_wiring_*`, `gapfix_*`, `gapalloc_*`, `fidfix_*` |
 | OpenAPI PHASE_06 count (read only) on `000b4cc` | 0.20.0-draft; 87 operations on 74 paths; 69 implemented; 18 PLANNED; 0 blocked | `logs/docs_final_openapi_count.log` |
 | Rework 1: pytest, all contract test files (8 files) | 1207 passed | `logs/rw1_pytest_contract.log` |
@@ -101,11 +114,12 @@ No code in this update. Phase-level evidence: `PHASE_REPORT.md` §3, `TRACE_MAP.
 | Rework 1: vitest guard on a copy with the old «DEC-034 موقت» label | 1 failed (as intended); label restored | `logs/rw1_vitest_mutation.log` |
 | Rework 1: E2E `E2E_SPECS=e2e/phase05.spec.ts`, DB `e2e_068v_p05` | 9 passed + backend-down 1 passed | `logs/rw1_e2e_phase05.log` |
 | Rework 1: fidelity `FIDELITY_ENFORCE=1 FIDELITY_PAGES=31,03`, DB `e2e_068v_fid` | 2 passed, exit 0; 31: 97.1 / 97.7 / 98.3 / 98.7; 03: 97.1 / 97.1 / 96.7 / 96.2 | `logs/rw1_fidelity_p31_p03.log`, `logs/rw1_fidelity_p31_p03_BASELINE.md` |
-| `PHASE_REPORT.json` and this `REPORT.json` against `REPORT_SCHEMA.json` | see log | `logs/docs_final_report_schema_check.log` |
-| `TRACE_MAP.md` paths, `file::test` names, E2E and vitest titles | see log | `logs/docs_final_trace_map_path_check.log` |
+| `PHASE_REPORT.json` and this `REPORT.json` against `REPORT_SCHEMA.json` (rework-1 docs update) | see log | `logs/rw1_docs_report_schema_check.log` (earlier: `logs/docs_final_report_schema_check.log`) |
+| `TRACE_MAP.md` paths, `file::test` names, E2E and vitest titles (rework-1 docs update) | see log | `logs/rw1_docs_trace_map_path_check.log` (earlier: `logs/docs_final_trace_map_path_check.log`) |
+| JSON syntax (`python3 -m json.tool`) and placeholder grep (rework-1 docs update) | see log | `logs/rw1_docs_json_tool.log`, `logs/rw1_docs_placeholder_grep.log` |
 
-The fidelity run of `000b4cc` was measured on `07013c9` plus the three frontend files that became `000b4cc` (its
-BASELINE header lists them). The implementer of the first document update ran no pytest, no Playwright and no DB job;
+The final fidelity run and the full CI both ran on `887d637` with a clean tree. The older fidelity run of `000b4cc`
+(history) was measured on `07013c9` plus the three frontend files that became `000b4cc` (its BASELINE header lists them). The implementer of the first document update ran no pytest, no Playwright and no DB job;
 the rework-1 rows above were run by the rework-1 implementer (cloud-vm, logs `logs/rw1_*`).
 
 ## 6. Demo
@@ -131,7 +145,7 @@ PASS. The Gate still needs the employer's own acceptance. Screenshots: `reports/
   snapshot age, PHASE_08 QA permissions, in-place amendments, ERD row of 0061).
 - **Earlier inconsistencies of the first 06.8 report:** the stale headers, the step-2 `review_request`, the DEC-015
   labels, the WITHHELD rationale, CHANGELOG 06.5 / 06.6 and ERD rows were fixed in the wiring (`WIRING.md` §1, §3, §4).
-  REV-0671 is superseded by the full CI. The decision sections of `step-3/REPORT.md` and `step-7/REPORT.md` describe
+  REV-0671 is superseded by the full CI on 887d637. The decision sections of `step-3/REPORT.md` and `step-7/REPORT.md` describe
   the state at their time (DEC-015 "pending" / "PROVISIONAL"); this report supersedes them. REV-0601 remains (P3).
 
 ## 8. Rollback

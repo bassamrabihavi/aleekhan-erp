@@ -1,0 +1,1798 @@
+# command: python -m pytest --create-db -q -p no:cacheprovider platform_core/tests
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: PGDATABASE=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_dec011_full1
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T21:40:18Z
+# ---- output
+........................................................................ [  0%]
+........................................................................ [  1%]
+........................................................................ [  2%]
+........................................................................ [  3%]
+........................................................................ [  4%]
+........................................................................ [  5%]
+........................................................................ [  6%]
+........................................................................ [  7%]
+...............................F........................................ [  8%]
+........................................................................ [  8%]
+........................................................................ [  9%]
+........................................................................ [ 10%]
+........................................................................ [ 11%]
+........................................................................ [ 12%]
+........................................................................ [ 13%]
+........................................................................ [ 14%]
+........................................................................ [ 15%]
+........................................................................ [ 16%]
+........................................................................ [ 16%]
+........................................................................ [ 17%]
+........................................................................ [ 18%]
+........................................................................ [ 19%]
+........................................................................ [ 20%]
+........................................................................ [ 21%]
+........................................................................ [ 22%]
+........................................................................ [ 23%]
+........................................................................ [ 24%]
+........................................................................ [ 24%]
+........................................................................ [ 25%]
+........................................................................ [ 26%]
+........................................................................ [ 27%]
+........................................................................ [ 28%]
+........................................................................ [ 29%]
+........................................................................ [ 30%]
+........................................................................ [ 31%]
+........................................................................ [ 32%]
+........................................................................ [ 32%]
+........................................................................ [ 33%]
+........................................................................ [ 34%]
+........................................................................ [ 35%]
+........................................................................ [ 36%]
+........................................................................ [ 37%]
+........................................................................ [ 38%]
+........................................................................ [ 39%]
+........................................................................ [ 40%]
+........................................................................ [ 40%]
+........................................................................ [ 41%]
+........................................................................ [ 42%]
+........................................................................ [ 43%]
+........................................................................ [ 44%]
+........................................................................ [ 45%]
+........................................................................ [ 46%]
+........................................................................ [ 47%]
+........................................................................ [ 48%]
+........................................................................ [ 49%]
+........................................................................ [ 49%]
+........................................................................ [ 50%]
+........................................................................ [ 51%]
+........................................................................ [ 52%]
+........................................................................ [ 53%]
+........................................................................ [ 54%]
+........................................................................ [ 55%]
+........................................................................ [ 56%]
+........................................................................ [ 57%]
+........................................................................ [ 57%]
+........................................................................ [ 58%]
+........................................................................ [ 59%]
+........................................................................ [ 60%]
+........................................................................ [ 61%]
+........................................................................ [ 62%]
+........................................................................ [ 63%]
+........................................................................ [ 64%]
+........................................................................ [ 65%]
+........................................................................ [ 65%]
+........................................................................ [ 66%]
+........................................................................ [ 67%]
+........................................................................ [ 68%]
+........................................................................ [ 69%]
+........................................................................ [ 70%]
+........................................................................ [ 71%]
+...............................................................F........ [ 72%]
+........................................................................ [ 73%]
+........................................................................ [ 73%]
+........................................................................ [ 74%]
+........................................................................ [ 75%]
+........................................................................ [ 76%]
+........................................................................ [ 77%]
+...................................................ss................... [ 78%]
+..............................F......................................... [ 79%]
+.......................................F........F......F................ [ 80%]
+...............F....................................F................... [ 81%]
+.....................................F...............F.................. [ 81%]
+........................................................................ [ 82%]
+........................................................................ [ 83%]
+........................................................................ [ 84%]
+.............................................F.........F................ [ 85%]
+........................................................................ [ 86%]
+........................................................................ [ 87%]
+.......................................................F...F............ [ 88%]
+....................FFFFF.FFF........................................FFF [ 89%]
+FF....................................................................FF [ 90%]
+FFFF.FFFFFF............................................................. [ 90%]
+.................................................FF.F................... [ 91%]
+........................................................................ [ 92%]
+........................................................................ [ 93%]
+........................................................................ [ 94%]
+......s................................................................. [ 95%]
+..............s......................................................... [ 96%]
+..................sss..................................s................ [ 97%]
+........................................................................ [ 98%]
+........................................................................ [ 98%]
+........................................................................ [ 99%]
+................                                                         [100%]
+=================================== FAILURES ===================================
+______ test_seeded_phase04_permissions_equal_the_operations_and_mfa_flags ______
+
+    @pytest.mark.django_db
+    def test_seeded_phase04_permissions_equal_the_operations_and_mfa_flags() -> None:
+        """DEC-074 (matrix v4.0, migration 0042): exactly the operations' permissions, same MFA flag, same
+        holders."""
+        operations: dict[str, set[bool]] = {}
+        for _p, _m, op in phase04_operations():
+            operations.setdefault(op["x-aleekhan-permission"], set()).add(
+                bool(op.get("x-aleekhan-mfa-step-up", False))
+            )
+        seeded = {p.action: p.mfa_step_up for p in Permission.objects.filter(decision_id="DEC-074")}
+        assert len(seeded) == 25
+        assert {a: {m} for a, m in seeded.items()} == operations
+        from platform_core.identity.models import RolePermission
+    
+        held: dict[str, set[str]] = {}
+        for action, role in RolePermission.objects.filter(permission__action__in=list(seeded)).values_list(
+            "permission__action", "role__code"
+        ):
+            held.setdefault(action, set()).add(role)
+>       assert held == GRANTS
+E       AssertionError: assert {'material.ma...r', ...}, ...} == {'material.ma...teward'}, ...}
+E         
+E         Omitting 22 identical items, use -vv to show
+E         Differing items:
+E         {'engineering.time_standard.read': {'engineering_approver', 'engineering_officer', 'management_viewer', 'owner_admin', 'planning_manager', 'planning_officer', ...}} != {'engineering.time_standard.read': {'engineering_approver', 'engineering_officer', 'management_viewer', 'owner_admin', 'planning_officer', 'production_manager', ...}}
+E         {'engineering.time_study.read': {'engineering_approver', 'engineering_officer', 'management_viewer', 'owner_admin', 'planning_manager', 'production_manager', ...}} != {'engineering.t...
+E         
+E         ...Full output truncated (3 lines hidden), use '-vv' to show
+
+platform_core/tests/test_api_phase04_contract.py:367: AssertionError
+__ test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval ___
+
+    def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() -> None:
+        roles = {r.code: r for r in Role.objects.all()}
+        phase03_roles = {"engineering_officer", "engineering_approver", "supply_officer", "toolroom_keeper"}
+        phase04_roles = {"time_study_observer", "production_manager"}
+        phase05_roles = {"planning_manager", "maintenance_officer", "line_supervisor"}
+        phase06_roles = {
+            "warehouse_officer",
+            "warehouse_manager",
+            "qa_inspector",
+            "supply_manager",
+            "data_integration_officer",
+        }
+        assert (
+            set(roles)
+            == set(ROLE_COLUMNS.values())
+            | set(PHASE02_ROLE_COLUMNS.values())
+            | phase03_roles
+            | phase04_roles
+            | phase05_roles
+            | phase06_roles
+        )
+        assert {r.status for r in roles.values()} == {"ACTIVE"}
+        # DEC-056 (+ extensions): owner_admin moved v1.1 -> v1.2 -> v1.3; DEC-057 (matrix v2.0, 0022) moved
+        # owner_admin and management_viewer to 2.0 and added five BUSINESS roles at 2.0; the rest keep v1.0;
+        # matrix v2.1 (0024, amendments 2026-11-12) moved owner_admin (PHASE_02 reads) and planning_officer
+        # (due-date planning approval) to 2.1; matrix v2.2 (0027, DEC-057 amendment 2026-11-15, conflict queue)
+        # moved owner_admin, product_data_steward and management_viewer to 2.2; matrix v3.0 (0033, DEC-062) added
+        # four BUSINESS roles at 3.0 and moved owner_admin, management_viewer, commercial_manager,
+        # planning_officer and product_data_steward to 3.0; matrix v3.1 (0036, DEC-062 amendment 2026-12-15) moved
+        # engineering_officer and engineering_approver to 3.1 (document and product reads); matrix v3.2 (0038,
+        # DEC-073 PROVISIONAL) moved engineering_approver to 3.2 (re-queue of a FAILED DXF extraction run);
+        # matrix v4.0 (0042, DEC-074 (a) APPROVED) added two BUSINESS roles at 4.0 and moved owner_admin,
+        # management_viewer, engineering_officer, engineering_approver, product_data_steward, planning_officer and
+        # supply_officer to 4.0 (PHASE_04 section 12); matrix v5.0 (0049, DEC-084 = N5-1 (a) APPROVED)
+        # added three BUSINESS roles at 5.0 and moved owner_admin, management_viewer, planning_officer,
+        # production_manager and commercial_manager to 5.0 (PHASE_05 section 13); matrix v6.0 (0054, DEC-094 =
+        # N6-1 (a) APPROVED) added five BUSINESS roles at 6.0 and moved owner_admin, management_viewer,
+        # planning_officer, production_manager, commercial_manager and supply_officer to 6.0 (PHASE_06 section
+        # 14);
+        # matrix v6.1 (0060, DEC-015 (a) APPROVED) moved owner_admin, warehouse_officer and warehouse_manager to
+        # 6.1; matrix v6.2 (0061, DEC-017 (b) APPROVED) the two warehouse roles to 6.2
+        changed = {c: r.matrix_version for c, r in roles.items() if r.matrix_version != "1.0"}
+>       assert changed == {
+            **{code: "2.0" for code in PHASE02_ROLE_COLUMNS.values()},
+            **{code: "3.0" for code in phase03_roles},
+            **{code: "4.0" for code in phase04_roles},
+            **{code: "5.0" for code in phase05_roles},
+            **{code: "6.0" for code in phase06_roles},
+            "warehouse_officer": "6.2",
+            "warehouse_manager": "6.2",
+            "engineering_officer": "4.0",
+            "engineering_approver": "4.0",
+            "supply_officer": "6.0",
+            "planning_officer": "6.0",
+            "owner_admin": "6.1",
+            "management_viewer": "6.0",
+            "product_data_steward": "4.0",
+            "production_manager": "6.0",
+            "commercial_manager": "6.0",
+        }
+E       AssertionError: assert {'maintenance...': '6.0', ...} == {'commercial_...': '4.0', ...}
+E         
+E         Omitting 19 identical items, use -vv to show
+E         Differing items:
+E         {'planning_manager': '6.3'} != {'planning_manager': '5.0'}
+E         {'production_manager': '6.3'} != {'production_manager': '6.0'}
+E         Use -v to get more diff
+
+platform_core/tests/test_phase01_schema.py:304: AssertionError
+________________ test_migrated_grants_equal_the_seed_constants _________________
+
+    @pytest.mark.django_db
+    def test_migrated_grants_equal_the_seed_constants() -> None:
+        """Non-transactional: the database as the migrations left it (0001-0043), not a test re-creation."""
+        rows = RolePermission.objects.filter(permission__action__in=PHASE03_ACTIONS).values_list(
+            "role__code", "permission__action"
+        )
+        db: dict[str, set[str]] = {r: set() for r in ROLES}
+        for role, action in rows:
+            db[role].add(action)
+        assert {r: frozenset(a) for r, a in db.items()} == MATRIX
+        # the two PHASE_04 roles of 0042 hold no PHASE_03 permission (checked by the matrix above)
+        # the three PHASE_05 roles of 0049 (matrix v5.0, DEC-084) exist too
+        v50_roles = set(import_module("platform_core.migrations.0049_dec084_matrix_v50").ROLES)
+        # and the five PHASE_06 roles of 0054 (matrix v6.0, DEC-094)
+        v60_roles = set(import_module("platform_core.migrations.0054_dec094_matrix_v60").ROLES)
+        assert (
+            set(Role.objects.values_list("code", flat=True))
+            == set(ROLES) | set(_V40.ROLES) | v50_roles | v60_roles
+        )
+        assert not RolePermission.objects.filter(
+            role__code__in=list(_V40.ROLES), permission__action__in=PHASE03_ACTIONS
+        ).exists()
+        flagged = set(
+            Permission.objects.filter(action__in=PHASE03_ACTIONS, mfa_step_up=True).values_list(
+                "action", flat=True
+            )
+        )
+        assert flagged == MFA_ACTIONS
+        assert set(Permission.objects.filter(action__in=PHASE03_ACTIONS).values_list("action", flat=True)) == (
+            PHASE03_ACTIONS
+        )
+        # v3.1 (0036): exactly the four read grants outside the PHASE_03 scope, for the two engineering roles
+        v31 = set(
+            RolePermission.objects.filter(
+                role__code__in=_V31.ROLES, permission__action__in=list(_V31.ADDED_GRANTS)
+            ).values_list("role__code", "permission__action", "max_sensitivity")
+        )
+        assert v31 == {(r, a, cap) for r in _V31.ROLES for a, cap in _V31.ADDED_GRANTS.items()}
+        versions = dict(
+            Role.objects.filter(code__in=list(expected_matrix_versions())).values_list("code", "matrix_version")
+        )
+>       assert versions == expected_matrix_versions()
+E       AssertionError: assert {'toolroom_ke...': '4.0', ...} == {'engineering...': '3.0', ...}
+E         
+E         Omitting 10 identical items, use -vv to show
+E         Differing items:
+E         {'production_manager': '6.3'} != {'production_manager': '6.0'}
+E         Use -v to get more diff
+
+platform_core/tests/test_phase03_step7_privacy.py:171: AssertionError
+_ test_every_role_is_allowed_exactly_the_phase04_actions_the_seed_grants[production_manager] _
+
+role = 'production_manager'
+
+    @pytest.mark.parametrize("role", ROLES)
+    def test_every_role_is_allowed_exactly_the_phase04_actions_the_seed_grants(role: str) -> None:
+        who = holder(role)
+        held = granted(role)
+        allowed = denied = 0
+        for action in ACTIONS:
+            if action in held:
+>               authorize(who.caller, action)
+
+platform_core/tests/test_phase04_privacy_grid.py:53: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+platform_core/engineering/common.py:60: in authorize
+    return _authorize(caller, action)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+platform_core/product_identity/usecase.py:46: in authorize
+    decision = require_record(caller, action, record or GLOBAL_RECORD)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+platform_core/authz/policy.py:382: in require_record
+    require_permission(caller, action)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+caller = Caller(user_id=UUID('089fd0d4-11c1-46a1-8a44-2628a429b322'), session_id=None, network_zone='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 24, 21, 46, 50, 43153, tzinfo=datetime.timezone.utc))
+action = 'engineering.time_standard.publish'
+
+    def require_permission(caller: Caller, action: str) -> Decision:
+        """Action level: 403 ``ACCESS_DENIED`` without any grant of the action."""
+        decision = decide(caller, action)
+        if not decision.allowed:
+>           raise AccessDenied()
+E           platform_core.engine.errors.AccessDenied: Access denied
+
+platform_core/authz/policy.py:376: AccessDenied
+___ test_mfa_flagged_phase04_grants_need_a_fresh_step_up[production_manager] ___
+
+role = 'production_manager'
+
+    @pytest.mark.parametrize("role", sorted(r for r in ROLES if granted(r) & MFA_ACTIONS))
+    def test_mfa_flagged_phase04_grants_need_a_fresh_step_up(role: str) -> None:
+        stale = holder(role, mfa=False)
+        checked = 0
+        for action in sorted(granted(role) & MFA_ACTIONS):
+            with pytest.raises(AleekhanError) as exc:
+                authorize(stale.caller, action)
+>           assert str(exc.value.code) == "MFA_REQUIRED", (role, action, exc.value.code)
+E           AssertionError: ('production_manager', 'engineering.time_standard.publish', <ErrorCode.ACCESS_DENIED: 'ACCESS_DENIED'>)
+E           assert 'ACCESS_DENIED' == 'MFA_REQUIRED'
+E             
+E             - MFA_REQUIRED
+E             + ACCESS_DENIED
+
+platform_core/tests/test_phase04_privacy_grid.py:71: AssertionError
+_________________ test_dec074_matrix_v40_is_seeded_as_approved _________________
+
+    def test_dec074_matrix_v40_is_seeded_as_approved() -> None:
+        """0042 (04.3): DEC-074 (a), APPROVED by the employer 2026-12-17 - the 25 PHASE_04 permissions with the
+        section-12 flags, two new BUSINESS roles (no user, DEC-003), the grants exactly as the seed constants; the
+        owner decides the six PHASE_04 approvals but never publishes a standard; nobody else TECHNICAL holds a
+        PHASE_04 permission."""
+        v40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")
+        assert len(v40.PERMISSIONS) == 25
+        for action, (_desc, mfa, ba, sod) in v40.PERMISSIONS.items():
+            p = Permission.objects.get(action=action)
+            assert (p.mfa_step_up, p.business_approval, p.maker_checker) == (mfa, ba, sod), action
+            assert (p.matrix_version, p.decision_id) == ("4.0", "DEC-074"), action
+            assert action.startswith(("material.", "engineering.")), action
+        approvals = {a for a in v40.PERMISSIONS if a.endswith((".approve", ".publish"))}
+        for a in approvals:
+            assert v40.PERMISSIONS[a][1:] == (True, True, True), a  # MFA + BA + SoD
+        assert v40.PERMISSIONS["engineering.time_observation.review"][1:] == (False, False, True)
+        roles = {r.code: r for r in Role.objects.filter(code__in=list(v40.ROLES))}
+        # 0049 (DEC-084 = N5-1 (a) APPROVED) moved the re-used production_manager on to 5.0
+        # and 0054 (DEC-094 = N6-1 (a) APPROVED) on to 6.0
+        v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
+        v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
+        later = {c: "5.0" for c in v50.PREVIOUS_VERSIONS} | {c: "6.0" for c in v60.PREVIOUS_VERSIONS}
+>       assert {c: (r.kind, r.status, r.matrix_version, r.decision_id) for c, r in roles.items()} == {
+            c: ("BUSINESS", "ACTIVE", later.get(c, "4.0"), "DEC-074") for c in v40.ROLES
+        }
+E       AssertionError: assert {'production_...', 'DEC-074')} == {'time_study_...', 'DEC-074')}
+E         
+E         Omitting 1 identical items, use -vv to show
+E         Differing items:
+E         {'production_manager': ('BUSINESS', 'ACTIVE', '6.3', 'DEC-074')} != {'production_manager': ('BUSINESS', 'ACTIVE', '6.0', 'DEC-074')}
+E         Use -v to get more diff
+
+platform_core/tests/test_phase04_schema.py:272: AssertionError
+_____________ test_migrated_phase04_grants_equal_the_seed_constant _____________
+
+    @pytest.mark.django_db
+    def test_migrated_phase04_grants_equal_the_seed_constant() -> None:
+        rows = RolePermission.objects.filter(permission__action__in=ACTIONS).values_list(
+            "role__code", "permission__action"
+        )
+        db: dict[str, set[str]] = {r: set() for r in ROLES}
+        for role, action in rows:
+>           db[role].add(action)
+            ^^^^^^^^
+E           KeyError: 'planning_manager'
+
+platform_core/tests/test_phase04_step7_privacy.py:79: KeyError
+___ test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned ____
+
+    def test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned() -> None:
+        grants: dict[str, set[str]] = {}
+        for action, code in RolePermission.objects.filter(permission__decision_id="DEC-084").values_list(
+            "permission_id", "role__code"
+        ):
+            grants.setdefault(action, set()).add(code)
+        assert grants == {a: set(codes) for a, codes in V50.GRANTS.items()}
+        new = {r.code: r for r in Role.objects.filter(code__in=list(V50.ROLES))}
+>       assert {(r.kind, r.status, r.matrix_version, r.decision_id) for r in new.values()} == {
+            ("BUSINESS", "ACTIVE", "5.0", "DEC-084")
+        }
+E       AssertionError: assert {('BUSINESS',...', 'DEC-084')} == {('BUSINESS',...', 'DEC-084')}
+E         
+E         Extra items in the left set:
+E         ('BUSINESS', 'ACTIVE', '6.3', 'DEC-084')
+E         Use -v to get more diff
+
+platform_core/tests/test_phase05_schema.py:310: AssertionError
+_ test_production_registry_opens_the_approved_decisions_and_keeps_the_others_closed _
+
+p = People(who=Who(user=<User: syn.user.815cd8e4 [ACTIVE]>, caller=Caller(user_id=UUID('ee86b32c-e41d-440d-b102-efdde5512d...k_zone='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 24, 21, 47, 31, 622290, tzinfo=datetime.timezone.utc))))
+
+    def test_production_registry_opens_the_approved_decisions_and_keeps_the_others_closed(
+        p: People,
+    ) -> None:
+        """06.8 final wiring: with the reviewed registry (no monkeypatch) every PHASE_06 P0 decision is open -
+        DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-097 (a), DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a),
+        DEC-106 (a); every operation and every conditional gate passes its rule gate. A graded reservation now
+        reaches the DEC-096 (a) exact-match rule: the ungraded lot never serves the graded line (no reservation),
+        and the refusal, if any, is a business one - never RULE_NOT_APPROVED."""
+        opened = {
+            "DEC-015",
+            "DEC-016",
+            "DEC-095",
+            "DEC-097",
+            "DEC-096",
+            "DEC-098",
+            "DEC-017",
+            "DEC-101",
+            "DEC-106",
+        }
+>       assert set(rules.APPROVED_RULE_DECISIONS) == opened
+E       AssertionError: assert {'DEC-011', '...DEC-096', ...} == {'DEC-015', '...DEC-097', ...}
+E         
+E         Extra items in the left set:
+E         'DEC-011'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase06_engine_services.py:1246: AssertionError
+_______ test_migrated_v60_rows_roles_and_grants_equal_the_seed_constants _______
+
+    @pytest.mark.django_db
+    def test_migrated_v60_rows_roles_and_grants_equal_the_seed_constants() -> None:
+        seeded = {
+            p.action: (p.description_fa, p.mfa_step_up, p.business_approval, p.maker_checker)
+            for p in Permission.objects.filter(decision_id="DEC-094")
+        }
+        # the v6.0 rows; 0061 relabels warehouse.gap.close ("یا لغو" is gone, DEC-098 (a)) and keeps its flags
+        assert seeded == {
+            a: (V62.RELABEL[a][1], *v[1:]) if a in V62.RELABEL else v for a, v in V60.PERMISSIONS.items()
+        }
+        assert seeded["warehouse.gap.close"][0] == "بستن پرونده GAP"
+        assert set(
+            Permission.objects.filter(decision_id="DEC-094").values_list("matrix_version", "module").distinct()
+        ) == {("6.0", m) for m in ("warehouse", "integration", "qa", "supply")}
+        grants = _db_grants()
+        assert grants == {a: set(codes) for a, codes in EFFECTIVE.items()}  # v6.0 + v6.1 (0060) + v6.2 (0061)
+        assert not set(grants) & STILL_WITHHELD
+        assert set(
+            RolePermission.objects.filter(permission__decision_id="DEC-094").values_list(
+                "grant_mode", "max_sensitivity"
+            )
+        ) == {("SCOPE", "")}
+        new = {r.code: r for r in Role.objects.filter(code__in=list(V60.ROLES))}
+        assert set(new) == set(V60.ROLES) and len(new) == 5
+        assert {c: (r.kind, r.status, r.matrix_version, r.decision_id, r.provenance) for c, r in new.items()} == {
+            c: ("BUSINESS", "ACTIVE", _version(c), "DEC-094", "MIGRATION_SEED") for c in V60.ROLES
+        }
+        assert not RoleAssignment.objects.filter(role__code__in=list(V60.ROLES)).exists()  # DEC-003
+        versions = dict(
+            Role.objects.filter(code__in=list(V60.PREVIOUS_VERSIONS)).values_list("code", "matrix_version")
+        )
+>       assert versions == {c: _version(c) for c in V60.PREVIOUS_VERSIONS}
+E       AssertionError: assert {'commercial_...': '6.0', ...} == {'owner_admin...': '6.0', ...}
+E         
+E         Omitting 5 identical items, use -vv to show
+E         Differing items:
+E         {'production_manager': '6.3'} != {'production_manager': '6.0'}
+E         Use -v to get more diff
+
+platform_core/tests/test_phase06_matrix.py:248: AssertionError
+_________ test_role_by_operation_grid_of_matrix_v4[production_manager] _________
+
+role = 'production_manager'
+
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.usefixtures("api_db", "clear_cache")
+    @pytest.mark.parametrize("role", GRID_ROLES)
+    def test_role_by_operation_grid_of_matrix_v4(role: str) -> None:
+        """Every PHASE_04 operation for one role of matrix v4.0: a role without the permission gets 403
+        ACCESS_DENIED; a holder passes the permission gate (any answer but 403 / 5xx: 404 for a random id, 400
+        for an
+        empty body, 200 for a list). Each response is validated against the contract."""
+        c = session_client(with_roles(role))
+        for path, method, op in ALL_OPS:
+            holds = role in GRANTS[op["x-aleekhan-permission"]]
+            r = _probe(c, path, method)
+            if holds:
+>               assert r.status_code != 403 and r.status_code < 500, (
+                    role,
+                    op["operationId"],
+                    r.status_code,
+                    r.content,
+                )
+E               AssertionError: ('production_manager', 'publishTimeStandard', 403, b'{"type":"https://errors.aleekhan.invalid/ACCESS_DENIED","title":"...8\xb1\xd8\xa7 \xd9\x86\xd8\xaf\xd8\xa7\xd8\xb1\xdb\x8c\xd8\xaf.","request_id":"5446529c-4b10-4ebb-98b5-628a657a9d39"}')
+E               assert (403 != 403)
+E                +  where 403 = <Response status_code=403, "application/problem+json">.status_code
+
+platform_core/tests/test_api_phase04_contract.py:493: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-24T21:59:03.191+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "08e93a3f-6fd8-4caf-a67c-02a760111967", "event": "http_request", "method": "GET", "path": "/api/v1/materials/items", "status": 200, "duration_ms": 18.0}
+{"ts": "2026-12-24T21:59:03.212+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c41fe3e7-7c33-4787-93cc-f5630eaae3b8", "event": "http_request", "method": "GET", "path": "/api/v1/materials/items/619e0f92-35e3-49ed-a5b0-980d40fa0886", "status": 404, "duration_ms": 20.7, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T21:59:03.213+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/materials/items/619e0f92-35e3-49ed-a5b0-980d40fa0886", "request_id": "c41fe3e7-7c33-4787-93cc-f5630eaae3b8"}
+{"ts": "2026-12-24T21:59:03.233+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fb0ed3de-826d-4b8e-b9b3-754442e10355", "event": "http_request", "method": "POST", "path": "/api/v1/materials/items/match", "status": 400, "duration_ms": 19.5, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T21:59:03.233+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/materials/items/match", "request_id": "fb0ed3de-826d-4b8e-b9b3-754442e10355"}
+{"ts": "2026-12-24T21:59:03.251+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "aeb4fcb0-49fd-4ff2-b6cc-4e354fd3639d", "event": "http_request", "method": "GET", "path": "/api/v1/materials/aliases", "status": 200, "duration_ms": 16.9}
+{"ts": "2026-12-24T21:59:03.261+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "af16fdae-b133-4cad-a738-194605bd130a", "event": "http_request", "method": "POST", "path": "/api/v1/materials/aliases", "status": 403, "duration_ms": 9.7, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.261+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/materials/aliases", "request_id": "af16fdae-b133-4cad-a738-194605bd130a"}
+{"ts": "2026-12-24T21:59:03.272+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1b01e8c1-2a6d-4b84-b9d3-96988dcbeb7b", "event": "http_request", "method": "POST", "path": "/api/v1/materials/aliases/76873e1b-a5a2-477b-af27-e9dafa5f11dd/approve", "status": 403, "duration_ms": 9.6, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.272+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/materials/aliases/76873e1b-a5a2-477b-af27-e9dafa5f11dd/approve", "request_id": "1b01e8c1-2a6d-4b84-b9d3-96988dcbeb7b"}
+{"ts": "2026-12-24T21:59:03.283+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d6e655fb-92e4-4b71-9feb-925967cecb27", "event": "http_request", "method": "POST", "path": "/api/v1/materials/aliases/7a5474e6-95c4-4244-afd5-5d99f76404a8/reject", "status": 403, "duration_ms": 10.1, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.283+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/materials/aliases/7a5474e6-95c4-4244-afd5-5d99f76404a8/reject", "request_id": "d6e655fb-92e4-4b71-9feb-925967cecb27"}
+{"ts": "2026-12-24T21:59:03.300+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a6e7b4c0-79d3-46c7-8f92-c225938c339f", "event": "http_request", "method": "GET", "path": "/api/v1/materials/uoms", "status": 200, "duration_ms": 16.1}
+{"ts": "2026-12-24T21:59:03.318+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0daf6568-0691-4b99-9397-43193093b790", "event": "http_request", "method": "GET", "path": "/api/v1/materials/uom-conversions", "status": 200, "duration_ms": 17.8}
+{"ts": "2026-12-24T21:59:03.329+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6ef9ca91-4e43-4bb6-9388-bad3e47412d6", "event": "http_request", "method": "POST", "path": "/api/v1/materials/uom-conversions", "status": 403, "duration_ms": 10.4, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.329+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/materials/uom-conversions", "request_id": "6ef9ca91-4e43-4bb6-9388-bad3e47412d6"}
+{"ts": "2026-12-24T21:59:03.339+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "11626748-e30a-48fa-abfe-5869de4fe331", "event": "http_request", "method": "POST", "path": "/api/v1/materials/uom-conversions/25ca3a1a-ff27-4af3-b3ba-713f4235505b/approve", "status": 403, "duration_ms": 9.2, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.339+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/materials/uom-conversions/25ca3a1a-ff27-4af3-b3ba-713f4235505b/approve", "request_id": "11626748-e30a-48fa-abfe-5869de4fe331"}
+{"ts": "2026-12-24T21:59:03.356+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e8210eb2-b4ea-433b-a176-85a80c236b89", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/material-roles", "status": 200, "duration_ms": 16.1}
+{"ts": "2026-12-24T21:59:03.368+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0ec9bf51-e445-4829-af1f-51fc3ff31a03", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/material-roles", "status": 403, "duration_ms": 10.7, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.368+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/material-roles", "request_id": "0ec9bf51-e445-4829-af1f-51fc3ff31a03"}
+{"ts": "2026-12-24T21:59:03.379+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "06d263be-006e-489b-8edc-3e31e786bcc9", "event": "http_request", "method": "PATCH", "path": "/api/v1/engineering/material-roles/SYN_ROLE", "status": 403, "duration_ms": 10.7, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.379+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/material-roles/SYN_ROLE", "request_id": "06d263be-006e-489b-8edc-3e31e786bcc9"}
+{"ts": "2026-12-24T21:59:03.392+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "9343519c-b02a-43cb-861e-60a7e44b623b", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/bom-attributes", "status": 400, "duration_ms": 11.9, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T21:59:03.392+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/engineering/bom-attributes", "request_id": "9343519c-b02a-43cb-861e-60a7e44b623b"}
+{"ts": "2026-12-24T21:59:03.404+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "82c27358-ede7-4967-a394-af97f959c846", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/bom-attributes", "status": 403, "duration_ms": 10.9, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.404+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/bom-attributes", "request_id": "82c27358-ede7-4967-a394-af97f959c846"}
+{"ts": "2026-12-24T21:59:03.415+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8eee0b00-187c-48f4-b0c4-a846f7fab9f5", "event": "http_request", "method": "PATCH", "path": "/api/v1/engineering/bom-attributes/5d405b46-2367-4e17-a7c4-adc6817309a6", "status": 403, "duration_ms": 10.2, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.415+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/bom-attributes/5d405b46-2367-4e17-a7c4-adc6817309a6", "request_id": "8eee0b00-187c-48f4-b0c4-a846f7fab9f5"}
+{"ts": "2026-12-24T21:59:03.432+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "bcfa2c36-a5d7-4d82-a6c2-82ddc4f26bec", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/boms", "status": 200, "duration_ms": 16.5}
+{"ts": "2026-12-24T21:59:03.444+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b3545b49-8bb8-4bda-99a1-3bbb157834bb", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/boms", "status": 403, "duration_ms": 11.5, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.444+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/boms", "request_id": "b3545b49-8bb8-4bda-99a1-3bbb157834bb"}
+{"ts": "2026-12-24T21:59:03.467+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5c97f92b-aa0b-4214-a67e-2f58ddfd9da0", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/boms/66febd0d-b727-491e-a6f3-11f5471b384f", "status": 404, "duration_ms": 21.8, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T21:59:03.467+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/engineering/boms/66febd0d-b727-491e-a6f3-11f5471b384f", "request_id": "5c97f92b-aa0b-4214-a67e-2f58ddfd9da0"}
+{"ts": "2026-12-24T21:59:03.477+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d18ae4a7-20e7-4a83-b330-00740f9e1e7a", "event": "http_request", "method": "PATCH", "path": "/api/v1/engineering/boms/13e8885e-9b8a-4bb5-824d-84069b09223c", "status": 403, "duration_ms": 9.8, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.477+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/boms/13e8885e-9b8a-4bb5-824d-84069b09223c", "request_id": "d18ae4a7-20e7-4a83-b330-00740f9e1e7a"}
+{"ts": "2026-12-24T21:59:03.498+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2eeb2c63-3d98-4740-b0b3-f8d171c5577d", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/boms/fee94b6f-6a21-4379-8b98-0839d53f54ea/nodes", "status": 404, "duration_ms": 20.2, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T21:59:03.498+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/engineering/boms/fee94b6f-6a21-4379-8b98-0839d53f54ea/nodes", "request_id": "2eeb2c63-3d98-4740-b0b3-f8d171c5577d"}
+{"ts": "2026-12-24T21:59:03.509+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "586f644b-ad8e-448a-9e50-1663282325af", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/boms/84d5cbcd-7a85-46f1-b26d-eab3a7baa998/nodes", "status": 403, "duration_ms": 10.3, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.509+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/boms/84d5cbcd-7a85-46f1-b26d-eab3a7baa998/nodes", "request_id": "586f644b-ad8e-448a-9e50-1663282325af"}
+{"ts": "2026-12-24T21:59:03.521+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c59bc555-f0f2-4eaa-b9da-f4a423bc484d", "event": "http_request", "method": "PATCH", "path": "/api/v1/engineering/bom-nodes/74b4a74c-6647-47e8-9308-524303a64846", "status": 403, "duration_ms": 11.0, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.521+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/bom-nodes/74b4a74c-6647-47e8-9308-524303a64846", "request_id": "c59bc555-f0f2-4eaa-b9da-f4a423bc484d"}
+{"ts": "2026-12-24T21:59:03.532+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "20b9bd4b-678f-4fa6-b58e-c14aeb53db74", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/bom-nodes/2849403b-a712-4ef2-94af-7996d64fe15c/remove", "status": 403, "duration_ms": 10.3, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.532+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/bom-nodes/2849403b-a712-4ef2-94af-7996d64fe15c/remove", "request_id": "20b9bd4b-678f-4fa6-b58e-c14aeb53db74"}
+{"ts": "2026-12-24T21:59:03.553+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f3a6a217-a99c-499a-85b6-a6b83fc87a2d", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/boms/fd57ca0f-e4d2-4866-89a4-fb82fe2c7ac1/lines", "status": 404, "duration_ms": 20.1, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T21:59:03.553+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/engineering/boms/fd57ca0f-e4d2-4866-89a4-fb82fe2c7ac1/lines", "request_id": "f3a6a217-a99c-499a-85b6-a6b83fc87a2d"}
+{"ts": "2026-12-24T21:59:03.565+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7ba436c4-7863-492e-8e27-80466c4dffd3", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/boms/211b7f34-af5e-44d7-8e50-8f3607f070c1/lines", "status": 403, "duration_ms": 11.7, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.566+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/boms/211b7f34-af5e-44d7-8e50-8f3607f070c1/lines", "request_id": "7ba436c4-7863-492e-8e27-80466c4dffd3"}
+{"ts": "2026-12-24T21:59:03.576+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "63b451fe-470e-49f4-86fd-2782972396d7", "event": "http_request", "method": "PATCH", "path": "/api/v1/engineering/bom-lines/eae2a439-b662-41d4-81d0-ab1364cdd0b3", "status": 403, "duration_ms": 10.3, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.577+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/bom-lines/eae2a439-b662-41d4-81d0-ab1364cdd0b3", "request_id": "63b451fe-470e-49f4-86fd-2782972396d7"}
+{"ts": "2026-12-24T21:59:03.588+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8b1d102b-bb7a-4940-9dc5-66a3ef8a0cd8", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/bom-lines/268650f4-281d-45be-b626-0681b5c621f0/remove", "status": 403, "duration_ms": 11.0, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.588+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/bom-lines/268650f4-281d-45be-b626-0681b5c621f0/remove", "request_id": "8b1d102b-bb7a-4940-9dc5-66a3ef8a0cd8"}
+{"ts": "2026-12-24T21:59:03.598+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "9a646393-6811-4448-bc16-c4a11593adb0", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/boms/5ff678fd-64ec-42c9-82c4-0767666fc3a6/line-order", "status": 403, "duration_ms": 8.8, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.598+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/boms/5ff678fd-64ec-42c9-82c4-0767666fc3a6/line-order", "request_id": "9a646393-6811-4448-bc16-c4a11593adb0"}
+{"ts": "2026-12-24T21:59:03.618+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "753ce105-5e3b-4ff3-8896-3074e5566368", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/boms/e9e4421f-72ad-46eb-9fae-6e721bd0cf0b/validate", "status": 404, "duration_ms": 19.3, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T21:59:03.618+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/engineering/boms/e9e4421f-72ad-46eb-9fae-6e721bd0cf0b/validate", "request_id": "753ce105-5e3b-4ff3-8896-3074e5566368"}
+{"ts": "2026-12-24T21:59:03.627+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6bc272d4-1924-4b5d-8f87-bcf1df61dcf9", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/boms/4a12f41b-b869-4c2f-a0c2-9b0b39ef95cf/submit", "status": 403, "duration_ms": 8.6, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.627+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/boms/4a12f41b-b869-4c2f-a0c2-9b0b39ef95cf/submit", "request_id": "6bc272d4-1924-4b5d-8f87-bcf1df61dcf9"}
+{"ts": "2026-12-24T21:59:03.638+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "486432d3-6f65-4544-82ae-5a300e0b1b03", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/boms/ce24a6a1-8ced-4976-a106-bc47eff67266/approve", "status": 403, "duration_ms": 10.2, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.638+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/boms/ce24a6a1-8ced-4976-a106-bc47eff67266/approve", "request_id": "486432d3-6f65-4544-82ae-5a300e0b1b03"}
+{"ts": "2026-12-24T21:59:03.649+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "be03fc0d-0cc3-4199-8876-596d5cd8c4b5", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/boms/4822caae-6f77-439c-a0e5-305805e1b778/reject", "status": 403, "duration_ms": 10.3, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.649+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/boms/4822caae-6f77-439c-a0e5-305805e1b778/reject", "request_id": "be03fc0d-0cc3-4199-8876-596d5cd8c4b5"}
+{"ts": "2026-12-24T21:59:03.672+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "faa53c40-d1c8-4fd1-b6de-0720ca7a32ab", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/boms/c9fa5381-6b31-4807-b478-220c48e48cb2/aggregate", "status": 404, "duration_ms": 22.2, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T21:59:03.672+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/engineering/boms/c9fa5381-6b31-4807-b478-220c48e48cb2/aggregate", "request_id": "faa53c40-d1c8-4fd1-b6de-0720ca7a32ab"}
+{"ts": "2026-12-24T21:59:03.695+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7fd76499-27aa-49ac-9611-7a37f54d3ac1", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/boms/2bc78d9e-db0b-4ece-a748-596a868732ec/comparison", "status": 404, "duration_ms": 22.3, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T21:59:03.695+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/engineering/boms/2bc78d9e-db0b-4ece-a748-596a868732ec/comparison", "request_id": "7fd76499-27aa-49ac-9611-7a37f54d3ac1"}
+{"ts": "2026-12-24T21:59:03.716+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e06966af-3828-4271-b3d8-28c9e294d29a", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/boms/b6b3052d-00e6-46b3-b110-24bf34a6afd7/dxf-reconciliation", "status": 404, "duration_ms": 20.6, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T21:59:03.716+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/engineering/boms/b6b3052d-00e6-46b3-b110-24bf34a6afd7/dxf-reconciliation", "request_id": "e06966af-3828-4271-b3d8-28c9e294d29a"}
+{"ts": "2026-12-24T21:59:03.733+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "eafa01e6-4c18-4bdc-b277-00ff4169e068", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/bom-imports", "status": 200, "duration_ms": 15.8}
+{"ts": "2026-12-24T21:59:03.745+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "02e76393-e5de-4f02-ab86-7067e81b4dc7", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/bom-imports", "status": 403, "duration_ms": 11.3, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.745+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/bom-imports", "request_id": "02e76393-e5de-4f02-ab86-7067e81b4dc7"}
+{"ts": "2026-12-24T21:59:03.768+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b0189dce-bf0c-41da-bb13-065cbfe64824", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/bom-imports/c32ef37d-8adc-4827-b849-42f012033996", "status": 404, "duration_ms": 21.9, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T21:59:03.768+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/engineering/bom-imports/c32ef37d-8adc-4827-b849-42f012033996", "request_id": "b0189dce-bf0c-41da-bb13-065cbfe64824"}
+{"ts": "2026-12-24T21:59:03.779+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f87bcde9-9cdb-42b4-b19c-012b5dee69e3", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/bom-imports/82c91c92-cd51-4388-806d-466f297f22fa/apply", "status": 403, "duration_ms": 10.6, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.779+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/bom-imports/82c91c92-cd51-4388-806d-466f297f22fa/apply", "request_id": "f87bcde9-9cdb-42b4-b19c-012b5dee69e3"}
+{"ts": "2026-12-24T21:59:03.796+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "cf0e467d-c3a9-46c9-b016-2cff35696457", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/waste-rules", "status": 200, "duration_ms": 16.7}
+{"ts": "2026-12-24T21:59:03.807+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "bb18ac64-a5f7-4e1c-88bf-cd1a0f7c540d", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/waste-rules", "status": 403, "duration_ms": 9.9, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.807+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/waste-rules", "request_id": "bb18ac64-a5f7-4e1c-88bf-cd1a0f7c540d"}
+{"ts": "2026-12-24T21:59:03.827+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "411c72d0-3ebd-4628-883d-1900cb723fc5", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/waste-rules/73c7a5aa-dd5d-4ab1-a106-5955bf994533", "status": 404, "duration_ms": 19.4, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T21:59:03.827+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/engineering/waste-rules/73c7a5aa-dd5d-4ab1-a106-5955bf994533", "request_id": "411c72d0-3ebd-4628-883d-1900cb723fc5"}
+{"ts": "2026-12-24T21:59:03.841+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "de093dbb-1f8d-472c-b2e1-d9983ff97769", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/waste-rules/7cb4e248-415c-49e5-90e6-c247703d985c/submit", "status": 403, "duration_ms": 12.7, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.841+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/waste-rules/7cb4e248-415c-49e5-90e6-c247703d985c/submit", "request_id": "de093dbb-1f8d-472c-b2e1-d9983ff97769"}
+{"ts": "2026-12-24T21:59:03.853+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a7804064-e4ff-4dd0-9016-785d30ec4a3f", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/waste-rules/313b47bb-ff60-4382-928b-e7d228f13cf2/approve", "status": 403, "duration_ms": 11.0, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.853+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/waste-rules/313b47bb-ff60-4382-928b-e7d228f13cf2/approve", "request_id": "a7804064-e4ff-4dd0-9016-785d30ec4a3f"}
+{"ts": "2026-12-24T21:59:03.869+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "dce56263-7339-462b-84f7-4095e35a76f7", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/resource-classes", "status": 200, "duration_ms": 15.5}
+{"ts": "2026-12-24T21:59:03.879+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8451d8f2-b111-486e-9c3a-a76b72bca70c", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/resource-classes", "status": 403, "duration_ms": 9.9, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.880+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/resource-classes", "request_id": "8451d8f2-b111-486e-9c3a-a76b72bca70c"}
+{"ts": "2026-12-24T21:59:03.890+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b7c84453-2825-40e3-9f14-8d38fb39c896", "event": "http_request", "method": "PATCH", "path": "/api/v1/engineering/resource-classes/0f4a4a43-9a0d-4bbb-ad9f-4570b6fee3d9", "status": 403, "duration_ms": 9.6, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.890+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/resource-classes/0f4a4a43-9a0d-4bbb-ad9f-4570b6fee3d9", "request_id": "b7c84453-2825-40e3-9f14-8d38fb39c896"}
+{"ts": "2026-12-24T21:59:03.909+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8b14a87f-60b1-47cf-93c7-ef2734ac2b97", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/operation-templates", "status": 200, "duration_ms": 18.2}
+{"ts": "2026-12-24T21:59:03.921+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6f8c2bea-e10a-46f6-a816-cde318bbd298", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/operation-templates", "status": 403, "duration_ms": 11.5, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.921+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/operation-templates", "request_id": "6f8c2bea-e10a-46f6-a816-cde318bbd298"}
+{"ts": "2026-12-24T21:59:03.942+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3f6b9266-212b-47ad-995d-d281a5f3521b", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/operation-templates/18e53e2a-86c4-4761-b047-c253e3c25e93", "status": 404, "duration_ms": 20.0, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T21:59:03.942+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/engineering/operation-templates/18e53e2a-86c4-4761-b047-c253e3c25e93", "request_id": "3f6b9266-212b-47ad-995d-d281a5f3521b"}
+{"ts": "2026-12-24T21:59:03.954+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8a89f1e5-3fa7-43b9-915f-04d7afcfb8a6", "event": "http_request", "method": "PATCH", "path": "/api/v1/engineering/operation-templates/6173125a-a3f3-4146-813e-03c08110a359", "status": 403, "duration_ms": 11.6, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.954+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/operation-templates/6173125a-a3f3-4146-813e-03c08110a359", "request_id": "8a89f1e5-3fa7-43b9-915f-04d7afcfb8a6"}
+{"ts": "2026-12-24T21:59:03.964+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "093cad8b-7d64-46b5-bb32-a58735dc2a0a", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/operation-templates/20142c15-0490-4ee7-98ba-b06d4379d4be/approve", "status": 403, "duration_ms": 9.6, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.965+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/operation-templates/20142c15-0490-4ee7-98ba-b06d4379d4be/approve", "request_id": "093cad8b-7d64-46b5-bb32-a58735dc2a0a"}
+{"ts": "2026-12-24T21:59:03.983+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fa14bb41-5d8b-4afa-86e1-ebf99b18f812", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/opc", "status": 200, "duration_ms": 18.4}
+{"ts": "2026-12-24T21:59:03.994+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ef10bd0b-80aa-4449-953e-7dd94a9824c6", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/opc", "status": 403, "duration_ms": 10.3, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:03.994+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/opc", "request_id": "ef10bd0b-80aa-4449-953e-7dd94a9824c6"}
+{"ts": "2026-12-24T21:59:04.013+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "39bee9e0-2036-401e-ba29-07a5c2183cd2", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/opc/219244c0-5642-4c2f-be61-8ebbe04cb909", "status": 404, "duration_ms": 17.6, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T21:59:04.013+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/engineering/opc/219244c0-5642-4c2f-be61-8ebbe04cb909", "request_id": "39bee9e0-2036-401e-ba29-07a5c2183cd2"}
+{"ts": "2026-12-24T21:59:04.032+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "73a5e505-1d53-4971-bf92-8741a2aa3b8a", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/opc/af5ba442-818e-4f76-8aef-919a2c1c44a1/operations", "status": 404, "duration_ms": 18.7, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T21:59:04.032+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/engineering/opc/af5ba442-818e-4f76-8aef-919a2c1c44a1/operations", "request_id": "73a5e505-1d53-4971-bf92-8741a2aa3b8a"}
+{"ts": "2026-12-24T21:59:04.043+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "318becea-ee50-4669-aec9-94a51941acd8", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/opc/fec80053-15dd-48d2-bad7-cc088bb40367/operations", "status": 403, "duration_ms": 9.7, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.043+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/opc/fec80053-15dd-48d2-bad7-cc088bb40367/operations", "request_id": "318becea-ee50-4669-aec9-94a51941acd8"}
+{"ts": "2026-12-24T21:59:04.055+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1b6e9771-f964-44f0-885d-5c8b9373091c", "event": "http_request", "method": "PATCH", "path": "/api/v1/engineering/opc-operations/63a36616-203b-46aa-ae27-0a3335a3e69c", "status": 403, "duration_ms": 11.4, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.055+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/opc-operations/63a36616-203b-46aa-ae27-0a3335a3e69c", "request_id": "1b6e9771-f964-44f0-885d-5c8b9373091c"}
+{"ts": "2026-12-24T21:59:04.066+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fc4fdf02-ac46-4b30-8f36-c6722ed4f685", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/opc-operations/2e6b54db-22d7-44fd-a5d1-9c359e6caaa4/remove", "status": 403, "duration_ms": 10.4, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.066+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/opc-operations/2e6b54db-22d7-44fd-a5d1-9c359e6caaa4/remove", "request_id": "fc4fdf02-ac46-4b30-8f36-c6722ed4f685"}
+{"ts": "2026-12-24T21:59:04.076+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1239a969-7b19-4e4b-88c2-f075a113839e", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/opc/4a61ceda-c335-4132-8efd-8c5e0f16c978/dependencies", "status": 403, "duration_ms": 9.1, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.076+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/opc/4a61ceda-c335-4132-8efd-8c5e0f16c978/dependencies", "request_id": "1239a969-7b19-4e4b-88c2-f075a113839e"}
+{"ts": "2026-12-24T21:59:04.086+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2d01b232-3805-4353-8313-d9e5b63ab441", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/opc-dependencies/c3925bdd-c773-4d72-ab57-86bd3ec400db/remove", "status": 403, "duration_ms": 9.6, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.086+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/opc-dependencies/c3925bdd-c773-4d72-ab57-86bd3ec400db/remove", "request_id": "2d01b232-3805-4353-8313-d9e5b63ab441"}
+{"ts": "2026-12-24T21:59:04.097+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "528de6e1-08c1-4da6-9eac-c91359bd45d9", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/opc-operations/e3570811-6694-4c17-aac4-7fe305f6cfa8/resource-requirements", "status": 403, "duration_ms": 9.9, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.097+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/opc-operations/e3570811-6694-4c17-aac4-7fe305f6cfa8/resource-requirements", "request_id": "528de6e1-08c1-4da6-9eac-c91359bd45d9"}
+{"ts": "2026-12-24T21:59:04.107+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ccf9c8d9-ea68-4540-8903-49731e0e5c9d", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/opc-resource-requirements/32cb2ef5-7307-422c-af1d-baa504336d53/remove", "status": 403, "duration_ms": 9.4, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.107+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/opc-resource-requirements/32cb2ef5-7307-422c-af1d-baa504336d53/remove", "request_id": "ccf9c8d9-ea68-4540-8903-49731e0e5c9d"}
+{"ts": "2026-12-24T21:59:04.127+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "05a7ec21-19da-4a31-8e21-4638ba921042", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/opc/0b6113ac-1456-4571-9f96-f5d13ada0355/validate", "status": 404, "duration_ms": 19.6, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T21:59:04.127+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/engineering/opc/0b6113ac-1456-4571-9f96-f5d13ada0355/validate", "request_id": "05a7ec21-19da-4a31-8e21-4638ba921042"}
+{"ts": "2026-12-24T21:59:04.137+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7a344e38-a84d-4274-81de-cdff9c2825e5", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/opc/c03fb9b3-c48c-4aed-81e0-f23c43aca34c/submit", "status": 403, "duration_ms": 9.5, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.138+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/opc/c03fb9b3-c48c-4aed-81e0-f23c43aca34c/submit", "request_id": "7a344e38-a84d-4274-81de-cdff9c2825e5"}
+{"ts": "2026-12-24T21:59:04.147+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ff4f46e6-cd9d-44f4-ad80-695f1fba68ea", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/opc/64a03899-d2db-4c55-9211-27f66b3d5a33/approve", "status": 403, "duration_ms": 9.0, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.147+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/opc/64a03899-d2db-4c55-9211-27f66b3d5a33/approve", "request_id": "ff4f46e6-cd9d-44f4-ad80-695f1fba68ea"}
+{"ts": "2026-12-24T21:59:04.157+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d02993b7-8b2d-4c7f-baa9-bcce545a1ccd", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/opc/b15376c8-f0bc-499e-af82-4f54a29d434f/reject", "status": 403, "duration_ms": 9.3, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.157+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/opc/b15376c8-f0bc-499e-af82-4f54a29d434f/reject", "request_id": "d02993b7-8b2d-4c7f-baa9-bcce545a1ccd"}
+{"ts": "2026-12-24T21:59:04.174+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c0783015-ff63-4bef-ba19-16bbe910a184", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/time-studies", "status": 200, "duration_ms": 15.8}
+{"ts": "2026-12-24T21:59:04.184+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b1e260ef-1383-46d1-9424-831e59460162", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies", "status": 403, "duration_ms": 9.8, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.184+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/time-studies", "request_id": "b1e260ef-1383-46d1-9424-831e59460162"}
+{"ts": "2026-12-24T21:59:04.205+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "81ecef87-fcee-4246-beba-3e91bb394a41", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/time-studies/bba37902-d2bd-49b1-b8ed-e09dd7805272", "status": 404, "duration_ms": 20.3, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T21:59:04.205+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/engineering/time-studies/bba37902-d2bd-49b1-b8ed-e09dd7805272", "request_id": "81ecef87-fcee-4246-beba-3e91bb394a41"}
+{"ts": "2026-12-24T21:59:04.215+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "10a4d723-234c-4519-b071-dbcef9ec4b17", "event": "http_request", "method": "PATCH", "path": "/api/v1/engineering/time-studies/1ac84416-def0-45b0-8a9e-d957310ab559", "status": 403, "duration_ms": 9.5, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.216+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/time-studies/1ac84416-def0-45b0-8a9e-d957310ab559", "request_id": "10a4d723-234c-4519-b071-dbcef9ec4b17"}
+{"ts": "2026-12-24T21:59:04.226+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6cc4c3fe-28bf-4f8e-9f3e-1e8c12939e57", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies/072b8bc2-77d7-444c-a63d-73ed3bd18e11/start", "status": 403, "duration_ms": 10.1, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.226+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/time-studies/072b8bc2-77d7-444c-a63d-73ed3bd18e11/start", "request_id": "6cc4c3fe-28bf-4f8e-9f3e-1e8c12939e57"}
+{"ts": "2026-12-24T21:59:04.237+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2d3d715b-136c-46b9-a0a9-8b0111fd5d52", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies/53f28e60-a0c3-48bf-bd95-230b28cd6df1/close", "status": 403, "duration_ms": 9.7, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.237+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/time-studies/53f28e60-a0c3-48bf-bd95-230b28cd6df1/close", "request_id": "2d3d715b-136c-46b9-a0a9-8b0111fd5d52"}
+{"ts": "2026-12-24T21:59:04.247+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "66f6dfe3-9240-40c2-95ae-1343ad16404d", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies/d43f3b63-2527-4ea1-beec-f79abe2643fc/cancel", "status": 403, "duration_ms": 10.0, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.248+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/time-studies/d43f3b63-2527-4ea1-beec-f79abe2643fc/cancel", "request_id": "66f6dfe3-9240-40c2-95ae-1343ad16404d"}
+{"ts": "2026-12-24T21:59:04.270+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "faa48c1e-e70e-4467-9c45-78b9b15c858c", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/time-studies/1a4daeb1-aa5d-46fa-b92c-81c0840a2c6f/observations", "status": 404, "duration_ms": 22.1, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T21:59:04.270+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/engineering/time-studies/1a4daeb1-aa5d-46fa-b92c-81c0840a2c6f/observations", "request_id": "faa48c1e-e70e-4467-9c45-78b9b15c858c"}
+{"ts": "2026-12-24T21:59:04.281+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0e43634a-69a7-433a-b1b1-e82ccc5415af", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies/5c1b4251-5b61-4c6e-b40d-1226ceb1a750/observations", "status": 403, "duration_ms": 10.1, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.281+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/time-studies/5c1b4251-5b61-4c6e-b40d-1226ceb1a750/observations", "request_id": "0e43634a-69a7-433a-b1b1-e82ccc5415af"}
+{"ts": "2026-12-24T21:59:04.291+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ee0d34af-b5b3-4007-9b1e-29e6af306662", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-observations/38462c4c-a6e2-415d-b51f-27190cc1626a/corrections", "status": 403, "duration_ms": 9.6, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.292+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/time-observations/38462c4c-a6e2-415d-b51f-27190cc1626a/corrections", "request_id": "ee0d34af-b5b3-4007-9b1e-29e6af306662"}
+{"ts": "2026-12-24T21:59:04.302+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "bf9cb6b0-2b65-4a2a-ae94-5a8c771fe1af", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-observations/49eb0d92-61e0-4688-9381-9caee4f36317/anomaly", "status": 403, "duration_ms": 9.5, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.302+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/time-observations/49eb0d92-61e0-4688-9381-9caee4f36317/anomaly", "request_id": "bf9cb6b0-2b65-4a2a-ae94-5a8c771fe1af"}
+{"ts": "2026-12-24T21:59:04.312+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "de66a510-466e-4cb6-971a-5ed0f1048571", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-observations/1808adc4-ab71-411e-ba4e-2f6cc4eb0c58/exclusion-decision", "status": 400, "duration_ms": 10.0, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T21:59:04.312+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/engineering/time-observations/1808adc4-ab71-411e-ba4e-2f6cc4eb0c58/exclusion-decision", "request_id": "de66a510-466e-4cb6-971a-5ed0f1048571"}
+{"ts": "2026-12-24T21:59:04.331+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "810a77ce-7188-4d80-82e3-47762f1fd95e", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies/c82769de-3966-489d-95b0-5424bbab4fb0/evaluation", "status": 404, "duration_ms": 18.4, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T21:59:04.332+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/engineering/time-studies/c82769de-3966-489d-95b0-5424bbab4fb0/evaluation", "request_id": "810a77ce-7188-4d80-82e3-47762f1fd95e"}
+{"ts": "2026-12-24T21:59:04.347+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d7d6f683-b249-4e90-8c4e-b679afb0c84d", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/time-standards", "status": 200, "duration_ms": 15.0}
+{"ts": "2026-12-24T21:59:04.357+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c9b2b841-cd69-4bac-bcb3-711b72c3268e", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-standards", "status": 403, "duration_ms": 9.1, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.357+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/time-standards", "request_id": "c9b2b841-cd69-4bac-bcb3-711b72c3268e"}
+{"ts": "2026-12-24T21:59:04.378+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e6ebb505-f560-4100-9c1a-c3bfc9c526f9", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/time-standards/bd8d79df-9fbc-48fc-9087-ab25c6820123", "status": 404, "duration_ms": 20.7, "error_code": "NOT_FOUND"}
+{"ts": "2026-12-24T21:59:04.378+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/engineering/time-standards/bd8d79df-9fbc-48fc-9087-ab25c6820123", "request_id": "e6ebb505-f560-4100-9c1a-c3bfc9c526f9"}
+{"ts": "2026-12-24T21:59:04.390+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fda60f8d-5171-45bf-8e47-9d09c7232c33", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-standards/88e3d722-9140-4fdc-8143-045bba822995/submit", "status": 403, "duration_ms": 10.7, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.390+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/time-standards/88e3d722-9140-4fdc-8143-045bba822995/submit", "request_id": "fda60f8d-5171-45bf-8e47-9d09c7232c33"}
+{"ts": "2026-12-24T21:59:04.400+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4d1cec45-95e2-4bf7-bfc3-0a2a3d08596c", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-standards/ec831d70-7dfc-481c-a94c-45b47a6fccd9/approve", "status": 403, "duration_ms": 9.8, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.400+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/time-standards/ec831d70-7dfc-481c-a94c-45b47a6fccd9/approve", "request_id": "4d1cec45-95e2-4bf7-bfc3-0a2a3d08596c"}
+{"ts": "2026-12-24T21:59:04.411+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "609a1289-4c49-4ca5-9ced-d25f60106280", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-standards/19eeb3be-af05-4ac7-a837-2906396a1563/reject", "status": 403, "duration_ms": 10.2, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.411+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/time-standards/19eeb3be-af05-4ac7-a837-2906396a1563/reject", "request_id": "609a1289-4c49-4ca5-9ced-d25f60106280"}
+{"ts": "2026-12-24T21:59:04.421+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5446529c-4b10-4ebb-98b5-628a657a9d39", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-standards/694596c3-e0bd-450c-86f9-1caa962537e7/publish", "status": 403, "duration_ms": 8.9, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:04.421+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/time-standards/694596c3-e0bd-450c-86f9-1caa962537e7/publish", "request_id": "5446529c-4b10-4ebb-98b5-628a657a9d39"}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/materials/items/619e0f92-35e3-49ed-a5b0-980d40fa0886
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/materials/items/match
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/materials/aliases
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/materials/aliases/76873e1b-a5a2-477b-af27-e9dafa5f11dd/approve
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/materials/aliases/7a5474e6-95c4-4244-afd5-5d99f76404a8/reject
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/materials/uom-conversions
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/materials/uom-conversions/25ca3a1a-ff27-4af3-b3ba-713f4235505b/approve
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/material-roles
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/material-roles/SYN_ROLE
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/engineering/bom-attributes
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/bom-attributes
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/bom-attributes/5d405b46-2367-4e17-a7c4-adc6817309a6
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/boms
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/engineering/boms/66febd0d-b727-491e-a6f3-11f5471b384f
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/boms/13e8885e-9b8a-4bb5-824d-84069b09223c
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/engineering/boms/fee94b6f-6a21-4379-8b98-0839d53f54ea/nodes
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/boms/84d5cbcd-7a85-46f1-b26d-eab3a7baa998/nodes
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/bom-nodes/74b4a74c-6647-47e8-9308-524303a64846
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/bom-nodes/2849403b-a712-4ef2-94af-7996d64fe15c/remove
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/engineering/boms/fd57ca0f-e4d2-4866-89a4-fb82fe2c7ac1/lines
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/boms/211b7f34-af5e-44d7-8e50-8f3607f070c1/lines
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/bom-lines/eae2a439-b662-41d4-81d0-ab1364cdd0b3
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/bom-lines/268650f4-281d-45be-b626-0681b5c621f0/remove
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/boms/5ff678fd-64ec-42c9-82c4-0767666fc3a6/line-order
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/engineering/boms/e9e4421f-72ad-46eb-9fae-6e721bd0cf0b/validate
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/boms/4a12f41b-b869-4c2f-a0c2-9b0b39ef95cf/submit
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/boms/ce24a6a1-8ced-4976-a106-bc47eff67266/approve
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/boms/4822caae-6f77-439c-a0e5-305805e1b778/reject
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/engineering/boms/c9fa5381-6b31-4807-b478-220c48e48cb2/aggregate
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/engineering/boms/2bc78d9e-db0b-4ece-a748-596a868732ec/comparison
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/engineering/boms/b6b3052d-00e6-46b3-b110-24bf34a6afd7/dxf-reconciliation
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/bom-imports
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/engineering/bom-imports/c32ef37d-8adc-4827-b849-42f012033996
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/bom-imports/82c91c92-cd51-4388-806d-466f297f22fa/apply
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/waste-rules
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/engineering/waste-rules/73c7a5aa-dd5d-4ab1-a106-5955bf994533
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/waste-rules/7cb4e248-415c-49e5-90e6-c247703d985c/submit
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/waste-rules/313b47bb-ff60-4382-928b-e7d228f13cf2/approve
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/resource-classes
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/resource-classes/0f4a4a43-9a0d-4bbb-ad9f-4570b6fee3d9
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/operation-templates
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/engineering/operation-templates/18e53e2a-86c4-4761-b047-c253e3c25e93
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/operation-templates/6173125a-a3f3-4146-813e-03c08110a359
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/operation-templates/20142c15-0490-4ee7-98ba-b06d4379d4be/approve
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/opc
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/engineering/opc/219244c0-5642-4c2f-be61-8ebbe04cb909
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/engineering/opc/af5ba442-818e-4f76-8aef-919a2c1c44a1/operations
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/opc/fec80053-15dd-48d2-bad7-cc088bb40367/operations
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/opc-operations/63a36616-203b-46aa-ae27-0a3335a3e69c
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/opc-operations/2e6b54db-22d7-44fd-a5d1-9c359e6caaa4/remove
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/opc/4a61ceda-c335-4132-8efd-8c5e0f16c978/dependencies
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/opc-dependencies/c3925bdd-c773-4d72-ab57-86bd3ec400db/remove
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/opc-operations/e3570811-6694-4c17-aac4-7fe305f6cfa8/resource-requirements
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/opc-resource-requirements/32cb2ef5-7307-422c-af1d-baa504336d53/remove
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/engineering/opc/0b6113ac-1456-4571-9f96-f5d13ada0355/validate
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/opc/c03fb9b3-c48c-4aed-81e0-f23c43aca34c/submit
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/opc/64a03899-d2db-4c55-9211-27f66b3d5a33/approve
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/opc/b15376c8-f0bc-499e-af82-4f54a29d434f/reject
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/time-studies
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/engineering/time-studies/bba37902-d2bd-49b1-b8ed-e09dd7805272
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/time-studies/1ac84416-def0-45b0-8a9e-d957310ab559
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/time-studies/072b8bc2-77d7-444c-a63d-73ed3bd18e11/start
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/time-studies/53f28e60-a0c3-48bf-bd95-230b28cd6df1/close
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/time-studies/d43f3b63-2527-4ea1-beec-f79abe2643fc/cancel
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/engineering/time-studies/1a4daeb1-aa5d-46fa-b92c-81c0840a2c6f/observations
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/time-studies/5c1b4251-5b61-4c6e-b40d-1226ceb1a750/observations
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/time-observations/38462c4c-a6e2-415d-b51f-27190cc1626a/corrections
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/time-observations/49eb0d92-61e0-4688-9381-9caee4f36317/anomaly
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/engineering/time-observations/1808adc4-ab71-411e-ba4e-2f6cc4eb0c58/exclusion-decision
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/engineering/time-studies/c82769de-3966-489d-95b0-5424bbab4fb0/evaluation
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/time-standards
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/engineering/time-standards/bd8d79df-9fbc-48fc-9087-ab25c6820123
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/time-standards/88e3d722-9140-4fdc-8143-045bba822995/submit
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/time-standards/ec831d70-7dfc-481c-a94c-45b47a6fccd9/approve
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/time-standards/19eeb3be-af05-4ac7-a837-2906396a1563/reject
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/time-standards/694596c3-e0bd-450c-86f9-1caa962537e7/publish
+_______ test_time_study_observations_standards_and_policy_dec011_dec080 ________
+
+    def test_time_study_observations_standards_and_policy_dec011_dec080() -> None:
+        t = Team()
+        _s, sr = chain()
+        r = opc.create_opc_revision(_caller(t.engo), style_revision_id=sr.pk)
+        op = opc.add_operation(
+            _caller(t.engo),
+            r.pk,
+            expected_version=r.row_version,
+            seq_label="10",
+            title_fa="دوخت",
+            op_kind="MANUAL",
+            max_persons=2,
+        )
+        S_ = f"{E}/time-studies"
+        st_body = {
+            "opc_operation_id": str(op.pk),
+            "purpose": "مطالعه ساختگی",
+            "observation_type": "REPETITIVE_UNIT",
+            "observer_ids": [str(t.tso.pk)],
+            "resource_config": {"persons": 2, "machine_class_id": None, "tool_refs": []},
+        }
+        refused(
+            call(t.c["tso"], "post", S_, st_body, **idem()), S_, "post", 403, "ACCESS_DENIED"
+        )  # observer never manages
+        refused(
+            call(
+                t.c["engo"],
+                "post",
+                S_,
+                {**st_body, "resource_config": {"persons": 2, "operator_name": "x"}},
+                **idem(),
+            ),
+            S_,
+            "post",
+            400,
+            "VALIDATION_FAILED",
+        )
+        st = ok(call(t.c["engo"], "post", S_, st_body, **idem()), S_, status=201)
+        assert (
+            st["status"] == "STUDY_PLANNED"
+            and st["observer_ids"] == [str(t.tso.pk)]
+            and st["resource_config"]["persons"] == 2
+        )
+        sid = {"time_study_id": st["time_study_id"]}
+        Sp = f"{E}/time-studies/{{time_study_id}}"
+        st = ok(
+            call(
+                t.c["engo"],
+                "patch",
+                Sp,
+                {"planned_sample_note": "۲۰ نمونه"},
+                ids=sid,
+                **if_match(st["row_version"]),
+            ),
+            Sp,
+            "patch",
+        )
+        Ss = f"{E}/time-studies/{{time_study_id}}/start"
+        refused(
+            call(t.c["engo"], "post", Ss, {}, ids=sid, **if_match(st["row_version"] - 1)),
+            Ss,
+            "post",
+            412,
+            "VERSION_CONFLICT",
+        )
+        st = ok(call(t.c["engo"], "post", Ss, {}, ids=sid, **if_match(st["row_version"])), Ss)
+        assert st["status"] == "COLLECTING"
+        # observations: append-only, the HTTP key is the observation key, only an observer of the study records
+        Ob = f"{E}/time-studies/{{time_study_id}}/observations"
+        key = idem()
+        o1 = ok(call(t.c["tso"], "post", Ob, _obs(0), ids=sid, **key), Ob, status=201)
+        assert o1["elapsed_seconds"] == "60" and o1["operator_count"] == 2 and o1["observer_id"] == str(t.tso.pk)
+        r = call(t.c["tso"], "post", Ob, _obs(0), ids=sid, **key)
+        assert ok(r, Ob, status=201) == o1 and r["Idempotent-Replayed"] == "true"
+        refused(call(t.c["tso"], "post", Ob, _obs(5), ids=sid, **key), Ob, "post", 422, "IDEMPOTENCY_KEY_REUSED")
+        assert TimeObservation.objects.filter(time_study_id=st["time_study_id"]).count() == 1
+        other_observer = session_client(holder("time_study_observer"))  # not listed, not the study owner
+        refused(
+            call(other_observer, "post", Ob, _obs(2), ids=sid, **idem()),
+            Ob,
+            "post",
+            403,
+            "ACCESS_DENIED",
+            "OBSERVER_NOT_OF_STUDY",
+        )
+        refused(call(t.c["pm"], "post", Ob, _obs(2), ids=sid, **idem()), Ob, "post", 403, "ACCESS_DENIED")
+        bad = _obs(3, end_utc=_obs(3)["start_utc"])
+        refused(
+            call(t.c["tso"], "post", Ob, bad, ids=sid, **idem()),
+            Ob,
+            "post",
+            400,
+            "VALIDATION_FAILED",
+            "OBSERVATION_INVALID_INTERVAL",
+        )
+        refused(
+            call(t.c["tso"], "post", Ob, {**_obs(4), "operator_name": "x"}, ids=sid, **idem()),
+            Ob,
+            "post",
+            400,
+            "VALIDATION_FAILED",
+        )
+        o2 = ok(
+            call(t.c["tso"], "post", Ob, _obs(10, person_active_seconds=["58", "45"]), ids=sid, **idem()),
+            Ob,
+            status=201,
+        )
+        o3 = ok(call(t.c["tso"], "post", Ob, _obs(20), ids=sid, **idem()), Ob, status=201)
+        page = ok(call(t.c["viewer"], "get", Ob, ids=sid, params={"page_size": 2}), Ob, "get")
+        assert len(page["items"]) == 2 and page["page"]["next_cursor"]
+        # correction = a numbered row; the raw observation never changes
+        Co = f"{E}/time-observations/{{time_observation_id}}/corrections"
+        oid = {"time_observation_id": o2["time_observation_id"]}
+        corr = ok(
+            call(
+                t.c["tso"],
+                "post",
+                Co,
+                {"corrected": {"person_active_seconds": ["55", "45"]}, "reason": "خطای ثبت"},
+                ids=oid,
+                **idem(),
+            ),
+            Co,
+            status=201,
+        )
+        assert corr["sequence_no"] == 1 and corr["corrected"]["person_active_seconds"] == ["55", "45"]
+        assert TimeObservationCorrection.objects.filter(observation_id=o2["time_observation_id"]).count() == 1
+        raw = ok(call(t.c["viewer"], "get", Ob, ids=sid), Ob, "get")["items"]
+        o2_raw = next(x for x in raw if x["time_observation_id"] == o2["time_observation_id"])
+        assert o2_raw["person_active_seconds"] == ["58", "45"] and o2_raw["corrected"] is True
+        refused(
+            call(
+                t.c["tso"],
+                "post",
+                Co,
+                {"corrected": {"observation_kind": "SCRAP"}, "reason": "x y z"},
+                ids=oid,
+                **idem(),
+            ),
+            Co,
+            "post",
+            400,
+            "VALIDATION_FAILED",
+        )
+        # anomaly + exclusion: SoD, the reviewer is neither the observer nor the requester
+        An = f"{E}/time-observations/{{time_observation_id}}/anomaly"
+        o3id = {"time_observation_id": o3["time_observation_id"]}
+        o3 = ok(
+            call(
+                t.c["tso"],
+                "post",
+                An,
+                {"reason": "قطعی برق", "request_exclusion": True},
+                ids=o3id,
+                **if_match(o3["row_version"]),
+            ),
+            An,
+        )
+        assert o3["anomaly_flag"] is True and o3["exclusion"] == "REQUESTED"
+        Ex = f"{E}/time-observations/{{time_observation_id}}/exclusion-decision"
+        refused(
+            call(
+                t.c["tso"],
+                "post",
+                Ex,
+                {"decision": "APPROVED", "reason": "تأیید"},
+                ids=o3id,
+                **if_match(o3["row_version"]),
+            ),
+            Ex,
+            "post",
+            403,
+            "ACCESS_DENIED",
+        )
+        o3 = ok(
+            call(
+                t.c["pm"],
+                "post",
+                Ex,
+                {"decision": "APPROVED", "reason": "رخداد خارجی"},
+                ids=o3id,
+                **if_match(o3["row_version"]),
+            ),
+            Ex,
+        )
+        assert o3["exclusion"] == "APPROVED"
+        # evaluation: separate durations in minutes (TIME-02); the candidate is the DEC-011 marker
+        Ev = f"{E}/time-studies/{{time_study_id}}/evaluation"
+        ev = ok(call(t.c["pm"], "post", Ev, {}, ids=sid), Ev)
+        assert ev["valid_count"] == 2 and ev["excluded_count"] == 1 and ev["observation_count"] == 3
+>       assert ev["candidate"] == {"status": "RULE_NOT_APPROVED", "decision_id": "DEC-011"}
+E       AssertionError: assert {'person_min_...h': None, ...} == {'status': 'R...d': 'DEC-011'}
+E         
+E         Left contains 5 more items:
+E         {'machine_min_per_unit': '0.2500',
+E          'person_min_per_unit': '0.7917',
+E          'setup_machine_min_per_batch': None,
+E          'setup_person_min_per_batch': None,
+E          'wait_calendar_min': None}...
+E         
+E         ...Full output truncated (3 lines hidden), use '-vv' to show
+
+platform_core/tests/test_api_phase04_flows.py:1272: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-24T21:59:38.692+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c64ae683-e95b-4993-bff6-6afeb082ccd2", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies", "status": 403, "duration_ms": 11.7, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:38.692+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/time-studies", "request_id": "c64ae683-e95b-4993-bff6-6afeb082ccd2"}
+{"ts": "2026-12-24T21:59:38.706+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "eb14978c-bd4f-4863-a0ed-ce840d9b28fc", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies", "status": 400, "duration_ms": 12.6, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T21:59:38.706+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/engineering/time-studies", "request_id": "eb14978c-bd4f-4863-a0ed-ce840d9b28fc"}
+{"ts": "2026-12-24T21:59:38.757+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c1afd30f-9068-41a5-bf9a-944a750c9fe0", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies", "status": 201, "duration_ms": 50.2}
+{"ts": "2026-12-24T21:59:38.800+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f6b9324d-341f-4e8b-ba94-6399c3c6c3bc", "event": "http_request", "method": "PATCH", "path": "/api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5", "status": 200, "duration_ms": 41.5}
+{"ts": "2026-12-24T21:59:38.834+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "82e9ee95-4f68-4bfb-866d-408882c185f3", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/start", "status": 412, "duration_ms": 33.0, "error_code": "VERSION_CONFLICT"}
+{"ts": "2026-12-24T21:59:38.834+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Failed: /api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/start", "request_id": "82e9ee95-4f68-4bfb-866d-408882c185f3"}
+{"ts": "2026-12-24T21:59:38.876+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c857061b-45e8-4ff6-b662-04e176766556", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/start", "status": 200, "duration_ms": 40.5}
+{"ts": "2026-12-24T21:59:39.303+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b33e6ee7-91d6-488b-b72e-97089d186b46", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations", "status": 201, "duration_ms": 425.7}
+{"ts": "2026-12-24T21:59:39.325+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "bbefc6ef-56d2-49ea-bce4-6892ed81a260", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations", "status": 201, "duration_ms": 20.9}
+{"ts": "2026-12-24T21:59:39.346+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2625ba86-72e5-468b-9870-d3d4499bef1d", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations", "status": 422, "duration_ms": 18.3, "error_code": "IDEMPOTENCY_KEY_REUSED"}
+{"ts": "2026-12-24T21:59:39.346+00:00", "level": "WARNING", "logger": "django.request", "msg": "Unprocessable Entity: /api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations", "request_id": "2625ba86-72e5-468b-9870-d3d4499bef1d"}
+{"ts": "2026-12-24T21:59:39.407+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1f0c8e37-504c-4b20-a926-dc2675b0ab60", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations", "status": 403, "duration_ms": 31.3, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:39.408+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations", "request_id": "1f0c8e37-504c-4b20-a926-dc2675b0ab60"}
+{"ts": "2026-12-24T21:59:39.422+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "29785fbe-80cc-4e6c-a6bc-005e19673dbe", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations", "status": 403, "duration_ms": 13.1, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:39.422+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations", "request_id": "29785fbe-80cc-4e6c-a6bc-005e19673dbe"}
+{"ts": "2026-12-24T21:59:39.453+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "aca9d3be-88e1-4bd1-8a80-b1c305f6fa6a", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations", "status": 400, "duration_ms": 29.9, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T21:59:39.453+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations", "request_id": "aca9d3be-88e1-4bd1-8a80-b1c305f6fa6a"}
+{"ts": "2026-12-24T21:59:39.468+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b1ee665e-5464-4e35-b117-0cc83c837b59", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations", "status": 400, "duration_ms": 14.0, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T21:59:39.468+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations", "request_id": "b1ee665e-5464-4e35-b117-0cc83c837b59"}
+{"ts": "2026-12-24T21:59:39.518+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "aca8f912-3130-42b4-ab73-c9e21ac6c2f7", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations", "status": 201, "duration_ms": 49.1}
+{"ts": "2026-12-24T21:59:39.572+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5923a71c-ddf0-4199-b932-eee94132d5d7", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations", "status": 201, "duration_ms": 51.7}
+{"ts": "2026-12-24T21:59:39.605+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "974712a4-3a94-40a7-b6bf-0cc2c9deb397", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations", "status": 200, "duration_ms": 31.0}
+{"ts": "2026-12-24T21:59:39.655+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d0bde2f6-b7b5-40d9-93bf-3207a06fc0ed", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-observations/b834606e-6a42-45a6-93da-bf269d520ffe/corrections", "status": 201, "duration_ms": 48.1}
+{"ts": "2026-12-24T21:59:39.688+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "af309823-da20-44af-a06a-8a9126cc38d1", "event": "http_request", "method": "GET", "path": "/api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations", "status": 200, "duration_ms": 30.6}
+{"ts": "2026-12-24T21:59:39.707+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "02c3ad3d-d6cb-4d16-96dc-bbcd3015ac3d", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-observations/b834606e-6a42-45a6-93da-bf269d520ffe/corrections", "status": 400, "duration_ms": 15.1, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-24T21:59:39.707+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/engineering/time-observations/b834606e-6a42-45a6-93da-bf269d520ffe/corrections", "request_id": "02c3ad3d-d6cb-4d16-96dc-bbcd3015ac3d"}
+{"ts": "2026-12-24T21:59:39.756+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e784fa06-079b-42a4-9a9d-af557a92b92f", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-observations/55fe252e-7c5f-451d-8ec0-7f5177def6a7/anomaly", "status": 200, "duration_ms": 47.7}
+{"ts": "2026-12-24T21:59:39.771+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0142880e-8b90-4c8c-ac36-ff7b285ee620", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-observations/55fe252e-7c5f-451d-8ec0-7f5177def6a7/exclusion-decision", "status": 403, "duration_ms": 13.2, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-24T21:59:39.771+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/engineering/time-observations/55fe252e-7c5f-451d-8ec0-7f5177def6a7/exclusion-decision", "request_id": "0142880e-8b90-4c8c-ac36-ff7b285ee620"}
+{"ts": "2026-12-24T21:59:39.817+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c3d869da-cdf5-4a1b-961e-46d1aeb0d1a3", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-observations/55fe252e-7c5f-451d-8ec0-7f5177def6a7/exclusion-decision", "status": 200, "duration_ms": 45.8}
+{"ts": "2026-12-24T21:59:39.863+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2e838754-90b7-4832-b78b-e16d16a62108", "event": "http_request", "method": "POST", "path": "/api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/evaluation", "status": 200, "duration_ms": 44.1}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/time-studies
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/engineering/time-studies
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Failed: /api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/start
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Unprocessable Entity: /api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/engineering/time-studies/b074d87a-599a-4e5b-b419-46d58860d8f5/observations
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/engineering/time-observations/b834606e-6a42-45a6-93da-bf269d520ffe/corrections
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/engineering/time-observations/55fe252e-7c5f-451d-8ec0-7f5177def6a7/exclusion-decision
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+_ test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix _
+
+    def test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix() -> None:
+        leaf = _leaf()
+        # PHASE_04 0039-0045 (04.2 / 04.3 / 04.6), PHASE_05 0046-0050 (05.2 / 05.6) and PHASE_06 0051-0054 (06.2)
+        # + 0055 (06.3 R1) + 0056 (06.4, DEC-095 (c)) + 0057 (06.4 REV-0641) + 0058 + 0059 (06.6) + 0060 (06.8,
+        # matrix v6.1) + 0061 (06.8 final wiring, matrix v6.2) sit on top
+>       assert leaf == (APP, "0061_dec017_matrix_v62")
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase03_migrations.py:124: AssertionError
+________ test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly ________
+
+    def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
+        """03.6 / DEC-073 (a) PROVISIONAL: attempt number + predecessor, the four-column input key, the attempt
+        guard and exactly one new grant (engineering_approver, no MFA / BA / SoD flag); reverse restores the
+        three-column key, drops the guard and the columns, removes the permission and puts the role back to
+        3.1."""
+        leaf = _leaf()
+        _drop_synthetic_new_kind_counters()
+        schema_before, matrix_before, grants_leaf = _snapshot(), _matrix(), _grants_with_cap()
+        cons = _run_constraints()
+        assert "attempt_no" in cons["uq_engineering_dxf_run_input"]
+        assert {"ck_engineering_dxf_run_attempt_range", "ck_engineering_dxf_run_attempt_chain"} <= set(cons)
+        assert "fk_engineering_dxf_extraction_run__retry_of_id" in cons
+        v40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")  # 04.3, on top of 0038
+        assert _versions([V32.ROLE]) == {V32.ROLE: v40.MATRIX_VERSION}
+        v40_grants = {(role, a, "SCOPE", "") for a, roles in v40.GRANTS.items() for role in roles}
+        v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")  # 05.2, on top of 0042
+        v40_grants |= {(role, a, "SCOPE", "") for a, roles in v50.GRANTS.items() for role in roles}
+        v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")  # 06.2, on top of 0049
+        v40_grants |= {(role, a, "SCOPE", "") for a, roles in v60.GRANTS.items() for role in roles}
+        v61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")  # 06.8, on top of 0054
+        v40_grants |= {(role, a, "SCOPE", "") for a, roles in v61.GRANTS.items() for role in roles}
+        v62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")  # 06.8 final, on top of 0060
+        v40_grants |= {
+            (role, a, "SCOPE", "") for a, roles in {**v62.GRANTS, **v62.NEW_GRANTS}.items() for role in roles
+        }
+        try:
+            _migrate((APP, "0037_phase03_integration"))
+            cons = _run_constraints()
+            assert "attempt_no" not in cons["uq_engineering_dxf_run_input"]
+            assert not {c for c in cons if "attempt" in c or "retry_of" in c}
+            cols = {
+                r[0]
+                for r in _rows(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_name = 'engineering_dxf_extraction_run'"
+                )
+            }
+            assert not cols & {"attempt_no", "retry_of_id"}
+            assert not _rows("SELECT 1 FROM pg_proc WHERE proname = 'engineering_dxf_run_attempt_guard'")
+            assert not _rows("SELECT 1 FROM platform_permission WHERE action = %s", [V32.ACTION])
+>           assert grants_leaf - _grants_with_cap() == {(V32.ROLE, V32.ACTION, "SCOPE", "")} | v40_grants
+E           AssertionError: assert {('commercial...PE', ''), ...} == {('commercial...PE', ''), ...}
+E             
+E             Extra items in the left set:
+E             ('planning_manager', 'engineering.time_study.read', 'SCOPE', '')
+E             ('planning_manager', 'engineering.time_standard.read', 'SCOPE', '')
+E             ('planning_manager', 'engineering.time_standard.publish', 'SCOPE', '')
+E             Extra items in the right set:
+E             ('production_manager', 'engineering.time_standard.publish', 'SCOPE', '')
+E             Use -v to get more diff
+
+platform_core/tests/test_phase03_migrations.py:330: AssertionError
+______ test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema ______
+
+    def test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema() -> None:
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase04_migrations.py:115: AssertionError
+_ test_reverse_is_refused_while_phase04_rows_exist_and_the_database_stays_at_the_head _
+
+    def test_reverse_is_refused_while_phase04_rows_exist_and_the_database_stays_at_the_head() -> None:
+        assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+        _drop_synthetic_new_kind_counters()
+        with connection.cursor() as cur:
+            cur.execute(
+                "INSERT INTO material_uom (code, label_fa, unit_group, provenance) "
+                "VALUES ('SYN_ROLLBACK', 'واحد ساختگی', 'COUNT', 'SEED_SYNTHETIC')"
+            )
+        try:
+            with pytest.raises(RuntimeError, match=r"PHASE04_ROLLBACK_REFUSED: .*material_uom"):
+                _migrate(BEFORE)
+            assert {"0039_phase04_schema", "0040_phase04_db_guards", "0041_phase04_seed_catalogue"} <= _applied()
+            assert _rows("SELECT count(*) FROM material_uom WHERE code = 'SYN_ROLLBACK'") == [(1,)]
+        finally:
+            # TEST-ONLY: the throw-away test DB owner removes the synthetic row (no-delete trigger by design)
+            with connection.cursor() as cur:
+                cur.execute("ALTER TABLE material_uom DISABLE TRIGGER trg_material_uom_no_delete")
+                try:
+                    cur.execute("DELETE FROM material_uom WHERE code = 'SYN_ROLLBACK'")
+                finally:
+                    cur.execute("ALTER TABLE material_uom ENABLE TRIGGER trg_material_uom_no_delete")
+            _migrate(_leaf())
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase04_migrations.py:195: AssertionError
+_ test_0042_0043_reverse_to_0041_and_forward_restore_the_same_schema_and_matrix _
+
+    def test_0042_0043_reverse_to_0041_and_forward_restore_the_same_schema_and_matrix() -> None:
+        """Matrix v4.0 (DEC-074 (a) APPROVED) and the 04.3 guards (DEC-075 release guard, counter kinds) are
+        reversible: at 0041 no v4.0 permission / role exists, the re-used roles carry their previous version and
+        the 0031 package guard refuses RELEASED again; forward restores the identical schema and catalogue."""
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase04_migrations.py:203: AssertionError
+__________ test_0042_reverse_is_refused_while_a_user_holds_a_v40_role __________
+
+    def test_0042_reverse_is_refused_while_a_user_holds_a_v40_role() -> None:
+        from platform_core.devtools.phase02_engine import holder
+    
+        assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+        _drop_synthetic_new_kind_counters()
+        holder("production_manager")
+        try:
+            with pytest.raises(RuntimeError, match=r"PHASE04_MATRIX_ROLLBACK_REFUSED: .*production_manager"):
+                _migrate(P04_SEED)
+            assert "0042_dec074_matrix_v40" in _applied()
+        finally:
+            _migrate(_leaf())
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase04_migrations.py:241: AssertionError
+________ test_0044_reverse_to_0043_and_forward_restore_the_same_schema _________
+
+    def test_0044_reverse_to_0043_and_forward_restore_the_same_schema() -> None:
+        """REV-0431: the release pins (columns, CHECKs, indexes, ``fk_`` names), the write-once package guard, the
+        pinned-revision sheet guard and the widened frozen trigger are reversible: at 0043 the 0043 package guard,
+        the 0040 sheet guard and the 0031 frozen-trigger arguments are back byte-identically; forward restores the
+        identical schema."""
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase04_migrations.py:274: AssertionError
+__ test_0045_reverse_to_0044_and_forward_restore_the_same_schema_and_sources ___
+
+    def test_0045_reverse_to_0044_and_forward_restore_the_same_schema_and_sources() -> None:
+        """04.6: the column-map table (``fk_`` names, triggers), the two enabled sources and the dry-run job type
+        are reversible: at 0044 the table and the job type are gone and both sources are disabled again (0041
+        state); forward restores the identical schema and catalogue."""
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase04_migrations.py:359: AssertionError
+____________ test_0045_reverse_is_refused_while_a_column_map_exists ____________
+
+    @pytest.mark.usefixtures("api_db")
+    def test_0045_reverse_is_refused_while_a_column_map_exists() -> None:
+        from platform_core.devtools.phase02_engine import holder
+        from platform_core.devtools.phase04_workbooks import bom_book
+        from platform_core.engineering import bom_workbook_import
+        from platform_core.tests.test_phase04_integration import _loader, _staged, seed_phase04_integration
+    
+        assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+        _drop_synthetic_new_kind_counters()
+        seed_phase04_integration()
+        data = bom_book()
+        imp = _staged(holder("engineering_approver"), data)
+        bom_workbook_import.dry_run_bom_import(imp.pk, loader=_loader(data))
+        try:
+            with pytest.raises(
+                RuntimeError, match=r"PHASE04_ROLLBACK_REFUSED: .*engineering_bom_import_column_map"
+            ):
+                _migrate(P0044)
+            assert "0045_phase04_integration" in _applied()
+        finally:
+            # TEST-ONLY: the throw-away test DB owner removes the synthetic rows (no-delete triggers by design)
+            with connection.cursor() as cur:
+                for table, trigger in (
+                    (M45.TABLE, f"trg_{M45.TABLE}_no_delete"),
+                    ("engineering_bom_import", "trg_engineering_bom_import_no_delete"),
+                ):
+                    cur.execute(f"ALTER TABLE {table} DISABLE TRIGGER {trigger}")
+                    try:
+                        cur.execute(f"DELETE FROM {table}")  # noqa: S608 - fixed names
+                    finally:
+                        cur.execute(f"ALTER TABLE {table} ENABLE TRIGGER {trigger}")
+            _migrate(_leaf())
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase04_migrations.py:413: AssertionError
+_________ test_0045_reverse_is_refused_while_a_dry_run_job_run_exists __________
+
+    @pytest.mark.usefixtures("api_db")
+    def test_0045_reverse_is_refused_while_a_dry_run_job_run_exists() -> None:
+        """REV-0461: the reverse of 0045 used to delete the ``bom_import_dry_run`` job runs (the operator's
+        dry-run history on page 36) silently. It is now refused with ``PHASE04_ROLLBACK_REFUSED`` while such a
+        run exists; the run, the job type, the sources and the table all stay (the database stays at the head)."""
+        import uuid
+    
+        from platform_core.jobs.models import JobRun
+        from platform_core.tests.test_phase04_integration import seed_phase04_integration
+    
+        assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+        _drop_synthetic_new_kind_counters()
+        seed_phase04_integration()
+        assert not _rows(f"SELECT 1 FROM {M45.TABLE}")  # noqa: S608 - fixed name: only the job run blocks
+        run = JobRun.objects.create(job_type_id=M45.JOB_TYPE, task_key=f"syn-rev0461-{uuid.uuid4()}")
+        try:
+            refusal = r"PHASE04_ROLLBACK_REFUSED: platform_job_run rows of job type bom_import_dry_run"
+            with pytest.raises(RuntimeError, match=refusal):
+                _migrate(P0044)
+            assert "0045_phase04_integration" in _applied()
+            assert _rows("SELECT 1 FROM platform_job_run WHERE id = %s", [run.pk]) == [(1,)]
+            assert _rows("SELECT 1 FROM platform_job_definition WHERE job_type = %s", [M45.JOB_TYPE]) == [(1,)]
+            assert _rows("SELECT 1 FROM pg_class WHERE relname = %s", [M45.TABLE]) == [(1,)]
+            enabled = dict(
+                _rows(
+                    "SELECT code, is_enabled FROM platform_integration_source WHERE code = ANY(%s)",
+                    [list(M45.SOURCES)],
+                )
+            )
+            assert enabled == {"rahkaran_item_list_xlsx": True, "legacy_bom_xlsx": True}
+        finally:
+            # TEST-ONLY: the throw-away test DB owner removes the synthetic run (no trigger forbids it)
+            with connection.cursor() as cur:
+                cur.execute("DELETE FROM platform_job_run WHERE id = %s", [run.pk])
+            _migrate(_leaf())
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase04_migrations.py:451: AssertionError
+_ test_0046_0049_reverse_to_0045_and_forward_restore_the_same_schema_and_catalogue _
+
+    def test_0046_0049_reverse_to_0045_and_forward_restore_the_same_schema_and_catalogue() -> None:
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase05_migrations.py:64: AssertionError
+_ test_reverse_is_refused_while_phase05_rows_exist_and_the_database_stays_at_the_head _
+
+    def test_reverse_is_refused_while_phase05_rows_exist_and_the_database_stays_at_the_head() -> None:
+        assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+        _drop_synthetic_new_kind_counters()
+        with connection.cursor() as cur:
+            cur.execute("INSERT INTO workforce_member (id, display_label) VALUES (gen_random_uuid(), 'SYN-RB')")
+        try:
+            with pytest.raises(RuntimeError, match=r"PHASE05_ROLLBACK_REFUSED: .*workforce_member"):
+                _migrate(P04_HEAD)
+            # 0049 (no v5.0 role holder) reverses first, then 0048 refuses: the PHASE_05 tables stay
+            assert P05_MIGRATIONS - {"0049_dec084_matrix_v50", "0050_phase05_integration"} <= _applied()
+            assert _rows("SELECT count(*) FROM workforce_member WHERE display_label = 'SYN-RB'") == [(1,)]
+        finally:
+            # TEST-ONLY: the throw-away test DB owner removes the synthetic row (no-delete trigger by design)
+            with connection.cursor() as cur:
+                cur.execute("ALTER TABLE workforce_member DISABLE TRIGGER USER")
+                try:
+                    cur.execute("DELETE FROM workforce_member WHERE display_label = 'SYN-RB'")
+                finally:
+                    cur.execute("ALTER TABLE workforce_member ENABLE TRIGGER USER")
+            _migrate(_leaf())
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase05_migrations.py:127: AssertionError
+__________ test_0049_reverse_is_refused_while_a_user_holds_a_v50_role __________
+
+    def test_0049_reverse_is_refused_while_a_user_holds_a_v50_role() -> None:
+        from platform_core.devtools.phase02_engine import holder
+    
+        assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+        _drop_synthetic_new_kind_counters()
+        holder("planning_manager")
+        try:
+            with pytest.raises(RuntimeError, match=r"PHASE05_MATRIX_ROLLBACK_REFUSED: .*planning_manager"):
+                _migrate(P05_SEED)
+            assert "0049_dec084_matrix_v50" in _applied()
+        finally:
+            _migrate(_leaf())
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase05_migrations.py:142: AssertionError
+_ test_0050_reverse_to_0049_and_forward_restore_the_same_schema_and_catalogue __
+
+    def test_0050_reverse_to_0049_and_forward_restore_the_same_schema_and_catalogue() -> None:
+        """05.6: 0050 drops only the two planning integration tables (and their triggers); forward restores
+        an identical schema (constraint / index / FK names included) and catalogue."""
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase05_migrations.py:164: AssertionError
+_________ test_0050_reverse_is_refused_while_a_planning_signal_exists __________
+
+    def test_0050_reverse_is_refused_while_a_planning_signal_exists() -> None:
+        assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+        _drop_synthetic_new_kind_counters()
+        with connection.cursor() as cur:
+            cur.execute(
+                "INSERT INTO planning_input_signal (id, source_event_id, delivery, event_type, aggregate_type, "
+                "aggregate_id, kind, scope, serial_ids, committed_impact, occurred_at, received_at) VALUES "
+                "(gen_random_uuid(), gen_random_uuid(), 'PROCESSED', 'commercial.order.changed', 'sales_order', "
+                "gen_random_uuid()::text, 'ORDER_CHANGED', 'GLOBAL', '[]'::jsonb, false, now(), now())"
+            )
+        try:
+            with pytest.raises(RuntimeError, match=r"PHASE05_INTEGRATION_ROLLBACK_REFUSED: .*planning_input"):
+                _migrate(P05_MATRIX)
+            assert "0050_phase05_integration" in _applied()
+            assert _rows("SELECT count(*) FROM planning_input_signal") == [(1,)]
+        finally:
+            # TEST-ONLY: the throw-away test DB owner removes the synthetic row (append-only trigger by design)
+            with connection.cursor() as cur:
+                cur.execute("ALTER TABLE planning_input_signal DISABLE TRIGGER USER")
+                try:
+                    cur.execute("DELETE FROM planning_input_signal")
+                finally:
+                    cur.execute("ALTER TABLE planning_input_signal ENABLE TRIGGER USER")
+            _migrate(_leaf())
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase05_migrations.py:209: AssertionError
+________ test_0061_reverse_restores_matrix_v61_and_forward_restores_v62 ________
+
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.usefixtures("phase04_tx")
+    def test_0061_reverse_restores_matrix_v61_and_forward_restores_v62() -> None:
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase06_matrix.py:341: AssertionError
+________ test_0060_reverse_restores_matrix_v60_and_forward_restores_v61 ________
+
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.usefixtures("phase04_tx")
+    def test_0060_reverse_restores_matrix_v60_and_forward_restores_v61() -> None:
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase06_matrix.py:377: AssertionError
+________ test_0054_reverse_restores_matrix_v50_and_forward_restores_v60 ________
+
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.usefixtures("phase04_tx")
+    def test_0054_reverse_restores_matrix_v50_and_forward_restores_v60() -> None:
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase06_matrix.py:408: AssertionError
+__________ test_0054_reverse_is_refused_while_a_user_holds_a_v60_role __________
+
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.usefixtures("phase04_tx")
+    def test_0054_reverse_is_refused_while_a_user_holds_a_v60_role() -> None:
+        from platform_core.devtools.phase02_engine import holder
+    
+        assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+        _drop_synthetic_new_kind_counters()
+        holder("qa_inspector")
+        try:
+            with pytest.raises(RuntimeError, match=r"PHASE06_MATRIX_ROLLBACK_REFUSED: .*qa_inspector"):
+                _migrate(BEFORE)
+            assert "0054_dec094_matrix_v60" in _applied()
+            assert Role.objects.filter(code__in=list(V60.ROLES)).count() == 5
+        finally:
+            _migrate(_leaf())
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase06_matrix.py:452: AssertionError
+_ test_0051_0054_reverse_to_0050_and_forward_restore_the_same_schema_and_catalogue _
+
+    def test_0051_0054_reverse_to_0050_and_forward_restore_the_same_schema_and_catalogue() -> None:
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase06_migrations.py:65: AssertionError
+_ test_reverse_is_refused_while_a_phase06_row_exists_and_the_database_stays_at_the_head _
+
+    def test_reverse_is_refused_while_a_phase06_row_exists_and_the_database_stays_at_the_head() -> None:
+        assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+        _drop_synthetic_new_kind_counters()
+        with connection.cursor() as cur:
+            cur.execute(
+                "INSERT INTO supply_supplier (id, code, name_fa) VALUES (gen_random_uuid(), 'SYN-RB', 'ساختگی')"
+            )
+        try:
+            with pytest.raises(RuntimeError, match=r"PHASE06_ROLLBACK_REFUSED: .*supply_supplier"):
+                _migrate(P05_HEAD)
+            # 0061, 0060, 0059, 0058 (no signal / need), 0057, 0056, 0055 and 0054 (no v6.0 role holder, no
+            # UNLOTTED lot) reverse first, then 0053 refuses
+            assert (
+                P06_MIGRATIONS
+                - {
+                    "0054_dec094_matrix_v60",
+                    "0055_phase06_snapshot_same_as_of",
+                    "0056_phase06_unlotted_opening",
+                    "0057_phase06_count_entry_mark",
+                    "0058_phase06_integration",
+                    "0059_phase06_profile_revision_decision_guard",
+                    "0060_dec015_matrix_v61",
+                    "0061_dec017_matrix_v62",
+                }
+                <= _applied()
+            )
+            assert _rows("SELECT count(*) FROM supply_supplier WHERE code = 'SYN-RB'") == [(1,)]
+        finally:
+            # TEST-ONLY: the throw-away test DB owner removes the synthetic row (no-delete trigger by design)
+            with connection.cursor() as cur:
+                cur.execute("ALTER TABLE supply_supplier DISABLE TRIGGER USER")
+                try:
+                    cur.execute("DELETE FROM supply_supplier WHERE code = 'SYN-RB'")
+                finally:
+                    cur.execute("ALTER TABLE supply_supplier ENABLE TRIGGER USER")
+            _migrate(_leaf())
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase06_migrations.py:130: AssertionError
+___ test_0056_reverse_restores_0055_and_forward_restores_the_unlotted_schema ___
+
+    def test_0056_reverse_restores_0055_and_forward_restores_the_unlotted_schema() -> None:
+        """DEC-095 (c): 0056 reverses cleanly while no UNLOTTED lot exists (constraints, trigger and function go,
+        the 0051 lot-kind CHECK is back) and forward restores the identical schema."""
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase06_migrations.py:144: AssertionError
+__________ test_0056_reverse_is_refused_while_an_unlotted_lot_exists ___________
+
+    def test_0056_reverse_is_refused_while_an_unlotted_lot_exists() -> None:
+        from platform_core.devtools import phase06_factories as f6
+        from platform_core.devtools.phase01_factories import user
+    
+        assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+        _drop_synthetic_new_kind_counters()
+        f6.ensure_phase06_catalogue()
+        mat, _unit = f6.material()
+        lt = f6.lot(mat, user(), quality="QUARANTINE", lot_kind="UNLOTTED", lot_no="UNLOTTED")
+        try:
+            with pytest.raises(Exception, match=r"PHASE06_UNLOTTED_ROLLBACK_REFUSED"):
+                _migrate(U56_BEFORE)
+            assert "0056_phase06_unlotted_opening" in _applied()
+            assert _rows("SELECT lot_kind FROM warehouse_material_lot WHERE id = %s", [str(lt.pk)]) == [
+                ("UNLOTTED",)
+            ]
+        finally:
+            # TEST-ONLY: the throw-away test DB owner removes the synthetic lot (no-delete trigger by design)
+            with connection.cursor() as cur:
+                cur.execute("ALTER TABLE warehouse_material_lot DISABLE TRIGGER USER")
+                try:
+                    cur.execute("DELETE FROM warehouse_material_lot WHERE id = %s", [str(lt.pk)])
+                finally:
+                    cur.execute("ALTER TABLE warehouse_material_lot ENABLE TRIGGER USER")
+            _migrate(_leaf())
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase06_migrations.py:190: AssertionError
+_____ test_0057_reverse_drops_the_count_entry_mark_and_forward_restores_it _____
+
+    def test_0057_reverse_drops_the_count_entry_mark_and_forward_restores_it() -> None:
+        """REV-0641: 0057 only adds ``warehouse_cycle_count.scope_entry_mark`` and its CHECK; reverse drops both
+        (0056 stays applied), forward restores the identical schema."""
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase06_migrations.py:199: AssertionError
+_ test_0058_reverse_drops_the_integration_tables_and_forward_restores_the_same_schema _
+
+    def test_0058_reverse_drops_the_integration_tables_and_forward_restores_the_same_schema() -> None:
+        """06.6: 0058 adds ``warehouse_input_signal`` / ``warehouse_input_need`` with their FK names (0040
+        convention) and triggers; reverse (no row) drops them and leaves 0057 applied, forward restores the
+        identical schema."""
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase06_migrations.py:231: AssertionError
+__________ test_0058_reverse_is_refused_while_an_input_signal_exists ___________
+
+    def test_0058_reverse_is_refused_while_an_input_signal_exists() -> None:
+        assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+        _drop_synthetic_new_kind_counters()
+        with connection.cursor() as cur:
+            cur.execute(
+                "INSERT INTO warehouse_input_signal (id, source_event_id, delivery, event_type, "
+                "aggregate_type, aggregate_id, kind, scope, serial_ids, occurred_at) VALUES "
+                "(gen_random_uuid(), gen_random_uuid(), 'PROCESSED', 'material.item.status_changed', "
+                "'material.item', 'syn', 'MATERIAL_STATUS', 'GLOBAL', '[]'::jsonb, now())"
+            )
+        try:
+            refused = r"PHASE06_INTEGRATION_ROLLBACK_REFUSED: .*warehouse_input_signal"
+            with pytest.raises(RuntimeError, match=refused):
+                _migrate(U58_BEFORE)
+            assert "0058_phase06_integration" in _applied()
+            assert _rows("SELECT count(*) FROM warehouse_input_signal") == [(1,)]
+        finally:
+            # TEST-ONLY: the throw-away test DB owner removes the synthetic row (append-only trigger by design)
+            with connection.cursor() as cur:
+                cur.execute("ALTER TABLE warehouse_input_signal DISABLE TRIGGER USER")
+                try:
+                    cur.execute("DELETE FROM warehouse_input_signal WHERE aggregate_id = 'syn'")
+                finally:
+                    cur.execute("ALTER TABLE warehouse_input_signal ENABLE TRIGGER USER")
+            _migrate(_leaf())
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase06_migrations.py:281: AssertionError
+______ test_0059_reverse_drops_the_decision_guard_and_forward_restores_it ______
+
+    def test_0059_reverse_drops_the_decision_guard_and_forward_restores_it() -> None:
+        """06.6: 0059 only adds a trigger + function; reverse removes both (0058 stays applied), forward restores
+        the identical schema."""
+>       assert _leaf() == HEAD
+E       AssertionError: assert ('platform_co..._time_method') == ('platform_co...7_matrix_v62')
+E         
+E         At index 1 diff: '0063_dec011_time_method' != '0061_dec017_matrix_v62'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase06_migrations.py:291: AssertionError
+______ test_every_phase04_operation_is_implemented_and_nothing_is_planned ______
+
+    
+    # ---------------------------------------------------------------------------------------- static rules
+>   def test_every_phase04_operation_is_implemented_and_nothing_is_planned() -> None:
+        ^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert 101 == 100
+E    +  where 101 = len([('/materials/items', 'get', {'tags': ['materials'], 'operationId': 'listMaterials', 'summary': 'List material master ...). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. ', ...}), ...])
+
+platform_core/tests/test_api_phase04_contract.py:164: AssertionError
+_______________ test_contract_conventions_name_the_phase04_rules _______________
+
+    
+    
+    def test_contract_conventions_name_the_phase04_rules() -> None:
+        conv = oc.spec()["x-aleekhan-conventions"]
+        assert "planned_phase04" not in conv
+        impl = conv["implemented_phase04"]
+        assert set(impl["tags"]) == PHASE04_TAGS and impl["step"] == "04.4"
+>       assert set(impl["side_effect_free_operations"]) == SIDE_EFFECT_FREE
+E       AssertionError: assert {'approveOper...t': 'DEC-031'} == {'approveTime...DEC-010', ...}
+E         
+E         Omitting 3 identical items, use -vv to show
+E         Right contains 3 more items:
+E         {'approveTimePolicy': 'DEC-011',
+E          'approveTimeStandard': 'DEC-011',
+E          'publishTimeStandard': 'DEC-011'}
+E         Use -v to get more diff
+
+platform_core/tests/test_api_phase04_contract.py:182: AssertionError
+____ test_closed_operations_answer_rule_not_approved_with_the_engine_reason ____
+
+    
+    
+    def test_closed_operations_answer_rule_not_approved_with_the_engine_reason() -> None:
+>       ops = _ops()
+E       AssertionError: assert {'applyBomImp...oveWasteRule'} == {'applyBomImp...TimeStandard'}
+E         
+E         Extra items in the right set:
+E         'approveTimePolicy'
+E         'publishTimeStandard'
+E         'approveTimeStandard'
+E         Use -v to get more diff
+
+platform_core/tests/test_api_phase04_contract.py:215: AssertionError
+=========================== short test summary info ============================
+SKIPPED [5] platform_core/tests/test_phase03_golden_harness.py:73: ALEEKHAN_PRIVATE_DIR is not set: the PHASE_03 golden harness runs only where the private sources are
+SKIPPED [1] platform_core/tests/test_phase01_documents_engine.py:276: clamd not configured/reachable (ALEEKHAN_CLAMD_HOST); real-scanner contract test skipped
+SKIPPED [1] platform_core/tests/test_phase02_golden_harness.py:323: ALEEKHAN_GOLDEN_FILE is not set: the real Planning golden file exists only on the work machine (R-38)
+SKIPPED [1] platform_core/tests/test_phase04_gate_b_golden.py:39: Gate (b) BOM/DXF golden needs the private PRD279 / BOM-0279 samples: ALEEKHAN_PRIVATE_DIR is not set on this machine (DEC-028; never faked)
+FAILED platform_core/tests/test_api_phase04_contract.py::test_seeded_phase04_permissions_equal_the_operations_and_mfa_flags
+FAILED platform_core/tests/test_phase01_schema.py::test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval
+FAILED platform_core/tests/test_phase03_step7_privacy.py::test_migrated_grants_equal_the_seed_constants
+FAILED platform_core/tests/test_phase04_privacy_grid.py::test_every_role_is_allowed_exactly_the_phase04_actions_the_seed_grants[production_manager]
+FAILED platform_core/tests/test_phase04_privacy_grid.py::test_mfa_flagged_phase04_grants_need_a_fresh_step_up[production_manager]
+FAILED platform_core/tests/test_phase04_schema.py::test_dec074_matrix_v40_is_seeded_as_approved
+FAILED platform_core/tests/test_phase04_step7_privacy.py::test_migrated_phase04_grants_equal_the_seed_constant
+FAILED platform_core/tests/test_phase05_schema.py::test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned
+FAILED platform_core/tests/test_phase06_engine_services.py::test_production_registry_opens_the_approved_decisions_and_keeps_the_others_closed
+FAILED platform_core/tests/test_phase06_matrix.py::test_migrated_v60_rows_roles_and_grants_equal_the_seed_constants
+FAILED platform_core/tests/test_api_phase04_contract.py::test_role_by_operation_grid_of_matrix_v4[production_manager]
+FAILED platform_core/tests/test_api_phase04_flows.py::test_time_study_observations_standards_and_policy_dec011_dec080
+FAILED platform_core/tests/test_phase03_migrations.py::test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix
+FAILED platform_core/tests/test_phase03_migrations.py::test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly
+FAILED platform_core/tests/test_phase04_migrations.py::test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema
+FAILED platform_core/tests/test_phase04_migrations.py::test_reverse_is_refused_while_phase04_rows_exist_and_the_database_stays_at_the_head
+FAILED platform_core/tests/test_phase04_migrations.py::test_0042_0043_reverse_to_0041_and_forward_restore_the_same_schema_and_matrix
+FAILED platform_core/tests/test_phase04_migrations.py::test_0042_reverse_is_refused_while_a_user_holds_a_v40_role
+FAILED platform_core/tests/test_phase04_migrations.py::test_0044_reverse_to_0043_and_forward_restore_the_same_schema
+FAILED platform_core/tests/test_phase04_migrations.py::test_0045_reverse_to_0044_and_forward_restore_the_same_schema_and_sources
+FAILED platform_core/tests/test_phase04_migrations.py::test_0045_reverse_is_refused_while_a_column_map_exists
+FAILED platform_core/tests/test_phase04_migrations.py::test_0045_reverse_is_refused_while_a_dry_run_job_run_exists
+FAILED platform_core/tests/test_phase05_migrations.py::test_0046_0049_reverse_to_0045_and_forward_restore_the_same_schema_and_catalogue
+FAILED platform_core/tests/test_phase05_migrations.py::test_reverse_is_refused_while_phase05_rows_exist_and_the_database_stays_at_the_head
+FAILED platform_core/tests/test_phase05_migrations.py::test_0049_reverse_is_refused_while_a_user_holds_a_v50_role
+FAILED platform_core/tests/test_phase05_migrations.py::test_0050_reverse_to_0049_and_forward_restore_the_same_schema_and_catalogue
+FAILED platform_core/tests/test_phase05_migrations.py::test_0050_reverse_is_refused_while_a_planning_signal_exists
+FAILED platform_core/tests/test_phase06_matrix.py::test_0061_reverse_restores_matrix_v61_and_forward_restores_v62
+FAILED platform_core/tests/test_phase06_matrix.py::test_0060_reverse_restores_matrix_v60_and_forward_restores_v61
+FAILED platform_core/tests/test_phase06_matrix.py::test_0054_reverse_restores_matrix_v50_and_forward_restores_v60
+FAILED platform_core/tests/test_phase06_matrix.py::test_0054_reverse_is_refused_while_a_user_holds_a_v60_role
+FAILED platform_core/tests/test_phase06_migrations.py::test_0051_0054_reverse_to_0050_and_forward_restore_the_same_schema_and_catalogue
+FAILED platform_core/tests/test_phase06_migrations.py::test_reverse_is_refused_while_a_phase06_row_exists_and_the_database_stays_at_the_head
+FAILED platform_core/tests/test_phase06_migrations.py::test_0056_reverse_restores_0055_and_forward_restores_the_unlotted_schema
+FAILED platform_core/tests/test_phase06_migrations.py::test_0056_reverse_is_refused_while_an_unlotted_lot_exists
+FAILED platform_core/tests/test_phase06_migrations.py::test_0057_reverse_drops_the_count_entry_mark_and_forward_restores_it
+FAILED platform_core/tests/test_phase06_migrations.py::test_0058_reverse_drops_the_integration_tables_and_forward_restores_the_same_schema
+FAILED platform_core/tests/test_phase06_migrations.py::test_0058_reverse_is_refused_while_an_input_signal_exists
+FAILED platform_core/tests/test_phase06_migrations.py::test_0059_reverse_drops_the_decision_guard_and_forward_restores_it
+FAILED platform_core/tests/test_api_phase04_contract.py::test_every_phase04_operation_is_implemented_and_nothing_is_planned
+FAILED platform_core/tests/test_api_phase04_contract.py::test_contract_conventions_name_the_phase04_rules
+FAILED platform_core/tests/test_api_phase04_contract.py::test_closed_operations_answer_rule_not_approved_with_the_engine_reason
+42 failed, 8030 passed, 8 skipped, 26 deselected in 4426.55s (1:13:46)
+# exit code: 1
+# finished (UTC): 2026-12-24T22:54:09Z

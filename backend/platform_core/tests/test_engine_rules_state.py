@@ -41,6 +41,9 @@ APPROVED_BY_EMPLOYER = {
     "DEC-017": "option (b)",
     "DEC-101": "option (a)",
     "DEC-106": "option (a)",
+    # PHASE_04 engine: DEC-011 (a) + the method sheet signed by Engineering and Production (2026-12-24 11:33
+    # UTC)
+    "DEC-011": "option (a)",
     # PHASE_11
     "DEC-110": "orders, serials, plan and stock without customer names",  # 11.3: 2026-12-22 16:47 UTC
     "DEC-111": "second person or owner, never the author",  # 11.3: card 2026-12-22 17:29 UTC
@@ -56,6 +59,7 @@ def test_no_business_rule_approved_in_phase_00() -> None:
     only decisions APPROVED by the employer (labelled APPROVED with their option) or applied PROVISIONAL
     (DEC-068 default, labelled as such): 06.8 = DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-097 (a) and the
     final wiring DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a), DEC-106 (a), all APPROVED;
+    PHASE_04 engine = DEC-011 (signed method sheet), APPROVED;
     11.3 / 11.4 = DEC-110, DEC-111, DEC-133, DEC-136 and DEC-137, 11.6 = DEC-135, all
     APPROVED; 11.8 = DEC-144, PROVISIONAL."""
     assert set(rules.APPROVED_RULE_DECISIONS) == PROVISIONAL_DEC068 | set(APPROVED_BY_EMPLOYER)

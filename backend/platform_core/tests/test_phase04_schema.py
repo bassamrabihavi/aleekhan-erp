@@ -268,7 +268,13 @@ def test_dec074_matrix_v40_is_seeded_as_approved() -> None:
     # and 0054 (DEC-094 = N6-1 (a) APPROVED) on to 6.0
     v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
-    later = {c: "5.0" for c in v50.PREVIOUS_VERSIONS} | {c: "6.0" for c in v60.PREVIOUS_VERSIONS}
+    # and 0062 (DEC-011 signed sheet, matrix v6.3) on to 6.3
+    v63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")
+    later = (
+        {c: "5.0" for c in v50.PREVIOUS_VERSIONS}
+        | {c: "6.0" for c in v60.PREVIOUS_VERSIONS}
+        | dict.fromkeys(v63.ROLES, "6.3")
+    )
     assert {c: (r.kind, r.status, r.matrix_version, r.decision_id) for c, r in roles.items()} == {
         c: ("BUSINESS", "ACTIVE", later.get(c, "4.0"), "DEC-074") for c in v40.ROLES
     }
@@ -277,10 +283,16 @@ def test_dec074_matrix_v40_is_seeded_as_approved() -> None:
         "role__code", "permission_id"
     ):
         seeded.setdefault(action, set()).add(role)
-    assert seeded == {a: set(codes) for a, codes in v40.GRANTS.items() if codes}
+    # 0062 (matrix v6.3, DEC-011 item 5): the publication moved to planning_manager, who also reads
+    effective = {a: set(codes) for a, codes in v40.GRANTS.items() if codes}
+    for a, codes in v63.REVOKES.items():
+        effective[a] -= set(codes)
+    for a, codes in v63.GRANTS.items():
+        effective[a] |= set(codes)
+    assert seeded == effective
     owner = {a for a, codes in v40.GRANTS.items() if "owner_admin" in codes}
     assert "engineering.time_standard.publish" not in owner  # DEC-074 (a) APPROVED: owner never publishes
-    assert seeded["engineering.time_standard.publish"] == {"production_manager"}
+    assert seeded["engineering.time_standard.publish"] == {"planning_manager"}
     assert seeded["engineering.production_sheet.issue"] == {"planning_officer"}
     assert {a for a in owner if v40.PERMISSIONS[a][2]} == {
         "material.alias.approve",

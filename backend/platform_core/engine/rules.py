@@ -11,7 +11,9 @@ applied as ``PROVISIONAL (DEC-068 default)`` in ``control/decisions/DECISION_LOG
 as well (the employer's 2-hour default rule; listed in every report and Gate packet, reversible, a later
 answer wins). Open so far, APPROVED by the employer: DEC-015 (a), DEC-016 (c), DEC-095 (c),
 DEC-097 (a) and (06.8 final wiring, cards of 2026-12-24 ~04:35 UTC) DEC-096 (a), DEC-098 (a), DEC-017 (b),
-DEC-101 (a) and DEC-106 (a) - every PHASE_06 P0 decision; from PHASE_11 DEC-110 (what the assistant may
+DEC-101 (a) and DEC-106 (a) - every PHASE_06 P0 decision; DEC-011 (the time-study method sheet signed by
+Engineering and Production, 2026-12-24 11:33 UTC) opens standard / policy approval and publication; from
+PHASE_11 DEC-110 (what the assistant may
 send), DEC-111 (who approves and publishes a rule), DEC-133 (what page 47 covers), DEC-136 (dynamic fields and
 form layouts), DEC-137 (how long the texts of the assistant are kept) and DEC-135 (two people for a rollback
 and for the retirement of a field; default since 2026-12-24, confirmed the same day). PROVISIONAL, not
@@ -79,6 +81,16 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # DEC-106 (N6-13) (a): net requirement as built (warehouse/pure.py); startRequirementRun stays PLANNED
     # (no input assembly, not routed).
     "DEC-106": "APPROVED option (a) (employer 2026-12-24 04:36 UTC); 06.8; reports/phase-06/step-3/REVIEW.md",
+    # PHASE_04 engine after the PHASE_06 Gate packet: DEC-011 time-study method sheet signed by Engineering
+    # and Production (1405/10/03; delivered by the employer 2026-12-24 11:33 UTC, DECISION_LOG.md).
+    # Implementation = engineering/time_method.py (the eight sheet items as constants and pure checks) +
+    # time_standards.py (sampling rule, median, unrated, allowance, ESTIMATE, re-study causes), matrix v6.3 /
+    # migration 0062 (planning_manager publishes) and 0063. Removing this line closes time-policy approval
+    # and standard approval / publication again (RULE_NOT_APPROVED TIME_METHOD_NOT_APPROVED).
+    "DEC-011": (
+        "APPROVED option (a) + signed method sheet (employer 2026-12-24 11:33 UTC); PHASE_04 engine; "
+        "reports/phase-04/dec011"
+    ),
     # PHASE_11 / 11.3: DEC-111 (N11-3) APPROVED by the employer (card 2026-12-22 17:29 UTC, DECISION_LOG.md):
     # a rule is approved and published by a second person or the owner, never by one of its authors
     # (rules/common.py, migration 1102). A rule still needs its own decision (``decision_id``) before it is

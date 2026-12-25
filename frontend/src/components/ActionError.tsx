@@ -4,11 +4,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "../api/client";
+import { fieldErrorLabel } from "../lib/errorLabels";
 import { toFaDigits } from "../lib/format";
-import { FIELD_ERROR_LABELS } from "../lib/labels";
-import { REASON_LABELS } from "../lib/labels02";
-import { REASON4 } from "../lib/labels04";
-import { DECISION_FA, REASON6 } from "../lib/labels06";
+import { DECISION_FA } from "../lib/labels06";
 import { DECISION_FA11, REASON11 } from "../lib/labels11";
 
 export function ActionError({ error }: { error: unknown }) {
@@ -83,7 +81,7 @@ function FieldList({ e }: { e: ApiError }) {
       {e.fieldErrors.map((f) => (
         <li key={`${f.field}:${f.code}`}>
           <code dir="ltr">{f.field || "—"}</code>:{" "}
-          {FIELD_ERROR_LABELS[f.code] ?? REASON_LABELS[f.code] ?? REASON4[f.code] ?? REASON6[f.code] ?? REASON11[f.code] ?? <code dir="ltr">{f.code}</code>}
+          {fieldErrorLabel(f.code) ?? <code dir="ltr">{f.code}</code>}
         </li>
       ))}
     </ul>

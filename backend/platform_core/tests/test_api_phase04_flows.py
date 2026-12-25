@@ -6,8 +6,10 @@ engine, ETag / If-Match 412 on real records (child writes on the revision versio
 (same response, ``Idempotent-Replayed``, one effect; another body -> 422), validation 400, pagination,
 request id, rate limit, the operations the approved options keep closed (409 RULE_NOT_APPROVED with the
 engine reason), TIME-01 / TIME-02 / TC01 / TC18 (no value without a PUBLISHED standard, separate
-durations, append-only observations, no operator identity), BOM-01 / BOM-02, the DEC-077 comparator, the
-DEC-075 release through the 03.4 endpoint and the DEC-079 production sheet (RELEASED package only).
+durations, append-only observations, no operator identity), the signed DEC-011 sheet over HTTP (sampling
+verdict, allowance class, estimate «تخمین», the policy = the sheet, approval with the policy, planning
+publishes, re-study cause), BOM-01 / BOM-02, the DEC-077 comparator, the DEC-075 release through the 03.4
+endpoint and the DEC-079 production sheet (RELEASED package only).
 """
 
 from __future__ import annotations
@@ -32,7 +34,8 @@ from platform_core.engineering import bom, opc, packages
 from platform_core.engineering.bom_models import BomNode, BomRevision
 from platform_core.engineering.models import DxfArtifact, TechnicalPackage
 from platform_core.engineering.opc_models import OpcRevision
-from platform_core.engineering.time_models import TimeObservation, TimeObservationCorrection
+from platform_core.engineering.time_method import sheet_policy_fields
+from platform_core.engineering.time_models import TimeObservation, TimeObservationCorrection, TimePolicy
 from platform_core.identity.models import User
 from platform_core.material.models import MaterialAlias
 from platform_core.models import AuditEvent, OutboxEvent
@@ -64,6 +67,7 @@ class Team:
         self.enga2 = holder("engineering_approver")
         self.tso = holder("time_study_observer")
         self.pm = holder("production_manager")
+        self.plm = holder("planning_manager")  # matrix v6.3: publishes time standards (DEC-011 item 5)
         self.pds = holder("product_data_steward")
         self.po = holder("planning_officer")
         self.owner = holder("owner_admin")
@@ -1265,11 +1269,16 @@ def test_time_study_observations_standards_and_policy_dec011_dec080() -> None:
         Ex,
     )
     assert o3["exclusion"] == "APPROVED"
-    # evaluation: separate durations in minutes (TIME-02); the candidate is the DEC-011 marker
+    # evaluation: separate durations in minutes (TIME-02); DEC-011 signed sheet: the candidate is the basic
+    # time (median) and the sampling verdict says why a measured standard is not yet possible (no operator
+    # numbers were recorded: 2 valid measurements, 0 operators)
     Ev = f"{E}/time-studies/{{time_study_id}}/evaluation"
     ev = ok(call(t.c["pm"], "post", Ev, {}, ids=sid), Ev)
     assert ev["valid_count"] == 2 and ev["excluded_count"] == 1 and ev["observation_count"] == 3
-    assert ev["candidate"] == {"status": "RULE_NOT_APPROVED", "decision_id": "DEC-011"}
+    assert set(ev["candidate"]) == set(ev["statistics"])
+    assert ev["candidate"]["person_min_per_unit"] == ev["statistics"]["person_min_per_unit"]["median"]
+    assert ev["sampling_rule_met"] is False and ev["distinct_operators"] == 0
+    assert {"duration": "person_min_per_unit", "measurements": 2, "operators": 0} in ev["sampling_shortfall"]
     assert set(ev["statistics"]) == {
         "person_min_per_unit",
         "machine_min_per_unit",
@@ -1281,16 +1290,21 @@ def test_time_study_observations_standards_and_policy_dec011_dec080() -> None:
     st = ok(call(t.c["engo"], "get", Sp, ids=sid), Sp, "get")
     st = ok(call(t.c["engo"], "post", Sc, {}, ids=sid, **if_match(st["row_version"])), Sc)
     assert st["status"] == "CLOSED" and st["observation_count"] == 3
-    # standards: draft from the closed study; approve / publish closed until the method sheet is signed
+    # standards: the allowance class is required; a MEASURED draft needs 3 measurements of 3 operators, an
+    # estimate «تخمین» may be stored (DEC-011 items 1, 4, 7)
     TS = f"{E}/time-standards"
+    draft = {"time_study_id": st["time_study_id"], "method_key": "SYN-METHOD", "change_reason": "پیش‌نویس"}
+    refused(call(t.c["engo"], "post", TS, draft, **idem()), TS, "post", 400, "VALIDATION_FAILED")
+    refused(
+        call(t.c["engo"], "post", TS, {**draft, "allowance_class": "SEATED"}, **idem()),
+        TS,
+        "post",
+        409,
+        "STATE_TRANSITION_NOT_ALLOWED",
+        "SAMPLE_RULE_NOT_MET",
+    )
     std = ok(
-        call(
-            t.c["engo"],
-            "post",
-            TS,
-            {"time_study_id": st["time_study_id"], "method_key": "SYN-METHOD", "change_reason": "پیش‌نویس"},
-            **idem(),
-        ),
+        call(t.c["engo"], "post", TS, {**draft, "allowance_class": "SEATED", "basis": "ESTIMATE"}, **idem()),
         TS,
         status=201,
     )
@@ -1298,6 +1312,10 @@ def test_time_study_observations_standards_and_policy_dec011_dec080() -> None:
         std["status"] == "DRAFT"
         and std["sample_count"] == 2
         and set(std["durations"]) == set(ev["statistics"])
+        and std["basis"] == "ESTIMATE"
+        and std["allowance_class"] == "SEATED"
+        and std["allowance_fraction"] == "0.05"
+        and std["revalidation_cause"] is None
     )
     tid = {"time_standard_id": std["time_standard_id"]}
     Tsb = f"{E}/time-standards/{{time_standard_id}}/submit"
@@ -1310,44 +1328,68 @@ def test_time_study_observations_standards_and_policy_dec011_dec080() -> None:
         412,
         "VERSION_CONFLICT",
     )
-    closed = refused(
+    refused(  # the signed sheet is open, but the approval names no approved policy
         call(t.c["enga"], "post", Tap, {}, ids=tid, **if_match(std["row_version"])),
         Tap,
         "post",
         409,
-        "RULE_NOT_APPROVED",
-        "TIME_METHOD_NOT_APPROVED",
+        "STATE_TRANSITION_NOT_ALLOWED",
+        "TIME_POLICY_NOT_APPROVED",
     )
-    assert closed["decision_id"] == "DEC-011"
-    Tpb = f"{E}/time-standards/{{time_standard_id}}/publish"
+    # time policy = the signed sheet as data: a rating or any other value is refused at creation
+    P = f"{E}/time-policies"
+    sheet = {**sheet_policy_fields(), "change_reason": "برگه روش امضاشده"}
     refused(
-        call(t.c["enga"], "post", Tpb, {}, ids=tid, **if_match(std["row_version"])),
-        Tpb,
+        call(t.c["engo"], "post", P, {**sheet, "rating_method": "WESTINGHOUSE"}, **idem()),
+        P,
         "post",
-        403,
-        "ACCESS_DENIED",
-    )  # PM only
+        400,
+        "VALIDATION_FAILED",
+        "RATING_NOT_ALLOWED",
+    )
     refused(
-        call(t.c["pm"], "post", Tpb, {}, ids=tid, **if_match(std["row_version"])),
-        Tpb,
+        call(
+            t.c["engo"],
+            "post",
+            P,
+            {**sheet, "allowance_rows": [{"condition": "خستگی", "fraction": "0.05"}]},
+            **idem(),
+        ),
+        P,
         "post",
         409,
         "RULE_NOT_APPROVED",
         "TIME_METHOD_NOT_APPROVED",
     )
-    Trj = f"{E}/time-standards/{{time_standard_id}}/reject"
-    std = ok(
-        call(t.c["enga"], "post", Trj, {"reason": "روش امضا نشده"}, ids=tid, **if_match(std["row_version"])),
-        Trj,
+    TimePolicy.objects.filter(status="APPROVED").update(status="SUPERSEDED")  # TEST-ONLY: a fresh sheet
+    pol = ok(call(t.c["engo"], "post", P, sheet, **idem()), P, status=201)
+    assert pol["status"] == "DRAFT" and pol["rating_method"] == "UNRATED"
+    pid = {"time_policy_id": pol["time_policy_id"]}
+    Ps = f"{E}/time-policies/{{time_policy_id}}/submit"
+    pol = ok(call(t.c["engo"], "post", Ps, {}, ids=pid, **if_match(pol["row_version"])), Ps)
+    assert pol["status"] == "SUBMITTED"
+    Pa = f"{E}/time-policies/{{time_policy_id}}/approve"
+    refused(
+        call(t.c["tso"], "post", Pa, {}, ids=pid, **if_match(pol["row_version"])),
+        Pa,
+        "post",
+        403,
+        "ACCESS_DENIED",
     )
-    assert std["status"] == "REJECTED"
-    Tg = f"{E}/time-standards/{{time_standard_id}}"
-    assert ok(call(t.c["tso"], "get", Tg, ids=tid), Tg, "get")["status"] == "REJECTED"
-    assert ok(call(t.c["po"], "get", TS, params={"style_revision_id": str(sr.pk)}), TS, "get")["items"]
-    Trv = f"{E}/time-standards/{{time_standard_id}}/revalidation"
-    r = call(t.c["enga"], "post", Trv, {"reason": "تغییر روش"}, ids=tid, **if_match(std["row_version"]))
-    assert r.status_code in (200, 409), r.content
-    oc.validate_response(Trv, "post", r)
+    pol = ok(call(t.c["enga2"], "post", Pa, {}, ids=pid, **if_match(pol["row_version"])), Pa)
+    assert pol["status"] == "APPROVED"
+    std = ok(
+        call(
+            t.c["enga"],
+            "post",
+            Tap,
+            {"policy_revision_id": pol["time_policy_id"]},
+            ids=tid,
+            **if_match(std["row_version"]),
+        ),
+        Tap,
+    )
+    assert std["status"] == "APPROVED" and std["policy_revision_id"] == pol["time_policy_id"]
     # TIME-01 / TC01: no PUBLISHED standard -> NO_APPROVED_STANDARD, never 0
     Rs = f"{E}/time-standard-resolution"
     res = ok(
@@ -1359,6 +1401,7 @@ def test_time_study_observations_standards_and_policy_dec011_dec080() -> None:
         res["result"] == "NO_APPROVED_STANDARD"
         and res["durations"] is None
         and res["time_standard_id"] is None
+        and res["basis"] is None
     )
     refused(
         call(t.c["po"], "get", Rs, params={"style_revision_id": str(sr.pk)}),
@@ -1367,45 +1410,68 @@ def test_time_study_observations_standards_and_policy_dec011_dec080() -> None:
         400,
         "VALIDATION_FAILED",
     )
-    # time policy: typed draft, approval closed (DEC-011 (a))
-    P = f"{E}/time-policies"
-    pol = ok(
-        call(
-            t.c["engo"],
+    # publication: planning (matrix v6.3), never the approver nor the production manager (DEC-011 item 5)
+    rid = op.opc_revision_id
+    o = opc.submit_opc_revision(
+        _caller(t.engo), rid, expected_version=OpcRevision.objects.get(pk=rid).row_version
+    )
+    opc.decide_opc_revision(_caller(t.enga2), o.pk, approve=True, expected_version=o.row_version)
+    Tpb = f"{E}/time-standards/{{time_standard_id}}/publish"
+    for name in ("enga", "pm"):
+        refused(
+            call(t.c[name], "post", Tpb, {}, ids=tid, **if_match(std["row_version"])),
+            Tpb,
             "post",
-            P,
-            {
-                "decision_id": "DEC-011",
-                "centre_method": "MEDIAN",
-                "rating_method": "UNRATED",
-                "allowance_basis": "PCT_OF_BASIC",
-                "allowance_rows": [{"condition": "خستگی", "fraction": "0.05"}],
-                "sampling_rule": {"min_samples": "20"},
-                "change_reason": "روش ساختگی",
-            },
-            **idem(),
+            403,
+            "ACCESS_DENIED",
+        )
+    std = ok(call(t.c["plm"], "post", Tpb, {}, ids=tid, **if_match(std["row_version"])), Tpb)
+    assert std["status"] == "PUBLISHED" and std["published_by"] == str(t.plm.pk)
+    res = ok(
+        call(t.c["po"], "get", Rs, params={"style_revision_id": str(sr.pk), "opc_operation_id": str(op.pk)}),
+        Rs,
+        "get",
+    )
+    assert res["result"] == "MATCHED" and res["basis"] == "ESTIMATE"  # labelled «تخمین», never FIRM
+    Tg = f"{E}/time-standards/{{time_standard_id}}"
+    assert ok(call(t.c["tso"], "get", Tg, ids=tid), Tg, "get")["status"] == "PUBLISHED"
+    assert ok(call(t.c["plm"], "get", TS, params={"style_revision_id": str(sr.pk)}), TS, "get")["items"]
+    # re-study (DEC-011 item 8): a cause is required; material alone is refused
+    Trv = f"{E}/time-standards/{{time_standard_id}}/revalidation"
+    refused(
+        call(t.c["enga"], "post", Trv, {"reason": "تغییر روش"}, ids=tid, **if_match(std["row_version"])),
+        Trv,
+        "post",
+        400,
+        "VALIDATION_FAILED",
+    )
+    refused(
+        call(
+            t.c["enga"],
+            "post",
+            Trv,
+            {"reason": "چرم دیگر", "cause": "MATERIAL"},
+            ids=tid,
+            **if_match(std["row_version"]),
         ),
-        P,
-        status=201,
-    )
-    assert pol["status"] == "DRAFT" and pol["allowance_rows"] == [{"condition": "خستگی", "fraction": "0.05"}]
-    Pa = f"{E}/time-policies/{{time_policy_id}}/approve"
-    pid = {"time_policy_id": pol["time_policy_id"]}
-    refused(
-        call(t.c["tso"], "post", Pa, {}, ids=pid, **if_match(pol["row_version"])),
-        Pa,
+        Trv,
         "post",
-        403,
-        "ACCESS_DENIED",
+        400,
+        "VALIDATION_FAILED",
+        "MATERIAL_CHANGE_NEEDS_NO_RESTUDY",
     )
-    refused(
-        call(t.c["pm"], "post", Pa, {}, ids=pid, **if_match(pol["row_version"])),
-        Pa,
-        "post",
-        409,
-        "RULE_NOT_APPROVED",
-        "TIME_METHOD_NOT_APPROVED",
+    std = ok(
+        call(
+            t.c["enga"],
+            "post",
+            Trv,
+            {"reason": "روش دوخت عوض شد", "cause": "METHOD"},
+            ids=tid,
+            **if_match(std["row_version"]),
+        ),
+        Trv,
     )
+    assert std["revalidation_required"] is True and std["revalidation_cause"] == "METHOD"
     assert ok(call(t.c["viewer"], "get", P), P, "get")["items"][0]["time_policy_id"] == pol["time_policy_id"]
     assert ok(call(t.c["tso"], "get", S_, params={"status": "CLOSED"}), S_, "get")["items"]
     # cancel a second study (reason required)

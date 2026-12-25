@@ -57,6 +57,24 @@ export const STANDARD_STATUS: Record<string, ToneLabel> = {
   SUPERSEDED: { label: "جایگزین‌شده", tone: "neutral" },
   REJECTED: { label: "ردشده", tone: "danger" },
 };
+/** DEC-011 item 7: a stored estimate is labelled «تخمین» and is never a delivery commitment. */
+export const STANDARD_BASIS: Record<string, ToneLabel> = {
+  MEASURED: { label: "اندازه‌گیری‌شده", tone: "success" },
+  ESTIMATE: { label: "تخمین", tone: "warning" },
+};
+/** DEC-011 item 4: the allowance row of a standard (the fraction is the approved policy's data). */
+export const ALLOWANCE_CLASS: Record<string, string> = {
+  SEATED: "کار نشسته",
+  STANDING: "کار ایستاده",
+  HEAVY_OR_HOT: "کار سنگین یا گرم",
+};
+/** DEC-011 item 8: what needs a re-study; a material change alone does not (the server refuses it). */
+export const RESTUDY_CAUSE: Record<string, string> = {
+  MACHINE_OR_TOOL: "تغییر ماشین یا ابزار",
+  METHOD: "تغییر روش کار",
+  PERSON_COUNT: "تغییر تعداد نفر",
+  PART_SHAPE: "تغییر شکل قطعه",
+};
 export const OBSERVATION_KIND: Record<string, string> = {
   REPETITIVE_UNIT: "تکرار واحد",
   BATCH: "دسته‌ای",
@@ -160,7 +178,11 @@ export const REASON4: Record<string, string> = {
   DECIDER_IS_OBSERVER: "ناظر مشاهده نمی‌تواند درباره آن تصمیم بگیرد",
   OBSERVER_NOT_OF_STUDY: "شما ناظر این مطالعه نیستید",
   TEMPLATE_APPROVAL_CLOSED: "تأیید الگوی عمومی عملیات بسته است (DEC-010)",
-  TIME_METHOD_NOT_APPROVED: "برگه روش مطالعه زمان امضا نشده (DEC-011)",
+  TIME_METHOD_NOT_APPROVED: "روش زمان‌سنجی با برگه امضاشده (DEC-011) یکی نیست",
+  RATING_NOT_ALLOWED: "زمان‌ها بدون ضریب عملکرد اپراتور ثبت می‌شوند (DEC-011)",
+  SAMPLE_RULE_NOT_MET: "حداقل ۳ اندازه‌گیری معتبر از ۳ اپراتور مختلف لازم است؛ می‌توانید «تخمین» ثبت کنید",
+  ESTIMATE_CANNOT_REPLACE_MEASURED: "«تخمین» جای استاندارد اندازه‌گیری‌شده منتشرشده را نمی‌گیرد",
+  MATERIAL_CHANGE_NEEDS_NO_RESTUDY: "تغییر فقط مواد نیاز به مطالعه دوباره ندارد (DEC-011)",
   WASTE_RULE_NOT_APPROVED: "قاعده پرت تصویب نشده (DEC-031)",
   BOM_IMPORT_MAPPING_NOT_APPROVED: "نگاشت فایل قدیمی BOM تصویب نشده (DEC-031)",
   RECONCILIATION_RULE_NOT_DECIDED: "قاعده تطبیق BOM و DXF تعیین نشده (DEC-077)",

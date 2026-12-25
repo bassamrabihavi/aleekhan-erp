@@ -823,3 +823,13 @@
     white-space: nowrap;
   }
 }
+/* time-study plan: other observers picked by name (DEC-152 UAT) */
+.p4observers {
+  max-block-size: 12rem;
+  overflow-y: auto;
+  margin-block: 4px;
+}
+.p4observers .check {
+  display: flex;
+  margin-block: 4px;
+}

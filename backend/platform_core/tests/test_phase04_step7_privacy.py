@@ -2,10 +2,11 @@
 Real session authentication, real PostgreSQL, synthetic users and data only (R-38, DEC-060).
 
 1. The matrix is the seed: on the migrated database (non-transactional), the grants of every PHASE_04 action
-   for every one of the 22 seeded roles equal the frozen constant ``0042.GRANTS`` (DEC-074 (a) APPROVED); MFA
-   flags equal ``0042.PERMISSIONS``. Threat rows of docs/security/PHASE_04_SECURITY_CHECKLIST.md pinned here:
-   the planner (``planning_officer``) cannot approve or publish anything; ``production_manager`` is the only
-   publisher of a standard; ``owner_admin`` (the employer's admin role) holds no observation, review, publish
+   for every one of the 23 seeded roles equal the frozen constant ``0042.GRANTS`` (DEC-074 (a) APPROVED) with
+   the matrix v6.3 move of 0062 (DEC-011 item 5: ``0062.REVOKES`` / ``0062.GRANTS``); MFA flags equal
+   ``0042.PERMISSIONS``. Threat rows of docs/security/PHASE_04_SECURITY_CHECKLIST.md pinned here: the planner
+   (``planning_officer``) cannot approve or publish anything; ``planning_manager`` is the only publisher of a
+   standard (matrix v6.3); ``owner_admin`` (the employer's admin role) holds no observation, review, publish
    or sheet-issue right - admin rights are not business approval (DEC-003); the technical / audit roles
    (``it_ops``, ``security_auditor``) and ``employee`` hold no PHASE_04 permission at all.
 2. HTTP allow / deny for the 12 roles the 04.4 grid (``test_api_phase04_contract``, 10 roles) does not walk:
@@ -50,20 +51,27 @@ _SEED = import_module("platform_core.migrations.0010_seed_phase01_catalogue")
 _V20 = import_module("platform_core.migrations.0022_dec057_matrix_v20")
 _V30 = import_module("platform_core.migrations.0033_dec062_matrix_v30")
 _V40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")
+_V63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")
 
-ROLES: tuple[str, ...] = tuple(sorted({*_SEED.ROLES, *_V20.ROLES, *_V30.ROLES, *_V40.ROLES}))
+ROLES: tuple[str, ...] = tuple(sorted({*_SEED.ROLES, *_V20.ROLES, *_V30.ROLES, *_V40.ROLES, *_V63.ROLES}))
 ACTIONS = frozenset(_V40.PERMISSIONS)
 MFA_ACTIONS = frozenset(a for a, (_d, mfa, _ba, _sod) in _V40.PERMISSIONS.items() if mfa)
-MATRIX: dict[str, frozenset[str]] = {
-    r: frozenset(a for a, codes in _V40.GRANTS.items() if r in codes) for r in ROLES
-}
+
+
+def _effective(r: str) -> frozenset[str]:
+    v40 = {a for a, codes in _V40.GRANTS.items() if r in codes}
+    revoked = {a for a, codes in _V63.REVOKES.items() if r in codes}
+    return frozenset((v40 - revoked) | {a for a, codes in _V63.GRANTS.items() if r in codes})
+
+
+MATRIX: dict[str, frozenset[str]] = {r: _effective(r) for r in ROLES}
 GAP_ROLES: tuple[str, ...] = tuple(r for r in ROLES if r not in GRID_ROLES_044)
 OPS = [(p, m, op) for p, m, op in ALL_OPS if op.get("x-aleekhan-permission")]
 
 
 # ------------------------------------------------------------------------------- 1. matrix == the seed
 def test_scope_every_role_and_every_phase04_operation() -> None:
-    assert len(ROLES) == 22, ROLES
+    assert len(ROLES) == 23, ROLES  # + planning_manager (matrix v6.3 publisher)
     assert set(GRID_ROLES_044) <= set(ROLES) and len(GAP_ROLES) == 12, GAP_ROLES
     assert {op["x-aleekhan-permission"] for _p, _m, op in OPS} == ACTIONS
     assert len(OPS) == len(ALL_OPS)  # every PHASE_04 operation names a permission (none public)
@@ -85,7 +93,7 @@ def test_migrated_phase04_grants_equal_the_seed_constant() -> None:
     holders = {a: {r for r, held in MATRIX.items() if a in held} for a in ACTIONS}
     # threat rows: planner cannot approve / publish; one publisher; admin != business approval
     assert not {a for a in MATRIX["planning_officer"] if a.endswith((".approve", ".publish", ".review"))}
-    assert holders["engineering.time_standard.publish"] == {"production_manager"}
+    assert holders["engineering.time_standard.publish"] == {"planning_manager"}  # matrix v6.3
     assert holders["engineering.production_sheet.issue"] == {"planning_officer"}
     owner = MATRIX["owner_admin"]
     for action in (
@@ -151,7 +159,8 @@ MFA_HOLDERS = sorted({h for *_x, h in MFA_CASES})
 
 
 def test_every_mfa_operation_has_holders_and_the_contract_flag() -> None:
-    assert MFA_HOLDERS == ["engineering_approver", "owner_admin", "production_manager"]
+    # matrix v6.3: planning_manager publishes (MFA); production_manager keeps the time-policy approval (MFA)
+    assert MFA_HOLDERS == ["engineering_approver", "owner_admin", "planning_manager", "production_manager"]
     ops = {op["operationId"] for _p, _m, op, _h in MFA_CASES}
     assert ops == {op["operationId"] for _p, _m, op in OPS if op["x-aleekhan-permission"] in MFA_ACTIONS}
     for _p, _m, op, _h in MFA_CASES:

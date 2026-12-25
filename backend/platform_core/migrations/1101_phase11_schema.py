@@ -26,7 +26,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("platform_core", "0061_dec017_matrix_v62"),
+        ("platform_core", "0063_dec011_time_method"),
     ]
 
     operations = [
