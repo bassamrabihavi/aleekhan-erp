@@ -82,6 +82,31 @@ class AllowanceBasis(models.TextChoices):
     PCT_OF_STANDARD = "PCT_OF_STANDARD", "% of standard time"
 
 
+class AllowanceClass(models.TextChoices):
+    """DEC-011 signed sheet item 4: the allowance row a standard applies (the % is the policy's data)."""
+
+    SEATED = "SEATED", "نشسته"
+    STANDING = "STANDING", "ایستاده"
+    HEAVY_OR_HOT = "HEAVY_OR_HOT", "سنگین یا گرم"
+
+
+class StandardBasis(models.TextChoices):
+    """DEC-011 signed sheet items 1 and 7: MEASURED meets the sampling rule; an ESTIMATE is stored with the
+    label «تخمین» and is never a delivery commitment (PHASE_05 never makes it FIRM)."""
+
+    MEASURED = "MEASURED", "اندازه‌گیری‌شده"
+    ESTIMATE = "ESTIMATE", "تخمین"
+
+
+class RestudyCause(models.TextChoices):
+    """DEC-011 signed sheet item 8: the changes that require a re-study (a material change alone does not)."""
+
+    MACHINE_OR_TOOL = "MACHINE_OR_TOOL", "تغییر ماشین یا ابزار"
+    METHOD = "METHOD", "تغییر روش"
+    PERSON_COUNT = "PERSON_COUNT", "تغییر تعداد نفرات"
+    PART_SHAPE = "PART_SHAPE", "تغییر شکل قطعه"
+
+
 class TimePolicy(ToolRevision):
     """Versioned method sheet (sampling, centre, rating, allowance basis and rows, impact rules). A row exists
     only after the employer signs DEC-011; changing the basis needs a new revision (C-115)."""
@@ -262,6 +287,9 @@ class TimeObservation(AuditColumns):
     quantity_scrap = _qty()
     person_active_seconds = models.JSONField(default=list)  # one unnamed number per person (DEC-080)
     operator_count = models.SmallIntegerField()
+    # DEC-011 item 1: the operator's number inside this study (1..99) - a study-local label, never a person's
+    # identity (DEC-080); used only to count distinct operators of the sample
+    operator_no = models.SmallIntegerField(null=True, blank=True)
     skill_status = models.CharField(max_length=8, choices=SkillStatus.choices, db_default=SkillStatus.UNKNOWN)
     machine_busy_seconds = _seconds()
     waiting_seconds = _seconds()
@@ -332,6 +360,10 @@ class TimeObservation(AuditColumns):
             CheckConstraint(
                 condition=Q(operator_count__gte=0) & Q(Exact(_PERSON_COUNT, F("operator_count"))),
                 name="ck_engineering_time_observation_operator_count",
+            ),
+            CheckConstraint(
+                condition=Q(operator_no__isnull=True) | Q(operator_no__gte=1, operator_no__lte=99),
+                name="ck_engineering_time_observation_operator_no",
             ),
             CheckConstraint(
                 condition=in_values("skill_status", SkillStatus.values),
@@ -458,6 +490,12 @@ class TimeStandard(ToolRevision):
     effective_from_utc = models.DateTimeField(null=True, blank=True)
     revalidation_required = models.BooleanField(db_default=False)
     revalidation_reason = models.TextField(blank=True, db_default="")
+    # DEC-011 signed sheet (migration 0063): basis (MEASURED / ESTIMATE «تخمین»), the allowance row applied
+    # to the person durations (basic time = the medians in ``statistics``), and the re-study cause of the flag
+    basis = models.CharField(max_length=10, choices=StandardBasis.choices, db_default=StandardBasis.MEASURED)
+    allowance_class = models.CharField(max_length=16, blank=True, db_default="")
+    allowance_fraction = models.DecimalField(max_digits=6, decimal_places=4, null=True, blank=True)
+    revalidation_cause = models.CharField(max_length=16, blank=True, db_default="")
 
     class Meta:
         db_table = "engineering_time_standard"
@@ -561,6 +599,23 @@ class TimeStandard(ToolRevision):
                 condition=Q(revalidation_required=False)
                 | (Q(status__in=STANDARD_PUBLISHED) & Q(min_length("revalidation_reason", 3))),
                 name="ck_engineering_time_standard_revalidation",
+            ),
+            CheckConstraint(
+                condition=in_values("basis", StandardBasis.values), name="ck_engineering_time_standard_basis"
+            ),
+            CheckConstraint(
+                condition=(Q(allowance_class="") & Q(allowance_fraction__isnull=True))
+                | (
+                    in_values("allowance_class", AllowanceClass.values)
+                    & Q(allowance_fraction__gte=0, allowance_fraction__lt=1)
+                ),
+                name="ck_engineering_time_standard_allowance",
+            ),
+            # DEC-011 item 8: a cause only with the flag; MATERIAL is never a cause
+            CheckConstraint(
+                condition=(Q(revalidation_cause="") | Q(revalidation_required=True))
+                & (Q(revalidation_cause="") | in_values("revalidation_cause", RestudyCause.values)),
+                name="ck_engineering_time_standard_restudy_cause",
             ),
             _row_version("engineering_time_standard"),
         ]

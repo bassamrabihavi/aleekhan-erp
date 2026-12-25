@@ -3,7 +3,7 @@
 THE NUMBERS 0700 - 0703 ARE TEMPORARY: PHASE_07 is work ahead and is renumbered when PHASE_06 is accepted. That is a
 rename of the files plus the ``dependencies`` of each; no other file names them (tests and fixtures look a migration up by
 the part after the number, ``platform_core.devtools.phase07_factories.migration``).
-Until then the four files are also edited in place: a database that applied them is recreated, or goes back to 0061 first
+Until then the four files are also edited in place: a database that applied them is recreated, or goes back to 0063 first
 (REV-0971; today only scratch databases did).
 
 45 tables (docs/discovery/PHASE_07_DISCOVERY.md section 6, docs/db/PHASE_07_ERD.md). Not here, because they reference the
@@ -20,7 +20,7 @@ One table of PHASE_01 changes, additive: ``platform_user.account_kind`` gets DIS
 (DEC-121, employer 2026-12-24 08:28:33 UTC, the exception to one account per person of DEC-052).
 
 The 49 steps are one operation (:class:`InOneStep`): the statements and their order are those of the single operations, but
-Django builds its historical models once, not once per step. Going back to 0061 took 43 s before and takes a few now.
+Django builds its historical models once, not once per step. Going back to 0061 (then the head of PHASE_06) took 43 s before and takes a few now.
 
 Reverse: drops the tables (``phase07_rollback_guard`` refuses first while one of them has a row).
 """
@@ -66,7 +66,7 @@ class InOneStep(Operation):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("platform_core", "0061_dec017_matrix_v62"),
+        ("platform_core", "0063_dec011_time_method"),
     ]
 
     operations = [

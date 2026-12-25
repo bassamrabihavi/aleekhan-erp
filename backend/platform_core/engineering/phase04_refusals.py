@@ -45,6 +45,10 @@ class R4(StrEnum):
     OBSERVATION_QUANTITY_INCONSISTENT = "OBSERVATION_QUANTITY_INCONSISTENT"
     OBSERVATION_IDENTITY_FORBIDDEN = "OBSERVATION_IDENTITY_FORBIDDEN"  # 04.3, DEC-080: no operator identity
     WAIT_HAS_PERSONS = "WAIT_HAS_PERSONS"  # 04.3: a WAIT operation needs no person (13_20 QA l.16)
+    RATING_NOT_ALLOWED = "RATING_NOT_ALLOWED"  # DEC-011 item 3: times are unrated (no rating factor)
+    MATERIAL_CHANGE_NEEDS_NO_RESTUDY = (
+        "MATERIAL_CHANGE_NEEDS_NO_RESTUDY"  # DEC-011 item 8: a material change alone is no re-study cause
+    )
     # --- state / conflict (409 STATE_TRANSITION_NOT_ALLOWED)
     STATE_NOT_ALLOWED = "STATE_NOT_ALLOWED"
     BOM_MATERIAL_CODE_NAME_CONFLICT = "BOM_MATERIAL_CODE_NAME_CONFLICT"
@@ -69,6 +73,10 @@ class R4(StrEnum):
     OBSERVATION_IMMUTABLE = "OBSERVATION_IMMUTABLE"
     NO_APPROVED_STANDARD = "NO_APPROVED_STANDARD"
     STANDARD_SAMPLE_STALE = "STANDARD_SAMPLE_STALE"  # 04.3 (REV-0422): included set changed after the draft
+    SAMPLE_RULE_NOT_MET = "SAMPLE_RULE_NOT_MET"  # DEC-011 item 1: < 3 measurements or < 3 operators
+    ESTIMATE_CANNOT_REPLACE_MEASURED = (
+        "ESTIMATE_CANNOT_REPLACE_MEASURED"  # DEC-011 item 7: an estimate never supersedes a measured standard
+    )
     TIME_POLICY_NOT_APPROVED = "TIME_POLICY_NOT_APPROVED"  # 04.3: standard approval needs an APPROVED policy
     OPC_NOT_APPROVED = "OPC_NOT_APPROVED"  # 04.3: publication needs the operation's OPC revision APPROVED
     RELEASE_HAS_PROBLEMS = "RELEASE_HAS_PROBLEMS"  # 04.3: the N-2 checks found problems (listed)
@@ -83,7 +91,7 @@ class R4(StrEnum):
     OBSERVER_NOT_OF_STUDY = "OBSERVER_NOT_OF_STUDY"
     # --- rule gate (409 RULE_NOT_APPROVED, decision_id per reason)
     TEMPLATE_APPROVAL_CLOSED = "TEMPLATE_APPROVAL_CLOSED"  # 04.3: DEC-010 (a) approves no template
-    TIME_METHOD_NOT_APPROVED = "TIME_METHOD_NOT_APPROVED"  # DEC-011 (a): method sheet not signed
+    TIME_METHOD_NOT_APPROVED = "TIME_METHOD_NOT_APPROVED"  # DEC-011: method differs from the signed sheet
     WASTE_RULE_NOT_APPROVED = "WASTE_RULE_NOT_APPROVED"  # DEC-031 (a): no waste-rule library yet
     BOM_IMPORT_MAPPING_NOT_APPROVED = "BOM_IMPORT_MAPPING_NOT_APPROVED"  # DEC-031: column map not confirmed
     RECONCILIATION_RULE_NOT_DECIDED = (
@@ -113,6 +121,8 @@ _BY_CODE: dict[ErrorCode, tuple[R4, ...]] = {
         R4.OBSERVATION_QUANTITY_INCONSISTENT,
         R4.OBSERVATION_IDENTITY_FORBIDDEN,
         R4.WAIT_HAS_PERSONS,
+        R4.RATING_NOT_ALLOWED,
+        R4.MATERIAL_CHANGE_NEEDS_NO_RESTUDY,
     ),
     _S: (
         R4.STATE_NOT_ALLOWED,
@@ -138,6 +148,8 @@ _BY_CODE: dict[ErrorCode, tuple[R4, ...]] = {
         R4.OBSERVATION_IMMUTABLE,
         R4.NO_APPROVED_STANDARD,
         R4.STANDARD_SAMPLE_STALE,
+        R4.SAMPLE_RULE_NOT_MET,
+        R4.ESTIMATE_CANNOT_REPLACE_MEASURED,
         R4.TIME_POLICY_NOT_APPROVED,
         R4.OPC_NOT_APPROVED,
         R4.RELEASE_HAS_PROBLEMS,

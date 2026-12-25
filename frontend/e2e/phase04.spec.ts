@@ -8,8 +8,8 @@
 //   OPC-01 (page 16): operations, finish-to-start dependencies, a cycle REFUSED and shown, parallel levels, a resource,
 //          «استاندارد منتشرشده ندارد», approve by another approver (MFA), template approval closed (DEC-010)
 //   TIME-01 / TIME-02 (time study): plan from an OPC operation, start, observation with four separate durations,
-//          correction, anomaly + exclusion decided by another person, evaluation (DEC-011 marker), close, standard
-//          draft; approve / publish visibly CLOSED «برگه روش مطالعه زمان امضا نشده»
+//          correction, anomaly + exclusion decided by another person, evaluation (DEC-011 signed sheet: sampling
+//          verdict «نمونه کافی نیست», basic time = median), close, standard draft as an estimate «تخمین» (seated)
 //   release (page 17, DEC-075) by an approver who is not the maker; pinned BOM / OPC; production sheet preview and
 //          issue by Planning (pages 5 / 6), «no PDF» stated
 //   materials: alias proposed by the engineer, approved by another person (MFA); match suggestions only
@@ -244,7 +244,7 @@ test("OPC-01 (page 16): dependencies, a cycle refused and shown, parallel levels
   await expect(a.page.getByTestId("opc-status")).toContainText("تأییدشده");
 });
 
-test("TIME-01 / TIME-02: study with four separate durations, correction, anomaly and exclusion by another person; approve / publish closed (DEC-011)", async ({ browser }) => {
+test("TIME-01 / TIME-02: study with four separate durations, correction, anomaly and exclusion by another person; DEC-011 sampling verdict and an estimate «تخمین»", async ({ browser }) => {
   const eng = await who("eng", browser);
   const p = eng.page;
   await go(p, opcUrl, "opc-page");
@@ -257,7 +257,7 @@ test("TIME-01 / TIME-02: study with four separate durations, correction, anomaly
   await expect(pd).toBeHidden();
   await expect(p).toHaveURL(/#\/engineering\/time-studies\/[0-9a-f-]{36}$/);
   studyUrl = hashOf(p.url());
-  await expect(p.getByTestId("ts-dec011")).toContainText("برگه روش مطالعه زمان امضا نشده");
+  await expect(p.getByTestId("ts-dec011")).toContainText("برگه روش زمان‌سنجی امضا شده است");
   await p.getByTestId("ts-start").click();
   await expect(p.getByTestId("ts-status")).toContainText("در حال ثبت مشاهده");
 
@@ -308,19 +308,25 @@ test("TIME-01 / TIME-02: study with four separate durations, correction, anomaly
 
   await go(p, studyUrl, "time-page");
   await expect(p.getByTestId("ts-eval-counts")).toContainText("حذف‌شده ۱");
-  await expect(p.getByTestId("ts-candidate")).toContainText("برگه روش مطالعه زمان امضا نشده");
+  await expect(p.getByTestId("ts-candidate")).toContainText("زمان پایه (میانه، بدون فرجه)");
+  // DEC-011 item 1: one valid measurement without an operator number - the rule is not met
+  await expect(p.getByTestId("ts-sampling")).toContainText("نمونه کافی نیست");
   await p.getByTestId("ts-close").click();
   await expect(p.getByTestId("ts-status")).toContainText("بسته‌شده");
   await p.getByTestId("ts-std-draft").click();
   const sd = p.getByTestId("ts-std-dialog");
   await sd.getByTestId("std-method").fill("SYN_METHOD");
+  await sd.getByTestId("std-allowance").selectOption("SEATED");
+  await sd.getByTestId("std-basis").selectOption("ESTIMATE"); // the sample misses the rule: only an estimate
   await sd.getByTestId("std-reason").fill(`پیش‌نویس ساختگی (${SYN_LABEL})`);
   await sd.getByTestId("std-submit").click();
   await expect(sd).toBeHidden();
   await expect(p.getByTestId("ts-std-row")).toHaveCount(1);
-  await expect(p.getByTestId("ts-std-approve").first()).toBeDisabled();
-  await expect(p.getByTestId("ts-std-approve-reason").first()).toContainText("برگه روش مطالعه زمان امضا نشده");
-  await expect(p.getByTestId("ts-std-publish").first()).toBeDisabled();
+  await expect(p.getByTestId("ts-std-basis").first()).toContainText("تخمین");
+  await expect(p.getByTestId("ts-std-estimate").first()).toContainText("هرگز تعهد تحویل قطعی نمی‌سازد");
+  // the engineer neither approves (head of engineering) nor publishes (planning, matrix v6.3)
+  await expect(p.getByTestId("ts-std-approve")).toHaveCount(0);
+  await expect(p.getByTestId("ts-std-publish")).toHaveCount(0);
   await expect(p.getByTestId("ts-resolution")).toContainText("استاندارد منتشرشده ندارد");
   await expectNoAxeViolations(p);
   await shots4(p, "page16-time-study", async () => {

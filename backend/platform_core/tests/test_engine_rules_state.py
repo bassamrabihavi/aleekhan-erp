@@ -44,6 +44,9 @@ APPROVED_BY_EMPLOYER = {
     "DEC-120": "(c)",
     "DEC-121": "(a)",
     "DEC-124": "(a)",
+    # PHASE_04 engine: DEC-011 (a) + the method sheet signed by Engineering and Production (2026-12-24 11:33
+    # UTC)
+    "DEC-011": "(a)",
 }
 
 

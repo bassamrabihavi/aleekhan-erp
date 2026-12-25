@@ -3,15 +3,19 @@
 // seconds per person, machine-busy, waiting, setup; TIME-02, never summed), correct an observation (a new correction
 // row with a reason - the raw row never changes), flag an anomaly / request exclusion and decide it (another person;
 // DEC-081: not after CLOSED), evaluate (count / median / min / max / range per duration) and draft a standard.
-// DEC-011 (a): the method sheet is not signed, so the evaluation candidate is the RULE_NOT_APPROVED marker and
-// approving / publishing a standard (and the time policy) are visibly CLOSED with that reason - never a fake success.
+// DEC-011 (method sheet signed 2026-12-24): each observation carries the operator's number inside the study (never an
+// identity, DEC-080); the evaluation shows the basic time (median) and the sampling verdict (3 measurements from 3
+// operators); a standard is drafted with its allowance class (seated / standing / heavy or hot - the % is the approved
+// policy's) and basis (measured, or an estimate «تخمین» that is never a delivery commitment); the head of engineering
+// approves it against the approved policy (the signed sheet, registered here), planning publishes it, and a published
+// standard is flagged for re-study with its cause (machine / tool, method, persons, part shape; never material alone).
 // No operator identity is stored or shown (DEC-080); observers are platform users, picked by name when the caller may
 // read a user list (see useObserverDirectory).
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { orgGuards, read, type OrgTreeNode } from "../api/phase01";
-import { CLOSED, g4, get4, isRuleNotApproved, K4, PERM4, read4, send4, type DurationSet, type TimeEvaluation, type TimeObservation, type TimeStandard, type TimeStudy } from "../api/phase04";
+import { DEC011_SHEET, g4, get4, isRuleNotApproved, K4, PERM4, read4, send4, type DurationSet, type TimeEvaluation, type TimeObservation, type TimePolicy, type TimeStandard, type TimeStudy } from "../api/phase04";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
 import { DataView, ForbiddenState } from "../components/DataView";
@@ -22,15 +26,15 @@ import { NotDecided, Panel, TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toneLabel } from "../lib/labels";
-import { DURATION_LABEL, EXCLUSION, OBSERVATION_KIND, SKILL_STATUS, STANDARD_STATUS, STUDY_STATUS, STUDY_TYPES } from "../lib/labels04";
+import { ALLOWANCE_CLASS, DURATION_LABEL, EXCLUSION, OBSERVATION_KIND, RESTUDY_CAUSE, REVISION4, SKILL_STATUS, STANDARD_BASIS, STANDARD_STATUS, STUDY_STATUS, STUDY_TYPES } from "../lib/labels04";
 import { localInputToUtc, QK, useCursor, useUserOptions } from "../lib/queries";
 import { navigate } from "../lib/router";
 import { useAction } from "../lib/useAction";
 import { P3Head } from "./phase03Shared";
-import { ClosedAction, Durations, OpcOperationPicker, P4Tabs, Qty, Sid } from "./phase04Shared";
+import { Durations, OpcOperationPicker, P4Tabs, Qty, Sid } from "./phase04Shared";
 import { Pager } from "./SecurityPage";
 
-const DEC011_TEXT = "برگه روش مطالعه زمان امضا نشده (DEC-011): داده خام ثبت و ارزیابی می‌شود، ولی هیچ عددی استاندارد نیست؛ تأیید و انتشار استاندارد بسته است.";
+const DEC011_TEXT = "برگه روش زمان‌سنجی امضا شده است (DEC-011): حداقل ۳ اندازه‌گیری معتبر از ۳ اپراتور مختلف؛ زمان پایه = میانه؛ بدون ضریب عملکرد اپراتور؛ فرجه روی زمان پایه: نشسته ۵٪، ایستاده ۷٪، سنگین یا گرم ۷٪. تأیید با مدیر مهندسی، انتشار با برنامه‌ریزی. «تخمین» تعهد تحویل نمی‌شود.";
 
 export function TimeStudyPage({ studyId, planRevision, planOperation }: { studyId: string | null; planRevision: string | null; planOperation: string | null }) {
   const { can } = useAuth();
@@ -71,7 +75,7 @@ function TimeStudyView({ studyId, planRevision, planOperation }: { studyId: stri
         }
       />
       <P4Tabs active="time" />
-      <div className="notice notice--blocked" role="note" data-testid="ts-dec011">
+      <div className="notice notice--info" role="note" data-testid="ts-dec011">
         <strong>{DEC011_TEXT}</strong>
       </div>
       <div className="p3grid p4split">
@@ -192,6 +196,7 @@ function Observations({ study }: { study: TimeStudy }) {
                 <thead>
                   <tr>
                     <th scope="col">نوع</th>
+                    <th scope="col">اپراتور (شماره در مطالعه)</th>
                     <th scope="col">شروع / پایان</th>
                     <th scope="col">نفر-فعال (ثانیه، هر نفر)</th>
                     <th scope="col">ماشین (ثانیه)</th>
@@ -210,6 +215,7 @@ function Observations({ study }: { study: TimeStudy }) {
                         {o.corrected ? <><br /><span className="p3tag p3tag--warn" data-testid="ts-obs-corrected">اصلاحیه دارد</span></> : null}
                         {o.anomaly_flag ? <><br /><span className="p3tag p3tag--warn" data-testid="ts-obs-anomaly" title={o.anomaly_reason}>ناهنجاری</span></> : null}
                       </td>
+                      <td data-testid="ts-obs-operator">{o.operator_no === null ? <span className="muted">—</span> : toFaDigits(o.operator_no)}</td>
                       <td>
                         {formatJalaliDateTime(o.start_utc)}
                         <br />
@@ -283,8 +289,10 @@ function ObservationDialog({ study, onClose }: { study: TimeStudy; onClose: () =
   const [qscrap, setQscrap] = useState("");
   const [skill, setSkill] = useState("UNKNOWN");
   const [note, setNote] = useState("");
+  const [operator, setOperator] = useState("");
+  const operatorBad = operator.trim() !== "" && !(/^[0-9]{1,2}$/.test(operator.trim()) && Number(operator.trim()) >= 1);
   const personList = persons.split(/[,،\s]+/).map((x) => x.trim()).filter(Boolean);
-  const invalid = personList.some((x) => !DEC.test(x)) || [machine, wait, setup, qin, qgood, qscrap].some((x) => x.trim() !== "" && !DEC.test(x.trim()));
+  const invalid = operatorBad || personList.some((x) => !DEC.test(x)) || [machine, wait, setup, qin, qgood, qscrap].some((x) => x.trim() !== "" && !DEC.test(x.trim()));
   const submit = () => {
     const body: Record<string, unknown> = {
       observation_kind: kind,
@@ -299,6 +307,7 @@ function ObservationDialog({ study, onClose }: { study: TimeStudy; onClose: () =
       quantity_scrap: decOrNull(qscrap),
       skill_status: skill,
       condition_note: note.trim(),
+      operator_no: operator.trim() === "" ? null : Number(operator.trim()),
     };
     void action.run((key) => send4(`/engineering/time-studies/${study.time_study_id}/observations`, g4.observation, body, key), [K4.time]).then((r) => { if (r) onClose(); });
   };
@@ -333,6 +342,7 @@ function ObservationDialog({ study, onClose }: { study: TimeStudy; onClose: () =
           <Field label="سالم">{(id) => <input id={id} className="input" dir="ltr" inputMode="decimal" value={qgood} onChange={(e) => { setQgood(e.target.value); }} data-testid="obs-qgood" />}</Field>
           <Field label="ضایعات">{(id) => <input id={id} className="input" dir="ltr" inputMode="decimal" value={qscrap} onChange={(e) => { setQscrap(e.target.value); }} />}</Field>
         </div>
+        <Field label="شماره اپراتور در این مطالعه" hint="۱ تا ۹۹؛ فقط برای قاعده «۳ اپراتور مختلف» (DEC-011). نام یا کد پرسنلی ثبت نمی‌شود.">{(id, h) => <input id={id} className="input" dir="ltr" inputMode="numeric" maxLength={2} aria-describedby={h} value={operator} onChange={(e) => { setOperator(e.target.value); }} data-testid="obs-operator" />}</Field>
         <Field label="وضعیت مهارت">
           {(id) => (
             <select id={id} className="input" value={skill} onChange={(e) => { setSkill(e.target.value); }}>
@@ -341,7 +351,7 @@ function ObservationDialog({ study, onClose }: { study: TimeStudy; onClose: () =
           )}
         </Field>
         <Field label="شرایط / یادداشت">{(id) => <input id={id} className="input" maxLength={1000} value={note} onChange={(e) => { setNote(e.target.value); }} />}</Field>
-        {invalid ? <p className="field__error" role="alert">مقدارها باید عدد اعشاری با نقطه باشند.</p> : null}
+        {invalid ? <p className="field__error" role="alert">{operatorBad ? "شماره اپراتور باید عددی از ۱ تا ۹۹ باشد." : "مقدارها باید عدد اعشاری با نقطه باشند."}</p> : null}
         <ActionError error={action.error} />
         <div className="form__actions">
           <button type="submit" className="btn btn--primary" disabled={!start || !end || invalid || action.pending} data-testid="obs-submit">ثبت مشاهده</button>
@@ -455,9 +465,22 @@ function Evaluation({ study }: { study: TimeStudy }) {
                 </tbody>
               </table>
             </TableWrap>
-            <p className="field__hint">حکم «نمونه کافی است» داده نمی‌شود تا قاعده نمونه‌گیری تصویب شود.</p>
+            <div data-testid="ts-sampling">
+              {d.sampling_rule_met ? (
+                <p><StatusChip tone="success" label="قاعده نمونه‌گیری برقرار است" /> · {toFaDigits(d.distinct_operators)} اپراتور مختلف</p>
+              ) : (
+                <>
+                  <p><StatusChip tone="warning" label="نمونه کافی نیست" /> · حداقل ۳ اندازه‌گیری معتبر از ۳ اپراتور مختلف لازم است (DEC-011)؛ تا آن زمان فقط «تخمین» ثبت می‌شود.</p>
+                  <ul data-testid="ts-sampling-shortfall">
+                    {d.sampling_shortfall.map((x) => (
+                      <li key={x.duration}>{DURATION_LABEL[x.duration]}: {toFaDigits(x.measurements)} اندازه‌گیری، {toFaDigits(x.operators)} اپراتور</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
             <div data-testid="ts-candidate">
-              <strong>مقدار پیشنهادی استاندارد: </strong>
+              <strong>زمان پایه (میانه، بدون فرجه): </strong>
               {isRuleNotApproved(d.candidate) ? <NotDecided decision={d.candidate.decision_id} text="برگه روش مطالعه زمان امضا نشده" /> : <Durations value={d.candidate} />}
             </div>
           </>
@@ -473,6 +496,7 @@ function Standards({ study }: { study: TimeStudy }) {
   const action = useAction();
   const [draft, setDraft] = useState(false);
   const [reject, setReject] = useState<TimeStandard | null>(null);
+  const [restudy, setRestudy] = useState<TimeStandard | null>(null);
   const list = useQuery({
     queryKey: [...K4.time, "standards", study.style_revision_id],
     enabled: can(PERM4.standardRead),
@@ -481,9 +505,15 @@ function Standards({ study }: { study: TimeStudy }) {
   const resolution = useQuery({
     queryKey: [...K4.time, "resolution", study.style_revision_id, study.opc_operation_id],
     enabled: can(PERM4.standardRead),
-    queryFn: async ({ signal }) => (await get4("/engineering/time-standard-resolution", (v: unknown): v is { result: string; time_standard_id: string | null } => typeof v === "object" && v !== null && "result" in v, { style_revision_id: study.style_revision_id, opc_operation_id: study.opc_operation_id }, signal)).data,
+    queryFn: async ({ signal }) => (await get4("/engineering/time-standard-resolution", (v: unknown): v is { result: string; time_standard_id: string | null; basis?: string | null } => typeof v === "object" && v !== null && "result" in v, { style_revision_id: study.style_revision_id, opc_operation_id: study.opc_operation_id }, signal)).data,
+  });
+  const policies = useQuery({
+    queryKey: [...K4.time, "policies"],
+    enabled: can(PERM4.standardRead),
+    queryFn: async ({ signal }) => (await get4("/engineering/time-policies", g4.policyPage, { page_size: 25 }, signal)).data,
   });
   if (!can(PERM4.standardRead)) return null;
+  const approvedPolicy = policies.data?.items.find((p) => p.status === "APPROVED") ?? null;
   const mine = (list.data?.items ?? []).filter((x) => x.opc_operation_id === study.opc_operation_id);
   return (
     <Panel
@@ -495,7 +525,7 @@ function Standards({ study }: { study: TimeStudy }) {
     >
       <p data-testid="ts-resolution">
         استاندارد قابل استفاده برای ظرفیت:{" "}
-        {resolution.data ? (resolution.data.result === "MATCHED" ? <strong>منتشرشده</strong> : <span className="p4nostd">استاندارد منتشرشده ندارد (NO_APPROVED_STANDARD)</span>) : resolution.isError ? "—" : "…"}
+        {resolution.data ? (resolution.data.result === "MATCHED" ? <strong>منتشرشده{resolution.data.basis === "ESTIMATE" ? " («تخمین» — تعهد تحویل قطعی نمی‌سازد)" : ""}</strong> : <span className="p4nostd">استاندارد منتشرشده ندارد (NO_APPROVED_STANDARD)</span>) : resolution.isError ? "—" : "…"}
       </p>
       <ActionError error={action.error} />
       <DataView query={list} loading="در حال دریافت استانداردها…" errorTitle="استانداردها دریافت نشد" isEmpty={() => mine.length === 0} empty={{ title: "برای این عملیات پیش‌نویس استانداردی نیست.", hint: study.status === "CLOSED" ? undefined : "پیش‌نویس استاندارد فقط از مطالعه بسته‌شده ساخته می‌شود." }}>
@@ -504,26 +534,99 @@ function Standards({ study }: { study: TimeStudy }) {
             {mine.map((x) => (
               <li key={x.time_standard_id} className="p4std" data-testid="ts-std-row">
                 <p>
-                  <bdi dir="ltr">{x.standard_no}</bdi> · <StatusChip {...toneLabel(STANDARD_STATUS, x.status)} testId="ts-std-status" /> · نمونه {toFaDigits(x.sample_count)}
+                  <bdi dir="ltr">{x.standard_no}</bdi> · <StatusChip {...toneLabel(STANDARD_STATUS, x.status)} testId="ts-std-status" /> · <StatusChip {...toneLabel(STANDARD_BASIS, x.basis)} testId="ts-std-basis" /> · نمونه {toFaDigits(x.sample_count)}
+                  {x.allowance_class ? <> · فرجه: <span data-testid="ts-std-allowance">{ALLOWANCE_CLASS[x.allowance_class] ?? x.allowance_class}{x.allowance_fraction ? ` (${toFaDigits(pct(x.allowance_fraction))}٪)` : ""}</span></> : null}
                 </p>
+                {x.basis === "ESTIMATE" ? <p className="field__hint" data-testid="ts-std-estimate">«تخمین» است: ذخیره و نمایش می‌شود ولی هرگز تعهد تحویل قطعی نمی‌سازد.</p> : null}
+                {x.revalidation_required ? <p className="field__hint" data-testid="ts-std-restudy"><span className="p3tag p3tag--warn">نیاز به مطالعه دوباره</span> {x.revalidation_cause ? RESTUDY_CAUSE[x.revalidation_cause] ?? x.revalidation_cause : ""} — {x.revalidation_reason}</p> : null}
                 {x.status === "PUBLISHED" ? <Durations value={x.durations} compact /> : <p className="field__hint">مقدار پیش‌نویس استاندارد نیست و نمایش داده نمی‌شود تا منتشر شود.</p>}
                 <div className="actions">
                   {x.status === "DRAFT" && can(PERM4.standardManage) ? <button type="button" className="btn btn--outline btn--small" disabled={action.pending} onClick={() => void action.run((key) => send4(`/engineering/time-standards/${x.time_standard_id}/submit`, g4.standard, {}, key, x.row_version), [K4.time])} data-testid="ts-std-submit">ارسال برای بررسی</button> : null}
-                  <ClosedAction label="تأیید استاندارد" closed={CLOSED.standardApprove} testId="ts-std-approve" />
-                  <ClosedAction label="انتشار استاندارد" closed={CLOSED.standardPublish} testId="ts-std-publish" />
+                  {x.status === "UNDER_REVIEW" && can(PERM4.standardApprove) ? (
+                    <button type="button" className="btn btn--primary btn--small" disabled={action.pending || approvedPolicy === null} title={approvedPolicy === null ? "برگه روش تأییدشده‌ای ثبت نشده است" : undefined} onClick={() => { if (approvedPolicy) void action.run((key) => send4(`/engineering/time-standards/${x.time_standard_id}/approve`, g4.standard, { policy_revision_id: approvedPolicy.time_policy_id }, key, x.row_version), [K4.time]); }} data-testid="ts-std-approve">تأیید استاندارد</button>
+                  ) : null}
                   {x.status === "UNDER_REVIEW" && can(PERM4.standardApprove) ? <button type="button" className="btn btn--danger-outline btn--small" onClick={() => { setReject(x); }} data-testid="ts-std-reject">رد</button> : null}
+                  {x.status === "APPROVED" && can(PERM4.standardPublish) ? <button type="button" className="btn btn--primary btn--small" disabled={action.pending} onClick={() => void action.run((key) => send4(`/engineering/time-standards/${x.time_standard_id}/publish`, g4.standard, {}, key, x.row_version), [K4.time])} data-testid="ts-std-publish">انتشار استاندارد</button> : null}
+                  {x.status === "PUBLISHED" && !x.revalidation_required && can(PERM4.standardApprove) ? <button type="button" className="btn btn--outline btn--small" onClick={() => { setRestudy(x); }} data-testid="ts-std-restudy-open">نیاز به مطالعه دوباره</button> : null}
                 </div>
+                {x.status === "UNDER_REVIEW" && can(PERM4.standardApprove) && approvedPolicy === null ? <p className="field__hint" data-testid="ts-std-approve-reason">تأیید استاندارد به برگه روش تأییدشده نیاز دارد.</p> : null}
               </li>
             ))}
           </ul>
         )}
       </DataView>
-      <div className="actions">
-        <ClosedAction label="تأیید برگه روش (سیاست زمان)" closed={CLOSED.policyApprove} testId="ts-policy-approve" />
-      </div>
+      <PolicyBox policies={policies.data?.items ?? null} />
       {draft ? <StandardDraftDialog study={study} onClose={() => { setDraft(false); }} /> : null}
       {reject ? <ReasonDialog title="رد پیش‌نویس استاندارد" submitLabel="رد" danger action={action} onClose={() => { setReject(null); }} onSubmit={async (reason) => !!(await action.run((key) => send4(`/engineering/time-standards/${reject.time_standard_id}/reject`, g4.standard, { reason }, key, reject.row_version), [K4.time]))} /> : null}
+      {restudy ? <RestudyDialog s={restudy} onClose={() => { setRestudy(null); }} /> : null}
     </Panel>
+  );
+}
+
+/** "0.05" -> "5" (display only; the stored fraction is the policy's text). */
+function pct(fraction: string): string {
+  const n = Number(fraction) * 100;
+  return Number.isFinite(n) ? String(Math.round(n * 100) / 100) : fraction;
+}
+
+/** The time policy = the signed DEC-011 sheet as data: engineering registers and submits it, the approver approves
+ * it (another person); the server refuses anything that is not the signed sheet. */
+function PolicyBox({ policies }: { policies: TimePolicy[] | null }) {
+  const { can } = useAuth();
+  const action = useAction();
+  const [reason, setReason] = useState("");
+  if (policies === null) return null;
+  const approved = policies.find((p) => p.status === "APPROVED") ?? null;
+  const open = policies.find((p) => p.status === "DRAFT" || p.status === "SUBMITTED") ?? null;
+  const inv = [K4.time];
+  return (
+    <div className="p4stack" data-testid="ts-policy">
+      <p>
+        <strong>برگه روش (سیاست زمان): </strong>
+        {approved ? <><StatusChip {...toneLabel(REVISION4, approved.status)} testId="ts-policy-status" /> نسخه {toFaDigits(approved.revision_no)} · <bdi dir="ltr">{approved.decision_id}</bdi></> : <span className="muted" data-testid="ts-policy-none">برگه روش تأییدشده‌ای ثبت نشده است.</span>}
+      </p>
+      {open ? (
+        <div className="actions">
+          <span>نسخه {toFaDigits(open.revision_no)}: <StatusChip {...toneLabel(REVISION4, open.status)} testId="ts-policy-open-status" /></span>
+          {open.status === "DRAFT" && can(PERM4.policyManage) ? <button type="button" className="btn btn--outline btn--small" disabled={action.pending} onClick={() => void action.run((key) => send4(`/engineering/time-policies/${open.time_policy_id}/submit`, g4.policy, {}, key, open.row_version), inv)} data-testid="ts-policy-submit">ارسال برای تأیید</button> : null}
+          {open.status === "SUBMITTED" && can(PERM4.policyApprove) ? <button type="button" className="btn btn--primary btn--small" disabled={action.pending} onClick={() => void action.run((key) => send4(`/engineering/time-policies/${open.time_policy_id}/approve`, g4.policy, {}, key, open.row_version), inv)} data-testid="ts-policy-approve">تأیید برگه روش</button> : null}
+        </div>
+      ) : !approved && can(PERM4.policyManage) ? (
+        <form className="form" onSubmit={(e) => { e.preventDefault(); void action.run((key) => send4("/engineering/time-policies", g4.policy, { ...DEC011_SHEET, change_reason: reason.trim() }, key), inv); }}>
+          <p className="field__hint">مقادیر همان برگه امضاشده است و تغییر داده نمی‌شود؛ پس از ثبت، فرد دیگری آن را تأیید می‌کند.</p>
+          <Field label="توضیح ثبت">{(id) => <input id={id} className="input" minLength={3} maxLength={1000} value={reason} onChange={(e) => { setReason(e.target.value); }} data-testid="ts-policy-reason" />}</Field>
+          <button type="submit" className="btn btn--outline btn--small" disabled={reason.trim().length < 3 || action.pending} data-testid="ts-policy-create">ثبت برگه روش امضاشده</button>
+        </form>
+      ) : null}
+      <ActionError error={action.error} />
+    </div>
+  );
+}
+
+function RestudyDialog({ s, onClose }: { s: TimeStandard; onClose: () => void }) {
+  const action = useAction();
+  const [cause, setCause] = useState("");
+  const [reason, setReason] = useState("");
+  return (
+    <Dialog title={`نیاز به مطالعه دوباره — ${s.standard_no}`} onClose={onClose} testId="ts-restudy-dialog">
+      <form className="form" onSubmit={(e) => { e.preventDefault(); void action.run((key) => send4(`/engineering/time-standards/${s.time_standard_id}/revalidation`, g4.standard, { cause, reason: reason.trim() }, key, s.row_version), [K4.time]).then((r) => { if (r) onClose(); }); }}>
+        <p className="lead">تغییر ماشین یا ابزار، روش، تعداد نفر یا شکل قطعه مطالعه دوباره می‌خواهد؛ تغییر فقط مواد نمی‌خواهد (DEC-011).</p>
+        <Field label="علت">
+          {(id) => (
+            <select id={id} className="input" required value={cause} onChange={(e) => { setCause(e.target.value); }} data-testid="restudy-cause">
+              <option value="">انتخاب کنید</option>
+              {Object.entries(RESTUDY_CAUSE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          )}
+        </Field>
+        <Field label="شرح تغییر">{(id) => <textarea id={id} className="input" rows={2} required minLength={3} maxLength={500} value={reason} onChange={(e) => { setReason(e.target.value); }} data-testid="restudy-reason" />}</Field>
+        <ActionError error={action.error} />
+        <div className="form__actions">
+          <button type="submit" className="btn btn--primary" disabled={!cause || reason.trim().length < 3 || action.pending} data-testid="restudy-submit">ثبت</button>
+          <button type="button" className="btn btn--secondary" onClick={onClose}>انصراف</button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 
@@ -531,15 +634,33 @@ function StandardDraftDialog({ study, onClose }: { study: TimeStudy; onClose: ()
   const action = useAction();
   const [method, setMethod] = useState(study.method_text ? "STUDY_METHOD" : "");
   const [reason, setReason] = useState("");
+  const [allowance, setAllowance] = useState("");
+  const [basis, setBasis] = useState<"MEASURED" | "ESTIMATE">("MEASURED");
+  const body = { time_study_id: study.time_study_id, method_key: method.trim(), change_reason: reason.trim(), allowance_class: allowance, basis };
   return (
     <Dialog title="پیش‌نویس استاندارد از مطالعه" onClose={onClose} testId="ts-std-dialog">
-      <form className="form" onSubmit={(e) => { e.preventDefault(); void action.run((key) => send4("/engineering/time-standards", g4.standard, { time_study_id: study.time_study_id, method_key: method.trim(), change_reason: reason.trim() }, key), [K4.time]).then((r) => { if (r) onClose(); }); }}>
-        <p className="lead">پیش‌نویس فقط نمونه مطالعه را ثابت می‌کند؛ تا امضای برگه روش (DEC-011) تأیید و منتشر نمی‌شود.</p>
+      <form className="form" onSubmit={(e) => { e.preventDefault(); void action.run((key) => send4("/engineering/time-standards", g4.standard, body, key), [K4.time]).then((r) => { if (r) onClose(); }); }}>
+        <p className="lead">زمان استاندارد = میانه نمونه مطالعه (بدون ضریب عملکرد) × (۱ + فرجه)؛ فرجه فقط روی زمان کار نفر اعمال می‌شود. تأیید با مدیر مهندسی و انتشار با برنامه‌ریزی است.</p>
         <Field label="کلید روش (لاتین)">{(id) => <input id={id} className="input" dir="ltr" maxLength={64} value={method} onChange={(e) => { setMethod(e.target.value); }} data-testid="std-method" />}</Field>
+        <Field label="نوع کار (فرجه)">
+          {(id) => (
+            <select id={id} className="input" required value={allowance} onChange={(e) => { setAllowance(e.target.value); }} data-testid="std-allowance">
+              <option value="">انتخاب کنید</option>
+              {Object.entries(ALLOWANCE_CLASS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          )}
+        </Field>
+        <Field label="مبنا" hint="«تخمین» وقتی نمونه به ۳ اندازه‌گیری از ۳ اپراتور نرسیده است؛ هرگز تعهد تحویل قطعی نمی‌سازد.">
+          {(id, h) => (
+            <select id={id} className="input" aria-describedby={h} value={basis} onChange={(e) => { setBasis(e.target.value === "ESTIMATE" ? "ESTIMATE" : "MEASURED"); }} data-testid="std-basis">
+              {Object.entries(STANDARD_BASIS).map(([k, x]) => <option key={k} value={k}>{x.label}</option>)}
+            </select>
+          )}
+        </Field>
         <Field label="دلیل">{(id) => <textarea id={id} className="input" rows={2} minLength={3} maxLength={1000} value={reason} onChange={(e) => { setReason(e.target.value); }} data-testid="std-reason" />}</Field>
         <ActionError error={action.error} />
         <div className="form__actions">
-          <button type="submit" className="btn btn--primary" disabled={!method.trim() || reason.trim().length < 3 || action.pending} data-testid="std-submit">ایجاد پیش‌نویس</button>
+          <button type="submit" className="btn btn--primary" disabled={!method.trim() || !allowance || reason.trim().length < 3 || action.pending} data-testid="std-submit">ایجاد پیش‌نویس</button>
           <button type="button" className="btn btn--secondary" onClick={onClose}>انصراف</button>
         </div>
       </form>

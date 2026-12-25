@@ -189,6 +189,8 @@ class Violation(StrEnum):
     PLANNING_ESTIMATE_USED = "PLANNING_ESTIMATE_USED"  # WHAT_IF_UNVERIFIED: estimate, not a standard
     FASTTRACK_RULE_NOT_APPROVED = "FASTTRACK_RULE_NOT_APPROVED"  # DEC-014 (a): FastTrack only in WHAT_IF
     FASTTRACK_SIMULATED = "FASTTRACK_SIMULATED"  # WHAT_IF: the serial was given FastTrack priority
+    TIME_STANDARD_IS_ESTIMATE = "TIME_STANDARD_IS_ESTIMATE"  # DEC-011 item 7: «تخمین», never FIRM
+    TIME_STANDARD_RESTUDY_REQUIRED = "TIME_STANDARD_RESTUDY_REQUIRED"  # DEC-011 item 8: flagged, never FIRM
 
 
 VIOLATION_OWNER: Final[Mapping[Violation, str]] = MappingProxyType(
@@ -210,6 +212,8 @@ VIOLATION_OWNER: Final[Mapping[Violation, str]] = MappingProxyType(
         Violation.PLANNING_ESTIMATE_USED: "planning",
         Violation.FASTTRACK_RULE_NOT_APPROVED: "planning",
         Violation.FASTTRACK_SIMULATED: "planning",
+        Violation.TIME_STANDARD_IS_ESTIMATE: "engineering",
+        Violation.TIME_STANDARD_RESTUDY_REQUIRED: "engineering",
     }
 )
 # Persian texts shown on pages 31 / 32 (generic: no name, no number of a source)
@@ -232,5 +236,9 @@ VIOLATION_FA: Final[Mapping[Violation, str]] = MappingProxyType(
         Violation.PLANNING_ESTIMATE_USED: "برآورد برنامه‌ریزی به جای استاندارد به کار رفت",
         Violation.FASTTRACK_RULE_NOT_APPROVED: "مسیر سریع فقط در سناریوی فرضی اثر دارد",
         Violation.FASTTRACK_SIMULATED: "مسیر سریع در این سناریوی فرضی شبیه‌سازی شد",
+        Violation.TIME_STANDARD_IS_ESTIMATE: "زمان این عملیات «تخمین» است؛ تعهد تحویل قطعی ساخته نمی‌شود",
+        Violation.TIME_STANDARD_RESTUDY_REQUIRED: (
+            "زمان این عملیات باید دوباره مطالعه شود؛ تعهد قطعی ساخته نمی‌شود"
+        ),
     }
 )

@@ -311,3 +311,7 @@ DEC-156,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"(b) release after 
 DEC-023,OPEN,orchestrator (REV-1111 reconcile),2026-12-24,"partial: external cloud provider kind APPROVED (2026-12-22) and data scope DEC-110; provider, account, cost ceiling open (DEC-140)"
 DEC-157,PROVISIONAL,DEC-068 default,2026-12-24,"PHASE_09 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhRPp2Q7Jy6SBWZ5W5bHpVAY asked 16:57 UTC, no answer: option (a) from 18:57 UTC; card open"
 DEC-157,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"N9-15 (a)"
+DEC-158,PROVISIONAL,DEC-068 default,2026-12-25,"PHASE_07 card asked 15:38 UTC, unanswered: option (a) from 19:03 UTC; card open"
+DEC-159,PROVISIONAL,DEC-068 default,2026-12-25,"PHASE_07 card asked 19:04 UTC, unanswered: option (a) from 21:19 UTC; card open"
+DEC-158,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"PHASE_07 transfer recount (a)"
+DEC-159,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"PHASE_07 late line stop (a)"

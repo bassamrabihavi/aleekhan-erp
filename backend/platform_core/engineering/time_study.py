@@ -2,8 +2,9 @@
 STATE_TRANSITIONS 7.5; time_capacity_v1 02 "پروتکل جمع‌آوری").
 
 Decisions applied (APPROVED by the employer 2026-12-17):
-* DEC-011 (a): recording now, approving / publishing later - studies and observations are recorded and
-  evaluated (count, median, min, max, range per duration), nothing here approves a time.
+* DEC-011 (a) + the signed method sheet (2026-12-24): studies and observations are recorded and evaluated
+  (count, median, min, max, range per duration, and the sampling rule of item 1: at least 3 included
+  measurements from 3 different operators); nothing here approves a time (``time_standards``).
 * DEC-080 (b): an observation stores **no operator identity** - only ``operator_count`` and the per-person
   active seconds as an unnamed list. The service has no parameter for a person; a resource configuration with
   an identity key is refused (``OBSERVATION_IDENTITY_FORBIDDEN``). The observer is the platform user who
@@ -54,6 +55,7 @@ from .opc_models import OpcOperation, OpcRevision
 from .phase04_common import decimal_text, edge4, next_number4, not_same, reason4, record4, sha256_of, text
 from .phase04_machines import EXCLUSION, STUDY
 from .phase04_refusals import R4, refuse
+from .time_method import sampling_shortfall
 from .time_models import (
     Exclusion,
     ObservationKind,
@@ -512,10 +514,12 @@ def record_observation(
     condition_note: str = "",
     skill_status: str = SkillStatus.UNKNOWN,
     source_hash: str = "",
+    operator_no: int | None = None,
     request_id: uuid.UUID | None = None,
 ) -> tuple[TimeObservation, bool]:
     """Append one raw observation. Returns ``(row, created)``; the same key with the same values returns the
-    stored row unchanged (``created`` False)."""
+    stored row unchanged (``created`` False). ``operator_no`` (DEC-011 item 1) is the operator's number
+    inside this study - a label to count distinct operators, never a person's identity (DEC-080)."""
     authorize(caller, RECORD)
     key = uuid.UUID(str(idempotency_key))
     v = validate_observation(
@@ -538,7 +542,12 @@ def record_observation(
         refuse(R4.REQUIRED, field="reason_code")
     if skill_status not in SkillStatus.values:
         refuse(R4.INVALID, field="skill_status")
+    if operator_no is not None and (
+        isinstance(operator_no, bool) or not isinstance(operator_no, int) or not 1 <= operator_no <= 99
+    ):
+        refuse(R4.INVALID, field="operator_no", detail="the operator's number in this study, 1..99")
     other = {
+        "operator_no": operator_no,
         "reason_code": code,
         "batch_ref": text(batch_ref, field="batch_ref", max_len=64),
         "machine_ref": text(machine_ref, field="machine_ref", max_len=64),
@@ -747,9 +756,9 @@ def decide_exclusion(
 
 
 def evaluate_study(caller: Caller, study_id: uuid.UUID) -> dict[str, Any]:
-    """Side-effect free evaluation (DEC-011 (a)): per duration count / median / min / max / range of the
-    included observations (effective values), and how many were excluded / reason-coded. No standard, no
-    verdict."""
+    """Side-effect free evaluation: per duration count / median / min / max / range of the included
+    observations (effective values), how many were excluded, the distinct operator numbers and the DEC-011
+    item 1 verdict (``sampling_rule_met``; per duration the shortfall). No standard."""
     authorize(caller, READ)
     s = TimeStudy.objects.filter(pk=study_id).first()
     if s is None:
@@ -757,7 +766,11 @@ def evaluate_study(caller: Caller, study_id: uuid.UUID) -> dict[str, Any]:
     samples, obs = study_sample(s)
     total = TimeObservation.objects.filter(time_study=s).count()
     excluded = TimeObservation.objects.filter(time_study=s, exclusion=Exclusion.APPROVED).count()
+    short = sampling_shortfall(samples, [o.operator_no for o in obs])
     return {
+        "distinct_operators": len({o.operator_no for o in obs if o.operator_no is not None}),
+        "sampling_shortfall": short,
+        "sampling_rule_met": bool(obs) and not short,
         "study_id": str(s.pk),
         "status": s.status,
         "observations": total,

@@ -55,7 +55,7 @@ function stub(routes: Record<string, Handler>): Call[] {
 
 function signedIn(actions: string[], extra: Record<string, Handler>): Record<string, Handler> {
   return {
-    "GET /version": () => json({ api_version: "v1", contract_version: "0.21.0-draft", build_commit: "abcdef1234567", environment: "dev" }),
+    "GET /version": () => json({ api_version: "v1", contract_version: "0.22.0-draft", build_commit: "abcdef1234567", environment: "dev" }),
     "GET /auth/session": () => json({ session_handle: "s1", state: "ACTIVE", user_id: ME, created_at: NOW, last_seen_at: NOW, expires_at: NOW, mfa_verified_at: NOW, network_zone: "INTERNAL" }),
     "GET /me": () =>
       json({

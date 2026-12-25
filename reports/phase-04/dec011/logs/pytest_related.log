@@ -1,0 +1,167 @@
+# command: python -m pytest --create-db -q -p no:cacheprovider platform_core/tests/test_phase04_dec011.py platform_core/tests/test_phase04_engine_services.py platform_core/tests/test_api_phase04_contract.py platform_core/tests/test_api_phase04_flows.py platform_core/tests/test_phase04_schema.py platform_core/tests/test_phase04_privacy_grid.py platform_core/tests/test_phase04_step7_privacy.py platform_core/tests/test_phase01_schema.py platform_core/tests/test_phase03_step7_privacy.py platform_core/tests/test_phase05_schema.py platform_core/tests/test_phase06_engine_services.py platform_core/tests/test_phase06_matrix.py platform_core/tests/test_phase03_migrations.py platform_core/tests/test_phase04_migrations.py platform_core/tests/test_phase05_migrations.py platform_core/tests/test_phase06_migrations.py platform_core/tests/test_engine_rules_state.py platform_core/tests/test_api_phase03_contract.py platform_core/tests/test_api_phase05_contract.py platform_core/tests/test_api_phase06_contract.py platform_core/tests/test_phase05_engine_services.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: PGDATABASE=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_dec011_rel
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T23:03:26Z
+# ---- output
+........................................................................ [  5%]
+........................................................................ [ 11%]
+........................................................................ [ 17%]
+........................................................................ [ 23%]
+........................................................................ [ 29%]
+........................................................................ [ 35%]
+........................................................................ [ 41%]
+........................................................................ [ 47%]
+........................................................................ [ 52%]
+........................................................................ [ 58%]
+........................................................................ [ 64%]
+........................................................................ [ 70%]
+........................................................................ [ 76%]
+.............................................F............F.F........... [ 82%]
+........................................................................ [ 88%]
+........................................................................ [ 94%]
+..........F............................................................. [100%]
+=================================== FAILURES ===================================
+________ test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly ________
+
+    def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
+        """03.6 / DEC-073 (a) PROVISIONAL: attempt number + predecessor, the four-column input key, the attempt
+        guard and exactly one new grant (engineering_approver, no MFA / BA / SoD flag); reverse restores the
+        three-column key, drops the guard and the columns, removes the permission and puts the role back to
+        3.1."""
+        leaf = _leaf()
+        _drop_synthetic_new_kind_counters()
+        schema_before, matrix_before, grants_leaf = _snapshot(), _matrix(), _grants_with_cap()
+        cons = _run_constraints()
+        assert "attempt_no" in cons["uq_engineering_dxf_run_input"]
+        assert {"ck_engineering_dxf_run_attempt_range", "ck_engineering_dxf_run_attempt_chain"} <= set(cons)
+        assert "fk_engineering_dxf_extraction_run__retry_of_id" in cons
+        v40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")  # 04.3, on top of 0038
+        assert _versions([V32.ROLE]) == {V32.ROLE: v40.MATRIX_VERSION}
+        v40_grants = {(role, a, "SCOPE", "") for a, roles in v40.GRANTS.items() for role in roles}
+        v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")  # 05.2, on top of 0042
+        v40_grants |= {(role, a, "SCOPE", "") for a, roles in v50.GRANTS.items() for role in roles}
+        v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")  # 06.2, on top of 0049
+        v40_grants |= {(role, a, "SCOPE", "") for a, roles in v60.GRANTS.items() for role in roles}
+        v61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")  # 06.8, on top of 0054
+        v40_grants |= {(role, a, "SCOPE", "") for a, roles in v61.GRANTS.items() for role in roles}
+        v62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")  # 06.8 final, on top of 0060
+        v40_grants |= {
+            (role, a, "SCOPE", "") for a, roles in {**v62.GRANTS, **v62.NEW_GRANTS}.items() for role in roles
+        }
+        try:
+            _migrate((APP, "0037_phase03_integration"))
+            cons = _run_constraints()
+            assert "attempt_no" not in cons["uq_engineering_dxf_run_input"]
+            assert not {c for c in cons if "attempt" in c or "retry_of" in c}
+            cols = {
+                r[0]
+                for r in _rows(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_name = 'engineering_dxf_extraction_run'"
+                )
+            }
+            assert not cols & {"attempt_no", "retry_of_id"}
+            assert not _rows("SELECT 1 FROM pg_proc WHERE proname = 'engineering_dxf_run_attempt_guard'")
+            assert not _rows("SELECT 1 FROM platform_permission WHERE action = %s", [V32.ACTION])
+>           assert grants_leaf - _grants_with_cap() == {(V32.ROLE, V32.ACTION, "SCOPE", "")} | v40_grants
+E           AssertionError: assert {('commercial...PE', ''), ...} == {('commercial...PE', ''), ...}
+E             
+E             Extra items in the left set:
+E             ('planning_manager', 'engineering.time_study.read', 'SCOPE', '')
+E             ('planning_manager', 'engineering.time_standard.read', 'SCOPE', '')
+E             ('planning_manager', 'engineering.time_standard.publish', 'SCOPE', '')
+E             Extra items in the right set:
+E             ('production_manager', 'engineering.time_standard.publish', 'SCOPE', '')
+E             Use -v to get more diff
+
+platform_core/tests/test_phase03_migrations.py:331: AssertionError
+_ test_0050_reverse_to_0049_and_forward_restore_the_same_schema_and_catalogue __
+
+    def test_0050_reverse_to_0049_and_forward_restore_the_same_schema_and_catalogue() -> None:
+        """05.6: 0050 drops only the two planning integration tables (and their triggers); forward restores
+        an identical schema (constraint / index / FK names included) and catalogue."""
+        assert _leaf() == HEAD
+        _drop_synthetic_new_kind_counters()
+        schema_before, catalogue_before = _snapshot(), _catalogue()
+        assert set(INTEG05.TABLES) <= _tables()
+        try:
+            _migrate(P05_MATRIX)
+            assert "0050_phase05_integration" not in _applied()
+            tables = _tables()
+            assert not tables & set(INTEG05.TABLES)
+            assert set(GUARDS05.PHASE05_TABLES) <= tables  # the rest of PHASE_05 untouched
+            assert not _rows(
+                "SELECT tgname FROM pg_trigger WHERE tgname LIKE 'trg_planning_input_signal%%' "
+                "OR tgname LIKE 'trg_planning_repair_need%%'"
+            )
+>           assert _catalogue() == without_v60(catalogue_before)  # 0054 (matrix v6.0) reversed first
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           AssertionError: assert {'sources': [... '1.0'), ...]} == {'sources': [... '1.0'), ...]}
+E             
+E             Omitting 2 identical items, use -vv to show
+E             Differing items:
+E             {'roles': [('code_rule_approver', 'BUSINESS', 'ACTIVE', '2.0'), ('commercial_manager', 'BUSINESS', 'ACTIVE', '5.0'), (...'1.0'), ('document_approver', 'BUSINESS', 'ACTIVE', '1.0'), ('document_controller', 'BUSINESS', 'ACTIVE', '1.0'), ...]} != {'roles': [('code_rule_approver', 'BUSINESS', 'ACTIVE', '2.0'), ('commercial_manager', 'BUSINESS', 'ACTIVE', '5.0'), (...'1.0'), ('document_approver', 'BUSINESS', 'ACTIVE', '1.0'), ('document_controller', 'BUSINESS', 'ACTIVE', '1.0'), ...]}
+E             Use -v to get more diff
+
+platform_core/tests/test_phase05_migrations.py:178: AssertionError
+_ test_0051_0054_reverse_to_0050_and_forward_restore_the_same_schema_and_catalogue _
+
+    def test_0051_0054_reverse_to_0050_and_forward_restore_the_same_schema_and_catalogue() -> None:
+        assert _leaf() == HEAD
+        _drop_synthetic_new_kind_counters()
+        schema_before, catalogue_before = _snapshot(), _catalogue()
+        assert set(GUARDS06.PHASE06_TABLES) <= _tables()
+        try:
+            _migrate(P05_HEAD)
+            assert not P06_MIGRATIONS & _applied()
+            tables = _tables()
+            assert not tables & set(GUARDS06.PHASE06_TABLES)
+            assert set(GUARDS05.PHASE05_TABLES) | set(INTEG05.TABLES) <= tables  # PHASE_05 untouched
+            assert (
+                "supply_supplier_promise" in tables and "supply_fabrication_follow_up" in tables
+            )  # PHASE_03 supply
+            assert not _rows("SELECT 1 FROM pg_views WHERE viewname = 'supply_order_line_received_v'")
+            assert not _rows("SELECT proname FROM pg_proc WHERE proname LIKE 'phase06%%'")
+            assert (
+                _rows(
+                    "SELECT count(*) FROM pg_proc "
+                    "WHERE proname IN ('phase03_state_guard', 'phase05_child_of_open')"
+                )[0][0]
+                == 2
+            )
+>           assert _catalogue() == without_v60(catalogue_before)  # 0053 seeds nothing; 0054 = matrix v6.0
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           AssertionError: assert {'sources': [... '1.0'), ...]} == {'sources': [... '1.0'), ...]}
+E             
+E             Omitting 2 identical items, use -vv to show
+E             Differing items:
+E             {'roles': [('code_rule_approver', 'BUSINESS', 'ACTIVE', '2.0'), ('commercial_manager', 'BUSINESS', 'ACTIVE', '5.0'), (...'1.0'), ('document_approver', 'BUSINESS', 'ACTIVE', '1.0'), ('document_controller', 'BUSINESS', 'ACTIVE', '1.0'), ...]} != {'roles': [('code_rule_approver', 'BUSINESS', 'ACTIVE', '2.0'), ('commercial_manager', 'BUSINESS', 'ACTIVE', '5.0'), (...'1.0'), ('document_approver', 'BUSINESS', 'ACTIVE', '1.0'), ('document_controller', 'BUSINESS', 'ACTIVE', '1.0'), ...]}
+E             Use -v to get more diff
+
+platform_core/tests/test_phase06_migrations.py:87: AssertionError
+__________ test_every_mfa_operation_has_holders_and_the_contract_flag __________
+
+    def test_every_mfa_operation_has_holders_and_the_contract_flag() -> None:
+>       assert MFA_HOLDERS == ["engineering_approver", "owner_admin", "production_manager"]
+E       AssertionError: assert ['engineering...tion_manager'] == ['engineering...tion_manager']
+E         
+E         At index 2 diff: 'planning_manager' != 'production_manager'
+E         Left contains one more item: 'production_manager'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase04_step7_privacy.py:162: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase03_migrations.py::test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly
+FAILED platform_core/tests/test_phase05_migrations.py::test_0050_reverse_to_0049_and_forward_restore_the_same_schema_and_catalogue
+FAILED platform_core/tests/test_phase06_migrations.py::test_0051_0054_reverse_to_0050_and_forward_restore_the_same_schema_and_catalogue
+FAILED platform_core/tests/test_phase04_step7_privacy.py::test_every_mfa_operation_has_holders_and_the_contract_flag
+4 failed, 1220 passed in 3223.46s (0:53:43)
+# exit code: 1
+# finished (UTC): 2026-12-24T23:57:12Z

@@ -1,27 +1,41 @@
 """Time policy (method sheet), standard-time revisions and their resolution (PHASE_04 / 04.3; TIME-01,
 TIME-02, TC01, TC18, TC19, TC21; INV-04-10, INV-04-12, INV-04-13; STATE_TRANSITIONS 7.6; C-112 ... C-118).
 
-Decision applied: DEC-011 (a) APPROVED (employer 2026-12-17): recording now, approving /
-publishing later. Concretely:
+Decision applied: DEC-011 (a) APPROVED (employer 2026-12-17) and the **method sheet signed** by Engineering
+and Production (1405/10/03, delivered 2026-12-24 11:33 UTC; the eight items are ``time_method.py``). DEC-011
+is in the reviewed rule registry (``engine/rules.py``), so policy approval and standard approval /
+publication are open; removing that line closes them again (``RULE_NOT_APPROVED``
+``TIME_METHOD_NOT_APPROVED``).
 
-* The **time policy** (method sheet: sampling, centre, rating, allowance, impact rules) is data. Engineering
-  drafts and submits it (complete + citing the employer's decision id); **approving it stays closed** until
-  the employer and Production sign the sheet: :func:`decide_time_policy` with ``approve=True`` answers
-  ``RULE_NOT_APPROVED`` (``TIME_METHOD_NOT_APPROVED``, DEC-011: method sheet not signed). The approved option
-  (a) itself keeps it closed; DEC-011 enters the reviewed in-code registry (``engine/rules.py``) only in the
-  reviewed commit that records the signed sheet - no setting or environment variable can unlock it.
+* The **time policy** is the signed sheet as data. Engineering drafts and submits it; a policy whose
+  rating is not ``UNRATED`` is refused at once (``RATING_NOT_ALLOWED``, item 3); submit and approval need it
+  to equal the signed sheet field by field (sampling 3 / 3, median, unrated, % of basic time with seated 5 %,
+  standing 7 %, heavy or hot 7 %, re-study causes) - otherwise ``TIME_METHOD_NOT_APPROVED``. Approver !=
+  maker.
 * A **standard** is drafted only from a CLOSED study (values from observations only, C-112): per duration the
-  median of the included observations (basic time, ``UNRATED``, no allowance) with the statistics and a hash
-  of the sample set. Draft -> UNDER_REVIEW (maker) -> APPROVED (``engineering.time_standard.approve``, fresh
-  MFA, BA; approver != maker; needs an APPROVED policy whose method this engine implements: median, UNRATED,
-  no allowance rows - otherwise ``TIME_METHOD_NOT_APPROVED``; the study's live included sample set must still
-  hash to the stored ``sample_set_hash`` - otherwise ``STANDARD_SAMPLE_STALE``, REV-0422) -> PUBLISHED
-  (``engineering.time_standard.publish``, production manager; publisher != approver and != maker; the
-  operation's OPC revision must be APPROVED; the previous published revision of the same scope is superseded).
-  Nothing is automatic.
+  median of the included observations is the basic time (item 2, unrated); the person durations get the
+  allowance of the drafted ``allowance_class`` (item 4, the fraction stored with the standard); machine and
+  wait keep the basic time. ``basis`` MEASURED needs, per measured duration, at least 3 included measurements
+  from 3 different study-local operator numbers (item 1; a wait only the 3 measurements) - otherwise
+  ``SAMPLE_RULE_NOT_MET``; ``basis`` ESTIMATE (item 7) stores any sample with the label «تخمین»; it is never
+  a FIRM delivery commitment (PHASE_05 snapshot / apply) and never supersedes a published MEASURED standard
+  (``ESTIMATE_CANNOT_REPLACE_MEASURED``).
+* Draft -> UNDER_REVIEW (maker) -> APPROVED (``engineering.time_standard.approve``: the head of
+  engineering, item 5; fresh MFA, BA; approver != maker; needs the APPROVED policy = the signed sheet and its
+  allowance fraction for the standard's class; the study's live included sample set must still hash to the
+  stored ``sample_set_hash`` - otherwise ``STANDARD_SAMPLE_STALE``, REV-0422; a MEASURED standard re-checks
+  the sampling rule) -> PUBLISHED (``engineering.time_standard.publish``: planning, matrix v6.3 / 0062 =
+  planning_manager; publisher != approver and != maker; the operation's OPC revision must be APPROVED; the
+  previous published revision of the same scope is superseded). Nothing is automatic.
+* Re-study (item 8): :func:`flag_revalidation` names its cause (machine or tool, method, number of
+  people, part shape); a material change alone is refused (``MATERIAL_CHANGE_NEEDS_NO_RESTUDY``). Approving a
+  new revision of a die / jig / cliche flags every published standard of an operation that requires the
+  superseded revision (:func:`flag_for_tool_change`, cause MACHINE_OR_TOOL, same transaction). A flagged
+  standard stays resolvable (values unchanged, the flag is returned) but PHASE_05 never makes it FIRM.
 * :func:`resolve_time_standard` returns a value only for a PUBLISHED standard of the **exact** scope (style
   revision + operation [+ method + resource configuration]); otherwise ``NO_APPROVED_STANDARD`` - never 0,
-  never a family or neighbour average (TIME-01, TC01, TC18). The five durations are returned as separate
+  never a family or neighbour average (TIME-01, TC01, TC18). Reuse for other styles in engineering-approved
+  groups (item 6) is not built: there is no style-group concept. The five durations are returned as separate
   fields; there is no total (TIME-02).
 """
 
@@ -45,14 +59,26 @@ from platform_core.schema_common import DECISION_ID_PATTERN
 
 from .common import authorize, check_version, lock, via_role
 from .models import RevisionStatus
-from .opc_models import OpcOperation, OpcRevision
+from .opc_models import OpcOperation, OpcResourceRequirement, OpcRevision
 from .phase04_common import edge4, next_number4, not_same, reason4, record4, sha256_of, text
 from .phase04_machines import STANDARD, TIME_POLICY
 from .phase04_refusals import R4, refuse
+from .time_method import (
+    ALLOWANCE,
+    UNRATED,
+    allowance_table,
+    policy_matches_sheet,
+    policy_mismatches,
+    sampling_shortfall,
+    with_allowance,
+)
 from .time_models import (
     TIME_POLICY_CODE,
     AllowanceBasis,
+    AllowanceClass,
     CentreMethod,
+    RestudyCause,
+    StandardBasis,
     StandardStatus,
     StudyStatus,
     TimePolicy,
@@ -70,7 +96,6 @@ STD_PUBLISH: Final = "engineering.time_standard.publish"
 POLICY_RES: Final = "engineering.time_policy"
 STD_RES: Final = "engineering.time_standard"
 DEC_011: Final = "DEC-011"
-UNRATED: Final = "UNRATED"
 _MIN: Final = Decimal("0.0001")
 FIELDS: Final = {
     "person_min_per_unit": "std_person_min_per_unit",
@@ -110,7 +135,9 @@ def create_time_policy(
     change_reason: str = "",
     request_id: uuid.UUID | None = None,
 ) -> TimePolicy:
-    """A DRAFT method sheet (the employer's answer typed in, never invented). One open draft at a time."""
+    """A DRAFT method sheet (the employer's answer typed in, never invented). One open draft at a time; it
+    must equal the signed DEC-011 sheet (``TIME_METHOD_NOT_APPROVED`` otherwise; a rating:
+    ``RATING_NOT_ALLOWED``)."""
     authorize(caller, POLICY_MANAGE)
     if centre_method is not None and centre_method not in CentreMethod.values:
         refuse(R4.INVALID, field="centre_method")
@@ -118,6 +145,25 @@ def create_time_policy(
         refuse(R4.INVALID, field="allowance_basis")
     if decision_id and not _DECISION_RE.fullmatch(decision_id):
         refuse(R4.INVALID, field="decision_id")
+    if rating_method.strip() and rating_method.strip() != UNRATED:
+        refuse(
+            R4.RATING_NOT_ALLOWED,
+            field="rating_method",
+            detail="times are unrated: no operator rating factor (DEC-011 signed sheet, item 3)",
+        )
+    # a draft cannot be edited: one that differs from the signed sheet is refused at once (it could never be
+    # submitted and would block the next draft)
+    _refuse_mismatch(
+        policy_mismatches(
+            decision_id=decision_id,
+            sampling_rule=sampling_rule or {},
+            centre_method=centre_method,
+            rating_method=rating_method.strip(),
+            allowance_basis=allowance_basis,
+            allowance_rows=allowance_rows or [],
+            impact_rules=impact_rules or {},
+        )
+    )
     with unit_of_work(caller.context(request_id)) as uow:
         if TimePolicy.objects.filter(status__in=(RevisionStatus.DRAFT, RevisionStatus.SUBMITTED)).exists():
             refuse(R4.OPEN_REVISION_EXISTS, field="policy")
@@ -159,6 +205,7 @@ def submit_time_policy(
             and p.rating_method.strip()
         ):
             refuse(R4.REQUIRED, field="policy", detail="a submitted sheet is complete and cites the decision")
+        _equals_signed_sheet(p)
         TimePolicy.objects.filter(pk=p.pk).update(
             status=RevisionStatus.SUBMITTED,
             submitted_by_id=caller.user_id,
@@ -170,6 +217,30 @@ def submit_time_policy(
     return p
 
 
+def _equals_signed_sheet(p: TimePolicy) -> None:
+    """DEC-011: a policy is submitted / approved only as the signed sheet (field by field)."""
+    _refuse_mismatch(
+        policy_mismatches(
+            decision_id=p.decision_id,
+            sampling_rule=p.sampling_rule if isinstance(p.sampling_rule, dict) else {},
+            centre_method=p.centre_method,
+            rating_method=p.rating_method,
+            allowance_basis=p.allowance_basis,
+            allowance_rows=p.allowance_rows if isinstance(p.allowance_rows, list) else [],
+            impact_rules=p.impact_rules if isinstance(p.impact_rules, dict) else {},
+        )
+    )
+
+
+def _refuse_mismatch(bad: list[str]) -> None:
+    if bad:
+        refuse(
+            R4.TIME_METHOD_NOT_APPROVED,
+            field=f"policy.{bad[0]}",
+            detail="the policy differs from the signed DEC-011 method sheet",
+        )
+
+
 def decide_time_policy(
     caller: Caller,
     policy_id: uuid.UUID,
@@ -179,8 +250,8 @@ def decide_time_policy(
     reason: str = "",
     request_id: uuid.UUID | None = None,
 ) -> TimePolicy:
-    """Reject any time; approve only once the signed method sheet is recorded (DEC-011 in the reviewed rule
-    registry) - the approved DEC-011 (a) keeps approval closed until then."""
+    """Reject any time; approve only while DEC-011 is in the reviewed rule registry (the signed method sheet)
+    and only a policy that equals the signed sheet."""
     decision = authorize(caller, POLICY_APPROVE)
     if approve and not is_rule_approved(DEC_011):
         if not TimePolicy.objects.filter(pk=policy_id).exists():
@@ -192,12 +263,13 @@ def decide_time_policy(
         )
     note = reason4(reason) if not approve else text(reason, field="reason", max_len=1000)
     target = RevisionStatus.APPROVED if approve else RevisionStatus.REJECTED
-    with unit_of_work(caller.context(request_id)) as uow:  # pragma: no branch - approve is locked today
+    with unit_of_work(caller.context(request_id)) as uow:
         p = lock(TimePolicy, policy_id)
         check_version(p, expected_version)
         not_same(caller, p.created_by_id, R4.APPROVER_IS_MAKER, field="policy")
         edge4(TIME_POLICY, p.status, target)
         if approve:
+            _equals_signed_sheet(p)
             TimePolicy.objects.filter(status=RevisionStatus.APPROVED).update(status=RevisionStatus.SUPERSEDED)
         TimePolicy.objects.filter(pk=p.pk).update(
             status=target,
@@ -220,8 +292,9 @@ def decide_time_policy(
 
 
 def policy_is_implemented(p: TimePolicy) -> bool:
-    """The only method this engine computes: median of the sample, UNRATED, no allowance rows."""
-    return p.centre_method == CentreMethod.MEDIAN and p.rating_method == UNRATED and not p.allowance_rows
+    """The only method this engine computes: the signed DEC-011 sheet (median, UNRATED, % of basic time with
+    the three signed allowance rows, sampling 3 / 3)."""
+    return policy_matches_sheet(p)
 
 
 # ------------------------------------------------------------------------------------------- standard
@@ -252,18 +325,46 @@ def resource_config_hash(config: dict[str, Any]) -> str:
     return sha256_of(config or {})
 
 
+def _sample_rule(samples: list[dict[str, Decimal | None]], obs: list[Any], *, field: str) -> None:
+    """DEC-011 item 1 for a MEASURED standard: >= 3 included measurements from >= 3 operators per duration."""
+    short = sampling_shortfall(samples, [o.operator_no for o in obs])
+    if short:
+        name = sorted(short)[0]
+        refuse(
+            R4.SAMPLE_RULE_NOT_MET,
+            field=f"{field}.{name}",
+            detail=(
+                "a measured standard needs at least 3 valid measurements from 3 different operators per "
+                "duration (DEC-011 item 1); store it as an ESTIMATE instead"
+            ),
+        )
+
+
 def draft_standard(
     caller: Caller,
     *,
     study_id: uuid.UUID,
     method_key: str,
+    allowance_class: str = "",
+    basis: str = StandardBasis.MEASURED,
     change_reason: str = "",
     request_id: uuid.UUID | None = None,
 ) -> TimeStandard:
-    """A DRAFT standard of the study's exact scope with the median of every measured duration (unmeasured
-    stays NULL = unknown, never 0). One open (DRAFT / UNDER_REVIEW) revision per scope."""
+    """A DRAFT standard of the study's exact scope: per measured duration the median of the included
+    observations (basic time, unrated) and, for the person durations, the signed allowance of
+    ``allowance_class`` (unmeasured stays NULL = unknown, never 0). ``basis`` MEASURED needs the sampling
+    rule; ESTIMATE stores any sample, labelled «تخمین». One open (DRAFT / UNDER_REVIEW) revision per scope."""
     authorize(caller, STD_MANAGE)
     method = text(method_key, field="method_key", max_len=64, required=True)
+    if not allowance_class:
+        refuse(
+            R4.REQUIRED, field="allowance_class", detail="seated, standing or heavy / hot (DEC-011 item 4)"
+        )
+    if allowance_class not in AllowanceClass.values:
+        refuse(R4.INVALID, field="allowance_class")
+    if basis not in StandardBasis.values:
+        refuse(R4.INVALID, field="basis")
+    fraction = ALLOWANCE[allowance_class]
     st = TimeStudy.objects.filter(pk=study_id).first()
     if st is None:
         raise NotFound()
@@ -272,13 +373,20 @@ def draft_standard(
     samples, obs = study_sample(st)
     if not obs:
         refuse(R4.STUDY_HAS_NO_SAMPLE, field="study_id")
+    if basis == StandardBasis.MEASURED:
+        _sample_rule(samples, obs, field="study_id")
     stats = statistics(samples)
+    basic: dict[str, Decimal | None] = {}
+    for d in FIELDS:
+        measured = [v for v in (row[d] for row in samples) if v is not None]
+        basic[d] = median(measured) if measured else None
+    if all(v is None for v in basic.values()):
+        refuse(R4.STUDY_HAS_NO_SAMPLE, field="study_id", detail="no duration was measured")
+    allowed = with_allowance(basic, fraction)
     values: dict[str, Decimal | None] = {}
     for d, col in FIELDS.items():
-        measured = [v for v in (row[d] for row in samples) if v is not None]
-        values[col] = median(measured).quantize(_MIN, rounding=ROUND_HALF_EVEN) if measured else None
-    if all(v is None for v in values.values()):
-        refuse(R4.STUDY_HAS_NO_SAMPLE, field="study_id", detail="no duration was measured")
+        v = allowed[d]
+        values[col] = None if v is None else v.quantize(_MIN, rounding=ROUND_HALF_EVEN)
     config_hash = resource_config_hash(st.resource_config)
     scope = {
         "style_revision_id": st.style_revision_id,
@@ -304,13 +412,28 @@ def draft_standard(
             sample_set_hash=sample_hash(obs),
             sample_count=len(obs),
             statistics=stats,
+            basis=basis,
+            allowance_class=allowance_class,
+            allowance_fraction=fraction,
             created_by_id=caller.user_id,
             updated_by_id=caller.user_id,
             **scope,
             **values,
         )
         s.refresh_from_db()
-        _std_write(uow, "draft", "drafted", s, scope={"sample_count": len(obs), "study_id": str(st.pk)})
+        _std_write(
+            uow,
+            "draft",
+            "drafted",
+            s,
+            scope={
+                "sample_count": len(obs),
+                "study_id": str(st.pk),
+                "basis": basis,
+                "allowance_class": allowance_class,
+                "allowance_fraction": str(fraction),
+            },
+        )
     return s
 
 
@@ -367,6 +490,24 @@ def _closed_until_signed(standard_id: uuid.UUID) -> None:
     )
 
 
+def _allowance_of_policy(s: TimeStandard, policy: TimePolicy) -> None:
+    """DEC-011 item 4: the standard carries an allowance class and exactly the policy's fraction for it (a
+    draft from before the signed sheet has none: draft a new revision)."""
+    if not s.allowance_class or s.allowance_fraction is None:
+        refuse(
+            R4.REQUIRED,
+            field="allowance_class",
+            detail="the draft has no allowance class (DEC-011 item 4); draft a new revision",
+        )
+    table = allowance_table(policy.allowance_rows if isinstance(policy.allowance_rows, list) else []) or {}
+    if table.get(s.allowance_class) != s.allowance_fraction:
+        refuse(
+            R4.TIME_METHOD_NOT_APPROVED,
+            field="allowance_class",
+            detail="the standard's allowance differs from the approved policy",
+        )
+
+
 def decide_standard(
     caller: Caller,
     standard_id: uuid.UUID,
@@ -399,8 +540,14 @@ def decide_standard(
                 refuse(R4.TIME_POLICY_NOT_APPROVED, field="policy_revision_id")
             if not policy_is_implemented(policy):
                 refuse(
-                    R4.TIME_METHOD_NOT_APPROVED, field="policy_revision_id", detail="method not implemented"
+                    R4.TIME_METHOD_NOT_APPROVED,
+                    field="policy_revision_id",
+                    detail="the policy differs from the signed DEC-011 method sheet",
                 )
+            _allowance_of_policy(s, policy)
+            if s.basis == StandardBasis.MEASURED:
+                samples, obs = study_sample(TimeStudy.objects.get(pk=s.study_id))
+                _sample_rule(samples, obs, field="standard")
             values["policy_revision_id"] = policy.pk
         TimeStandard.objects.filter(pk=s.pk).update(
             status=target,
@@ -446,13 +593,22 @@ def publish_standard(
         op = OpcOperation.objects.get(pk=s.opc_operation_id)
         if not OpcRevision.objects.filter(pk=op.opc_revision_id, status=RevisionStatus.APPROVED).exists():
             refuse(R4.OPC_NOT_APPROVED, field="standard", detail="the operation's route is not approved")
-        for old in TimeStandard.objects.select_for_update().filter(
-            style_revision_id=s.style_revision_id,
-            opc_operation_id=s.opc_operation_id,
-            method_key=s.method_key,
-            resource_config_hash=s.resource_config_hash,
-            status=StandardStatus.PUBLISHED,
-        ):
+        published = list(
+            TimeStandard.objects.select_for_update().filter(
+                style_revision_id=s.style_revision_id,
+                opc_operation_id=s.opc_operation_id,
+                method_key=s.method_key,
+                resource_config_hash=s.resource_config_hash,
+                status=StandardStatus.PUBLISHED,
+            )
+        )
+        if s.basis == StandardBasis.ESTIMATE and any(o.basis == StandardBasis.MEASURED for o in published):
+            refuse(
+                R4.ESTIMATE_CANNOT_REPLACE_MEASURED,
+                field="standard",
+                detail="an estimate never supersedes a published measured standard (DEC-011 item 7)",
+            )
+        for old in published:
             TimeStandard.objects.filter(pk=old.pk).update(
                 status=StandardStatus.SUPERSEDED, updated_by_id=caller.user_id
             )
@@ -479,9 +635,41 @@ def publish_standard(
             "published",
             s,
             before={"status": StandardStatus.APPROVED},
-            scope=via_role(decision),
+            scope={**via_role(decision), "basis": s.basis},
         )
     return s
+
+
+def _restudy_cause(cause: str) -> str:
+    if cause in ("MATERIAL", "MATERIAL_ONLY"):
+        refuse(
+            R4.MATERIAL_CHANGE_NEEDS_NO_RESTUDY,
+            field="cause",
+            detail="a change of material alone needs no re-study (DEC-011 item 8)",
+        )
+    if not cause:
+        refuse(R4.REQUIRED, field="cause")
+    if cause not in RestudyCause.values:
+        refuse(R4.INVALID, field="cause")
+    return cause
+
+
+def _mark(uow: UnitOfWork, s: TimeStandard, *, cause: str, note: str, user_id: Any, scope: Any) -> None:
+    TimeStandard.objects.filter(pk=s.pk).update(
+        revalidation_required=True,
+        revalidation_reason=note,
+        revalidation_cause=cause,
+        updated_by_id=user_id,
+    )
+    s.refresh_from_db()
+    _std_write(
+        uow,
+        "flag_revalidation",
+        "revalidation_flagged",
+        s,
+        reason=note,
+        scope={**scope, "cause": cause},
+    )
 
 
 def flag_revalidation(
@@ -490,22 +678,55 @@ def flag_revalidation(
     *,
     reason: str,
     expected_version: int,
+    cause: str = "",
     request_id: uuid.UUID | None = None,
 ) -> TimeStandard:
-    """C-142: a published standard is marked for re-study (flag + reason, never cleared, never deleted)."""
+    """C-142 / DEC-011 item 8: a published standard is marked for re-study with its cause (machine or tool,
+    method, number of people, part shape) and a reason - never cleared, never deleted; a material change
+    alone is refused."""
     decision = authorize(caller, STD_APPROVE)
     note = reason4(reason)
+    why = _restudy_cause(cause)
     with unit_of_work(caller.context(request_id)) as uow:
         s = lock(TimeStandard, standard_id)
         check_version(s, expected_version)
         if s.status != StandardStatus.PUBLISHED or s.revalidation_required:
             refuse(R4.STATE_NOT_ALLOWED, field="revalidation_required")
-        TimeStandard.objects.filter(pk=s.pk).update(
-            revalidation_required=True, revalidation_reason=note, updated_by_id=caller.user_id
-        )
-        s.refresh_from_db()
-        _std_write(uow, "flag_revalidation", "revalidation_flagged", s, reason=note, scope=via_role(decision))
+        _mark(uow, s, cause=why, note=note, user_id=caller.user_id, scope=via_role(decision))
     return s
+
+
+# tool kind of ``engineering/tools.py`` -> the resource-requirement column that names its revision
+TOOL_REQUIREMENT_FIELD: Final = {"die": "die_revision", "jig": "jig_revision", "cliche": "cliche_revision"}
+_TOOL_FA: Final = {"die": "قالب", "jig": "جیگ", "cliche": "کلیشه"}
+
+
+def flag_for_tool_change(uow: UnitOfWork, *, kind: str, old_revision_id: uuid.UUID, user_id: Any) -> int:
+    """DEC-011 item 8, inside the approval of a new die / jig / cliche revision (the caller's transaction):
+    every PUBLISHED standard of an operation that requires the superseded revision is flagged for re-study
+    (MACHINE_OR_TOOL). Returns the number flagged; already flagged standards are left as they are."""
+    col = TOOL_REQUIREMENT_FIELD.get(kind)
+    if col is None:
+        return 0
+    ops = OpcResourceRequirement.objects.filter(**{f"{col}_id": old_revision_id}).values_list(
+        "operation_id", flat=True
+    )
+    n = 0
+    for s in (
+        TimeStandard.objects.select_for_update()
+        .filter(opc_operation_id__in=list(ops), status=StandardStatus.PUBLISHED, revalidation_required=False)
+        .order_by("id")
+    ):
+        _mark(
+            uow,
+            s,
+            cause=RestudyCause.MACHINE_OR_TOOL,
+            note=f"نسخه جدید {_TOOL_FA[kind]} تأیید شد؛ زمان این عملیات باید دوباره مطالعه شود",
+            user_id=user_id,
+            scope={"tool_kind": kind, "superseded_revision_id": str(old_revision_id), "automatic": True},
+        )
+        n += 1
+    return n
 
 
 # ------------------------------------------------------------------------------------------- resolve
@@ -523,6 +744,7 @@ class ResolvedStandard:
     setup_machine_min_per_batch: Decimal | None
     wait_calendar_min: Decimal | None
     revalidation_required: bool
+    basis: str = StandardBasis.MEASURED
 
 
 def find_published(
@@ -581,4 +803,5 @@ def resolve_time_standard(
         s.setup_machine_min_per_batch,
         s.wait_calendar_min,
         s.revalidation_required,
+        s.basis,
     )

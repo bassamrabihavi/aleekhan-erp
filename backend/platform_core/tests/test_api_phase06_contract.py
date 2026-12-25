@@ -292,7 +292,7 @@ def test_phase06_operations_are_implemented_except_the_kept_planned() -> None:
         else:
             assert path not in planned and "x-aleekhan-step" not in item, path
     assert {op["operationId"] for p, _m, op in every if p in planned} == KEPT_PLANNED
-    assert oc.spec()["info"]["version"] == "0.21.0-draft"
+    assert oc.spec()["info"]["version"] == "0.22.0-draft"
 
 
 def test_contract_conventions_name_the_phase06_rules() -> None:
@@ -380,7 +380,9 @@ def test_contract_markers_equal_the_engine_rule_gates() -> None:
         "DEC-124",
     }
     assert {d: gates.DECISION_STATE[d] for d in opened} == dict.fromkeys(opened, "APPROVED")
-    assert dict(rules.APPROVED_RULE_DECISIONS).keys() == opened | phase07
+    # the registry also opens DEC-011 (PHASE_04 engine: the signed time-study method sheet), not a PHASE_06
+    # gate
+    assert dict(rules.APPROVED_RULE_DECISIONS).keys() == opened | phase07 | {"DEC-011"}
     assert {d: _decision_status()[d] for d in opened} == dict.fromkeys(opened, "APPROVED")
     ops = _ops()
     for op_id, decisions in gates.OPERATION_GATES.items():

@@ -402,7 +402,7 @@ New BUSINESS roles proposed (C-140):
 | Code | Meaning | Typical holder (employer decides) |
 |---|---|---|
 | `time_study_observer` (TSO) | records raw observations, corrections and anomaly flags for the studies he is named on (object scope = study observer list, `OBSERVER_NOT_OF_STUDY`) | time-study / industrial-engineering staff |
-| `production_manager` (PM) | publishes an APPROVED standard time (second person after the engineering approver, DEC-011 recommendation (a)); reads BOM / OPC / standards | head of production |
+| `production_manager` (PM) | reads BOM / OPC / standards (publishing a standard time moved to `planning_manager` in matrix v6.3, signed DEC-011 sheet item 5, migration 0062) | head of production |
 Re-used roles: `engineering_officer` (ENG) maker of BOM / OPC / studies; `engineering_approver` (ENGA) approves BOM / OPC /
 standards / templates; `product_data_steward` (PDS) extended to the material master (aliases, unit conversions: proposes);
 `planning_officer` (PO) reads and issues the production sheet (N-6); `supply_officer` (SUPO), `management_viewer` (MGT) and

@@ -1243,8 +1243,9 @@ def test_production_registry_opens_the_approved_decisions_and_keeps_the_others_c
         "DEC-101",
         "DEC-106",
     }
-    # the decisions of PHASE_07 (work ahead) are in the registry too: test_engine_rules_state
-    assert opened <= set(rules.APPROVED_RULE_DECISIONS)
+    # DEC-011 (PHASE_04 time-study method sheet, signed 2026-12-24; not a PHASE_06 gate) and the decisions of
+    # PHASE_07 (work ahead) are in the registry too: the exact list is in test_engine_rules_state
+    assert opened | {"DEC-011"} <= set(rules.APPROVED_RULE_DECISIONS)
     for op in gates.OPERATION_GATES:
         assert gates.closed_decisions(op) == [], op
         gates.require_operation(op)

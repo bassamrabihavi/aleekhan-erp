@@ -23,6 +23,7 @@ DOCS = Path(__file__).resolve().parents[3] / "docs"
 V70 = f7.migration("phase07_matrix_v70")
 V61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
 V62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")
+V63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")
 SHORT = {
     "OPT": ("operator_terminal",),
     "LSUP": ("line_supervisor",),
@@ -163,12 +164,15 @@ def _grants() -> set[tuple[str, str, str, str]]:
 
 
 @pytest.mark.django_db
-def test_nothing_of_v61_and_v62_is_lost() -> None:
-    """0060 (DEC-015 (a)) and 0061 (DEC-017 (b), DEC-098 (a)): what they granted stays granted, what
-    0061 still withholds stays withheld."""
+def test_nothing_of_v61_to_v63_is_lost() -> None:
+    """0060 (DEC-015 (a)), 0061 (DEC-017 (b), DEC-098 (a)) and 0062 (DEC-011): what they granted stays,
+    what 0061 still withholds and what 0062 took away stays so."""
     held = {(a, r) for r, a, *_ in _grants()}
-    assert {(a, r) for a, codes in (V61.GRANTS | V62.GRANTS | V62.NEW_GRANTS).items() for r in codes} <= held
+    granted = V61.GRANTS | V62.GRANTS | V62.NEW_GRANTS | V63.GRANTS
+    assert {(a, r) for a, codes in granted.items() for r in codes} <= held
     assert not {a for a, _r in held} & set(V62.STILL_WITHHELD)
+    assert not {(a, r) for a, codes in V63.REVOKES.items() for r in codes} & held
+    assert {c: V70.PREVIOUS_VERSIONS[c] for c in V63.ROLES} == dict.fromkeys(V63.ROLES, V63.MATRIX_VERSION)
     assert {c: v for c, v in V70.PREVIOUS_VERSIONS.items() if c in V61.ROLES} == dict.fromkeys(
         V62.ROLES, V62.MATRIX_VERSION
     )
@@ -189,8 +193,9 @@ def test_reverse_puts_every_role_back() -> None:
         assert dict(versions.values_list("code", "matrix_version")) == V70.PREVIOUS_VERSIONS
         assert not Role.objects.filter(code="hall_display").exists()
         assert Permission.objects.get(action="warehouse.gap.cancel").matrix_version == "6.2"  # DEC-098 (a)
-        assert _grants() == others  # v7.0 only adds: v6.2 before it is v6.2 after it
+        assert _grants() == others  # v7.0 only adds: v6.3 before it is v6.3 after it
         now = dict(Role.objects.values_list("code", "matrix_version"))
+        assert {c for c, v in now.items() if v == "6.3"} == set(V63.ROLES)
         assert {c for c, v in now.items() if v == "6.2"} == set(V62.ROLES)
         assert {c for c, v in now.items() if v == "6.1"} == set(V61.ROLES) - set(V62.ROLES)
     finally:

@@ -1,0 +1,16 @@
+# command: python -m pytest --reuse-db -q -p no:cacheprovider platform_core/tests/test_phase03_migrations.py::test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly platform_core/tests/test_phase05_migrations.py::test_0050_reverse_to_0049_and_forward_restore_the_same_schema_and_catalogue platform_core/tests/test_phase06_migrations.py::test_0051_0054_reverse_to_0050_and_forward_restore_the_same_schema_and_catalogue platform_core/tests/test_phase04_step7_privacy.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: PGDATABASE=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_dec011_rel
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-25T00:04:37Z
+# ---- output
+...........................                                              [100%]
+27 passed in 360.49s (0:06:00)
+# exit code: 0
+# finished (UTC): 2026-12-25T00:10:41Z
