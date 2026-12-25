@@ -1,5 +1,61 @@
 VERDICT: PASS
 
+PHASE/STEP: PHASE_07 / 07.4 part 5 and the goods_decision change (work ahead, not a Gate), review round 4. COMMIT: 624015da, judged as `git diff b1c741d4 624015da -- backend docs ops`. The merge 1945d56f has no conflict and brings nothing in these folders; its two conflicts are in `frontend/`.
+
+No P0 and no P1. One P2 (REV-1215) and three P3. Own probes ran on a private copy with own databases (`test_r7s_*`); only this file was changed.
+
+## CHECKS (round 4)
+
+**1. Earlier issues.** All closed.
+- REV-1182: presence, target and cancelling a stop refuse everybody but the production manager after the day (code read, tests rerun).
+- REV-1183: the marker and a refusal that was asked about end in the year 9999. `begin` compares only `expires_at <= now`, `purge_expired` only takes what has run out; nothing else reads the column. So other writes keep their 24 hours. New effect: every closed key leaves a row for good. The versioned commands still need a permanent trace before a purge is scheduled; the docstring says so, nothing schedules it.
+- REV-1184: every document id gives 400. REV-1163, REV-1165: all four stop writes of PHASE_05 give `COMMAND_CANCELLED`; a release ahead of the server clock gives 400.
+- REV-1185: the old sections are corrected, but the same fault is back in section 16: REV-1218.
+
+**2. Count sent back.** OK with REV-1216.
+- Random walk, 14 seeds of 110 tries each (cut, paint, stamp, close, hand over, receive, dispute, send back, undo and scrap on both sides), 43 counts sent back: after every step the sum of handed sets was right, never more than the sender made, no operation of the receiver below zero.
+- Two sessions: receiving a second handover against sending back the first; sending back against the undo of the sender; a split against sending back: figures right, balances equal the ledger. Use against sending back, and twice at once: race tests rerun.
+- Zero count: a dispute, nothing handed over. An activity that already runs counts and scraps nothing after the count went back.
+- Day boundary: one microsecond before midnight the supervisor may and the production manager not; at midnight the other way round.
+- Database: no DELETE, no change after SENT_BACK, no start as ACCEPTED or SENT_BACK. By SQL, 3 of 3 sets went back although 2 were used; migration 0701 says openly that this limit is a rule of the service.
+
+**3. Late stop.** OK with REV-1217.
+- Supervisor, operator and another line are refused; reason, past and first day of the line are enforced (tests rerun).
+- Two sessions: late over late, and late over an ordinary stop recorded at the same moment, both `STOP_OVERLAPS`. After a cancellation at the same moment it is accepted. The database refuses an overlap too, for marked stops only.
+- Figures of the day follow; overlapping spans are joined, never counted twice. Mark: `recorded_late`, `late_reason`, `recorded_at`, audit; it cannot be removed by SQL.
+- The line may end a late stop that still runs with a time inside the past day (tried). The report says that ending stays with the line.
+
+**4. Returned goods.** Decided (per row), posted out and received hold: `posted` 0 or -1 opens nothing; with 5 decided and 3 received the fourth is refused, also as scrap and under a second decision; `returned_qty` below the sum of the rows is refused, a larger one gives no room. One gap: REV-1215.
+
+**5. PHASE_05.** OK: four calls to the other `write`, one new refusal. The changed test keeps its meaning (release in the past, and the future one refused); the count of 65 events stays, the five prefixes left out belong to PHASE_07.
+
+**6. Hook for PHASE_09.** OK: there is no `phase09_factories` on this branch, so `taken_back` only runs the action. Every use was compared with the old text; no check was dropped. It was not tried with PHASE_09 here.
+
+- R01, R02 OK: both new rules are PROVISIONAL (DEC-068), one line each, and refuse when switched off. R03, R04 OK. R05 OK: HTTP repetition of the new writes rerun. R06 OK. R07 n/a here. R08 OK: `line_id` and `status` only narrow what the caller sees. R09 OK. R10 with REV-1215. R11: load not checked. R12 below. R13: REV-1218. R14 left to the employer.
+- R12, reruns, all passed: new files and interfaces 63; HTTP, stops, shifts, corrections, certificates, maintenance 102; guards, store, engine, PHASE_05 services, rules, planned contract, boards, approvals, schema 340; races 39; migrations of PHASE_07 (0700 to 0703 back and forward) 3. ruff, format, mypy (608 files), makemigrations clean.
+
+## ISSUES (round 4)
+
+Numbers: REV-1201 to 1214 are used on the branches of PHASE_08, 10 and 11, so these start at REV-1215.
+
+- REV-1215 [P2] `production/interfaces.py:472` (`_within`) — the limit of a decision is counted per `source_kind`. The same decision handed over once as STORE_BLOCKED and once as RECEIPT_REVERSED opens twice its quantity; the book and `_others` also count per kind. The gap is older than this change. The PHASE_08 code on its branch uses one kind per decision, so today nothing reaches it. — repro: two receipts of 2, one reversed; decision REWORK 2; `open_returned_goods_rework` with each kind: both succeed, 4 opened. — expected fix: in `_within` count over both kinds, `source_kind__in=(STORE_BLOCKED, RECEIPT_REVERSED)`. — regression test required.
+- REV-1216 [P3] `production/transfers.py:252` — if the receiver sends back first and then takes back a wrong entry of his own, those sets stay on his line for good: the row is SENT_BACK (`STATE_NOT_ALLOWED`), a later count returns only its own number, and the sender gets `UNITS_HANDED_OVER`. In the other order it works. — repro: 5 accepted, 2 used, sent back (3), entry of 2 undone: 2 sets stay, also after a new count of 3 was sent back. — expected fix: say on page 28 and in the contract "first take back wrong entries, then send back"; or let the next sending back between the two lines take the rest. — regression test required if changed.
+- REV-1217 [P3] `production/downtimes.py:135` (`_machine_stop`) — a late stop may name a machine stop of quite another time. The figures are read from the machine stop, so another day changes and the day of the late stop does not; the overlap check looks at the typed times. The loose link is older. — repro: late stop of 5 minutes two days ago, naming a machine stop that began today: 0 to 60 excluded minutes today (the test was made to treat the work as work on that machine). — expected fix: for a late stop require that the machine stop overlaps `started_at` to `ended_at`. — regression test required.
+- REV-1218 [P3] `reports/phase-07/step-4/REPORT.md:361`, `REPORT.json` — "not committed yet", and `commit_sha` 1945d56f is the merge before the code. — expected fix: 31f55abd and 624015da. — no test.
+
+NOT CHECKED: pages and the two frontend conflicts, full CI (DEC-083), load, a real virus scanner, the real modules of PHASE_08 and PHASE_09, contracts and matrix of other phases, migrations 03 to 06, database round trip and roles script (their logs were read: all exit 0), the machine-stop API group of PHASE_05.
+
+## EMPLOYER ATTENTION (round 4)
+
+- دو قاعده هنوز موقت است و تأیید شما را می‌خواهد: برگرداندن شمارش اشتباه بین دو خط، و ثبت دیرهنگام توقف خط به دست مدیر تولید.
+- توقف دیرهنگامی که پایان آن هم ثبت شده و اشتباه بوده، پس گرفته نمی‌شود. آیا مدیر تولید بتواند آن را لغو کند؟
+
+---
+
+# Round 3
+
+ROUND 3 VERDICT: PASS
+
 PHASE/STEP: PHASE_07 / 07.4 parts 2 to 4: DEC-124, display account (DEC-121), stop reasons, held pieces, returned goods, closing of keys, DEC-154, merges with PHASE_06 (work ahead, not a Gate), review round 3. COMMIT: b1c741d4 (diff from 05edf0d3^)
 
 No P0 and no P1. One P2 needs a question to the employer or a small change (REV-1182); three P3. Own probes and test runs on a private copy with own databases (`test_r7n_*`); only this file was changed.

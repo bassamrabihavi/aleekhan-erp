@@ -1,4 +1,114 @@
-VERDICT: REWORK
+VERDICT: PASS
+
+PHASE/STEP: PHASE_07 / 07.5 pages (rework 3) and the two new actions of page 28 (07.4), work ahead, not a Gate, review round 4. COMMIT: 624015da (frontend compared with b1c741d4)
+
+No P0 or P1 is open. REV-1161 to REV-1167 are closed; REV-1162 leaves a remainder for F11 and kiosk browsers (REV-1221, P2), to be closed before a real screen hangs in the hall. Four P3. Only this file was written here; probes ran in a private copy (other ports, nothing else changed) with own databases, dropped again.
+
+## FIDELITY (own runs, enforced, threshold 95.0, all passed)
+| Page | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| 03 | 97.1 | 97.1 | 96.6 | 96.2 |
+| 22 | 96.8 | 96.1 | 96.9 | 95.1 |
+| 23 | 96.7 | 96.5 | 96.6 | 95.3 |
+| 28 | 96.5 | 95.7 | 96.7 | 95.3 |
+| 48 | 97.6 | 98.2 | 98.4 | 98.4 |
+| 51 | 97.0 | 97.9 | 97.8 | 98.2 |
+
+Long names and six more lines together:
+
+| Page | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| 03 | 97.0 | 96.9 | 96.4 | 96.3 |
+| 22 | 96.7 | 95.8 | 96.8 | 95.2 |
+| 23 | 96.7 | 96.5 | 96.6 | 95.3 |
+| 28 | 96.5 | 95.7 | 96.7 | 95.3 |
+| 48 | 97.4 | 97.9 | 98.4 | 98.4 |
+| 51 | 97.0 | 97.9 | 97.8 | 98.4 |
+
+Page 48, one cause at a time:
+
+| Data | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| long names only | 97.4 | 97.9 | 98.4 | 98.4 |
+| six more lines only | 97.6 | 98.2 | 98.4 | 98.4 |
+
+`frontend/e2e/fidelity` is identical to b1c741d4; config, score, measure, structure, specs and tools also to 6c0582fa (`git diff --quiet`). Page 22 at 390 has almost no margin.
+
+**Names near 200 characters: not a realistic case, no issue.** Own probe, 12 lines, all three alerts on every card, how far the alerts panel moves down:
+
+| Characters | 1440, 1180 | 768 | 390 |
+|---|---|---|---|
+| 60 | 0 px | 0 | 0 |
+| 95 | 0 | 6 | 0 |
+| 120 | 0 | 0 | 0 |
+| 150 | 0 | 29 | 9 |
+| 199 | 0 | 59 | 62 |
+
+So the page holds up to 120 characters with every alert at once. 200 is the limit of the field, not the length of a line name. No fidelity score was taken for these lengths.
+
+## REV-1161 TO REV-1167
+| REV | State | Evidence |
+|---|---|---|
+| 1161 P1 | closed | tables above |
+| 1162 P2 | closed for the button | own probe at 1920x1080, 1366x768, 3840x2160, also 1280x1024, 1024x768 and 1080x1920, names of 16, 60 and 199 characters, 9 lines, 7 alerts: nothing below the edge or outside a card. Turning by itself: run (hall spec). F11 and kiosk: REV-1221 |
+| 1163 P3 | closed (read) | the four machine stop commands of PHASE_05 use the closed key rule. Same rule seen working on the new writes of page 28 |
+| 1164 P3 | closed | own probe, next section |
+| 1165 P3 | closed | run: a future return time is refused in the dialog (maint spec); command read |
+| 1166, 1167 P3 | closed | run: slow lists and lost answer in the maint spec: "بستن" works, the certificate step comes back with the page |
+
+## DISPLAY ACCOUNT, OWN PROBE
+15 addresses, typed while signed in and also with a reload (status, home, sessions, users, orders, unknown ones, sub-paths): always the board and its address. The only links are the skip link and the board; no search, no bottom bar; the user menu has only "خروج". Production reads give 403. Session gone while in full screen: sign-in page within 45 s, browser full screen ends, after signing in the board again, but not in full screen (REV-1221).
+
+## PAGE 28, NEW ACTIONS, OWN PROBES ON THE REAL BACKEND
+| Case | Send back and count | Late stop |
+|---|---|---|
+| double click, answer lost, sent again | one record, one key (count and recount) | one record, one key |
+| dropped, delivered late | 409 "the sender dropped this request", nothing booked | 409, nothing booked |
+| booked, answer lost, dropped | "در سرور ثبت شده بود؛ دوباره ثبت نکنید" | not probed |
+| colleague was faster (412) | "این شمارش در این فاصله برگردانده شده است", choice cleared, no second write | no version; an overlap is refused and explained |
+
+- **Who, same day:** the receiving supervisor sends back. The production manager sees the count, disabled, with "برگرداندن: سرپرست خط گیرنده", as the server rules.
+- **Who, after the end of the day:** the supervisor is disabled with "فقط مدیر تولید"; the production manager's went through.
+- **Others:** management sees page 28 without these actions; Quality and operators get no access. The late stop is offered to the production manager only.
+- **Recount that differs again:** disputed, nothing handed over, and the sender's alert comes back.
+- **Late stop:** today is refused in the dialog; end before start becomes the next day and is said; mark and reason stand in the events and the list.
+
+## MERGE WITH PHASE_06
+Error texts through `errorLabels.ts`: seen in the refusals above. BOM dialog and observer picker: unit tests and all 7 tests of `phase04.spec.ts` pass; the difference was read, nothing found.
+
+## CHECKS
+- R01 OK: rework 3, the two actions of questions 9 and 10, the merge.
+- R02 OK: both rules PROVISIONAL in `PHASE_07_WORKAHEAD_DECISIONS.md` and switchable.
+- R03, R05, R10 n/a for the pages (backend: other reviewer).
+- R04 OK: one key per action, probes above.
+- R06, R08 OK: roles probed; `tools/secret_scan.py` 0 findings (tree only).
+- R07 OK with P3: 44 px measured in the new dialogs at 390; RTL REV-1222; focus REV-1224; axe clean in the run.
+- R09 OK: existing commands only.
+- R11 OK: lost answers, offline and slow lists run.
+- R12 OK, own runs: complete E2E 138 passed, backend stopped 1 passed; vitest 327 passed; lint and typecheck clean; fit CSS of PHASE_05 and 07 up to date.
+- R13 OK: the report names the F11 limit and the 200 characters itself.
+- R14 left to the employer.
+
+ISSUES:
+- REV-1221 [P2] frontend/src/pages/HallBoardPage.tsx `useFullScreen` — only the button gives the wall layout. With F11, a kiosk browser, or after every new sign-in, the ordinary page is shown: at 1920x1080 it is 1258 px high, at 1366x768 the second row of cards is cut (851 px), at 3840x2160 names stay 18 px; and the lines do not turn: after 36 s still lines 1 to 4 of 14. A stop on line 5 or later is not on the visible cards, and the alerts panel is cut. The page itself advises F11 when the browser refuses. — Repro: display account, viewport 1920x1080, 14 lines, do not press the button. — Fix: wall layout and turning also when `matchMedia("(display-mode: fullscreen)")` matches, and always for the DISPLAY account. — Test: display account at the three sizes without the button: nothing below the edge, all lines come.
+- REV-1222 [P3] frontend/src/pages/ShiftSupervisorPage.tsx:307 `goodsOf` — the Latin batch number is not isolated in the Persian line, and its digits are turned into Persian ones ("WB-۱۴۰۵-CD۵۳F۹۵۰D۶"). In the send-back list the day of the date jumps before it: "دسته ۴ · WB-1405-CD53F950D6 دی ۱۴۰۵". — Fix: `<bdi dir="ltr">` around the number, isolation characters in plain texts. — Test: the order of the two parts on the screen.
+- REV-1223 [P3] same file, `LateStopDialog`, `StopDialog` — refusals name the field in English and do not help: "ended_at: نامعتبر است" (end not reached yet), "started_at: نامعتبر است" (before the first shift), "late_reason: الزامی است" (production manager enters 1500 minutes in the ordinary stop, where that field does not exist). "9:00" disables the button without a reason. With the rule switched off, the topic of `DEC-068` in labels07.ts:11 names the handover between lines instead of the late stop (simulated answer). — Fix: `fields` with Persian names, one sentence for each case, accept "9:00" or say the format, a topic that fits both rules. — Test: these cases.
+- REV-1224 [P3] frontend/src/pages/phase07Shared.tsx `LookButton` — after "وضعیت تازه را دیدم" the focus falls to the page body; the next Tab does return into the dialog. — Fix: focus the first field or the submit button. — Test: `activeElement` inside the dialog.
+- REV-1225 [P3] ShiftSupervisorPage.tsx:898, `transferAlerts`; phase07.css:746, 749 — two small ones. (a) Two counts sent back between the same lines: "شمارش دوباره" on the second one is booked by the server for the oldest; the first alert goes, the second stays, and `recount_of` names the other reason. No quantity is wrong. — Fix: offer the button only on the oldest of a batch and pair of lines. (b) Page 48 with long names: "شیفت باز نشده" covers the dash by 5 px at 390 and 20 px at 360; a real percent will be wider. — Fix: let the chip take its own row there. — Tests: two counts sent back, the second alert; chip and figure do not overlap.
+
+## NOT CHECKED
+Backend suites, migrations and the build; the other 28 fidelity pages; real phones, wall screens and screen readers; F11 itself (the ordinary page at the size of the screen was measured, headless); the 12-hour session limit by waiting; ClamAV; own clicks in the BOM dialog and observer picker beyond the existing tests; a hand-over for the first time, which has no page yet, so a first count that ends in dispute is not shown to the sender on page 28.
+
+EMPLOYER ATTENTION:
+- نمایشگر سالن فعلاً باید بعد از هر ورود با دکمه «نمایش تمام‌صفحه» باز شود؛ با F11 همه خط‌ها دیده نمی‌شوند (REV-1221).
+- دو قاعده هنوز موقت است: برگرداندن شمارش اشتباه بین دو خط، و ثبت دیرهنگام توقف خط با مدیر تولید.
+- این بررسی جای پذیرش Gate را نمی‌گیرد.
+
+---
+
+# ROUND 3 (b1c741d4), superseded
+
+Round 3 result: REWORK
 
 PHASE/STEP: PHASE_07 / 07.5 pages (rework 2, page 51, joining), work ahead, not a Gate, review round 3. COMMIT: b1c741d4 (compared with 6c0582fa)
 
