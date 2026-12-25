@@ -21,6 +21,7 @@ from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase10_factories as f
 from platform_core.devtools.phase01_factories import user
+from platform_core.devtools.phase02_engine import holder as role_holder
 from platform_core.engineering.opc_models import ResourceClass
 from platform_core.hr import pay, policy
 from platform_core.models import IdempotencyRecord
@@ -170,7 +171,8 @@ def test_every_costing_operation(http: None, monkeypatch: pytest.MonkeyPatch) ->
     seen.add("getEstimate")
     query = {"style_revision_id": world.body["style_revision_id"]}
     assert [e["id"] for e in one.ask("listEstimates", query=query)["items"]] == [est["id"]]
-    est = two.do("reviewEstimate", {"note": TEXT}, target=est["id"], version=est["row_version"])
+    owner = Session.of(role_holder("owner_admin"), seen=seen)  # one member behind the labour rate (P10-D16)
+    est = owner.do("reviewEstimate", {"note": TEXT}, target=est["id"], version=est["row_version"])
 
     customer = str(f2.customer().pk)
     offer = {"estimate_id": est["id"], "unit_price_rial": "100", "margin_basis": TEXT}

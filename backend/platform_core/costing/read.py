@@ -170,7 +170,10 @@ def _estimates(caller: Caller, rows: Slice[Estimate], request_id: uuid.UUID | No
         )
     operations = _operations_of(ln for shown in lines.values() for ln in shown) if access.breakdown else {}
     return rows.map(
-        lambda e: views.estimate(e, lines[e.pk], access, restricted=e.pk in restricted, operations=operations)
+        lambda e: {
+            **views.estimate(e, lines[e.pk], access, restricted=e.pk in restricted, operations=operations),
+            "review_by": views.review_by(e.pk in restricted),
+        }
     )
 
 

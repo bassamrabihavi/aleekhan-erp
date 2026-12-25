@@ -1,5 +1,6 @@
 """PHASE_10: permission matrix v10.0 of migration 1004 (P10-D1 (a), approved by the employer) and
-v10.1 of 1005 (labour rate runs for the HR officer; the approvers of a pay change, DEC-022).
+v10.1 of 1005 (labour rate runs for the HR officer; the approvers of a pay change, DEC-022) and v10.2 of 1007
+(the owner reviews an estimate, P10-D16).
 
 The expected matrix is written out here (:data:`GOLDEN`), apart from the constants of the migration. It is the
 table of docs/security/PHASE_10_PERMISSION_MATRIX.md. Synthetic people and values only.
@@ -38,7 +39,7 @@ from platform_core.workforce.models import SkillValidity, WorkforceMember
 
 V100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
 APP = "platform_core"
-HEAD = (APP, "1006_phase10_jobs")
+HEAD = (APP, "1007_phase10_owner_review")
 V101 = "1005_phase10_labour_overhead"
 BEFORE = (APP, "1003_phase10_rollback_guard")
 DOC = oc.REPO_ROOT / "docs" / "security" / "PHASE_10_PERMISSION_MATRIX.md"
@@ -65,11 +66,11 @@ GOLDEN: dict[str, tuple[str, str]] = {
     "costing.material_price.read": ("", "COST FIN SO SM"),
     "costing.material_price.propose": ("", "SO"),
     "costing.material_price.approve": ("MBS", "SM"),
-    "costing.estimate.read": ("", "COST FIN CO CM"),
+    "costing.estimate.read": ("", "COST FIN CO CM OA"),
     "costing.estimate.manage": ("", "COST"),
-    "costing.estimate.review": ("S", "FIN"),
-    "costing.breakdown.read": ("", "COST FIN"),
-    "costing.margin.read": ("", "COST FIN CM"),
+    "costing.estimate.review": ("S", "FIN OA"),
+    "costing.breakdown.read": ("", "COST FIN OA"),
+    "costing.margin.read": ("", "COST FIN CM OA"),
     "costing.quote.read": ("", "CO CM"),
     "costing.quote.manage": ("", "CO CM"),
     "costing.quote.issue": ("MBS", "CM"),
@@ -154,8 +155,8 @@ def test_the_database_holds_the_golden_matrix_and_nobody_is_assigned() -> None:
     assert set(rows.values_list("grant_mode", "max_sensitivity")) == {("SCOPE", "")}
     roles = {r.code: r for r in Role.objects.filter(code__in=list(COLUMNS.values()))}
     versions = {c: r.matrix_version for c, r in roles.items()}
-    moved = ("hr_officer", "owner_admin", "production_manager")  # by 1005
-    assert versions == {c: "10.1" if c in moved else "10.0" for c in COLUMNS.values()}
+    moved = {"hr_officer": "10.1", "production_manager": "10.1", "owner_admin": "10.2"}  # 1005, 1007
+    assert versions == {c: moved.get(c, "10.0") for c in COLUMNS.values()}
     assert {(roles[c].kind, roles[c].status, roles[c].provenance) for c in NEW} == {
         ("BUSINESS", "ACTIVE", "MIGRATION_SEED")
     }
@@ -270,7 +271,10 @@ def test_each_role_can_do_its_operations_and_no_other(http: None, settings: Any)
                 assert got.status_code == 403, (role, op_id, got.content)
     assert set(done) == set(COLUMNS.values())
     asks = {"listPayChangeRequests", "getPayChangeRequest", "decidePayChangeRequest"}
-    assert done["owner_admin"] == asks | {"getMemberPay", "listMetrics", "queryMetric", "getMetricLineage"}
+    assert done["owner_admin"] == asks | {
+        "getMemberPay", "listMetrics", "queryMetric", "getMetricLineage", "reviewEstimate",
+        "getEstimate", "listEstimates",
+    }  # fmt: skip
     assert done["production_manager"] == asks
     assert not PayAccessLog.objects.exists()  # every person asked for is unknown
 
@@ -543,7 +547,7 @@ def test_down_is_refused_while_a_person_holds_a_new_role(role: str) -> None:
     try:
         with pytest.raises(RuntimeError, match=rf"PHASE10_MATRIX_ROLLBACK_REFUSED: .*{role}"):
             _migrate(BEFORE)
-        # 1005 went first, then 1004 refused
+        # 1007, 1006 and 1005 went first, then 1004 refused
         assert "1004_phase10_matrix_v100" in _applied() and V101 not in _applied()
         assert Role.objects.filter(code__in=NEW).count() == 4
     finally:
@@ -581,9 +585,40 @@ def test_1005_goes_down_and_up_and_not_while_a_run_or_a_charged_overhead_exists(
     assert (_snapshot(), _catalogue()) == (schema, catalogue) and held()
 
     f.labour_run()
+    catalogue_1007 = _catalogue()
     try:
         with pytest.raises(RuntimeError, match=r"PHASE10_LABOUR_ROLLBACK_REFUSED: .*hr_labour_rate_run"):
             _migrate(before)
         assert V101 in _applied() and held() and _snapshot() == schema
     finally:
         _migrate(_leaf())
+    assert _catalogue() == catalogue_1007
+
+
+@tx
+@pytest.mark.usefixtures("phase04_tx")
+def test_1007_goes_down_and_up_also_while_the_owner_role_is_held() -> None:
+    """P10-D16: the four grants and one version, nothing else; the exception list of the owner stays at 34."""
+    drop_all_added_kind_counters()
+    schema, catalogue = _snapshot(), _catalogue()
+    holder("owner_admin")
+
+    def grants() -> set[tuple[str, str]]:
+        return set(RolePermission.objects.values_list("role__code", "permission_id"))
+
+    full = grants()
+    mine = {
+        ("owner_admin", f"costing.{a}")
+        for a in ("estimate.review", "estimate.read", "margin.read", "breakdown.read")
+    }
+    assert mine < full and not {a for _r, a in mine} & P.OWNER_BA_ACTIONS and len(P.OWNER_BA_ACTIONS) == 34
+    try:
+        _migrate((APP, "1006_phase10_jobs"))
+        assert full - grants() == mine and grants() < full
+        assert _snapshot() == schema  # no guard, no table
+        down = {r[0]: r[3] for r in _catalogue()["roles"]}
+        up = {r[0]: r[3] for r in catalogue["roles"]}
+        assert {r: (up[r], v) for r, v in down.items() if up[r] != v} == {"owner_admin": ("10.2", "10.1")}
+    finally:
+        _migrate(_leaf())
+    assert (_snapshot(), _catalogue(), grants()) == (schema, catalogue, full)

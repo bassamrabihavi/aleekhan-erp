@@ -322,7 +322,7 @@ def test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned() ->
     v100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")  # and three of them on to 10.0
     later = dict.fromkeys(v60.PREVIOUS_VERSIONS, "6.0") | dict.fromkeys(v61.ROLES, "6.1")
     later |= dict.fromkeys(v62.ROLES, "6.2") | dict.fromkeys(v100.PREVIOUS_VERSIONS, "10.0")
-    later |= {"owner_admin": "10.1", "production_manager": "10.1"}  # 1005
+    later |= {"owner_admin": "10.2", "production_manager": "10.1"}  # 1007, 1005
     assert versions == {c: later.get(c, "5.0") for c in V50.PREVIOUS_VERSIONS}
     # nobody else holds a PHASE_05 permission (employee, it_ops, security_auditor, other business roles)
     holders = set().union(*grants.values())

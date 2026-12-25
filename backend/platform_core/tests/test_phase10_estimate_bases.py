@@ -235,7 +235,7 @@ def test_only_the_cost_officer_and_no_contents(http: None) -> None:
     world = w.world(labour=False)
     officer = Session.of(role_holder("cost_officer"))
     made = officer.do("createEstimate", world.body)
-    opened = {"cost_officer", "finance_manager", "commercial_officer", "commercial_manager"}
+    opened = {"cost_officer", "finance_manager", "commercial_officer", "commercial_manager", "owner_admin"}
     roles = Role.objects.filter(status="ACTIVE", provenance="MIGRATION_SEED").values_list("code", flat=True)
     assert opened < set(roles) and len(roles) > 25
     for role in roles:

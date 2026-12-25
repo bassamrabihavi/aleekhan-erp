@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Aleekhan Factory Platform API - PHASE_10 operations
-  version: 10.9.0-draft
+  version: 10.10.0-draft
   description: |
     DRAFT of step 10.4, prepared ahead of the formal start of PHASE_10 and NOT approved. Routed, except getPerformanceSummary (x-aleekhan-status planned: it waits for PHASE_07). Roles and permissions are those of docs/security/PHASE_10_PERMISSION_MATRIX.md (P10-D1 (a), approved by the employer 2026-12-24 08:23 UTC). No person holds one of the new roles yet; without a role every operation answers 403.
     Kept apart from openapi-draft.yaml while several phases work in parallel; the merge is done with the PHASE_06 thread. No schema name collides with that file.
@@ -49,6 +49,9 @@ x-aleekhan-refusal-reasons:
   - SKILL_LEVEL_NOT_APPROVED
   - METRIC_DIMENSION_NOT_LISTED
   - METRIC_SOURCE_NOT_LISTED
+  ACCESS_DENIED:
+  - ESTIMATE_REVIEW_BY_OWNER
+  - ESTIMATE_REVIEW_BY_FINANCE
   SELF_APPROVAL_FORBIDDEN:
   - APPROVER_IS_MAKER
   - PAY_STAGE_ALREADY_DECIDED
@@ -664,6 +667,10 @@ paths:
       - costing-estimate
       operationId: reviewEstimate
       summary: Mark a complete estimate as reviewed
+      description: P10-D16 (a), PROVISIONAL. The owner reviews an estimate whose amounts are hidden from the finance manager, the finance
+        manager every other one (Estimate.review_by). The other one gets 403 ACCESS_DENIED with errors[].code ESTIMATE_REVIEW_BY_OWNER or
+        ESTIMATE_REVIEW_BY_FINANCE, without the cause. It is decided inside the review, not when the estimate was read. The maker never reviews.
+        The owner reads the amounts with costing.margin.read, costing.breakdown.read and, for a hidden rate, hr.payroll.read with a fresh MFA.
       x-aleekhan-permission: costing.estimate.review
       x-aleekhan-blocked-by:
       - DEC-021
@@ -2754,6 +2761,13 @@ components:
         basis:
           description: Only in the answer of getEstimate and only for a caller with costing.estimate.manage.
           $ref: '#/components/schemas/EstimateBasisNames'
+        review_by:
+          description: In the answers of getEstimate and listEstimates, not in answers of writes. Who may review it, whatever its status; OWNER =
+            its amounts are hidden from the finance manager. Says neither which rate nor whose (P10-D16, PROVISIONAL).
+          type: string
+          enum:
+          - FINANCE
+          - OWNER
         problem_count:
           type: integer
           minimum: 0

@@ -40,6 +40,13 @@ class HiddenReason(StrEnum):
     COMPARISON = "COMPARISON"  # other visible rates and this one together would give somebody's pay away
 
 
+class ReviewBy(StrEnum):
+    """Who reviews an estimate (P10-D16, PROVISIONAL)."""
+
+    FINANCE = "FINANCE"
+    OWNER = "OWNER"
+
+
 class OpenComponent(StrEnum):
     """Cost components whose way of charging is a policy value here."""
 

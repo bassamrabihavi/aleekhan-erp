@@ -60,6 +60,8 @@ class Access:
 
 
 WRITE: Final = Access()
+# what the role finance_manager sees; it never holds hr.payroll.read (matrix, DEC-022)
+FINANCE_VIEW: Final = Access(breakdown=True, margin=True)
 
 
 def run_hidden(run: LabourRateRun | None) -> HiddenReason | None:

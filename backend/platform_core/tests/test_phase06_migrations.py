@@ -34,8 +34,8 @@ from platform_core.tests.test_phase05_migrations import without_v60
 
 P05_HEAD = (APP, "0050_phase05_integration")
 # 06.4: 0056 DEC-095 (c) + 0057 REV-0641; 06.6: 0058 + 0059; 06.8: 0060 matrix v6.1 (DEC-015 (a)) + 0061
-# matrix v6.2 (DEC-017 (b)); PHASE_10 (temporary numbers) 1001-1006 on top of 0061
-HEAD = (APP, "1006_phase10_jobs")
+# matrix v6.2 (DEC-017 (b)); PHASE_10 (temporary numbers) 1001-1007 on top of 0061
+HEAD = (APP, "1007_phase10_owner_review")
 GUARDS06 = import_module("platform_core.migrations.0052_phase06_db_guards")
 SEED06 = import_module("platform_core.migrations.0053_phase06_rollback_guard")
 GUARDS05 = import_module("platform_core.migrations.0047_phase05_db_guards")

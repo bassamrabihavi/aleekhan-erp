@@ -58,9 +58,9 @@ def _n() -> str:
 
 
 def ensure_phase10_catalogue() -> None:
-    """After a transactional flush: matrix v10.0 of 1004 and v10.1 of 1005, same frozen values (what it
-    withholds stays ungranted), and the job types of 1006. Call after ``ensure_phase06_catalogue`` (re-used
-    roles -> 10.0)."""
+    """After a transactional flush: matrix v10.0 of 1004, v10.1 of 1005 and v10.2 of 1007, same frozen values
+    (what 1004 withholds stays ungranted), and the job types of 1006. Call after ``ensure_phase06_catalogue``
+    (re-used roles -> 10.0)."""
     from platform_core.jobs.models import JobDefinition
 
     from .phase03_factories import _ensure_matrix_v30
@@ -72,8 +72,9 @@ def ensure_phase10_catalogue() -> None:
     v100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
     if not Permission.objects.filter(action__in=list(v100.PERMISSIONS)).exists():
         _ensure_matrix_v30(v100)  # generic: permissions, new roles, grants
-        with connection.schema_editor(atomic=False) as editor:  # and v10.1 of 1005
-            import_module("platform_core.migrations.1005_phase10_labour_overhead").grant(apps, editor)
+        with connection.schema_editor(atomic=False) as editor:  # and v10.1, v10.2
+            for later in ("1005_phase10_labour_overhead", "1007_phase10_owner_review"):
+                import_module(f"platform_core.migrations.{later}").grant(apps, editor)
 
 
 def sha(text: str) -> str:

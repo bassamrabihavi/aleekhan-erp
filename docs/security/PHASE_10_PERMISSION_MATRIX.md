@@ -1,9 +1,9 @@
-# Permission matrix v10.1 — PHASE_10 (costing, HR and pay, metrics)
+# Permission matrix v10.2 — PHASE_10 (costing, HR and pay, metrics)
 Status: P10-D1 option (a), **approved by the employer 2026-12-24 08:23 UTC** (applied since 2026-12-23 02:35 UTC as a default).
 A later answer becomes a new matrix version. Seeded by
 `backend/platform_core/migrations/1004_phase10_matrix_v100.py` (v10.0) and `1005_phase10_labour_overhead.py` (v10.1:
-`hr.labour_rate.run` for `hr_officer`, and the approvers of a pay change for `production_manager` and `owner_admin`; temporary
-numbers, reversible), pinned by
+`hr.labour_rate.run` for `hr_officer`, and the approvers of a pay change for `production_manager` and `owner_admin`) and
+`1007_phase10_owner_review.py` (v10.2: `costing.estimate.review` and the reads of estimates and their amounts for `owner_admin`, P10-D16 PROVISIONAL; temporary numbers, reversible), pinned by
 `backend/platform_core/tests/test_phase10_matrix.py`, which also reads the table below. To be moved into
 `PERMISSION_MATRIX_DRAFT.md` when the phases are merged. Conventions as there: `MFA` = fresh MFA, `BA` = business
 approval, `SoD` = maker ≠ checker, enforced by the engine. Scope: GLOBAL for every row.
@@ -23,11 +23,11 @@ that gain cells: `commercial_officer` (CO), `commercial_manager` (CM), `supply_o
 | `costing.material_price.read` |  | ● | ● | — | — | — | — | ● | ● | — | — | — |
 | `costing.material_price.propose` |  | — | — | — | — | — | — | ● | — | — | — | — |
 | `costing.material_price.approve` | MFA, BA, SoD | — | — | — | — | — | — | — | ● | — | — | — |
-| `costing.estimate.read` |  | ● | ● | — | — | ● | ● | — | — | — | — | — |
+| `costing.estimate.read` |  | ● | ● | — | — | ● | ● | — | — | ● | — | — |
 | `costing.estimate.manage` |  | ● | — | — | — | — | — | — | — | — | — | — |
-| `costing.estimate.review` | SoD | — | ● | — | — | — | — | — | — | — | — | — |
-| `costing.breakdown.read` |  | ● | ● | — | — | — | — | — | — | — | — | — |
-| `costing.margin.read` |  | ● | ● | — | — | — | ● | — | — | — | — | — |
+| `costing.estimate.review` | SoD | — | ● | — | — | — | — | — | — | ● | — | — |
+| `costing.breakdown.read` |  | ● | ● | — | — | — | — | — | — | ● | — | — |
+| `costing.margin.read` |  | ● | ● | — | — | — | ● | — | — | ● | — | — |
 | `costing.quote.read` |  | — | — | — | — | ● | ● | — | — | — | — | — |
 | `costing.quote.manage` |  | — | — | — | — | ● | ● | — | — | — | — | — |
 | `costing.quote.issue` | MFA, BA, SoD | — | — | — | — | — | ● | — | — | — | — | — |
@@ -58,7 +58,8 @@ Nobody holds, on purpose:
 - DEC-022, the employer's words: «مالک بغیر از مالی هم بتواند ببیند». Confirmed by his card of 2026-12-24 07:20 UTC: HR and the
   owner see individual pay; Finance does not. `owner_admin` is the role of the owner, who is also the
   main administrator (DEC-003). The other technical roles, `it_ops` and `security_auditor`, see nothing. **Whoever is
-  given `owner_admin` sees pay, and since v10.1 gives the last approval of a pay change.** It is his only approval in PHASE_10.
+  given `owner_admin` sees pay, and since v10.1 gives the last approval of a pay change.** It is his only business approval in PHASE_10; the review of an
+  estimate (v10.2) is maker ≠ checker only.
 - DEC-022, approvers (employer card 2026-12-23 10:32 UTC): performance stage = production manager, HR stage = HR manager,
   management stage = owner. `owner_admin` is a technical role, so this is a further entry in the explicit list of
   business approvals of the owner (32 -> 34 pairs, in `authz/policy.py` and in three database guards; same way as PHASE_01 to 06).
@@ -70,7 +71,8 @@ Nobody holds, on purpose:
 ## Our own choices, for the employer to confirm
 1. The commercial manager sees cost and margin (`costing.margin.read`), because he decides on the offer; the commercial
    officer does not, and neither sees the breakdown.
-2. The owner and the management viewer see no rate, price, estimate or quote; they see metrics only.
+2. The management viewer sees no rate, price, estimate or quote, only metrics. The owner sees no rate card, price list or quote; since
+   v10.2 he sees every estimate with its amounts (P10-D16 below).
 3. The owner sees all requests for a change, in every stage, because he may read all pay; he decides only the last stage.
 4. The commercial roles see the list of estimates (number, state, quantity) without any amount: an offer names one.
 5. Cost officer and finance manager see material prices. The supply roles see prices, nothing else.
@@ -112,6 +114,27 @@ PROVISIONAL (DEC-068 default, 2026-12-24 17:12 UTC): he picks style, BOM and OPC
 |---|---|---|---|
 | `GET /costing/estimate-bases` | `costing.estimate.manage` | COST | names and numbers of the active styles with an approved BOM and OPC revision, and the three ids `createEstimate` needs |
 | `GET /costing/estimates/{id}`, field `basis` | `costing.estimate.manage` besides `costing.estimate.read` | COST | the same names of the stored basis; absent for everybody else |
+
+## Who reviews an estimate (P10-D16)
+PROVISIONAL (DEC-068 default, 2026-12-24 23:25 UTC), option (a). `costing.estimate.review` is held by FIN and OA; the engine decides who may use
+it for which estimate:
+| The finance manager | Reviewer | The other one gets |
+|---|---|---|
+| sees the amounts | FIN | 403 `ESTIMATE_REVIEW_BY_FINANCE` |
+| does not see them, because a labour rate is hidden (P10-D8) | OA | 403 `ESTIMATE_REVIEW_BY_OWNER` |
+
+- One test for both: the function that hides the amounts on read, for what the role finance manager sees. It is asked inside the
+  transaction of the review, before the state, completeness and age of the estimate.
+- The refusals name no rate, group or person. Each leaves an audit row `costing.estimate.review` with the outcome DENIED.
+- Whoever may read an estimate sees in `review_by` who reviews it: also the cost officer and the commercial roles. That says at most that
+  some labour rate in it is hidden.
+- Maker ≠ checker for everybody. A person with both roles may review both kinds, but not his own.
+- The permission is no business approval, so the list of 34 approvals of the owner and its three database guards are unchanged.
+- **The owner reads estimates to decide on the amounts** (v10.2: `costing.estimate.read`, `costing.margin.read`, `costing.breakdown.read`). Our reading of
+  option (a), not a separate answer. It opens every estimate with total, unit cost and lines, also those that Finance reviews. Amounts with a
+  hidden rate also need his `hr.payroll.read` with a fresh MFA; without it they are absent for him too. He sees no quote, so no margin of an offer.
+- Showing him such amounts is logged as for everybody: one audit row `costing.restricted_rate.read` with the ids of the runs, and for a group
+  of one person also a row in `hr_pay_access_log` with that person. If the log cannot be written, nothing is shown.
 
 ## A request about a decider himself
 Nobody decides a request about himself, and nobody decides two stages of one request.

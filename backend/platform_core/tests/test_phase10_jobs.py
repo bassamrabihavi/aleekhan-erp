@@ -580,6 +580,6 @@ def test_the_job_types_go_and_come_back_with_1006() -> None:
         assert {j.job_type for j in monitoring.housekeeping_health()}.isdisjoint(PHASE10_TYPES)
         assert set(results().values()) == {"NOT_RUN"}
     finally:
-        migrate("1006_phase10_jobs")
+        migrate("1007_phase10_owner_review")  # the head
     assert types() == full
     assert service.run_job(PAY).state == "SUCCEEDED"

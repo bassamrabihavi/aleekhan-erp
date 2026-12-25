@@ -58,9 +58,9 @@ def test_v13_owner_holds_document_read_and_download_without_a_cap() -> None:
     )
     assert OWNER_V13 <= held
     assert (
-        owner.matrix_version == "10.1"
+        owner.matrix_version == "10.2"
     )  # v1.3 here, moved on by DEC-057 (v2.0 - v2.2), DEC-062 (v3.0), DEC-074 (v4.0), DEC-084 (v5.0, 0049),
-    # DEC-094 (v6.0, 0054), DEC-015 (v6.1, 0060), v10.0 (1004) and DEC-022 (v10.1, 1005)
+    # DEC-094 (v6.0, 0054), DEC-015 (v6.1, 0060), v10.0 (1004), DEC-022 (v10.1, 1005), v10.2 (1007)
     # not business-approval permissions -> 0017 did not touch the DB guard exception (0022 widened it to
     # the six pairs of DEC-057; 0033 to the 13 pairs of authz.policy.OWNER_BA_ACTIONS, DEC-062)
     assert not Permission.objects.filter(

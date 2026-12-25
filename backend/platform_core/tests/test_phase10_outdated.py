@@ -20,6 +20,7 @@ from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase10_factories as f
 from platform_core.devtools.phase01_factories import user
 from platform_core.devtools.phase02_engine import Who
+from platform_core.devtools.phase02_engine import holder as role_holder
 from platform_core.engine.errors import AleekhanError, ErrorCode
 from platform_core.engineering.bom_models import BomRevision
 from platform_core.engineering.opc_models import OpcOperation, OpcRevision
@@ -393,9 +394,9 @@ def test_no_offer_for_a_customer_who_is_not_active(maker: Who, checker: Who) -> 
 # ------------------------------------------------------------------------------------------------ over HTTP
 def test_the_warning_is_in_the_opened_estimate_only_and_tells_no_amount(http: None) -> None:
     """The commercial role sees the kinds and no figure. A hidden labour rate is just a rate."""
-    one, two = Session.of(w.holder(*w.COSTING)), Session.of(w.holder(*w.COSTING))
+    one, two = Session.of(w.holder(*w.COSTING)), Session.of(role_holder("owner_admin"))
     blind = Session.of(w.holder(*w.BLIND))
-    world = w.world()  # one person behind the labour rate: hidden
+    world = w.world()  # one person behind the labour rate: hidden, so the owner reviews it (P10-D16)
     made = one.do("createEstimate", world.body)
     assert "outdated_kinds" not in made
     assert one.ask("getEstimate", target=made["id"])["outdated_kinds"] == []

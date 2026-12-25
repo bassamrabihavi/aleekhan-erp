@@ -27,7 +27,9 @@ from django.db.models.functions import Now
 
 from platform_core.analytics import policy as metric_policy
 from platform_core.costing import policy
+from platform_core.costing.access import restricted_runs
 from platform_core.costing.models import (
+    Estimate,
     MaterialPriceRevision,
     RateRevision,
 )
@@ -38,6 +40,7 @@ from platform_core.devtools import phase10_factories as f
 from platform_core.devtools.engine_fixtures import caller, ensure_catalogue, give_role, person
 from platform_core.devtools.phase01_factories import SYN, org_unit, user
 from platform_core.devtools.phase02_engine import Who
+from platform_core.devtools.phase02_engine import holder as role_holder
 from platform_core.engineering.bom_models import BomLine, BomRevision
 from platform_core.engineering.opc_models import OpcResourceRequirement, OpcRevision
 from platform_core.engineering.time_models import TimePolicy, TimeStandard, TimeStudy
@@ -99,6 +102,12 @@ def holder(*permissions: str, mfa: bool = True) -> Who:
     who = person()
     give_role(who, code)
     return Who(who, caller(who, mfa=mfa))
+
+
+def reviewer(est: Estimate, finance: Who) -> Who:
+    """Who may review ``est`` (P10-D16): ``finance``, or an owner when Finance does not see its amounts.
+    The rule itself is tested in ``test_phase10_estimate_reviewer``."""
+    return role_holder("owner_admin") if est.pk in restricted_runs([est.pk]) else finance
 
 
 def narrow(who: Who, *, to_unit: bool = True) -> None:

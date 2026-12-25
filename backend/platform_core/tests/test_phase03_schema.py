@@ -296,6 +296,8 @@ def test_matrix_v30_seed_equals_section_9_of_the_matrix_document_cell_by_cell() 
     later.update({c: v100.MATRIX_VERSION for c in v100.PREVIOUS_VERSIONS})
     v101 = import_module("platform_core.migrations.1005_phase10_labour_overhead")  # DEC-022
     later.update({c: v101.MATRIX_VERSION for c in v101.PREVIOUS_VERSIONS})
+    v102 = import_module("platform_core.migrations.1007_phase10_owner_review")  # P10-D16
+    later.update({c: v102.MATRIX_VERSION for c in v102.PREVIOUS_VERSIONS})
     assert {c: (r.status, r.matrix_version) for c, r in roles.items()} == {
         c: ("ACTIVE", later.get(c, "3.0")) for c in V30_COLUMNS.values()
     }

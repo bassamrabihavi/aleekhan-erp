@@ -96,6 +96,8 @@ def expected_matrix_versions() -> dict[str, str]:
     out.update({r: v100.MATRIX_VERSION for r in v100.PREVIOUS_VERSIONS if r in out})
     v101 = import_module("platform_core.migrations.1005_phase10_labour_overhead")
     out.update({r: v101.MATRIX_VERSION for r in v101.PREVIOUS_VERSIONS if r in out})
+    v102 = import_module("platform_core.migrations.1007_phase10_owner_review")
+    out.update({r: v102.MATRIX_VERSION for r in v102.PREVIOUS_VERSIONS if r in out})
     return out
 
 

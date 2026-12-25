@@ -1,0 +1,3 @@
+FAILED platform_core/tests/test_phase10_estimate_reviewer.py::test_the_refusals_give_no_cause_and_are_audited
+1 failed, 10 passed in 125.00s (0:02:04)
+

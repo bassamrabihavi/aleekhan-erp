@@ -13,7 +13,7 @@ from platform_core.engineering.bom_models import BomRevision
 from platform_core.engineering.opc_models import OpcRevision, ResourceClass
 from platform_core.product_identity.models import StyleRevision
 
-from .access import Access, run_hidden
+from .access import FINANCE_VIEW, Access, run_hidden
 from .models import (
     CostComponent,
     Estimate,
@@ -25,7 +25,7 @@ from .models import (
     RateCard,
     RateRevision,
 )
-from .policy import HiddenReason, in_overhead_rate
+from .policy import HiddenReason, ReviewBy, in_overhead_rate
 from .pure import WAITING_UNIT, exact, unit_cost
 
 
@@ -129,6 +129,12 @@ def _line(ln: EstimateLine, operations: Mapping[Any, Any]) -> dict[str, Any]:
 
 def shows_cost(access: Access, restricted: bool) -> bool:
     return access.margin and (access.payroll or not restricted)
+
+
+def review_by(restricted: bool) -> ReviewBy:
+    """P10-D16 (a): the owner reviews an estimate whose amounts the finance manager does not see, the finance
+    manager every other one. The same test as for showing them (:func:`shows_cost`), not a second rule."""
+    return ReviewBy.FINANCE if shows_cost(FINANCE_VIEW, restricted) else ReviewBy.OWNER
 
 
 def estimate(

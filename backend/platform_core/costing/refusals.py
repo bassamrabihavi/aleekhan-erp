@@ -12,6 +12,7 @@ from types import MappingProxyType
 from typing import Final, NoReturn
 
 from platform_core.engine.errors import (
+    AccessDenied,
     AleekhanError,
     ErrorCode,
     FieldError,
@@ -43,6 +44,9 @@ class R10(StrEnum):
     QUOTE_ISSUED_IMMUTABLE = "QUOTE_ISSUED_IMMUTABLE"
     # --- 409 RULE_NOT_APPROVED (DEC-021 follow-ups)
     COSTING_METHOD_NOT_APPROVED = "COSTING_METHOD_NOT_APPROVED"
+    # --- 403 ACCESS_DENIED: the caller may review, but not this estimate (P10-D16)
+    ESTIMATE_REVIEW_BY_OWNER = "ESTIMATE_REVIEW_BY_OWNER"  # 10.3h
+    ESTIMATE_REVIEW_BY_FINANCE = "ESTIMATE_REVIEW_BY_FINANCE"  # 10.3h
     # --- 403 SELF_APPROVAL_FORBIDDEN
     APPROVER_IS_MAKER = "APPROVER_IS_MAKER"  # 10.3: same name as PHASE_04 .. 06
 
@@ -67,6 +71,7 @@ _BY_CODE: Final[dict[ErrorCode, tuple[R10, ...]]] = {
         R10.QUOTE_ISSUED_IMMUTABLE,
     ),
     ErrorCode.RULE_NOT_APPROVED: (R10.COSTING_METHOD_NOT_APPROVED,),
+    ErrorCode.ACCESS_DENIED: (R10.ESTIMATE_REVIEW_BY_OWNER, R10.ESTIMATE_REVIEW_BY_FINANCE),
     ErrorCode.SELF_APPROVAL_FORBIDDEN: (R10.APPROVER_IS_MAKER,),
 }
 REASON_CODE: Final[Mapping[R10, ErrorCode]] = MappingProxyType(
@@ -81,6 +86,8 @@ def error(reason: R10, *, field: str = "", detail: str = "") -> AleekhanError:
         return ValidationFailed(detail, errors=errors)
     if code == ErrorCode.STATE_TRANSITION_NOT_ALLOWED:
         return StateTransitionNotAllowed(detail, errors=errors)
+    if code == ErrorCode.ACCESS_DENIED:
+        return AccessDenied(detail, errors=errors)
     if code == ErrorCode.SELF_APPROVAL_FORBIDDEN:
         return SelfApprovalForbidden(detail, errors=errors)
     exc = RuleNotApproved(DEC_021, detail)

@@ -268,7 +268,17 @@ The question: a labour rate that would reveal one person's pay is hidden from Fi
 manager would then approve an estimate without seeing its total.
 - (a) The owner reviews such an estimate, the finance manager all others. **Recommended, applied.**
 - (b) The finance manager reviews it without seeing the amounts (the behaviour before this decision).
-Consequence of (a): the owner gets the review permission for these estimates only; maker is still not checker. State: being built.
+Consequence of (a): the owner reviews these estimates only, and reads all of them (item 3 below); maker is still not checker. State: built in 10.3h (server; the page follows).
+
+### Built in 10.3h — our own choices until the employer answers
+1. "Hidden" is the test that hides the amounts from the role finance manager, asked again at the moment of the review.
+2. A person with both roles may review both kinds, never an estimate he made himself. If the owner made it, another holder of
+   the owner role has to review it.
+3. **The owner sees every estimate with total, unit cost and lines.** This is our reading of the provisional option (a), not a separate answer of
+   the employer: whoever decides on the amounts has to see them, and he said on 2026-12-22 that the owner sees individual pay. He got
+   `costing.estimate.read`, `costing.margin.read` and `costing.breakdown.read` besides the review; going back removes all four. Amounts with a
+   hidden rate are shown to him after a fresh MFA only, and each time is logged.
+4. The offer on such an estimate is unchanged: the commercial manager reviews and issues it without seeing the margin.
 
 ## P10-D17 (P1) — second approval for assigning the HR officer role (REV-1204)
 Asked 2026-12-24 23:25 UTC, no answer yet; the two hours end 2026-12-25 01:25 UTC. **Today: the role is active at once.**

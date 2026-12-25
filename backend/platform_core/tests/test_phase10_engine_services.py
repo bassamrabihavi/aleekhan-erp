@@ -95,7 +95,8 @@ def estimated(who: Who, world: w.World, **over: Any) -> Estimate:
 
 def reviewed(maker: Who, checker: Who, world: w.World, **over: Any) -> Estimate:
     est = estimated(maker, world, **over)
-    return estimates.review_estimate(checker.caller, est.pk, note=SECRET, expected_version=est.row_version)
+    who = w.reviewer(est, checker)
+    return estimates.review_estimate(who.caller, est.pk, note=SECRET, expected_version=est.row_version)
 
 
 def offer(who: Who, est: Estimate, price: str = "100", **over: Any) -> tuple[Quote, QuoteRevision]:
@@ -347,7 +348,7 @@ def test_the_shipped_policy_without_an_overhead_rate_gives_no_total(
     est = estimated(maker, w.world())
     assert (est.completeness, est.total_amount_rial) == ("INCOMPLETE", None)
     refused(
-        R10.ESTIMATE_INCOMPLETE, estimates.review_estimate, checker.caller, est.pk,
+        R10.ESTIMATE_INCOMPLETE, estimates.review_estimate, w.reviewer(est, checker).caller, est.pk,
         note="x", expected_version=est.row_version,
     )  # fmt: skip
     shown = read.get_estimate(paid.caller, est.pk)

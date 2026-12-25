@@ -120,8 +120,8 @@ def test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matri
     leaf = _leaf()
     # PHASE_04 0039-0045 (04.2 / 04.3 / 04.6), PHASE_05 0046-0050 (05.2 / 05.6) and PHASE_06 0051-0054 (06.2)
     # + 0055 (06.3 R1) + 0056 (06.4, DEC-095 (c)) + 0057 (06.4 REV-0641) + 0058 + 0059 (06.6) + 0060 (06.8,
-    # matrix v6.1) + 0061 (06.8 final wiring, matrix v6.2) + PHASE_10 1001-1006 sit on top
-    assert leaf == (APP, "1006_phase10_jobs")
+    # matrix v6.1) + 0061 (06.8 final wiring, matrix v6.2) + PHASE_10 1001-1007 sit on top
+    assert leaf == (APP, "1007_phase10_owner_review")
     _drop_synthetic_new_kind_counters()
     schema_before, matrix_before = _snapshot(), _matrix()
     try:
@@ -316,6 +316,8 @@ def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
     v40_grants |= {(role, a, "SCOPE", "") for a, roles in v100.GRANTS.items() for role in roles}
     v101 = import_module("platform_core.migrations.1005_phase10_labour_overhead")
     v40_grants |= {(role, a, "SCOPE", "") for a, roles in v101.GRANTS.items() for role in roles}
+    v102 = import_module("platform_core.migrations.1007_phase10_owner_review")
+    v40_grants |= {(role, a, "SCOPE", "") for a, roles in v102.GRANTS.items() for role in roles}
     try:
         _migrate((APP, "0037_phase03_integration"))
         cons = _run_constraints()

@@ -17,6 +17,7 @@ answered: the owner and HR see pay; production manager, HR manager and owner dec
 | `1004_phase10_matrix_v100` | permission matrix v10.0: 29 permissions, 4 new roles, 40 grants; no person; no schema change | **refused** (`PHASE10_MATRIX_ROLLBACK_REFUSED`) while a person holds a new role |
 | `1005_phase10_labour_overhead` | `hr_labour_rate_run.reveals_pay` with its CHECK; one overhead card per driver; an overhead line may say `RATE_MISSING` without a source, a priced one names the card and number of its rate (trigger); matrix v10.1: `hr.labour_rate.run` for `hr_officer`, the pay stages of `production_manager` and `owner_admin` | **refused** (`PHASE10_LABOUR_ROLLBACK_REFUSED`) while a labour rate run, or an overhead line that is priced or has `RATE_MISSING`, exists |
 | `1006_phase10_jobs` | seeds three job types (`pay_effect_sweep`, `certificate_expiry_sweep`, `quote_expiry_sweep`); no schema change | the types go with their job runs; audit rows stay |
+| `1007_phase10_owner_review` | matrix v10.2: `costing.estimate.review`, `costing.estimate.read`, `costing.margin.read` and `costing.breakdown.read` for `owner_admin` (P10-D16); no schema change | the four grants are removed, the owner is back on 10.1; reviews stay |
 
 No existing table or trigger is changed. The only changed functions are the three guards that list the business approvals of
 the owner (`platform_role_permission_guard`, `platform_role_kind_guard`, `platform_permission_ba_guard`: two more entries, 1005);

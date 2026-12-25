@@ -1,0 +1,131 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.3",
+ "commit_sha": "working tree on e954692",
+ "status": "COMPLETE",
+ "scope": [
+  "10.3h: P10-D16 (a), the owner reviews an estimate whose amounts are hidden from Finance"
+ ],
+ "changes": [
+  "ADD migrations/1007_phase10_owner_review.py, tests/test_phase10_estimate_reviewer.py",
+  "MOD costing/estimates.py, views.py, read.py, access.py, policy.py, refusals.py, commands.py",
+  "MOD contract 10.10.0-draft and documents of PHASE_10",
+  "MOD pins of the migration head, the owner version and the matrix in tests"
+ ],
+ "migrations": [
+  "1007_phase10_owner_review"
+ ],
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy, makemigrations --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3h/logs/static.log"
+  },
+  {
+   "command": "pytest reviewer, first run (1 failed, 10 passed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3h/logs/pytest_reviewer_first_run_summary.log"
+  },
+  {
+   "command": "pytest engine, contract, API, security (2 failed, 216 passed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3h/logs/pytest_engine_api_two_failures_summary.log"
+  },
+  {
+   "command": "pytest corrected files (100 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3h/logs/pytest_corrected_files_rerun.log"
+  },
+  {
+   "command": "pytest matrix, schema, jobs, pins, events (312 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3h/logs/pytest_matrix_schema_pins.log"
+  },
+  {
+   "command": "pytest migrations of phases 05 and 06 (14 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3h/logs/pytest_migrations_05_06.log"
+  },
+  {
+   "command": "pytest migrations of phases 03 to 06 (1 failed, 27 passed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3h/logs/pytest_migrations_03_to_06_one_failure_summary.log"
+  },
+  {
+   "command": "pytest migrations of phase 03 after the correction (5 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3h/logs/pytest_migrations_03_rerun.log"
+  },
+  {
+   "command": "ops/db/roles_check.sh (384 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3h/logs/roles_check.log"
+  },
+  {
+   "command": "ops/backup/phase10_drill.sh (32 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3h/logs/phase10_drill.log"
+  },
+  {
+   "command": "follow-up: static checks",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3h/logs/static_r1.log"
+  },
+  {
+   "command": "follow-up: pytest reviewer, first run (2 failed, 11 passed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3h/logs/pytest_reviewer_r1_two_failures_summary.log"
+  },
+  {
+   "command": "follow-up: pytest reviewer, matrix, schema, pins (196 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3h/logs/pytest_matrix_a_r1.log"
+  },
+  {
+   "command": "follow-up: pytest pins of phases 02, 03, 05, events (129 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3h/logs/pytest_matrix_b_r1.log"
+  },
+  {
+   "command": "follow-up: pytest engine, contract, API, security (207 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3h/logs/pytest_engine_api_r1.log"
+  },
+  {
+   "command": "follow-up: pytest phase 03 migrations -k 0038 (1 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3h/logs/pytest_phase03_migrations_r1.log"
+  },
+  {
+   "command": "follow-up: ops/db/roles_check.sh with DATABASE_URL set (wrong database, refused)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3h/logs/roles_check_r1_wrong_env.log"
+  },
+  {
+   "command": "follow-up: ops/db/roles_check.sh (384 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3h/logs/roles_check_r1.log"
+  },
+  {
+   "command": "full suite; frontend and e2e; performance; general drill and rehearsal",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "security_evidence": [
+  "Read and review use the function that hides the amounts",
+  "The refusals give no cause and come before the state of the estimate",
+  "The owner got the review and three reads of estimates; hidden amounts need his hr.payroll.read with a fresh MFA, and each look is logged"
+ ],
+ "decisions": [
+  "P10-D16 (a) PROVISIONAL, DEC-068 default 2026-12-24 23:25 UTC"
+ ],
+ "risks": [
+  "The owner reads every estimate with its amounts, our reading of P10-D16 (a), not a separate answer",
+  "The commercial manager still reviews and issues an offer without seeing the margin"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-3h/logs/"
+ ],
+ "rollback": "revert; migrate platform_core 1006",
+ "review_request": "PASS"
+}

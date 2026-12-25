@@ -1,0 +1,5 @@
+E   AssertionError: assert {'LABOUR', 'M...ETUP_MACHINE'} == {'LABOUR', 'M...', 'MATERIAL'}
+E   AssertionError: assert {'LABOUR', 'M...ETUP_MACHINE'} == {'LABOUR', 'M...', 'MATERIAL'}
+FAILED platform_core/tests/test_phase10_estimate_reviewer.py::test_the_owner_sees_the_amounts_he_decides_on_and_each_look_is_logged[1]
+FAILED platform_core/tests/test_phase10_estimate_reviewer.py::test_the_owner_sees_the_amounts_he_decides_on_and_each_look_is_logged[2]
+2 failed, 11 passed in 119.92s (0:01:59)

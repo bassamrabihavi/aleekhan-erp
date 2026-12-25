@@ -28,8 +28,8 @@ BEFORE = (APP, "0038_dec073_dxf_run_retry")
 # PHASE_06 0051-0054 (06.2) sit on top too: empty here, they reverse first (refused while PHASE_06 data
 # or a v6.0 role holder exists - test_phase06_migrations.py / test_phase06_matrix.py)
 # 06.4: 0056 DEC-095 (c) + 0057 REV-0641; 06.6: 0058 + 0059; 06.8: 0060 matrix v6.1 (DEC-015 (a)) + 0061
-# matrix v6.2 (DEC-017 (b)); PHASE_10 (temporary numbers) 1001-1006 on top of 0061
-HEAD = (APP, "1006_phase10_jobs")
+# matrix v6.2 (DEC-017 (b)); PHASE_10 (temporary numbers) 1001-1007 on top of 0061
+HEAD = (APP, "1007_phase10_owner_review")
 P04_SEED = (APP, "0041_phase04_seed_catalogue")
 GUARDS = import_module("platform_core.migrations.0040_phase04_db_guards")
 SEED = import_module("platform_core.migrations.0041_phase04_seed_catalogue")
@@ -224,8 +224,8 @@ def test_0042_0043_reverse_to_0041_and_forward_restore_the_same_schema_and_matri
     assert _snapshot() == schema_before
     assert _catalogue() == catalogue_before
     owner = {r[0]: r[3] for r in _catalogue()["roles"]}
-    # v4.0 (0042) moved on by v5.0 (0049), v6.0 (0054), v6.1 (0060, DEC-015 (a)), v10.0 (1004), v10.1 (1005)
-    assert owner["owner_admin"] == "10.1"
+    # v4.0 (0042) moved on by v5.0 (0049), v6.0 (0054), v6.1 (0060), v10.0 (1004), then 1005 and 1007
+    assert owner["owner_admin"] == "10.2"
 
 
 def test_0042_reverse_is_refused_while_a_user_holds_a_v40_role() -> None:

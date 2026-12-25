@@ -1,0 +1,7 @@
+E   AssertionError: assert {('commercial...PE', ''), ...} == {('commercial...PE', ''), ...}
+E     
+E     Extra items in the left set:
+E     ('owner_admin', 'costing.estimate.review', 'SCOPE', '')
+E     Use -v to get more diff
+FAILED platform_core/tests/test_phase03_migrations.py::test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly
+1 failed, 27 passed in 2863.02s (0:47:43)

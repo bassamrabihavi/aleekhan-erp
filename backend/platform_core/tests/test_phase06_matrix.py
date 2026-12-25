@@ -58,10 +58,11 @@ V62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 V100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")  # moved some v6.0 roles on
 V101 = import_module("platform_core.migrations.1005_phase10_labour_overhead")
+V102 = import_module("platform_core.migrations.1007_phase10_owner_review")
 APP = "platform_core"
 # 06.4: 0056 DEC-095 (c) + 0057 REV-0641; 06.6: 0058 + 0059; 06.8: 0060 matrix v6.1 (DEC-015 (a)) + 0061
-# matrix v6.2 (DEC-017 (b)); PHASE_10 (temporary numbers) 1001-1006 on top of 0061
-HEAD = (APP, "1006_phase10_jobs")
+# matrix v6.2 (DEC-017 (b)); PHASE_10 (temporary numbers) 1001-1007 on top of 0061
+HEAD = (APP, "1007_phase10_owner_review")
 BEFORE = (APP, "0053_phase06_rollback_guard")
 V61_BEFORE = (APP, "0059_phase06_profile_revision_decision_guard")
 V62_BEFORE = (APP, "0060_dec015_matrix_v61")
@@ -90,6 +91,8 @@ STILL_WITHHELD = {"supply.requirement.run", "qa.material_hold.release"}
 
 def _version(code: str) -> str:
     """matrix_version of a PHASE_06 role after 0061 and PHASE_10 (1004 v10.0, 1005 v10.1)."""
+    if code in V102.PREVIOUS_VERSIONS:
+        return "10.2"
     if code in V101.PREVIOUS_VERSIONS:
         return "10.1"
     if code in V100.PREVIOUS_VERSIONS:

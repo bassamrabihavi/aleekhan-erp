@@ -162,11 +162,11 @@ def test_migration_0027_reverse_is_exact_and_forward_restores_it() -> None:
     before = _matrix_state()
     # 0033 (matrix v3.0, DEC-062), 0042 (v4.0, DEC-074 (a) APPROVED) and 0049 (v5.0, DEC-084: owner_admin and
     # management_viewer only) and 0054 (v6.0, DEC-094: owner_admin and management_viewer only) moved the three
-    # roles on, 0060 (v6.1, DEC-015 (a)) the owner again, 1004 (v10.0) both and 1005 (v10.1) the owner;
+    # roles on, 0060 (v6.1, DEC-015 (a)) the owner again, 1004 (v10.0) both and 1005, 1007 (v10.2) the owner;
     # 0027 alone writes 2.2 (checked below)
     assert before[2] == {
         **dict.fromkeys(V22.CHANGED_ROLES, "4.0"),
-        "owner_admin": "10.1",
+        "owner_admin": "10.2",
         "management_viewer": "10.0",
     }
     with connection.schema_editor(atomic=True) as editor:
