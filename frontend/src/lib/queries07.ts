@@ -1,10 +1,10 @@
 // Shared PHASE_07 queries (07.5): live reads of the shop floor and the short reference lists.
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PERM4 } from "../api/phase04";
-import { g5, PERM5 } from "../api/phase05";
-import { g7, get7, K7, PERM7, type Activity, type BatchTransfer, type DatedPage, type MaintenanceUnit, type OrderStatus, type ReasonCode, type ReasonKind, type ShiftInstance, type Station } from "../api/phase07";
+import { g5, PERM5, type MemberSkill, type WorkforceMember } from "../api/phase05";
+import { g7, get7, K7, PERM7, type Activity, type BatchOperation, type BatchTransfer, type DatedPage, type MaintenanceUnit, type OrderStatus, type ReasonCode, type ReasonKind, type ReworkOrder, type ShiftInstance, type Station } from "../api/phase07";
 import { useAuth } from "../auth/context";
 import { fetchAllOptions } from "./paging";
 
@@ -112,6 +112,84 @@ export function useLineBatches(lineId: string, serial: string) {
     enabled: lineId !== "",
     queryFn: async ({ signal }) => (await get7("/production/batches", g7.batchPage, { line_id: lineId, serial_number: serial || undefined, page_size: 50 }, signal)).data,
   });
+}
+
+/** What can be started of one batch: its operations with what stops them now, and its rework that is not finished. */
+export interface BatchWork {
+  operations: BatchOperation[];
+  reworks: ReworkOrder[];
+}
+const batchWork = (batchId: string, mayRework: boolean) => ({
+  queryKey: [...K7.lines, "work", batchId, mayRework],
+  queryFn: async ({ signal }: { signal: AbortSignal }): Promise<BatchWork> => {
+    const [ops, reworks] = await Promise.all([
+      get7(`/production/batches/${batchId}/operations`, g7.batchOps, undefined, signal).then((r) => r.data.items),
+      mayRework ? fetchAllOptions(async (p) => (await get7("/production/rework-orders", g7.reworkPage, { work_batch_id: batchId, ...p }, signal)).data, 10).then((r) => r.items) : [],
+    ]);
+    return { operations: ops, reworks: reworks.filter((w) => w.state === "OPEN" || w.state === "IN_PROGRESS") };
+  },
+  ...LIVE,
+});
+export function useBatchWork(batchId: string) {
+  const { can } = useAuth();
+  return useQuery({ ...batchWork(batchId, can(PERM7.reworkRead)), enabled: batchId !== "" && can(PERM7.batchRead) });
+}
+
+/** The operation and the batch of paused work. An operation that is on the line board is known from there (`known`: operation
+ * -> batch); rework of a finished operation is not on the board and is found through its rework order. */
+export interface PausedWork {
+  serial_number: string;
+  batch_no: string;
+  operation: BatchOperation | undefined;
+}
+export function usePausedWork(paused: readonly Activity[], known: ReadonlyMap<string, string>) {
+  const { can } = useAuth();
+  const mayRework = can(PERM7.reworkRead);
+  return useQuery({
+    queryKey: [...K7.lines, "paused", paused.map((a) => a.activity_id).sort().join()],
+    enabled: paused.length > 0 && can(PERM7.batchRead),
+    queryFn: async ({ signal }): Promise<ReadonlyMap<string, PausedWork>> => {
+      const batchOf = await Promise.all(paused.map(async (a) => known.get(a.batch_operation_id) ?? (a.rework_order_id && mayRework ? (await get7(`/production/rework-orders/${a.rework_order_id}`, g7.rework, undefined, signal)).data.work_batch_id : null)));
+      const ids = [...new Set(batchOf.filter((x) => x !== null))];
+      const batches = new Map(await Promise.all(ids.map(async (b) => {
+        const [head, ops] = await Promise.all([get7(`/production/batches/${b}`, g7.batch, undefined, signal), get7(`/production/batches/${b}/operations`, g7.batchOps, undefined, signal)]);
+        return [b, { ...head.data, operations: ops.data.items }] as const;
+      })));
+      return new Map(paused.flatMap((a, i) => {
+        const b = batches.get(batchOf[i] ?? "");
+        return b ? [[a.activity_id, { serial_number: b.serial_number, batch_no: b.batch_no, operation: b.operations.find((o) => o.batch_operation_id === a.batch_operation_id) }] as const] : [];
+      }));
+    },
+    ...LIVE,
+  });
+}
+
+/** The people the person may read: those whose home line is one of his lines. Nobody of another line is among them. */
+export function useMembers() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.shift, "members"],
+    enabled: can(PERM5.workforceRead),
+    queryFn: async ({ signal }): Promise<WorkforceMember[]> => (await fetchAllOptions(async (p) => (await get7("/resources/workforce", g5.memberPage, p, signal)).data, 10)).items.filter((m) => m.status === "ACTIVE"),
+    staleTime: 60_000,
+  });
+}
+/** Has the person an approved skill that holds on this day? Null while it is not known, or when his record is closed to the
+ * caller. Which skill an operation asks for is not readable for a supervisor, so this never decides a start. */
+export function useSkilled(memberIds: readonly string[], today: string): ReadonlyMap<string, boolean | null> {
+  const { can } = useAuth();
+  const all = useQueries({
+    queries: memberIds.map((id) => ({
+      queryKey: [...K7.shift, "skills", id],
+      enabled: can(PERM5.workforceRead),
+      queryFn: async ({ signal }: { signal: AbortSignal }): Promise<MemberSkill[]> => (await fetchAllOptions(async (p) => (await get7(`/resources/workforce/${id}/skills`, g5.skillPage, p, signal)).data, 5)).items,
+      staleTime: 60_000,
+    })),
+  });
+  return new Map(memberIds.map((id, i) => {
+    const rows = all[i]?.data;
+    return [id, rows ? rows.some((s) => s.status === "APPROVED" && s.skill_status === "TRAINED" && s.valid_from <= today && (s.valid_to === null || s.valid_to > today)) : null];
+  }));
 }
 
 /** Handovers between this line and others: `wait` for a count (or a new count), and what this line accepted, the newest

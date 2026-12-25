@@ -98,8 +98,22 @@ export interface BatchOperation {
   title_fa: string;
   line_id: string | null;
   state: string;
+  quality_gate: boolean;
+  wip_ready_qty: number;
   out_qty: number;
+  /** What would refuse a start now; skill, machine and people are checked by the start itself. */
+  start_blockers: string[];
   row_version: number;
+}
+/** Units that go through an operation once more (listReworkOrders). */
+export interface ReworkOrder {
+  rework_order_id: string;
+  work_batch_id: string;
+  batch_operation_id: string;
+  qty: number;
+  returned_qty: number;
+  scrapped_qty: number;
+  state: "OPEN" | "IN_PROGRESS" | "DONE" | "CANCELLED";
 }
 
 /** A batch as the search for a correction needs it (listWorkBatches). */
@@ -380,6 +394,7 @@ const own = shape<TerminalEntry>("entry_id", "batch_operation_row_version", "kin
 const activity = shape<Activity>("activity_id", "batch_operation_id", "state", "participants", "station_id", "row_version");
 const entry = shape<LedgerEntry>("entry_id", "batch_operation_id", "kind", "qty", "reverses_entry_id", "occurred_at", "corrected_by");
 const batchOp = shape<BatchOperation>("batch_operation_id", "title_fa", "seq_label", "row_version");
+const rework = shape<ReworkOrder>("rework_order_id", "work_batch_id", "batch_operation_id", "qty", "returned_qty", "scrapped_qty", "state");
 const shift = shape<ShiftInstance>("shift_instance_id", "line_id", "business_date", "status", "targets", "handover_id", "receiver_user_id", "corrected_by", "line_corrects_until", "row_version");
 const batch = shape<WorkBatch>("work_batch_id", "batch_no", "serial_number", "status");
 const transfer = shape<BatchTransfer>("batch_transfer_id", "work_batch_id", "batch_no", "serial_number", "from_line_id", "from_line_title_fa", "to_line_id", "to_line_title_fa", "proposed_qty", "received_qty", "status", "proposed_by", "sent_back_qty", "send_back_reason", "recounted_by_transfer_id", "corrected_by", "row_version");
@@ -414,7 +429,10 @@ export const g7 = {
   entryPage: pageOf(entry),
   /** every operation of the batch at once: this read has no pages */
   batchOps: (v: unknown): v is { items: BatchOperation[] } => isObj(v) && list(v.items, batchOp),
+  batch,
   batchPage: pageOf(batch),
+  rework,
+  reworkPage: pageOf(rework),
   transfer,
   transferPage: pageOf(transfer),
   outcome: (v: unknown): v is CommandOutcome => isObj(v) && ["RECORDED", "NOT_RECORDED", "IN_PROGRESS"].includes(String(v.state)),
@@ -474,6 +492,7 @@ export const PERM7 = {
   ledgerRead: "production.ledger.read",
   ledgerReverse: "production.ledger.reverse",
   batchRead: "production.batch.read",
+  reworkRead: "production.rework.read",
   transferPropose: "production.transfer.propose",
   transferReceive: "production.transfer.receive",
   shiftRead: "production.shift.read",

@@ -29,16 +29,17 @@ async function boardOf(p: Page, n: number, alarms: number, name = NAME): Promise
     await route.fulfill({ response: r, json: { ...((await r.json()) as object), lines } });
   });
 }
-/** Everything of the full screen that lies below or beside the screen, or outside its card. */
+/** Everything of the wall that lies below or beside the screen, or outside its card. */
 const lost = (p: Page): Promise<string[]> => p.evaluate(() => {
-  const root = document.fullscreenElement;
-  if (!root) return ["no full screen"];
+  const root = document.fullscreenElement ?? document.querySelector("html.p7wall .p7hall--full");
+  if (!root) return ["no wall layout"];
   const out: string[] = root.scrollHeight > root.clientHeight ? ["scrolls"] : [];
   const inside = (e: Element, box: { top: number; bottom: number; left: number; right: number }) => {
     const r = e.getBoundingClientRect();
     return r.width === 0 || (r.top >= box.top - 1 && r.bottom <= box.bottom + 1 && r.left >= box.left - 1 && r.right <= box.right + 1);
   };
   const say = (e: Element) => `${e.tagName}.${e.getAttribute("class") ?? ""}`;
+  if (document.documentElement.scrollHeight > innerHeight) out.push("page scrolls");
   for (const e of root.querySelectorAll("*")) if (!inside(e, { top: 0, left: 0, bottom: innerHeight, right: innerWidth })) out.push(say(e));
   for (const c of root.querySelectorAll('[data-testid="hall-line"]')) for (const e of c.querySelectorAll("*")) if (!inside(e, c.getBoundingClientRect())) out.push(`card ${say(e)}`);
   return out;
@@ -127,6 +128,38 @@ test("[simulated lines] a wall of three sizes: everything fits, all lines and al
   }
 });
 
+test("[simulated full screen of the browser] F11 and kiosk: the wall layout without the button, also at small resolutions; an ordinary window keeps the ordinary page", async ({ browser }) => {
+  const p = await who("pm", browser);
+  await boardOf(p, 14, 7);
+  await go7(p, URL48, "hall-grid");
+  await expect(p.locator(".p7hall--full")).toHaveCount(0);
+  await expect(p.getByTestId("main-nav")).toBeVisible();
+  // headless has no F11: the browser says «full screen» to the page as it does there
+  await p.addInitScript(() => {
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (q: string) => (q === "(display-mode: fullscreen)" ? ({ matches: sessionStorage.getItem("syn-f11") === "1", media: q, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as MediaQueryList) : real(q));
+  });
+  await p.evaluate(() => { sessionStorage.setItem("syn-f11", "1"); });
+  try {
+    for (const [width, height] of [[1920, 1080], [1366, 768], [3840, 2160], [1024, 768], [1000, 560]] as const) {
+      await p.setViewportSize({ width, height });
+      await go7(p, URL48, "hall-grid");
+      await expect(p.getByTestId("hall-alert")).toHaveCount(3);
+      await expect(p.getByTestId("main-nav")).toBeHidden();
+      expect(await lost(p), `${String(width)} x ${String(height)}`).toEqual([]);
+    }
+    await p.setViewportSize({ width: 390, height: 844 }); // a phone keeps the page that can be scrolled
+    await go7(p, URL48, "hall-grid");
+    await expect(p.getByTestId("hall-alert")).toHaveCount(7);
+  } finally {
+    await p.evaluate(() => { sessionStorage.removeItem("syn-f11"); });
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.unrouteAll({ behavior: "ignoreErrors" });
+    await go7(p, URL48, "hall-grid");
+    await expect(p.locator(".p7hall--full")).toHaveCount(0);
+  }
+});
+
 test("[simulated lines] long names, more lines and many alerts do not push the panels down; page buttons stay in one row", async ({ browser }) => {
   const p = await who("pm", browser);
   const at = async () => p.evaluate(async () => { await document.fonts.ready; await Promise.all(document.getAnimations().map((x) => x.finished.catch(() => undefined))); return ["hall-wall", "hall-alerts", "hall-public-data"].map((x) => Math.round((document.querySelector(`[data-testid="${x}"]`)?.getBoundingClientRect().top ?? 0) + scrollY)); });
@@ -141,6 +174,32 @@ test("[simulated lines] long names, more lines and many alerts do not push the p
       const now = await at();
       now.forEach((y, i) => { expect(Math.abs(y - (before[i] ?? 0)), `${String(width)}: ${String(n)} lines, ${String(alarms)} alerts`).toBeLessThanOrEqual(3); });
       expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      // state and figure beside or below each other, never over each other (REV-1225); a real percent is wider than the dash
+      expect(await p.getByTestId("hall-line").evaluateAll((cards) => cards.filter((c) => {
+        const big = c.querySelector(".p7hall__big");
+        const chip = c.querySelector(".chip");
+        if (!big || !chip) return true;
+        const was = big.textContent;
+        const text = chip.lastChild?.textContent ?? "";
+        if (chip.lastChild) chip.lastChild.textContent = "شیفت باز نشده";
+        big.textContent = "۱۰۰٪";
+        const of = document.createRange();
+        of.selectNodeContents(big);
+        const [a, b] = [of.getBoundingClientRect(), chip.getBoundingClientRect()];
+        // the ink of the figure, not the box of its font, which is much higher
+        const mark = big.appendChild(document.createElement("span"));
+        mark.style.cssText = "display:inline-block;width:0;height:0";
+        const base = mark.getBoundingClientRect().bottom;
+        const pen = document.createElement("canvas").getContext("2d");
+        if (!pen) return true;
+        const st = getComputedStyle(big);
+        pen.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+        const ink = pen.measureText("۱۰۰٪");
+        big.textContent = was;
+        if (chip.lastChild) chip.lastChild.textContent = text;
+        return a.left < b.right && b.left < a.right && base - ink.actualBoundingBoxAscent < b.bottom && b.top < base + ink.actualBoundingBoxDescent;
+      }).length), `${String(width)}: ${String(n)} lines`).toBe(0);
+      if (width === 390 && n === 12 && alarms === 12) await p.screenshot({ path: `${SCREENSHOT_DIR}/phase07-48-long-names-390.png`, fullPage: true });
       const bar = await p.locator(".p7hall__bar").evaluate((b) => [b.scrollWidth - b.clientWidth, ...[...b.querySelectorAll("button")].map((x) => x.getBoundingClientRect().top - (b.querySelector("button")?.getBoundingClientRect().top ?? 0))]);
       expect(bar.every((x) => x <= 0), String(bar)).toBe(true);
       // names whole, 44 px to press
@@ -260,6 +319,37 @@ roles.grant_role(o, user_id=u.pk, role_code="hall_display", scope_kind="GLOBAL",
       await expect(p.locator("main .page")).toHaveCount(1);
       await expect(p.locator("main .page")).toHaveAttribute("data-testid", "hall-page");
     }
+    // without the button: the wall layout, all lines and alerts by themselves, nothing cut (REV-1221)
+    await expect(p.getByTestId("main-nav")).toBeHidden();
+    await boardOf(p, 14, 7);
+    for (const [width, height] of [[1920, 1080], [1366, 768], [3840, 2160], [1366, 650], [1080, 1920]] as const) {
+      await p.setViewportSize({ width, height });
+      await go7(p, URL48, "hall-grid");
+      await expect(p.getByTestId("hall-alert")).toHaveCount(3);
+      expect(await lost(p), `${String(width)} x ${String(height)}`).toEqual([]);
+      await p.screenshot({ path: `${SCREENSHOT_DIR}/phase07-48-display-wall-${String(width)}x${String(height)}.png` });
+      if (height === 768) {
+        const lines = new Set<string>();
+        await expect.poll(async () => {
+          for (const x of await p.getByTestId("hall-line").locator("h3").allInnerTexts()) lines.add(x);
+          return lines.size;
+        }, { timeout: 75_000, intervals: [2_000] }).toBe(14);
+      }
+    }
+    // a tablet and a phone: the ordinary page, readable, with all alerts; its lines turn too
+    for (const [width, height] of [[1180, 820], [1024, 768], [768, 1024], [390, 844]] as const) {
+      await p.setViewportSize({ width, height });
+      await go7(p, URL48, "hall-grid");
+      await expect(p.getByTestId("hall-alert")).toHaveCount(7);
+      expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      expect(await p.getByTestId("hall-page").evaluate((e) => Math.min(...[...e.querySelectorAll("*")].filter((x) => x.childNodes.length > 0 && [...x.childNodes].some((c) => c.nodeType === 3 && c.textContent?.trim()) && x.getBoundingClientRect().width > 0).map((x) => Number.parseFloat(getComputedStyle(x).fontSize))))).toBeGreaterThanOrEqual(11);
+    }
+    const first = await p.getByTestId("hall-line").locator("h3").first().innerText();
+    await expect(p.getByTestId("hall-line").locator("h3").first()).not.toHaveText(first, { timeout: 20_000 });
+    await p.unrouteAll({ behavior: "ignoreErrors" });
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await go7(p, URL48, "hall-grid");
+    await expectNoAxeViolations(p);
     expect([...asked].filter((x) => !["/version", "/auth/login", "/auth/password/change", "/auth/session", "/me", "/me/permissions", "/production/public-board"].includes(x))).toEqual([]);
     // the technical status page too. It is public and may show for a moment, until the page knows who is signed in; its
     // probes hold nothing of the production
@@ -288,6 +378,18 @@ users.disable_user(o, User.objects.get(username=name).pk, reason=why)
     await p.getByTestId("login-submit").click();
     await expect(p.getByRole("alert").first()).toBeVisible();
     await expect(board).toHaveCount(0);
+    // enabled again: the first thing after the sign-in is the wall, without a touch
+    python7(`${as_owner}
+o = caller(User.objects.get(username="syn.e2e7.owner.${seed.run}"))
+users.enable_user(o, User.objects.get(username=name).pk, reason=why)
+`);
+    await p.getByTestId("login-username").fill(name);
+    await p.getByTestId("login-password").fill(fresh);
+    await p.getByTestId("login-submit").click();
+    await expect(p.locator("html.p7wall .p7hall--full")).toBeVisible();
+    // and it can be left without the menu
+    await p.getByTestId("wall-logout").click();
+    await expect(p.getByTestId("login-username")).toBeVisible();
   } finally {
     await ctx.close();
   }

@@ -180,6 +180,16 @@ export interface WorkforceMember {
   row_version: number;
 }
 
+/** A skill of a person for one class of work (listMemberSkills). */
+export interface MemberSkill {
+  skill_validity_id: string;
+  skill_status: "TRAINED" | "LEARNER";
+  valid_from: string;
+  /** the first day it does not hold any more */
+  valid_to: string | null;
+  status: string;
+}
+
 // ----------------------------------------------------------------------------------------- maintenance (51)
 export interface Machine {
   machine_id: string;
@@ -469,6 +479,7 @@ export const g5 = {
   calRevPage: pageOf(calRev),
   windows: (v: unknown): v is WorkingWindows => isObj(v) && Array.isArray(v.windows) && Array.isArray(v.short_days) && typeof v.working_minutes === "string",
   memberPage: pageOf(member),
+  skillPage: pageOf(shape<MemberSkill>("skill_validity_id", "skill_status", "valid_from", "valid_to", "status")),
   machine,
   machinePage: pageOf(machine),
   downtime,

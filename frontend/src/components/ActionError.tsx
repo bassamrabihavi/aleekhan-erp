@@ -9,8 +9,11 @@ import { toFaDigits } from "../lib/format";
 import { DECISION_FA } from "../lib/labels06";
 import { DECISION7 } from "../lib/labels07";
 
-/** `fields`: Persian names of the fields of the page, instead of their machine names. */
-export function ActionError({ error, fields }: { error: unknown; fields?: Readonly<Record<string, string>> | undefined }) {
+type Names = Readonly<Record<string, string>>;
+
+/** `fields`: Persian names of the fields of the page, instead of their machine names. `says`: a whole sentence of the page
+ * for a refusal, by "field:CODE" or by "CODE" alone, where the general text would not tell the person what to do. */
+export function ActionError({ error, fields, says }: { error: unknown; fields?: Names | undefined; says?: Names | undefined }) {
   if (!error) return null;
   const e = error instanceof ApiError ? error : new ApiError({ kind: "network", status: null });
   if (e.code === "RULE_NOT_APPROVED") {
@@ -29,7 +32,7 @@ export function ActionError({ error, fields }: { error: unknown; fields?: Readon
   return (
     <div className="notice notice--error" role="alert" data-testid="action-error">
       <strong>{e.messageFa}</strong>
-      <FieldList e={e} fields={fields} />
+      <FieldList e={e} fields={fields} says={says} />
       <RequestRef e={e} />
     </div>
   );
@@ -56,16 +59,23 @@ function VersionConflict({ e }: { e: ApiError }) {
   );
 }
 
-function FieldList({ e, fields }: { e: ApiError; fields?: Readonly<Record<string, string>> | undefined }) {
+function FieldList({ e, fields, says }: { e: ApiError; fields?: Names | undefined; says?: Names | undefined }) {
   if (e.fieldErrors.length === 0) return null;
   return (
     <ul className="notice__list">
-      {e.fieldErrors.map((f) => (
-        <li key={`${f.field}:${f.code}`}>
-          {fields?.[f.field] ?? <code dir="ltr">{f.field || "—"}</code>}:{" "}
-          {fieldErrorLabel(f.code) ?? <code dir="ltr">{f.code}</code>}
-        </li>
-      ))}
+      {e.fieldErrors.map((f) => {
+        const said = says?.[`${f.field}:${f.code}`] ?? says?.[f.code];
+        return (
+          <li key={`${f.field}:${f.code}`}>
+            {said ?? (
+              <>
+                {fields?.[f.field] ?? <code dir="ltr">{f.field || "—"}</code>}:{" "}
+                {fieldErrorLabel(f.code) ?? <code dir="ltr">{f.code}</code>}
+              </>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
