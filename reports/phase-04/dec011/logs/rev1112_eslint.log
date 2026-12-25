@@ -1,0 +1,15 @@
+# command: npm run lint
+# cwd: ~/aleekhan-erp/frontend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: PLAYWRIGHT_BROWSERS_PATH=/tmp/pwb
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-25T01:47:04Z
+# ---- output
+
+> aleekhan-frontend@0.0.0 lint
+> eslint --max-warnings=0 .
+
+# exit code: 0
+# finished (UTC): 2026-12-25T01:48:01Z

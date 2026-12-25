@@ -23,6 +23,7 @@ export const ROLES4 = {
   enga2: "engineering_approver",
   tso: "time_study_observer",
   pm: "production_manager",
+  plm: "planning_manager", // REV-1112: the publisher of a time standard (matrix v6.3, DEC-011 item 5)
   po: "planning_officer",
   viewer: "management_viewer",
   emp: "employee",
@@ -47,7 +48,8 @@ export interface Seed4 {
 
 const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../backend");
 
-function py(code: string, tag: string): string {
+/** Runs a Django console snippet against the throw-away E2E DB; returns the value printed after `<tag>:`. */
+export function py(code: string, tag: string): string {
   const python = process.env.E2E_PYTHON;
   if (!python) throw new Error("E2E_PYTHON not set (run through scripts/e2e.sh)");
   const r = spawnSync(python, ["manage.py", "shell", "-c", code], { cwd: backendDir, encoding: "utf8", env: process.env });

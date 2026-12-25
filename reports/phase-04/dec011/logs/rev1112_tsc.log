@@ -1,0 +1,15 @@
+# command: npm run typecheck
+# cwd: ~/aleekhan-erp/frontend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: PLAYWRIGHT_BROWSERS_PATH=/tmp/pwb
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-25T01:46:46Z
+# ---- output
+
+> aleekhan-frontend@0.0.0 typecheck
+> tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json
+
+# exit code: 0
+# finished (UTC): 2026-12-25T01:47:04Z
