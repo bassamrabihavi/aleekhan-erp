@@ -3,32 +3,36 @@
 //     accepted or disputed by the supervisor of the NEXT working day (DEC-118 (a)); the same person on both sides is marked;
 //   * figures of one person: per operation, never summed, never ranked, no export (DEC-120 (c)); presence is yes / no;
 //   * a stop of the line is recorded here with an approved reason (DEC-119 (a)); a wrong entry is reversed here after the
-//     operator (DEC-117 (a));
+//     operator (DEC-117 (a)); a stop of an earlier day that nobody recorded only by the production manager, with a reason and
+//     marked as late (packet part 4, question 10, provisional);
+//   * a count of another line that both sides confirmed and that was wrong is sent back with a reason; the sender counts again
+//     and this line counts anew (packet part 4, question 9, provisional). Handing over for the first time has no place here;
 //   * no SWU figure, no percent (DEC-113): «تعیین نشده».
 // The rows are in the order of the people's names; there is no sorting by a figure.
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 
 import { get5, g5, PERM5, type Downtime } from "../api/phase05";
-import { g7, get7, K7, PERM7, send7, type Activity, type BatchOperation, type Handover, type LedgerEntry, type LineRow, type Performance, type PerformanceRow, type PresenceBoard, type ProductionStop, type ReasonCode, type ShiftInstance, type ShiftPlan, type Station } from "../api/phase07";
+import { g7, get7, K7, PERM7, send7, type Activity, type BatchOperation, type BatchTransfer, type Handover, type LedgerEntry, type LineRow, type Performance, type PerformanceRow, type PresenceBoard, type ProductionStop, type ReasonCode, type ShiftInstance, type ShiftPlan, type Station } from "../api/phase07";
 import { useAuth } from "../auth/context";
 import { DataView } from "../components/DataView";
 import { Dialog } from "../components/Dialog";
 import { Field } from "../components/Form";
+import { JalaliDateField } from "../components/Phase02";
 import { TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { useOnline } from "../lib/hooks";
 import { formatJalaliDate, todayTehranIso, toLatinDigits } from "../lib/jalali";
 import { toneLabel, type ToneLabel } from "../lib/labels";
-import { clockFa, ENTRY_KIND, minutesFa, minutesInput, NO_SWU_WHY, pieces, SHIFT_STATUS, stopMinutes } from "../lib/labels07";
+import { clockFa, ENTRY_KIND, lateSpan, minutesFa, minutesInput, NO_SWU_WHY, pieces, SHIFT_STATUS, stopMinutes } from "../lib/labels07";
 import { fetchAllOptions } from "../lib/paging";
-import { useHandover, useLineBatches, useLineBoard, useOpenActivities, usePerformance, usePresence, useReasonNames, useReasons, useServerClock, useShiftPlan, useShifts, useStations, useStops, useWaitingShifts } from "../lib/queries07";
+import { useHandover, useLineBatches, useLineBoard, useOpenActivities, usePerformance, usePresence, useReasonNames, useReasons, useServerClock, useShiftPlan, useShifts, useStations, useStops, useTransfers, useWaitingShifts } from "../lib/queries07";
 import type { Intent } from "../lib/useIntent";
 import { useSaver, type Save } from "../lib/useSaver";
 import { moved, others, useSeen } from "../lib/useSeen";
 import { Denied, InfoButtons, SearchField, StatusFilter } from "./engTemplate";
-import { AlertsPanel, Answer, Bar7, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, LookButton, NoSwu, OfflineStrip, ReasonChoices, RefreshButton, RulesPanel, SavedStrip, SaveState, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep, type Event7 } from "./phase07Shared";
+import { AlertsPanel, Answer, Bar7, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, LookButton, NoSwu, OfflineStrip, PiecesField, ReasonChoices, RefreshButton, RulesPanel, SavedStrip, SaveState, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep, type Event7 } from "./phase07Shared";
 
 const TITLE = "داشبورد سرپرست خط و تحویل شیفت";
 const OWNER = "مالک: تولید. منبع: شیفت باز خط، حضور ثبت‌شده، دفتر تعداد تولید و توقف‌ها. کارکرد هر نفر را خود او، سرپرست خط، مدیر تولید و مدیریت می‌بینند.";
@@ -42,7 +46,7 @@ const STATE: Record<string, ToneLabel> = {
   UNKNOWN: { label: "حضور ثبت نشده", tone: "neutral" },
 };
 
-type Open = "handover" | "presence" | "stop" | "fix" | "target" | "open" | "withdraw" | "stops" | null;
+type Open = "sendback" | "late" | "handover" | "presence" | "stop" | "fix" | "target" | "open" | "withdraw" | "stops" | null;
 
 export function ShiftSupervisorPage() {
   const { can } = useAuth();
@@ -83,6 +87,7 @@ function Supervisor() {
   const stations = useStations(can(PERM7.stationRead) && lineId ? lineId : null);
   const stops = useStops(lineId);
   const reasons = useReasonNames();
+  const transfers = useTransfers(lineId);
   const lastHandover = useHandover(last?.handover_id);
   const ownHandover = useHandover(shift?.handover_id);
 
@@ -92,7 +97,8 @@ function Supervisor() {
   const [receiving, setReceiving] = useState<ShiftInstance | null>(null);
   const [person, setPerson] = useState<string | null>(null);
   const [ending, setEnding] = useState<ProductionStop | null>(null);
-  const close = useCallback(() => { setOpen(null); setEnding(null); setPerson(null); setReceiving(null); }, [setOpen, setEnding, setPerson, setReceiving]);
+  const [counting, setCounting] = useState<BatchTransfer | null>(null);
+  const close = useCallback(() => { setOpen(null); setEnding(null); setPerson(null); setReceiving(null); setCounting(null); }, [setOpen, setEnding, setPerson, setReceiving, setCounting]);
   const { intent, save, saved, setSaved } = useSaver(close);
   const show = (o: Open) => { intent.reset(); setOpen(o); };
 
@@ -120,7 +126,7 @@ function Supervisor() {
   const first = targets[0];
   const revised = targets.length > 1 ? targets[targets.length - 1] : undefined;
   const minutes = (v: string | undefined) => (v === undefined ? "ثبت نشده" : `${minutesFa(v)} نفر-دقیقه`);
-  const inDialog = open !== null || ending !== null || receiving !== null;
+  const inDialog = open !== null || ending !== null || receiving !== null || counting !== null;
 
   return (
     <T7Page
@@ -192,7 +198,7 @@ function Supervisor() {
           </section>
           <AlertsPanel
             loading={board.isPending}
-            items={alertsOf({ shift, forgotten, pending, me: manage ? me?.user.user_id : undefined, lastHandover: lastHandover.data, ownHandover: ownHandover.data, plan: plan.data, openStops, reasons: reasons.data, off, manage, noReasons: reasons.isSuccess && ![...reasons.data.values()].some((r) => r.kind === "LINE_STOP" && r.status === "ACTIVE"), record: recordWhy === null, onReceive: (s) => { intent.reset(); setReceiving(s); }, onStops: () => { show("stops"); } })}
+            items={[...transferAlerts(transfers.data?.wait ?? [], lineId, { receive: can(PERM7.transferReceive), propose: can(PERM7.transferPropose) }, off, (t) => { intent.reset(); setCounting(t); }), ...alertsOf({ shift, forgotten, pending, me: manage ? me?.user.user_id : undefined, lastHandover: lastHandover.data, ownHandover: ownHandover.data, plan: plan.data, openStops, reasons: reasons.data, off, manage, noReasons: reasons.isSuccess && ![...reasons.data.values()].some((r) => r.kind === "LINE_STOP" && r.status === "ACTIVE"), record: recordWhy === null, onReceive: (s) => { intent.reset(); setReceiving(s); }, onStops: () => { show("stops"); } })]}
           />
         </>
       }
@@ -228,10 +234,13 @@ function Supervisor() {
       {(open === "handover" && closing?.status !== "OPEN") || (open === "withdraw" && !shift) ? <GoneDialog title="این شیفت دیگر باز نیست" intent={intent} onClose={close}>وضعیت شیفت در این فاصله عوض شده است. صفحه تازه شد.</GoneDialog> : null}
       {receiving ? <ReceiveDialog from={receiving} me={me?.user.user_id} intent={intent} save={save} onClose={close} /> : null}
       {open === "presence" && presence.data ? <PresenceDialog board={presence.data} intent={intent} save={save} onClose={close} /> : null}
-      {open === "stop" ? <StopDialog lineId={lineId} stations={stations.data ?? []} clock={clock} intent={intent} save={save} onClose={close} /> : null}
+      {open === "late" ? <LateStopDialog lineId={lineId} stations={stations.data ?? []} today={today} stops={(stops.data?.items ?? []).filter((x) => x.recorded_late && x.status !== "CANCELLED")} names={reasons.data} intent={intent} save={save} onClose={close} /> : null}
+      {open === "stop" ? <StopDialog lineId={lineId} onLate={() => { show("late"); }} stations={stations.data ?? []} clock={clock} intent={intent} save={save} onClose={close} /> : null}
       {open === "stops" ? <StopsDialog stops={openStops} reasons={reasons.data} onEnd={(x) => { setOpen(null); setEnding(x); }} onClose={close} /> : null}
       {ending ? <EndStopDialog opened={ending} now={stops.data?.items.find((x) => x.production_downtime_id === ending.production_downtime_id)} name={reasons.data?.get(ending.reason_code_id)?.title_fa ?? "توقف"} intent={intent} save={save} onClose={close} /> : null}
-      {open === "fix" ? <FixDialog lineId={lineId} rows={rows} intent={intent} save={save} onClose={close} /> : null}
+      {open === "fix" ? <FixDialog lineId={lineId} rows={rows} onSendBack={transfers.data?.accepted.length ? () => { show("sendback"); } : null} intent={intent} save={save} onClose={close} /> : null}
+      {open === "sendback" && transfers.data ? <SendBackDialog rows={transfers.data.accepted} more={transfers.data.more} me={me?.user.user_id} intent={intent} save={save} onClose={close} /> : null}
+      {counting ? <CountDialog key={counting.batch_transfer_id} opened={counting} now={transfers.data?.wait.find((t) => t.batch_transfer_id === counting.batch_transfer_id && t.status === counting.status)} incoming={counting.status === "PROPOSED"} me={me?.user.user_id} intent={intent} save={save} onClose={close} /> : null}
       {open === "target" && shift ? <TargetDialog shift={shift} intent={intent} save={save} onClose={close} /> : null}
       {open === "open" ? <OpenDialog lineId={lineId} plan={plan} intent={intent} save={save} onClose={close} /> : null}
       {open === "withdraw" && shift ? <WithdrawDialog shift={shift} intent={intent} save={save} onClose={close} /> : null}
@@ -294,6 +303,20 @@ function cycle(shift: ShiftInstance | null, presence: PresenceBoard | undefined,
   ];
 }
 
+const NO_REASONS = "فهرست علت‌های توقف خط هنوز از کارخانه گرفته نشده است؛ توقف بدون علت ثبت نمی‌شود.";
+const goodsOf = (t: BatchTransfer) => `سریال ${toFaDigits(t.serial_number)} · دسته ${toFaDigits(t.batch_no)}`;
+/** What waits for a count of this line: a handover of another line, or an own one that came back. */
+function transferAlerts(wait: readonly BatchTransfer[], lineId: string, may: { receive: boolean; propose: boolean }, off: string | null, onCount: (t: BatchTransfer) => void): Alert7[] {
+  return wait.flatMap((t): Alert7[] => {
+    const go = (label: string, testId: string) => <button type="button" className="btn btn--outline btn--small" disabled={off !== null} onClick={() => { onCount(t); }} data-testid={testId}>{label}</button>;
+    if (t.status === "PROPOSED" && t.to_line_id === lineId && may.receive)
+      return [{ key: `in-${t.batch_transfer_id}`, tone: "decision", text: `${t.from_line_title_fa} ${toFaDigits(t.proposed_qty)} دست کامل ${t.recount_of ? "پس از شمارش دوباره " : ""}تحویل داده است؛ ${goodsOf(t)}.`, action: go("شمارش و دریافت", "transfer-receive-open") }];
+    if (t.status === "SENT_BACK" && t.from_line_id === lineId && may.propose)
+      return [{ key: `back-${t.batch_transfer_id}`, tone: "danger", text: `${t.to_line_title_fa} شمارش تحویل را برگردانده است؛ ${goodsOf(t)}. دلیل: ${t.send_back_reason ?? "—"}`, action: go("شمارش دوباره", "transfer-recount-open") }];
+    return [];
+  });
+}
+
 interface AlertIn {
   shift: ShiftInstance | null;
   forgotten: ShiftInstance | null;
@@ -345,8 +368,10 @@ function eventsOf(targets: ShiftInstance["targets"], stops: readonly ProductionS
   const items: (Event7 & { t: string })[] = [];
   for (const t of targets) items.push({ key: `t${String(t.revision_no)}`, t: t.created_at, at: clockFa(t.created_at), text: t.revision_no === 1 ? "هدف شیفت ثبت شد" : `هدف اصلاح شد: ${t.reason}`, tone: "ok" });
   for (const s of stops) {
-    if (Date.parse(s.started_at) < from || s.status === "CANCELLED") continue;
+    if (s.status === "CANCELLED") continue;
     const name = reasons?.get(s.reason_code_id)?.title_fa ?? "توقف";
+    if (s.recorded_late && Date.parse(s.recorded_at) >= from) items.push({ key: `l${s.production_downtime_id}`, t: s.recorded_at, at: clockFa(s.recorded_at), text: `توقف خط در ${formatJalaliDateTime(s.started_at)} دیرهنگام ثبت شد: ${name}. دلیل: ${s.late_reason ?? "—"}`, tone: "warn" });
+    if (Date.parse(s.started_at) < from) continue;
     items.push({ key: `s${s.production_downtime_id}`, t: s.started_at, at: clockFa(s.started_at), text: `توقف خط: ${name}`, tone: "warn" });
     if (s.ended_at) items.push({ key: `e${s.production_downtime_id}`, t: s.ended_at, at: clockFa(s.ended_at), text: `پایان توقف: ${name}`, tone: "ok" });
   }
@@ -605,22 +630,37 @@ function TargetDialog({ shift, intent, save, onClose }: Act & { shift: ShiftInst
   );
 }
 
-function useMachineStops(lineId: string, enabled: boolean) {
+/** `past`: also those that are over, for a stop of an earlier day. */
+function useMachineStops(lineId: string, enabled: boolean, past = false) {
   const { can } = useAuth();
   return useQuery({
-    queryKey: [...K7.stops, "machines", lineId],
+    queryKey: [...K7.stops, "machines", lineId, past],
     enabled: enabled && can(PERM5.machineRead),
     queryFn: async ({ signal }): Promise<{ stop: Downtime; name: string }[]> => {
       const [stops, machines] = await Promise.all([
-        fetchAllOptions(async (p) => (await get5("/maintenance/downtimes", g5.downtimePage, { ...p, status: "OPEN" }, signal)).data, 5),
+        fetchAllOptions(async (p) => (await get5("/maintenance/downtimes", g5.downtimePage, past ? p : { ...p, status: "OPEN" }, signal)).data, 5),
         fetchAllOptions(async (p) => (await get5("/maintenance/machines", g5.machinePage, p, signal)).data, 5),
       ]);
-      return stops.items.flatMap((s) => { const m = machines.items.find((x) => x.machine_id === s.machine_id && x.home_line_id === lineId); return m ? [{ stop: s, name: m.title_fa }] : []; });
+      return stops.items.filter((s) => s.status !== "CANCELLED").flatMap((s) => { const m = machines.items.find((x) => x.machine_id === s.machine_id && x.home_line_id === lineId); return m ? [{ stop: s, name: m.title_fa }] : []; });
     },
   });
 }
 
-function StopDialog({ lineId, stations, clock, intent, save, onClose }: Act & { lineId: string; stations: readonly Station[]; clock: () => number | null }) {
+/** The reason that names the machine names its record in Maintenance (P07-INV-12). */
+function MachinePick({ query, value, onChange, past = false }: { query: ReturnType<typeof useMachineStops>; value: string; onChange: (id: string) => void; past?: boolean }) {
+  const at = (iso: string) => (past ? formatJalaliDateTime(iso) : clockFa(iso));
+  return (
+    <DataView query={query} loading="در حال دریافت خرابی‌ها…" errorTitle="خرابی ماشین‌ها دریافت نشد">
+      {(rows) => rows.length === 0 ? <p className="p6warn" role="status">برای ماشین‌های این خط توقفی در نگهداری ثبت نشده است؛ اول خرابی ماشین ثبت شود.</p> : <Field label="توقف ماشین در نگهداری">{(id) => <select id={id} className="input p7select" value={value} onChange={(e) => { onChange(e.target.value); }}><option value="">انتخاب کنید</option>{rows.map((m) => <option key={m.stop.downtime_id} value={m.stop.downtime_id}>{`${m.name} از ${at(m.stop.start_at)}`}</option>)}</select>}</Field>}
+    </DataView>
+  );
+}
+function StationPick({ stations, value, onChange }: { stations: readonly Station[]; value: string; onChange: (id: string) => void }) {
+  return <Field label="ایستگاه (خالی: کل خط)">{(id) => <select id={id} className="input p7select" value={value} onChange={(e) => { onChange(e.target.value); }}><option value="">کل خط</option>{stations.map((s) => <option key={s.station_id} value={s.station_id}>{s.title_fa}</option>)}</select>}</Field>;
+}
+
+function StopDialog({ lineId, stations, clock, intent, save, onClose, onLate }: Act & { lineId: string; stations: readonly Station[]; clock: () => number | null; onLate: () => void }) {
+  const manager = useAuth().rolesFor(PERM7.downtimeRecord).has("production_manager");
   const [reason, setReason] = useState("");
   const [at, setAt] = useState<"reason" | "when">("reason");
   const [ago, setAgo] = useState("۰");
@@ -633,7 +673,8 @@ function StopDialog({ lineId, stations, clock, intent, save, onClose }: Act & { 
   if (at === "reason") {
     return (
       <StepDialog key="reason" title="توقف خط — علت" onClose={onClose} intent={intent} testId="stop-dialog" submit="بعدی: زمان" disabled={!reason} onSubmit={() => { setAt("when"); return Promise.resolve(true); }}>
-        <ReasonChoices kind="LINE_STOP" legend="علت توقف" value={reason} onChange={setReason} empty="فهرست علت‌های توقف خط هنوز از کارخانه گرفته نشده است؛ توقف بدون علت ثبت نمی‌شود." />
+        {manager ? <button type="button" className="btn btn--link" onClick={onLate} data-testid="late-open">توقف روزهای قبل که ثبت نشده است</button> : null}
+        <ReasonChoices kind="LINE_STOP" legend="علت توقف" value={reason} onChange={setReason} empty={NO_REASONS} />
       </StepDialog>
     );
   }
@@ -649,13 +690,63 @@ function StopDialog({ lineId, stations, clock, intent, save, onClose }: Act & { 
     <StepDialog key="when" title="توقف خط — زمان" onClose={onClose} intent={intent} testId="stop-dialog" submit="ثبت توقف خط" disabled={minutes === null || (picked?.needs_machine === true && !machine)} onSubmit={send}>
       <p className="lead">{picked?.title_fa}</p>
       <Field label="چند دقیقه پیش شروع شد؟ (۰: همین حالا)">{(id) => <input id={id} className="input p7select" inputMode="numeric" autoComplete="off" maxLength={4} value={ago} onChange={(e) => { setAgo(toFaDigits(e.target.value)); }} data-testid="stop-ago" />}</Field>
-      <Field label="ایستگاه (خالی: کل خط)">{(id) => <select id={id} className="input p7select" value={station} onChange={(e) => { setStation(e.target.value); }}><option value="">کل خط</option>{stations.map((s) => <option key={s.station_id} value={s.station_id}>{s.title_fa}</option>)}</select>}</Field>
-      {picked?.needs_machine ? (
-        <DataView query={machines} loading="در حال دریافت خرابی‌ها…" errorTitle="خرابی ماشین‌ها دریافت نشد">
-          {(rows) => rows.length === 0 ? <p className="p6warn" role="status">برای ماشین‌های این خط توقفی در نگهداری ثبت نشده است؛ اول خرابی ماشین ثبت شود.</p> : <Field label="توقف ماشین در نگهداری">{(id) => <select id={id} className="input p7select" value={machine} onChange={(e) => { setMachine(e.target.value); }}><option value="">انتخاب کنید</option>{rows.map((m) => <option key={m.stop.downtime_id} value={m.stop.downtime_id}>{`${m.name} از ${clockFa(m.stop.start_at)}`}</option>)}</select>}</Field>}
-        </DataView>
-      ) : null}
+      <StationPick stations={stations} value={station} onChange={setStation} />
+      {picked?.needs_machine ? <MachinePick query={machines} value={machine} onChange={setMachine} /> : null}
       <p className="field__hint">کار باز نفرات با این ثبت متوقف نمی‌شود؛ هر اپراتور کار خود را در ترمینال متوقف می‌کند.</p>
+    </StepDialog>
+  );
+}
+
+/** A stop of an earlier day that nobody recorded (packet part 4, question 10): the production manager, with a reason. It
+ * stays marked as recorded late. */
+function LateStopDialog({ lineId, stations, today, stops, names, intent, save, onClose }: Act & { lineId: string; stations: readonly Station[]; today: string; stops: readonly ProductionStop[]; names: ReadonlyMap<string, ReasonCode> | undefined }) {
+  const [reason, setReason] = useState("");
+  const [at, setAt] = useState<"reason" | "when">("reason");
+  const [day, setDay] = useState<string | null>(null);
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [runs, setRuns] = useState(false);
+  const [station, setStation] = useState("");
+  const [machine, setMachine] = useState("");
+  const [why, setWhy] = useState("");
+  const picked = useReasons("LINE_STOP").data?.find((r) => r.reason_code_id === reason);
+  const machines = useMachineStops(lineId, picked?.needs_machine ?? false, true);
+  const span = lateSpan(day, toLatinDigits(start), runs ? null : toLatinDigits(end));
+  const early = day === null || day < today;
+  if (at === "reason") {
+    return (
+      <StepDialog key="reason" title="توقف روزهای قبل — علت" onClose={onClose} intent={intent} testId="late-dialog" submit="بعدی: زمان" disabled={!reason} onSubmit={() => { setAt("when"); return Promise.resolve(true); }}>
+        <p className="lead">فقط مدیر تولید توقف روزی را که تمام شده است ثبت می‌کند. این ثبت با نشان «دیرهنگام» و دلیل آن می‌ماند.</p>
+        <ReasonChoices kind="LINE_STOP" legend="علت توقف" value={reason} onChange={setReason} empty={NO_REASONS} />
+        {stops.length > 0 ? (
+          <>
+            <h3 className="field__label">ثبت‌های دیرهنگام تازه‌تر این خط</h3>
+            <ul className="p7presence" data-testid="late-list">
+              {stops.slice(0, 5).map((s) => <li key={s.production_downtime_id} className="p7presence__row"><span>{names?.get(s.reason_code_id)?.title_fa ?? "توقف"} — {formatJalaliDateTime(s.started_at)} تا {s.ended_at ? formatJalaliDateTime(s.ended_at) : "اکنون"}. دلیل: {s.late_reason}</span></li>)}
+            </ul>
+          </>
+        ) : null}
+      </StepDialog>
+    );
+  }
+  const send = () => {
+    if (!span) return Promise.resolve(false);
+    const times = { started_at: span.started_at, ...(span.ended_at ? { ended_at: span.ended_at } : {}) };
+    return save("توقف روز قبل", (out) => `توقف ${formatJalaliDateTime((out as { data: ProductionStop }).data.started_at)} با نشان «دیرهنگام» ثبت شد.`, (key) => send7("/production/downtimes", g7.stop, { line_id: lineId, station_id: station || null, activity_id: null, reason_code_id: reason, machine_downtime_id: picked?.needs_machine ? machine : null, ...times, late_reason: why.trim() }, key));
+  };
+  const time = (label: string, value: string, set: (v: string) => void, testId: string) => <Field label={label}>{(id) => <input id={id} className="input p7select" dir="ltr" inputMode="numeric" autoComplete="off" maxLength={5} placeholder="08:30" value={value} onChange={(e) => { set(e.target.value); }} data-testid={testId} />}</Field>;
+  return (
+    <StepDialog key="when" title="توقف روزهای قبل — زمان" onClose={onClose} intent={intent} testId="late-dialog" submit="ثبت توقف دیرهنگام" disabled={!span || !early || why.trim().length < 3 || (picked?.needs_machine === true && !machine)} onSubmit={send}>
+      <p className="lead">{picked?.title_fa}</p>
+      <JalaliDateField label="روز توقف" value={day} onChange={setDay} required testId="late-day" />
+      {early ? null : <p className="p6warn" role="status">توقف امروز با «توقف خط» ثبت می‌شود.</p>}
+      {time("ساعت شروع", start, setStart, "late-start")}
+      {runs ? null : time("ساعت پایان", end, setEnd, "late-end")}
+      {span?.nextDay ? <p className="field__hint" data-testid="late-next-day">پایان این توقف در روز بعد است.</p> : null}
+      <label className="p7presence__opt"><input type="checkbox" checked={runs} onChange={(e) => { setRuns(e.target.checked); }} data-testid="late-runs" />هنوز تمام نشده است</label>
+      <StationPick stations={stations} value={station} onChange={setStation} />
+      {picked?.needs_machine ? <MachinePick query={machines} value={machine} onChange={setMachine} past /> : null}
+      <WhyField value={why} onChange={setWhy} />
     </StepDialog>
   );
 }
@@ -666,7 +757,7 @@ function StopsDialog({ stops, reasons, onEnd, onClose }: { stops: readonly Produ
       <ul className="p7presence">
         {stops.map((s) => (
           <li key={s.production_downtime_id} className="p7presence__row" data-testid="open-stop">
-            <span>{reasons?.get(s.reason_code_id)?.title_fa ?? "توقف"} — از {formatJalaliDateTime(s.started_at)}</span>
+            <span>{reasons?.get(s.reason_code_id)?.title_fa ?? "توقف"} — از {formatJalaliDateTime(s.started_at)}{s.recorded_late ? " · ثبت دیرهنگام" : ""}</span>
             <button type="button" className="btn btn--outline" onClick={() => { onEnd(s); }} data-testid="stop-end">پایان یا لغو</button>
           </li>
         ))}
@@ -702,7 +793,7 @@ function EndStopDialog({ opened, now, name, intent, save, onClose }: Act & { ope
 
 /** DEC-117 (a): the supervisor corrects while the shift is open and after the operator's turn; the server decides whose
  * turn it is and says so. */
-function FixDialog({ lineId, rows, intent, save, onClose }: Act & { lineId: string; rows: readonly LineRow[] }) {
+function FixDialog({ lineId, rows, onSendBack, intent, save, onClose }: Act & { lineId: string; rows: readonly LineRow[]; onSendBack: (() => void) | null }) {
   const [term, setTerm] = useState("");
   const digits = toLatinDigits(term).replace(/\D/g, "").slice(0, 14);
   const list = useLineBatches(lineId, digits.length >= 3 ? digits : "");
@@ -736,6 +827,7 @@ function FixDialog({ lineId, rows, intent, save, onClose }: Act & { lineId: stri
   const news = changed ? { lines: gone ? ["این ثبت را کس دیگری برگردانده است."] : [moved("سالم این عملیات", picked?.op?.out_qty, pick?.op?.out_qty)], look: () => { setPicked(pick ? { id: pick.e.entry_id, op: pick.op } : null); } } : null;
   return (
     <StepDialog title="اصلاح ثبت اشتباه" onClose={onClose} intent={intent} changed={news} testId="fix-dialog" submit="برگرداندن این ثبت" disabled={!pick?.op || !myTurn(pick.e) || why.trim().length < 3} onSubmit={() => save("برگرداندن ثبت", "ثبت اشتباه برگشت خورد. تعداد درست باید دوباره ثبت شود.", (key) => send7(`/production/ledger-entries/${entry ?? ""}/reverse`, g7.posting, { reason: why.trim() }, key, picked?.op?.row_version ?? null))}>
+      {onSendBack ? <button type="button" className="btn btn--link" disabled={intent.pending} onClick={onSendBack} data-testid="sendback-open">شمارش تحویل از خط دیگر اشتباه بود</button> : null}
       <Field label="جستجوی سریال (سه رقم یا بیشتر)">{(id) => <input id={id} className="input p7select" inputMode="numeric" autoComplete="off" maxLength={14} value={term} onChange={(e) => { setTerm(toFaDigits(e.target.value)); setPicked(null); }} data-testid="fix-serial" />}</Field>
       <DataView query={list} loading="در حال دریافت دسته‌ها…" errorTitle="دسته‌ها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: digits.length >= 3 ? "دسته‌ای با این سریال روی این خط نیست." : "هنوز کاری به این خط نیامده است." }}>
         {(d) => (
@@ -756,6 +848,71 @@ function FixDialog({ lineId, rows, intent, save, onClose }: Act & { lineId: stri
         )}
       </DataView>
       <Field label="دلیل (در ممیزی ثبت می‌شود)">{(id) => <input id={id} className="input" maxLength={500} value={why} onChange={(e) => { setWhy(e.target.value); }} data-testid="fix-reason" />}</Field>
+    </StepDialog>
+  );
+}
+
+/** A count this line and the sending line confirmed, and that was wrong (packet part 4, question 9). How much goes back is
+ * computed by the server: what this line has not used. */
+function SendBackDialog({ rows, more, me, intent, save, onClose }: Act & { rows: readonly BatchTransfer[]; more: boolean; me: string | undefined }) {
+  const [picked, setPicked] = useState<BatchTransfer | null>(null);
+  const [why, setWhy] = useState("");
+  const mine = useAuth().rolesFor(PERM7.ledgerReverse);
+  const not = (t: BatchTransfer): string | null =>
+    t.proposed_by === me ? "تحویل‌دهنده خود شما هستید؛ کس دیگری برمی‌گرداند."
+    : t.corrected_by === "PRODUCTION_MANAGER" ? (mine.has("production_manager") ? null : "برگرداندن: فقط مدیر تولید")
+    : mine.has("line_supervisor") ? null : "برگرداندن: سرپرست خط گیرنده";
+  const now = rows.find((t) => t.batch_transfer_id === picked?.batch_transfer_id);
+  const gone = picked !== null && !now;
+  const news = gone || (now && picked && now.row_version !== picked.row_version) ? { lines: gone ? ["این شمارش در این فاصله برگردانده شده است."] : [], look: () => { setPicked(now ?? null); } } : null;
+  const done = (out: unknown) => { const t = (out as { data: BatchTransfer }).data; return `${toFaDigits(t.sent_back_qty ?? 0)} دست از ${toFaDigits(t.received_qty ?? 0)} دست برگشت. ${t.from_line_title_fa} دوباره می‌شمارد و تحویل می‌دهد.`; };
+  return (
+    <StepDialog title="برگرداندن شمارش اشتباه تحویل" onClose={onClose} intent={intent} changed={news} testId="sendback-dialog" submit="برگرداندن به خط تحویل‌دهنده" disabled={!now || not(now) !== null || why.trim().length < 3} onSubmit={() => save("برگرداندن شمارش تحویل", done, (key) => send7(`/production/batch-transfers/${picked?.batch_transfer_id ?? ""}/send-back`, g7.transfer, { reason: why.trim() }, key, picked?.row_version ?? null))}>
+      <p className="lead">فقط دست‌هایی برمی‌گردد که این خط هنوز مصرف نکرده است؛ تعداد را سرور حساب می‌کند. عددهای بار اول در سابقه می‌ماند.</p>
+      {rows.length === 0 ? <p className="p6warn" role="status">شمارش پذیرفته‌شده‌ای برای برگرداندن نیست.</p> : (
+        <fieldset className="p7choices" data-testid="sendback-list">
+          <legend className="field__label">کدام شمارش اشتباه است؟</legend>
+          {rows.map((t) => (
+            <label key={t.batch_transfer_id} className="p7choices__item"><input type="radio" name="sendback" checked={picked?.batch_transfer_id === t.batch_transfer_id} disabled={not(t) !== null} onChange={() => { setPicked(t); }} aria-label={`${toFaDigits(t.received_qty ?? 0)} دست از ${t.from_line_title_fa}، ${goodsOf(t)}`} data-testid="sendback-option" /><span className="p7choices__text"><strong>{toFaDigits(t.received_qty ?? 0)} دست از {t.from_line_title_fa}</strong><small>{goodsOf(t)} · {formatJalaliDateTime(t.received_at ?? t.proposed_at)}</small>{not(t) ? <small data-testid="sendback-who">{not(t)}</small> : null}</span></label>
+          ))}
+        </fieldset>
+      )}
+      {more ? <p className="field__hint">فقط شمارش‌های تازه‌تر آمده است.</p> : null}
+      <WhyField value={why} onChange={setWhy} />
+    </StepDialog>
+  );
+}
+
+/** One count, of either side: `incoming` this line counts what another one handed over; otherwise it counts its own goods
+ * again and hands them over anew. */
+function CountDialog({ opened, now, incoming, me, intent, save, onClose }: Act & { opened: BatchTransfer; now: BatchTransfer | undefined; incoming: boolean; me: string | undefined }) {
+  const [text, setText] = useState("");
+  const { seen, changed, look } = useSeen(now ?? opened);
+  const t = seen ?? opened;
+  const n = pieces(text, incoming ? 0 : 1);
+  const title = incoming ? "شمارش و دریافت از خط دیگر" : "شمارش دوباره و تحویل";
+  if (!now) return <GoneDialog title={title} intent={intent} onClose={onClose}>وضعیت این تحویل در این فاصله عوض شده است. صفحه تازه شد.</GoneDialog>;
+  const own = incoming && t.proposed_by === me;
+  const differs = incoming && n !== null && n !== t.proposed_qty;
+  const receive = () => save("شمارش تحویل", differs ? "اختلاف شمارش ثبت شد؛ چیزی تحویل گرفته نشد. خط تحویل‌دهنده دوباره می‌شمارد." : `${toFaDigits(n ?? 0)} دست تحویل گرفته شد.`, (key) => send7(`/production/batch-transfers/${t.batch_transfer_id}/receive`, g7.transfer, { received_qty: n }, key, t.row_version));
+  const again = () => save("شمارش دوباره", `شمارش تازه تحویل داده شد. ${t.to_line_title_fa} آن را می‌شمارد.`, (key) => send7(`/production/batches/${t.work_batch_id}/transfers`, g7.transfer, { to_line_id: t.to_line_id, qty: n }, key));
+  return (
+    <StepDialog title={title} onClose={onClose} intent={intent} changed={changed ? { lines: [], look } : null} testId="count-dialog" submit={!incoming ? "تأیید شمارش و تحویل" : differs ? "ثبت اختلاف شمارش" : "پذیرش تحویل"} disabled={n === null || own} onSubmit={incoming ? receive : again}>
+      <FactLines
+        rows={[
+          { label: "کالا", value: goodsOf(t) },
+          ...(incoming
+            ? [{ label: "شمارش تحویل‌دهنده", value: `${toFaDigits(t.proposed_qty)} دست`, testId: "count-first" }]
+            : [
+                { label: "شمارش بار اول", value: `${toFaDigits(t.proposed_qty)} دست تحویل، ${toFaDigits(t.received_qty ?? 0)} دست پذیرفته`, testId: "count-first" },
+                { label: "برگشته", value: `${toFaDigits(t.sent_back_qty ?? 0)} دست`, testId: "count-back" },
+                { label: "دلیل برگشت", value: t.send_back_reason ?? "—" },
+              ]),
+        ]}
+      />
+      {own ? <p className="p6warn" role="status">تحویل‌دهنده خود شما هستید؛ کس دیگری باید بشمارد.</p> : null}
+      <PiecesField label={incoming ? "تعداد دست کامل که شمردید" : "تعداد درست دست کامل"} value={text} onChange={setText} min={incoming ? 0 : 1} testId="count-qty" />
+      <p className="field__hint">{incoming ? "اگر عدد شما با عدد تحویل‌دهنده فرق کند، چیزی تحویل گرفته نمی‌شود." : "فقط همان دست‌هایی را بشمارید که برگشته است. اگر تعداد ساخته‌شده هم اشتباه ثبت شده، اول آن را با «اصلاح ثبت» درست کنید."}</p>
     </StepDialog>
   );
 }

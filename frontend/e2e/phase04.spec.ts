@@ -469,8 +469,16 @@ test("denied roles: viewer reads without actions, employee is forbidden, the ser
   await shots4(p, "page15-bom-viewer", async () => {
     await go(p, bomUrl, "bom-page");
   });
-  const write = await p.request.post("/api/v1/engineering/boms", { data: { style_revision_id: seed.style_revision_id, origin: "MANUAL" }, headers: { "Idempotency-Key": crypto.randomUUID() } });
-  expect([401, 403]).toContain(write.status());
+  // DEC-152 UAT: the write carries the session's CSRF token, so the 403 is the permission check (ACCESS_DENIED for
+  // the missing engineering.bom.manage), never a CSRF refusal
+  const csrf = (await p.context().cookies()).find((c) => c.name === "csrftoken")?.value;
+  expect(csrf, "the signed-in viewer has a CSRF cookie").toBeTruthy();
+  const write = await p.request.post("/api/v1/engineering/boms", {
+    data: { style_revision_id: seed.style_revision_id, origin: "MANUAL" },
+    headers: { "Idempotency-Key": crypto.randomUUID(), "X-CSRFToken": csrf ?? "" },
+  });
+  expect(write.status()).toBe(403);
+  expect(((await write.json()) as { code?: string }).code).toBe("ACCESS_DENIED");
 
   const e = await who("emp", browser);
   const q = e.page;

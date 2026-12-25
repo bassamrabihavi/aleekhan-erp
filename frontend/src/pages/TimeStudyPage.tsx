@@ -5,10 +5,12 @@
 // DEC-081: not after CLOSED), evaluate (count / median / min / max / range per duration) and draft a standard.
 // DEC-011 (a): the method sheet is not signed, so the evaluation candidate is the RULE_NOT_APPROVED marker and
 // approving / publishing a standard (and the time policy) are visibly CLOSED with that reason - never a fake success.
-// No operator identity is stored or shown (DEC-080); observers are platform user ids only.
+// No operator identity is stored or shown (DEC-080); observers are platform users, picked by name when the caller may
+// read a user list (see useObserverDirectory).
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { orgGuards, read, type OrgTreeNode } from "../api/phase01";
 import { CLOSED, g4, get4, isRuleNotApproved, K4, PERM4, read4, send4, type DurationSet, type TimeEvaluation, type TimeObservation, type TimeStandard, type TimeStudy } from "../api/phase04";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
@@ -21,7 +23,7 @@ import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toneLabel } from "../lib/labels";
 import { DURATION_LABEL, EXCLUSION, OBSERVATION_KIND, SKILL_STATUS, STANDARD_STATUS, STUDY_STATUS, STUDY_TYPES } from "../lib/labels04";
-import { localInputToUtc, useCursor } from "../lib/queries";
+import { localInputToUtc, QK, useCursor, useUserOptions } from "../lib/queries";
 import { navigate } from "../lib/router";
 import { useAction } from "../lib/useAction";
 import { P3Head } from "./phase03Shared";
@@ -557,7 +559,9 @@ function PlanStudy({ revision, operation, onClose }: { revision: string | null; 
   const [persons, setPersons] = useState("1");
   const [sample, setSample] = useState("");
   const [others, setOthers] = useState("");
-  const extra = others.split(/[,،\s]+/).map((x) => x.trim()).filter(Boolean);
+  const [picked, setPicked] = useState<string[]>([]);
+  const directory = useObserverDirectory();
+  const extra = directory.source ? picked : others.split(/[,،\s]+/).map((x) => x.trim()).filter(Boolean);
   const submit = () => {
     const observers = [...new Set([...(me ? [me.user.user_id] : []), ...extra])];
     const body: Record<string, unknown> = { opc_operation_id: op, purpose: purpose.trim(), observation_type: type, resource_config: { persons: Number(persons) }, planned_sample_note: sample.trim(), observer_ids: observers };
@@ -586,7 +590,11 @@ function PlanStudy({ revision, operation, onClose }: { revision: string | null; 
         </div>
         <Field label="شرح روش (اختیاری)">{(id) => <input id={id} className="input" maxLength={1000} value={method} onChange={(e) => { setMethod(e.target.value); }} />}</Field>
         <Field label="برنامه نمونه‌گیری (متن)">{(id) => <input id={id} className="input" maxLength={500} value={sample} onChange={(e) => { setSample(e.target.value); }} />}</Field>
-        <Field label="ناظران دیگر (شناسه کاربر، با ویرگول)" hint="شما به‌عنوان ناظر ثبت می‌شوید؛ شناسه کاربر ناظر زمان‌سنجی را مالک سامانه می‌دهد.">{(id, h) => <input id={id} className="input" dir="ltr" aria-describedby={h} value={others} onChange={(e) => { setOthers(e.target.value); }} data-testid="ts-observers" />}</Field>
+        {directory.source ? (
+          <ObserverPicker directory={directory} self={me?.user.user_id ?? null} value={picked} onChange={setPicked} />
+        ) : (
+          <Field label="ناظران دیگر (شناسه کاربر، با ویرگول)" hint={`شما به‌عنوان ناظر ثبت می‌شوید. ${NO_DIRECTORY}`}>{(id, h) => <input id={id} className="input" dir="ltr" aria-describedby={h} value={others} onChange={(e) => { setOthers(e.target.value); }} data-testid="ts-observers" />}</Field>
+        )}
         <ActionError error={action.error} />
         <div className="form__actions">
           <button type="submit" className="btn btn--primary" disabled={!op || purpose.trim().length < 3 || action.pending} data-testid="ts-plan-submit">ثبت برنامه</button>
@@ -594,5 +602,91 @@ function PlanStudy({ revision, operation, onClose }: { revision: string | null; 
         </div>
       </form>
     </Dialog>
+  );
+}
+
+// ------------------------------------------------------------------------------------------ observers
+const NO_DIRECTORY = "فهرست نام کاربران مجوز «مشاهده کاربران» یا «مشاهده درخت سازمانی» می‌خواهد که نقش شما ندارد؛ شناسه کاربر ناظر را مالک سامانه می‌دهد.";
+
+interface ObserverOption {
+  user_id: string;
+  name: string;
+}
+interface ObserverDirectory {
+  source: "users" | "org" | null;
+  options: ObserverOption[] | undefined;
+  isError: boolean;
+  truncated: boolean;
+}
+
+/** Other observers by NAME (DEC-152 UAT): the names come from an existing endpoint the caller may read - the user
+ * list (/admin/users, platform.identity.user.read) or, else, the holders of the org tree (/org/tree,
+ * platform.org.read). No new permission: matrix v4.0 gives the planner roles (engineering officer / approver)
+ * neither, so without one of them the field stays the user-id text. Line-terminal accounts (OPERATOR) and
+ * inactive users are not offered (an observer is a platform person, never an operator identity: DEC-080). */
+function useObserverDirectory(): ObserverDirectory {
+  const { can } = useAuth();
+  const viaUsers = can("platform.identity.user.read");
+  const viaOrg = !viaUsers && can("platform.org.read");
+  const users = useUserOptions(viaUsers);
+  const tree = useQuery({
+    queryKey: [...QK.org, "tree", "observers"],
+    enabled: viaOrg,
+    queryFn: async ({ signal }) => (await read("/org/tree", orgGuards.tree, { depth: 6 }, signal)).data,
+  });
+  if (viaUsers) {
+    const options = users.data?.items.filter((u) => u.status === "ACTIVE" && u.account_kind === "PERSON").map((u) => ({ user_id: u.user_id, name: u.display_name || u.username }));
+    return { source: "users", options, isError: users.isError, truncated: false };
+  }
+  if (viaOrg) {
+    let truncated = false;
+    let options: ObserverOption[] | undefined;
+    if (tree.data) {
+      const seen = new Map<string, string>();
+      const walk = (n: OrgTreeNode): void => {
+        if (n.truncated) truncated = true;
+        n.positions.forEach((p) => { p.holders.forEach((h) => { if (!seen.has(h.user_id)) seen.set(h.user_id, h.display_name); }); });
+        n.children.forEach(walk);
+      };
+      tree.data.roots.forEach(walk);
+      options = [...seen].map(([user_id, name]) => ({ user_id, name })).sort((a, b) => a.name.localeCompare(b.name, "fa"));
+    }
+    return { source: "org", options, isError: tree.isError, truncated };
+  }
+  return { source: null, options: undefined, isError: false, truncated: false };
+}
+
+function ObserverPicker({ directory, self, value, onChange }: { directory: ObserverDirectory; self: string | null; value: string[]; onChange: (v: string[]) => void }) {
+  const [term, setTerm] = useState("");
+  const all = (directory.options ?? []).filter((o) => o.user_id !== self);
+  const shown = all.filter((o) => !term.trim() || o.name.includes(term.trim()) || value.includes(o.user_id));
+  const toggle = (id: string) => { onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]); };
+  return (
+    <fieldset className="pickset" data-testid="ts-observers">
+      <legend className="parttitle">ناظران دیگر</legend>
+      <p className="field__hint">
+        شما به‌عنوان ناظر ثبت می‌شوید. {directory.source === "org" ? "فهرست از متصدیان سمت‌های درخت سازمانی است." : "فهرست کاربران فعال سامانه."}
+        {directory.truncated ? " درخت سازمانی کامل بارگذاری نشده؛ ممکن است همه نام‌ها نباشند." : ""}
+      </p>
+      {directory.isError ? (
+        <p className="field__hint" role="alert" data-testid="ts-observers-error">فهرست نام‌ها دریافت نشد؛ دوباره تلاش کنید.</p>
+      ) : !directory.options ? (
+        <p className="field__hint">در حال دریافت فهرست نام‌ها…</p>
+      ) : all.length === 0 ? (
+        <p className="field__hint" data-testid="ts-observers-empty">نام دیگری برای انتخاب نیست.</p>
+      ) : (
+        <>
+          <Field label="جستجوی نام">{(id) => <input id={id} className="input" type="search" value={term} onChange={(e) => { setTerm(e.target.value); }} data-testid="ts-observers-search" />}</Field>
+          <div className="p4observers">
+            {shown.map((o) => (
+              <label key={o.user_id} className="check">
+                <input type="checkbox" checked={value.includes(o.user_id)} onChange={() => { toggle(o.user_id); }} /> {o.name}
+              </label>
+            ))}
+          </div>
+          <p className="field__hint" data-testid="ts-observers-count">{toFaDigits(value.length)} ناظر دیگر انتخاب شده</p>
+        </>
+      )}
+    </fieldset>
   );
 }

@@ -182,7 +182,7 @@ def test_part_is_valid_openapi_and_marked_as_planned_work_ahead() -> None:
     assert part()["servers"] == oc.spec()["servers"]
     assert _conv()["formally_started"] is False and _conv()["step"] == STEP
     assert "not formally started" in part()["info"]["summary"]
-    assert (len(list(_ops())), len(part()["paths"])) == (109, 98)
+    assert (len(list(_ops())), len(part()["paths"])) == (110, 99)
     for path, item in part()["paths"].items():
         assert item[oc.PLANNED_MARKER] == oc.PLANNED_VALUE and item["x-aleekhan-step"] == STEP, path
         assert path.startswith(PREFIXES), path
@@ -437,6 +437,17 @@ def test_tool_and_quality_hold_are_fixed_start_blockers() -> None:
     assert "never overridden" in fixed and all(r in fixed for r in FIXED_BLOCKERS)
     for op_id in ("startOperation", "startReworkActivity", "resumeActivity"):
         assert "start_blocker_rule" in _by_id()[op_id]["description"], op_id
+
+
+def test_the_rule_of_the_own_line_is_told_where_work_begins() -> None:
+    """Packet part 4, question 7 (a), PROVISIONAL."""
+    rule = _conv()["own_line_rule"]
+    assert "PROVISIONAL" in rule and "question 7" in rule
+    for reason in ("LINE_NOT_OWN", "PERSON_HAS_NO_LINE"):
+        assert _conv()["refusal_reasons"][reason] == "STATE_TRANSITION_NOT_ALLOWED" and reason in rule
+        for op_id in ("startOperation", "startReworkActivity", "resumeActivity"):
+            text = _by_id()[op_id]["description"]
+            assert reason in text and "own_line_rule" in text, op_id
 
 
 def test_no_earned_figure_is_readable_without_a_state_while_the_swu_number_is_open() -> None:

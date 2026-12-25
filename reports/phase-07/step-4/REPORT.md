@@ -94,7 +94,7 @@ Files of other modules touched, smallest additive change: `product_identity/seri
 **For the employer** (short Persian text in `docs/discovery/PHASE_07_DECISION_PACKET_DRAFT.md`, part 4)
 1. How long are the figures of a person and the presence kept? Not decided; nothing is deleted (F-10).
 2. Questions 1 to 3 and 6 to 9 of part 4.
-3. DEC-121 (display account), DEC-122 to DEC-124, the rest of DEC-018, the SWU number.
+3. DEC-122 (approved, not built), the rest of DEC-018, the SWU number. DEC-121, DEC-123 and DEC-124 are APPROVED since.
 
 **Technical**
 1. The operator and `management_viewer` have no `production.shift.read`. Management finds the shift that runs now on the line board; the
@@ -129,6 +129,8 @@ and the reverse test compare every other grant before and after. Tests on exactl
 | REV-1031 P3 | A stop begins not before the day of the last shift of the line, or of an older open one; without a shift, today; a machine stop that began earlier allows its own start. **Assumption**, no number invented | `test_a_stop_begins_on_the_day_of_the_last_shift`, year 0001 |
 | REV-1032 P2 | Solved by the merge | `ops/db/roles_check.sh`: 352 passed, 0 failed (`roles_check.log`) |
 
+**Later: DEC-121 is APPROVED** (employer, 2026-12-24 08:23 UTC; the display account by its own card, 08:28 UTC) and the account is built, section 14. The two paragraphs below are the state of this round.
+
 **DEC-121 (a), PROVISIONAL by the 2-hour default since 2026-12-23 20:55 UTC, not approved.** In `policy.PROVISIONAL` / `IN_FORCE`, not in `APPROVED`; removing one line in
 `engine/rules.py` closes it again. `getPublicLineBoard` shows line, RUNNING / STOPPED / NO_SHIFT, alerts and time; the percent is null and `NOT_DECIDED`. Granted to production manager
 and line supervisor (his lines). Our own readings: STOPPED means an open stop that names the line as a whole; alerts are STOP_OPEN, MACHINE_DOWN and BATCH_ON_QUALITY_HOLD.
@@ -162,7 +164,7 @@ Not run: full CI (DEC-083), UI, realistic load.
 `production_qc_submission` and `production_fg_receipt` did not change.
 
 ## 12. After round 2 (REV-1041 to REV-1044)
-Commit: not committed yet.
+Commit: `3167dac5`.
 
 | Issue | What was done | Test |
 |---|---|---|
@@ -178,7 +180,7 @@ Commit: not committed yet.
 | ruff, format, mypy | pass, 590 files (two earlier runs found one line too long, a docstring) | `static.txt` |
 
 ## 13. DEC-124 (a): repair orders and calibration (page 51), and two merges of PHASE_06
-Commit: not committed yet (first version as WIP `05edf0d3`; merge up to c3a92cc: `ea737a5a`; merge up to 6161e15: in the index).
+Commit: `bf306be1` (first version as WIP `05edf0d3`; merge up to c3a92cc: `ea737a5a`; merge up to 6161e15: `990677ac`).
 
 ### 13.1 Merges
 | Conflict of substance | Resolution |
@@ -207,6 +209,8 @@ An order neither stops nor releases a machine. A part need reserves, buys and mo
 `production_qc_submission` and `production_fg_receipt`, `ports.py` and `interfaces.py` did not change.
 
 ### 13.3 Our stricter readings, for the employer
+Points 1 and 2 are settled since, section 14: a calibration may be recorded without its certificate, with a visible warning (employer, 2026-12-24 11:33 UTC), the officer uploads it, and he reads the units.
+
 1. **Certificate.** A PASS without a certificate is accepted and shown as missing. This one is the reading of the contract, not the stricter one: the maintenance officer has no right to upload a document, so a duty would stop every
    calibration. To decide: is it a duty, and who uploads it?
 2. **Units.** The officer may not read the material list (`material.master.read`), which also holds the units. The page cannot offer him a unit or a material for a part need until he gets the right.
@@ -244,7 +248,7 @@ Not run: full CI (DEC-083), browser tests, load.
 **Rollback:** revert the files; a database goes back to 0061 with these files, refused while a PHASE_07 table has rows.
 
 ## 14. Screen account, stop reasons, held pieces, returned goods, certificates (part 3, 2026-12-24)
-Commit: not committed yet.
+Commit: `c279c2c9`, on top of the merge of PHASE_06 up to 07013c96 (`d12981d6`).
 
 ### 14.1 What was built
 | Point | Built |
@@ -311,14 +315,20 @@ Frontend: `App.tsx`, `api/phase01.ts`, `api/phase07.ts`, `lib/labels.ts`, `HallB
 | frontend, PHASE_01 and 07 | 70 passed | `frontend_vitest.log` |
 
 **The open failure:** `test_api_phase05_contract.py::test_every_phase05_operation_needs_session_and_a_matrix_v5_permission`. Commit `afacf803` made DEC-090 APPROVED in the
-register, the shared contract still marks its operation as provisional. It belongs to PHASE_05 and is left alone.
+register, the shared contract still marks its operation as provisional. It belonged to PHASE_05 and was left alone; the merge `b1c741d4` closed it (section 15).
 
 Not run: full CI (DEC-083), the other frontend tests, browser tests with a real screen account, a real virus scanner, load.
 
 **Rollback:** revert the files. A database goes back to 0061 with these files, refused while a PHASE_07 table has rows other than the six untouched reasons, or while a screen account exists.
 
 ## 15. Joining page 51, corrections after the end of the day (part 4, 2026-12-24)
-Commit: not committed yet. No migration, no new permission, table, event or operation.
+Commit: `8d4ad0e3` (the number DEC-154 followed in `2e62bfcd`). No migration, no new permission, table, event or operation.
+
+**Merges of PHASE_06 around this part**
+| Merge | Up to | What it brought |
+|---|---|---|
+| `db05c514` | f09b305c | review of 06.8 and its final documents |
+| `b1c741d4` | 887d6371 | shared contract 0.21.0-draft: approved decisions carry their "decided by", with guard tests. It closes the known DEC-090 failure of `test_api_phase05_contract.py`. Tests after it (`logs/merge887/`): 44, 107, 377, 376 and 155 passed, frontend 300 passed |
 
 | Point | Built |
 |---|---|
@@ -328,10 +338,11 @@ Commit: not committed yet. No migration, no new permission, table, event or oper
 | A shift nobody handed over (employer, 2026-12-24 14:07:36 UTC, "Packet part 4, question 8") | `policy.corrected_by` and `line_corrects_until`: the line corrects while the shift is OPEN and its day has not ended (24:00 Asia/Tehran), then only the production manager; the late handover works and gives no turn back. Clock of the database, behind the locks. `corrected_by` on entries and shifts, `line_corrects_until` on shifts |
 
 **Our readings, for the employer:** (1) a shift whose calendar ends after midnight stays with the line until its planned end, because DEC-117 (a) gives the operator his
-own entry during his shift. (2) The rule covers ledger entries; presence, stops and targets keep their own rules.
+own entry during his shift. (2) The rule covers ledger entries; presence, stops and targets keep their own rules. **Changed after round 3 (REV-1182), section 16.**
 
 **Limit:** complete and cancel of a maintenance order, and the PHASE_05 stop commands of page 51, take a version and have no permanent key. If their idempotency
 record were deleted, a closed key could still be reported as not recorded. No job deletes these records today, and a second attempt meets the version check.
+The marker of a closed key itself expired after 24 hours in this part (REV-1183); corrected in section 16.
 
 | Check (`logs/part4/`) | Result | Log |
 |---|---|---|
@@ -345,3 +356,126 @@ record were deleted, a closed key could still be reported as not recorded. No jo
 
 `join_new.log` is the first run (92 passed, 1 failed: a wrong expectation of the test about `it_ops`, whose right on devices is withheld), corrected in `join_closed_keys.log` (16 passed).
 Not run: the engine and database rule groups (not touched), the round trip (no migration changed), full CI.
+
+## 16. After review round 3, a wrong count between two lines, late line stops (part 5, 2026-12-24)
+Commit: points 1 to 6 as WIP `4aa2bfc6`; late stops, the hook for PHASE_09 and the last tests: not committed yet. Tests on the merged tree `1945d56f` (page rework of
+07.5 and PHASE_06 up to c64af738, which changes no backend file).
+
+### 16.1 What was built
+| Point | Built |
+|---|---|
+| REV-1182 | After the end of the day (DEC-154) only the production manager records presence, revises the target and cancels a stop: `REVERSAL_WINDOW_CLOSED` for everybody else. Until then every right stays as it was. Ending a stop that still runs stays with the line |
+| REV-1183 | The marker of a closed key expires in the year 9999 (`closed_keys.NEVER`), also a refusal that somebody asked about. No table changed. `idempotency.purge_expired` says what comes first before anybody schedules it: the commands with a version leave no permanent trace of their key |
+| REV-1184 | `recordCalibration` refuses every document id (400 `INVALID`); a certificate comes only through `attachCalibrationCertificate` |
+| REV-1163, REV-1165 | The four writes for machine stops of PHASE_05 answer a closed key with `COMMAND_CANCELLED`; a release later than the clock of the server is refused |
+| `ports.goods_decision` | several rows for one disposition, one per outcome and source batch, each with what was really posted out. The call finds its row by both and compares serial, quantity and "in force". RELEASED opens nothing |
+| A wrong count both lines confirmed (packet part 4, question 9 (a), PROVISIONAL) | `sendBackBatchTransfer`: the receiver sends back, with a written reason, every complete set his line has not used. The sender counts and hands over again in a new row (`recount_of`), the receiver counts anew. First figures stay; one count goes back once and is counted again once |
+| A stop of an earlier day nobody recorded (question 10 (a), PROVISIONAL) | `startProductionDowntime` with `late_reason`, and `ended_at` when it is over. Production manager only; it lies in the past and over no recorded stop of the line (`STOP_OVERLAPS`); `recorded_late`, `late_reason`, `recorded_at` in the API, the mark also in the audit and on page 28. The figures of that day are computed when read and follow |
+
+Both provisional rules are one line each in `policy.PROVISIONAL`. Without it: `SEND_BACK_RULE_NOT_APPROVED`, `LATE_STOP_RULE_NOT_APPROVED`. They have no DEC number, so the refusal names DEC-068.
+
+Database: `production_batch_transfer` has the new state and five columns, `production_downtime` has `late_reason` (0700, in place); guards `phase07_transfer_guard` and
+`phase07_late_downtime` (0701, in place). No new table, role or permission. Contract: 110 operations on 99 paths, 96 refusal reasons. A database with the earlier 0700 or 0701 must be recreated.
+
+Page 28: "شمارش و دریافت" and "شمارش دوباره" among the alerts, sending back inside "اصلاح ثبت", the late stop inside "توقف خط".
+
+### 16.2 Our readings, for the employer
+1. The calendar day decides for presence, target and stops, whether the shift was handed over or not. A stop outside every opened shift belongs to its own calendar day.
+2. A wrong count is sent back by whoever has the turn to correct on the receiving line: its supervisor, then the production manager; never the person who handed over. Used sets stay counted.
+3. If the right count is zero there is nothing to hand over again; the reminder on page 28 stays.
+4. A late stop begins no earlier than the day of the first shift of the line; nobody named a limit of age. "Of the same line" is taken literally: a stop of another station counts too.
+   So a supervisor who enters today a stop that began yesterday and still runs is refused as well; the production manager enters it, the line ends it.
+5. A wrong late stop with an end cannot be taken back, because a finished stop is never cancelled. To decide: may the production manager do it?
+
+### 16.3 PHASE_09
+Its trigger lets no reversal of a receipt commit without a `dispatch_return`. `tests/phase07_reversal.py` (`taken_back`) is the one way our tests reverse a receipt; without PHASE_09 it adds nothing.
+**It always uses `unreceived_alone`, never `send_receipt_back`.** That one needs a receipt of the store (`fg_receipt`) and a release of Quality; our tests have neither, and `dispatch_return.receipt` cannot name what does not exist.
+Tried on a copy of their branch (4db8a656) with our change: see the table. The trigger itself is not tested by us.
+
+### 16.4 Files of other phases
+PHASE_05: `api/phase05/maintenance_views.py` (one import, four calls), `maintenance/register.py` (two lines). Shared: `engine/idempotency.py` (docstring), `engine/events.py` (one event), `docs/engine/README.md`,
+`docs/integration/EVENT_CATALOGUE.md` with its golden. Tests: `test_phase05_engine_services.py`: a stop released in 2030 is now one of the past, and the count of events leaves out those of page 51, which had made it fail since `c279c2c9`.
+
+### 16.5 Tests
+| Check (`logs/part6/`, on the final tree unless said otherwise) | Result | Log |
+|---|---|---|
+| services of PHASE_07, with send back and late stops | 262 passed | `phase07_services.log` |
+| two sessions at once | 39 passed | `phase07_races.log` |
+| engine, equivalence, database rules, schema and matrix 7.0, events, rules state | 665 passed | `phase07_engine_guards.log` |
+| HTTP and planned contract | 113 passed | `api07.log` |
+| contracts 01 to 06, route parity, BOLA, idempotency | 6735 passed | `contracts.log` |
+| privacy 01 to 06, matrix 6.x, schemas 01 to 06 | 418 passed | `privacy_matrix_schema.log` |
+| migrations of PHASE_07 and 03; 04; 05; 06 | 8; 9; 5; 9 passed | `migrations_03_07.log`, `migrations_04.log`, `_05`, `_06` |
+| round trip up, to zero, up | pass, schema difference empty | `roundtrip.log` |
+| roles of the database | 358 passed | `roles_check.log` |
+| ruff, format, mypy (608 files), makemigrations, secret scan (tree) | pass | `static.log` |
+| machine stops of PHASE_05 (part 5) | 47 of 48 passed; the file of the failed one again: 21 passed | `../part5/phase05_stops.log`, `../part5/phase05_engine_services_rerun.log` |
+| our six files on a copy of the PHASE_09 branch, with its trigger (107 failed there before) | 223 passed | `phase09_branch.log` |
+| frontend lint, typecheck, build; unit tests | pass; 327 passed | `frontend_static.log`, `frontend_vitest.log` |
+| E2E: all specs of PHASE_07 and `phase05.spec.ts` | 72 passed, 1 failed, 6 behind it not run; that spec again after the correction: 14 passed | `e2e.log`, `e2e_maint_rerun.log` |
+| fidelity, enforced, lowest width: 22, 23, 28, 48, 51 | 95.2, 95.3, 95.3, 97.6, 97.0 % | `fidelity.log`, `fidelity.md` |
+
+The E2E run used the Chromium that is installed here (build 1243) in the place of the one this Playwright asks for (1248), as in 07.5.
+
+First runs that failed and what was changed: `phase05_stops_first_run.log` (the two tests above; `phase05_stops.log` is the second try, 1 failed: a stale version in the corrected test). `logs/part5/e2e_page28.log`: the new spec asked for a second line without a
+split, corrected in the spec. `e2e.log`: a test of page 51 still handed `recordCalibration` a document id (REV-1184); it now uses the upload and the scan (the second run, `e2e_maint_second_run.log`, failed on a first correction that the database refused). Late stops: a test an hour after midnight showed that the first shift of a line may begin the evening before; service and test corrected.
+Once, four groups ran at the same time on two databases; those results were thrown away. The runs of 04 to 06 and of the fidelity that a restart of the server cut off are no evidence (`part5/migrations_04_05_06.log`, `part5/fidelity_28.log`).
+
+Not repeated since part 5, because nothing they use changed: the machine stops of PHASE_05.
+Not run: full CI (DEC-083), load, a real virus scanner.
+
+**Rollback:** revert the files; a database goes back to 0061 with these files, refused while a PHASE_07 table has rows.
+
+## 17. Starting only on the own line, and a faster way back over 0700 (part 7, 2026-12-25)
+Commit: not committed yet; on `f5a75025`.
+
+### 17.1 Own line (packet part 4, question 7 (a), PROVISIONAL by the two-hour rule)
+| Point | Built |
+|---|---|
+| Rule (`production/ownline.py`) | `startOperation`, `startReworkActivity` and `resumeActivity` only on an own line: the home line and every line he is assigned to today (roster of PHASE_05, the same reading as the presence of a shift). Checked behind the locks |
+| Refusals (409) | `LINE_NOT_OWN`; `PERSON_HAS_NO_LINE` when the roster knows no line of him. Texts in `labels07.ts` |
+| Help | the supervisor of that line starts it with `member_ids`, and resumes it. Counting, pausing and closing stay with everybody who takes part |
+| Page 23 | offers ready work of all own lines; a paused work on another line says why "ادامه" is off; the same without a line. A person with an assignment but no home line sees the assigned line |
+| Switch | one line in `policy.PROVISIONAL`; "b" = every line as before; without the line a start elsewhere answers `OWN_LINE_RULE_NOT_APPROVED` |
+
+Contract: `own_line_rule`, 98 refusal reasons (before 96). No table, right or migration for it.
+
+**Our readings, for the employer.** (1) The scope of the role is not used as "his line". (2) The rule looks at who presses the button: a colleague of the line who
+takes part in the same group work may resume it for the helper too. (3) Whoever supervises a line may start his own work there.
+(4) Work accepted before the person was moved stays his; after a pause the supervisor resumes it.
+
+**Gap.** No page lets a supervisor start or resume work for a helper; only the API does. Until one has it, help on another line cannot be started from the screens.
+
+### 17.2 Migration 0700
+Every key and constraint already stood in its `CreateModel`, so what PHASE_08 did (moving them there) had nothing left to join. The time went into Django: it
+built the historical models of the whole application again for each of the 49 steps. They now run as one operation (`InOneStep`, in the file itself).
+
+| | before | after |
+|---|---|---|
+| back from 0703 to 0061 | 43.4 s | 4.0 s |
+| 0700 alone, back | 37.0 s | 3.4 s |
+| forward from 0061 to 0703 | 22.0 s | 4.2 s |
+
+The dumps at 0700, at 0703, back at 0061 and after a round trip are identical, as is the one from an empty database; so are the SQL statements and their order in both directions
+(`migration_0700.log`). A database that has the earlier 0700 needs nothing: same name, same schema. The test of the way back now allows 40 s instead of 90.
+
+### 17.3 Tests (`logs/part7/`)
+| Check | Result | Log |
+|---|---|---|
+| services of PHASE_07 and rules state, two halves | 166 and 122 passed | `phase07_services.log`, `phase07_services_2.log` |
+| HTTP and planned contract | 116 passed | `api07.log` |
+| two sessions at once | 39 passed | `phase07_races.log` |
+| engine, equivalence, schema, matrix; database rules | 535; 62 passed | `phase07_engine_schema.log`, `phase07_guards.log` |
+| migrations of PHASE_07; 06 | 3; 9 passed | `phase07_migrations.log`, `migrations_06.log` |
+| round trip | pass, schema difference empty, 47 400 lines | `roundtrip.log` |
+| roles of the database | 358 passed | `roles_check.log` |
+| ruff, format, mypy (610 files), makemigrations, secret scan (tree) | pass | `static.log` |
+| frontend lint, typecheck, build; unit tests | pass; 330 passed | `frontend_static.log`, `frontend_vitest.log` |
+| E2E page 23, final tree | 12 passed | `e2e_terminal_final.log` |
+| E2E pages 23, writes; hall, late answers (before the last two texts of page 23) | 22; 12 passed | `e2e.log`, `e2e_hall_late.log` |
+| fidelity of page 23, enforced | 95.3 % at the lowest width | `fidelity.log`, `fidelity.md` |
+
+The first run of the new tests failed in three places, all in the tests (a client inside an outer transaction, an assignment created as ended); corrected. Chromium 1243 stands in for 1248 as in part 6.
+Not run: contracts and privacy of phases 01 to 06, migrations of 03 to 05, the other E2E specs of PHASE_07, full CI (DEC-083), and the branches of PHASE_08 and PHASE_09 with this 0700.
+
+**Rollback:** revert the files; nothing in a database changes.

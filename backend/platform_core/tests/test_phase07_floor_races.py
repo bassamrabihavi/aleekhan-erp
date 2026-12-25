@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable, Iterator
+from datetime import timedelta
 from functools import partial
 from typing import Any
 
@@ -12,18 +13,28 @@ import pytest
 from django.db import transaction
 from django.db.models import Sum
 
+from platform_core.devtools import phase07_factories as f7
 from platform_core.engine.errors import AleekhanError
-from platform_core.production import approvals, batches, floor, interfaces, ports, shifts, transfers
+from platform_core.production import (
+    approvals,
+    batches,
+    downtimes,
+    floor,
+    interfaces,
+    ports,
+    shifts,
+    transfers,
+)
 from platform_core.production import models as m
 from platform_core.production.refusals import R7, reason_of
 
 from .phase06_world import catalogue
 from .phase07_calendar import daily_calendar, give_calendar
-from .phase07_floor import Doubles, cancel_line, key, new_line, supervisor
+from .phase07_floor import Doubles, cancel_line, days_ago, key, new_line, supervisor
 from .phase07_plant import Plant
 from .test_phase05_db_races import _second_session_waits_for_first
 from .test_phase07_approvals import Two
-from .test_phase07_floor_services import CHAIN, begin, count, finish, fix, hand_in, spoil, undo
+from .test_phase07_floor_services import CHAIN, begin, count, finish, fix, hand_in, open_shift, spoil, undo
 from .test_phase07_orders import WHY
 from .test_phase07_shifts import today
 from .test_phase07_walk import dispose
@@ -35,8 +46,6 @@ uid = uuid.uuid4
 
 @pytest.fixture
 def world(audit_cleanup: None) -> Iterator[Doubles]:
-    from platform_core.devtools import phase07_factories as f7
-
     catalogue()
     f7.ensure_phase07_catalogue()
     doubles = Doubles()
@@ -214,6 +223,62 @@ def test_a_handover_and_the_undo_of_its_units(world: Doubles) -> None:
     tx(lambda: count(p, paint, 3))
     assert race(take, partial(undo, p, two_more, caller=p.pm)) == R7.UNITS_HANDED_OVER
     balanced()
+
+
+def test_a_wrong_count_goes_back_once_and_is_not_used_meanwhile(world: Doubles) -> None:
+    """Packet part 4, question 9: sending back against itself, against the use of the units, and the new
+    count against another one."""
+    two = tx(Two)
+    p = two.p
+    for name in ("cut", "paint"):
+        tx(partial(lambda n: count(p, begin(p, n), 6), name))
+    t = tx(lambda: two.take(two.give(6), 6))
+    stamp = tx(lambda: begin(p, "stamp", caller=two.worker))
+
+    def back(t: m.BatchTransfer) -> Act:
+        version = m.BatchTransfer.objects.get(pk=t.pk).row_version
+        act = partial(transfers.send_back_transfer, p.pm, t.pk, reason=WHY, expected_version=version)
+        return act
+
+    # used first: only the rest goes back
+    assert race(partial(count, p, stamp, 2, caller=two.worker), back(t)) == ""
+    t.refresh_from_db()
+    assert (t.status, t.sent_back_qty) == ("SENT_BACK", 4)
+    # the new count, by two sessions
+    give = partial(two.give, 4)
+    assert race(give, give) == R7.STATE_NOT_ALLOWED
+    n = m.BatchTransfer.objects.get(recount_of=t)
+    tx(lambda: two.take(n, 4))
+    # sent back first: nothing is left to use; and never twice
+    again = back(n)
+    assert race(again, partial(count, p, stamp, 1, caller=two.worker)) == R7.TRANSFER_NOT_RECEIVED
+    n = tx(lambda: two.take(give(), 4))
+    again = back(n)
+    assert race(again, again) == "VERSION_CONFLICT"
+    assert m.BatchTransfer.objects.filter(status="SENT_BACK").count() == 3
+    balanced()
+
+
+def test_a_late_stop_is_recorded_once(plant: Plant, world: Doubles) -> None:
+    """Packet part 4, question 10: two sessions, the same time of the same line."""
+    day = tx(lambda: days_ago(open_shift(plant), 2))
+    cause = tx(lambda: f7.reason("LINE_STOP"))
+
+    def late(minute: int) -> Act:
+        at = day.planned_start_at + timedelta(minutes=minute)
+        return partial(
+            downtimes.start_downtime,
+            plant.pm,
+            line_id=plant.line.pk,
+            reason_code_id=cause.pk,
+            started_at=at,
+            ended_at=at + timedelta(minutes=10),
+            late_reason=WHY,
+        )
+
+    assert race(late(0), late(5)) == R7.STOP_OVERLAPS
+    assert race(late(20), late(30)) == ""
+    assert m.ProductionDowntime.objects.count() == 3
 
 
 def test_the_store_takes_a_release_once_and_packing_spoils_nothing_received(

@@ -645,6 +645,10 @@ dd .p7none {
   font-size: 0.6em;
   line-height: 1.35;
 }
+.p7hall__shift--longest {
+  font-size: 0.5em;
+  line-height: 1.25;
+}
 .p7hall__key {
   display: flex;
   gap: 16px;
@@ -674,15 +678,25 @@ dd .p7none {
 .p7hall__key .p7hall__key--risk::before {
   background: var(--color-warning);
 }
+/* the panel has the height of the picture (phase07-fit.css) and its cards share it: a longer name takes the free room of
+   its card and does not push the panels below (REV-1161) */
+.p7hall [data-fid="wall"],
+.p7hall [data-fid="hall-alerts"] {
+  display: flex;
+  flex-direction: column;
+}
 .p7hall__grid {
+  flex: 1 0 auto;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, auto);
   gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .p7hall__line {
+  display: flex;
   min-width: 0;
   padding: 14px 20px;
   border: 1px solid var(--color-line);
@@ -703,10 +717,49 @@ dd .p7none {
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+.p7hall__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
 .p7hall__big {
   display: block;
   font-size: 40px;
   line-height: 1.1;
+}
+/* with long names every name has the whole width of its card and the state stands beside the figure */
+.p7hall__grid--wide .p7hall__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto 1fr;
+  align-items: center;
+}
+.p7hall__grid--wide .p7hall__top {
+  display: contents;
+}
+.p7hall__grid--wide h3,
+.p7hall__grid--wide .p7hall__micro,
+.p7hall__grid--wide .p7hall__rail {
+  grid-column: 1 / -1;
+}
+.p7hall__grid--wide .p7hall__top .chip {
+  grid-area: 2 / 2;
+}
+.p7hall__grid--wide .p7hall__big {
+  grid-area: 2 / 1;
+  line-height: 0.8;
+}
+.p7hall__grid--wide h3.p7hall__name--l1 {
+  font-size: 15px;
+}
+.p7hall__grid--wide h3.p7hall__name--l2 {
+  font-size: 14px;
+  line-height: 1.25;
+}
+.p7hall__grid--wide h3.p7hall__name--l3 {
+  font-size: 12px;
+  line-height: 1.25;
 }
 .p7hall__micro {
   margin: 0;
@@ -724,12 +777,42 @@ dd .p7none {
   margin: 0;
   padding: 4px 10px;
 }
+/* 44 px for a finger without making the bar taller */
+.p7hall__bar .btn {
+  position: relative;
+  min-width: 44px;
+}
+.p7hall__bar .btn::after {
+  content: "";
+  position: absolute;
+  inset: -7px 0;
+}
+.p7hall__bar .togglebar5 {
+  flex: none;
+  flex-wrap: nowrap;
+}
+.p7hall__turn {
+  align-items: center;
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
 .p7hall__micro b {
   color: var(--color-warning);
 }
 .p7hall__rail {
+  align-self: end;
+  width: 100%;
   height: 8px;
-  margin-block-start: 14px;
+  margin-block-start: auto;
+}
+.p7hall__micro {
+  padding-block-end: 8px;
+}
+/* more alerts than fit: they scroll here, the head says how many there are */
+.p7hall__scroll {
+  flex: 1 1 0;
+  min-height: 80px;
+  overflow-y: auto;
 }
 .p7hall__pair {
   display: grid;
@@ -772,13 +855,30 @@ dd .p7none {
     font-size: 16px;
     line-height: 1.3;
   }
-  .p7hall__rail {
-    margin-block-start: 8px;
-  }
   .p7hall__notes li {
     min-height: 44px;
     padding-block: 4px;
     gap: 0;
+  }
+  .p7hall__grid--wide .p7hall__line {
+    padding-block: 4px;
+  }
+  .p7hall__grid--wide .p7hall__big {
+    line-height: 0.7;
+  }
+  .p7hall__grid--wide .p7hall__micro {
+    padding-block-end: 5px;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .p7hall__grid--wide .p7hall__top .chip {
+    padding-block: 0;
+  }
+  .p7hall__grid--wide h3.p7hall__name--l1 {
+    font-size: 14px;
+  }
+  .p7hall__grid--wide h3.p7hall__name--l2 {
+    font-size: 13px;
   }
 }
 @media (max-width: 640px) {
@@ -793,11 +893,34 @@ dd .p7none {
   .p7hall__line h3 {
     font-size: 16px;
   }
-  .p7hall__rail {
-    margin-block-start: 8px;
+  /* three page buttons and the key of the colours in one row */
+  .p7hall__bar {
+    gap: 6px;
+  }
+  .p7hall__bar .togglebar5 {
+    gap: 3px;
+  }
+  .p7hall__bar .btn {
+    padding-inline: 3px;
+    font-size: 11px;
   }
   .p7hall__key {
-    gap: 8px;
+    gap: 6px;
+    font-size: 11px;
+  }
+  .p7hall__key li {
+    gap: 3px;
+  }
+  .p7hall__grid--wide h3.p7hall__name--l1 {
+    font-size: 13px;
+  }
+  .p7hall__grid--wide h3.p7hall__name--l2 {
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .p7hall__grid--wide h3.p7hall__name--l3 {
+    font-size: 11px;
+    line-height: 1.2;
   }
   .p7hall .page__actions > .btn {
     flex: 1 1 auto;
@@ -809,31 +932,172 @@ dd .p7none {
     font-size: 14px;
   }
 }
-/* on the wall: only what is read from afar, as large as the screen allows */
+/* On the wall nobody can scroll (REV-1162): the board has exactly the height of the screen. Everything outside the line
+   cards takes what it needs, in one unit that follows the screen (19.2 px at 1920 x 1080); the cards share the rest and set
+   their own text by their own size. */
 .p7hall--full {
-  overflow: auto;
-  padding: 2vw;
+  --u: min(1vw, 1.7778vh);
+  container-type: normal;
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.7 * var(--u));
+  box-sizing: border-box;
+  max-width: none;
+  height: 100vh;
+  margin: 0;
+  padding: calc(1.2 * var(--u));
+  overflow: hidden;
   background: var(--color-bg);
 }
-.p7hall--full .p7hall__line h3 {
-  font-size: clamp(24px, 3vw, 60px);
+.p7hall--full > * {
+  flex: none;
+  margin: 0;
 }
-.p7hall--full .p7hall__line .chip {
-  font-size: clamp(18px, 2vw, 40px);
+.p7hall--full .page__head {
+  flex-direction: row;
+  align-items: center;
 }
-.p7hall--full .p7hall__big {
-  font-size: clamp(40px, 4vw, 90px);
-}
-.p7hall--full .p7hall__micro,
-.p7hall--full .p7time,
-.p7hall--full .p7hall__notes li {
-  font-size: clamp(14px, 1.3vw, 26px);
-}
+.p7hall--full .eyebrow,
+.p7hall--full .page__intro .lead,
 .p7hall--full .p7hall__pair > :last-child {
   display: none;
 }
+.p7hall--full .page__intro {
+  flex: 1 1 auto;
+}
+.p7hall--full h1 {
+  margin: 0;
+  font-size: calc(1.8 * var(--u));
+}
+.p7hall--full .page__actions,
+.p7hall--full .page__actions > .btn {
+  flex: none;
+  width: auto;
+}
+.p7hall--full .page__actions > .btn {
+  min-height: max(44px, calc(2.2 * var(--u)));
+  padding-inline: var(--u);
+  font-size: max(12px, calc(0.9 * var(--u)));
+}
+.p7hall--full .kpis {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(0.7 * var(--u));
+}
+.p7hall--full .kpi {
+  padding: calc(0.4 * var(--u)) var(--u);
+}
+.p7hall--full .kpi__label,
+.p7hall--full .kpi__note {
+  overflow: visible;
+  font-size: calc(0.95 * var(--u));
+  white-space: normal;
+}
+.p7hall--full .kpi__value {
+  margin: 0;
+  font-size: calc(1.8 * var(--u));
+}
+.p7hall--full .panel {
+  padding: calc(0.8 * var(--u)) var(--u);
+}
+.p7hall--full .panel__head {
+  margin-block-end: calc(0.5 * var(--u));
+}
+.p7hall--full .panel__head h2 {
+  font-size: calc(1.2 * var(--u));
+}
+.p7hall--full .p7time,
+.p7hall--full .p3pill,
+.p7hall--full .p7hall__key,
+.p7hall--full .p7hall__turn,
+.p7hall--full .p7hall__bar .btn,
+.p7hall--full .p7hall__turned,
+.p7hall--full .p7lost,
+.p7hall--full .stale,
+.p7hall--full .field__hint {
+  font-size: calc(var(--u));
+  line-height: 1.5;
+}
+.p7hall--full .p7hall__key li::before {
+  width: 0.8em;
+  height: 0.8em;
+}
+.p7hall--full .p7hall__bar {
+  margin-block-end: calc(0.6 * var(--u));
+}
+.p7hall--full .p7hall__turned {
+  margin: 0 0 calc(0.4 * var(--u));
+  color: var(--color-muted);
+}
+.p7hall--full [data-fid="wall"] {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.p7hall--full .p7hall__grid {
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: calc(0.6 * var(--u));
+}
+.p7hall--full .p7hall__line {
+  container-type: size;
+  min-height: 0;
+  padding: 0;
+  border-inline-start-width: calc(0.4 * var(--u));
+}
+.p7hall--full .p7hall__body {
+  padding: 5cqh 2.5cqw;
+  grid-template-rows: auto auto auto 1fr;
+}
+.p7hall--full .p7hall__line h3 {
+  font-size: min(17cqh, 6cqw);
+  line-height: 1.3;
+}
+.p7hall--full .p7hall__line h3.p7hall__name--l1 {
+  font-size: min(14cqh, 4.4cqw);
+}
+.p7hall--full .p7hall__line h3.p7hall__name--l2 {
+  font-size: min(12.5cqh, 3.9cqw);
+}
+.p7hall--full .p7hall__line h3.p7hall__name--l3 {
+  font-size: min(9cqh, 2.8cqw);
+}
+.p7hall--full .p7hall__line .chip {
+  padding: 0.2em 0.8em;
+  font-size: min(11cqh, 3.6cqw);
+}
+.p7hall--full .p7hall__line .chip__dot {
+  width: 0.6em;
+  height: 0.6em;
+}
+.p7hall--full .p7hall__line .chip--success .chip__dot {
+  width: 0.35em;
+  height: 0.65em;
+  border-width: 0 0.14em 0.14em 0;
+}
+.p7hall--full .p7hall__big {
+  font-size: min(26cqh, 8cqw);
+}
+.p7hall--full .p7hall__micro {
+  padding: 0;
+  font-size: min(9cqh, 2.8cqw);
+  line-height: 1.4;
+}
+.p7hall--full .p7hall__rail {
+  height: 5cqh;
+}
 .p7hall--full .p7hall__pair {
   grid-template-columns: minmax(0, 1fr);
+}
+.p7hall--full .p7hall__notes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(0.6 * var(--u));
+}
+.p7hall--full .p7hall__notes li {
+  min-height: 0;
+  padding: calc(0.4 * var(--u)) calc(0.7 * var(--u));
+  font-size: calc(1.05 * var(--u));
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 /* ---- maintenance (51), in the shell and the region heights of PHASE_05 (.p5fit--p51) ---- */

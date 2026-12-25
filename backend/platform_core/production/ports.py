@@ -57,15 +57,17 @@ class QualityRights:
 
 @dataclass(frozen=True)
 class GoodsDecision:
-    """What Quality decided on goods that were in the store: one row per outcome and source batch."""
+    """What Quality decided on goods that were in the store. One decision (``disposition_id``) has several
+    rows, exactly one per outcome and source batch: of 4 pieces 2 to rework, 1 scrapped, 1 released are three
+    rows. A RELEASED row went back to the store: it opens nothing in Production, nor gives the others room."""
 
     disposition_id: uuid.UUID
     decided_by: uuid.UUID
     outcome: str  # REWORK, SCRAP or RELEASED
     serial_id: uuid.UUID
     source_work_batch_id: uuid.UUID
-    qty: int
-    in_force: bool
+    qty: int  # what was decided for this row
+    in_force: bool  # of this row: not taken back
     posted: int | None = None  # of goods in the store: the pieces posted out so far; None = all of ``qty``
 
 
@@ -161,7 +163,8 @@ def qc_release(qc_release_id: uuid.UUID) -> QcRelease | None:
 
 
 def goods_decision(disposition_id: uuid.UUID) -> tuple[GoodsDecision, ...]:
-    """The decision behind STORE_BLOCKED or RECEIPT_REVERSED; empty when Quality knows no such decision."""
+    """All rows of the decision behind STORE_BLOCKED or RECEIPT_REVERSED; empty when Quality knows no such
+    decision."""
     if _connected.quality is None:
         refuse(R7.INTERFACE_NOT_CONNECTED, field="source_id", detail="Quality is not connected")
     return _connected.quality.goods_decision(disposition_id)

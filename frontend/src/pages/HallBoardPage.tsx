@@ -3,10 +3,14 @@
 //     and nothing else is asked for the board; the page keeps to that also where the mockup shows more;
 //   * the percent waits for the SWU number: «تعیین نشده»; «سریال‌های در خطر» has no approved definition: «تعیین نشده»;
 //   * one shift a day: the mockup's «شیفت ۱ / ۲» does not exist; the buttons of that place turn the pages of the board
-//     (four lines each, turned by themselves in full screen);
+//     (four lines each);
+//   * the page keeps the heights of the picture whatever the names and the number of lines are (REV-1161): names are never
+//     cut, they get the whole width of their card; more alerts than fit scroll inside their panel, their number is in its head;
 //   * full screen is the browser's own; the hall screen signs in with an account of its own that reaches this page only.
+//     Nobody can scroll a wall: everything fits into the height of the screen, and the lines and the alerts that do not fit
+//     come page by page, turned by themselves (REV-1162).
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { PERM5 } from "../api/phase05";
 import { g7, get7, K7, PERM7, type HallBoard, type HallLine } from "../api/phase07";
@@ -32,7 +36,10 @@ const TABS: readonly (readonly [string | null, string, string])[] = [
   ["#/maintenance/machines", "ماشین‌ها (۵۱)", PERM5.machineRead],
 ];
 const PER_PAGE = 4;
+const ALERTS_PER_PAGE = 3; // full screen only
 const TURN_MS = 15_000;
+/** Up to so many pages have a button each; more of them would need a second row, so they are turned one by one. */
+const MAX_BUTTONS = 3;
 
 export function HallBoardPage() {
   const { can } = useAuth();
@@ -88,6 +95,7 @@ function Hall() {
   const end = b?.shift_end_at ?? null; // null too when the lines end at different times (no invented common end)
   const shift = !b ? (board.isPending ? "…" : "—") : b.shift_title_fa ?? (b.lines.some((l) => l.state !== "NO_SHIFT") ? "چند شیفت" : "باز نیست");
   const { ref, full, refused, toggle } = useFullScreen();
+  const hot = b ? alarmed(b).length : 0;
   return (
     <div className={full ? "page p5page p5fit p7hall p7hall--full" : "page p5page p5fit p7hall"} ref={ref} data-testid="hall-page">
       <PageHead
@@ -119,16 +127,16 @@ function Hall() {
       <OfflineStrip />
       {refused ? <p className="p6warn" role="status" data-testid="full-refused">مرورگر اجازه تمام‌صفحه نداد؛ کلید F11 را بزنید.</p> : null}
       <ul className="kpis" data-fid="kpis" aria-label="خلاصه سالن">
-        <Kpi label="شیفت فعلی" value={<span className={shift.length > 14 ? "p7hall__shift p7hall__shift--long" : "p7hall__shift"}>{shift}</span>} note={b ? formatJalaliDate(b.business_date) : "—"} testId="kpi-shift" />
+        <Kpi label="شیفت فعلی" value={<span className={shift.length > 60 ? "p7hall__shift p7hall__shift--longest" : shift.length > 14 ? "p7hall__shift p7hall__shift--long" : "p7hall__shift"}>{shift}</span>} note={b ? formatJalaliDate(b.business_date) : "—"} testId="kpi-shift" />
         <Kpi label="تحقق کل خروجی" value={<NoSwu />} note="منتظر عدد SWU" testId="kpi-achieved" />
         <Kpi label="سریال‌های در خطر" value={<span className="p7none">تعیین نشده</span>} note="تعریف «در خطر» داده نشده" tone="critical" testId="kpi-risk" />
         <Kpi label="مانده شیفت" value={end ? remaining(Date.parse(end) - now) : "—"} note={end ? `پایان ساعت ${clockFa(end)}` : b?.lines.some((l) => l.state !== "NO_SHIFT") ? "پایان مشترک ندارد" : "ساعت:دقیقه"} testId="kpi-left" />
       </ul>
       <Wall board={board} full={full} />
       <div className="p7hall__pair">
-        <Section fid="hall-alerts" title="هشدارهای مهم سالن" titleId="hall-alerts-title" testId="hall-alerts">
+        <Section fid="hall-alerts" title="هشدارهای مهم سالن" titleId="hall-alerts-title" testId="hall-alerts" extra={hot > 0 ? <span className="p3pill" data-testid="hall-alerts-count">{toFaDigits(hot)} خط</span> : null}>
           <DataView query={board} loading="در حال دریافت هشدارها…" errorTitle="هشدارها دریافت نشد">
-            {(d) => <Alerts board={d} />}
+            {(d) => <Alerts board={d} full={full} />}
           </DataView>
         </Section>
         <Section fid="public-data" title="داده مجاز برای نمایشگر عمومی" titleId="hall-public" testId="hall-public-data">
@@ -147,24 +155,51 @@ function remaining(ms: number): string {
   return toFaDigits(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
 }
 
+/** The page of a list that is shown; `auto`: the next one comes by itself, also after somebody has turned it by hand. */
+function useTurns(count: number, perPage: number, auto: boolean) {
+  const pages = Math.max(1, Math.ceil(count / perPage));
+  const [picked, setPicked] = useState(0);
+  useEffect(() => {
+    if (!auto || pages < 2) return undefined;
+    const t = setTimeout(() => { setPicked((x) => x + 1); }, TURN_MS);
+    return () => { clearTimeout(t); };
+  }, [auto, pages, picked]);
+  const page = picked % pages;
+  return { page, pages, from: page * perPage, to: Math.min(count, (page + 1) * perPage), pick: setPicked };
+}
+const span = (from: number, to: number) => (from + 1 === to ? toFaDigits(to) : `${toFaDigits(from + 1)} تا ${toFaDigits(to)}`);
+
+function LinePages({ count, turns }: { count: number; turns: ReturnType<typeof useTurns> }) {
+  const { page, pages, from, to, pick } = turns;
+  const label = "خط‌های این صفحه تابلو";
+  if (pages < 2) return null;
+  if (pages <= MAX_BUTTONS) {
+    const name = (i: number) => {
+      const last = Math.min(count, (i + 1) * PER_PAGE);
+      return i * PER_PAGE + 1 === last ? `خط ${toFaDigits(last)}` : span(i * PER_PAGE, last);
+    };
+    return <ToggleBar value={String(page)} options={Array.from({ length: pages }, (_, i) => ({ id: String(i), label: name(i) }))} onChange={(v) => { pick(Number(v)); }} label={label} testId="hall-pages" />;
+  }
+  return (
+    <div className="togglebar5 p7hall__turn" role="group" aria-label={label} data-testid="hall-pages">
+      <button type="button" className="btn btn--outline btn--small" onClick={() => { pick(page + pages - 1); }} aria-label="خط‌های قبلی" data-testid="hall-prev">‹</button>
+      <span data-testid="hall-range">{span(from, to)} از {toFaDigits(count)}</span>
+      <button type="button" className="btn btn--outline btn--small" onClick={() => { pick(page + 1); }} aria-label="خط‌های بعدی" data-testid="hall-next">›</button>
+    </div>
+  );
+}
+
+/** From this length on a name needs the whole width of its card; the state then stands beside the figure. */
+const LONG_NAME = 20;
+
 function Wall({ board, full }: { board: ReturnType<typeof useHallBoard>; full: boolean }) {
   const lines = board.data?.lines ?? [];
-  const pages = Math.max(1, Math.ceil(lines.length / PER_PAGE));
-  const [picked, setPicked] = useState(0);
-  const page = picked % pages;
-  useEffect(() => {
-    if (!full || pages < 2) return undefined;
-    const t = setInterval(() => { setPicked((x) => x + 1); }, TURN_MS);
-    return () => { clearInterval(t); };
-  }, [full, pages, setPicked]);
-  const range = (i: number) => {
-    const last = Math.min(lines.length, (i + 1) * PER_PAGE);
-    return i * PER_PAGE + 1 === last ? `خط ${toFaDigits(last)}` : `${toFaDigits(i * PER_PAGE + 1)} تا ${toFaDigits(last)}`;
-  };
+  const turns = useTurns(lines.length, PER_PAGE, full);
+  const wide = full || lines.some((l) => l.line_title_fa.length > LONG_NAME); // all cards of the board alike
   return (
     <Section fid="wall" title="تابلوی خوانا از فاصله دور" titleId="hall-wall" testId="hall-wall" extra={<DataTime query={board} at={board.data?.as_of} />}>
       <div className="p7hall__bar">
-        {pages > 1 ? <ToggleBar value={String(page)} options={Array.from({ length: pages }, (_, i) => ({ id: String(i), label: range(i) }))} onChange={(v) => { setPicked(Number(v)); }} label="خط‌های این صفحه تابلو" testId="hall-pages" /> : null}
+        <LinePages count={lines.length} turns={turns} />
         <ul className="p7hall__key" aria-label="راهنمای رنگ">
           <li className="p7hall__key--plan" title="تا رسیدن عدد SWU هیچ خطی این رنگ را نمی‌گیرد.">طبق برنامه</li>
           <li className="p7hall__key--run">در جریان</li>
@@ -173,8 +208,8 @@ function Wall({ board, full }: { board: ReturnType<typeof useHallBoard>; full: b
       </div>
       <DataView query={board} loading="در حال دریافت خط‌ها…" errorTitle="تابلو دریافت نشد" isEmpty={(d) => d.lines.length === 0} empty={{ title: "خط فعالی در حوزه شما ثبت نشده است." }}>
         {() => (
-          <ul className="p7hall__grid" aria-label="خط‌ها" data-testid="hall-grid">
-            {lines.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((l) => <Line key={l.line_code} line={l} />)}
+          <ul className={wide ? "p7hall__grid p7hall__grid--wide" : "p7hall__grid"} aria-label="خط‌ها" data-testid="hall-grid">
+            {lines.slice(turns.from, turns.to).map((l) => <Line key={l.line_code} line={l} />)}
           </ul>
         )}
       </DataView>
@@ -183,27 +218,45 @@ function Wall({ board, full }: { board: ReturnType<typeof useHallBoard>; full: b
   );
 }
 
+/** Longer names are set smaller, so that they stay whole in the same card. */
+const nameSize = (name: string): string | undefined => (name.length > 100 ? "p7hall__name--l3" : name.length > 60 ? "p7hall__name--l2" : name.length > 34 ? "p7hall__name--l1" : undefined);
+
 function Line({ line }: { line: HallLine }) {
   const risk = line.state === "STOPPED" || line.alert_codes.length > 0;
   return (
     <li className={`p7hall__line p7hall__line--${risk ? "risk" : line.state === "RUNNING" ? "run" : "idle"}`} data-testid="hall-line" data-state={line.state}>
-      <div className="p7hall__top"><h3>{line.line_title_fa}</h3><StatusChip {...toneLabel(HALL_STATE, line.state)} /></div>
-      <strong className="p7hall__big" aria-label="تحقق: تعیین نشده">—</strong>
-      <p className="p7hall__micro">تحقق SWU: <NoSwu />{line.alert_codes.length > 0 ? <> · <b>{alertsText(line)}</b></> : null}</p>
-      <span className="p7bars__rail p7hall__rail" role="progressbar" aria-label={`تحقق ${line.line_title_fa}`} aria-valuemin={0} aria-valuemax={100} aria-valuetext="تعیین نشده"><span className="p7bars__fill" style={{ inlineSize: "0%" }} /></span>
+      <div className="p7hall__body">
+        <div className="p7hall__top"><h3 className={nameSize(line.line_title_fa)}>{line.line_title_fa}</h3><StatusChip {...toneLabel(HALL_STATE, line.state)} /></div>
+        <strong className="p7hall__big" aria-label="تحقق: تعیین نشده">—</strong>
+        <p className="p7hall__micro">تحقق SWU: <NoSwu />{line.alert_codes.length > 0 ? <> · <b>{alertsText(line)}</b></> : null}</p>
+        <span className="p7bars__rail p7hall__rail" role="progressbar" aria-label={`تحقق ${line.line_title_fa}`} aria-valuemin={0} aria-valuemax={100} aria-valuetext="تعیین نشده"><span className="p7bars__fill" style={{ inlineSize: "0%" }} /></span>
+      </div>
     </li>
   );
 }
 
 const alertsText = (l: HallLine) => l.alert_codes.map((a) => HALL_ALERT[a] ?? a).join("، ");
+const alarmed = (b: HallBoard) => b.lines.filter((l) => l.alert_codes.length > 0);
 
-function Alerts({ board }: { board: HallBoard }) {
-  const hot = board.lines.filter((l) => l.alert_codes.length > 0);
+function Alerts({ board, full }: { board: HallBoard; full: boolean }) {
+  const hot = alarmed(board);
+  const turns = useTurns(hot.length, ALERTS_PER_PAGE, full);
   if (hot.length === 0) return <ul className="p7hall__notes"><li data-testid="hall-no-alert"><strong>هشداری نیست</strong><span>توقف باز، خرابی ماشین یا توقف کیفی ثبت نشده است.</span></li></ul>;
-  return (
+  const list = (rows: readonly HallLine[]): ReactNode => (
     <ul className="p7hall__notes">
-      {hot.slice(0, 6).map((l) => <li key={l.line_code} data-testid="hall-alert"><strong>{l.line_title_fa}</strong><span>{alertsText(l)}</span></li>)}
-      {hot.length > 6 ? <li><span>و {toFaDigits(hot.length - 6)} خط دیگر</span></li> : null}
+      {rows.map((l) => <li key={l.line_code} data-testid="hall-alert"><strong>{l.line_title_fa}</strong><span>{alertsText(l)}</span></li>)}
     </ul>
+  );
+  if (full) {
+    return (
+      <>
+        {turns.pages > 1 ? <p className="p7hall__turned" data-testid="hall-alerts-range">هشدار {span(turns.from, turns.to)} از {toFaDigits(hot.length)}؛ بقیه به نوبت می‌آید.</p> : null}
+        {list(hot.slice(turns.from, turns.to))}
+      </>
+    );
+  }
+  return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be reachable by keyboard
+    <div className="p7hall__scroll" tabIndex={0} role="region" aria-label="فهرست هشدارهای سالن" data-testid="hall-alerts-list">{list(hot)}</div>
   );
 }

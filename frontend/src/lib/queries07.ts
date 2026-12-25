@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PERM4 } from "../api/phase04";
 import { g5, PERM5 } from "../api/phase05";
-import { g7, get7, K7, PERM7, type Activity, type DatedPage, type MaintenanceUnit, type OrderStatus, type ReasonCode, type ReasonKind, type ShiftInstance, type Station } from "../api/phase07";
+import { g7, get7, K7, PERM7, type Activity, type BatchTransfer, type DatedPage, type MaintenanceUnit, type OrderStatus, type ReasonCode, type ReasonKind, type ShiftInstance, type Station } from "../api/phase07";
 import { useAuth } from "../auth/context";
 import { fetchAllOptions } from "./paging";
 
@@ -114,6 +114,26 @@ export function useLineBatches(lineId: string, serial: string) {
   });
 }
 
+/** Handovers between this line and others: `wait` for a count (or a new count), and what this line accepted, the newest
+ * first. `more`: older accepted ones are not in the list. */
+export function useTransfers(lineId: string) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.lines, "transfers", lineId],
+    enabled: lineId !== "" && can(PERM7.batchRead) && (can(PERM7.transferPropose) || can(PERM7.transferReceive) || can(PERM7.ledgerReverse)),
+    queryFn: async ({ signal }): Promise<{ wait: BatchTransfer[]; accepted: BatchTransfer[]; more: boolean }> => {
+      const page = async (status: string, p: object) => (await get7("/production/batch-transfers", g7.transferPage, { line_id: lineId, status, ...p }, signal)).data;
+      const [open, back, done] = await Promise.all([
+        fetchAllOptions((p) => page("PROPOSED", p), 10),
+        fetchAllOptions((p) => page("SENT_BACK", p), 10),
+        page("ACCEPTED", { page_size: 50 }),
+      ]);
+      return { wait: [...open.items, ...back.items.filter((t) => t.recounted_by_transfer_id === null)], accepted: done.items.filter((t) => t.to_line_id === lineId), more: done.page.next_cursor !== null };
+    },
+    ...LIVE,
+  });
+}
+
 /** The clock of the server now: its last answer moved on by the monotonic clock of the page. The clock of the device,
  * which may be wrong, takes no part (REV-1053). */
 export function useServerClock(asOf: string | undefined): () => number | null {
@@ -215,11 +235,15 @@ async function readDated<T>(fetchPage: (p: { cursor: string | undefined; page_si
 /** The time of the server, moved on by the monotonic clock every minute; the newest of the given lists counts. Null before
  * the first of them has come. The clock of the device takes no part (REV-1053). */
 export function useServerNow(...reads: readonly ({ as_of: string; here: number } | undefined)[]): number | null {
+  return useServerTick(60_000, reads);
+}
+/** The same with a tick of its own, where a minute is too coarse. */
+export function useServerTick(tickMs: number, reads: readonly ({ as_of: string; here: number } | undefined)[]): number | null {
   const [here, setHere] = useState(() => performance.now());
   useEffect(() => {
-    const id = window.setInterval(() => { setHere(performance.now()); }, 60_000);
+    const id = window.setInterval(() => { setHere(performance.now()); }, tickMs);
     return () => { window.clearInterval(id); };
-  }, []);
+  }, [tickMs]);
   const last = reads.reduce((a, b) => (b && (!a || b.here > a.here) ? b : a), undefined);
   return last ? Date.parse(last.as_of) + Math.max(0, here - last.here) : null;
 }

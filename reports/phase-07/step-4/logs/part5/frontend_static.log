@@ -1,0 +1,4 @@
+$ npm run lint
+exit 0
+$ npm run typecheck
+exit 0

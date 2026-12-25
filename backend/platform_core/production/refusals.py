@@ -100,6 +100,8 @@ class R7(StrEnum):
     COMPLETE_SETS_EXCEEDED = "COMPLETE_SETS_EXCEEDED"
     # another line counted and accepted these units (REV-1003)
     UNITS_HANDED_OVER = "UNITS_HANDED_OVER"
+    # a count sent back: the receiving line used all of it already
+    TRANSFER_UNITS_USED = "TRANSFER_UNITS_USED"
     CALENDAR_NOT_APPROVED = "CALENDAR_NOT_APPROVED"
     SHIFT_ALREADY_OPEN = "SHIFT_ALREADY_OPEN"
     SHIFT_CLOSED = "SHIFT_CLOSED"
@@ -108,6 +110,7 @@ class R7(StrEnum):
     HANDOVER_PENDING = "HANDOVER_PENDING"
     REASON_CODE_NOT_ACTIVE = "REASON_CODE_NOT_ACTIVE"
     MACHINE_DOWNTIME_REQUIRED = "MACHINE_DOWNTIME_REQUIRED"
+    STOP_OVERLAPS = "STOP_OVERLAPS"  # a late stop over a recorded one of the same line
     # the person dropped the write before it arrived (closed_keys, REV-1071)
     COMMAND_CANCELLED = "COMMAND_CANCELLED"
     WIP_NOT_DISPOSED = "WIP_NOT_DISPOSED"
@@ -145,6 +148,10 @@ class R7(StrEnum):
     OPERATION_HAS_NO_LINE = "OPERATION_HAS_NO_LINE"
     # the station stands on another line than the operation
     STATION_ON_OTHER_LINE = "STATION_ON_OTHER_LINE"
+    # own work begins and goes on only on an own line (packet part 4, question 7)
+    LINE_NOT_OWN = "LINE_NOT_OWN"
+    # the same rule, and the roster knows no line of the person at all
+    PERSON_HAS_NO_LINE = "PERSON_HAS_NO_LINE"
     # the code of a reason or a station is taken
     CODE_ALREADY_USED = "CODE_ALREADY_USED"
     # a read of another phase that is not connected here (``ports``): refused, never assumed
@@ -173,6 +180,12 @@ class R7(StrEnum):
     BOARD_RULE_NOT_APPROVED = "BOARD_RULE_NOT_APPROVED"  # DEC-121 public board
     MATERIAL_RULE_NOT_APPROVED = "MATERIAL_RULE_NOT_APPROVED"  # DEC-122 material on the floor
     MAINTENANCE_RULE_NOT_APPROVED = "MAINTENANCE_RULE_NOT_APPROVED"  # DEC-124 maintenance orders
+    # packet part 4, question 7: starting on a line that is not one's own
+    OWN_LINE_RULE_NOT_APPROVED = "OWN_LINE_RULE_NOT_APPROVED"
+    # packet part 4, question 9: sending an accepted count back to the line that handed over
+    SEND_BACK_RULE_NOT_APPROVED = "SEND_BACK_RULE_NOT_APPROVED"
+    # packet part 4, question 10: a stop of an earlier day that nobody recorded
+    LATE_STOP_RULE_NOT_APPROVED = "LATE_STOP_RULE_NOT_APPROVED"
     # --- idempotency (422 IDEMPOTENCY_KEY_REUSED)
     IDEMPOTENCY_PAYLOAD_MISMATCH = "IDEMPOTENCY_PAYLOAD_MISMATCH"
 
@@ -193,7 +206,21 @@ GATE_REASON: Final[Mapping[str, R7]] = MappingProxyType(
         "DEC-124": R7.MAINTENANCE_RULE_NOT_APPROVED,
     }
 )
-REASON_DECISION: Final[Mapping[R7, str]] = MappingProxyType({r: d for d, r in GATE_REASON.items()})
+# Rules the register holds without a DEC number of their own, by its name for them. A refusal has to carry a
+# number, so it names the one such a rule is in force by: the two-hour default.
+OWN_LINE: Final = "packet part 4, question 7"
+SEND_BACK: Final = "packet part 4, question 9"
+LATE_STOP: Final = "packet part 4, question 10"
+UNNUMBERED: Final[Mapping[str, tuple[R7, str]]] = MappingProxyType(
+    {
+        OWN_LINE: (R7.OWN_LINE_RULE_NOT_APPROVED, "DEC-068"),
+        SEND_BACK: (R7.SEND_BACK_RULE_NOT_APPROVED, "DEC-068"),
+        LATE_STOP: (R7.LATE_STOP_RULE_NOT_APPROVED, "DEC-068"),
+    }
+)
+REASON_DECISION: Final[Mapping[R7, str]] = MappingProxyType(
+    {r: d for d, r in GATE_REASON.items()} | dict(UNNUMBERED.values())
+)
 
 _OTHER: Final[dict[R7, ErrorCode]] = {
     R7.REQUIRED: ErrorCode.VALIDATION_FAILED,
@@ -208,7 +235,7 @@ _OTHER: Final[dict[R7, ErrorCode]] = {
     R7.DECIDER_IS_SUBMITTER: ErrorCode.SELF_APPROVAL_FORBIDDEN,
     R7.CANCELLER_IS_RELEASER: ErrorCode.SELF_APPROVAL_FORBIDDEN,
     R7.OFFLINE_ACTOR_MISMATCH: ErrorCode.ACCESS_DENIED,
-    **{r: ErrorCode.RULE_NOT_APPROVED for r in GATE_REASON.values()},
+    **{r: ErrorCode.RULE_NOT_APPROVED for r in REASON_DECISION},
 }
 # every reason not named above is a state conflict
 REASON_CODE: Final[Mapping[R7, ErrorCode]] = MappingProxyType(
@@ -223,7 +250,7 @@ ENGINE_ONLY: Final = frozenset(
         R7.INTERFACE_NOT_CONNECTED,  # calls between modules, no HTTP operation
         R7.DECIDER_IS_SUBMITTER,
         R7.SCRAP_NOT_CONFIRMED,
-        *GATE_REASON.values(),
+        *REASON_DECISION,
     }
 )
 

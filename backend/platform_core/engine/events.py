@@ -1613,7 +1613,7 @@ _FLOOR: Mapping[str, tuple[str, Mapping[str, F], tuple[str, ...]]] = {
     "production.transfer": (
         "handover of a batch between lines",
         {"batch_transfer_id": U, "work_batch_id": U, "status": CODE},
-        ("proposed", "received", "withdrawn"),
+        ("proposed", "received", "withdrawn", "sent_back"),
     ),
     "production.shift": (
         "shift of a line",

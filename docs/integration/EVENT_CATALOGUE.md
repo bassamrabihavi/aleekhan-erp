@@ -372,6 +372,7 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `production.station.updated` | 1 | `platform_core.production` | `production.station` | `station_id`:uuid, `line_id`:uuid | station of a line: updated |
 | `production.transfer.proposed` | 1 | `platform_core.production` | `production.transfer` | `batch_transfer_id`:uuid, `work_batch_id`:uuid, `status`:code | handover of a batch between lines: proposed |
 | `production.transfer.received` | 1 | `platform_core.production` | `production.transfer` | `batch_transfer_id`:uuid, `work_batch_id`:uuid, `status`:code | handover of a batch between lines: received |
+| `production.transfer.sent_back` | 1 | `platform_core.production` | `production.transfer` | `batch_transfer_id`:uuid, `work_batch_id`:uuid, `status`:code | handover of a batch between lines: sent back |
 | `production.transfer.withdrawn` | 1 | `platform_core.production` | `production.transfer` | `batch_transfer_id`:uuid, `work_batch_id`:uuid, `status`:code | handover of a batch between lines: withdrawn |
 | `production.work_order.closed` | 1 | `platform_core.production` | `production.work_order` | `work_order_id`:uuid, `serial_id`:uuid | work order of one serial: closed |
 | `production.work_order.created` | 1 | `platform_core.production` | `production.work_order` | `work_order_id`:uuid, `serial_id`:uuid | work order of one serial: created |

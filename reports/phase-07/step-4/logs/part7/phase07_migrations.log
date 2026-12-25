@@ -1,0 +1,6 @@
+$ pytest platform_core/tests/test_phase07_migrations.py
+Fri Dec 25 00:02:28 UTC 2026
+...                                                                      [100%]
+3 passed in 14.64s
+exit 0
+Fri Dec 25 00:02:45 UTC 2026

@@ -29,7 +29,7 @@ from platform_core.planning import calendar_windows
 from platform_core.planning.calendar_windows import local_day
 from platform_core.planning.capacity import load_calendars, revision_on
 from platform_core.resources.models import CalendarShift, LineInstance
-from platform_core.workforce.models import ShiftAssignment, WorkforceMember
+from platform_core.workforce.models import WorkforceMember
 
 from .batches import active_line
 from .book import pieces
@@ -42,6 +42,7 @@ from .models import (
     ShiftPresence,
     ShiftTargetRevision,
 )
+from .ownline import assigned
 from .p7common import (
     authorize,
     changing,
@@ -58,6 +59,7 @@ from .p7common import (
 )
 from .reads import open_downtimes, open_wip
 from .refusals import R7, refuse
+from .shiftread import day_over, not_too_late
 
 MANAGE: Final = "production.shift.manage"
 TARGET: Final = "production.shift_target.manage"
@@ -243,6 +245,7 @@ def revise_shift_target(
             raise NothingToDo
         if shift.status != "OPEN":
             refuse(R7.SHIFT_CLOSED)
+        not_too_late(caller, TARGET, line_scope(shift.line_id), over=day_over(shift, db_now()))
         out.append(
             ShiftTargetRevision.objects.create(
                 shift_instance=shift,
@@ -278,9 +281,7 @@ def _presence(values: Any) -> dict[uuid.UUID, bool]:
 
 def people_of(line_id: uuid.UUID, day: dt.date) -> QuerySet[WorkforceMember]:
     """Who belongs to the line on this day: it is his home line, or he is assigned to it."""
-    lent = ShiftAssignment.objects.filter(
-        Q(valid_to__isnull=True) | Q(valid_to__gt=day), line_id=line_id, status="ACTIVE", valid_from__lte=day
-    )
+    lent = assigned(day).filter(line_id=line_id)
     return WorkforceMember.objects.filter(
         Q(home_line_id=line_id) | Q(pk__in=lent.values("member_id")), status="ACTIVE"
     )
@@ -304,7 +305,8 @@ def record_presence(
     request_id: uuid.UUID | None = None,
 ) -> ShiftInstance:
     """Who of the people of the line is there. Who is not listed stays as he was, or unknown. The audit names
-    the people, the event nobody, and neither the answer: it is personal and stays in its own row only."""
+    the people, the event nobody, and neither the answer: it is personal and stays in its own row only.
+    After the end of the day only the production manager (DEC-154)."""
     shift, given = find_shift(caller, MANAGE, shift_instance_id), _presence(entries)
 
     def may() -> None:
@@ -316,6 +318,7 @@ def record_presence(
         check_version(shift, expected_version)
         if shift.status not in ("OPEN", "HANDOVER_PENDING"):
             refuse(R7.SHIFT_CLOSED)
+        not_too_late(caller, MANAGE, line_scope(shift.line_id), over=day_over(shift, db_now()))
         if people_of(shift.line_id, shift.business_date).filter(pk__in=given).count() != len(given):
             refuse(R7.INVALID, field="entries", detail="somebody is not an active person of this line")
         known = {p.member_id: p for p in ShiftPresence.objects.filter(shift_instance=shift)}

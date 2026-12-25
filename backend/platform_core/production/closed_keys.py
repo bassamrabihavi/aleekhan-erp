@@ -6,6 +6,10 @@ key is taken by a marker in ``platform_idempotency_record`` and a late request w
 ``COMMAND_CANCELLED``. No column is added: the marker is a finished record of the endpoint :data:`CLOSED`,
 which no request can have.
 
+«Not recorded» is said for good (REV-1183), so whatever stands behind it never runs out: the marker, and a
+refusal that was asked about, get the end :data:`NEVER` instead of the 24 hours of an ordinary record. Neither
+``begin`` nor ``purge_expired`` frees such a key again.
+
 Lock order as in every write: first the audit chain, then the record. A write that is already inside its
 transaction is therefore finished before the marker is set; one that comes later finds the marker. One whose
 lease has run out loses its claim, so it cannot finish any more (``engine.idempotency.complete``).
@@ -13,6 +17,7 @@ lease has run out loses its claim, so it cannot finish any more (``engine.idempo
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import uuid
 from enum import StrEnum
@@ -23,13 +28,14 @@ from django.db import IntegrityError, transaction
 from platform_core.authz.policy import Caller
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import IdempotencyInProgress
-from platform_core.engine.idempotency import IDEMPOTENCY_TTL, IN_PROGRESS_LEASE
+from platform_core.engine.idempotency import IN_PROGRESS_LEASE
 from platform_core.engine.uow import NothingToDo, unit_of_work_or_nothing
 from platform_core.models import HttpMethod, IdempotencyRecord, IdempotencyState
 
 from .models import MaintenancePosting, ProductionPosting
 
 CLOSED: Final = "production:command-cancelled"
+NEVER: Final = dt.datetime(9999, 1, 1, tzinfo=dt.UTC)  # expires_at of an answer that holds for ever
 
 
 class Outcome(StrEnum):
@@ -48,8 +54,8 @@ def _known(caller: Caller, key: uuid.UUID, rec: IdempotencyRecord | None) -> Out
     if rec is not None and rec.state == IdempotencyState.COMPLETED:
         if rec.response_status is not None and rec.response_status < 400:
             return Outcome.RECORDED
-        if rec.expires_at > now:
-            return Outcome.NOT_RECORDED  # refused, or closed before: a late request gets that answer again
+        if rec.expires_at >= NEVER:
+            return Outcome.NOT_RECORDED  # closed, or refused and asked about: a late request gets that answer
     if rec is not None and rec.state == IdempotencyState.IN_PROGRESS:
         if rec.expires_at > now and rec.updated_at + IN_PROGRESS_LEASE > now:
             return Outcome.IN_PROGRESS
@@ -65,7 +71,11 @@ def _known(caller: Caller, key: uuid.UUID, rec: IdempotencyRecord | None) -> Out
 
 
 def _close(caller: Caller, key: uuid.UUID, rec: IdempotencyRecord | None) -> bool:
-    """False: another session changed the record first."""
+    """False: another session changed the record first. A refusal that still stands is kept as it is for ever:
+    the late request gets the same refusal. Anything else becomes the marker."""
+    if rec is not None and rec.state == IdempotencyState.COMPLETED and rec.expires_at > db_now():
+        same = IdempotencyRecord.objects.filter(pk=rec.pk, row_version=rec.row_version)
+        return same.update(expires_at=NEVER) == 1
     marker: dict[str, Any] = {
         "method": HttpMethod.POST,
         "endpoint": CLOSED,
@@ -74,7 +84,7 @@ def _close(caller: Caller, key: uuid.UUID, rec: IdempotencyRecord | None) -> boo
         "response_status": 409,
         "response_headers": {},
         "response_body": None,
-        "expires_at": db_now() + IDEMPOTENCY_TTL,
+        "expires_at": NEVER,
     }
     if rec is not None:
         same = IdempotencyRecord.objects.filter(pk=rec.pk, row_version=rec.row_version)

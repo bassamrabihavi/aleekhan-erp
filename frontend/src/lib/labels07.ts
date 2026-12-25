@@ -8,6 +8,7 @@ import type { MaintenanceOrder, MeasuringInstrument } from "../api/phase07";
 
 /** Topic of the decisions the PHASE_07 rule gates name. */
 export const DECISION7: Readonly<Record<string, string>> = {
+  "DEC-068": "برگرداندن شمارش تحویل بین دو خط", // the rule has no number of its own yet
   "DEC-018": "کار بدون شبکه، دستگاه و برچسب",
   "DEC-113": "عدد SWU و اعتبار کار",
   "DEC-114": "یک سفارش در دو خط",
@@ -90,6 +91,7 @@ export const REASON7: Readonly<Record<string, string>> = {
   CONSUMPTION_EXCEEDS_ACCEPTED: "مصرف از مواد پذیرفته‌شده بیشتر است.",
   COMPLETE_SETS_EXCEEDED: "از تعداد دست کامل بیشتر است.",
   UNITS_HANDED_OVER: "خط دیگری این تعداد را شمرده و تحویل گرفته است.",
+  TRANSFER_UNITS_USED: "خط گیرنده همه این تعداد را مصرف کرده است؛ چیزی برای برگرداندن نمانده است.",
   CALENDAR_NOT_APPROVED: "تقویم کاری تأییدشده برای این خط و روز وجود ندارد.",
   SHIFT_ALREADY_OPEN: "شیفت امروز این خط قبلاً باز شده است.",
   SHIFT_CLOSED: "شیفت بسته شده است.",
@@ -98,6 +100,7 @@ export const REASON7: Readonly<Record<string, string>> = {
   HANDOVER_PENDING: "تحویل این شیفت قبلاً ثبت شده است.",
   REASON_CODE_NOT_ACTIVE: "این علت در فهرست تأییدشده نیست.",
   MACHINE_DOWNTIME_REQUIRED: "این علت، توقف ثبت‌شده ماشین در نگهداری را لازم دارد.",
+  STOP_OVERLAPS: "برای این زمان، توقف دیگری روی همین خط ثبت شده است.",
   WIP_NOT_DISPOSED: "تکلیف کار نیمه‌تمام روشن نیست.",
   LABEL_VOID: "برچسب باطل است.",
   DEVICE_REVOKED: "دستگاه باطل شده است.",
@@ -117,6 +120,8 @@ export const REASON7: Readonly<Record<string, string>> = {
   OFFLINE_EARLIER_CONFLICT: "ثبت قبلی همین کار منتظر تصمیم است.",
   OPERATION_HAS_NO_LINE: "خط این عملیات تعیین نشده است.",
   STATION_ON_OTHER_LINE: "این ایستگاه روی خط دیگری است.",
+  LINE_NOT_OWN: "این کار روی خط شما نیست؛ شروع یا ادامه آن با سرپرست همان خط است.",
+  PERSON_HAS_NO_LINE: "خطی برای شما ثبت نشده است؛ تا ثبت خط، شروع یا ادامه کار فقط با سرپرست خط است.",
   CODE_ALREADY_USED: "این کد قبلاً استفاده شده است.",
   INTERFACE_NOT_CONNECTED: "بخش مربوط هنوز وصل نشده است.",
   SCRAP_NOT_CONFIRMED: "ضایعات شدن کالای برگشتی تأیید نشده است.",
@@ -138,8 +143,13 @@ export const REASON7: Readonly<Record<string, string>> = {
   BOARD_RULE_NOT_APPROVED: "قاعده تابلوی سالن تصویب نشده است.",
   MATERIAL_RULE_NOT_APPROVED: "قاعده مواد در سالن تصویب نشده است.",
   MAINTENANCE_RULE_NOT_APPROVED: "قاعده دستور نگهداری تصویب نشده است.",
+  OWN_LINE_RULE_NOT_APPROVED: "قاعده شروع کار روی خط دیگر تصویب نشده است.",
+  SEND_BACK_RULE_NOT_APPROVED: "قاعده برگرداندن شمارش تحویل بین دو خط تصویب نشده است.",
+  LATE_STOP_RULE_NOT_APPROVED: "قاعده ثبت دیرهنگام توقف خط تصویب نشده است.",
   IDEMPOTENCY_PAYLOAD_MISMATCH: "ثبت قبلی شما با مقدار دیگری به سرور رسیده است؛ فهرست ثبت‌ها را ببینید.",
 };
+/** The start blockers that forbid the person the line itself: they are true of a paused work too. */
+export const LINE_BLOCKERS: readonly string[] = ["LINE_NOT_OWN", "PERSON_HAS_NO_LINE", "OWN_LINE_RULE_NOT_APPROVED"];
 export function reason7(code: string): string {
   return REASON7[code] ?? code;
 }
@@ -217,6 +227,18 @@ export function stopMinutes(stops: readonly { started_at: string; ended_at: stri
     end = b;
   }
   return Math.floor(total / 60_000);
+}
+
+/** Start and end of a stop of an earlier day, in the time of the factory (UTC+03:30). An end that is not after the start
+ * belongs to the next day; an empty end: it still runs. Null while something is missing or wrong. */
+export function lateSpan(day: string | null, start: string, end: string | null): { started_at: string; ended_at?: string; nextDay: boolean } | null {
+  const at = (t: string) => (/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(t) && day ? Date.parse(`${day}T${t}:00+03:30`) : Number.NaN);
+  const a = at(start);
+  if (Number.isNaN(a)) return null;
+  if (end === null) return { started_at: new Date(a).toISOString(), nextDay: false };
+  const b = at(end);
+  if (Number.isNaN(b) || a === b) return null;
+  return { started_at: new Date(a).toISOString(), ended_at: new Date(b > a ? b : b + 86_400_000).toISOString(), nextDay: b < a };
 }
 
 // ------------------------------------------------------------------------------------------- maintenance (51)

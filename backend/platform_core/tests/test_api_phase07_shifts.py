@@ -265,6 +265,34 @@ def test_a_stop_of_the_line(doubles: Doubles) -> None:
     assert len(h.pm.get(STOPS, status="CANCELLED", line_id=str(h.line.pk))["items"]) == 1
 
 
+def test_a_stop_of_an_earlier_day_is_marked(doubles: Doubles) -> None:
+    h = Hall(CHAIN).running(6)
+    at = days_ago(open_shift(h.p)).planned_start_at
+    stop = {
+        "line_id": str(h.line.pk),
+        "station_id": None,
+        "activity_id": None,
+        "reason_code_id": str(f7.reason("LINE_STOP").pk),
+        "machine_downtime_id": None,
+        "started_at": text(at),
+        "ended_at": text(at + dt.timedelta(minutes=5)),
+        "late_reason": WHY,
+    }
+    h.sup.refused(R7.REVERSAL_WINDOW_CLOSED, STOPS, stop)
+    h.pm.refused(R7.REQUIRED, STOPS, {k: v for k, v in stop.items() if k != "late_reason"}, status=400)
+    h.pm.do(STOPS, {**stop, "late_reason": 5}, status=400)
+    d = h.pm.whole(STOPS, stop)
+    assert (d["status"], d["recorded_late"], d["late_reason"]) == ("RESOLVED", True, WHY)
+    assert d["recorded_at"] > d["ended_at"] == stop["ended_at"]
+    h.pm.refused(R7.STOP_OVERLAPS, STOPS, stop)
+    (shown,) = h.sup.get(STOPS)["items"]
+    assert shown == d
+    now = h.sup.do(
+        STOPS, {k: v for k, v in stop.items() if k not in ("started_at", "ended_at", "late_reason")}
+    )
+    assert (now["recorded_late"], now["late_reason"]) == (False, None)
+
+
 def test_a_reason_is_proposed_by_one_and_approved_by_another(doubles: Doubles) -> None:
     h = Hall(CHAIN)
     new = {

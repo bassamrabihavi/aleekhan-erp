@@ -14,13 +14,15 @@ from platform_core.production import interfaces, ports
 from platform_core.production import models as m
 from platform_core.production.refusals import R7
 from platform_core.production.start import Hold
+from platform_core.workforce.models import WorkforceMember
 
 from .phase07_api import WHY, Hall, Person
 from .phase07_calendar import daily_calendar, give_calendar
-from .phase07_floor import Doubles, days_ago, doubles, key
+from .phase07_floor import Doubles, days_ago, doubles, key, new_line
 from .test_api_phase07_orders import pairs
 from .test_phase07_floor_services import CHAIN, open_shift
 from .test_phase07_guards import LINE
+from .test_phase07_own_line import lend
 from .test_phase07_shifts import today
 from .test_phase07_walk import dispose
 
@@ -28,6 +30,7 @@ __all__ = ["doubles"]
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("api_db", "clear_cache")]
 REASON = {"reason": WHY}
 ACT = "/production/activities"
+MY_WORK = "/production/terminal/my-work"
 
 
 def of(a: dict[str, Any], verb: str) -> str:
@@ -223,6 +226,46 @@ def test_handing_over_to_another_line(doubles: Doubles) -> None:
         assert len(who.get("/production/batch-transfers")["items"]) == 2
 
 
+def test_a_wrong_count_goes_back_and_is_counted_again(doubles: Doubles) -> None:
+    h = Hall(CHAIN).running(6)
+    move = {
+        "line_id": str(h.other_line.pk),
+        "batch_operation_ids": [str(h.p.op(x).pk) for x in ("gate", "pack")],
+    }
+    h.pm.do(f"{h.batch()}/assign-line", move, v=h.pm.get(h.batch()))
+    h.make(h.start("cut"), 5)
+    open_shift(h.p, h.other_line)
+    path, all_of = f"{h.batch()}/transfers", "/production/batch-transfers"
+    t = h.sup.do(path, {"to_line_id": str(h.other_line.pk), "qty": 5})
+    assert (t["corrected_by"], t["received_at"], t["recount_of"]) == (None, None, None)
+    at = f"{all_of}/{t['batch_transfer_id']}"
+    t = h.other.do(f"{at}/receive", {"received_qty": 5}, v=t)
+    assert (t["corrected_by"], t["batch_no"]) == ("LINE", h.p.batch().batch_no)
+    assert (t["from_line_title_fa"], t["to_line_title_fa"]) == (h.line.title_fa, h.other_line.title_fa)
+    h.other.do(f"{h.operation('gate')}/qc-submissions", {"submitted_qty": 2})
+    back = f"{at}/send-back"
+    h.pm.refused(R7.REVERSAL_WINDOW_CLOSED, back, REASON, v=t)
+    h.op.do(back, REASON, v=t, status=404)
+    h.other.do(back, {"reason": ""}, v=t, status=400)
+    t = h.other.whole(back, REASON, v=t, other=h.sup)
+    assert (t["status"], t["proposed_qty"], t["received_qty"], t["sent_back_qty"]) == ("SENT_BACK", 5, 5, 3)
+    assert (t["send_back_reason"], t["sent_back_by"]) == (REASON["reason"], str(h.other.caller.user_id))
+    assert (t["recounted_by_transfer_id"], t["corrected_by"]) == (None, None)
+    waits = {"line_id": str(h.line.pk), "status": "SENT_BACK"}
+    assert [x["batch_transfer_id"] for x in h.sup.get(all_of, 200, **waits)["items"]] == [
+        t["batch_transfer_id"]
+    ]
+    n = h.sup.do(path, {"to_line_id": str(h.other_line.pk), "qty": 2})
+    assert n["recount_of"] == t["batch_transfer_id"]
+    seen = h.other.get(all_of, line_id=str(h.other_line.pk), status="SENT_BACK")["items"][0]
+    assert seen["recounted_by_transfer_id"] == n["batch_transfer_id"]
+    h.other.do(f"{all_of}/{n['batch_transfer_id']}/receive", {"received_qty": 2}, v=n)
+    assert h.other.get(all_of, line_id=str(new_line().pk))["items"] == []
+    h.other.get(all_of, 400, status="GONE")
+    h.other.refused(R7.TRANSFER_NOT_RECEIVED, f"{h.operation('gate')}/qc-submissions", {"submitted_qty": 3})
+    h.other.do(f"{h.operation('gate')}/qc-submissions", {"submitted_qty": 2})
+
+
 def test_lists_of_the_floor_cost_the_same_for_many_rows(doubles: Doubles) -> None:
     h = Hall(CHAIN).running(6)
     a = h.start("cut")
@@ -379,3 +422,46 @@ def test_a_text_the_database_cannot_keep_is_refused(doubles: Doubles, bad: str) 
     ):
         out = who.do(path, data, v=v, status=400)
         assert [(e["field"], e["code"]) for e in out["errors"]] == [(field, "INVALID")]
+
+
+# ------------------------------------------------------------------------------------------- page 23
+def test_the_terminal_offers_the_own_lines_and_says_why_the_rest_is_off(doubles: Doubles) -> None:
+    h = Hall(CHAIN).running(6)
+    who, member = h.p.person(h.other_line)
+    helper, cut = Person(who), str(h.p.op("cut").pk)
+    path = f"{h.operation('cut')}/activities"
+    assert helper.get(MY_WORK)["items"] == []
+    before = m.ProductionActivity.objects.count()
+    helper.refused(R7.LINE_NOT_OWN, path, {"member_ids": []})
+    assert m.ProductionActivity.objects.count() == before
+    a = h.sup.do(path, {"member_ids": [str(member.pk)]})
+    of = f"/production/activities/{a['activity_id']}"
+    (item,) = helper.get(MY_WORK)["items"]
+    assert (item["running_activity_id"], item["start_blockers"]) == (a["activity_id"], ["LINE_NOT_OWN"])
+    h.make(a, 1, helper)
+    a = helper.do(f"{of}/pause", {"reason_code_id": str(h.p.reasons["PAUSE"].pk)}, v=a)
+    helper.refused(R7.LINE_NOT_OWN, f"{of}/resume", v=a)
+    a = h.sup.do(f"{of}/resume", v=a)
+    helper.do(f"{of}/close", v=a)
+    assert helper.get(MY_WORK)["items"] == []
+    lend(member, h.line)
+    (item,) = helper.get(MY_WORK)["items"]  # now it is offered, and may be started
+    assert (item["batch_operation_id"], item["start_blockers"]) == (cut, [])
+    assert helper.get(MY_WORK)["line"]["line_id"] == str(h.other_line.pk)
+    helper.do(path, {"member_ids": []}, status=201)
+
+
+def test_the_terminal_of_a_person_without_a_home_line(doubles: Doubles) -> None:
+    h = Hall(CHAIN).running(6)
+    a = h.start("cut")
+    WorkforceMember.objects.filter(pk=h.p.member.pk).update(home_line=None)
+    out = h.op.get(MY_WORK)
+    assert out["line"] is None and out["items"][0]["start_blockers"][0] == "PERSON_HAS_NO_LINE"
+    h.op.refused(R7.PERSON_HAS_NO_LINE, f"{h.operation('cut')}/activities", {"member_ids": []})
+    h.make(a, 1)  # what runs is counted
+    lend(h.p.member, h.line)
+    out = h.op.get(MY_WORK)
+    assert (
+        out["line"]["line_id"] == str(h.line.pk)
+        and "PERSON_HAS_NO_LINE" not in out["items"][0]["start_blockers"]
+    )

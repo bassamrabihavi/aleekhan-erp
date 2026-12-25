@@ -1,0 +1,27 @@
+Migration 0700, schema and time. Database p7e_mig, PostgreSQL 16, the machine shared with two reviewers.
+
+== before the change (0700 of f5a75025)
+0061 to 0703 real	0m22.018s
+0703 to 0061 (one command) real	0m43.422s
+0700 to 0061 alone real	0m36.960s
+ 23:30:34 up 1 day, 34 min,  0 user,  load average: 2.45, 2.19, 1.74
+
+== after the change
+0061 to 0703 real	0m4.187s
+0703 to 0061 (one command) real	0m3.998s
+0700 to 0061 alone real	0m3.352s
+0061 to 0703 again real	0m3.296s
+ 23:32:07 up 1 day, 35 min,  0 user,  load average: 3.51, 2.67, 1.96
+
+== schema dumps, old migration against new one (diff of pg_dump --schema-only; empty = the same)
+at 0700: identical, 42111 lines, sha256 c8a0a336f0cad81f
+at 0703, forward: identical, 47400 lines, sha256 cc76c87e31cf6240
+back at 0061: identical, 37323 lines, sha256 70aa23b42d019387
+at 0703, after the round trip: identical, 47400 lines, sha256 cc76c87e31cf6240
+== statements of 0700 (sqlmigrate, comments left out)
+fwd, with their order: identical, 639 lines, sha256 56c9eb3bf74a76d8
+back, with their order: identical, 50 lines, sha256 8466c348ae07b0b1
+No changes detected
+
+== the whole way from an empty database (db_roundtrip.sh, new 0700) against the old dump at 0703
+identical

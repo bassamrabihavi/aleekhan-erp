@@ -1,0 +1,7 @@
+$ pytest platform_core/tests/test_phase07_maintenance.py platform_core/tests/test_phase07_orders.py platform_core/tests/test_phase07_people.py platform_core/tests/test_phase07_reasons.py platform_core/tests/test_phase07_send_back.py platform_core/tests/test_phase07_shifts.py platform_core/tests/test_phase07_store.py platform_core/tests/test_phase07_walk.py platform_core/tests/test_engine_rules_state.py
+Thu Dec 24 23:46:39 UTC 2026
+........................................................................ [ 59%]
+..................................................                       [100%]
+122 passed in 211.49s (0:03:31)
+exit 0
+Thu Dec 24 23:50:12 UTC 2026

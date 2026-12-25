@@ -7,7 +7,7 @@ import { useAuth } from "../auth/context";
 import { useOnline } from "../lib/hooks";
 import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
 import { ENVIRONMENT_LABELS } from "../lib/labels";
-import { NAV, navAllowed, useVersion, type NavItem } from "../lib/nav";
+import { DISPLAY_PAGE, NAV, navAllowed, useVersion, type NavItem } from "../lib/nav";
 import { navigate, useRoute } from "../lib/router";
 import { Icon } from "./Icon";
 
@@ -42,8 +42,11 @@ export function AppShell({ children, authenticated = true }: { children: ReactNo
   const online = useOnline();
   const version = useVersion();
   const v = version.data;
-  const route = useRoute();
+  const asked = useRoute();
   const { me, can, logout, status } = useAuth();
+  // the account of the hall screen has one page: no entry, link or search leads anywhere else (REV-1164)
+  const display = status === "ready" && me?.user.account_kind === "DISPLAY";
+  const route = display ? DISPLAY_PAGE : asked;
   // a menu is open for the route it was opened on: navigating closes it (no state reset in an effect)
   const [menuAt, setMenuAt] = useState<string | null>(null);
   const [pinned, setPinned] = useState(readPinned);
@@ -59,7 +62,7 @@ export function AppShell({ children, authenticated = true }: { children: ReactNo
     setUserAt(next ? route : null);
   };
   const showNav = authenticated && status === "ready";
-  const items = NAV.filter((n) => navAllowed(n, can));
+  const items = NAV.filter((n) => navAllowed(n, can) && (!display || n.path === DISPLAY_PAGE));
   const active = activePath(route, items);
   const title = items.find((n) => n.path === active)?.label ?? null;
 
@@ -136,18 +139,20 @@ export function AppShell({ children, authenticated = true }: { children: ReactNo
                 </li>
               ))}
             </ul>
-            <a
-              href="#/status"
-              className={`btn rail__health rail__health--${version.isSuccess ? "ok" : version.isError ? "down" : "wait"}`}
-              title={version.isSuccess ? "ارتباط با سرور برقرار است (آخرین بررسی)" : version.isError ? "سرور پاسخ نداد (آخرین بررسی)" : "در حال بررسی ارتباط با سرور"}
-              onClick={() => {
-                setMenuOpen(false);
-              }}
-              data-testid="rail-health"
-            >
-              <span className="rail__dot" aria-hidden="true" />
-              <span className="rail__label">{version.isSuccess ? "ارتباط با سرور برقرار" : version.isError ? "ارتباط با سرور قطع" : "در حال بررسی ارتباط"}</span>
-            </a>
+            {display ? null : (
+              <a
+                href="#/status"
+                className={`btn rail__health rail__health--${version.isSuccess ? "ok" : version.isError ? "down" : "wait"}`}
+                title={version.isSuccess ? "ارتباط با سرور برقرار است (آخرین بررسی)" : version.isError ? "سرور پاسخ نداد (آخرین بررسی)" : "در حال بررسی ارتباط با سرور"}
+                onClick={() => {
+                  setMenuOpen(false);
+                }}
+                data-testid="rail-health"
+              >
+                <span className="rail__dot" aria-hidden="true" />
+                <span className="rail__label">{version.isSuccess ? "ارتباط با سرور برقرار" : version.isError ? "ارتباط با سرور قطع" : "در حال بررسی ارتباط"}</span>
+              </a>
+            )}
           </nav>
           {menuOpen ? <button type="button" className="scrim" aria-label="بستن منو" tabIndex={-1} onClick={() => { setMenuOpen(false); }} /> : null}
           <button
@@ -178,7 +183,7 @@ export function AppShell({ children, authenticated = true }: { children: ReactNo
           </div>
           {showNav ? (
             <>
-              <GlobalSearch canSerial={can(PERM.serialRead)} canOrder={can(PERM.orderRead)} canProduct={can(PERM.productRead)} />
+              {display ? null : <GlobalSearch canSerial={can(PERM.serialRead)} canOrder={can(PERM.orderRead)} canProduct={can(PERM.productRead)} />}
               <div className="topbar__end">
                 <TodayDate concept={concept} />
                 {items.some((n) => n.path === "/work") ? (
@@ -213,7 +218,7 @@ export function AppShell({ children, authenticated = true }: { children: ReactNo
                   {userOpen ? (
                     <div id="user-menu" className="usermenu__pop" data-testid="user-menu-pop">
                       <p className="usermenu__who" data-testid="current-user">{me?.user.display_name}</p>
-                      <a href="#/me/sessions" className="usermenu__item">جلسه‌های من</a>
+                      {display ? null : <a href="#/me/sessions" className="usermenu__item">جلسه‌های من</a>}
                       <button type="button" className="btn btn--secondary btn--block" onClick={() => void logout()} data-testid="logout">
                         خروج
                       </button>
@@ -255,7 +260,7 @@ export function AppShell({ children, authenticated = true }: { children: ReactNo
           )}
         </footer>
       </div>
-      {showNav ? (
+      {showNav && !display ? (
         <BottomNav
           route={route}
           canNewOrder={can(PERM.orderManage)}

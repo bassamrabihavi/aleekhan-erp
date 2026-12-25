@@ -286,7 +286,6 @@ test("a certificate that exists is shown as such, without the warning", async ({
   python7(`
 import uuid
 from platform_core.devtools.engine_fixtures import caller
-from platform_core.devtools.phase03_factories import dxf_document_revision
 from platform_core.engine.context import db_now
 from platform_core.identity.models import User
 from platform_core.planning.calendar_windows import local_day
@@ -294,8 +293,11 @@ from platform_core.production import maintenance as mt
 import datetime as dt
 u = User.objects.get(pk="${seed.people.mnt.user_id}")
 t = local_day(db_now())
-mt.record_calibration(caller(u), "${seed.m51.instruments.expired.id}", calibrated_on=t, valid_until=t + dt.timedelta(days=90), result="PASS", idempotency_key=str(uuid.uuid4()), certificate_document_revision_id=dxf_document_revision(u).pk)
+c = mt.record_calibration(caller(u), "${seed.m51.instruments.expired.id}", calibrated_on=t, valid_until=t + dt.timedelta(days=90), result="PASS", idempotency_key=str(uuid.uuid4()))
+# the command takes no document (REV-1184): the certificate comes through the upload, then the scan
+mt.attach_certificate(caller(u), c.instrument_id, c.pk, filename="syn-certificate.pdf", data=b"%PDF-1.4\\n% synthetic ready ${seed.run}\\n%%EOF\\n", idempotency_key=str(uuid.uuid4()))
 `);
+  scan();
   const p = await who("mnt", browser);
   await go7(p, URL51, "instruments-table");
   const row = tool(p, seed.m51.instruments.expired.no);
@@ -327,6 +329,52 @@ test("[simulated: slow lists] «ثبت شد» comes at once; nothing new until t
   await expect(p.getByTestId("order-new")).toBeEnabled({ timeout: 15_000 });
   expect(await p.evaluate(() => (window as unknown as { alarms: string[] }).alarms)).toEqual([]);
   await p.unroute(/maintenance\/orders\?/);
+});
+
+test("[simulated: slow lists, lost answer] the certificate step: nothing is «being sent», it can be closed, and it comes back with the page", async ({ browser }) => {
+  const p = await who("mnt", browser);
+  await go7(p, URL51, "instruments-table");
+  const row = tool(p, seed.m51.instruments.expired.no);
+  const record = async () => {
+    await row.getByTestId("instrument-calibrate").click();
+    await p.getByTestId("calibration-day").fill(jalali(0));
+    await p.getByTestId("calibration-result-option").nth(1).check();
+    await p.getByTestId("step-go").click();
+  };
+  await p.route(/maintenance\/instruments\?/, async (r) => { await new Promise((ok) => { setTimeout(ok, 5_000); }); await r.continue().catch(() => undefined); });
+  await record();
+  const d = p.getByTestId("certificate-dialog");
+  await expect(d.getByTestId("step-go")).toHaveText("فهرست‌ها تازه می‌شود…", { timeout: 3_000 });
+  await d.getByRole("button", { name: "بستن" }).click();
+  await expect(d).toHaveCount(0);
+  await p.unroute(/maintenance\/instruments\?/);
+  await expect(row.getByTestId("instrument-calibrate")).toBeEnabled({ timeout: 15_000 });
+
+  const w = writes51(p);
+  await p.route("**/calibrations", async (r) => { await r.fetch(); await r.abort("connectionreset"); }, { times: 1 });
+  await record();
+  await expect(p.getByTestId("not-saved")).toContainText("نتیجه معلوم نیست");
+  await p.evaluate(() => { window.location.hash = "#/me/sessions"; });
+  await expect(p.getByTestId("page-machines")).toHaveCount(0);
+  await p.evaluate((u) => { window.location.hash = `#${u}`; }, URL51);
+  await p.getByTestId("retry-same").click();
+  await expect(d).toContainText(seed.m51.instruments.expired.no);
+  expect(new Set(w.map((x) => x.key)).size).toBe(1);
+  await p.keyboard.press("Escape");
+});
+
+test("a machine stop is not released in the future", async ({ browser }) => {
+  const p = await who("mnt", browser);
+  await go7(p, URL51, "downtime-table");
+  const local = (ms: number) => new Date(ms + 3.5 * 3_600_000).toISOString().slice(0, 16);
+  await p.getByTestId("downtime-row").filter({ hasText: seed.m51.machines[0]?.code }).getByTestId("downtime-release").click();
+  await p.getByTestId("release-at").fill(local(Date.now() + 86_400_000));
+  await expect(p.getByTestId("release-future")).toBeVisible();
+  await expect(p.getByTestId("release-submit")).toBeDisabled();
+  await p.getByTestId("release-at").fill(local(Date.now()));
+  await expect(p.getByTestId("release-future")).toHaveCount(0);
+  await expect(p.getByTestId("release-submit")).toBeEnabled();
+  await p.keyboard.press("Escape"); // later tests need the stop
 });
 
 test("without the network nothing can be recorded, and the page says so", async ({ browser }) => {

@@ -19,7 +19,7 @@ import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { useOnline } from "../lib/hooks";
 import { toneLabel } from "../lib/labels";
-import { clockFa, ENTRY_KIND, ENTRY_STATUS, minutesFa, NO_SWU_WHY, pieces, reason7, SHIFT_STATUS } from "../lib/labels07";
+import { clockFa, ENTRY_KIND, ENTRY_STATUS, LINE_BLOCKERS, minutesFa, NO_SWU_WHY, pieces, reason7, SHIFT_STATUS } from "../lib/labels07";
 import { useOpenActivities, usePerformance, useStations, useTerminalWork } from "../lib/queries07";
 import type { Intent } from "../lib/useIntent";
 import { useSaver, type Save } from "../lib/useSaver";
@@ -29,13 +29,19 @@ import { AlertsPanel, Choices, CyclePanel, DataTime, EventsPanel, FactLines, Gon
 
 const TITLE = "ترمینال اپراتور — ثبت سریع عملیات";
 const OWNER = "مالک: تولید. منبع: کارهای خط شما، دفتر تعداد تولید و شیفت باز خط. فقط کار خودتان نشان داده می‌شود.";
-const RULES = "شروع کار وقتی ممکن است که مواد، ابزار، ماشین و کیفیت مانعی نداشته باشند. خروجی از تعداد رسیده بیشتر نمی‌شود. ثبت اشتباه را تا تحویل شیفت، و حداکثر تا پایان همان روز، خودتان یا سرپرست خط برمی‌گردانید؛ بعد از آن فقط مدیر تولید. توقف خط را سرپرست ثبت می‌کند.";
+const RULES = "شروع کار فقط روی خط خودتان و وقتی ممکن است که مواد، ابزار، ماشین و کیفیت مانعی نداشته باشند. خروجی از تعداد رسیده بیشتر نمی‌شود. ثبت اشتباه را تا تحویل شیفت، و حداکثر تا پایان همان روز، خودتان یا سرپرست خط برمی‌گردانید؛ بعد از آن فقط مدیر تولید. توقف خط را سرپرست ثبت می‌کند.";
 
 export function OperatorTerminalPage() {
   const { can } = useAuth();
   if (!can(PERM7.activityRead)) return <Denied testId="terminal-page" page="صفحه ۲۳ · تولید" title={TITLE} />;
   return <Terminal />;
 }
+
+/** Why the person himself does not resume this work once it is paused: it stands on another line. */
+const notMine = (item: WorkItem | null): string | null => {
+  const code = item?.start_blockers.find((x) => LINE_BLOCKERS.includes(x));
+  return code ? reason7(code) : null;
+};
 
 type Step = "start" | "output" | "pause" | "scrap" | "close" | "mine";
 
@@ -64,8 +70,8 @@ function Terminal() {
   const lineless = !!d && d.line === null;
   const busy = intent.pending || intent.unsaved;
   const why = !canRecord ? "ثبت کار برای نقش شما نیست." : !online ? "ارتباط قطع است؛ چیزی ثبت نمی‌شود." : intent.settling ? "ثبت شد؛ فهرست‌ها تازه می‌شود." : busy ? "ثبت قبلی هنوز تأیید نشده است." : null;
-  const needsRunning = why ?? (act?.state === "RUNNING" ? null : act ? "کار متوقف است؛ اول آن را ادامه دهید." : "اول کاری را شروع کنید.");
-  const startWhy = why ?? (act?.state === "RUNNING" || act?.state === "PAUSED" || ready.length > 0 ? null : "کاری برای شروع نیست.");
+  const needsRunning = why ?? (act?.state === "RUNNING" ? null : act ? (notMine(current) ?? "کار متوقف است؛ اول آن را ادامه دهید.") : "اول کاری را شروع کنید.");
+  const startWhy = why ?? (act?.state === "RUNNING" || ready.length > 0 ? null : act?.state === "PAUSED" ? notMine(current) : lineless ? reason7("PERSON_HAS_NO_LINE") : "کاری برای شروع نیست.");
   const fig = (n: number | undefined): string => (work.isPending ? "…" : n === undefined ? "—" : toFaDigits(n));
 
   const inDialog = step !== null || wrong !== null;
@@ -169,7 +175,7 @@ function Terminal() {
     >
       {step === "start" ? <StartDialog act={act} current={current} ready={ready} stations={(stations.data ?? []).filter((s) => s.status === "ACTIVE").map((s) => ({ id: s.station_id, label: s.title_fa }))} intent={intent} save={save} onClose={close} /> : null}
       {step === "output" && act && current ? <OutputDialog act={act} item={current} intent={intent} save={save} onClose={close} /> : null}
-      {step === "pause" && act ? <PauseDialog act={act} intent={intent} save={save} onClose={close} /> : null}
+      {step === "pause" && act ? <PauseDialog act={act} away={notMine(current)} intent={intent} save={save} onClose={close} /> : null}
       {step === "scrap" && act && current ? <ScrapDialog act={act} item={current} intent={intent} save={save} onClose={close} /> : null}
       {step === "close" && act && current ? <CloseDialog act={act} item={current} intent={intent} save={save} onClose={close} /> : null}
       {step && step !== "start" && step !== "mine" && !(act && current) ? <GoneDialog title="این کار دیگر باز نیست" intent={intent} onClose={close}>کار در این فاصله بسته شده است. فهرست کارها تازه شد.</GoneDialog> : null}
@@ -206,7 +212,7 @@ function alertsOf(d: TerminalWork | undefined, item: WorkItem | null, act: Activ
   if (lineless) out.push({ key: "line", tone: "danger", text: "حساب شما به فهرست نفرات هیچ خطی وصل نیست؛ سرپرست یا مدیر تولید باید خط شما را ثبت کند." });
   if (d && !lineless && !d.shift) out.push({ key: "shift", tone: "decision", text: "شیفت امروز این خط هنوز باز نشده است؛ سرپرست خط آن را باز می‌کند." });
   if (d?.shift?.corrected_by === "PRODUCTION_MANAGER") out.push({ key: "closed", tone: "decision", text: `${d.shift.status === "OPEN" ? "روز این شیفت تمام شده و شیفت تحویل داده نشده است" : `شیفت: ${toneLabel(SHIFT_STATUS, d.shift.status).label}`}؛ اصلاح ثبت‌ها فقط با مدیر تولید است.` });
-  if (act?.state === "PAUSED") out.push({ key: "paused", tone: "decision", text: "کار شما متوقف است؛ برای ثبت خروجی «ادامه» را بزنید." });
+  if (act?.state === "PAUSED") out.push({ key: "paused", tone: "decision", text: notMine(item) ?? "کار شما متوقف است؛ برای ثبت خروجی «ادامه» را بزنید." });
   for (const w of act?.warnings ?? []) out.push({ key: `w-${w}`, tone: "decision", text: reason7(w) });
   if (act?.overlap_flag) out.push({ key: "overlap", tone: "decision", text: "در همین زمان کار باز دیگری هم دارید." });
   const blocked = (d?.items ?? []).filter((x) => x.running_activity_id === null && x.start_blockers.length > 0);
@@ -372,11 +378,11 @@ function useSeenWork(act: Activity) {
   return { version: (seen ?? act).row_version, changed: changed ? { lines: [moved("وضعیت کار", seen ? STATE_FA[seen.state] : null, STATE_FA[act.state])], look } : null };
 }
 
-function PauseDialog({ act, intent, save, onClose }: { act: Activity; intent: Intent; save: Save; onClose: () => void }) {
+function PauseDialog({ act, away, intent, save, onClose }: { act: Activity; away: string | null; intent: Intent; save: Save; onClose: () => void }) {
   const [reason, setReason] = useState("");
   const { version, changed } = useSeenWork(act);
   return (
-    <StepDialog title="توقف کار من" onClose={onClose} intent={intent} changed={changed} testId="pause-dialog" submit="ثبت توقف" disabled={!reason} onSubmit={() => save("توقف کار", "توقف ثبت شد. برای کار دوباره «ادامه» را بزنید.", (key) => send7(`/production/activities/${act.activity_id}/pause`, g7.activity, { reason_code_id: reason }, key, version))}>
+    <StepDialog title="توقف کار من" onClose={onClose} intent={intent} changed={changed} testId="pause-dialog" submit="ثبت توقف" disabled={!reason} onSubmit={() => save("توقف کار", `توقف ثبت شد. ${away ?? "برای کار دوباره «ادامه» را بزنید."}`, (key) => send7(`/production/activities/${act.activity_id}/pause`, g7.activity, { reason_code_id: reason }, key, version))}>
       <ReasonChoices kind="PAUSE" legend="علت توقف" value={reason} onChange={setReason} empty="فهرست علت‌های توقف هنوز از کارخانه گرفته نشده است؛ توقف بدون علت ثبت نمی‌شود." />
       <p className="field__hint">توقف کل خط را سرپرست خط ثبت می‌کند.</p>
     </StepDialog>
@@ -394,9 +400,11 @@ function CloseDialog({ act, item, intent, save, onClose }: { act: Activity; item
 
 function ResumeDialog({ act, item, other, intent, save, onClose }: { act: Activity; item: WorkItem; other: (() => void) | null; intent: Intent; save: Save; onClose: () => void }) {
   const { version, changed } = useSeenWork(act);
+  const no = notMine(item);
   return (
-    <StepDialog title="ادامه کار متوقف" onClose={onClose} intent={intent} changed={changed} testId="start-dialog" submit="ادامه بده" onSubmit={() => save("ادامه کار", "کار ادامه یافت.", (key) => send7(`/production/activities/${act.activity_id}/resume`, g7.activity, undefined, key, version))}>
+    <StepDialog title="ادامه کار متوقف" onClose={onClose} intent={intent} changed={changed} testId="start-dialog" submit="ادامه بده" disabled={no !== null} onSubmit={() => save("ادامه کار", "کار ادامه یافت.", (key) => send7(`/production/activities/${act.activity_id}/resume`, g7.activity, undefined, key, version))}>
       <p className="lead">سریال <bdi dir="ltr">{toFaDigits(item.serial_number)}</bdi> · {item.operation_title_fa}</p>
+      {no ? <p className="field__hint" data-testid="resume-why">{no}</p> : null}
       {other ? <button type="button" className="btn btn--link" onClick={other}>کار دیگری را شروع می‌کنم</button> : null}
     </StepDialog>
   );

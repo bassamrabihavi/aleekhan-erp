@@ -36,6 +36,7 @@ from platform_core.production.route import (
 
 from .phase07_floor import as_owner, days_ago
 from .phase07_mirror import Mirror, check_now
+from .phase07_reversal import taken_back
 
 pytestmark = pytest.mark.django_db
 
@@ -212,7 +213,7 @@ def test_a_closed_order_takes_no_quantity_until_a_receipt_is_reversed() -> None:
         "reversal_transaction": f7.posting(s.order),
         "reversed_at": Now(),
     }
-    refused("SENT_BACK|SETTLED", change(row, **undo))
+    refused("SENT_BACK|SETTLED", lambda: taken_back(change(row, **undo)))
 
 
 def test_an_order_closes_only_when_settled() -> None:
@@ -803,7 +804,7 @@ def test_receipts_follow_the_release_and_are_reversed_once() -> None:
     refused("uq_production_fg_receipt_receipt", receive(receipt_id=row.receipt_id))
     refused("same_transaction", change(row, reversal_id=uuid.uuid4()))
     undo = {"reversal_reason": "synthetic", "reversed_at": Now()}
-    change(row, reversal_id=uuid.uuid4(), reversal_transaction=f7.posting(s.order), **undo)()
+    taken_back(change(row, reversal_id=uuid.uuid4(), reversal_transaction=f7.posting(s.order), **undo))
     check_now()
     refused(
         "already set", change(row, reversal_id=uuid.uuid4(), reversal_transaction=f7.posting(s.order), **undo)

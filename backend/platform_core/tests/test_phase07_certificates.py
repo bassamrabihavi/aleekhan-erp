@@ -85,11 +85,12 @@ def test_a_certificate_comes_later_and_counts_after_the_scan(files: Path) -> Non
     for data in (PDF, PDF + b"other"):
         with refuses(R7.STATE_NOT_ALLOWED):
             attach(me, c, data)
-    given = dxf_document_revision(user())
-    written_with_it = calibrate(me, tool(me, "SYN-I2"), certificate_document_revision_id=given.pk)
-    assert mt.certificates([written_with_it])[written_with_it.pk].document_revision_id == given.pk
-    with refuses(R7.STATE_NOT_ALLOWED):
-        attach(me, written_with_it)
+    # REV-1184: no other document ends the warning, no drawing and no certificate of another instrument
+    other = tool(me, "SYN-I2")
+    for given in (dxf_document_revision(user()), rev):
+        with refuses(R7.INVALID):
+            calibrate(me, other, certificate_document_revision_id=given.pk)
+    assert state(calibrate(me, other)) == "NONE"
     assert (DocumentRevision.objects.count(), stored_files(files)) == (2, 1)  # a refused file leaves nothing
 
 

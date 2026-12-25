@@ -1,0 +1,7 @@
+$ pytest platform_core/tests/test_api_phase07_floor.py platform_core/tests/test_api_phase07_orders.py platform_core/tests/test_api_phase07_shifts.py platform_core/tests/test_api_phase07_contract.py platform_core/tests/test_api_phase07_closed_keys.py platform_core/tests/test_api_contract_planned_phase07.py
+Thu Dec 24 23:52:18 UTC 2026
+........................................................................ [ 62%]
+............................................                             [100%]
+116 passed in 299.85s (0:04:59)
+exit 0
+Thu Dec 24 23:57:20 UTC 2026
