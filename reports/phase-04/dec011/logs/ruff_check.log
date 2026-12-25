@@ -1,0 +1,9 @@
+# command: python -m ruff check .
+# cwd: ~/aleekhan-erp
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-25T00:13:34Z
+# ---- output
+All checks passed!
+# exit code: 0
+# finished (UTC): 2026-12-25T00:13:34Z

@@ -18,6 +18,7 @@ import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from decimal import Decimal
+from functools import partial
 from typing import Any
 
 import pytest
@@ -45,6 +46,7 @@ from platform_core.engineering.models import PackageItem, TechnicalPackage
 from platform_core.engineering.opc_models import OpcRevision, OperationTemplate
 from platform_core.engineering.phase04_refusals import R4, REASON_CODE
 from platform_core.engineering.sheet_models import ProductionSheet
+from platform_core.engineering.time_method import sheet_policy_fields
 from platform_core.engineering.time_models import (
     TimeObservation,
     TimeObservationCorrection,
@@ -90,6 +92,7 @@ def ppl() -> dict[str, Who]:
         "tso": holder("time_study_observer"),
         "tso2": holder("time_study_observer"),
         "pm": holder("production_manager"),
+        "plm": holder("planning_manager"),  # DEC-011 item 5: planning publishes (matrix v6.3)
         "po": holder("planning_officer"),
         "owner": holder("owner_admin"),
         "viewer": holder("management_viewer"),
@@ -760,33 +763,53 @@ def test_time_observations_append_only_idempotent_no_identity(ppl: dict[str, Who
 
 
 def _approved_policy(maker: Any, approver: Any) -> TimePolicy:
+    """The APPROVED policy (factory row) = the signed DEC-011 sheet; re-used when one is APPROVED already."""
+    existing = TimePolicy.objects.filter(status="APPROVED").first()
+    if existing is not None and time_standards.policy_is_implemented(existing):
+        return existing
+    TimePolicy.objects.filter(status="APPROVED").update(status="SUPERSEDED")
+    n = TimePolicy.objects.count() + 1
     p = TimePolicy.objects.create(
-        revision_no=(TimePolicy.objects.count() + 1),
+        revision_no=n,
         created_by=maker,
-        decision_id="DEC-011",
-        centre_method="MEDIAN",
-        rating_method="UNRATED",
-        allowance_basis="PCT_OF_BASIC",
+        change_reason="" if n == 1 else "synthetic revision",
+        **sheet_policy_fields(),
     )
     out: TimePolicy = f.decide(TimePolicy, p, maker, approver)
     return out
 
 
-def test_time_standard_draft_approve_publish_and_resolution(ppl: dict[str, Who]) -> None:
-    engo, enga, pm, tso = ppl["engo"], ppl["enga"], ppl["pm"], ppl["tso"]
+def test_time_standard_draft_approve_publish_and_resolution(
+    ppl: dict[str, Who], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """DEC-011 signed sheet end to end: 3 measurements of 3 operators, median, seated allowance 5 % on the
+    person time, the head of engineering approves, planning (planning_manager) publishes - not the production
+    manager."""
+    engo, enga, pm, plm, tso = ppl["engo"], ppl["enga"], ppl["pm"], ppl["plm"], ppl["tso"]
     _s, sr = chain()
     r, op, st = _study(ppl, sr)
     refused(
-        lambda: time_standards.draft_standard(engo.caller, study_id=st.pk, method_key="SYN"),
+        lambda: time_standards.draft_standard(
+            engo.caller, study_id=st.pk, method_key="SYN", allowance_class="SEATED"
+        ),
         "STUDY_NOT_CLOSED",
     )
     for i in range(3):
-        _rec(tso, st, minutes=i, person_active_seconds=[str(60 - 10 * i)])
+        _rec(tso, st, minutes=i, person_active_seconds=[str(60 - 10 * i)], operator_no=i + 1)
     st = time_study.close_study(engo.caller, st.pk, expected_version=_fresh(type(st), st).row_version)
     refused(lambda: _rec(tso, st), "STUDY_NOT_COLLECTING")
-    s = time_standards.draft_standard(engo.caller, study_id=st.pk, method_key="SYN")
-    assert s.standard_no.startswith("ST-") and s.status == "DRAFT"
-    assert s.std_person_min_per_unit == D("0.4167")  # median(60, 50, 40) s / 60 / 2 units = 0.41666..
+    refused(
+        lambda: time_standards.draft_standard(engo.caller, study_id=st.pk, method_key="SYN"),
+        "REQUIRED",
+    )
+    s = time_standards.draft_standard(engo.caller, study_id=st.pk, method_key="SYN", allowance_class="SEATED")
+    assert s.standard_no.startswith("ST-") and s.status == "DRAFT" and s.basis == "MEASURED"
+    # basic = median(60, 50, 40) s / 60 / 2 units = 0.41666..; standard = basic x 1.05 (seated) = 0.4375
+    assert s.statistics["person_min_per_unit"]["median"] == "0.4167"
+    assert s.std_person_min_per_unit == D("0.4375")
+    assert s.allowance_class == "SEATED" and s.allowance_fraction == D("0.05")
+    # machine time keeps the basic median (30 s / 2 units = 0.25 min): the allowance is on the person time
+    assert s.std_machine_min_per_unit == D("0.2500")
     assert s.wait_calendar_min is None  # not measured = unknown, never 0 (TIME-02)
 
     def resolve() -> Any:
@@ -802,63 +825,102 @@ def test_time_standard_draft_approve_publish_and_resolution(ppl: dict[str, Who])
         ),
         code="ACCESS_DENIED",
     )
-    refused(  # 04.4: closed while no method sheet is signed (DEC-011 (a)) - RULE_NOT_APPROVED
+    # the gate is the reviewed registry line: without DEC-011 approval closes again (RULE_NOT_APPROVED)
+    from types import MappingProxyType
+
+    from platform_core.engine import rules
+
+    without = {k: v for k, v in rules.APPROVED_RULE_DECISIONS.items() if k != "DEC-011"}
+    monkeypatch.setattr(rules, "APPROVED_RULE_DECISIONS", MappingProxyType(without))
+    refused(
         lambda: time_standards.decide_standard(
             enga.caller, s.pk, approve=True, expected_version=s.row_version
         ),
         "TIME_METHOD_NOT_APPROVED",
     )
-    policy = _approved_policy(engo.user, ppl["enga2"].user)
+    monkeypatch.undo()
+    assert time_standards.method_sheet_signed()
     refused(  # signed sheet, but the approval names no approved policy
         lambda: time_standards.decide_standard(
             enga.caller, s.pk, approve=True, expected_version=s.row_version
         ),
         "TIME_POLICY_NOT_APPROVED",
     )
+    policy = _approved_policy(engo.user, ppl["enga2"].user)
     s = time_standards.decide_standard(
         enga.caller, s.pk, approve=True, expected_version=s.row_version, policy_revision_id=policy.pk
     )
     assert s.status == "APPROVED"
     refused(resolve, "NO_APPROVED_STANDARD")  # approved is not published
     refused(
-        lambda: time_standards.publish_standard(pm.caller, s.pk, expected_version=s.row_version),
+        lambda: time_standards.publish_standard(plm.caller, s.pk, expected_version=s.row_version),
         "OPC_NOT_APPROVED",
     )
     _approve_opc(ppl, r)
     s = _fresh(type(s), s)
-    refused(
-        lambda: time_standards.publish_standard(enga.caller, s.pk, expected_version=s.row_version),
-        code="ACCESS_DENIED",
-    )
-    s = time_standards.publish_standard(pm.caller, s.pk, expected_version=s.row_version)
+    for other in (enga, pm):  # the approver and the production manager (matrix v6.3) never publish
+        refused(
+            partial(time_standards.publish_standard, other.caller, s.pk, expected_version=s.row_version),
+            code="ACCESS_DENIED",
+        )
+    s = time_standards.publish_standard(plm.caller, s.pk, expected_version=s.row_version)
     got = resolve()
-    assert got.standard_id == s.pk and got.person_min_per_unit == D("0.4167")
+    assert got.standard_id == s.pk and got.person_min_per_unit == D("0.4375") and got.basis == "MEASURED"
     assert not hasattr(got, "total")  # TIME-02: four / five durations, never summed
     wrote("engineering.time_standard.publish", "engineering.time_standard.published")
 
 
-def test_time_policy_approval_stays_closed_until_the_method_sheet_is_signed(ppl: dict[str, Who]) -> None:
+def test_time_policy_must_equal_the_signed_method_sheet(ppl: dict[str, Who]) -> None:
+    """DEC-011 items 2-4 and 8 as data: a rating other than UNRATED is refused at once; a policy that differs
+    from the signed sheet is refused at creation (never stored, never blocks the sheet); the sheet itself is
+    approved by another person."""
     engo, enga = ppl["engo"], ppl["enga"]
-    if TimePolicy.objects.filter(status__in=("DRAFT", "SUBMITTED")).exists():
-        pytest.skip("an open synthetic policy exists in this database")
-    p = time_standards.create_time_policy(
-        engo.caller,
-        decision_id="DEC-011",
-        centre_method="MEDIAN",
-        rating_method="UNRATED",
-        allowance_basis="PCT_OF_BASIC",
-    )
+    TimePolicy.objects.filter(status__in=("DRAFT", "SUBMITTED")).update(status="SUBMITTED")
+    TimePolicy.objects.filter(status="SUBMITTED").update(status="REJECTED")  # factory: no open draft
+    sheet = sheet_policy_fields()
+    reason = "synthetic revision"
+    for rating in ("WESTINGHOUSE", "100%", "RATED"):
+        refused(
+            partial(
+                time_standards.create_time_policy,
+                engo.caller,
+                **{**sheet, "rating_method": rating},
+                change_reason=reason,
+            ),
+            "RATING_NOT_ALLOWED",
+        )
+    bad_rows = [{"condition": "SEATED", "fraction": "0.10"}, *sheet["allowance_rows"][1:]]
+    for field, value in (
+        ("allowance_rows", bad_rows),
+        ("sampling_rule", {"min_valid_measurements": 2, "min_distinct_operators": 3}),
+        ("centre_method", "TRIMMED_MEAN"),
+        ("allowance_basis", "PCT_OF_STANDARD"),
+        ("impact_rules", {"restudy_on": ["METHOD"], "no_restudy_on": ["MATERIAL"]}),
+        ("decision_id", "DEC-012"),
+    ):
+        e = refused(
+            partial(
+                time_standards.create_time_policy,
+                engo.caller,
+                **{**sheet, field: value},
+                change_reason=reason,
+            ),
+            "TIME_METHOD_NOT_APPROVED",
+        )
+        assert e.errors[0].field == f"policy.{field}"
+    assert not TimePolicy.objects.filter(status="DRAFT").exists()  # nothing stored, nothing blocks the sheet
+    p = time_standards.create_time_policy(engo.caller, **sheet, change_reason=reason)
     p = time_standards.submit_time_policy(engo.caller, p.pk, expected_version=p.row_version)
     refused(
         lambda: time_standards.decide_time_policy(
-            enga.caller, p.pk, approve=True, expected_version=p.row_version
+            engo.caller, p.pk, approve=True, expected_version=p.row_version
         ),
-        "TIME_METHOD_NOT_APPROVED",
+        code="ACCESS_DENIED",
     )
-    p = time_standards.decide_time_policy(
-        enga.caller, p.pk, approve=False, expected_version=p.row_version, reason="synthetic reject"
-    )
-    assert p.status == "REJECTED"
+    p = time_standards.decide_time_policy(enga.caller, p.pk, approve=True, expected_version=p.row_version)
+    assert p.status == "APPROVED" and time_standards.policy_is_implemented(p)
+    assert TimePolicy.objects.filter(status="APPROVED").count() == 1  # the previous one is superseded
+    wrote("engineering.time_policy.approve", "engineering.time_policy.approved")
 
 
 # ---------------------------------------------------------------------------------------------- release
@@ -1378,10 +1440,13 @@ def test_standard_approval_is_refused_when_the_included_sample_set_changed(ppl: 
     engo, enga, tso = ppl["engo"], ppl["enga"], ppl["tso"]
     _s, sr = chain()
     _r, _op, st = _study(ppl, sr)
-    obs = [_rec(tso, st, minutes=i, person_active_seconds=[str(60 - 10 * i)])[0] for i in range(3)]
+    obs = [
+        _rec(tso, st, minutes=i, person_active_seconds=[str(60 - 10 * i)], operator_no=i + 1)[0]
+        for i in range(3)
+    ]
     _request_excl(tso, obs[0])
     st = time_study.close_study(engo.caller, st.pk, expected_version=_fresh(type(st), st).row_version)
-    s = time_standards.draft_standard(engo.caller, study_id=st.pk, method_key="SYN")
+    s = time_standards.draft_standard(engo.caller, study_id=st.pk, method_key="SYN", allowance_class="SEATED")
     assert s.sample_set_hash == time_study.evaluate_study(engo.caller, st.pk)["sample_set_sha256"]
     assert s.sample_count == 3
     s = time_standards.submit_standard(engo.caller, s.pk, expected_version=s.row_version)
@@ -1403,10 +1468,26 @@ def test_standard_approval_is_refused_when_the_included_sample_set_changed(ppl: 
         enga.caller, s.pk, approve=False, expected_version=s.row_version, reason="synthetic stale sample"
     )
     assert s.status == "REJECTED"  # rejecting a stale draft stays possible
-    s2 = time_standards.draft_standard(
-        engo.caller, study_id=st.pk, method_key="SYN", change_reason="synthetic re-draft"
+    # two included measurements left: a MEASURED standard misses DEC-011 item 1, an ESTIMATE is stored
+    refused(
+        lambda: time_standards.draft_standard(
+            engo.caller,
+            study_id=st.pk,
+            method_key="SYN",
+            allowance_class="SEATED",
+            change_reason="synthetic re-draft",
+        ),
+        "SAMPLE_RULE_NOT_MET",
     )
-    assert s2.sample_count == 2 and s2.sample_set_hash != s.sample_set_hash
+    s2 = time_standards.draft_standard(
+        engo.caller,
+        study_id=st.pk,
+        method_key="SYN",
+        allowance_class="SEATED",
+        basis="ESTIMATE",
+        change_reason="synthetic re-draft",
+    )
+    assert s2.sample_count == 2 and s2.sample_set_hash != s.sample_set_hash and s2.basis == "ESTIMATE"
     s2 = time_standards.submit_standard(engo.caller, s2.pk, expected_version=s2.row_version)
     s2 = time_standards.decide_standard(
         enga.caller, s2.pk, approve=True, expected_version=s2.row_version, policy_revision_id=policy.pk
@@ -1525,15 +1606,15 @@ def test_bom_and_opc_revision_events(ppl: dict[str, Who]) -> None:
 
 
 def test_time_study_policy_and_standard_events(ppl: dict[str, Who]) -> None:
-    engo, enga, enga2, pm, tso = ppl["engo"], ppl["enga"], ppl["enga2"], ppl["pm"], ppl["tso"]
+    engo, enga, plm, tso = ppl["engo"], ppl["enga"], ppl["plm"], ppl["tso"]
     _s, sr = chain()
     r, op, st = _study(ppl, sr)
     emitted("engineering.time_study.created", st)
     emitted("engineering.time_study.started", st)
-    o1, _ = _rec(tso, st, minutes=0)
+    o1, _ = _rec(tso, st, minutes=0, operator_no=1)
     emitted("engineering.time_observation.recorded", o1)
-    o2, _ = _rec(tso, st, minutes=1, person_active_seconds=["30"])
-    _rec(tso, st, minutes=2, person_active_seconds=["20"])
+    o2, _ = _rec(tso, st, minutes=1, person_active_seconds=["30"], operator_no=2)
+    _rec(tso, st, minutes=2, person_active_seconds=["20"], operator_no=3)
     o1 = _fresh(TimeObservation, o1)
     time_study.flag_anomaly(tso.caller, o1.pk, reason="synthetic note", expected_version=o1.row_version)
     emitted("engineering.time_observation.anomaly_flagged", o1)
@@ -1549,36 +1630,30 @@ def test_time_study_policy_and_standard_events(ppl: dict[str, Who]) -> None:
     )
     emitted("engineering.time_study.cancelled", st2)
 
-    # factory row: the engine never approves a policy (DEC-011 (a))
-    policy = _approved_policy(engo.user, enga2.user)
-    assert not TimePolicy.objects.filter(status__in=("DRAFT", "SUBMITTED")).exists()
+    # DEC-011 signed sheet: a policy equal to the sheet is submitted and approved (or rejected)
+    TimePolicy.objects.filter(status__in=("DRAFT", "SUBMITTED")).update(status="REJECTED")
     p = time_standards.create_time_policy(
-        engo.caller,
-        change_reason="synthetic revision",
-        decision_id="DEC-011",
-        centre_method="MEDIAN",
-        rating_method="UNRATED",
-        allowance_basis="PCT_OF_BASIC",
+        engo.caller, change_reason="synthetic revision", **sheet_policy_fields()
     )
     emitted("engineering.time_policy.created", p)
     p = time_standards.submit_time_policy(engo.caller, p.pk, expected_version=p.row_version)
     emitted("engineering.time_policy.submitted", p)
-    refused(
-        lambda: time_standards.decide_time_policy(
-            enga.caller, p.pk, approve=True, expected_version=p.row_version
-        ),
-        "TIME_METHOD_NOT_APPROVED",
-    )
-    # DEC-011 (a): the approved option keeps policy approval closed -> the approved event is never written
-    assert not OutboxEvent.objects.filter(
-        event_type="engineering.time_policy.approved", aggregate_id=str(p.pk)
-    ).exists()
     p = time_standards.decide_time_policy(
         enga.caller, p.pk, approve=False, expected_version=p.row_version, reason="synthetic reject"
     )
     emitted("engineering.time_policy.rejected", p)
+    policy = time_standards.create_time_policy(
+        engo.caller, change_reason="synthetic revision", **sheet_policy_fields()
+    )
+    policy = time_standards.submit_time_policy(engo.caller, policy.pk, expected_version=policy.row_version)
+    policy = time_standards.decide_time_policy(
+        enga.caller, policy.pk, approve=True, expected_version=policy.row_version
+    )
+    emitted("engineering.time_policy.approved", policy)
 
-    s = time_standards.draft_standard(engo.caller, study_id=st.pk, method_key="SYN")
+    s = time_standards.draft_standard(
+        engo.caller, study_id=st.pk, method_key="SYN", allowance_class="STANDING"
+    )
     emitted("engineering.time_standard.drafted", s)
     s = time_standards.submit_standard(engo.caller, s.pk, expected_version=s.row_version)
     emitted("engineering.time_standard.submitted", s)
@@ -1589,13 +1664,15 @@ def test_time_study_policy_and_standard_events(ppl: dict[str, Who]) -> None:
     _approve_opc(ppl, r)
 
     def approved_and_published(reason: str) -> TimeStandard:
-        x = time_standards.draft_standard(engo.caller, study_id=st.pk, method_key="SYN", change_reason=reason)
+        x = time_standards.draft_standard(
+            engo.caller, study_id=st.pk, method_key="SYN", allowance_class="STANDING", change_reason=reason
+        )
         x = time_standards.submit_standard(engo.caller, x.pk, expected_version=x.row_version)
         x = time_standards.decide_standard(
             enga.caller, x.pk, approve=True, expected_version=x.row_version, policy_revision_id=policy.pk
         )
         emitted("engineering.time_standard.approved", x)
-        return time_standards.publish_standard(pm.caller, x.pk, expected_version=x.row_version)
+        return time_standards.publish_standard(plm.caller, x.pk, expected_version=x.row_version)
 
     first = approved_and_published("synthetic second draft")
     emitted("engineering.time_standard.published", first)
@@ -1603,9 +1680,9 @@ def test_time_study_policy_and_standard_events(ppl: dict[str, Who]) -> None:
     assert _fresh(TimeStandard, first).status == "SUPERSEDED" and second.status == "PUBLISHED"
     emitted("engineering.time_standard.superseded", first)
     second = time_standards.flag_revalidation(
-        enga.caller, second.pk, reason="synthetic ECO", expected_version=second.row_version
+        enga.caller, second.pk, reason="synthetic ECO", cause="METHOD", expected_version=second.row_version
     )
-    assert second.revalidation_required
+    assert second.revalidation_required and second.revalidation_cause == "METHOD"
     emitted("engineering.time_standard.revalidation_flagged", second)
     assert time_standards.resolve_time_standard(
         engo.caller, style_revision_id=sr.pk, opc_operation_id=op.pk
@@ -1634,9 +1711,7 @@ def test_package_superseded_event_on_a_second_release(ppl: dict[str, Who]) -> No
 
 
 # events of the PHASE_04 engine that no service can emit today, with the reason (reviewed list)
-UNREACHABLE_EVENTS: dict[str, str] = {
-    "engineering.time_policy.approved": "DEC-011 (a): closed until the method sheet is signed",
-}
+UNREACHABLE_EVENTS: dict[str, str] = {}
 PHASE04_EVENT_PREFIXES = (
     "material.",
     "engineering.bom_revision.",

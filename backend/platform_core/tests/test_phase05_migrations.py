@@ -35,13 +35,14 @@ P05_SEED = (APP, "0048_phase05_seed_catalogue")
 # PHASE_06 0051-0054 (06.2) sit on top: empty in these tests, they reverse first (refused while PHASE_06 data
 # or a v6.0 role holder exists - test_phase06_migrations.py)
 # 06.4: 0056 DEC-095 (c) + 0057 REV-0641; 06.6: 0058 + 0059; 06.8: 0060 matrix v6.1 (DEC-015 (a)) + 0061
-# matrix v6.2 (DEC-017 (b))
-HEAD = (APP, "0061_dec017_matrix_v62")
+# matrix v6.2 (DEC-017 (b)); DEC-011 signed sheet: 0062 matrix v6.3 + 0063 time method columns
+HEAD = (APP, "0063_dec011_time_method")
 GUARDS05 = import_module("platform_core.migrations.0047_phase05_db_guards")
 SEED05 = import_module("platform_core.migrations.0048_phase05_seed_catalogue")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
 V62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")  # + warehouse.gap.cancel (DEC-098 (a))
+V63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")  # PM / PLM -> 6.3 (DEC-011 item 5)
 GUARDS04 = import_module("platform_core.migrations.0040_phase04_db_guards")
 P05_MIGRATIONS = {
     "0046_phase05_schema",
@@ -143,15 +144,15 @@ def test_0049_reverse_is_refused_while_a_user_holds_a_v50_role() -> None:
 
 
 def without_v60(catalogue: dict[str, list[tuple[Any, ...]]]) -> dict[str, list[tuple[Any, ...]]]:
-    """The catalogue as the reverse of 0054 (matrix v6.0, DEC-094) leaves it (after 0061 reversed first): no
-    v6.0 permission or role, no v6.2 row (``warehouse.gap.cancel``), the re-used roles back on their previous
-    version."""
+    """The catalogue as the reverse of 0054 (matrix v6.0, DEC-094) leaves it (after 0062 / 0061 reversed
+    first): no v6.0 permission or role, no v6.2 row (``warehouse.gap.cancel``), the re-used roles back on
+    their previous version (``planning_manager`` back from v6.3 to 5.0 by the 0062 reverse)."""
     gone = set(V60.PERMISSIONS) | set(V62.NEW_PERMISSIONS)
     return {
         "sources": catalogue["sources"],
         "permissions": [p for p in catalogue["permissions"] if p[0] not in gone],
         "roles": [
-            (code, kind, status, V60.PREVIOUS_VERSIONS.get(code, version))
+            (code, kind, status, V60.PREVIOUS_VERSIONS.get(code, V63.PREVIOUS_VERSIONS.get(code, version)))
             for code, kind, status, version in catalogue["roles"]
             if code not in V60.ROLES
         ],

@@ -1,8 +1,9 @@
 // PHASE_04 / 04.5 UI unit tests. fetch is stubbed at the HTTP boundary only (MOCK_UI_BINDING §2 rule 1); bodies follow
 // docs/api/openapi-draft.yaml 0.12.0-draft and every value is SYNTHETIC (SYN-…, «ساختگی»). Covered: loading / empty /
 // error / stale / forbidden states, role-sensitive actions from /me/permissions (maker != checker), honest unknowns
-// («نامشخص», never 0), five separate durations and NO_APPROVED_STANDARD, closed operations with their reason (DEC-011
-// «برگه روش مطالعه زمان امضا نشده», DEC-031, DEC-010), the OPC cycle refusal shown in the dialog, Idempotency-Key +
+// («نامشخص», never 0), five separate durations and NO_APPROVED_STANDARD, closed operations with their reason (DEC-031,
+// DEC-010), the signed DEC-011 sheet on the time study (operator number, sampling verdict, «تخمین», approval with
+// the approved policy, planning publishes, re-study cause), the OPC cycle refusal shown in the dialog, Idempotency-Key +
 // If-Match on writes, the production-sheet preview refusal and «no PDF», the DEC-075 release of page 17.
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
@@ -25,6 +26,7 @@ const OP = (i: number) => `d2000000-0000-4000-8000-00000000000${String(i)}`;
 const STUDY = "e1000000-0000-4000-8000-000000000001";
 const OBS = "e2000000-0000-4000-8000-000000000001";
 const STD = "e3000000-0000-4000-8000-000000000001";
+const POLICY = "e4000000-0000-4000-8000-000000000001";
 const SERIAL = "f1000000-0000-4000-8000-000000000001";
 const PKG = "f7000000-0000-4000-8000-000000000001";
 
@@ -344,47 +346,109 @@ describe("page 16 OPC editor", () => {
 const study = { time_study_id: STUDY, study_no: "TS-SYN-0001", opc_operation_id: OP(1), opc_revision_id: OPC, style_revision_id: STYLE_REV, purpose: "مطالعه ساختگی", observation_type: "REPETITIVE_UNIT", method_text: "", output_uom: "PIECE", resource_config: { persons: 1 }, planned_sample_note: "", observer_ids: [ME], owner_id: ME, status: "CLOSED", observation_count: 1, created_at: NOW, row_version: 3 };
 const observation = {
   time_observation_id: OBS, time_study_id: STUDY, observation_kind: "REPETITIVE_UNIT", reason_code: null, start_utc: NOW, end_utc: "2026-12-17T08:02:00Z", quantity_input: "1", quantity_good: "1", quantity_scrap: "0", elapsed_seconds: "120",
-  person_active_seconds: ["118", "60"], skill_status: "UNKNOWN", machine_busy_seconds: null, waiting_seconds: "30", setup_seconds: null, batch_ref: null, batch_size: null, machine_ref: null, condition_note: "", source_hash: null, operator_count: 2,
+  person_active_seconds: ["118", "60"], skill_status: "UNKNOWN", machine_busy_seconds: null, waiting_seconds: "30", setup_seconds: null, batch_ref: null, batch_size: null, machine_ref: null, condition_note: "", source_hash: null, operator_count: 2, operator_no: 2,
   anomaly_flag: false, anomaly_reason: "", exclusion: "NONE", observer_id: ME, recorded_at: NOW, corrected: true, row_version: 1,
 };
 const stat = (median: string | null) => ({ count: median ? 1 : 0, median, min: median, max: median, range: median ? "0" : null });
 const evaluation = {
   time_study_id: STUDY, status: "CLOSED", observation_count: 1, valid_count: 1, excluded_count: 0, sample_set_sha256: "a".repeat(64),
   statistics: { person_min_per_unit: stat("2.97"), machine_min_per_unit: stat(null), setup_person_min_per_batch: stat(null), setup_machine_min_per_batch: stat(null), wait_calendar_min: stat("0.5") },
-  candidate: { status: "RULE_NOT_APPROVED", decision_id: "DEC-011" },
+  candidate: { person_min_per_unit: "2.97", machine_min_per_unit: null, setup_person_min_per_batch: null, setup_machine_min_per_batch: null, wait_calendar_min: "0.5" },
+  distinct_operators: 1, sampling_rule_met: false,
+  sampling_shortfall: [{ duration: "person_min_per_unit", measurements: 1, operators: 1 }, { duration: "wait_calendar_min", measurements: 1, operators: 0 }],
 };
-const standard = { time_standard_id: STD, standard_no: "TSTD-SYN-1", style_revision_id: STYLE_REV, opc_operation_id: OP(1), method_key: "SYN", resource_config_hash: "x", output_uom: "PIECE", durations: published, policy_revision_id: null, time_study_id: STUDY, sample_count: 1, sample_set_hash: "a", status: "UNDER_REVIEW", revalidation_required: false, revalidation_reason: "", submitted_at: NOW, decided_by: null, decided_at: null, published_by: null, published_at: null, effective_from_utc: null, created_at: NOW, created_by: OTHER, row_version: 2 };
+const standard = { time_standard_id: STD, standard_no: "TSTD-SYN-1", style_revision_id: STYLE_REV, opc_operation_id: OP(1), method_key: "SYN", resource_config_hash: "x", output_uom: "PIECE", durations: published, policy_revision_id: null, time_study_id: STUDY, sample_count: 1, sample_set_hash: "a", status: "UNDER_REVIEW", revalidation_required: false, revalidation_reason: "", revalidation_cause: null, basis: "ESTIMATE", allowance_class: "SEATED", allowance_fraction: "0.0500", submitted_at: NOW, decided_by: null, decided_at: null, published_by: null, published_at: null, effective_from_utc: null, created_at: NOW, created_by: OTHER, row_version: 2 };
 
 describe("time study (sub-view of page 16)", () => {
-  it("four separate durations, corrections marked, evaluation marker and approve / publish visibly closed (DEC-011)", async () => {
-    stub(signedIn(["engineering.time_study.read", "engineering.time_standard.read", "engineering.time_standard.approve", "engineering.time_standard.publish"], {
-      "GET /engineering/time-studies": () => page([study]),
-      [`GET /engineering/time-studies/${STUDY}`]: () => json(study, 200, 3),
-      [`GET /engineering/time-studies/${STUDY}/observations`]: () => page([observation]),
-      [`POST /engineering/time-studies/${STUDY}/evaluation`]: () => json(evaluation),
-      "GET /engineering/time-standards": () => page([standard]),
-      "GET /engineering/time-standard-resolution": () => json({ style_revision_id: STYLE_REV, opc_operation_id: OP(1), method_key: null, result: "NO_APPROVED_STANDARD", time_standard_id: null, durations: null, revalidation_required: null }),
-    }));
+  const policyRow = { time_policy_id: POLICY, decision_id: "DEC-011", sampling_rule: { min_valid_measurements: 3, min_distinct_operators: 3 }, centre_method: "MEDIAN", rating_method: "UNRATED", allowance_basis: "PCT_OF_BASIC", allowance_rows: [], impact_rules: {}, revision_no: 1, parent_revision_id: null, status: "APPROVED", change_reason: "", submitted_at: NOW, decided_by: OTHER, decided_at: NOW, created_at: NOW, created_by: OTHER, row_version: 3 };
+  const timeRoutes = (std: Record<string, unknown>, policies: unknown[], extra: Record<string, Handler> = {}): Record<string, Handler> => ({
+    "GET /engineering/time-studies": () => page([study]),
+    [`GET /engineering/time-studies/${STUDY}`]: () => json(study, 200, 3),
+    [`GET /engineering/time-studies/${STUDY}/observations`]: () => page([observation]),
+    [`POST /engineering/time-studies/${STUDY}/evaluation`]: () => json(evaluation),
+    "GET /engineering/time-standards": () => page([std]),
+    "GET /engineering/time-policies": () => page(policies),
+    "GET /engineering/time-standard-resolution": () => json({ style_revision_id: STYLE_REV, opc_operation_id: OP(1), method_key: null, result: "NO_APPROVED_STANDARD", time_standard_id: null, durations: null, revalidation_required: null, basis: null }),
+    ...extra,
+  });
+
+  it("signed DEC-011 sheet: operator number, sampling verdict, basic time, estimate label and approval with the approved policy", async () => {
+    const calls = stub(signedIn(["engineering.time_study.read", "engineering.time_standard.read", "engineering.time_standard.approve"], timeRoutes(standard, [policyRow], {
+      [`POST /engineering/time-standards/${STD}/approve`]: () => json({ ...standard, status: "APPROVED" }, 200, 3),
+    })));
     renderAt("#/engineering/time-studies");
-    expect(await screen.findByTestId("ts-dec011")).toHaveTextContent("برگه روش مطالعه زمان امضا نشده");
+    expect(await screen.findByTestId("ts-dec011")).toHaveTextContent("برگه روش زمان‌سنجی امضا شده است");
     const row = await screen.findByTestId("ts-obs-row");
     expect(within(row).getByTestId("ts-obs-person")).toHaveTextContent("118 | 60");
     expect(within(row).getByTestId("ts-obs-wait")).toHaveTextContent("30");
+    expect(within(row).getByTestId("ts-obs-operator")).toHaveTextContent("۲");
     expect(within(row).getByTestId("ts-obs-corrected")).toBeInTheDocument();
-    expect(await screen.findByTestId("ts-candidate")).toHaveTextContent("برگه روش مطالعه زمان امضا نشده");
-    expect(screen.getByTestId("ts-candidate")).toHaveTextContent("DEC-011");
+    expect(await screen.findByTestId("ts-sampling")).toHaveTextContent("نمونه کافی نیست");
+    expect(screen.getByTestId("ts-sampling-shortfall")).toHaveTextContent("۱ اندازه‌گیری، ۱ اپراتور");
+    expect(screen.getByTestId("ts-candidate")).toHaveTextContent("زمان پایه (میانه، بدون فرجه)");
+    expect(screen.getByTestId("ts-candidate")).toHaveTextContent("2.97");
     expect(screen.getByTestId("ts-eval-table")).toHaveTextContent("2.97");
     expect(await screen.findByTestId("ts-resolution")).toHaveTextContent("استاندارد منتشرشده ندارد");
-    const approve = await screen.findByTestId("ts-std-approve");
-    expect(approve).toBeDisabled();
-    expect(screen.getByTestId("ts-std-approve-reason")).toHaveTextContent("برگه روش مطالعه زمان امضا نشده");
-    expect(screen.getByTestId("ts-std-publish")).toBeDisabled();
-    expect(screen.getByTestId("ts-std-publish-reason")).toHaveTextContent("DEC-011");
+    const std = await screen.findByTestId("ts-std-row");
+    expect(within(std).getByTestId("ts-std-basis")).toHaveTextContent("تخمین");
+    expect(within(std).getByTestId("ts-std-estimate")).toHaveTextContent("هرگز تعهد تحویل قطعی نمی‌سازد");
+    expect(within(std).getByTestId("ts-std-allowance")).toHaveTextContent("کار نشسته (۵٪)");
     // an unpublished standard never shows its value
-    expect(screen.getByTestId("ts-std-row")).not.toHaveTextContent("2.5");
+    expect(std).not.toHaveTextContent("2.5");
+    // the approver has no publish right (planning publishes, matrix v6.3)
+    expect(screen.queryByTestId("ts-std-publish")).not.toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("ts-std-approve"));
+    const post = await vi.waitFor(() => {
+      const c = calls.find((x) => x.method === "POST" && x.path.endsWith(`/time-standards/${STD}/approve`));
+      if (!c) throw new Error("no approve call");
+      return c;
+    });
+    expect(post.body).toEqual({ policy_revision_id: POLICY });
     // the study is CLOSED: no recording, correction or anomaly actions
     expect(screen.queryByTestId("ts-record")).not.toBeInTheDocument();
     expect(screen.queryByTestId("ts-obs-correct")).not.toBeInTheDocument();
+  });
+
+  it("approval waits for an approved policy; planning publishes an APPROVED standard", async () => {
+    stub(signedIn(["engineering.time_study.read", "engineering.time_standard.read", "engineering.time_standard.approve"], timeRoutes(standard, [])));
+    renderAt("#/engineering/time-studies");
+    expect(await screen.findByTestId("ts-std-approve")).toBeDisabled();
+    expect(screen.getByTestId("ts-std-approve-reason")).toHaveTextContent("برگه روش تأییدشده");
+    expect(await screen.findByTestId("ts-policy-none")).toBeInTheDocument();
+  });
+
+  it("the publisher (planning) sees publish on an APPROVED standard, not approve", async () => {
+    const calls = stub(signedIn(["engineering.time_study.read", "engineering.time_standard.read", "engineering.time_standard.publish"], timeRoutes({ ...standard, status: "APPROVED", basis: "MEASURED" }, [policyRow], {
+      [`POST /engineering/time-standards/${STD}/publish`]: () => json({ ...standard, status: "PUBLISHED", basis: "MEASURED" }, 200, 4),
+    })));
+    renderAt("#/engineering/time-studies");
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("ts-std-publish"));
+    expect(screen.queryByTestId("ts-std-approve")).not.toBeInTheDocument();
+    await vi.waitFor(() => {
+      if (!calls.some((x) => x.method === "POST" && x.path.endsWith(`/time-standards/${STD}/publish`))) throw new Error("no publish call");
+    });
+  });
+
+  it("a published standard is flagged for re-study with a cause; material alone is not offered", async () => {
+    const calls = stub(signedIn(["engineering.time_study.read", "engineering.time_standard.read", "engineering.time_standard.approve"], timeRoutes({ ...standard, status: "PUBLISHED", basis: "MEASURED" }, [policyRow], {
+      [`POST /engineering/time-standards/${STD}/revalidation`]: () => json({ ...standard, status: "PUBLISHED", revalidation_required: true, revalidation_cause: "METHOD" }, 200, 5),
+    })));
+    renderAt("#/engineering/time-studies");
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("ts-std-restudy-open"));
+    const dlg = await screen.findByTestId("ts-restudy-dialog");
+    const options = within(dlg).getAllByRole("option").map((o) => (o as HTMLOptionElement).value);
+    expect(options).toEqual(["", "MACHINE_OR_TOOL", "METHOD", "PERSON_COUNT", "PART_SHAPE"]);
+    await user.selectOptions(within(dlg).getByTestId("restudy-cause"), "METHOD");
+    await user.type(within(dlg).getByTestId("restudy-reason"), "روش دوخت عوض شد");
+    await user.click(within(dlg).getByTestId("restudy-submit"));
+    await vi.waitFor(() => {
+      const c = calls.find((x) => x.method === "POST" && x.path.endsWith("/revalidation"));
+      if (!c) throw new Error("no revalidation call");
+      expect(c.body).toEqual({ cause: "METHOD", reason: "روش دوخت عوض شد" });
+    });
   });
 
   it("forbidden without engineering.time_study.read", async () => {

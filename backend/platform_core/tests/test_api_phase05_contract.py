@@ -201,7 +201,8 @@ def test_phase05_operations_are_implemented_except_the_two_kept_planned() -> Non
         else:
             assert path not in planned and "x-aleekhan-step" not in item, path
     assert {op["operationId"] for p, _m, op in every if p in planned} == KEPT_PLANNED
-    assert oc.spec()["info"]["version"] == "0.21.0-draft"  # 06.1 / 06.4; 06.6; 06.8; 06.8 final + rw1
+    # PHASE_04 DEC-011 (was 0.21.0: 06.1 / 06.4; 06.6; 06.8; 06.8 final + rw1)
+    assert oc.spec()["info"]["version"] == "0.22.0-draft"
 
 
 def test_contract_conventions_name_the_phase05_rules() -> None:

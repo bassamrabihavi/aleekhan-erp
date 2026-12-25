@@ -753,6 +753,11 @@ def approve_revision(
                     after={"status": ecr.status},
                     scope={"implemented_ref_id": str(r.pk)},
                 )
+        if old is not None:
+            # DEC-011 item 8: a new tool revision means a re-study of the times measured with the old one
+            from .time_standards import flag_for_tool_change
+
+            flag_for_tool_change(uow, kind=s.kind, old_revision_id=old.pk, user_id=caller.user_id)
         if s.kind == "die":
             advance_candidates(uow, t.pk, CandidateStatus.ENGINEERING_APPROVED, user_id=caller.user_id)
     return r

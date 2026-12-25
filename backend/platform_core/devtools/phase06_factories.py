@@ -59,8 +59,9 @@ def _n() -> str:
 
 def ensure_phase06_catalogue() -> None:
     """0053 seeds nothing; the PHASE_06 snapshot source is the 0006 ``rahkaran_excel`` row and the matrix
-    is v6.0 of 0054 + v6.1 of 0060 + v6.2 of 0061 (frozen values). Call after ``ensure_phase05_catalogue``
-    (re-used roles 5.0 -> 6.0 -> 6.1 -> 6.2)."""
+    is v6.0 of 0054 + v6.1 of 0060 + v6.2 of 0061 + v6.3 of 0062 (frozen values). Call after
+    ``ensure_phase05_catalogue`` (re-used roles 5.0 -> 6.0 -> 6.1 -> 6.2; production / planning manager ->
+    6.3)."""
     from .phase03_factories import _ensure_matrix_v30
 
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
@@ -68,6 +69,7 @@ def ensure_phase06_catalogue() -> None:
         _ensure_matrix_v30(v60)  # generic: permissions, new roles, grants (WITHHELD stays ungranted), -> 6.0
     _ensure_matrix_v61()
     _ensure_matrix_v62()
+    _ensure_matrix_v63()
     seed = import_module("platform_core.migrations.0006_seed_integration_sources")
     row = next(r for r in seed.SEEDED if r["code"] == "rahkaran_excel")
     IntegrationSource.objects.get_or_create(
@@ -113,6 +115,55 @@ def _ensure_matrix_v62() -> None:
         if Permission.objects.filter(action=action).exclude(description_fa=new).exists():
             Permission.objects.filter(action=action).update(description_fa=new)
     _ensure_matrix_step(v62, extra=v62.NEW_GRANTS)
+
+
+def _ensure_matrix_v63() -> None:
+    """DEC-011 signed sheet item 5: matrix v6.3 of 0062 on top of v6.2 - ``engineering.time_standard.publish``
+    moves from production_manager to planning_manager (+ the two reads of the publisher), both roles on 6.3.
+    Same frozen values and owner-only bypass as the migration (test DB owner). Read first: idempotent, and
+    nothing is written when the catalogue is already v6.3 (the app role may not write the guarded tables,
+    roles_check)."""
+    v63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")
+    roles = {r.code: r for r in Role.objects.filter(code__in=list(v63.ROLES))}
+    if len(roles) != len(v63.ROLES) or Permission.objects.filter(action__in=list(v63.GRANTS)).count() != len(
+        v63.GRANTS
+    ):
+        return  # v4.0 / v5.0 not seeded (keeps the helper total, like _ensure_matrix_step)
+    revoke = [
+        (roles[code], action)
+        for action, codes in v63.REVOKES.items()
+        for code in codes
+        if RolePermission.objects.filter(role=roles[code], permission_id=action).exists()
+    ]
+    todo = [
+        (roles[code], action)
+        for action, codes in v63.GRANTS.items()
+        for code in codes
+        if not RolePermission.objects.filter(role=roles[code], permission_id=action).exists()
+    ]
+    stale = [c for c, r in roles.items() if r.matrix_version == v63.PREVIOUS_VERSIONS[c]]
+    if not revoke and not todo and not stale:
+        return
+    with connection.cursor() as cur:
+        cur.execute("ALTER TABLE platform_role_permission DISABLE TRIGGER trg_role_permission_guard")
+        try:
+            for role, action in revoke:
+                cur.execute(
+                    "DELETE FROM platform_role_permission WHERE role_id = %s AND permission_action = %s",
+                    [role.pk, action],
+                )
+            for role, action in todo:
+                RolePermission.objects.create(role=role, permission_id=action, grant_mode="SCOPE")
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        finally:
+            cur.execute("ALTER TABLE platform_role_permission ENABLE TRIGGER trg_role_permission_guard")
+        cur.execute("ALTER TABLE platform_role DISABLE TRIGGER trg_role_kind_guard")
+        try:
+            Role.objects.filter(code__in=stale).update(matrix_version=v63.MATRIX_VERSION)
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        finally:
+            cur.execute("ALTER TABLE platform_role ENABLE TRIGGER trg_role_kind_guard")
+            cur.execute("SET CONSTRAINTS ALL DEFERRED")
 
 
 def _ensure_matrix_step(v61: Any, *, extra: dict[str, tuple[str, ...]] | None = None) -> None:
