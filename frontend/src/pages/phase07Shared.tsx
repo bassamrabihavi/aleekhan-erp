@@ -2,7 +2,7 @@
 // with its operating cycle, alerts, events and rules panels, the time of the data, and the honest texts of a lost
 // connection. Nothing is stored on the device (DEC-018 (a)): an unanswered request is «ذخیره نشد» until the server says so.
 import type { UseQueryResult } from "@tanstack/react-query";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { ApiError } from "../api/client";
 import type { ReasonKind } from "../api/phase07";
@@ -88,10 +88,16 @@ export function OfflineStrip() {
   );
 }
 
+/** Persian names of the fields and sentences for the refusals of one action (components/ActionError). */
+export interface Words {
+  fields?: Readonly<Record<string, string>> | undefined;
+  says?: Readonly<Record<string, string>> | undefined;
+}
+
 /** An action without a final answer: not confirmed, send the same one again (one key), or drop it after the server has
  * said what it holds (lib/useIntent). A refusal of the server is an ordinary error message. */
-export function SaveState({ intent, fields }: { intent: Intent; fields?: Readonly<Record<string, string>> | undefined }) {
-  if (!intent.unsaved) return intent.error ? <ActionError error={intent.error} fields={fields} /> : null;
+export function SaveState({ intent, fields, says }: { intent: Intent } & Words) {
+  if (!intent.unsaved) return intent.error ? <ActionError error={intent.error} fields={fields} says={says} /> : null;
   const busy = intent.pending || intent.checking;
   const status = intent.error instanceof ApiError ? intent.error.status : null;
   return (
@@ -158,6 +164,11 @@ export function GoneDialog({ title, intent, onClose, children }: { title: string
 /** «تعیین نشده» with its reason, in the place of a figure that waits for the SWU number (DEC-113). */
 export function NoSwu({ testId }: { testId?: string }) {
   return <span className="p7none" title={NO_SWU_WHY} data-testid={testId}>{NO_SWU}</span>;
+}
+
+/** The number of a batch as it is printed: Latin letters and digits, kept together inside a Persian line (REV-1222). */
+export function BatchNo({ no }: { no: string }) {
+  return <bdi dir="ltr" data-testid="batch-no">{no}</bdi>;
 }
 
 /** Pieces: a large field for Persian or Latin digits with − / + (one hand, gloves). */
@@ -347,7 +358,7 @@ export function FactLines({ rows }: { rows: { label: string; value: ReactNode; t
 
 /** The frame of one action: content, the answer of the server, one large button. While an answer is missing only
  * «ارسال دوباره» and «رها کردن» are offered, so nobody types the same number twice. */
-export function StepDialog({ title, onClose, intent, testId, submit, onSubmit, disabled = false, changed: news = null, fields, goTestId = "step-go", children }: { title: string; onClose: () => void; intent: Intent; testId: string; submit: string; onSubmit: () => Promise<boolean>; disabled?: boolean; changed?: Changed | null; fields?: Readonly<Record<string, string>>; goTestId?: string; children: ReactNode }) {
+export function StepDialog({ title, onClose, intent, testId, submit, onSubmit, disabled = false, changed: news = null, fields, says, goTestId = "step-go", children }: { title: string; onClose: () => void; intent: Intent; testId: string; submit: string; onSubmit: () => Promise<boolean>; disabled?: boolean; changed?: Changed | null; goTestId?: string; children: ReactNode } & Words) {
   const changed = others(intent, news);
   // the dialog of a next step may open while the lists of the step before are still read again: nothing is being sent then
   const sending = intent.pending && !intent.settling;
@@ -355,7 +366,7 @@ export function StepDialog({ title, onClose, intent, testId, submit, onSubmit, d
     <Dialog title={title} onClose={onClose} testId={testId}>
       <form className="form p7step" onSubmit={(e) => { e.preventDefault(); if (!changed) void onSubmit(); }}>
         {intent.unsaved ? null : children}
-        <Answer intent={intent} changed={changed} fields={fields} />
+        <Answer intent={intent} changed={changed} fields={fields} says={says} />
         <div className="form__actions">
           {intent.unsaved || changed ? null : <button type="submit" className="btn btn--primary p7step__go" disabled={disabled || intent.pending} data-testid={goTestId}>{sending ? "در حال ارسال…" : intent.settling ? "فهرست‌ها تازه می‌شود…" : submit}</button>}
           {changed ? <LookButton changed={changed} intent={intent} /> : null}
@@ -367,13 +378,22 @@ export function StepDialog({ title, onClose, intent, testId, submit, onSubmit, d
 }
 
 /** The answer of the server under a dialog; a 412 becomes the list of what changed. */
-export function Answer({ intent, changed, fields }: { intent: Intent; changed: Changed | null; fields?: Readonly<Record<string, string>> | undefined }) {
+export function Answer({ intent, changed, fields, says }: { intent: Intent; changed: Changed | null } & Words) {
   const conflict = intent.error instanceof ApiError && intent.error.code === "VERSION_CONFLICT";
-  if (!changed) return <SaveState intent={intent} fields={fields} />;
+  if (!changed) return <SaveState intent={intent} fields={fields} says={says} />;
   return <ChangedBox changed={changed} refused={conflict} />;
 }
+/** The button goes away with the question; the focus then goes to the first field of the dialog, or to its first button that
+ * works, and not to the page behind (REV-1224). */
 export function LookButton({ changed, intent }: { changed: Changed; intent: Intent }) {
-  return <button key="look" type="button" className="btn btn--primary p7step__go" disabled={intent.pending} onClick={() => { intent.reset(); changed.look(); }} data-testid="look">وضعیت تازه را دیدم</button>;
+  const pressedIn = useRef<Element | null>(null);
+  useEffect(() => () => {
+    const box = pressedIn.current;
+    if (!box?.isConnected || box.contains(document.activeElement)) return;
+    const first = (what: string) => [...box.querySelectorAll<HTMLElement>(what)].find((x) => !x.matches(":disabled"));
+    (first("input, select, textarea") ?? first('[type="submit"]') ?? first("button"))?.focus();
+  }, []);
+  return <button key="look" type="button" className="btn btn--primary p7step__go" disabled={intent.pending} onClick={(e) => { pressedIn.current = e.currentTarget.closest('[role="dialog"]'); intent.reset(); changed.look(); }} data-testid="look">وضعیت تازه را دیدم</button>;
 }
 
 /** The reason of a correction or a withdrawal. */

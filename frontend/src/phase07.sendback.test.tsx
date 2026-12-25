@@ -110,6 +110,27 @@ describe("page 28, a wrong count between two lines", () => {
     await waitFor(() => { expect(screen.queryByTestId("transfer-recount-open")).toBeNull(); });
   });
 
+  it("of two counts that came back between the same lines only the first is counted again (REV-1225)", async () => {
+    const back = { from_line_id: LINE, from_line_title_fa: "خط ساختگی یک", to_line_id: OTHER, to_line_title_fa: "خط ساختگی دو", status: "SENT_BACK", sent_back_qty: 3, corrected_by: null };
+    show(() => [
+      transfer({ ...back, batch_transfer_id: id(8), sent_back_at: "2026-12-24T09:00:00Z", send_back_reason: "دلیل دوم" }),
+      transfer({ ...back, sent_back_at: "2026-12-24T08:00:00Z", send_back_reason: "دلیل اول" }),
+    ]);
+    expect(await screen.findAllByTestId("transfer-recount-open")).toHaveLength(1);
+    expect(screen.getAllByTestId("transfer-recount-later")).toHaveLength(1);
+    await userEvent.setup().click(screen.getByTestId("transfer-recount-open"));
+    expect(screen.getByTestId("count-dialog")).toHaveTextContent("دلیل اول");
+  });
+
+  it("the batch number stays as printed and apart from the Persian text around it (REV-1222)", async () => {
+    show(() => [transfer({ batch_no: "WB-1405-CD53F950D6" })]);
+    await openList();
+    const no = screen.getByTestId("batch-no");
+    expect(no).toHaveTextContent(/^WB-1405-CD53F950D6$/);
+    expect(no).toHaveAttribute("dir", "ltr");
+    expect(screen.getByTestId("sendback-option")).toHaveAccessibleName(/\u2066WB-1405-CD53F950D6\u2069/);
+  });
+
   it("the receiver counts anew; another number is a dispute and says so before it is sent", async () => {
     const calls = show(() => [transfer({ status: "PROPOSED", received_qty: null, received_at: null, corrected_by: null, recount_of: id(8), proposed_qty: 2 })], { [`POST /production/batch-transfers/${T}/receive`]: () => json(transfer({ status: "DISPUTED", received_qty: 1, corrected_by: null })) });
     const user = userEvent.setup();

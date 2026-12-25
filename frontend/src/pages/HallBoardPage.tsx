@@ -6,11 +6,13 @@
 //     (four lines each);
 //   * the page keeps the heights of the picture whatever the names and the number of lines are (REV-1161): names are never
 //     cut, they get the whole width of their card; more alerts than fit scroll inside their panel, their number is in its head;
-//   * full screen is the browser's own; the hall screen signs in with an account of its own that reaches this page only.
-//     Nobody can scroll a wall: everything fits into the height of the screen, and the lines and the alerts that do not fit
-//     come page by page, turned by themselves (REV-1162).
+//   * the hall screen signs in with an account of its own that reaches this page only. Nobody can scroll a wall: everything
+//     fits into the height of the screen, and the lines and the alerts that do not fit come page by page, turned by
+//     themselves (REV-1162). This wall layout is on in the full screen of the button, with F11 and in a kiosk browser, and
+//     for the account of the hall screen always, also after every new sign-in (REV-1221). Without room for it (phone,
+//     tablet) the ordinary page stays, which can be scrolled; its lines turn by themselves for that account.
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { PERM5 } from "../api/phase05";
 import { g7, get7, K7, PERM7, type HallBoard, type HallLine } from "../api/phase07";
@@ -19,7 +21,7 @@ import { DataView, ForbiddenState } from "../components/DataView";
 import { Kpi, PageHead, PageInfoButtons } from "../components/Phase02";
 import { StatusChip } from "../components/StatusChip";
 import { toFaDigits } from "../lib/format";
-import { useNow } from "../lib/hooks";
+import { useMediaQuery, useNow } from "../lib/hooks";
 import { formatJalaliDate } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { clockFa, HALL_ALERT, HALL_STATE } from "../lib/labels07";
@@ -36,7 +38,7 @@ const TABS: readonly (readonly [string | null, string, string])[] = [
   ["#/maintenance/machines", "ماشین‌ها (۵۱)", PERM5.machineRead],
 ];
 const PER_PAGE = 4;
-const ALERTS_PER_PAGE = 3; // full screen only
+const ALERTS_PER_PAGE = 3; // wall layout only
 const TURN_MS = 15_000;
 /** Up to so many pages have a button each; more of them would need a second row, so they are turned one by one. */
 const MAX_BUTTONS = 3;
@@ -85,8 +87,27 @@ function useFullScreen() {
   return { ref, full, refused, toggle };
 }
 
+/** Room for the wall layout at all; and in the ordinary window of the hall screen's account, where a tablet must stay readable. */
+const ROOM = "(min-width: 1000px) and (min-height: 500px)";
+const WALL_ROOM = "(min-width: 1280px) and (min-height: 560px), (min-width: 1080px) and (min-height: 1400px)";
+
+/** `byBrowser`: full screen without the button (F11, kiosk). While the wall is on, the menu and the bars of the page are off
+ * (class of the document, styles/phase07.css). */
+function useWall(full: boolean, display: boolean) {
+  const byBrowser = useMediaQuery("(display-mode: fullscreen)") && !full;
+  const room = useMediaQuery(ROOM);
+  const wide = useMediaQuery(WALL_ROOM);
+  const wall = display && wide ? true : room && (full || byBrowser);
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle("p7wall", wall);
+    return () => { document.documentElement.classList.remove("p7wall"); };
+  }, [wall]);
+  return { wall, byBrowser };
+}
+
 function Hall() {
-  const { can } = useAuth();
+  const { can, me, logout } = useAuth();
+  const display = me?.user.account_kind === "DISPLAY";
   const board = useHallBoard();
   const b = board.data;
   const tick = useNow(15_000);
@@ -95,16 +116,17 @@ function Hall() {
   const end = b?.shift_end_at ?? null; // null too when the lines end at different times (no invented common end)
   const shift = !b ? (board.isPending ? "…" : "—") : b.shift_title_fa ?? (b.lines.some((l) => l.state !== "NO_SHIFT") ? "چند شیفت" : "باز نیست");
   const { ref, full, refused, toggle } = useFullScreen();
+  const { wall, byBrowser } = useWall(full, display);
   const hot = b ? alarmed(b).length : 0;
   return (
-    <div className={full ? "page p5page p5fit p7hall p7hall--full" : "page p5page p5fit p7hall"} ref={ref} data-testid="hall-page">
+    <div className={wall ? "page p5page p5fit p7hall p7hall--full" : "page p5page p5fit p7hall"} ref={ref} data-testid="hall-page">
       <PageHead
         page={OWNER_LINE}
         title={TITLE}
         lead="وضعیت و هشدار هر خط برای دیدن از دور، بدون نام افراد، مشتری، سریال و قیمت."
         actions={
           <>
-            {full ? null : (
+            {wall ? null : (
               <PageInfoButtons
                 help={<p>هر کارت یک خط است: در حال کار، متوقف یا بدون شیفت باز. هشدارها فقط توقف باز، خرابی ماشین و توقف کیفی است. درصد تحقق تا رسیدن عدد SWU خالی می‌ماند. داده هر ۳۰ ثانیه تازه می‌شود و ساعت آن بالای کارت‌هاست.</p>}
                 owner="تولید"
@@ -115,11 +137,12 @@ function Hall() {
                 ]}
               />
             )}
-            <button type="button" className="btn btn--primary btn--compact" onClick={() => void toggle()} aria-pressed={full} data-testid="full-screen">{full ? "خروج از تمام‌صفحه" : "نمایش تمام‌صفحه آزمایشی"}</button>
+            {wall && display ? <button type="button" className="btn btn--outline btn--compact" onClick={() => void logout()} data-testid="wall-logout">خروج از حساب</button> : null}
+            {byBrowser ? null : <button type="button" className="btn btn--primary btn--compact" onClick={() => void toggle()} aria-pressed={full} data-testid="full-screen">{full ? "خروج از تمام‌صفحه" : "نمایش تمام‌صفحه آزمایشی"}</button>}
           </>
         }
       />
-      {full ? null : (
+      {wall ? null : (
         <nav className="pagetabs" aria-label="صفحه‌های تولید" data-testid="p7-tabs">
           {TABS.map(([href, label, perm]) => (href === null ? <span key={label} className="pagetabs__item" aria-current="page">{label}</span> : can(perm) ? <a key={label} href={href} className="pagetabs__item">{label}</a> : null))}
         </nav>
@@ -132,11 +155,11 @@ function Hall() {
         <Kpi label="سریال‌های در خطر" value={<span className="p7none">تعیین نشده</span>} note="تعریف «در خطر» داده نشده" tone="critical" testId="kpi-risk" />
         <Kpi label="مانده شیفت" value={end ? remaining(Date.parse(end) - now) : "—"} note={end ? `پایان ساعت ${clockFa(end)}` : b?.lines.some((l) => l.state !== "NO_SHIFT") ? "پایان مشترک ندارد" : "ساعت:دقیقه"} testId="kpi-left" />
       </ul>
-      <Wall board={board} full={full} />
+      <Wall board={board} wall={wall} turning={wall || display} />
       <div className="p7hall__pair">
         <Section fid="hall-alerts" title="هشدارهای مهم سالن" titleId="hall-alerts-title" testId="hall-alerts" extra={hot > 0 ? <span className="p3pill" data-testid="hall-alerts-count">{toFaDigits(hot)} خط</span> : null}>
           <DataView query={board} loading="در حال دریافت هشدارها…" errorTitle="هشدارها دریافت نشد">
-            {(d) => <Alerts board={d} full={full} />}
+            {(d) => <Alerts board={d} wall={wall} />}
           </DataView>
         </Section>
         <Section fid="public-data" title="داده مجاز برای نمایشگر عمومی" titleId="hall-public" testId="hall-public-data">
@@ -192,10 +215,10 @@ function LinePages({ count, turns }: { count: number; turns: ReturnType<typeof u
 /** From this length on a name needs the whole width of its card; the state then stands beside the figure. */
 const LONG_NAME = 20;
 
-function Wall({ board, full }: { board: ReturnType<typeof useHallBoard>; full: boolean }) {
+function Wall({ board, wall, turning }: { board: ReturnType<typeof useHallBoard>; wall: boolean; turning: boolean }) {
   const lines = board.data?.lines ?? [];
-  const turns = useTurns(lines.length, PER_PAGE, full);
-  const wide = full || lines.some((l) => l.line_title_fa.length > LONG_NAME); // all cards of the board alike
+  const turns = useTurns(lines.length, PER_PAGE, turning);
+  const wide = wall || lines.some((l) => l.line_title_fa.length > LONG_NAME); // all cards of the board alike
   return (
     <Section fid="wall" title="تابلوی خوانا از فاصله دور" titleId="hall-wall" testId="hall-wall" extra={<DataTime query={board} at={board.data?.as_of} />}>
       <div className="p7hall__bar">
@@ -238,16 +261,16 @@ function Line({ line }: { line: HallLine }) {
 const alertsText = (l: HallLine) => l.alert_codes.map((a) => HALL_ALERT[a] ?? a).join("، ");
 const alarmed = (b: HallBoard) => b.lines.filter((l) => l.alert_codes.length > 0);
 
-function Alerts({ board, full }: { board: HallBoard; full: boolean }) {
+function Alerts({ board, wall }: { board: HallBoard; wall: boolean }) {
   const hot = alarmed(board);
-  const turns = useTurns(hot.length, ALERTS_PER_PAGE, full);
+  const turns = useTurns(hot.length, ALERTS_PER_PAGE, wall);
   if (hot.length === 0) return <ul className="p7hall__notes"><li data-testid="hall-no-alert"><strong>هشداری نیست</strong><span>توقف باز، خرابی ماشین یا توقف کیفی ثبت نشده است.</span></li></ul>;
   const list = (rows: readonly HallLine[]): ReactNode => (
     <ul className="p7hall__notes">
       {rows.map((l) => <li key={l.line_code} data-testid="hall-alert"><strong>{l.line_title_fa}</strong><span>{alertsText(l)}</span></li>)}
     </ul>
   );
-  if (full) {
+  if (wall) {
     return (
       <>
         {turns.pages > 1 ? <p className="p7hall__turned" data-testid="hall-alerts-range">هشدار {span(turns.from, turns.to)} از {toFaDigits(hot.length)}؛ بقیه به نوبت می‌آید.</p> : null}

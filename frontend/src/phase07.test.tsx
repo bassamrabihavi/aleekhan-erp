@@ -863,6 +863,33 @@ describe("page 48, hall board", () => {
     await waitFor(() => { expect(window.location.hash).toBe(HALL); });
   });
 
+  /** The browser as it is: the queries that match. */
+  const browserIs = (...on: string[]) => { vi.stubGlobal("matchMedia", (q: string) => ({ matches: on.includes(q), media: q, addEventListener: () => undefined, removeEventListener: () => undefined })); };
+  const FULL = "(display-mode: fullscreen)";
+  const ROOM = "(min-width: 1000px) and (min-height: 500px)";
+  const WALL_ROOM = "(min-width: 1280px) and (min-height: 560px), (min-width: 1080px) and (min-height: 1400px)";
+  const wall = () => document.documentElement.classList.contains("p7wall");
+  const DISPLAY = { "GET /me": () => json({ user: { user_id: ME, username: "syn.hall", display_name: "نمایشگر ساختگی", status: "ACTIVE", account_kind: "DISPLAY", network_policy: "INTERNAL_ONLY", mfa_enrolled: false, created_at: NOW, created_by: null, row_version: 1 }, roles: [], positions: [] }) };
+
+  it("the wall layout: with F11 or a kiosk browser, always for the hall account, never in an ordinary window (REV-1221)", async () => {
+    const lines = Array.from({ length: 9 }, (_, i) => hallLine(i + 1, { alert_codes: ["STOP_OPEN"] }));
+    const at = async (over: Record<string, Handler>, ...on: string[]) => {
+      browserIs(...on);
+      stub(BOARD, hall(lines, over));
+      const { unmount } = renderAt(HALL);
+      await screen.findByTestId("hall-grid");
+      const out = [wall(), screen.queryByTestId("full-screen") !== null, screen.queryByTestId("wall-logout") !== null, screen.getAllByTestId("hall-alert").length];
+      unmount();
+      expect(wall()).toBe(false); // the other pages have their menu
+      return out;
+    };
+    expect(await at({}, ROOM, WALL_ROOM)).toEqual([false, true, false, 9]);
+    expect(await at({}, ROOM, WALL_ROOM, FULL)).toEqual([true, false, false, 3]);
+    expect(await at({}, FULL)).toEqual([false, false, false, 9]); // a phone
+    expect(await at(DISPLAY, ROOM, WALL_ROOM)).toEqual([true, true, true, 3]);
+    expect(await at(DISPLAY, ROOM)).toEqual([false, true, false, 9]); // a tablet
+  });
+
   it("many lines are turned one page at a time; all alerts are in the list, their number in the head", async () => {
     const lines = Array.from({ length: 17 }, (_, i) => hallLine(i + 1, { alert_codes: i < 8 ? ["STOP_OPEN"] : [] }));
     stub(BOARD, hall(lines));
