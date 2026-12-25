@@ -8,7 +8,8 @@ reason ``IMPORT_APPLY_FAILED``) and undelivered / dead-letter counts per event f
 ``identity``, ``commercial``, ``platform.integration``, ...); since 03.7 the DXF extraction queue
 (``dxf_extraction``: queued / running / stale RUNNING / oldest queued age / failures; reasons
 ``DXF_RUN_STALE``, ``DXF_QUEUE_BACKLOG``) and the PHASE_03 event families (``engineering``, ``toolroom``,
-``supply``).
+``supply``); since 11.6 the state of the assistant (``assistant``; reasons ``AI_GATEWAY_COST_STOP``: the
+system stopped it after an impossible cost report, ``AI_TEXTS_OVERDUE``: a text is older than its period).
 
 ``--json`` prints one JSON object (for scrapers). ``--fail-on warn|critical`` makes the exit code 1 when the
 verdict is at least that level (for cron / systemd timers / a monitoring agent). No payloads, error texts,
@@ -22,6 +23,7 @@ from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
+from platform_core.ops.assistant_health import assistant_line
 from platform_core.ops.monitoring import VERDICTS, outbox_snapshot
 
 
@@ -107,6 +109,7 @@ class Command(BaseCommand):
                     )
                 )
             )
+            self.stdout.write(assistant_line(d["assistant"]))
             self.stdout.write(f"verdict: {d['verdict']} {' '.join(d['reasons'])}".rstrip())
         fail_on = options["fail_on"]
         if fail_on is not None and VERDICTS.index(snap.verdict) >= VERDICTS.index(fail_on):

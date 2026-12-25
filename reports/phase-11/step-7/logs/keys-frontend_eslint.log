@@ -1,0 +1,7 @@
+# command: npx eslint src/lib/labels11.ts src/phase11.test.tsx
+# cwd: /home/user/aleekhan-erp/frontend
+# env: ALEEKHAN_TEST_DB_NAME= PGPORT=5433
+# started (UTC): 2026-12-24T08:28:06Z
+# ---- output
+# ---- exit code: 0
+# finished (UTC): 2026-12-24T08:28:10Z

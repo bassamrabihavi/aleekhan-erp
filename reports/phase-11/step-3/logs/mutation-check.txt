@@ -1,0 +1,10 @@
+MUT [return now  demanded_by] FAILED platform_core/tests/test_phase11_fields.py::test_a_new_mandatory_field_never_breaks_an_old_record
+MUT [return now  demanded_by] 1 failed, 38 deselected in 63.77s (0:01:03)
+MUT [effective_from__lte=at] FAILED platform_core/tests/test_phase11_rules.py::test_publication_starts_at_its_time_and_the_old_rule_stays_until_then
+MUT [effective_from__lte=at] 1 failed, 32 deselected in 0.99s
+MUT [if same_scope(kind, rev).filter(status__in=RELEASED, revision_no__gt=rev.revision_no).exists():] FAILED platform_core/tests/test_phase11_rules.py::test_an_older_draft_is_not_published_after_a_later_one
+MUT [if same_scope(kind, rev).filter(status__in=RELEASED, revision_no__gt=rev.revision_no).exists():] 1 failed, 33 deselected in 0.94s
+MUT [or bool(g.max_sensitivity)] FAILED platform_core/tests/test_phase11_fields.py::test_each_person_gets_the_form_narrowed_to_his_rights
+MUT [or bool(g.max_sensitivity)] 1 failed, 37 deselected in 0.96s
+MUT [if failed:] FAILED platform_core/tests/test_phase11_rules.py::test_golden_cases_are_needed_and_must_pass
+MUT [if failed:] 1 failed, 32 deselected in 0.76s

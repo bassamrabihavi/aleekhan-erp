@@ -1,0 +1,5 @@
+$ python -m pytest -q --create-db platform_core/tests/test_integration_events.py platform_core/tests/test_engine_rules_state.py platform_core/tests/test_engine_errors.py platform_core/tests/test_phase01_params_jobs.py platform_core/tests/test_phase01_params_jobs_engine.py platform_core/tests/test_schema.py
+........................................................................ [ 71%]
+.............................                                            [100%]
+101 passed in 203.88s (0:03:23)
+exit code: 0

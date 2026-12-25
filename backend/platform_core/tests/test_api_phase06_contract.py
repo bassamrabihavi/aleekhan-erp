@@ -369,9 +369,10 @@ def test_contract_markers_equal_the_engine_rule_gates() -> None:
         "DEC-106",
     }
     assert {d: gates.DECISION_STATE[d] for d in opened} == dict.fromkeys(opened, "APPROVED")
+    phase11 = {"DEC-110", "DEC-111", "DEC-133", "DEC-135", "DEC-136", "DEC-137", "DEC-144"}
     # the registry also opens DEC-011 (PHASE_04 engine: the signed time-study method sheet), not a PHASE_06
     # gate
-    assert dict(rules.APPROVED_RULE_DECISIONS).keys() == opened | {"DEC-011"}
+    assert dict(rules.APPROVED_RULE_DECISIONS).keys() == opened | {"DEC-011"} | phase11
     assert {d: _decision_status()[d] for d in opened} == dict.fromkeys(opened, "APPROVED")
     ops = _ops()
     for op_id, decisions in gates.OPERATION_GATES.items():

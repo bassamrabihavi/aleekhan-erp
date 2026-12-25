@@ -31,6 +31,7 @@ from platform_core.api.session_auth import SessionCookieAuthentication
 from platform_core.authz.policy import RbacPolicy
 
 from . import openapi_contract as oc
+from . import phase11_api
 
 pytestmark = pytest.mark.usefixtures("clear_cache")
 
@@ -100,7 +101,10 @@ def _as_template(route: str) -> str:
 def test_route_parity_with_openapi() -> None:
     routes = {_as_template(path) for path, _ in _production_routes()}
     spec_paths = {"api/v1" + p for p in oc.implemented_paths()}
-    assert routes == spec_paths
+    # 11.4: PHASE_11 is not formally started; its contract is a separate file, not merged into this one
+    apart = {"api/v1" + p for p in phase11_api.doc()["paths"]}
+    assert not apart & spec_paths
+    assert routes == spec_paths | apart
     # planned paths (0.5.0-draft) must not be served before their step implements them
     assert not routes & {"api/v1" + p for p in oc.planned_paths()}
 

@@ -30,13 +30,15 @@ class Command(BaseCommand):
     def handle(self, *args: Any, **opts: Any) -> None:
         from platform_core.engineering import bom_workbook_import as bw
         from platform_core.engineering import legacy_import as li
+        from platform_core.ops.heartbeat import heartbeat
 
         try:
             imp_id = uuid.UUID(opts["bom_import_id"])
         except ValueError:
             raise CommandError("bom_import_id must be a uuid") from None
         try:
-            r = bw.dry_run_bom_import(imp_id, password=li.password_from_env())
+            with heartbeat("bom_import_dry_run"):
+                r = bw.dry_run_bom_import(imp_id, password=li.password_from_env())
         except AleekhanError as exc:
             raise command_error(exc) from None
         body = {

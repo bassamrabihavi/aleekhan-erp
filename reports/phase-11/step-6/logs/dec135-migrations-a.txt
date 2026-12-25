@@ -1,0 +1,25 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.1.1, pluggy-1.7.0 -- /tmp/p11venv/v/bin/python
+hypothesis profile 'aleekhan' -> database=None, deadline=None, max_examples=200, derandomize=True
+django: version: 5.2.20, settings: aleekhan.settings_test (from ini)
+rootdir: /home/user/aleekhan-erp/backend
+configfile: pyproject.toml
+plugins: platformdirs-4.16.0, hypothesis-6.170.4, django-4.14.0
+collecting ... collected 14 items
+
+platform_core/tests/test_phase11_migrations.py::test_reverse_without_data_and_forward_restore_the_same_schema_and_keep_the_phase01_drafts PASSED [  7%]
+platform_core/tests/test_phase11_migrations.py::test_reverse_is_refused_while_phase11_is_used[platform_dynamic_field_definition-_draft_with_an_earlier_editor] PASSED [ 14%]
+platform_core/tests/test_phase11_migrations.py::test_reverse_is_refused_while_phase11_is_used[platform_rule_definition-rule] PASSED [ 21%]
+platform_core/tests/test_phase11_migrations.py::test_reverse_is_refused_while_phase11_is_used[platform_form_layout-layout] PASSED [ 28%]
+platform_core/tests/test_phase11_migrations.py::test_reverse_is_refused_while_phase11_is_used[platform_ai_gateway-_change_gateway] PASSED [ 35%]
+platform_core/tests/test_phase11_migrations.py::test_reverse_is_refused_while_phase11_is_used[platform_dynamic_field_definition-dynamic_field] PASSED [ 42%]
+platform_core/tests/test_phase11_migrations.py::test_reverse_is_refused_while_phase11_is_used[platform_job_run-_retry_run] PASSED [ 50%]
+platform_core/tests/test_phase11_migrations.py::test_reverse_is_refused_while_phase11_is_used[platform_dynamic_field_retirement-<lambda>] PASSED [ 57%]
+platform_core/tests/test_phase11_migrations.py::test_the_rollback_guard_covers_every_phase11_table_and_change PASSED [ 64%]
+platform_core/tests/test_phase03_migrations.py::test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix PASSED [ 71%]
+platform_core/tests/test_phase03_migrations.py::test_0034_widens_the_counter_kinds_and_reverses_cleanly PASSED [ 78%]
+platform_core/tests/test_phase03_migrations.py::test_0035_reissue_columns_guard_and_reverse PASSED [ 85%]
+platform_core/tests/test_phase03_migrations.py::test_0036_adds_exactly_four_read_grants_and_reverses_cleanly PASSED [ 92%]
+platform_core/tests/test_phase03_migrations.py::test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly PASSED [100%]
+
+======================== 14 passed in 869.97s (0:14:29) ========================

@@ -1,0 +1,20 @@
+# command: E2E_SPECS="e2e/phase11.spec.ts e2e/phase11b.spec.ts --trace off" npm run e2e (result lines only; the request log of the server is left out)
+# started (UTC): 2026-12-24 16:09:35
+  ✓   1 [chromium] › e2e/phase11.spec.ts:64:1 › RULE-01 (page 47): draft, golden case and submission by the author; approval by a second person with MFA; publication waits (18.2s)
+  ✓   2 [chromium] › e2e/phase11.spec.ts:121:1 › RULE-02 (page 47): module rules read-only, a version put back needs a second person, failed case, simulation without figures (23.4s)
+  ✓   3 [chromium] › e2e/phase11.spec.ts:168:1 › RULE-03 (page 47): a rule for one unit, line, product or style (11.3s)
+  ✓   4 [chromium] › e2e/phase11.spec.ts:190:1 › page 47: screenshots and axe (list, dossier, editor) (7.6s)
+  ✓   5 [chromium] › e2e/phase11.spec.ts:205:1 › OPS-01 (page 36): parts, queues and events; no force stop; retry and replay wait for DEC-139 (22.6s)
+  ✓   6 [chromium] › e2e/phase11.spec.ts:238:1 › [simulated failure] loading, error and stale states of both pages (35.8s)
+  ✓   7 [chromium] › e2e/phase11.spec.ts:265:1 › keyboard: tabs, a rule and its dialog with the keyboard only (Enter / Tab / Escape) (2.9s)
+  ✓   8 [chromium] › e2e/phase11.spec.ts:285:1 › denied roles: a reader has disabled actions with the reason; without the permission nothing is read (6.7s)
+  ✓   9 [chromium] › e2e/phase11.spec.ts:308:1 › RULE-04 (page 47): the second person rejects a rule (5.8s)
+  ✓  10 [chromium] › e2e/phase11b.spec.ts:62:1 › LAYOUT-01 (page 42): field and layout by one person, published by another; author blocked; going back and retiring need a second person (1.3m)
+  ✓  11 [chromium] › e2e/phase11b.spec.ts:180:1 › page 42: a wrong draft is not sent; states; the reader changes nothing; axe and screenshots (20.0s)
+  ✓  12 [chromium] › e2e/phase11b.spec.ts:266:1 › AI-01 (page 45): as delivered OFF, waiting for DEC-140, no sample conversation; owner and IT (14.9s)
+  ✓  13 [chromium] › e2e/phase11b.spec.ts:306:1 › AI-02 (page 45) [test server, scripted provider]: ask, confirm, sources, note, tool taken away, cost stop (1.1m)
+  13 passed (5.7m)
+  ✓  1 [chromium] › e2e/system-status.spec.ts:247:3 › system status page - backend stopped › real failure: Django is not running, the page shows the network error state @backend-down (1.4s)
+  1 passed (3.3s)
+# exit code: 0
+# finished (UTC): 2026-12-24 16:16:38

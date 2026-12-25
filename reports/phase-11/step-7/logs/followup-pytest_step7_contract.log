@@ -1,0 +1,18 @@
+# command: /tmp/p11venv/v/bin/python -m pytest -q --create-db -p no:cacheprovider platform_core/tests/test_phase11_step7_drill.py platform_core/tests/test_phase11_step7_privacy.py platform_core/tests/test_phase11_step7_permissions.py platform_core/tests/test_api_phase11_contract.py platform_core/tests/test_api_phase11_flows.py platform_core/tests/test_api_phase11_hardening.py platform_core/tests/test_api_contract_planned_phase11.py platform_core/tests/test_phase11_ai_static.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5433
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_p11_step7_contract
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T04:47:26Z
+# ---- output
+........................................................................ [ 49%]
+........................................................................ [ 98%]
+..                                                                       [100%]
+146 passed in 386.98s (0:06:26)
+# exit code: 0
+# finished (UTC): 2026-12-24T04:53:55Z

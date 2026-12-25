@@ -43,7 +43,7 @@ from .errors import EngineContractError
 SOURCE_SYSTEM: Final = "aleekhan-erp"
 # Newest platform_core migration this code was written for (provenance of every outbox row). Pinned to the
 # leaf of the migration graph by test_integration_events.py::test_schema_migration_head_is_the_graph_leaf.
-SCHEMA_MIGRATION_HEAD: Final = "platform_core.0063_dec011_time_method"
+SCHEMA_MIGRATION_HEAD: Final = "platform_core.1104_phase11_two_people"
 SYNTHETIC_TEST_PREFIX: Final = "platform.synthetic."
 
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -1571,7 +1571,142 @@ _PHASE06: tuple[EventSpec, ...] = (
 )
 
 
-CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05, *_PHASE06))
+# ------------------------------------------------------------------------------------------------ PHASE_11
+# rule registry, form layouts, dynamic fields, assistant (11.3). S1: ids / keys / codes / counts only - never
+# an expression, an input, a golden case, a field value or a reason.
+RUL: Final = "platform_core.rules"
+AI: Final = "platform_core.ai"
+_RREV = {"id": U, "rule_id": U, "revision_no": N, "status": CODE}
+_RSIM = {"id": U, "revision_id": U, "state": CODE}
+_LREV = {"id": U, "layout_id": U, "revision_no": N, "status": CODE}
+_AIRQ = {"id": U, "conversation_id": U, "state": CODE, "refusal_reason": _NC}
+_REV_VERBS = (
+    "drafted",
+    "updated",
+    "submitted",
+    "approved",
+    "rejected",
+    "published",
+    "superseded",
+    "restored",
+)
+
+_PHASE11: tuple[EventSpec, ...] = (
+    _spec(
+        "platform.rule.created",
+        RUL,
+        "platform.rule",
+        "rule added to the registry, without content",
+        {"id": U, "rule_key": KEY, "group": CODE},
+    ),
+    *(
+        _spec(f"platform.rule_revision.{v}", RUL, "platform.rule_revision", f"rule revision {v}", _RREV)
+        for v in _REV_VERBS
+    ),
+    _spec(
+        "platform.rule_revision.golden_changed",
+        RUL,
+        "platform.rule_revision",
+        "golden cases of a draft added or replaced",
+        {**_RREV, "case_count": N},
+    ),
+    *(
+        _spec(f"platform.rule_simulation.{v}", RUL, "platform.rule_simulation", f"rule simulation {v}", _RSIM)
+        for v in ("requested", "started", "finished")
+    ),
+    _spec(
+        "platform.form_layout.created",
+        CFG,
+        "platform.form_layout",
+        "form layout added, without content",
+        {"id": U, "entity_scope": KEY},
+    ),
+    *(
+        _spec(
+            f"platform.form_layout_revision.{v}",
+            CFG,
+            "platform.form_layout_revision",
+            f"form layout revision {v}",
+            _LREV,
+        )
+        for v in _REV_VERBS
+    ),
+    *(
+        _spec(
+            f"platform.dynamic_field_retirement.{v}",
+            CFG,
+            "platform.dynamic_field_retirement",
+            f"retirement of a dynamic field {v}",
+            {"id": U, "field_key": KEY, "status": CODE},
+        )
+        for v in ("requested", "approved", "rejected", "withdrawn")
+    ),
+    _spec(
+        "platform.dynamic_field_values.changed",
+        CFG,
+        "platform.dynamic_field_values",
+        "dynamic field values of one record changed (never the values)",
+        {"id": U, "entity_scope": KEY, "entity_id": U, "changed_count": N},
+    ),
+    *(
+        _spec(f"platform.ai_gateway.{v}", AI, "platform.ai_gateway", f"assistant {v}", {"state": CODE})
+        for v in ("enabled", "suspended")
+    ),
+    _spec(
+        "platform.ai_budget.set",
+        AI,
+        "platform.ai_budget",
+        "cost ceiling set (never the figures)",
+        {"id": U, "version_no": N, "period": CODE},
+    ),
+    *(
+        _spec(
+            f"platform.ai_conversation.{v}", AI, "platform.ai_conversation", f"conversation {v}", _ID_STATUS
+        )
+        for v in ("created", "archived")
+    ),
+    *(
+        _spec(f"platform.ai_request.{v}", AI, "platform.ai_request", f"question {v} (never a text)", _AIRQ)
+        for v in ("asked", "confirmed", "started", "finished", "cancelled", "settled")
+    ),
+    *(
+        _spec(
+            f"platform.ai_tool_permission.{v}",
+            AI,
+            "platform.ai_tool_permission",
+            f"tool permission of a role {v}",
+            {"id": U, "tool_key": KEY, "role_code": KEY, "status": CODE},
+        )
+        for v in ("proposed", "approved", "rejected", "revoked")
+    ),
+    *(
+        _spec(
+            f"platform.ai_action_proposal.{v}",
+            AI,
+            "platform.ai_action_proposal",
+            f"note of a suggestion {v}; nothing is executed",
+            _ID_STATUS,
+        )
+        for v in ("created", "dismissed")
+    ),
+    _spec(
+        "platform.ai_retention.purged",
+        AI,
+        "platform.ai_retention",
+        "texts deleted after the retention period",
+        {"question_count": N, "conversation_count": N},
+    ),
+    _spec(
+        "platform.ai_retention.key_destroyed",
+        AI,
+        "platform.ai_retention",
+        "key of a month destroyed; late: found destroyed without a record (the key is never named by value)",
+        {"key_ref": REF, "late": F("bool")},
+    ),
+)
+
+
+CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05, *_PHASE06, *_PHASE11))
 
 
 def _synthetic_allowed(event_type: str) -> bool:

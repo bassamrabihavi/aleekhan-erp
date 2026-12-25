@@ -1,0 +1,4 @@
+$ bash -c mypy --version; mypy .
+mypy 2.3.1 (compiled: yes)
+Success: no issues found in 493 source files
+exit=0

@@ -1,0 +1,5 @@
+$ pytest -q -p no:cacheprovider --create-db platform_core/tests/test_api_contract_planned_phase11.py platform_core/tests/test_api_phase11_contract.py platform_core/tests/test_api_phase11_flows.py platform_core/tests/test_api_phase11_hardening.py
+........................................................................ [ 66%]
+.....................................                                    [100%]
+109 passed in 246.57s (0:04:06)
+exit 0

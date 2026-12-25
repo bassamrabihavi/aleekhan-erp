@@ -6,8 +6,8 @@
   is recorded as ``cancel_too_late``).
 * :func:`request_cancel` (``platform.ops.job.cancel``, MFA step-up, reason >= 3): protected or non-cancellable
   job types -> 409 ``JOB_PROTECTED`` (the DB trigger refuses too); QUEUED -> CANCELLED at once, RUNNING ->
-  CANCEL_REQUESTED. **Force kill does not exist**: :func:`force_kill` always answers ``RULE_NOT_APPROVED``
-  (DEC-024, SEC-02 is PHASE_11).
+  CANCEL_REQUESTED. **Force kill does not exist**: :func:`force_kill` always refuses, names the reason
+  (``JOB_PROTECTED`` or DEC-024) and audits the attempt (SEC-02, 11.3).
 * :data:`HOUSEKEEPING` maps the job types seeded by migration 0011 to their functions; :func:`run_job` runs
   one
   under the job-run lifecycle with a checkpoint after each batch.
@@ -16,30 +16,44 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 import uuid
 from collections.abc import Callable
 from datetime import datetime
-from typing import Final
+from typing import Final, NoReturn
 
 from django.db import IntegrityError, transaction
 
 from platform_core.authz.policy import Caller, require_permission, require_step_up
 from platform_core.engine.context import Actor, RequestContext, db_now
 from platform_core.engine.errors import (
+    AleekhanError,
+    EngineContractError,
     FieldError,
     JobProtected,
     NotFound,
     RuleNotApproved,
     StateTransitionNotAllowed,
     ValidationFailed,
+    VersionConflict,
 )
 from platform_core.engine.state import StateMachine
-from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work, unit_of_work_or_nothing
+from platform_core.engine.uow import (
+    NothingToDo,
+    UnitOfWork,
+    inside_unit_of_work,
+    unit_of_work,
+    unit_of_work_or_nothing,
+)
+from platform_core.models import AuditOutcome
+from platform_core.ops import liveness
+from platform_core.rules import refusals
 from platform_core.schema_common import ERROR_CODE_PATTERN
 
 from .models import JobDefinition, JobRun, JobState
 
 CANCEL: Final = "platform.ops.job.cancel"
+FORCE_CANCEL: Final = "platform.ops.job.force_cancel"  # planned (N11-1); held by nobody, not in the catalogue
 J = JobState
 JOB_MACHINE: Final = StateMachine(
     name="job_run",
@@ -280,9 +294,80 @@ def cancel_for_owner(
     return out
 
 
-def force_kill(caller: Caller, run_id: uuid.UUID, *, reason: str) -> None:
-    """Not available in PHASE_01 (SEC-02 / DEC-024, PHASE_11)."""
-    raise RuleNotApproved("DEC-024", "force kill of a job is not approved")
+def force_kill(
+    caller: Caller,
+    run_id: uuid.UUID,
+    *,
+    reason: str,
+    expected_version: int | None = None,
+    request_id: uuid.UUID | None = None,
+) -> NoReturn:
+    """SEC-02: a job is never stopped by force. Every attempt is refused **and audited**, also the one of a
+    person without the right; the audit row says whether the job is protected and which refusal was given.
+
+    The audit row must survive the refusal, so this function opens its own unit of work and refuses to run
+    inside another one (``run_idempotent`` would roll the row back together with the error)."""
+    if inside_unit_of_work():
+        raise EngineContractError("force_kill records its refusal itself; call it outside a unit of work")
+    run = _find_run(run_id)
+    text, clean = _attempt_reason(reason)
+    refusal = _force_refusal(caller, run, text if clean else "", expected_version)
+    with unit_of_work(caller.context(request_id), require_event=False) as uow:
+        uow.audit(
+            action="platform.ops.job.force_cancel",
+            resource_type="platform.job_run",
+            resource_id=str(run.pk) if run else "",
+            resource_version=run.row_version if run else None,
+            outcome=AuditOutcome.DENIED,
+            after={
+                "refused_with": str(refusal.code),
+                "protected": run.job_type.protected if run else None,
+                "job_type": run.job_type_id if run else None,
+                "state": run.state if run else None,
+                **({} if clean else {"reason_changed": True}),
+            },
+            reason=text,
+        )
+    raise refusal
+
+
+def _find_run(run_id: object) -> JobRun | None:
+    try:
+        pk = uuid.UUID(str(run_id))
+    except ValueError:
+        return None
+    return JobRun.objects.select_related("job_type").filter(pk=pk).first()
+
+
+def _attempt_reason(reason: object) -> tuple[str, bool]:
+    """The reason as the audit row can keep it, and whether it was usable as typed. The attempt is recorded in
+    every case (P11-INV-10): what cannot be stored becomes a question mark."""
+    if not isinstance(reason, str):
+        return "", False
+    reason = re.sub(r"[\r\n\t]+", " ", reason)
+    kept = "".join("?" if unicodedata.category(c) in ("Cc", "Cs", "Cn", "Co") else c for c in reason[:5000])
+    return kept.strip()[:500], kept == reason
+
+
+def _force_refusal(
+    caller: Caller, run: JobRun | None, reason: str, expected_version: int | None
+) -> AleekhanError:
+    try:
+        require_permission(caller, FORCE_CANCEL)
+        require_step_up(caller, FORCE_CANCEL)
+    except AleekhanError as exc:
+        return exc
+    if run is None:
+        return NotFound()
+    if run.job_type.protected:
+        return refusals.error(
+            refusals.R11.JOB_FORCE_CANCEL_PROTECTED, detail="a protected job is never stopped (SEC-02)"
+        )
+    if len(reason) < 3:
+        return ValidationFailed("a reason is required", errors=[FieldError("reason", "REQUIRED")])
+    if expected_version is not None and run.row_version != expected_version:
+        return VersionConflict()
+    return RuleNotApproved("DEC-024", "force stop of a job is not approved; use the safe cancel")
 
 
 # --------------------------------------------------------------------------------------- housekeeping
@@ -324,19 +409,32 @@ HOUSEKEEPING_TYPES: Final = (
 
 def run_job(job_type: str, *, task_key: str | None = None, max_batches: int = 100) -> JobRun:
     """Run one housekeeping job under the job-run lifecycle; a checkpoint after each batch."""
-    fn = _housekeeping().get(job_type)
-    if fn is None:
+    if job_type not in HOUSEKEEPING_TYPES:
         raise NotFound()
     run = enqueue(_system(), job_type=job_type, task_key=task_key or f"{job_type}:{uuid.uuid4()}")
     if run.state != J.QUEUED:
         return run
-    start(run.pk)
-    try:
-        for _ in range(max_batches):
-            if not checkpoint(run.pk):
-                return JobRun.objects.get(pk=run.pk)
-            if fn() == 0:
-                break
-    except Exception:
-        return finish(run.pk, ok=False, error_code="JOB_FAILED")
-    return finish(run.pk, ok=True)
+    return execute_housekeeping(run, max_batches=max_batches)
+
+
+def execute_housekeeping(run: JobRun, *, max_batches: int = 100) -> JobRun:
+    """Execute one QUEUED housekeeping run (new, or queued by ``jobs/retry.py``).
+
+    The lock of the run is held from before its start to its end: ``jobs/recovery.py`` tells a slow run from a
+    dead one by it. A run that was closed meanwhile stays as it is."""
+    fn = _housekeeping()[run.job_type_id]
+    with liveness.owning(liveness.JOB_RUN, run.pk) as mine:
+        if not mine:
+            raise StateTransitionNotAllowed("another runner has this run")
+        start(run.pk)
+        ok = True
+        try:
+            for _ in range(max_batches):
+                if not (liveness.keep(liveness.JOB_RUN, run.pk) and checkpoint(run.pk)):
+                    return JobRun.objects.get(pk=run.pk)
+                if fn() == 0:
+                    break
+        except Exception:
+            ok = False
+        done = finish_if_open(run.pk, ok=ok, error_code="" if ok else "JOB_FAILED")
+        return done or JobRun.objects.get(pk=run.pk)

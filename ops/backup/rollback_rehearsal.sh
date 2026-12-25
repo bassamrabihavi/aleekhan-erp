@@ -75,6 +75,9 @@
 # test_aleekhan_drill_*). Connection: libpq env; the password is never printed. All databases are dropped at
 # the end (trap); the report is written to <output-dir>/rehearsal_report.json.
 #
+# Scenario M - PHASE_11 rows (11.7, preparatory; ops/backup/drill_phase11.py): the reverse of 1104 refuses BY
+#   DESIGN (PHASE11_ROLLBACK_REFUSED), 1101-1104 stay applied, no row changes and the texts still open.
+#
 # Usage: ops/backup/rollback_rehearsal.sh <output-dir>
 # Env:   PG_BIN, PYTHON (default repo .venv python), REHEARSAL_PREFIX (default test_aleekhan_drill_rb),
 #        REHEARSAL_ROWS (default 50), ALEEKHAN_MACHINE (label in the report)
@@ -102,12 +105,13 @@ T48="0048_phase05_seed_catalogue"
 T50="0050_phase05_integration"
 T53="0053_phase06_rollback_guard"
 T58="0058_phase06_integration"
+T63="0063_dec011_time_method"
 case "$PREFIX" in test_aleekhan_drill*) ;; *) echo "REHEARSAL_PREFIX must start with test_aleekhan_drill" >&2; exit 2 ;; esac
 case "$PREFIX$ROWS" in *[!a-z0-9_]*) echo "REHEARSAL_PREFIX/REHEARSAL_ROWS: [a-z0-9_] only" >&2; exit 2 ;; esac
 DBS=("${PREFIX}_ref10" "${PREFIX}_ref11" "${PREFIX}_ref18" "${PREFIX}_ref22" "${PREFIX}_ref37" "${PREFIX}_ref43"
      "${PREFIX}_head" "${PREFIX}_a" "${PREFIX}_b" "${PREFIX}_c" "${PREFIX}_d" "${PREFIX}_e" "${PREFIX}_f" "${PREFIX}_g"
      "${PREFIX}_h" "${PREFIX}_ref45" "${PREFIX}_ref48" "${PREFIX}_i" "${PREFIX}_j" "${PREFIX}_ref50"
-     "${PREFIX}_ref53" "${PREFIX}_ref58" "${PREFIX}_k" "${PREFIX}_l")
+     "${PREFIX}_ref53" "${PREFIX}_ref58" "${PREFIX}_k" "${PREFIX}_l" "${PREFIX}_m")
 if [ -z "${PYTHON:-}" ]; then
   if [ -x "$ROOT/.venv/Scripts/python.exe" ]; then PYTHON="$ROOT/.venv/Scripts/python.exe"; else PYTHON="$ROOT/.venv/bin/python"; fi
 fi
@@ -127,6 +131,7 @@ check() {
   CHECKS+=("{\"check\": \"$1\", \"result\": \"$2\"}")
 }
 cleanup() {
+  [ -z "${AI_KEYS:-}" ] || rm -rf "$AI_KEYS"
   echo "== cleanup: drop ${DBS[*]}"
   for d in "${DBS[@]}"; do
     admin -d postgres -c "DROP DATABASE IF EXISTS $d WITH (FORCE)" >/dev/null 2>&1 || echo "WARN: drop $d failed" >&2
@@ -596,11 +601,43 @@ else
   check "L: PHASE_06 stock invariants after forward" FAIL "see phase06_L_forward.json"
 fi
 
+# ------------------------------------------------------------------------------------------- scenario M
+# PHASE_11 / 11.7 (preparatory). Scenarios A-L already take 1104-1101 down and up again without PHASE_11 rows.
+M="${PREFIX}_m"
+echo "== [M] PHASE_11 rows (rule and layout put back, values, a question): 1104 refuses the reverse, nothing is lost"
+export ALEEKHAN_DATA_KEYS="rehearsal-1:$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')"
+export ALEEKHAN_DATA_KEY_CURRENT="rehearsal-1"  # random, only in the environment of this run
+# the keys of a month (11.7) in a directory of this run, deleted at the end
+AI_KEYS="$(mktemp -d)" || exit 1  # mode 0700
+export ALEEKHAN_AI_KEY_DIR="$AI_KEYS"
+unset ALEEKHAN_DOCUMENT_STORAGE_ROOT || true
+p11() { (cd "$ROOT" && PGDATABASE="$M" "$PYTHON" ops/backup/drill_phase11.py "$@"); }
+verify11() { (cd "$ROOT" && PGDATABASE="$M" "$PYTHON" ops/backup/drill_verify_phase11.py) > "$OUT/phase11_M_$1.json" 2>&1; }
+{ fresh "$M" && manage "$M" migrate --noinput >/dev/null && p11 prepare && p11 seed; } || { echo "FAIL: scenario M seed" >&2; exit 1; }
+verify11 before; M_BEFORE="$("$PYTHON" -c 'import json,sys; c=json.load(open(sys.argv[1]))["counts"]; print(" ".join(f"{k}={c[k]}" for k in sorted(c)))' "$OUT/phase11_M_before.json")"
+echo "M before: $M_BEFORE"
+if manage "$M" migrate platform_core "$T63" --noinput > "$OUT/rollback_M.log" 2>&1; then
+  check "M: rollback below 1104 is refused while PHASE_11 rows exist" FAIL "it was not refused"
+elif grep -q "PHASE11_ROLLBACK_REFUSED" "$OUT/rollback_M.log"; then
+  check "M: rollback below 1104 is refused while PHASE_11 rows exist (PHASE11_ROLLBACK_REFUSED, by design)" PASS
+else
+  check "M: rollback below 1104 is refused" FAIL "unexpected error, see rollback_M.log"
+fi
+state="$(admin -d "$M" -c "SELECT string_agg(substr(name, 1, 4), ',' ORDER BY name) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^110[1-9]_'")"
+if [ "$state" = "1101,1102,1103,1104" ]; then check "M: stopped at once, 1101-1104 still applied with their guards" PASS; else check "M: stopped at once" FAIL "applied: $state"; fi
+forward_checks "$M" M
+if verify11 after && cmp -s "$OUT/phase11_M_before.json" "$OUT/phase11_M_after.json"; then
+  check "M: PHASE_11 invariants and row counts unchanged by the refused rollback" PASS
+else
+  check "M: PHASE_11 invariants and row counts unchanged" FAIL "see phase11_M_after.json"
+fi
+if p11 read; then check "M: the texts of the assistant still open" PASS; else check "M: the texts of the assistant still open" FAIL; fi
+
 [ "$FAILS" -eq 0 ] && STATUS="PASS"
 FINISHED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
 {
-  printf '{\n  "rehearsal": "rollback-to-0010 (PHASE_01), 0028-0027-0018 (PHASE_02), 0038-0037-0036 (PHASE_03), 0045-0038 / 0045-0041 (PHASE_04), 0050-0045 (PHASE_05), 0059-0050 (PHASE_06)",\n  "status": "%s",\n  "started_at": "%s",\n  "finished_at": "%s",\n' "$STATUS" "$STARTED" "$FINISHED"
+  printf '{\n  "rehearsal": "rollback-to-0010 (PHASE_01), 0028-0027-0018 (PHASE_02), 0038-0037-0036 (PHASE_03), 0045-0038 / 0045-0041 (PHASE_04), 0050-0045 (PHASE_05), 0059-0050 (PHASE_06), 1104 refuses (PHASE_11)",\n  "status": "%s",\n  "started_at": "%s",\n  "finished_at": "%s",\n' "$STATUS" "$STARTED" "$FINISHED"
   printf '  "machine": "%s",\n  "commit": "%s",\n  "server_version": "%s",\n  "synthetic_rows": %s,\n' "${ALEEKHAN_MACHINE:-unnamed}" "$COMMIT" "$SERVER" "$ROWS"
   printf '  "scenario_a_counts": "%s",\n  "scenario_b_counts": "%s",\n' "$A_BEFORE" "$B_BEFORE"
   printf '  "scenario_c_counts": "%s",\n  "scenario_d_counts": "%s",\n' "$C_BEFORE" "$D_BEFORE"
@@ -608,6 +645,7 @@ COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
   printf '  "scenario_g_counts": "%s",\n  "scenario_h_counts": "%s",\n' "$G_BEFORE" "$H_BEFORE"
   printf '  "scenario_i_counts": "%s",\n  "scenario_j_counts": "%s",\n' "$I_BEFORE" "$J_BEFORE"
   printf '  "scenario_k_counts": "%s",\n  "scenario_l_counts": "%s",\n' "$K_BEFORE" "$L_BEFORE"
+  printf '  "scenario_m_counts": "%s",\n' "$M_BEFORE"
   printf '  "checks": [\n'
   for i in "${!CHECKS[@]}"; do sep=","; [ "$i" -eq $((${#CHECKS[@]} - 1)) ] && sep=""; printf '    %s%s\n' "${CHECKS[$i]}" "$sep"; done
   printf '  ]\n}\n'

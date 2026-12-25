@@ -1,0 +1,13 @@
+# Every minute (TECHNICAL DEFAULT; silent for 15 min = RUNNER_SILENT in job_status).
+[Unit]
+Description=Aleekhan drawing extraction pass (run_dxf_extractions) timer
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=1min
+AccuracySec=10s
+Persistent=true
+Unit=aleekhan-dxf-extractions.service
+
+[Install]
+WantedBy=timers.target

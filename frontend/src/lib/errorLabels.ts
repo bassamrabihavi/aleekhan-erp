@@ -5,7 +5,8 @@ import { REASON_LABELS } from "./labels02";
 import { REASON4 } from "./labels04";
 import { REASON5 } from "./labels05";
 import { REASON6 } from "./labels06";
+import { REASON11 } from "./labels11";
 
 export function fieldErrorLabel(code: string): string | null {
-  return FIELD_ERROR_LABELS[code] ?? REASON_LABELS[code] ?? REASON4[code] ?? REASON5[code] ?? REASON6[code] ?? null;
+  return FIELD_ERROR_LABELS[code] ?? REASON_LABELS[code] ?? REASON4[code] ?? REASON5[code] ?? REASON6[code] ?? REASON11[code] ?? null;
 }

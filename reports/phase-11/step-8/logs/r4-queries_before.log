@@ -1,0 +1,16 @@
+# command: python -m pytest -q -s -p no:cacheprovider --reuse-db platform_core/tests/test_phase11_rules.py -k reads_no_version_per_style --tb=line
+# cwd: /tmp/s9/old/backend
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_p11old
+# started (UTC): 2026-12-24 16:05:11
+# ---- output
+STATEMENTS factory draft, style draft with 1 style; the same with 5 styles: [86, 85, 98, 85]
+F
+=================================== FAILURES ===================================
+E   AssertionError: [86, 85, 98, 85]
+    assert (86 == 98)
+/tmp/s9/old/backend/platform_core/tests/test_phase11_rules.py:910: AssertionError: [86, 85, 98, 85]
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase11_rules.py::test_simulation_reads_no_version_per_style
+1 failed, 48 deselected in 3.43s
+# exit code: 1
+# finished (UTC): 2026-12-24 16:05:16

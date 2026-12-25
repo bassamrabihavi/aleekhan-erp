@@ -1,0 +1,21 @@
+# command: python faults.py
+# cwd: /tmp/s9
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_p11f
+# started (UTC): 2026-12-24 16:36:52
+# ---- output
+control ([], '33 passed in 0.26s')
+CAUGHT
+   the takeover that removes a key goes on
+   FAILED platform_core/tests/test_phase11_key_copy.py::test_a_test_server_with_the_real_keys_changes_nothing
+   FAILED platform_core/tests/test_phase11_key_copy.py::test_a_first_run_removes_no_key
+CAUGHT
+   a removal the copy has begun stops it too
+   FAILED platform_core/tests/test_phase11_key_copy.py::test_a_first_run_removes_no_key
+CAUGHT
+   the message names --first-run again
+   FAILED platform_core/tests/test_phase11_key_copy.py::test_a_test_server_with_the_real_keys_changes_nothing
+CAUGHT
+   the stop comes only after the name of the server is written
+   FAILED platform_core/tests/test_phase11_key_copy.py::test_a_test_server_with_the_real_keys_changes_nothing
+# exit code: 0
+# finished (UTC): 2026-12-24 16:36:58

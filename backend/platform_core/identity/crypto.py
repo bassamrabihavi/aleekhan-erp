@@ -39,20 +39,29 @@ def current_key_ref() -> str:
 
 def encrypt(plaintext: bytes, *, aad: bytes) -> tuple[str, bytes]:
     """Encrypt with the current key. Returns ``(key_ref, blob)``."""
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-
     ref = current_key_ref()
-    nonce = os.urandom(NONCE_BYTES)
-    return ref, MAGIC + nonce + AESGCM(_keys()[ref]).encrypt(nonce, plaintext, aad)
+    return ref, seal_with(_keys()[ref], plaintext, aad=aad)
 
 
 def decrypt(blob: bytes, *, key_ref: str, aad: bytes) -> bytes:
-    from cryptography.exceptions import InvalidTag
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-
     key = _keys().get(key_ref)
     if key is None:
         raise DependencyUnavailable("the data key of this ciphertext is not configured")
+    return open_with(key, blob, aad=aad)
+
+
+def seal_with(key: bytes, plaintext: bytes, *, aad: bytes) -> bytes:
+    """The same format with a key that is not one of the data keys (the texts of the assistant, 11.7)."""
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    nonce = os.urandom(NONCE_BYTES)
+    return MAGIC + nonce + AESGCM(key).encrypt(nonce, plaintext, aad)
+
+
+def open_with(key: bytes, blob: bytes, *, aad: bytes) -> bytes:
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
     if len(blob) < len(MAGIC) + NONCE_BYTES + 16 or not blob.startswith(MAGIC):
         raise EngineContractError("not an Aleekhan ciphertext")
     nonce = blob[len(MAGIC) : len(MAGIC) + NONCE_BYTES]

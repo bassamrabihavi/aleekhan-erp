@@ -1,0 +1,3 @@
+$ mypy .
+Success: no issues found in 530 source files
+exit code: 0

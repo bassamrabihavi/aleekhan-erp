@@ -1,0 +1,8 @@
+# command: mypy .
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=
+# started (UTC): 2026-12-24 16:19:09
+# ---- output
+Success: no issues found in 613 source files
+# exit code: 0
+# finished (UTC): 2026-12-24 16:19:11

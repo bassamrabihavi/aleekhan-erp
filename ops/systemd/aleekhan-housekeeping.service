@@ -1,0 +1,23 @@
+# Every housekeeping job once a day (command of PHASE_01 / 01.7; it had no template, added in 11.6).
+# TECHNICAL DEFAULT template, not installed or enabled anywhere: IT confirms user, paths and the environment file
+# on staging. Each job works in batches and can be stopped safely.
+# Type=oneshot: the timer never starts a second pass while one runs. No time, memory or CPU limit on purpose: such
+# a limit would stop a running job by force, which is not decided (DEC-024). A pass that takes too long is
+# shown by `manage.py job_status` (RUNNER_SLOW). See docs/ops/JOB_MONITORING.md "11.6 additions".
+[Unit]
+Description=Aleekhan daily housekeeping (run_housekeeping --all)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=aleekhan
+Group=aleekhan
+EnvironmentFile=/etc/aleekhan/app.env
+WorkingDirectory=/opt/aleekhan/backend
+ExecStart=/opt/aleekhan/.venv/bin/python manage.py run_housekeeping --all
+TimeoutStartSec=infinity
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes

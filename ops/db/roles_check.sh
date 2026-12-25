@@ -21,6 +21,8 @@
 #      0054 matrix v6.0 rows migration-only (withheld / cross-duty grants refused), no v6.0 role assigned;
 #      06.7: the 0058 tables (input signals append-only, input needs no hard delete), the 0058 / 0059 guards not
 #      removable, and the PHASE_06 runtime as the app role (seed_phase06, job_status, outbox_status)
+#      PHASE_11 (11.2, 11.7, preparatory): no hard delete, append-only trace, and the runtime as the app role:
+#      rule / layout publish and rollback, values, a simulation, a question, retention, the runner commands
 #   4. as the READONLY role: SELECT works, writes are refused
 #   5. always drop the database and the roles (trap)
 #
@@ -59,6 +61,7 @@ RESULTS=()
 admin() { "$PSQL" -X -v ON_ERROR_STOP=1 -qAt "$@" | tr -d '\015'; }
 
 cleanup() {
+  [ -z "${AI_KEYS:-}" ] || rm -rf "$AI_KEYS"
   echo "== cleanup: drop $DB and roles *_$SUFFIX"
   admin -d postgres -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null 2>&1 || echo "WARN: drop database failed" >&2
   for r in "$APP" "$RO" "$OWNER"; do
@@ -512,6 +515,84 @@ for cmd in "job_status --json" "outbox_status --json"; do
     record "app: manage.py $cmd after the PHASE_06 runtime (06.7)" PASS
   else
     record "app: manage.py $cmd after the PHASE_06 runtime (06.7)" FAIL
+  fi
+done
+echo "== app role: PHASE_11 tables (11.2 grants, preparatory)"
+# grants.sql "PHASE_11 / 11.2": probed lists = the tables with a no-delete / append-only trigger of 1102 and 1104
+P11_NO_DELETE="platform_rule_definition platform_rule_revision platform_rule_golden_case platform_rule_simulation
+  platform_form_layout platform_form_layout_revision platform_dynamic_field_value_set platform_dynamic_field_value
+  platform_ai_gateway platform_ai_conversation platform_ai_request platform_ai_tool_permission
+  platform_ai_action_proposal platform_ai_usage platform_dynamic_field_retirement"
+P11_APPEND_ONLY="platform_health_sample platform_ai_budget platform_ai_tool_call platform_ai_source_reference"
+for t in $P11_NO_DELETE; do
+  expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
+done
+for t in $P11_APPEND_ONLY; do
+  expect_denied "app: UPDATE $t (append-only)" "$APP" "UPDATE $t SET id = id"
+  expect_denied "app: DELETE $t (append-only)" "$APP" "DELETE FROM $t"
+done
+P11_RE="^platform_(rule_|form_layout|dynamic_field_(value|retirement)|health_sample|ai_)"
+gap11="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '$P11_RE' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
+if [ -z "$gap11" ]; then record "PHASE_11 guarded tables: privileges revoked from the app role" PASS; else record "PHASE_11 guarded tables: privileges revoked" FAIL "$gap11"; fi
+n11="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '$P11_RE' AND g.tgname ~ '_(no_delete|append_only)\$'")"
+expected11=$(( $(echo $P11_NO_DELETE | wc -w) + $(echo $P11_APPEND_ONLY | wc -w) ))
+if [ "$n11" = "$expected11" ]; then record "PHASE_11 guarded tables = the probed lists ($n11)" PASS; else record "PHASE_11 guarded tables = the probed lists" FAIL "triggers on $n11, probed $expected11"; fi
+expect_denied "app: UPDATE AI placeholder" "$APP" "UPDATE platform_ai_pseudonym SET id = id"
+expect_denied "app: INSERT a second AI gateway" "$APP" "INSERT INTO platform_ai_gateway (id, state) VALUES (2, 'OFF')"
+expect_denied "app: DISABLE AI gateway guard" "$APP" "ALTER TABLE platform_ai_gateway DISABLE TRIGGER USER"
+expect_denied "app: replace the 1102 gateway guard" "$APP" "CREATE OR REPLACE FUNCTION phase11_ai_gateway_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
+expect_refused "app: switch the AI gateway ON without provider, decisions and budget" "$APP" "UPDATE platform_ai_gateway SET state = 'ON' WHERE id = 1" ck_ai_gateway_on
+# the synthetic builders of the 11.2 tests as the app role (helper functions, purge of placeholders); rolled back
+if (
+  cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
+from django.db import transaction
+from django.db.models.functions import Now
+from platform_core.ai.models import AiGateway, AiPseudonym, AiRequest
+from platform_core.devtools import phase02_factories as f2, phase11_factories as f
+from platform_core.params.layout_models import DynamicFieldValue, DynamicFieldValueSet
+assert AiGateway.objects.get().state == 'OFF'
+with transaction.atomic():
+    f.published_rule(); fld = f.dynamic_field(); f.published_layout(fields=[f.entry(fld.field_key)])
+    c = f2.customer(); vs = DynamicFieldValueSet.objects.create(entity_scope='customer', entity_id=c.pk)
+    DynamicFieldValue.objects.create(value_set=vs, field=fld, value='syn')
+    f.retire(f.dynamic_field())
+    req = f.running_request(); f.pseudonym(req, customer=c); f.source(req, f.tool_call(req))
+    AiRequest.objects.filter(pk=req.pk).update(state='ANSWERED', answer_ciphertext=b'x', finished_at=Now())
+    AiRequest.objects.filter(pk=req.pk).update(text_deleted_at=Now(), question_ciphertext=None, outbound_question_ciphertext=None, answer_ciphertext=None)
+    assert not AiPseudonym.objects.exists()
+    transaction.set_rollback(True)
+assert AiGateway.objects.get().state == 'OFF'
+" >/dev/null 2>"$OUT/app_phase11_rows.err"
+); then record "app: PHASE_11 rule, field, layout, value and AI trace rows under least privilege (rolled back)" PASS; else record "app: PHASE_11 rows as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied|Violation|Privilege)' "$OUT/app_phase11_rows.err" | tail -n1 | cut -c1-200)"; fi
+echo "== app role: the PHASE_11 runtime (11.7, preparatory)"
+# The proposed permissions and two synthetic roles are written by the administrator (DEC-134 is OPEN, no migration
+# creates them; the app role is refused, see the checks of the catalogue above). Everything after that runs as the
+# app role: rule and layout published and put back by a second person, values, a simulation and a question of the
+# assistant run by their commands (scripted provider, nothing is sent), a note, the retention, the health commands.
+export ALEEKHAN_DATA_KEYS="roles-1:$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')"
+export ALEEKHAN_DATA_KEY_CURRENT="roles-1"  # random, only in the environment of this run
+# the keys of a month (11.7) in a directory of this run, deleted at the end
+AI_KEYS="$(mktemp -d)" || exit 1  # mode 0700
+export ALEEKHAN_AI_KEY_DIR="$AI_KEYS"
+unset ALEEKHAN_DOCUMENT_STORAGE_ROOT || true
+p11() {  # role action...
+  local role="$1"; shift
+  (cd "$ROOT" && PGDATABASE="$DB" PGOPTIONS="${role:+-c role=$role}" ALEEKHAN_ENV=test "$PYTHON" ops/backup/drill_phase11.py "$@" 2>"$OUT/app_phase11_runtime.err")
+}
+p11_reason() { grep -E '(Error|Exception|Denied|Violation|Privilege|unexpected)' "$OUT/app_phase11_runtime.err" | tail -n1 | cut -c1-200; }
+if p11 "$APP" prepare; then record "app: write the permission catalogue of PHASE_11" FAIL "it was ALLOWED"; else record "app: cannot write the permission catalogue of PHASE_11" PASS "$(p11_reason)"; fi
+p11 "" prepare || record "administrator: synthetic permission rows" FAIL "$(p11_reason)"
+if p11 "$APP" seed; then record "app: rule publish + rollback, layout, values, a simulation and a question run by their commands (11.7) as the app role" PASS; else record "app: PHASE_11 runtime as the app role" FAIL "$(p11_reason)"; fi
+if p11 "$APP" read; then record "app: the texts open for the program" PASS; else record "app: the texts open for the program" FAIL "$(p11_reason)"; fi
+if p11 "$APP" purge; then record "app: run_ai_retention deletes the texts (clock 91 days ahead) as the app role" PASS; else record "app: run_ai_retention as the app role" FAIL "$(p11_reason)"; fi
+if p11 "$APP" destroy; then record "app: run_ai_retention destroys the key of the month and records it (clock after its 90 days)" PASS; else record "app: the key of the month" FAIL "$(p11_reason)"; fi
+if p11 "$RO" purge; then record "ro: run_ai_retention" FAIL "it was ALLOWED"; else record "ro: cannot run the retention" PASS "$(p11_reason)"; fi
+for cmd in "run_ai_requests" "run_rule_simulations" "run_ai_retention" "run_housekeeping --queued" "job_status --json" "outbox_status --json"; do
+  # shellcheck disable=SC2086
+  if (cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py $cmd >/dev/null 2>"$OUT/app_phase11_runtime.err"); then
+    record "app: manage.py $cmd (11.7)" PASS
+  else
+    record "app: manage.py $cmd (11.7)" FAIL "$(p11_reason)"
   fi
 done
 

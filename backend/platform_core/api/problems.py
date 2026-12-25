@@ -85,7 +85,10 @@ def _retry_after(exc: BaseException) -> int | None:
 
 
 def problem_body(err: E.AleekhanError, request: object) -> dict[str, Any]:
-    return err.to_problem(request_id_of(request))
+    body = err.to_problem(request_id_of(request))
+    for item in body.get("errors") or []:  # the name of an unknown field comes from the client
+        item["field"] = item["field"].encode("utf-8", "replace").decode("utf-8")
+    return body
 
 
 def _log(exc: BaseException, err: E.AleekhanError) -> None:

@@ -1,23 +1,32 @@
 // Page 42 «پارامترها» (MOCK_UI_BINDING §6.4, PHASE_01 part): parameter catalogue, value history, propose and
 // publish by classification. OWNER_POLICY: the owner alone, one step (Q-0103). TECHNICAL: proposed, then
 // published by a config approver. BUSINESS_RULE: maker-checker AND blocked until its decision is approved - the
-// server answers 409 RULE_NOT_APPROVED, which is shown as is (never computed client-side). Layout designer:
-// PHASE_11 (C-33).
+// server answers 409 RULE_NOT_APPROVED, which is shown as is (never computed client-side).
+// 11.5: the layout of the mockup with the form layout designer (LayoutDesigner / LayoutHistory) and the dynamic fields
+// (DynamicFields); the PHASE_01 list of parameters is below them.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { paramGuards, read, write, type Parameter, type ParameterValue } from "../api/phase01";
+import { OWNER_ROLE, PERM11 } from "../api/phase11";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
-import { DataView } from "../components/DataView";
+import { DataView, ForbiddenState } from "../components/DataView";
 import { Dialog } from "../components/Dialog";
 import { Field, ReasonDialog } from "../components/Form";
+import { Kpi, PageHead, PageInfoButtons } from "../components/Phase02";
+import { TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
-import { formatJalaliDateTime } from "../lib/format";
-import { CLASSIFICATION, toneLabel, VALUE_STATUS } from "../lib/labels";
+import { formatJalaliDateTime, toFaDigits } from "../lib/format";
+import { CLASSIFICATION, toneLabel, VALUE_STATUS, type ToneLabel } from "../lib/labels";
 import { localInputToUtc, nowUtc, QK } from "../lib/queries";
-import { useAction } from "../lib/useAction";
 import { fetchAllOptions } from "../lib/paging";
+import { useAllLayoutRevisions, useDynamicFields, useLayouts } from "../lib/queries11";
+import { useAction } from "../lib/useAction";
+import { DefineFieldDialog, FieldsSection } from "./DynamicFields";
+import { LayoutWorkspace } from "./LayoutDesigner";
+import { Section } from "./phase05Shared";
+import { Action11, NOT_IN_FORMS, P11Tabs } from "./phase11Shared";
 
 const C = { propose: "platform.config.parameter.propose", publish: "platform.config.parameter.publish" };
 
@@ -35,24 +44,117 @@ const CLASS_HINT: Record<Parameter["classification"], string> = {
   BUSINESS_RULE: "قاعده کسب‌وکار: نفر دوم منتشر می‌کند و تا تصویب تصمیم مربوط، سرور ثبت/انتشار را مسدود می‌کند.",
 };
 
+const TITLE = "مدیریت پارامترها و چیدمان صفحه‌ها";
+const OWNER = "مدیریت سیستم · پیکربندی فیلد و UI · صفحه ۴۲";
+
 export function ParametersPage() {
-  const list = useQuery({
+  const { can, canAny } = useAuth();
+  const [defining, setDefining] = useState(false);
+  if (!canAny([PERM11.parameterRead, PERM11.layoutRead, PERM11.fieldRead])) {
+    return (
+      <div className="page" data-testid="page-parameters">
+        <PageHead page={OWNER} title={TITLE} />
+        <ForbiddenState />
+      </div>
+    );
+  }
+  return (
+    <div className="page p5page p5fit p11fit p11fit--p42" data-testid="page-parameters">
+      <PageHead
+        page={OWNER}
+        title={TITLE}
+        lead={NOT_IN_FORMS}
+        actions={
+          <>
+            <PageInfoButtons
+              help={<p>فقط چیدمان پنج فرم تنظیم می‌شود: مشتری، محصول، استایل، سفارش و سریال. نویسنده پیش‌نویس می‌سازد، پیش‌نمایش می‌بیند و ارسال می‌کند؛ نفر دوم تأیید و منتشر می‌کند و هیچ‌کس، حتی مالک، کار خودش را تأیید نمی‌کند (DEC-136). چیدمان فقط می‌تواند دسترسی را محدودتر کند. {NOT_IN_FORMS}</p>}
+              owner="مدیریت سیستم · پیکربندی فیلد و UI"
+              sources={[
+                { label: "فیلدهای ماژول", detail: "تعریف خود ماژول؛ این‌جا فقط محل، ترتیب و محدودیت آن تنظیم می‌شود" },
+                { label: "فیلدهای پویا", detail: "تعریف همین سامانه با کلید ثابت" },
+                { label: "پارامترها", detail: "مقدارهای نسخه‌دار با تصمیم مبنا" },
+              ]}
+            />
+            <Action11 label="ایجاد پارامتر جدید" perm={PERM11.fieldDefine} tone="primary" onClick={() => { setDefining(true); }} testId="field-new" />
+          </>
+        }
+      />
+      <P11Tabs current="parameters" />
+      <ConfigKpis />
+      <LayoutWorkspace>
+        <ControlTable />
+      </LayoutWorkspace>
+      <FieldsSection />
+      {can(PERM11.parameterRead) ? <ParameterList /> : null}
+      {defining ? <DefineFieldDialog scope="order" onClose={() => { setDefining(false); }} /> : null}
+    </div>
+  );
+}
+
+function useParameterList() {
+  const { can } = useAuth();
+  return useQuery({
     queryKey: [...QK.parameters, "list"],
+    enabled: can(PERM11.parameterRead),
     queryFn: ({ signal }) => fetchAllOptions(async (p) => (await read("/admin/parameters", paramGuards.paramPage, p, signal)).data),
   });
+}
+
+function ConfigKpis() {
+  const { can } = useAuth();
+  const params = useParameterList();
+  const layouts = useLayouts();
+  const fields = useDynamicFields();
+  const revisions = useAllLayoutRevisions((layouts.data?.items ?? []).map((l) => l.layout_id));
+  const known = layouts.isSuccess ? revisions : null;
+  const waiting = known?.filter((r) => r.status === "IN_REVIEW") ?? [];
+  const risky = waiting.filter((r) => r.fields.some((f) => f.required || f.required_if !== null)).length;
+  const items = params.data?.items;
+  const none = (perm: string, text: string) => (can(perm) ? text : "مجوز دیدن ندارید");
+  return (
+    <ul className="kpis" data-fid="kpis" aria-label="شاخص‌های پیکربندی">
+      <Kpi label="پارامترهای فعال" value={items ? toFaDigits(items.filter((p) => p.active_value).length) : "—"} note={items ? `از ${toFaDigits(items.length)} پارامتر سامانه` : none(PERM11.parameterRead, "دریافت نشده")} testId="kpi-params" />
+      <Kpi label="چیدمان در حال بررسی" value={known ? `${toFaDigits(waiting.length)} نسخه` : "—"} note={known ? "منتظر نفر دوم" : none(PERM11.layoutRead, "دریافت نشده")} testId="kpi-review" />
+      <Kpi label="تغییر پرریسک" value={known ? toFaDigits(risky) : "—"} note={known ? "نسخه منتظر با فیلد اجباری" : none(PERM11.layoutRead, "دریافت نشده")} tone="critical" testId="kpi-risky" />
+      <Kpi label="فیلدهای تاریخی محفوظ" value={fields.data ? toFaDigits(fields.data.items.filter((f) => f.status === "RETIRED").length) : "—"} note={fields.data ? "بازنشسته؛ مقدارها حذف نمی‌شود" : none(PERM11.fieldRead, "دریافت نشده")} testId="kpi-retired" />
+    </ul>
+  );
+}
+
+/** What the server does today for each control of the mockup; what does not exist says so. */
+const CONTROLS: readonly (readonly [string, string, ToneLabel])[] = [
+  ["نوع داده و UOM", "متن، عدد، تاریخ، گزینه، ارجاع؛ بدون واحد", { label: "سنجش نوع در سرور", tone: "success" }],
+  ["قابل جستجو و گزارش", "فیلد پویا هنوز در جستجو و گزارش نمی‌آید", { label: "هنوز ساخته نشده", tone: "neutral" }],
+  ["وابستگی فرمول", "شرط اجباری بودن فقط از فیلدهای همان چیدمان", { label: "مانع ارسال و انتشار", tone: "warning" }],
+  ["Field Permissions", "مخفی / فقط خواندنی / قابل ویرایش", { label: "فرم‌ها هنوز نمی‌خوانند", tone: "neutral" }],
+  ["نسخه UI", "تأیید نفر دوم، انتشار و بازگشت", { label: "ثبت در ممیزی", tone: "info" }],
+];
+
+function ControlTable() {
+  return (
+    <Section fid="config-control" title="کنترل پیکربندی و دسترسی" titleId="p42-control" testId="config-control">
+      <TableWrap>
+        <table className="table table--plain">
+          <caption className="sr-only">کنترل‌های پیکربندی</caption>
+          <thead><tr><th scope="col">کنترل</th><th scope="col">کاربرد</th><th scope="col">سیاست</th></tr></thead>
+          <tbody>
+            {CONTROLS.map(([name, use, st]) => <tr key={name}><td>{name}</td><td>{use}</td><td><StatusChip tone={st.tone} label={st.label} /></td></tr>)}
+          </tbody>
+        </table>
+      </TableWrap>
+    </Section>
+  );
+}
+
+function ParameterList() {
+  const list = useParameterList();
   const [open, setOpen] = useState<string | null>(null);
   return (
-    <div className="page" data-testid="page-parameters">
-      <div className="page__head">
-        <div>
-          <p className="eyebrow">صفحه ۴۲ · فاز ۱</p>
-          <h1>پارامترها</h1>
-          <p className="lead">مقادیر نسخه‌دار با تاریخ اثر و تصمیم مبنا. طراحی چیدمان فرم‌ها در فاز ۱۱ است.</p>
-        </div>
-      </div>
+    <Section title="پارامترهای سامانه" titleId="p42-params" testId="parameters-panel">
+      <p className="field__hint">مقادیر نسخه‌دار با تاریخ اثر و تصمیم مبنا.</p>
       <DataView query={list} loading="در حال دریافت پارامترها…" errorTitle="پارامترها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "پارامتری تعریف نشده است." }}>
         {(d) => (
-          <table className="table table--cards" data-testid="parameters-table">
+          <table className="table table--cards params11" data-testid="parameters-table">
             <caption className="sr-only">فهرست پارامترها</caption>
             <thead>
               <tr>
@@ -85,14 +187,12 @@ export function ParametersPage() {
         )}
       </DataView>
       {open ? <ParameterDetail paramKey={open} onClose={() => { setOpen(null); }} /> : null}
-    </div>
+    </Section>
   );
 }
 
 // DEC-056 v1.2 (server: params.service): the owner's publish grant counts for BUSINESS_RULE values only. For a
 // TECHNICAL value the button is shown only if publish is held through another role (e.g. config_approver).
-const OWNER_ROLE = "owner_admin";
-
 function ParameterDetail({ paramKey, onClose }: { paramKey: string; onClose: () => void }) {
   const { can, rolesFor } = useAuth();
   const canPublish = (classification: Parameter["classification"]): boolean =>

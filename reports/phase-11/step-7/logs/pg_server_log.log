@@ -1,0 +1,4 @@
+server postgres (PostgreSQL) 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1); a cluster of its own on port 5455, dropped at the end
+A default settings: a value the database refused is in the log 2 times, an accepted value 0 times, the error itself 1 times
+B default + every slow statement logged (threshold 0): a value the database refused is in the log 2 times, an accepted value 1 times, the error itself 1 times
+C hardened (log_min_error_statement=panic, log_error_verbosity=terse, log_statement=none, log_min_duration_statement=-1, log_parameter_max_length_on_error=0): a value the database refused is in the log 0 times, an accepted value 0 times, the error itself 1 times

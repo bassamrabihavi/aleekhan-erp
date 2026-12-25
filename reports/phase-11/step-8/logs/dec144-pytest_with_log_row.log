@@ -1,0 +1,8 @@
+# command: python /tmp/s9/faults.py row
+# cwd: /tmp/s9
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME= PGPORT=5433
+# started (UTC): 2026-12-24T15:07:43Z
+# ---- output
+(0, ['44 passed in 75.32s (0:01:15)'])
+# exit code: 0
+# finished (UTC): 2026-12-24T15:09:02Z

@@ -9,7 +9,8 @@
   ``effective_from <= t`` (SQL function ``platform_param_value(key)``). Published values are immutable;
   BUSINESS_RULE publish needs publisher != proposer (DEC-032; trigger). Values are canonical strings validated
   against the datatype and bounds by trigger.
-* ``DynamicFieldDefinition``  DRAFT only in PHASE_01 (layout/publish = PHASE_11, C-33); key immutable.
+* ``DynamicFieldDefinition``  DRAFT in PHASE_01 (C-33); PHASE_11 widens the lifecycle to DRAFT -> PUBLISHED ->
+  RETIRED (migrations 1101 / 1102). Key and scope are immutable, everything else is frozen once published.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from __future__ import annotations
 import uuid
 
 from django.db import models
-from django.db.models import CheckConstraint, F, Q, UniqueConstraint
+from django.db.models import CheckConstraint, F, Q, UniqueConstraint, Value
 from django.db.models.functions import Now
 
 from platform_core.schema_common import (
@@ -240,6 +241,12 @@ class FieldDatatype(models.TextChoices):
     REFERENCE = "REFERENCE", "Reference"
 
 
+class DynamicFieldStatus(models.TextChoices):
+    DRAFT = "DRAFT", "Draft"
+    PUBLISHED = "PUBLISHED", "Published (can be used in layouts and hold values)"
+    RETIRED = "RETIRED", "Retired (existing values stay readable)"
+
+
 class DynamicFieldDefinition(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     field_key = models.CharField(max_length=64)
@@ -248,7 +255,17 @@ class DynamicFieldDefinition(models.Model):
     datatype = models.CharField(max_length=10, choices=FieldDatatype.choices)
     security_class = models.CharField(max_length=2, choices=Sensitivity.choices)
     help_fa = models.CharField(max_length=500, blank=True, default="")
-    status = models.CharField(max_length=8, db_default="DRAFT")
+    # PHASE_11: needed before an ENUM / REFERENCE field can be published (a draft may still lack them)
+    allowed_values = models.JSONField(null=True, blank=True)  # ENUM only: JSON array of strings
+    reference_scope = models.CharField(max_length=64, null=True, blank=True)  # REFERENCE only
+    status = models.CharField(max_length=9, choices=DynamicFieldStatus.choices, db_default="DRAFT")
+    author_ids = models.JSONField(
+        default=list, db_default=Value([], models.JSONField())
+    )  # trigger-maintained
+    published_by = _user_fk()
+    published_at = models.DateTimeField(null=True, blank=True)
+    retired_by = _user_fk()
+    retired_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(db_default=Now())
     updated_at = models.DateTimeField(db_default=Now())
     created_by = _user_fk()
@@ -273,14 +290,59 @@ class DynamicFieldDefinition(models.Model):
                 condition=in_values("security_class", Sensitivity.values),
                 name="ck_dynamic_field_security_class",
             ),
-            # PHASE_01 stores drafts only (C-33); publishing into forms is PHASE_11
-            CheckConstraint(condition=Q(status="DRAFT"), name="ck_dynamic_field_draft_only"),
+            # PHASE_11 (1101) replaces ck_dynamic_field_draft_only; the gate of a publication is DEC-136
+            CheckConstraint(
+                condition=in_values("status", DynamicFieldStatus.values), name="ck_dynamic_field_status"
+            ),
+            CheckConstraint(
+                condition=(
+                    Q(status=DynamicFieldStatus.DRAFT)
+                    & Q(published_by__isnull=True, published_at__isnull=True)
+                )
+                | (
+                    ~Q(status=DynamicFieldStatus.DRAFT)
+                    & Q(published_by__isnull=False, published_at__isnull=False, created_by__isnull=False)
+                    & ~Q(published_by=F("created_by"))
+                ),
+                name="ck_dynamic_field_published_by_other",
+            ),
+            CheckConstraint(
+                condition=(
+                    Q(status=DynamicFieldStatus.RETIRED)
+                    & Q(retired_by__isnull=False, retired_at__isnull=False)
+                )
+                | (
+                    ~Q(status=DynamicFieldStatus.RETIRED)
+                    & Q(retired_by__isnull=True, retired_at__isnull=True)
+                ),
+                name="ck_dynamic_field_retired",
+            ),
+            CheckConstraint(
+                condition=(Q(allowed_values__isnull=True) | Q(datatype=FieldDatatype.ENUM))
+                & (
+                    Q(status=DynamicFieldStatus.DRAFT)
+                    | ~Q(datatype=FieldDatatype.ENUM)
+                    | Q(allowed_values__isnull=False)
+                ),
+                name="ck_dynamic_field_enum_values",
+            ),
+            CheckConstraint(
+                condition=(Q(reference_scope__isnull=True) | Q(datatype=FieldDatatype.REFERENCE))
+                & (
+                    Q(status=DynamicFieldStatus.DRAFT)
+                    | ~Q(datatype=FieldDatatype.REFERENCE)
+                    | Q(reference_scope__isnull=False)
+                ),
+                name="ck_dynamic_field_reference_scope",
+            ),
             CheckConstraint(condition=Q(row_version__gte=1), name="ck_dynamic_field_row_version_pos"),
         ]
         indexes = [
             models.Index(fields=["entity_scope"], name="ix_dynamic_field_scope"),
             models.Index(fields=["created_by"], name="ix_dynamic_field_created_by"),
             models.Index(fields=["updated_by"], name="ix_dynamic_field_updated_by"),
+            models.Index(fields=["published_by"], name="ix_dynamic_field_published_by"),
+            models.Index(fields=["retired_by"], name="ix_dynamic_field_retired_by"),
         ]
 
     def __str__(self) -> str:

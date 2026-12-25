@@ -23,25 +23,34 @@ GOLDEN_DIR = Path(__file__).parent / "golden"
 # ------------------------------------------------------------------------------------------- rule gate
 # PHASE_06 / 06.4: decisions applied as PROVISIONAL (DEC-068 default) in control/decisions/DECISION_LOG.md
 # whose implementation was reviewed; a reviewed commit adds a line here (removing it closes the gate again).
-# 06.8: none left - DEC-015 (a) was confirmed by the employer (APPROVED 2026-12-23 10:32 UTC)
-PROVISIONAL_DEC068: set[str] = set()
+# 06.8: none left of PHASE_06 - DEC-015 (a) was confirmed by the employer (APPROVED 2026-12-23 10:32 UTC)
+# 11.6: DEC-135 was confirmed by the employer (APPROVED 2026-12-24 08:23 UTC)
+# 11.8: DEC-144 (a), the more specific scope wins: no answer within 2 hours (2026-12-24 14:44 UTC)
+PROVISIONAL_DEC068: set[str] = {"DEC-144"}
 # decisions APPROVED by the employer (DECISION_LOG.csv) whose implementation is in the reviewed commit, with
 # the approved option: DEC-095 (c) 2026-12-22 13:33 UTC (06.4); DEC-015 (a) 10:32 UTC and DEC-016 (c)
 # 11:30 UTC and DEC-097 (a) 11:46 UTC on 2026-12-23 (06.8); DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a)
 # and DEC-106 (a) 04:34 .. 04:36 UTC on 2026-12-24 (06.8 final wiring)
 APPROVED_BY_EMPLOYER = {
-    "DEC-015": "(a)",
-    "DEC-016": "(c)",
-    "DEC-095": "(c)",
-    "DEC-097": "(a)",
-    "DEC-096": "(a)",
-    "DEC-098": "(a)",
-    "DEC-017": "(b)",
-    "DEC-101": "(a)",
-    "DEC-106": "(a)",
+    "DEC-015": "option (a)",
+    "DEC-016": "option (c)",
+    "DEC-095": "option (c)",
+    "DEC-097": "option (a)",
+    "DEC-096": "option (a)",
+    "DEC-098": "option (a)",
+    "DEC-017": "option (b)",
+    "DEC-101": "option (a)",
+    "DEC-106": "option (a)",
     # PHASE_04 engine: DEC-011 (a) + the method sheet signed by Engineering and Production (2026-12-24 11:33
     # UTC)
-    "DEC-011": "(a)",
+    "DEC-011": "option (a)",
+    # PHASE_11
+    "DEC-110": "orders, serials, plan and stock without customer names",  # 11.3: 2026-12-22 16:47 UTC
+    "DEC-111": "second person or owner, never the author",  # 11.3: card 2026-12-22 17:29 UTC
+    "DEC-133": "option (a)",  # 11.3: card 2026-12-23 04:34 UTC
+    "DEC-136": "option (a) five forms, second person approves",  # 11.4: 2026-12-23 11:30 UTC
+    "DEC-137": "option (a) 90 days",  # 11.4: card 2026-12-23 06:07 UTC
+    "DEC-135": "two people, never an author or who asked",  # 11.6: 2026-12-24 08:23 UTC
 }
 
 
@@ -49,13 +58,16 @@ def test_no_business_rule_approved_in_phase_00() -> None:
     """PHASE_00 Gate: code/die/stock and every other business rule stay locked; from 06.4 the registry opens
     only decisions APPROVED by the employer (labelled APPROVED with their option) or applied PROVISIONAL
     (DEC-068 default, labelled as such): 06.8 = DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-097 (a) and the
-    final wiring DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a), DEC-106 (a), all APPROVED."""
+    final wiring DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a), DEC-106 (a), all APPROVED;
+    PHASE_04 engine = DEC-011 (signed method sheet), APPROVED;
+    11.3 / 11.4 = DEC-110, DEC-111, DEC-133, DEC-136 and DEC-137, 11.6 = DEC-135, all
+    APPROVED; 11.8 = DEC-144, PROVISIONAL."""
     assert set(rules.APPROVED_RULE_DECISIONS) == PROVISIONAL_DEC068 | set(APPROVED_BY_EMPLOYER)
     for decision in PROVISIONAL_DEC068:
         assert rules.APPROVED_RULE_DECISIONS[decision].startswith("PROVISIONAL (DEC-068 default)"), decision
     for decision, option in APPROVED_BY_EMPLOYER.items():
         note = rules.APPROVED_RULE_DECISIONS[decision]
-        assert note.startswith(f"APPROVED option {option}"), decision
+        assert note.startswith(f"APPROVED {option}"), decision
         assert "PROVISIONAL" not in note, decision
 
 

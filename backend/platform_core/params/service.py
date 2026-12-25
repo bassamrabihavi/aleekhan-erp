@@ -431,6 +431,8 @@ def update_dynamic_field(
             raise NotFound()
         if f.row_version != expected_version:
             raise VersionConflict()
+        if f.status != "DRAFT":  # possible since PHASE_11; the DB guard would answer with a server error
+            raise StateTransitionNotAllowed("only a DRAFT field can be changed")
         values: dict[str, object] = {}
         if label_fa is not None:
             if not label_fa.strip():

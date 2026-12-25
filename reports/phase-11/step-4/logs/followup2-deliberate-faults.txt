@@ -1,0 +1,45 @@
+$ deliberate faults, each in its own temporary copy; expected: tests fail (except none_log_row)
+== answer_spaced: platform_core/ai/outbound.py
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_rev1165_an_amount_or_a_phone_number_glued_to_an_id[021887-{}-76655]
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_rev1165_an_amount_or_a_phone_number_glued_to_an_id[021887 {} 76655]
+2 failed, 145 passed in 83.16s (0:01:23)
+== note_spaced: platform_core/ai/outbound.py
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_rev1165_from_the_answer_of_the_model_to_the_note
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_rev1165_an_amount_or_a_phone_number_glued_to_an_id[1_{}_2500000]
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_rev1165_an_amount_or_a_phone_number_glued_to_an_id[021887_{}_76655]
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_rev1165_an_amount_or_a_phone_number_glued_to_an_id[021887{}76655]
+... 2 more
+6 failed, 141 passed in 83.77s (0:01:23)
+== answer_name: platform_core/ai/outbound.py
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_rev1165_a_name_glued_to_an_id[\u0633\u0641\u0627\u0631\u0634 {n}{} \u0622\u0645\u0627\u062f\u0647 \u0627\u0
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_rev1165_a_name_glued_to_an_id[\u0633\u0641\u0627\u0631\u0634 {n}-{} \u0622\u0645\u0627\u062f\u0647 \u0627\u
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_rev1165_a_name_split_by_an_id_and_no_oracle
+3 failed, 144 passed in 83.47s (0:01:23)
+== note_detached: platform_core/ai/outbound.py
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_rev1165_a_name_glued_to_an_id[\u0633\u0641\u0627\u0631\u0634 {n}-{} \u0622\u0645\u0627\u062f\u0647 \u0627\u
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_rev1165_a_name_split_by_an_id_and_no_oracle
+2 failed, 145 passed in 80.91s (0:01:20)
+== rev1166: platform_core/ai/outbound.py
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_rev1166_the_question_is_refused_and_stored
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_rev1166_a_ten_character_number_with_separators_after_a_code_word[12,500,000-\u0645\u0627\u062f\u0647]
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_rev1166_a_ten_character_number_with_separators_after_a_code_word[12,500,000-\u0633\u0631\u06cc\u0627\u0644]
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_rev1166_a_ten_character_number_with_separators_after_a_code_word[12,500,000-\u0645\u062d\u0635\u0648\u0644]
+... 22 more
+26 failed, 121 passed in 85.18s (0:01:25)
+== revoke_audit: platform_core/ai/owner_only.py
+FAILED platform_core/tests/test_api_phase11_hardening.py::test_only_the_owner_moves_the_switch_and_a_refusal_is_audited[enable]
+FAILED platform_core/tests/test_api_phase11_hardening.py::test_only_the_owner_moves_the_switch_and_a_refusal_is_audited[disable]
+FAILED platform_core/tests/test_api_phase11_hardening.py::test_only_the_owner_revokes_a_tool
+3 failed, 10 passed in 97.47s (0:01:37)
+== duty_history: platform_core/params/layouts.py
+FAILED platform_core/tests/test_phase11_fields.py::test_a_new_mandatory_field_never_breaks_an_old_record
+FAILED platform_core/tests/test_phase11_fields.py::test_dec_136_a_duty_counts_only_for_records_made_after_its_start
+2 failed, 43 passed in 98.01s (0:01:38)
+== layout_author: platform_core/rules/lifecycle.py
+45 passed in 100.05s (0:01:40)
+== field_author: platform_core/params/fields.py
+45 passed in 109.42s (0:01:49)
+== none_log_row: synthetic DEC-136 APPROVED row in the log of the copy; expected: pass
+60 passed in 99.15s (0:01:39)
+note: layout_author and field_author are not caught because the check exists twice. Without the engine check the
+database constraints (..._decided_by_other, ck_dynamic_field_published_by_other) refuse the author with the same reason.

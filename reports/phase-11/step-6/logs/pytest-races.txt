@@ -1,0 +1,5 @@
+$ pytest platform_core/tests/test_phase11_ai_races.py platform_core/tests/test_phase11_db_races.py platform_core/tests/test_phase11_engine_races.py platform_core/tests/test_phase01_params_jobs.py platform_core/tests/test_phase01_params_jobs_engine.py platform_core/tests/test_phase01_step7_ops.py platform_core/tests/test_integration_events.py platform_core/tests/test_integration_consumers.py platform_core/tests/test_engine_outbox.py
+........................................................................ [ 55%]
+..........................................................               [100%]
+130 passed in 112.22s (0:01:52)
+exit=0

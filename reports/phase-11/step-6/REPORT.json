@@ -1,0 +1,240 @@
+{
+  "phase": "PHASE_11",
+  "step": "11.6",
+  "commit_sha": "7ff3578",
+  "status": "PARTIAL",
+  "scope": [
+    "PREPARATORY work: PHASE_11 is not formally started. No step status, PASS or Gate is claimed",
+    "The part of 11.6 that does not depend on PHASE_06 or PHASE_07: timers, dead runs, monitoring, events, retention",
+    "PARTIAL: forms of the modules do not read layouts, and nothing that needs PHASE_06/07 or an open decision is built",
+    "ADDITION (e55b490): DEC-135 as PROVISIONAL (DEC-068 default), and the review issues REV-1191 to REV-1194"
+  ],
+  "changes": [
+    "NEW ops/liveness.py, ops/assistant_health.py, jobs/recovery.py, management command run_ai_retention",
+    "NEW ops/systemd: rule-simulations, ai-requests, ai-retention, housekeeping-queued, housekeeping (.service and .timer); installed nowhere",
+    "CHANGED rules/simulation.py, ai/runner.py, jobs/service.py, jobs/retry.py, ops/heartbeat.py: a slow live run is told from a dead one",
+    "CHANGED ai/gateway.py, ai/retention.py: an event for every question refused by a stop and everything closed by the retention",
+    "CHANGED ops/health.py, ops/monitoring.py, job_status, outbox_status, run_ai_requests, run_housekeeping",
+    "CHANGED frontend/src/lib/labels11.ts: four reason codes",
+    "NEW tests test_phase11_integration, test_phase11_events, helper phase11_runner_process; CHANGED test_phase11_monitoring",
+    "CHANGED docs: PHASE_11_ENGINE, PHASE_11_RUNTIME, PHASE_11_DISCOVERY, JOB_MONITORING. phase-11.yaml unchanged: no schema change",
+    "ADDITION: two people for putting back a rule or layout and for retiring a field (gates, lifecycle, params/fields, API, contract 0.9.0-unmerged, four event types, pages 42 and 47)",
+    "ADDITION: unit template dxf-extractions; sweeps go on after a failing row; lock taken again at checkpoints; exact count of closed simulations"
+  ],
+  "migrations": [
+    "1104_phase11_two_people"
+  ],
+  "test_evidence": [
+    {
+      "command": "pytest integration: killed and slow processes, races, retention, units (24 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/pytest-integration.txt"
+    },
+    {
+      "command": "pytest monitoring and events (42 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/pytest-monitoring-events.txt"
+    },
+    {
+      "command": "pytest races, jobs, outbox, consumers (130 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/pytest-races.txt"
+    },
+    {
+      "command": "pytest assistant (1023 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/pytest-assistant.txt"
+    },
+    {
+      "command": "pytest rules, fields, schema, migrations of PHASE_11 (263 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/pytest-rules-fields.txt"
+    },
+    {
+      "command": "pytest PHASE_11 HTTP and planned contract (110 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/pytest-api-phase11.txt"
+    },
+    {
+      "command": "pytest operations and integration of phases 02 to 06 (213 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/pytest-other-phases-ops.txt"
+    },
+    {
+      "command": "vitest run (249 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/vitest.txt"
+    },
+    {
+      "command": "npm run typecheck",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/typecheck.txt"
+    },
+    {
+      "command": "eslint src/lib",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/eslint.txt"
+    },
+    {
+      "command": "ops/db/roles_check.sh (320 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/roles-check.txt"
+    },
+    {
+      "command": "nine deliberate faults: one was missed in the first round, the event test was extended, all are caught now",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/deliberate-faults.txt"
+    },
+    {
+      "command": "ruff check . && ruff format --check .",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/ruff.txt"
+    },
+    {
+      "command": "mypy . (600 files)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/mypy.txt"
+    },
+    {
+      "command": "manage.py check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/django-check.txt"
+    },
+    {
+      "command": "makemigrations --check --dry-run (no development database to compare with)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/makemigrations-check.txt"
+    },
+    {
+      "command": "python tools/secret_scan.py",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/secret-scan.txt"
+    },
+    {
+      "command": "openapi_spec_validator on phase-11.yaml",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/openapi-validate.txt"
+    },
+    {
+      "command": "systemd-analyze verify on copies with /bin/true as interpreter",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/systemd-verify.txt"
+    },
+    {
+      "command": "report schema",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/report-json-schema.txt"
+    },
+    {
+      "command": "full CI (DEC-083), Playwright, tests with private sources, migrations up/down (none changed)",
+      "outcome": "SKIPPED"
+    },
+    {
+      "command": "ADDITION: pytest rules, fields, schema, review cases, registry (235 passed, 1 failed: needs DEC-135 in the decision log)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-6/logs/dec135-engine.txt"
+    },
+    {
+      "command": "ADDITION: pytest HTTP, contracts, event catalogue (243 passed, 1 failed: needs DEC-135 in the decision log)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-6/logs/dec135-api.txt"
+    },
+    {
+      "command": "ADDITION: the two failing tests in a temporary copy with a made-up log row (2 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/dec135-log-row-copy.txt"
+    },
+    {
+      "command": "ADDITION: pytest races of PHASE_11, route parity (5235 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/dec135-races.txt"
+    },
+    {
+      "command": "ADDITION: pytest assistant (1005 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/dec135-assistant.txt"
+    },
+    {
+      "command": "ADDITION: pytest migrations of phases 03 and 11 (14 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/dec135-migrations-a.txt"
+    },
+    {
+      "command": "ADDITION: pytest migrations of phase 04 (9 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/dec135-migrations-b.txt"
+    },
+    {
+      "command": "ADDITION: pytest migrations of phases 05 and 06, matrix (24 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/dec135-migrations-c.txt"
+    },
+    {
+      "command": "ADDITION: pytest runners, monitoring, events, jobs, REV-1191 to 1194 (105 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/dec135-rev119x.txt"
+    },
+    {
+      "command": "ADDITION: ops/db/roles_check.sh (321 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/dec135-roles-check.txt"
+    },
+    {
+      "command": "ADDITION: vitest run (252 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/dec135-frontend-unit.txt"
+    },
+    {
+      "command": "ADDITION: playwright phase11b.spec.ts (4 passed; phase11.spec.ts failed once in this run and was run again)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/dec135-e2e.txt"
+    },
+    {
+      "command": "ADDITION: playwright phase11.spec.ts (7 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/dec135-e2e-page47.txt"
+    },
+    {
+      "command": "ADDITION: fidelity of pages 42 and 47, enforced (minimum 96.1 %)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-6/logs/dec135-fidelity-42-47.txt"
+    }
+  ],
+  "security_evidence": [
+    "No permission key and no grant added; the assistant stays OFF; no provider and no outbound call",
+    "Nothing stops a running job: a slow live run is left alone (tested with real processes)",
+    "A question of a dead runner is never sent again and is paid once",
+    "No free text in any event of the phase (tested over all types)",
+    "Monitoring output has states, counts, times and codes only",
+    "job_status works as the least-privilege app role (roles check); the PHASE_11 runners were not run as that role",
+    "ADDITION: the two-person rule is held by the database as well; no permission key added"
+  ],
+  "decisions": [
+    "DEC-137 APPROVED: run by an hourly timer template, watched by AI_TEXTS_OVERDUE",
+    "DEC-024 OPEN: no force stop; the new units have no limits",
+    "DEC-139 OPEN: repeat by a person stays closed; the repeat of a dead run by the system is a technical default",
+    "Still closed: DEC-134, 135, 138, 139, 140, 141, 142, 144, 024",
+    "DEC-135 PROVISIONAL (DEC-068 default), not answered by the employer; replaces 'still closed' above. Way back: docs/engine/PHASE_11_ENGINE.md section 12"
+  ],
+  "risks": [
+    "Backups keep the encrypted texts longer than 90 days",
+    "No channel tells the owner about an automatic stop",
+    "No timer runs the monitoring commands and nothing raises an alarm",
+    "Older units have limits that can end a running job by force",
+    "Drawing, solver and BOM runners judge a dead run by its start time only",
+    "The locks need direct database connections",
+    "Leases, waiting times and schedules are technical defaults",
+    "DEC-135 may be answered otherwise",
+    "Two tests fail until DEC-135 is in the decision log",
+    "The written recommendation for DEC-135 was one person; two people was applied as instructed"
+  ],
+  "evidence_paths": [
+    "reports/phase-11/step-6/REPORT.md",
+    "reports/phase-11/step-6/logs/",
+    "docs/engine/PHASE_11_ENGINE.md",
+    "docs/ops/JOB_MONITORING.md",
+    "reports/phase-11/step-6/screenshots/"
+  ],
+  "rollback": "Revert the commit. No migration, no data; the units are installed nowhere. ADDITION: reverse migration 1104 first (refused while PHASE_11 data exists), then revert its commit.",
+  "review_request": "PASS"
+}

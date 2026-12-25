@@ -303,3 +303,84 @@ Evidence: `backend/platform_core/tests/test_phase05_step7_ops.py`.
   not retried (one attempt, then 503); the client's retry runs at top level.
 
 Evidence: `backend/platform_core/tests/test_phase06_step7_ops.py`.
+
+## 11.6 additions (runners of PHASE_11, dead and slow runs, assistant)
+
+PHASE_11 is not formally started. The units are templates; nothing is installed or enabled.
+
+| Unit (`ops/systemd/aleekhan-*.{service,timer}`) | Command | Every |
+|---|---|---|
+| `rule-simulations` | `run_rule_simulations` | minute |
+| `ai-requests` | `run_ai_requests` (assistant OFF: sends nothing, needs no provider) | minute |
+| `ai-retention` | `run_ai_retention` (texts older than the approved 90 days, then the keys of finished months; DEC-137) | hour |
+| `housekeeping-queued` | `run_housekeeping --queued` (dead runs, their repeats, waiting repeats) | minute |
+| `housekeeping` | `run_housekeeping --all` | day, 02:30 |
+| `dxf-extractions` | `run_dxf_extractions` (PHASE_03; it had no unit, REV-1191) | minute |
+| `job-status` | `job_status --json --fail-on warn` (looks only) | 5 minutes |
+| `outbox-status` | `outbox_status --json --fail-on warn` (looks only) | 5 minutes |
+| `ai-key-copy` | `ops/backup/copy_ai_keys.py`, not a command of the program (`BACKUP_RESTORE.md` 12); before the first timer run once by hand with `--first-run` | hour |
+
+**Who is told: nobody yet.** A warning makes `job-status`, `outbox-status` or `ai-key-copy` a failed unit (`systemctl --failed`, `journalctl -u ...`). IT connects its
+own alarm, for example with `OnFailure=` in a drop-in file; no receiver is decided, and the program sends nothing.
+
+All are `oneshot`, so a timer never starts a second pass beside the first. They have no time, memory or CPU limit, because such a limit
+would stop a running job by force (DEC-024 is open). The older units `capacity-solves` and `outbox-dispatcher` do have limits.
+
+**`job_status`** has three more blocks, all counts, times and codes only: `runners`, `queues` (`housekeeping`, `rule_simulation`,
+`ai_request`), `assistant`. `outbox_status` has `assistant` too. All reasons are `warn`; `--fail-on warn` exits 1.
+**A new server therefore warns until every timer has run once** (every runner with a window has a unit; a test holds that). That is intended: a missing timer must not look healthy.
+
+| Reason code | Meaning / action |
+|---|---|
+| `RUNNER_NEVER_SEEN` | a runner never ran: install and enable its timer |
+| `RUNNER_SILENT` | no pass within its window (minute timers 15 min, retention 3 h, daily 26 h): check the timer |
+| `RUNNER_LOST` | the last pass broke off and its process is gone, or it lost its database session and gave no sign since: read the service log; the next good pass clears it |
+| `RUNNER_SLOW` | a pass gave no sign for 30 min but its process is alive: look at it. Nothing stops it |
+| `HOUSEKEEPING_QUEUE_BACKLOG`, `RULE_SIMULATION_QUEUE_BACKLOG`, `AI_REQUEST_QUEUE_BACKLOG` | the oldest waiting run is older than 15 min: check the runner |
+| `..._RUN_STALE` | the process of a run died; the next pass ends it. If the code stays, the runner is missing |
+| `..._RUN_SLOW` | a run is over its time but alive: left alone |
+| `AI_GATEWAY_COST_STOP` | the system stopped the assistant after an impossible cost report. **Tell the owner**: only he turns it on again, and the program sends him nothing |
+| `AI_TEXTS_OVERDUE` | texts of the assistant are more than 3 h over their time: run `manage.py run_ai_retention`, check its timer |
+| `AI_KEYS_OVERDUE` | the key of a month should have been destroyed more than 3 h ago (90 days after the end of the month, UTC), so texts in old backups can still be opened. Run `manage.py run_ai_retention` and read its numbers: `failed` = a text could not be deleted, clear that first; `keys_in_use` = a text still needs the key; `titles_closed` = that many titles of conversations in use do not open (damaged), so they could not be sealed again with the new key. Archive such a conversation; its key goes after its last question has expired (`BACKUP_RESTORE.md` 12) |
+| `AI_KEY_STORE_UNUSABLE` | the key directory is missing, not mounted, not writable or open to others, it is not the one of this database (a month that the database knows is not there), or the key file of a kept text is damaged or open to others. No new key is made; with an unusable directory no text can be stored, read or sent, and no key destroyed. Check `ALEEKHAN_AI_KEY_DIR`, the mount, owner and mode 0700. Run `manage.py` as the user of the program: for another user, root too, the directory counts as foreign and this code appears. One bad or lost file: the table «A key that is damaged or lost» in `BACKUP_RESTORE.md` 12, with the way on when there is no copy (`--key-lost`, by a named person). **Never make a key by hand** |
+
+**Exit code 1 of a runner** also means: a dead run could not be closed. It is counted in `failed`, named in the service log by id, and tried again at
+the next pass; the other runs and the deletion go on. `run_ai_retention` also ends with 1 when the key directory, or a key that a living title needs, cannot be used
+(`key_store_failed` = the number of such months, or 1 for the directory; the other months go on); the texts are deleted all the same.
+
+`run_dxf_extractions` still judges a dead run by its start time (30 min). The timer never overlaps passes; do not start it by hand beside a running one.
+
+An assistant that is OFF or was stopped by the owner is no reason.
+
+**Backups.** The dumps of `BACKUP_RESTORE.md` (30 daily, 12 monthly) still hold the encrypted texts after 90 days. After a restore the
+hourly pass deletes them again. Since 11.7 the key of a month is destroyed 90 days after its end, and then these dumps cannot be
+opened any more (employer, 2026-12-24). `job_status` shows it under `assistant`: `keys_overdue`, `key_store`
+(`NOT_NEEDED` while the assistant was never turned on and no directory is named, `OK`, `UNUSABLE`). The copy of the key directory is not watched by the program; its own unit fails with exit code 1.
+
+Evidence: `test_phase11_integration.py` (killed and slow processes), `test_phase11_monitoring.py`, `test_phase11_events.py`.
+
+## 11.7 additions (privacy of logs, load of the PHASE_11 jobs)
+
+**Log of the program.** A failed question or simulation is logged with the type of the error and the places in the code, never with its text
+(`test_phase11_step7_privacy.py` crashes an adapter on purpose and searches the log). The line names the record by id (`ai_request_id`, `simulation_id`; for a run that could not be closed
+`run_kind` and `run_id`), so it can be found in the database.
+
+**Log of PostgreSQL.** The program sends values inside the statement, and PostgreSQL's default settings write a **refused** statement
+into its own log, with the value. That can be a value of a confidential (S2) dynamic field. Slow-statement logging does the
+same for accepted ones. Texts of the assistant are sealed before they reach the statement. IT sets on every server, before real data:
+
+```
+log_min_error_statement = panic          # not the statement of an error; the error itself is still logged
+log_error_verbosity = terse              # not the DETAIL line with the failing row
+log_statement = none
+log_min_duration_statement = -1          # measure slow statements with pg_stat_statements, it stores no values
+log_parameter_max_length_on_error = 0
+```
+
+Measured on a cluster of its own (`reports/phase-11/step-7/logs/pg_server_log.log`): with the default settings the refused value is in the
+log twice, with these settings never; the error itself stays visible in both. The setting is for the whole server, so it concerns every
+phase; until it is set, the server log is as confidential as the database.
+
+**Load** (`reports/phase-11/step-7/logs/perf_phase11.json`, one machine, synthetic): the hourly retention reads the table of questions once,
+also when nothing is to delete, so its cost grows with all questions ever asked. The first run after a long stop deletes in batches of 500 and
+can be broken off at any time. The project has no target for either.

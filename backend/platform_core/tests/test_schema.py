@@ -121,6 +121,10 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
     phase06 = import_module("platform_core.migrations.0052_phase06_db_guards").PHASE06_TABLES
     # PHASE_06 / 06.6 (migration 0058): the warehouse input-need queue
     phase06_integration = import_module("platform_core.migrations.0058_phase06_integration").TABLES
+    # PHASE_11 / 11.2 (migration 1101, temporary number): rules, layouts, AI gateway, monitoring
+    phase11 = import_module("platform_core.migrations.1102_phase11_db_guards").PHASE11_TABLES
+    # PHASE_11 / 11.6 (migration 1104): the request to retire a dynamic field (two people)
+    phase11_retirement = (import_module("platform_core.migrations.1104_phase11_two_people").TABLE,)
     with connection.cursor() as cur:
         cur.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
         tables = {r[0] for r in cur.fetchall()}
@@ -136,6 +140,8 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
         *phase05_integration,
         *phase06,
         *phase06_integration,
+        *phase11,
+        *phase11_retirement,
         "platform_number_counter",
         "django_migrations",
     }

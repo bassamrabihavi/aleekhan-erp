@@ -96,3 +96,12 @@ line (`# command:` shell-quoted argv), then the working directory, the non-secre
 the database (`PGHOST`, `PGPORT`, `PGUSER`, `ALEEKHAN_ENV`, `ALEEKHAN_TEST_DB_NAME`, ...; a password is only reported
 as set / not set), the start time, the output, the exit code and the end time. The output is passed through
 `tools/redact_paths.py`; the exit status is the command's own. Step logs of pytest runs are produced with it.
+
+## 11.7 additions
+
+- `perf` also runs `test_perf_phase11.py` (`perf_phase11.json`). It has no time limit to pass, because the project has no target: it
+  records times and plans and fails only when the number of statements grows with the length of a page.
+- `ops` covers PHASE_11 in all three scripts (roles, drill, rollback scenario M). The data key they need is random, lives in the
+  environment of the run and is never printed.
+- A dependency scan that says "nothing found" is worth something only if the advisory service was reached. Step 11.7 therefore also asks both
+  services about a version that is known to be vulnerable (`reports/phase-11/step-7/logs/dependency_and_secret_scan.log`).

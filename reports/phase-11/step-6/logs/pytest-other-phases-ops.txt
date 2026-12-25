@@ -1,0 +1,6 @@
+$ pytest platform_core/tests/test_phase02_step7_ops.py platform_core/tests/test_phase02_step7_pii.py platform_core/tests/test_phase02_step7_privacy.py platform_core/tests/test_phase03_step7_ops.py platform_core/tests/test_phase03_step7_pii.py platform_core/tests/test_phase03_step7_privacy.py platform_core/tests/test_phase04_step7_ops.py platform_core/tests/test_phase04_step7_pii.py platform_core/tests/test_phase04_step7_privacy.py platform_core/tests/test_phase05_step7_ops.py platform_core/tests/test_phase05_step7_pii.py platform_core/tests/test_phase05_step7_privacy.py platform_core/tests/test_phase06_step7_ops.py platform_core/tests/test_phase06_step7_privacy.py platform_core/tests/test_phase04_step8_stale_sweep.py platform_core/tests/test_phase04_integration.py platform_core/tests/test_phase05_integration.py platform_core/tests/test_phase03_integration_jobs.py
+........................................................................ [ 33%]
+........................................................................ [ 67%]
+.....................................................................    [100%]
+213 passed in 667.20s (0:11:07)
+exit=0

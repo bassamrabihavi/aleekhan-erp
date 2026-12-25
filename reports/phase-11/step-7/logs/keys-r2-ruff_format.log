@@ -1,0 +1,8 @@
+# command: ruff format --check . ../ops
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_TEST_DB_NAME= PGPORT=5433
+# started (UTC): 2026-12-24T10:05:51Z
+# ---- output
+620 files already formatted
+# ---- exit code: 0
+# finished (UTC): 2026-12-24T10:05:51Z

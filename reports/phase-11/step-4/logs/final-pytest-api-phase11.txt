@@ -1,0 +1,48 @@
+.............F.......................................................... [ 92%]
+..F...                                                                   [100%]
+=================================== FAILURES ===================================
+_ TestCommitted.test_holder_passes_and_everybody_else_is_refused[ai.tool_policy.revoke] _
+
+self = <platform_core.tests.test_api_phase11_contract.TestCommitted object at 0x7f4fa60fd400>
+action = 'ai.tool_policy.revoke'
+
+    @pytest.mark.parametrize("action", sorted(contract_permissions()))
+    def test_holder_passes_and_everybody_else_is_refused(self, action: str) -> None:
+        catalogue_rows()
+        every = contract_permissions()
+        holder, other = role_with([action]), role_with(set(every) - {action})
+        for o in _by_permission(action):
+            refused(call(session_client(other), o), o[0], o[1], 403, "ACCESS_DENIED")
+            r = call(session_client(holder), o)
+            assert r.status_code < 500, (_name(o), r.content)
+>           assert (r.status_code == 403) is (_name(o) in NARROWER), (_name(o), r.content)
+E           AssertionError: ('revokeAiToolPermission', b'{"type":"https://errors.aleekhan.invalid/ACCESS_DENIED","title":"Access denied","status":...8\xb1\xd8\xa7 \xd9\x86\xd8\xaf\xd8\xa7\xd8\xb1\xdb\x8c\xd8\xaf.","request_id":"47925be7-6c5a-4ca8-b715-457900ea01d3"}')
+E           assert (403 == 403) is ('revokeAiToolPermission' in {'disableAiGateway', 'discardDeadLetter', 'enableAiGateway', 'getEffectiveFormLayout', 'replayDeadLetter', 'setAiBudget'})
+E            +  where 403 = <Response status_code=403, "application/problem+json">.status_code
+E            +  and   'revokeAiToolPermission' = _name(('/admin/ai/tool-permissions/{tool_permission_id}/revoke', 'post', {'tags': ['ai-administration'], 'operationId': 'rev...summary': 'ACTIVE to REVOKED, effective at the next tool call', 'x-aleekhan-permission': 'ai.tool_policy.revoke', ...}))
+
+platform_core/tests/test_api_phase11_contract.py:177: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-23T11:21:03.419+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3fdd0ca8-6818-4c6e-bc37-468a8026bdc3", "event": "http_request", "method": "POST", "path": "/api/v1/admin/ai/tool-permissions/b84d0608-5a04-4899-82b4-66e609c01da3/revoke", "status": 403, "duration_ms": 10.6, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-23T11:21:03.420+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/admin/ai/tool-permissions/b84d0608-5a04-4899-82b4-66e609c01da3/revoke", "request_id": "3fdd0ca8-6818-4c6e-bc37-468a8026bdc3"}
+{"ts": "2026-12-23T11:21:03.459+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "47925be7-6c5a-4ca8-b715-457900ea01d3", "event": "http_request", "method": "POST", "path": "/api/v1/admin/ai/tool-permissions/759c5bdb-17aa-48a3-bf61-7f166966a060/revoke", "status": 403, "duration_ms": 25.3, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-23T11:21:03.459+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/admin/ai/tool-permissions/759c5bdb-17aa-48a3-bf61-7f166966a060/revoke", "request_id": "47925be7-6c5a-4ca8-b715-457900ea01d3"}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/admin/ai/tool-permissions/b84d0608-5a04-4899-82b4-66e609c01da3/revoke
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/admin/ai/tool-permissions/759c5bdb-17aa-48a3-bf61-7f166966a060/revoke
+______________________ test_only_the_owner_revokes_a_tool ______________________
+
+aw = AiWorld(seer=Who(user=<User: syn.user.dc6a034f [ACTIVE]>, caller=Caller(user_id=UUID('857f958a-10cf-4a65-bd92-7c5c6c46...ustomerBrand: 347c94da-283b-4db6-ac61-48ff84fdbf3b>, order=<CustomerOrder: SO-1300-0823751897>, serial=<Serial: 63001>)
+
+    def test_only_the_owner_revokes_a_tool(aw: AiWorld) -> None:
+        row = AiToolPermission.objects.filter(status="ACTIVE").first()
+>       assert row is not None
+E       assert None is not None
+
+platform_core/tests/test_api_phase11_hardening.py:270: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase11_contract.py::TestCommitted::test_holder_passes_and_everybody_else_is_refused[ai.tool_policy.revoke]
+FAILED platform_core/tests/test_api_phase11_hardening.py::test_only_the_owner_revokes_a_tool
+2 failed, 76 passed in 178.63s (0:02:58)

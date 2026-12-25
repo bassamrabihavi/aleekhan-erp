@@ -13,6 +13,10 @@ solver worker queue (``capacity_solve``; reasons ``CAPACITY_SOLVE_STALE`` / ``CA
 the planning input consumer (``PLANNING_INPUT_LOST``; open repair needs are counted only). 06.7: the warehouse
 input consumer and the Rahkaran stock import retries (``warehouse_inputs``; reasons ``WAREHOUSE_INPUT_LOST`` /
 ``WAREHOUSE_INPUT_BACKLOG`` / ``RAHKARAN_IMPORT_FAILED``; open input needs are counted only).
+11.6: the console runners (``runners``; reasons ``RUNNER_NEVER_SEEN`` / ``RUNNER_SILENT`` / ``RUNNER_LOST`` /
+``RUNNER_SLOW``), the queues of housekeeping, rule simulation and assistant (``queues``; reasons
+``<QUEUE>_QUEUE_BACKLOG`` / ``_RUN_STALE`` / ``_RUN_SLOW``) and the assistant (``assistant``; reasons
+``AI_GATEWAY_COST_STOP`` / ``AI_TEXTS_OVERDUE``).
 ``--json`` prints one JSON object; ``--fail-on warn`` exits 1 on ``warn`` (cron / systemd timer / monitoring
 agent). Machine error codes only; no actor ids, hostnames or exception texts.
 """
@@ -24,6 +28,8 @@ from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
+from platform_core.ops.assistant_health import assistant_health, assistant_line, assistant_verdict
+from platform_core.ops.health import runner_status
 from platform_core.ops.monitoring import (
     bom_dry_run_health,
     bom_dry_run_verdict,
@@ -58,6 +64,8 @@ class Command(BaseCommand):
         bom_dry = bom_dry_run_health(using=options["database"])  # 04.7: the legacy BOM dry-run reader
         solve = capacity_solve_health(using=options["database"])  # 05.6: the capacity solver worker
         wh = warehouse_inputs_health(using=options["database"])  # 06.7: warehouse inputs + Rahkaran import
+        runs, run_reasons = runner_status(using=options["database"])  # 11.6: runners and their queues
+        assistant = assistant_health(using=options["database"])  # 11.6
         reasons = [
             *reasons,
             *import_verdict(imports),
@@ -65,6 +73,8 @@ class Command(BaseCommand):
             *bom_dry_run_verdict(bom_dry),
             *capacity_solve_verdict(solve),
             *warehouse_inputs_verdict(wh),
+            *run_reasons,
+            *assistant_verdict(assistant),
         ]
         verdict = "warn" if reasons else verdict
         if options["json"]:
@@ -77,6 +87,8 @@ class Command(BaseCommand):
                 "bom_dry_run": bom_dry.as_dict(),
                 "capacity_solve": solve.as_dict(),
                 "warehouse_inputs": wh.as_dict(),
+                **runs,
+                "assistant": assistant.as_dict(),
             }
             self.stdout.write(json.dumps(body, sort_keys=True))
         else:
@@ -128,6 +140,18 @@ class Command(BaseCommand):
                 f"import_failures_24h={sum(h['import']['failures_24h'].values())} "
                 f"last_import_failed_attempts={h['import']['last_failed_attempts']}"
             )
+            for key, r in runs["runners"].items():
+                self.stdout.write(
+                    f"runner {key}: state={r['state']} last_seen_at={r['last_seen_at']} "
+                    f"reasons={','.join(r['reason_codes']) or '-'}"
+                )
+            for key, q in runs["queues"].items():
+                self.stdout.write(
+                    f"queue {key}: waiting={q['waiting']} running={q['running']} failed_24h={q['failed']} "
+                    f"oldest_waiting_age_seconds={q['oldest_waiting_age_seconds']} "
+                    f"reasons={','.join(q['reason_codes']) or '-'}"
+                )
+            self.stdout.write(assistant_line(assistant.as_dict()))
             self.stdout.write(f"verdict: {verdict} {' '.join(reasons)}".rstrip())
         if options["fail_on"] == "warn" and verdict == "warn":
             raise CommandError(f"housekeeping verdict {verdict} ({','.join(reasons)})", returncode=1)

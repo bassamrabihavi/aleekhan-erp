@@ -1,0 +1,106 @@
+# command: python /tmp/keyfaults.py
+# cwd: /tmp/keyscopy/backend
+# env: ALEEKHAN_TEST_DB_NAME=test_ai_keys_f PGPORT=5433
+# started (UTC): 2026-12-24T06:39:24Z
+# ---- output
+control, without a fault:
+      54 passed in 61.11s (0:01:01)
+CAUGHT  a second creator replaces the key 
+      2 failed, 52 deselected in 0.46s 
+      failed: test_a_key_is_a_private_file_and_is_never_replaced, test_many_creators_and_readers_get_one_whole_key
+CAUGHT  the key is written under its final name 
+      1 failed, 53 deselected in 0.42s 
+      failed: test_nobody_sees_a_key_before_it_is_complete
+CAUGHT  a destroyed key is read when a copy brings it back 
+      1 failed, 53 deselected in 0.39s 
+      failed: test_a_destroyed_name_never_comes_back
+CAUGHT  a destroyed name gets a new key 
+      1 failed, 1 passed, 52 deselected in 3.60s 
+      failed: test_a_destroyed_name_never_comes_back
+CAUGHT  the rest of a crashed creation survives the destruction 
+      1 failed, 53 deselected in 0.39s 
+      failed: test_a_destroyed_name_never_comes_back
+CAUGHT  the file goes before the marker 
+      1 failed, 53 deselected, 1 error in 2.24s 
+      failed: test_a_crash_before_the_file_is_gone_is_finished_by_the_next_pass
+CAUGHT  owner and mode of the directory are not looked at 
+      3 failed, 11 passed, 40 deselected in 18.29s 
+      failed: test_without_a_safe_directory_nothing_is_stored_and_nothing_is_turned_on[open, test_without_a_safe_directory_nothing_is_stored_and_nothing_is_turned_on[another, test_without_a_safe_directory_nothing_is_stored_and_nothing_is_turned_on[readable
+CAUGHT  the mode of a key file is not looked at 
+      1 failed, 13 passed, 40 deselected in 19.76s 
+      failed: test_without_a_safe_directory_nothing_is_stored_and_nothing_is_turned_on[readable
+CAUGHT  a half usable directory is accepted 
+      2 failed, 12 passed, 40 deselected in 19.99s 
+      failed: test_without_a_safe_directory_nothing_is_stored_and_nothing_is_turned_on[read, test_without_a_safe_directory_nothing_is_stored_and_nothing_is_turned_on[volume
+CAUGHT  a link is followed 
+      1 failed, 13 passed, 40 deselected in 20.78s 
+      failed: test_without_a_safe_directory_nothing_is_stored_and_nothing_is_turned_on[linked
+CAUGHT  a directory inside the stored files is accepted 
+      1 failed, 13 passed, 40 deselected in 19.85s 
+      failed: test_without_a_safe_directory_nothing_is_stored_and_nothing_is_turned_on[inside
+CAUGHT  the path of the directory is in the error 
+      3 failed, 11 passed, 40 deselected in 18.76s 
+      failed: test_without_a_safe_directory_nothing_is_stored_and_nothing_is_turned_on[missing], test_without_a_safe_directory_nothing_is_stored_and_nothing_is_turned_on[disk, test_without_a_safe_directory_nothing_is_stored_and_nothing_is_turned_on[linked
+CAUGHT  a lost key is replaced by a new one of its name 
+      1 failed, 53 deselected in 1.39s 
+      failed: test_a_key_that_is_lost_is_not_replaced
+CAUGHT  a month in the local time zone (+3:30) 
+      1 failed, 53 deselected in 1.44s 
+      failed: test_the_month_changes_at_midnight_utc
+CAUGHT  a note does not keep the key 
+      1 failed, 4 passed, 49 deselected in 7.25s 
+      failed: test_one_text_left_keeps_the_key[note]
+CAUGHT  only the question keeps the key, not its other texts 
+      2 failed, 3 passed, 49 deselected in 6.95s 
+      failed: test_one_text_left_keeps_the_key[outbound_question], test_one_text_left_keeps_the_key[references]
+CAUGHT  rows are not asked before a destruction 
+      7 failed, 47 deselected in 11.68s 
+      failed: test_one_text_left_keeps_the_key[title], test_one_text_left_keeps_the_key[question], test_one_text_left_keeps_the_key[outbound_question], test_one_text_left_keeps_the_key[references], test_one_text_left_keeps_the_key[note], test_a_living_title_keeps_its_old_key_because_the_database_refuses_a_new_one
+CAUGHT  rows are asked before the lock, not under it 
+      1 failed, 53 deselected in 3.68s 
+      failed: test_a_writer_that_was_first_keeps_the_key
+CAUGHT  the time is not asked, only the rows 
+      2 failed, 1 passed, 51 deselected in 6.01s 
+      failed: test_a_key_is_destroyed_when_the_last_text_of_its_month_can_be_gone, test_a_month_without_rows_waits_for_the_same_day
+CAUGHT  the 90 days count from the start of the month 
+      2 failed, 1 passed, 51 deselected in 5.02s 
+      failed: test_a_key_is_destroyed_when_the_last_text_of_its_month_can_be_gone, test_a_month_without_rows_waits_for_the_same_day
+CAUGHT  a shorter entry in the database shortens the time 
+      1 failed, 53 deselected in 2.50s 
+      failed: test_the_key_of_the_running_month_is_never_destroyed
+CAUGHT  keys are destroyed although a text could not be deleted 
+      1 failed, 53 deselected in 2.41s 
+      failed: test_no_key_is_destroyed_when_a_text_could_not_be_deleted
+CAUGHT  a destruction without a record is never recorded 
+      2 failed, 52 deselected in 4.46s 
+      failed: test_a_crash_after_the_file_is_gone_leaves_no_false_record_and_the_next_pass_writes_it, test_texts_whose_key_is_gone_are_named_and_deleted_and_stop_nothing
+CAUGHT  a second pass writes a second record 
+      1 failed, 53 deselected in 2.46s 
+      failed: test_many_passes_at_once_write_one_record
+CAUGHT  a new text does not look whether its key is still there 
+      2 failed, 52 deselected in 5.20s 
+      failed: test_a_writer_that_was_late_stores_nothing, test_texts_whose_key_is_gone_are_named_and_deleted_and_stop_nothing
+CAUGHT  one closed text stops the whole list 
+      1 failed, 53 deselected in 2.62s 
+      failed: test_texts_whose_key_is_gone_are_named_and_deleted_and_stop_nothing
+CAUGHT  sources of a closed answer are shown without its rights 
+      1 failed, 53 deselected in 2.37s 
+      failed: test_texts_whose_key_is_gone_are_named_and_deleted_and_stop_nothing
+CAUGHT  a waiting question without key is started 
+      1 failed, 53 deselected in 2.93s 
+      failed: test_texts_whose_key_is_gone_are_named_and_deleted_and_stop_nothing
+CAUGHT  an answer without key breaks the end of the run 
+      1 failed, 1 passed, 52 deselected in 3.92s 
+      failed: test_an_answer_that_cannot_be_sealed_is_no_answer[key]
+CAUGHT  the gateway is turned on without a key 
+      13 failed, 1 passed, 40 deselected in 15.34s 
+      failed: test_without_a_safe_directory_nothing_is_stored_and_nothing_is_turned_on[not, test_without_a_safe_directory_nothing_is_stored_and_nothing_is_turned_on[missing], test_without_a_safe_directory_nothing_is_stored_and_nothing_is_turned_on[a, test_without_a_safe_directory_nothing_is_stored_and_nothing_is_turned_on[a, test_without_a_safe_directory_nothing_is_stored_and_nothing_is_turned_on[open, test_without_a_safe_directory_nothing_is_stored_and_nothing_is_turned_on[read
+CAUGHT  an overdue key is not reported 
+      1 failed, 53 deselected in 1.92s 
+      failed: test_the_monitoring_names_both_faults
+CAUGHT  a wrong directory is not reported 
+      1 failed, 53 deselected in 2.08s 
+      failed: test_the_monitoring_names_both_faults
+32 of 32 caught
+# ---- exit code: 0
+# finished (UTC): 2026-12-24T06:44:47Z

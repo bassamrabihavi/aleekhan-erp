@@ -6,6 +6,7 @@ import { BootErrorScreen, LoginScreen, MfaEnrolmentScreen, MfaScreen, PasswordCh
 import { AppShell } from "./components/AppShell";
 import { PageErrorBoundary } from "./components/ErrorBoundary";
 import { LoadingState } from "./components/States";
+import { AssistantPage } from "./pages/AssistantPage";
 import { ChangesPage } from "./pages/ChangesPage";
 import { CodeRulesPage } from "./pages/CodeRulesPage";
 import { CustomersPage } from "./pages/CustomersPage";
@@ -33,6 +34,7 @@ import { ImportsPage } from "./pages/ImportsPage";
 import { MaterialQaPage } from "./pages/MaterialQaPage";
 import { ReconciliationPage } from "./pages/ReconciliationPage";
 import { RequirementsPage } from "./pages/RequirementsPage";
+import { RulesPage } from "./pages/RulesPage";
 import { SeparationPage } from "./pages/SeparationPage";
 import { StockPage } from "./pages/StockPage";
 import { useRoute } from "./lib/router";
@@ -49,8 +51,10 @@ const TITLES: Record<string, string> = {
   "/documents": "اسناد",
   "/org": "درخت سازمانی",
   "/security": "امنیت و کاربران",
-  "/parameters": "پارامترها",
+  "/parameters": "پارامترها و چیدمان صفحه‌ها",
+  "/assistant": "دستیار هوشمند سازمانی",
   "/ops": "سلامت سامانه و Job",
+  "/rules": "داده‌های پایه و موتور قوانین",
   "/me/sessions": "جلسه‌های من",
   "/status": "وضعیت سامانه",
   "/serials": "مرکز کنترل سریال",
@@ -102,7 +106,7 @@ function Phase05Route({ route }: { route: string }) {
   );
 }
 
-/** The record id after a PHASE_06 page path (`/warehouse/gaps/{id}`), or null. */
+/** The record id after a page path (`/warehouse/gaps/{id}`), or null. */
 function idAfter(route: string, prefix: string): string | null {
   const rest = route.slice(prefix.length).split("/").filter(Boolean)[0];
   return rest && /^[0-9a-f-]{36}$/i.test(rest) ? rest : null;
@@ -142,8 +146,12 @@ function Page({ route }: { route: string }) {
       return <SecurityPage />;
     case "/parameters":
       return <ParametersPage />;
+    case "/assistant":
+      return <AssistantPage conversationId={idAfter(route, "/assistant")} />;
     case "/ops":
       return <OpsPage />;
+    case "/rules":
+      return <RulesPage ruleId={idAfter(route, "/rules")} />;
     case "/serials":
       return <SerialCenterPage />;
     case "/orders":

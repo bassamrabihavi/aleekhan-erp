@@ -67,6 +67,7 @@ echo "E2E_SCREENSHOT_DIR set: $([ -n "${E2E_SCREENSHOT_DIR:-}" ] && echo yes || 
 
 cleanup() {
   [ -n "${E2E_STORAGE:-}" ] && rm -rf "$E2E_STORAGE"
+  [ -n "${E2E_AI_KEYS:-}" ] && rm -rf "$E2E_AI_KEYS"
   echo "== drop throw-away database $DB"
   "$PSQL" -d postgres -v ON_ERROR_STOP=1 -qc "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null || echo "WARN: drop failed" >&2
 }
@@ -76,6 +77,10 @@ echo "== server: $("$PSQL" -d postgres -Atc 'SHOW server_version')"
 echo "== create throw-away database $DB"
 "$PSQL" -d postgres -v ON_ERROR_STOP=1 -qc "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null || exit 1
 "$PSQL" -d postgres -v ON_ERROR_STOP=1 -qc "CREATE DATABASE $DB ENCODING 'UTF8' TEMPLATE template0" >/dev/null || exit 1
+# REV-1182: a random mark of this run on the database itself; TEST-ONLY servers refuse a database without it.
+E2E_DB_MARKER="aleekhan-e2e-throwaway:$("$E2E_PYTHON" -c 'import secrets; print(secrets.token_hex(16))' | tr -d '\r')"
+export E2E_DB_MARKER
+"$PSQL" -d postgres -v ON_ERROR_STOP=1 -qc "COMMENT ON DATABASE $DB IS '$E2E_DB_MARKER'" >/dev/null || exit 1
 
 # Backend env for runserver (dev). The build commit is the real HEAD so the UI can be tied to a commit.
 export PGDATABASE="$DB"
@@ -97,10 +102,14 @@ ALEEKHAN_DATA_KEYS="e2e:$("$E2E_PYTHON" -c 'import base64, secrets; print(base64
 export ALEEKHAN_DATA_KEYS
 export ALEEKHAN_DATA_KEY_CURRENT=e2e
 E2E_STORAGE="$(mktemp -d)"
+# The keys of the assistant's texts (11.7): a throw-away directory of their own, outside the stored files.
+E2E_AI_KEYS="$(mktemp -d)"
 if command -v cygpath >/dev/null 2>&1; then
   export ALEEKHAN_DOCUMENT_STORAGE_ROOT="$(cygpath -m "$E2E_STORAGE")"  # Windows Python needs a native path
+  export ALEEKHAN_AI_KEY_DIR="$(cygpath -m "$E2E_AI_KEYS")"
 else
   export ALEEKHAN_DOCUMENT_STORAGE_ROOT="$E2E_STORAGE"
+  export ALEEKHAN_AI_KEY_DIR="$E2E_AI_KEYS"
 fi
 
 echo "== migrate (ALEEKHAN_ENV=dev, db=$DB)"

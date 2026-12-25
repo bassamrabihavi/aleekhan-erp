@@ -69,6 +69,9 @@ counts already include the ``dxf_extraction`` job runs):
   ``RAHKARAN_IMPORT_FAILED`` (``warn``).
 * The PHASE_06 events (``warehouse``, ``qa``, ``supply``, ``platform.integration``) are families of
   :func:`event_families`.
+
+11.6 (PHASE_11): the state of the assistant and its overdue texts (``ops/assistant_health``) are in both
+commands; the runners and the queues of PHASE_11 (``ops/health.runner_status``) are in ``job_status``.
 """
 
 from __future__ import annotations
@@ -91,6 +94,8 @@ from platform_core.models import (
     DeliveryStatus,
     OutboxEvent,
 )
+
+from .assistant_health import AssistantHealth, assistant_health, assistant_verdict
 
 # TECHNICAL DEFAULT: a due event waiting longer than this = the dispatcher is not keeping up / not running.
 DUE_BACKLOG_WARN: Final = timedelta(minutes=15)
@@ -757,6 +762,7 @@ class OutboxSnapshot:
     families: dict[str, dict[str, int]] = field(default_factory=dict)
     dxf_extraction: DxfExtractionHealth | None = None
     bom_dry_run: BomDryRunHealth | None = None
+    assistant: AssistantHealth | None = None
 
     def as_dict(self) -> dict[str, Any]:
         def ts(v: datetime | None) -> str | None:
@@ -782,6 +788,7 @@ class OutboxSnapshot:
             "event_families": {k: dict(v) for k, v in self.families.items()},
             "dxf_extraction": self.dxf_extraction.as_dict() if self.dxf_extraction is not None else None,
             "bom_dry_run": self.bom_dry_run.as_dict() if self.bom_dry_run is not None else None,
+            "assistant": self.assistant.as_dict() if self.assistant is not None else None,
         }
 
 
@@ -828,6 +835,8 @@ def outbox_snapshot(
     reasons.extend(dxf_extraction_verdict(dxf))
     bom_dry = bom_dry_run_health(using=using, now=now)
     reasons.extend(bom_dry_run_verdict(bom_dry))
+    assistant = assistant_health(using=using, now=now)
+    reasons.extend(assistant_verdict(assistant))
     verdict = "critical" if dead else ("warn" if reasons else "ok")
     return OutboxSnapshot(
         checked_at=now,
@@ -849,4 +858,5 @@ def outbox_snapshot(
         families=event_families(using=using),
         dxf_extraction=dxf,
         bom_dry_run=bom_dry,
+        assistant=assistant,
     )

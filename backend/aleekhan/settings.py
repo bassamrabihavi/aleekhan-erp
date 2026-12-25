@@ -224,6 +224,11 @@ ALEEKHAN_THROTTLE_RATES: dict[str, str] = {
     # rule is the DEC-051 lockout 5 failures / 15 min). Per client IP and per attempted username (hashed key).
     "login_ip": _env_rate("ALEEKHAN_RATE_LOGIN_IP", "20/min"),
     "login_user": _env_rate("ALEEKHAN_RATE_LOGIN_USER", "10/min"),
+    # 11.4 (TECHNICAL DEFAULTS), per person: the assistant with its polling, text brought to it, and costly
+    # operations (health reading, simulation, preview, refused force stop).
+    "assistant": _env_rate("ALEEKHAN_RATE_ASSISTANT", "120/min"),
+    "assistant_ask": _env_rate("ALEEKHAN_RATE_ASSISTANT_ASK", "10/min"),
+    "costly": _env_rate("ALEEKHAN_RATE_COSTLY", "30/min"),
 }
 
 # REV-0015: behind the DEC-042 reverse proxy every client would share the proxy's IP bucket if NUM_PROXIES
@@ -290,6 +295,13 @@ ALEEKHAN_DATA_KEYS = _env_data_keys()
 ALEEKHAN_DATA_KEY_CURRENT = os.environ.get("ALEEKHAN_DATA_KEY_CURRENT", "").strip()
 if ALEEKHAN_DATA_KEY_CURRENT and ALEEKHAN_DATA_KEY_CURRENT not in ALEEKHAN_DATA_KEYS:
     raise ImproperlyConfigured("ALEEKHAN_DATA_KEY_CURRENT must name a key of ALEEKHAN_DATA_KEYS")
+
+# Directory of the monthly keys of the assistant's texts (DEC-137, step 11.7; identity/key_store.py):
+# absolute, 0700, owned by the user of the program, on no volume that is backed up with the database dumps.
+# The program makes and destroys the keys itself. Empty = the assistant cannot be turned on.
+ALEEKHAN_AI_KEY_DIR = os.environ.get("ALEEKHAN_AI_KEY_DIR", "").strip()
+if ALEEKHAN_AI_KEY_DIR and not os.path.isabs(ALEEKHAN_AI_KEY_DIR):
+    raise ImproperlyConfigured("ALEEKHAN_AI_KEY_DIR must be an absolute path")
 
 # ---------------------------------------------------------------------------------- documents (DEC-053)
 # Root folder of stored files: must be on the encrypted server volume (ST-A); files are additionally encrypted

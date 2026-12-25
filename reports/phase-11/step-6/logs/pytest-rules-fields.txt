@@ -1,0 +1,7 @@
+$ pytest platform_core/tests/test_phase11_rules.py platform_core/tests/test_phase11_fields.py platform_core/tests/test_phase11_review_r1.py platform_core/tests/test_phase11_expression.py platform_core/tests/test_phase11_schema.py platform_core/tests/test_phase11_migrations.py
+........................................................................ [ 27%]
+........................................................................ [ 54%]
+........................................................................ [ 82%]
+...............................................                          [100%]
+263 passed in 218.94s (0:03:38)
+exit=0

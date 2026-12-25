@@ -215,6 +215,15 @@ def test_login_attempts_append_only_and_retention_guard() -> None:
         LoginAttempt.objects.create(username_attempted="x", outcome="PASSWORD_SHOWN", network_zone="UNKNOWN")
 
 
+TOKEN_COUNTERS = {
+    "platform_ai_budget.tariff_unit_tokens",
+    "platform_ai_request.input_tokens",
+    "platform_ai_request.output_tokens",
+    "platform_ai_usage.input_tokens",
+    "platform_ai_usage.output_tokens",
+}
+
+
 def test_no_password_or_secret_columns_in_clear() -> None:
     """Secrets are hashes/ciphertext only: no column named like a clear password/secret/token."""
     with connection.cursor() as cur:
@@ -224,7 +233,15 @@ def test_no_password_or_secret_columns_in_clear() -> None:
             "AND column_name ~ '(password|secret|token|recovery_code|session_key)'"
         )
         cols = {f"{t}.{c}" for t, c in cur.fetchall()}
-    assert cols == {
+        cur.execute(
+            "SELECT table_name || '.' || column_name, data_type FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND table_name || '.' || column_name = ANY(%s)",
+            [sorted(TOKEN_COUNTERS)],
+        )
+        types = dict(cur.fetchall())
+    # PHASE_11 / 11.2: how many tokens a provider counted (its price unit). A number cannot hold a secret.
+    assert set(types) == TOKEN_COUNTERS and set(types.values()) <= {"integer", "bigint"}, types
+    assert cols - TOKEN_COUNTERS == {
         "platform_credential.password_hash",
         "platform_password_history.password_hash",
         "platform_mfa_factor.secret_ciphertext",

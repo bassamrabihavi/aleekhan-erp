@@ -147,6 +147,26 @@ seed without the warehouse consumer (`DRILL_WAREHOUSE_CONSUMER=0`, a system on w
 is 0059, scenario I stops at 0050 and compares with a fresh 0050. Pytest twins: `test_phase06_migrations.py`,
 `test_phase06_matrix.py`.
 
+## 3g. PHASE_11 migrations 1101-1104 (11.7 rehearsal, preparatory; temporary numbers)
+
+| Migration | Reverse | Data note |
+|---|---|---|
+| 1104 two people for a retirement (DEC-135, APPROVED) | yes while no PHASE_11 row exists; **otherwise refused** (`PHASE11_ROLLBACK_REFUSED` + table) | checks for 1103 as well, so the guards of 1104 are not lost when 1103 would refuse |
+| 1103 seed and rollback guard | the same refusal | the health samples count too (how long they are kept is DEC-142, open) |
+| 1101-1102 tables, guards | yes, only after 1103 | drops the tables |
+
+Rehearsal: scenarios A-L take 1104-1101 down and up again without PHASE_11 rows (schema equal to a fresh one). Scenario M has rows
+(`drill_phase11.py`): `migrate platform_core 0060` is refused at once, 1101-1104 stay applied, counts and invariants are the same
+file before and after, the texts still open. Pytest twin: `test_phase11_migrations.py`.
+
+On a system in use the migrations are therefore **not** taken back. What helps instead, from small to large:
+
+1. A wrong rule or layout: put the earlier version back (`rollbackRule`, `rollbackFormLayout`), by two people. It is a new version, no
+   history is lost. Tested in `test_phase11_rules.py`, `test_phase11_fields.py`, the drill and the check of the database roles.
+2. Trouble with the assistant: the owner turns it off. It works at once and needs no release.
+3. A fault in the program: code-only rollback (section 2); the tables stay and are unused by the older code.
+4. Only then a restore (`BACKUP_RESTORE.md`, sections 4 and 12).
+
 ## 4. Frontend rollback
 
 The UI is a static bundle served by the reverse proxy: redeploy the previous `frontend/dist` (its file hashes

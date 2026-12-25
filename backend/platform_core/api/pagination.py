@@ -43,7 +43,8 @@ class AleekhanCursorPagination(CursorPagination):
         raw = request.query_params.get(self.page_size_query_param)
         if raw is None:
             return self.page_size
-        if not raw.isascii() or not raw.isdigit() or not 1 <= int(raw) <= MAX_PAGE_SIZE:
+        # the length first: Python refuses to convert thousands of digits
+        if len(raw) > 9 or not raw.isascii() or not raw.isdigit() or not 1 <= int(raw) <= MAX_PAGE_SIZE:
             raise ValidationFailed(
                 f"page_size must be an integer between 1 and {MAX_PAGE_SIZE}",
                 errors=[FieldError(field="page_size", code="OUT_OF_RANGE")],

@@ -1,0 +1,36 @@
+# command: /tmp/p11venv/v/bin/python -m pytest -q --create-db -p no:cacheprovider platform_core/tests/test_phase11_ai.py platform_core/tests/test_phase11_ai_filter.py platform_core/tests/test_phase11_ai_races.py platform_core/tests/test_phase11_ai_review_r1.py platform_core/tests/test_phase11_ai_review_r2.py platform_core/tests/test_phase11_ai_static.py platform_core/tests/test_phase11_ai_system_ids.py platform_core/tests/test_phase11_db_races.py platform_core/tests/test_phase11_engine_races.py platform_core/tests/test_phase11_events.py platform_core/tests/test_phase11_expression.py platform_core/tests/test_phase11_fake_server_guard.py platform_core/tests/test_phase11_fields.py platform_core/tests/test_phase11_integration.py platform_core/tests/test_phase11_migrations.py platform_core/tests/test_phase11_monitoring.py platform_core/tests/test_phase11_review_r1.py platform_core/tests/test_phase11_rules.py platform_core/tests/test_phase11_schema.py platform_core/tests/test_phase11_step7_permissions.py platform_core/tests/test_phase11_step7_privacy.py platform_core/tests/test_api_phase11_contract.py platform_core/tests/test_api_phase11_flows.py platform_core/tests/test_api_phase11_hardening.py platform_core/tests/test_api_contract_planned_phase11.py platform_core/tests/test_log_redaction.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5433
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_p117a
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T03:42:03Z
+# ---- output
+........................................................................ [  4%]
+........................................................................ [  9%]
+........................................................................ [ 14%]
+........................................................................ [ 19%]
+........................................................................ [ 23%]
+........................................................................ [ 28%]
+........................................................................ [ 33%]
+........................................................................ [ 38%]
+........................................................................ [ 42%]
+........................................................................ [ 47%]
+........................................................................ [ 52%]
+........................................................................ [ 57%]
+........................................................................ [ 62%]
+........................................................................ [ 66%]
+........................................................................ [ 71%]
+........................................................................ [ 76%]
+........................................................................ [ 81%]
+........................................................................ [ 85%]
+........................................................................ [ 90%]
+........................................................................ [ 95%]
+.....................................................................    [100%]
+1509 passed in 1025.40s (0:17:05)
+# exit code: 0
+# finished (UTC): 2026-12-24T03:59:10Z

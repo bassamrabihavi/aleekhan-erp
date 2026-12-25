@@ -1,0 +1,41 @@
+........................................................................ [ 29%]
+........................................................................ [ 59%]
+...............................................................F........ [ 88%]
+............................                                             [100%]
+=================================== FAILURES ===================================
+_______ test_blocked_operations_are_refused_and_decided_ones_are_logged ________
+
+    def test_blocked_operations_are_refused_and_decided_ones_are_logged() -> None:
+        registered, status = _decisions()
+        blocked, decided = _marks("x-aleekhan-blocked-by"), _marks("x-aleekhan-decided-by")
+        part = _marks("x-aleekhan-blocked-in-part-by")
+        assert blocked == REQUIRED_BLOCKS == {k: set(v) for k, v in _conv()["blocked_by_decisions"].items()}
+        assert part == IN_PART == {k: set(v) for k, v in _conv()["blocked_in_part_by_decisions"].items()}
+        assert decided == DECIDED
+        applied = _marks("x-aleekhan-provisional-by")
+        assert applied == PROVISIONAL == {k: set(v) for k, v in _conv()["provisional_by_decisions"].items()}
+        for op_id, numbers in applied.items():
+            assert all(f"{d} PROVISIONAL" in " ".join(_ops()[op_id]["description"].split()) for d in numbers), (
+                op_id
+            )
+        for op_id in blocked.keys() | part.keys():
+            op = _ops()[op_id]
+            assert "409" in op["responses"] and "RULE_NOT_APPROVED" in op["description"], op_id
+            for decision in blocked.get(op_id, set()) | part.get(op_id, set()):
+                assert decision in op["description"], (op_id, decision)
+        for decision in set().union(*blocked.values(), *part.values()):
+            assert decision in registered and status.get(decision) != "APPROVED", decision
+        assert {status.get(d) for v in decided.values() for d in v} == {"APPROVED"}
+>       assert {status.get(d) for v in applied.values() for d in v} == {"PROVISIONAL"}
+E       AssertionError: assert {None} == {'PROVISIONAL'}
+E         
+E         Extra items in the left set:
+E         None
+E         Extra items in the right set:
+E         'PROVISIONAL'
+E         Use -v to get more diff
+
+platform_core/tests/test_api_contract_planned_phase11.py:383: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_contract_planned_phase11.py::test_blocked_operations_are_refused_and_decided_ones_are_logged
+1 failed, 243 passed in 253.78s (0:04:13)

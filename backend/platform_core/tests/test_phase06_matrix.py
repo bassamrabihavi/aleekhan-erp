@@ -58,9 +58,7 @@ V62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")
 V63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")  # PHASE_04 DEC-011: PM -> 6.3
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 APP = "platform_core"
-# 06.4: 0056 DEC-095 (c) + 0057 REV-0641; 06.6: 0058 + 0059; 06.8: 0060 matrix v6.1 (DEC-015 (a)) + 0061
-# matrix v6.2 (DEC-017 (b)); DEC-011 signed sheet: 0062 matrix v6.3 + 0063 time method columns
-HEAD = (APP, "0063_dec011_time_method")
+HEAD = (APP, "1104_phase11_two_people")  # 11.2 (temporary number) on top of 0063
 BEFORE = (APP, "0053_phase06_rollback_guard")
 V61_BEFORE = (APP, "0059_phase06_profile_revision_decision_guard")
 V62_BEFORE = (APP, "0060_dec015_matrix_v61")
