@@ -1,0 +1,15 @@
+# orchestrator, e44e358b, 2026-12-25T01:31:27Z: pytest platform_core/tests/test_api_phase03_contract.py platform_core/tests/test_api_phase06_contract.py platform_core/tests/test_engine_uow_concurrency.py platform_core/tests/test_phase03_schema.py
+........................................................................ [ 13%]
+........................................................................ [ 27%]
+........................................................................ [ 40%]
+........................................................................ [ 54%]
+........................................................................ [ 67%]
+........................................................................ [ 81%]
+........................................................................ [ 94%]
+............................                                             [100%]
+============================= slowest 3 durations ==============================
+160.44s setup    platform_core/tests/test_api_phase03_contract.py::test_seeded_phase03_permissions_equal_the_operations_and_mfa_flags
+3.55s teardown platform_core/tests/test_api_phase06_contract.py::test_role_by_operation_grid_of_matrix_v6[production_manager]
+3.51s teardown platform_core/tests/test_api_phase06_contract.py::test_unknown_record_write_is_404_or_a_body_error_never_500[recordCountLine]
+532 passed in 703.88s (0:11:43)
+exit=0
