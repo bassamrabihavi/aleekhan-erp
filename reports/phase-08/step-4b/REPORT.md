@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_08 (NOT formally started)
 STEP: 08.4, second part
-COMMIT SHA: PENDING (on 67258190)
+COMMIT SHA: acd36b8f
 BRANCH/PR: claude/project-thread-30sdj2
 STATUS: every service of the engine that a person uses is reachable over HTTP; no UI
 LAST MIGRATION: NEW, 0808_phase08_matrix_v81 (rows only). PHASE_09 must depend on it
