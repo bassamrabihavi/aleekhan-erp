@@ -1,0 +1,5 @@
+$ pytest platform_core/tests/test_phase07_guards.py platform_core/tests/test_phase07_guards_flows.py
+Fri Dec 25 01:50:59 UTC 2026
+..............................................................           [100%]
+62 passed in 92.10s (0:01:32)
+exit 0

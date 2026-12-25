@@ -98,6 +98,8 @@ export const REASON7: Readonly<Record<string, string>> = {
   COMMAND_CANCELLED: "این ثبت رها شده بود و چیزی از آن ثبت نشد. اگر لازم است از نو ثبت کنید.",
   SHIFT_NOT_TODAY: "شیفت فقط در روز خودش باز یا برگردانده می‌شود.",
   HANDOVER_PENDING: "تحویل این شیفت قبلاً ثبت شده است.",
+  NO_HANDOVER_WAITS: "هیچ تحویلی منتظر تأیید سرپرست این شیفت نیست؛ جایگزینی لازم نیست.",
+  SUPERVISOR_NOT_OF_LINE: "این فرد اکنون سرپرست این خط نیست.",
   REASON_CODE_NOT_ACTIVE: "این علت در فهرست تأییدشده نیست.",
   MACHINE_DOWNTIME_REQUIRED: "این علت، توقف ثبت‌شده ماشین در نگهداری را لازم دارد.",
   STOP_OVERLAPS: "برای این زمان، توقف دیگری روی همین خط ثبت شده است.",
@@ -127,6 +129,8 @@ export const REASON7: Readonly<Record<string, string>> = {
   SCRAP_NOT_CONFIRMED: "ضایعات شدن کالای برگشتی تأیید نشده است.",
   APPROVER_IS_REQUESTER: "تأییدکننده نباید درخواست‌کننده باشد.",
   RECEIVER_IS_SENDER: "تحویل‌گیرنده نباید تحویل‌دهنده باشد.",
+  SUPERVISOR_HANDED_OVER: "کسی که شیفت قبل را تحویل داده است نمی‌تواند همان تحویل را تأیید کند.",
+  SUPERVISOR_IS_MANAGER: "مدیر تولید نمی‌تواند خودش یا مدیر تولید دیگری را سرپرست جایگزین کند.",
   RESOLVER_IS_AUTHOR: "تعیین تکلیف با کسی جز ثبت‌کننده است.",
   DECIDER_IS_SUBMITTER: "رأی کیفیت با کسی جز تحویل‌دهنده است.",
   CANCELLER_IS_RELEASER: "لغو با کسی جز آزادکننده است.",
@@ -146,6 +150,7 @@ export const REASON7: Readonly<Record<string, string>> = {
   OWN_LINE_RULE_NOT_APPROVED: "قاعده شروع کار روی خط دیگر تصویب نشده است.",
   SEND_BACK_RULE_NOT_APPROVED: "قاعده برگرداندن شمارش تحویل بین دو خط تصویب نشده است.",
   LATE_STOP_RULE_NOT_APPROVED: "قاعده ثبت دیرهنگام توقف خط تصویب نشده است.",
+  SUPERVISOR_RULE_NOT_APPROVED: "قاعده جایگزینی سرپرست غایب تصویب نشده است.",
   IDEMPOTENCY_PAYLOAD_MISMATCH: "ثبت قبلی شما با مقدار دیگری به سرور رسیده است؛ فهرست ثبت‌ها را ببینید.",
 };
 /** The start blockers that forbid the person the line itself: they are true of a paused work too. */

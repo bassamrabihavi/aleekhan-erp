@@ -5,7 +5,7 @@ the steps that lead from another line to the receiving one, in complete sets: th
 receiving line takes in only what its receiver counted and accepted (:func:`handed_left`), and the sending
 line keeps what was accepted: no undo and no scrap of it there (:func:`keeps_handed`, REV-1003).
 
-A count that both sides confirmed and that was wrong all the same (packet part 4, question 9 (a), provisional
+A count that both sides confirmed and that was wrong all the same (DEC-158 (a), provisional
 by the two-hour rule, switched in ``policy.PROVISIONAL``): the receiving line sends back what it did not use
 (:func:`send_back_transfer`), the sender counts and hands over again, the receiver counts anew. Both first
 figures stay in their row; the new handover names it in ``recount_of``.
@@ -26,7 +26,7 @@ from platform_core.engine.uow import UnitOfWork
 from . import ports
 from .batches import active_line, find_batch
 from .book import pieces
-from .handed import free_sets, senders_of, steps_to, to_recount, unused_sets
+from .handed import free_sets, left_by_sent_back, senders_of, steps_to, to_recount, unused_sets
 from .models import BatchTransfer, ProductionPosting
 from .p7common import (
     authorize,
@@ -229,6 +229,10 @@ def send_back_transfer(
     sender, who counts again. The server says how many, under the lock of the order, so nothing is used and
     sent back at once.
 
+    A set that stayed because it was used, and whose entry the receiving line took back afterwards, goes with
+    the next count that is sent back between the two lines (REV-1216); ``sent_back_qty`` may then be more
+    than that count.
+
     It corrects a record, so the turn is that of every correction (DEC-117 (a), DEC-154), by the shift of the
     receiving line that holds the count. Like an undo it is allowed under a hold of Quality."""
     row, why = _find(caller, CORRECT, batch_transfer_id, "to_line_id"), reason7(reason)
@@ -249,7 +253,8 @@ def send_back_transfer(
         i = s.batch_no(row.work_batch_id)
         if s.book.closed and row.work_batch.kind == "STANDARD":
             refuse(R7.WORK_ORDER_CLOSED)
-        back = min(row.received_qty, unused_sets(s, i, row.to_line_id, row.from_line_id))
+        lines = (row.to_line_id, row.from_line_id)
+        back = min(row.received_qty + left_by_sent_back(s, i, *lines), unused_sets(s, i, *lines))
         if back < 1:
             refuse(R7.TRANSFER_UNITS_USED, detail="the receiving line used all of it already")
         BatchTransfer.objects.filter(pk=row.pk).update(

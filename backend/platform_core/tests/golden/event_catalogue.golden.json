@@ -13142,6 +13142,37 @@
     }
    }
   },
+  "production.shift.supervisor_replaced": {
+   "event_type": "production.shift.supervisor_replaced",
+   "producer": "platform_core.production",
+   "aggregate_type": "production.shift",
+   "description": "shift of a line: supervisor replaced",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "line_id",
+      "shift_instance_id"
+     ],
+     "properties": {
+      "line_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "shift_instance_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
   "production.shift.target_revised": {
    "event_type": "production.shift.target_revised",
    "producer": "platform_core.production",

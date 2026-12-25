@@ -1,0 +1,7 @@
+$ pytest platform_core/tests/test_engine_rules_state.py platform_core/tests/test_phase07_display.py platform_core/tests/test_phase07_downtimes.py platform_core/tests/test_phase07_held.py platform_core/tests/test_phase07_interfaces.py platform_core/tests/test_phase07_late_stops.py platform_core/tests/test_phase07_own_line.py platform_core/tests/test_phase07_people.py platform_core/tests/test_phase07_reasons.py platform_core/tests/test_phase07_send_back.py platform_core/tests/test_phase07_shifts.py platform_core/tests/test_phase07_standin.py
+Fri Dec 25 01:17:28 UTC 2026
+........................................................................ [ 45%]
+........................................................................ [ 91%]
+..............                                                           [100%]
+158 passed in 255.49s (0:04:15)
+exit 0

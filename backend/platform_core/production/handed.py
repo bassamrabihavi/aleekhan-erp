@@ -46,7 +46,8 @@ def _related(s: Store, i: int) -> list[int]:
 
 
 def counted(batch_ids: Collection[uuid.UUID]) -> QuerySet[Any]:
-    """What was counted and accepted of these batches: ``sets`` of each handover, without those sent back."""
+    """What was counted and accepted of these batches: ``sets`` of each handover, without those sent back. The
+    figure of one row may be negative (REV-1216); the sum between two lines never is."""
     rows = BatchTransfer.objects.filter(work_batch_id__in=batch_ids, status__in=("ACCEPTED", "SENT_BACK"))
     left = F("received_qty") - Coalesce(F("sent_back_qty"), 0)
     return rows.annotate(sets=Coalesce(left, 0, output_field=IntegerField()))
@@ -87,6 +88,14 @@ def unused_sets(s: Store, i: int, line_id: uuid.UUID, sender: uuid.UUID) -> int:
         used = sum(s.book.batches[b].intake(o) for b in related if s.rows[b][o].line_id == line_id)
         left = min(left, (came * m - used) // m)
     return max(left, 0)
+
+
+def left_by_sent_back(s: Store, i: int, line_id: uuid.UUID, sender: uuid.UUID) -> int:
+    """Sets that the counts sent back between the two lines left with the receiving line, because they were
+    used then. None of these counts is sent back again, so the next one takes what became free of them."""
+    rows = counted([s.batches[b].pk for b in _related(s, i)])
+    rows = rows.filter(from_line_id=sender, to_line_id=line_id, status="SENT_BACK")
+    return sum(rows.values_list("sets", flat=True))
 
 
 def to_recount(s: Store, i: int, line_id: uuid.UUID, sender: uuid.UUID) -> BatchTransfer | None:

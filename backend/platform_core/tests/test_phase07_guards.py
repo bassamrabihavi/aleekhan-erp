@@ -1103,14 +1103,17 @@ def test_a_shift_closes_with_the_decision_on_its_handover() -> None:
     refused("shift_state", change(h, received_by=receiver, **end))
     refused("same_person", change(h, received_by=receiver, same_person=True, **end))
     # one person on both sides: allowed, and only with the marker
-    change(following, supervisor=giver)()
+    refused("instance_supervisor", change(following, supervisor=giver))  # never without who, when and why
+    with as_owner():  # as if the giver had opened the next shift
+        change(following, supervisor=giver)()
     refused("same_person", change(h, received_by=giver, **end))
     with pytest.raises(Rollback), transaction.atomic():
         change(h, received_by=giver, same_person=True, **{**end, "status": "ACCEPTED"})()
         change(shift, status="CLOSED")()
         check_now()
         raise Rollback
-    change(following, supervisor=receiver)()
+    with as_owner():
+        change(following, supervisor=receiver)()
     change(h, received_by=receiver, **end)()
     change(shift, status="CLOSED")()
     check_now()

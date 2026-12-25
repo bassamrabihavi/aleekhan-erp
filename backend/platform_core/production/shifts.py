@@ -178,7 +178,7 @@ def withdraw_shift(
 ) -> ShiftInstance:
     """A shift opened by mistake: only by the person who opened it, on the same day, while nothing hangs on it
     (an own wrong entry, as DEC-117 (a)). It then counts as never opened, and the right one can be opened.
-    Nobody else replaces the supervisor of a shift until the employer decides how."""
+    An absent supervisor is another matter: ``standin.replace_supervisor``."""
     shift, why = find_shift(caller, MANAGE, shift_instance_id), reason7(reason)
 
     def may() -> None:
@@ -188,7 +188,7 @@ def withdraw_shift(
         shift.refresh_from_db()
         check_version(shift, expected_version)
         edge7("production_shift_instance", shift.status, "WITHDRAWN")
-        if shift.supervisor_id != caller.user_id:
+        if caller.user_id != shift.supervisor_id or shift.replaced_supervisor_id is not None:
             raise AccessDenied("only the person who opened the shift withdraws it")
         if shift.business_date != local_day(db_now()):
             refuse(R7.SHIFT_NOT_TODAY, detail="a shift is withdrawn on its own day")
@@ -482,6 +482,8 @@ def decide_handover(
             refuse(R7.STATE_NOT_ALLOWED, detail="the shift of the next working day is not opened yet")
         if following.supervisor_id != caller.user_id:
             raise AccessDenied("only the supervisor of the next working day of the line decides")
+        if following.replaced_supervisor_id is not None and caller.user_id == row.given_by_id:
+            refuse(R7.SUPERVISOR_HANDED_OVER, detail="handed over after he took the place of another one")
         lines = {x.batch_operation_id: x for x in ShiftHandoverLine.objects.filter(handover=row)}
         if set(given) - set(lines):
             refuse(R7.INVALID, field="counts", detail="an operation is not part of this handover")

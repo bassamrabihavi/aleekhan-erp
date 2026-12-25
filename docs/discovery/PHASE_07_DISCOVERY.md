@@ -25,7 +25,7 @@ Short names: `DOMAIN`, `STATE_EVENT` = the files in `handoff/02_DOMAIN_CONTRACTS
 
 Companions: decisions `PHASE_07_DECISION_INPUTS.md` (DEC-018, DEC-112 … DEC-124; the decision register and older reports
 call them N7-1 … N7-13, N7-k = DEC-(111+k)), Persian packet
-`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (110 operations on 99 paths, 12 tags, 44
+`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (112 operations on 100 paths, 12 tags, 44
 permissions), test `backend/platform_core/tests/test_api_contract_planned_phase07.py`.
 
 ## 1. Acceptance cases and Gate trace
@@ -172,12 +172,12 @@ this branch ends at 0056 and other branches also add migrations.
 | `production_material_receipt`, `…_batch` | stock_ledger_entry_id, serial_id, accepted_qty?, state | UNIQUE(stock_ledger_entry_id); accepted ≥ 0 |
 | `production_material_consumption` | material_receipt_id, batch_operation_id, qty, kind, reverses_id? | qty > 0; append-only |
 | `production_material_return_request` | material_receipt_id, qty, as_remnant, status, posted_entry_id? | UNIQUE(posted_entry_id) |
-| `production_batch_transfer` | work_batch_id, from_line, to_line, proposed_qty, received_qty?, status; sent_back_qty?, _by?, _at?, send_back_reason, recount_of? | from ≠ to; receiver ≠ sender; an accepted count never changes, it is sent back once and counted again once |
-| `production_shift_instance` | line_id, business_date, calendar_revision_id, shift_id, planned_start / end, status, supervisor | UNIQUE(line, business_date, shift) |
+| `production_batch_transfer` | work_batch_id, from_line, to_line, proposed_qty, received_qty?, status; sent_back_qty?, _by?, _at?, send_back_reason, recount_of? | from ≠ to; receiver ≠ sender; an accepted count never changes, it is sent back once and counted again once; sent_back_qty ≤ received_qty + what earlier counts sent back left there (REV-1216) |
+| `production_shift_instance` | line_id, business_date, calendar_revision_id, shift_id, planned_start / end, status, supervisor; replaced_supervisor?, supervisor_replaced_by?, _at?, supervisor_replace_reason | UNIQUE(line, business_date, shift); all four or none; the new supervisor ≠ the old one, ≠ who named him, ≠ who handed over |
 | `production_shift_target_revision`, `production_shift_presence` | revision_no, target, source, reason; member_id, present | append-only targets; UNIQUE(shift, member) |
 | `production_shift_handover`, `…_line` | snapshot figures, given_by, received_by, same_person, status; counted_qty? | one per shift instance; snapshot immutable |
 | `production_reason_code` | kind, code, title_fa, outside_operator_control, needs_machine, status | UNIQUE(kind, code); approver ≠ proposer; a row names either its proposer or the decision it comes from (`decision_id`). Seeded: the six reasons of a line stop (F-3, DEC-119, employer 2026-12-24 08:26:36 UTC) with `outside_operator_control` NULL = not decided yet; nothing for pauses, scrap, rework, waste |
-| `production_downtime` | line_id, station_id?, activity_id?, reason_code_id, machine_downtime_id?, started_at, ended_at?, late_reason, status | ended > started; machine reference NOT NULL when the reason needs a machine; the service refuses a start before the day of the last shift of the line, or of an older open one (without a shift: today), unless the machine stop began earlier (REV-1031); a stop of a day that has ended is late: `late_reason` (packet part 4, question 10, 7.3.2) |
+| `production_downtime` | line_id, station_id?, activity_id?, reason_code_id, machine_downtime_id?, started_at, ended_at?, late_reason, status | ended > started; machine reference NOT NULL when the reason needs a machine; the service refuses a start before the day of the last shift of the line, or of an older open one (without a shift: today), unless the machine stop began earlier (REV-1031); a stop of a day that has ended is late: `late_reason` (DEC-159, 7.3.2) |
 | `production_station`, `production_terminal_device` | line_id, code, title; device_no, title, status, last_seen_at | UNIQUE(line, code); empty at start |
 | `production_offline_event` | device_event_id, device_id, device_seq, captured_by, kind, payload, payload_hash, device_time, received_at, clock_offset, result, transaction_id? | UNIQUE(device_event_id); UNIQUE(device, device_seq) among APPLIED ones; an APPLIED output or scrap has its own posting (UNIQUE), other kinds none; payload immutable |
 | `maintenance_order`, `maintenance_spare_part_need`, `maintenance_instrument`, `maintenance_calibration_record` | machine_id, kind, due_on, status; description, qty; instrument_no; calibrated_on, valid_until, certificate, result | valid_until ≥ calibrated_on, NOT NULL for PASS and NULL for FAIL; calibration records append-only; none ahead of time and none for a RETIRED instrument; no order for a RETIRED machine or a cancelled stop; `closed_at` not before the opening |
@@ -414,12 +414,13 @@ handover and the end of the day: each of these keeps the right of section 9. End
 time. *Our readings:* the end of the day counts for these records whether the shift was handed over or not; a stop outside every
 opened shift belongs to its own calendar day.
 
-**A stop of an earlier day that nobody recorded** (packet part 4, question 10 (a), PROVISIONAL by the two-hour rule, 2026-12-24 21:19 UTC;
-no DEC number yet; one line in `policy.PROVISIONAL` switches it off, then `LATE_STOP_RULE_NOT_APPROVED`): the production
+**A stop of an earlier day that nobody recorded** (DEC-159 (a), PROVISIONAL by the two-hour rule, 2026-12-24 21:19 UTC;
+one line in `policy.PROVISIONAL` switches it off, then `LATE_STOP_RULE_NOT_APPROVED`): the production
 manager records it with `startProductionDowntime` and a written `late_reason`, whether the day was handed over or not; nobody else
 (`REVERSAL_WINDOW_CLOSED`). The reason is the mark: `recorded_late` in the data, the API, the audit and on page 28. With `ended_at` it is over at
 once, without it still runs and the line ends it. It lies in the past and over no recorded, not cancelled stop of the same line, on whatever
-station (`STOP_OVERLAPS`; also a rule of the database). The figures of a day are computed when read, so they follow; the frozen handover does not change.
+station (`STOP_OVERLAPS`; also a rule of the database). A machine stop it names overlaps its own time, because its minutes are those of the
+machine and another day would change (REV-1217, `INVALID` on `machine_downtime_id`; also in the database). The figures of a day are computed when read, so they follow; the frozen handover does not change.
 *Our readings:* the day of a stop is that of the shift holding its start, else its own calendar day; no late stop before the day of the
 first shift of the line; no limit of age, because nobody named one. *Limit:* a resolved stop is not cancelled, so a wrong late stop with an end stays.
 
@@ -601,8 +602,8 @@ Not proven here: concurrency, the DB triggers, transfers between lines.
   lines moves to another line (REV-1017, `UNITS_HANDED_OVER`); steps inside one line stay free.
   **Known limit (REV-1043):** after a split the count holds for all parts, so a part whose units were never handed over cannot
   move to a third line either. Quantities stay right; the part is handed over to the line that counted before, or finished there.
-  **A wrong count both sides confirmed** (packet part 4, question 9 (a), PROVISIONAL by the two-hour rule, 2026-12-24 19:03 UTC; it has no
-  DEC number yet; one line in `policy.PROVISIONAL` switches it off, then `SEND_BACK_RULE_NOT_APPROVED`): the receiving line sends the count back
+  **A wrong count both sides confirmed** (DEC-158 (a), PROVISIONAL by the two-hour rule, 2026-12-24 19:03 UTC;
+  one line in `policy.PROVISIONAL` switches it off, then `SEND_BACK_RULE_NOT_APPROVED`): the receiving line sends the count back
   with a written reason (`sendBackBatchTransfer`; no closed list of reasons exists). The server computes how much under the lock
   of the order: every complete set that no operation of the receiving line took in yet (`sent_back_qty`); none left is
   `TRANSFER_UNITS_USED`. The used sets stay counted, both first figures stay in the row. The sender may correct his own entries again,
@@ -610,7 +611,11 @@ Not proven here: concurrency, the DB triggers, transfers between lines.
   receiver counts anew. One count is sent back once and counted again once; a new count that is disputed or withdrawn leaves the old one waiting.
   Who and until when: the right to correct (`production.ledger.reverse`) and the turn of 7.3.2, by the shift of the receiving
   line that holds the count; never the person who handed over. A hold of Quality does not stop it, like an undo; a closed order does.
-  *Limit:* if the right count is zero there is nothing to hand over again; the sender corrects his entries and the old row keeps waiting.
+  **Sent back first, own wrong entry undone later (REV-1216):** these sets go with the next count that is sent back between the two lines
+  (`sent_back_qty` is then more than `received_qty` of that row); until then the receiving line may use them. Whoever undoes his wrong entry
+  first sends everything back at once.
+  *Limit:* if the right count is zero there is nothing to hand over again; the sender corrects his entries and the old row keeps waiting. Without
+  a next count the sets of REV-1216 stay with the receiving line too, so there the wrong entry has to be undone first.
 - **Material receipt:** PENDING → ACCEPTED | DISPUTED.
 - **Shift:** OPEN → HANDOVER_PENDING → CLOSED; OPEN → WITHDRAWN. **Handover:** SUBMITTED → ACCEPTED | DISPUTED. A dispute closes the shift
   too; differences are corrected by ledger entries. A handover does not stop running activities, it lists them.
@@ -622,8 +627,19 @@ Not proven here: concurrency, the DB triggers, transfers between lines.
   two shifts a day. A past day nobody opened stays without a shift: its entries are corrected by the production manager.
   **Opened by mistake:** `withdrawShift`, only by the person who opened it, on the same day, with a reason, while it has no
   target, presence or handover and no handover was decided on the line since. It then counts as never opened. This
-  follows DEC-117 (a) (an own wrong entry, on the same day) and gives nobody a right over another person. **Open for the
-  employer:** who decides when the supervisor who opened the next shift is absent; until then nobody replaces him. If giver and receiver are one
+  follows DEC-117 (a) (an own wrong entry, on the same day) and gives nobody a right over another person.
+  **The supervisor who opened the next shift is absent** (packet part 4, question 6 (a), asked 2026-12-24 23:24 UTC, PROVISIONAL by the two-hour
+  rule, no DEC number yet; one line in `policy.PROVISIONAL` switches it off, then `SUPERVISOR_RULE_NOT_APPROVED`; `standin.py`): the production
+  manager names another supervisor of that shift with a written reason (`replaceShiftSupervisor`, candidates in `getShiftSupervisorChoice`), only
+  while a handover waits for the present one (`NO_HANDOVER_WAITS`). The new one is a line supervisor of that line now
+  (`SUPERVISOR_NOT_OF_LINE`), did not hand over (`SUPERVISOR_HANDED_OVER`) and is no production manager, above all not the one who names
+  him (`SUPERVISOR_IS_MANAGER`). He accepts or disputes as always. The replaced one neither decides nor withdraws the shift any more; the new one
+  does not withdraw it either, he did not open it. Who opened the shift (`created_by`) and all entries and figures stay. A handover may wait longer than
+  the shift of the absent one, so a CLOSED shift gets another supervisor too, and nothing else of it changes. The right is
+  `production.shift.manage`; that it takes the role of the production manager is a rule of the service. The reason may speak of a person: only
+  the audit and the read of the production manager have it, and the event names nobody.
+  *Our readings:* the manager may not name another production manager either, also one who is a supervisor too; other rights of the replaced one
+  on the line stay, because they belong to his role and not to this shift. If giver and receiver are one
   person, `same_person` is set and the production manager sees it. The database holds: one handover per line and shift, the
   day of opening, the receiver, the marker, the conditions of a withdrawal. The service checks who submits (section 9: supervisor of the line, or production manager).
 - **Stop:** OPEN → RESOLVED | CANCELLED. **Reason code:** PROPOSED → ACTIVE → RETIRED.
@@ -725,7 +741,7 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 | `production.transfer.propose` | LSUP line (sender) | `proposeBatchTransfer`, `withdrawBatchTransfer` |
 | `production.transfer.receive` | LSUP line (receiver ≠ sender) | `receiveBatchTransfer` |
 | `production.shift.read` | LSUP line, PM, PLM | `listShiftInstances`, `getShiftInstance`, `getShiftHandover` |
-| `production.shift.manage` | LSUP line, PM | `getShiftPlan`, `openShift`, `withdrawShift` (own opening), `getShiftPresence`, `recordShiftPresence`, `submitShiftHandover`, `acceptShiftHandover`, `disputeShiftHandover` |
+| `production.shift.manage` | LSUP line, PM | `getShiftPlan`, `openShift`, `withdrawShift` (own opening), `getShiftPresence`, `recordShiftPresence`, `submitShiftHandover`, `acceptShiftHandover`, `disputeShiftHandover`, `getShiftSupervisorChoice` and `replaceShiftSupervisor` (PM only, 8) |
 | `production.shift_target.manage` | PM | `reviseShiftTarget` |
 | `production.performance.read` **S3** | OPT own, LSUP line, PM, MV (DEC-120 (c)) | `getOperatorPerformance` |
 | `production.downtime.read` | LSUP line, PM, PLM, MNT | `listProductionDowntimes` |
@@ -795,6 +811,7 @@ BOUND = operation exists in this contract or is served today; LATER = other phas
 | 28 | correction | BOUND `reverseProductionEntry`, DEC-117 (a); `listWorkBatches` finds also a finished batch by `serial_number` |
 | 28 | stops outside control | BOUND; DEC-119 (a); empty until the factory enters its reasons |
 | 28 | handover | BOUND `submitShiftHandover` …; DEC-118 (a); every waiting day by `status`, offered to its `receiver_user_id`; `getShiftPlan` names the calendar shift that `openShift` needs |
+| 28 | an absent supervisor | `getShiftSupervisorChoice`, `replaceShiftSupervisor` for the production manager; not on the page yet. The way in: a waiting shift names `receiver_shift_instance_id` |
 | 28 | register line issue | BOUND: stop (`startProductionDowntime`) or task (`createTask`) |
 | 48 | state, percent, alerts, time | BOUND, DEC-121 (a) APPROVED; the screen signs in with its own account (9.1); percent NOT_DECIDED until the SWU number is given; alerts STOP_OPEN, MACHINE_DOWN, BATCH_ON_QUALITY_HOLD (our list) |
 | 48 | full screen | browser only |
@@ -807,7 +824,7 @@ Operator terminal: large touch targets, one action per step, Persian digits show
 
 `docs/api/planned/phase-07.yaml`: valid OpenAPI 3.1; all operations `planned`, step 07.4, session required,
 `Idempotency-Key` on every mutation, `If-Match` on every action on an existing record, no DELETE. 6 operations blocked by
-DEC-018, 3 wait for open proposals (DEC-122, DEC-123), 98 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
+DEC-018, 3 wait for open proposals (DEC-122, DEC-123), 102 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
 are exact copies of the shared contract (listed in the file, dropped at the merge); the test proves equality and that
 nothing else collides.
 
@@ -866,6 +883,7 @@ Naming follows `engine/events.py`: dotted lower case. No quantity, person name o
 | `production.replacement.approved` | — | request id, serial_id | Warehouse, Planning |
 | `production.material.accepted` / `.disputed`, `production.material_return.requested` | — | receipt or request id, stock_ledger_entry_id | Warehouse |
 | `production.shift.presence_recorded` | — | shift_instance_id, line_id; nobody is named | page 28 |
+| `production.shift.supervisor_replaced` | — | shift_instance_id, line_id; nobody is named | page 28 |
 | `production.shift.handed_over` | — | shift_instance_id, handover_id, status code, same_person | notifications |
 | `production.downtime.started` / `.resolved` / `.cancelled` | ResourceDowntimeRecorded (machine part exists as `maintenance.downtime.*`) | production_downtime_id, line_id | Planning |
 | `production.offline_conflict.raised` | — | offline_conflict_id, line_id | supervisor task |

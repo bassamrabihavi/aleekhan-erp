@@ -42,8 +42,8 @@ from platform_core.resources.models import LineInstance
 from .locks import BATCH_TABLE, lock_order
 from .machines import MACHINES
 from .models import BatchOperation, ProductionPosting, ProductionReasonCode, WorkBatch, WorkOrder
-from .policy import IN_FORCE, Policy
-from .refusals import GATE_REASON, R7, UNNUMBERED, error, refuse
+from .policy import IN_FORCE, PROVISIONAL, Policy
+from .refusals import GATE_REASON, R7, error, refuse
 
 __all__ = [
     "check_version",
@@ -57,8 +57,10 @@ MAX_KEY: Final = 128
 def policy_in_force() -> Policy:
     """The options of ``policy.IN_FORCE`` whose decision is open in the approved-rule registry
     (``engine/rules``). DEC-018 is not in the registry: only its offline part is decided, and that is "no".
-    A rule without a DEC number cannot be in it; ``policy.PROVISIONAL`` alone switches it."""
-    return Policy({d: o for d, o in IN_FORCE.options.items() if d in UNNUMBERED or rules.is_rule_approved(d)})
+    A provisional rule is not in it either; ``policy.PROVISIONAL`` alone switches it."""
+    return Policy(
+        {d: o for d, o in IN_FORCE.options.items() if d in PROVISIONAL or rules.is_rule_approved(d)}
+    )
 
 
 def undecided(decision: str) -> NoReturn:

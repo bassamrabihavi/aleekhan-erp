@@ -5,7 +5,7 @@ machine belongs to Maintenance (PHASE_05): a reason that needs a machine names t
 are read there (P07-INV-12).
 
 After the end of the day (DEC-154) only the production manager cancels a stop. A stop of an earlier day that
-nobody recorded he records late, with a reason (packet part 4, question 10 (a), provisional by the
+nobody recorded he records late, with a reason (DEC-159 (a), provisional by the
 two-hour rule, switched in ``policy.PROVISIONAL``): the row keeps the reason as its mark, it lies over no
 recorded stop of the line, and the figures of that day are read from it like from any other. Ending a stop
 that still runs stays with the line.
@@ -95,7 +95,7 @@ def _not_before(line_id: uuid.UUID, machine_downtime_id: uuid.UUID | None) -> dt
     of an older one that is still open; without any shift today; and the stop of the machine it stands for, if
     that began earlier.
 
-    ASSUMPTION of ours (REV-1042). While question 10 is in force, a stop of an earlier day never comes here
+    ASSUMPTION of ours (REV-1042). While DEC-159 is in force, a stop of an earlier day never comes here
     (:func:`_late`); without it, yesterday's stop is refused once yesterday is handed over and today's
     shift is open."""
     today = local_day(db_now())
@@ -144,6 +144,15 @@ def _machine_stop(value: Any, line_id: uuid.UUID, *, needed: bool) -> uuid.UUID 
     return pk
 
 
+def _at_that_time(machine_downtime_id: uuid.UUID, at: dt.datetime, end: dt.datetime | None) -> None:
+    """The minutes of such a stop are those of the machine (P07-INV-12), so a late stop names one that ran in
+    its own time; otherwise the figures of another day would change (REV-1217)."""
+    rows = Downtime.objects.filter(pk=machine_downtime_id)
+    rows = rows.filter(Q(actual_recovery_at__isnull=True) | Q(actual_recovery_at__gt=at))
+    if not (rows if end is None else rows.filter(start_at__lt=end)).exists():
+        refuse(R7.INVALID, field="machine_downtime_id", detail="that machine did not stand at this time")
+
+
 def start_downtime(
     caller: Caller,
     *,
@@ -183,10 +192,12 @@ def start_downtime(
     with changing(caller, None, may, request_id) as uow:
         late = _late(caller, wanted, at, end, late_reason)
         shift = shift_of(wanted, at)
-        if not late and shift is not None and shift.status == "OPEN":  # without question 10
+        if not late and shift is not None and shift.status == "OPEN":  # without DEC-159
             not_too_late(caller, RECORD, line_scope(wanted), over=day_over(shift, db_now()))
         why = active_reason(reason_code_id, "LINE_STOP")
         machine = _machine_stop(machine_downtime_id, wanted, needed=why.needs_machine)
+        if late and machine is not None:
+            _at_that_time(machine, at, end)
         if not late and at < _not_before(wanted, machine):
             refuse(
                 R7.INVALID,

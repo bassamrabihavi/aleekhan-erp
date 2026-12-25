@@ -1,0 +1,213 @@
+$ pytest platform_core/tests/test_phase07_guards.py platform_core/tests/test_phase07_guards_flows.py
+Fri Dec 25 01:31:06 UTC 2026
+..................................F...........................           [100%]
+=================================== FAILURES ===================================
+____________ test_a_shift_closes_with_the_decision_on_its_handover _____________
+
+self = <django.db.backends.utils.CursorWrapper object at 0x7fa53b7f0b30>
+sql = 'UPDATE "production_shift_instance" SET "supervisor_id" = %s WHERE "production_shift_instance"."id" = %s'
+params = (UUID('08bb80c5-70a5-47c0-9316-9a94f56ba39b'), UUID('e8480d1e-f144-40e8-b146-c581064536b1'))
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='postgresql' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x7fa53b7f0b30>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+                return self.cursor.execute(sql)
+            else:
+>               return self.cursor.execute(sql, params)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:105: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.backends.postgresql.base.Cursor [closed] [INERROR] (host=127.0.0.1 user=postgres database=test_p7f_a) at 0x7fa53b2bd910>
+query = 'UPDATE "production_shift_instance" SET "supervisor_id" = %s WHERE "production_shift_instance"."id" = %s'
+params = (UUID('08bb80c5-70a5-47c0-9316-9a94f56ba39b'), UUID('e8480d1e-f144-40e8-b146-c581064536b1'))
+prepare = None, binary = None
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool | None = None,
+    ) -> Self:
+        """
+        Execute a query or command to the database.
+        """
+        try:
+            with self._conn.lock:
+                self._conn.wait(
+                    self._execute_gen(query, params, prepare=prepare, binary=binary)
+                )
+        except e._NO_TRACEBACK as ex:
+>           raise ex.with_traceback(None)
+E           psycopg.errors.CheckViolation: ck_production_shift_instance_supervisor: STATE_NOT_ALLOWED (a supervisor is replaced by another person, with who, when and why, and with nothing else)
+E           CONTEXT:  PL/pgSQL function public.phase07_refuse(text,text,text) line 3 at RAISE
+E           SQL statement "SELECT public.phase07_refuse('ck_production_shift_instance_supervisor', 'STATE_NOT_ALLOWED',
+E                       'a supervisor is replaced by another person, with who, when and why, and with nothing else')"
+E           PL/pgSQL function public.phase07_supervisor_guard() line 8 at PERFORM
+
+../.venv/lib/python3.12/site-packages/psycopg/cursor.py:117: CheckViolation
+
+The above exception was the direct cause of the following exception:
+
+    def test_a_shift_closes_with_the_decision_on_its_handover() -> None:
+        s = Shop()
+        rev = f5.approved_calendar_revision(user(), user())
+        from platform_core.resources.models import CalendarShift
+    
+        data: dict[str, Any] = {
+            "line": f5.line(),
+            "business_date": local_day(db_now()),
+            "calendar_revision": rev,
+            "shift": CalendarShift.objects.get(calendar_revision=rev),
+            "planned_start_at": f7.T0,
+            "planned_end_at": f5.at(400000),
+            "supervisor": user(),
+        }
+        other = f5.approved_calendar_revision(user(), user())
+        refused(
+            "shift_instance_calendar",
+            lambda: m.ShiftInstance.objects.create(**{**data, "calendar_revision": other}),
+        )
+        refused(
+            "instance_today", lambda: m.ShiftInstance.objects.create(**{**data, "business_date": f7.T0.date()})
+        )
+        shift = m.ShiftInstance.objects.create(**data)
+        refused("uq_production_shift_instance", lambda: m.ShiftInstance.objects.create(**data))
+        target = m.ShiftTargetRevision.objects.create(
+            shift_instance=shift, revision_no=1, target_person_min=Decimal("10"), source="PLAN"
+        )
+        refused("append|mutation|not allowed", change(target, target_person_min=1))
+        refused(
+            "adjusted",
+            lambda: m.ShiftTargetRevision.objects.create(
+                shift_instance=shift, revision_no=2, target_person_min=1, source="ADJUSTED"
+            ),
+        )
+        present = m.ShiftPresence.objects.create(shift_instance=shift, member=f5.member(), present=True)
+        refused("shift_state", change(shift, status="HANDOVER_PENDING"))
+        giver = user()
+    
+        def hand_over(count: int) -> m.ShiftHandover:
+            h = m.ShiftHandover.objects.create(shift_instance=shift, given_by=giver, line_count=count)
+            m.ShiftHandoverLine.objects.create(
+                handover=h, batch_operation=s.row("cut"), ready_qty=1, rework_open_qty=0, qc_undecided_qty=0
+            )
+            change(shift, status="HANDOVER_PENDING")()
+            return h
+    
+        refused("line_count", lambda: hand_over(2))
+        h = hand_over(1)
+        check_now()
+        line = m.ShiftHandoverLine.objects.get()
+        refused("append_only", change(line, ready_qty=2))
+        refused("frozen", change(h, note="synthetic"))
+        refused(
+            "line_count",
+            lambda: m.ShiftHandoverLine.objects.create(
+                handover=h, batch_operation=s.row("paint"), ready_qty=1, rework_open_qty=0, qc_undecided_qty=0
+            ),
+        )
+        change(line, counted_qty=2)()
+        refused("already set", change(line, counted_qty=1))
+        end = {"status": "DISPUTED", "decided_at": Now()}
+        receiver = user()
+        refused("handover_receiver", change(h, received_by=receiver, **end))  # no next shift yet
+        days_ago(shift, 5)
+        data["business_date"] -= timedelta(days=5)
+    
+        def later(days: int, supervisor: Any, **over: Any) -> m.ShiftInstance:
+            move = timedelta(days=days)
+            with as_owner():  # each was opened on its own day
+                return m.ShiftInstance.objects.create(
+                    **{
+                        **data,
+                        "business_date": data["business_date"] + move,
+                        "planned_start_at": data["planned_start_at"] + move,
+                        "planned_end_at": data["planned_end_at"] + move,
+                        "supervisor": supervisor,
+                        **over,
+                    }
+                )
+    
+        later(1, user(), line=f5.line())  # another line does not count
+        after_next = later(4, user())
+        following = later(3, receiver)  # over the weekend; a handover that waits does not stop it
+        check_now()
+        for wrong in (user(), shift.supervisor, after_next.supervisor):
+            refused("handover_receiver", change(h, received_by=wrong, **end))
+        refused("shift_state", change(h, received_by=receiver, **end))
+        refused("same_person", change(h, received_by=receiver, same_person=True, **end))
+        # one person on both sides: allowed, and only with the marker
+>       change(following, supervisor=giver)()
+
+platform_core/tests/test_phase07_guards.py:1106: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+platform_core/tests/test_phase07_guards.py:151: in <lambda>
+    return lambda: type(row).objects.filter(pk=row.pk).update(**values)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/db/models/query.py:1263: in update
+    rows = query.get_compiler(self.db).execute_sql(ROW_COUNT)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/db/models/sql/compiler.py:2060: in execute_sql
+    row_count = super().execute_sql(result_type)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/db/models/sql/compiler.py:1623: in execute_sql
+    cursor.execute(sql, params)
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+../.venv/lib/python3.12/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+../.venv/lib/python3.12/site-packages/django/db/backends/utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.db.backends.postgresql.base.Cursor [closed] [INERROR] (host=127.0.0.1 user=postgres database=test_p7f_a) at 0x7fa53b2bd910>
+query = 'UPDATE "production_shift_instance" SET "supervisor_id" = %s WHERE "production_shift_instance"."id" = %s'
+params = (UUID('08bb80c5-70a5-47c0-9316-9a94f56ba39b'), UUID('e8480d1e-f144-40e8-b146-c581064536b1'))
+prepare = None, binary = None
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool | None = None,
+    ) -> Self:
+        """
+        Execute a query or command to the database.
+        """
+        try:
+            with self._conn.lock:
+                self._conn.wait(
+                    self._execute_gen(query, params, prepare=prepare, binary=binary)
+                )
+        except e._NO_TRACEBACK as ex:
+>           raise ex.with_traceback(None)
+E           django.db.utils.IntegrityError: ck_production_shift_instance_supervisor: STATE_NOT_ALLOWED (a supervisor is replaced by another person, with who, when and why, and with nothing else)
+E           CONTEXT:  PL/pgSQL function public.phase07_refuse(text,text,text) line 3 at RAISE
+E           SQL statement "SELECT public.phase07_refuse('ck_production_shift_instance_supervisor', 'STATE_NOT_ALLOWED',
+E                       'a supervisor is replaced by another person, with who, when and why, and with nothing else')"
+E           PL/pgSQL function public.phase07_supervisor_guard() line 8 at PERFORM
+
+../.venv/lib/python3.12/site-packages/psycopg/cursor.py:117: IntegrityError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase07_guards.py::test_a_shift_closes_with_the_decision_on_its_handover
+1 failed, 61 passed in 106.63s (0:01:46)
+exit 1

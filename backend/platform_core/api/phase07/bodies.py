@@ -122,6 +122,10 @@ PHASE07_BODIES: Final[dict[str, dict[str, F]]] = {
         "business_date": F("date", required=True),
         "shift_id": F("uuid", required=True),
     },
+    "ReplaceShiftSupervisorRequest": {
+        "supervisor_user_id": F("uuid", required=True),
+        "reason": F("str", required=True, min_len=3, max_len=500),
+    },
     "ShiftTargetRequest": {
         "target_person_min": F("str", required=True, max_len=32, pattern=r"^-?[0-9]+(\.[0-9]+)?$"),
         "reason": F("str", required=True, min_len=3, max_len=500),

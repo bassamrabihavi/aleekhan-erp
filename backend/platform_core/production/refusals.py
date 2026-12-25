@@ -108,6 +108,10 @@ class R7(StrEnum):
     # a shift is opened on its own day, neither ahead nor afterwards (DEC-118 (a), REV-1001)
     SHIFT_NOT_TODAY = "SHIFT_NOT_TODAY"
     HANDOVER_PENDING = "HANDOVER_PENDING"
+    # another supervisor (packet part 4, question 6): only while a handover waits for the one of this shift
+    NO_HANDOVER_WAITS = "NO_HANDOVER_WAITS"
+    # the person named is no supervisor of this line now (also: unknown)
+    SUPERVISOR_NOT_OF_LINE = "SUPERVISOR_NOT_OF_LINE"
     REASON_CODE_NOT_ACTIVE = "REASON_CODE_NOT_ACTIVE"
     MACHINE_DOWNTIME_REQUIRED = "MACHINE_DOWNTIME_REQUIRED"
     STOP_OVERLAPS = "STOP_OVERLAPS"  # a late stop over a recorded one of the same line
@@ -165,6 +169,9 @@ class R7(StrEnum):
     # Quality never decides units that the same person submitted (REV-1005)
     DECIDER_IS_SUBMITTER = "DECIDER_IS_SUBMITTER"
     CANCELLER_IS_RELEASER = "CANCELLER_IS_RELEASER"
+    # the new supervisor of a shift is neither who handed over nor a production manager (question 6)
+    SUPERVISOR_HANDED_OVER = "SUPERVISOR_HANDED_OVER"
+    SUPERVISOR_IS_MANAGER = "SUPERVISOR_IS_MANAGER"
     # --- access (403 ACCESS_DENIED)
     OFFLINE_ACTOR_MISMATCH = "OFFLINE_ACTOR_MISMATCH"
     # --- rule gates (409 RULE_NOT_APPROVED; one decision per reason)
@@ -180,12 +187,12 @@ class R7(StrEnum):
     BOARD_RULE_NOT_APPROVED = "BOARD_RULE_NOT_APPROVED"  # DEC-121 public board
     MATERIAL_RULE_NOT_APPROVED = "MATERIAL_RULE_NOT_APPROVED"  # DEC-122 material on the floor
     MAINTENANCE_RULE_NOT_APPROVED = "MAINTENANCE_RULE_NOT_APPROVED"  # DEC-124 maintenance orders
+    SEND_BACK_RULE_NOT_APPROVED = "SEND_BACK_RULE_NOT_APPROVED"  # DEC-158 an accepted count goes back
+    LATE_STOP_RULE_NOT_APPROVED = "LATE_STOP_RULE_NOT_APPROVED"  # DEC-159 a stop of an earlier day
     # packet part 4, question 7: starting on a line that is not one's own
     OWN_LINE_RULE_NOT_APPROVED = "OWN_LINE_RULE_NOT_APPROVED"
-    # packet part 4, question 9: sending an accepted count back to the line that handed over
-    SEND_BACK_RULE_NOT_APPROVED = "SEND_BACK_RULE_NOT_APPROVED"
-    # packet part 4, question 10: a stop of an earlier day that nobody recorded
-    LATE_STOP_RULE_NOT_APPROVED = "LATE_STOP_RULE_NOT_APPROVED"
+    # packet part 4, question 6: another supervisor for a shift whose supervisor is absent
+    SUPERVISOR_RULE_NOT_APPROVED = "SUPERVISOR_RULE_NOT_APPROVED"
     # --- idempotency (422 IDEMPOTENCY_KEY_REUSED)
     IDEMPOTENCY_PAYLOAD_MISMATCH = "IDEMPOTENCY_PAYLOAD_MISMATCH"
 
@@ -204,18 +211,20 @@ GATE_REASON: Final[Mapping[str, R7]] = MappingProxyType(
         "DEC-121": R7.BOARD_RULE_NOT_APPROVED,
         "DEC-122": R7.MATERIAL_RULE_NOT_APPROVED,
         "DEC-124": R7.MAINTENANCE_RULE_NOT_APPROVED,
+        "DEC-158": R7.SEND_BACK_RULE_NOT_APPROVED,
+        "DEC-159": R7.LATE_STOP_RULE_NOT_APPROVED,
     }
 )
+SEND_BACK: Final = "DEC-158"
+LATE_STOP: Final = "DEC-159"
 # Rules the register holds without a DEC number of their own, by its name for them. A refusal has to carry a
 # number, so it names the one such a rule is in force by: the two-hour default.
 OWN_LINE: Final = "packet part 4, question 7"
-SEND_BACK: Final = "packet part 4, question 9"
-LATE_STOP: Final = "packet part 4, question 10"
+SUPERVISOR: Final = "packet part 4, question 6"
 UNNUMBERED: Final[Mapping[str, tuple[R7, str]]] = MappingProxyType(
     {
         OWN_LINE: (R7.OWN_LINE_RULE_NOT_APPROVED, "DEC-068"),
-        SEND_BACK: (R7.SEND_BACK_RULE_NOT_APPROVED, "DEC-068"),
-        LATE_STOP: (R7.LATE_STOP_RULE_NOT_APPROVED, "DEC-068"),
+        SUPERVISOR: (R7.SUPERVISOR_RULE_NOT_APPROVED, "DEC-068"),
     }
 )
 REASON_DECISION: Final[Mapping[R7, str]] = MappingProxyType(
@@ -234,6 +243,8 @@ _OTHER: Final[dict[R7, ErrorCode]] = {
     R7.RESOLVER_IS_AUTHOR: ErrorCode.SELF_APPROVAL_FORBIDDEN,
     R7.DECIDER_IS_SUBMITTER: ErrorCode.SELF_APPROVAL_FORBIDDEN,
     R7.CANCELLER_IS_RELEASER: ErrorCode.SELF_APPROVAL_FORBIDDEN,
+    R7.SUPERVISOR_HANDED_OVER: ErrorCode.SELF_APPROVAL_FORBIDDEN,
+    R7.SUPERVISOR_IS_MANAGER: ErrorCode.SELF_APPROVAL_FORBIDDEN,
     R7.OFFLINE_ACTOR_MISMATCH: ErrorCode.ACCESS_DENIED,
     **{r: ErrorCode.RULE_NOT_APPROVED for r in REASON_DECISION},
 }

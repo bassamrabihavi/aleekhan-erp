@@ -23,6 +23,7 @@ from platform_core.production import (
     interfaces,
     ports,
     shifts,
+    standin,
     transfers,
 )
 from platform_core.production import models as m
@@ -226,7 +227,7 @@ def test_a_handover_and_the_undo_of_its_units(world: Doubles) -> None:
 
 
 def test_a_wrong_count_goes_back_once_and_is_not_used_meanwhile(world: Doubles) -> None:
-    """Packet part 4, question 9: sending back against itself, against the use of the units, and the new
+    """DEC-158: sending back against itself, against the use of the units, and the new
     count against another one."""
     two = tx(Two)
     p = two.p
@@ -260,7 +261,7 @@ def test_a_wrong_count_goes_back_once_and_is_not_used_meanwhile(world: Doubles) 
 
 
 def test_a_late_stop_is_recorded_once(plant: Plant, world: Doubles) -> None:
-    """Packet part 4, question 10: two sessions, the same time of the same line."""
+    """DEC-159: two sessions, the same time of the same line."""
     day = tx(lambda: days_ago(open_shift(plant), 2))
     cause = tx(lambda: f7.reason("LINE_STOP"))
 
@@ -323,6 +324,41 @@ def test_a_shift_is_opened_once_and_not_withdrawn_after_its_handover(plant: Plan
     hand = partial(shifts.submit_handover, plant.sup, s.pk, expected_version=s.row_version)
     back = partial(shifts.withdraw_shift, plant.sup, s.pk, reason=WHY, expected_version=s.row_version)
     assert race(hand, back) == "VERSION_CONFLICT"
+
+
+def test_replacing_a_supervisor_and_the_decision_on_the_handover(plant: Plant) -> None:
+    """Packet part 4, question 6, both orders and two managers at once."""
+    calendar = tx(daily_calendar)
+
+    def waiting() -> tuple[m.ShiftHandover, m.ShiftInstance, list[Any]]:
+        """A line of its own: yesterday handed over, today opened by the first of three supervisors."""
+        line = tx(new_line)
+        tx(lambda: give_calendar(line, calendar))
+        giver, *people = [tx(lambda: supervisor(line)) for _ in range(4)]
+        day: dict[str, Any] = {"line_id": line.pk, "business_date": today(), "shift_id": calendar.pk}
+        first = tx(lambda: shifts.open_shift(giver, **day))
+        h = tx(lambda: shifts.submit_handover(giver, first.pk, expected_version=first.row_version))
+        tx(lambda: days_ago(first))
+        return h, tx(lambda: shifts.open_shift(people[0], **day)), people
+
+    def named(s: m.ShiftInstance, who: Any) -> Act:
+        given = {"supervisor_user_id": who.user_id, "reason": WHY, "expected_version": s.row_version}
+        return partial(standin.replace_supervisor, plant.pm, s.pk, **given)
+
+    def decided(h: m.ShiftHandover, who: Any) -> Act:
+        return partial(shifts.decide_handover, who, h.pk, accept=True, expected_version=h.row_version)
+
+    h, s, (away, mate, third) = waiting()
+    assert race(named(s, mate), decided(h, away)) == "ACCESS_DENIED"  # named first: the old one is out
+    s.refresh_from_db()
+    assert race(named(s, third), named(s, away)) == "VERSION_CONFLICT"
+    tx(decided(h, third))
+    h.refresh_from_db()
+    assert (h.status, h.received_by_id) == ("ACCEPTED", third.user_id)
+    h, s, (away, mate, _) = waiting()
+    assert race(decided(h, away), named(s, mate)) == R7.NO_HANDOVER_WAITS  # decided first: nothing to do
+    s.refresh_from_db()
+    assert (s.supervisor_id, s.replaced_supervisor_id) == (away.user_id, None)
 
 
 def test_the_cancelled_customer_order_and_the_first_start(plant: Plant) -> None:
