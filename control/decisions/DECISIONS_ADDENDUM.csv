@@ -107,7 +107,7 @@ DEC-140,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-9: سرویس‌د�
 DEC-141,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-10: دسته‌های داده بیشتر (رزرو شماره),OPEN,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
 DEC-142,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-11: نگهداری نمونه‌های سلامت (رزرو شماره),OPEN,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
 DEC-143,P0,Phase-8,Quality,نقش‌های کیفیت: بازرس مواد و بازرس محصول بازرسی، مدیر کیفیت تصمیم؛ کسی درباره بازرسی خودش تصمیم نمی‌گیرد — N8-1,APPROVED,PHASE_08 thread 2026-12-23,کارفرما,PHASE_08
-DEC-144,P1,Phase-11,Rules,وقتی چند دامنه قانون روی یک رکورد صدق کند کدام برنده است — N11-12,PROVISIONAL,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
+DEC-144,P1,Phase-11,Rules,وقتی چند دامنه قانون روی یک رکورد صدق کند کدام برنده است — N11-12,APPROVED,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
 DEC-145,P1,Phase-8,Quality,بازرسی نهایی: همه محصول‌ها بازرسی می‌شوند تا جدول نمونه‌برداری کارخانه ثبت و تأیید شود — N8-3,APPROVED,PHASE_08 thread 2026-12-23,کارفرما,PHASE_08
 DEC-146,P1,Phase-7,Production,سفارشی که کالای رسید برگشتی‌اش ضایعات شد، کامل بسته شود یا کسری — N7-14,APPROVED,PHASE_07 thread 2026-12-23,کارفرما,PHASE_07
 DEC-147,P1,Phase-8,Quality,بستن NCR: دست‌کم یک اقدام اصلاحی و تأیید اثر با مدرک توسط مدیر کیفیتی که مجری نبوده — N8-6,APPROVED,PHASE_08 thread 2026-12-23,کارفرما,PHASE_08
@@ -125,3 +125,5 @@ DEC-158,P1,G07,production,Transfer confirmed by both lines with a wrong count: r
 DEC-159,P1,G07,production,"Unrecorded line stop of an earlier day: recorded later by the production manager only, with a written reason, marked as recorded late",PROVISIONAL,PHASE_07 thread card 2026-12-24 19:04 UTC,Employer,PHASE_07
 DEC-160,P1,G07,production,Operator starts work only on their own line; help on another line is started by that line's supervisor,PROVISIONAL,PHASE_07 thread card 2026-12-24 21:22 UTC,Employer,PHASE_07
 DEC-161,P1,G07,production,Next-shift supervisor absent: production manager names another supervisor of that line with a written reason; that person accepts or disputes the waiting handover,PROVISIONAL,PHASE_07 thread card 2026-12-24 23:24 UTC,Employer,PHASE_07
+DEC-162,P1,G08,quality,Count surplus on a released material lot: the whole lot is held until a new inspection is recorded (REV-1351),PROVISIONAL,PHASE_08 thread card 2026-12-25 01:32 UTC,Employer,PHASE_08
+DEC-163,P1,G08,ui,"Mockups of pages 24, 25 and 50 approved as shown, with global rule G-1 (DEC-061)",PROVISIONAL,PHASE_08 thread card 2026-12-25 02:57 UTC,Employer,PHASE_08

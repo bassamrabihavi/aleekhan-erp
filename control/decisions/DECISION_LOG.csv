@@ -314,3 +314,6 @@ DEC-158,PROVISIONAL,DEC-068 default,2026-12-25,"PHASE_07 card asked 15:38 UTC, u
 DEC-159,PROVISIONAL,DEC-068 default,2026-12-25,"PHASE_07 card asked 19:04 UTC, unanswered: option (a) from 21:19 UTC; card open"
 DEC-160,PROVISIONAL,DEC-068 default,2026-12-28,"PHASE_07 card asked 2026-12-24 21:22 UTC, unanswered: option (a) from 23:23 UTC; card open"
 DEC-161,PROVISIONAL,DEC-068 default,2026-12-28,"PHASE_07 card asked 2026-12-24 23:24 UTC, unanswered: option (a) from 2026-12-25 02:23 UTC; card open"
+DEC-144,APPROVED,Bassam (employer),2026-12-28,"PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhURRMXxaTmLrvjdw3dBiXw8 2026-12-27 05:09 UTC: option (a), the more specific scope (style) wins over the factory rule; product/line/unit order is PHASE_11's reading of the same principle"
+DEC-162,PROVISIONAL,DEC-068 default,2026-12-28,"PHASE_08 card asked 2026-12-25 01:32 UTC, unanswered: option (a) from 03:32 UTC; card open"
+DEC-163,PROVISIONAL,DEC-068 default,2026-12-28,"PHASE_08 card asked 2026-12-25 02:57 UTC, unanswered: option (a) from 04:57 UTC; card open"

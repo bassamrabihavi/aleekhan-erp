@@ -3569,13 +3569,13 @@
       "gate": "Phase-11",
       "domain": "Rules",
       "issue": "وقتی چند دامنه قانون روی یک رکورد صدق کند کدام برنده است — N11-12",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_11",
       "source": "PHASE_11 thread 2026-12-23",
-      "resolution": "card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhURRMXxaTmLrvjdw3dBiXw8 asked 12:44 UTC, no answer in 2h: option (a) more specific scope wins (style, product, line, unit, factory); card stays open",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-24T15:30:37+00:00"
+      "resolution": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhURRMXxaTmLrvjdw3dBiXw8 2026-12-27 05:09 UTC: option (a), the more specific scope (style) wins over the factory rule; product/line/unit order is PHASE_11's reading of the same principle",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-28T15:02:59+00:00"
     },
     {
       "id": "DEC-145",
@@ -3814,6 +3814,34 @@
       "resolution": "PHASE_07 card asked 2026-12-24 23:24 UTC, unanswered: option (a) from 2026-12-25 02:23 UTC; card open",
       "decided_by": "DEC-068 default",
       "decided_at": "2026-12-28T15:02:35+00:00"
+    },
+    {
+      "id": "DEC-162",
+      "priority": "P1",
+      "gate": "G08",
+      "domain": "quality",
+      "issue": "Count surplus on a released material lot: the whole lot is held until a new inspection is recorded (REV-1351)",
+      "status": "PROVISIONAL",
+      "owner": "Employer",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread card 2026-12-25 01:32 UTC",
+      "resolution": "PHASE_08 card asked 2026-12-25 01:32 UTC, unanswered: option (a) from 03:32 UTC; card open",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-28T15:02:59+00:00"
+    },
+    {
+      "id": "DEC-163",
+      "priority": "P1",
+      "gate": "G08",
+      "domain": "ui",
+      "issue": "Mockups of pages 24, 25 and 50 approved as shown, with global rule G-1 (DEC-061)",
+      "status": "PROVISIONAL",
+      "owner": "Employer",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread card 2026-12-25 02:57 UTC",
+      "resolution": "PHASE_08 card asked 2026-12-25 02:57 UTC, unanswered: option (a) from 04:57 UTC; card open",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-28T15:02:59+00:00"
     }
   ],
   "ready_for_test": [
@@ -8243,7 +8271,43 @@
       "status": "PROVISIONAL",
       "by": "DEC-068 default",
       "note": "PHASE_07 card asked 2026-12-24 23:24 UTC, unanswered: option (a) from 2026-12-25 02:23 UTC; card open"
+    },
+    {
+      "at": "2026-12-28T15:02:59+00:00",
+      "kind": "decision",
+      "id": "DEC-144",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhURRMXxaTmLrvjdw3dBiXw8 2026-12-27 05:09 UTC: option (a), the more specific scope (style) wins over the factory rule; product/line/unit order is PHASE_11's reading of the same principle"
+    },
+    {
+      "at": "2026-12-28T15:02:59+00:00",
+      "kind": "decision_added",
+      "id": "DEC-162",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-28T15:02:59+00:00",
+      "kind": "decision_added",
+      "id": "DEC-163",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-28T15:02:59+00:00",
+      "kind": "decision",
+      "id": "DEC-162",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_08 card asked 2026-12-25 01:32 UTC, unanswered: option (a) from 03:32 UTC; card open"
+    },
+    {
+      "at": "2026-12-28T15:02:59+00:00",
+      "kind": "decision",
+      "id": "DEC-163",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_08 card asked 2026-12-25 02:57 UTC, unanswered: option (a) from 04:57 UTC; card open"
     }
   ],
-  "updated_at": "2026-12-28T15:02:35+00:00"
+  "updated_at": "2026-12-28T15:02:59+00:00"
 }

@@ -121,6 +121,11 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-28T15:02:59+00:00` decision id=DEC-163 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 2026-12-25 02:57 UTC, unanswered: option (a) from 04:57 UTC; card open
+- `2026-12-28T15:02:59+00:00` decision id=DEC-162 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 2026-12-25 01:32 UTC, unanswered: option (a) from 03:32 UTC; card open
+- `2026-12-28T15:02:59+00:00` decision_added id=DEC-163 status=OPEN
+- `2026-12-28T15:02:59+00:00` decision_added id=DEC-162 status=OPEN
+- `2026-12-28T15:02:59+00:00` decision id=DEC-144 status=APPROVED by=Bassam (employer) note=PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhURRMXxaTmLrvjdw3dBiXw8 2026-12-27 05:09 UTC: option (a), the more specific scope (style) wins over the factory rule; product/line/unit order is PHASE_11's reading of the same principle
 - `2026-12-28T15:02:35+00:00` decision id=DEC-161 status=PROVISIONAL by=DEC-068 default note=PHASE_07 card asked 2026-12-24 23:24 UTC, unanswered: option (a) from 2026-12-25 02:23 UTC; card open
 - `2026-12-28T15:02:35+00:00` decision id=DEC-160 status=PROVISIONAL by=DEC-068 default note=PHASE_07 card asked 2026-12-24 21:22 UTC, unanswered: option (a) from 23:23 UTC; card open
 - `2026-12-28T15:02:35+00:00` decision_added id=DEC-161 status=OPEN
@@ -131,8 +136,3 @@ flowchart LR
 - `2026-12-25T00:14:51+00:00` decision_added id=DEC-158 status=OPEN
 - `2026-12-24T20:49:23+00:00` decision id=DEC-157 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhRPp2Q7Jy6SBWZ5W5bHpVAY asked 16:57 UTC, no answer: option (a) from 18:57 UTC; card open
 - `2026-12-24T20:49:23+00:00` decision_added id=DEC-157 status=OPEN
-- `2026-12-24T20:49:23+00:00` decision id=DEC-023 status=OPEN by=orchestrator (REV-1111 reconcile) note=partial: external cloud provider kind APPROVED (2026-12-22) and data scope DEC-110; provider, account, cost ceiling open (DEC-140)
-- `2026-12-24T20:49:23+00:00` step phase=PHASE_06 step=06.8 state=PASS
-- `2026-12-24T20:49:23+00:00` gate_pending phase=PHASE_06
-- `2026-12-24T19:24:04+00:00` step phase=PHASE_06 step=06.8 state=IN_REVIEW commit=baed6a4
-- `2026-12-24T17:20:21+00:00` decision id=DEC-156 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 13:29 UTC, no answer in 2h: option (b) release after a recorded inspection with written result, quality manager gives a reason, lot marked without standard until approved; card open
