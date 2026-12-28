@@ -43,6 +43,8 @@ from platform_core.engineering.production_sheets import verify_production_sheet
 from platform_core.engineering.sheet_models import ProductionSheet
 from platform_core.engineering.time_models import (
     StandardStatus,
+    StyleTimeGroup,
+    StyleTimeGroupMember,
     TimeObservation,
     TimeObservationCorrection,
     TimePolicy,
@@ -50,6 +52,7 @@ from platform_core.engineering.time_models import (
     TimeStudy,
 )
 from platform_core.material.models import MaterialAlias, MaterialItem, MaterialUom, MaterialUomConversion
+from platform_core.product_identity.models import Product, Style
 
 from ..phase01.common import sid, utc, utc_req
 
@@ -745,6 +748,73 @@ def time_policy(p: TimePolicy) -> dict[str, Any]:
         "impact_rules": p.impact_rules if isinstance(p.impact_rules, dict) else {},
         **_revision_fields(p),
         "row_version": p.row_version,
+    }
+
+
+# ========================================================================================== style time groups
+def style_time_groups(rows: Sequence[StyleTimeGroup]) -> list[dict[str, Any]]:
+    """DEC-011 item 6: group revisions with their member styles (id, number, name; no person data)."""
+    members: dict[uuid.UUID, list[uuid.UUID]] = defaultdict(list)
+    for gid, style_id in (
+        StyleTimeGroupMember.objects.filter(group_id__in=[g.pk for g in rows])
+        .order_by("style_id")
+        .values_list("group_id", "style_id")
+    ):
+        members[gid].append(style_id)
+    styles = {st.pk: st for st in Style.objects.filter(pk__in={x for v in members.values() for x in v})}
+    out = []
+    for g in rows:
+        out.append(
+            {
+                "style_time_group_id": str(g.pk),
+                "group_code": g.group_code,
+                "name_fa": g.name_fa,
+                "members": [
+                    {
+                        "style_id": str(x),
+                        "style_no": styles[x].style_no if x in styles else "",
+                        "name_fa": styles[x].name_fa if x in styles else "",
+                    }
+                    for x in members.get(g.pk, [])
+                ][:200],
+                "decision_reason": g.decision_reason,
+                "submitted_by": sid(g.submitted_by_id),
+                **_revision_fields(g),
+                "row_version": g.row_version,
+            }
+        )
+    return out
+
+
+def style_options(rows: Sequence[Style]) -> list[dict[str, Any]]:
+    """Styles that have an OPC revision (the candidates of a style time group): number and names only."""
+    products = dict(
+        Product.objects.filter(pk__in={st.product_id for st in rows}).values_list("id", "name_fa")
+    )
+    return [
+        {
+            "style_id": str(st.pk),
+            "style_no": st.style_no,
+            "name_fa": st.name_fa,
+            "product_name_fa": products.get(st.product_id, ""),
+        }
+        for st in rows
+    ]
+
+
+def style_time_group(g: StyleTimeGroup) -> dict[str, Any]:
+    return style_time_groups([g])[0]
+
+
+def time_reuse(reuse: Any) -> dict[str, Any] | None:
+    """The resolution's ``reuse`` block (DEC-011 item 6): the approved group and the source scope."""
+    if reuse is None:
+        return None
+    return {
+        "style_time_group_id": str(reuse.style_time_group_id),
+        "group_code": reuse.group_code,
+        "source_style_revision_id": str(reuse.source_style_revision_id),
+        "source_opc_operation_id": str(reuse.source_opc_operation_id),
     }
 
 

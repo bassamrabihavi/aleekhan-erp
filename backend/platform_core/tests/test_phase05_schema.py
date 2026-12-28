@@ -309,8 +309,11 @@ def test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned() ->
     new = {r.code: r for r in Role.objects.filter(code__in=list(V50.ROLES))}
     # 0062 (matrix v6.3, DEC-011 item 5: planning publishes) moved planning_manager on to 6.3
     v63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")
+    # and 0064 (matrix v6.4, DEC-011 item 6: style time groups) on to 6.4
+    v64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")
     assert {c: (r.kind, r.status, r.matrix_version, r.decision_id) for c, r in new.items()} == {
-        c: ("BUSINESS", "ACTIVE", "6.3" if c in v63.ROLES else "5.0", "DEC-084") for c in V50.ROLES
+        c: ("BUSINESS", "ACTIVE", "6.4" if c in v64.ROLES else "6.3" if c in v63.ROLES else "5.0", "DEC-084")
+        for c in V50.ROLES
     }
     assert not RoleAssignment.objects.filter(role__code__in=list(V50.ROLES)).exists()  # DEC-003
     versions = dict(
@@ -322,7 +325,9 @@ def test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned() ->
     v61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
     v62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")  # warehouse roles only: 6.2
     assert versions == {
-        c: "6.3"
+        c: "6.4"
+        if c in v64.ROLES
+        else "6.3"
         if c in v63.ROLES
         else "6.2"
         if c in v62.ROLES
