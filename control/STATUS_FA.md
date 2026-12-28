@@ -121,6 +121,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-28T15:03:26+00:00` decision id=DEC-139 status=PROVISIONAL by=DEC-068 default note=PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1AsQoP78bpcV5qpvQe7AgS open since 2026-12-24 ~15:26 UTC: owner and IT see page 36 and repeat failed jobs/events; only the owner discards for good; housekeeping jobs only; card open; no grant now
 - `2026-12-28T15:02:59+00:00` decision id=DEC-163 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 2026-12-25 02:57 UTC, unanswered: option (a) from 04:57 UTC; card open
 - `2026-12-28T15:02:59+00:00` decision id=DEC-162 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 2026-12-25 01:32 UTC, unanswered: option (a) from 03:32 UTC; card open
 - `2026-12-28T15:02:59+00:00` decision_added id=DEC-163 status=OPEN
@@ -135,4 +136,3 @@ flowchart LR
 - `2026-12-25T00:14:51+00:00` decision_added id=DEC-159 status=OPEN
 - `2026-12-25T00:14:51+00:00` decision_added id=DEC-158 status=OPEN
 - `2026-12-24T20:49:23+00:00` decision id=DEC-157 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhRPp2Q7Jy6SBWZ5W5bHpVAY asked 16:57 UTC, no answer: option (a) from 18:57 UTC; card open
-- `2026-12-24T20:49:23+00:00` decision_added id=DEC-157 status=OPEN

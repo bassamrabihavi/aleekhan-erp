@@ -3499,13 +3499,13 @@
       "gate": "Phase-11",
       "domain": "Admin",
       "issue": "پیشنهاد فاز ۱۱ — N11-8: تلاش دوباره و رویدادهای ناموفق (رزرو شماره)",
-      "status": "OPEN",
+      "status": "PROVISIONAL",
       "owner": "کارفرما",
       "phase": "PHASE_11",
       "source": "PHASE_11 thread 2026-12-23",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1AsQoP78bpcV5qpvQe7AgS open since 2026-12-24 ~15:26 UTC: owner and IT see page 36 and repeat failed jobs/events; only the owner discards for good; housekeeping jobs only; card open; no grant now",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-28T15:03:26+00:00"
     },
     {
       "id": "DEC-140",
@@ -8307,7 +8307,15 @@
       "status": "PROVISIONAL",
       "by": "DEC-068 default",
       "note": "PHASE_08 card asked 2026-12-25 02:57 UTC, unanswered: option (a) from 04:57 UTC; card open"
+    },
+    {
+      "at": "2026-12-28T15:03:26+00:00",
+      "kind": "decision",
+      "id": "DEC-139",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1AsQoP78bpcV5qpvQe7AgS open since 2026-12-24 ~15:26 UTC: owner and IT see page 36 and repeat failed jobs/events; only the owner discards for good; housekeeping jobs only; card open; no grant now"
     }
   ],
-  "updated_at": "2026-12-28T15:02:59+00:00"
+  "updated_at": "2026-12-28T15:03:26+00:00"
 }
