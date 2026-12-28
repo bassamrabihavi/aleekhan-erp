@@ -37,7 +37,7 @@ from platform_core.production import ports
 from platform_core.production.models import FgReceiptMirror, WorkBatch
 from platform_core.quality.product_models import QualityBlockedGoodsDisposition, QualityReleaseRecord
 
-from .phase09_stock_world import STOCK_COMMANDS, Shop, shop
+from .phase09_stock_world import HAND_OVER, STOCK_COMMANDS, Shop, shop
 from .phase09_world import GUARD, NOTE, codes, refused
 from .test_api_contract_planned_phase09 import fragment
 from .test_phase09_delivery_schema import _triggers_off
@@ -297,13 +297,13 @@ def _blocked(w: Shop, qty: int = 3, kind: str = "SCRAP") -> QualityBlockedGoodsD
 
 def _issue(w: Shop, b: Any, qty: int, who: Any = None, loc: Any = None) -> Any:
     given = {"qc_disposition_id": b.pk, "location_id": (loc or w.a).pk, "qty": qty}
-    return w.call(stock.issue_blocked_stock, who or w.wq, **given)
+    return w.call(stock.issue_blocked_stock, who or w.wo, **given)
 
 
 @pytest.mark.parametrize("kind", ["REWORK", "SCRAP"])
 def test_blocked_goods_leave_in_parts_and_production_gets_exactly_them(w: Shop, kind: str) -> None:
     b = _blocked(w, 3, kind)
-    first = w.do(stock.issue_blocked_stock, w.wq, qc_disposition_id=b.pk, location_id=w.a.pk, qty=2)
+    first = w.do(stock.issue_blocked_stock, w.wo, qc_disposition_id=b.pk, location_id=w.a.pk, qty=2)
     b.refresh_from_db()
     assert (b.state, b.issued_quantity, w.on_hand(w.a), first.state) == ("OPEN", 2, 8, f"ISSUE_{kind}")
     refused(lambda: _issue(w, b, 2), R9.DISPOSITION_QTY_EXCEEDED)
@@ -326,7 +326,7 @@ def test_blocked_goods_leave_only_from_where_they_are(w: Shop) -> None:
     refused(lambda: _issue(w, b, 1, loc=w.b), R9.STOCK_NOT_AVAILABLE)
     refused(lambda: _issue(w, b, 0), R9.INVALID)
     ghost = {"qc_disposition_id": uuid.uuid4(), "location_id": w.a.pk, "qty": 1}
-    refused(lambda: w.call(stock.issue_blocked_stock, w.wq, **ghost), code="NOT_FOUND")
+    refused(lambda: w.call(stock.issue_blocked_stock, w.wo, **ghost), code="NOT_FOUND")
 
 
 def test_an_ended_decision_is_not_posted_out(w: Shop) -> None:
@@ -337,11 +337,13 @@ def test_an_ended_decision_is_not_posted_out(w: Shop) -> None:
     refused(lambda: _issue(w, b, 1), R9.STATE_NOT_ALLOWED)
 
 
-def test_the_right_of_quality_is_needed_too(w: Shop) -> None:
-    """GAP: the planned role alone cannot issue, because Production asks for the right of a quality
-    decision."""
+def test_the_right_to_hand_over_is_needed_too(w: Shop) -> None:
+    """Production asks for it (notes s.34). It is in no matrix yet, so the planned role alone does not do."""
     b = _blocked(w)
-    refused(lambda: _issue(w, b, 1, who=w.wo), code="ACCESS_DENIED")
+    with connection.cursor() as cur:  # TEST-ONLY: the role loses the right
+        cur.execute("ALTER TABLE platform_role_permission DISABLE TRIGGER USER")
+        RolePermission.objects.filter(permission_id=HAND_OVER, role__code="warehouse_officer").delete()
+    refused(lambda: _issue(w, b, 1), code="ACCESS_DENIED")
 
 
 # ======================================================================================== counts

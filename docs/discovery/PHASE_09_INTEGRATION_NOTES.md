@@ -467,8 +467,8 @@ differ. The commit refuses a missing one.
   (`ck_dispatch_serial_closeout_caused`). The limit is a time stamp, not a transaction number: a row of the same person that another transaction wrote while this one was already open counts too.
 - The true hour of a departure. Provable is only its day and that it lies between the match and now.
 - **QC's decision on a return, before it is refused here.** PHASE_08 checks shipped pieces only under a permit. If QC decides more pieces under a release than left under it, step REINSPECTED
-  is refused and the decision of PHASE_08 stands: the return stays in quarantine. The engine must offer the quantity per release before QC decides (DISPATCH entries of the line per
-  release, less decided returns), and PHASE_08 should ask for it.
+  is refused and the decision of PHASE_08 stands: the return stays in quarantine. The engine gives QC the quantity per release
+  with the request (§34); PHASE_08 refuses more at its decision.
 - **A second end without a way out (REV-0978).** A wrong grade of 10 pieces is counted 9; the tenth is found later. It cannot be counted in (the return is counted once) and not received (its release is held for the wrong grade). No agreed rule gives a way out,
   so the discrepancy of the return keeps the fact and the piece waits outside the books until somebody decides.
 - A second entry for a committed fact was looked for everywhere (REV-0970). RECEIPT, COUNT_*, DISPATCH and outcome entries are unique per receipt, count line, pick and outcome, and the guard compares
@@ -540,7 +540,7 @@ they expect INTERFACE_NOT_CONNECTED and get INVALID (no such customer return). S
 - `cmd.goods`, `cmd.post`, `cmd.settle` and `partners` are ready for it.
 
 **Gaps.**
-- **Nobody with the planned role can issue blocked goods or hand them over**: Production asks the caller of `goods_issued` for `quality.qc_disposition.decide`. `QualityRights.hand_over` (`quality.blocked_goods.hand_over`) exists, but Production does not use it yet. Until then: ACCESS_DENIED and nothing is written.
+- (Settled, §34.) **Nobody with the planned role can issue blocked goods or hand them over**: Production asks the caller of `goods_issued` for `quality.qc_disposition.decide`. `QualityRights.hand_over` (`quality.blocked_goods.hand_over`) exists, but Production does not use it yet. Until then: ACCESS_DENIED and nothing is written.
 - The caller of a receipt also needs `production.batch.read` (both warehouse roles have it).
 - `getFgSummary` and `listReceivableReleases` ask functions of PHASE_07 / 08 per release. Measure them with real numbers of releases before the pilot.
 - For the shared registers at the merge: the 12 events above in `docs/integration/EVENT_CATALOGUE.md`, one line in `CHANGELOG.md`.
@@ -580,8 +580,7 @@ The order of the writes is that of §28 for every command. The events carry ids 
 - `ORDER_QTY_CHANGED`: a changed order quantity is noticed at the next delivery command on the serial, with this command's person. PHASE_02 may call `closeout.follow` itself later.
 
 **PHASE_08.**
-- `partners.shipped_under(return)` prepares the list for the request (§32). `request_reinspection` has no parameter for it yet, so `ask_reinspection` does not pass it. Until then QC can decide more pieces under a release than left under it; `closeReturn` then refuses
-  RETURN_EXCEEDS_DELIVERED and the goods stay in quarantine.
+- The request names the pieces that left per release: §34.
 - `partners.blocked_pieces_gone(disposition_id)` is for `endBlockedGoodsDisposition`: True when no piece of the release of this decision lies in the store any more, also none that is picked. The caller holds the release record.
 - `returnFgReceipt` is refused (STOCK_NOT_AVAILABLE) while any decision on blocked goods of the release is open: pieces of a release cannot be told apart.
 - Our connected port changes one of their tests (`test_refused_goods_for_rework_wait_for_the_port_of_phase_09`): Production now asks our store and gets "no such return", so the reason is INVALID instead of INTERFACE_NOT_CONNECTED. Nothing is written, as before.
@@ -610,8 +609,8 @@ can never be reversed; its goods come back only as a wrong grade or from the cus
 **What the API (09.4) needs.** `getReturn.decided_parts` prefills `closeReturn`. The correction needs a fresh MFA. Page 27 reads values that part A never sent; its guard now takes an answer without `not_available` only when the values are in it.
 
 **Gaps.**
-- The serial status (above), and the list for the re-inspection request (above).
-- Nobody with the planned role alone can issue blocked goods: unchanged, §29.
+- The serial status (above).
+- Nobody with the planned role alone could issue blocked goods: settled, §34.
 - A found tenth piece of a short wrong grade has no way back into the books (REV-0978, §28).
 - **Pieces recorded as lost and found later have no way back into the books** once the shipment is RECONCILED or a replacement was planned or sent (REV-1902): `authorizeReturn` answers RETURN_EXCEEDS_DELIVERED,
   `correctCustomerReceipt` STATE_NOT_ALLOWED after RECONCILED, and the rule against correcting replaced pieces after a replacement. Question for the employer: N9-16. No rule is built.
@@ -659,7 +658,7 @@ Tests: `test_api_phase09_contract.py` (every operation at every gate), `…_flow
 - `listFgStock` and `listFgLedger` show the book quantities to every holder of `fg.stock.read`, and the planned counter (warehouse officer) is one. The count itself tells him nothing, but he can look there. To decide with the matrix: hide a location with an open count, or
   live with it as PHASE_06 does.
 - `listReceivableReleases` asks one query more per batch on the page (`partners.batch_left`), `listFgCounts` one more per count that waits for a decision. At most 100 each. All other lists use the same number of queries for any page. Both are in the engine.
-- `issueBlockedStock` is 403 for the planned role alone (§29, unchanged). Nothing is written then.
+- `issueBlockedStock` was 403 for the planned role alone: settled, §34.
 - A named rule of the database that nobody mapped would show its name in the refusal (`engine/dbrules.py`, shared by all phases). Ours are all mapped; a test keeps it so.
 
 **For the shared registers at the merge.** `docs/api/API_RUNTIME.md`: "PHASE_09 (work-ahead): 50 operations under `/fg` and `/dispatch`; closed (403) until the matrix is seeded; never 304." `CHANGELOG.md`: "09.4 API, part B (work-ahead): the store, the departure, the delivery,
@@ -672,19 +671,8 @@ reads `control/PROJECT_STATUS.json` and fails when one of the two permissions is
 **Lock order (REV-1905).** `receiveReturn` now locks the notice of Quality before the QC release (`LOCK_RANK` 58), as Quality does itself; before, it held the release and the location first. It matters for a wrong receipt and a wrong grade: their notice exists since the goods left the store.
 For shipped goods the notice is created by the same command, after the location; nobody else can see that row before the commit, so nobody can wait for it. `test_a_count_takes_the_locks_in_the_order_of_quality` runs into a deadlock with the old order.
 
-**Pieces per release for the re-inspection.** PHASE_08 will take `shipped_quantities`: pairs of `release_record_id` and `quantity` (whole pieces, at least 1); compulsory for REFUSED, AFTER_ACCEPTANCE and DISPATCH_ENTRY_ERROR, not for the other two origins. A release
-that is not in the list counts as nothing shipped, and the counted quantity may not exceed the sum. They take the numbers as given, so `partners.shipped_under(return)` subtracts what earlier returns of the same shipment line used.
-- **Decided returns** are subtracted exactly, per original release (the parts of QC), also when the store has not closed them yet.
-- **Counted but not decided returns:** nobody knows their releases. Two simple answers are wrong. To subtract their count from every release stops a right decision (3 + 3 left; the first return holds the three of A, the second the three of B: both numbers would be 0).
-  To subtract nothing lets QC decide both returns under A. No fixed number is right in this case, whatever the formula.
-- **Chosen:** the undecided count is not subtracted, but the list is given only when all undecided returns together cannot take more from any release than it has left (for each release: the sum of min(count, left) is at most what is left). Then neither wrong answer can happen.
-  Otherwise the function answers `None`: QC is asked about this return after the earlier one is decided. The goods are counted and lie in quarantine in the meantime; nothing is refused.
-  A line with one release never waits, and neither do small returns of big lines. A return on its own always gets its list, so nobody waits for ever. The rule is `rules.left_per_release`; a property test plays random returns, orders and wrong decisions against it.
-- Not covered: QC names the wrong release although both have room. Then the pieces per release still add up, but a later right decision may lack room. Pieces cannot be told apart in the books.
-- **To connect it, when their function has the parameter:** (1) `ask_reinspection` passes the list for the three origins; (2) `receiveReturn` leaves the request out when the answer is `None`; (3) `closeReturn` of a shipped return then asks for the next counted return of the line without a request, oldest first
-  (`received_at` and reason are in the return); (4) the commit rule `ck_dispatch_return_requested` (0907) must allow a counted return without a request while another return of its line is not closed; (5) `getReturn` should show that it waits.
-- **Simpler, if PHASE_08 agrees:** they get the plain numbers of `partners.shipped_with(line)` and subtract the decided parts of the same `shipment_line_id` themselves, at the decision and under their lock of the releases. Then the number is always exact, nobody waits, and steps 2 to 5 fall away.
-- `ck_dispatch_return_within_release` (0907) stays as the last line in both cases.
+**Pieces per release for the re-inspection.** Connected since the merge of §34: PHASE_09 sends the plain numbers, PHASE_08 subtracts. The rule prepared here (subtract ourselves, and let a second return wait) is gone.
+`ck_dispatch_return_within_release` (0907) stays as the last line.
 
 **Tests of PHASE_08.** Every reversal of a receipt in their tests now has its return (`phase08_product_world.unreceive`), or goes past our trigger where the test writes straight into the tables (`phase09_factories.unreceived_alone`). `test_phase08_migrations` leaves our trigger out of its comparison.
 Two things follow from the real guards: the notice of a wrong receipt names the whole receipt (the count may find less), and the random run through their engine no longer takes a receipt back whose goods are in a decision on blocked goods, because the store refuses that. No assertion was changed.
@@ -710,7 +698,7 @@ The goods of a return are counted on page 27, also when the return began with a 
 
 **Known limits, all on the side of the API or of open decisions.**
 - `pickShipment` and `dispatchShipment` are 403 until DEC-019 (§32). The denied button says so. The Gate story runs in E2E with the TEST-ONLY permissions of `frontend/e2e/phase09-seed.ts`; Quality has no page, so the seed takes its decision.
-- No operation lists the decisions on blocked goods, so `issueBlockedStock` needs the id typed by hand; the planned warehouse role alone gets 403 (§29).
+- No operation lists the decisions on blocked goods, so `issueBlockedStock` needs the id typed by hand. The planned warehouse role alone suffices now (§34).
 - Discrepancies, ledger, returns and counts carry `serial_id` without the number; the page asks for it separately. Releases and batches have only an id, shown by its first characters.
 - Whoever holds `fg.stock.read` sees the book quantity on page 26, also while counting (§31). The count dialog itself no longer asks `/fg/stock`, and the panel behind it waits (REV-1924).
 - No operation lists goods without a quantity. The counter chooses the serial (server search with `identity.serial.read`, which the planned `warehouse_officer` does not hold; otherwise the serials of the receipts), then the release. The id of a release comes only
@@ -720,3 +708,35 @@ The goods of a return are counted on page 27, also when the return began with a 
 **Fidelity (DEC-061).** `page-26.json` is hand-authored like page 27: only 1440 has a mockup; the boxes of 1180, 768 and 390 are assumptions. «افزودن نمونه», «فاکتور» and «صدور فاکتور» are not built, stay required and cost points. Results: `reports/phase-09/step-5b/fidelity/BASELINE.md`.
 On a phone the main table stays a window of 150 px; a button under it says that it scrolls and opens it completely (REV-1931). Page 24 has the same window and was not changed.
 **For later pages.** The shared class of both pages is `p3page--ph9`; `p3page--p9` is page 9 (die file).
+
+## 34. Fourth merge: PHASE_08 at 67258190, PHASE_07 at 546f6521 (2026-12-25)
+Two merge commits, PHASE_08 first (it holds PHASE_07 at 7c6fbcf0 and PHASE_06 at 887d637). Order of the migrations: … 0060, **0061** (matrix v6.2), 0700 – 0703, 0800 – 0807, 0900 – 0908. One leaf; 0900 still
+depends on 0807. 0700, 0701, 0804, 0805 and 0807 were changed in place, so **every database that has 0700 or later must be created again**. Contract 0.21.0-draft.
+
+**Conflicts and how they were solved.**
+
+| File | Kept |
+|---|---|
+| `api/parsers.py`, `api/pagination.py`, `settings.py` | PHASE_06 (`AleekhanJSONParser`: lone surrogates, NUL, more than 64 levels; the cursor with a NUL). It does all that ours did. `BoundedJSONParser` and `_refuse_unstorable_text` (`api/phase09/common.py`) are gone; our tests of these inputs stay and pass |
+| `test_phase03` – `test_phase07_migrations.py`, `test_phase06_matrix.py` | Theirs, with `phase09_names.HEAD` as the last migration. The rollback test of PHASE_07 goes to its own last migration first, so our tables are no longer in it; its limit is 40 s now |
+| `production/ports.py`, `test_phase07_interfaces.py` | PHASE_07, the owner. Both sides had `GoodsDecision.posted` with the same meaning; the test of PHASE_08 for it is dropped, because that of PHASE_07 checks the same and more |
+| `ops/db/roles_check.sh` | Both: our tables, and their probes of matrix v6.2 |
+| `ActionError.tsx`, `lib/errorLabels.ts` | Both: our `reasons` and `title`, their `fields` and their one lookup `fieldErrorLabel`, which knows `REASON9` now. The general codes of the body checks (OUT_OF_RANGE and six others) have their text in `lib/labels.ts` now, so ours are gone |
+| `App.tsx`, `nav.ts`, `main.tsx`, `AppShell.tsx`, `phase06Shared.tsx` | Both. Pages 22, 23, 26, 27 and 28 are links in the chips |
+| `e2e/fidelity/*` | Both: 36 pages, 26 and 27 stay last |
+
+**What changed for us.**
+1. **`shipped_quantities` is connected** (agreed with PHASE_08, 2026-12-25 01:30 UTC). `partners.ask_reinspection` sends `partners.shipped_with(line)`, pairs of release and whole pieces, for REFUSED, AFTER_ACCEPTANCE and DISPATCH_ENTRY_ERROR, and nothing for the two
+   origins without a shipment. It is the plain number that left with the line. It never changes and is the same for every return of the line. Quality subtracts the other returns of the line itself, at its decision. This answers REV-1360: the number is gross.
+   Quality refuses more pieces under a release than left with the line (`RETURN_QUANTITY_EXCEEDED`), before anything is written.
+   **Open until their next commit:** their check looks at one return alone. With two returns of a line of several releases it can still decide too much; `closeReturn` then refuses with RETURN_EXCEEDS_DELIVERED and the goods stay in quarantine.
+   `test_more_than_left_after_an_earlier_return_stays_in_quarantine` shows it and has to change with that commit.
+2. **The planned warehouse role alone can issue blocked goods.** Production asks the caller for `quality.blocked_goods.hand_over` (and `production.batch.read`) and no longer for a right to decide; what was decided it reads from Quality. This closes the gap of §29, §30, §31 and §33.
+   The permission is in no matrix yet, so the product still answers 403. It has to be seeded with ours; PHASE_08 proposes `warehouse_officer`, `warehouse_manager` and `quality_manager` (its notes §30). Our tests seed it that way.
+3. `goods_decision` (PHASE_07 624015da): Production takes the row of the outcome and source batch, never opens more than was decided **and** posted out, and the rows together may not exceed `returned_qty`. Nothing to change here: we call only `blocked.goods_issued` with the total of our
+   ledger, which writes the posted number before it calls Production; `customer_return` answers with the counted quantity, which is the sum of the parts of QC.
+4. The tests of PHASE_07 take a receipt back with our `phase09_factories.unreceived_alone` (`tests/phase07_reversal.py`). Its name and arguments are now used by another phase.
+
+**What the next merge brings.**
+- PHASE_08: the subtraction (1).
+- PHASE_06 at 95194758: last migration 0063, matrix v6.3, contract 0.22.0-draft. Check the places that name 0061 as the last one and the dependency of 0700.

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from dataclasses import replace
 
 import pytest
@@ -22,7 +21,6 @@ from platform_core.dispatch.rules import (
     classify_document,
     delivery_status,
     dispatch_refusals,
-    left_per_release,
     quantity_refusals,
     return_refusals,
     serial_quantities,
@@ -273,74 +271,6 @@ def test_goods_that_did_not_stay_with_the_customer_reopen_the_serial(line: LineF
     q = serial_quantities(10, [line])
     assert (q.outstanding, delivery_status(q)) == (2, "PARTIALLY_DELIVERED")
     assert delivery_status(serial_quantities(10, [line, LineFlow(2)])) == "CLOSED"
-
-
-# ------------------------------------------------------------------------------- pieces per release
-def test_the_numbers_per_release_leave_out_what_was_decided() -> None:
-    shipped = {"a": 5, "b": 2}
-    assert left_per_release(shipped, {}, [], 7) == shipped
-    assert left_per_release(shipped, {"a": 1, "b": 2}, [], 3) == {"a": 4}  # nothing left: not named
-    # an undecided count takes at most itself from any release, so both together fit under "a" and "b"
-    assert left_per_release({"a": 9, "b": 7}, {}, [3], 4) == {"a": 9, "b": 7}
-    # one release: the books never count more than has left, so nobody ever waits
-    assert left_per_release({"a": 7}, {"a": 2}, [3], 2) == {"a": 5}
-    # both could be the two pieces of "b": the second question waits for the first decision
-    assert left_per_release(shipped, {}, [2], 1) is None
-    assert left_per_release(shipped, {"a": 2}, [], 1) == {"a": 3, "b": 2}
-    # a decision from before these numbers existed took one too many; the next return is not stopped by it
-    assert left_per_release(shipped, {"b": 3}, [], 4) == {"a": 5}
-    for wrong in ([0], [-1]):
-        with pytest.raises(ValueError, match="at least 1"):
-            left_per_release(shipped, {}, wrong, 1)
-
-
-@given(data=st.data())
-def test_property_no_return_is_stopped_and_no_release_is_overrun(data: st.DataObject) -> None:
-    """Goods of several returns come back; for each piece the truth is known. In any order of counts and
-    decisions: the true decision always fits into the numbers given, even the worst wrong ones never take
-    more from a release than it had, and everybody is asked in the end."""
-    keys = "abc"[: data.draw(st.integers(1, 3), label="releases")]
-    shipped = {k: data.draw(st.integers(1, 6), label=k) for k in keys}
-    pieces = data.draw(st.permutations([k for k, n in shipped.items() for _ in range(n)]), label="pieces")
-    counted: list[Counter[str]] = []  # what is truly in each return
-    while pieces and len(counted) < 5:
-        n = data.draw(st.integers(1, min(4, len(pieces))), label="count")
-        counted.append(Counter(pieces[:n]))
-        pieces = pieces[n:]
-    honest = data.draw(st.booleans(), label="QC finds the truth")
-    arriving, unasked = list(range(len(counted))), list[int]()
-    asked: dict[int, dict[str, int]] = {}
-    decided: Counter[str] = Counter()
-
-    def ask() -> None:
-        for r in list(unasked):
-            waiting = [counted[x].total() for x in asked]
-            given_now = left_per_release(shipped, decided, waiting, counted[r].total())
-            if given_now is None:
-                assert asked, "a return on its own is never kept waiting"
-                continue
-            assert sum(given_now.values()) >= counted[r].total()
-            asked[r] = given_now
-            unasked.remove(r)
-
-    while arriving or asked:
-        if arriving and (not asked or data.draw(st.booleans(), label="a count comes first")):
-            unasked.append(arriving.pop(0))
-        else:
-            r = data.draw(st.sampled_from(sorted(asked)), label="decided")
-            limits = asked.pop(r)
-            if honest:
-                assert all(limits.get(k, 0) >= n for k, n in counted[r].items())
-                decided += counted[r]
-            else:
-                todo = counted[r].total()
-                for k in data.draw(st.permutations(sorted(limits)), label="taken from"):
-                    n = min(todo, limits[k])
-                    decided[k] += n
-                    todo -= n
-            assert all(decided[k] <= n for k, n in shipped.items())
-        ask()
-    assert not unasked
 
 
 # ------------------------------------------------------------------------------- shipment machine

@@ -15,6 +15,7 @@ from django.test.utils import CaptureQueriesContext
 
 from platform_core.devtools import phase08_product_factories as p8
 from platform_core.devtools import phase09_factories as f9
+from platform_core.devtools.phase02_engine import holder
 from platform_core.dispatch.models import FgLocation
 from platform_core.dispatch.services import stock_reads
 from platform_core.dispatch.stock_models import (
@@ -122,14 +123,14 @@ def test_goods_move_and_quarantine_is_no_storage(w: Shop) -> None:
     refused(r, "updateFgLocation", 409, CONFLICT, "LOCATION_NOT_EMPTY")
 
 
-def test_blocked_goods_need_the_decision_and_the_right_of_quality(w: Shop) -> None:
-    """GAP (notes s.29): the planned role alone gets 403 from Production, and nothing is written."""
+def test_blocked_goods_need_the_decision_of_quality_and_the_store(w: Shop) -> None:
+    """The planned role alone hands them over (notes s.34); who decides for Quality does not."""
     w.receive(10)
     b, name = p8.blocked(p8.hold(w.rec), 3), "issueBlockedStock"
     given = {"qc_disposition_id": b.pk, "location_id": w.a.pk, "qty": 2}
     with Unchanged():
-        refused(call(cl(w.wo), name, None, given), name, 403, "ACCESS_DENIED")
-    c = cl(w.wq)
+        refused(call(cl(holder("quality_manager")), name, None, given), name, 403, "ACCESS_DENIED")
+    c = cl(w.wo)
     (entry,) = ok(call(c, name, None, given), name, 201)["entries"]
     assert (entry["kind"], entry["qty"], entry["to_location_id"]) == ("ISSUE_SCRAP", 2, None)
     refused(call(c, name, None, given), name, 400, BAD, "DISPOSITION_QTY_EXCEEDED")

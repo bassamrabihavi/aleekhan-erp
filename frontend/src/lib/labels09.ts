@@ -26,8 +26,8 @@ export const LOCATION_STATUS9: Readonly<Record<string, ToneLabel>> = {
   RETIRED: { label: "بازنشسته", tone: "neutral" },
 };
 
-/** Persian text of every refusal reason of PHASE_09 (dispatch/refusals.py R9 and the body checks), and of what Production and
- * Quality may refuse inside one of our commands. */
+/** Persian text of every refusal reason of PHASE_09 (dispatch/refusals.py R9), and of what Production and Quality may refuse
+ * inside one of our commands. The codes of the body checks have their text in lib/labels.ts. */
 export const REASON9: Readonly<Record<string, string>> = {
   ERP_DOCUMENT_REQUIRED: "همه ردیف‌های ارسال باید به یک ردیف حواله وصل باشند.",
   ERP_DOCUMENT_CONFLICT: "این شماره حواله قبلاً با محتوای دیگری ثبت شده است. چیزی ثبت نشد و حواله اول هم تا رفع اختلاف متوقف است. شماره و ردیف‌ها را با راهکاران مقایسه کنید؛ برای رفع اختلاف، حواله اول را لغو و حواله درست را دوباره ثبت کنید.",
@@ -61,13 +61,6 @@ export const REASON9: Readonly<Record<string, string>> = {
   QC_HOLD_ACTIVE: "کالا در توقف کیفی است.",
   GRADE_NOT_ELIGIBLE: "گرید کالا برای این سفارش مجاز نیست.",
   LOCATION_IN_QUARANTINE: "محل کالا قرنطینه است.",
-  OUT_OF_RANGE: "عدد خارج از محدوده مجاز است.",
-  PATTERN_MISMATCH: "قالب مقدار درست نیست.",
-  INVALID_DATE: "تاریخ معتبر نیست.",
-  INVALID_TYPE: "نوع مقدار درست نیست.",
-  INVALID_CURSOR: "نشانی صفحه فهرست معتبر نیست؛ از صفحه اول شروع کنید.",
-  NULL_NOT_ALLOWED: "این مقدار نباید خالی باشد.",
-  NOT_AN_OBJECT: "ساختار درخواست درست نیست.",
 };
 /** Texts for pages 26 and 27; the shared text of the same code is more general. */
 export const REASON9_HERE: Readonly<Record<string, string>> = {

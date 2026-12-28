@@ -23,13 +23,11 @@ from collections.abc import Callable, Iterable, Mapping
 from typing import Any, Final
 
 from django.db.models import Model, QuerySet
-from rest_framework.request import Request
 from rest_framework.response import Response
 
 from platform_core.authz.policy import Caller
 from platform_core.dispatch.commands import Outcome
-from platform_core.dispatch.inputs import storable
-from platform_core.dispatch.refusals import R9, error, refuse
+from platform_core.dispatch.refusals import error
 from platform_core.dispatch.services.documents import CONFLICT_DETAIL
 from platform_core.engine.errors import ClientError
 from platform_core.engine.idempotency import StoredResponse, stored_problem
@@ -61,26 +59,6 @@ def plain(value: Any) -> Any:
     return str(value) if isinstance(value, uuid.UUID) else value
 
 
-def _refuse_unstorable_text(data: Any) -> None:
-    """NUL and lone surrogates are 400 here: the request hash and the answer could not encode them."""
-    todo = [("body", data)]
-    while todo:
-        field, value = todo.pop()
-        if isinstance(value, str) and not storable(value):
-            refuse(R9.INVALID, field=field)
-        if isinstance(value, Mapping):
-            if not all(storable(k) for k in value):
-                refuse(R9.INVALID, field="body")
-            todo += [(k[:64] if value is data else field, v) for k, v in value.items()]
-        elif isinstance(value, list):
-            todo += [(field, v) for v in value]
-
-
-def body(request: Request, schema: str) -> dict[str, Any]:
-    _refuse_unstorable_text(request.data)
-    return body_of(request, schema)
-
-
 def record_of(model: type[Model], views: Views) -> Answer:
     """The record that the command names, also for a caller without the permission to read."""
     return lambda _caller, out: views([model._default_manager.get(pk=out.id)])[0]
@@ -101,7 +79,7 @@ def command(
     repeat (``enterSalesDocument``) answers 200 instead of ``status``."""
     view.in_scope()
     arguments: dict[str, Any] = {"expected_version": if_match(view)} if pk else {}
-    arguments |= plain(body(view.request, schema))
+    arguments |= plain(body_of(view.request, schema))
 
     def run(caller: Caller, rid: uuid.UUID, uow: UnitOfWork) -> StoredResponse:
         out = service(caller, *pk, **arguments, idempotency_key=http_key(view), request_id=rid)

@@ -1,0 +1,13 @@
+# commit dc4370fc plus the uncommitted connection of shipped_quantities, 2026-12-25T02:21:44Z: ALEEKHAN_TEST_DB_NAME=test_p09_mc0 python -m pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_phase07_approvals.py platform_core/tests/test_phase07_boards.py platform_core/tests/test_phase07_certificates.py platform_core/tests/test_phase07_corrections.py platform_core/tests/test_phase07_display.py platform_core/tests/test_phase07_downtimes.py platform_core/tests/test_phase07_engine_properties.py platform_core/tests/test_phase07_engine_pure.py platform_core/tests/test_phase07_engine_routes.py platform_core/tests/test_phase07_floor_races.py platform_core/tests/test_phase07_floor_services.py platform_core/tests/test_phase07_held.py platform_core/tests/test_phase07_late_stops.py platform_core/tests/test_phase07_maintenance.py platform_core/tests/test_phase07_matrix.py platform_core/tests/test_phase07_orders.py platform_core/tests/test_phase07_own_line.py platform_core/tests/test_phase07_people.py platform_core/tests/test_phase07_reasons.py platform_core/tests/test_phase07_schema.py platform_core/tests/test_phase07_send_back.py platform_core/tests/test_phase07_service_races.py platform_core/tests/test_phase07_shifts.py platform_core/tests/test_phase07_walk.py
+........................................................................ [ 10%]
+........................................................................ [ 21%]
+........................................................................ [ 31%]
+........................................................................ [ 42%]
+........................................................................ [ 53%]
+........................................................................ [ 63%]
+........................................................................ [ 74%]
+........................................................................ [ 84%]
+........................................................................ [ 95%]
+..............................                                           [100%]
+678 passed in 996.96s (0:16:36)
+exit=0

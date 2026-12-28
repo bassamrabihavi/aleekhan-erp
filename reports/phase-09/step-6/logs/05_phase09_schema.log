@@ -1,0 +1,6 @@
+# commit dc4370fc plus the uncommitted connection of shipped_quantities, 2026-12-25T02:12:17Z: ALEEKHAN_TEST_DB_NAME=test_p09_mc0 python -m pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_phase09_db_races.py platform_core/tests/test_phase09_delivery_races.py platform_core/tests/test_phase09_delivery_schema.py platform_core/tests/test_phase09_schema.py platform_core/tests/test_phase09_stock_races.py platform_core/tests/test_phase09_stock_schema.py
+........................................................................ [ 34%]
+........................................................................ [ 68%]
+..................................................................       [100%]
+210 passed in 563.85s (0:09:23)
+exit=0

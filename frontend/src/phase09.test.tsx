@@ -524,7 +524,7 @@ describe("pick and departure", () => {
     await userEvent.click(within(d).getByTestId("depart-submit"));
     await within(d).findByTestId("action-error");
     await userEvent.click(within(d).getByTestId("depart-submit"));
-    await waitFor(() => { expect(within(d).getByTestId("action-error")).toHaveTextContent("خارج از محدوده"); });
+    await waitFor(() => { expect(within(d).getByTestId("action-error")).toHaveTextContent("بیرون از بازه"); });
     await userEvent.click(within(d).getByTestId("depart-other"));
     await userEvent.type(within(d).getByTestId("depart-date"), "1405/03/10");
     await userEvent.type(within(d).getByTestId("depart-time"), "۲۳:۱۵");

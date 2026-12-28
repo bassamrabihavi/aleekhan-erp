@@ -1,0 +1,23 @@
+# commit dc4370fc plus the uncommitted connection of shipped_quantities, 2026-12-25T02:19:07Z: ALEEKHAN_TEST_DB_NAME=test_p09_mc1 python -m pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_api_contract.py platform_core/tests/test_api_contract_planned.py platform_core/tests/test_api_contract_planned_phase07.py platform_core/tests/test_api_contract_planned_phase08.py platform_core/tests/test_api_contract_planned_phase09.py platform_core/tests/test_api_phase01_contract.py platform_core/tests/test_api_phase02_contract.py platform_core/tests/test_api_phase03_contract.py platform_core/tests/test_api_phase04_contract.py platform_core/tests/test_api_phase05_contract.py platform_core/tests/test_api_phase06_contract.py platform_core/tests/test_audit_event.py platform_core/tests/test_integration_events.py platform_core/tests/test_outbox_event.py platform_core/tests/test_phase06_matrix.py platform_core/tests/test_phase07_matrix.py platform_core/tests/test_schema.py
+........................................................................ [  5%]
+........................................................................ [ 10%]
+........................................................................ [ 15%]
+........................................................................ [ 21%]
+........................................................................ [ 26%]
+........................................................................ [ 31%]
+........................................................................ [ 36%]
+........................................................................ [ 42%]
+........................................................................ [ 47%]
+........................................................................ [ 52%]
+........................................................................ [ 57%]
+........................................................................ [ 63%]
+........................................................................ [ 68%]
+........................................................................ [ 73%]
+........................................................................ [ 78%]
+........................................................................ [ 84%]
+........................................................................ [ 89%]
+........................................................................ [ 94%]
+........................................................................ [ 99%]
+.                                                                        [100%]
+1369 passed in 2166.77s (0:36:06)
+exit=0

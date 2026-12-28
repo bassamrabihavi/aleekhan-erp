@@ -18,15 +18,14 @@ from platform_core.dispatch.models import DispatchShipment, FgLocation
 from platform_core.dispatch.services import deliveries, delivery_reads, returns, shipments
 from platform_core.dispatch.stock_models import FgStockBalance, FgStockLedgerEntry
 from platform_core.engine.context import db_now
-from platform_core.identity.models import Permission
 from platform_core.quality import product_models as q
 from platform_core.quality.services import inspections
 from platform_core.quality.services import returns as quality_returns
 
 from . import phase08_world
 from .phase08_product_world import Plant
-from .phase09_stock_world import DECIDE, Shop
-from .phase09_world import NOTE, grant, pairs, permission, seed_permissions
+from .phase09_stock_world import HANDS_OVER, Shop
+from .phase09_world import NOTE, grant, pairs, seed_permissions
 
 DELIVERY_COMMANDS: dict[str, Callable[..., Outcome]] = {
     "pickShipment": deliveries.pick_shipment,
@@ -217,9 +216,7 @@ class Depot(Shop):
 
 
 def depot(**kw: Any) -> Depot:
-    phase08_world.seed_permissions()
+    phase08_world.seed_permissions()  # with the permission to hand blocked goods over
     seed_permissions()
-    if not Permission.objects.filter(action=DECIDE).exists():
-        permission(DECIDE)
-    grant({DECIDE: ["quality_manager"]})
+    grant(HANDS_OVER)
     return Depot(**kw)

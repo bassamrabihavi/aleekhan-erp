@@ -34,10 +34,10 @@ WRITES: Final = sorted(o for o in ACTION if WHERE[o][1] != "get")
 ON_A_RECORD: Final = sorted(o for o in WRITES if "{" in WHERE[o][0])
 REASONS: Final[dict[str, str]] = oc.phase09_fragment()["x-aleekhan-fragment"]["refusal_reasons"]
 
-# planned roles of the contract, written down a second time: co, wo, wm, wq = the people of ``Shop``
-_STORE: Final = {"wo", "both", "wq"}
+# planned roles of the contract, written down a second time: co, wo, wm, both = the people of ``Shop``
+_STORE: Final = {"wo", "both"}
 MAY: Final[dict[str, set[str]]] = {
-    **{o: {"co", "wo", "wm", "both", "wq"} for o in READS},
+    **{o: {"co", "wo", "wm", "both"} for o in READS},
     "createFgLocation": {"wm"},
     "updateFgLocation": {"wm"},
     "enterSalesDocument": {"co", "both"},
@@ -51,8 +51,7 @@ MAY: Final[dict[str, set[str]]] = {
     "matchReceiptDocument": _STORE,
     "resolveFgDiscrepancy": {"wm"},
     "moveFgStock": _STORE,
-    # GAP (notes s.29): Production also asks for the right of a quality decision, which only ``wq`` has
-    "issueBlockedStock": {"wq"},
+    "issueBlockedStock": _STORE,  # with quality.blocked_goods.hand_over of PHASE_08 (notes s.34)
     "startFgCount": _STORE,
     "recordFgCountLine": _STORE,
     "submitFgCount": _STORE,
@@ -81,7 +80,7 @@ def cl(who: Who, **kw: Any) -> Client:
 def doer(w: Any, operation: str) -> Who:
     """Somebody who may do it and had no hand in the records of :func:`everything`."""
     names = MAY[operation]
-    who: Who = getattr(w, next(n for n in ("both", "wm", "wq") if n in names))
+    who: Who = getattr(w, next(n for n in ("both", "wm") if n in names))
     return who
 
 

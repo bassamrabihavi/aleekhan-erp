@@ -2,8 +2,8 @@
 through their service functions or their read-only database functions; none of their tables is written here.
 
 Both sides book inside **our** transaction with their own right (REV-1005): the caller of a receipt also needs
-``production.batch.read``, the caller of an issue also needs the right that Production asks for a decision of
-Quality. A missing right refuses the whole command."""
+``production.batch.read``, the caller of an issue of blocked goods also that and
+``quality.blocked_goods.hand_over``. A missing right refuses the whole command."""
 
 from __future__ import annotations
 
@@ -19,15 +19,12 @@ from platform_core.production import interfaces as production
 from platform_core.quality.product_models import (
     QualityBlockedGoodsDisposition,
     QualityReleaseRecord,
-    QualityReturnDispositionPart,
-    QualityReturnReinspection,
 )
 from platform_core.quality.refusals import R8
 from platform_core.quality.services import blocked, permit_use, returns
 
 from .delivery_models import DispatchReturn
 from .refusals import R9, refuse
-from .rules import left_per_release
 from .stock_models import FgStockBalance, FgStockLedgerEntry
 
 # their reason -> ours, for a refusal that another command caused between our check and theirs
@@ -176,30 +173,6 @@ def shipped_with(shipment_line_id: uuid.UUID) -> dict[uuid.UUID, int]:
     return {r["qc_release_id"]: int(r["n"]) for r in rows}
 
 
-def shipped_under(back: DispatchReturn) -> list[dict[str, Any]] | None:
-    """The ``shipped_quantities`` of the request for a counted return of shipped goods: what QC may decide
-    under each release. Quality takes the number as given, so earlier returns of the line are subtracted here.
-    ``None``: ask after QC has decided the earlier return (:func:`~.rules.left_per_release`).
-
-    PREPARED, not passed: the function of Quality has no parameter for it yet (notes section 32 say what
-    changes then). The caller holds the shipment, so no other return of the line is counted meanwhile."""
-    assert back.shipment_line_id is not None and back.counted_qty
-    others = DispatchReturn.objects.filter(shipment_line=back.shipment_line_id).exclude(pk=back.pk)
-    ids = list(others.values_list("pk", flat=True))
-    # First who waits, then what is decided: a decision between the two reads counts twice, never not at all.
-    asked = QualityReturnReinspection.objects.filter(return_id__in=ids).exclude(state="DECIDED")
-    waiting = list(asked.values_list("counted_quantity", flat=True))
-    parts = QualityReturnDispositionPart.objects.filter(
-        return_disposition__return_reinspection__return_id__in=ids
-    )
-    rows = parts.values("original_release_record_id").annotate(n=Sum("quantity")).order_by()
-    decided = {r["original_release_record_id"]: int(r["n"]) for r in rows}
-    left = left_per_release(shipped_with(back.shipment_line_id), decided, waiting, back.counted_qty)
-    if left is None:
-        return None
-    return [{"release_record_id": pk, "quantity": n} for pk, n in left.items()]
-
-
 def announce(cmd: Any, back: DispatchReturn, release_ids: list[uuid.UUID], qty: int) -> None:
     """Quality learns that goods are back or out of the store (P08-INV-23)."""
     _translated(
@@ -216,7 +189,10 @@ def announce(cmd: Any, back: DispatchReturn, release_ids: list[uuid.UUID], qty: 
 
 
 def ask_reinspection(cmd: Any, back: DispatchReturn) -> None:
-    """The counted goods wait in quarantine for the decision of Quality."""
+    """The counted goods wait in quarantine for the decision of Quality. Of shipped goods it also gets what
+    left with the line per release: the plain numbers, also when an earlier return of the line used some.
+    Quality subtracts those itself at its decision (agreed with PHASE_08, 2026-12-25; notes section 34)."""
+    line = back.shipment_line_id
     _translated(
         lambda: returns.request_reinspection(
             cmd.caller,
@@ -225,7 +201,8 @@ def ask_reinspection(cmd: Any, back: DispatchReturn) -> None:
             counted_quantity=back.counted_qty,
             reason=back.reason,
             received_at=back.received_at,
-            shipment_line_id=back.shipment_line_id,
+            shipment_line_id=line,
+            shipped_quantities=None if line is None else list(shipped_with(line).items()),
             request_id=cmd.uow.ctx.request_id,
         ),
         "return_id",

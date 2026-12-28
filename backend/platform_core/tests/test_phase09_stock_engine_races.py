@@ -149,7 +149,7 @@ def test_blocked_goods_leave_once(w: Shop) -> None:
     given = {"qc_disposition_id": b.pk, "location_id": w.a.pk, "qty": 2}
 
     def issue() -> Outcome:
-        return w.call(stock.issue_blocked_stock, w.wq, **given)
+        return w.call(stock.issue_blocked_stock, w.wo, **given)
 
     _is(_race(issue, issue), R9.DISPOSITION_QTY_EXCEEDED)
     b.refresh_from_db()

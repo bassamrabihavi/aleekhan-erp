@@ -712,6 +712,8 @@ def releases_of(r: DispatchReturn) -> list[QualityReleaseRecord]:
 def requested(
     r: DispatchReturn, n: QualityReturnNotice, qty: int, by: User, **over: Any
 ) -> QualityReturnReinspection:
+    """``shipped_quantities`` stays the default of PHASE_08, every piece of each release, so the guards of
+    0907 are proved on their own. The engine sends the true numbers."""
     given = {"shipment_line_id": r.shipment_line_id} if r.shipment_line_id else {}
     return p8.request(n, qty, r.origin, **{**given, "serial": r.serial, "created_by": by, **over})
 

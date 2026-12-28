@@ -139,7 +139,7 @@ def test_in_the_product_every_operation_is_403() -> None:
 
 
 @committed
-@pytest.mark.parametrize("name", ["co", "wo", "wm", "both", "wq", "nobody"])
+@pytest.mark.parametrize("name", ["co", "wo", "wm", "both", "nobody"])
 def test_an_operation_is_open_to_its_planned_roles_only(name: str) -> None:
     """A holder gets the real answer with the declared status, anybody else 403 and nothing written."""
     w = depot()

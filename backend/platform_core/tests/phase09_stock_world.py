@@ -17,7 +17,9 @@ from platform_core.quality.product_models import QualityReleaseRecord
 
 from .phase09_world import NOTE, World, grant, permission, seed_permissions
 
-DECIDE = "quality.qc_disposition.decide"
+# Production asks it of who hands blocked goods over. Not seeded; holders as PHASE_08 proposes (notes s.30)
+HAND_OVER = "quality.blocked_goods.hand_over"
+HANDS_OVER = {HAND_OVER: ["warehouse_officer", "warehouse_manager", "quality_manager"]}
 STOCK_COMMANDS: dict[str, Callable[..., Outcome]] = {
     "postFgReceipt": receipts.post_receipt,
     "matchReceiptDocument": receipts.match_receipt_document,
@@ -34,12 +36,11 @@ STOCK_COMMANDS: dict[str, Callable[..., Outcome]] = {
 
 class Shop(World):
     """Ten released pieces ``rec`` of one batch of 20, storages ``a`` and ``b``, quarantine ``q``. ``wm2`` a
-    second warehouse manager, ``wq`` a warehouse officer who may also decide for Quality (the only one who
-    can issue blocked goods today), ``all`` officer and manager."""
+    second warehouse manager, ``all`` officer and manager."""
 
     def __init__(self, qty: int = 10, **goods: Any) -> None:
         super().__init__()
-        self.wm2, self.wq = holder("warehouse_manager"), holder("warehouse_officer", "quality_manager")
+        self.wm2 = holder("warehouse_manager")
         self.all = holder("warehouse_officer", "warehouse_manager")
         self.goods = f9.shippable(p8.Goods(**goods))
         self.rec: QualityReleaseRecord = self.release(qty)
@@ -117,7 +118,6 @@ class Shop(World):
 
 def shop(**kw: Any) -> Shop:
     seed_permissions()
-    # planned by PHASE_08 and not seeded yet: Production asks for it when blocked goods are handed over
-    permission(DECIDE)
-    grant({DECIDE: ["quality_manager"]})
+    permission(HAND_OVER)
+    grant(HANDS_OVER)
     return Shop(**kw)

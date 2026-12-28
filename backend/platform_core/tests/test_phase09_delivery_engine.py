@@ -56,17 +56,16 @@ from platform_core.dispatch.stock_models import (
     FgStockLedgerEntry,
 )
 from platform_core.engine.context import db_now
-from platform_core.engine.errors import NotFound
+from platform_core.engine.errors import AleekhanError, NotFound
 from platform_core.identity.models import Permission, RolePermission
 from platform_core.models import AuditEvent, OutboxEvent
 from platform_core.product_identity.models import Serial
 from platform_core.production.models import FgReceiptMirror, WorkBatch
 from platform_core.quality import product_models as q
-from platform_core.quality.services import returns as quality_returns
 
 from . import openapi_contract as oc
 from .phase09_delivery_world import DELIVERY_COMMANDS, DELIVERY_READS, Depot, depot
-from .phase09_world import GUARD, NOTE, YEAR, pairs, permission, refused
+from .phase09_world import GUARD, NOTE, YEAR, codes, pairs, permission, refused
 from .test_api_contract_planned_phase09 import by_id, fragment
 from .test_phase09_delivery_schema import _triggers_off
 
@@ -845,78 +844,79 @@ def test_the_close_repeats_the_decision(w: Depot) -> None:
     refused(lambda: w.close(r, outcomes=two), R9.STATE_NOT_ALLOWED)
 
 
-def test_the_list_for_the_next_version_of_quality(w: Depot) -> None:
-    """PHASE_08 asks for release and shipped quantity with the request. Their function has no parameter yet;
-    when it gets one, this test fails and the list is passed (notes section 32)."""
-    second = w.release(4)
-    w.receive(4, rec=second, loc=w.b)
-    sh = w.gone(7, None, (w.rec, w.a, 5), (second, w.b, 2))
-    expected = {w.rec.pk: 5, second.pk: 2}
-    assert partners.shipped_with(line_of(sh).pk) == expected
-    w.deliver(sh, 7)
-    r = w.count_in(w.back(sh, 3), 3)
-    named = q.QualityReturnNoticeRecord.objects.filter(notice__return_id=r.pk)
-    assert set(named.values_list("release_record_id", flat=True)) == {w.rec.pk, second.pk}
-    assert _shipped_under(r) == expected
-    assert set(inspect.signature(quality_returns.request_reinspection).parameters) == {
-        "caller", "return_id", "origin", "counted_quantity", "reason", "received_at", "shipment_line_id",
-        "request_id",
-    }  # fmt: skip
+def _asked(r: DispatchReturn) -> dict[str, int] | None:
+    """The list that the request of the return holds at Quality."""
+    given: dict[str, int] | None = q.QualityReturnReinspection.objects.get(return_id=r.pk).shipped_quantities
+    return given
 
 
-def _shipped_under(r: DispatchReturn) -> dict[Any, int] | None:
-    given = partners.shipped_under(r)
-    return None if given is None else {x["release_record_id"]: x["quantity"] for x in given}
-
-
-def test_the_list_leaves_out_what_was_decided_and_waits_when_it_must(w: Depot) -> None:
-    """Five left under one release, two under the other; four returns of the same line."""
+def _two_releases(w: Depot) -> tuple[q.QualityReleaseRecord, DispatchShipment]:
+    """Seven left with one line and arrived: five under the first release, two under the second."""
     second = w.release(4)
     w.receive(4, rec=second, loc=w.b)
     sh = w.gone(7, None, (w.rec, w.a, 5), (second, w.b, 2))
     w.deliver(sh, 7)
-    # the count finds one piece less than was expected: only what was counted is used up
+    return second, sh
+
+
+def test_the_request_says_what_left_under_each_release(w: Depot) -> None:
+    """Notes section 34: the plain numbers of the line. They stay the same for every return of it, whatever
+    was counted, decided or closed before; Quality subtracts at its decision."""
+    second, sh = _two_releases(w)
+    left = {str(w.rec.pk): 5, str(second.pk): 2}
+    assert partners.shipped_with(line_of(sh).pk) == {w.rec.pk: 5, second.pk: 2}
     first = w.count_in(w.back(sh, 3), 2)
-    assert _shipped_under(first) == {w.rec.pk: 5, second.pk: 2}
-    other = w.count_in(w.back(sh, 1), 1)
-    assert _shipped_under(other) is None  # both may hold pieces of the smaller release
+    named = q.QualityReturnNoticeRecord.objects.filter(notice__return_id=first.pk)
+    assert {str(pk) for pk in named.values_list("release_record_id", flat=True)} == set(left)
+    other = w.count_in(w.back(sh, 1), 1)  # nobody waits for the decision on the first one
     w.judged(first, ("SCRAP", 1, w.rec), ("SCRAP", 1, second))
-    assert _shipped_under(other) == {w.rec.pk: 4, second.pk: 1}  # decided, not closed yet
     w.close(first)
-    assert _shipped_under(other) == {w.rec.pk: 4, second.pk: 1}
+    third = w.count_in(w.back(sh, 2), 2)
+    assert [_asked(r) for r in (first, other, third)] == [left] * 3
+    # another shipment of the same goods has its own numbers
     w.judged(other, ("RELEASED", 1, second))
     w.close(other)
-    # authorised or cancelled returns use nothing, a release without pieces is not named
-    w.back(sh, 1)
-    w.call(returns.cancel_return, w.co, w.back(sh, 1), reason=NOTE)
-    assert _shipped_under(w.count_in(w.back(sh, 2), 2)) == {w.rec.pk: 4}
-    # another shipment of the same goods has its own numbers
-    more = w.gone(1, None, (w.new_release(other), w.a, 1))
+    new = w.new_release(other)
+    more = w.gone(1, None, (new, w.a, 1))
     w.deliver(more, 1)
-    assert _shipped_under(w.count_in(w.back(more, 1), 1)) == {w.new_release(other).pk: 1}
+    assert _asked(w.count_in(w.back(more, 1), 1)) == {str(new.pk): 1}
 
 
-def test_a_line_of_one_release_never_waits(w: Depot) -> None:
-    """Refused, accepted and wrongly entered pieces of one line, all undecided at the same time."""
+def test_the_list_goes_with_every_origin_of_shipped_goods_and_with_no_other(w: Depot) -> None:
     sh = w.gone(7)
     w.deliver(sh, 4, 2)
     wrong = w.count_in(w.back(sh, 1, "DISPATCH_ENTRY_ERROR"), 1)
     refused_ = w.count_in(w.refusal(), 2)
     accepted = w.count_in(w.back(sh, 4), 4)
-    assert [_shipped_under(r) for r in (wrong, refused_, accepted)] == [{w.rec.pk: 7}] * 3
-    w.judged(refused_, ("SCRAP", 2, w.rec))
-    assert [_shipped_under(r) for r in (wrong, accepted)] == [{w.rec.pk: 5}] * 2
-
-
-def test_more_than_left_under_a_release_stays_in_quarantine(w: Depot) -> None:
-    """What PHASE_08 does not check yet (REV-0973): it decided 3 under a release that gave 2."""
+    assert {r.origin for r in (wrong, refused_, accepted)} == {
+        "DISPATCH_ENTRY_ERROR",
+        "REFUSED",
+        "AFTER_ACCEPTANCE",
+    }
+    assert [_asked(r) for r in (wrong, refused_, accepted)] == [{str(w.rec.pk): 7}] * 3
     second = w.release(4)
-    w.receive(4, rec=second, loc=w.b)
-    sh = w.gone(7, None, (w.rec, w.a, 5), (second, w.b, 2))
-    w.deliver(sh, 7)
+    receipt = w.receive(4, rec=second, loc=w.b)
+    assert _asked(w.count_in(w.send_back(receipt), 4)) is None
+
+
+def test_quality_decides_no_more_than_left_under_a_release(w: Depot) -> None:
+    second, sh = _two_releases(w)
     r = w.count_in(w.back(sh, 3), 3)
-    w.judged(r, ("SCRAP", 3, second))
-    refused(lambda: w.close(r), R9.RETURN_EXCEEDS_DELIVERED, GUARD)
+    with pytest.raises(AleekhanError) as exc:
+        w.judged(r, ("SCRAP", 3, second))
+    assert codes(exc.value) == ["RETURN_QUANTITY_EXCEEDED"]
+    assert not q.QualityReturnDisposition.objects.exists()
+
+
+def test_more_than_left_after_an_earlier_return_stays_in_quarantine(w: Depot) -> None:
+    """REV-0973. PHASE_08 at 67258190 does not subtract other returns of the line yet, so it decides here; its
+    next commit refuses the second decision itself, and then this test changes. Our guard stays behind it."""
+    second, sh = _two_releases(w)
+    first, other = w.count_in(w.back(sh, 2), 2), w.count_in(w.back(sh, 1), 1)
+    w.judged(first, ("SCRAP", 2, second))
+    w.close(first)
+    w.judged(other, ("SCRAP", 1, second))
+    refused(lambda: w.close(other), R9.RETURN_EXCEEDS_DELIVERED, GUARD)
 
 
 # ====================================================================== wrong receipt
@@ -991,7 +991,7 @@ def test_the_goods_of_a_blocked_decision_are_gone(w: Depot) -> None:
     decided = p8.blocked(p8.hold(w.rec), 3)
     assert not partners.blocked_pieces_gone(decided.pk)
     given = {"qc_disposition_id": decided.pk, "location_id": w.a.pk, "qty": 3}
-    w.call(stock.issue_blocked_stock, w.wq, **given)
+    w.call(stock.issue_blocked_stock, w.wo, **given)
     assert partners.blocked_pieces_gone(decided.pk)
 
 
