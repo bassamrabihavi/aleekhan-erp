@@ -116,7 +116,7 @@ EDGES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
             "OPEN>WITHDRAWN",
         ),
         "production_shift_handover": (">SUBMITTED", "SUBMITTED>ACCEPTED", "SUBMITTED>DISPUTED"),
-        "production_downtime": (">OPEN", "OPEN>RESOLVED", "OPEN>CANCELLED"),
+        "production_downtime": (">OPEN", "OPEN>RESOLVED", "OPEN>CANCELLED", "RESOLVED>VOIDED"),
         "production_reason_code": (">PROPOSED", "PROPOSED>ACTIVE", "ACTIVE>RETIRED"),
         "production_offline_conflict": (">OPEN", "OPEN>APPLIED", "OPEN>DISCARDED"),
         "maintenance_order": (">OPEN", "OPEN>DONE", "OPEN>CANCELLED"),

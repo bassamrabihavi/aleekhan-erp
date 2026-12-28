@@ -17,7 +17,7 @@ import { StatusChip } from "../components/StatusChip";
 import { toFaDigits } from "../lib/format";
 import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
 import { toneLabel, type ToneLabel } from "../lib/labels";
-import { clockFa, minutesFa } from "../lib/labels07";
+import { clockFa, minutesFa, stopCounts } from "../lib/labels07";
 import { fetchAllOptions } from "../lib/paging";
 import { useLineBoard, useOpenActivities, useReasonNames, useStations, useStops } from "../lib/queries07";
 import { Denied, InfoButtons, SearchField, StatusFilter } from "./engTemplate";
@@ -217,7 +217,7 @@ function eventsOf(lines: readonly Line[], stops: readonly ProductionStop[], reas
   const add = (key: string, t: string, text: string, tone: "ok" | "warn") => { if (todayTehranIso(new Date(t)) === today) out.push({ key, t, text, tone, at: clockFa(t) }); };
   for (const d of down) add(d.downtime_id, d.start_at, `شروع توقف ${machines.find((m) => m.machine_id === d.machine_id)?.title_fa ?? "ماشین"}`, "warn");
   for (const s of stops) {
-    if (s.status === "CANCELLED") continue;
+    if (!stopCounts(s)) continue;
     const what = `${lines.find((l) => l.id === s.line_id)?.title ?? "خط"}: ${reasons?.get(s.reason_code_id)?.title_fa ?? "توقف"}`;
     add(`s${s.production_downtime_id}`, s.started_at, `شروع توقف ${what}`, "warn");
     if (s.ended_at) add(`e${s.production_downtime_id}`, s.ended_at, `پایان توقف ${what}`, "ok");

@@ -182,7 +182,7 @@ def test_part_is_valid_openapi_and_marked_as_planned_work_ahead() -> None:
     assert part()["servers"] == oc.spec()["servers"]
     assert _conv()["formally_started"] is False and _conv()["step"] == STEP
     assert "not formally started" in part()["info"]["summary"]
-    assert (len(list(_ops())), len(part()["paths"])) == (114, 102)
+    assert (len(list(_ops())), len(part()["paths"])) == (115, 103)
     for path, item in part()["paths"].items():
         assert item[oc.PLANNED_MARKER] == oc.PLANNED_VALUE and item["x-aleekhan-step"] == STEP, path
         assert path.startswith(PREFIXES), path
@@ -586,12 +586,13 @@ def test_the_day_is_handed_to_the_next_supervisor() -> None:
 
 
 def test_the_numbers_of_the_provisional_rules() -> None:
-    """DEC-158 and DEC-159; the two rules without a number are named by their question."""
+    """DEC-158 and DEC-159; the rules without a number are named by the entry of the register."""
     for rule, said in (
         ("send_back_rule", ("DEC-158 (a), PROVISIONAL", "SEND_BACK_RULE_NOT_APPROVED")),
         ("late_stop_rule", ("DEC-159 (a), PROVISIONAL", "LATE_STOP_RULE_NOT_APPROVED")),
         ("own_line_rule", ("PROVISIONAL", "question 7")),
         ("supervisor_rule", ("PROVISIONAL", "question 6", "SUPERVISOR_RULE_NOT_APPROVED")),
+        ("void_stop_rule", ("PROVISIONAL", "Late stop entered wrongly", "VOID_STOP_RULE_NOT_APPROVED")),
     ):
         assert all(x in _conv()[rule] for x in said), rule
     everything = PART_PATH.read_text(encoding="utf-8") + DISCOVERY.read_text(encoding="utf-8")

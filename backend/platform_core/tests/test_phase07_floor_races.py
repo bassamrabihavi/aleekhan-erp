@@ -282,6 +282,30 @@ def test_a_late_stop_is_recorded_once(plant: Plant, world: Doubles) -> None:
     assert m.ProductionDowntime.objects.count() == 3
 
 
+def test_a_late_stop_is_voided_once_and_its_time_is_free_afterwards(plant: Plant, world: Doubles) -> None:
+    """Register entry "Late stop entered wrongly": two sessions; one against a new stop of that time."""
+    at = tx(lambda: days_ago(open_shift(plant), 2)).planned_start_at
+    cause = tx(lambda: f7.reason("LINE_STOP"))
+    late = partial(
+        downtimes.start_downtime,
+        plant.pm,
+        line_id=plant.line.pk,
+        reason_code_id=cause.pk,
+        started_at=at,
+        ended_at=at + timedelta(minutes=10),
+        late_reason=WHY,
+    )
+    d = tx(late)
+    void = partial(downtimes.void_downtime, plant.pm, d.pk, reason=WHY, expected_version=d.row_version)
+    assert race(void, void) == "VERSION_CONFLICT"
+    e = tx(late)
+    again = partial(downtimes.void_downtime, plant.pm, e.pk, reason=WHY, expected_version=e.row_version)
+    # whoever is first: the new one is refused while the wrong one still counts, or it finds its time free
+    assert race(again, late) in ("", R7.STOP_OVERLAPS)
+    counted = m.ProductionDowntime.objects.filter(status="RESOLVED").count()
+    assert counted <= 1 and m.ProductionDowntime.objects.filter(status="VOIDED").count() == 2
+
+
 def test_the_store_takes_a_release_once_and_packing_spoils_nothing_received(
     plant: Plant, world: Doubles
 ) -> None:

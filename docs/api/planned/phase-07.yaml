@@ -4215,6 +4215,12 @@ paths:
           - OPEN
           - RESOLVED
           - CANCELLED
+          - VOIDED
+      - name: recorded_late
+        in: query
+        required: false
+        schema:
+          type: boolean
       responses:
         '200':
           description: Success
@@ -4351,6 +4357,64 @@ paths:
       description: Requires permission `production.downtime.record` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
         version (ETag) of the resource.
+      x-aleekhan-permission: production.downtime.record
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductionDowntime'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /production/downtimes/{production_downtime_id}/void:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    parameters:
+    - $ref: '#/components/parameters/ProductionDowntimeId'
+    post:
+      tags:
+      - production-downtime
+      operationId: voidProductionDowntime
+      summary: Void a finished late stop that was entered wrongly (kept, with reason)
+      description: Requires permission `production.downtime.record` (deny by default; no role holds it before the PHASE_07
+        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
+        version (ETag) of the resource. void_stop_rule - the production manager alone (REVERSAL_WINDOW_CLOSED), only a finished stop with
+        recorded_late, once (STATE_NOT_ALLOWED).
       x-aleekhan-permission: production.downtime.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -8287,6 +8351,9 @@ components:
       - recorded_at
       - recorded_late
       - late_reason
+      - voided_by
+      - voided_at
+      - void_reason
       - row_version
       properties:
         production_downtime_id:
@@ -8325,6 +8392,7 @@ components:
           - OPEN
           - RESOLVED
           - CANCELLED
+          - VOIDED
         recorded_by:
           type: string
           format: uuid
@@ -8337,6 +8405,20 @@ components:
           type:
           - string
           - 'null'
+        voided_by:
+          description: Who voided a wrong late stop (void_stop_rule); null = it was not voided.
+          oneOf:
+          - $ref: '#/components/schemas/ShiftSupervisorPerson'
+          - type: 'null'
+        voided_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        void_reason:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
         row_version:
           type: integer
           minimum: 1
@@ -11036,8 +11118,14 @@ x-aleekhan-conventions:
       off, then LATE_STOP_RULE_NOT_APPROVED for late_reason). A line stop of a day that has ended (the day of the shift that holds
       its start, else its own calendar day) and that nobody recorded: only the production manager records it
       (REVERSAL_WINDOW_CLOSED), with late_reason, and it carries recorded_late for good. It begins on or after the day of the
-      first shift of the line, lies in the past and over no recorded, not cancelled stop of the same line, whatever station
+      first shift of the line, lies in the past and over no recorded, neither cancelled nor voided stop of the same line, whatever station
       (STOP_OVERLAPS). A machine stop it names overlaps its own time (INVALID on machine_downtime_id). The figures of that day are read from it like from any other stop.'
+    void_stop_rule: 'Register entry "Late stop entered wrongly" (a), PROVISIONAL (two-hour rule, no DEC number yet; one line in
+      production/policy.py switches it off, then VOID_STOP_RULE_NOT_APPROVED). A finished late stop (recorded_late, RESOLVED) that was
+      entered wrongly: only the production manager voids it (REVERSAL_WINDOW_CLOSED), with a written reason, once. The row becomes VOIDED,
+      keeps its times and late_reason, and names voided_by, voided_at and void_reason. No figure counts it and nothing overlaps it any
+      more, so the right stop can be recorded late again. A stop recorded in time and one that still runs are never voided
+      (STATE_NOT_ALLOWED); the latter is cancelled.'
     replacement_rule: allowance(o) = approved(o) + the largest of ceil(allowance(s) x units_per_output(o) / units_per_output(s))
       + approved_withdrawn(o, s) over the operations s that directly follow o; computed backwards from the cumulative
       totals of the batch, also after a merge; approved(o) <= scrap(o) at all times. A scrap entry may be used by several

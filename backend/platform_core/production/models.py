@@ -1682,6 +1682,11 @@ class StopState(StrEnum):
     OPEN = "OPEN"
     RESOLVED = "RESOLVED"
     CANCELLED = "CANCELLED"
+    VOIDED = "VOIDED"  # a finished late stop that was entered wrongly; it keeps its times
+
+
+# these two are no stops: no figure counts them and nothing overlaps them
+STOP_UNDONE: Final = (StopState.CANCELLED, StopState.VOIDED)
 
 
 class ProductionDowntime(AuditColumns):
@@ -1700,19 +1705,30 @@ class ProductionDowntime(AuditColumns):
     note = models.CharField(max_length=500, blank=True, db_default="")
     # the mark and the reason of a stop recorded after its day (DEC-159)
     late_reason = models.CharField(max_length=500, blank=True, db_default="")
+    # a wrong late stop: who voided it, when and why; the first entry stays as it was
+    voided_by = _user_fk()
+    voided_at = models.DateTimeField(null=True, blank=True)
+    void_reason = models.CharField(max_length=500, blank=True, db_default="")
 
     class Meta:
         db_table = "production_downtime"
         constraints = [
             _in("production_downtime", "status", StopState),
             _ck("production_downtime_interval", Q(ended_at__isnull=True) | Q(ended_at__gt=F("started_at"))),
-            _ck("production_downtime_ended", _exactly_when("ended_at", Q(status="RESOLVED"))),
+            _ck("production_downtime_ended", _exactly_when("ended_at", Q(status__in=["RESOLVED", "VOIDED"]))),
             _ck("production_downtime_late", Q(late_reason="") | _reason("late_reason")),
+            _ck(
+                "production_downtime_voided",
+                ~Q(status="VOIDED") & Q(voided_by__isnull=True, voided_at__isnull=True, void_reason="")
+                | Q(status="VOIDED", voided_by__isnull=False, voided_at__isnull=False)
+                & ~Q(late_reason="")
+                & _reason("void_reason"),
+            ),
             _row_version("production_downtime"),
         ]
         indexes = [
             models.Index(fields=["line", "status"], name="ix_pdt_line_status"),
-            *_ix("pdt", "station", "activity", "reason_code", "machine_downtime", "recorded_by"),
+            *_ix("pdt", "station", "activity", "reason_code", "machine_downtime", "recorded_by", "voided_by"),
             *_audit_indexes("pdt"),
         ]
 

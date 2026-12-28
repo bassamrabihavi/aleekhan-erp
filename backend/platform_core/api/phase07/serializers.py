@@ -666,13 +666,13 @@ def shifts(rows: Sequence[m.ShiftInstance]) -> list[Row]:
     ]
 
 
+def named(u: User) -> Row:
+    return {"user_id": str(u.pk), "display_name": u.display_name}
+
+
 def supervisor_choice(c: SupervisorChoice) -> Row:
     """For the production manager alone; the reason of the last change may speak of a person."""
     s = c.shift
-
-    def named(u: User) -> Row:
-        return {"user_id": str(u.pk), "display_name": u.display_name}
-
     return {
         "shift_instance_id": str(s.pk),
         "supervisor": named(c.supervisor),
@@ -832,6 +832,9 @@ def downtimes(rows: Sequence[m.ProductionDowntime]) -> list[Row]:
             "recorded_at": utc_req(d.created_at),
             "recorded_late": bool(d.late_reason),
             "late_reason": d.late_reason or None,
+            "voided_by": None if d.voided_by is None else named(d.voided_by),
+            "voided_at": utc(d.voided_at),
+            "void_reason": d.void_reason or None,
             "row_version": d.row_version,
         }
         for d in rows

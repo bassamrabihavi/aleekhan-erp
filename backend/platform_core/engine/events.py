@@ -1623,7 +1623,7 @@ _FLOOR: Mapping[str, tuple[str, Mapping[str, F], tuple[str, ...]]] = {
     "production.downtime": (
         "stop of a line or station",
         {"production_downtime_id": U, "line_id": U},
-        ("started", "resolved", "cancelled"),
+        ("started", "resolved", "cancelled", "voided"),
     ),
     "production.reason_code": (
         "reason in the list of the factory",

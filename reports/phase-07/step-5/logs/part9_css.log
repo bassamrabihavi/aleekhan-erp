@@ -1,0 +1,9 @@
+$ ../.venv/bin/python e2e/fidelity/tools/p05_fit_css.py --check
+phase05-fit.css up to date
+exit 0
+$ ../.venv/bin/python e2e/fidelity/tools/p06_fit_css.py --check
+phase06-fit.css up to date
+exit 0
+$ ../.venv/bin/python e2e/fidelity/tools/p07_fit_css.py --check
+phase07-fit.css up to date
+exit 0

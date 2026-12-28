@@ -17,10 +17,10 @@ const DAY = todayTehranIso(new Date(Date.now() - 2 * 86_400_000));
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "X-Request-ID": id(99) } });
 const page = (items: unknown[]) => json({ items, page: { page_size: 100, next_cursor: null }, as_of: NOW });
 const ACTIONS = ["production.batch.read", "production.shift.read", "production.downtime.read", "production.downtime.record", "production.reason_code.read"];
-const row = (over: object = {}) => ({ production_downtime_id: STOP, line_id: LINE, station_id: null, activity_id: null, reason_code_id: REASON, machine_downtime_id: null, started_at: `${DAY}T05:00:00Z`, ended_at: `${DAY}T05:20:00Z`, status: "RESOLVED", recorded_by: ME, recorded_at: NOW, recorded_late: true, late_reason: "دلیل ساختگی", row_version: 2, ...over });
+const row = (over: object = {}) => ({ production_downtime_id: STOP, line_id: LINE, station_id: null, activity_id: null, reason_code_id: REASON, machine_downtime_id: null, started_at: `${DAY}T05:00:00Z`, ended_at: `${DAY}T05:20:00Z`, status: "RESOLVED", recorded_by: ME, recorded_at: NOW, recorded_late: true, late_reason: "دلیل ساختگی", voided_by: null, voided_at: null, void_reason: null, row_version: 2, ...over });
 
-function show(role: string, stops: () => object[] = () => [], answer: () => Response = () => json(row(), 201), more: Record<string, () => Response> = {}): { method: string; path: string; body: unknown }[] {
-  const calls: { method: string; path: string; body: unknown }[] = [];
+function show(role: string, stops: () => object[] = () => [], answer: () => Response = () => json(row(), 201), more: Record<string, () => Response> = {}): { method: string; path: string; body: unknown; key: string | undefined; version: string | undefined }[] {
+  const calls: { method: string; path: string; body: unknown; key: string | undefined; version: string | undefined }[] = [];
   const routes: Record<string, () => Response> = {
     "GET /version": () => json({ api_version: "v1", contract_version: "0.19.0-draft", build_commit: "abcdef1234567", environment: "dev" }),
     "GET /auth/session": () => json({ session_handle: "s1", state: "ACTIVE", user_id: ME, created_at: NOW, last_seen_at: NOW, expires_at: NOW, mfa_verified_at: NOW, network_zone: "INTERNAL" }),
@@ -34,9 +34,9 @@ function show(role: string, stops: () => object[] = () => [], answer: () => Resp
   };
   vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    const c = { method: init?.method ?? "GET", path: (url.split("?")[0] ?? "").replace("/api/v1", ""), body: typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : null };
+    const c = { method: init?.method ?? "GET", path: (url.split("?")[0] ?? "").replace("/api/v1", ""), body: typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : null, key: new Headers(init?.headers).get("idempotency-key") ?? undefined, version: new Headers(init?.headers).get("if-match") ?? undefined };
     calls.push(c);
-    return Promise.resolve(routes[`${c.method} ${c.path}`]?.() ?? page([]));
+    return Promise.resolve().then(() => routes[`${c.method} ${c.path}`]?.() ?? page([]));
   }));
   window.location.hash = "#/production/supervisor";
   render(<QueryClientProvider client={createQueryClient()}><App /></QueryClientProvider>);
@@ -178,6 +178,70 @@ describe("page 28, refusals of a stop say what to do (REV-1223)", () => {
       await waitFor(() => { expect(screen.getByTestId("step-go")).toBeEnabled(); });
     }
     expect(screen.getByTestId("rule-blocked-topic")).toHaveTextContent("ثبت دیرهنگام توقف");
+  });
+});
+
+describe("page 28, a late stop that was entered wrongly", () => {
+  const VOID = `POST /production/downtimes/${STOP}/void`;
+  const gone = () => row({ status: "VOIDED", voided_by: { user_id: ME, display_name: "مدیر ساختگی" }, voided_at: NOW, void_reason: "ساعت اشتباه", row_version: 3 });
+  async function openEntries() {
+    const user = await openStop();
+    await user.click(screen.getByTestId("late-entries-open"));
+    await screen.findAllByTestId("late-entry");
+    return user;
+  }
+  async function openVoid() {
+    const user = await openEntries();
+    await user.click(screen.getByTestId("late-void"));
+    await user.type(await screen.findByTestId("reason-input"), "ساعت اشتباه");
+    return user;
+  }
+
+  it("is voided once with its version and a reason, and stays in the list with who, when and why", async () => {
+    let now = row();
+    const calls = show("production_manager", () => [now, row({ production_downtime_id: id(9), status: "OPEN", ended_at: null })], undefined, { [VOID]: () => { now = gone(); return json(now); } });
+    let user = await openEntries();
+    expect(screen.getAllByTestId("late-void")).toHaveLength(1); // one that still runs is cancelled elsewhere
+    await user.click(screen.getByTestId("late-void"));
+    expect(await screen.findByTestId("void-effect")).toHaveTextContent("از رقم‌های آن روز کنار می‌رود و برگردانده نمی‌شود");
+    expect(screen.getByTestId("step-go")).toBeDisabled();
+    await user.type(screen.getByTestId("reason-input"), "ساعت اشتباه");
+    await user.dblClick(screen.getByTestId("step-go"));
+    expect(await screen.findByTestId("saved")).toHaveTextContent("باطل شد و با دلیل آن در سابقه می‌ماند");
+    const posts = calls.filter((c) => c.method === "POST");
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({ body: { reason: "ساعت اشتباه" }, version: '"2"' });
+    user = await openEntries();
+    expect(await screen.findByTestId("late-void-note")).toHaveTextContent(/باطل شده؛ مدیر ساختگی در .*دلیل: ساعت اشتباه/);
+    expect(screen.getAllByTestId("late-entry")[0]).toHaveTextContent("دلیل ثبت: دلیل ساختگی");
+    expect(screen.queryByTestId("late-void")).toBeNull();
+  });
+
+  it("a lost answer goes out again with the same key", async () => {
+    let n = 0;
+    const calls = show("production_manager", () => [row()], undefined, { [VOID]: () => { n += 1; if (n === 1) throw new TypeError("Failed to fetch"); return json(gone()); } });
+    const user = await openVoid();
+    await user.click(screen.getByTestId("step-go"));
+    expect(await screen.findByTestId("not-saved")).toHaveTextContent("ذخیره نشد");
+    await user.click(screen.getByTestId("retry-same"));
+    await screen.findByTestId("saved");
+    const [a, b] = calls.filter((c) => c.path.endsWith("/void"));
+    expect(b?.key).toBe(a?.key);
+  });
+
+  it("a colleague voided it meanwhile: nothing is asked any more", async () => {
+    let now = row();
+    show("production_manager", () => [now], undefined, { [VOID]: () => { now = gone(); return new Response(JSON.stringify({ type: "about:blank", title: "x", status: 412, code: "VERSION_CONFLICT", message_fa: "خطای ساختگی", request_id: id(99), errors: [] }), { status: 412, headers: { "Content-Type": "application/problem+json", "X-Request-ID": id(99) } }); } });
+    const user = await openVoid();
+    await user.click(screen.getByTestId("step-go"));
+    expect(await screen.findByTestId("gone-dialog")).toHaveTextContent("قبلاً باطل شده است");
+  });
+
+  it("the supervisor of the line reads the entries and cannot void one", async () => {
+    show("line_supervisor", () => [row(), gone()]);
+    await openEntries();
+    expect(screen.getByTestId("late-void-note")).toHaveTextContent("مدیر ساختگی");
+    expect(screen.queryByTestId("late-void")).toBeNull();
   });
 });
 

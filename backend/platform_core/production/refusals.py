@@ -193,6 +193,8 @@ class R7(StrEnum):
     OWN_LINE_RULE_NOT_APPROVED = "OWN_LINE_RULE_NOT_APPROVED"
     # packet part 4, question 6: another supervisor for a shift whose supervisor is absent
     SUPERVISOR_RULE_NOT_APPROVED = "SUPERVISOR_RULE_NOT_APPROVED"
+    # register entry "Late stop entered wrongly": a finished late stop is voided
+    VOID_STOP_RULE_NOT_APPROVED = "VOID_STOP_RULE_NOT_APPROVED"
     # --- idempotency (422 IDEMPOTENCY_KEY_REUSED)
     IDEMPOTENCY_PAYLOAD_MISMATCH = "IDEMPOTENCY_PAYLOAD_MISMATCH"
 
@@ -221,10 +223,12 @@ LATE_STOP: Final = "DEC-159"
 # number, so it names the one such a rule is in force by: the two-hour default.
 OWN_LINE: Final = "packet part 4, question 7"
 SUPERVISOR: Final = "packet part 4, question 6"
+VOID_STOP: Final = "late stop entered wrongly"
 UNNUMBERED: Final[Mapping[str, tuple[R7, str]]] = MappingProxyType(
     {
         OWN_LINE: (R7.OWN_LINE_RULE_NOT_APPROVED, "DEC-068"),
         SUPERVISOR: (R7.SUPERVISOR_RULE_NOT_APPROVED, "DEC-068"),
+        VOID_STOP: (R7.VOID_STOP_RULE_NOT_APPROVED, "DEC-068"),
     }
 )
 REASON_DECISION: Final[Mapping[R7, str]] = MappingProxyType(

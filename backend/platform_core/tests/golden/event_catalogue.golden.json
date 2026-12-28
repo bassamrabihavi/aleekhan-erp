@@ -12251,6 +12251,37 @@
     }
    }
   },
+  "production.downtime.voided": {
+   "event_type": "production.downtime.voided",
+   "producer": "platform_core.production",
+   "aggregate_type": "production.downtime",
+   "description": "stop of a line or station: voided",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "line_id",
+      "production_downtime_id"
+     ],
+     "properties": {
+      "line_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "production_downtime_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
   "production.fg_receipt.booked": {
    "event_type": "production.fg_receipt.booked",
    "producer": "platform_core.production",

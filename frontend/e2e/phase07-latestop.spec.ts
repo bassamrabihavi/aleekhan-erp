@@ -105,3 +105,48 @@ for name, h in (("ماشین ساختگی یازده", 11), ("ماشین ساخ�
   await expect(p.getByTestId("saved")).toContainText("دیرهنگام");
   expect(w).toHaveLength(1); // the server took the machine stop
 });
+
+test("a late stop entered wrongly is voided by the production manager, once; its time is free again and everything stays readable", async ({ browser }) => {
+  const p = await open("pm", browser);
+  await p.getByTestId("late-entries-open").click();
+  const first = p.getByTestId("late-entry").filter({ hasText: "علت ساختگی توقف خط" });
+  await expect(first).toHaveCount(1); // 10:00 to 10:20
+  const w = writes(p);
+  await first.getByTestId("late-void").click();
+  await expect(p.getByTestId("void-effect")).toContainText("برگردانده نمی‌شود");
+  await expect(p.getByTestId("step-go")).toBeDisabled();
+  await p.getByTestId("reason-input").fill("ساعت ساختگی اشتباه");
+  await expectNoAxeViolations(p);
+  await shots7(p, "28-void-late-stop");
+  expect(await p.getByTestId("void-dialog").locator("button, textarea").evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.outerHTML.slice(0, 80)))).toEqual([]);
+  // the answer of the first try is lost
+  let cut = true;
+  await p.route("**/void", async (route) => {
+    if (!cut) return route.continue();
+    cut = false;
+    await route.fetch();
+    return route.abort("connectionreset");
+  });
+  await p.getByTestId("step-go").click();
+  await expect(p.getByTestId("not-saved")).toContainText("ذخیره نشد");
+  await p.getByTestId("retry-same").click();
+  await expect(p.getByTestId("saved")).toContainText("باطل شد");
+  expect(w).toHaveLength(2);
+  expect(w[1]?.key).toBe(w[0]?.key);
+  await p.unroute("**/void");
+  await expect(p.getByText(/توقف دیرهنگام .* باطل شد: .*دلیل: ساعت ساختگی اشتباه/)).toBeVisible();
+  // the same time again, which was refused above
+  await go7(p, URL28, "supervisor-page");
+  const q = await open("pm", browser);
+  await fill(q, "10:10", "10:30");
+  await q.getByTestId("step-go").click();
+  await expect(q.getByTestId("saved")).toContainText("دیرهنگام");
+  // the supervisor of the line reads both entries and cannot void
+  const sup = await open("sup", browser);
+  await sup.getByTestId("late-entries-open").click();
+  await expect(sup.getByTestId("late-void-note")).toContainText("مدیر تولید ساختگی");
+  await expect(sup.getByTestId("late-void-note")).toContainText("ساعت ساختگی اشتباه");
+  await expect(sup.getByTestId("late-void")).toHaveCount(0);
+  await expectNoAxeViolations(sup);
+  await shots7(sup, "28-late-entries");
+});

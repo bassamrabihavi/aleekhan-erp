@@ -5,12 +5,11 @@ $ npx vitest run --maxWorkers=2
 Not implemented: navigation to another Document
 
  Test Files  28 passed (28)
-      Tests  358 passed (358)
-   Start at  02:41:43
-   Duration  61.39s (tests 60%, environment 26%, import 7%, setup 4%, transform 3%)
+      Tests  362 passed (362)
+   Start at  15:49:25
+   Duration  37.02s (tests 61%, environment 23%, import 8%, transform 4%, setup 3%)
 
-Environment  jsdom was created 28 times · 29.91s total, 26% of tracked time
-             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
-             learn more: https://vitest.dev/guide/improving-performance#test-environments
+    Isolate  28 workers spawned · ~686ms startup each (spawn + environment, per file)
+             at least ~8.92s faster with isolate: false — reuses workers across files instead of one per file
 
 exit 0

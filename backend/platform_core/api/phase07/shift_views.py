@@ -32,7 +32,7 @@ from platform_core.resources.models import LineInstance
 from ..permissions import SessionOperation
 from ..phase01.common import NO_STORE, body_of, etag_response, query_choice, utc, utc_req
 from ..phase02.common import scoped
-from ..phase03.common import audit_noop, http_key, paginate_batch, stored
+from ..phase03.common import audit_noop, http_key, paginate_batch, query_bool, stored
 from ..phase05.common import NEWEST, line_filter
 from . import serializers as S
 from .common import (
@@ -250,8 +250,12 @@ class DowntimesView(Phase07View):
 
     def get(self, request: Request) -> Response:
         qs = by_ids(request, m.ProductionDowntime.objects.filter(on_line(self)), {"line_id": "line_id"})
-        if status := query_choice(request, "status", ("OPEN", "RESOLVED", "CANCELLED")):
+        if status := query_choice(request, "status", ("OPEN", "RESOLVED", "CANCELLED", "VOIDED")):
             qs = qs.filter(status=status)
+        late = query_bool(request, "recorded_late")
+        if late is not None:
+            qs = qs.exclude(late_reason="") if late else qs.filter(late_reason="")
+        qs = qs.select_related("voided_by")
         return paginate_batch(request, self, qs, S.downtimes, ordering=("-started_at", "-id"))
 
     def post(self, request: Request) -> Response:
@@ -285,6 +289,20 @@ class CancelDowntimeView(Phase07View):
         return command(
             self,
             downtimes.cancel_downtime,
+            production_downtime_id,
+            show=_downtime,
+            body="ReasonRequest",
+            versioned=True,
+        )
+
+
+class VoidDowntimeView(Phase07View):
+    required_action = downtimes.RECORD
+
+    def post(self, request: Request, production_downtime_id: uuid.UUID) -> Response:
+        return command(
+            self,
+            downtimes.void_downtime,
             production_downtime_id,
             show=_downtime,
             body="ReasonRequest",

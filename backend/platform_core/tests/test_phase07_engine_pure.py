@@ -44,6 +44,7 @@ from platform_core.production.refusals import (
     REASON_CODE,
     SEND_BACK,
     SUPERVISOR,
+    VOID_STOP,
     refuse,
 )
 from platform_core.production.route import (
@@ -189,13 +190,14 @@ def test_nothing_is_decided_by_default_and_unbuilt_options_are_refused() -> None
     assert dict(APPROVED.options) == dict.fromkeys(
         [f"DEC-{n}" for n in ("113", "114", "115", "116", "117", "119", "121", "124", "018")], "a"
     ) | {"DEC-120": "c"}
-    # four rules are PROVISIONAL; two of them have no DEC number yet and name DEC-068, the two-hour rule
+    # five rules are PROVISIONAL; three of them have no DEC number yet and name DEC-068, the two-hour rule
     assert (SEND_BACK, LATE_STOP) == ("DEC-158", "DEC-159")
-    new = {SEND_BACK: "a", LATE_STOP: "a", OWN_LINE: "a", SUPERVISOR: "a"}
+    new = {SEND_BACK: "a", LATE_STOP: "a", OWN_LINE: "a", SUPERVISOR: "a", VOID_STOP: "a"}
     assert dict(IN_FORCE.options) == dict(APPROVED.options) | new
     for item, why, number in (
         (OWN_LINE, R7.OWN_LINE_RULE_NOT_APPROVED, "DEC-068"),
         (SUPERVISOR, R7.SUPERVISOR_RULE_NOT_APPROVED, "DEC-068"),
+        (VOID_STOP, R7.VOID_STOP_RULE_NOT_APPROVED, "DEC-068"),
         (SEND_BACK, R7.SEND_BACK_RULE_NOT_APPROVED, "DEC-158"),
         (LATE_STOP, R7.LATE_STOP_RULE_NOT_APPROVED, "DEC-159"),
     ):

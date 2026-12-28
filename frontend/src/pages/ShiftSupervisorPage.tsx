@@ -9,6 +9,8 @@
 //     and this line counts anew (packet part 4, question 9, provisional). Handing over for the first time has no place here;
 //   * the production manager names another supervisor when the one a handover waits for is absent (question 6, provisional):
 //     supervisorStandin.tsx;
+//   * a finished late stop that was entered wrongly is voided by the production manager and stays in the list (provisional):
+//     supervisorLate.tsx;
 //   * the supervisor starts and resumes work for other people on his line (question 7, provisional): supervisorStart.tsx;
 //   * no SWU figure, no percent (DEC-113): «تعیین نشده».
 // The rows are in the order of the people's names; there is no sorting by a figure.
@@ -28,13 +30,14 @@ import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { useOnline } from "../lib/hooks";
 import { formatJalaliDate, todayTehranIso, toLatinDigits } from "../lib/jalali";
 import { toneLabel, type ToneLabel } from "../lib/labels";
-import { clockFa, ENTRY_KIND, hhmm, lateSpan, ltr, minutesFa, minutesInput, NO_SWU_WHY, pieces, SHIFT_STATUS, stoodThen, stopMinutes } from "../lib/labels07";
+import { clockFa, ENTRY_KIND, hhmm, lateSpan, ltr, minutesFa, minutesInput, NO_SWU_WHY, pieces, SHIFT_STATUS, stoodThen, stopCounts, stopMinutes } from "../lib/labels07";
 import { fetchAllOptions } from "../lib/paging";
 import { useHandover, useLineBatches, useLineBoard, useOpenActivities, usePerformance, usePresence, useReasonNames, useReasons, useServerClock, useShiftPlan, useShifts, useStations, useStops, useTransfers, useWaitingShifts } from "../lib/queries07";
 import type { Intent } from "../lib/useIntent";
 import { useSaver, type Save } from "../lib/useSaver";
 import { moved, others, useSeen } from "../lib/useSeen";
 import { Denied, InfoButtons, SearchField, StatusFilter } from "./engTemplate";
+import { LateEntriesDialog, VoidDialog } from "./supervisorLate";
 import { StandinDialog } from "./supervisorStandin";
 import { ResumeForDialog, StartForDialog } from "./supervisorStart";
 import { AlertsPanel, Answer, Bar7, BatchNo, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, LookButton, NoSwu, OfflineStrip, PiecesField, ReasonChoices, RefreshButton, RulesPanel, SavedStrip, SaveState, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep, type Event7 } from "./phase07Shared";
@@ -51,7 +54,7 @@ const STATE: Record<string, ToneLabel> = {
   UNKNOWN: { label: "حضور ثبت نشده", tone: "neutral" },
 };
 
-type Open = "start" | "resume" | "sendback" | "late" | "handover" | "presence" | "stop" | "fix" | "target" | "open" | "withdraw" | "stops" | null;
+type Open = "start" | "resume" | "sendback" | "late" | "lates" | "handover" | "presence" | "stop" | "fix" | "target" | "open" | "withdraw" | "stops" | null;
 
 export function ShiftSupervisorPage() {
   const { can } = useAuth();
@@ -103,8 +106,9 @@ function Supervisor() {
   const [replacing, setReplacing] = useState<string | null>(null);
   const [person, setPerson] = useState<string | null>(null);
   const [ending, setEnding] = useState<ProductionStop | null>(null);
+  const [voiding, setVoiding] = useState<ProductionStop | null>(null);
   const [counting, setCounting] = useState<BatchTransfer | null>(null);
-  const close = useCallback(() => { setOpen(null); setEnding(null); setPerson(null); setReceiving(null); setReplacing(null); setCounting(null); }, [setOpen, setEnding, setPerson, setReceiving, setReplacing, setCounting]);
+  const close = useCallback(() => { setOpen(null); setEnding(null); setPerson(null); setReceiving(null); setReplacing(null); setVoiding(null); setCounting(null); }, [setOpen, setEnding, setPerson, setReceiving, setReplacing, setVoiding, setCounting]);
   const { intent, save, saved, setSaved } = useSaver(close);
   const show = (o: Open) => { intent.reset(); setOpen(o); };
 
@@ -124,7 +128,7 @@ function Supervisor() {
   const total = presence.data?.people.length;
   const working = new Set((acts.data ?? []).filter((a) => a.state === "RUNNING").flatMap((a) => a.participants.filter((p) => p.to_at === null).map((p) => p.member_id))).size;
   const openStops = (stops.data?.items ?? []).filter((x) => x.status === "OPEN");
-  const stopsWhere = (control: boolean | null) => (stops.data?.items ?? []).filter((x) => x.status !== "CANCELLED" && reasons.data?.get(x.reason_code_id)?.outside_operator_control === control);
+  const stopsWhere = (control: boolean | null) => (stops.data?.items ?? []).filter((x) => stopCounts(x) && reasons.data?.get(x.reason_code_id)?.outside_operator_control === control);
   const minutesOf = (control: boolean | null) => (shift && stops.data && reasons.data && board.data ? stopMinutes(stopsWhere(control), shift.planned_start_at, board.data.as_of) : null);
   const stopped = minutesOf(true);
   const undecided = minutesOf(null); // nobody has said yet whether these reasons are outside the control of the operator
@@ -133,7 +137,7 @@ function Supervisor() {
   const first = targets[0];
   const revised = targets.length > 1 ? targets[targets.length - 1] : undefined;
   const minutes = (v: string | undefined) => (v === undefined ? "ثبت نشده" : `${minutesFa(v)} نفر-دقیقه`);
-  const inDialog = open !== null || ending !== null || receiving !== null || replacing !== null || counting !== null;
+  const inDialog = open !== null || ending !== null || receiving !== null || replacing !== null || voiding !== null || counting !== null;
 
   return (
     <T7Page
@@ -243,8 +247,10 @@ function Supervisor() {
       {receiving ? <ReceiveDialog from={receiving} me={me?.user.user_id} intent={intent} save={save} onClose={close} /> : null}
       {replacing ? <StandinDialog shiftId={replacing} lineTitle={line?.line_title_fa ?? "این خط"} intent={intent} save={save} onClose={close} /> : null}
       {open === "presence" && presence.data ? <PresenceDialog board={presence.data} intent={intent} save={save} onClose={close} /> : null}
-      {open === "late" ? <LateStopDialog lineId={lineId} stations={stations.data ?? []} today={today} stops={(stops.data?.items ?? []).filter((x) => x.recorded_late && x.status !== "CANCELLED")} names={reasons.data} intent={intent} save={save} onClose={close} /> : null}
-      {open === "stop" ? <StopDialog lineId={lineId} onLate={() => { show("late"); }} stations={stations.data ?? []} clock={clock} intent={intent} save={save} onClose={close} /> : null}
+      {open === "late" ? <LateStopDialog lineId={lineId} stations={stations.data ?? []} today={today} stops={(stops.data?.items ?? []).filter((x) => x.recorded_late && stopCounts(x))} names={reasons.data} intent={intent} save={save} onClose={close} /> : null}
+      {open === "stop" ? <StopDialog lineId={lineId} onLate={() => { show("late"); }} onEntries={() => { show("lates"); }} stations={stations.data ?? []} clock={clock} intent={intent} save={save} onClose={close} /> : null}
+      {open === "lates" ? <LateEntriesDialog lineId={lineId} reasons={reasons.data} onVoid={(x) => { setOpen(null); intent.reset(); setVoiding(x); }} onClose={close} /> : null}
+      {voiding ? <VoidDialog opened={voiding} lineId={lineId} name={reasons.data?.get(voiding.reason_code_id)?.title_fa ?? "توقف"} intent={intent} save={save} onClose={close} /> : null}
       {open === "stops" ? <StopsDialog stops={openStops} reasons={reasons.data} onEnd={(x) => { setOpen(null); setEnding(x); }} onClose={close} /> : null}
       {ending ? <EndStopDialog opened={ending} now={stops.data?.items.find((x) => x.production_downtime_id === ending.production_downtime_id)} name={reasons.data?.get(ending.reason_code_id)?.title_fa ?? "توقف"} intent={intent} save={save} onClose={close} /> : null}
       {open === "fix" ? <FixDialog lineId={lineId} rows={rows} onSendBack={transfers.data?.accepted.length ? () => { show("sendback"); } : null} intent={intent} save={save} onClose={close} /> : null}
@@ -395,7 +401,8 @@ function eventsOf(targets: ShiftInstance["targets"], stops: readonly ProductionS
     if (s.status === "CANCELLED") continue;
     const name = reasons?.get(s.reason_code_id)?.title_fa ?? "توقف";
     if (s.recorded_late && Date.parse(s.recorded_at) >= from) items.push({ key: `l${s.production_downtime_id}`, t: s.recorded_at, at: clockFa(s.recorded_at), text: `توقف خط در ${formatJalaliDateTime(s.started_at)} دیرهنگام ثبت شد: ${name}. دلیل: ${s.late_reason ?? "—"}`, tone: "warn" });
-    if (Date.parse(s.started_at) < from) continue;
+    if (s.voided_at && Date.parse(s.voided_at) >= from) items.push({ key: `v${s.production_downtime_id}`, t: s.voided_at, at: clockFa(s.voided_at), text: `توقف دیرهنگام ${formatJalaliDateTime(s.started_at)} باطل شد: ${name}. ${s.voided_by?.display_name ?? "—"}، دلیل: ${s.void_reason ?? "—"}`, tone: "warn" });
+    if (Date.parse(s.started_at) < from || s.status === "VOIDED") continue;
     items.push({ key: `s${s.production_downtime_id}`, t: s.started_at, at: clockFa(s.started_at), text: `توقف خط: ${name}`, tone: "warn" });
     if (s.ended_at) items.push({ key: `e${s.production_downtime_id}`, t: s.ended_at, at: clockFa(s.ended_at), text: `پایان توقف: ${name}`, tone: "ok" });
   }
@@ -703,7 +710,7 @@ const SAYS_LATE: Readonly<Record<string, string>> = {
   "late_reason:INVALID": "روز این توقف هنوز تمام نشده است؛ آن را با «توقف خط» ثبت کنید.",
 };
 
-function StopDialog({ lineId, stations, clock, intent, save, onClose, onLate }: Act & { lineId: string; stations: readonly Station[]; clock: () => number | null; onLate: () => void }) {
+function StopDialog({ lineId, stations, clock, intent, save, onClose, onLate, onEntries }: Act & { lineId: string; stations: readonly Station[]; clock: () => number | null; onLate: () => void; onEntries: () => void }) {
   const manager = useAuth().rolesFor(PERM7.downtimeRecord).has("production_manager");
   const [reason, setReason] = useState("");
   const [at, setAt] = useState<"reason" | "when">("reason");
@@ -718,6 +725,7 @@ function StopDialog({ lineId, stations, clock, intent, save, onClose, onLate }: 
     return (
       <StepDialog key="reason" title="توقف خط — علت" onClose={onClose} intent={intent} testId="stop-dialog" submit="بعدی: زمان" disabled={!reason} onSubmit={() => { setAt("when"); return Promise.resolve(true); }}>
         {manager ? <button type="button" className="btn btn--link" onClick={onLate} data-testid="late-open">توقف روزهای قبل که ثبت نشده است</button> : null}
+        <button type="button" className="btn btn--link" onClick={onEntries} data-testid="late-entries-open">ثبت‌های دیرهنگام این خط</button>
         <ReasonChoices kind="LINE_STOP" legend="علت توقف" value={reason} onChange={setReason} empty={NO_REASONS} />
       </StepDialog>
     );

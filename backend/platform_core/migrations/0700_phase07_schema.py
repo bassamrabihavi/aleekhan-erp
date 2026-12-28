@@ -4679,7 +4679,12 @@ class Migration(migrations.Migration):
                 (
                     "status",
                     models.CharField(
-                        choices=[("OPEN", "OPEN"), ("RESOLVED", "RESOLVED"), ("CANCELLED", "CANCELLED")],
+                        choices=[
+                            ("OPEN", "OPEN"),
+                            ("RESOLVED", "RESOLVED"),
+                            ("CANCELLED", "CANCELLED"),
+                            ("VOIDED", "VOIDED"),
+                        ],
                         db_default="OPEN",
                         max_length=20,
                     ),
@@ -4695,6 +4700,19 @@ class Migration(migrations.Migration):
                 ),
                 ("note", models.CharField(blank=True, db_default="", max_length=500)),
                 ("late_reason", models.CharField(blank=True, db_default="", max_length=500)),
+                (
+                    "voided_by",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                ("voided_at", models.DateTimeField(blank=True, null=True)),
+                ("void_reason", models.CharField(blank=True, db_default="", max_length=500)),
             ],
             options={
                 "db_table": "production_downtime",
@@ -4705,12 +4723,13 @@ class Migration(migrations.Migration):
                     models.Index(fields=["reason_code"], name="ix_pdt_reason_code"),
                     models.Index(fields=["machine_downtime"], name="ix_pdt_machine_downtime"),
                     models.Index(fields=["recorded_by"], name="ix_pdt_recorded_by"),
+                    models.Index(fields=["voided_by"], name="ix_pdt_voided_by"),
                     models.Index(fields=["created_by"], name="ix_pdt_created_by"),
                     models.Index(fields=["updated_by"], name="ix_pdt_updated_by"),
                 ],
                 "constraints": [
                     models.CheckConstraint(
-                        condition=models.Q(("status__in", ["OPEN", "RESOLVED", "CANCELLED"])),
+                        condition=models.Q(("status__in", ["OPEN", "RESOLVED", "CANCELLED", "VOIDED"])),
                         name="ck_production_downtime_status",
                     ),
                     models.CheckConstraint(
@@ -4723,9 +4742,10 @@ class Migration(migrations.Migration):
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
-                            models.Q(("status", "RESOLVED"), ("ended_at__isnull", False)),
+                            models.Q(("status__in", ["RESOLVED", "VOIDED"]), ("ended_at__isnull", False)),
                             models.Q(
-                                models.Q(("status", "RESOLVED"), _negated=True), ("ended_at__isnull", True)
+                                models.Q(("status__in", ["RESOLVED", "VOIDED"]), _negated=True),
+                                ("ended_at__isnull", True),
                             ),
                             _connector="OR",
                         ),
@@ -4740,6 +4760,27 @@ class Migration(migrations.Migration):
                             _connector="OR",
                         ),
                         name="ck_production_downtime_late",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                models.Q(("status", "VOIDED"), _negated=True),
+                                ("void_reason", ""),
+                                ("voided_at__isnull", True),
+                                ("voided_by__isnull", True),
+                            ),
+                            models.Q(
+                                ("status", "VOIDED"),
+                                ("voided_at__isnull", False),
+                                ("voided_by__isnull", False),
+                                models.Q(("late_reason", ""), _negated=True),
+                                django.db.models.lookups.GreaterThanOrEqual(
+                                    django.db.models.functions.text.Length("void_reason"), 3
+                                ),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_production_downtime_voided",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(("row_version__gte", 1)),

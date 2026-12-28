@@ -341,6 +341,7 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `production.downtime.cancelled` | 1 | `platform_core.production` | `production.downtime` | `production_downtime_id`:uuid, `line_id`:uuid | stop of a line or station: cancelled |
 | `production.downtime.resolved` | 1 | `platform_core.production` | `production.downtime` | `production_downtime_id`:uuid, `line_id`:uuid | stop of a line or station: resolved |
 | `production.downtime.started` | 1 | `platform_core.production` | `production.downtime` | `production_downtime_id`:uuid, `line_id`:uuid | stop of a line or station: started |
+| `production.downtime.voided` | 1 | `platform_core.production` | `production.downtime` | `production_downtime_id`:uuid, `line_id`:uuid | stop of a line or station: voided |
 | `production.fg_receipt.booked` | 1 | `platform_core.production` | `production.fg_receipt` | `receipt_id`:uuid, `work_batch_id`:uuid, `transaction_id`:uuid | receipt of finished goods booked in Production (the receipt itself belongs to PHASE_09) |
 | `production.fg_receipt.reversed` | 1 | `platform_core.production` | `production.fg_receipt` | `receipt_id`:uuid, `work_batch_id`:uuid, `transaction_id`:uuid | receipt of finished goods reversed in Production (the receipt itself belongs to PHASE_09) |
 | `production.line_split.decided` | 1 | `platform_core.production` | `production.line_split` | `line_split_request_id`:uuid, `work_order_id`:uuid, `status`:code | request to run operations of one order on several lines: decided |
@@ -448,6 +449,6 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `workforce.skill.rejected` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity rejected (approver != proposer, DEC-086 (a)) |
 | `workforce.skill.revoked` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity revoked (approver != proposer, DEC-086 (a)) |
 
-422 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
+423 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
 table + reviewed commit; a payload change that is not additive-compatible needs a new version with an upcaster from
 the previous one (consumers keep accepting N-1 for one release).

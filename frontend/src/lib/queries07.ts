@@ -282,6 +282,17 @@ export function useStops(lineId?: string) {
   });
 }
 
+/** Every late entry of a line, also a voided one, newest first (at most 1000). */
+export function useLateStops(lineId: string) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K7.stops, "late", lineId],
+    enabled: lineId !== "" && can(PERM7.downtimeRead),
+    queryFn: async ({ signal }) => (await fetchAllOptions(async (p) => (await get7("/production/downtimes", g7.stopPage, { ...p, line_id: lineId, recorded_late: true }, signal)).data, 10)).items,
+    ...LIVE,
+  });
+}
+
 /** Every reason, also a retired one: to name what is already recorded. */
 export function useReasonNames() {
   const { can } = useAuth();

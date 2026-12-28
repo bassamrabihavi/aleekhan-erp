@@ -27,7 +27,7 @@ from typing import Final
 
 from platform_core.planning.calendar_windows import TEHRAN
 
-from .refusals import GATE_REASON, LATE_STOP, OWN_LINE, SEND_BACK, SUPERVISOR, UNNUMBERED, refuse
+from .refusals import GATE_REASON, LATE_STOP, OWN_LINE, SEND_BACK, SUPERVISOR, UNNUMBERED, VOID_STOP, refuse
 
 # options with an implementation; every other option is refused like an open decision
 IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
@@ -54,6 +54,8 @@ IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
         # the supervisor of a shift is absent and a handover waits for him: the production manager names
         # another one of the line, with a reason
         SUPERVISOR: frozenset({"a"}),
+        # a finished late stop that was entered wrongly: the production manager voids it, with a reason
+        VOID_STOP: frozenset({"a"}),
     }
 )
 
@@ -99,6 +101,9 @@ PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType(  # DEC-068 default, no
         # asked 2026-12-24 23:24 UTC, so not in force by the two-hour rule before 2026-12-25 01:24. Without
         # this line nobody replaces a supervisor (409 RULE_NOT_APPROVED); who was named before stays
         SUPERVISOR: "a",
+        # asked 2026-12-25 02:24 UTC, applied 2026-12-28 15:03. Without this line no late stop is voided (409
+        # RULE_NOT_APPROVED); what was voided before stays voided
+        VOID_STOP: "a",
     }
 )
 IN_FORCE: Final = Policy(MappingProxyType({**APPROVED.options, **PROVISIONAL}))

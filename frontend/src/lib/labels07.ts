@@ -8,7 +8,7 @@ import type { MaintenanceOrder, MeasuringInstrument } from "../api/phase07";
 
 /** Topic of the decisions the PHASE_07 rule gates name. */
 export const DECISION7: Readonly<Record<string, string>> = {
-  "DEC-068": "قاعده‌های موقت سالن: برگرداندن شمارش بین دو خط، ثبت دیرهنگام توقف و شروع کار روی خط دیگر", // rules without a number of their own; the reason below it names the one
+  "DEC-068": "قاعده‌های موقت سالن: برگرداندن شمارش بین دو خط، ثبت دیرهنگام توقف و باطل کردن آن، جایگزینی سرپرست غایب و شروع کار روی خط دیگر", // rules without a number of their own; the reason below it names the one
   "DEC-018": "کار بدون شبکه، دستگاه و برچسب",
   "DEC-113": "عدد SWU و اعتبار کار",
   "DEC-114": "یک سفارش در دو خط",
@@ -150,6 +150,7 @@ export const REASON7: Readonly<Record<string, string>> = {
   OWN_LINE_RULE_NOT_APPROVED: "قاعده شروع کار روی خط دیگر تصویب نشده است.",
   SEND_BACK_RULE_NOT_APPROVED: "قاعده برگرداندن شمارش تحویل بین دو خط تصویب نشده است.",
   LATE_STOP_RULE_NOT_APPROVED: "قاعده ثبت دیرهنگام توقف خط تصویب نشده است.",
+  VOID_STOP_RULE_NOT_APPROVED: "قاعده باطل کردن توقف دیرهنگام تصویب نشده است.",
   SUPERVISOR_RULE_NOT_APPROVED: "قاعده جایگزینی سرپرست غایب تصویب نشده است.",
   IDEMPOTENCY_PAYLOAD_MISMATCH: "ثبت قبلی شما با مقدار دیگری به سرور رسیده است؛ فهرست ثبت‌ها را ببینید.",
 };
@@ -254,6 +255,9 @@ export function lateSpan(day: string | null, start: string, end: string | null):
   if (Number.isNaN(b) || a === b) return null;
   return { started_at: new Date(a).toISOString(), ended_at: new Date(b > a ? b : b + 86_400_000).toISOString(), nextDay: b < a };
 }
+
+/** A stop that counts: neither cancelled nor voided. */
+export const stopCounts = (s: { status: string }): boolean => s.status === "OPEN" || s.status === "RESOLVED";
 
 /** Did this machine stand at some moment of that time? The rule of the server for a late stop: the end itself does not count. */
 export const stoodThen = (stop: { start_at: string; actual_recovery_at: string | null }, time: { started_at: string; ended_at?: string }): boolean =>

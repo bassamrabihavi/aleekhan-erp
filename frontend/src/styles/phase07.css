@@ -581,6 +581,9 @@ dd .p7none {
   border: 1px solid var(--color-line);
   border-radius: 10px;
 }
+.p7late__void {
+  display: block;
+}
 .p7presence__pick {
   display: inline-flex;
   gap: 8px;

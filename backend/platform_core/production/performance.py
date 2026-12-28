@@ -35,7 +35,14 @@ from platform_core.authz.policy import Caller, RecordScope
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import NotFound
 
-from .models import ActivityParticipant, PassKind, ProductionDowntime, QuantityLedgerEntry, ShiftInstance
+from .models import (
+    STOP_UNDONE,
+    ActivityParticipant,
+    PassKind,
+    ProductionDowntime,
+    QuantityLedgerEntry,
+    ShiftInstance,
+)
 from .p7common import covers, line_scope, policy_in_force, uuid7
 
 READ: Final = "production.performance.read"
@@ -108,7 +115,7 @@ def _stops(line_id: uuid.UUID, window: Span) -> list[_Stop]:
     rows = (
         ProductionDowntime.objects.filter(line_id=line_id)
         .exclude(reason_code__outside_operator_control=False)
-        .exclude(status="CANCELLED")
+        .exclude(status__in=STOP_UNDONE)
         .select_related("machine_downtime", "reason_code")
     )
     out = []

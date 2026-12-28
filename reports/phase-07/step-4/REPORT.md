@@ -444,7 +444,7 @@ Contract: `own_line_rule`, 98 refusal reasons (before 96). No table, right or mi
 takes part in the same group work may resume it for the helper too. (3) Whoever supervises a line may start his own work there.
 (4) Work accepted before the person was moved stays his; after a pause the supervisor resumes it.
 
-**Gap.** No page lets a supervisor start or resume work for a helper; only the API does. Until one has it, help on another line cannot be started from the screens.
+**Gap, closed by section 54 of step 5 and by 19.1.** No page lets a supervisor start or resume work for a helper; only the API does. Until one has it, help on another line cannot be started from the screens.
 
 ### 17.2 Migration 0700
 Every key and constraint already stood in its `CreateModel`, so what PHASE_08 did (moving them there) had nothing left to join. The time went into Django: it
@@ -519,7 +519,7 @@ Asked 2026-12-24 23:24 UTC; by the two-hour rule not in force before 2026-12-25 
 handover before it still waits. (3) The new supervisor cannot withdraw the shift, because he did not open it. (4) The replaced one keeps the ordinary rights of his role on
 the line. (5) The row keeps the last change; earlier ones are in the audit.
 
-**Gap.** No page yet (page 28).
+**Gap, closed by section 19.** No page yet (page 28).
 
 ### 18.4 Tests (`logs/part8/`)
 | Check | Result | Log |
@@ -545,5 +545,57 @@ refuses. The test now asks for that refusal and sets the case up without trigger
 files of 18.2 and 18.3 were already being edited during that run, so `contracts.log` is the evidence).
 
 Not run: E2E and fidelity (no page changed; the frontend got only five texts), the other tests of phases 00 to 06, full CI (DEC-083), load, and the branches of PHASE_08 and PHASE_09 with these migrations.
+
+**Rollback:** revert the files; a database goes back to 0063 with these files, refused while a PHASE_07 table has rows. One with an earlier 0700 or 0701 is recreated.
+
+---
+
+## 19. What the supervisor reads before a start, and voiding a wrong late stop (part 9, 2026-12-25 and 2026-12-28)
+Commit: not committed yet (first half saved as WIP `b40d2a7c`; built on `d20327b6`). Not reviewed. Pages: section 55 of step 5.
+
+### 19.1 Two reads for the supervisor (`production/startfor.py`)
+Both need `production.activity.record` on the line itself, without the "own" reading: an operator and another line get 404, the production manager 403. Nothing else is new in the matrix.
+
+| Operation | Says | Does not say |
+|---|---|---|
+| `findLineHelpers` (`GET /production/lines/{line_id}/helpers?q=`) | active people whose home line is another one or none: name, id, home line, busy now (yes or no); at most 20, `truncated` says that there are more | with what, where, since when; contact, figures, shifts. `q` needs 2 to 64 letters, so nobody lists all people |
+| `getStartNeeds` (`GET /production/batch-operations/{id}/start-needs`) | largest number of people, machine classes, whether a skill is needed, and per chosen person yes or no | which skill, or why it is missing |
+
+No read of PHASE_07 is audited. Like the comparable ones, these stand in the access log only: method, path and status, without the searched name.
+
+### 19.2 A late stop that was entered wrongly (register entry "Late stop entered wrongly" (a), PROVISIONAL)
+Applied 2026-12-28 15:03 UTC by the two-hour rule. One line in `policy.PROVISIONAL` switches it off (`VOID_STOP_RULE_NOT_APPROVED`); what was voided stays voided.
+
+| Point | Built |
+|---|---|
+| Service, API | `void_downtime`, `voidProductionDowntime` (`POST /production/downtimes/{id}/void`), body with the reason, `If-Match`, `Idempotency-Key`; right `production.downtime.record` and the role of the production manager |
+| Refused | the supervisor `REVERSAL_WINDOW_CLOSED`; an operator 403, another line 404; a stop recorded in time, one that still runs and a second time `STATE_NOT_ALLOWED`; an old version 412 |
+| Afterwards | status `VOIDED`. Times, cause, who recorded it and `late_reason` stay; `voided_by` (with name), `voided_at`, `void_reason` stand beside them. No figure counts it, nothing overlaps it: the right stop is recorded late again |
+| List | `listProductionDowntimes` filters by `VOIDED` and `recorded_late` |
+| Database | 0700: three columns, index, CHECK `ck_production_downtime_voided`; 0701: edge `RESOLVED>VOIDED`, `phase07_void_guard`, overlap rule without voided rows. No new migration file |
+| Record | audit `production.downtime.void` with the reason; event `production.downtime.voided` |
+
+Contract: 115 operations on 103 paths, 102 refusal reasons (the new one is a rule gate, which the contract names in `void_stop_rule`).
+
+**Our readings, for the employer.** (1) No limit of age. (2) Who recorded the stop may void it himself; the rule names no second person. (3) Everybody who may read the stops of
+the line reads who voided it and why. (4) A handover that was already frozen does not change. (5) Voiding cannot be undone; the stop is recorded again.
+
+### 19.3 Tests (`logs/part9/`)
+| Check | Result | Log |
+|---|---|---|
+| services of PHASE_07 and rules state, two halves | 177 and 147 passed | `phase07_services.log`, `phase07_services_2.log` |
+| two sessions at once | 41 passed | `phase07_races.log` |
+| database rules | 62 passed | `phase07_guards.log` |
+| engine, equivalence, schema, matrix 7.0 | 535 passed | `phase07_engine_schema.log` |
+| HTTP of PHASE_07 and planned contract | 120 passed | `api07.log` |
+| contracts 01 to 06, planned contracts, route parity, BOLA, events | 6746 passed | `contracts.log` |
+| privacy 01 to 06 | 188 passed | `privacy.log` |
+| migrations of PHASE_07 | 3 passed | `phase07_migrations.log` |
+| schemas 00 to 06, matrix 6.x | 231 passed | `schema_matrix_all.log` |
+| round trip | pass, schema difference empty, 47 578 lines | `roundtrip.log` |
+| roles of the database | 360 passed | `roles_check.log` |
+| ruff, format, mypy (618 files), makemigrations | pass | `static.log` |
+
+Not run: migrations of phases 03 to 06, the other tests of phases 00 to 06, full CI (DEC-083), load, and the branches of PHASE_08 and PHASE_09 with these migrations.
 
 **Rollback:** revert the files; a database goes back to 0063 with these files, refused while a PHASE_07 table has rows. One with an earlier 0700 or 0701 is recreated.

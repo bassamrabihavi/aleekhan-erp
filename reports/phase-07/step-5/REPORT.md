@@ -6,7 +6,7 @@ PHASE: PHASE_07 (work ahead of the formal start, authorised by the project owner
 STEP: 07.5, part 1 of 2 (pages 21 and 51 are not part of it)
 COMMIT SHA: round 1 = 9ab49b2; rework 1 = 6c0582fa (unfinished part saved as a179d62f)
 BRANCH/PR: claude/project-thread-w4pp16
-STATUS: review round 4 REWORK; rework 4, pages (section 54), not reviewed yet
+STATUS: review round 4 REWORK; rework 4, pages (section 54) and part 9 (section 55), not reviewed yet
 TIME OF REPORT (UTC): 2026-12-24
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
 MACHINE: cloud VM — ALEEKHAN_PRIVATE_DIR not set; every value in seeds, tests and screenshots is synthetic and labelled
@@ -18,6 +18,48 @@ answered. The pages follow them as shown.
 **Section 51 (page 51) is an own part, built on `3d03c126` and not reviewed yet.**
 
 **Sections 00 and 0 are the current state, 00 is the newer one. Sections 1 to 7 describe round 1; where they differ, the newer section applies.**
+
+## 55. Part 9, page 28: before a start, an absent supervisor, late stops (2026-12-25 and 2026-12-28)
+Commit: not committed yet (first half saved as WIP `b40d2a7c`; built on `d20327b6`). Not reviewed. The harness is unchanged. Backend: section 19 of step 4.
+
+| Action | Now |
+|---|---|
+| Start for other people | A search by name (two letters or more) finds people of other lines, with their line and "busy". Before the button is pressed the page shows the largest number of people, whether a skill is needed and the machine class; each chosen person has "has / has not the needed skill". What the server would refuse is said and the button is off. Only machines of the class are offered. Waiting time starts without people |
+| Absent supervisor | The production manager has "تعیین سرپرست جانشین" beside the waiting day: which days wait since when, the candidates of the server, a reason, and what changes for both people. The new one finds the handover on his page 28 |
+| Late stop | With a reason that needs a machine, only machine stops that overlap the entered time are offered; another time drops the choice |
+| Late stop entered wrongly | "توقف خط" leads to the late entries of the line. The production manager voids a finished one with a reason; the entry stays with who, when and why. The supervisor reads the list without the button |
+
+Lost answer, double click and 412 follow `useIntent` in all of them.
+
+| Page | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| 22 | 96.8 | 96.1 | 96.9 | 95.2 |
+| 23 | 96.7 | 96.5 | 96.6 | 95.3 |
+| 28 | 96.4 | 95.7 | 96.7 | 95.3 |
+| 48 | 97.6 | 98.1 | 98.4 | 98.4 |
+| 51 | 97.0 | 97.9 | 97.8 | 98.2 |
+
+Logs (`logs/part9_*`): `fidelity_enforced` (threshold 95); E2E of PHASE_07 84 passed plus 1 server-down (`e2e_phase07`); unit 362 passed (`unit`); `lint`,
+`typecheck`, `build`, `css`, `secret_scan`: exit 0. `e2e_first` has two failures of the new cases, both in the tests (a user without the synthetic mark, a name that several
+seeds share); `e2e_second` and `e2e_latestop` are the repeats. In the E2E the skill and machine need of a released operation is written past its lock, in the throw-away database only.
+Chromium 1243 stood in for 1248. Screenshots `28-start-for-*`, `28-resume-for`, `28-late-*`, `28-standin`, `28-void-late-stop` were refreshed or added on purpose.
+
+**Limits.** People of other lines are found by name only, never listed. "Busy" is not shown for a person of this line who works on another one. Resuming does not show the skill check. Only machines
+of this line are offered, and work that needs several machine classes cannot start. The system sends no message to the new supervisor; the page says so. Dialogs are not part of the fidelity measurement.
+
+**Commands of PHASE_07 without a page that need no warehouse data (not built).** The handoff names pages only for the first two rows.
+
+| Page | Commands |
+|---|---|
+| 21 (cutting, not built) | `proposeBatchTransfer` for the first count (page 28 has the recount only) and `withdrawBatchTransfer`; `createBundle`, `voidBundle` |
+| 21, "extra material" | `requestReplacement`, `approveReplacement`, `rejectReplacement`, `cancelReplacement`: the request and its decision; the material itself needs the warehouse |
+| none named; 21 fits | `createWorkOrder`, `releaseWorkOrder`, `holdWorkOrder`, `resumeWorkOrder`, `closeWorkOrder`; `createWorkBatch`, `assignBatchLine`, `splitWorkBatch`, `mergeWorkBatches`, `decideBatchOperationRoute`; `requestLineSplit`, `approveLineSplit`, `rejectLineSplit`, `withdrawLineSplit` |
+| none named; 23 or 28 fits | `sendToStationRework`, `planRework`, `completeReworkOrder`, `submitToQuality` (its other side is page 25, PHASE_08) |
+| none named; 47 (master data, PHASE_11) fits | `proposeReasonCode`, `approveReasonCode`, `retireReasonCode`, `createProductionStation`, `updateProductionStation` |
+
+Left out: material receipts, use and returns (warehouse), labels, devices and offline work (DEC-018), `cancelWorkOrder` (DEC-123).
+
+**Rollback:** revert the files.
 
 ## 54. Rework 4, pages: REV-1221 to REV-1225, and page 28 starts work for others (2026-12-25)
 Commit: not committed yet (built on 546f6521). Not reviewed. No change in the backend, the API or the fidelity harness.
@@ -37,7 +79,7 @@ with "۱۰۰٪" and "شیفت باز نشده"; 360 was not measured).
 resumes paused work. Blocked work gives its reason and cannot be chosen. Busy, absent, no line and "no approved skill" are notes
 and not blocks, because the server does not refuse the first three and only the server knows which skill the operation asks for.
 
-**Missing reads (said on the page):** people of other lines who have no assignment to this line today; skill, machine class
+**Missing reads (said on the page then; section 55 closes them):** people of other lines who have no assignment to this line today; skill, machine class
 and the largest number of people of an operation. So a helper of another line can be chosen only after he is assigned
 (or if he already worked in this shift, or the supervisor has that line too).
 

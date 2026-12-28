@@ -25,7 +25,7 @@ Short names: `DOMAIN`, `STATE_EVENT` = the files in `handoff/02_DOMAIN_CONTRACTS
 
 Companions: decisions `PHASE_07_DECISION_INPUTS.md` (DEC-018, DEC-112 … DEC-124; the decision register and older reports
 call them N7-1 … N7-13, N7-k = DEC-(111+k)), Persian packet
-`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (114 operations on 102 paths, 12 tags, 44
+`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (115 operations on 103 paths, 12 tags, 44
 permissions), test `backend/platform_core/tests/test_api_contract_planned_phase07.py`.
 
 ## 1. Acceptance cases and Gate trace
@@ -177,7 +177,7 @@ this branch ends at 0056 and other branches also add migrations.
 | `production_shift_target_revision`, `production_shift_presence` | revision_no, target, source, reason; member_id, present | append-only targets; UNIQUE(shift, member) |
 | `production_shift_handover`, `…_line` | snapshot figures, given_by, received_by, same_person, status; counted_qty? | one per shift instance; snapshot immutable |
 | `production_reason_code` | kind, code, title_fa, outside_operator_control, needs_machine, status | UNIQUE(kind, code); approver ≠ proposer; a row names either its proposer or the decision it comes from (`decision_id`). Seeded: the six reasons of a line stop (F-3, DEC-119, employer 2026-12-24 08:26:36 UTC) with `outside_operator_control` NULL = not decided yet; nothing for pauses, scrap, rework, waste |
-| `production_downtime` | line_id, station_id?, activity_id?, reason_code_id, machine_downtime_id?, started_at, ended_at?, late_reason, status | ended > started; machine reference NOT NULL when the reason needs a machine; the service refuses a start before the day of the last shift of the line, or of an older open one (without a shift: today), unless the machine stop began earlier (REV-1031); a stop of a day that has ended is late: `late_reason` (DEC-159, 7.3.2) |
+| `production_downtime` | line_id, station_id?, activity_id?, reason_code_id, machine_downtime_id?, started_at, ended_at?, late_reason, status, voided_by?, voided_at?, void_reason | ended > started; machine reference NOT NULL when the reason needs a machine; the service refuses a start before the day of the last shift of the line, or of an older open one (without a shift: today), unless the machine stop began earlier (REV-1031); a stop of a day that has ended is late: `late_reason` (DEC-159, 7.3.2) |
 | `production_station`, `production_terminal_device` | line_id, code, title; device_no, title, status, last_seen_at | UNIQUE(line, code); empty at start |
 | `production_offline_event` | device_event_id, device_id, device_seq, captured_by, kind, payload, payload_hash, device_time, received_at, clock_offset, result, transaction_id? | UNIQUE(device_event_id); UNIQUE(device, device_seq) among APPLIED ones; an APPLIED output or scrap has its own posting (UNIQUE), other kinds none; payload immutable |
 | `maintenance_order`, `maintenance_spare_part_need`, `maintenance_instrument`, `maintenance_calibration_record` | machine_id, kind, due_on, status; description, qty; instrument_no; calibrated_on, valid_until, certificate, result | valid_until ≥ calibrated_on, NOT NULL for PASS and NULL for FAIL; calibration records append-only; none ahead of time and none for a RETIRED instrument; no order for a RETIRED machine or a cancelled stop; `closed_at` not before the opening |
@@ -418,11 +418,20 @@ opened shift belongs to its own calendar day.
 one line in `policy.PROVISIONAL` switches it off, then `LATE_STOP_RULE_NOT_APPROVED`): the production
 manager records it with `startProductionDowntime` and a written `late_reason`, whether the day was handed over or not; nobody else
 (`REVERSAL_WINDOW_CLOSED`). The reason is the mark: `recorded_late` in the data, the API, the audit and on page 28. With `ended_at` it is over at
-once, without it still runs and the line ends it. It lies in the past and over no recorded, not cancelled stop of the same line, on whatever
+once, without it still runs and the line ends it. It lies in the past and over no recorded stop of the same line that counts (neither cancelled nor voided), on whatever
 station (`STOP_OVERLAPS`; also a rule of the database). A machine stop it names overlaps its own time, because its minutes are those of the
 machine and another day would change (REV-1217, `INVALID` on `machine_downtime_id`; also in the database). The figures of a day are computed when read, so they follow; the frozen handover does not change.
 *Our readings:* the day of a stop is that of the shift holding its start, else its own calendar day; no late stop before the day of the
-first shift of the line; no limit of age, because nobody named one. *Limit:* a resolved stop is not cancelled, so a wrong late stop with an end stays.
+first shift of the line; no limit of age, because nobody named one.
+
+**A late stop that was entered wrongly** (register entry "Late stop entered wrongly" (a), PROVISIONAL by the two-hour rule, 2026-12-28 15:03 UTC, no DEC
+number yet; one line in `policy.PROVISIONAL` switches it off, then `VOID_STOP_RULE_NOT_APPROVED`): the production manager voids a
+finished late stop with `voidProductionDowntime` and a written reason; nobody else (`REVERSAL_WINDOW_CLOSED`), and once. The row becomes
+`VOIDED` and keeps its times, its cause, who recorded it and `late_reason`; `voided_by`, `voided_at` and `void_reason` stand beside them in the
+data, the API, the audit and on page 28. No figure counts it and nothing overlaps it, so the right stop is recorded late again. A stop recorded in
+time is never voided, one that still runs is cancelled (`STATE_NOT_ALLOWED`; also rules of the database, `phase07_void_guard`). *Our readings:*
+no limit of age, as for the late entry; the person who recorded it may void it himself, because the rule names no second person; everybody who may
+read the stops of the line reads who voided it and why. A frozen handover does not change.
 
 The **service** checks this; engine and database know neither the person's right nor the shift. A holder whose time is over gets
 `REVERSAL_WINDOW_CLOSED`; an entry outside the record scope answers 404. The table above holds for all three: when the next
@@ -642,7 +651,7 @@ Not proven here: concurrency, the DB triggers, transfers between lines.
   on the line stay, because they belong to his role and not to this shift. If giver and receiver are one
   person, `same_person` is set and the production manager sees it. The database holds: one handover per line and shift, the
   day of opening, the receiver, the marker, the conditions of a withdrawal. The service checks who submits (section 9: supervisor of the line, or production manager).
-- **Stop:** OPEN → RESOLVED | CANCELLED. **Reason code:** PROPOSED → ACTIVE → RETIRED.
+- **Stop:** OPEN → RESOLVED | CANCELLED; RESOLVED → VOIDED only for a late entry. **Reason code:** PROPOSED → ACTIVE → RETIRED.
 - **Offline conflict:** OPEN → APPLIED | DISCARDED. **Maintenance order:** OPEN → DONE | CANCELLED.
 
 ### 8.1 What stops a start
@@ -751,7 +760,7 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 | `production.shift_target.manage` | PM | `reviseShiftTarget` |
 | `production.performance.read` **S3** | OPT own, LSUP line, PM, MV (DEC-120 (c)) | `getOperatorPerformance` |
 | `production.downtime.read` | LSUP line, PM, PLM, MNT | `listProductionDowntimes` |
-| `production.downtime.record` | LSUP line, PM | `startProductionDowntime`, `resolveProductionDowntime`, `cancelProductionDowntime` |
+| `production.downtime.record` | LSUP line, PM | `startProductionDowntime`, `resolveProductionDowntime`, `cancelProductionDowntime`, `voidProductionDowntime` (PM only) |
 | `production.reason_code.read` | OPT, LSUP, PM, MNT, QA | `listReasonCodes` |
 | `production.reason_code.manage` | LSUP, PM | `proposeReasonCode`, `retireReasonCode` |
 | `production.reason_code.approve` **BA MFA** | PM (≠ proposer) | `approveReasonCode` |
@@ -816,6 +825,7 @@ BOUND = operation exists in this contract or is served today; LATER = other phas
 | 23, 28 | who may correct | BOUND `corrected_by`, `line_corrects_until` (7.3.2); an entry whose turn is somebody else's cannot be chosen |
 | 28 | correction | BOUND `reverseProductionEntry`, DEC-117 (a); `listWorkBatches` finds also a finished batch by `serial_number` |
 | 28 | stops outside control | BOUND; DEC-119 (a); empty until the factory enters its reasons |
+| 28 | a late stop entered wrongly | BOUND `voidProductionDowntime` from the list of late entries (`listProductionDowntimes` with `recorded_late`), production manager |
 | 28 | handover | BOUND `submitShiftHandover` …; DEC-118 (a); every waiting day by `status`, offered to its `receiver_user_id`; `getShiftPlan` names the calendar shift that `openShift` needs |
 | 28 | an absent supervisor | `getShiftSupervisorChoice`, `replaceShiftSupervisor` for the production manager: BOUND, beside the waiting day among the alerts; a waiting shift names `receiver_shift_instance_id` |
 | 28 | start for other people | BOUND `startOperation`, `startReworkActivity`, `resumeActivity`; people of other lines by `findLineHelpers`, what the start checks by `getStartNeeds` (8.1) |
@@ -892,7 +902,7 @@ Naming follows `engine/events.py`: dotted lower case. No quantity, person name o
 | `production.shift.presence_recorded` | — | shift_instance_id, line_id; nobody is named | page 28 |
 | `production.shift.supervisor_replaced` | — | shift_instance_id, line_id; nobody is named | page 28 |
 | `production.shift.handed_over` | — | shift_instance_id, handover_id, status code, same_person | notifications |
-| `production.downtime.started` / `.resolved` / `.cancelled` | ResourceDowntimeRecorded (machine part exists as `maintenance.downtime.*`) | production_downtime_id, line_id | Planning |
+| `production.downtime.started` / `.resolved` / `.cancelled` / `.voided` | ResourceDowntimeRecorded (machine part exists as `maintenance.downtime.*`) | production_downtime_id, line_id | Planning |
 | `production.offline_conflict.raised` | — | offline_conflict_id, line_id | supervisor task |
 
 Built in 07.3 part B and in the catalogue (`docs/integration/EVENT_CATALOGUE.md` is the exact list): the rows above except

@@ -315,11 +315,15 @@ export interface ProductionStop {
   machine_downtime_id: string | null;
   started_at: string;
   ended_at: string | null;
-  status: "OPEN" | "RESOLVED" | "CANCELLED";
+  status: "OPEN" | "RESOLVED" | "CANCELLED" | "VOIDED";
   recorded_at: string;
   /** recorded by the production manager after its day had ended (packet part 4, question 10) */
   recorded_late: boolean;
   late_reason: string | null;
+  /** a finished late stop that was entered wrongly; its first entry stays (register entry, provisional) */
+  voided_by: NamedUser | null;
+  voided_at: string | null;
+  void_reason: string | null;
   row_version: number;
 }
 

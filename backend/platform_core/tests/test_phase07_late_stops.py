@@ -9,17 +9,18 @@ from typing import Any
 
 import pytest
 from django.db import transaction
+from django.db.models.functions import Now
 from django.db.utils import DatabaseError
 
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.phase01_factories import user
 from platform_core.engine.context import db_now
-from platform_core.engine.errors import AccessDenied, NotFound, ValidationFailed
+from platform_core.engine.errors import AccessDenied, NotFound, ValidationFailed, VersionConflict
 from platform_core.maintenance.models import Downtime
 from platform_core.production import downtimes, p7common, performance, policy, shifts
 from platform_core.production import models as m
-from platform_core.production.refusals import LATE_STOP, R7
+from platform_core.production.refusals import LATE_STOP, R7, VOID_STOP
 
 from .phase07_floor import Doubles, as_owner, days_ago, doubles, new_line, refuses, settle, supervisor
 from .phase07_plant import Plant
@@ -244,3 +245,136 @@ def test_the_database_holds_it_too(plant: Plant, day: m.ShiftInstance) -> None:
         row(d.started_at - DAY, "ab")
     with pytest.raises(DatabaseError), transaction.atomic():
         m.ProductionDowntime.objects.filter(pk=d.pk).update(late_reason="")
+
+
+# --------------------------------------------------------------- a late stop that was entered wrongly
+def void(p: Plant, d: m.ProductionDowntime, **over: Any) -> m.ProductionDowntime:
+    given: dict[str, Any] = {"reason": "SYN wrong time", "expected_version": d.row_version} | over
+    return downtimes.void_downtime(given.pop("caller", p.pm), d.pk, **given)
+
+
+def test_a_wrong_late_stop_is_voided_and_everything_about_it_stays(
+    plant: Plant, day: m.ShiftInstance
+) -> None:
+    d = late(plant, day.planned_start_at)
+    before = (d.started_at, d.ended_at, d.late_reason, d.reason_code_id, d.recorded_by_id, d.created_at)
+    gone = void(plant, d)
+    settle()
+    assert (gone.status, gone.voided_by_id, gone.void_reason) == (
+        "VOIDED",
+        plant.pm.user_id,
+        "SYN wrong time",
+    )
+    assert gone.voided_at is not None
+    assert before == (
+        *(gone.started_at, gone.ended_at, gone.late_reason),
+        *(gone.reason_code_id, gone.recorded_by_id, gone.created_at),
+    )
+    assert logged("production.downtime.void") == sent("production.downtime.voided") == 1
+    # nothing overlaps it any more: the right one is recorded for the same time, and voided in its turn
+    right = late(plant, day.planned_start_at + 5 * MINUTE)
+    settle()
+    assert void(plant, right).status == "VOIDED"
+    settle()
+
+
+def test_a_voided_stop_leaves_the_figures(plant: Plant, day: m.ShiftInstance) -> None:
+    begin(plant)
+    with as_owner():
+        m.ActivityParticipant.objects.update(from_at=day.planned_start_at)
+
+    def minutes() -> Any:
+        (row,) = performance.shift_performance(plant.pm, day.pk)[1]
+        return row.excluded_min
+
+    none = minutes()
+    cause = f7.reason("LINE_STOP", outside_operator_control=True)
+    d = late(plant, day.planned_start_at + 30 * MINUTE, reason_code_id=cause.pk)
+    assert minutes() == none + 10
+    void(plant, d)
+    assert minutes() == none
+
+
+def test_who_voids_and_what(plant: Plant, day: m.ShiftInstance) -> None:
+    d = late(plant, day.planned_start_at)
+    for caller, how in ((plant.operator, AccessDenied), (supervisor(new_line()), NotFound)):
+        with pytest.raises(how):
+            void(plant, d, caller=caller)
+    with refuses(
+        R7.REVERSAL_WINDOW_CLOSED
+    ):  # the supervisor of the line has the right for stops of today only
+        void(plant, d, caller=plant.sup)
+    for wrong in (None, "", "  ", "ab"):
+        with pytest.raises(ValidationFailed):
+            void(plant, d, reason=wrong)
+    with pytest.raises(VersionConflict):
+        void(plant, d, expected_version=d.row_version + 1)
+    gone = void(plant, d)
+    with refuses(R7.STATE_NOT_ALLOWED):  # once
+        void(plant, gone)
+    with refuses(R7.STATE_NOT_ALLOWED):
+        downtimes.cancel_downtime(plant.pm, gone.pk, reason=WHY, expected_version=gone.row_version)
+    runs = late(plant, day.planned_start_at + 30 * MINUTE, None)
+    with refuses(R7.STATE_NOT_ALLOWED):  # it still runs: it is cancelled, as before
+        void(plant, runs)
+    # a stop recorded in time, also when its day is over
+    now = db_now()
+    kind = f7.reason("LINE_STOP").pk
+    downtimes.cancel_downtime(plant.pm, runs.pk, reason=WHY, expected_version=runs.row_version)
+    plain = downtimes.start_downtime(plant.sup, line_id=plant.line.pk, reason_code_id=kind)
+    plain = downtimes.resolve_downtime(plant.sup, plain.pk, expected_version=plain.row_version)
+    with refuses(R7.STATE_NOT_ALLOWED):
+        void(plant, plain)
+    assert plain.started_at >= now and plain.status == "RESOLVED"
+
+
+def test_one_line_of_the_policy_switches_voiding_off(
+    plant: Plant, day: m.ShiftInstance, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gone, stays = (
+        void(plant, late(plant, day.planned_start_at)),
+        late(plant, day.planned_start_at + 20 * MINUTE),
+    )
+    left = {k: v for k, v in policy.IN_FORCE.options.items() if k != VOID_STOP}
+    monkeypatch.setattr(p7common, "IN_FORCE", policy.Policy(MappingProxyType(left)))
+    with refuses(R7.VOID_STOP_RULE_NOT_APPROVED):
+        void(plant, stays)
+    gone.refresh_from_db()
+    assert gone.status == "VOIDED"
+    assert late(plant, day.planned_start_at).status == "RESOLVED"  # still no overlap with it
+
+
+def test_the_database_voids_only_a_finished_late_stop(plant: Plant, day: m.ShiftInstance) -> None:
+    d = late(plant, day.planned_start_at)
+    settle()
+    plain = downtimes.start_downtime(
+        plant.sup, line_id=plant.line.pk, reason_code_id=f7.reason("LINE_STOP").pk
+    )
+    plain = downtimes.resolve_downtime(plant.sup, plain.pk, expected_version=plain.row_version)
+    who = plant.pm.user_id
+    full = {"voided_by_id": who, "updated_by_id": who, "voided_at": Now(), "void_reason": WHY}
+
+    def raw(row: m.ProductionDowntime, **values: Any) -> None:
+        with transaction.atomic():
+            m.ProductionDowntime.objects.filter(pk=row.pk).update(**{"status": "VOIDED", **full} | values)
+            settle()
+
+    for row, over in (
+        (plain, {}),
+        (d, {"voided_by_id": plant.sup.user_id}),
+        (d, {"ended_at": d.ended_at + MINUTE if d.ended_at else None}),
+        (d, {"note": "SYN"}),
+        (d, {"started_at": d.started_at - MINUTE}),
+        (d, {"late_reason": "SYN other"}),
+        (d, {"void_reason": ""}),
+        (d, {"void_reason": "ab"}),
+        (d, {"voided_at": None}),
+        (d, {"status": "RESOLVED"}),
+        (d, {"status": "OPEN", "ended_at": None}),
+    ):
+        with pytest.raises(DatabaseError):
+            raw(row, **over)
+    raw(d)
+    for over in ({}, {"void_reason": "SYN again"}, {"status": "RESOLVED"}):
+        with pytest.raises(DatabaseError):
+            raw(d, **over)

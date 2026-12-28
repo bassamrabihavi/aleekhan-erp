@@ -145,7 +145,7 @@ TERMINAL = {
     "production_shift_instance": ("status", "CLOSED", "WITHDRAWN"),
     "production_shift_handover": ("status", "ACCEPTED", "DISPUTED"),
     "production_reason_code": ("status", "RETIRED"),
-    "production_downtime": ("status", "RESOLVED", "CANCELLED"),
+    "production_downtime": ("status", "RESOLVED", "CANCELLED", "VOIDED"),
     "production_terminal_device": ("status", "REVOKED"),
     "production_offline_conflict": ("status", "APPLIED", "DISCARDED"),
     "maintenance_order": ("status", "DONE", "CANCELLED"),
@@ -154,7 +154,9 @@ TERMINAL = {
 # A closed shift never changes, but its supervisor may still be replaced: the handover of the shift before can wait
 # longer than the shift itself. ``phase07_supervisor_guard`` lets nothing else change with him.
 TERMINAL_WHEN = {
-    "production_shift_instance": "OLD.status <> 'CLOSED' OR NEW.supervisor_id IS NOT DISTINCT FROM OLD.supervisor_id"
+    "production_shift_instance": "OLD.status <> 'CLOSED' OR NEW.supervisor_id IS NOT DISTINCT FROM OLD.supervisor_id",
+    # a finished late stop that was entered wrongly is voided; ``phase07_void_guard`` lets nothing else change
+    "production_downtime": "OLD.status <> 'RESOLVED' OR NEW.status <> 'VOIDED'",
 }
 _BATCH_ACTIVE = ("WORK_IN_PROGRESS", "QC_PENDING", "QC_RELEASED", "REWORK", "HOLD", "FG_RECEIVED", "SCRAPPED")
 _BATCH_EARLY = ("PLANNED", "MATERIAL_READY", "CUTTING")
@@ -251,7 +253,7 @@ LIFECYCLES: dict[tuple[str, str], tuple[str, ...]] = {
         "OPEN>WITHDRAWN",
     ),
     ("production_shift_handover", "status"): (">SUBMITTED", "SUBMITTED>ACCEPTED", "SUBMITTED>DISPUTED"),
-    ("production_downtime", "status"): (">OPEN", "OPEN>RESOLVED", "OPEN>CANCELLED"),
+    ("production_downtime", "status"): (">OPEN", "OPEN>RESOLVED", "OPEN>CANCELLED", "RESOLVED>VOIDED"),
     ("production_reason_code", "status"): (">PROPOSED", "PROPOSED>ACTIVE", "ACTIVE>RETIRED"),
     ("production_offline_conflict", "status"): (">OPEN", "OPEN>APPLIED", "OPEN>DISCARDED"),
     ("maintenance_order", "status"): (">OPEN", "OPEN>DONE", "OPEN>CANCELLED"),
@@ -361,7 +363,11 @@ FROZEN: dict[str, tuple[str, str, tuple[str, ...]]] = {
         ("status", "received_by_id", "same_person", "decided_at", "decision_note", *_KEPT),
     ),
     "production_reason_code": ("status", "PROPOSED", ("status", "approved_by_id", "approved_at", *_KEPT)),
-    "production_downtime": ("-", "", ("status", "ended_at", "note", *_KEPT)),
+    "production_downtime": (
+        "-",
+        "",
+        ("status", "ended_at", "note", "voided_by_id", "voided_at", "void_reason", *_KEPT),
+    ),
     "production_station": ("-", "", ("title_fa", "status", *_KEPT)),
     "production_terminal_device": ("-", "", ("title_fa", "line_id", "status", "last_seen_at", *_KEPT)),
     "production_offline_conflict": (
@@ -2502,9 +2508,9 @@ BEGIN
     IF greatest(d.started_at, d.ended_at) > clock_timestamp() THEN
         PERFORM public.phase07_refuse('ck_production_downtime_late_past', 'INVALID', 'a late stop lies in the past');
     END IF;
-    IF d.status <> 'CANCELLED' AND EXISTS (
+    IF d.status IN ('OPEN', 'RESOLVED') AND EXISTS (
         SELECT 1 FROM public.production_downtime x
-         WHERE x.line_id = d.line_id AND x.id <> d.id AND x.status <> 'CANCELLED'
+         WHERE x.line_id = d.line_id AND x.id <> d.id AND x.status IN ('OPEN', 'RESOLVED')
            AND tstzrange(x.started_at, x.ended_at) && tstzrange(d.started_at, d.ended_at)) THEN
         PERFORM public.phase07_refuse('ck_production_downtime_late_overlap', 'STOP_OVERLAPS',
             'a stop of this line is recorded for that time');
@@ -2520,6 +2526,21 @@ END;
 $fn$;
 CREATE CONSTRAINT TRIGGER trg_production_downtime_late AFTER INSERT ON public.production_downtime
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.late_reason <> '') EXECUTE FUNCTION phase07_late_downtime();
+-- A finished late stop that was entered wrongly is voided (register entry "Late stop entered wrongly" (a)): who, when and why
+-- come with it, and the first entry stays as it was. Who may is a rule of the service.
+CREATE FUNCTION phase07_void_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    IF OLD.late_reason = '' OR NEW.voided_by_id IS DISTINCT FROM NEW.updated_by_id
+       OR (NEW.ended_at, NEW.note) IS DISTINCT FROM (OLD.ended_at, OLD.note) THEN
+        PERFORM public.phase07_refuse('ck_production_downtime_void', 'STATE_NOT_ALLOWED',
+            'only a finished late stop is voided, with who, when and why, and nothing else changes');
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_production_downtime_void BEFORE UPDATE ON public.production_downtime
+    FOR EACH ROW WHEN (NEW.status = 'VOIDED') EXECUTE FUNCTION phase07_void_guard();
 
 -- --------------------------------------------------------------------------------------------- offline
 CREATE FUNCTION phase07_offline_guard() RETURNS trigger

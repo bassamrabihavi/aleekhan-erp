@@ -108,6 +108,7 @@ urlpatterns: list[URLPattern] = [
     path(f"{P}/downtimes", T.DowntimesView.as_view()),
     path(f"{STOP}/resolve", T.ResolveDowntimeView.as_view()),
     path(f"{STOP}/cancel", T.CancelDowntimeView.as_view()),
+    path(f"{STOP}/void", T.VoidDowntimeView.as_view()),
     # lists of the factory
     path(f"{P}/reason-codes", T.ReasonCodesView.as_view()),
     path(f"{REASON}/approve", T.ApproveReasonCodeView.as_view()),

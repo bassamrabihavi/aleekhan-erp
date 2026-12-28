@@ -9,6 +9,10 @@ nobody recorded he records late, with a reason (DEC-159 (a), provisional by the
 two-hour rule, switched in ``policy.PROVISIONAL``): the row keeps the reason as its mark, it lies over no
 recorded stop of the line, and the figures of that day are read from it like from any other. Ending a stop
 that still runs stays with the line.
+
+A finished late stop that was entered wrongly he voids, with a reason (register entry "Late stop entered
+wrongly" (a), provisional too): it leaves the figures and nothing overlaps it any more; the entry, who voided
+it, when and why stay. A stop recorded in time is never voided.
 """
 
 from __future__ import annotations
@@ -28,7 +32,13 @@ from platform_core.maintenance.models import Downtime
 from platform_core.planning.calendar_windows import TEHRAN, local_day
 
 from .batches import active_line
-from .models import ProductionActivity, ProductionDowntime, ProductionStation, ShiftInstance
+from .models import (
+    STOP_UNDONE,
+    ProductionActivity,
+    ProductionDowntime,
+    ProductionStation,
+    ShiftInstance,
+)
 from .p7common import (
     active_reason,
     authorize,
@@ -44,7 +54,7 @@ from .p7common import (
     text7,
     uuid7,
 )
-from .refusals import LATE_STOP, R7, refuse
+from .refusals import LATE_STOP, R7, VOID_STOP, refuse
 from .shiftread import day_over, day_over_at, not_too_late, shift_of
 
 RECORD: Final = "production.downtime.record"
@@ -125,7 +135,7 @@ def _late(caller: Caller, line_id: uuid.UUID, at: dt.datetime, end: dt.datetime 
     first = _shifts(line_id).first()
     if first is None or at < _begin(first):
         refuse(R7.INVALID, field="started_at", detail="before the first shift of this line")
-    over = ProductionDowntime.objects.filter(line_id=line_id).exclude(status="CANCELLED")
+    over = ProductionDowntime.objects.filter(line_id=line_id).exclude(status__in=STOP_UNDONE)
     over = over.filter(Q(ended_at__isnull=True) | Q(ended_at__gt=at))
     if (over if end is None else over.filter(started_at__lt=end)).exists():
         refuse(R7.STOP_OVERLAPS, field="started_at", detail="a stop of this line is recorded for that time")
@@ -243,6 +253,7 @@ def _end(
     request_id: uuid.UUID | None,
     *,
     verb: str,
+    before: str = "OPEN",
     reason: str = "",
     **values: Any,
 ) -> ProductionDowntime:
@@ -255,12 +266,17 @@ def _end(
         if state == "CANCELLED":
             over = day_over_at(row.line_id, row.started_at, db_now())
             not_too_late(caller, RECORD, line_scope(row.line_id), over=over)
+        if state == "VOIDED":
+            policy_in_force().require(VOID_STOP)
+            not_too_late(caller, RECORD, line_scope(row.line_id), over=True)
         check_version(row, expected_version)
+        if state == "VOIDED" and not row.late_reason:
+            refuse(R7.STATE_NOT_ALLOWED, field="status", detail="only a stop recorded late is voided")
         edge7("production_downtime", row.status, state)
         ProductionDowntime.objects.filter(pk=row.pk).update(
             status=state, **values, updated_by_id=caller.user_id, updated_at=Now()
         )
-        _event(uow, row, verb, state.lower(), "OPEN", reason)
+        _event(uow, row, verb, state.lower(), before, reason)
     return row
 
 
@@ -296,3 +312,29 @@ def cancel_downtime(
     manager takes it back, also when the stop still runs."""
     row, why = _find(caller, production_downtime_id), reason7(reason)
     return _end(caller, row, "CANCELLED", expected_version, request_id, verb="cancel", reason=why)
+
+
+def void_downtime(
+    caller: Caller,
+    production_downtime_id: Any,
+    *,
+    reason: Any,
+    expected_version: int,
+    request_id: uuid.UUID | None = None,
+) -> ProductionDowntime:
+    """A finished late stop that was entered wrongly: the production manager alone, once. The right one is
+    recorded late again; a late stop that still runs is cancelled."""
+    row, why = _find(caller, production_downtime_id), reason7(reason)
+    return _end(
+        caller,
+        row,
+        "VOIDED",
+        expected_version,
+        request_id,
+        verb="void",
+        before="RESOLVED",
+        reason=why,
+        voided_by_id=caller.user_id,
+        voided_at=Now(),
+        void_reason=why,
+    )

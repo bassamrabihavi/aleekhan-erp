@@ -291,6 +291,25 @@ def test_a_stop_of_an_earlier_day_is_marked(doubles: Doubles) -> None:
         STOPS, {k: v for k, v in stop.items() if k not in ("started_at", "ended_at", "late_reason")}
     )
     assert (now["recorded_late"], now["late_reason"]) == (False, None)
+    # entered wrongly: the production manager voids it, and the list still says everything
+    assert d["voided_by"] is d["voided_at"] is d["void_reason"] is None
+    path = f"{STOPS}/{d['production_downtime_id']}/void"
+    h.sup.refused(R7.REVERSAL_WINDOW_CLOSED, path, REASON, v=d)
+    h.other.do(path, REASON, v=d, status=404)
+    h.pm.do(path, {}, v=d, status=400)
+    gone = h.pm.whole(path, REASON, v=d, other=h.other)
+    assert (gone["status"], gone["void_reason"]) == ("VOIDED", REASON["reason"])
+    assert set(gone["voided_by"]) == {"user_id", "display_name"} and gone["voided_at"]
+    same = ("started_at", "ended_at", "late_reason", "reason_code_id", "recorded_by", "recorded_at")
+    assert {k: gone[k] for k in same} == {k: d[k] for k in same}
+    h.pm.refused(R7.STATE_NOT_ALLOWED, path, REASON, v=gone)
+    assert (
+        h.sup.get(STOPS, status="VOIDED")["items"]
+        == h.sup.get(STOPS, recorded_late="true")["items"]
+        == [gone]
+    )
+    assert h.sup.get(STOPS, recorded_late="false")["items"] == [now]
+    assert h.pm.do(STOPS, stop)["status"] == "RESOLVED"
 
 
 def test_a_reason_is_proposed_by_one_and_approved_by_another(doubles: Doubles) -> None:
