@@ -19,7 +19,7 @@ const page = (items: unknown[]) => json({ items, page: { page_size: 100, next_cu
 const ACTIONS = ["production.batch.read", "production.shift.read", "production.downtime.read", "production.downtime.record", "production.reason_code.read"];
 const row = (over: object = {}) => ({ production_downtime_id: STOP, line_id: LINE, station_id: null, activity_id: null, reason_code_id: REASON, machine_downtime_id: null, started_at: `${DAY}T05:00:00Z`, ended_at: `${DAY}T05:20:00Z`, status: "RESOLVED", recorded_by: ME, recorded_at: NOW, recorded_late: true, late_reason: "دلیل ساختگی", row_version: 2, ...over });
 
-function show(role: string, stops: () => object[] = () => [], answer: () => Response = () => json(row(), 201)): { method: string; path: string; body: unknown }[] {
+function show(role: string, stops: () => object[] = () => [], answer: () => Response = () => json(row(), 201), more: Record<string, () => Response> = {}): { method: string; path: string; body: unknown }[] {
   const calls: { method: string; path: string; body: unknown }[] = [];
   const routes: Record<string, () => Response> = {
     "GET /version": () => json({ api_version: "v1", contract_version: "0.19.0-draft", build_commit: "abcdef1234567", environment: "dev" }),
@@ -30,6 +30,7 @@ function show(role: string, stops: () => object[] = () => [], answer: () => Resp
     "GET /production/reason-codes": () => page([{ reason_code_id: REASON, kind: "LINE_STOP", code: "SYN", title_fa: "علت ساختگی", outside_operator_control: true, needs_machine: false, status: "ACTIVE", row_version: 1 }]),
     "GET /production/downtimes": () => page(stops()),
     "POST /production/downtimes": answer,
+    ...more,
   };
   vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -72,6 +73,56 @@ describe("page 28, a stop of an earlier day", () => {
     const posts = calls.filter((c) => c.method === "POST");
     expect(posts).toHaveLength(1);
     expect(posts[0]?.body).toEqual({ line_id: LINE, station_id: null, activity_id: null, reason_code_id: REASON, machine_downtime_id: null, started_at: `${DAY}T05:00:00.000Z`, ended_at: `${DAY}T05:20:00.000Z`, late_reason: "دلیل ساختگی" });
+  });
+
+  it("offers only machine stops of that time, and drops a chosen one when the time moves away (REV-1217)", async () => {
+    const down = (n: number, from: string, to: string | null, status = "RELEASED") => ({ downtime_id: id(n), machine_id: id(20), kind: "BREAKDOWN", reason_text: "ساختگی", reported_at: NOW, start_at: `${DAY}T${from}:00Z`, estimated_recovery_at: null, actual_recovery_at: to && `${DAY}T${to}:00Z`, status, recorded_by: ME, row_version: 1 });
+    const machine = (n: number, line: string) => ({ machine_id: id(n), code: "SYN", title_fa: `ماشین ${String(n)}`, resource_class_id: id(50), home_line_id: line, shared: false, slots_approved: 1, slots_proposed: null, status: "IN_SERVICE", row_version: 1 });
+    // 08:30 to 08:50 in the factory = 05:00 to 05:20 UTC
+    const stops = [down(31, "04:00", "05:01"), down(32, "05:19", null, "OPEN"), down(33, "04:00", "05:00"), down(34, "05:20", "06:00"), down(35, "05:05", "05:10", "CANCELLED")];
+    const calls = show("production_manager", undefined, undefined, {
+      "GET /me/permissions": () => json({ user_id: ME, computed_at: NOW, grants: [...ACTIONS, "maintenance.machine.read"].map((a) => ({ action: a, scope: { kind: "GLOBAL" }, via_role: "production_manager" })) }),
+      "GET /production/reason-codes": () => page([{ reason_code_id: REASON, kind: "LINE_STOP", code: "SYN", title_fa: "خرابی ساختگی", outside_operator_control: true, needs_machine: true, status: "ACTIVE", row_version: 1 }]),
+      "GET /maintenance/machines": () => page([machine(20, LINE), machine(21, id(9))]),
+      "GET /maintenance/downtimes": () => page(stops),
+    });
+    const user = await openStop();
+    await user.click(screen.getByTestId("late-open"));
+    await user.click(await screen.findByTestId("reason-choice-option"));
+    await user.click(screen.getByTestId("step-go"));
+    expect(screen.getByTestId("late-machine-later")).toHaveTextContent("اول روز و ساعت");
+    await user.type(screen.getByTestId("late-day"), isoToJalaliInput(DAY));
+    await user.type(screen.getByTestId("late-start"), "8:30");
+    await user.type(screen.getByTestId("late-end"), "8:50");
+    await user.type(screen.getByTestId("reason-input"), "دلیل ساختگی");
+    const offered = () => [...screen.getByTestId<HTMLSelectElement>("machine-stop").options].map((o) => o.value);
+    await screen.findByTestId("machine-stop");
+    expect(offered()).toEqual(["", id(31), id(32)]);
+    await user.selectOptions(screen.getByTestId("machine-stop"), id(31));
+    expect(screen.getByTestId("step-go")).toBeEnabled();
+    await user.clear(screen.getByTestId("late-start"));
+    await user.type(screen.getByTestId("late-start"), "8:40"); // the first machine ran again by then
+    expect(offered()).toEqual(["", id(32)]);
+    expect(screen.getByTestId("step-go")).toBeDisabled();
+    await user.selectOptions(screen.getByTestId("machine-stop"), id(32));
+    await user.click(screen.getByTestId("step-go"));
+    await screen.findByTestId("saved");
+    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ machine_downtime_id: id(32) });
+  });
+
+  it("says so when no machine of the line stood then", async () => {
+    show("production_manager", undefined, undefined, {
+      "GET /me/permissions": () => json({ user_id: ME, computed_at: NOW, grants: [...ACTIONS, "maintenance.machine.read"].map((a) => ({ action: a, scope: { kind: "GLOBAL" }, via_role: "production_manager" })) }),
+      "GET /production/reason-codes": () => page([{ reason_code_id: REASON, kind: "LINE_STOP", code: "SYN", title_fa: "خرابی ساختگی", outside_operator_control: true, needs_machine: true, status: "ACTIVE", row_version: 1 }]),
+    });
+    const user = await openStop();
+    await user.click(screen.getByTestId("late-open"));
+    await user.click(await screen.findByTestId("reason-choice-option"));
+    await user.click(screen.getByTestId("step-go"));
+    await user.type(screen.getByTestId("late-day"), isoToJalaliInput(DAY));
+    await user.type(screen.getByTestId("late-start"), "8:30");
+    await user.click(screen.getByTestId("late-runs"));
+    expect(await screen.findByTestId("machine-none")).toHaveTextContent("در این زمان توقفی برای ماشین‌های این خط");
   });
 
   it("is not offered to the supervisor of the line", async () => {

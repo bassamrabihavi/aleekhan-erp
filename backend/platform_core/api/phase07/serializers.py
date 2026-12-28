@@ -33,6 +33,7 @@ from platform_core.production.routereport import Named, RouteReport, route_warni
 from platform_core.production.shiftread import turn_of, turns_of
 from platform_core.production.shifts import PlannedShift, next_shift, presence_list
 from platform_core.production.standin import SupervisorChoice
+from platform_core.production.startfor import Helper, StartNeeds
 from platform_core.resources.models import LineInstance
 from platform_core.warehouse.pure import text6
 
@@ -754,6 +755,28 @@ def person_row(r: PersonRow) -> Row:
         "excluded_stop_min": text(r.excluded_min),
         "undecided_stop_min": text(r.undecided_min),
         **NO_EARNED,
+    }
+
+
+def helper(h: Helper) -> Row:
+    return {
+        "member_id": str(h.member_id),
+        "display_label": h.display_label,
+        "home_line_id": sid(h.home_line_id),
+        "home_line_title_fa": h.home_line_title_fa,
+        "busy": h.busy,
+    }
+
+
+def start_needs(n: StartNeeds) -> Row:
+    return {
+        "batch_operation_id": str(n.batch_operation_id),
+        "max_persons": n.max_persons,
+        "machine_classes": [
+            {"resource_class_id": str(c.pk), "label_fa": c.label_fa} for c in n.machine_classes
+        ],
+        "skill_needed": n.skill_needed,
+        "people": [{"member_id": str(p), "skill_approved": able} for p, able in n.people],
     }
 
 

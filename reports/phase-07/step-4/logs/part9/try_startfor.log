@@ -1,0 +1,5 @@
+$ pytest platform_core/tests/test_phase07_start_for.py
+Fri Dec 25 02:29:47 UTC 2026
+..............                                                           [100%]
+14 passed in 83.35s (0:01:23)
+exit 0

@@ -57,7 +57,13 @@ async function choose(p: Page, title: string, batch = seed.w7.batch_id): Promise
 }
 const person = (p: Page, name: string) => p.getByTestId("start-for-people").locator("label", { hasText: name });
 
-test.beforeAll(() => { seed = seedPhase07(Date.now().toString(36).slice(-5)); });
+/** A label of his own: other specs of the run seed an «اپراتور ساختگی خط دو» too, and the search finds people of every line. */
+let far = "";
+test.beforeAll(() => {
+  seed = seedPhase07(Date.now().toString(36).slice(-5));
+  far = `همکار ساختگی ${seed.run}`;
+  floor(`WorkforceMember.objects.filter(user_id=op2.user_id).update(display_label="${far}")`);
+});
 test.afterAll(async () => { for (const x of Object.values(s)) await x.ctx.close(); });
 
 test("work that cannot start says why; ready work starts for one person, two taps are one request", async ({ browser }) => {
@@ -80,7 +86,9 @@ test("work that cannot start says why; ready work starts for one person, two tap
   await expect(person(p, "اپراتور ساختگی یک")).toContainText("همین کار را اکنون در دست دارد");
   await expect(p.getByTestId("step-go")).toBeDisabled(); // nobody is chosen
   await person(p, "اپراتور ساختگی سه").click();
-  await expect(person(p, "اپراتور ساختگی سه")).toContainText("مهارت تأییدشده و معتبری برای او ثبت نشده است");
+  await expect(p.getByTestId("start-for-needs")).toContainText("حداکثر ۲ نفر");
+  await expect(p.getByTestId("start-for-needs")).toContainText("مهارت خاصی لازم نیست");
+  await expect(p.getByTestId("step-go")).toBeEnabled(); // the server was asked about him
   await expectNoAxeViolations(p);
   await shots7(p, "28-start-for-people");
   expect(await p.getByTestId("start-for-dialog").locator("button:not(.btn--link), select, input:not([type=checkbox])").evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.outerHTML.slice(0, 80)))).toEqual([]);
@@ -90,14 +98,15 @@ test("work that cannot start says why; ready work starts for one person, two tap
   await expect(p.getByTestId("person-row").filter({ hasText: "اپراتور ساختگی سه" })).toContainText("در حال انجام");
 });
 
-test("more people than the operation allows are refused; with two of them the answer is lost and the retry has the same key", async ({ browser }) => {
+test("more people than the operation allows: said before, nothing is sent; with two of them the answer is lost and the retry has the same key", async ({ browser }) => {
   const p = await who("sup", browser);
   await go7(p, URL28, "people-table");
   const w = writes(p);
   await choose(p, "دوخت ساختگی");
   for (const n of ["یک", "دو", "سه"]) await person(p, `اپراتور ساختگی ${n}`).click();
-  await p.getByTestId("step-go").click();
-  await expect(p.getByTestId("action-error")).toContainText("تعداد نفرات از حد این عملیات بیشتر است");
+  await expect(p.getByTestId("start-for-refused")).toContainText("این کار حداکثر ۲ نفر می‌گیرد");
+  await expect(p.getByTestId("step-go")).toBeDisabled();
+  await shots7(p, "28-start-for-too-many");
   await person(p, "اپراتور ساختگی یک").click();
   await expect(p.getByTestId("step-go")).toHaveText("شروع برای ۲ نفر");
   let cut = true;
@@ -112,8 +121,8 @@ test("more people than the operation allows are refused; with two of them the an
   await p.getByTestId("retry-same").click();
   await saved(p, "دوخت ساختگی برای");
   await p.unroute("**/activities");
-  expect(w).toHaveLength(3);
-  expect(w[2]?.key).toBe(w[1]?.key);
+  expect(w).toHaveLength(2);
+  expect(w[1]?.key).toBe(w[0]?.key);
   expect(python7(`
 from platform_core.production.models import ActivityParticipant, ProductionActivity
 print("N:" + str(ProductionActivity.objects.filter(batch_operation__work_batch_id="${seed.w7.batch_id}", batch_operation__opc_operation__seq_label="20").count()))
@@ -142,22 +151,27 @@ test("paused work goes on; when a colleague was faster the page shows it first",
   expect(w).toHaveLength(2);
 });
 
-test("a helper of another line: not in the list until he is assigned; his supervisor here starts and resumes for him", async ({ browser }) => {
+test("a helper of another line is found by name, without an assignment; his supervisor here starts and resumes for him", async ({ browser }) => {
   const p = await who("sup", browser);
   await go7(p, URL28, "people-table");
   await choose(p, "برش ساختگی");
-  await expect(person(p, "اپراتور ساختگی خط دو")).toHaveCount(0);
-  await expect(p.getByTestId("start-for-limits")).toContainText("تخصیص او با مدیر تولید یا مدیر برنامه‌ریزی است");
-  await p.keyboard.press("Escape");
-  floor(`ShiftAssignment.objects.create(member=WorkforceMember.objects.get(user_id=op2.user_id), line=LineInstance.objects.get(pk="${seed.w7.line_id}"), calendar=f5.calendar(), valid_from=local_day(db_now()), valid_to=local_day(db_now()) + timedelta(days=1))`);
-  await go7(p, URL28, "people-table");
-  await choose(p, "برش ساختگی");
-  await person(p, "اپراتور ساختگی خط دو").click();
+  await expect(person(p, far)).toHaveCount(0); // nobody of another line is listed before a search
+  await p.getByTestId("start-for-name").fill(far.slice(0, -1));
+  await expect(person(p, far)).toContainText("از خط ساختگی دو");
+  await expect(person(p, far)).not.toContainText("مشغول");
+  await person(p, far).click();
+  await p.getByTestId("start-for-name").fill("");
+  await expect(person(p, far).getByTestId("start-for-person")).toBeChecked();
+  await expectNoAxeViolations(p);
+  await shots7(p, "28-start-for-helper");
   await p.getByTestId("step-go").click();
-  await saved(p, "اپراتور ساختگی خط دو شروع شد");
-  // the assignment ends; his work is paused and he may not go on by himself
-  floor(`ShiftAssignment.objects.filter(member__user_id=op2.user_id).update(status="ENDED")
-pause(op2, newest(op2))`);
+  await saved(p, `${far} شروع شد`);
+  await choose(p, "برش ساختگی");
+  await p.getByTestId("start-for-name").fill(far);
+  await expect(person(p, far)).toContainText("همین کار را اکنون در دست دارد");
+  await p.keyboard.press("Escape");
+  // his work is paused and he may not go on by himself
+  floor(`pause(op2, newest(op2))`);
   const o = await who("op2", browser);
   await go7(o, "/production/terminal", "terminal-page");
   await o.getByTestId("do-start").click(); // the button is for the ready work of his own line
@@ -168,9 +182,9 @@ pause(op2, newest(op2))`);
   await go7(p, URL28, "people-table");
   await p.getByTestId("start-for-open").click();
   await p.getByTestId("resume-for-open").click();
-  await p.getByTestId("resume-for-work").locator("label", { hasText: "اپراتور ساختگی خط دو" }).click();
+  await p.getByTestId("resume-for-work").locator("label", { hasText: far }).click();
   await p.getByTestId("step-go").click();
-  await saved(p, "کار برای اپراتور ساختگی خط دو ادامه یافت");
+  await saved(p, `کار برای ${far} ادامه یافت`);
   await go7(o, "/production/terminal", "terminal-page");
   await expect(o.getByTestId("do-output")).toBeEnabled();
 });
@@ -186,4 +200,49 @@ test("the supervisor of another line has only his own line; the production manag
   await go7(m, URL28, "supervisor-page");
   await expect(m.getByTestId("start-for-open")).toBeDisabled();
   await expect(m.getByTestId("tools-why")).toContainText("این کار برای نقش شما نیست");
+});
+
+// A released operation list is locked, so the two requirements are written past the lock; the rows are what a release
+// with them would hold, in this throw-away database only.
+test("the skill and the machine the work asks for are said before; no request goes out until both fit", async ({ browser }) => {
+  const p = await who("sup", browser);
+  floor(`from django.db import connection
+from platform_core.devtools.phase01_factories import user
+from platform_core.engineering.opc_models import OpcResourceRequirement
+from platform_core.production.models import BatchOperation
+from platform_core.workforce.models import SkillValidity
+from django.db.models.functions import Now
+skill, kind = f5.resource_class("SKILL"), f5.resource_class("MACHINE_CLASS", label_fa="چرخ ساختگی")
+cut = BatchOperation.objects.get(work_batch_id="${seed.w7.second_batch_id}", opc_operation__seq_label="10").opc_operation
+maker = User.objects.get(pk=sup.user_id)
+with connection.cursor() as c:
+    c.execute("SET session_replication_role = replica")
+    for x in (skill, kind): OpcResourceRequirement.objects.create(opc_revision_id=cut.opc_revision_id, operation=cut, resource_class=x, created_by=maker)
+    c.execute("SET session_replication_role = origin")
+line = LineInstance.objects.get(pk="${seed.w7.line_id}")
+f5.machine(maker, title_fa="چرخ ساختگی یک", home_line=line, resource_class=kind)
+f5.machine(maker, title_fa="پرس ساختگی", home_line=line)
+row = SkillValidity.objects.create(member=WorkforceMember.objects.get(user_id=op2.user_id), resource_class=skill, skill_status="TRAINED", proposed_by=maker, valid_from=local_day(db_now()))
+SkillValidity.objects.filter(pk=row.pk).update(status="APPROVED", decided_by=user(), decided_at=Now())`);
+  await go7(p, URL28, "people-table");
+  const w = writes(p);
+  await choose(p, "برش ساختگی", seed.w7.second_batch_id);
+  await expect(p.getByTestId("start-for-needs")).toContainText("هر نفر باید مهارت تأییدشده این کار را داشته باشد");
+  await person(p, "اپراتور ساختگی سه").click();
+  await expect(person(p, "اپراتور ساختگی سه")).toContainText("مهارت لازم این کار را ندارد");
+  await expect(p.getByTestId("start-for-refused")).toContainText("این کار ماشین می‌خواهد (چرخ ساختگی)");
+  await expect(p.getByTestId("start-for-machine").locator("option")).toHaveText(["انتخاب کنید", /چرخ ساختگی یک/]);
+  await p.getByTestId("start-for-machine").selectOption({ index: 1 });
+  await expect(p.getByTestId("step-go")).toBeDisabled(); // the skill is missing still
+  await expectNoAxeViolations(p);
+  await shots7(p, "28-start-for-refused");
+  await person(p, "اپراتور ساختگی سه").click();
+  await p.getByTestId("start-for-name").fill(far);
+  await person(p, far).click();
+  await expect(person(p, far)).toContainText("مهارت لازم این کار را دارد");
+  await expect(p.getByTestId("start-for-refused")).toHaveCount(0);
+  expect(w).toHaveLength(0);
+  await p.getByTestId("step-go").click();
+  await saved(p, `${far} شروع شد`);
+  expect(w).toHaveLength(1);
 });

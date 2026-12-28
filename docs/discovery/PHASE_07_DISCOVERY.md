@@ -25,7 +25,7 @@ Short names: `DOMAIN`, `STATE_EVENT` = the files in `handoff/02_DOMAIN_CONTRACTS
 
 Companions: decisions `PHASE_07_DECISION_INPUTS.md` (DEC-018, DEC-112 … DEC-124; the decision register and older reports
 call them N7-1 … N7-13, N7-k = DEC-(111+k)), Persian packet
-`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (112 operations on 100 paths, 12 tags, 44
+`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (114 operations on 102 paths, 12 tags, 44
 permissions), test `backend/platform_core/tests/test_api_contract_planned_phase07.py`.
 
 ## 1. Acceptance cases and Gate trace
@@ -692,7 +692,13 @@ presence of a shift. Another line: `LINE_NOT_OWN`; no line recorded at all: `PER
 it says where he may be given a right, not where he works. Help on another line is started, and after a pause resumed, by the supervisor of
 that line (`production.activity.record` for the line itself), who names the helper. What runs is paused, counted and closed by everybody
 who takes part. A repeated key of a start that was accepted before still answers with it. The two reasons depend on the person, so
-they stand among the `start_blockers` of the own work (page 23) and not in the lists of a line. Switch: `policy.PROVISIONAL`, "b" = every line as before.
+they stand among the `start_blockers` of the own work (page 23) and not in the lists of a line.
+**What the supervisor reads before** (`startfor.py`, the right of the start for the line itself; the `own` right of an operator is not enough, 404):
+`findLineHelpers` finds active people of other lines, or without one, by a part of the name of two letters or more, at most 20: name, id, home line, at
+work now or not, never where or on what. `getStartNeeds` gives for one operation, or its rework, the largest number of people, the machine class
+and for every chosen person yes or no: has what the operation asks for. Neither the skill nor the reason of a "no" is said. Like the other reads of
+PHASE_07 both stand in the access log (path and result, without the words of the search) and not in the audit.
+Switch of the own line rule: `policy.PROVISIONAL`, "b" = every line as before.
 
 `resumeActivity` reads the same facts as a start, the people (still active) and the station included (REV-1008). When somebody
 left, the work is closed and started again.
@@ -728,7 +734,7 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 | `production.ledger.read` | LSUP line, PM, QA | `listBatchLedgerEntries` |
 | `production.ledger.reverse` | OPT own, LSUP line, PM (who until when: DEC-117 (a), 7.3.2) | `reverseProductionEntry`, `sendBackBatchTransfer` (receiving line; no operator) |
 | `production.activity.read` | OPT own, LSUP line, PM | `listProductionActivities`, `getMyTerminalWork`, `lookUpBundleLabel` |
-| `production.activity.record` | OPT own, LSUP line | `startOperation`, `pauseActivity`, `resumeActivity`, `closeActivity`, `recordOperationOutput`, `recordScrap`, `sendToStationRework`, `startReworkActivity`, `syncOfflineEvents`, `closeCommand` (own keys; also with any other write permission, below) |
+| `production.activity.record` | OPT own, LSUP line | `startOperation`, `pauseActivity`, `resumeActivity`, `closeActivity`, `recordOperationOutput`, `recordScrap`, `sendToStationRework`, `startReworkActivity`, `findLineHelpers` and `getStartNeeds` (line only, 8.1), `syncOfflineEvents`, `closeCommand` (own keys; also with any other write permission, below) |
 | `production.qc.submit` | LSUP line | `submitToQuality` |
 | `production.qc.read` | LSUP line, PM, QA | `listQcSubmissions`, `getQcSubmission` |
 | `production.rework.read` | LSUP line, PM, QA | `listReworkOrders`, `getReworkOrder`, `listReplacementRequests` |
@@ -811,7 +817,8 @@ BOUND = operation exists in this contract or is served today; LATER = other phas
 | 28 | correction | BOUND `reverseProductionEntry`, DEC-117 (a); `listWorkBatches` finds also a finished batch by `serial_number` |
 | 28 | stops outside control | BOUND; DEC-119 (a); empty until the factory enters its reasons |
 | 28 | handover | BOUND `submitShiftHandover` …; DEC-118 (a); every waiting day by `status`, offered to its `receiver_user_id`; `getShiftPlan` names the calendar shift that `openShift` needs |
-| 28 | an absent supervisor | `getShiftSupervisorChoice`, `replaceShiftSupervisor` for the production manager; not on the page yet. The way in: a waiting shift names `receiver_shift_instance_id` |
+| 28 | an absent supervisor | `getShiftSupervisorChoice`, `replaceShiftSupervisor` for the production manager: BOUND, beside the waiting day among the alerts; a waiting shift names `receiver_shift_instance_id` |
+| 28 | start for other people | BOUND `startOperation`, `startReworkActivity`, `resumeActivity`; people of other lines by `findLineHelpers`, what the start checks by `getStartNeeds` (8.1) |
 | 28 | register line issue | BOUND: stop (`startProductionDowntime`) or task (`createTask`) |
 | 48 | state, percent, alerts, time | BOUND, DEC-121 (a) APPROVED; the screen signs in with its own account (9.1); percent NOT_DECIDED until the SWU number is given; alerts STOP_OPEN, MACHINE_DOWN, BATCH_ON_QUALITY_HOLD (our list) |
 | 48 | full screen | browser only |

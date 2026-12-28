@@ -255,6 +255,10 @@ export function lateSpan(day: string | null, start: string, end: string | null):
   return { started_at: new Date(a).toISOString(), ended_at: new Date(b > a ? b : b + 86_400_000).toISOString(), nextDay: b < a };
 }
 
+/** Did this machine stand at some moment of that time? The rule of the server for a late stop: the end itself does not count. */
+export const stoodThen = (stop: { start_at: string; actual_recovery_at: string | null }, time: { started_at: string; ended_at?: string }): boolean =>
+  (stop.actual_recovery_at === null || Date.parse(stop.actual_recovery_at) > Date.parse(time.started_at)) && (time.ended_at === undefined || Date.parse(stop.start_at) < Date.parse(time.ended_at));
+
 // ------------------------------------------------------------------------------------------- maintenance (51)
 export const ORDER_KIND: Record<string, string> = { REPAIR: "تعمیر", PLANNED_SERVICE: "سرویس" };
 export const ORDER_STATUS: Record<string, ToneLabel> = {

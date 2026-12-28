@@ -12,13 +12,13 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from platform_core.authz import policy as P
-from platform_core.production import approvals, floor, transfers
+from platform_core.production import approvals, floor, startfor, transfers
 from platform_core.production import models as m
 from platform_core.production.book import ReworkState
 from platform_core.production.figures import one_moment
 from platform_core.production.offline import ActivityState
 
-from ..phase01.common import etag_response, query_choice, query_uuid
+from ..phase01.common import NO_STORE, etag_response, query_choice, query_uuid
 from ..phase03.common import paginate_batch
 from ..phase05.common import NEWEST
 from . import serializers as S
@@ -72,6 +72,35 @@ class StartOperationView(Phase07View):
             keyed=True,
             lists=("member_ids",),
         )
+
+
+class LineHelpersView(Phase07View):
+    """Who of another line can help on this one, by a part of the name (``startfor``). The words of the search
+    stand in the query, which the access log leaves out."""
+
+    required_action = floor.RECORD
+
+    def get(self, request: Request, line_id: uuid.UUID) -> Response:
+        with one_moment():
+            rows, more = startfor.helpers(self.caller(), line_id, request.query_params.get("q"))
+        return Response({"items": [S.helper(h) for h in rows], "truncated": more}, headers=NO_STORE)
+
+
+class StartNeedsView(Phase07View):
+    """What the start of this operation will check of the people and the machine."""
+
+    required_action = floor.RECORD
+
+    def get(self, request: Request, batch_operation_id: uuid.UUID) -> Response:
+        named = request.query_params.get("member_ids", "")
+        with one_moment():
+            needs = startfor.start_needs(
+                self.caller(),
+                batch_operation_id,
+                member_ids=named.split(",") if named else [],
+                rework_order_id=query_uuid(request, "rework_order_id"),
+            )
+        return Response(S.start_needs(needs), headers=NO_STORE)
 
 
 class PauseActivityView(Phase07View):

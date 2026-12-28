@@ -1641,6 +1641,115 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /production/batch-operations/{batch_operation_id}/start-needs:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    parameters:
+    - $ref: '#/components/parameters/BatchOperationId'
+    get:
+      tags:
+      - production-execution
+      operationId: getStartNeeds
+      summary: What a start for other people will check (supervisor of the line)
+      description: 'Requires permission `production.activity.record` for the line of the operation (docs/discovery/PHASE_07_DISCOVERY.md
+        section 9, DEC-112 (a) APPROVED); the grant `own` of an operator is not enough: 404. own_line_rule. For work that can still
+        begin, otherwise STATE_NOT_ALLOWED; rework_order_id names rework of this operation. Of a person only yes or no. The start
+        checks everything again.'
+      x-aleekhan-permission: production.activity.record
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: member_ids
+        in: query
+        required: false
+        description: The people chosen so far, separated by commas; active people, each once.
+        style: form
+        explode: false
+        schema:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            format: uuid
+      - name: rework_order_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StartNeeds'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /production/lines/{line_id}/helpers:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    parameters:
+    - name: line_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - production-execution
+      operationId: findLineHelpers
+      summary: People of other lines who can help on this one (supervisor of the line)
+      description: 'Requires permission `production.activity.record` for this line (docs/discovery/PHASE_07_DISCOVERY.md section 9,
+        DEC-112 (a) APPROVED); the grant `own` of an operator is not enough: 404. own_line_rule. Only active people whose home line is
+        another one, or who have none, and only by a part of the name (Arabic and Persian letters are the same). At most 20; truncated
+        asks for a longer part.'
+      x-aleekhan-permission: production.activity.record
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: q
+        in: query
+        required: true
+        description: A part of the name; spaces around it do not count.
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 64
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LineHelpers'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /production/activities/{activity_id}/pause:
     x-aleekhan-status: planned
     x-aleekhan-served: work-ahead
@@ -7402,6 +7511,109 @@ components:
             $ref: '#/components/schemas/MaterialReturnRequestRecord'
         page:
           $ref: '#/components/schemas/PageMeta'
+    LineHelper:
+      type: object
+      additionalProperties: false
+      description: What is needed to choose somebody, nothing else of him.
+      required:
+      - member_id
+      - display_label
+      - home_line_id
+      - home_line_title_fa
+      - busy
+      properties:
+        member_id:
+          type: string
+          format: uuid
+        display_label:
+          type: string
+          maxLength: 64
+        home_line_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        home_line_title_fa:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+        busy:
+          type: boolean
+          description: Takes part in running work now. Where and on what is not said.
+    LineHelpers:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - truncated
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/LineHelper'
+        truncated:
+          type: boolean
+    StartNeeds:
+      type: object
+      additionalProperties: false
+      required:
+      - batch_operation_id
+      - max_persons
+      - machine_classes
+      - skill_needed
+      - people
+      properties:
+        batch_operation_id:
+          type: string
+          format: uuid
+        max_persons:
+          type: integer
+          minimum: 0
+          description: More are refused (TOO_MANY_PERSONS). 0 - the operation is waiting time and takes nobody.
+        machine_classes:
+          type: array
+          maxItems: 50
+          description: Empty - no machine is needed. One - a machine of it is named at the start. A start names one machine
+            only, so work that needs several classes is refused (MACHINE_DOWN).
+          items:
+            $ref: '#/components/schemas/StartMachineClass'
+        skill_needed:
+          type: boolean
+          description: The operation asks for a skill; which one is not said.
+        people:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/StartPerson'
+    StartMachineClass:
+      type: object
+      additionalProperties: false
+      required:
+      - resource_class_id
+      - label_fa
+      properties:
+        resource_class_id:
+          type: string
+          format: uuid
+        label_fa:
+          type: string
+          maxLength: 100
+    StartPerson:
+      type: object
+      additionalProperties: false
+      required:
+      - member_id
+      - skill_approved
+      properties:
+        member_id:
+          type: string
+          format: uuid
+        skill_approved:
+          type: boolean
+          description: He has every skill the operation asks for, approved, trained and valid today; true also when it asks for
+            none. false never says why.
     MaintenanceUnit:
       type: object
       additionalProperties: false
@@ -10776,7 +10988,7 @@ x-aleekhan-conventions:
       An operator starts and resumes work only on his own lines - his home line in the list of people and every line he is
       assigned to today, all of them count. On any other line LINE_NOT_OWN; when no line is recorded for him, PERSON_HAS_NO_LINE. The
       supervisor of that line (production.activity.record for the line itself) starts it for the helper with member_ids, and
-      resumes it. Pausing, counting and closing stay with everybody who takes part, on every line.'
+      resumes it. He finds the helper with findLineHelpers and reads before with getStartNeeds what the start will check. Pausing, counting and closing stay with everybody who takes part, on every line.'
     earned_figures_pending:
       getLineBoard:
       - DEC-113

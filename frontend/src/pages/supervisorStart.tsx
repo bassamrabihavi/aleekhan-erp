@@ -1,23 +1,24 @@
 // Page 28: the supervisor starts and resumes work for other people on his line (packet part 4, question 7, provisional).
 //   * who works on another line than his own does not start by himself; the supervisor of that line does it for him;
 //   * the ready work of a batch comes with what stops it now, so a refusal is read before the button is pressed;
-//   * of a person the page says what this role may read: at work on something, marked absent, no line, no approved skill. None
-//     of it forbids a start here: the server allows two works at once and marks them, and it alone knows which skill, how
-//     many people and which machine an operation asks for. No read of a supervisor gives these, and none gives him the
-//     people of another line who are not assigned to his; the dialog says both.
+//   * people of other lines are found by a part of the name (findLineHelpers): name, home line, at work now or not;
+//   * the server says before what the start will check (getStartNeeds): how many people, which kind of machine, and of each
+//     chosen person whether he has the skill, only yes or no. What would be refused is said in the dialog and the button is
+//     off; without that answer the button stays on and the start itself decides. At work, absent or without a line are notes
+//     and no block: the server allows two works at once and marks them.
 import { useState } from "react";
 
 import type { Machine } from "../api/phase05";
-import { g7, K7, send7, type Activity, type BatchOperation, type LineRow, type PerformanceRow, type PresenceBoard, type Station } from "../api/phase07";
+import { g7, K7, send7, type Activity, type BatchOperation, type LineRow, type PerformanceRow, type PresenceBoard, type StartNeeds, type Station } from "../api/phase07";
 import { DataView } from "../components/DataView";
 import { Field } from "../components/Form";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toLatinDigits } from "../lib/jalali";
 import { clockFa, ltr, reason7 } from "../lib/labels07";
-import { useBatchWork, useLineBatches, useMachines7, useMachineStops, useMembers, useOpenActivities, usePausedWork, useSkilled, type BatchWork } from "../lib/queries07";
+import { useBatchWork, useLineBatches, useLineHelpers, useMachines7, useMachineStops, useMembers, useOpenActivities, usePausedWork, useStartNeeds, type BatchWork } from "../lib/queries07";
 import type { Intent } from "../lib/useIntent";
 import type { Save } from "../lib/useSaver";
-import { BatchNo, Choices, StepDialog } from "./phase07Shared";
+import { BatchNo, Choices, FactLines, StepDialog } from "./phase07Shared";
 
 interface Act { intent: Intent; save: Save; onClose: () => void }
 
@@ -36,6 +37,8 @@ const NOT_FOR_REWORK: readonly string[] = [NOTHING_LEFT, "TRANSFER_NOT_RECEIVED"
 
 interface Startable {
   id: string;
+  operation: string;
+  rework: string | null;
   path: string;
   title: string;
   note: string;
@@ -48,11 +51,11 @@ function startables(work: BatchWork, lineId: string): Startable[] {
   const again = work.reworks.flatMap((w): Startable[] => {
     const op = work.operations.find((o) => o.batch_operation_id === w.batch_operation_id);
     if (!here(op)) return [];
-    return [{ id: w.rework_order_id, path: `/production/rework-orders/${w.rework_order_id}/activities`, title: `دوباره‌کاری ${op.title_fa}`, note: `${toFaDigits(w.qty - w.returned_qty - w.scrapped_qty)} عدد باز`, blockers: op.start_blockers.filter((x) => !NOT_FOR_REWORK.includes(x)) }];
+    return [{ id: w.rework_order_id, operation: op.batch_operation_id, rework: w.rework_order_id, path: `/production/rework-orders/${w.rework_order_id}/activities`, title: `دوباره‌کاری ${op.title_fa}`, note: `${toFaDigits(w.qty - w.returned_qty - w.scrapped_qty)} عدد باز`, blockers: op.start_blockers.filter((x) => !NOT_FOR_REWORK.includes(x)) }];
   });
   const first = work.operations.filter((o) => here(o) && (o.state === "OPEN" || o.state === "IN_PROGRESS") && !o.quality_gate && !o.start_blockers.includes(NOTHING_LEFT));
   return [
-    ...first.map((o) => ({ id: o.batch_operation_id, path: `/production/batch-operations/${o.batch_operation_id}/activities`, title: o.title_fa, note: o.wip_ready_qty > 0 ? `${toFaDigits(o.wip_ready_qty)} عدد آماده` : "بدون شمارش قطعه", blockers: o.start_blockers })),
+    ...first.map((o) => ({ id: o.batch_operation_id, operation: o.batch_operation_id, rework: null, path: `/production/batch-operations/${o.batch_operation_id}/activities`, title: o.title_fa, note: o.wip_ready_qty > 0 ? `${toFaDigits(o.wip_ready_qty)} عدد آماده` : "بدون شمارش قطعه", blockers: o.start_blockers })),
     ...again,
   ];
 }
@@ -64,8 +67,12 @@ interface Helper {
   /** Known only for people of the own lines. */
   line: string | null | undefined;
   absent: boolean;
+  /** Found by name on another line: the title of his line, and whether he is at work now. */
+  far?: { title: string | null; busy: boolean };
 }
-/** Everybody this role can name: the people of the line today, those of his other lines, who has worked on this shift. */
+/** For a comparison of names as they are typed: one kind of yeh, kaf, space and digit. */
+const foldName = (s: string) => toFaDigits(s).replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/\u200c/g, " ").toLowerCase();
+/** Everybody this role can name without a search: the people of the line today, those of his other lines, who has worked on this shift. */
 function useHelpers(presence: PresenceBoard | undefined, worked: readonly PerformanceRow[]) {
   const members = useMembers();
   const out = new Map<string, Helper>();
@@ -75,7 +82,19 @@ function useHelpers(presence: PresenceBoard | undefined, worked: readonly Perfor
   return { members, people: [...out.values()].sort((a, b) => a.name.localeCompare(b.name, "fa")) };
 }
 
-export function StartForDialog({ line, lines, rows, stations, presence, worked, today, paused, onResume, intent, save, onClose }: Act & { line: LineRow; today: string; lines: readonly LineRow[]; rows: readonly LineRow[]; stations: readonly Station[]; presence: PresenceBoard | undefined; worked: readonly PerformanceRow[]; paused: number; onResume: () => void }) {
+/** What the start would refuse, in the words of the supervisor; nothing while the server has not said it. */
+function refusedAlready(needs: StartNeeds | undefined, who: readonly Helper[], machine: string): string[] {
+  if (!needs) return [];
+  const unskilled = who.filter((p) => needs.people.some((x) => x.member_id === p.id && !x.skill_approved));
+  const [kind, ...more] = needs.machine_classes;
+  return [
+    ...(who.length > needs.max_persons ? [needs.max_persons === 0 ? "این کار زمان انتظار است و نفر نمی‌گیرد؛ کسی را انتخاب نکنید." : `این کار حداکثر ${toFaDigits(needs.max_persons)} نفر می‌گیرد؛ نفر کمتری انتخاب کنید.`] : []),
+    ...(unskilled.length > 0 ? [`${unskilled.map((p) => p.name).join("، ")} مهارت لازم این کار را ${unskilled.length > 1 ? "ندارند" : "ندارد"}؛ نفر دیگری انتخاب کنید.`] : []),
+    ...(more.length > 0 ? ["این کار چند نوع ماشین می‌خواهد و سامانه با یک ماشین آن را شروع نمی‌کند."] : kind && !machine ? [`این کار ماشین می‌خواهد (${kind.label_fa})؛ ماشین را انتخاب کنید.`] : []),
+  ];
+}
+
+export function StartForDialog({ line, lines, rows, stations, presence, worked, paused, onResume, intent, save, onClose }: Act & { line: LineRow; lines: readonly LineRow[]; rows: readonly LineRow[]; stations: readonly Station[]; presence: PresenceBoard | undefined; worked: readonly PerformanceRow[]; paused: number; onResume: () => void }) {
   const lineId = line.line_id;
   const [term, setTerm] = useState("");
   const digits = toLatinDigits(term).replace(/\D/g, "").slice(0, 14);
@@ -90,14 +109,22 @@ export function StartForDialog({ line, lines, rows, stations, presence, worked, 
   const items = work.data ? startables(work.data, lineId) : [];
   const item = items.find((x) => x.id === picked);
 
-  const { members, people } = useHelpers(presence, worked);
+  const { members, people: near } = useHelpers(presence, worked);
   const running = useOpenActivities([...K7.shift, "helpers"]).data?.filter((a) => a.state === "RUNNING") ?? [];
-  const [who, setWho] = useState<readonly string[]>([]);
   const [name, setName] = useState("");
-  const skilled = useSkilled(who, today);
+  const wanted = name.trim();
+  const found = useLineHelpers(lineId, wanted);
+  const searched = wanted.length >= 2;
+  const far = (found.data?.items ?? []).filter((h) => !near.some((p) => p.id === h.member_id)).map((h): Helper => ({ id: h.member_id, name: h.display_label, line: h.home_line_id, absent: false, far: { title: h.home_line_title_fa, busy: h.busy } }));
+  // a chosen person stays in the list, also when the search is about another name
+  const [who, setWho] = useState<readonly Helper[]>([]);
+  const isIn = (id: string) => who.some((p) => p.id === id);
+  const needs = useStartNeeds(at === "people" ? item?.operation ?? "" : "", item?.rework ?? null, who.map((p) => p.id));
   const [station, setStation] = useState("");
   const [machine, setMachine] = useState("");
-  const machines = (useMachines7().data?.items ?? []).filter((m) => m.home_line_id === lineId && m.status !== "RETIRED");
+  const kinds = needs.data?.machine_classes ?? [];
+  const machines = (useMachines7().data?.items ?? []).filter((m) => m.home_line_id === lineId && m.status !== "RETIRED" && (kinds.length === 0 || kinds.some((k) => k.resource_class_id === m.resource_class_id)));
+  const useMachine = machines.some((m) => m.machine_id === machine) ? machine : "";
   const stops = useMachineStops().data?.items ?? [];
 
   if (at === "work" || !batch) {
@@ -132,50 +159,75 @@ export function StartForDialog({ line, lines, rows, stations, presence, worked, 
   const title = (id: string) => lines.find((l) => l.line_id === id)?.line_title_fa ?? "خط دیگر";
   const notes = (p: Helper): string[] => {
     const busy = running.filter((a) => a.participants.some((x) => x.member_id === p.id && x.to_at === null));
+    const here = busy.some((a) => a.batch_operation_id === picked || a.rework_order_id === picked);
+    const skill = needs.data?.skill_needed ? needs.data.people.find((x) => x.member_id === p.id)?.skill_approved : undefined;
     return [
-      ...(p.line && p.line !== lineId ? [`از ${title(p.line)}.`] : []),
-      ...(busy.length > 0 ? [busy.some((a) => a.batch_operation_id === picked || a.rework_order_id === picked) ? "همین کار را اکنون در دست دارد." : "اکنون مشغول کار دیگری است؛ دو کار هم‌زمان علامت می‌خورد."] : []),
+      ...(p.line && p.line !== lineId ? [`از ${p.far?.title ?? title(p.line)}.`] : []),
+      ...(here ? ["همین کار را اکنون در دست دارد."] : busy.length > 0 || p.far?.busy ? ["اکنون مشغول کار دیگری است؛ دو کار هم‌زمان علامت می‌خورد."] : []),
       ...(p.absent ? ["امروز غایب ثبت شده است."] : []),
       ...(p.line === null ? ["خطی برای او ثبت نشده است؛ خودش کاری را شروع نمی‌کند."] : []),
-      ...(skilled.get(p.id) === false ? ["مهارت تأییدشده و معتبری برای او ثبت نشده است؛ اگر این عملیات مهارت بخواهد، شروع رد می‌شود."] : []),
+      ...(skill === undefined ? [] : [skill ? "مهارت لازم این کار را دارد." : "مهارت لازم این کار را ندارد."]),
     ];
   };
-  const wanted = name.trim();
-  const shown = people.filter((p) => who.includes(p.id) || !wanted || toFaDigits(p.name).includes(toFaDigits(wanted)));
+  // who is chosen stays where he stands, so the focus stays with him; what was typed last filters both parts at once
+  const matches = (p: Helper) => isIn(p.id) || !wanted || foldName(p.name).includes(foldName(wanted));
+  const gone = who.filter((p) => !near.some((x) => x.id === p.id) && !far.some((x) => x.id === p.id));
+  const others = [...(searched ? far : far.filter((p) => isIn(p.id))), ...gone].sort((a, b) => a.name.localeCompare(b.name, "fa"));
+  const shown = [...near, ...others].filter(matches);
   const stopped = item ? whyNot(item.blockers) : "این کار دیگر آماده نیست؛ کار دیگری انتخاب کنید.";
-  const names = who.flatMap((id) => people.find((p) => p.id === id)?.name ?? []).join("، ");
+  const checking = needs.isFetching && (needs.isPending || needs.isPlaceholderData);
+  const refused = refusedAlready(needs.data, who, useMachine);
+  const nobody = needs.data?.max_persons === 0; // waiting time begins without people
+  const names = who.map((p) => p.name).join("، ");
   const done = (out: unknown) => {
     const a = (out as { data: Activity }).data;
-    return [`${item?.title ?? "کار"} برای ${names} شروع شد.`, ...(a.overlap_flag ? ["یکی از نفرات هم‌زمان کار باز دیگری هم دارد؛ این کار علامت خورد."] : []), ...a.warnings.map(reason7)].join(" ");
+    return [`${item?.title ?? "کار"}${names ? ` برای ${names}` : ""} شروع شد.`, ...(a.overlap_flag ? ["یکی از نفرات هم‌زمان کار باز دیگری هم دارد؛ این کار علامت خورد."] : []), ...a.warnings.map(reason7)].join(" ");
   };
   return (
-    <StepDialog key="people" title="شروع کار برای نفرات — نفرات" onClose={onClose} intent={intent} testId="start-for-dialog" fields={FIELDS} says={SAYS} submit={who.length > 1 ? `شروع برای ${toFaDigits(who.length)} نفر` : "شروع کن"} disabled={who.length === 0 || stopped !== ""} onSubmit={() => save("شروع کار برای نفرات", done, (key) => send7(item?.path ?? "", g7.activity, { member_ids: who, ...(station ? { station_id: station } : {}), ...(machine ? { machine_id: machine } : {}) }, key))}>
+    <StepDialog key="people" title="شروع کار برای نفرات — نفرات" onClose={onClose} intent={intent} testId="start-for-dialog" fields={FIELDS} says={SAYS} submit={who.length > 1 ? `شروع برای ${toFaDigits(who.length)} نفر` : "شروع کن"} disabled={(who.length === 0 && !nobody) || stopped !== "" || checking || refused.length > 0} onSubmit={() => save("شروع کار برای نفرات", done, (key) => send7(item?.path ?? "", g7.activity, { member_ids: who.map((p) => p.id), ...(station ? { station_id: station } : {}), ...(useMachine ? { machine_id: useMachine } : {}) }, key))}>
       <p className="lead" data-testid="start-for-what">سریال <bdi dir="ltr">{toFaDigits(batch.serial_number)}</bdi> · دسته <BatchNo no={batch.batch_no} />{item ? <> · {item.title} · {item.note}</> : null}</p>
       {stopped ? <p className="p6warn" role="status" data-testid="start-for-stopped">{stopped}</p> : null}
       <button type="button" className="btn btn--link" onClick={() => { intent.reset(); setAt("work"); }} data-testid="start-for-back">انتخاب کار دیگر</button>
-      {people.length > 8 ? <Field label="جستجوی نام">{(id) => <input id={id} className="input p7select" autoComplete="off" value={name} onChange={(e) => { setName(e.target.value); }} data-testid="start-for-name" />}</Field> : null}
-      <DataView query={members} loading="در حال دریافت نفرات…" errorTitle="نفرات دریافت نشد">
-        {() => people.length === 0 ? <p className="p6warn" role="status">نفری برای این خط ثبت نشده است.</p> : (
+      {stopped ? null : (
+        <DataView query={needs} loading="در حال پرسیدن شرط‌های این کار…" errorTitle="شرط‌های این کار از سرور نرسید؛ سرور هنگام شروع بررسی می‌کند">
+          {(n) => (
+            <div data-testid="start-for-needs">
+              <FactLines
+                rows={[
+                  { label: "تعداد نفرات", value: n.max_persons === 0 ? "زمان انتظار؛ بدون نفر شروع می‌شود" : `حداکثر ${toFaDigits(n.max_persons)} نفر` },
+                  { label: "مهارت", value: n.skill_needed ? "هر نفر باید مهارت تأییدشده این کار را داشته باشد" : "مهارت خاصی لازم نیست" },
+                  { label: "ماشین", value: n.machine_classes.length > 0 ? n.machine_classes.map((k) => k.label_fa).join("، ") : "لازم نیست" },
+                ]}
+              />
+            </div>
+          )}
+        </DataView>
+      )}
+      <Field label="جستجوی نام" hint="با دو حرف یا بیشتر، نفرات خط‌های دیگر هم پیدا می‌شوند.">{(id, hintId) => <input id={id} className="input p7select" autoComplete="off" maxLength={64} aria-describedby={hintId} value={name} onChange={(e) => { setName(e.target.value); }} data-testid="start-for-name" />}</Field>
+      <DataView query={members} loading="در حال دریافت نفرات…" errorTitle="نفرات این خط دریافت نشد">
+        {() => (
           <fieldset className="p7choices" data-testid="start-for-people">
-            <legend className="field__label">چه کسانی کار می‌کنند؟ (یک نفر یا بیشتر)</legend>
+            <legend className="field__label">چه کسانی کار می‌کنند؟{nobody ? "" : " (یک نفر یا بیشتر)"}</legend>
             {shown.map((p) => {
               const said = notes(p);
               return (
                 <label key={p.id} className="p7choices__item">
-                  <input type="checkbox" checked={who.includes(p.id)} disabled={!who.includes(p.id) && who.length >= 20} onChange={(e) => { setWho((w) => (e.target.checked ? [...w, p.id] : w.filter((x) => x !== p.id))); }} data-testid="start-for-person" />
+                  <input type="checkbox" checked={isIn(p.id)} disabled={!isIn(p.id) && who.length >= 20} onChange={(e) => { setWho((w) => (e.target.checked ? [...w, p] : w.filter((x) => x.id !== p.id))); }} data-testid="start-for-person" />
                   <span className="p7choices__text"><strong>{p.name}</strong>{said.length > 0 ? <small data-testid="start-for-note">{said.join(" ")}</small> : null}</span>
                 </label>
               );
             })}
-            {shown.length === 0 ? <p className="field__hint">نفری با این نام نیست.</p> : null}
+            {shown.length === 0 ? <p className="field__hint">{searched && found.isFetching ? "در حال جستجو…" : wanted ? "نفری با این نام پیدا نشد." : "نفری برای این خط ثبت نشده است؛ نفر خط دیگر را با نام پیدا کنید."}</p> : null}
           </fieldset>
         )}
       </DataView>
-      <p className="field__hint" data-testid="start-for-limits">
-        نفر خط دیگری که امروز به این خط تخصیص ندارد در این فهرست نیست؛ تخصیص او با مدیر تولید یا مدیر برنامه‌ریزی است.{presence ? "" : " تا شیفت امروز باز نشود، نفرات تخصیص‌یافته از خط‌های دیگر هم دیده نمی‌شوند."} مهارت لازم، حد نفرات و نوع ماشین هر عملیات را سرور هنگام شروع بررسی می‌کند.
+      <p className="field__hint" role="status" data-testid="start-for-found">
+        {!searched ? "" : found.isError ? "نفرات خط‌های دیگر از سرور نرسید؛ فقط نفرات این خط نشان داده شده‌اند." : found.isPending || found.isPlaceholderData ? "در حال جستجو در خط‌های دیگر…" : found.data.truncated ? "نفرات بیشتری با این نام هستند؛ نام را کامل‌تر بنویسید." : ""}
       </p>
       {stations.some((s) => s.status === "ACTIVE") ? <Field label="ایستگاه (اختیاری)">{(id) => <select id={id} className="input p7select" value={station} onChange={(e) => { setStation(e.target.value); }} data-testid="start-for-station"><option value="">بدون ایستگاه</option>{stations.filter((s) => s.status === "ACTIVE").map((s) => <option key={s.station_id} value={s.station_id}>{s.title_fa}</option>)}</select>}</Field> : null}
-      {machines.length > 0 ? <Field label="ماشین (اگر این عملیات ماشین می‌خواهد)">{(id) => <select id={id} className="input p7select" value={machine} onChange={(e) => { setMachine(e.target.value); }} data-testid="start-for-machine"><option value="">بدون ماشین</option>{machines.map((m) => <option key={m.machine_id} value={m.machine_id} disabled={m.status !== "IN_SERVICE"}>{`${m.title_fa}${machineNote(m, stops)}`}</option>)}</select>}</Field> : null}
+      {machines.length > 0 ? <Field label={kinds.length > 0 ? "ماشین (لازم)" : "ماشین (اختیاری)"}>{(id) => <select id={id} className="input p7select" value={useMachine} onChange={(e) => { setMachine(e.target.value); }} data-testid="start-for-machine"><option value="">{kinds.length > 0 ? "انتخاب کنید" : "بدون ماشین"}</option>{machines.map((m) => <option key={m.machine_id} value={m.machine_id} disabled={m.status !== "IN_SERVICE"}>{`${m.title_fa}${machineNote(m, stops)}`}</option>)}</select>}</Field>
+        : kinds.length > 0 ? <p className="p6warn" role="status" data-testid="start-for-no-machine">ماشینی از این نوع برای این خط ثبت نشده است.</p> : null}
+      {refused.length > 0 && !stopped ? <p className="p6warn" role="status" data-testid="start-for-refused">{refused.join(" ")}</p> : null}
     </StepDialog>
   );
 }

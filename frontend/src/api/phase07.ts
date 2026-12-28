@@ -116,6 +116,27 @@ export interface ReworkOrder {
   state: "OPEN" | "IN_PROGRESS" | "DONE" | "CANCELLED";
 }
 
+/** Who of another line can help (findLineHelpers): what is needed to choose him, nothing else. */
+export interface LineHelper {
+  member_id: string;
+  display_label: string;
+  home_line_id: string | null;
+  home_line_title_fa: string | null;
+  busy: boolean;
+}
+export interface LineHelpers {
+  items: LineHelper[];
+  truncated: boolean;
+}
+/** What the start of one operation will check of people and machine (getStartNeeds). `skill_approved` is only yes or no. */
+export interface StartNeeds {
+  batch_operation_id: string;
+  max_persons: number;
+  machine_classes: { resource_class_id: string; label_fa: string }[];
+  skill_needed: boolean;
+  people: { member_id: string; skill_approved: boolean }[];
+}
+
 /** A batch as the search for a correction needs it (listWorkBatches). */
 export interface WorkBatch {
   work_batch_id: string;
@@ -179,8 +200,24 @@ export interface ShiftInstance {
   handover_id: string | null;
   /** While HANDOVER_PENDING: who alone decides it (DEC-118 (a)); null until the next day is opened. */
   receiver_user_id: string | null;
+  /** The shift of receiver_user_id; the way to replace him when he is absent. */
+  receiver_shift_instance_id: string | null;
   corrected_by: CorrectedBy;
   line_corrects_until: string;
+  row_version: number;
+}
+export interface NamedUser {
+  user_id: string;
+  display_name: string;
+}
+/** getShiftSupervisorChoice, for the production manager alone: which handovers wait for the supervisor of this shift, and
+ * who may take over from him. Nobody is offered while none waits. */
+export interface SupervisorChoice {
+  shift_instance_id: string;
+  supervisor: NamedUser;
+  replaced_at: string | null;
+  waiting_handovers: { handover_id: string; shift_instance_id: string; business_date: string; given_by: string; submitted_at: string }[];
+  candidates: NamedUser[];
   row_version: number;
 }
 /** getShiftPlan: the shifts the approved calendar has for the line today (one, on a working day). */
@@ -395,7 +432,12 @@ const activity = shape<Activity>("activity_id", "batch_operation_id", "state", "
 const entry = shape<LedgerEntry>("entry_id", "batch_operation_id", "kind", "qty", "reverses_entry_id", "occurred_at", "corrected_by");
 const batchOp = shape<BatchOperation>("batch_operation_id", "title_fa", "seq_label", "row_version");
 const rework = shape<ReworkOrder>("rework_order_id", "work_batch_id", "batch_operation_id", "qty", "returned_qty", "scrapped_qty", "state");
-const shift = shape<ShiftInstance>("shift_instance_id", "line_id", "business_date", "status", "targets", "handover_id", "receiver_user_id", "corrected_by", "line_corrects_until", "row_version");
+const shift = shape<ShiftInstance>("shift_instance_id", "line_id", "business_date", "status", "targets", "handover_id", "receiver_user_id", "receiver_shift_instance_id", "corrected_by", "line_corrects_until", "row_version");
+const helper = shape<LineHelper>("member_id", "display_label", "home_line_id", "home_line_title_fa", "busy");
+const needClass = shape<StartNeeds["machine_classes"][number]>("resource_class_id", "label_fa");
+const needPerson = shape<StartNeeds["people"][number]>("member_id", "skill_approved");
+const named = shape<NamedUser>("user_id", "display_name");
+const waits = shape<SupervisorChoice["waiting_handovers"][number]>("handover_id", "business_date", "submitted_at");
 const batch = shape<WorkBatch>("work_batch_id", "batch_no", "serial_number", "status");
 const transfer = shape<BatchTransfer>("batch_transfer_id", "work_batch_id", "batch_no", "serial_number", "from_line_id", "from_line_title_fa", "to_line_id", "to_line_title_fa", "proposed_qty", "received_qty", "status", "proposed_by", "sent_back_qty", "send_back_reason", "recounted_by_transfer_id", "corrected_by", "row_version");
 const reason = shape<ReasonCode>("reason_code_id", "kind", "title_fa", "outside_operator_control", "needs_machine", "status");
@@ -435,6 +477,9 @@ export const g7 = {
   reworkPage: pageOf(rework),
   transfer,
   transferPage: pageOf(transfer),
+  helpers: (v: unknown): v is LineHelpers => isObj(v) && list(v.items, helper) && typeof v.truncated === "boolean",
+  startNeeds: (v: unknown): v is StartNeeds => isObj(v) && typeof v.max_persons === "number" && typeof v.skill_needed === "boolean" && list(v.machine_classes, needClass) && list(v.people, needPerson),
+  supervisorChoice: (v: unknown): v is SupervisorChoice => isObj(v) && named(v.supervisor) && list(v.waiting_handovers, waits) && list(v.candidates, named) && typeof v.row_version === "number",
   outcome: (v: unknown): v is CommandOutcome => isObj(v) && ["RECORDED", "NOT_RECORDED", "IN_PROGRESS"].includes(String(v.state)),
   shift,
   shiftPage: pageOf(shift),

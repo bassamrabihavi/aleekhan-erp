@@ -1,9 +1,9 @@
 // Shared PHASE_07 queries (07.5): live reads of the shop floor and the short reference lists.
-import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PERM4 } from "../api/phase04";
-import { g5, PERM5, type MemberSkill, type WorkforceMember } from "../api/phase05";
+import { g5, PERM5, type WorkforceMember } from "../api/phase05";
 import { g7, get7, K7, PERM7, type Activity, type BatchOperation, type BatchTransfer, type DatedPage, type MaintenanceUnit, type OrderStatus, type ReasonCode, type ReasonKind, type ReworkOrder, type ShiftInstance, type Station } from "../api/phase07";
 import { useAuth } from "../auth/context";
 import { fetchAllOptions } from "./paging";
@@ -164,7 +164,7 @@ export function usePausedWork(paused: readonly Activity[], known: ReadonlyMap<st
   });
 }
 
-/** The people the person may read: those whose home line is one of his lines. Nobody of another line is among them. */
+/** The people the person may read: those whose home line is one of his lines. Others are found by name (useLineHelpers). */
 export function useMembers() {
   const { can } = useAuth();
   return useQuery({
@@ -174,22 +174,40 @@ export function useMembers() {
     staleTime: 60_000,
   });
 }
-/** Has the person an approved skill that holds on this day? Null while it is not known, or when his record is closed to the
- * caller. Which skill an operation asks for is not readable for a supervisor, so this never decides a start. */
-export function useSkilled(memberIds: readonly string[], today: string): ReadonlyMap<string, boolean | null> {
+/** Who of another line can help on this one, by two letters of the name or more. */
+export function useLineHelpers(lineId: string, name: string) {
   const { can } = useAuth();
-  const all = useQueries({
-    queries: memberIds.map((id) => ({
-      queryKey: [...K7.shift, "skills", id],
-      enabled: can(PERM5.workforceRead),
-      queryFn: async ({ signal }: { signal: AbortSignal }): Promise<MemberSkill[]> => (await fetchAllOptions(async (p) => (await get7(`/resources/workforce/${id}/skills`, g5.skillPage, p, signal)).data, 5)).items,
-      staleTime: 60_000,
-    })),
+  const part = name.trim();
+  return useQuery({
+    queryKey: [...K7.shift, "helpers", lineId, part],
+    enabled: lineId !== "" && part.length >= 2 && can(PERM7.activityRecord),
+    queryFn: async ({ signal }) => (await get7(`/production/lines/${lineId}/helpers`, g7.helpers, { q: part }, signal)).data,
+    placeholderData: keepPreviousData,
+    ...LIVE,
   });
-  return new Map(memberIds.map((id, i) => {
-    const rows = all[i]?.data;
-    return [id, rows ? rows.some((s) => s.status === "APPROVED" && s.skill_status === "TRAINED" && s.valid_from <= today && (s.valid_to === null || s.valid_to > today)) : null];
-  }));
+}
+/** What the start of this work will check, and whether each chosen person has the skill it asks for. While somebody is
+ * added or taken away the answer before stays on the screen; it says nothing about a person it does not name. */
+export function useStartNeeds(operationId: string, reworkId: string | null, memberIds: readonly string[]) {
+  const { can } = useAuth();
+  const who = [...memberIds].sort().join();
+  return useQuery({
+    queryKey: [...K7.shift, "needs", operationId, reworkId, who],
+    enabled: operationId !== "" && can(PERM7.activityRecord),
+    queryFn: async ({ signal }) => (await get7(`/production/batch-operations/${operationId}/start-needs`, g7.startNeeds, { member_ids: who || undefined, rework_order_id: reworkId ?? undefined }, signal)).data,
+    placeholderData: (before) => (before?.batch_operation_id === operationId ? before : undefined),
+    ...LIVE,
+  });
+}
+
+/** Which handovers wait for the supervisor of a shift, and who may take over from him (production manager only). */
+export function useSupervisorChoice(shiftId: string) {
+  return useQuery({
+    queryKey: [...K7.shift, "supervisor", shiftId],
+    enabled: shiftId !== "",
+    queryFn: async ({ signal }) => (await get7(`/production/shifts/${shiftId}/supervisor`, g7.supervisorChoice, undefined, signal)).data,
+    ...LIVE,
+  });
 }
 
 /** Handovers between this line and others: `wait` for a count (or a new count), and what this line accepted, the newest

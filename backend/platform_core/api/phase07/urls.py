@@ -62,6 +62,8 @@ urlpatterns: list[URLPattern] = [
     # work at the stations
     path(f"{P}/activities", L.ActivitiesView.as_view()),
     path(f"{OPERATION}/activities", L.StartOperationView.as_view()),
+    path(f"{OPERATION}/start-needs", L.StartNeedsView.as_view()),
+    path(f"{P}/lines/{U('line_id')}/helpers", L.LineHelpersView.as_view()),
     path(f"{ACTIVITY}/pause", L.PauseActivityView.as_view()),
     path(f"{ACTIVITY}/resume", L.ResumeActivityView.as_view()),
     path(f"{ACTIVITY}/close", L.CloseActivityView.as_view()),

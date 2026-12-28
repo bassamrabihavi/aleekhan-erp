@@ -25,6 +25,10 @@ const activity = (over: object = {}) => ({ activity_id: ACT, batch_operation_id:
 const batch = { work_batch_id: BATCH, batch_no: "WB-1405-CD53", serial_number: "63001", status: "WORK_IN_PROGRESS" };
 const member = (pk: string, name: string, line: string | null) => ({ member_id: pk, display_label: name, user_id: null, home_line_id: line, crew_code: null, status: "ACTIVE", row_version: 1 });
 
+/** The answer of getStartNeeds; `able`: who has the skill. */
+const needs = (c: Call, over: object = {}, able: readonly string[] = [ANNA, BEH]) => ({ batch_operation_id: CUT, max_persons: 2, machine_classes: [], skill_needed: false, people: (c.params.get("member_ids") ?? "").split(",").filter(Boolean).map((m) => ({ member_id: m, skill_approved: !("skill_needed" in over) || able.includes(m) })), ...over });
+const NEEDS = `GET /production/batch-operations/${CUT}/start-needs`;
+
 function show(routes: Record<string, Handler> = {}, actions = ACTIONS): Call[] {
   const calls: Call[] = [];
   const base: Record<string, Handler> = {
@@ -40,6 +44,8 @@ function show(routes: Record<string, Handler> = {}, actions = ACTIONS): Call[] {
     "GET /production/activities": (c) => page(c.params.get("state") === "RUNNING" ? [activity()] : []),
     "GET /resources/workforce": () => page([member(ANNA, "الف ساختگی", LINE), member(BEH, "ب ساختگی", OTHER), member(id(13), "ج ساختگی", null)]),
     [`GET /resources/workforce/${BEH}/skills`]: () => page([{ skill_validity_id: id(60), skill_status: "TRAINED", valid_from: "2020-01-01", valid_to: null, status: "APPROVED" }]),
+    [`GET /production/batch-operations/${CUT}/start-needs`]: (c) => json(needs(c)),
+    [`GET /production/lines/${LINE}/helpers`]: () => json({ items: [], truncated: false }),
     ...routes,
   };
   vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -90,20 +96,77 @@ describe("page 28, work for other people", () => {
   });
 
   it("says of a person what this role may read before the button is pressed", async () => {
-    show();
+    show({ [NEEDS]: (c) => json(needs(c, { skill_needed: true }, [BEH])) });
     await choosePeople(0, 0, 1);
-    await waitFor(() => { expect(screen.getAllByTestId("start-for-note")).toHaveLength(3); });
+    await waitFor(() => { expect(screen.getAllByTestId("start-for-note")[1]).toHaveTextContent("مهارت لازم این کار را دارد"); });
     const [a, b, c] = screen.getAllByTestId("start-for-note").map((x) => x.textContent);
-    expect(a).toContain("مهارت تأییدشده و معتبری برای او ثبت نشده است");
-    expect(b).toBe("از خط ساختگی دو. همین کار را اکنون در دست دارد.");
-    expect(c).toContain("خطی برای او ثبت نشده است");
-    expect(screen.getByTestId("start-for-limits")).toHaveTextContent("در این فهرست نیست");
+    expect(a).toBe("مهارت لازم این کار را ندارد.");
+    expect(b).toBe("از خط ساختگی دو. همین کار را اکنون در دست دارد. مهارت لازم این کار را دارد.");
+    expect(c).toBe("خطی برای او ثبت نشده است؛ خودش کاری را شروع نمی‌کند."); // nobody asked about him
+    expect(screen.getByTestId("start-for-refused")).toHaveTextContent("الف ساختگی مهارت لازم این کار را ندارد؛ نفر دیگری انتخاب کنید.");
+    expect(screen.getByTestId("step-go")).toBeDisabled();
+  });
+
+  it("says how many people the work takes, and lets the button go again", async () => {
+    show({ [NEEDS]: (c) => json(needs(c, { max_persons: 1 })) });
+    const user = await choosePeople(0, 0, 1);
+    expect(await screen.findByTestId("start-for-needs")).toHaveTextContent("حداکثر ۱ نفر");
+    expect(await screen.findByTestId("start-for-refused")).toHaveTextContent("این کار حداکثر ۱ نفر می‌گیرد");
+    expect(screen.getByTestId("step-go")).toBeDisabled();
+    await user.click(screen.getAllByTestId("start-for-person")[1] as HTMLElement);
+    await waitFor(() => { expect(screen.getByTestId("step-go")).toBeEnabled(); });
+  });
+
+  it("asks for a machine of the right kind and offers only those", async () => {
+    const machine = (n: number, kind: number, title: string) => ({ machine_id: id(n), code: "SYN", title_fa: title, resource_class_id: id(kind), home_line_id: LINE, shared: false, slots_approved: 1, slots_proposed: null, status: "IN_SERVICE", row_version: 1 });
+    const calls = show({
+      [NEEDS]: (c) => json(needs(c, { machine_classes: [{ resource_class_id: id(80), label_fa: "چرخ ساختگی" }] })),
+      "GET /maintenance/machines": () => page([machine(70, 80, "چرخ ۱"), machine(71, 81, "پرس ۱")]),
+      [START]: () => json(activity(), 201),
+    });
+    const user = await choosePeople(0, 0);
+    expect(await screen.findByTestId("start-for-refused")).toHaveTextContent("این کار ماشین می‌خواهد (چرخ ساختگی)");
+    expect(within(screen.getByTestId("start-for-machine")).getAllByRole("option").map((o) => o.textContent)).toEqual(["انتخاب کنید", "چرخ ۱"]);
+    await user.selectOptions(screen.getByTestId("start-for-machine"), id(70));
+    await user.click(screen.getByTestId("step-go"));
+    await screen.findByTestId("saved");
+    expect(posts(calls)[0]?.body).toEqual({ member_ids: [ANNA], machine_id: id(70) });
+  });
+
+  it("finds a helper of another line by name; he stays chosen when the search changes", async () => {
+    const far = { member_id: id(14), display_label: "کریم دور", home_line_id: id(40), home_line_title_fa: "خط ساختگی نه", busy: true };
+    const calls = show({ [`GET /production/lines/${LINE}/helpers`]: (c) => json({ items: (c.params.get("q") ?? "").startsWith("كر") ? [far] : [], truncated: true }), [START]: () => json(activity(), 201) });
+    const user = await choosePeople(0);
+    await user.type(screen.getByTestId("start-for-name"), "ك");
+    expect(calls.some((c) => c.path.endsWith("/helpers"))).toBe(false); // two letters at least
+    await user.type(screen.getByTestId("start-for-name"), "ر");
+    await waitFor(() => { expect(screen.getByTestId("start-for-people")).toHaveTextContent("کریم دور"); });
+    expect(screen.getByTestId("start-for-note")).toHaveTextContent("از خط ساختگی نه. اکنون مشغول کار دیگری است");
+    expect(screen.getByTestId("start-for-found")).toHaveTextContent("نام را کامل‌تر بنویسید");
+    await user.click(screen.getByTestId("start-for-person"));
+    await user.clear(screen.getByTestId("start-for-name"));
+    await waitFor(() => { expect(screen.getAllByTestId("start-for-person")).toHaveLength(4); });
+    expect(screen.getAllByTestId("start-for-person").filter((x) => (x as HTMLInputElement).checked)).toHaveLength(1);
+    await waitFor(() => { expect(screen.getByTestId("step-go")).toBeEnabled(); });
+    await user.click(screen.getByTestId("step-go"));
+    expect(await screen.findByTestId("saved")).toHaveTextContent("برای کریم دور شروع شد");
+    expect(posts(calls)[0]?.body).toEqual({ member_ids: [id(14)] });
+  });
+
+  it("waiting time takes nobody and starts without people", async () => {
+    const calls = show({ [NEEDS]: (c) => json(needs(c, { max_persons: 0 })), [START]: () => json(activity({ participants: [] }), 201) });
+    const user = await choosePeople(0);
+    await waitFor(() => { expect(screen.getByTestId("step-go")).toBeEnabled(); });
+    await user.click(screen.getByTestId("step-go"));
+    expect(await screen.findByTestId("saved")).toHaveTextContent("برش ساختگی شروع شد.");
+    expect(posts(calls)[0]?.body).toEqual({ member_ids: [] });
   });
 
   it("starts for several people: a double click is one request with their names in the message", async () => {
     const calls = show({ [START]: () => json(activity({ overlap_flag: true }), 201) });
     const user = await choosePeople(0, 0, 1);
     expect(screen.getByTestId("step-go")).toHaveTextContent("شروع برای ۲ نفر");
+    await waitFor(() => { expect(screen.getByTestId("step-go")).toBeEnabled(); });
     await user.dblClick(screen.getByTestId("step-go"));
     expect(await screen.findByTestId("saved")).toHaveTextContent("برش ساختگی برای الف ساختگی، ب ساختگی شروع شد. یکی از نفرات هم‌زمان کار باز دیگری هم دارد");
     expect(posts(calls)).toHaveLength(1);
@@ -125,9 +188,9 @@ describe("page 28, work for other people", () => {
     expect(y?.body).toEqual(x?.body);
   });
 
-  it("a refusal that only the server knows says what to do", async () => {
+  it("without the conditions the button works, and a refusal of the server says what to do", async () => {
     let n = 0;
-    show({ [START]: () => { n += 1; return n === 1 ? refusal(409, "CONFLICT", "", "SKILL_NOT_APPROVED") : refusal(400, "VALIDATION_FAILED", "machine_id", "REQUIRED"); } });
+    show({ [NEEDS]: () => refusal(500, "INTERNAL"), [START]: () => { n += 1; return n === 1 ? refusal(409, "CONFLICT", "", "SKILL_NOT_APPROVED") : refusal(400, "VALIDATION_FAILED", "machine_id", "REQUIRED"); } });
     const user = await choosePeople(0, 0);
     await user.click(screen.getByTestId("step-go"));
     expect(await screen.findByText("مهارت لازم این عملیات برای همه این نفرات ثبت و تأیید نشده است.")).toBeInTheDocument();

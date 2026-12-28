@@ -79,11 +79,17 @@ _RES: Final = "production.activity"
 
 
 # ------------------------------------------------------------------------------------------- people and scope
-def _active_people(wanted: Collection[uuid.UUID]) -> list[WorkforceMember]:
+def active_people(wanted: Collection[uuid.UUID]) -> list[WorkforceMember]:
     rows = list(WorkforceMember.objects.filter(pk__in=wanted).order_by("pk"))
     if len(rows) < len(wanted) or any(p.status != MemberStatus.ACTIVE for p in rows):
         refuse(R7.INVALID, field="member_ids", detail="no such active person")
     return rows
+
+
+def most_people(op: BatchOperation, rework: ReworkOrder | None) -> int:
+    """How many people may work on the operation together; rework always takes at least one."""
+    most: int = OpcOperation.objects.values_list("max_persons", flat=True).get(pk=op.opc_operation_id)
+    return most if rework is None else max(most, 1)
 
 
 def _members(caller: Caller, member_ids: Any, most: int) -> list[WorkforceMember]:
@@ -95,9 +101,9 @@ def _members(caller: Caller, member_ids: Any, most: int) -> list[WorkforceMember
         rows = list(WorkforceMember.objects.filter(user_id=caller.user_id))
         if not rows:
             refuse(R7.REQUIRED, field="member_ids", detail="the caller is not in the list of people")
-        rows = _active_people([p.pk for p in rows])
+        rows = active_people([p.pk for p in rows])
     else:
-        rows = _active_people(wanted)
+        rows = active_people(wanted)
     if len(rows) > most:
         refuse(R7.TOO_MANY_PERSONS, field="member_ids", detail="more people than the operation allows")
     return rows
@@ -200,9 +206,7 @@ def _start(
 ) -> ProductionActivity:
     # somebody who could not start it for anyone learns nothing about it (the exact scope follows)
     authorize(caller, RECORD, line_scope(op.line_id, [caller.user_id]))
-    most = OpcOperation.objects.values_list("max_persons", flat=True).get(pk=op.opc_operation_id)
-    if rework is not None:
-        most = max(most, 1)
+    most = most_people(op, rework)
     members = _members(caller, member_ids, most)
     people = [p.pk for p in members]
     machine = _find_machine(machine_id)
@@ -391,7 +395,7 @@ def resume_activity(
             refuse(R7.OPERATION_HAS_NO_LINE, field="activity_id")
         own_line(caller, row.line_id, field="activity_id")
         _station(a.station_id, row.line_id)
-        _active_people(people)
+        active_people(people)
         facts = read_start_facts(caller, s, row, members=people, machine=a.machine, rework=number)
         check = start_check(facts, policy_in_force())
         _refuse_blockers(check)

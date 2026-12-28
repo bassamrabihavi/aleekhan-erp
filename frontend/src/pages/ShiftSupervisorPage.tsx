@@ -7,6 +7,8 @@
 //     marked as late (packet part 4, question 10, provisional);
 //   * a count of another line that both sides confirmed and that was wrong is sent back with a reason; the sender counts again
 //     and this line counts anew (packet part 4, question 9, provisional). Handing over for the first time has no place here;
+//   * the production manager names another supervisor when the one a handover waits for is absent (question 6, provisional):
+//     supervisorStandin.tsx;
 //   * the supervisor starts and resumes work for other people on his line (question 7, provisional): supervisorStart.tsx;
 //   * no SWU figure, no percent (DEC-113): «تعیین نشده».
 // The rows are in the order of the people's names; there is no sorting by a figure.
@@ -26,13 +28,14 @@ import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { useOnline } from "../lib/hooks";
 import { formatJalaliDate, todayTehranIso, toLatinDigits } from "../lib/jalali";
 import { toneLabel, type ToneLabel } from "../lib/labels";
-import { clockFa, ENTRY_KIND, hhmm, lateSpan, ltr, minutesFa, minutesInput, NO_SWU_WHY, pieces, SHIFT_STATUS, stopMinutes } from "../lib/labels07";
+import { clockFa, ENTRY_KIND, hhmm, lateSpan, ltr, minutesFa, minutesInput, NO_SWU_WHY, pieces, SHIFT_STATUS, stoodThen, stopMinutes } from "../lib/labels07";
 import { fetchAllOptions } from "../lib/paging";
 import { useHandover, useLineBatches, useLineBoard, useOpenActivities, usePerformance, usePresence, useReasonNames, useReasons, useServerClock, useShiftPlan, useShifts, useStations, useStops, useTransfers, useWaitingShifts } from "../lib/queries07";
 import type { Intent } from "../lib/useIntent";
 import { useSaver, type Save } from "../lib/useSaver";
 import { moved, others, useSeen } from "../lib/useSeen";
 import { Denied, InfoButtons, SearchField, StatusFilter } from "./engTemplate";
+import { StandinDialog } from "./supervisorStandin";
 import { ResumeForDialog, StartForDialog } from "./supervisorStart";
 import { AlertsPanel, Answer, Bar7, BatchNo, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, LookButton, NoSwu, OfflineStrip, PiecesField, ReasonChoices, RefreshButton, RulesPanel, SavedStrip, SaveState, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep, type Event7 } from "./phase07Shared";
 
@@ -58,7 +61,7 @@ export function ShiftSupervisorPage() {
 }
 
 function Supervisor() {
-  const { me, can } = useAuth();
+  const { me, can, rolesFor } = useAuth();
   const online = useOnline();
   const board = useLineBoard();
   const lines = linesOf(board.data?.items ?? []);
@@ -97,10 +100,11 @@ function Supervisor() {
 
   const [open, setOpen] = useState<Open>(null);
   const [receiving, setReceiving] = useState<ShiftInstance | null>(null);
+  const [replacing, setReplacing] = useState<string | null>(null);
   const [person, setPerson] = useState<string | null>(null);
   const [ending, setEnding] = useState<ProductionStop | null>(null);
   const [counting, setCounting] = useState<BatchTransfer | null>(null);
-  const close = useCallback(() => { setOpen(null); setEnding(null); setPerson(null); setReceiving(null); setCounting(null); }, [setOpen, setEnding, setPerson, setReceiving, setCounting]);
+  const close = useCallback(() => { setOpen(null); setEnding(null); setPerson(null); setReceiving(null); setReplacing(null); setCounting(null); }, [setOpen, setEnding, setPerson, setReceiving, setReplacing, setCounting]);
   const { intent, save, saved, setSaved } = useSaver(close);
   const show = (o: Open) => { intent.reset(); setOpen(o); };
 
@@ -129,7 +133,7 @@ function Supervisor() {
   const first = targets[0];
   const revised = targets.length > 1 ? targets[targets.length - 1] : undefined;
   const minutes = (v: string | undefined) => (v === undefined ? "ثبت نشده" : `${minutesFa(v)} نفر-دقیقه`);
-  const inDialog = open !== null || ending !== null || receiving !== null || counting !== null;
+  const inDialog = open !== null || ending !== null || receiving !== null || replacing !== null || counting !== null;
 
   return (
     <T7Page
@@ -201,7 +205,7 @@ function Supervisor() {
           </section>
           <AlertsPanel
             loading={board.isPending}
-            items={[...transferAlerts(transfers.data?.wait ?? [], lineId, { receive: can(PERM7.transferReceive), propose: can(PERM7.transferPropose) }, off, (t) => { intent.reset(); setCounting(t); }), ...alertsOf({ shift, forgotten, pending, me: manage ? me?.user.user_id : undefined, lastHandover: lastHandover.data, ownHandover: ownHandover.data, plan: plan.data, openStops, reasons: reasons.data, off, manage, noReasons: reasons.isSuccess && ![...reasons.data.values()].some((r) => r.kind === "LINE_STOP" && r.status === "ACTIVE"), record: recordWhy === null, onReceive: (s) => { intent.reset(); setReceiving(s); }, onStops: () => { show("stops"); } })]}
+            items={[...transferAlerts(transfers.data?.wait ?? [], lineId, { receive: can(PERM7.transferReceive), propose: can(PERM7.transferPropose) }, off, (t) => { intent.reset(); setCounting(t); }), ...alertsOf({ shift, forgotten, pending, me: manage ? me?.user.user_id : undefined, lastHandover: lastHandover.data, ownHandover: ownHandover.data, plan: plan.data, openStops, reasons: reasons.data, off, manage, noReasons: reasons.isSuccess && ![...reasons.data.values()].some((r) => r.kind === "LINE_STOP" && r.status === "ACTIVE"), record: recordWhy === null, onReceive: (s) => { intent.reset(); setReceiving(s); }, onReplace: manage && rolesFor(PERM7.shiftManage).has("production_manager") ? (id) => { intent.reset(); setReplacing(id); } : null, onStops: () => { show("stops"); } })]}
           />
         </>
       }
@@ -237,6 +241,7 @@ function Supervisor() {
       {open === "handover" && closing?.status === "OPEN" ? <HandoverDialog shift={closing} rows={closing === shift ? rows : []} acts={closing === shift ? acts.data ?? [] : []} stops={openStops.length} forgotten={closing === forgotten} intent={intent} save={save} onClose={close} /> : null}
       {(open === "handover" && closing?.status !== "OPEN") || (open === "withdraw" && !shift) ? <GoneDialog title="این شیفت دیگر باز نیست" intent={intent} onClose={close}>وضعیت شیفت در این فاصله عوض شده است. صفحه تازه شد.</GoneDialog> : null}
       {receiving ? <ReceiveDialog from={receiving} me={me?.user.user_id} intent={intent} save={save} onClose={close} /> : null}
+      {replacing ? <StandinDialog shiftId={replacing} lineTitle={line?.line_title_fa ?? "این خط"} intent={intent} save={save} onClose={close} /> : null}
       {open === "presence" && presence.data ? <PresenceDialog board={presence.data} intent={intent} save={save} onClose={close} /> : null}
       {open === "late" ? <LateStopDialog lineId={lineId} stations={stations.data ?? []} today={today} stops={(stops.data?.items ?? []).filter((x) => x.recorded_late && x.status !== "CANCELLED")} names={reasons.data} intent={intent} save={save} onClose={close} /> : null}
       {open === "stop" ? <StopDialog lineId={lineId} onLate={() => { show("late"); }} stations={stations.data ?? []} clock={clock} intent={intent} save={save} onClose={close} /> : null}
@@ -245,7 +250,7 @@ function Supervisor() {
       {open === "fix" ? <FixDialog lineId={lineId} rows={rows} onSendBack={transfers.data?.accepted.length ? () => { show("sendback"); } : null} intent={intent} save={save} onClose={close} /> : null}
       {open === "sendback" && transfers.data ? <SendBackDialog rows={transfers.data.accepted} more={transfers.data.more} me={me?.user.user_id} intent={intent} save={save} onClose={close} /> : null}
       {counting ? <CountDialog key={counting.batch_transfer_id} opened={counting} now={transfers.data?.wait.find((t) => t.batch_transfer_id === counting.batch_transfer_id && t.status === counting.status)} incoming={counting.status === "PROPOSED"} me={me?.user.user_id} intent={intent} save={save} onClose={close} /> : null}
-      {open === "start" && line ? <StartForDialog line={line} today={today} rows={rows} stations={stations.data ?? []} presence={presence.data} worked={perf.data?.rows ?? []} lines={lines} paused={(acts.data ?? []).filter((a) => a.state === "PAUSED").length} onResume={() => { show("resume"); }} intent={intent} save={save} onClose={close} /> : null}
+      {open === "start" && line ? <StartForDialog line={line} rows={rows} stations={stations.data ?? []} presence={presence.data} worked={perf.data?.rows ?? []} lines={lines} paused={(acts.data ?? []).filter((a) => a.state === "PAUSED").length} onResume={() => { show("resume"); }} intent={intent} save={save} onClose={close} /> : null}
       {open === "resume" ? <ResumeForDialog rows={rows} acts={acts} presence={presence.data} worked={perf.data?.rows ?? []} intent={intent} save={save} onClose={close} /> : null}
       {open === "target" && shift ? <TargetDialog shift={shift} intent={intent} save={save} onClose={close} /> : null}
       {open === "open" ? <OpenDialog lineId={lineId} plan={plan} intent={intent} save={save} onClose={close} /> : null}
@@ -345,18 +350,25 @@ interface AlertIn {
   noReasons: boolean;
   record: boolean;
   onReceive: (s: ShiftInstance) => void;
+  /** Only for the production manager: another supervisor for the shift that has to receive. */
+  onReplace: ((receivingShiftId: string) => void) | null;
   onStops: () => void;
 }
 function alertsOf(x: AlertIn): Alert7[] {
   const out: Alert7[] = [];
   if (x.forgotten) out.push({ key: "forgotten", tone: "danger", text: `شیفت ${formatJalaliDate(x.forgotten.business_date)} هنوز تحویل داده نشده است؛ اول آن را تحویل دهید.${x.forgotten.corrected_by === "PRODUCTION_MANAGER" ? " ثبت‌های آن روز را فقط مدیر تولید اصلاح می‌کند." : ""}` });
+  const offered = new Set<string>(); // one absent supervisor may keep several days waiting: he is replaced once
   for (const p of x.pending) {
     const mine = !!x.me && p.receiver_user_id === x.me;
+    const by = p.receiver_shift_instance_id;
+    const replace = !mine && x.onReplace && by && !offered.has(by) ? x.onReplace : null;
+    if (replace && by) offered.add(by);
     out.push({
       key: `pending-${p.shift_instance_id}`,
       tone: "decision",
       text: `شیفت ${formatJalaliDate(p.business_date)} منتظر تأیید است؛ ${mine ? "با شماست." : p.receiver_user_id ? "با سرپرست روز کاری بعد آن است." : "اول شیفت امروز باز شود."}`,
-      ...(mine ? { action: <button type="button" className="btn btn--outline btn--small" disabled={x.off !== null} onClick={() => { x.onReceive(p); }} data-testid="receive-open">بررسی و دریافت</button> } : {}),
+      ...(mine ? { action: <button type="button" className="btn btn--outline btn--small" disabled={x.off !== null} onClick={() => { x.onReceive(p); }} data-testid="receive-open">بررسی و دریافت</button> }
+        : replace && by ? { action: <button type="button" className="btn btn--outline btn--small" disabled={x.off !== null} onClick={() => { replace(by); }} data-testid="standin-open">تعیین سرپرست جانشین</button> } : {}),
     });
   }
   if (x.openStops.length > 0)
@@ -642,28 +654,33 @@ function TargetDialog({ shift, intent, save, onClose }: Act & { shift: ShiftInst
   );
 }
 
-/** `past`: also those that are over, for a stop of an earlier day. */
+/** `past`: also those that are over, for a stop of an earlier day; these are read machine by machine, because the whole list
+ * of the factory grows for ever. */
 function useMachineStops(lineId: string, enabled: boolean, past = false) {
   const { can } = useAuth();
   return useQuery({
     queryKey: [...K7.stops, "machines", lineId, past],
     enabled: enabled && can(PERM5.machineRead),
     queryFn: async ({ signal }): Promise<{ stop: Downtime; name: string }[]> => {
-      const [stops, machines] = await Promise.all([
-        fetchAllOptions(async (p) => (await get5("/maintenance/downtimes", g5.downtimePage, past ? p : { ...p, status: "OPEN" }, signal)).data, 5),
-        fetchAllOptions(async (p) => (await get5("/maintenance/machines", g5.machinePage, p, signal)).data, 5),
-      ]);
-      return stops.items.filter((s) => s.status !== "CANCELLED").flatMap((s) => { const m = machines.items.find((x) => x.machine_id === s.machine_id && x.home_line_id === lineId); return m ? [{ stop: s, name: m.title_fa }] : []; });
+      const read = (q: object) => fetchAllOptions(async (p) => (await get5("/maintenance/downtimes", g5.downtimePage, { ...p, ...q }, signal)).data, 10).then((r) => r.items);
+      const machines = fetchAllOptions(async (p) => (await get5("/maintenance/machines", g5.machinePage, p, signal)).data, 5).then((r) => r.items.filter((m) => m.home_line_id === lineId));
+      const stops = past ? machines.then((all) => Promise.all(all.map((m) => read({ machine_id: m.machine_id })))).then((x) => x.flat()) : read({ status: "OPEN" });
+      const [all, mine] = await Promise.all([stops, machines]);
+      return all.filter((s) => s.status !== "CANCELLED").flatMap((s) => { const m = mine.find((x) => x.machine_id === s.machine_id); return m ? [{ stop: s, name: m.title_fa }] : []; });
     },
   });
 }
 
-/** The reason that names the machine names its record in Maintenance (P07-INV-12). */
-function MachinePick({ query, value, onChange, past = false }: { query: ReturnType<typeof useMachineStops>; value: string; onChange: (id: string) => void; past?: boolean }) {
+/** The reason that names the machine names its record in Maintenance (P07-INV-12). `during`: only stops of that time, for a
+ * stop of an earlier day; the server refuses every other one (REV-1217). Null: the time is not complete yet. */
+function MachinePick({ query, value, onChange, during }: { query: ReturnType<typeof useMachineStops>; value: string; onChange: (id: string) => void; during?: { started_at: string; ended_at?: string } | null }) {
+  const past = during !== undefined;
   const at = (iso: string) => (past ? formatJalaliDateTime(iso) : clockFa(iso));
+  if (during === null) return <p className="field__hint" data-testid="late-machine-later">اول روز و ساعت توقف را بنویسید؛ سپس توقف‌های ماشین در همان زمان نشان داده می‌شود.</p>;
+  const then = (rows: { stop: Downtime; name: string }[]) => (during ? rows.filter((m) => stoodThen(m.stop, during)) : rows);
   return (
     <DataView query={query} loading="در حال دریافت خرابی‌ها…" errorTitle="خرابی ماشین‌ها دریافت نشد">
-      {(rows) => rows.length === 0 ? <p className="p6warn" role="status">برای ماشین‌های این خط توقفی در نگهداری ثبت نشده است؛ اول خرابی ماشین ثبت شود.</p> : <Field label="توقف ماشین در نگهداری">{(id) => <select id={id} className="input p7select" value={value} onChange={(e) => { onChange(e.target.value); }}><option value="">انتخاب کنید</option>{rows.map((m) => <option key={m.stop.downtime_id} value={m.stop.downtime_id}>{`${m.name} از ${at(m.stop.start_at)}`}</option>)}</select>}</Field>}
+      {(rows) => then(rows).length === 0 ? <p className="p6warn" role="status" data-testid="machine-none">{past ? "در این زمان توقفی برای ماشین‌های این خط در نگهداری ثبت نشده است؛ روز و ساعت را درست کنید یا اول توقف ماشین ثبت شود." : "برای ماشین‌های این خط توقفی در نگهداری ثبت نشده است؛ اول خرابی ماشین ثبت شود."}</p> : <Field label="توقف ماشین در نگهداری">{(id) => <select id={id} className="input p7select" value={value} onChange={(e) => { onChange(e.target.value); }} data-testid="machine-stop"><option value="">انتخاب کنید</option>{then(rows).map((m) => <option key={m.stop.downtime_id} value={m.stop.downtime_id}>{`${m.name} از ${at(m.stop.start_at)}${past ? ` تا ${m.stop.actual_recovery_at ? at(m.stop.actual_recovery_at) : "اکنون"}` : ""}`}</option>)}</select>}</Field>}
     </DataView>
   );
 }
@@ -682,6 +699,7 @@ const SAYS_STOP: Readonly<Record<string, string>> = {
 const SAYS_LATE: Readonly<Record<string, string>> = {
   "started_at:INVALID": "شروع این توقف پیش از اولین شیفت ثبت‌شده این خط است؛ روز و ساعت را درست کنید.",
   "ended_at:INVALID": "پایان این توقف هنوز نرسیده است؛ ساعت پایان را درست کنید یا «هنوز تمام نشده است» را بزنید.",
+  "machine_downtime_id:INVALID": "این ماشین در این زمان متوقف نبود؛ توقف دیگری انتخاب کنید یا ساعت را درست کنید.",
   "late_reason:INVALID": "روز این توقف هنوز تمام نشده است؛ آن را با «توقف خط» ثبت کنید.",
 };
 
@@ -733,11 +751,12 @@ function LateStopDialog({ lineId, stations, today, stops, names, intent, save, o
   const [end, setEnd] = useState("");
   const [runs, setRuns] = useState(false);
   const [station, setStation] = useState("");
-  const [machine, setMachine] = useState("");
+  const [chosen, setChosen] = useState("");
   const [why, setWhy] = useState("");
   const picked = useReasons("LINE_STOP").data?.find((r) => r.reason_code_id === reason);
   const machines = useMachineStops(lineId, picked?.needs_machine ?? false, true);
   const span = lateSpan(day, toLatinDigits(start), runs ? null : toLatinDigits(end));
+  const machine = span && machines.data?.some((m) => m.stop.downtime_id === chosen && stoodThen(m.stop, span)) ? chosen : ""; // another time: chosen anew
   const early = day === null || day < today;
   const wrongTime = (v: string) => v.trim() !== "" && hhmm(v) === null;
   if (at === "reason") {
@@ -774,7 +793,7 @@ function LateStopDialog({ lineId, stations, today, stops, names, intent, save, o
       {span?.nextDay ? <p className="field__hint" data-testid="late-next-day">پایان این توقف در روز بعد است.</p> : null}
       <label className="p7presence__opt"><input type="checkbox" checked={runs} onChange={(e) => { setRuns(e.target.checked); }} data-testid="late-runs" />هنوز تمام نشده است</label>
       <StationPick stations={stations} value={station} onChange={setStation} />
-      {picked?.needs_machine ? <MachinePick query={machines} value={machine} onChange={setMachine} past /> : null}
+      {picked?.needs_machine ? <MachinePick query={machines} value={machine} onChange={setChosen} during={span} /> : null}
       <WhyField value={why} onChange={setWhy} />
     </StepDialog>
   );

@@ -60,6 +60,42 @@ def test_an_activity_from_start_to_close(doubles: Doubles) -> None:
     h.op.refused(R7.STATE_NOT_ALLOWED, of(a, "close"), v=a)
 
 
+def test_a_helper_of_another_line_is_found_and_checked_before_the_start(
+    doubles: Doubles, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Packet part 4, question 7: what the supervisor reads before he starts for somebody else."""
+    h = Hall(CHAIN).running(6)
+    guest, member = h.p.person(h.other_line, display_label="SYN کمکی خط دیگر")
+    path, needs = f"/production/lines/{h.line.pk}/helpers", f"{h.operation('cut')}/start-needs"
+    with caplog.at_level("INFO", logger="aleekhan.access"):
+        out = h.sup.get(path, q="كمكي")
+    row = {
+        "member_id": str(member.pk),
+        "display_label": "SYN کمکی خط دیگر",
+        "home_line_id": str(h.other_line.pk),
+        "home_line_title_fa": h.other_line.title_fa,
+        "busy": False,
+    }
+    assert out == {"items": [row], "truncated": False} and h.sup.last["Cache-Control"] == "no-store"
+    (told,) = [r for r in caplog.records if r.name == "aleekhan.access"]
+    assert told.__dict__["path"].endswith(path) and "كمكي" not in str(told.__dict__)
+
+    n = h.sup.get(needs, member_ids=f"{member.pk},{h.p.member.pk}")
+    assert n["people"] == [{"member_id": str(x), "skill_approved": True} for x in (member.pk, h.p.member.pk)]
+    assert (n["skill_needed"], n["machine_classes"]) == (False, [])
+    for who, status in ((h.other, 404), (h.op, 404), (Person(guest), 404), (h.pm, 403)):
+        who.get(path, status, q="كمكي")
+        who.get(needs, status)
+    h.sup.get(path, 400)
+    h.sup.get(path, 400, q="ک")
+    for bad in ("x", f"{member.pk},", f"{member.pk},{member.pk}", str(uuid.uuid4())):
+        h.sup.get(needs, 400, member_ids=bad)
+    h.sup.get(needs, 400, rework_order_id=str(uuid.uuid4()))
+    a = h.sup.do(f"{h.operation('cut')}/activities", {"member_ids": [str(member.pk)]})
+    assert h.sup.get(path, q="کمکی")["items"] == [{**row, "busy": True}]
+    h.sup.do(of(a, "close"), v=a)
+
+
 def test_people_are_seen_on_the_own_line_or_only_as_oneself(doubles: Doubles) -> None:
     h = Hall(CHAIN).running(6)
     colleague, member = h.p.person(h.line)

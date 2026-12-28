@@ -11,11 +11,12 @@ cannot be read is given as ``None`` / UNKNOWN, and that stops the start.
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 from collections.abc import Collection
 from typing import Final
 
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 
 from platform_core.authz.policy import Caller
 from platform_core.engine.context import db_now
@@ -40,13 +41,17 @@ from .store import Store
 _WORST: Final = (Skill.REVOKED, Skill.EXPIRED, Skill.LEARNER, Skill.NO_RECORD, Skill.VALID)
 
 
+def _in_force(rows: QuerySet[SkillValidity], today: dt.date) -> QuerySet[SkillValidity]:
+    ends = Q(valid_to__isnull=True) | Q(valid_to__gt=today)
+    return rows.filter(ends, status=SkillStatus.APPROVED, valid_from__lte=today)
+
+
 def _skill_of(member_id: uuid.UUID, class_id: uuid.UUID) -> Skill:
     today = local_day(db_now())
     rows = SkillValidity.objects.filter(
         member_id=member_id, resource_class_id=class_id, valid_from__lte=today
     )
-    valid = rows.filter(status=SkillStatus.APPROVED).filter(Q(valid_to__isnull=True) | Q(valid_to__gt=today))
-    levels = set(valid.values_list("skill_status", flat=True))
+    levels = set(_in_force(rows, today).values_list("skill_status", flat=True))
     if SkillLevel.TRAINED in levels:
         return Skill.VALID
     if levels:
@@ -64,6 +69,14 @@ def _skill(members: Collection[uuid.UUID], classes: Collection[uuid.UUID]) -> Sk
         return Skill.NOT_REQUIRED
     found = {_skill_of(p, c) for p in members for c in classes} or {Skill.NO_RECORD}
     return next(s for s in _WORST if s in found)
+
+
+def skilled(members: Collection[uuid.UUID], classes: Collection[uuid.UUID]) -> set[uuid.UUID]:
+    """Those of the people whom the skills of an operation do not stop: :data:`Skill.VALID` in every class."""
+    rows = SkillValidity.objects.filter(member_id__in=members, resource_class_id__in=classes)
+    valid = _in_force(rows, local_day(db_now())).filter(skill_status=SkillLevel.TRAINED)
+    held = set(valid.values_list("member_id", "resource_class_id"))
+    return {p for p in members if all((p, c) in held for c in classes)}
 
 
 def _tool(need: OpcResourceRequirement, serial_id: uuid.UUID) -> bool | None:
