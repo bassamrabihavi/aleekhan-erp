@@ -1,0 +1,11 @@
+# HEAD 2cc58226 plus the uncommitted work of 09.6 (0909), 2026-12-28T16:14:52Z: ALEEKHAN_TEST_DB_NAME=test_p09_mc1 python -m pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_api_contract.py platform_core/tests/test_api_contract_planned.py platform_core/tests/test_api_contract_planned_phase07.py platform_core/tests/test_api_contract_planned_phase08.py platform_core/tests/test_api_contract_planned_phase09.py platform_core/tests/test_integration_events.py platform_core/tests/test_outbox_event.py platform_core/tests/test_phase06_matrix.py platform_core/tests/test_phase07_matrix.py platform_core/tests/test_phase08_matrix.py platform_core/tests/test_phase09_rules_pure.py platform_core/tests/test_phase09_engine_pure.py platform_core/tests/test_phase09_engine_services.py platform_core/tests/test_phase09_engine_races.py platform_core/tests/test_phase09_stock_engine.py platform_core/tests/test_phase09_stock_engine_pure.py platform_core/tests/test_phase09_stock_engine_races.py
+........................................................................ [ 14%]
+........................................................................ [ 28%]
+........................................................................ [ 42%]
+........................................................................ [ 56%]
+........................................................................ [ 70%]
+........................................................................ [ 84%]
+........................................................................ [ 99%]
+.....                                                                    [100%]
+509 passed in 1692.23s (0:28:12)
+exit=0

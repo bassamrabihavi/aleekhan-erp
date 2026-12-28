@@ -21,6 +21,7 @@ from django.conf import settings
 from django.db import connection, models, transaction
 from django.test.utils import CaptureQueriesContext
 
+from platform_core.commercial.models import CustomerOrder
 from platform_core.devtools import phase09_factories as f9
 from platform_core.devtools.engine_fixtures import caller, give_role, person
 from platform_core.devtools.phase01_factories import SYN, org_unit
@@ -39,6 +40,7 @@ from platform_core.dispatch.services import documents, locations, shipments
 from platform_core.engine.errors import AleekhanError, IdempotencyKeyReused
 from platform_core.identity.models import Permission, Role, RolePermission
 from platform_core.models import AuditEvent, IdempotencyRecord, OutboxEvent
+from platform_core.product_identity.models import Serial
 from platform_core.production.models import FgReceiptMirror, WorkBatch
 from platform_core.quality.product_models import (
     QualityBlockedGoodsDisposition,
@@ -82,6 +84,8 @@ EFFECTS: tuple[type[models.Model], ...] = (
     delivery_models.DispatchReturn,
     delivery_models.DispatchReturnOutcome,
     delivery_models.DispatchSerialCloseout,
+    CustomerOrder,
+    Serial,
     FgReceiptMirror,
     WorkBatch,
     QualityReleaseRecord,
@@ -91,7 +95,7 @@ EFFECTS: tuple[type[models.Model], ...] = (
     QualityReturnReinspection,
 )
 OURS = ("fg.", "dispatch.")
-PARTNERS = ("production.", "quality.")
+PARTNERS = ("production.", "quality.", "identity.serial.", "commercial.order.")
 NOTE = f9.REASON
 YEAR = f9.YEAR
 _UPDATE = re.compile(r'^UPDATE "(?:fg|dispatch)_\w+" SET (.*?) WHERE ', re.S)

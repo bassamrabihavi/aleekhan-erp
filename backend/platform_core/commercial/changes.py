@@ -19,7 +19,10 @@ A confirmed order is never edited in place. Every change is a change request (CR
 Kinds (DEC-059): QTY_CHANGE (the line keeps its serial), DUE_DATE_CHANGE (header and/or lines), ADD_LINE (a
 new line with a new serial), CANCEL_LINE / CANCEL_ORDER (before release only, C-A; the serial becomes
 CANCELLED and is never re-used), HOLD (single ON_HOLD with the stored previous state) and RESUME.
-After release only DUE_DATE_CHANGE / HOLD / RESUME. A held order whose stored state is CONFIRMED may be
+After release only DUE_DATE_CHANGE / HOLD / RESUME. When goods have left (PARTIAL_FULFILLED, 09.6) also
+QTY_CHANGE, as far as DEC-128 (a) and DEC-127 decided it: a partly delivered serial is lowered, never below
+what has left. More pieces, and the other serials of the order, are not decided and stay refused; so is every
+change of a FULFILLED order. A held order whose stored state is CONFIRMED may be
 cancelled directly (CANCEL_ORDER / CANCEL_LINE, amendment 2026-11-12); quantity, due date and new lines on a
 held order are not decided and are refused (``ORDER_ON_HOLD``). Concurrent CRs on the same base are safe: the
 first applied one moves the version, every other one is then ``STALE_BASE_VERSION`` (re-submit).
@@ -56,6 +59,7 @@ from platform_core.engine.errors import NotFound, StateTransitionNotAllowed
 from platform_core.engine.state import StateMachine
 from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work, unit_of_work_or_nothing
 from platform_core.params.values import effective_days
+from platform_core.product_identity.models import SerialStatus
 from platform_core.product_identity.refusals import Reason, refuse
 from platform_core.product_identity.serials import add_snapshot, cancel_serial
 from platform_core.product_identity.usecase import (
@@ -67,8 +71,10 @@ from platform_core.product_identity.usecase import (
     uuid_or_refuse,
 )
 
+from . import fulfilment, ports
 from . import orders as ord_
 from .models import (
+    AFTER_DEPARTURE_KINDS,
     AFTER_RELEASE_KINDS,
     OPEN_CHANGE_STATUSES,
     ChangeKind,
@@ -243,11 +249,13 @@ def check_kind_allowed(o: CustomerOrder, kind: str) -> None:
     """DEC-059 (+ amendment 2026-11-12): which kinds a CR may have in the order's current state."""
     if kind not in K.values:
         refuse(Reason.INVALID, field="kind")
-    if o.status not in (O.CONFIRMED, O.RELEASED_TO_PLAN, O.ON_HOLD):
+    if o.status not in (O.CONFIRMED, O.RELEASED_TO_PLAN, O.PARTIAL_FULFILLED, O.ON_HOLD):
         refuse(
             Reason.STATE_NOT_ALLOWED, field="order", detail="change requests exist only for confirmed orders"
         )
-    if ord_.is_released(o) and kind not in AFTER_RELEASE_KINDS:
+    departed = O.PARTIAL_FULFILLED in (o.status, o.status_before_hold)  # a held one: ORDER_ON_HOLD below
+    allowed = AFTER_DEPARTURE_KINDS if departed else AFTER_RELEASE_KINDS
+    if ord_.is_released(o) and kind not in allowed:
         if kind in (K.CANCEL_LINE, K.CANCEL_ORDER):
             refuse(
                 Reason.CANCEL_AFTER_RELEASE, field="kind", detail="cancel after release waits for PHASE_05"
@@ -261,6 +269,25 @@ def check_kind_allowed(o: CustomerOrder, kind: str) -> None:
         refuse(Reason.ORDER_NOT_ON_HOLD, field="kind")
     if o.status == O.ON_HOLD and kind not in HELD_ALLOWED_KINDS:
         refuse(Reason.ORDER_ON_HOLD, field="kind", detail="not decided for a held order; resume it first")
+
+
+def _check_lowered(o: CustomerOrder, ln: CustomerOrderLine, quantity: int, *, field: str) -> None:
+    """DEC-128 (a): once goods have left, Commercial may lower a partly delivered serial, at most to what has
+    left. Asked at the request and again when it is applied; ``commercial_line_guard`` (0909) asks it too."""
+    if o.status != O.PARTIAL_FULFILLED:
+        return
+    if quantity > ln.quantity:
+        refuse(
+            Reason.RELEASED_KIND_NOT_ALLOWED, field=field, detail="more pieces after a departure: not decided"
+        )
+    assert ln.serial is not None
+    if ln.serial.status != SerialStatus.PARTIALLY_DELIVERED:
+        refuse(
+            Reason.RELEASED_KIND_NOT_ALLOWED,
+            field=field,
+            detail="after release only the quantity of a partly delivered serial is lowered",
+        )
+    ports.delivery().refuse_below_shipped(ln.serial.pk, quantity, field=field)
 
 
 def _live_lines(o: CustomerOrder) -> dict[str, CustomerOrderLine]:
@@ -296,6 +323,7 @@ def normalise_items(o: CustomerOrder, kind: str, items: Sequence[Mapping[str, An
             qty = ord_.valid_quantity(raw.get("quantity"), field=f"items[{i}].quantity")
             if qty == ln.quantity:
                 refuse(Reason.QUANTITY_UNCHANGED, field=f"items[{i}].quantity")
+            _check_lowered(o, ln, qty, field=f"items[{i}].quantity")
             key, item = str(ln.pk), {"line_id": str(ln.pk), "quantity": qty}
         elif kind == K.DUE_DATE_CHANGE:
             due = _iso(raw.get("requested_due_date"), f"items[{i}].requested_due_date")
@@ -666,6 +694,7 @@ def apply_change_request(
                         refuse(Reason.LINE_NOT_IN_ORDER, field="items")
                     values: dict[str, Any] = {"order_version": new_v, "updated_by_id": caller.user_id}
                     if cr.kind == K.QTY_CHANGE:
+                        _check_lowered(o, ln, it["quantity"], field="items")
                         values["quantity"] = it["quantity"]  # DEC-059: the line keeps its serial
                     else:
                         values["requested_due_date"] = date.fromisoformat(it["requested_due_date"])
@@ -766,6 +795,13 @@ def apply_change_request(
                 aggregate_version=o.row_version,
                 payload={"id": str(o.pk), "status": o.status, "version": new_v},
             )
+        # last, so that the version and the snapshots show what the request made, and the steps follow it
+        if cr.kind == K.QTY_CHANGE and ord_.is_released(o):
+            ports.delivery().quantity_changed(
+                caller, uow, [ln.serial_id for ln in live.values() if ln.pk in touched and ln.serial_id]
+            )
+        elif cr.kind == K.RESUME:  # what is left of the order may have been closed while it was held
+            fulfilment.follow_order(uow, o)
     return cr
 
 

@@ -342,6 +342,7 @@ function Gates({ cr }: { cr: ChangeRequest | null }) {
 function allowedKinds(o: CustomerOrder): ChangeKind[] {
   if (o.status === "CONFIRMED") return ["QTY_CHANGE", "DUE_DATE_CHANGE", "ADD_LINE", "CANCEL_LINE", "CANCEL_ORDER", "HOLD"];
   if (o.status === "RELEASED_TO_PLAN") return ["DUE_DATE_CHANGE", "HOLD"];
+  if (o.status === "PARTIAL_FULFILLED") return ["DUE_DATE_CHANGE", "QTY_CHANGE", "HOLD"];
   if (o.status === "ON_HOLD") return o.status_before_hold === "CONFIRMED" ? ["RESUME", "CANCEL_LINE", "CANCEL_ORDER"] : ["RESUME"];
   return [];
 }
@@ -442,7 +443,7 @@ function NewChangeForm({ o, version }: { o: CustomerOrder; version: number }) {
             </Field>
           ) : null}
           {kind === "QTY_CHANGE" ? (
-            <Field label="تعداد جدید *" hint="سریال ردیف همان می‌ماند؛ فقط نسخه جدید سفارش ساخته می‌شود.">
+            <Field label="تعداد جدید *" hint={o.status === "PARTIAL_FULFILLED" ? "بخشی از این سفارش ارسال شده است: فقط تعداد سریالی که بخشی از آن ارسال شده کم می‌شود، و نه کمتر از تعداد ارسال‌شده." : "سریال ردیف همان می‌ماند؛ فقط نسخه جدید سفارش ساخته می‌شود."}>
               {(id, hintId) => <input id={id} className="input" dir="ltr" inputMode="numeric" aria-describedby={hintId} value={qty} onChange={(e) => { setQty(e.target.value.replace(/[^0-9]/g, "")); }} data-testid="change-qty" />}
             </Field>
           ) : null}

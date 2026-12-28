@@ -1,0 +1,52 @@
+# HEAD 2cc58226 plus the uncommitted work of 09.6, 2026-12-28T16:05:26Z: npm run lint; npm run typecheck; npm run build; npx vitest run
+$ npm run lint
+
+> aleekhan-frontend@0.0.0 lint
+> eslint --max-warnings=0 .
+
+[npm run lint] exit=0
+$ npm run typecheck
+
+> aleekhan-frontend@0.0.0 typecheck
+> tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json
+
+[npm run typecheck] exit=0
+$ npm run build
+
+> aleekhan-frontend@0.0.0 build
+> tsc --noEmit -p tsconfig.json && vite build
+
+vite v8.3.4 building client environment for production...
+transforming...
+✓ 202 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                 0.48 kB │ gzip:   0.33 kB
+dist/assets/aleekhan-logo-8GxSDCSH.png         61.75 kB
+dist/assets/Vazirmatn_wght_-BeciDpKm.woff2    111.15 kB
+dist/assets/index-D2hLMiAf.css                247.23 kB │ gzip:  36.34 kB
+dist/assets/index-JZCyDT7t.js               1,648.06 kB │ gzip: 398.60 kB
+
+✓ built in 836ms
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[npm run build] exit=0
+$ npx vitest run
+
+ RUN  v5.0.5 /home/user/aleekhan-erp/frontend
+
+Not implemented: navigation to another Document
+
+ Test Files  28 passed (28)
+      Tests  385 passed (385)
+   Start at  16:07:47
+   Duration  46.77s (tests 60%, environment 23%, import 8%, transform 5%, setup 3%)
+
+    Isolate  28 workers spawned · ~1.33s startup each (spawn + environment, per file)
+             at least ~11.07s faster with isolate: false — reuses workers across files instead of one per file
+
+[npx vitest run] exit=0
+exit=0

@@ -596,6 +596,25 @@ assert counts == $2, counts
 }
 p09_seed seed_fg_stock "{'missed': 6, 'a': 9, 'b': 0}" stock "receipt, discrepancy, move, counts and retirement"
 p09_seed seed_fg_delivery "{'open_after_three': 7, 'closeouts': ['CLOSE', 'REOPEN', 'CLOSE'], 'ordered': 10, 'in_transit': 3, 'delivered': 7, 'open_returns': 0, 'ever_shipped': True}" delivery "picks, departures, proofs, returns and closeouts"
+# 0909: the serial and its order show the delivery, and only as the quantities say (the serial above is CLOSED, its order FULFILLED)
+sent09="$(admin -d "$DB" -c "SELECT count(*) FROM identity_serial s JOIN commercial_customer_order_line l ON l.serial_id = s.id JOIN commercial_customer_order o ON o.id = l.order_id WHERE s.status = 'CLOSED' AND o.status = 'FULFILLED'")"
+if [ "$sent09" = "1" ]; then record "0909: the delivered serial is CLOSED and its order FULFILLED" PASS; else record "0909: the delivered serial and its order" FAIL "found $sent09"; fi
+p09_seed seed_shippable "{'serial': 'IN_PRODUCTION', 'order': 'RELEASED_TO_PLAN'}" shippable "goods that wait"
+for to in ALLOCATED IN_PRODUCTION PARTIALLY_DELIVERED DELIVERED; do
+  expect_refused "app: serial CLOSED -> $to without goods" "$APP" "UPDATE identity_serial SET status = '$to' WHERE status = 'CLOSED'" ck_identity_serial_
+done
+for to in PARTIALLY_DELIVERED DELIVERED CLOSED; do
+  expect_refused "app: serial IN_PRODUCTION -> $to without goods" "$APP" "UPDATE identity_serial SET status = '$to' WHERE status = 'IN_PRODUCTION'" ck_identity_serial_
+done
+for to in RELEASED_TO_PLAN PARTIAL_FULFILLED CLOSED; do
+  expect_refused "app: order FULFILLED -> $to" "$APP" "UPDATE commercial_customer_order SET status = '$to' WHERE status = 'FULFILLED'" ck_commercial_order_
+done
+for to in PARTIAL_FULFILLED FULFILLED CLOSED; do
+  expect_refused "app: order RELEASED_TO_PLAN -> $to without goods" "$APP" "UPDATE commercial_customer_order SET status = '$to' WHERE status = 'RELEASED_TO_PLAN'" ck_commercial_order_
+done
+expect_denied "app: DISABLE the serial status proof (0909)" "$APP" "ALTER TABLE identity_serial DISABLE TRIGGER trg_dispatch_serial_status_follows"
+expect_denied "app: replace what the quantities say (0909)" "$APP" "CREATE OR REPLACE FUNCTION phase09_delivery_status(p_serial uuid) RETURNS text LANGUAGE sql AS 'SELECT ''CLOSED'''"
+expect_ok "ro: SELECT the demand view (0909 calls a function of PHASE_09 in it)" "$RO" "SELECT count(*), sum(quantity) FROM planning_demand_v"
 expect_refused "app: write a stock balance directly" "$APP" "UPDATE fg_stock_balance SET on_hand_qty = on_hand_qty + 1, updated_by_id = created_by_id" ck_fg_stock_balance_ledger_only
 expect_refused "app: free the picks of goods that left" "$APP" "UPDATE dispatch_pick SET freed_at = now(), updated_by_id = created_by_id" ck_dispatch_pick_freed_by_shipment
 # 0054 matrix v6.0 (DEC-094) rows are migration-only: a withheld cell (06.8 matrix v6.2 / 0061 keeps the

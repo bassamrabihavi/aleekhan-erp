@@ -343,6 +343,13 @@ ALLOWED = {
     ("ON_HOLD", "CONFIRMED"),
     ("ON_HOLD", "RELEASED_TO_PLAN"),
     ("ON_HOLD", "CANCELLED"),
+    # 09.6: the delivery (C9-14)
+    ("RELEASED_TO_PLAN", "PARTIAL_FULFILLED"),
+    ("RELEASED_TO_PLAN", "FULFILLED"),
+    ("PARTIAL_FULFILLED", "FULFILLED"),
+    ("FULFILLED", "PARTIAL_FULFILLED"),
+    ("PARTIAL_FULFILLED", "ON_HOLD"),
+    ("ON_HOLD", "PARTIAL_FULFILLED"),
 }
 
 
@@ -364,6 +371,10 @@ def _held(before: str) -> Any:
         (_held("RELEASED_TO_PLAN"), "CONFIRMED", False),
         (_held("CONFIRMED"), "CANCELLED", True),  # amendment 2026-11-12
         (_held("RELEASED_TO_PLAN"), "CANCELLED", False),  # C-A
+        (_held("PARTIAL_FULFILLED"), "PARTIAL_FULFILLED", True),
+        (_held("PARTIAL_FULFILLED"), "RELEASED_TO_PLAN", False),
+        (_held("PARTIAL_FULFILLED"), "CANCELLED", False),
+        (_held("RELEASED_TO_PLAN"), "PARTIAL_FULFILLED", False),
         (CustomerOrder(status="RELEASED_TO_PLAN"), "CANCELLED", False),  # C-A
     ],
 )

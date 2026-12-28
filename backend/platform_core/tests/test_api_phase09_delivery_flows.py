@@ -28,6 +28,7 @@ from platform_core.engine.context import db_now
 from platform_core.identity.models import RolePermission
 from platform_core.models import OutboxEvent
 
+from . import test_api_phase05_flows as planning
 from .phase01_api import idem, session_client
 from .phase09_api import Unchanged, call, cl, document, match, ok, plan, refused
 from .phase09_delivery_world import Depot, depot
@@ -398,8 +399,23 @@ def test_the_closeout_shows_the_stored_status_and_has_no_etag(w: Depot) -> None:
     c, name = cl(w.co), "getSerialCloseout"
     r = call(c, name, w.rec.serial_id)
     assert "ETag" not in r and ok(r, name)["serial_status"] == "IN_PRODUCTION"
-    w.gone(10)  # GAP (notes s.30): PHASE_02 does not take the status of the delivery yet
-    assert ok(call(c, name, w.rec.serial_id), name)["serial_status"] == "IN_PRODUCTION"
+    w.gone(10)
+    assert ok(call(c, name, w.rec.serial_id), name)["serial_status"] == "CLOSED"
+
+
+def test_the_firm_demand_shows_what_is_owed_and_the_state_of_its_order(w: Depot) -> None:
+    c, path = session_client(holder("planning_officer").user), "/planning/demands"
+
+    def shown() -> list[tuple[str, str]]:
+        body = planning.ok(planning.call(c, "get", path), path, "get")
+        return [(x["quantity"], x["order_status"]) for x in body["items"]]
+
+    assert shown() == [("10", "RELEASED_TO_PLAN")]
+    dl = w.document(w.ln, 10)
+    w.gone(3, dl)
+    assert shown() == [("7", "PARTIAL_FULFILLED")]
+    w.gone(7, dl)
+    assert shown() == []
 
 
 # ------------------------------------------------------------------------------------------- refusals

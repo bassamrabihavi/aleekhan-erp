@@ -93,7 +93,7 @@ def get_return(caller: Caller, return_id: Any) -> dict[str, Any]:
 # ------------------------------------------------------------------------------------------- closeout
 def get_serial_closeout(caller: Caller, serial_id: Any) -> dict[str, Any]:
     """The quantities as they are now and why the serial closed or opened, newest last. ``serial_status`` is
-    what PHASE_02 stores: until it takes the states of the delivery it can stay behind the history."""
+    what PHASE_02 stores; it follows the quantities in the same transaction (09.6)."""
     serial = _one(caller, "getSerialCloseout", Serial, serial_id, field="serial_id")
     found = deliveries([serial.pk]).get(serial.pk)
     if found is None:  # no order line, so nothing was ever promised

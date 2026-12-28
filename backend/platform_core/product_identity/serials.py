@@ -23,6 +23,8 @@ Contract (DEC-006 S-A + L-A + G-B + P-A, DECISION_LOG 2026-11-11/12)::
   422 ``IDEMPOTENCY_KEY_REUSED`` / ``IDEMPOTENCY_PAYLOAD_MISMATCH`` - no number is drawn, nothing is written.
 * 02.3: :func:`add_snapshot` (next snapshot version when a change request is applied, DEC-059) and
   :func:`cancel_serial` (ALLOCATED -> CANCELLED with its line; the number is never re-used).
+* 09.6: :func:`move_delivery_status`, the states of the delivery (DEC-020). Its only caller is
+  ``commercial.fulfilment.set_delivery_status``, which moves the order in the same transaction.
 * The caller must hold an open unit of work (lock order: audit chain first, then the counter row).
 
 The serial number format is a plain integer as text, from 63001 (seed 0021). Who may call this (the order
@@ -58,6 +60,15 @@ AGGREGATE_TYPE = "identity.serial"
 CANCEL_EVENT = "identity.serial.cancelled"
 IN_PRODUCTION_EVENT = "identity.serial.in_production"
 SNAPSHOT_EVENT = "identity.serial.snapshot_added"
+DELIVERY_EVENT = "identity.serial.delivery_status_changed"
+# (status now, status that the quantities ask for) -> the steps between them. DELIVERED is only passed
+# (DEC-020). The guard ``identity_serial_guard`` (0909) allows the same steps, and only when they are true.
+DELIVERY_STEPS: Mapping[tuple[str, str], tuple[SerialStatus, ...]] = {
+    (SerialStatus.IN_PRODUCTION, SerialStatus.PARTIALLY_DELIVERED): (SerialStatus.PARTIALLY_DELIVERED,),
+    (SerialStatus.IN_PRODUCTION, SerialStatus.CLOSED): (SerialStatus.DELIVERED, SerialStatus.CLOSED),
+    (SerialStatus.PARTIALLY_DELIVERED, SerialStatus.CLOSED): (SerialStatus.DELIVERED, SerialStatus.CLOSED),
+    (SerialStatus.CLOSED, SerialStatus.PARTIALLY_DELIVERED): (SerialStatus.PARTIALLY_DELIVERED,),
+}
 
 
 @dataclass(frozen=True)
@@ -263,4 +274,43 @@ def mark_in_production(uow: UnitOfWork, serial_id: uuid.UUID) -> bool:
         aggregate_version=serial.row_version,
         payload={"id": str(serial.pk), "status": serial.status},
     )
+    return True
+
+
+def move_delivery_status(uow: UnitOfWork, serial_id: uuid.UUID, status: str) -> bool:
+    """PHASE_09: the serial shows what its quantities say, ``PARTIALLY_DELIVERED`` or ``CLOSED``. ``False`` =
+    it did already, and nothing is written. One audit row and one event per step. The caller holds the order
+    and its line; it has checked the permission of its own command."""
+    if status not in (SerialStatus.PARTIALLY_DELIVERED, SerialStatus.CLOSED):
+        raise EngineContractError(f"no delivery status: {status}")
+    using = uow.using
+    serial = Serial.objects.using(using).select_for_update().get(pk=serial_id)
+    if serial.status == status:
+        return False
+    steps = DELIVERY_STEPS.get((serial.status, status))
+    if steps is None:
+        refuse(
+            Reason.STATE_NOT_ALLOWED,
+            field="serial",
+            detail=f"a serial that is {serial.status} is not shipped",
+        )
+    for step in steps:
+        before = serial.status
+        Serial.objects.using(using).filter(pk=serial.pk).update(status=step)
+        serial.refresh_from_db(using=using)
+        uow.audit(
+            action="identity.serial.delivery_status",
+            resource_type=AGGREGATE_TYPE,
+            resource_id=str(serial.pk),
+            resource_version=serial.row_version,
+            before={"status": before},
+            after={"status": serial.status},
+        )
+        uow.emit(
+            event_type=DELIVERY_EVENT,
+            aggregate_type=AGGREGATE_TYPE,
+            aggregate_id=str(serial.pk),
+            aggregate_version=serial.row_version,
+            payload={"id": str(serial.pk), "status": serial.status},
+        )
     return True

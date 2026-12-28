@@ -117,13 +117,13 @@ class OrderStatus(models.TextChoices):
     RELEASED_TO_PLAN = "RELEASED_TO_PLAN", "Released to planning"
     ON_HOLD = "ON_HOLD", "On hold (single hold state, DEC-059)"
     CANCELLED = "CANCELLED", "Cancelled"
-    # written only by later phases (PHASE_07/09); FULFILLED -> CLOSED is DEC-020
+    # derived from the serials when goods leave or are owed again (``fulfilment``, 09.6); nobody writes CLOSED
     PARTIAL_FULFILLED = "PARTIAL_FULFILLED", "Partially fulfilled (later phase)"
     FULFILLED = "FULFILLED", "Fulfilled (later phase)"
     CLOSED = "CLOSED", "Closed (later phase, DEC-020)"
 
 
-HOLDABLE = (OrderStatus.CONFIRMED, OrderStatus.RELEASED_TO_PLAN)
+HOLDABLE = (OrderStatus.CONFIRMED, OrderStatus.RELEASED_TO_PLAN, OrderStatus.PARTIAL_FULFILLED)
 NOT_CONFIRMED = (OrderStatus.DRAFT, OrderStatus.VALIDATED)
 
 
@@ -354,6 +354,8 @@ class ChangeKind(models.TextChoices):
 
 # DEC-059: after release to planning only these kinds are allowed
 AFTER_RELEASE_KINDS = (ChangeKind.DUE_DATE_CHANGE, ChangeKind.HOLD, ChangeKind.RESUME)
+# DEC-128 (a), DEC-127: the quantity of a partly delivered serial may also be lowered to what has left
+AFTER_DEPARTURE_KINDS = (*AFTER_RELEASE_KINDS, ChangeKind.QTY_CHANGE)
 
 
 class ChangeStatus(models.TextChoices):

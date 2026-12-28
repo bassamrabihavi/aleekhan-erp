@@ -229,7 +229,9 @@ def test_every_other_step_of_a_serial_is_still_refused(plant: Plant) -> None:
 
 
 def test_the_guard_of_0020_changes_by_one_condition() -> None:
+    """0909 (PHASE_09) adds one more: the delivery, and only as its quantities say."""
     guards = f7.migration("phase07_db_guards")
+    delivery = f7.migration("phase09_delivery_status")
     new, old = guards.SERIAL_FWD, guards.SERIAL_REV
     assert len(new) > len(old) and "IN_PRODUCTION" not in old
     start = new.index("\n        AND NOT (OLD.status = 'ALLOCATED' AND NEW.status = 'IN_PRODUCTION'")
@@ -237,4 +239,5 @@ def test_the_guard_of_0020_changes_by_one_condition() -> None:
     assert new[:start] + new[end:] == old
     with connection.cursor() as cur:
         cur.execute("SELECT prosrc FROM pg_proc WHERE proname = 'identity_serial_guard'")
-        assert cur.fetchone()[0] == new.split("$fn$")[1]
+        assert cur.fetchone()[0] == delivery.AFTER["identity_serial_guard"].split("$fn$")[1]
+    assert delivery.BEFORE["identity_serial_guard"].split("$fn$")[1] == new.split("$fn$")[1]

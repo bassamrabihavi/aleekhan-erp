@@ -4,13 +4,19 @@ decides on returns through the services of PHASE_08."""
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Callable
 from typing import Any
 
 from django.db.models import Sum
 
+from platform_core.commercial.models import CustomerOrder, CustomerOrderLine
+from platform_core.devtools import phase02_factories as f2
+from platform_core.devtools import phase06_factories as f6
 from platform_core.devtools import phase08_factories as f8
+from platform_core.devtools import phase08_product_factories as p8
 from platform_core.devtools import phase09_factories as f9
+from platform_core.devtools.phase01_factories import user
 from platform_core.devtools.phase02_engine import Who
 from platform_core.dispatch.commands import Outcome
 from platform_core.dispatch.delivery_models import DispatchReturn, DispatchSerialCloseout
@@ -18,6 +24,7 @@ from platform_core.dispatch.models import DispatchShipment, FgLocation
 from platform_core.dispatch.services import deliveries, delivery_reads, returns, shipments
 from platform_core.dispatch.stock_models import FgStockBalance, FgStockLedgerEntry
 from platform_core.engine.context import db_now
+from platform_core.engineering.models import TechnicalPackage
 from platform_core.quality import product_models as q
 from platform_core.quality.services import inspections
 from platform_core.quality.services import returns as quality_returns
@@ -46,6 +53,7 @@ DELIVERY_READS: dict[str, Callable[..., Any]] = {
     "getSerialCloseout": delivery_reads.get_serial_closeout,
     "getDispatchSummary": delivery_reads.get_dispatch_summary,
 }
+DUE = dt.date(2030, 3, 15)
 Part = tuple[str, int, Any]  # outcome, quantity, release the pieces left with
 
 
@@ -220,3 +228,28 @@ def depot(**kw: Any) -> Depot:
     seed_permissions()
     grant(HANDS_OVER)
     return Depot(**kw)
+
+
+def ordered(n: int) -> list[CustomerOrderLine]:
+    """``n`` confirmed lines of 10 of one order, each with a style (and so a package) of its own."""
+    maker = user()
+    o = f2.order(f2.customer(), maker, required_quality_requirement="A+")
+    for no in range(1, n + 1):
+        *_chain, style, revision = f2.styled()
+        f2.line(o, style, revision, line_no=no, requested_due_date=DUE)
+    CustomerOrder.objects.filter(pk=o.pk).update(status="VALIDATED")
+    f2.confirm_order(o.pk, user())
+    found = CustomerOrderLine.objects.select_related("order", "serial__style_revision").filter(order=o)
+    return list(found.order_by("line_no"))
+
+
+def with_package(ln: CustomerOrderLine) -> tuple[CustomerOrderLine, TechnicalPackage]:
+    assert ln.serial is not None
+    return ln, f6.released_package(ln.serial.style_revision, user(), user())
+
+
+def second_goods(w: Depot, ln: CustomerOrderLine) -> tuple[q.QualityReleaseRecord, FgLocation]:
+    """Ten pieces of another line of the same order wait in a place of their own."""
+    goods = p8.Goods(grades=w.goods.grades, ordered=with_package(ln), standard=False)
+    goods.spec = w.goods.spec  # one standard of the customer for both products
+    return f9.in_store(f9.shippable(goods), goods.released(10))

@@ -1,7 +1,7 @@
 """The delivery commitment of a serial (INV-09-07, DEC-020): it is closed exactly when its full quantity has
 left the factory and no return of its shipments is open. Nobody closes or re-opens by hand. Every command that
-changes these facts calls :func:`follow` at its end, under the lock of the order line; the commit refuses a
-missing row."""
+changes these facts calls :func:`follow` at its end, under the locks of the order and its line; the commit
+refuses a missing row and a serial or an order whose status does not follow."""
 
 from __future__ import annotations
 
@@ -54,9 +54,9 @@ def follow(
     reopen: CloseoutCause | None = None,
     of: Iterable[uuid.UUID] | None = None,
 ) -> None:
-    """Write CLOSE or REOPEN where the quantities ask for it, and tell Identity the status. ``close`` and
-    ``reopen`` are what this command can cause, for the serials ``of`` (default: all). Any other change was
-    made before by a new ordered quantity, the only fact that is not ours."""
+    """Write CLOSE or REOPEN where the quantities ask for it, and bring the serial and its order along.
+    ``close`` and ``reopen`` are what this command can cause, for the serials ``of`` (default: all).
+    Any other change was made by a new ordered quantity, the only fact that is not ours."""
     touched = None if of is None else set(of)
     found = deliveries(serial_ids)
     for serial_id in sorted(found):

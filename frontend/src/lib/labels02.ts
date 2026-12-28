@@ -54,6 +54,10 @@ export const RULE_STATUS: Record<string, ToneLabel> = {
 export const SERIAL_STATUS: Record<string, ToneLabel> = {
   ALLOCATED: { label: "تخصیص‌یافته", tone: "success" },
   CANCELLED: { label: "لغوشده (شماره دوباره استفاده نمی‌شود)", tone: "neutral" },
+  IN_PRODUCTION: { label: "در تولید", tone: "info" },
+  PARTIALLY_DELIVERED: { label: "تحویل بخشی", tone: "info" },
+  DELIVERED: { label: "تحویل‌شده", tone: "success" },
+  CLOSED: { label: "بسته (همه تعداد ارسال شد)", tone: "success" },
 };
 export const ORDER_STATUS: Record<string, ToneLabel> = {
   DRAFT: { label: "پیش‌نویس", tone: "neutral" },
@@ -151,7 +155,8 @@ export const REASON_LABELS: Record<string, string> = {
   OPEN_CHANGE_REQUEST_EXISTS: "این سفارش یک درخواست تغییر باز دارد؛ تا تعیین تکلیف آن، درخواست دیگری ارسال نمی‌شود",
   CHANGE_REQUEST_EXPIRED: "مهلت ۳۰ روزه این درخواست تغییر تمام شده است",
   STATE_NOT_ALLOWED: "در وضعیت کنونی این اقدام مجاز نیست",
-  RELEASED_KIND_NOT_ALLOWED: "پس از ارسال به برنامه‌ریزی فقط تغییر تاریخ و توقف/ادامه مجاز است",
+  RELEASED_KIND_NOT_ALLOWED: "پس از ارسال به برنامه‌ریزی فقط تغییر تاریخ و توقف/ادامه مجاز است؛ پس از ارسال بخشی از کالا، کم‌کردن تعداد همان سریال هم مجاز است",
+  QTY_BELOW_SHIPPED: "تعداد جدید از آنچه از کارخانه خارج شده کمتر است",
   CANCEL_AFTER_RELEASE: "لغو پس از ارسال به برنامه‌ریزی تا فاز ۵ مسدود است",
   ORDER_ON_HOLD: "سفارش متوقف است؛ فقط ادامه یا لغو (پیش از ارسال) مجاز است",
   CODE_ALREADY_ISSUED: "این استایل کد زنده دارد",

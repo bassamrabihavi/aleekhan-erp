@@ -459,7 +459,7 @@ differ. The commit refuses a missing one.
 | GOODS_FOUND needs more receipts than at the opening; it is never the answer to a short wrong grade | `phase09_unproven_resolution_closed` |
 
 **What the database cannot prove; the engine must.**
-- **Serial status (PHASE_02).** Nothing here writes it. Needed there: IN_PRODUCTION → PARTIALLY_DELIVERED (first departure), → DELIVERED and → CLOSED with CLOSE, CLOSED → PARTIALLY_DELIVERED
+- **Serial status (PHASE_02). Settled in 09.6 (§35), which also makes the commit ask for the closeout of a changed order quantity.** As of 09.2: nothing here writes it. Needed there: IN_PRODUCTION → PARTIALLY_DELIVERED (first departure), → DELIVERED and → CLOSED with CLOSE, CLOSED → PARTIALLY_DELIVERED
   with REOPEN, and the order states of C9-14. `identity_serial_guard` refuses all of them today. A pick asks for IN_PRODUCTION or PARTIALLY_DELIVERED, so **the REOPEN must
   put the status back, or replacement goods cannot leave**. Until then the closeout table is only a history.
 - ORDER_QTY_CHANGED: a changed order quantity does not demand its closeout, because that needs a trigger on a table of PHASE_02. At the next command on the serial the commit asks for it.
@@ -566,18 +566,15 @@ The order of the writes is that of §28 for every command. The events carry ids 
 | `receiveReturn` | `dispatch.return.receive` | `dispatch.return.received`, `…reinspection_requested`, or `…closed` when nothing was found; `fg.discrepancy.opened` for a short wrong grade |
 | `closeReturn` | `dispatch.return.receive`; the good part of a wrong receipt also `fg.receipt.post` | `dispatch.return.closed` |
 
-**PHASE_02 must offer one function (C9-6, C9-14).** The only call is `partners.serial_delivery(cmd, serial_id, status)`; it does nothing while `partners.SERIAL_STATUS` is None. The integration puts there
-`set_delivery_status(uow, serial_id, status)`:
-- `status` is `PARTIALLY_DELIVERED` or `CLOSED`. It is called at the end of every command that changes the quantities, also when nothing changes, so the function must be **idempotent**.
-- It runs in our transaction. The caller holds the order line and a shared lock of the serial; the function takes the serial for update itself. No second command can hold the shared lock, because it would need the same order line first. It checks no permission of its own: the command did.
-- Edges that `identity_serial_guard` (0020, replaced by 0701) refuses today and must allow for this function only: `IN_PRODUCTION → PARTIALLY_DELIVERED` (first departure); `IN_PRODUCTION → DELIVERED → CLOSED`
-  and `PARTIALLY_DELIVERED → DELIVERED → CLOSED` (the last piece leaves; DELIVERED is only passed, DEC-020); **`CLOSED → PARTIALLY_DELIVERED`** (re-opened).
-- **Why a REOPEN must put the status back:** the pick and the guard `phase09_prove_goods` accept only IN_PRODUCTION and PARTIALLY_DELIVERED. If a serial stayed CLOSED, the replacement for refused, lost or
-  returned goods would be refused as SERIAL_NOT_SHIPPABLE, although the pieces are owed. A test with a stand-in for the function proves both sides.
-- C9-14: the status of the order (and of its line) after the last serial is closed is not written here; PHASE_02 derives or writes it in the same function and takes it back with the REOPEN.
-  A closed order is not shippable for us (`SHIPPABLE_ORDER`), so it has to open again too.
-- Until then the serial keeps IN_PRODUCTION. `dispatch_serial_closeout` is the truth about the delivery; the open commitments use it.
-- `ORDER_QTY_CHANGED`: a changed order quantity is noticed at the next delivery command on the serial, with this command's person. PHASE_02 may call `closeout.follow` itself later.
+**The status of the serial and of its order (C9-6, C9-14): built in 09.6, §35.** This part asked PHASE_02 for one function; until then the serial stayed IN_PRODUCTION. `partners.SERIAL_STATUS` is gone;
+`partners.serial_delivery(cmd, serial_id, status)` now calls `commercial.fulfilment.set_delivery_status(uow, serial_id, status)`:
+- `status` is `PARTIALLY_DELIVERED` or `CLOSED`. It is called at the end of every command that changes the quantities, also when nothing changes, so the function is **idempotent**.
+- It runs in our transaction and checks no permission of its own: the command did. The caller holds the order (since 09.6, not only shared), the order line and a shared lock of the serial; the function takes the serial for update itself.
+- Edges: `IN_PRODUCTION → PARTIALLY_DELIVERED` (first departure); `IN_PRODUCTION → DELIVERED → CLOSED` and `PARTIALLY_DELIVERED → DELIVERED → CLOSED` (the last piece leaves; DELIVERED is only passed, DEC-020); **`CLOSED → PARTIALLY_DELIVERED`** (re-opened).
+- **Why a REOPEN must put the status back:** the pick and the guard `phase09_prove_goods` accept only IN_PRODUCTION and PARTIALLY_DELIVERED, and `SHIPPABLE_ORDER` no fulfilled order. If they stayed closed, the replacement for refused, lost or
+  returned goods would be refused as SERIAL_NOT_SHIPPABLE, although the pieces are owed. A command that forgets it is refused at its commit.
+- `dispatch_serial_closeout` stays the history of the delivery; the open commitments use it.
+- `ORDER_QTY_CHANGED`: the change request that alters the quantity of a partly delivered serial calls `closeout.follow` itself, with the person who applied it.
 
 **PHASE_08.**
 - The request names the pieces that left per release: §34.
@@ -609,7 +606,7 @@ can never be reversed; its goods come back only as a wrong grade or from the cus
 **What the API (09.4) needs.** `getReturn.decided_parts` prefills `closeReturn`. The correction needs a fresh MFA. Page 27 reads values that part A never sent; its guard now takes an answer without `not_available` only when the values are in it.
 
 **Gaps.**
-- The serial status (above).
+- The serial status: closed in 09.6, §35.
 - Nobody with the planned role alone could issue blocked goods: settled, §34.
 - A found tenth piece of a short wrong grade has no way back into the books (REV-0978, §28).
 - **Pieces recorded as lost and found later have no way back into the books** once the shipment is RECONCILED or a replacement was planned or sent (REV-1902): `authorizeReturn` answers RETURN_EXCEEDS_DELIVERED,
@@ -740,3 +737,62 @@ depends on 0807. 0700, 0701, 0804, 0805 and 0807 were changed in place, so **eve
 **What the next merge brings.**
 - PHASE_08: the subtraction (1).
 - PHASE_06 at 95194758: last migration 0063, matrix v6.3, contract 0.22.0-draft. Check the places that name 0061 as the last one and the dependency of 0700.
+
+## 35. The serial and its order show the delivery (09.6, 2026-12-28)
+**What exists.** Migration `0909_phase09_delivery_status` (temporary number, depends on 0908, one leaf). `commercial/fulfilment.py` (`set_delivery_status`, `follow_order`), `product_identity/serials.move_delivery_status`,
+the port `commercial/ports.py` with its answer in `dispatch/commercial_port.py` (Commercial never imports the store; `PlatformCoreConfig.ready()` connects it).
+Tests: `test_phase09_delivery_status.py`, `…_status_races.py`, and new cases in the migration, API and roles checks.
+
+**States.** The quantities of `phase09_serial_facts` are the only truth.
+
+| | State | When |
+|---|---|---|
+| Serial | PARTIALLY_DELIVERED | something has left, and pieces are owed or a return is open |
+| | CLOSED (passes DELIVERED) | the ordered quantity has left and no return is open (INV-09-07) |
+| Order | PARTIAL_FULFILLED | anything of a live line has left |
+| | FULFILLED | the serial of every live line is CLOSED; a cancelled line does not count |
+
+Both go back when a serial re-opens. A line has no delivery state of its own. No new order version is written. **The system never writes CLOSED on an order** (question 1). A held order keeps its hold; when it is resumed its state is worked out again.
+
+**How the database keeps it.** The guard knows facts and not callers, as 0701 does for the start of the production: a step is accepted only while the quantities say so, whoever writes it, and at the commit a serial or an order whose status does not follow is
+refused (`ck_dispatch_serial_status_follows`, `ck_dispatch_order_status_follows`). So no statement can write a wrong state, also not one that knows the function. New functions: `phase09_delivery_status`, `phase09_order_delivery`, `phase09_check_order`, `phase09_delivery_state_follows`;
+three deferred triggers `trg_dispatch_*` on `identity_serial`, `commercial_customer_order` and `commercial_customer_order_line`.
+
+**Functions and objects of other phases that 0909 replaces** (built from their newest text; the reverse returns them word for word, and is refused with `PHASE09_ROLLBACK_REFUSED` while a delivery state exists):
+
+| Object | Text before | Change |
+|---|---|---|
+| `identity_serial_guard` (PHASE_02) | 0701 | the edges above |
+| `commercial_order_guard` (PHASE_02) | 0023 | the edges of the order; hold of PARTIAL_FULFILLED; `status_before_hold` of a held order does not change (it could be rewritten before) |
+| `commercial_line_guard` (PHASE_02) | 0020 | a PARTIALLY_DELIVERED serial of a PARTIAL_FULFILLED order may be lowered, never below what has left (`ck_commercial_line_quantity_left`); delivery states count as released |
+| `commercial_change_request_guard` (PHASE_02) | 0025 | requests on a PARTIAL_FULFILLED order: the kinds after release and QTY_CHANGE |
+| `ck_commercial_order_hold_consistent` (PHASE_02) | 0019 | knows PARTIAL_FULFILLED |
+| `planning_demand_v` (PHASE_05) | 0047 | below |
+| `phase06_separation_guard` (PHASE_06) | 0052 | also a PARTIALLY_DELIVERED serial (C9-7) |
+| `phase09_lock_order_lines`, `phase09_lock_shipment_facts`, `phase09_check_serial` | 0907 | the orders are locked before their lines; the checks at the commit |
+
+If a later migration of PHASE_02, 05, 06 or 07 replaces one of them, 0909 has to start from that text: `test_the_replaced_texts_are_the_newest_ones` fails then.
+
+**What changed in the code of other phases.**
+- PHASE_02: `HOLDABLE`, `ORDER_MACHINE`, `is_released`, `check_kind_allowed`, `apply_change_request` (asks the quantity again, then tells the delivery). A partly delivered order may be held, get a new due date, and **a partly delivered serial may be lowered to what has left** (DEC-128 (a), DEC-127,
+  C9-8). Below that: `QTY_BELOW_SHIPPED` (409; a reason of our contract fragment, answered by our side of the port). Lowered to exactly what has left, the serial and its order close. What is on its way back counts as left until it is counted.
+- PHASE_05: the firm demand of a partly delivered order is what is **still owed**, and a line that owes nothing is not in it. So work orders and material separations made after a departure are for the rest. A forecast stays consumed by the whole order line (DEC-089 (a)):
+  a delivery never gives its forecast back. `listDemands` shows the real `order_status`.
+- PHASE_07: nothing. Its commands and guards refuse only a CANCELLED serial, so work, booking and receipts go on for a PARTIALLY_DELIVERED one (tested).
+- Locks: order, order lines, serial. Our commands took the orders only shared; two commands on two lines of one order would then have waited for each other.
+
+**Refused, because nobody has decided it.**
+1. Who closes an order, and what CLOSED means after FULFILLED? STATE_TRANSITIONS keeps this step BLOCKED; DEC-020 decides the serial only.
+2. More pieces for a partly delivered or a fulfilled order (`RELEASED_KIND_NOT_ALLOWED` / `STATE_NOT_ALLOWED`): a new order, or a change?
+3. A lower quantity for a serial of which nothing has left, after the release (as before 09.6), also when another line of the order has left.
+4. A FULFILLED order takes no request at all, also no new due date. When goods come back it is PARTIAL_FULFILLED again and does.
+5. When a quantity is lowered, what happens to pieces that are already being made, to the open work order and to issued material? Today nothing: they stay, and surplus goods stay in the store.
+6. Should a departure or a re-opening ask planning for a new schedule? The new events are not connected to the planning or warehouse needs, because every departure would raise one. A stored run is refused as stale anyway (`INPUT_SNAPSHOT_STALE`).
+
+**For the shared registers at the integration.**
+- `docs/integration/EVENT_CATALOGUE.md`: `identity.serial.delivery_status_changed` (id, status; one per step, so two when a serial closes) and `commercial.order.delivery_status_changed` (id, status, version). Audit actions `identity.serial.delivery_status`, `commercial.order.delivery_status`.
+- `docs/api/openapi-draft.yaml`: `createChangeRequest` and `applyChangeRequest` can answer our reason `QTY_BELOW_SHIPPED` (409); the descriptions of `SerialStatus` ("PHASE_02 writes ALLOCATED/CANCELLED only") and `CustomerOrderStatus`; `PlanningDemand.quantity` = what is still owed.
+- The tracking list of the serial page has a closed list of kinds in the contract; the new steps are not shown there until it gets one.
+- `docs/discovery/STATE_TRANSITIONS.md` §5.4, the row of the delivery: "IN_PRODUCTION → PARTIALLY_DELIVERED; IN_PRODUCTION / PARTIALLY_DELIVERED → DELIVERED → CLOSED in one command; CLOSED → PARTIALLY_DELIVERED when pieces are owed or a return is open again (DEC-020; 0909)".
+  Its row RELEASED_TO_PLAN of the order: "→ PARTIAL_FULFILLED ↔ FULFILLED, derived from the serials (0909); FULFILLED → CLOSED stays BLOCKED".
+- `CHANGELOG.md`: one line. Renumber 0909 with the others (§2); its docstring and `phase09_names.DELIVERY_STATUS` name it. Every database has to run it.

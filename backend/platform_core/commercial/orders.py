@@ -16,6 +16,8 @@ Machine (engine ``ORDER_MACHINE``, the same graph the DB guard of 0020/0023 enfo
   the gapless counter (``product_identity.serials.allocate_serial``, DEC-006 L-A), the Commercial side writes
   ``line.serial_id`` (REV-0201), the order version 1 image is written.
 * Release (``commercial.order.release``: planning_officer): CONFIRMED -> RELEASED_TO_PLAN.
+* Delivery (09.6): RELEASED_TO_PLAN -> PARTIAL_FULFILLED <-> FULFILLED follow the serials of the order
+  (``fulfilment.py``); no person takes these steps. A PARTIAL_FULFILLED order may be held like a released one.
 * After confirmation nothing is edited in place: every change is a change request (``changes.py``).
 * DEC-058: the brand belongs to the customer and is optional; the line unit is the product type's unit (set by
   the engine); the customer PO number is not unique - a duplicate within the same customer is a warning the
@@ -99,13 +101,13 @@ ORDER_MACHINE: Final = StateMachine(
         O.DRAFT: frozenset({O.VALIDATED, O.CANCELLED}),
         O.VALIDATED: frozenset({O.DRAFT, O.CONFIRMED, O.CANCELLED}),
         O.CONFIRMED: frozenset({O.RELEASED_TO_PLAN, O.ON_HOLD, O.CANCELLED}),
-        # cancel after release is blocked until PHASE_05 (DEC-059 C-A); fulfilment is PHASE_07/09
-        O.RELEASED_TO_PLAN: frozenset({O.ON_HOLD}),
+        # cancel after release is blocked until PHASE_05 (DEC-059 C-A); the delivery states: fulfilment.py
+        O.RELEASED_TO_PLAN: frozenset({O.ON_HOLD, O.PARTIAL_FULFILLED, O.FULFILLED}),
         # resume to the stored previous state; cancel only when that state is CONFIRMED (amendment 2026-11-12)
-        O.ON_HOLD: frozenset({O.CONFIRMED, O.RELEASED_TO_PLAN, O.CANCELLED}),
+        O.ON_HOLD: frozenset({O.CONFIRMED, O.RELEASED_TO_PLAN, O.PARTIAL_FULFILLED, O.CANCELLED}),
         O.CANCELLED: frozenset(),
-        O.PARTIAL_FULFILLED: frozenset(),
-        O.FULFILLED: frozenset(),
+        O.PARTIAL_FULFILLED: frozenset({O.FULFILLED, O.ON_HOLD}),
+        O.FULFILLED: frozenset({O.PARTIAL_FULFILLED}),
         O.CLOSED: frozenset(),
     },
 )
@@ -132,9 +134,9 @@ HEADER_FIELDS: Final = (
 
 
 def is_released(o: CustomerOrder) -> bool:
-    return o.status == O.RELEASED_TO_PLAN or (
-        o.status == O.ON_HOLD and o.status_before_hold == O.RELEASED_TO_PLAN
-    )
+    """Released to planning, also when goods of the order have left already."""
+    now = o.status_before_hold if o.status == O.ON_HOLD else o.status
+    return now in (O.RELEASED_TO_PLAN, O.PARTIAL_FULFILLED, O.FULFILLED)
 
 
 def assert_order_transition(o: CustomerOrder, dst: str) -> None:

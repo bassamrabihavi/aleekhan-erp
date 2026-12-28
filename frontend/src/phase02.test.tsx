@@ -9,6 +9,7 @@ import { vi } from "vitest";
 import { App } from "./App";
 import { PageErrorBoundary } from "./components/ErrorBoundary";
 import { LATER_TEXT } from "./components/Phase02";
+import { ORDER_STATUS, SERIAL_STATUS } from "./lib/labels02";
 import { createQueryClient } from "./queryClient";
 
 const RID = "11111111-2222-4333-8444-555555555555";
@@ -464,6 +465,35 @@ describe("page 33 change requests", () => {
       ["POST /commercial/change-requests/" + CR + "/planning-decision"]: () => ok({ ...c, planning_approved_by: ME, planning_approved_at: NOW, row_version: 3 }, 200, 3),
     });
   }
+
+  it("a partly delivered order: hold, date and a lower quantity may be asked; a fulfilled one: nothing", async () => {
+    let status = "PARTIAL_FULFILLED";
+    const calls = stub({
+      ...routes(cr(), ["commercial.change.request"]),
+      ["GET /commercial/customer-orders/" + ORDER]: () => ok(order({ status }), 200, 5),
+      "POST /commercial/change-requests": () => prob("STATE_TRANSITION_NOT_ALLOWED", 409, { errors: [{ field: "items[0].quantity", code: "QTY_BELOW_SHIPPED" }] }),
+    });
+    const { unmount } = renderAt(`#/changes/new/${ORDER}`);
+    const kind = await screen.findByTestId("change-kind");
+    expect([...kind.querySelectorAll("option")].map((x) => x.value)).toEqual(["DUE_DATE_CHANGE", "QTY_CHANGE", "HOLD"]);
+    await userEvent.selectOptions(kind, "QTY_CHANGE");
+    expect(screen.getByTestId("change-new")).toHaveTextContent("نه کمتر از تعداد ارسال‌شده");
+    await userEvent.selectOptions(screen.getByTestId("change-line"), LINE);
+    await userEvent.type(screen.getByTestId("change-qty"), "2");
+    await userEvent.type(screen.getByTestId("change-reason"), "کاهش ساختگی");
+    await userEvent.click(screen.getByTestId("change-submit"));
+    expect(await screen.findByText(/از کارخانه خارج شده کمتر است/)).toBeInTheDocument();
+    expect(calls.find((x) => x.method === "POST")?.body).toMatchObject({ kind: "QTY_CHANGE", items: [{ line_id: LINE, quantity: 2 }] });
+    unmount();
+    status = "FULFILLED";
+    renderAt(`#/changes/new/${ORDER}`);
+    expect(await screen.findByTestId("state-empty")).toHaveTextContent("درخواست تغییری مجاز نیست");
+  });
+
+  it("the states of the delivery have Persian labels, for the serial and the order", () => {
+    for (const s of ["ALLOCATED", "IN_PRODUCTION", "PARTIALLY_DELIVERED", "DELIVERED", "CLOSED", "CANCELLED"]) expect(SERIAL_STATUS[s]?.label).toMatch(/^[\u0600-\u06FF]/);
+    for (const s of ["PARTIAL_FULFILLED", "FULFILLED", "CLOSED"]) expect(ORDER_STATUS[s]?.label).toMatch(/^[\u0600-\u06FF]/);
+  });
 
   it("planning officer sees the planning decision (not the commercial one); before/after in Jalali; impact later sections", async () => {
     const calls = stub(routes(cr(), ["commercial.change.planning_approve"]));

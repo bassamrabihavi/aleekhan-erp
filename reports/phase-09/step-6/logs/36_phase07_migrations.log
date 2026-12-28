@@ -1,0 +1,4 @@
+# HEAD 2cc58226 plus the uncommitted work of 09.6 (0909), 2026-12-28T16:03:31Z: ALEEKHAN_TEST_DB_NAME=test_p09_mc2 python -m pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_phase07_migrations.py
+...                                                                      [100%]
+3 passed in 537.64s (0:08:57)
+exit=0

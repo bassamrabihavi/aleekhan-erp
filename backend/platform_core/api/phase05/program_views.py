@@ -404,8 +404,9 @@ class ApplyForecastConsumptionView(Phase05View):
 
 # ------------------------------------------------------------------------------------------- firm demand
 _DEMAND_SQL: Final = (
-    "SELECT order_line_id, order_id, serial_id, product_id, style_revision_id, quantity, uom_code, "
-    "requested_due_date, technical_package_status, fast_track FROM public.planning_demand_v "
+    "SELECT d.order_line_id, d.order_id, d.serial_id, d.product_id, d.style_revision_id, d.quantity, "
+    "d.uom_code, d.requested_due_date, d.technical_package_status, d.fast_track, o.status AS order_status "
+    "FROM public.planning_demand_v d JOIN public.commercial_customer_order o ON o.id = d.order_id "
     "WHERE (%s::uuid IS NULL OR order_line_id > %s::uuid) AND (%s::uuid IS NULL OR product_id = %s::uuid) "
     "ORDER BY order_line_id LIMIT %s"
 )
@@ -437,7 +438,8 @@ def _coverage(sr_ids: set[Any]) -> dict[Any, tuple[str | None, int, int]]:
 
 
 class DemandsView(Phase05View):
-    """Firm demand (``planning_demand_v``: CONFIRMED lines of RELEASED_TO_PLAN orders, C-194) with the
+    """Firm demand (``planning_demand_v``: CONFIRMED lines of released orders, C-194; of a partly
+    delivered one the quantity that is still owed, 09.6) with the
     planning facts of each line. ``committable`` = RELEASED package and a PUBLISHED standard for every
     operation (the serial-level DEC-085 (a) blockers)."""
 
@@ -483,7 +485,7 @@ class DemandsView(Phase05View):
                     "requested_due_date": r["requested_due_date"].isoformat()
                     if r["requested_due_date"]
                     else None,
-                    "order_status": "RELEASED_TO_PLAN",
+                    "order_status": r["order_status"],
                     "technical_package_status": r["technical_package_status"],
                     "opc_revision_id": opc_rev,
                     "standard_coverage": {"operation_count": n_ops, "with_published_standard": n_pub},

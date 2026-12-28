@@ -1,5 +1,6 @@
-"""What the store asks of Production (PHASE_07) and Quality (PHASE_08), and what it answers them. Always
-through their service functions or their read-only database functions; none of their tables is written here.
+"""What the store asks of Production (PHASE_07), Quality (PHASE_08) and Commercial (PHASE_02), and what
+it answers them. Always through their service functions or their read-only database functions; none
+of their tables is written here.
 
 Both sides book inside **our** transaction with their own right (REV-1005): the caller of a receipt also needs
 ``production.batch.read``, the caller of an issue of blocked goods also that and
@@ -14,6 +15,7 @@ from typing import Any, Final
 from django.db import connection
 from django.db.models import Sum
 
+from platform_core.commercial.fulfilment import set_delivery_status
 from platform_core.engine.errors import AleekhanError, NotFound
 from platform_core.production import interfaces as production
 from platform_core.quality.product_models import (
@@ -105,19 +107,12 @@ def take_receipt_back(cmd: Any, receipt_id: uuid.UUID, return_id: uuid.UUID, rea
     )
 
 
-# ------------------------------------------------------------------------------------------- Identity
-# PHASE_02 owns the serial status and offers no function for the states of the delivery yet; its guard refuses
-# them (C9-6, C9-14). The integration puts its function here: (unit of work, serial id, target status). Notes
-# section 30 say which edges it must allow.
-SERIAL_STATUS: Callable[[Any, uuid.UUID, str], Any] | None = None
-
-
+# --------------------------------------------------------------------------------- Identity, Commercial
 def serial_delivery(cmd: Any, serial_id: uuid.UUID, status: str) -> None:
-    """Tell Identity what the quantities say: PARTIALLY_DELIVERED or CLOSED. Called at the end of every
-    command that changes them, also when the status stays; the caller holds the order line. A re-opened serial
-    must get PARTIALLY_DELIVERED back, or the pick refuses the replacement as SERIAL_NOT_SHIPPABLE."""
-    if SERIAL_STATUS is not None:
-        SERIAL_STATUS(cmd.uow, serial_id, status)
+    """The serial and its order show what the quantities say: PARTIALLY_DELIVERED or CLOSED (C9-6, C9-14).
+    Called at the end of every command that may change them, also when the status stays; the caller holds the
+    order and its line. A re-opened serial gets PARTIALLY_DELIVERED back, so its replacement may leave."""
+    set_delivery_status(cmd.uow, serial_id, status)
 
 
 # ------------------------------------------------------------------------------------------- Quality

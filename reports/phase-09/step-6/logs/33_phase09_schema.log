@@ -1,0 +1,115 @@
+# HEAD 2cc58226 plus the uncommitted work of 09.6 (0909), 2026-12-28T15:53:32Z: ALEEKHAN_TEST_DB_NAME=test_p09_mc1 python -m pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_phase09_db_races.py platform_core/tests/test_phase09_delivery_races.py platform_core/tests/test_phase09_delivery_schema.py platform_core/tests/test_phase09_schema.py platform_core/tests/test_phase09_stock_races.py platform_core/tests/test_phase09_stock_schema.py
+........................................................................ [ 34%]
+........................................................................ [ 68%]
+.............................F...F................................       [100%]
+=================================== FAILURES ===================================
+_______________ test_a_closeout_is_caused_by_its_own_transaction _______________
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/base/base.py:303: in _commit
+    return self.connection.commit()
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/psycopg/connection.py:309: in commit
+    self.wait(self._commit_gen())
+/tmp/v2/lib/python3.12/site-packages/psycopg/connection.py:495: in wait
+    return waiting.wait(
+psycopg_binary/_psycopg/waiting.pyx:255: in psycopg_binary._psycopg.wait_c
+    ???
+/tmp/v2/lib/python3.12/site-packages/psycopg/_connection_base.py:592: in _commit_gen
+    yield from self._exec_command(b"COMMIT")
+/tmp/v2/lib/python3.12/site-packages/psycopg/_connection_base.py:487: in _exec_command
+    raise e.error_from_result(result, encoding=self.pgconn._encoding)
+E   psycopg.errors.CheckViolation: ck_dispatch_serial_status_follows: the status of the serial follows its delivery in the same transaction (DEC-020)
+E   CONTEXT:  PL/pgSQL function public.phase09_check_serial(uuid) line 12 at RAISE
+E   SQL statement "SELECT public.phase09_check_serial(serial_id) FROM (SELECT DISTINCT serial_id FROM public.dispatch_shipment_line WHERE shipment_id = sh) x"
+E   PL/pgSQL function public.phase09_delivery_complete() line 18 at PERFORM
+
+The above exception was the direct cause of the following exception:
+platform_core/tests/test_phase09_delivery_races.py:244: in test_a_closeout_is_caused_by_its_own_transaction
+    leave(by)
+platform_core/tests/test_phase09_delivery_races.py:236: in leave
+    with transaction.atomic():
+/tmp/v2/lib/python3.12/site-packages/django/db/transaction.py:263: in __exit__
+    connection.commit()
+/tmp/v2/lib/python3.12/site-packages/django/utils/asyncio.py:26: in inner
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/base/base.py:327: in commit
+    self._commit()
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/base/base.py:302: in _commit
+    with debug_transaction(self, "COMMIT"), self.wrap_database_errors:
+/tmp/v2/lib/python3.12/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/base/base.py:303: in _commit
+    return self.connection.commit()
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/psycopg/connection.py:309: in commit
+    self.wait(self._commit_gen())
+/tmp/v2/lib/python3.12/site-packages/psycopg/connection.py:495: in wait
+    return waiting.wait(
+psycopg_binary/_psycopg/waiting.pyx:255: in psycopg_binary._psycopg.wait_c
+    ???
+/tmp/v2/lib/python3.12/site-packages/psycopg/_connection_base.py:592: in _commit_gen
+    yield from self._exec_command(b"COMMIT")
+/tmp/v2/lib/python3.12/site-packages/psycopg/_connection_base.py:487: in _exec_command
+    raise e.error_from_result(result, encoding=self.pgconn._encoding)
+E   django.db.utils.IntegrityError: ck_dispatch_serial_status_follows: the status of the serial follows its delivery in the same transaction (DEC-020)
+E   CONTEXT:  PL/pgSQL function public.phase09_check_serial(uuid) line 12 at RAISE
+E   SQL statement "SELECT public.phase09_check_serial(serial_id) FROM (SELECT DISTINCT serial_id FROM public.dispatch_shipment_line WHERE shipment_id = sh) x"
+E   PL/pgSQL function public.phase09_delivery_complete() line 18 at PERFORM
+_________ test_departures_under_different_releases_wait_for_the_serial _________
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/base/base.py:303: in _commit
+    return self.connection.commit()
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/psycopg/connection.py:309: in commit
+    self.wait(self._commit_gen())
+/tmp/v2/lib/python3.12/site-packages/psycopg/connection.py:495: in wait
+    return waiting.wait(
+psycopg_binary/_psycopg/waiting.pyx:255: in psycopg_binary._psycopg.wait_c
+    ???
+/tmp/v2/lib/python3.12/site-packages/psycopg/_connection_base.py:592: in _commit_gen
+    yield from self._exec_command(b"COMMIT")
+/tmp/v2/lib/python3.12/site-packages/psycopg/_connection_base.py:487: in _exec_command
+    raise e.error_from_result(result, encoding=self.pgconn._encoding)
+E   psycopg.errors.CheckViolation: ck_dispatch_serial_status_follows: the status of the serial follows its delivery in the same transaction (DEC-020)
+E   CONTEXT:  PL/pgSQL function public.phase09_check_serial(uuid) line 12 at RAISE
+E   SQL statement "SELECT public.phase09_check_serial(serial_id) FROM (SELECT DISTINCT serial_id FROM public.dispatch_shipment_line WHERE shipment_id = sh) x"
+E   PL/pgSQL function public.phase09_delivery_complete() line 18 at PERFORM
+
+The above exception was the direct cause of the following exception:
+platform_core/tests/test_phase09_delivery_races.py:291: in test_departures_under_different_releases_wait_for_the_serial
+    result = _second_session_waits_for_first(lambda: f.depart(seven, by), leave)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+platform_core/tests/test_phase05_db_races.py:95: in _second_session_waits_for_first
+    with transaction.atomic():
+/tmp/v2/lib/python3.12/site-packages/django/db/transaction.py:263: in __exit__
+    connection.commit()
+/tmp/v2/lib/python3.12/site-packages/django/utils/asyncio.py:26: in inner
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/base/base.py:327: in commit
+    self._commit()
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/base/base.py:302: in _commit
+    with debug_transaction(self, "COMMIT"), self.wrap_database_errors:
+/tmp/v2/lib/python3.12/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/base/base.py:303: in _commit
+    return self.connection.commit()
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/psycopg/connection.py:309: in commit
+    self.wait(self._commit_gen())
+/tmp/v2/lib/python3.12/site-packages/psycopg/connection.py:495: in wait
+    return waiting.wait(
+psycopg_binary/_psycopg/waiting.pyx:255: in psycopg_binary._psycopg.wait_c
+    ???
+/tmp/v2/lib/python3.12/site-packages/psycopg/_connection_base.py:592: in _commit_gen
+    yield from self._exec_command(b"COMMIT")
+/tmp/v2/lib/python3.12/site-packages/psycopg/_connection_base.py:487: in _exec_command
+    raise e.error_from_result(result, encoding=self.pgconn._encoding)
+E   django.db.utils.IntegrityError: ck_dispatch_serial_status_follows: the status of the serial follows its delivery in the same transaction (DEC-020)
+E   CONTEXT:  PL/pgSQL function public.phase09_check_serial(uuid) line 12 at RAISE
+E   SQL statement "SELECT public.phase09_check_serial(serial_id) FROM (SELECT DISTINCT serial_id FROM public.dispatch_shipment_line WHERE shipment_id = sh) x"
+E   PL/pgSQL function public.phase09_delivery_complete() line 18 at PERFORM
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase09_delivery_races.py::test_a_closeout_is_caused_by_its_own_transaction
+FAILED platform_core/tests/test_phase09_delivery_races.py::test_departures_under_different_releases_wait_for_the_serial
+2 failed, 208 passed in 397.48s (0:06:37)
+exit=1

@@ -511,10 +511,22 @@ def decide_program_version(
 
 
 # ------------------------------------------------------------------------------------------- consumption
-_DEMAND_SQL: Final = (
-    "SELECT d.order_line_id, d.customer_id, d.serial_id, d.product_id, d.style_id, d.quantity, d.uom_code, "
-    "d.requested_due_date FROM public.planning_demand_v d"
-)
+# ``quantity`` is what is still owed (09.6), ``ordered_quantity`` what the line consumes of a forecast.
+# Delivered pieces were real demand: a line that has left altogether owes nothing, but it still consumes its
+# forecast.
+_DEMAND_SQL: Final = """
+SELECT d.order_line_id, d.customer_id, d.serial_id, d.product_id, d.style_id, d.quantity, d.uom_code,
+       d.requested_due_date, l.quantity AS ordered_quantity
+  FROM public.planning_demand_v d JOIN public.commercial_customer_order_line l ON l.id = d.order_line_id
+UNION ALL
+SELECT l.id, o.customer_id, l.serial_id, st.product_id, l.style_id, 0, l.uom_code,
+       l.requested_due_date, l.quantity
+  FROM public.commercial_customer_order_line l
+  JOIN public.commercial_customer_order o ON o.id = l.order_id
+  JOIN public.identity_style st ON st.id = l.style_id
+ WHERE o.status IN ('PARTIAL_FULFILLED', 'FULFILLED') AND l.status = 'CONFIRMED'
+   AND NOT EXISTS (SELECT 1 FROM public.planning_demand_v d WHERE d.order_line_id = l.id)
+"""
 
 
 def _demand() -> list[dict[str, Any]]:
@@ -549,8 +561,8 @@ def match_consumption(
 ) -> list[dict[str, Any]]:
     """Pure DEC-089 (a) matcher. ``forecast`` rows: id, product_id, style_id, customer_id, uom, period_start,
     period_end, quantity (Decimal), created_at; ``consumed``: forecast id -> already consumed;
-    ``orders``: firm
-    order lines in processing order; ``done``: order lines that already consumed in this version.
+    ``orders``: firm order lines in processing order (``ordered_quantity``, if given, is what they consume);
+    ``done``: order lines that already consumed in this version.
 
     The lines must not overlap (:func:`first_overlap` is ``None``, REV-0531): then an order line matches at
     most one forecast line and consumes ``min(order, remaining)`` of it - the excess is firm demand only."""
@@ -569,7 +581,7 @@ def match_consumption(
                 continue
             if not line_matches(f, o):
                 continue
-            qty = min(Decimal(o["quantity"]), remaining[f["id"]])
+            qty = min(Decimal(o.get("ordered_quantity", o["quantity"])), remaining[f["id"]])
             remaining[f["id"]] -= qty
             rows.append(
                 {
@@ -610,8 +622,8 @@ def _preview(v: ProgramVersion) -> dict[str, Any]:
 
 def firm_demand() -> list[dict[str, Any]]:
     """The firm demand rows (``planning_demand_v``) the consumption rule matches against (05.4
-    read models)."""
-    return _demand()
+    read models); without the lines that have left altogether."""
+    return [o for o in _demand() if o["quantity"] > 0]
 
 
 def preview_consumption(caller: Caller, version_id: uuid.UUID) -> dict[str, Any]:
@@ -692,7 +704,10 @@ def demand_buckets(caller: Caller, version_id: uuid.UUID) -> list[dict[str, Any]
     **stale**: it is still shown in ``consumed`` (the ledger is append-only and a consumption reversal is not
     decided, DEC-089) but it no longer reduces the remaining forecast - ``remaining`` / ``total`` are
     recomputed from the valid rows only (``consumed_stale`` = the excluded quantity, ``consumption_stale``
-    flags the bucket), so the total never under-states demand silently."""
+    flags the bucket), so the total never under-states demand silently.
+
+    09.6: ``firm`` is what is still owed. Pieces that have left keep their part of the forecast consumed, so a
+    delivery lowers the total and never gives the forecast back."""
     authorize(caller, READ)
     v = ProgramVersion.objects.filter(pk=version_id).first()
     if v is None:
@@ -724,7 +739,7 @@ def demand_buckets(caller: Caller, version_id: uuid.UUID) -> list[dict[str, Any]
                 "forecast": dec_text(ln.quantity),
                 "consumed": dec_text(consumed),
                 "firm": dec_text(firm),
-                "firm_orders": len(matching),
+                "firm_orders": sum(1 for o in matching if o["quantity"] > 0),
                 "remaining_forecast": dec_text(remaining),
                 "total_demand": dec_text(total),
                 "consumption_pending": pending,

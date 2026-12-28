@@ -45,6 +45,7 @@ from platform_core.dispatch.stock_models import (
 from platform_core.engineering.models import TechnicalPackage
 from platform_core.identity.models import User
 from platform_core.product_identity.models import Customer, Serial
+from platform_core.product_identity.serials import DELIVERY_STEPS
 from platform_core.production import models as m
 from platform_core.production import store
 from platform_core.production.book import Outcome, SourceKind
@@ -414,6 +415,16 @@ def in_store(
     return rec, loc
 
 
+def seed_shippable(
+    grades: dict[str, QualityGrade], ordered: tuple[CustomerOrderLine, TechnicalPackage]
+) -> dict[str, str]:
+    """A serial in production whose goods wait in the store and never leave (``ops/db/roles_check.sh``)."""
+    g = p8.Goods(grades=grades, ordered=ordered)
+    in_store(g, g.released(10))
+    order = CustomerOrder.objects.get(pk=g.line.order_id)
+    return {"serial": Serial.objects.get(pk=g.serial.pk).status, "order": order.status}
+
+
 def matched_shipment(ln: CustomerOrderLine, qty: int, dl: DispatchSalesDocumentLine) -> DispatchShipment:
     return match(shipment_for(ln, qty), [dl])
 
@@ -476,13 +487,32 @@ def closeout(serial: Serial, action: str, cause: str, by: User, **over: Any) -> 
 
 
 def follow(serial: Serial, cause: str, by: User) -> DispatchSerialCloseout | None:
-    """CLOSE or REOPEN when the quantities ask for it (INV-09-07)."""
+    """CLOSE or REOPEN when the quantities ask for it (INV-09-07); the serial and its order follow (09.6)."""
     f = facts(serial)
     done = f["ever_shipped"] and f["ordered"] == f["in_transit"] + f["delivered"] and not f["open_returns"]
     last = DispatchSerialCloseout.objects.filter(serial=serial).order_by("-seq").first()
-    if done == bool(last and last.action == "CLOSE"):
-        return None
-    return closeout(serial, "CLOSE" if done else "REOPEN", cause, by)
+    row = None
+    if done != bool(last and last.action == "CLOSE"):
+        row = closeout(serial, "CLOSE" if done else "REOPEN", cause, by)
+    if f["ever_shipped"]:
+        follow_status(serial, by)
+    return row
+
+
+def follow_status(serial: Serial, by: User) -> None:
+    """The steps of ``commercial.fulfilment.set_delivery_status`` as plain rows."""
+    with connection.cursor() as cur:
+        cur.execute("SELECT public.phase09_delivery_status(%s)", [serial.pk])
+        target = cur.fetchone()[0]
+    now = Serial.objects.get(pk=serial.pk).status
+    for status in DELIVERY_STEPS.get((now, target), ()):
+        Serial.objects.filter(pk=serial.pk).update(status=status)
+    order = CustomerOrderLine.objects.select_related("order").get(serial=serial).order
+    with connection.cursor() as cur:
+        cur.execute("SELECT public.phase09_order_delivery(%s)", [order.pk])
+        target = cur.fetchone()[0]
+    if target not in (None, order.status) and order.status != "ON_HOLD":
+        CustomerOrder.objects.filter(pk=order.pk).update(status=target, updated_by=by)
 
 
 def depart(sh: DispatchShipment, by: User | None = None) -> DispatchShipment:

@@ -497,7 +497,7 @@ function OrderView({ o, version }: { o: CustomerOrder; version: number }) {
           {o.status === "CONFIRMED" && can(PERM.orderRelease) ? (
             <button type="button" className="btn btn--primary" onClick={() => { action.reset(); setOp("release"); }} data-testid="order-release">ارسال به برنامه‌ریزی</button>
           ) : null}
-          {["CONFIRMED", "RELEASED_TO_PLAN", "ON_HOLD"].includes(o.status) && can(PERM.changeRequest) ? (
+          {["CONFIRMED", "RELEASED_TO_PLAN", "PARTIAL_FULFILLED", "ON_HOLD"].includes(o.status) && can(PERM.changeRequest) ? (
             <a className="btn btn--secondary" href={`#/changes/new/${o.order_id}`} data-testid="order-request-change">درخواست تغییر</a>
           ) : null}
         </div>

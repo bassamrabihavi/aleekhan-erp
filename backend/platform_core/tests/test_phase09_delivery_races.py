@@ -238,6 +238,7 @@ def test_a_closeout_is_caused_by_its_own_transaction(w: World) -> None:
             for x in f.living_picks(sh):
                 f.dispatch_entry(x, by)
             f.closeout(w.serial, "CLOSE", "DISPATCHED", who)
+            f.follow_status(w.serial, by)
 
     with pytest.raises(IntegrityError, match="ck_dispatch_serial_closeout_caused"):
         leave(early)
@@ -287,6 +288,7 @@ def test_departures_under_different_releases_wait_for_the_serial(w: World) -> No
         f.step(three, who, "DISPATCHED", dispatched_by=who, dispatched_at=Now())
         for x in f.living_picks(three):
             f.dispatch_entry(x, who)
+        f.follow_status(w.serial, who)
 
     result = _second_session_waits_for_first(lambda: f.depart(seven, by), leave)
     assert isinstance(result, DispatchShipment), result

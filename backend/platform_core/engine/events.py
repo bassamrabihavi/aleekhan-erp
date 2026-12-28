@@ -43,7 +43,7 @@ from .errors import EngineContractError
 SOURCE_SYSTEM: Final = "aleekhan-erp"
 # Newest platform_core migration this code was written for (provenance of every outbox row). Pinned to the
 # leaf of the migration graph by test_integration_events.py::test_schema_migration_head_is_the_graph_leaf.
-SCHEMA_MIGRATION_HEAD: Final = "platform_core.0908_phase09_delivery_rollback_guard"
+SCHEMA_MIGRATION_HEAD: Final = "platform_core.0909_phase09_delivery_status"
 SYNTHETIC_TEST_PREFIX: Final = "platform.synthetic."
 
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -561,6 +561,13 @@ _SPECS: tuple[EventSpec, ...] = (
         _ID_STATUS,
     ),
     _spec(
+        "identity.serial.delivery_status_changed",
+        PID,
+        "identity.serial",
+        "goods left, or are owed again: PARTIALLY_DELIVERED, DELIVERED, CLOSED; one event per step (09.6)",
+        _ID_STATUS,
+    ),
+    _spec(
         "identity.serial.snapshot_added",
         PID,
         "identity.serial",
@@ -583,6 +590,13 @@ _SPECS: tuple[EventSpec, ...] = (
         "commercial.customer_order",
         "order confirmed; every line got its serial in the same transaction (DEC-006 L-A, DEC-057)",
         {"id": U, "status": CODE, "version": N, "line_count": N},
+    ),
+    _spec(
+        "commercial.order.delivery_status_changed",
+        COM,
+        "commercial.customer_order",
+        "the serials of the order make it PARTIAL_FULFILLED or FULFILLED; no new order version (09.6)",
+        {"id": U, "status": CODE, "version": N},
     ),
     _spec(
         "commercial.order.changed",

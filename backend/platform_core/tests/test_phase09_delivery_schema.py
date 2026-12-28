@@ -575,6 +575,7 @@ def test_a_departure_entered_late_keeps_its_real_time_and_says_why(w: World) -> 
         f.step(sh, by, "DISPATCHED", dispatched_by=by, dispatched_at=at, **over)
         for row in f.living_picks(sh):
             f.dispatch_entry(row, by)
+        f.follow_status(w.serial, by)
 
     for reason in (f.REASON, None):  # yesterday, but before the match
         with refused("ck_dispatch_shipment_departure_time"):
@@ -877,6 +878,7 @@ def test_a_corrected_closing_names_its_cause(w: World) -> None:
         _result(sh, by, lost_qty=0)
         f.step(sh, by, "DISPATCHED")
         f.closeout(w.serial, "CLOSE", cause, who)
+        f.follow_status(w.serial, by)
 
     left_by = _fresh(sh).dispatched_by
     for who, cause in ((user(), "RESULT_CORRECTED"), (by, "DISPATCHED"), (left_by, "DISPATCHED")):
@@ -1648,6 +1650,7 @@ def test_a_reopening_names_its_cause_and_person(w: World) -> None:
 
     def reopened(cause: str, who: User) -> None:
         f.closeout(w.serial, "REOPEN", cause, who)
+        f.follow_status(w.serial, by)
 
     def opened() -> None:
         f.goods_return("DISPATCH_ENTRY_ERROR", 1, by, shipment_line=sl)

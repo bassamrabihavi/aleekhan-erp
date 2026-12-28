@@ -176,26 +176,12 @@ def test_golden_the_gate_story(w: Depot) -> None:
 
 
 # ====================================================================== the status of PHASE_02
-def _identity(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """What PHASE_02 has to offer, written past its guard, which refuses these states today (TEST-ONLY)."""
-    seen: list[str] = []
-
-    def status(_uow: Any, serial_id: Any, target: str) -> None:
-        seen.append(target)
-        Serial.objects.filter(pk=serial_id).update(status=target)
-
-    _triggers_off("identity_serial")
-    monkeypatch.setattr(partners, "SERIAL_STATUS", status)
-    return seen
-
-
 def _status(w: Depot) -> str:
     return str(delivery_reads.get_serial_closeout(w.wo.caller, w.rec.serial_id)["serial_status"])
 
 
-def test_the_serial_follows_and_its_replacement_leaves(w: Depot, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_serial_follows_and_its_replacement_leaves(w: Depot) -> None:
     dl = w.document(w.ln, 10)
-    seen = _identity(monkeypatch)
     three = w.gone(3, dl)
     assert _status(w) == "PARTIALLY_DELIVERED"
     w.gone(7, dl)
@@ -206,32 +192,22 @@ def test_the_serial_follows_and_its_replacement_leaves(w: Depot, monkeypatch: py
     w.judged(r, ("RELEASED", 1, w.rec))
     w.close(r)
     w.gone(1, w.document(w.ln, 1), (w.new_release(r), w.a, 1))
-    assert _status(w) == "CLOSED" and set(seen) == {"PARTIALLY_DELIVERED", "CLOSED"}
+    assert _status(w) == "CLOSED"
 
 
-def test_a_status_that_stays_closed_keeps_the_replacement_here(
+def test_a_command_that_forgets_the_serial_is_refused_at_its_commit(
     w: Depot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Why REOPEN must put the status back: C9-14."""
+    """Why REOPEN must put the status back: C9-14. The database asks for it, not only the services."""
     dl = w.document(w.ln, 10)
-    _identity(monkeypatch)
     three = w.gone(3, dl)
     w.gone(7, dl)
-    monkeypatch.setattr(partners, "SERIAL_STATUS", None)  # an Identity that knows CLOSE and no REOPEN
-    w.deliver(three, 2, 1)
-    r = w.count_in(w.refusal(), 1)
-    w.judged(r, ("RELEASED", 1, w.rec))
-    w.close(r)
-    assert _status(w) == "CLOSED" and w.quantities() == (7, 2, 1, 0)
-    sh = w.plan(1, w.document(w.ln, 1))
-    refused(lambda: w.pick(sh, (w.new_release(r), w.a, 1)), R9.SERIAL_NOT_SHIPPABLE)
-
-
-def test_until_then_nothing_is_written_to_the_serial(w: Depot) -> None:
-    before = Serial.objects.filter(pk=w.rec.serial_id).values().get()
-    w.gone(10)
-    assert Serial.objects.filter(pk=w.rec.serial_id).values().get() == before
-    assert w.history() == [("CLOSE", "DISPATCHED")]
+    p8.settle()
+    monkeypatch.setattr(partners, "serial_delivery", lambda *_a: None)
+    with pytest.raises(AleekhanError, match="ck_dispatch_serial_status_follows"):
+        w.deliver(three, 2, 1)
+    three.refresh_from_db()
+    assert _status(w) == "CLOSED" and w.quantities() == (10, 0, 0, 0)
 
 
 # ====================================================================== pick

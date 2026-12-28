@@ -7,9 +7,9 @@ minutes relative to ``horizon_from``, windows half-open ``[s, e)``); :func:`snap
 its canonical JSON. The run stores both; ``applyScenarioRun`` rebuilds the snapshot with the stored ``as_of``
 and refuses when the hash differs (``INPUT_SNAPSHOT_STALE``). Nothing is invented:
 
-* **demand** (C-194): ``planning_demand_v`` (CONFIRMED lines of RELEASED_TO_PLAN orders), limited to the
-  scenario's scope rows when it has any; serials with frozen operations of the COMMITTED version are
-  always in.
+* **demand** (C-194): ``planning_demand_v`` (CONFIRMED lines of released orders, the quantity still owed),
+  limited to the scenario's scope rows when it has any; serials with frozen operations of the COMMITTED
+  version are always in.
 * **operations** (INV-05-18): only from the OPC revision pinned by the serial's RELEASED technical package
   (else ``OPC_NOT_RELEASED``, the serial is not scheduled); optional operations are not scheduled;
   FINISH_START

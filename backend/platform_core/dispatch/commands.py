@@ -11,12 +11,13 @@ work to :func:`run`:
 so a shipment refused for quantity would stay refused after the quantity became free. The key is stored under
 a derived id, because the API layer keeps the same HTTP key for its own response in the same table.
 
-**Lock order:** count, shipment, return, order (shared), order lines, serial (shared), sales documents,
+**Lock order:** count, shipment, return, order, order lines, serial (shared), sales documents,
 document lines, work orders, batches, notice (Quality), QC release, deviation permit, receipt, discrepancy,
 location; rows of one kind in id order (:data:`LOCK_RANK` refuses a step backwards). The balance is locked
-last, by the ledger trigger. The rows that a call into Quality creates (notice, request) come after the
-location; nobody can wait for them, because nobody else sees them before the commit. READ COMMITTED: after a
-lock wait the newest committed row is read.
+last, by the ledger trigger. The order comes with the lines of a shipment that is picked or gone, not only
+shared: its status follows the delivery (09.6). The rows that a call into Quality creates (notice, request)
+come after the location; nobody can wait for them, because nobody else sees them before the commit.
+READ COMMITTED: after a lock wait the newest committed row is read.
 
 **Every UPDATE names its person** (REV-0948): :meth:`Command.update` is the only place that writes one.
 The stock ledger is written only by :meth:`Command.post`.
@@ -336,11 +337,12 @@ class Command:
         return obj
 
     def order_lines_of(self, shipment_id: uuid.UUID) -> None:
-        """All order lines of the shipment by their own id: the one way in after a departure (REV-0972)."""
+        """The orders of the shipment, then all its order lines by their own id: the one way in after a
+        departure (REV-0972)."""
         self._locked_by("phase09_lock_order_lines", shipment_id, LOCK_RANK[CustomerOrderLine])
 
     def facts_of(self, shipment_id: uuid.UUID) -> None:
-        """Orders and serials (shared), order lines, sales documents and their lines of the shipment."""
+        """Orders, order lines, serials (shared), sales documents and their lines of the shipment."""
         self._locked_by("phase09_lock_shipment_facts", shipment_id, LOCK_RANK[DispatchSalesDocumentLine])
 
     def _locked_by(self, function: str, shipment_id: uuid.UUID, rank: int) -> None:

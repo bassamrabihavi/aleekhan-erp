@@ -1,0 +1,24 @@
+# HEAD 2cc58226 plus the uncommitted work of 09.6 (0909), 2026-12-28T15:56:15Z: ALEEKHAN_TEST_DB_NAME=test_p09_mc0 python -m pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_phase02_engine_orders.py platform_core/tests/test_phase02_engine_changes.py platform_core/tests/test_phase02_engine_race.py platform_core/tests/test_phase02_engine_identity.py platform_core/tests/test_phase02_serial_allocation.py platform_core/tests/test_phase02_schema.py platform_core/tests/test_phase02_gate_followup.py platform_core/tests/test_phase02_step7_ops.py platform_core/tests/test_phase02_step7_pii.py platform_core/tests/test_phase02_step7_privacy.py platform_core/tests/test_api_phase02_contract.py platform_core/tests/test_api_phase02_flows.py platform_core/tests/test_api_phase02_inbox.py platform_core/tests/test_api_phase02_integration_access.py
+........................................................................ [ 11%]
+........................................................................ [ 23%]
+........................................................................ [ 34%]
+........................................................................ [ 46%]
+........................................................................ [ 57%]
+........................................................................ [ 69%]
+........................................................................ [ 80%]
+........................................................................ [ 92%]
+..................................F.............                         [100%]
+=================================== FAILURES ===================================
+_______________ test_contract_conventions_name_the_phase02_rules _______________
+platform_core/tests/test_api_phase02_contract.py:95: in test_contract_conventions_name_the_phase02_rules
+    assert conv["phase02_refusal_reasons"] == {r.value: c.value for r, c in REASON_CODE.items()}
+E   AssertionError: assert {'REQUIRED': ..._FAILED', ...} == {'REQUIRED': ..._FAILED', ...}
+E     
+E     Omitting 57 identical items, use -vv to show
+E     Right contains 1 more item:
+E     {'QTY_BELOW_SHIPPED': 'STATE_TRANSITION_NOT_ALLOWED'}
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase02_contract.py::test_contract_conventions_name_the_phase02_rules
+1 failed, 623 passed in 694.82s (0:11:34)
+exit=1

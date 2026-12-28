@@ -7,11 +7,13 @@ from __future__ import annotations
 
 import re
 from importlib import import_module
+from pathlib import Path
 from typing import Any
 
 import pytest
 from django.conf import settings
-from django.db import connection
+from django.db import connection, transaction
+from django.db.migrations import RunSQL
 
 from platform_core.devtools import phase09_factories as f
 from platform_core.devtools.phase01_factories import user
@@ -32,6 +34,7 @@ SEED = import_module(f"platform_core.migrations.{names.ROLLBACK_GUARD}")
 STOCK_SEED = import_module(f"platform_core.migrations.{names.STOCK_ROLLBACK_GUARD}")
 STOCK_GUARDS = import_module(f"platform_core.migrations.{names.STOCK_GUARDS}")
 DELIVERY_SEED = import_module(f"platform_core.migrations.{names.DELIVERY_ROLLBACK_GUARD}")
+STATUS = import_module(f"platform_core.migrations.{names.DELIVERY_STATUS}")
 PART_A = (names.CORE, names.GUARDS, names.ROLLBACK_GUARD)
 PART_B1 = (names.STOCK, names.STOCK_GUARDS, names.STOCK_ROLLBACK_GUARD)
 P08_HEAD = (names.APP, names.BEFORE)
@@ -41,7 +44,9 @@ pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("
 
 def test_reverse_to_the_phase08_head_and_forward_restore_the_same_schema() -> None:
     assert _leaf() == names.HEAD
-    before, catalogue = _snapshot(), _catalogue()
+    whole, catalogue = _snapshot(), _catalogue()
+    _migrate((names.APP, names.DELIVERY_ROLLBACK_GUARD))  # 0909 has its own test below
+    before = _snapshot()
     ours = [
         r for r in before["triggers"] if r[1].startswith("trg_dispatch_") and not r[0].startswith("dispatch_")
     ]
@@ -59,7 +64,7 @@ def test_reverse_to_the_phase08_head_and_forward_restore_the_same_schema() -> No
         assert _catalogue() == catalogue
     finally:
         _migrate(_leaf())
-    assert _snapshot() == before
+    assert _snapshot() == whole
     assert _catalogue() == catalogue
 
 
@@ -118,6 +123,109 @@ def test_reverse_of_the_delivery_brings_the_stock_side_back_as_it_was() -> None:
     assert _snapshot() == before
 
 
+def _views() -> list[tuple[Any, ...]]:
+    return _rows("SELECT viewname, definition FROM pg_views WHERE schemaname = 'public' ORDER BY 1")
+
+
+def test_the_delivery_states_replace_named_things_only_and_return_them_word_for_word() -> None:
+    """0909: eight functions, one view, one CHECK; three new triggers and four new functions."""
+    whole, views = _snapshot(), _views()
+    try:
+        _migrate((names.APP, names.DELIVERY_ROLLBACK_GUARD))
+        old, old_views = _snapshot(), _views()
+        texts = dict(_rows("SELECT proname, prosrc FROM pg_proc WHERE proname = ANY(%s)", [[*STATUS.BEFORE]]))
+        assert texts == {name: sql.split("$fn$")[1] for name, sql in STATUS.BEFORE.items()}
+        # the view is the one of 0047: the same text under another name gives the same definition
+        copy = STATUS.VIEW_BEFORE.replace("OR REPLACE VIEW public.planning_demand_v", "TEMP VIEW syn_copy")
+        with transaction.atomic(), connection.cursor() as cur:
+            cur.execute(copy)
+            cur.execute("SELECT pg_get_viewdef('syn_copy'::regclass)")
+            assert dict(old_views)["planning_demand_v"] == cur.fetchone()[0]
+            transaction.set_rollback(True)
+        changed = {part: {r[:2] for r in set(whole[part]) ^ set(old[part])} for part in whole}
+        assert {n for n, _hash in changed.pop("functions")} == {
+            *STATUS.BEFORE,
+            "phase09_delivery_status",
+            "phase09_order_delivery",
+            "phase09_check_order",
+            "phase09_delivery_state_follows",
+        }
+        triggers = {
+            ("identity_serial", "trg_dispatch_serial_status_follows"),
+            ("commercial_customer_order", "trg_dispatch_order_status_follows"),
+            ("commercial_customer_order_line", "trg_dispatch_line_quantity_follows"),
+        }
+        hold = ("commercial_customer_order", "ck_commercial_order_hold_consistent")
+        assert changed == {  # a constraint trigger is also a row of pg_constraint
+            "columns": set(),
+            "indexes": set(),
+            "constraints": {hold, *triggers},
+            "triggers": triggers,
+        }
+        assert {n for n, _text in set(views) ^ set(old_views)} == {"planning_demand_v"}
+    finally:
+        _migrate(_leaf())
+    assert (_snapshot(), _views()) == (whole, views)
+
+
+def test_the_replaced_texts_are_the_newest_ones() -> None:
+    """No migration between the source of a text and 0909 defines the function (or the view) again."""
+    sources = {
+        "identity_serial_guard": "0701",
+        "commercial_order_guard": "0023",
+        "commercial_line_guard": "0020",
+        "commercial_change_request_guard": "0025",
+        "phase06_separation_guard": "0052",
+        "phase09_lock_order_lines": "0907",
+        "phase09_lock_shipment_facts": "0907",
+        "phase09_check_serial": "0907",
+    }
+    assert set(sources) == set(STATUS.BEFORE)
+    folder = Path(__file__).parents[1] / "migrations"
+    earlier = sorted(f.stem for f in folder.glob("0*.py") if f.stem < names.DELIVERY_STATUS)
+    sql = {n[:4]: _forward_sql(n) for n in earlier}
+    for name, source in {**sources, "planning_demand_v": "0047"}.items():
+        made = re.compile(rf"CREATE (OR REPLACE )?(FUNCTION|VIEW) (public\.)?{name}\b")
+        assert max(n for n, text in sql.items() if made.search(text)) == source, name
+
+
+def _forward_sql(name: str) -> str:
+    operations = import_module(f"platform_core.migrations.{name}").Migration.operations
+    return "\n".join(str(op.sql) for op in operations if isinstance(op, RunSQL))
+
+
+def test_the_delivery_states_do_not_lose_a_state_on_the_way_back() -> None:
+    """A serial or an order in a state that the old guards do not know keeps 0909 in place."""
+    assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+    (ln,) = f.order_lines(1)
+    cases = (
+        ("identity_serial", ln.serial_id, "CLOSED"),
+        ("commercial_customer_order", ln.order_id, "PARTIAL_FULFILLED"),
+    )
+    for table, pk, state in cases:
+        ((was,),) = _rows(f"SELECT status FROM {table} WHERE id = %s", [pk])  # noqa: S608 - fixed names
+        _raw_status(table, pk, state)
+        try:
+            with pytest.raises(RuntimeError, match=rf"PHASE09_ROLLBACK_REFUSED: .*{table}"):
+                _migrate((names.APP, names.DELIVERY_ROLLBACK_GUARD))
+            assert _leaf()[1] in _applied()
+        finally:
+            _raw_status(table, pk, str(was))
+    try:
+        _migrate((names.APP, names.DELIVERY_ROLLBACK_GUARD))
+        assert names.DELIVERY_STATUS not in _applied()
+    finally:
+        _migrate(_leaf())
+
+
+def _raw_status(table: str, pk: Any, state: str) -> None:
+    """TEST-ONLY: a state without its goods, written with the guards off."""
+    with connection.cursor() as cur:
+        cur.execute("SET session_replication_role = replica")
+        cur.execute(f"UPDATE {table} SET status = %s WHERE id = %s", [state, pk])  # noqa: S608 - fixed names
+        cur.execute("SET session_replication_role = origin")
+
+
 def test_reverse_is_refused_while_a_delivery_row_exists() -> None:
     assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
     who = user().pk
@@ -134,7 +242,8 @@ def test_reverse_is_refused_while_a_delivery_row_exists() -> None:
     try:
         with pytest.raises(RuntimeError, match=r"PHASE09_ROLLBACK_REFUSED: .*dispatch_serial_closeout"):
             _migrate((names.APP, names.STOCK_ROLLBACK_GUARD))
-        assert set(names.MIGRATIONS) <= _applied()
+        # 0909 went first: this row stands alone, no serial and no order is in a state of the delivery
+        assert set(names.MIGRATIONS) - {names.DELIVERY_STATUS} <= _applied()
     finally:
         with connection.cursor() as cur:
             cur.execute("SET session_replication_role = replica")

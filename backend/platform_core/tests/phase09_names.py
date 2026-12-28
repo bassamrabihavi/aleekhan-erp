@@ -23,6 +23,8 @@ STOCK_ROLLBACK_GUARD: Final = "0905_phase09_fg_stock_rollback_guard"
 DELIVERY: Final = "0906_phase09_delivery"
 DELIVERY_GUARDS: Final = "0907_phase09_delivery_guards"
 DELIVERY_ROLLBACK_GUARD: Final = "0908_phase09_delivery_rollback_guard"
+# 09.6: the serial, its order and the firm demand follow the delivery (replaces functions of 02, 05, 06)
+DELIVERY_STATUS: Final = "0909_phase09_delivery_status"
 MIGRATIONS: Final = (
     CORE,
     GUARDS,
@@ -33,8 +35,9 @@ MIGRATIONS: Final = (
     DELIVERY,
     DELIVERY_GUARDS,
     DELIVERY_ROLLBACK_GUARD,
+    DELIVERY_STATUS,
 )
-HEAD: Final = (APP, DELIVERY_ROLLBACK_GUARD)
+HEAD: Final = (APP, DELIVERY_STATUS)
 CORE_TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{GUARDS}").PHASE09_TABLES
 STOCK_TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{STOCK_GUARDS}").STOCK_TABLES
 DELIVERY_TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{DELIVERY_GUARDS}").DELIVERY_TABLES

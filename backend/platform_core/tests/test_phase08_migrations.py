@@ -38,8 +38,11 @@ pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("
 
 def test_reverse_to_the_phase07_head_and_forward_restore_the_same_schema() -> None:
     assert _leaf() == p09.HEAD
-    before, catalogue = _snapshot(), _catalogue()
+    whole, catalogue = _snapshot(), _catalogue()
     try:
+        # 0909 replaces functions of earlier phases; ``test_phase09_migrations`` proves its reverse on its own
+        _migrate((p09.APP, p09.DELIVERY_ROLLBACK_GUARD))
+        before = _snapshot()
         _migrate(P07_HEAD)
         applied = _applied()
         assert not set(names.MIGRATIONS) & applied and names.BEFORE in applied
@@ -59,7 +62,7 @@ def test_reverse_to_the_phase07_head_and_forward_restore_the_same_schema() -> No
         assert _catalogue() == names.without_v80(catalogue)
     finally:
         _migrate(_leaf())
-    assert _snapshot() == before
+    assert _snapshot() == whole
     assert _catalogue() == catalogue
 
 

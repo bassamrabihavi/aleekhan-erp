@@ -1,0 +1,54 @@
+# commit dc4370fc plus the uncommitted connection of shipped_quantities; repeated because the container stopped, 2026-12-28T15:03:38Z
+...F.F.FF                                                                [100%]
+=================================== FAILURES ===================================
+__________ test_0042_reverse_is_refused_while_a_user_holds_a_v40_role __________
+platform_core/tests/test_phase04_migrations.py:236: in test_0042_reverse_is_refused_while_a_user_holds_a_v40_role
+    from platform_core.devtools.phase02_engine import holder
+platform_core/devtools/phase02_engine.py:19: in <module>
+    from platform_core.commercial import changes, orders
+platform_core/commercial/changes.py:74: in <module>
+    from . import fulfilment, ports
+platform_core/commercial/fulfilment.py:24: in <module>
+    from platform_core.product_identity.serials import move_delivery_status
+E   ImportError: cannot import name 'move_delivery_status' from 'platform_core.product_identity.serials' (/home/user/aleekhan-erp/backend/platform_core/product_identity/serials.py)
+_ test_0044_backfills_the_pins_of_a_package_released_before_it_from_its_release_event _
+platform_core/tests/test_phase04_migrations.py:318: in test_0044_backfills_the_pins_of_a_package_released_before_it_from_its_release_event
+    from platform_core.devtools.phase02_engine import chain, holder
+platform_core/devtools/phase02_engine.py:19: in <module>
+    from platform_core.commercial import changes, orders
+platform_core/commercial/changes.py:74: in <module>
+    from . import fulfilment, ports
+platform_core/commercial/fulfilment.py:24: in <module>
+    from platform_core.product_identity.serials import move_delivery_status
+E   ImportError: cannot import name 'move_delivery_status' from 'platform_core.product_identity.serials' (/home/user/aleekhan-erp/backend/platform_core/product_identity/serials.py)
+____________ test_0045_reverse_is_refused_while_a_column_map_exists ____________
+platform_core/tests/test_phase04_migrations.py:389: in test_0045_reverse_is_refused_while_a_column_map_exists
+    from platform_core.devtools.phase02_engine import holder
+platform_core/devtools/phase02_engine.py:19: in <module>
+    from platform_core.commercial import changes, orders
+platform_core/commercial/changes.py:74: in <module>
+    from . import fulfilment, ports
+platform_core/commercial/fulfilment.py:24: in <module>
+    from platform_core.product_identity.serials import move_delivery_status
+E   ImportError: cannot import name 'move_delivery_status' from 'platform_core.product_identity.serials' (/home/user/aleekhan-erp/backend/platform_core/product_identity/serials.py)
+_________ test_0045_reverse_is_refused_while_a_dry_run_job_run_exists __________
+platform_core/tests/test_phase04_migrations.py:430: in test_0045_reverse_is_refused_while_a_dry_run_job_run_exists
+    from platform_core.tests.test_phase04_integration import seed_phase04_integration
+/tmp/v2/lib/python3.12/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+platform_core/tests/test_phase04_integration.py:30: in <module>
+    from platform_core.devtools.phase02_engine import Who, holder
+platform_core/devtools/phase02_engine.py:19: in <module>
+    from platform_core.commercial import changes, orders
+platform_core/commercial/changes.py:74: in <module>
+    from . import fulfilment, ports
+platform_core/commercial/fulfilment.py:24: in <module>
+    from platform_core.product_identity.serials import move_delivery_status
+E   ImportError: cannot import name 'move_delivery_status' from 'platform_core.product_identity.serials' (/home/user/aleekhan-erp/backend/platform_core/product_identity/serials.py)
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase04_migrations.py::test_0042_reverse_is_refused_while_a_user_holds_a_v40_role
+FAILED platform_core/tests/test_phase04_migrations.py::test_0044_backfills_the_pins_of_a_package_released_before_it_from_its_release_event
+FAILED platform_core/tests/test_phase04_migrations.py::test_0045_reverse_is_refused_while_a_column_map_exists
+FAILED platform_core/tests/test_phase04_migrations.py::test_0045_reverse_is_refused_while_a_dry_run_job_run_exists
+4 failed, 5 passed in 1045.78s (0:17:25)
+exit=1

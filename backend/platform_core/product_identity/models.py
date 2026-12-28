@@ -712,10 +712,10 @@ class SerialCounter(models.Model):
 class SerialStatus(models.TextChoices):
     ALLOCATED = "ALLOCATED", "Allocated at order confirm (DEC-006 L-A)"
     CANCELLED = "CANCELLED", "Cancelled; the number is never re-used (DEC-059)"
-    # reserved for later phases (contract enum); not written in PHASE_02
+    # written by PHASE_07 (IN_PRODUCTION) and, through commercial.fulfilment, by PHASE_09
     IN_PRODUCTION = "IN_PRODUCTION", "In production (PHASE_07)"
     PARTIALLY_DELIVERED = "PARTIALLY_DELIVERED", "Partially delivered (PHASE_09)"
-    DELIVERED = "DELIVERED", "Delivered (PHASE_09)"
+    DELIVERED = "DELIVERED", "Delivered (PHASE_09)"  # only passed on the way to CLOSED (DEC-020)
     CLOSED = "CLOSED", "Closed (DEC-020)"
 
 

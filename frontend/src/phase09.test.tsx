@@ -633,7 +633,7 @@ describe("delivery and returns", () => {
   it("the history of a serial: why it closed and opened, and no manual command", async () => {
     serve(ALL, {
       "GET /dispatch/commitments": () => page([commit(1)]),
-      [`GET /dispatch/serials/${uid("5e", 1)}/closeout`]: () => json({ serial_id: uid("5e", 1), serial_number: "900001", serial_status: "IN_PRODUCTION", quantities: { ordered_qty: 10, in_transit_qty: 0, delivered_qty: 9, net_shipped_qty: 9, outstanding_qty: 1 }, open_returns: 1, open_discrepancies: 0, history: [{ seq: 1, action: "CLOSE", cause: "DISPATCHED", net_shipped_qty: 10, triggered_by: ME, recorded_at: NOW }, { seq: 2, action: "REOPEN", cause: "GOODS_REFUSED", net_shipped_qty: 9, triggered_by: ME, recorded_at: NOW }] }),
+      [`GET /dispatch/serials/${uid("5e", 1)}/closeout`]: () => json({ serial_id: uid("5e", 1), serial_number: "900001", serial_status: "PARTIALLY_DELIVERED", quantities: { ordered_qty: 10, in_transit_qty: 0, delivered_qty: 9, net_shipped_qty: 9, outstanding_qty: 1 }, open_returns: 1, open_discrepancies: 0, history: [{ seq: 1, action: "CLOSE", cause: "DISPATCHED", net_shipped_qty: 10, triggered_by: ME, recorded_at: NOW }, { seq: 2, action: "REOPEN", cause: "GOODS_REFUSED", net_shipped_qty: 9, triggered_by: ME, recorded_at: NOW }] }),
     });
     open();
     await userEvent.click(await screen.findByTestId("commitment-history"));
@@ -641,7 +641,7 @@ describe("delivery and returns", () => {
     expect(await within(d).findByTestId("closeout-state")).toHaveTextContent("باز است");
     expect(within(d).getByTestId("closeout-outstanding")).toHaveTextContent("۱");
     expect(within(d).getByTestId("closeout-history")).toHaveTextContent("مشتری بخشی را نپذیرفت");
-    expect(within(d).queryByText("IN_PRODUCTION")).toBeNull();
+    expect(within(d).queryByText("PARTIALLY_DELIVERED")).toBeNull();
   });
 });
 
