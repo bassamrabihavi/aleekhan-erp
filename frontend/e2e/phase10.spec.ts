@@ -12,6 +12,8 @@
 //   MAT-01: a material price proposed by supply, approved by the supply manager who has no material list (403 texts)
 //   QUOTE-01: draft -> review and issue by ANOTHER person (MFA) -> read-only -> withdrawn; no margin for the officer
 //   QUOTE-02 (P10-D13): a replaced price makes an estimate outdated: warning, no review, refused at issue; a fresh one works
+//   REVIEW-01 (P10-D16): Finance is not offered an estimate that the owner reviews; the owner alone on page 34, amounts
+//          only after a fresh MFA, then the review
 //   SKILL-01 (page 38): the level scale is refused 409 (P10-D6); certificate; training started and completed
 //   PAY-01: a value needs a purpose and a fresh MFA, one logged view, and leaves on hide, route change, page hidden,
 //          time and logout; it is never in storage, cookies, URL, title, console or another response
@@ -27,7 +29,7 @@ import { expect, test, type Locator, type Page, type Response } from "@playwrigh
 
 import { answerStepUp, expectNoAxeViolations, SYN_LABEL } from "./phase01-helpers";
 import { login, type Session } from "./phase02-helpers";
-import { replaceBom10, seedPhase10, shots10, type Seed10, type Who10 } from "./phase10-helpers";
+import { ageMfa10, replaceBom10, seedPhase10, shots10, type Seed10, type Who10 } from "./phase10-helpers";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(300_000);
@@ -181,9 +183,14 @@ test("PRICE-01 (page 34): an estimate made in the UI is COMPLETE with approved i
 test("PRICE-02: finance reviews a complete synthetic estimate (four eyes)", async ({ browser }) => {
   const { page: p, totp } = await who("fin", browser);
   await go(p, "/pricing", "page-pricing");
-  const row = p.getByTestId("estimate-row").filter({ has: p.getByRole("cell", { name: "۲٬۰۰۰", exact: true }) }).first();
-  await row.getByTestId("estimate-open").or(row.getByText("نمایش داده شده")).first().click();
+  // one that Finance reviews: another estimate of this quantity is the owner's (P10-D16), a third is outdated
+  const mine = await p.evaluate(async () => {
+    const all = (await (await fetch("/api/v1/costing/estimates?page_size=100")).json()) as { items: { id: string; quantity: string; review_by: string; status: string; known_outdated?: boolean }[] };
+    return all.items.find((e) => Number(e.quantity) === 2000 && e.review_by === "FINANCE" && e.status === "CALCULATED" && !e.known_outdated)?.id;
+  });
+  await go(p, `/pricing/estimates/${mine ?? "none"}`, "page-pricing");
   await expect(p.getByTestId("kpi-quantity")).toContainText("۲٬۰۰۰");
+  await expect(p.getByTestId("review-by")).toContainText("با مدیر مالی است");
   await p.getByTestId("estimate-review").click();
   await p.getByTestId("estimate-review-dialog-text").fill(`بازبینی ساختگی ${RUN}`);
   await p.getByTestId("estimate-review-dialog-submit").click();
@@ -442,19 +449,34 @@ test("RATE-02: HR runs, cost proposes from the run, finance approves; hidden rat
   await c.getByTestId("why-summary").click();
   await expect(c.getByTestId("why-RATE_MISSING")).toContainText("سربار");
   await shots10(c, "pricing-overhead-missing", async () => { await expect(c.getByTestId("why-RATE_MISSING")).toBeVisible(); });
-  // an estimate with a hidden labour rate: no amount at all for Finance, and the reason
+  // an estimate with a hidden labour rate: no amount at all for Finance, no reason, and the owner reviews it (P10-D16)
   await go(f, `/pricing/estimates/${seed.w.hidden_estimate_id}`, "page-pricing");
-  await expect(f.getByTestId("breakdown-restricted")).toContainText("نرخ دستمزد و همه مبلغ‌ها پنهان‌اند");
+  await expect(f.getByTestId("breakdown-restricted")).toContainText("مبلغ‌های این برآورد برای نقش شما پنهان‌اند");
   await expect(f.getByTestId("kpi-total")).toContainText("دسترسی محدود");
-  await expect(f.getByTestId("kpi-total")).toContainText("نرخ دستمزد پنهان است");
+  await expect(f.getByTestId("kpi-total")).toContainText("در این برآورد پنهان است");
   await expect(f.getByTestId("breakdown-table")).not.toContainText(/[۰-۹]+ ریال/);
   await shots10(f, "pricing-hidden-rate", async () => { await expect(f.getByTestId("breakdown-restricted")).toBeVisible(); });
-  await f.getByTestId("estimate-review").click();
-  await expect(f.getByTestId("review-unseen")).toContainText("بدون دیدن هیچ مبلغی"); // REV-1267
+  await expect(f.getByTestId("review-by")).toContainText("با مالک است");
+  await expect(f.getByTestId("estimate-review")).toHaveCount(0);
+  await expect(f.getByTestId("estimate-review-disabled")).toHaveAttribute("title", "بازبینی این برآورد با مالک است.");
+  await expect(f.getByTestId("page-pricing")).not.toContainText(/دستمزد پنهان|محرمانگی|حقوق/);
   await expectNoAxeViolations(f);
-  await shots10(f, "pricing-review-unseen", async () => { await expect(f.getByTestId("review-unseen")).toBeVisible(); });
-  await f.keyboard.press("Escape");
+  expect(await postReview(f, seed.w.hidden_estimate_id)).toEqual({ status: 403, codes: ["ESTIMATE_REVIEW_BY_OWNER"] }); // past the page
 });
+
+/** The review sent without the page: what the server says to this session. */
+async function postReview(page: Page, estimateId: string): Promise<{ status: number; codes: string[] }> {
+  return page.evaluate(async (id) => {
+    const at = `/api/v1/costing/estimates/${id}`;
+    const read = await fetch(at);
+    await read.text(); // read to the end: PAY-03 checks every answer
+    const etag = read.headers.get("ETag") ?? "";
+    const csrf = document.cookie.split("; ").find((c) => c.toLowerCase().includes("csrf"))?.split("=")[1] ?? "";
+    const r = await fetch(`${at}/review`, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": csrf, "If-Match": etag, "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ note: "synthetic check" }) });
+    const body = (await r.json()) as { errors?: { code: string }[] };
+    return { status: r.status, codes: (body.errors ?? []).map((x) => x.code) };
+  }, estimateId);
+}
 
 test("MAT-01: a material price proposed by supply; the supply manager approves it without the material list (MFA)", async ({ browser }) => {
   const sup = await who("sup", browser);
@@ -575,6 +597,57 @@ test("CUR-01 (P10-D2): one choice shows toman on page 34 and the rates, only for
   await expect(m.getByTestId("page-pricing")).not.toContainText(/دستمزد پنهان|محرمانگی|حقوق/);
   await expectNoAxeViolations(m);
   await shots10(m, "pricing-hidden-commercial-manager", async () => { await expect(m.getByTestId("kpi-total")).toContainText("نشان داده نمی‌شود"); });
+});
+
+test("REVIEW-01 (P10-D16): the owner alone on page 34: amounts only after a fresh MFA, then the review; the estimates of Finance stay with Finance", async ({ browser }) => {
+  const { page: o, totp } = await who("owner", browser);
+  const refused: string[] = [];
+  const costing: string[] = [];
+  o.on("response", (r) => {
+    if (!r.url().includes("/api/v1/costing/")) return;
+    costing.push(r.url());
+    if (r.status() >= 400) refused.push(`${String(r.status())} ${r.url()}`);
+  });
+  ageMfa10(seed.people.owner.username);
+  await go(o, "/", "page-home");
+  await o.locator('nav a[href="#/pricing"]').first().click();
+  await expect(o.getByTestId("page-pricing")).toBeVisible();
+  await go(o, `/pricing/estimates/${seed.w.hidden_estimate_id}`, "page-pricing");
+  // locked: who reviews, no amount, no review, no part of another role, no error
+  await expect(o.getByTestId("review-by")).toContainText("با مالک است");
+  await expect(o.getByTestId("amounts-show")).toBeVisible();
+  await expect(o.getByTestId("kpi-total")).toContainText("دسترسی محدود");
+  await expect(o.getByTestId("breakdown-table")).not.toContainText(/[۰-۹]+ ریال/);
+  for (const absent of ["estimate-review", "estimate-review-disabled", "quote-new", "quote-new-disabled", "versions-filter", "quote-row"]) await expect(o.getByTestId(absent), absent).toHaveCount(0);
+  await expect(o.locator('main a[href="#/pricing/rates"], main a[href="#/pricing/material-prices"]')).toHaveCount(0);
+  await expect(o.locator("main").getByRole("alert")).toHaveCount(0);
+  await expect(o.getByTestId("page-pricing")).not.toContainText(/دستمزد پنهان|محرمانگی|حقوق/);
+  await expectNoAxeViolations(o);
+  await shots10(o, "pricing-owner-locked", async () => { await expect(o.getByTestId("amounts-show")).toBeVisible(); });
+  // an estimate of Finance is not his to review
+  await go(o, `/pricing/estimates/${seed.w.aged.calculated_id}`, "page-pricing");
+  await expect(o.getByTestId("review-by")).toContainText("با مدیر مالی است");
+  await expect(o.getByTestId("estimate-review")).toHaveCount(0);
+  expect(refused).toEqual([]);
+  expect(costing.length).toBeGreaterThan(0);
+  expect(costing.filter((u) => /quotes|rate-cards|material-prices|labour-rate/.test(u))).toEqual([]);
+  expect(await postReview(o, seed.w.aged.calculated_id)).toEqual({ status: 403, codes: ["ESTIMATE_REVIEW_BY_FINANCE"] });
+  // a fresh MFA shows the amounts; from here on no picture is taken
+  await go(o, `/pricing/estimates/${seed.w.hidden_estimate_id}`, "page-pricing");
+  await o.getByTestId("amounts-show").click();
+  expect(await answerStepUp(o, totp)).toBe(true);
+  await expect(o.getByTestId("kpi-total")).toContainText(/[۰-۹]+ ریال/);
+  await expect(o.getByTestId("breakdown-table")).toContainText(/[۰-۹]+ ریال/);
+  await o.getByTestId("estimate-review").click();
+  await expect(o.getByTestId("review-total")).toContainText(/[۰-۹]+ ریال/);
+  await expectNoAxeViolations(o);
+  await o.getByTestId("estimate-review-dialog-text").fill(`بازبینی ساختگی ${RUN}`);
+  await o.getByTestId("estimate-review-dialog-submit").click();
+  await answerStepUp(o, totp, 2000);
+  await expect(o.getByTestId("estimate-review-dialog")).toBeHidden();
+  await expect(o.getByTestId("estimate-status")).toContainText("بازبینی‌شده");
+  await expect(o.getByTestId("review-by")).toHaveCount(0);
+  await go(o, "/", "page-home");
 });
 
 test("QUOTE-02 (P10-D13): a replaced price makes an estimate outdated; the offer is refused at issue and works on a fresh estimate", async ({ browser }) => {

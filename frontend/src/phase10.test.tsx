@@ -20,6 +20,7 @@ import { barShare, comparison, componentRows, faNumber, moneyInput, perUnit, qua
 import { NAV } from "./lib/nav";
 import { PAY_VISIBLE_MS } from "./lib/payReveal";
 import { periodOf } from "./lib/period10";
+import { AMOUNTS_VISIBLE_MS, dropAmounts } from "./lib/review10";
 import { PayBox } from "./pages/HrPay";
 import { HrSkillsPage } from "./pages/HrSkillsPage";
 import { ManagementReportPage } from "./pages/ManagementReportPage";
@@ -450,12 +451,13 @@ describe("10.5b estimate", () => {
     expect(screen.getByTestId("component-OVERHEAD")).toHaveTextContent(/سربار.*نرخ سربار ثبت نشده.*دقیقه کار × نرخ سربار/);
     expect(screen.getByTestId("why-RATE_MISSING")).toHaveTextContent("سربار");
   });
-  it("Finance with a hidden labour rate is told why every amount is closed", async () => {
+  it("Finance is told that every amount of this estimate is hidden, without a reason (P10-D16)", async () => {
     await show(est(1, "10"));
-    expect(screen.getByTestId("breakdown-restricted")).toHaveTextContent("نرخ دستمزد و همه مبلغ‌ها پنهان‌اند");
+    expect(screen.getByTestId("breakdown-restricted")).toHaveTextContent("مبلغ‌های این برآورد برای نقش شما پنهان‌اند");
+    expect(document.querySelector(".page")?.textContent).not.toMatch(/دستمزد پنهان|محرمانگی|حقوق/);
     expect(screen.getByTestId("kpi-total")).toHaveTextContent(RESTRICTED);
-    for (const k of ["kpi-total", "kpi-unit", "kpi-prices"]) { // REV-1263: the true reason also in the cards
-      expect(screen.getByTestId(k)).toHaveTextContent("نرخ دستمزد پنهان است");
+    for (const k of ["kpi-total", "kpi-unit", "kpi-prices"]) { // REV-1263: not «closed to your role»
+      expect(screen.getByTestId(k)).toHaveTextContent("در این برآورد پنهان است");
       expect(screen.getByTestId(k)).not.toHaveTextContent("برای نقش شما بسته است");
     }
   });
@@ -481,21 +483,6 @@ describe("10.5b estimate", () => {
     expect(problemWhy("COMPONENT_POLICY_MISSING")).toBe(PROBLEM_FA.COMPONENT_POLICY_MISSING?.why);
     expect(problemWhy("RATE_MISSING", true)).toBe(PROBLEM_FA.RATE_MISSING?.why);
   });
-  it("REV-1267: the review says that it is made without seeing any amount, and only then", async () => {
-    const open = async (over: Partial<Estimate>, perms: string[]): Promise<void> => {
-      cleanup();
-      const e = est(1, "10", { created_by: id(5), ...over } as Partial<Estimate>);
-      stubFetch({ "/api/v1/costing/estimates": page([e]), [`/api/v1/costing/estimates/${e.id}`]: () => json(e, 200, { ETag: '"1"' }), "/api/v1/costing/quotes": page([]) });
-      render(<Shell perms={[PERM10.estimateRead, PERM10.estimateReview, ...perms]} qc={client()}><PricingPage estimateId={e.id} /></Shell>);
-      fireEvent.click(await screen.findByTestId("estimate-review"));
-    };
-    await open({}, [PERM10.breakdownRead]);
-    expect(screen.getByTestId("review-unseen")).toHaveTextContent(/محرمانگی حقوق.*بدون دیدن هیچ مبلغی/);
-    await open({}, []);
-    expect(screen.getByTestId("review-unseen")).toHaveTextContent(/برای نقش شما بسته است.*بدون دیدن هیچ مبلغی/);
-    await open({ total_amount_rial: "500", unit_cost_rial: "50", lines: [line("MATERIAL", "500")] }, [PERM10.breakdownRead]);
-    expect(screen.queryByTestId("review-unseen")).toBeNull();
-  });
 });
 
 describe("10.5c outdated estimates (P10-D13)", () => {
@@ -503,10 +490,10 @@ describe("10.5c outdated estimates (P10-D13)", () => {
   const COST = [PERM10.estimateRead, PERM10.estimateManage, PERM10.breakdownRead, PERM10.estimateReview];
   const show = async (e: Estimate, perms: readonly string[] = COST, more: Parameters<typeof stubFetch>[0] = {}) => {
     stubFetch({ "/api/v1/costing/estimates": page([{ ...e, outdated_kinds: undefined }]), [`/api/v1/costing/estimates/${e.id}`]: () => json(e, 200, { ETag: '"1"' }), "/api/v1/costing/quotes": page([]), ...more });
-    render(<Shell perms={perms} qc={client()}><PricingPage estimateId={e.id} /></Shell>);
+    render(<Shell perms={perms} qc={client()} over={{ rolesFor: () => new Set(["finance_manager"]) }}><PricingPage estimateId={e.id} /></Shell>);
     await screen.findByTestId("breakdown-table");
   };
-  const full = (kinds: string[] | undefined, over: Partial<Estimate> = {}) => est(1, "300", { total_amount_rial: "900", unit_cost_rial: "3", lines: [line("MATERIAL", "900")], ...(kinds ? { outdated_kinds: kinds } : {}), ...over });
+  const full = (kinds: string[] | undefined, over: Partial<Estimate> = {}) => est(1, "300", { review_by: "FINANCE", total_amount_rial: "900", unit_cost_rial: "3", lines: [line("MATERIAL", "900")], ...(kinds ? { outdated_kinds: kinds } : {}), ...over });
 
   it("every kind has a Persian name; «نرخ» is any rate", () => {
     for (const k of ALL) expect(OUTDATED_FA[k], k).toMatch(/[آ-ی]/);
@@ -1059,6 +1046,126 @@ describe("10.5e toman for reading (P10-D2)", () => {
     fireEvent.click(await screen.findByTestId("pay-new"));
     expect(screen.getByTestId("pay-new-dialog")).toHaveTextContent("مبلغ پیشنهادی (ریال)");
     expect(screen.getByTestId("pay-new-dialog")).not.toHaveTextContent("تومان");
+  });
+});
+
+describe("10.5g who reviews an estimate (P10-D16)", () => {
+  const OWNER = [PERM10.estimateRead, PERM10.estimateReview, PERM10.breakdownRead, PERM10.marginRead, PERM10.payRead];
+  const FIN = [PERM10.estimateRead, PERM10.estimateReview, PERM10.breakdownRead, PERM10.marginRead, PERM10.quoteRead];
+  const amounts: Partial<Estimate> = { total_amount_rial: "500", unit_cost_rial: "50", lines: [line("MATERIAL", "500")] };
+  /** `fresh` is the server's MFA window: without it the answers have no amounts. */
+  const show = async (role: string, perms: readonly string[], over: Partial<Estimate>, opt: { fresh?: boolean; step?: () => Promise<void>; review?: () => Response; n?: number } = {}) => {
+    cleanup();
+    const mfa = { fresh: opt.fresh ?? true };
+    const e = est(opt.n ?? 1, "10", { outdated_kinds: [], ...over });
+    const now = (): Estimate => (mfa.fresh ? { ...e, ...amounts } : e);
+    const sent = vi.fn();
+    stubFetch({
+      "/api/v1/costing/estimates": () => json({ items: [now()], page: { page_size: 100, next_cursor: null } }),
+      [`/api/v1/costing/estimates/${e.id}`]: () => json(now(), 200, { ETag: '"1"' }),
+      [`/api/v1/costing/estimates/${e.id}/review`]: () => { sent(); return opt.review?.() ?? json({ ...now(), status: "REVIEWED" }); },
+      "/api/v1/costing/quotes": page([]),
+    });
+    const step = vi.fn(opt.step ?? (() => { mfa.fresh = true; return Promise.resolve(); }));
+    const qc = client();
+    const ui = render(<Shell perms={perms} qc={qc} over={{ rolesFor: () => new Set([role]), requireStepUp: step }}><PricingPage estimateId={e.id} /></Shell>);
+    await screen.findByTestId("component-OVERHEAD");
+    return { sent, step, qc, ui, mfa };
+  };
+  const text = (): string => document.querySelector(".page")?.textContent ?? "";
+  const note = (): void => { fireEvent.change(screen.getByTestId("estimate-review-dialog-text"), { target: { value: "یادداشت ساختگی" } }); };
+
+  it("says who reviews, to every reader, and never a reason", async () => {
+    await show("cost_officer", [PERM10.estimateRead], { review_by: "OWNER" }, { fresh: false });
+    expect(screen.getByTestId("review-by")).toHaveTextContent("بازبینی این برآورد با مالک است.");
+    expect(text()).not.toMatch(/دستمزد پنهان|حقوق|محرمانگی|یک نفر/);
+    await show("cost_officer", [PERM10.estimateRead], { review_by: "FINANCE" });
+    expect(screen.getByTestId("review-by")).toHaveTextContent("بازبینی این برآورد با مدیر مالی است.");
+    await show("cost_officer", [PERM10.estimateRead], { review_by: "OWNER", status: "REVIEWED" });
+    expect(screen.queryByTestId("review-by")).toBeNull();
+  });
+  it("offers the review only to the role that reviews this one", async () => {
+    const offered = async (role: string, perms: readonly string[], by: Estimate["review_by"]): Promise<string | null> => {
+      await show(role, perms, by ? { review_by: by } : {});
+      return screen.queryByTestId("estimate-review") ? null : screen.getByTestId("estimate-review-disabled").getAttribute("title");
+    };
+    expect(await offered("finance_manager", FIN, "FINANCE")).toBeNull();
+    expect(await offered("finance_manager", FIN, "OWNER")).toBe("بازبینی این برآورد با مالک است.");
+    expect(await offered("owner_admin", OWNER, "OWNER")).toBeNull();
+    expect(await offered("owner_admin", OWNER, "FINANCE")).toBe("بازبینی این برآورد با مدیر مالی است.");
+    expect(await offered("cost_officer", [PERM10.estimateRead], "FINANCE")).toMatch(/مدیر مالی/);
+    expect(await offered("finance_manager", FIN, undefined)).toMatch(/معلوم نیست/);
+  });
+  it("owner without a fresh MFA: no review; the code is asked for and the estimate is read again", async () => {
+    const { step } = await show("owner_admin", OWNER, { review_by: "OWNER" }, { fresh: false });
+    expect(screen.queryByTestId("estimate-review")).toBeNull();
+    expect(screen.getByTestId("breakdown-restricted")).toHaveTextContent(/کد تازه MFA.*ثبت می‌شود/);
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("با کد تازه MFA دیده می‌شود");
+    fireEvent.click(screen.getByTestId("amounts-show"));
+    await screen.findByTestId("estimate-review");
+    expect(step).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال");
+    expect(screen.queryByTestId("amounts-show")).toBeNull();
+  });
+  it("amounts that stay absent after the code leave the review closed and say so", async () => {
+    await show("owner_admin", OWNER, { review_by: "OWNER" }, { fresh: false, step: () => Promise.resolve() });
+    fireEvent.click(screen.getByTestId("amounts-show"));
+    expect(await screen.findByTestId("action-error")).toHaveTextContent("بدون کد تازه MFA نشان داده نمی‌شوند");
+    expect(screen.queryByTestId("estimate-review")).toBeNull();
+    expect(screen.getByTestId("amounts-show")).toBeEnabled();
+  });
+  it("the owner reviews with the total in the dialog; when the amounts leave the page nothing can be sent", async () => {
+    const { sent, qc, mfa } = await show("owner_admin", OWNER, { review_by: "OWNER" });
+    fireEvent.click(screen.getByTestId("estimate-review"));
+    expect(screen.getByTestId("review-total")).toHaveTextContent("۵۰۰ ریال");
+    note();
+    expect(screen.getByTestId("estimate-review-dialog-submit")).toBeEnabled();
+    mfa.fresh = false;
+    act(() => { dropAmounts(qc); });
+    const unseen = await screen.findByTestId("review-unseen");
+    expect(screen.getByTestId("estimate-review-dialog-submit")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("estimate-review-dialog-submit"));
+    expect(sent).not.toHaveBeenCalled();
+    fireEvent.click(within(unseen).getByTestId("amounts-show"));
+    await screen.findByTestId("review-total");
+    fireEvent.click(screen.getByTestId("estimate-review-dialog-submit"));
+    await waitFor(() => { expect(screen.queryByTestId("estimate-review-dialog")).toBeNull(); });
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+  it("the amounts leave the screen after fifteen minutes, and the cache with the page", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const kept = (qc: QueryClient): string => JSON.stringify(qc.getQueryCache().getAll().map((q) => q.state.data ?? null));
+    const left = await show("owner_admin", OWNER, { review_by: "OWNER" });
+    expect(kept(left.qc)).toMatch(/"500"/);
+    left.ui.unmount();
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(kept(left.qc)).not.toMatch(/"500"|"50"/);
+    const { qc } = await show("owner_admin", OWNER, { review_by: "OWNER" });
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال");
+    act(() => { vi.advanceTimersByTime(AMOUNTS_VISIBLE_MS); });
+    await waitFor(() => { expect(screen.getByTestId("kpi-total")).toHaveTextContent(RESTRICTED); });
+    expect(kept(qc)).not.toMatch(/"500"|"50"/);
+  });
+  it.each([["ESTIMATE_REVIEW_BY_OWNER", /با مالک است/, /از مالک بخواهید/], ["ESTIMATE_REVIEW_BY_FINANCE", /با مدیر مالی است/, /از مدیر مالی بخواهید/]])("the refusal %s has its text and next step, without a reason", (code, reason, next) => {
+    const { container } = render(<ActionError10 error={new ApiError({ kind: "problem", status: 403, code: "ACCESS_DENIED", messageFa: "دسترسی ندارید.", fieldErrors: [{ field: "id", code }] })} />);
+    expect(container).toHaveTextContent(reason);
+    expect(container).toHaveTextContent(next);
+    expect(container).not.toHaveTextContent(/دستمزد|حقوق|محرمانگی|نرخ/);
+  });
+  it("the maker: refused once by the server, not offered again", async () => {
+    await show("finance_manager", FIN, { review_by: "FINANCE" }, { n: 77, review: () => problem({ code: "SELF_APPROVAL_FORBIDDEN", message_fa: "سازنده تأیید نمی‌کند.", request_id: id(9) }, 403) });
+    fireEvent.click(screen.getByTestId("estimate-review"));
+    note();
+    fireEvent.click(screen.getByTestId("estimate-review-dialog-submit"));
+    await screen.findByTestId("action-error");
+    fireEvent.keyDown(screen.getByTestId("estimate-review-dialog-text"), { key: "Escape" });
+    await waitFor(() => { expect(screen.getByTestId("estimate-review-disabled")).toHaveAttribute("title", expect.stringContaining("سازنده برآورد")); });
+  });
+  it("the owner alone: no offers, rates, prices or labour runs, neither shown nor asked for", async () => {
+    await show("owner_admin", OWNER, { review_by: "OWNER" });
+    for (const k of ["versions-filter", "quote-new", "quote-new-disabled"]) expect(screen.queryByTestId(k), k).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(asked()).not.toMatch(/quotes|rate-cards|material-prices|labour-rate|estimate-bases/);
   });
 });
 

@@ -30,7 +30,9 @@ export const REASON10: Readonly<Record<string, string>> = {
   PERIOD_ALREADY_USED: "یک برآورد پس از تاریخ شروع از نسخه قبلی استفاده کرده است؛ تاریخ شروع دیرتری وارد کنید.",
   ESTIMATE_INCOMPLETE: "برآورد ناقص است؛ تا همه ورودی‌ها کامل نشود بازبینی و صدور ممکن نیست.",
   ESTIMATE_OUTDATED: "پس از محاسبه برآورد عوض شده یا دیگر معتبر نیست.",
-  ESTIMATE_NOT_REVIEWED: "برآورد این پیشنهاد هنوز بازبینی مالی نشده است.",
+  ESTIMATE_NOT_REVIEWED: "برآورد این پیشنهاد هنوز بازبینی نشده است.",
+  ESTIMATE_REVIEW_BY_OWNER: "بازبینی این برآورد با مالک است، نه مدیر مالی.",
+  ESTIMATE_REVIEW_BY_FINANCE: "بازبینی این برآورد با مدیر مالی است، نه مالک.",
   QUOTE_EXPIRED: "اعتبار پیشنهاد پایان یافته است؛ برآورد تازه با تاریخ بعدی لازم است.",
   QUOTE_ISSUED_IMMUTABLE: "پیشنهاد صادرشده تغییر نمی‌کند؛ نسخه تازه بسازید.",
   PAY_REQUEST_STAGE_ORDER: "درخواست در مرحله‌ای نیست که این اقدام را بپذیرد.",
@@ -140,6 +142,8 @@ export const needsNewBasis = (kinds: readonly string[]): boolean => kinds.some((
 /** The next step after a refusal that has its own answer wherever it appears on the PHASE_10 pages. */
 export const NEXT10: Readonly<Record<string, string>> = {
   ESTIMATE_OUTDATED: "برآورد تازه‌ای محاسبه و بازبینی شود؛ پیشنهاد قیمت را روی برآورد تازه بسازید.",
+  ESTIMATE_REVIEW_BY_OWNER: "چیزی ثبت نشد. از مالک بخواهید این برآورد را بازبینی کند.",
+  ESTIMATE_REVIEW_BY_FINANCE: "چیزی ثبت نشد. از مدیر مالی بخواهید این برآورد را بازبینی کند.",
   MASTER_NOT_ACTIVE: "مشتری غیرفعال است و پیشنهاد قیمت برای او ساخته، بازبینی یا صادر نمی‌شود. مشتری دیگری انتخاب کنید یا فعال‌شدن او را از مسئول مشتریان بخواهید.",
 };
 

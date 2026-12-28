@@ -411,7 +411,7 @@ issue and revisions) only **below all mockup content**, or in a separate tab or 
 
 Pages 34, 35 (sheet `29_36_commercial_planning_admin`) and 37, 38 (`37_44_hr_workflow_docs_data`) have HTML mockups;
 their specs are extracted (`MOCKUPS_P10` in `config.ts`). Weights, threshold and tolerances are unchanged. The full run
-has 34 pages (page 34 in sixteen states, page 38 in seven); its run-time limit is 2700 s.
+has 34 pages (page 34 in nineteen states, page 38 in seven); its run-time limit is 2700 s.
 
 - **Seed and page 03.** The skill groups for labour rate runs are seeded for the e2e run only: each of their people gets a
   production line, and the line list of page 03 grows with the number of lines (with 11 lines instead of 4 it scored 95.0 /
@@ -419,8 +419,8 @@ has 34 pages (page 34 in sixteen states, page 38 in seven); its run-time limit i
 - **Own viewers.** The PHASE_10 pages are opened by a separate synthetic person (`seedFidelity10`: cost officer,
   commercial manager, HR officer, management viewer), so the menu of the earlier pages' viewer does not change. Some
   states are opened by a person with ONE role: finance manager, commercial officer, production manager, HR manager, owner.
-- **Page 34 states (REV-1221, 10.3c).** Every full run, and `FIDELITY_PAGES=34`, scores page 34 in sixteen states against the
-  same mockup; the threshold holds for each. A full run therefore has 34 pages and 55 result rows (with page 38 below).
+- **Page 34 states (REV-1221, 10.3c).** Every full run, and `FIDELITY_PAGES=34`, scores page 34 in nineteen states against the
+  same mockup; the threshold holds for each. A full run therefore has 34 pages and 58 result rows (with page 38 below).
   All seeded estimates come from the engine with the shipped cost policy; no policy is changed anywhere.
 
   | Row | State | Data |
@@ -433,6 +433,9 @@ has 34 pages (page 34 in sixteen states, page 38 in seven); its run-time limit i
   | `34-inputs` | INCOMPLETE: no labour, machine and overhead rate and no material price | seeded |
   | `34-waiting` | INCOMPLETE: work minutes on a waiting operation, which has no rule | seeded |
   | `34-hidden` | a hidden labour rate, no line and no amount; five quantities | seeded; a real finance manager |
+  | `34-owner` | the estimate of `34-hidden`, the owner reviews it, amounts not shown yet (P10-D16) | seeded; a real owner, his last MFA made twenty minutes old |
+  | `34-owner-open` | the same after a fresh MFA; measured, no picture kept | seeded; step-up in the UI |
+  | `34-owner-finance` | the owner reads an estimate that Finance reviews | seeded; a real owner |
   | `34-commercial` | no breakdown | the estimate of `34`; a real commercial officer |
   | `34-outdated` | outdated (P10-D13): a price and a rate were replaced; «calculate again» open | seeded; the replacement is an approved revision from today |
   | `34-outdated-fin` | the same seen by Finance: review closed | seeded; a real finance manager |

@@ -193,7 +193,8 @@ export function DecisionDialog({ title, summary, send, invalidate, onClose, onDo
 }
 
 /** One mandatory text (reason or note) before an audited action. */
-export function TextDialog({ title, summary, label, submit, danger = false, send, invalidate, onClose, testId }: { title: string; summary?: ReactNode; label: string; submit: string; danger?: boolean; send: (text: string, key: string) => Promise<ApiResponse<unknown>>; invalidate: QueryKey[]; onClose: () => void; testId: string }) {
+/** `blocked`: nothing may be sent now, the summary says why. */
+export function TextDialog({ title, summary, label, submit, danger = false, blocked = false, send, invalidate, onClose, testId }: { title: string; summary?: ReactNode; label: string; submit: string; danger?: boolean; blocked?: boolean; send: (text: string, key: string) => Promise<ApiResponse<unknown>>; invalidate: QueryKey[]; onClose: () => void; testId: string }) {
   const action = useAction10();
   const [text, setText] = useState("");
   const t = text.trim();
@@ -203,7 +204,7 @@ export function TextDialog({ title, summary, label, submit, danger = false, send
         {summary ? <div className="lead">{summary}</div> : null}
         <Field label={label}>{(id) => <textarea id={id} className="input" rows={3} maxLength={2000} value={text} onChange={(e) => { setText(e.target.value); }} data-testid={`${testId}-text`} />}</Field>
         <ActionError10 error={action.error} />
-        <FormButtons action={action} label={submit} disabled={t.length < 3} onClose={onClose} testId={`${testId}-submit`} primary={!danger} />
+        <FormButtons action={action} label={submit} disabled={blocked || t.length < 3} onClose={onClose} testId={`${testId}-submit`} primary={!danger} />
       </form>
     </Dialog>
   );

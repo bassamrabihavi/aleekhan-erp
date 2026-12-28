@@ -59,6 +59,19 @@ print("P10SEED:" + json.dumps(done))
 `)) as { id: string; bom_no: string };
 }
 
+/** The last MFA of this person's sessions becomes twenty minutes old (the window of a fresh one is fifteen). */
+export function ageMfa10(username: string): void {
+  consoleRun(`
+import datetime
+from platform_core.identity.models import Session
+n = 0
+for s in Session.objects.filter(user__username=${JSON.stringify(username)}, mfa_verified_at__isnull=False):
+    n += Session.objects.filter(pk=s.pk).update(mfa_verified_at=s.mfa_verified_at - datetime.timedelta(minutes=20))
+assert n > 0
+print("P10SEED:ok")
+`);
+}
+
 function seedWith(people: Record<string, { username: string; label: string; roles: readonly string[] }>, more: string): string {
   return consoleRun(`
 import json

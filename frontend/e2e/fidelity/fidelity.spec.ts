@@ -24,7 +24,7 @@ import { login, SYN_PW_P2, type Person, type Session } from "../phase02-helpers"
 import { answerStepUp } from "../phase01-helpers";
 import { worldPy, type World5 } from "../phase05-seed";
 import { world6Py, type World6 } from "../phase06-seed";
-import { seedFidelity10, type SeedFidelity10 } from "../phase10-helpers";
+import { ageMfa10, seedFidelity10, type SeedFidelity10 } from "../phase10-helpers";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(2_700_000); // 10.5: 34 pages x 4 widths (30 pages took ~20 min); a run-time limit, not a scoring parameter
@@ -528,8 +528,9 @@ async function structureOf(browser: Browser, helper: Page, s: Session, spec: Pag
 // ---------------------------------------------------------------------------------------------- page 34 states
 // The employer's rule is one threshold for every measured cell, so page 34 is scored in each state that changes its
 // content (REV-1221), always, not behind a switch. The mockup and its spec are the same for all of them.
-interface Variant { id: string; title: string; route: string; reasons: number | null; session?: Session; ready?: () => Promise<unknown>; before?: () => Promise<unknown>; after?: () => Promise<unknown> }
-const P34_VARIANTS = 16;
+/** `noShot`: a state with amounts that only the owner may see is measured, but no picture of it is kept (P10-D16). */
+interface Variant { noShot?: boolean; id: string; title: string; route: string; reasons: number | null; session?: Session; ready?: () => Promise<unknown>; before?: () => Promise<unknown>; after?: () => Promise<unknown> }
+const P34_VARIANTS = 19;
 const P38_VARIANTS = 7;
 /** Every problem code of the contract with a component that can carry it. */
 const ALL_REASONS: readonly (readonly [string, string])[] = [
@@ -540,7 +541,7 @@ const ALL_REASONS: readonly (readonly [string, string])[] = [
 /** What rule p10-standard-cost-3 left open. */
 const OLD_RULE: typeof ALL_REASONS = (["SETUP_MACHINE", "TOOLING", "PACKAGING", "FIXED_ORDER", "WAITING"] as const).map((c) => [c, "COMPONENT_POLICY_MISSING"] as const);
 
-async function p34Variants(viewer: Session, fin: Session, com: Session, sd: SeedFidelity10): Promise<Variant[]> {
+async function p34Variants(viewer: Session, fin: Session, com: Session, owner: Session, sd: SeedFidelity10): Promise<Variant[]> {
   const page = viewer.page;
   const at = (id: string): string => `/pricing/estimates/${id}`;
   // a new estimate of the running server, made through the UI: complete, not reviewed yet
@@ -578,6 +579,20 @@ async function p34Variants(viewer: Session, fin: Session, com: Session, sd: Seed
     { id: "34-inputs", title: "INCOMPLETE: no labour, machine and overhead rate, no material price", route: at(sd.gaps.inputs), reasons: 2 },
     { id: "34-waiting", title: "INCOMPLETE: work minutes on a waiting operation, no rule", route: at(sd.gaps.waiting), reasons: 1 },
     { id: "34-hidden", title: "finance manager, hidden labour rate: no amount", route: at(sd.w.hidden_estimate_id), reasons: null, session: fin, ready: () => expect(fin.page.getByTestId("breakdown-restricted")).toContainText("پنهان") },
+    {
+      id: "34-owner", title: "owner, his estimate to review, amounts not shown yet", route: at(sd.w.hidden_estimate_id), reasons: null, session: owner,
+      before: () => { ageMfa10(sd.people.owner.username); return Promise.resolve(); }, ready: () => expect(owner.page.getByTestId("amounts-show")).toBeVisible(),
+    },
+    // before the fresh MFA of the next state: afterwards the list holds amounts of estimates that only the owner may see
+    { id: "34-owner-finance", title: "owner, an estimate that Finance reviews", route: at(sd.w.aged.calculated_id), reasons: null, session: owner, ready: () => expect(owner.page.getByTestId("review-by")).toContainText("مدیر مالی") },
+    {
+      id: "34-owner-open", noShot: true, title: "owner, the same estimate after a fresh MFA", route: at(sd.w.hidden_estimate_id), reasons: null, session: owner,
+      ready: async () => {
+        await expect(owner.page.getByTestId("amounts-show").or(owner.page.getByTestId("estimate-review"))).toBeVisible();
+        if (await owner.page.getByTestId("amounts-show").isVisible()) { await owner.page.getByTestId("amounts-show").click(); await answerStepUp(owner.page, owner.totp, 2000); }
+        await expect(owner.page.getByTestId("estimate-review")).toBeVisible();
+      },
+    },
     { id: "34-commercial", title: "commercial officer, no breakdown", route: at(sd.w.estimate_id), reasons: null, session: com, ready: () => expect(com.page.getByTestId("breakdown-restricted")).toContainText("ریز بها برای نقش شما") },
     { id: "34-outdated", title: "outdated: a price and a rate were replaced", route: at(sd.w.aged.reviewed_id), reasons: null, ready: () => expect(page.getByTestId("calc-submit")).toHaveText("محاسبه دوباره با همین مبنا و تعداد") },
     { id: "34-outdated-fin", title: "finance manager, outdated, review closed", route: at(sd.w.aged.calculated_id), reasons: null, session: fin, ready: () => expect(fin.page.getByTestId("outdated-kinds")).toHaveText("نرخ، قیمت مواد") },
@@ -671,10 +686,10 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   const com = p34on ? await login(browser, seed10.people.com) : null;
   const p38on = !!seed10 && (only.length === 0 || only.includes("38"));
   const pm = p38on ? await login(browser, seed10.people.pm) : null;
-  const owner = p38on ? await login(browser, seed10.people.owner) : null;
+  const owner = p38on || p34on ? await login(browser, seed10.people.owner) : null;
   const hrm = p38on ? await login(browser, seed10.people.hrm) : null;
   for (const x of [pm, owner, hrm, fin, com]) await x?.page.emulateMedia({ reducedMotion: "reduce" });
-  const p34 = p10 && fin && com && seed10 ? await p34Variants(p10, fin, com, seed10) : [];
+  const p34 = p10 && fin && com && owner && seed10 ? await p34Variants(p10, fin, com, owner, seed10) : [];
   const p38 = p10 && pm && owner && hrm ? p38Variants(p10, pm, hrm, owner) : [];
   const vars: Record<string, string> = {
     product_id: sd.product_id,
@@ -720,7 +735,7 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
         const structure = await structureOf(browser, helper, s, spec, w);
         await s.page.evaluate(() => { window.scrollTo(0, 0); });
         per.push(scoreWidth(spec, w, asBuiltPage(m, w, structure)));
-        if (SHOT_WIDTHS.includes(w)) {
+        if (SHOT_WIDTHS.includes(w) && !v.noShot) {
           const built = await s.page.screenshot({ fullPage: true });
           await sideBySide(browser, await mockupShot(browser, spec, w), built, w, path.join(shots, `page-${v.id}-${w}.jpg`));
         }

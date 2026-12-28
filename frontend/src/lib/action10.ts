@@ -53,7 +53,8 @@ export function useAction10(): Action10 {
       } catch (e) {
         if (!outcomeUnknown(e)) kept.current = null;
         // the estimate on the screen was read before the change: read it again, so that the page warns as well
-        if (e instanceof ApiError && e.fieldErrors.some((f) => f.code === "ESTIMATE_OUTDATED")) void qc.invalidateQueries({ queryKey: K10.estimates });
+        // (or it has another reviewer now)
+        if (e instanceof ApiError && e.fieldErrors.some((f) => f.code === "ESTIMATE_OUTDATED" || f.code.startsWith("ESTIMATE_REVIEW_BY_"))) void qc.invalidateQueries({ queryKey: K10.estimates });
         setError(e);
         return undefined;
       } finally {

@@ -12,17 +12,21 @@ import { pageOf, shape } from "../api/phase01";
 import { useAuth } from "../auth/context";
 import { fetchAllOptions } from "./paging";
 
-export function useAll10<T>(key: readonly unknown[], path: string, guard: (v: unknown) => v is Page<T>, query: Query = {}, enabled = true, maxPages = 50) {
+export function useAll10<T>(key: readonly unknown[], path: string, guard: (v: unknown) => v is Page<T>, query: Query = {}, enabled = true, maxPages = 50, more: { gcTime?: number } = {}) {
   return useQuery({
+    ...more,
     queryKey: [...key, "all", path, query],
     enabled,
     queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get10(path, guard, { ...query, ...p }, signal)).data, maxPages),
   });
 }
 
-export const useEstimates = (enabled: boolean) => useAll10([...K10.estimates, "list"], "/costing/estimates", g10.estimatePage, {}, enabled);
+/** Answers for somebody who may read pay can hold amounts that nobody else sees (P10-D16): they go with the page. */
+const useKept = (): { gcTime?: number } => (useAuth().can(PERM10.payRead) ? { gcTime: 0 } : {});
+export const useEstimates = (enabled: boolean) => useAll10([...K10.estimates, "list"], "/costing/estimates", g10.estimatePage, {}, enabled, 50, useKept());
 /** One estimate as it is now, with `outdated_kinds` (a list does not have them). */
 export const useEstimate = (id: string | null, enabled: boolean) => useQuery({
+  ...useKept(),
   queryKey: [...K10.estimates, "one", id],
   enabled: enabled && !!id,
   queryFn: ({ signal }) => get10(`/costing/estimates/${id ?? ""}`, g10.estimate, undefined, signal),

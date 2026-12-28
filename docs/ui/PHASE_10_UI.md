@@ -96,10 +96,10 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
 - **Hidden.** «پنهان» with the general reason (`SMALL_GROUP`, `COMPARISON`). The amount is dropped before the query cache also
   when the server sends it (a reader of pay): a list is no logged view.
 - **Finance and pay.** Finance does not see the pay of a person (DEC-022, confirmed by the employer on 2026-12-24).
-- **Estimate.** With a hidden rate Finance gets no line and no amount at all; the page says why, and the KPI cards say «نرخ دستمزد
-  پنهان است» (REV-1263). A role without cost and margin reads «برای نقش شما بسته است». The commercial manager normally sees the totals; for such an
+- **Estimate.** With a hidden rate Finance gets no line and no amount at all; the page and the KPI cards say that they are hidden in
+  this estimate, not «closed to your role» (REV-1263) and, since 10.5g, not why. A role without cost and margin reads «برای نقش شما بسته است». The commercial manager normally sees the totals; for such an
   estimate he reads only «در این برآورد نشان داده نمی‌شود», without a reason (REV-1372).
-  Finance may review such an estimate; the dialog says that this is done without seeing any amount (REV-1267).
+  Finance no longer reviews such an estimate; the owner does (next section; replaces REV-1267).
 - **Overhead.** The driver is fixed («دقیقه کار») and there is one card. The proposal and the decision both say that the rate must
   contain tooling, packaging, waiting and fixed order cost, and that yearly overhead is divided by all labour minutes, set-up
   included (REV-1302). The system cannot check this.
@@ -107,6 +107,20 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
 - **Try again.** `LABOUR_DATA_PENDING`, `LABOUR_RUN_BUSY`, `LABOUR_DATA_CHANGED` and `LABOUR_RUN_TIME_LIMIT` say that the run can be sent again; they name neither
   pay nor people nor missing data. The 429 of the run (a few runs a minute per person) says to wait about a minute. An unknown `LABOUR_*` code gets a general
   text with the code.
+
+## Who reviews an estimate (10.5g, P10-D16 PROVISIONAL)
+- **Said plainly.** A calculated estimate shows «بازبینی این برآورد با مدیر مالی / مالک است» to every reader, from `review_by`. No text
+  names a rate, a person or pay as the reason. `lib/review10.ts` holds the rule for the page; the server decides again.
+- **Button.** Only for the role that reviews this one (`rolesFor(costing.estimate.review)`), otherwise closed with the reason. The answers
+  do not name the maker: the page knows only what this user calculated in this tab, or was refused as maker.
+- **Owner alone.** He has no offers, rate cards, material prices or labour runs: those tabs, the offer button and the filter of
+  versions are absent and nothing is asked from the server for them.
+- **Amounts.** An OWNER estimate without amounts shows him «دیدن مبلغ‌ها (با MFA)» in place of the review: read again, step-up when they are
+  still absent, read again. The server logs every read with amounts, also the re-read when the window gets the focus. The amounts leave
+  the screen after 15 minutes and the query cache when the page is left.
+- **Review.** The dialog shows the total. It cannot be sent while the amounts are not on the page; this is checked again at sending.
+- **Refusals.** `ESTIMATE_REVIEW_BY_OWNER` / `_BY_FINANCE` have a text and a next step, and the estimate is read again.
+- **Pictures.** No test or fidelity run keeps a picture of the page with amounts that only the owner may see.
 
 ## Approval of a pay change (10.5b)
 Production manager, HR manager, owner; one stage each. The production manager opens page 38 with
@@ -184,3 +198,4 @@ may be recorded as one more view (`RequestKind` in `labels10.ts`). After a 412 t
 7. HR has no list of its own runs: a lost answer of a run cannot be looked up by HR (Finance sees the run).
 8. `/hr/members` has approved skills only: a level on a skill that is not approved, or no longer, has no group name for HR.
 9. A decided request disappears for the production manager; he has no list of his own decisions.
+10. An estimate does not say who made it: its maker may be offered the review once and is then refused by the server (10.5g).

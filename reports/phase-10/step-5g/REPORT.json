@@ -1,0 +1,77 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.5",
+ "commit_sha": "8c0aede",
+ "status": "COMPLETE",
+ "scope": [
+  "Step 10.5g (the schema pattern allows only 10.5): UI of 10.3h, P10-D16 (PROVISIONAL), page 34"
+ ],
+ "changes": [
+  "frontend/src: lib/{review10 (new),action10,labels10,queries10}.ts, api/phase10.ts, pages/{PricingPage,phase10Shared}.tsx, phase10.test.tsx",
+  "frontend/e2e: phase10.spec.ts, phase10-helpers.ts, fidelity/{fidelity.spec.ts,README.md}",
+  "docs/ui/PHASE_10_UI.md"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "npm run lint",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5g/logs/lint.log"
+  },
+  {
+   "command": "npm run typecheck",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5g/logs/typecheck.log"
+  },
+  {
+   "command": "npm test: 20 files, 363 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5g/logs/vitest.log"
+  },
+  {
+   "command": "npm run build",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5g/logs/build.log"
+  },
+  {
+   "command": "p10_fit_css.py --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5g/logs/fit_css_check.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts): 21 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5g/logs/e2e.log"
+  },
+  {
+   "command": "scripts/fidelity.sh, all pages: 58 rows x 4 widths >= 95",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5g/logs/fidelity_all.log"
+  },
+  {
+   "command": "scripts/fidelity.sh, page 34, delivered tree: 19 rows x 4 widths >= 95, lowest 95.2",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5g/logs/fidelity_page34.log"
+  }
+ ],
+ "security_evidence": [
+  "e2e RATE-02: Finance is not offered the owner's estimate; a direct request is refused 403 ESTIMATE_REVIEW_BY_OWNER",
+  "e2e REVIEW-01: the owner sees no amount and no review without a fresh MFA; no request to offers, rates, prices or labour runs; a Finance estimate is refused 403 ESTIMATE_REVIEW_BY_FINANCE",
+  "Unit: the review cannot be sent while the amounts are absent; amounts leave the screen after 15 minutes and the cache with the page"
+ ],
+ "decisions": [
+  "P10-D16 followed as PROVISIONAL (DEC-068 default); no new rule"
+ ],
+ "risks": [
+  "Measured on uncommitted files on 8c0aede, not on a clean commit; after the full run only the order of two fidelity states changed",
+  "The estimate answer does not name its maker: the page cannot always withhold the button; the server refuses",
+  "Reads with amounts are logged also when the window gets the focus"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-5g/logs",
+  "reports/phase-10/step-5g/fidelity",
+  "reports/phase-10/step-5g/screenshots"
+ ],
+ "rollback": "Revert the commit of this step",
+ "review_request": "PASS"
+}
