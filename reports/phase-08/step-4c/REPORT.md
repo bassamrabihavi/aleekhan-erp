@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_08 (NOT formally started)
 STEP: 08.4, third part
-COMMIT SHA: PENDING (merge alone: 7c5baf5e, local, not pushed)
+COMMIT SHA: 21d864ec
 BRANCH/PR: claude/project-thread-30sdj2
 STATUS: the four points of the brief are built; no UI
 LAST MIGRATION: NEW, 0809_phase08_count_raises_released_lot (a trigger and two functions, no row). PHASE_09 must depend on it
