@@ -24,3 +24,6 @@ Full suite was run once before the last pin fixes (8030 passed, 42 failed, all v
 2. Allowance applies to person time (person per unit, setup person); machine and wait time keep the plain median.
 3. owner_admin keeps standard approval (DEC-074 exception); production_manager keeps time-policy approval.
 4. A new style/OPC revision is a new scope (stricter than the sheet for a material-only change) until rule 6 exists.
+
+## REV-1112 fix
+New E2E frontend/e2e/phase04-dec011.spec.ts (policy, 2-operator refusal, 3-operator sample, approve, publish by planning, production_manager 403, re-study causes without MATERIAL): real backend 8 passed (7 phase04 + 1 new), backend-down 1 passed (logs/rev1112_e2e.log); tsc and eslint exit 0. Screenshots 7 states x 1440/1180/768/390, no horizontal overflow: screenshots/phase04-dec011-*.

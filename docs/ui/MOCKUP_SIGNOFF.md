@@ -17,6 +17,9 @@ Each page's design-catalogue mockup (`handoff/08_UI_AND_UX/DESIGN_CATALOG_52`) i
 | 6 | فهرست قطعات برش listGH | 05_06_prd_listgh/production_sheet.html (listGH_desktop.png) | PHASE_04 | APPROVED (اوکیه تاییده) | G-1 applies; column order/titles from listGH; rows link to part, pattern, material and approved PHASE_03 die | 2026-12-08 | بسام ربیهاوی |
 | 15 | ویرایشگر BOM و کنترل معنایی | 13_20_engineering_supply/previews/contact_engineering.jpg (bottom-left; HTML assets missing in handoff) | PHASE_04 | APPROVED (تاییده) | G-1 applies; sidebar overlap in the image is a capture flaw; codes only from Rahkaran, never guessed | 2026-12-10 | بسام ربیهاوی |
 | 16 | مسیر عملیات و OPC | 13_20_engineering_supply/previews/contact_engineering.jpg (bottom-right; HTML assets missing in handoff) | PHASE_04 | APPROVED (بله) | G-1 applies; times only from recorded time study, never demo values; OPC does not assign the line (Planning) | 2026-12-10 | بسام ربیهاوی |
+| 24 | (PHASE_08 mockup) | PHASE_08 mockup set, branch of the PHASE_08 thread | PHASE_08 | PROVISIONAL (DEC-068 default, DEC-163) | G-1 applies | 2026-12-25 | default; employer card open |
+| 25 | (PHASE_08 mockup) | PHASE_08 mockup set, branch of the PHASE_08 thread | PHASE_08 | PROVISIONAL (DEC-068 default, DEC-163) | G-1 applies | 2026-12-25 | default; employer card open |
+| 50 | (PHASE_08 mockup) | PHASE_08 mockup set, branch of the PHASE_08 thread | PHASE_08 | PROVISIONAL (DEC-068 default, DEC-163) | G-1 applies | 2026-12-25 | default; employer card open |
 
 ## Global amendments (apply to every page, also already-built PHASE_02 pages)
 - **G-1 (2026-12-03, employer):** table header and cell text and KPI/summary card titles and numbers are always centre-aligned. Page titles, explanatory paragraphs and form fields stay right-aligned (RTL). Overrides the mockups' alignment; the fidelity harness must check it.
