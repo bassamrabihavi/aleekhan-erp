@@ -629,7 +629,7 @@ Models `quality/lot_models.py`; services `quality/services/lots.py`; reads `lot_
 
 **Only noted, not built:** exempt groups of materials (no list exists, none is invented, there is no switch); a grade in the decision (the list of material grades is open, DEC-019 Q2); the effect of an invalid calibration (N8-7).
 **Not covered:**
-- **A released lot can grow by an approved count (`warehouse/postings.py approve_count`), and the extra quantity is usable without any inspection** (REV-1351). A lot that still has a hold is stopped by rule 5; a RELEASED one is not. Whether a surplus on a released lot stops it is a question for the employer; nothing is changed in PHASE_06.
+- ~~A released lot can grow by an approved count~~ (REV-1351): since 08.4c the whole lot is held until a new inspection, **PROVISIONAL**; §47.
 - **The goods can be exchanged while the sum does not grow** (REV-1358 b): 10 inspected, 4 come in, 10 go out, and the 4 were never seen. Rule 5 compares the sum, not the ledger entries.
 - A part returned from production into a lot that is RELEASED stays released (PHASE_06 rule, no quarantine is involved).
 - A lot written RELEASED at once by a direct INSERT is only stopped when it is a remnant; the services never do that.
@@ -641,7 +641,7 @@ Models `quality/lot_models.py`; services `quality/services/lots.py`; reads `lot_
 - **The hold page decides on no inspection any more** (REV-1350). While one is open, RELEASE and REJECT_LOT are refused and the detail names its id; the page links to it. `decideIncomingInspection` calls the same `release_quality_hold` after it recorded the decision. `InspectionPort.decided` is gone, `refusal` returns `ports.Refusal(detail, own_work)`.
   What is left for the hold page: a second hold that the decided inspection covers, a lot that never was in quarantine, a rejection without an open inspection.
 - **Label for the pages of lots (DEC-156, §39)**: `quality.services.lots.without_standard(lot ids)` returns those that carry the mark "without standard". Proposed: show it on pages 21 - 24 wherever the quality state of a lot is shown. Not built in PHASE_06.
-- `frontend/src/lib/labels06.ts` holds the Persian texts of the PHASE_06 reasons and does not know `LOT_INSPECTION_REQUIRED` (REV-1358 c). To add: «این بار هنوز بازرسیِ لازم را ندارد؛ در صفحهٔ بازرسی تصمیم بگیرید.»
+- Persian texts: done in 08.4c. `frontend/src/lib/labels08.ts` names `LOT_INSPECTION_REQUIRED` and every reason of Quality; `errorLabels.ts` asks it last, so no text of an earlier phase changes (§48).
 - `warehouse/reads.py` has `lock_lot` and `lock_hold` (right `qa.material_hold.read`).
 - The database keeps the rule for every other writer: `ck_warehouse_quality_hold_inspected`, `ck_warehouse_material_lot_inspected`, `ck_warehouse_material_lot_remnant_of_released`, `ck_warehouse_quality_hold_inspection_waits`, `ck_warehouse_quality_hold_rejected_by_other`, `ck_warehouse_material_lot_rejected_hold`.
 - Text for `docs/engine/ERROR_CODES.md` (§ PHASE_06 refusal reasons) and `phase06_refusal_reasons` of `openapi-draft.yaml`: "`LOT_INSPECTION_REQUIRED` | 409 `STATE_TRANSITION_NOT_ALLOWED` | the lot is or was in quarantine and has no recorded inspection that allows its release (DEC-151); `releaseQualityHold`".
@@ -734,10 +734,10 @@ Django renders the models again for every separate operation. 0807 had 60 operat
 # PHASE_08 / 08.4b (HTTP API of inspection, decision, release, holds, returns, blocked goods and lots) — integration notes
 
 ## 41. What exists
-**New last migration of PHASE_08: `0808_phase08_matrix_v81`** (rows only, no table). PHASE_09 depends on 0807 or older: move its dependency to **0808** at the merge, otherwise the graph has two leaves.
+**`0808_phase08_matrix_v81`** (rows only, no table). It was the last migration of PHASE_08 until 08.4c; **now it is `0809_phase08_count_raises_released_lot` (§47), and PHASE_09 depends on 0809**, otherwise the graph has two leaves.
 `SCHEMA_MIGRATION_HEAD`, the golden event catalogue, `phase08_names.py` and `ensure_phase08_catalogue` follow it.
 
-- 39 operations are new over HTTP: `api/phase08/inspection_views.py`, `release_views.py`, `product_serializers.py`. Together 101 operations on 82 paths; 104 operations on 85 paths are planned.
+- 39 operations are new over HTTP: `api/phase08/inspection_views.py`, `release_views.py`, `product_serializers.py`. Together 101 operations on 82 paths; 104 operations on 85 paths were planned (since 08.4c: 107 and 110, §48).
 - A received lot is inspected and released through HTTP (`test_api_phase08_products.py`, with the roles of the product).
 - Planned and not routed: `getEffectiveQualitySpec` (DEC-019 Q5), `getQualitySummary`, `listQualityActivity` (no service).
 - **No route, because PHASE_09 calls them inside its transaction** (§31): `returns.announce`, `request_reinspection`, `counted_zero`, `blocked.goods_issued`, `permit_use.book_use`.
@@ -777,8 +777,8 @@ Django renders the models again for every separate operation. 0807 had 60 operat
 - `actual_grade_text` answers 409 `RULE_NOT_APPROVED` (`GRADE_POLICY_NOT_DECIDED`): DEC-019 Q2 of materials is open.
 
 ## 44. Gaps
-- The files of release records, product holds and reversals have no route. The evidence of a withdrawal, correction or reversal is stored and audited, but cannot be opened through Quality yet.
-- An inspection of products without `spec_revision_id` starts without a standard, also when one is in force; then values and grades are refused (`NO_APPROVED_SPEC`). The page has to send the standard of the customer, and no route tells it which one is in force (`getEffectiveQualitySpec`, DEC-019 Q5): it filters `listQualitySpecs`.
+- Closed in 08.4c (§48): the files of release records, product holds and reversals; an inspection of products that names no standard while one is in force.
+- No route tells the page which standard is in force (`getEffectiveQualitySpec`, DEC-019 Q5): it filters `listQualitySpecs`.
 - `apply_hold`, the notice of a return and the issue of blocked goods need PHASE_09 before they mean something in the store.
 
 ## 45. Review points of 08.3e (REV-1360 to 1364)
@@ -791,3 +791,51 @@ Django renders the models again for every separate operation. 0807 had 60 operat
 - `docs/security/PERMISSION_MATRIX_DRAFT.md` (after the text of §19): "**Matrix v8.1 (0808), DEC-143:** 13 permissions, no new role; the table of §42 of the integration notes. Cells that DEC-143 does not settle are proposals until the employer answers."
 - `docs/ops/ROLLBACK.md`: "`0808_phase08_matrix_v81` is reversible at any time: it takes the 13 permissions away and gives the seven roles their former version. A reverse beyond it that is refused because quality rows exist leaves it reversed (every migration is its own transaction): migrate forward again, otherwise nobody inspects or decides."
 - `CHANGELOG.md`: "08.4b HTTP API of inspection, disposition, release records, product holds, returned and blocked goods, permit uses and material lots (work-ahead): 39 operations; matrix 8.1 (0808)."
+
+# PHASE_08 / 08.4c (count that raises a released lot, files, standard, Persian texts) — integration notes
+
+## 47. A count that adds quantity to a released lot (REV-1351): PROVISIONAL (a)
+**PROVISIONAL by the 2-hour rule DEC-068; the employer card of 2026-12-25 01:32 UTC is unanswered. Not an employer decision.** The DEC number follows from the coordinator.
+
+**Rule:** when an approved count adds quantity to a RELEASED material lot, the whole lot is held until a new inspection is recorded and decided. A count that lowers or confirms the quantity changes nothing.
+
+| What | Where |
+|---|---|
+| which lots | one function in the database, `phase08_lots_raised_by_count(count)` (0809), read by the engine too: RELEASED, was in quarantine or has an inspection that is not cancelled, and the adjustments of this count for the lot add up to more than zero |
+| the hold | `QUALITY_HOLD`, reason in Persian, applied by the approver of the count, in the same transaction; active reservations of the lot are suspended as with every hold |
+| the way out | the existing rules of 0807: the inspection from before the count does not cover the hold (`INSPECTION_OUTDATED`), and who applied the hold does not lift it. So the approver of the count cannot free the lot |
+| every other writer | deferred trigger `ck_warehouse_stock_ledger_count_raise_held` (0809): such an entry is not committed while the lot is still RELEASED |
+
+**Change for PHASE_06** (small, for its owner to read):
+- `warehouse/postings.py`: one line `holds.hold_raised_lots(uow, caller, c.pk)` after the posting in `approve_count`, and the same line in `_post_physical_opening`: an opening count of a material posts its differences there, also on lots that were released before.
+- `warehouse/holds.py`: the body of `apply_quality_hold` that writes the hold is now `_apply(...)`, unchanged; new `hold_raised_lots`. It asks for no `qa.material_hold.apply`, because the hold follows from the count.
+- `warehouse/ports.py`: `InspectionPort.raised_by_count(cycle_count_id)` answers lot -> reason. Quality not connected = a count with differences is refused (`LOT_INSPECTION_REQUIRED`), like the release.
+- `warehouse/w6common.py`: the rule of 0809 is answered as `LOT_INSPECTION_REQUIRED`.
+- Events: `qa.material_hold.applied`, `warehouse.reservation.suspended` and the change of the lot come with such a count. No new event type, no quantity, no name in any of them.
+- Texts for `openapi-draft.yaml`: `approveCountAdjustment` and `postOpeningBalance`: "a released lot that got more is put on hold until a new inspection (REV-1351, PROVISIONAL)". Page 22/24: tell the approver after such a count that the lot waits for an inspection.
+
+**INTERIM rule 7 stands:** a lot that never was in quarantine and was never inspected is free, so a surplus does not hold it. Reason: such a lot has no earlier inspection that the surplus could go past, and rule 7 would let the hold be lifted at once. After its first inspection it follows the rule.
+
+**Not covered:**
+- A remnant is a lot of its own and never was in quarantine, so a surplus on it is free although its parent was inspected.
+- A lot also grows by the reversal of an adjustment that had lowered it and by a return from production; nothing holds it then. The card speaks of counts only.
+- Two places of one lot are added up: 6 found here and 4 there of 10 is no surplus.
+
+**To take it back:** reverse 0809 and let `HoldGuard.raised_by_count` (`quality/services/lots.py`) answer `{}`. Lots that are on hold by then stay on hold until they are inspected.
+
+## 48. Files, standard, Persian texts
+- **Six new read operations** (107 of 110 operations routed, 88 of 91 paths): `listReleaseRecordFiles`, `downloadReleaseRecordFile`, `listProductHoldFiles`, `downloadProductHoldFile`, `listQcDispositionFiles`, `downloadQcDispositionFile`. Who may read the record opens its files and no other (REV-1280): `quality.release_status.read`, `quality.product_hold.read`, `quality.inspection.read`.
+  A file belongs to the record when it is attached, or when the document was registered with it as owner entity (`quality_release_record`, `quality_product_hold`, `quality_disposition`). The files of a decision are those of its reversal; the evidence of the goods is with the inspection.
+  Consequence of proposal 5 of §42: the commercial manager reads release records, so he opens the evidence of a withdrawal or correction too.
+- **A product or return inspection that names no standard while the customer has one in force is refused** (400, `REQUIRED` at `spec_revision_id`). The lot side lets the system name it, because a material has exactly one factory standard. Here that would answer DEC-019 Q5 (which revision a running order uses), which is open. Without a standard in force the inspection starts as before: the goods can be held, reworked or scrapped, never graded. Rule of the service, not of the database.
+- **Persian texts:** `frontend/src/lib/labels08.ts`, all reasons of `quality/refusals.py` and `LOT_INSPECTION_REQUIRED`. `src/errorLabels.phase08.test.ts` fails when a reason has no text, and when a text of an earlier phase would change.
+
+## 49. Merge of PHASE_07 (`612dd5e9`: PHASE_06 up to 0063, matrix 6.3, contract 0.22.0-draft)
+- 0062 gives version 6.3 only to `production_manager` and `planning_manager`, and 0703 takes both to 7.0. So `PREVIOUS_VERSIONS` of 0803 and 0808 stay as they are, and 0800 keeps its dependency on 0703, which is still the last migration of PHASE_07 (0700 depends on 0063).
+- Kept from our side in `production/interfaces.py` and `ports.py`: `QcRelease.state` and `receivable_qty` and the two checks of `apply_fg_receipt`. `goods_decision` of our port already answers one row per outcome and source batch.
+
+## 50. Texts
+- `docs/ops/ROLLBACK.md`: "`0809_phase08_count_raises_released_lot` is reversible at any time (a trigger and two functions, no row). Lots that it put on hold stay on hold."
+- `docs/engine/ERROR_CODES.md` (row `LOT_INSPECTION_REQUIRED`): "also when a count would raise a released lot and Quality is not connected; `approveCountAdjustment`, `postOpeningBalance`".
+- Decision register: "REV-1351, PROVISIONAL (a) by DEC-068: a count that adds quantity to a released lot holds the whole lot until a new inspection. Card of 2026-12-25 01:32 UTC, unanswered."
+- `CHANGELOG.md`: "08.4c a count that raises a released lot holds it (0809, PROVISIONAL); files of release records, holds and reversals; an inspection names the standard in force; Persian texts of the refusal reasons of Quality."

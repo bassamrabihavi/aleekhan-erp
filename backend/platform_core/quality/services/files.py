@@ -1,9 +1,10 @@
-"""Files of a quality case or a deviation permit (REV-1280): who may open the record opens its files, and no
+"""Files of a quality record (REV-1280): who may open the record opens its files, and no
 other file. The quality roles hold no right on the documents module.
 
 A file belongs to a record in one of two ways:
 
-* **attached**: evidence of the case, or the consent file that the permit names;
+* **attached**: evidence of the case, the inspection, the release record, the hold or the reversal of a
+  decision, or the consent file that the permit names;
 * **declared**: whoever registered the document named the record as its owner entity
   (:data:`OWNER_TYPE`). That is how an inspector, who can neither upload nor browse documents, gets the file
   that he attaches. The owner entity of a document never changes afterwards (PHASE_01).
@@ -39,6 +40,7 @@ OWNER_TYPE: Final = {
     "deviation_permit": inputs.PERMIT,
     "inspection": "quality_inspection",
     "lot_inspection": "quality_lot_inspection",
+    "disposition": "quality_disposition",
     "release_record": "quality_release_record",
     "product_hold": "quality_product_hold",
 }
@@ -56,6 +58,8 @@ def _product_files(kind: str, record_id: Any) -> models.QuerySet[Any]:
     """Files of an inspection include those of its defects."""
     if kind == "lot_inspection":
         return QualityLotEvidence.objects.filter(inspection_id=record_id)
+    if kind == "disposition":  # a decision has no files of its own, its reversal has
+        return QualityProductEvidence.objects.filter(disposition_reversal__disposition_id=record_id)
     of = Q(**{f"{kind}_id": record_id})
     if kind == "inspection":
         of |= Q(inspection_defect__inspection_id=record_id)

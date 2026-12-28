@@ -455,6 +455,11 @@ def test_no_grade_without_all_values_or_without_a_standard(w: World, plant: Plan
     i = plant.inspect(sub, answered=False)
     refused(lambda: plant.decide(i, ("RELEASED", "UNDECIDED", 3, "A+")), R8.MEASUREMENTS_INCOMPLETE)
     plant.decide(i, ("HOLD", "UNDECIDED", 3, None))
+    # nobody starts without it by mistake while the customer has one in force (the system chooses none,
+    # DEC-019 Q5 is open)
+    refused(partial(plant.start, sub, spec_revision_id=None), R8.REQUIRED, at="spec_revision_id")
+    assert plant.g.spec is not None
+    f8.end_revision(plant.g.spec, "RETIRED")
     plain = plant.start(sub, spec_revision_id=None)
     refused(
         lambda: w.call(

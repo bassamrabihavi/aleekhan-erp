@@ -1,0 +1,143 @@
+{
+ "phase": "PHASE_08",
+ "step": "08.4",
+ "commit_sha": "PENDING",
+ "status": "PARTIAL",
+ "scope": [
+  "WORK-AHEAD: PHASE_08 not formally started",
+  "Merge of 612dd5e9 as its own local commit 7c5baf5e",
+  "08.4c: files of release records, holds and reversals; inspection names the standard in force; Persian texts; REV-1351 PROVISIONAL (a)",
+  "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+ ],
+ "changes": [
+  "backend/platform_core/warehouse/{holds,ports,postings,w6common}.py (PHASE_06, notes section 47)",
+  "backend/platform_core/quality/services/{files,inspections,lots,reads,standards}.py",
+  "backend/platform_core/api/phase08/{release_views,urls}.py; docs/api/planned/phase-08.yaml (110 operations planned, 107 routed)",
+  "frontend/src/lib/{labels08,errorLabels}.ts",
+  "engine/events.py and the golden catalogue (head only); tests of PHASE_08",
+  "docs/discovery/PHASE_08_INTEGRATION_NOTES.md sections 47 to 50"
+ ],
+ "migrations": [
+  "0809_phase08_count_raises_released_lot NEW, the last one, reversible at any time: PHASE_09 must depend on it"
+ ],
+ "test_evidence": [
+  {
+   "command": "merge alone: schemas, matrices, interfaces: 460 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4c/logs/merge_01_schemas.log"
+  },
+  {
+   "command": "merge alone: API and contracts: 1393 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4c/logs/merge_02_api_contracts.log"
+  },
+  {
+   "command": "merge alone: PHASE_08 and services of PHASE_06: 319 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4c/logs/merge_03_phase08.log"
+  },
+  {
+   "command": "merge alone: migrations: 55 passed, 1 failed (head pinned in test_phase04_dec011.py)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-08/step-4c/logs/merge_04_migrations.log"
+  },
+  {
+   "command": "merge alone: test_phase04_dec011.py after the fix: 20 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4c/logs/merge_05_dec011.log"
+  },
+  {
+   "command": "ruff, format, mypy, makemigrations --check, secret scan: clean",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4c/logs/01_static.log"
+  },
+  {
+   "command": "frontend typecheck, lint, vitest: 351 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4c/logs/02_frontend.log"
+  },
+  {
+   "command": "API, contracts, events: 1456 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4c/logs/03_pytest_api.log"
+  },
+  {
+   "command": "PHASE_08: 393 passed, 1 failed (a decision has no created_at; corrected in reads.py)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-08/step-4c/logs/04_pytest_phase08.log"
+  },
+  {
+   "command": "the corrected file, the new tests and the product API: 82 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4c/logs/04b_pytest_repeated.log"
+  },
+  {
+   "command": "races of PHASE_08 and PHASE_06: 75 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4c/logs/05_pytest_races.log"
+  },
+  {
+   "command": "PHASE_06 services, schema, API: 202 passed, 1 failed (a random id contained the searched digits)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-08/step-4c/logs/06_pytest_phase06.log"
+  },
+  {
+   "command": "matrices, roles, schemas: 154 passed, 1 failed (test compared with the head instead of 0808)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-08/step-4c/logs/07_pytest_matrix.log"
+  },
+  {
+   "command": "both files again: 40 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4c/logs/07b_pytest_repeated.log"
+  },
+  {
+   "command": "migration tests of PHASE_03 to 08: 56 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4c/logs/08_pytest_migrations.log"
+  },
+  {
+   "command": "migrations back to 0703 and 0057 and forward: no difference",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4c/logs/09_migrate_roundtrip.log"
+  },
+  {
+   "command": "ops/db/roles_check.sh: 437 passed, 0 failed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4c/logs/10_roles_check.log"
+  },
+  {
+   "command": "conservation, 80 seeds: 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4c/logs/11_conservation.log"
+  },
+  {
+   "command": "other tests of PHASE_06: 70 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4c/logs/12_pytest_phase06_other.log"
+  },
+  {
+   "command": "mutation: 15 weakened rules, all detected",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4c/logs/13_mutation.log"
+  }
+ ],
+ "security_evidence": [
+  "Files: only with the right to read the record; a file of another record answers 404 (test_api_phase08_products.py)",
+  "Events of the new hold carry no quantity, no lot number and no reason",
+  "Synthetic fixtures only; logs redacted"
+ ],
+ "decisions": [
+  "REV-1351 (a) is PROVISIONAL by DEC-068, not an employer decision",
+  "DEC-019 Q5 stays open: the inspector names the standard, the system refuses without one"
+ ],
+ "risks": [
+  "PHASE_09 must move its dependency to 0809",
+  "A surplus on a remnant, the reversal of a lowering adjustment and a return from production do not hold a released lot"
+ ],
+ "evidence_paths": [
+  "reports/phase-08/step-4c/logs/"
+ ],
+ "rollback": "migrate back to 0808 (always possible); then revert the commit; lots on hold stay on hold",
+ "review_request": "PASS"
+}

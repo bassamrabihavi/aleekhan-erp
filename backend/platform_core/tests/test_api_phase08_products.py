@@ -307,7 +307,7 @@ def test_pieces_are_inspected_graded_decided_and_the_decision_is_taken_back(d: D
     sub = plant.g.submission(10)
     waiting = d.qci.get("/quality/qc-submissions", open_only="true")["items"]
     assert [(s["qc_submission_id"], s["undecided_quantity"]) for s in waiting] == [(str(sub.pk), 10)]
-    ask = {"qc_submission_id": str(sub.pk)}
+    ask = {"qc_submission_id": str(sub.pk), "spec_revision_id": _standard(plant)}
     made, at = d.prove(d.qci, "/quality/product-inspections", ask, other={**ask, **note})
     first = made["inspection_id"]
     assert (made["kind"], made["serial_id"]) == ("PRODUCT", str(plant.g.serial.pk))
@@ -398,6 +398,79 @@ def test_a_release_is_held_freed_withdrawn_and_corrected(d: Desk) -> None:
     active = d.qci.get("/quality/release-records", state="ACTIVE", serial_id=serial)["items"]
     assert {r["release_record_id"] for r in active} == {r["release_record_id"] for r in out["replacements"]}
     assert d.qm.get("/quality/release-records", awaiting_correction="true")["items"] == []
+
+
+@proves()
+def test_the_files_of_a_record_a_hold_and_a_reversal(d: Desk, settings: Any, tmp_path: Any) -> None:
+    """Who may read the record opens its files, attached or declared; never a file of another record."""
+    settings.ALEEKHAN_DOCUMENT_STORAGE_ROOT = str(tmp_path)
+    plant = Plant(d.w)
+    first, second, third = (plant.released(3) for _ in range(3))
+    holds = [d.qm.do("/quality/product-holds", {"release_record_id": str(r.pk), **reason})["product_hold_id"]
+             for r in (first, second)]  # fmt: skip
+    attached, declared, foreign = {}, {}, {}
+
+    def made(kind: str, owner: str | None = None, pk: Any = None) -> str:
+        by = d.manager2 if "hold" in kind else d.manager  # who attaches it can open it
+        over = {"owner_entity_type": owner, "owner_entity_id": pk} if owner else {}
+        return str(f8.clean_file(by.user, data=f"{kind} {owner}".encode(), **over).pk)
+
+    for kind, pk, other, owner in (
+        ("product-holds/{product_hold_id}", holds[0], holds[1], "quality_product_hold"),
+        ("release-records/{release_record_id}", str(first.pk), str(second.pk), "quality_release_record"),
+        ("dispositions/{qc_disposition_id}", str(third.disposition_id), str(first.disposition_id),
+         "quality_disposition"),
+    ):  # fmt: skip
+        attached[kind], declared[kind] = made(kind), made(kind, owner, uuid.UUID(pk))
+        foreign[kind] = (pk, other)
+
+    def why(kind: str) -> dict[str, Any]:
+        return {"evidence_document_revision_ids": [attached[kind]]}
+
+    k_hold, k_rec, k_dis = attached
+    at = q.QualityProductHold.objects.get(pk=holds[0]).row_version
+    d.qm2.do(f"{HOLD}/release", {**note, **why(k_hold)}, holds[0], at)
+    first.refresh_from_db()
+    d.qm.do(f"{REC}/withdraw", {**reason, **why(k_rec)}, first.pk, first.row_version)
+    assert third.disposition is not None
+    i = third.disposition.inspection
+    back = "/quality/dispositions/{qc_disposition_id}/reverse"
+    r = d.qm.send(back, third.disposition_id, {**reason, **why(k_dis)}, i.row_version, "post")
+    assert r.status_code == 200, r.content
+
+    for kind, (pk, other) in foreign.items():
+        tpl = f"/quality/{kind}/files/{{document_revision_id}}/content"
+        name = kind[kind.index("{") : kind.index("}") + 1]
+
+        def content(who: Api, pk: str, file: str, tpl: str = tpl, name: str = name) -> Any:
+            r = get(who.c, tpl.replace(name, pk).replace("{document_revision_id}", file))
+            oc.validate_response(tpl, "get", r)
+            return r
+
+        listed = d.qm.get(f"/quality/{kind}/files", pk)["items"]
+        assert {f["document_revision_id"] for f in listed} == {attached[kind], declared[kind]}, kind
+        assert d.qm.get(f"/quality/{kind}/files", other)["items"] == []
+        for file in (attached[kind], declared[kind]):
+            assert content(d.qm, pk, file).status_code == 200
+        r = content(d.qm, pk, attached[kind])
+        assert r.content == f"{kind} None".encode()
+        assert r["Content-Disposition"].startswith("attachment;")
+        elsewhere = next(f for k, f in attached.items() if k != kind)
+        for a, b in ((other, attached[kind]), (pk, elsewhere), (str(uuid.uuid4()), attached[kind])):
+            r = content(d.qm, a, b)
+            assert (r.status_code, code(r)) == (404, "NOT_FOUND"), kind
+        d.nobody.get(f"/quality/{kind}/files", pk, want=403)
+        assert content(d.nobody, pk, attached[kind]).status_code == 403
+
+
+@proves()
+def test_an_inspection_names_the_standard_that_is_in_force(d: Desk) -> None:
+    plant = Plant(d.w)
+    ask = {"qc_submission_id": str(plant.g.submission(2).pk)}
+    d.qci.no("/quality/product-inspections", ask, (*BAD, "REQUIRED"))
+    assert not q.QualityInspection.objects.filter(qc_submission_id=ask["qc_submission_id"]).exists()
+    out = d.qci.do("/quality/product-inspections", {**ask, "spec_revision_id": _standard(plant)})
+    assert out["spec_revision_id"] == _standard(plant)
 
 
 # ------------------------------------------------------------------------------------------- returned goods

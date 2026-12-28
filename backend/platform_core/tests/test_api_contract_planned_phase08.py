@@ -31,10 +31,10 @@ from . import openapi_contract as oc
 
 PLANNED_PATH: Path = oc.REPO_ROOT / "docs" / "api" / "planned" / "phase-08.yaml"
 STEP = "08.4"
-OPERATION_COUNT = 104
-PATH_COUNT = 85
-ROUTED_OPERATION_COUNT = 101
-ROUTED_PATH_COUNT = 82
+OPERATION_COUNT = 110
+PATH_COUNT = 91
+ROUTED_OPERATION_COUNT = 107
+ROUTED_PATH_COUNT = 88
 # without a service to answer them
 KEPT_PLANNED = {
     "getEffectiveQualitySpec",
@@ -95,6 +95,12 @@ WAITS_PHASE_07 = {
     "correctReleaseRecord",
     "getReleaseStatus",
     "getGradeAllowance",
+    "listReleaseRecordFiles",
+    "downloadReleaseRecordFile",
+    "listProductHoldFiles",
+    "downloadProductHoldFile",
+    "listQcDispositionFiles",
+    "downloadQcDispositionFile",
 }
 WAITS_PHASE_09 = {
     "listReturnReinspections",

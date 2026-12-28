@@ -12,6 +12,7 @@ from __future__ import annotations
 import uuid
 from functools import partial
 
+from django.http import HttpResponse
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -37,7 +38,7 @@ from platform_core.quality.services import (
 from ..phase01.common import NO_STORE, etag_response, query_choice, query_uuid
 from ..phase03.common import query_bool
 from . import product_serializers as P
-from .common import Answer, Phase08View, command, command_as, one, page
+from .common import Answer, Phase08View, command, command_as, file_content, file_page, one, page
 
 READ, RELEASE_READ = "quality.inspection.read", "quality.release_status.read"
 DECIDE = "quality.qc_disposition.decide"
@@ -87,6 +88,24 @@ class ReverseDispositionView(DispositionCommand):
         )
 
 
+class DispositionFilesView(Phase08View):
+    """Of its reversal: a decision itself has no files, those of the goods are with the inspection."""
+
+    required_action = READ
+
+    def get(self, request: Request, qc_disposition_id: uuid.UUID) -> Response:
+        return file_page(self, "disposition", qc_disposition_id)
+
+
+class DispositionFileContentView(Phase08View):
+    required_action = READ
+
+    def get(
+        self, request: Request, qc_disposition_id: uuid.UUID, document_revision_id: uuid.UUID
+    ) -> HttpResponse:
+        return file_content(self, "disposition", qc_disposition_id, document_revision_id)
+
+
 # ------------------------------------------------------------------------------------------- release records
 class ReleaseRecordsView(Phase08View):
     required_action = RELEASE_READ
@@ -108,6 +127,24 @@ class ReleaseRecordView(Phase08View):
 
     def get(self, request: Request, release_record_id: uuid.UUID) -> Response:
         return one("release_record", self, release_record_id, P.release_records)
+
+
+class ReleaseRecordFilesView(Phase08View):
+    """Of its withdrawal and of its correction."""
+
+    required_action = RELEASE_READ
+
+    def get(self, request: Request, release_record_id: uuid.UUID) -> Response:
+        return file_page(self, "release_record", release_record_id)
+
+
+class ReleaseRecordFileContentView(Phase08View):
+    required_action = RELEASE_READ
+
+    def get(
+        self, request: Request, release_record_id: uuid.UUID, document_revision_id: uuid.UUID
+    ) -> HttpResponse:
+        return file_content(self, "release_record", release_record_id, document_revision_id)
 
 
 class WithdrawReleaseRecordView(Phase08View):
@@ -185,6 +222,24 @@ class ProductHoldView(Phase08View):
 
     def get(self, request: Request, product_hold_id: uuid.UUID) -> Response:
         return one("product_hold", self, product_hold_id, P.product_holds)
+
+
+class ProductHoldFilesView(Phase08View):
+    """Of the release of the hold."""
+
+    required_action = "quality.product_hold.read"
+
+    def get(self, request: Request, product_hold_id: uuid.UUID) -> Response:
+        return file_page(self, "product_hold", product_hold_id)
+
+
+class ProductHoldFileContentView(Phase08View):
+    required_action = "quality.product_hold.read"
+
+    def get(
+        self, request: Request, product_hold_id: uuid.UUID, document_revision_id: uuid.UUID
+    ) -> HttpResponse:
+        return file_content(self, "product_hold", product_hold_id, document_revision_id)
 
 
 class ReleaseProductHoldView(Phase08View):

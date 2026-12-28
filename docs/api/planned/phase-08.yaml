@@ -5,7 +5,7 @@ info:
   version: 0.7.0-planned
   summary: PLANNED and work-ahead operations of PHASE_08 (QA / QC / NCR / CAPA).
   description: 'Work-ahead draft of step 08.1 (2026-12-22). PHASE_08 is NOT formally started. Every operation is a proposal
-    for step 08.4. Paths with x-aleekhan-status implemented-work-ahead are routed (101 operations); who may use them says
+    for step 08.4. Paths with x-aleekhan-status implemented-work-ahead are routed (107 operations); who may use them says
     the permission matrix of the quality core (DEC-143). The other paths are
     not routed. No grade criterion, defect code, sample size, AQL figure, tolerance or severity threshold is contained
     in this file. Sources and open questions: docs/discovery/PHASE_08_DISCOVERY.md and PHASE_08_DECISION_INPUTS.md.'
@@ -1828,7 +1828,8 @@ paths:
       summary: Start the inspection of the undecided and held units of a QC submission
       description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.record` (N8-1
         decided, matrix 8.1; a record outside the caller''s scope answers 404). Decided: N8-5 = DEC-150 (employer card,
-        2026-12-24 04:36 UTC).'
+        2026-12-24 04:36 UTC). spec_revision_id is compulsory while the customer has an approved standard in force for this product (400 REQUIRED); the system
+        does not choose it, because which revision a running order uses is DEC-019 Q5 (open).'
       x-aleekhan-permission: quality.inspection.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2570,6 +2571,95 @@ paths:
       - DEC-019-Q3
       x-aleekhan-needs-customer-standard: true
       x-aleekhan-build-order: WAITS_PHASE_07
+  /quality/dispositions/{qc_disposition_id}/files:
+    x-aleekhan-status: implemented-work-ahead
+    x-aleekhan-step: '08.4'
+    parameters:
+    - $ref: '#/components/parameters/QcDispositionId'
+    get:
+      tags:
+      - quality-inspection
+      operationId: listQcDispositionFiles
+      summary: Files of the reversal of a disposition
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).
+        Only files of this record: attached to it, or registered in the documents module with this record as owner entity.
+        Only scan CLEAN and at most sensitivity S2. The quality roles hold no right on the documents module (REV-1280).'
+      x-aleekhan-permission: quality.inspection.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityRecordFilePage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: WAITS_PHASE_07
+  /quality/dispositions/{qc_disposition_id}/files/{document_revision_id}/content:
+    x-aleekhan-status: implemented-work-ahead
+    x-aleekhan-step: '08.4'
+    parameters:
+    - $ref: '#/components/parameters/QcDispositionId'
+    - name: document_revision_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - quality-inspection
+      operationId: downloadQcDispositionFile
+      summary: Download one file of the reversal of a disposition (attachment, nosniff)
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).
+        A file that does not belong to this record, or is above S2, answers 404. Sent as downloadDocumentRevision sends it:
+        never rendered inline, and every download is audited.'
+      x-aleekhan-permission: quality.inspection.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: File bytes
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                contentMediaType: application/octet-stream
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: WAITS_PHASE_07
   /quality/dispositions/{qc_disposition_id}/reverse:
     x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
@@ -2859,6 +2949,95 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: WAITS_PHASE_07
+  /quality/product-holds/{product_hold_id}/files:
+    x-aleekhan-status: implemented-work-ahead
+    x-aleekhan-step: '08.4'
+    parameters:
+    - $ref: '#/components/parameters/ProductHoldId'
+    get:
+      tags:
+      - quality-release
+      operationId: listProductHoldFiles
+      summary: Files of the release of a product hold
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.product_hold.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).
+        Only files of this record: attached to it, or registered in the documents module with this record as owner entity.
+        Only scan CLEAN and at most sensitivity S2. The quality roles hold no right on the documents module (REV-1280).'
+      x-aleekhan-permission: quality.product_hold.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityRecordFilePage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: WAITS_PHASE_07
+  /quality/product-holds/{product_hold_id}/files/{document_revision_id}/content:
+    x-aleekhan-status: implemented-work-ahead
+    x-aleekhan-step: '08.4'
+    parameters:
+    - $ref: '#/components/parameters/ProductHoldId'
+    - name: document_revision_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - quality-release
+      operationId: downloadProductHoldFile
+      summary: Download one file of the release of a product hold (attachment, nosniff)
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.product_hold.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).
+        A file that does not belong to this record, or is above S2, answers 404. Sent as downloadDocumentRevision sends it:
+        never rendered inline, and every download is audited.'
+      x-aleekhan-permission: quality.product_hold.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: File bytes
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                contentMediaType: application/octet-stream
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: WAITS_PHASE_07
   /quality/product-holds/{product_hold_id}/release:
     x-aleekhan-status: implemented-work-ahead
     x-aleekhan-step: '08.4'
@@ -3017,6 +3196,95 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: WAITS_PHASE_07
+  /quality/release-records/{release_record_id}/files:
+    x-aleekhan-status: implemented-work-ahead
+    x-aleekhan-step: '08.4'
+    parameters:
+    - $ref: '#/components/parameters/ReleaseRecordId'
+    get:
+      tags:
+      - quality-release
+      operationId: listReleaseRecordFiles
+      summary: Files of a withdrawal or correction of a release record
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.release_status.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).
+        Only files of this record: attached to it, or registered in the documents module with this record as owner entity.
+        Only scan CLEAN and at most sensitivity S2. The quality roles hold no right on the documents module (REV-1280).'
+      x-aleekhan-permission: quality.release_status.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityRecordFilePage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: WAITS_PHASE_07
+  /quality/release-records/{release_record_id}/files/{document_revision_id}/content:
+    x-aleekhan-status: implemented-work-ahead
+    x-aleekhan-step: '08.4'
+    parameters:
+    - $ref: '#/components/parameters/ReleaseRecordId'
+    - name: document_revision_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - quality-release
+      operationId: downloadReleaseRecordFile
+      summary: Download one file of a withdrawal or correction of a release record (attachment, nosniff)
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.release_status.read` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404).
+        A file that does not belong to this record, or is above S2, answers 404. Sent as downloadDocumentRevision sends it:
+        never rendered inline, and every download is audited.'
+      x-aleekhan-permission: quality.release_status.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: File bytes
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                contentMediaType: application/octet-stream
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: WAITS_PHASE_07
@@ -3356,7 +3624,8 @@ paths:
       summary: Start the re-inspection of returned goods
       description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.record` (N8-1
         decided, matrix 8.1; a record outside the caller''s scope answers 404). Decided: N8-5 = DEC-150 (employer card,
-        2026-12-24 04:36 UTC). Goods come back or are blocked in the store only once PHASE_09 is connected.'
+        2026-12-24 04:36 UTC). Goods come back or are blocked in the store only once PHASE_09 is connected. spec_revision_id is compulsory while the customer has an approved standard in force for this product (400 REQUIRED); the system
+        does not choose it, because which revision a running order uses is DEC-019 Q5 (open).'
       x-aleekhan-permission: quality.inspection.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -10493,9 +10762,9 @@ x-aleekhan-conventions:
     - quality-ncr
     - quality-deviation
     - quality-overview
-    operation_count: 104
-    routed_operation_count: 101
-    path_count: 85
+    operation_count: 110
+    routed_operation_count: 107
+    path_count: 91
     permissions:
     - quality.actual_grade.propose
     - quality.capa.complete

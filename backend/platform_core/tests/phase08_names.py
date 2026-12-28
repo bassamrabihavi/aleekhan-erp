@@ -21,6 +21,7 @@ PRODUCT_GUARDS: Final = "0805_phase08_product_quality_guards"
 PRODUCT_ROLLBACK_GUARD: Final = "0806_phase08_product_quality_rollback_guard"
 INCOMING: Final = "0807_phase08_incoming_inspection"  # 08.3c: inspection of a material lot (DEC-151)
 MATRIX_V81: Final = "0808_phase08_matrix_v81"  # 08.4: rights of inspection, decision and release
+COUNT_RAISE: Final = "0809_phase08_count_raises_released_lot"  # 08.4c: REV-1351, PROVISIONAL
 MIGRATIONS: Final = (
     CORE,
     GUARDS,
@@ -31,8 +32,9 @@ MIGRATIONS: Final = (
     PRODUCT_ROLLBACK_GUARD,
     INCOMING,
     MATRIX_V81,
+    COUNT_RAISE,
 )
-HEAD: Final = (APP, MATRIX_V81)
+HEAD: Final = (APP, COUNT_RAISE)
 TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{GUARDS}").PHASE08_TABLES
 PRODUCT_TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{PRODUCT_GUARDS}").PRODUCT_TABLES
 LOT_TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{INCOMING}").LOT_TABLES

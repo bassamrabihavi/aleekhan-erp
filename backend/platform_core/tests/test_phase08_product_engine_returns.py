@@ -374,15 +374,16 @@ def test_a_critical_defect_in_a_return_releases_nothing(w: World, plant: Plant) 
                 shipment_line_id=uuid.uuid4(),
                 shipped_quantities=[(rec.pk, 2)],
             )
-        out = w.call(
-            inspections.start_return_inspection,
-            w.m,
-            return_reinspection_id=pk,
-            spec_revision_id=plant.g.spec.pk,  # type: ignore[union-attr]
+        assert plant.g.spec is not None
+        again = partial(
+            inspections.start_return_inspection, return_reinspection_id=pk, spec_revision_id=plant.g.spec.pk
         )
+        unnamed = partial(inspections.start_return_inspection, return_reinspection_id=pk)
+        refused(lambda: w.call(unnamed, w.m), R8.REQUIRED, at="spec_revision_id")
+        out = w.call(again, w.m)
         i = q.QualityInspection.objects.get(pk=out.id)
         refused(
-            lambda: w.call(inspections.start_return_inspection, w.m, return_reinspection_id=pk),
+            lambda: w.call(again, w.m),
             R8.INSPECTION_ALREADY_OPEN,
         )
         plant.answer(i)
@@ -400,7 +401,12 @@ def test_a_cancelled_inspection_of_a_return_starts_again(w: World, plant: Plant)
         i = q.QualityInspection.objects.get(return_reinspection=back)
         w.do(inspections.cancel_inspection, w.m, i, reason=NOTE)
         refused(lambda: decide(plant, back, part(plant, "RELEASED", 2, rec)), R8.INSPECTION_NOT_SUBMITTED)
-        w.call(inspections.start_return_inspection, w.m, return_reinspection_id=back.pk)
+        w.call(
+            inspections.start_return_inspection,
+            w.m,
+            return_reinspection_id=back.pk,
+            spec_revision_id=i.spec_revision_id,
+        )
 
 
 # ================================================================================ blocked goods

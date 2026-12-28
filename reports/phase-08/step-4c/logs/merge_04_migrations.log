@@ -1,0 +1,15 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_migrations.py platform_core/tests/test_phase07_migrations.py platform_core/tests/test_phase0[3-6]_migrations.py platform_core/tests/test_phase04_dec011.py
+tree: merge of 612dd5e9 into 51b02a6d, alone; database test_imp_b
+.......................................................F                 [100%]
+=================================== FAILURES ===================================
+_________ test_0062_0063_reverse_restores_v62_and_forward_restores_v63 _________
+platform_core/tests/test_phase04_dec011.py:413: in test_0062_0063_reverse_restores_v62_and_forward_restores_v63
+    ???
+E   AssertionError: assert ('platform_co...8_matrix_v81') == ('platform_co...7_matrix_v70')
+E     
+E     At index 1 diff: '0808_phase08_matrix_v81' != '0703_phase07_matrix_v70'
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase04_dec011.py::test_0062_0063_reverse_restores_v62_and_forward_restores_v63
+1 failed, 55 passed in 4388.41s (1:13:08)
+EXIT 1

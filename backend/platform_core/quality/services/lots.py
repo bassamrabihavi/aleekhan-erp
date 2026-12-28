@@ -26,6 +26,7 @@ import uuid
 from collections.abc import Iterable
 from typing import Any, Final
 
+from django.db import connection
 from django.db.models import Max
 from django.db.models.functions import Now
 
@@ -53,6 +54,9 @@ RES: Final = "quality.lot_inspection"
 OPEN: Final = inspections.OPEN
 # What ``phase08_lot_release_refusal`` (0807) and :class:`HoldGuard` can answer: the reason of the decision
 # and the text. Only a rule that the employer decided carries its number; the others are INTERIM choices.
+RAISED_BY_COUNT: Final = (
+    "شمارش تأییدشده موجودی این لات آزادشده را بیشتر کرد؛ آزادسازی فقط پس از بازرسی تازه و تصمیم کنترل کیفیت"
+)
 _WHY: Final[dict[str, tuple[R8, str]]] = {
     "INSPECTION_MISSING": (
         R8.INSPECTION_NOT_SUBMITTED,
@@ -533,6 +537,13 @@ class HoldGuard:
             return None
         reason, text = _WHY[why]
         return warehouse_ports.Refusal(f"{text} ({why})", own_work=reason == R8.APPROVER_IS_MAKER)
+
+    def raised_by_count(self, cycle_count_id: uuid.UUID) -> dict[uuid.UUID, str]:
+        """REV-1351, PROVISIONAL (option a) by DEC-068, no employer decision. The rule stands in 0809. To
+        take it back, answer nothing here and reverse 0809."""
+        with connection.cursor() as cur:
+            cur.execute("SELECT public.phase08_lots_raised_by_count(%s)", [cycle_count_id])
+            return dict.fromkeys((pk for (pk,) in cur.fetchall()), RAISED_BY_COUNT)
 
 
 def _empty(material_lot_id: uuid.UUID) -> bool:

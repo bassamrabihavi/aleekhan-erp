@@ -18,7 +18,7 @@ from platform_core.engine.errors import AleekhanError
 from platform_core.production.models import QcDispositionEntry, WorkBatch
 from platform_core.quality import product_models as q
 from platform_core.quality.refusals import R8
-from platform_core.quality.services import blocked, dispositions, goods, holds, inspections, records, returns
+from platform_core.quality.services import blocked, dispositions, goods, holds, records, returns
 
 from .phase08_product_world import Plant, Store, file_for, receive, unreceive, with_store
 from .phase08_world import NOTE, World, refused, world
@@ -141,8 +141,7 @@ def test_the_same_decision_twice_is_booked_once(w: World, plant: Plant) -> None:
 def test_two_inspections_of_one_submission(w: World, plant: Plant) -> None:
     with transaction.atomic():
         sub = plant.g.submission(6)
-    start = partial(w.call, inspections.start_product_inspection, qc_submission_id=sub.pk)
-    assert race(lambda: start(w.m), lambda: start(w.a)) == R8.INSPECTION_ALREADY_OPEN
+    assert race(lambda: plant.start(sub, w.m), lambda: plant.start(sub, w.a)) == R8.INSPECTION_ALREADY_OPEN
 
 
 def test_a_reversal_and_a_decision_on_its_held_pieces(w: World, plant: Plant) -> None:

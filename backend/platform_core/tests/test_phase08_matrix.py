@@ -587,13 +587,15 @@ def _cells() -> set[tuple[Any, ...]]:
 def test_the_reverse_of_v81_restores_v80_also_with_people_in_the_roles() -> None:
     schema, catalogue, before = _snapshot(), _catalogue(), _cells()
     try:
+        _migrate((names.APP, names.MATRIX_V81))  # what came later is not the subject here
+        rows_only = _snapshot()
         _migrate((names.APP, names.INCOMING))
         assert names.MATRIX_V81 not in _applied() and names.MATRIX in _applied()
         assert _versions() == {OWNER: "8.0", QAI: "8.0", CM: "8.0", QCI: "8.0", QM: "8.0"} | dict.fromkeys(
             STORE, "7.0"
         )
         assert _cells() == {c for c in before if c[1] not in M81.PERMISSIONS}
-        assert _snapshot() == schema
+        assert _snapshot() == rows_only
         assert not _rows("SELECT tgname FROM pg_trigger WHERE tgname LIKE 'trg_role%%' AND tgenabled = 'D'")
     finally:
         _migrate(_leaf())

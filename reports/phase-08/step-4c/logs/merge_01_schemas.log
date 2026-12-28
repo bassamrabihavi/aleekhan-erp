@@ -1,0 +1,11 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase0?_schema.py platform_core/tests/test_phase0[678]_matrix.py platform_core/tests/test_schema.py platform_core/tests/test_phase07_interfaces.py platform_core/tests/test_phase01_step5_backend.py platform_core/tests/test_phase01_step7_dec056_v13.py platform_core/tests/test_integration_events.py platform_core/tests/test_phase08_product_schema.py
+tree: merge of 612dd5e9 into 51b02a6d, alone; database test_imp_a
+........................................................................ [ 15%]
+........................................................................ [ 31%]
+........................................................................ [ 46%]
+........................................................................ [ 62%]
+........................................................................ [ 78%]
+........................................................................ [ 93%]
+............................                                             [100%]
+460 passed in 1073.63s (0:17:53)
+EXIT 0

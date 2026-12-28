@@ -1,0 +1,25 @@
+$ npm run typecheck; npm run lint; npm test (node 24)
+
+> aleekhan-frontend@0.0.0 typecheck
+> tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json
+
+EXIT 0
+
+> aleekhan-frontend@0.0.0 lint
+> eslint --max-warnings=0 .
+
+EXIT 0
+
+ RUN  v5.0.5 ~/aleekhan-erp/frontend
+
+Not implemented: navigation to another Document
+
+ Test Files  28 passed (28)
+      Tests  351 passed (351)
+   Start at  17:22:40
+   Duration  47.55s (tests 54%, environment 25%, import 9%, transform 9%, setup 3%)
+
+    Isolate  28 workers spawned · ~1.40s startup each (spawn + environment, per file)
+             at least ~11.70s faster with isolate: false — reuses workers across files instead of one per file
+
+EXIT 0
