@@ -1,0 +1,5 @@
+$ pytest platform_core/tests/test_phase07_db_races.py platform_core/tests/test_phase07_floor_races.py platform_core/tests/test_phase07_service_races.py
+Fri Dec 25 01:27:56 UTC 2026
+........................................                                 [100%]
+40 passed in 187.19s (0:03:07)
+exit 0

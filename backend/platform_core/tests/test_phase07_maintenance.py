@@ -253,14 +253,13 @@ def test_instruments_and_what_a_calibration_refuses() -> None:
     i = tool(me, " SYN-I1 ")
     assert (i.instrument_no, i.status) == ("SYN-I1", "ACTIVE")
     assert sent("maintenance.instrument.registered", instrument_id=i.pk) == 1
-    clean = dxf_document_revision(user())
-    c = calibrate(me, i, certificate_document_revision_id=clean.pk)
-    assert (c.certificate_document_revision_id, c.recorded_by_id) == (clean.pk, me.user_id)
+    c = calibrate(me, i)
+    assert (c.certificate_document_revision_id, c.recorded_by_id) == (None, me.user_id)
     assert calibrate(me, i, result="FAIL", valid_until=None).certificate_document_revision_id is None
     assert sent("maintenance.calibration.recorded", instrument_id=i.pk) == 2
     retired = tool(me, "SYN-I2")
     m.MeasuringInstrument.objects.filter(pk=retired.pk).update(status="RETIRED")
-    dirty = dxf_document_revision(user(), clean=False)
+    drawing = dxf_document_revision(user())  # clean, and no certificate (REV-1184)
     before, day = everything(), today()
     cases: tuple[tuple[R7, Callable[[], Any]], ...] = (
         (R7.CODE_ALREADY_USED, lambda: tool(me, "SYN-I1")),
@@ -273,7 +272,7 @@ def test_instruments_and_what_a_calibration_refuses() -> None:
         (R7.INVALID, lambda: calibrate(me, i, calibrated_on=day + DAY)),
         (R7.REQUIRED, lambda: calibrate(me, i, calibrated_on=None)),
         (R7.STATE_NOT_ALLOWED, lambda: calibrate(me, retired)),
-        (R7.INVALID, lambda: calibrate(me, i, certificate_document_revision_id=dirty.pk)),
+        (R7.INVALID, lambda: calibrate(me, i, certificate_document_revision_id=drawing.pk)),
         (R7.INVALID, lambda: calibrate(me, i, certificate_document_revision_id=uuid.uuid4())),
     )
     for reason, act in cases:

@@ -36,6 +36,7 @@ from platform_core.production.route import (
 
 from .phase07_floor import as_owner, days_ago
 from .phase07_mirror import Mirror, check_now
+from .phase07_reversal import taken_back
 
 pytestmark = pytest.mark.django_db
 
@@ -212,7 +213,7 @@ def test_a_closed_order_takes_no_quantity_until_a_receipt_is_reversed() -> None:
         "reversal_transaction": f7.posting(s.order),
         "reversed_at": Now(),
     }
-    refused("SENT_BACK|SETTLED", change(row, **undo))
+    refused("SENT_BACK|SETTLED", lambda: taken_back(change(row, **undo)))
 
 
 def test_an_order_closes_only_when_settled() -> None:
@@ -803,7 +804,7 @@ def test_receipts_follow_the_release_and_are_reversed_once() -> None:
     refused("uq_production_fg_receipt_receipt", receive(receipt_id=row.receipt_id))
     refused("same_transaction", change(row, reversal_id=uuid.uuid4()))
     undo = {"reversal_reason": "synthetic", "reversed_at": Now()}
-    change(row, reversal_id=uuid.uuid4(), reversal_transaction=f7.posting(s.order), **undo)()
+    taken_back(change(row, reversal_id=uuid.uuid4(), reversal_transaction=f7.posting(s.order), **undo))
     check_now()
     refused(
         "already set", change(row, reversal_id=uuid.uuid4(), reversal_transaction=f7.posting(s.order), **undo)
@@ -1102,14 +1103,17 @@ def test_a_shift_closes_with_the_decision_on_its_handover() -> None:
     refused("shift_state", change(h, received_by=receiver, **end))
     refused("same_person", change(h, received_by=receiver, same_person=True, **end))
     # one person on both sides: allowed, and only with the marker
-    change(following, supervisor=giver)()
+    refused("instance_supervisor", change(following, supervisor=giver))  # never without who, when and why
+    with as_owner():  # as if the giver had opened the next shift
+        change(following, supervisor=giver)()
     refused("same_person", change(h, received_by=giver, **end))
     with pytest.raises(Rollback), transaction.atomic():
         change(h, received_by=giver, same_person=True, **{**end, "status": "ACCEPTED"})()
         change(shift, status="CLOSED")()
         check_now()
         raise Rollback
-    change(following, supervisor=receiver)()
+    with as_owner():
+        change(following, supervisor=receiver)()
     change(h, received_by=receiver, **end)()
     change(shift, status="CLOSED")()
     check_now()

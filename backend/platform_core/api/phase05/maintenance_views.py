@@ -24,6 +24,7 @@ from platform_core.resources.models import LineInstance
 
 from ..phase01.common import body_of, etag_response, if_match, query_choice, query_uuid, utc_req
 from ..phase03.common import paginate_batch, stored, write
+from ..phase07.common import write as closable_write
 from . import serializers as S
 from .common import Phase05View, line_filter, must_exist, query_window, require_line
 
@@ -228,7 +229,7 @@ class DowntimesView(Phase05View):
             )
             return stored(201, S.downtime(d), d.row_version)
 
-        return write(self, run)
+        return closable_write(self, run)
 
 
 class DowntimeView(Phase05View):
@@ -254,7 +255,7 @@ class DowntimeView(Phase05View):
             )
             return stored(200, S.downtime(d), d.row_version)
 
-        return write(self, run)
+        return closable_write(self, run)
 
 
 class ReleaseDowntimeView(Phase05View):
@@ -275,7 +276,7 @@ class ReleaseDowntimeView(Phase05View):
             )
             return stored(200, S.downtime(d), d.row_version)
 
-        return write(self, run)
+        return closable_write(self, run)
 
 
 class CancelDowntimeView(Phase05View):
@@ -291,4 +292,4 @@ class CancelDowntimeView(Phase05View):
             )
             return stored(200, S.downtime(d), d.row_version)
 
-        return write(self, run)
+        return closable_write(self, run)

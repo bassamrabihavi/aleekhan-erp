@@ -420,6 +420,8 @@ def release_downtime(
         edge5(DOWNTIME, d.status, DowntimeStatus.RELEASED)
         if at < d.start_at:
             refuse(R5.INTERVAL_INVALID, field="actual_recovery_at", detail="recovery is not before the start")
+        if at > db_now():
+            refuse(R5.INVALID, field="actual_recovery_at", detail="a machine is released when it runs again")
         Downtime.objects.filter(pk=d.pk).update(
             status=DowntimeStatus.RELEASED,
             actual_recovery_at=at,

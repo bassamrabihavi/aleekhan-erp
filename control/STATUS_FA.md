@@ -1,15 +1,15 @@
-# وضعیت پروژه عالیخان — ۳ دی ۱۴۰۵
+# وضعیت پروژه عالیخان — ۴ دی ۱۴۰۵
 
 > تاریخ‌ها برآورد برنامه‌ریزی‌اند، نه تعهد. با هر گام قبول‌شده، ضریب سرعت واقعی جایگزین فرض می‌شود.
 
 ## خلاصه
 
-- **فاز فعال:** PHASE_06 انبار مواد، راهکاران، تفکیک و GAP (فعال)
-- **گام جاری:** 06.8 Report & Review (در حال انجام)
-- **پیشرفت:** 55/120 گام قبول‌شده
+- **فاز فعال:** PHASE_06 انبار مواد، راهکاران، تفکیک و GAP (منتظر تأیید Gate)
+- **گام جاری:** —
+- **پیشرفت:** 56/120 گام قبول‌شده
 - **آماده تست شما:** 2 مورد
 - **تصمیم P0 باز (کل پروژه):** 5
-- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۶ بهمن ۱۴۰۵ · مبنا **۱۸ بهمن ۱۴۰۵** · بدبینانه ۱۳ اسفند ۱۴۰۵
+- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۹ بهمن ۱۴۰۵ · مبنا **۲۱ بهمن ۱۴۰۵** · بدبینانه ۱۵ اسفند ۱۴۰۵
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
 ## آماده تست
@@ -41,7 +41,7 @@ flowchart LR
   P03["03 · تیغه، کلیشه، مقر، لیویس و بسته فنی<br/>4w · پذیرفته‌شده"]:::ok
   P04["04 · ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان<br/>4w · پذیرفته‌شده"]:::ok
   P05["05 · تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی<br/>4w · پذیرفته‌شده"]:::ok
-  P06["06 · انبار مواد، راهکاران، تفکیک و GAP<br/>4w · فعال"]:::act
+  P06["06 · انبار مواد، راهکاران، تفکیک و GAP<br/>4w · منتظر تأیید Gate"]:::gp
   P07["07 · برش، خطوط، بچ، اپراتور و توقف‌ها<br/>5w · شروع‌نشده"]:::ns
   P08["08 · کیفیت مواد و محصول، گرید و بازکاری<br/>3w · شروع‌نشده"]:::ns
   P09["09 · انبار محصول، ارسال جزئی و بستن سریال<br/>2w · شروع‌نشده"]:::ns
@@ -109,30 +109,30 @@ flowchart LR
 | PHASE_03 | تیغه، کلیشه، مقر، لیویس و بسته فنی | 01, 02 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۱۲ | ۱۴۰۵/۰۹/۲۶ |
 | PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۲۶ | ۱۴۰۵/۰۹/۲۷ |
 | PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۲۸ | ۱۴۰۵/۱۰/۰۱ |
-| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | فعال | 7/8 | 4 | ۱۴۰۵/۱۰/۰۱ | ۱۴۰۵/۱۰/۰۴ |
-| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۰۴ | ۱۴۰۵/۱۰/۱۸ |
-| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۱۸ | ۱۴۰۵/۱۰/۲۶ |
-| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۰/۲۶ | ۱۴۰۵/۱۱/۰۲ |
-| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۰۲ | ۱۴۰۵/۱۱/۱۰ |
-| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۱۸ | ۱۴۰۵/۱۰/۲۶ |
-| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۰ | ۱۴۰۵/۱۱/۱۸ |
-| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۱/۱۸ | ۱۴۰۵/۱۱/۲۹ |
-| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۱/۲۹ | ۱۴۰۵/۱۲/۱۰ |
+| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | منتظر تأیید Gate | 8/8 | 4 | ۱۴۰۵/۱۰/۰۱ | ۱۴۰۵/۱۰/۰۷ |
+| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۰۷ | ۱۴۰۵/۱۰/۲۱ |
+| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۲۱ | ۱۴۰۵/۱۰/۲۹ |
+| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۰/۲۹ | ۱۴۰۵/۱۱/۰۵ |
+| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۰۵ | ۱۴۰۵/۱۱/۱۳ |
+| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۲۱ | ۱۴۰۵/۱۰/۲۹ |
+| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۳ | ۱۴۰۵/۱۱/۲۱ |
+| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۱/۲۱ | ۱۴۰۵/۱۲/۰۲ |
+| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۲/۰۲ | ۱۴۰۵/۱۲/۱۳ |
 
 ## آخرین رویدادها
 
+- `2026-12-25T00:14:51+00:00` decision id=DEC-159 status=PROVISIONAL by=DEC-068 default note=PHASE_07 card asked 19:04 UTC, unanswered: option (a) from 21:19 UTC; card open
+- `2026-12-25T00:14:51+00:00` decision id=DEC-158 status=PROVISIONAL by=DEC-068 default note=PHASE_07 card asked 15:38 UTC, unanswered: option (a) from 19:03 UTC; card open
+- `2026-12-25T00:14:51+00:00` decision_added id=DEC-159 status=OPEN
+- `2026-12-25T00:14:51+00:00` decision_added id=DEC-158 status=OPEN
+- `2026-12-24T20:49:23+00:00` decision id=DEC-157 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhRPp2Q7Jy6SBWZ5W5bHpVAY asked 16:57 UTC, no answer: option (a) from 18:57 UTC; card open
+- `2026-12-24T20:49:23+00:00` decision_added id=DEC-157 status=OPEN
+- `2026-12-24T20:49:23+00:00` decision id=DEC-023 status=OPEN by=orchestrator (REV-1111 reconcile) note=partial: external cloud provider kind APPROVED (2026-12-22) and data scope DEC-110; provider, account, cost ceiling open (DEC-140)
+- `2026-12-24T20:49:23+00:00` step phase=PHASE_06 step=06.8 state=PASS
+- `2026-12-24T20:49:23+00:00` gate_pending phase=PHASE_06
+- `2026-12-24T19:24:04+00:00` step phase=PHASE_06 step=06.8 state=IN_REVIEW commit=baed6a4
+- `2026-12-24T17:20:21+00:00` decision id=DEC-156 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 13:29 UTC, no answer in 2h: option (b) release after a recorded inspection with written result, quality manager gives a reason, lot marked without standard until approved; card open
+- `2026-12-24T17:20:21+00:00` decision id=DEC-155 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card asked 13:57 UTC, no answer in 2h: option (a) warehouse manager corrects with a reason, old number and reason kept in history; card open
+- `2026-12-24T17:20:21+00:00` decision_added id=DEC-156 status=OPEN
+- `2026-12-24T17:20:21+00:00` decision_added id=DEC-155 status=OPEN
 - `2026-12-24T16:00:50+00:00` decision id=DEC-154 status=APPROVED by=Bassam (employer) note=card PHASE_07 thread 14:07:36 UTC 2026-12-24
-- `2026-12-24T16:00:50+00:00` decision_added id=DEC-154 status=OPEN
-- `2026-12-24T15:30:37+00:00` decision id=DEC-144 status=PROVISIONAL by=DEC-068 default note=card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhURRMXxaTmLrvjdw3dBiXw8 asked 12:44 UTC, no answer in 2h: option (a) more specific scope wins (style, product, line, unit, factory); card stays open
-- `2026-12-24T15:30:37+00:00` decision id=DEC-153 status=APPROVED by=Bassam (employer) note=card PHASE_08 thread 11:33 UTC 2026-12-24
-- `2026-12-24T15:30:37+00:00` decision_added id=DEC-153 status=OPEN
-- `2026-12-24T15:30:37+00:00` step phase=PHASE_06 step=06.8 state=IN_PROGRESS
-- `2026-12-24T15:30:37+00:00` step phase=PHASE_06 step=06.8 state=REWORK
-- `2026-12-24T12:53:55+00:00` step phase=PHASE_06 step=06.8 state=IN_REVIEW commit=38e35bf
-- `2026-12-24T12:53:11+00:00` decision id=DEC-134 status=OPEN by=Bassam (employer) note=partial 2026-12-24 11:33 UTC card: new form layout approved by the settings approver or the owner, never its own author; other rows open
-- `2026-12-24T12:41:21+00:00` decision id=DEC-152 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 11:35 UTC cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh52cg1tJj1G1FF5NGZh6fQS
-- `2026-12-24T12:41:21+00:00` decision_added id=DEC-152 status=OPEN
-- `2026-12-24T08:58:47+00:00` decision id=DEC-151 status=APPROVED by=Bassam (employer) note=card PHASE_08 thread 08:13 UTC 2026-12-24 option (a)
-- `2026-12-24T08:58:47+00:00` decision_added id=DEC-151 status=OPEN
-- `2026-12-24T08:32:05+00:00` decision id=DEC-034 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; holidays entered by production + second-person approval, overtime not counted until its rule is given
-- `2026-12-24T08:32:04+00:00` decision id=DEC-121 status=APPROVED by=Bassam (employer) note=employer message 2026-12-24 08:23 UTC (cmsg_01BqA9vxuJ2bmJsRi2ozj9RhF8Eq3xCVhZYF4eaFLvyCvT): all provisional items finally approved; hall-board display account still OPEN (conflict with DEC-052)

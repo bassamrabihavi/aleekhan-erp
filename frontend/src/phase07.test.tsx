@@ -2,7 +2,7 @@
 // of the pages, rendered through <App /> with a stubbed fetch. The flows on the real stack are in e2e/phase07.spec.ts.
 // Every value is SYNTHETIC (SYN-…).
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
@@ -380,6 +380,41 @@ describe("page 23, operator terminal", () => {
     expect(screen.getByTestId("work-choice-option")).toBeDisabled();
     expect(screen.getByTestId("work-choice")).toHaveTextContent(reason7("MATERIAL_NOT_ACCEPTED"));
     expect(screen.getByTestId("step-go")).toBeDisabled();
+  });
+
+  it("help on another line: a paused work is not resumed here, and the page says who does; the own line still starts", async () => {
+    const away = item({ start_blockers: ["LINE_NOT_OWN"] });
+    const free = item({ batch_operation_id: OP2, running_activity_id: null });
+    const user = userEvent.setup();
+    stub(OPERATOR, terminal({}, { items: [away] }, "PAUSED"));
+    const { unmount } = renderAt("#/production/terminal");
+    await waitFor(() => { expect(screen.getByTestId("pad-why")).toHaveTextContent(reason7("LINE_NOT_OWN")); });
+    expect(screen.getByTestId("do-start")).toBeDisabled();
+    expect(screen.getByTestId("alerts")).toHaveTextContent(reason7("LINE_NOT_OWN"));
+    expect(screen.getByTestId("do-close")).toBeEnabled(); // it is ended by whoever works on it
+    unmount();
+    stub(OPERATOR, terminal({}, { items: [away, free] }, "PAUSED"));
+    renderAt("#/production/terminal");
+    await waitFor(() => { expect(screen.getByTestId("do-start")).toBeEnabled(); });
+    await user.click(screen.getByTestId("do-start"));
+    expect(screen.getByTestId("resume-why")).toHaveTextContent(reason7("LINE_NOT_OWN"));
+    expect(screen.getByTestId("step-go")).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "کار دیگری را شروع می‌کنم" }));
+    expect(screen.getByTestId("work-choice-option")).toBeEnabled();
+  });
+
+  it("a running work on another line is counted and paused as always", async () => {
+    stub(OPERATOR, terminal({}, { items: [item({ start_blockers: ["LINE_NOT_OWN"] })] }));
+    renderAt("#/production/terminal");
+    await waitFor(() => { expect(screen.getByTestId("do-output")).toBeEnabled(); });
+    for (const t of ["do-pause", "do-scrap", "do-close"]) expect(screen.getByTestId(t)).toBeEnabled();
+  });
+
+  it("no line recorded: starting is off and says so", async () => {
+    stub(OPERATOR, terminal({}, { items: [], line: null, shift: null, recent_entries: [] }, "NONE"));
+    renderAt("#/production/terminal");
+    await waitFor(() => { expect(screen.getByTestId("pad-why")).toHaveTextContent(reason7("PERSON_HAS_NO_LINE")); });
+    expect(screen.getByTestId("do-start")).toBeDisabled();
   });
 
   it("the day is over and nobody handed the shift over: the page says that only the production manager corrects", async () => {
@@ -810,10 +845,64 @@ describe("page 48, hall board", () => {
     const calls = stub(["production.public_board.read"], hall([hallLine(1)], {
       "GET /me": () => json({ user: { user_id: ME, username: "syn.hall", display_name: "نمایشگر ساختگی", status: "ACTIVE", account_kind: "DISPLAY", network_policy: "INTERNAL_ONLY", mfa_enrolled: false, created_at: NOW, created_by: null, row_version: 1 }, roles: [], positions: [] }),
     }));
-    renderAt("#/");
+    const { unmount } = renderAt("#/");
     expect(await screen.findByTestId("hall-line")).toBeInTheDocument();
     const asked = new Set(calls.map((c) => `${c.method} ${c.path}`));
     expect([...asked].filter((x) => !["GET /version", "GET /auth/session", "GET /me", "GET /me/permissions", "GET /production/public-board"].includes(x))).toEqual([]);
+    // no entry of the menu and no link leads to another page (REV-1164)
+    const links = () => [...document.querySelectorAll('a[href^="#/"]')].map((a) => a.getAttribute("href"));
+    expect(links()).toEqual([HALL]);
+    await userEvent.setup().click(screen.getByTestId("user-menu"));
+    expect(screen.getByTestId("logout")).toBeInTheDocument();
+    expect(links()).toEqual([HALL]);
+    expect(screen.queryByTestId("global-search")).toBeNull();
+    unmount();
+    renderAt("#/status");
+    expect(await screen.findByTestId("hall-line")).toBeInTheDocument();
+    expect(document.title).toContain("تابلوی زنده سالن");
+    await waitFor(() => { expect(window.location.hash).toBe(HALL); });
+  });
+
+  /** The browser as it is: the queries that match. */
+  const browserIs = (...on: string[]) => { vi.stubGlobal("matchMedia", (q: string) => ({ matches: on.includes(q), media: q, addEventListener: () => undefined, removeEventListener: () => undefined })); };
+  const FULL = "(display-mode: fullscreen)";
+  const ROOM = "(min-width: 1000px) and (min-height: 500px)";
+  const WALL_ROOM = "(min-width: 1280px) and (min-height: 560px), (min-width: 1080px) and (min-height: 1400px)";
+  const wall = () => document.documentElement.classList.contains("p7wall");
+  const DISPLAY = { "GET /me": () => json({ user: { user_id: ME, username: "syn.hall", display_name: "نمایشگر ساختگی", status: "ACTIVE", account_kind: "DISPLAY", network_policy: "INTERNAL_ONLY", mfa_enrolled: false, created_at: NOW, created_by: null, row_version: 1 }, roles: [], positions: [] }) };
+
+  it("the wall layout: with F11 or a kiosk browser, always for the hall account, never in an ordinary window (REV-1221)", async () => {
+    const lines = Array.from({ length: 9 }, (_, i) => hallLine(i + 1, { alert_codes: ["STOP_OPEN"] }));
+    const at = async (over: Record<string, Handler>, ...on: string[]) => {
+      browserIs(...on);
+      stub(BOARD, hall(lines, over));
+      const { unmount } = renderAt(HALL);
+      await screen.findByTestId("hall-grid");
+      const out = [wall(), screen.queryByTestId("full-screen") !== null, screen.queryByTestId("wall-logout") !== null, screen.getAllByTestId("hall-alert").length];
+      unmount();
+      expect(wall()).toBe(false); // the other pages have their menu
+      return out;
+    };
+    expect(await at({}, ROOM, WALL_ROOM)).toEqual([false, true, false, 9]);
+    expect(await at({}, ROOM, WALL_ROOM, FULL)).toEqual([true, false, false, 3]);
+    expect(await at({}, FULL)).toEqual([false, false, false, 9]); // a phone
+    expect(await at(DISPLAY, ROOM, WALL_ROOM)).toEqual([true, true, true, 3]);
+    expect(await at(DISPLAY, ROOM)).toEqual([false, true, false, 9]); // a tablet
+  });
+
+  it("many lines are turned one page at a time; all alerts are in the list, their number in the head", async () => {
+    const lines = Array.from({ length: 17 }, (_, i) => hallLine(i + 1, { alert_codes: i < 8 ? ["STOP_OPEN"] : [] }));
+    stub(BOARD, hall(lines));
+    const user = userEvent.setup();
+    renderAt(HALL);
+    expect(await screen.findByTestId("hall-range")).toHaveTextContent("۱ تا ۴ از ۱۷");
+    expect(screen.getAllByTestId("hall-alert")).toHaveLength(8);
+    expect(screen.getByTestId("hall-alerts-count")).toHaveTextContent("۸ خط");
+    await user.click(screen.getByTestId("hall-prev"));
+    expect(screen.getByTestId("hall-range")).toHaveTextContent("۱۷ از ۱۷");
+    expect(screen.getAllByTestId("hall-line")).toHaveLength(1);
+    await user.click(screen.getByTestId("hall-next"));
+    expect(screen.getByTestId("hall-range")).toHaveTextContent("۱ تا ۴ از ۱۷");
   });
 
   it("shifts that end at different times have no common end; the wall is not told one", async () => {
@@ -1048,6 +1137,73 @@ describe("page 51, maintenance", () => {
     expect(sent[0]?.headers["idempotency-key"]).not.toBe(posts(calls)[0]?.headers["idempotency-key"]);
     expect(await screen.findByTestId("certificate-checking")).toBeInTheDocument();
     expect(screen.getByTestId("no-certificate")).toBeInTheDocument();
+  });
+
+  const failToday = async (user: ReturnType<typeof userEvent.setup>) => {
+    await waitFor(() => { expect(screen.getByTestId("instrument-calibrate")).toBeEnabled(); });
+    await user.click(screen.getByTestId("instrument-calibrate"));
+    await user.type(screen.getByTestId("calibration-day"), "۱۴۰۵/۰۱/۱۵");
+    await user.click(screen.getAllByTestId("calibration-result-option")[1] as HTMLElement);
+    await user.click(screen.getByTestId("step-go"));
+  };
+  it("while the lists are read again the certificate dialog says so, sends nothing and can be closed (REV-1166)", async () => {
+    const list = slow(() => page([gauge({ certificate_state: "NONE" })]));
+    stub(OFFICER51, maint({ "GET /maintenance/instruments": list.handler, [`POST /maintenance/instruments/${TOOL}/calibrations`]: () => { list.hold(); return json(record(), 201); } }));
+    const user = userEvent.setup();
+    renderAt(PAGE51);
+    await screen.findByTestId("instrument-row");
+    await failToday(user);
+    const dialog = await screen.findByTestId("certificate-dialog");
+    expect(dialog).not.toHaveTextContent("در حال ارسال");
+    expect(screen.getByTestId("step-go")).toHaveTextContent("فهرست‌ها تازه می‌شود");
+    expect(screen.getByTestId("step-go")).toBeDisabled();
+    await user.click(within(dialog).getByRole("button", { name: "بستن" }));
+    expect(screen.queryByTestId("certificate-dialog")).toBeNull();
+    list.release();
+    await waitFor(() => { expect(screen.getByTestId("instrument-calibrate")).toBeEnabled(); });
+  });
+  it.each([
+    ["back on the page", PAGE51, "certificate-dialog"],
+    ["on another page", "#/production/supervisor", null],
+  ])("answer lost, page left, «ارسال دوباره» %s: the certificate is offered there or said where (REV-1167)", async (_, where, dialog) => {
+    let n = 0;
+    const calls = stub([...OFFICER51, "production.shift.read"], maint({ [`POST /maintenance/instruments/${TOOL}/calibrations`]: () => { n += 1; return n === 1 ? Promise.reject(new TypeError("Failed to fetch")) : json(record(), 201); } }));
+    const user = userEvent.setup();
+    renderAt(PAGE51);
+    await screen.findByTestId("instrument-row");
+    await failToday(user);
+    await screen.findByTestId("not-saved");
+    act(() => { window.location.hash = "#/me/sessions"; });
+    await waitFor(() => { expect(screen.queryByTestId("page-machines")).toBeNull(); });
+    act(() => { window.location.hash = where; });
+    await user.click(await screen.findByTestId("retry-same"));
+    const said = await screen.findByTestId("saved");
+    if (dialog) expect(await screen.findByTestId(dialog)).toHaveTextContent("SYN-K1");
+    else expect(said).toHaveTextContent("گواهی را از «سابقه» ابزار SYN-K1 در صفحه نگهداری اضافه کنید");
+    expect(new Set(posts(calls).map((c) => c.headers["idempotency-key"])).size).toBe(1);
+  });
+
+  it("a machine does not come back in the future, by the clock of the server (REV-1165)", async () => {
+    const server = Date.now() + 2 * 86_400_000; // the device runs two days behind
+    const local = (ms: number) => new Date(ms + 3.5 * 3_600_000).toISOString().slice(0, 16); // Tehran
+    const calls = stub(OFFICER51, maint({
+      "GET /maintenance/orders": () => page([], new Date(server).toISOString()),
+      "GET /maintenance/instruments": () => page([gauge()], new Date(server).toISOString()),
+      "GET /maintenance/downtimes": () => page([down51({ kind: "BREAKDOWN", start_at: new Date(server - 86_400_000).toISOString() })]),
+      [`POST /maintenance/downtimes/${id(63)}/release`]: () => json(down51({ status: "RELEASED", row_version: 2 })),
+    }));
+    const user = userEvent.setup();
+    renderAt(PAGE51);
+    await user.click(await screen.findByTestId("downtime-release"));
+    const at = (ms: number) => { fireEvent.change(screen.getByTestId("release-at"), { target: { value: local(ms) } }); };
+    at(server + 120_000);
+    expect(screen.getByTestId("release-future")).toHaveTextContent("هنوز نرسیده است");
+    expect(screen.getByTestId("release-submit")).toBeDisabled();
+    at(server - 60_000);
+    expect(screen.queryByTestId("release-future")).toBeNull();
+    await user.click(screen.getByTestId("release-submit"));
+    await screen.findByTestId("saved");
+    expect(posts(calls)).toHaveLength(1);
   });
 
   it("the history offers the upload where a certificate is missing or was refused, and to the officer only", async () => {

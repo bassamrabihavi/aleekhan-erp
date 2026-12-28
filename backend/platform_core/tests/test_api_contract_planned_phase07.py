@@ -182,7 +182,7 @@ def test_part_is_valid_openapi_and_marked_as_planned_work_ahead() -> None:
     assert part()["servers"] == oc.spec()["servers"]
     assert _conv()["formally_started"] is False and _conv()["step"] == STEP
     assert "not formally started" in part()["info"]["summary"]
-    assert (len(list(_ops())), len(part()["paths"])) == (109, 98)
+    assert (len(list(_ops())), len(part()["paths"])) == (112, 100)
     for path, item in part()["paths"].items():
         assert item[oc.PLANNED_MARKER] == oc.PLANNED_VALUE and item["x-aleekhan-step"] == STEP, path
         assert path.startswith(PREFIXES), path
@@ -439,6 +439,17 @@ def test_tool_and_quality_hold_are_fixed_start_blockers() -> None:
         assert "start_blocker_rule" in _by_id()[op_id]["description"], op_id
 
 
+def test_the_rule_of_the_own_line_is_told_where_work_begins() -> None:
+    """Packet part 4, question 7 (a), PROVISIONAL."""
+    rule = _conv()["own_line_rule"]
+    assert "PROVISIONAL" in rule and "question 7" in rule
+    for reason in ("LINE_NOT_OWN", "PERSON_HAS_NO_LINE"):
+        assert _conv()["refusal_reasons"][reason] == "STATE_TRANSITION_NOT_ALLOWED" and reason in rule
+        for op_id in ("startOperation", "startReworkActivity", "resumeActivity"):
+            text = _by_id()[op_id]["description"]
+            assert reason in text and "own_line_rule" in text, op_id
+
+
 def test_no_earned_figure_is_readable_without_a_state_while_the_swu_number_is_open() -> None:
     """REV-0904: earned minutes are a credit. DEC-113 (a) settles who earns, not the number."""
     assert "NOT_DECIDED" in _schema("StandardState")["enum"]
@@ -572,6 +583,38 @@ def test_the_day_is_handed_to_the_next_supervisor() -> None:
         assert _by_id()[op_id]["x-aleekhan-permission"] == "production.shift.manage"
         body = _properties(_reachable(_by_id()[op_id]["requestBody"]))
         assert not body & {"same_person", "given_by", "received_by"}, op_id  # the server sets them
+
+
+def test_the_numbers_of_the_provisional_rules() -> None:
+    """DEC-158 and DEC-159; the two rules without a number are named by their question."""
+    for rule, said in (
+        ("send_back_rule", ("DEC-158 (a), PROVISIONAL", "SEND_BACK_RULE_NOT_APPROVED")),
+        ("late_stop_rule", ("DEC-159 (a), PROVISIONAL", "LATE_STOP_RULE_NOT_APPROVED")),
+        ("own_line_rule", ("PROVISIONAL", "question 7")),
+        ("supervisor_rule", ("PROVISIONAL", "question 6", "SUPERVISOR_RULE_NOT_APPROVED")),
+    ):
+        assert all(x in _conv()[rule] for x in said), rule
+    everything = PART_PATH.read_text(encoding="utf-8") + DISCOVERY.read_text(encoding="utf-8")
+    assert "question 9" not in everything and "question 10" not in everything
+
+
+def test_an_absent_supervisor_is_replaced_by_the_production_manager() -> None:
+    """Packet part 4, question 6 (a), PROVISIONAL."""
+    rule, reasons = _conv()["supervisor_rule"], _conv()["refusal_reasons"]
+    text = _by_id()["replaceShiftSupervisor"]["description"]
+    for reason, code in (
+        ("NO_HANDOVER_WAITS", "STATE_TRANSITION_NOT_ALLOWED"),
+        ("SUPERVISOR_NOT_OF_LINE", "STATE_TRANSITION_NOT_ALLOWED"),
+        ("SUPERVISOR_HANDED_OVER", "SELF_APPROVAL_FORBIDDEN"),
+        ("SUPERVISOR_IS_MANAGER", "SELF_APPROVAL_FORBIDDEN"),
+    ):
+        assert reasons[reason] == code and reason in rule and reason in text, reason
+    for op_id in ("replaceShiftSupervisor", "getShiftSupervisorChoice"):
+        assert _by_id()[op_id]["x-aleekhan-permission"] == "production.shift.manage"
+        assert "supervisor_rule" in _by_id()[op_id]["description"]
+    # the reason may speak of a person: only the read of the production manager has it
+    assert "replace_reason" in _schema("ShiftSupervisorChoice")["required"]
+    assert not [p for p in _schema("ShiftInstance")["properties"] if "reason" in p]
 
 
 def test_nothing_is_recorded_offline_for_now() -> None:

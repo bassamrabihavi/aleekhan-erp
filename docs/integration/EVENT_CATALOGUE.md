@@ -366,12 +366,14 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `production.shift.handover_submitted` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `handover_id`:uuid, `status`:code, `same_person`:bool | end of a shift: handover submitted |
 | `production.shift.opened` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: opened |
 | `production.shift.presence_recorded` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: presence recorded |
+| `production.shift.supervisor_replaced` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: supervisor replaced |
 | `production.shift.target_revised` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: target revised |
 | `production.shift.withdrawn` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: withdrawn |
 | `production.station.created` | 1 | `platform_core.production` | `production.station` | `station_id`:uuid, `line_id`:uuid | station of a line: created |
 | `production.station.updated` | 1 | `platform_core.production` | `production.station` | `station_id`:uuid, `line_id`:uuid | station of a line: updated |
 | `production.transfer.proposed` | 1 | `platform_core.production` | `production.transfer` | `batch_transfer_id`:uuid, `work_batch_id`:uuid, `status`:code | handover of a batch between lines: proposed |
 | `production.transfer.received` | 1 | `platform_core.production` | `production.transfer` | `batch_transfer_id`:uuid, `work_batch_id`:uuid, `status`:code | handover of a batch between lines: received |
+| `production.transfer.sent_back` | 1 | `platform_core.production` | `production.transfer` | `batch_transfer_id`:uuid, `work_batch_id`:uuid, `status`:code | handover of a batch between lines: sent back |
 | `production.transfer.withdrawn` | 1 | `platform_core.production` | `production.transfer` | `batch_transfer_id`:uuid, `work_batch_id`:uuid, `status`:code | handover of a batch between lines: withdrawn |
 | `production.work_order.closed` | 1 | `platform_core.production` | `production.work_order` | `work_order_id`:uuid, `serial_id`:uuid | work order of one serial: closed |
 | `production.work_order.created` | 1 | `platform_core.production` | `production.work_order` | `work_order_id`:uuid, `serial_id`:uuid | work order of one serial: created |

@@ -8,9 +8,10 @@ THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = re
 * One new role, ``hall_display`` (DEC-121, employer 2026-12-24 08:28:33 UTC): the account of the hall screen holds it and
   nothing else, and it holds ``production.public_board.read`` and nothing else (guards in ``phase07_db_guards``). No user
   assigned (DEC-003). ``owner_admin`` gets nothing: section 9 gives him no cell, so the guard
-  functions stay as 0060 left them, 0061 did not touch them (32 pairs).
-* Built on v6.2 (0061, DEC-017 (b), DEC-098 (a)): this file only adds grants of its own permissions, so every grant of v6.1 and v6.2
-  stays. The reverse puts the two warehouse roles back on 6.2.
+  functions stay as 0060 left them, 0061 to 0063 did not touch them (32 pairs).
+* Built on v6.3 (0062, DEC-011) over v6.2 (0061, DEC-017 (b), DEC-098 (a)): this file only adds grants of its own permissions, so
+  every grant of v6.1 to v6.3 stays (the publication of a time standard with planning too). The reverse puts the two warehouse
+  roles back on 6.2, ``production_manager`` and ``planning_manager`` on 6.3.
 * ``own`` cells of the operator are grant mode OWN; all others SCOPE (the own line is the record scope of 07.4).
 * BA permissions are maker != checker with fresh MFA; ``production.terminal_device.manage`` needs MFA only.
 * ``WITHHELD``: permissions whose every planned operation waits for an undecided item exist without a grant. A
@@ -59,8 +60,8 @@ SCOPE = "SCOPE"
 PREVIOUS_VERSIONS: dict[str, str] = {
     OPT: "1.0",
     LSUP: "5.0",
-    PM: "6.0",
-    PLM: "5.0",
+    PM: "6.3",  # 0062
+    PLM: "6.3",
     PO: "6.0",
     MNT: "5.0",
     WHO: "6.2",  # 0061

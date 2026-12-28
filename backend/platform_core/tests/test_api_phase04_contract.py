@@ -63,10 +63,9 @@ SUB_COLLECTIONS = {
     "observations",
     "corrections",
 }
+# DEC-011 (method sheet signed 2026-12-24) opened approveTimePolicy / approveTimeStandard /
+# publishTimeStandard
 CLOSED = {
-    "approveTimePolicy": ("DEC-011", "TIME_METHOD_NOT_APPROVED"),
-    "approveTimeStandard": ("DEC-011", "TIME_METHOD_NOT_APPROVED"),
-    "publishTimeStandard": ("DEC-011", "TIME_METHOD_NOT_APPROVED"),
     "approveOperationTemplate": ("DEC-010", "TEMPLATE_APPROVAL_CLOSED"),
     "approveWasteRule": ("DEC-031", "WASTE_RULE_NOT_APPROVED"),
     "applyBomImport": ("DEC-031", "BOM_IMPORT_MAPPING_NOT_APPROVED"),
@@ -102,7 +101,10 @@ TSO, PM, PDS, PO, SUPO = (
     "planning_officer",
     "supply_officer",
 )
-# matrix v4.0 (DEC-074 APPROVED, PERMISSION_MATRIX_DRAFT section 12) - pinned independently of migration 0042
+PLM = "planning_manager"
+# matrix v4.0 (DEC-074 APPROVED, PERMISSION_MATRIX_DRAFT section 12) - pinned independently of migration 0042;
+# matrix v6.3 (0062, DEC-011 signed sheet item 5): planning publishes (PM -> PLM) and PLM reads studies /
+# standards
 GRANTS: dict[str, set[str]] = {
     "material.master.read": {OWNER, VIEWER, ENG, ENGA, PM, PDS, PO, SUPO},
     "material.alias.propose": {ENG, ENGA, PDS},
@@ -117,20 +119,20 @@ GRANTS: dict[str, set[str]] = {
     "engineering.opc.manage": {ENG, ENGA},
     "engineering.opc_reference.manage": {ENG, ENGA},
     "engineering.opc.approve": {OWNER, ENGA},
-    "engineering.time_study.read": {OWNER, VIEWER, ENG, ENGA, TSO, PM},
+    "engineering.time_study.read": {OWNER, VIEWER, ENG, ENGA, TSO, PM, PLM},
     "engineering.time_study.manage": {ENG, ENGA},
     "engineering.time_observation.record": {ENG, TSO},
     "engineering.time_observation.review": {ENGA, PM},
-    "engineering.time_standard.read": {OWNER, VIEWER, ENG, ENGA, TSO, PM, PO},
+    "engineering.time_standard.read": {OWNER, VIEWER, ENG, ENGA, TSO, PM, PO, PLM},
     "engineering.time_standard.manage": {ENG, ENGA},
     "engineering.time_standard.approve": {OWNER, ENGA},
-    "engineering.time_standard.publish": {PM},
+    "engineering.time_standard.publish": {PLM},
     "engineering.time_policy.manage": {ENG, ENGA},
     "engineering.time_policy.approve": {OWNER, ENGA, PM},
     "engineering.production_sheet.read": {OWNER, VIEWER, ENG, ENGA, PM, PO, SUPO},
     "engineering.production_sheet.issue": {PO},
 }
-GRID_ROLES = (OWNER, VIEWER, ENG, ENGA, TSO, PM, PDS, PO, SUPO, "employee")
+GRID_ROLES = (OWNER, VIEWER, ENG, ENGA, TSO, PM, PDS, PO, SUPO, PLM, "employee")
 
 
 def phase04_operations() -> list[tuple[str, str, dict[str, Any]]]:
@@ -161,14 +163,15 @@ def _schema(name: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------------------- static rules
 def test_every_phase04_operation_is_implemented_and_nothing_is_planned() -> None:
     ops = phase04_operations()
-    assert len(ops) == 100
+    assert len(ops) == 101  # DEC-011: + submitTimePolicy
     # 05.1 adds PLANNED PHASE_05 paths (other tags); no PHASE_04 path may be planned.
     assert not {path for path, _m, _op in ops} & oc.planned_paths()
     for path, _m, _op in ops:
         item = oc.spec()["paths"][path]
         assert path.startswith(PREFIXES), path
         assert "x-aleekhan-step" not in item and oc.PLANNED_MARKER not in item, path
-    assert oc.spec()["info"]["version"] == "0.21.0-draft"  # 06.1 / 06.4; 06.6; 06.8; 06.8 final + rw1
+    # PHASE_04 DEC-011 (was 0.21.0: 06.1 / 06.4; 06.6; 06.8; 06.8 final + rw1)
+    assert oc.spec()["info"]["version"] == "0.22.0-draft"
 
 
 def test_contract_conventions_name_the_phase04_rules() -> None:

@@ -239,7 +239,14 @@ def release_for_retry(claim: IdempotencyClaim, *, using: str = "default") -> boo
 
 
 def purge_expired(*, limit: int = 1000, using: str = "default") -> int:
-    """Delete up to ``limit`` expired records (housekeeping job; scheduling is wired in 00.6/00.7)."""
+    """Delete up to ``limit`` expired records (housekeeping job; not scheduled anywhere yet).
+
+    BEFORE IT IS SCHEDULED (REV-1183): for a command that takes a version instead of a permanent key, the
+    record here is the only trace that says "this key was carried out". Those are the versioned commands of
+    PHASE_07 (receive, withdraw and send back a handover, end or cancel a stop, shifts, presence, complete or
+    cancel a maintenance order, ...) and the machine stops of PHASE_05. Once it is deleted, ``closeCommand``
+    answers NOT_RECORDED for a write that did happen. They need a permanent trace of their key first.
+    Records of closed keys (``production.closed_keys``) never expire and are not touched here."""
     with transaction.atomic(using=using):
         now = db_now(using)
         ids = list(

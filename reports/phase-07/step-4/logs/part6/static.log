@@ -1,0 +1,18 @@
+$ ruff check .
+All checks passed!
+exit 0
+$ ruff format --check .
+608 files already formatted
+exit 0
+$ mypy .
+Success: no issues found in 608 source files
+exit 0
+$ python manage.py makemigrations --check --dry-run
+/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/core/management/commands/makemigrations.py:161: RuntimeWarning: Got an error checking a consistent migration history performed for database connection 'default': connection failed: connection to server at "127.0.0.1", port 5432 failed: FATAL:  database "aleekhan_dev" does not exist
+  warnings.warn(
+No changes detected
+exit 0
+$ secret_scan
+secret_scan: history scan skipped (pass --history)
+secret_scan: findings=0 -> PASS
+exit 0

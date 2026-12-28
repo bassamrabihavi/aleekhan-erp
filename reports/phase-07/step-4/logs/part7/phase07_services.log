@@ -1,0 +1,8 @@
+$ pytest platform_core/tests/test_phase07_own_line.py platform_core/tests/test_phase07_approvals.py platform_core/tests/test_phase07_boards.py platform_core/tests/test_phase07_certificates.py platform_core/tests/test_phase07_corrections.py platform_core/tests/test_phase07_display.py platform_core/tests/test_phase07_downtimes.py platform_core/tests/test_phase07_floor_services.py platform_core/tests/test_phase07_held.py platform_core/tests/test_phase07_interfaces.py platform_core/tests/test_phase07_late_stops.py
+Thu Dec 24 23:39:35 UTC 2026
+........................................................................ [ 43%]
+........................................................................ [ 86%]
+......................                                                   [100%]
+166 passed in 277.38s (0:04:37)
+exit 0
+Thu Dec 24 23:44:15 UTC 2026

@@ -627,6 +627,7 @@ def time_observations(rows: Sequence[TimeObservation]) -> list[dict[str, Any]]:
             "condition_note": o.condition_note,
             "source_hash": _text(o.source_hash),
             "operator_count": o.operator_count,
+            "operator_no": o.operator_no,
             "anomaly_flag": o.anomaly_flag,
             "anomaly_reason": o.anomaly_reason,
             "exclusion": o.exclusion,
@@ -689,6 +690,13 @@ def time_study_evaluation(result: dict[str, Any], *, method_signed: bool) -> dic
         "sample_set_sha256": result["sample_set_sha256"],
         "statistics": stats,
         "candidate": candidate,
+        # DEC-011 item 1 (signed sheet): >= 3 included measurements from >= 3 operators per measured duration
+        "distinct_operators": result["distinct_operators"],
+        "sampling_rule_met": result["sampling_rule_met"],
+        "sampling_shortfall": [
+            {"duration": d, "measurements": v["measurements"], "operators": v["operators"]}
+            for d, v in sorted(result["sampling_shortfall"].items())
+        ],
     }
 
 
@@ -709,6 +717,10 @@ def time_standard(s: TimeStandard) -> dict[str, Any]:
         "status": s.status,
         "revalidation_required": s.revalidation_required,
         "revalidation_reason": s.revalidation_reason,
+        "revalidation_cause": s.revalidation_cause or None,
+        "basis": s.basis,
+        "allowance_class": s.allowance_class or None,
+        "allowance_fraction": _dec(s.allowance_fraction),
         "submitted_at": utc(s.submitted_at),
         "decided_by": sid(s.decided_by_id),
         "decided_at": utc(s.decided_at),

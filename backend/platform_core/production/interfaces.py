@@ -21,7 +21,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any, NoReturn
+from typing import Any, Final, NoReturn
 
 from django.db import connection
 from django.db.models import Exists, OuterRef, QuerySet, Sum
@@ -439,6 +439,10 @@ def reverse_fg_receipt(
 
 
 # ------------------------------------------------------------------------------------------- returned goods
+#: these goods carry out a decision Quality made before; a customer return is decided by the call itself
+DECIDED_BEFORE: Final = (SourceKind.STORE_BLOCKED, SourceKind.RECEIPT_REVERSED)
+
+
 def _others(kind: SourceKind, source_id: uuid.UUID, order_id: uuid.UUID, returned: int, qty: int) -> None:
     """The limit per source id over other work orders. Their locks do not meet, so the source
     id has its own."""
@@ -454,30 +458,28 @@ def _others(kind: SourceKind, source_id: uuid.UUID, order_id: uuid.UUID, returne
 def _decision(
     disposition: uuid.UUID, batch: WorkBatch, outcome: str, returned_qty: Any
 ) -> ports.GoodsDecision:
-    """The part of Quality's decision this call carries out; refused when the two do not say the same."""
+    """The row of Quality's decision this call carries out: the one of this outcome and source batch. Refused
+    when it is not there, names another serial or is not in force. The rows together never exceed
+    ``returned_qty``."""
     rows = ports.goods_decision(disposition)
     if not rows:
         refuse(R7.INVALID, field="source_id", detail="Quality knows no such decision")
-    mine = [
-        r
-        for r in rows
-        if (r.disposition_id, r.source_work_batch_id, r.serial_id, r.outcome)
-        == (disposition, batch.pk, batch.serial_id, outcome)
-    ]
-    if len(mine) != 1:
+    mine = [r for r in rows if (r.outcome, r.source_work_batch_id) == (outcome, batch.pk)]
+    if len(mine) != 1 or (mine[0].disposition_id, mine[0].serial_id) != (disposition, batch.serial_id):
         refuse(R7.DISPOSITION_CONTENT_DIFFERS, field="source_id", detail="Quality decided something else")
-    if not all(r.in_force for r in rows):
+    if not mine[0].in_force:
         refuse(R7.DISPOSITION_REVERSED, field="source_id")
-    if sum(r.qty for r in rows) != returned_qty:
+    if sum(r.qty for r in rows) > returned_qty:
         refuse(R7.RETURN_EXCEEDS_RETURNED_QTY, field="returned_qty")
     return mine[0]
 
 
-def _within(decision: ports.GoodsDecision, kind: SourceKind, qty: int) -> None:
+def _within(decision: ports.GoodsDecision, qty: int) -> None:
     """One decision may be carried out in several calls, together never beyond its quantity, and of goods that
-    lay in the store only what is posted out. The lock of the source batch is held."""
+    lay in the store only what is posted out. Both ways goods reach a decision count together, whatever the
+    single call names (REV-1215). The lock of the source batch is held."""
     of = WorkBatch.objects.filter(
-        source_kind=kind,
+        source_kind__in=DECIDED_BEFORE,
         source_id=decision.disposition_id,
         source_work_batch_id=decision.source_work_batch_id,
     )
@@ -513,7 +515,7 @@ def open_returned_goods_rework(
     CUSTOMER_RETURN names the return and no decision, so there the caller decides."""
     _inside()
     rights = ports.quality_rights()
-    decided_before = source_kind in (SourceKind.STORE_BLOCKED, SourceKind.RECEIPT_REVERSED)
+    decided_before = source_kind in DECIDED_BEFORE
     right = rights.hand_over if decided_before else rights.decide
     if not right:
         raise AccessDenied("Quality names no right to hand goods over")
@@ -557,7 +559,7 @@ def open_returned_goods_rework(
             source_receipt=receipt,
         )
         if decision is not None:
-            _within(decision, kind, qty)
+            _within(decision, qty)
         _others(kind, source, batch.work_order_id, returned_qty, qty)
         s.save(posting, Info(opening_key=posting.posting_key))
         out = result(posting)

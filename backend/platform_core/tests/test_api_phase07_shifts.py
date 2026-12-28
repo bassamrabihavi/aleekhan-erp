@@ -24,7 +24,7 @@ from platform_core.production.refusals import R7
 
 from .phase07_api import WHY, Hall, Person, nothing_changes
 from .phase07_calendar import daily_calendar, give_calendar
-from .phase07_floor import Doubles, days_ago, doubles
+from .phase07_floor import Doubles, days_ago, doubles, supervisor
 from .test_phase07_floor_services import CHAIN, open_shift
 from .test_phase07_guards import LINE
 from .test_phase07_shifts import today
@@ -263,6 +263,34 @@ def test_a_stop_of_the_line(doubles: Doubles) -> None:
     assert h.sup.whole(path, REASON, v=d, other=h.other)["status"] == "CANCELLED"
     assert len(h.sup.get(STOPS)["items"]) == 2 and h.other.get(STOPS)["items"] == []
     assert len(h.pm.get(STOPS, status="CANCELLED", line_id=str(h.line.pk))["items"]) == 1
+
+
+def test_a_stop_of_an_earlier_day_is_marked(doubles: Doubles) -> None:
+    h = Hall(CHAIN).running(6)
+    at = days_ago(open_shift(h.p)).planned_start_at
+    stop = {
+        "line_id": str(h.line.pk),
+        "station_id": None,
+        "activity_id": None,
+        "reason_code_id": str(f7.reason("LINE_STOP").pk),
+        "machine_downtime_id": None,
+        "started_at": text(at),
+        "ended_at": text(at + dt.timedelta(minutes=5)),
+        "late_reason": WHY,
+    }
+    h.sup.refused(R7.REVERSAL_WINDOW_CLOSED, STOPS, stop)
+    h.pm.refused(R7.REQUIRED, STOPS, {k: v for k, v in stop.items() if k != "late_reason"}, status=400)
+    h.pm.do(STOPS, {**stop, "late_reason": 5}, status=400)
+    d = h.pm.whole(STOPS, stop)
+    assert (d["status"], d["recorded_late"], d["late_reason"]) == ("RESOLVED", True, WHY)
+    assert d["recorded_at"] > d["ended_at"] == stop["ended_at"]
+    h.pm.refused(R7.STOP_OVERLAPS, STOPS, stop)
+    (shown,) = h.sup.get(STOPS)["items"]
+    assert shown == d
+    now = h.sup.do(
+        STOPS, {k: v for k, v in stop.items() if k not in ("started_at", "ended_at", "late_reason")}
+    )
+    assert (now["recorded_late"], now["late_reason"]) == (False, None)
 
 
 def test_a_reason_is_proposed_by_one_and_approved_by_another(doubles: Doubles) -> None:
@@ -680,6 +708,7 @@ def test_every_waiting_handover_names_its_receiver(doubles: Doubles) -> None:
     assert waiting() == {ids[0]: me, ids[1]: None}  # the next day is not opened yet
     h.pm.do(SHIFTS, day)
     assert waiting() == {ids[0]: me, ids[1]: str(h.pm.caller.user_id)}
+    assert h.pm.get(f"{SHIFTS}/{ids[0]}")["receiver_shift_instance_id"] == ids[1]
     old = h.sup.get(f"{SHIFTS}/{ids[0]}")
     given = h.sup.get(f"/production/shift-handovers/{old['handover_id']}")
     at = f"/production/shift-handovers/{old['handover_id']}/accept"
@@ -688,6 +717,57 @@ def test_every_waiting_handover_names_its_receiver(doubles: Doubles) -> None:
     assert list(waiting()) == [ids[1]]
     assert h.sup.get(f"{SHIFTS}/{ids[0]}")["receiver_user_id"] is None
     h.pm.get(SHIFTS, 400, status="NO")
+
+
+def test_an_absent_supervisor_is_replaced(doubles: Doubles) -> None:
+    """Packet part 4, question 6 (a): from the waiting day to the new name."""
+    h = Hall(CHAIN)
+    calendar = daily_calendar()
+    give_calendar(h.line, calendar)
+    away, mate = Person(supervisor(h.line)), Person(supervisor(h.line))
+    day = {"line_id": str(h.line.pk), "business_date": today().isoformat(), "shift_id": str(calendar.pk)}
+    first = h.sup.do(SHIFTS, day)
+    assert (first["opened_by"], first["receiver_shift_instance_id"]) == (str(h.sup.caller.user_id), None)
+    given = h.sup.do(f"{SHIFTS}/{first['shift_instance_id']}/handover", {"note": ""}, v=first)
+    days_ago(m.ShiftInstance.objects.get())
+    s = away.do(SHIFTS, day)
+    old = str(away.caller.user_id)
+    (row,) = h.pm.get(SHIFTS, line_id=day["line_id"], status="HANDOVER_PENDING")["items"]
+    assert (row["receiver_user_id"], row["receiver_shift_instance_id"]) == (old, s["shift_instance_id"])
+
+    path = f"{SHIFTS}/{row['receiver_shift_instance_id']}/supervisor"
+    choice = h.pm.get(path)
+    assert h.pm.last["ETag"] == f'"{choice["row_version"]}"'
+    assert choice["supervisor"]["user_id"] == old and choice["replaced_user_id"] is None
+    assert [x["user_id"] for x in choice["candidates"]] == [str(mate.caller.user_id)]
+    (waits,) = choice["waiting_handovers"]
+    assert (waits["handover_id"], waits["given_by"]) == (given["handover_id"], str(h.sup.caller.user_id))
+    mate.get(path, 403)
+    h.other.get(path, 404)
+    h.op.get(path, 403)
+    h.pm.get(f"{SHIFTS}/{uuid.uuid4()}/supervisor", 404)
+
+    def name(who: Person) -> dict[str, str]:
+        return {"supervisor_user_id": str(who.caller.user_id), "reason": WHY}
+
+    mate.do(path, name(mate), v=choice, status=403)
+    h.pm.refused(R7.SUPERVISOR_HANDED_OVER, path, name(h.sup), v=choice, status=403)
+    h.pm.refused(R7.SUPERVISOR_IS_MANAGER, path, name(h.pm), v=choice, status=403)
+    h.pm.refused(R7.SUPERVISOR_NOT_OF_LINE, path, name(h.other), v=choice)
+    for wrong in ({**name(mate), "reason": ""}, {"reason": WHY}, {**name(mate), "line_id": day["line_id"]}):
+        h.pm.do(path, wrong, v=choice, status=400)
+    done = h.pm.whole(path, name(mate), v=choice)
+    assert done["supervisor_user_id"] == str(mate.caller.user_id) and done["opened_by"] == old
+    assert done["supervisor_replaced_at"] is not None and WHY not in json.dumps(done, ensure_ascii=False)
+    choice = h.pm.get(path)
+    assert (choice["replaced_user_id"], choice["replace_reason"]) == (old, WHY)
+    assert choice["replaced_by"] == str(h.pm.caller.user_id)
+
+    at = f"/production/shift-handovers/{given['handover_id']}"
+    for who in (away, h.pm):
+        who.do(f"{at}/accept", {"counts": [], "note": ""}, v=given, status=403)
+    assert mate.do(f"{at}/accept", {"counts": [], "note": ""}, v=given)["status"] == "ACCEPTED"
+    h.pm.refused(R7.NO_HANDOVER_WAITS, path, name(away), v=h.pm.get(path))
 
 
 def test_a_finished_batch_is_found_by_its_serial(doubles: Doubles) -> None:

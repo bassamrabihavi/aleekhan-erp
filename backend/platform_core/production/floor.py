@@ -1,8 +1,9 @@
 """Work at the stations: start, pause, resume, close, good units, scrap, rework, handing to Quality and
 taking a wrong entry back (07.3 part B, discovery 7.3.2, 7.4 and 8.1).
 
-* An operator works for himself (grant ``own``); starting for other people, or with a mate, is a right of
-  the supervisor of the line. Afterwards everybody who takes part may pause, close and count.
+* An operator works for himself (grant ``own``) and on his own line (``ownline``); starting for other people,
+  or with a mate, is a right of the supervisor of the line. Afterwards everybody who takes part may pause,
+  close and count.
 * A start and every resume read all facts again (``facts``); the engine decides (``start.start_check``).
 * Counting needs work that is not closed. It is allowed while the order or the batch is on hold: pieces that
   exist are facts. A caller who counts and closes counts first.
@@ -44,13 +45,13 @@ from .models import (
     ReworkOperation,
     ReworkOrder,
 )
+from .ownline import own_line
 from .p7common import (
     active_reason,
     authorize,
     changing,
     check_version,
     edge7,
-    grants_on,
     has_action,
     ids,
     line_scope,
@@ -63,9 +64,8 @@ from .p7common import (
     uuid7,
     uuids7,
 )
-from .policy import CorrectedBy
 from .refusals import R7, refuse
-from .shiftread import shift_of, turn_of
+from .shiftread import own_turn, shift_of, turn_of
 from .start import StartCheck, start_check
 from .store import Info, Store
 from .transfers import not_on_hold
@@ -220,6 +220,7 @@ def _start(
             refuse(R7.STATE_NOT_ALLOWED, field="batch_operation_id", detail="this work is not done")
         if row.line_id is None:
             refuse(R7.OPERATION_HAS_NO_LINE, field="batch_operation_id")
+        own_line(caller, row.line_id, field="batch_operation_id")
         station = _station(station_id, row.line_id)
         number = None
         if rework is not None:
@@ -369,8 +370,8 @@ def pause_activity(
 def resume_activity(
     caller: Caller, activity_id: Any, *, expected_version: int, request_id: uuid.UUID | None = None
 ) -> ProductionActivity:
-    """The same people go on at the same station; everything that stops a start stops this too. Somebody who
-    left: the work is closed and started again (REV-1008)."""
+    """The same people go on at the same station; everything that stops a start stops this too, also the rule
+    of the own line. Somebody who left: the work is closed and started again (REV-1008)."""
     a = find_activity(caller, activity_id)
     order_id = a.batch_operation.work_batch.work_order_id
     with changing(caller, order_id, lambda: _again(caller, a), request_id) as uow:
@@ -388,6 +389,7 @@ def resume_activity(
         row = s.rows[i][o]
         if row.line_id is None:
             refuse(R7.OPERATION_HAS_NO_LINE, field="activity_id")
+        own_line(caller, row.line_id, field="activity_id")
         _station(a.station_id, row.line_id)
         _active_people(people)
         facts = read_start_facts(caller, s, row, members=people, machine=a.machine, rework=number)
@@ -791,12 +793,6 @@ def submit_to_quality(
 
 
 # ------------------------------------------------------------------------------------------- reversal
-_TURN: Final = {
-    CorrectedBy.LINE: frozenset({"operator_terminal", "line_supervisor"}),
-    CorrectedBy.PRODUCTION_MANAGER: frozenset({"production_manager"}),
-}
-
-
 def _reversal_right(caller: Caller, entry: QuantityLedgerEntry) -> None:
     """DEC-117 (a), the strict reading of discovery 7.3.2: whose turn it is depends on the shift the work was
     done in. No opened shift counts as closed; a shift that waits for its handover too, and one that nobody
@@ -804,10 +800,8 @@ def _reversal_right(caller: Caller, entry: QuantityLedgerEntry) -> None:
     behind the locks, so an entry sent before midnight and booked after it is refused."""
     line = entry.batch_operation.line_id
     scope = RecordScope(units=units_of([line]), owners=frozenset({entry.recorded_by_id}))
-    roles = {g.role_code for g in grants_on(caller, REVERSE, scope)}
     authorize(caller, REVERSE, scope)
-    if not roles & _TURN[turn_of(shift_of(line, entry.occurred_at), db_now())]:
-        refuse(R7.REVERSAL_WINDOW_CLOSED)
+    own_turn(caller, REVERSE, scope, turn_of(shift_of(line, entry.occurred_at), db_now()))
 
 
 def reverse_entry(

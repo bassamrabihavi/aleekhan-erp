@@ -27,6 +27,7 @@ from platform_core.production.book import Line, Outcome, Source, SourceKind
 from platform_core.production.refusals import R7, reason_of
 
 from .phase07_floor import Doubles, Floor, doubles, figures, key, new_line, refuses, settle, supervisor
+from .phase07_reversal import taken_back
 from .phase07_world import rng
 from .test_phase07_guards import LINE
 
@@ -112,7 +113,8 @@ class Case:
             "reason": "synthetic",
             "idempotency_key": key(),
         }
-        return api.reverse_fg_receipt(over.pop("caller", self.wh), **{**given, **over})
+        caller = over.pop("caller", self.wh)
+        return taken_back(lambda: api.reverse_fg_receipt(caller, **{**given, **over}), receipt)
 
     def back(self, kind: str, outcome: str, total: Any, n: Any, **over: Any) -> api.ReturnedGoodsResult:
         given: dict[str, Any] = {
@@ -294,6 +296,11 @@ def test_the_call_says_what_quality_decided(case: Case) -> None:
         given = {"source_id": case.quality_decided(uid(), ("REWORK", 1), **differs)}
         with refuses(R7.DISPOSITION_CONTENT_DIFFERS):
             case.back("STORE_BLOCKED", "REWORK", 1, 1, **given)
+    with refuses(R7.INVALID):  # a released piece goes back to the store, nothing opens for it
+        call("RELEASED", 4, 1)
+    twice = case.quality_decided(uid(), ("REWORK", 1), ("REWORK", 1))  # one row per outcome and batch
+    with refuses(R7.DISPOSITION_CONTENT_DIFFERS):
+        case.back("STORE_BLOCKED", "REWORK", 2, 1, source_id=twice)
     gone = case.quality_decided(uid(), ("REWORK", 1), in_force=False)
     with refuses(R7.DISPOSITION_REVERSED):
         case.back("STORE_BLOCKED", "REWORK", 1, 1, source_id=gone)
@@ -308,19 +315,25 @@ def test_the_call_says_what_quality_decided(case: Case) -> None:
             call(outcome, 4, 1, scrap_confirmed=True)
 
 
-def test_goods_of_the_store_go_to_rework_only_as_far_as_they_are_posted_out(case: Case) -> None:
-    """Quality names the decided and the posted pieces; the second number is the limit (REV-1357)."""
+def test_goods_that_leave_the_store_in_parts_are_opened_as_far_as_they_are_posted_out(case: Case) -> None:
     case.receive(case.release(4), 4)
-    source = case.quality_decided(uid(), ("REWORK", 4), posted=0)
+    source = case.quality_decided(uid(), ("REWORK", 3), posted=0)
+    call = partial(case.back, "STORE_BLOCKED", "REWORK", source_id=source)
+
+    def posted(n: int) -> None:
+        row = case.doubles.goods_decisions[source][0]
+        case.doubles.goods_decisions[source] = (replace(row, posted=n),)
+
+    with refuses(R7.RETURN_EXCEEDS_RETURNED_QTY):  # decided, still in the store
+        call(3, 1)
+    posted(2)
+    call(3, 2)
     with refuses(R7.RETURN_EXCEEDS_RETURNED_QTY):
-        case.back("STORE_BLOCKED", "REWORK", 4, 1, source_id=source)
-    row = case.doubles.goods_decisions[source][0]
-    case.doubles.goods_decisions[source] = (replace(row, posted=2),)
-    case.back("STORE_BLOCKED", "REWORK", 4, 2, source_id=source)
+        call(3, 1)
+    posted(4)  # never beyond the decision
     with refuses(R7.RETURN_EXCEEDS_RETURNED_QTY):
-        case.back("STORE_BLOCKED", "REWORK", 4, 1, source_id=source)
-    case.doubles.goods_decisions[source] = (replace(row, posted=3),)
-    case.back("STORE_BLOCKED", "REWORK", 4, 1, source_id=source)
+        call(3, 2)
+    call(3, 1)
 
 
 def test_no_right_to_hand_over_named_means_nobody_may(case: Case) -> None:
@@ -502,6 +515,28 @@ def test_goods_blocked_in_the_store_get_a_batch_of_their_own(case: Case) -> None
     with refuses(R7.INVALID):
         case.back("STORE_BLOCKED", "RELEASED", 2, 1)
     assert counts() == before
+
+
+@pytest.mark.parametrize("first", ["STORE_BLOCKED", "RECEIPT_REVERSED"])
+def test_one_decision_has_one_limit_whatever_the_goods_are_called(case: Case, first: str) -> None:
+    """REV-1215: blocked in the store and a reversed receipt, handed over under the same decision."""
+    release = case.release(4)
+    case.receive(release, 2)
+    wrong = uid()
+    case.receive(release, 2, receipt_id=wrong)
+    case.unreceive(wrong)
+    source = case.quality_decided(uid(), ("REWORK", 2))
+    extra = {"STORE_BLOCKED": {}, "RECEIPT_REVERSED": {"source_receipt_id": wrong}}
+    second = next(k for k in extra if k != first)
+    case.back(first, "REWORK", 2, 1, source_id=source, **extra[first])
+    before = counts()
+    with refuses(R7.RETURN_EXCEEDS_RETURNED_QTY):
+        case.back(second, "REWORK", 2, 2, source_id=source, **extra[second])
+    assert counts() == before
+    case.back(second, "REWORK", 2, 1, source_id=source, **extra[second])  # both kinds, two in all
+    for kind in extra:
+        with refuses(R7.RETURN_EXCEEDS_RETURNED_QTY):
+            case.back(kind, "REWORK", 2, 1, source_id=source, **extra[kind])
 
 
 def test_scrap_of_returned_goods_needs_a_confirmation(case: Case) -> None:

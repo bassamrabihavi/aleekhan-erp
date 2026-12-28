@@ -63,6 +63,7 @@ from platform_core.engineering.opc_models import (
     OperationKind,
     ResourceClass,
 )
+from platform_core.engineering.time_models import StandardBasis
 from platform_core.engineering.time_standards import find_published
 from platform_core.maintenance.models import Machine, MachineStatus
 from platform_core.product_identity.models import Product, Style
@@ -464,6 +465,18 @@ class _Builder:
             values: tuple[Decimal | None, ...]
             if std is not None:
                 std_id = str(std.pk)
+                # DEC-011 items 7 / 8: an estimate «تخمین» or a standard flagged for re-study is used,
+                # labelled, but never makes the serial's commitment FIRM
+                if std.basis == StandardBasis.ESTIMATE:
+                    firm_ok = False
+                    self.violate(
+                        Violation.TIME_STANDARD_IS_ESTIMATE, Severity.WARNING, "time_standard", std_id
+                    )
+                if std.revalidation_required:
+                    firm_ok = False
+                    self.violate(
+                        Violation.TIME_STANDARD_RESTUDY_REQUIRED, Severity.WARNING, "time_standard", std_id
+                    )
                 values = (
                     std.std_person_min_per_unit,
                     std.std_machine_min_per_unit,

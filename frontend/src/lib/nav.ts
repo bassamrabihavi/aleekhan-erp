@@ -101,6 +101,9 @@ export const NAV: readonly NavItem[] = [
   { path: "/status", label: "وضعیت زیرساخت", icon: "status" },
 ];
 
+/** The one page of the account of the hall screen (DEC-121): its menu has nothing else and every address leads there. */
+export const DISPLAY_PAGE = "/production/hall-board";
+
 export function navAllowed(n: NavItem, can: (action: string) => boolean): boolean {
   return !n.anyOf || n.anyOf.some(can) || (n.orAllOf?.every(can) ?? false);
 }

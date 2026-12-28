@@ -98,8 +98,22 @@ export interface BatchOperation {
   title_fa: string;
   line_id: string | null;
   state: string;
+  quality_gate: boolean;
+  wip_ready_qty: number;
   out_qty: number;
+  /** What would refuse a start now; skill, machine and people are checked by the start itself. */
+  start_blockers: string[];
   row_version: number;
+}
+/** Units that go through an operation once more (listReworkOrders). */
+export interface ReworkOrder {
+  rework_order_id: string;
+  work_batch_id: string;
+  batch_operation_id: string;
+  qty: number;
+  returned_qty: number;
+  scrapped_qty: number;
+  state: "OPEN" | "IN_PROGRESS" | "DONE" | "CANCELLED";
 }
 
 /** A batch as the search for a correction needs it (listWorkBatches). */
@@ -108,6 +122,34 @@ export interface WorkBatch {
   batch_no: string;
   serial_number: string;
   status: string;
+}
+export type TransferStatus = "PROPOSED" | "ACCEPTED" | "DISPUTED" | "WITHDRAWN" | "SENT_BACK";
+/** Complete sets handed over between two lines. `proposed_qty` and `received_qty` stay the first figures, also after the
+ * count was sent back; `sent_back_qty` of them do not count any more. */
+export interface BatchTransfer {
+  batch_transfer_id: string;
+  work_batch_id: string;
+  batch_no: string;
+  serial_number: string;
+  from_line_id: string;
+  from_line_title_fa: string;
+  to_line_id: string;
+  to_line_title_fa: string;
+  proposed_qty: number;
+  received_qty: number | null;
+  status: TransferStatus;
+  proposed_by: string;
+  proposed_at: string;
+  received_at: string | null;
+  sent_back_qty: number | null;
+  sent_back_at: string | null;
+  send_back_reason: string | null;
+  recount_of: string | null;
+  /** Its new count, once the sender has counted again. */
+  recounted_by_transfer_id: string | null;
+  /** Who may send the count back now; null unless ACCEPTED. */
+  corrected_by: CorrectedBy | null;
+  row_version: number;
 }
 /** What became of an own write whose answer was lost (closeCommand): NOT_RECORDED is final, its key is closed. */
 export interface CommandOutcome {
@@ -237,6 +279,10 @@ export interface ProductionStop {
   started_at: string;
   ended_at: string | null;
   status: "OPEN" | "RESOLVED" | "CANCELLED";
+  recorded_at: string;
+  /** recorded by the production manager after its day had ended (packet part 4, question 10) */
+  recorded_late: boolean;
+  late_reason: string | null;
   row_version: number;
 }
 
@@ -348,8 +394,10 @@ const own = shape<TerminalEntry>("entry_id", "batch_operation_row_version", "kin
 const activity = shape<Activity>("activity_id", "batch_operation_id", "state", "participants", "station_id", "row_version");
 const entry = shape<LedgerEntry>("entry_id", "batch_operation_id", "kind", "qty", "reverses_entry_id", "occurred_at", "corrected_by");
 const batchOp = shape<BatchOperation>("batch_operation_id", "title_fa", "seq_label", "row_version");
+const rework = shape<ReworkOrder>("rework_order_id", "work_batch_id", "batch_operation_id", "qty", "returned_qty", "scrapped_qty", "state");
 const shift = shape<ShiftInstance>("shift_instance_id", "line_id", "business_date", "status", "targets", "handover_id", "receiver_user_id", "corrected_by", "line_corrects_until", "row_version");
 const batch = shape<WorkBatch>("work_batch_id", "batch_no", "serial_number", "status");
+const transfer = shape<BatchTransfer>("batch_transfer_id", "work_batch_id", "batch_no", "serial_number", "from_line_id", "from_line_title_fa", "to_line_id", "to_line_title_fa", "proposed_qty", "received_qty", "status", "proposed_by", "sent_back_qty", "send_back_reason", "recounted_by_transfer_id", "corrected_by", "row_version");
 const reason = shape<ReasonCode>("reason_code_id", "kind", "title_fa", "outside_operator_control", "needs_machine", "status");
 const station = shape<Station>("station_id", "line_id", "title_fa", "status");
 const stop = shape<ProductionStop>("production_downtime_id", "line_id", "reason_code_id", "started_at", "status", "row_version");
@@ -381,7 +429,12 @@ export const g7 = {
   entryPage: pageOf(entry),
   /** every operation of the batch at once: this read has no pages */
   batchOps: (v: unknown): v is { items: BatchOperation[] } => isObj(v) && list(v.items, batchOp),
+  batch,
   batchPage: pageOf(batch),
+  rework,
+  reworkPage: pageOf(rework),
+  transfer,
+  transferPage: pageOf(transfer),
   outcome: (v: unknown): v is CommandOutcome => isObj(v) && ["RECORDED", "NOT_RECORDED", "IN_PROGRESS"].includes(String(v.state)),
   shift,
   shiftPage: pageOf(shift),
@@ -439,6 +492,9 @@ export const PERM7 = {
   ledgerRead: "production.ledger.read",
   ledgerReverse: "production.ledger.reverse",
   batchRead: "production.batch.read",
+  reworkRead: "production.rework.read",
+  transferPropose: "production.transfer.propose",
+  transferReceive: "production.transfer.receive",
   shiftRead: "production.shift.read",
   shiftManage: "production.shift.manage",
   targetManage: "production.shift_target.manage",

@@ -27,7 +27,7 @@ from typing import Final
 
 from platform_core.planning.calendar_windows import TEHRAN
 
-from .refusals import GATE_REASON, refuse
+from .refusals import GATE_REASON, LATE_STOP, OWN_LINE, SEND_BACK, SUPERVISOR, UNNUMBERED, refuse
 
 # options with an implementation; every other option is refused like an open decision
 IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
@@ -44,6 +44,16 @@ IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
         "DEC-121": frozenset({"a"}),  # hall board without a person, with a display account
         "DEC-124": frozenset({"a"}),  # the maintenance officer owns repair orders and calibration
         "DEC-018": frozenset({"a", "b"}),  # (a) nothing offline, (b) limited offline work
+        # a count both lines confirmed wrongly: the receiver sends back what he did not use, with a reason,
+        # and the sender counts again
+        SEND_BACK: frozenset({"a"}),
+        # a stop of an earlier day that nobody recorded: the production manager, with a reason, marked
+        LATE_STOP: frozenset({"a"}),
+        # own work (``ownline``): (a) on the own lines only, (b) on every line, as before the question
+        OWN_LINE: frozenset({"a", "b"}),
+        # the supervisor of a shift is absent and a handover waits for him: the production manager names
+        # another one of the line, with a reason
+        SUPERVISOR: frozenset({"a"}),
     }
 )
 
@@ -56,6 +66,8 @@ class Policy:
         """The chosen option of ``item``; refused when there is none or it has no implementation."""
         option = self.options.get(item)
         if option is None or option not in IMPLEMENTED.get(item, frozenset()):
+            if item in UNNUMBERED:
+                refuse(UNNUMBERED[item][0], detail=f"no approved rule: {item}")
             refuse(GATE_REASON[item])
         return option
 
@@ -73,7 +85,22 @@ APPROVED: Final = Policy(  # by the employer, 2026-12-22 to 2026-12-24
         | {"DEC-120": "c"}
     )
 )
-PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType({})  # DEC-068 default without an answer: none left
+PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType(  # DEC-068 default, no answer of the employer yet
+    # DEC-158, asked 2026-12-24 15:38 UTC, applied 19:03. Without this line nothing is sent back any more (409
+    # RULE_NOT_APPROVED); what was sent back before stays sent back and can still be counted again
+    {
+        SEND_BACK: "a",
+        # DEC-159, asked 2026-12-24 19:04 UTC, applied 21:19. Without this line late_reason is refused (409
+        # RULE_NOT_APPROVED) and an earlier day follows only DEC-154 and REV-1031 again; marks stay
+        LATE_STOP: "a",
+        # asked 2026-12-24 21:22 UTC, applied 23:23. "b" lets everybody start on every line again; without
+        # this line a start on another line is refused as undecided. Work that runs is not touched by either
+        OWN_LINE: "a",
+        # asked 2026-12-24 23:24 UTC, so not in force by the two-hour rule before 2026-12-25 01:24. Without
+        # this line nobody replaces a supervisor (409 RULE_NOT_APPROVED); who was named before stays
+        SUPERVISOR: "a",
+    }
+)
 IN_FORCE: Final = Policy(MappingProxyType({**APPROVED.options, **PROVISIONAL}))
 RECOMMENDED: Final = Policy(MappingProxyType({**IN_FORCE.options}))  # nothing is only recommended now
 

@@ -6,9 +6,20 @@ import datetime as dt
 import uuid
 from collections import defaultdict
 from collections.abc import Collection
+from typing import Final
+
+from platform_core.authz.policy import Caller, RecordScope
+from platform_core.planning.calendar_windows import local_day
 
 from .models import ShiftInstance
-from .policy import CorrectedBy, corrected_by
+from .p7common import grants_on
+from .policy import CorrectedBy, corrected_by, line_corrects_until
+from .refusals import R7, refuse
+
+_TURN: Final = {
+    CorrectedBy.LINE: frozenset({"operator_terminal", "line_supervisor"}),
+    CorrectedBy.PRODUCTION_MANAGER: frozenset({"production_manager"}),
+}
 
 
 def shift_of(line_id: uuid.UUID | None, at: dt.datetime) -> ShiftInstance | None:
@@ -25,6 +36,36 @@ def turn_of(shift: ShiftInstance | None, now: dt.datetime) -> CorrectedBy:
     if shift is None:
         return CorrectedBy.PRODUCTION_MANAGER
     return corrected_by(shift.status, shift.business_date, shift.planned_end_at, now)
+
+
+def day_over(shift: ShiftInstance, now: dt.datetime) -> bool:
+    """The calendar day of the shift has ended, whether it was handed over or not."""
+    return now >= line_corrects_until(shift.business_date, shift.planned_end_at)
+
+
+def day_over_at(line_id: uuid.UUID, at: dt.datetime, now: dt.datetime) -> bool:
+    """:func:`day_over` of the shift that holds ``at``. A moment outside every opened shift belongs to its own
+    calendar day (a reading of ours: stops also happen before a shift is opened and after it ends)."""
+    shift = shift_of(line_id, at)
+    return now >= line_corrects_until(local_day(at), at) if shift is None else day_over(shift, now)
+
+
+def _roles(caller: Caller, action: str, scope: RecordScope) -> set[str]:
+    return {g.role_code for g in grants_on(caller, action, scope)}
+
+
+def own_turn(caller: Caller, action: str, scope: RecordScope, turn: CorrectedBy) -> None:
+    """A wrong entry or count (DEC-117 (a), DEC-154): only who has the turn, also not the production manager
+    while it is that of the line."""
+    if not _roles(caller, action, scope) & _TURN[turn]:
+        refuse(R7.REVERSAL_WINDOW_CLOSED)
+
+
+def not_too_late(caller: Caller, action: str, scope: RecordScope, *, over: bool) -> None:
+    """The other records of a day - presence, stops, targets (DEC-154, REV-1182): whoever has the right, and
+    once the day is ``over`` only the production manager."""
+    if over:
+        own_turn(caller, action, scope, CorrectedBy.PRODUCTION_MANAGER)
 
 
 def turns_of(

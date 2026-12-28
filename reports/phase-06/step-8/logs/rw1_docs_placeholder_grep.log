@@ -1,0 +1,10 @@
+# command: bash -c echo\ \"HEAD:\ \$\(git\ rev-parse\ --short\ HEAD\)\ \(documents\ uncommitted\)\"\;\ if\ grep\ -n\ -E\ \"FINAL_CI_PENDING\|CI_RESULT_PENDING\"\ reports/phase-06/GATE_PACKET_FA.md\ reports/phase-06/PHASE_REPORT.md\ reports/phase-06/PHASE_REPORT.json\ reports/phase-06/step-8/REPORT.md\ reports/phase-06/step-8/REPORT.json\ reports/phase-06/TRACE_MAP.md\;\ then\ echo\ \"placeholders\ left:\ FAIL\"\;\ exit\ 1\;\ else\ echo\ \"no\ placeholder\ left\ in\ the\ six\ phase\ documents:\ PASS\"\;\ fi
+# cwd: ~/aleekhan-erp
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T19:23:03Z
+# ---- output
+HEAD: a421e26 (documents uncommitted)
+no placeholder left in the six phase documents: PASS
+# exit code: 0
+# finished (UTC): 2026-12-24T19:23:03Z

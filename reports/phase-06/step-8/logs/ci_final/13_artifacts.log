@@ -1,4 +1,4 @@
-# stage artifacts | 2026-12-24T12:53:13Z | machine cloud-vm | Linux
+# stage artifacts | 2026-12-24T19:01:17Z | machine cloud-vm | Linux
 # command (bash tools/ci_local.sh <out> artifacts runs this function):
 #   stage_artifacts () 
 #   { 
@@ -39,7 +39,7 @@
 #       return $rc
 #   }
 # ---- output
-commit 9e96829b30a9a03774531c77d88d14f64eeb34bf, modified tracked files: 0
+commit 887d6371747162e3404f0dc8940853c7fe6c80f6, modified tracked files: 0
 No known vulnerabilities found
 SBOM python: sbom-python-runtime.cdx.json (pip-audit CycloneDX)
 SBOM frontend: sbom-frontend.cdx.json

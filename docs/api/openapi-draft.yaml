@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan Factory Platform API
-  version: 0.21.0-draft
+  version: 0.22.0-draft
   summary: PHASE_00 + PHASE_01 platform contract + PHASE_02 identity/commercial + PHASE_03 engineering/supply/toolroom
     operations (all implemented; 03.4) + PHASE_04 materials/BOM/OPC/time/production-sheet operations (all implemented; 04.4)
     + PHASE_05 planning / resources / maintenance operations (implemented; 05.4) + PHASE_05 integration read models
@@ -366,6 +366,22 @@ info:
     PROVISIONAL now say APPROVED: DEC-084 (a) (matrix v5.0, approved 2026-12-22), DEC-013 / DEC-085 / DEC-086 / DEC-089 (a)
     (2026-12-22), DEC-069 (a) / DEC-071 (b) / DEC-073 (a) (2026-12-17) and DEC-015 (a) (2026-12-23). Older changelog
     entries above keep the wording of their own version. DEC-016's 24 h snapshot age remains a labelled TECHNICAL_DEFAULT.
+
+    0.22.0-draft (PHASE_04 engine, DEC-011 signed time-study method sheet, 2026-12-24 11:33 UTC; additive within v1): DEC-011
+    enters the reviewed rule registry, so `approveTimePolicy`, `approveTimeStandard` and `publishTimeStandard` lose
+    `x-aleekhan-closed-by` (`implemented_phase04.closed_operations` keeps DEC-010 / DEC-031 only;
+    `implemented_phase04.dec011_method_sheet` lists the rules). Matrix v6.3 (migration 0062): `engineering.time_standard.publish`
+    moves from production_manager to planning_manager (+ `engineering.time_standard.read` / `engineering.time_study.read`
+    for planning_manager). New operation `submitTimePolicy` (POST /engineering/time-policies/{time_policy_id}/submit,
+    `engineering.time_policy.manage`, If-Match + Idempotency-Key). Schemas: `TimeObservationFields` / `TimeObservation` +
+    `operator_no` (study-local operator number, never an identity); `TimeStandardDraftRequest` + required
+    `allowance_class` and optional `basis`; `TimeStandard` + `basis`, `allowance_class`, `allowance_fraction`,
+    `revalidation_cause`; `TimeStudyEvaluation` + `distinct_operators`, `sampling_rule_met`, `sampling_shortfall`;
+    `TimeStandardResolution` + `basis`; new `TimeStandardRevalidationRequest` (reason + cause) for
+    `markTimeStandardRevalidation`; new `TimeStandardBasis`, `TimeAllowanceClass`. New refusal reasons
+    RATING_NOT_ALLOWED, MATERIAL_CHANGE_NEEDS_NO_RESTUDY (400), SAMPLE_RULE_NOT_MET, ESTIMATE_CANNOT_REPLACE_MEASURED (409).
+    PHASE_05: a published ESTIMATE or a standard flagged for re-study is used with a WARNING violation
+    (TIME_STANDARD_IS_ESTIMATE / TIME_STANDARD_RESTUDY_REQUIRED) and never makes a FIRM commitment.
 
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
@@ -17986,9 +18002,11 @@ paths:
       operationId: approveTimeStandard
       summary: Approve a standard (data quality; approver != drafter / study owner)
       description: 'Requires permission `engineering.time_standard.approve` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
-        section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
-        CLOSED by the approved option: always 409 RULE_NOT_APPROVED `TIME_METHOD_NOT_APPROVED` (decision_id DEC-011; the time-study
-        method sheet is not signed (DEC-011 (a))) after the permission, record and If-Match checks. '
+        section 12); the head of engineering, DEC-011 item 5). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match =
+        the row version (ETag) of the resource. DEC-011 signed method sheet: needs the APPROVED policy equal to the sheet and
+        its allowance fraction for the standard''s class (else 409 RULE_NOT_APPROVED TIME_METHOD_NOT_APPROVED); a MEASURED
+        standard re-checks the sampling rule (409 SAMPLE_RULE_NOT_MET); a draft without allowance class answers 400 REQUIRED.
+        RULE_NOT_APPROVED TIME_METHOD_NOT_APPROVED also if DEC-011 is removed from the reviewed rule registry. '
       x-aleekhan-permission: engineering.time_standard.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -18031,9 +18049,6 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-closed-by:
-        decision_id: DEC-011
-        reason: TIME_METHOD_NOT_APPROVED
       x-aleekhan-decided-by:
       - DEC-011
   /engineering/time-standards/{time_standard_id}/reject:
@@ -18096,10 +18111,11 @@ paths:
       - time-study
       operationId: publishTimeStandard
       summary: Publish an approved standard (publisher != approver; supersedes the previous one)
-      description: 'Requires permission `engineering.time_standard.publish` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
-        section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
-        CLOSED by the approved option: always 409 RULE_NOT_APPROVED `TIME_METHOD_NOT_APPROVED` (decision_id DEC-011; the time-study
-        method sheet is not signed (DEC-011 (a))) after the permission, record and If-Match checks. '
+      description: 'Requires permission `engineering.time_standard.publish` (matrix v6.3 (DEC-011 item 5, migration 0062): planning
+        publishes - held by planning_manager; was production_manager in v4.0). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa).
+        If-Match = the row version (ETag) of the resource. An ESTIMATE never supersedes a published MEASURED standard (409
+        ESTIMATE_CANNOT_REPLACE_MEASURED). RULE_NOT_APPROVED TIME_METHOD_NOT_APPROVED only if DEC-011 is removed from the
+        reviewed rule registry. '
       x-aleekhan-permission: engineering.time_standard.publish
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -18142,9 +18158,6 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-closed-by:
-        decision_id: DEC-011
-        reason: TIME_METHOD_NOT_APPROVED
       x-aleekhan-decided-by:
       - DEC-011
   /engineering/time-standards/{time_standard_id}/revalidation:
@@ -18156,9 +18169,15 @@ paths:
       operationId: markTimeStandardRevalidation
       summary: Flag a published standard as needing revalidation (values unchanged)
       description: 'Requires permission `engineering.time_standard.approve` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
-        section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. '
+        section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
+        DEC-011 item 8: the flag names its cause (machine or tool, method, number of people, part shape); MATERIAL answers
+        400 MATERIAL_CHANGE_NEEDS_NO_RESTUDY. Approving a new die / jig / cliche revision flags the published standards of the
+        operations that require the superseded revision automatically (cause MACHINE_OR_TOOL). A flagged standard stays
+        resolvable but is never a FIRM commitment. '
       x-aleekhan-permission: engineering.time_standard.approve
       x-aleekhan-mfa-step-up: true
+      x-aleekhan-decided-by:
+      - DEC-011
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -18168,7 +18187,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ReasonRequest'
+              $ref: '#/components/schemas/TimeStandardRevalidationRequest'
       responses:
         '200':
           description: Success
@@ -18339,6 +18358,63 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /engineering/time-policies/{time_policy_id}/submit:
+    parameters:
+    - $ref: '#/components/parameters/TimePolicyId'
+    post:
+      tags:
+      - time-study
+      operationId: submitTimePolicy
+      summary: Submit a DRAFT time policy for approval (it must equal the signed DEC-011 sheet)
+      description: 'Requires permission `engineering.time_policy.manage` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
+        section 12)). If-Match = the row version (ETag) of the resource. DEC-011: the policy is submitted only when it equals
+        the signed method sheet field by field (decision DEC-011; sampling 3 measurements / 3 operators; MEDIAN; UNRATED;
+        PCT_OF_BASIC with SEATED 0.05, STANDING 0.07, HEAVY_OR_HOT 0.07; re-study on MACHINE_OR_TOOL, METHOD, PERSON_COUNT,
+        PART_SHAPE, never on MATERIAL) - else 409 RULE_NOT_APPROVED TIME_METHOD_NOT_APPROVED; an incomplete policy answers
+        400 REQUIRED. '
+      x-aleekhan-permission: engineering.time_policy.manage
+      x-aleekhan-decided-by:
+      - DEC-011
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimePolicy'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /engineering/time-policies/{time_policy_id}/approve:
     parameters:
     - $ref: '#/components/parameters/TimePolicyId'
@@ -18349,8 +18425,8 @@ paths:
       summary: Approve a time policy revision (approver != maker)
       description: 'Requires permission `engineering.time_policy.approve` (matrix v4.0 (DEC-074, migration 0042; docs/security/PERMISSION_MATRIX_DRAFT.md
         section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource.
-        CLOSED by the approved option: always 409 RULE_NOT_APPROVED `TIME_METHOD_NOT_APPROVED` (decision_id DEC-011; the time-study
-        method sheet is not signed (DEC-011 (a))) after the permission, record and If-Match checks. '
+        Only a SUBMITTED policy equal to the signed DEC-011 method sheet (else 409 RULE_NOT_APPROVED TIME_METHOD_NOT_APPROVED;
+        also if DEC-011 is removed from the reviewed rule registry). '
       x-aleekhan-permission: engineering.time_policy.approve
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -18393,9 +18469,6 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
-      x-aleekhan-closed-by:
-        decision_id: DEC-011
-        reason: TIME_METHOD_NOT_APPROVED
       x-aleekhan-decided-by:
       - DEC-011
   /engineering/production-sheets:
@@ -41543,6 +41616,14 @@ components:
           - string
           - 'null'
           pattern: ^[0-9a-f]{64}$
+        operator_no:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 99
+          description: DEC-011 item 1 - the operator's number inside this study (a study-local label used to count
+            distinct operators; never a name, user id or personnel number, DEC-080). Frozen with the raw row.
       description: 'One raw observation (append-only). `elapsed_seconds` is derived from start / end; no operator identity
         (DEC-080). The HTTP Idempotency-Key is the observation key: the same key and values return the stored row.'
     TimeObservation:
@@ -41561,6 +41642,7 @@ components:
       - person_active_seconds
       - skill_status
       - operator_count
+      - operator_no
       - anomaly_flag
       - anomaly_reason
       - exclusion
@@ -41651,6 +41733,12 @@ components:
         operator_count:
           type: integer
           minimum: 0
+        operator_no:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 99
         anomaly_flag:
           type: boolean
         anomaly_reason:
@@ -41766,7 +41854,10 @@ components:
       type: object
       additionalProperties: false
       description: Side-effect free statistics of the included observations in minutes (median / min / max / range per duration;
-        durations never summed, TIME-02). `candidate` is a marker (DEC-011) until the method sheet is signed.
+        durations never summed, TIME-02). `candidate` = the basic times (medians, unrated) under the signed DEC-011 sheet
+        (the RULE_NOT_APPROVED marker only if DEC-011 is removed from the rule registry); the allowance is applied by the
+        standard draft. `sampling_rule_met` / `sampling_shortfall` = DEC-011 item 1 (>= 3 included measurements from >=
+        3 different operators per measured duration; a wait needs only the 3 measurements).
       required:
       - time_study_id
       - status
@@ -41776,6 +41867,9 @@ components:
       - sample_set_sha256
       - statistics
       - candidate
+      - distinct_operators
+      - sampling_rule_met
+      - sampling_shortfall
       properties:
         time_study_id:
           type: string
@@ -41818,6 +41912,51 @@ components:
           oneOf:
           - $ref: '#/components/schemas/DurationSet'
           - $ref: '#/components/schemas/RuleNotApprovedMarker'
+        distinct_operators:
+          type: integer
+          minimum: 0
+        sampling_rule_met:
+          type: boolean
+        sampling_shortfall:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - duration
+            - measurements
+            - operators
+            properties:
+              duration:
+                type: string
+                enum:
+                - person_min_per_unit
+                - machine_min_per_unit
+                - setup_person_min_per_batch
+                - setup_machine_min_per_batch
+                - wait_calendar_min
+              measurements:
+                type: integer
+                minimum: 0
+              operators:
+                type: integer
+                minimum: 0
+    TimeStandardBasis:
+      type: string
+      enum:
+      - MEASURED
+      - ESTIMATE
+      description: DEC-011 items 1 + 7 - MEASURED meets the sampling rule; ESTIMATE is stored and shown with the label
+        «تخمین» and is never a FIRM delivery commitment (PHASE_05 snapshot / apply).
+    TimeAllowanceClass:
+      type: string
+      enum:
+      - SEATED
+      - STANDING
+      - HEAVY_OR_HOT
+      description: DEC-011 item 4 - seated 5 %, standing 7 %, heavy or hot 7 % of the basic time (the fraction comes from
+        the approved policy = the signed sheet; applied to the person durations).
     TimeStandardStatus:
       type: string
       enum:
@@ -41846,6 +41985,10 @@ components:
       - status
       - revalidation_required
       - revalidation_reason
+      - revalidation_cause
+      - basis
+      - allowance_class
+      - allowance_fraction
       - submitted_at
       - decided_by
       - decided_at
@@ -41902,6 +42045,26 @@ components:
         revalidation_reason:
           type: string
           maxLength: 1000
+        revalidation_cause:
+          type:
+          - string
+          - 'null'
+          enum:
+          - MACHINE_OR_TOOL
+          - METHOD
+          - PERSON_COUNT
+          - PART_SHAPE
+          - null
+        basis:
+          $ref: '#/components/schemas/TimeStandardBasis'
+        allowance_class:
+          oneOf:
+          - $ref: '#/components/schemas/TimeAllowanceClass'
+          - type: 'null'
+        allowance_fraction:
+          oneOf:
+          - $ref: '#/components/schemas/DecimalText'
+          - type: 'null'
         submitted_at:
           type:
           - string
@@ -41964,6 +42127,7 @@ components:
       - time_study_id
       - method_key
       - change_reason
+      - allowance_class
       properties:
         time_study_id:
           type: string
@@ -41976,6 +42140,43 @@ components:
           type: string
           maxLength: 1000
           minLength: 3
+        allowance_class:
+          type: string
+          enum:
+          - SEATED
+          - STANDING
+          - HEAVY_OR_HOT
+        basis:
+          type: string
+          enum:
+          - MEASURED
+          - ESTIMATE
+      description: 'DEC-011: per duration the median of the included observations (basic time, unrated) and, for the
+        person durations, the allowance of `allowance_class`. `basis` MEASURED (default) needs >= 3 included measurements
+        from >= 3 different operators per measured duration (409 SAMPLE_RULE_NOT_MET); ESTIMATE stores any sample with
+        the label «تخمین».'
+    TimeStandardRevalidationRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      - cause
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 3
+        cause:
+          type: string
+          enum:
+          - MACHINE_OR_TOOL
+          - METHOD
+          - PERSON_COUNT
+          - PART_SHAPE
+          - MATERIAL
+      description: 'DEC-011 item 8: a re-study is required on a change of machine or tool, method, number of people or part
+        shape. MATERIAL is always refused (400 MATERIAL_CHANGE_NEEDS_NO_RESTUDY: a change of material alone needs no
+        re-study).'
     TimeStandardResolution:
       type: object
       additionalProperties: false
@@ -41988,6 +42189,7 @@ components:
       - time_standard_id
       - durations
       - revalidation_required
+      - basis
       properties:
         style_revision_id:
           type: string
@@ -42018,6 +42220,10 @@ components:
           type:
           - boolean
           - 'null'
+        basis:
+          oneOf:
+          - $ref: '#/components/schemas/TimeStandardBasis'
+          - type: 'null'
     TimePolicy:
       type: object
       additionalProperties: false
@@ -50539,9 +50745,6 @@ x-aleekhan-conventions:
       are versioned by their revision: If-Match of a child update / removal = the revision row version; every child write
       answers the revision''s new version in ETag.'
     closed_operations:
-      approveTimePolicy: DEC-011
-      approveTimeStandard: DEC-011
-      publishTimeStandard: DEC-011
       approveOperationTemplate: DEC-010
       approveWasteRule: DEC-031
       applyBomImport: DEC-031
@@ -50554,6 +50757,13 @@ x-aleekhan-conventions:
     code_namespaces: material codes are Rahkaran item codes as text (namespace rahkaran_item, format not assumed); product_code
       / die_code Code14 unchanged.
     exports: no PHASE_04 operation exports CSV / XLSX (nothing to neutralise against formula injection).
+    dec011_method_sheet: 'signed by Engineering and Production (2026-12-24); DEC-011 is in the reviewed rule registry, so
+      approveTimePolicy, approveTimeStandard and publishTimeStandard are open (no x-aleekhan-closed-by). Rules: >= 3 included
+      measurements from >= 3 study-local operator numbers per measured duration (operator_no, never an identity); median;
+      unrated; allowance on basic time seated 5 % / standing 7 % / heavy or hot 7 % (person durations); the head of
+      engineering approves, planning (planning_manager, matrix v6.3 / 0062) publishes; ESTIMATE «تخمین» stored but never a
+      FIRM commitment; re-study on machine or tool / method / number of people / part shape, never on material alone. Not
+      built: reuse of a time for other styles in engineering-approved groups (no style-group concept).'
   phase04_refusal_reasons:
     REQUIRED: VALIDATION_FAILED
     INVALID: VALIDATION_FAILED
@@ -50565,6 +50775,8 @@ x-aleekhan-conventions:
     OBSERVATION_QUANTITY_INCONSISTENT: VALIDATION_FAILED
     OBSERVATION_IDENTITY_FORBIDDEN: VALIDATION_FAILED
     WAIT_HAS_PERSONS: VALIDATION_FAILED
+    RATING_NOT_ALLOWED: VALIDATION_FAILED
+    MATERIAL_CHANGE_NEEDS_NO_RESTUDY: VALIDATION_FAILED
     STATE_NOT_ALLOWED: STATE_TRANSITION_NOT_ALLOWED
     BOM_MATERIAL_CODE_NAME_CONFLICT: STATE_TRANSITION_NOT_ALLOWED
     BOM_LINE_UNRESOLVED: STATE_TRANSITION_NOT_ALLOWED
@@ -50588,6 +50800,8 @@ x-aleekhan-conventions:
     OBSERVATION_IMMUTABLE: STATE_TRANSITION_NOT_ALLOWED
     NO_APPROVED_STANDARD: STATE_TRANSITION_NOT_ALLOWED
     STANDARD_SAMPLE_STALE: STATE_TRANSITION_NOT_ALLOWED
+    SAMPLE_RULE_NOT_MET: STATE_TRANSITION_NOT_ALLOWED
+    ESTIMATE_CANNOT_REPLACE_MEASURED: STATE_TRANSITION_NOT_ALLOWED
     TIME_POLICY_NOT_APPROVED: STATE_TRANSITION_NOT_ALLOWED
     OPC_NOT_APPROVED: STATE_TRANSITION_NOT_ALLOWED
     RELEASE_HAS_PROBLEMS: STATE_TRANSITION_NOT_ALLOWED

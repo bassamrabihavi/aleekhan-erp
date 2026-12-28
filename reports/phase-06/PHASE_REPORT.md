@@ -3,9 +3,9 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_06 (انبار مواد، راهکاران، تفکیک و GAP)
-COMMIT SHA: 000b4cc (last code commit before 06.8 rework 1; the rework-1 commit is made by the orchestrator). Full CI: FINAL_CI_PENDING (section 5a). The 06.8 report commit adds only reports.
+COMMIT SHA: 887d637 (06.8 rework 1, the last code commit). Full CI: 13/13 stages PASS on 887d637, clean worktree (section 5a). Later commits change only `control/` (DEC-155, DEC-156 PROVISIONAL defaults from PHASE_08/09) and these reports.
 BRANCH/PR: claude/project-thread-gezt1z (PR only after Gate acceptance)
-STATUS: COMPLETE — all ten PHASE_06 P0 decisions APPROVED by the employer; full CI FINAL_CI_PENDING (section 5a); the only Gate precondition left is the employer's own Gate acceptance (section 7)
+STATUS: COMPLETE — all ten PHASE_06 P0 decisions APPROVED by the employer; full CI 13/13 PASS on 887d637 (section 5a); the only Gate precondition left is the employer's own Gate acceptance (section 7)
 TIME OF REPORT (UTC): 2026-12-24
 IMPLEMENTER: Claude Code (aleekhan-implementer); verification and reports by the orchestrator; machine cloud-vm (ALEEKHAN_PRIVATE_DIR not set)
 SOURCE BASELINE: handoff v1.0; PHASE_05 Gate accepted 2026-12-22; PHASE_06 started 2026-12-22 05:46 UTC (employer card); no private source read in PHASE_06; DECISION_LOG up to 2026-12-24 (employer final approval 08:23 UTC, DEC-152 11:35 UTC)
@@ -28,7 +28,7 @@ PHASE_04 (material master, approved unit conversions, released BOM / package):
 Acceptance (`TRACE_MAP.md` §3): WH-01 … WH-05 (all P0) are DONE, and since the 06.8 wiring their operations are open
 (no implemented PHASE_06 operation answers 409 `RULE_NOT_APPROVED`; `step-8/logs/docs_final_openapi_count.log`).
 PLAN-01 is PARTIAL (formula only; the run is PLANNED). Gate items G-a … G-e: DONE (`TRACE_MAP.md` §4). Pages: 30
-pages × 4 widths ≥ 95 %, minimum 95.17 (§6). Full CI (DEC-083): FINAL_CI_PENDING (§5a).
+pages × 4 widths ≥ 95 % on 887d637, minimum 95.20 = page 16 @768 (§6). Full CI (DEC-083): 13/13 PASS on 887d637 (§5a).
 
 ## 2. Actual changes (whole phase)
 - **DB:** migrations 0051–0061.
@@ -92,7 +92,7 @@ Details per step are in `step-1..7/REPORT.md` and, for 06.8, `step-8/WIRING.md`.
 | 06.5 UI | `b7b5cf2`, rework `b19b437` | `step-5/REVIEW.md` (R1 REWORK REV-0651..0654 → R2 PASS) | PASS | 1 |
 | 06.6 Integration | `53b24f7` | `step-6/REVIEW.md` | PASS | 0 |
 | 06.7 Security & Ops | `8e328ce` | `step-7/REVIEW.md` | PASS | 0 |
-| 06.8 Report & Review (+ decision wiring) | `90c3aa3`, `a987678`, `9d3177b`, `1cc482f`, `7a48187`, `809b72a`, `c3a92cc`, `6161e15`, `38cac85`, `38b24a9`, `000b4cc` (code), 06.8 rework 1 (commit by the orchestrator); report commit by the orchestrator | `step-8/REVIEW.md` (pending) | — | — |
+| 06.8 Report & Review (+ decision wiring) | `90c3aa3`, `a987678`, `9d3177b`, `1cc482f`, `7a48187`, `809b72a`, `c3a92cc`, `6161e15`, `38cac85`, `38b24a9`, `000b4cc` (code), `887d637` (06.8 rework 1, code + docs); report commit by the orchestrator | `step-8/REVIEW.md` (pending) | — | — |
 
 Decision commits are in `git log` (for example `afacf80`, employer final approval of all PROVISIONAL items).
 
@@ -134,12 +134,14 @@ Decision commits are in `git log` (for example `afacf80`, employer final approva
 - **Field privacy:** blind count figures only for count approvers; raw cells and formula text only for
   `integration.raw_cell.read` holders; no price / tax / cost column; S1 event payloads (no quantity, code, name, grade
   or price).
-- **Scans (full CI security stage):** FINAL_CI_PENDING. Unchanged policy items: the psycopg LGPL-3.0 reviewed
+- **Scans (full CI security stage on 887d637, `step-8/logs/ci_final/11_security.log`):** PASS: secret scan
+  findings=0 (720 history commits scanned); runtime lock matches the venv; licences packages=32 pass=30 reviewed=2
+  fail=0; pip-audit runtime lock no known vulnerabilities; npm audit 0 vulnerabilities. Unchanged policy items: the psycopg LGPL-3.0 reviewed
   exception still needs the auditor's sign-off; the dev/QA venv audit (`pip` 24.0) is informational, not a gate.
-- **DB roles:** full CI ops stage FINAL_CI_PENDING; the separate check of the read-first fix: `roles_check.sh`
-  passed=292 failed=0 (`step-8/logs/rolescheck_fix.log`).
+- **DB roles:** full CI ops stage on 887d637: `roles_check.sh` passed=292 failed=0 (`step-8/logs/ci_final/12_ops.log`);
+  the earlier separate check of the read-first fix gave the same 292 / 0 (`step-8/logs/rolescheck_fix.log`, history).
 - **Rahkaran read only:** drill invariant `rahkaran_stock_source_read_only` true after restore; invariant
-  `matrix_v60_withheld_granted_to_nobody` true (06.7 run `step-7/logs/ci/12_ops.log`; final full CI ops stage: FINAL_CI_PENDING).
+  `matrix_v60_withheld_granted_to_nobody` true (final full CI ops stage on 887d637, `step-8/logs/ci_final/12_ops.log`; the 06.7 run `step-7/logs/ci/12_ops.log` is history).
 - **Hardening REV-0956:** 30 new tests; the same HTTP tests fail with the fix stashed (8 failed)
   (`step-8/logs/hardening_new_tests.log`, `hardening_before_fix.log`).
 - **Checklist:** `docs/security/PHASE_06_SECURITY_CHECKLIST.md` (STRIDE table + sections 1–8). Sign-off rows blank.
@@ -171,20 +173,42 @@ Per step (every number from the cited log; paths relative to `reports/phase-06/`
 **Caveats (honest):**
 - The failures above were stale test expectations or a check in a new test, found inside the step, fixed in the same
   step and re-run; none is open. Each 06.8 wiring check ran on the related tests only (DEC-083); the whole suite runs
-  in the final full CI (§5a, FINAL_CI_PENDING).
+  in the final full CI (§5a, 887d637).
 - The 06.7 CI security / ops stages ran on a tree with a test-only delta (REV-0671); the full CI of §5a supersedes them.
-- Full CI: FINAL_CI_PENDING (§5a).
+- Full CI: 13/13 PASS on 887d637 (§5a).
 
 **Perf (06.7, `step-7/logs/perf_phase06.json`, TECHNICAL DEFAULT budgets, synthetic, not an SLA):** lots list p95
 26.6 ms (5 000 lots), ledger 26.4 ms, availability (one unpaged list of 5 000 balances) 812.9 ms, import of a 5 000-row
-workbook 16.61 s (budget 300 s). Perf stage of the final full CI: FINAL_CI_PENDING.
+workbook 16.61 s (budget 300 s). Perf stage of the final full CI on 887d637: 3 passed (`step-8/logs/ci_final/10_perf.log`).
 
 **Skipped / not run:** no PHASE_06 golden test from private sources was run: cloud-vm has no `ALEEKHAN_PRIVATE_DIR`;
 the golden import uses a synthetic workbook created by the test. No real Rahkaran export or XLSM was read.
 
 ### 5a. Full CI (DEC-083)
-FINAL_CI_PENDING. The orchestrator re-runs `bash tools/ci_local.sh` (all 13 stages) on one final commit and fills in
-the commit, the per-stage results and the log paths here (REV-1102).
+`bash tools/ci_local.sh`, all 13 stages PASS, exit 0, on ONE commit `887d637` (clean worktree; the artifacts stage
+records `commit 887d6371747162e3404f0dc8940853c7fe6c80f6, modified tracked files: 0`). Batch 1 ran lint, type, tools,
+unit; batch 2 ran migration through artifacts. Machine cloud-vm. Evidence: `step-8/logs/ci_final/summary.tsv` and one
+log per stage (these files replace the earlier `ci_final` contents).
+
+| Stage | Result | Log |
+|---|---|---|
+| lint | ruff: All checks passed; 824 files already formatted | `step-8/logs/ci_final/01_lint.log` |
+| type | mypy: no issues found in 513 source files | `step-8/logs/ci_final/02_type.log` |
+| tools | Ran 52 tests, OK | `step-8/logs/ci_final/03_tools.log` |
+| unit | 3486 passed, 8 skipped, 26 deselected (skips: 7 private golden files not on cloud-vm, 1 clamd not configured) | `step-8/logs/ci_final/04_unit.log` |
+| migration | ROUNDTRIP OK (schema diff empty); makemigrations: No changes detected | `step-8/logs/ci_final/05_migration.log` |
+| contract | OpenAPI 3.1.0 0.21.0-draft valid; 20 passed | `step-8/logs/ci_final/06_contract.log` |
+| authz | 4631 passed | `step-8/logs/ci_final/07_authz.log` |
+| frontend | vitest 19 files, 229 passed; build OK | `step-8/logs/ci_final/08_frontend.log` |
+| e2e | 68 passed + backend-down 1 passed | `step-8/logs/ci_final/09_e2e.log` |
+| perf | 3 passed | `step-8/logs/ci_final/10_perf.log` |
+| security | secret scan findings=0; licences packages=32 pass=30 reviewed=2 fail=0; pip-audit runtime lock clean; npm audit 0 | `step-8/logs/ci_final/11_security.log` |
+| ops | roles passed=292 failed=0; backup / restore drill PASS; rollback rehearsal A–L PASS (failures: 0) | `step-8/logs/ci_final/12_ops.log` |
+| artifacts | commit 887d637, modified tracked files 0; SBOM python (pip-audit CycloneDX) and frontend; dist hashed | `step-8/logs/ci_final/13_artifacts.log` |
+
+Commits after 887d637 change only `control/` (decision log / addendum for DEC-155 and DEC-156, PROVISIONAL defaults
+from PHASE_08 / PHASE_09, and the rendered status files) and these reports; no code changed after the CI. Earlier
+CI runs (`38cac85` batch 1, `07013c9` batch 2, the 06.7 stages) are history only; this run supersedes them.
 
 The mapping is in `TRACE_MAP.md`.
 
@@ -193,17 +217,21 @@ The mapping is in `TRACE_MAP.md`.
   (28 PNG: stock, separation, gap, requirements, qa-materials, imports, reconciliation) and the backend-down screenshot.
   They show the 06.5 state; the 06.8 E2E runs are in the logs above.
 - **Fidelity (DEC-061, ≥ 95 % at every width, no exception; weights and threshold unchanged):**
-  - The enforced 30-page run on `07013c9` failed one cell: page 24 @390 = 94.999
-    (`step-8/fidelity_final/BASELINE.md`, `run_tail.log` rc=1).
-  - Fixed in `000b4cc` (`WIRING.md` «Fidelity fix»). The enforced 30-page run then passes, every page ≥ 95, overall
-    minimum 95.17 (page 05 @390) (`step-8/logs/fidfix_fidelity_all30_BASELINE.md`, `_baseline.json`; measured on
-    `07013c9` plus the three frontend files that became `000b4cc`, listed in its header).
-  - PHASE_06 pages (1440 / 1180 / 768 / 390, min): 18 96.45 / 95.54 / 95.64 / 95.30 (95.30); 19 95.80 / 95.48 / 95.94 /
-    95.36 (95.36); 20 95.75 / 95.64 / 95.35 / 95.65 (95.35); 24 96.43 / 96.03 / 95.84 / 95.94 (95.84); 43 97.72 / 98.29 /
-    95.36 / 96.25 (95.36); 44 96.76 / 97.53 / 97.55 / 97.56 (96.76); 49 97.66 / 95.34 / 95.98 / 95.56 (95.34).
+  - **Final (supersedes the runs below):** enforced run (`FIDELITY_ENFORCE=1`) on `887d637`, clean working tree: all
+    30 pages pass at all 4 widths (≥ 95); lowest page 16 @768 = 95.20 (`step-8/fidelity_final_887/BASELINE.md`,
+    `baseline.json`, `run_tail.log` rc=0).
+  - PHASE_06 pages on 887d637 (1440 / 1180 / 768 / 390, min): 18 96.43 / 95.49 / 95.64 / 95.27 (95.27); 19 95.80 / 95.48 /
+    95.95 / 95.34 (95.34); 20 95.75 / 95.64 / 95.35 / 95.65 (95.35); 24 96.41 / 95.99 / 95.84 / 95.96 (95.84); 43 97.75 /
+    98.29 / 95.39 / 96.25 (95.39); 44 96.74 / 97.52 / 97.54 / 97.55 (96.74); 49 97.68 / 95.33 / 96.00 / 95.54 (95.33).
+    Page 03 (PHASE_05 phone fix, REV-1101): 97.08 / 97.07 / 96.68 / 96.21.
+  - History, superseded by the 887d637 run: the enforced 30-page run on `07013c9` failed one cell, page 24 @390 =
+    94.999 (`step-8/fidelity_final/BASELINE.md`, `run_tail.log` rc=1); after the fix in `000b4cc` (`WIRING.md`
+    «Fidelity fix») a run on `07013c9` plus the three frontend files that became `000b4cc` passed with minimum 95.17
+    (page 05 @390) (`step-8/logs/fidfix_fidelity_all30_BASELINE.md`, `_baseline.json`).
 - **UAT (DEC-152, employer 2026-12-24 11:35 UTC):** the employer's hands-on tests move to the pilot. Claude runs the UAT
   steps; hands-on testing of the PHASE_06 pages is done by Claude through the E2E `frontend/e2e/phase06.spec.ts`
-  (12 tests, real backend, synthetic data; `step-8/logs/fidfix_e2e_phase06_phase04.log`; final full CI e2e stage: FINAL_CI_PENDING).
+  (12 tests, real backend, synthetic data; `step-8/logs/fidfix_e2e_phase06_phase04.log`; final full CI e2e stage on 887d637:
+  68 + 1 passed, `step-8/logs/ci_final/09_e2e.log`).
   This is not employer UAT and is never recorded as an employer PASS. The Gate still needs the employer's own
   acceptance. Persian summary: `GATE_PACKET_FA.md` §7.
 
@@ -262,8 +290,8 @@ The mapping is in `TRACE_MAP.md`.
     `getWarehouseAvailability` is one unpaged list; no bound on workbook cell count (REV-0674); Rahkaran conflict items
     are not closed automatically when a snapshot is superseded; page 24 inspections are PHASE_08; page 44 «نیازمند QA»
     has no contract field; page 19 priority has no approved rule.
-- **Open review items (all P3; no P0 / P1 / P2 open):** REV-0601, REV-0603, REV-0614, REV-0656 (margins now 95.84 on
-  page 24 and 95.20 on page 16 @768), REV-0671 (superseded by §5a), REV-0672, REV-0673, REV-0674.
+- **Open review items (all P3; no P0 / P1 / P2 open):** REV-0601, REV-0603, REV-0614, REV-0656 (margins on 887d637: 95.84 on
+  page 24 and 95.20 on page 16 @768), REV-0671 (superseded by §5a, 887d637), REV-0672, REV-0673, REV-0674.
 - **Carried to staging / production:** break-glass, TLS / CSP / encrypted backups, artifact signing, scheduler on
   staging, worker isolation, RPO / RTO (checklist §8).
 - **Private sources:** PHASE_06 discovery questions that need the Rahkaran export, warehouse workbook, count sheet,
@@ -272,7 +300,8 @@ The mapping is in `TRACE_MAP.md`.
 ## 8. Rollback
 - **Before production data:** `python manage.py migrate platform_core 0050_phase05_integration` (round trips in
   `test_phase06_migrations.py` and `test_phase06_matrix.py` (0060, 0061), rehearsal K / L in `step-7/logs/ci/rollback/`
-  and again in the final full CI ops stage, FINAL_CI_PENDING), then revert the PHASE_06 commits.
+  and again in the final full CI ops stage on 887d637, failures 0, `step-8/logs/ci_final/12_ops.log`), then revert the
+  PHASE_06 commits.
 - **Refusals by design (no silent delete):**
   - 0058 refused while a warehouse input signal or need exists (`PHASE06_INTEGRATION_ROLLBACK_REFUSED`);
   - 0056 refused while an UNLOTTED lot exists (`PHASE06_UNLOTTED_ROLLBACK_REFUSED`);
@@ -288,7 +317,7 @@ The mapping is in `TRACE_MAP.md`.
 
 ## 9. Review request
 The 06.8 review covers this report, `PHASE_REPORT.json`, `TRACE_MAP.md`, `GATE_PACKET_FA.md`, `step-8/REPORT.md`,
-`step-8/WIRING.md` and the final full CI (FINAL_CI_PENDING). Gate decision: employer only (never defaulted,
+`step-8/WIRING.md` and the final full CI on 887d637 (§5a). Gate decision: employer only (never defaulted,
 DEC-068).
 
 ## 10. Next step (proposal only)
