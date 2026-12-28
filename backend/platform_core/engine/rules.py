@@ -11,7 +11,8 @@ applied as ``PROVISIONAL (DEC-068 default)`` in ``control/decisions/DECISION_LOG
 as well (the employer's 2-hour default rule; listed in every report and Gate packet, reversible, a later
 answer wins). Open so far, all APPROVED by the employer: DEC-015 (a), DEC-016 (c), DEC-095 (c),
 DEC-097 (a) and (06.8 final wiring, cards of 2026-12-24 ~04:35 UTC) DEC-096 (a), DEC-098 (a), DEC-017 (b),
-DEC-101 (a) and DEC-106 (a) - every PHASE_06 P0 decision.
+DEC-101 (a) and DEC-106 (a) - every PHASE_06 P0 decision; DEC-011 (the time-study method sheet signed by
+Engineering and Production, 2026-12-24 11:33 UTC) opens standard / policy approval and publication.
 Governance decisions approved in ``control/`` (e.g. DEC-045 about the backup drill) are not business
 rules and do not belong here.
 """
@@ -75,6 +76,16 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # DEC-106 (N6-13) (a): net requirement as built (warehouse/pure.py); startRequirementRun stays PLANNED
     # (no input assembly, not routed).
     "DEC-106": "APPROVED option (a) (employer 2026-12-24 04:36 UTC); 06.8; reports/phase-06/step-3/REVIEW.md",
+    # PHASE_04 engine after the PHASE_06 Gate packet: DEC-011 time-study method sheet signed by Engineering
+    # and Production (1405/10/03; delivered by the employer 2026-12-24 11:33 UTC, DECISION_LOG.md).
+    # Implementation = engineering/time_method.py (the eight sheet items as constants and pure checks) +
+    # time_standards.py (sampling rule, median, unrated, allowance, ESTIMATE, re-study causes), matrix v6.3 /
+    # migration 0062 (planning_manager publishes) and 0063. Removing this line closes time-policy approval
+    # and standard approval / publication again (RULE_NOT_APPROVED TIME_METHOD_NOT_APPROVED).
+    "DEC-011": (
+        "APPROVED option (a) + signed method sheet (employer 2026-12-24 11:33 UTC); PHASE_04 engine; "
+        "reports/phase-04/dec011"
+    ),
 }
 APPROVED_RULE_DECISIONS: Final[Mapping[str, str]] = MappingProxyType(_APPROVED_RULE_DECISIONS)
 

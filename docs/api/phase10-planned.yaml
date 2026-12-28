@@ -2917,7 +2917,9 @@ components:
         an id is never invented. An overhead line is the overhead rate times the minutes of all LABOUR lines; its source
         is the rate card with the number of the rate revision.
         opc_operation_id is the operation of the time standard the line names; it is null for every other line,
-        also for an operation WITHOUT a usable standard: which one it is, is not stored (gap, needs a column).'
+        also for an operation WITHOUT a usable standard: which one it is, is not stored (gap, needs a column).
+        A published standard may be one that engineering labelled as an estimate (DEC-011, item 7). It is priced like a
+        measured one and the line does not say so (gap); the standard itself does.'
       type: object
       additionalProperties: false
       required:

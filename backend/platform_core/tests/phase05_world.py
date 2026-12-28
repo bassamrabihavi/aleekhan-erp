@@ -6,8 +6,9 @@ are invented test inputs, never a factory value (DEC-013 / DEC-034 / DEC-086 / D
   -> RELEASED_TO_PLAN) - the rows of ``planning_demand_v``;
 * engineering: package / BOM through the PHASE_04 engine (test helpers of 04.3), an OPC with the requested
   operations, resource requirements and finish-start edges, approved and released (pins); PUBLISHED time
-  standards are written row by row with three distinct people (the DEC-011 method sheet is not signed, so
-  the engine path to a published standard stays closed - same ORM path as the 04.2 schema tests);
+  standards are written row by row with three distinct people (same ORM path as the 04.2 schema tests; the
+  engine path under the signed DEC-011 sheet is tested in ``test_phase04_dec011``); ``OpSpec.basis``
+  ESTIMATE writes a published estimate «تخمین» (DEC-011 item 7);
 * resources: lines (product type link, APPROVED calendar 08:00-12:00 local every day from 2030-03-01),
   members with ACTIVE shift assignments and APPROVED TRAINED skills, machines homed on a line.
 """
@@ -89,6 +90,7 @@ class OpSpec:
     wait_min: str | None = None
     after: tuple[str, ...] = ()  # predecessor seq labels
     publish: bool = True
+    basis: str = "MEASURED"  # DEC-011 item 7: "ESTIMATE" = a published «تخمین» (never FIRM)
 
 
 @dataclass
@@ -164,6 +166,7 @@ def _published(
         std_person_min_per_unit=Decimal(spec.person_min) if spec.person_min else None,
         std_machine_min_per_unit=Decimal(spec.machine_min) if spec.machine_min else None,
         wait_calendar_min=Decimal(spec.wait_min) if spec.wait_min else None,
+        basis=spec.basis,
         created_by=maker,
     )
     TimeStandard.objects.filter(pk=std.pk).update(

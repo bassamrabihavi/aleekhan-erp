@@ -1,0 +1,17 @@
+........................................................................ [ 24%]
+........................................................................ [ 48%]
+..........................................................F............. [ 72%]
+........................................................................ [ 96%]
+.........                                                                [100%]
+=================================== FAILURES ===================================
+_________ test_0062_0063_reverse_restores_v62_and_forward_restores_v63 _________
+platform_core/tests/test_phase04_dec011.py:411: in test_0062_0063_reverse_restores_v62_and_forward_restores_v63
+    assert _leaf() == HEAD
+E   AssertionError: assert ('platform_co...owner_review') == ('platform_co..._time_method')
+E     
+E     At index 1 diff: '1007_phase10_owner_review' != '0063_dec011_time_method'
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase04_dec011.py::test_0062_0063_reverse_restores_v62_and_forward_restores_v63
+1 failed, 296 passed in 202.25s (0:03:22)
+exit 1

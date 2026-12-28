@@ -882,6 +882,19 @@ def test_a_standard_counts_from_its_start_and_not_while_flagged(maker: Who, comp
     assert _problems(estimated(maker, world)) == [("LABOUR", "TIME_STANDARD_MISSING", True)]
 
 
+def test_minutes_that_engineering_only_estimated_are_priced_like_measured(
+    maker: Who, paid: Who, complete: None
+) -> None:
+    """What we do today, not a rule of PHASE_10: DEC-011 lets engineering publish a standard with the basis
+    ESTIMATE. The line names that standard; neither line nor estimate says that it was not measured."""
+    est = estimated(maker, w.world(labour_minutes={"basis": "ESTIMATE"}))
+    seen = read.get_estimate(paid.caller, est.pk)
+    (line,) = [ln for ln in seen["lines"] if ln["component"] == "LABOUR"]
+    assert TimeStandard.objects.get(pk=line["source_id"]).basis == "ESTIMATE"
+    assert (seen["completeness"], line["amount_rial"], line["problem"]) == ("COMPLETE", "37.5", None)
+    assert "basis" not in line and "ESTIMATE" not in str(seen)
+
+
 def test_minutes_measured_while_waiting_make_the_estimate_incomplete(maker: Who, complete: None) -> None:
     """REV-1046."""
     assert estimated(maker, w.world(wait={})).completeness == "COMPLETE"

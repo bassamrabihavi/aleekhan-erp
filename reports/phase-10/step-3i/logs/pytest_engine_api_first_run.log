@@ -1,0 +1,13 @@
+.........................................F.............................. [ 31%]
+........................................................................ [ 63%]
+........................................................................ [ 94%]
+............                                                             [100%]
+=================================== FAILURES ===================================
+____ test_minutes_that_engineering_only_estimated_are_priced_like_measured _____
+platform_core/tests/test_phase10_engine_services.py:895: in test_minutes_that_engineering_only_estimated_are_priced_like_measured
+    assert not [k for k in {**seen, **line} if "basis" in k]
+E   AssertionError: assert not ['basis']
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase10_engine_services.py::test_minutes_that_engineering_only_estimated_are_priced_like_measured
+1 failed, 227 passed in 219.14s (0:03:39)
+exit 1

@@ -1,6 +1,6 @@
 // @vitest-environment node
 // PHASE_06 / 06.8 UI wiring: the one gating table of the UI (api/phase06 DECISIONS6 / OPERATION_GATES6 / WITHHELD6)
-// pinned against the contract docs/api/openapi-draft.yaml (0.21.0-draft): every operation's `x-aleekhan-blocked-by`
+// pinned against the contract docs/api/openapi-draft.yaml (0.22.0-draft): every operation's `x-aleekhan-blocked-by`
 // and `x-aleekhan-decided-by` markers and the `implemented_phase06` conventions. A page can therefore not show a
 // gate as closed that the backend opened (or the reverse) without this test failing. The page sources are scanned so
 // no Persian text calls an APPROVED decision provisional or not approved.
@@ -96,9 +96,9 @@ const PLANNED_GATED = new Set(["startRequirementRun"]);
 // reverseEntry is an engine use case without a route (no contract operation)
 const ENGINE_ONLY = new Set(["reverseEntry"]);
 
-describe("PHASE_06 gating table vs contract 0.21.0-draft", () => {
+describe("PHASE_06 gating table vs contract 0.22.0-draft", () => {
   it("reads the contract version the table was wired to", () => {
-    expect(contract).toMatch(/\n {2}version: 0\.21\.0-draft\n/);
+    expect(contract).toMatch(/\n {2}version: 0\.22\.0-draft\n/);
     expect(Object.keys(ops).length).toBeGreaterThan(100);
   });
 

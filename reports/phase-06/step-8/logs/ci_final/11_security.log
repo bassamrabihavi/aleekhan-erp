@@ -1,4 +1,4 @@
-# stage security | 2026-12-24T10:16:58Z | machine cloud-vm | Linux
+# stage security | 2026-12-24T18:13:08Z | machine cloud-vm | Linux
 # command (bash tools/ci_local.sh <out> security runs this function):
 #   stage_security () 
 #   { 
@@ -58,8 +58,8 @@
 #   }
 # ---- output
 == secret scan (tracked files + git history)
-secret_scan: rules=11 text_files=4021 (tracked + untracked non-ignored) env_values_checked=0
-secret_scan: history commits scanned=713 (max 5000)
+secret_scan: rules=11 text_files=4069 (tracked + untracked non-ignored) env_values_checked=0
+secret_scan: history commits scanned=720 (max 5000)
 secret_scan: history allowlist entries=1 suppressed=1
 ALLOWLISTED history 5f3f5c3aca57:tools/tests/test_secret_scan.py password-literal
 secret_scan: findings=0 -> PASS

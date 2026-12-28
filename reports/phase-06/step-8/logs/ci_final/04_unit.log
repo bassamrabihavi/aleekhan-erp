@@ -1,4 +1,4 @@
-# stage unit | 2026-12-24T08:12:11Z | machine cloud-vm | Linux
+# stage unit | 2026-12-24T16:01:28Z | machine cloud-vm | Linux
 # command (bash tools/ci_local.sh <out> unit runs this function):
 #   stage_unit () 
 #   { 
@@ -60,5 +60,5 @@ SKIPPED [5] platform_core/tests/test_phase03_golden_harness.py:73: ALEEKHAN_PRIV
 SKIPPED [1] platform_core/tests/test_phase01_documents_engine.py:276: clamd not configured/reachable (ALEEKHAN_CLAMD_HOST); real-scanner contract test skipped
 SKIPPED [1] platform_core/tests/test_phase02_golden_harness.py:323: ALEEKHAN_GOLDEN_FILE is not set: the real Planning golden file exists only on the work machine (R-38)
 SKIPPED [1] platform_core/tests/test_phase04_gate_b_golden.py:39: Gate (b) BOM/DXF golden needs the private PRD279 / BOM-0279 samples: ALEEKHAN_PRIVATE_DIR is not set on this machine (DEC-028; never faked)
-3486 passed, 8 skipped, 26 deselected in 5026.03s (1:23:46)
+3486 passed, 8 skipped, 26 deselected in 5231.01s (1:27:11)
 # exit code: 0

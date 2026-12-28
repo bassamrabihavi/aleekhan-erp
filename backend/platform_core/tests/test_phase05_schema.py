@@ -307,8 +307,10 @@ def test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned() ->
         grants.setdefault(action, set()).add(code)
     assert grants == {a: set(codes) for a, codes in V50.GRANTS.items()}
     new = {r.code: r for r in Role.objects.filter(code__in=list(V50.ROLES))}
-    assert {(r.kind, r.status, r.matrix_version, r.decision_id) for r in new.values()} == {
-        ("BUSINESS", "ACTIVE", "5.0", "DEC-084")
+    # 0062 (matrix v6.3, DEC-011 item 5: planning publishes) moved planning_manager on to 6.3
+    v63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")
+    assert {c: (r.kind, r.status, r.matrix_version, r.decision_id) for c, r in new.items()} == {
+        c: ("BUSINESS", "ACTIVE", "6.3" if c in v63.ROLES else "5.0", "DEC-084") for c in V50.ROLES
     }
     assert not RoleAssignment.objects.filter(role__code__in=list(V50.ROLES)).exists()  # DEC-003
     versions = dict(
@@ -322,6 +324,7 @@ def test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned() ->
     v100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")  # and three of them on to 10.0
     later = dict.fromkeys(v60.PREVIOUS_VERSIONS, "6.0") | dict.fromkeys(v61.ROLES, "6.1")
     later |= dict.fromkeys(v62.ROLES, "6.2") | dict.fromkeys(v100.PREVIOUS_VERSIONS, "10.0")
+    later |= dict.fromkeys(v63.ROLES, "6.3")
     later |= {"owner_admin": "10.2", "production_manager": "10.1"}  # 1007, 1005
     assert versions == {c: later.get(c, "5.0") for c in V50.PREVIOUS_VERSIONS}
     # nobody else holds a PHASE_05 permission (employee, it_ops, security_auditor, other business roles)
