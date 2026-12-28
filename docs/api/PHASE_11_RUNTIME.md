@@ -1,6 +1,6 @@
 # API runtime of PHASE_11 (11.4)
 
-Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.13.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
+Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.14.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
 General behaviour (request id, errors, cursors, ETag, idempotency): [API_RUNTIME.md](API_RUNTIME.md). Engine:
 [../engine/PHASE_11_ENGINE.md](../engine/PHASE_11_ENGINE.md).
 
@@ -33,14 +33,13 @@ DEC-134, so nothing is built for it.
 
 A few operations look up the record before the gate, for example `rollbackRule` (module rule or unknown rule first).
 Some ask for more than the permission: `enableAiGateway`, `disableAiGateway`, `setAiBudget` and `discardDeadLetter` the
-owner, `replayDeadLetter` owner or IT, layouts and values also the right of the module that owns the record.
+owner, `replayDeadLetter` and `retryJob` owner or IT, layouts and values also the right of the module that owns the record.
 
 ## 3. Closed gates
 
 | Decision | Operations |
 |---|---|
 | DEC-138 | `createAiActionProposal` |
-| DEC-139 | `replayDeadLetter`, `discardDeadLetter`, `retryJob` |
 | DEC-140 | `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`, `enableAiGateway`, `setAiBudget` |
 | DEC-134 | `updateDynamicFieldValues` for a serial |
 | DEC-024 | `requestJobForceCancel`: always |
@@ -49,9 +48,11 @@ DEC-136 is open since 2026-12-23: fields, layouts and values wait only for the p
 DEC-135 is open: a default (DEC-068) since 2026-12-24, **APPROVED** by the employer the same day at 08:23 UTC: `rollbackRule`, `rollbackFormLayout`,
 `retireDynamicField`, `approveDynamicFieldRetirement`, `rejectDynamicFieldRetirement`. The contract marks them with
 `x-aleekhan-decided-by`.
-DEC-144 is open as **PROVISIONAL** (DEC-068 default, 2026-12-24 14:44 UTC; the card of 12:44 UTC got no answer; a later answer of the employer wins): when two scopes of one rule fit, `getEffectiveRule`
-answers the more specific one, style > product > line > unit > factory, and names it in `matched_scope`. The contract marks it with `x-aleekhan-provisional-by`. A client that
-shows the value must say that the order is a temporary default. Way back: `PHASE_11_ENGINE.md` section 13.
+DEC-144 is open: a default (DEC-068) since 2026-12-24 14:44 UTC, **APPROVED** by the employer on 2026-12-27 05:09 UTC: when two scopes of one rule fit, `getEffectiveRule`
+answers the more specific one, style > product > line > unit > factory, and names it in `matched_scope`. The contract marks it with `x-aleekhan-decided-by`.
+DEC-139 is open as **PROVISIONAL** (DEC-068 default, 2026-12-28; the card of 2026-12-24 about 15:26 UTC got no answer; a later answer of the employer wins): `retryJob` and
+`replayDeadLetter` for owner or IT, `discardDeadLetter` for the owner. The contract marks them with `x-aleekhan-provisional-by`. A client must say that this is a temporary
+default. **Nobody holds the three permissions (DEC-134), so as delivered they still answer 403.** Way back: `PHASE_11_ENGINE.md` section 14.
 
 A test compares these markers with `rules/gates.py` and with the decision log.
 

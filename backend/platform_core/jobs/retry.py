@@ -1,7 +1,8 @@
-"""Retry of a housekeeping run from the web (PHASE_11 / 11.3, D4; N11-8).
+"""Retry of a housekeeping run from the web (PHASE_11 / 11.3, D4; DEC-139 (a), PROVISIONAL).
 
 * The failed or cancelled run stays as it is. The retry is a **new** QUEUED run of the same type that names it
   in ``retry_of``; the database allows one retry per run (UNIQUE) and never of a protected type.
+* Owner or IT, by role as well as by permission, like the dead letters (``ops/dead_letters.py``).
 * Only :data:`jobs.service.HOUSEKEEPING_TYPES`: these jobs are idempotent sweeps. DXF, solver and BOM jobs
   belong to their modules (``JOB_OWNED_BY_MODULE``, DEC-073).
 * Nothing runs in the request: :func:`run_queued_retries` executes the queue (``manage.py run_housekeeping
@@ -19,9 +20,9 @@ from typing import Final
 
 from django.db.models import Q
 
-from platform_core.authz.policy import Caller
+from platform_core.authz.policy import IT_OPS_ROLE, OWNER_ROLE, Caller, holds_role
 from platform_core.engine.context import db_now
-from platform_core.engine.errors import JobProtected, StateTransitionNotAllowed
+from platform_core.engine.errors import AccessDenied, JobProtected, StateTransitionNotAllowed
 from platform_core.engine.uow import UnitOfWork, unit_of_work
 from platform_core.rules import gates
 from platform_core.rules.p11common import authorize, check_version, reason_of
@@ -32,6 +33,7 @@ from .models import JobRun, JobState
 
 logger = logging.getLogger(__name__)
 RETRY: Final = "platform.ops.job.retry"
+ALLOWED_ROLES: Final = (OWNER_ROLE, IT_OPS_ROLE)  # DEC-139 (a)
 BATCH: Final = 20  # TECHNICAL DEFAULT: runs of one pass
 ORPHAN_AFTER: Final = timedelta(minutes=15)  # TECHNICAL DEFAULT: a run starts right after it was queued
 
@@ -45,6 +47,8 @@ def retry_job(
     request_id: uuid.UUID | None = None,
 ) -> JobRun:
     authorize(caller, RETRY)
+    if not any(holds_role(caller.user_id, r) for r in ALLOWED_ROLES):
+        raise AccessDenied()
     gates.require_operation("retryJob")
     why = reason_of(reason)
     with unit_of_work(caller.context(request_id)) as uow:

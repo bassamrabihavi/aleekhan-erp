@@ -15,9 +15,10 @@ DEC-101 (a) and DEC-106 (a) - every PHASE_06 P0 decision; DEC-011 (the time-stud
 Engineering and Production, 2026-12-24 11:33 UTC) opens standard / policy approval and publication; from
 PHASE_11 DEC-110 (what the assistant may
 send), DEC-111 (who approves and publishes a rule), DEC-133 (what page 47 covers), DEC-136 (dynamic fields and
-form layouts), DEC-137 (how long the texts of the assistant are kept) and DEC-135 (two people for a rollback
-and for the retirement of a field; default since 2026-12-24, confirmed the same day). PROVISIONAL, not
-answered by the employer: DEC-144 (which scope of a rule wins).
+form layouts), DEC-137 (how long the texts of the assistant are kept), DEC-135 (two people for a rollback
+and for the retirement of a field; default since 2026-12-24, confirmed the same day) and DEC-144 (which scope
+of a rule wins; default since 2026-12-24, confirmed 2026-12-27). PROVISIONAL, not answered by the employer:
+DEC-139 (failed jobs and events on the web).
 Governance decisions approved in ``control/`` (e.g. DEC-045 about the backup drill) are not business
 rules and do not belong here.
 """
@@ -128,11 +129,19 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # migration 1104). Removing this line closes the three operations again.
     "DEC-135": "APPROVED two people, never an author or who asked (employer 2026-12-24 08:23 UTC); 11.6; "
     "reports/phase-11/step-6/REVIEW_R2.md",
-    # PHASE_11 / 11.8: DEC-144 (N11-12) opened as PROVISIONAL (DEC-068 default, 2026-12-24 14:44 UTC): the
-    # card of 12:44 UTC got no answer within 2 hours, so (a), the recommendation, applies until he answers.
-    # Two or more scopes of one rule fit a record: the more specific one wins, style > product > line > unit >
-    # factory (rules/effective.py). Removing this line is option (b): the lookup stops again.
-    "DEC-144": "PROVISIONAL (DEC-068 default) option (a) the more specific scope wins; 11.8; "
+    # PHASE_11 / 11.8: DEC-144 (N11-12) opened as PROVISIONAL (DEC-068 default, 2026-12-24 14:44 UTC),
+    # APPROVED by the employer on 2026-12-27 05:09 UTC (card: the rule of the style applies to that style, the
+    # others keep the rule of the factory). Two or more scopes of one rule fit a record: the more specific one
+    # wins, style > product > line > unit > factory (rules/effective.py); the card named style and factory
+    # only, the levels between follow the same principle. Removing this line: the lookup stops again.
+    "DEC-144": "APPROVED option (a) the more specific scope wins (employer 2026-12-27 05:09 UTC); 11.8; "
+    "reports/phase-11/step-8/REVIEW_R2.md",
+    # PHASE_11 / 11.8: DEC-139 (N11-8) opened as PROVISIONAL (DEC-068 default, 2026-12-28): the card of
+    # 2026-12-24 about 15:26 UTC got no answer, so (a), the recommendation, applies until he answers. Owner
+    # and IT repeat a failed housekeeping job or event on page 36, only the owner discards an event for good
+    # (jobs/retry.py, ops/dead_letters.py). It grants no permission: until DEC-134 everybody gets 403. Not
+    # force stop (DEC-024), not the repeats the system makes itself. Removing this line closes the three.
+    "DEC-139": "PROVISIONAL (DEC-068 default) option (a) owner and IT repeat, only the owner discards; 11.8; "
     "reports/phase-11/step-8/PHASE_REPORT_DRAFT.md",
 }
 APPROVED_RULE_DECISIONS: Final[Mapping[str, str]] = MappingProxyType(_APPROVED_RULE_DECISIONS)

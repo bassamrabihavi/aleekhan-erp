@@ -1,0 +1,14 @@
+# command: python /tmp/s9/faults2.py
+# cwd: /tmp/s9
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=
+# started (UTC): 2026-12-28 15:36:09
+# ---- output
+control:
+   ui Tests  34 passed (34)
+ 1 CAUGHT page 36 does not say that it is a default
+     src/phase11.test.tsx > page 36: health and jobs (11.5) > says that repeating is a temporary default (DEC-139); if the server closes it again, that it waits
+ 2 CAUGHT page 47 calls the order temporary
+     src/phase11.test.tsx > page 47: rules and master data > says the order of the scopes, without calling it temporary, where a scope is chosen or read (DEC-144)
+2 of 2 caught
+# exit code: 0
+# finished (UTC): 2026-12-28 15:36:27

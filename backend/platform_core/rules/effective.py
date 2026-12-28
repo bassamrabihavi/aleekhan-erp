@@ -8,8 +8,8 @@ permission check; the read operation of page 47 is ``registry.effective_rule``.
 * **Missing = stop.** No revision in force, or a decision that is not (or no longer) in the reviewed registry:
   ``RULE_NOT_APPROVED``. There is no default value.
 * **Scope.** One fitting scope: it applies. Two or more: the more specific one wins, style > product > line >
-  unit > factory: DEC-144 (a), PROVISIONAL (DEC-068 default, a later answer of the employer wins). While that
-  decision is not in the registry the lookup stops at the gate ``scope_precedence``. A unit fits only itself,
+  unit > factory: DEC-144 (a), APPROVED by the employer (2026-12-27). Without that decision in
+  the registry the lookup stops at the gate ``scope_precedence``. A unit fits only itself,
   not the units below it. A style belongs to one product and a line to at most one unit: a place that names
   only the style or the line is completed from the master data (:func:`scopes_of`, REV-1254). A version of a
   narrower scope, once started, hides the wider one there for good: no operation ends a scope.
@@ -41,7 +41,7 @@ from .models import SCOPE_COLUMNS, RuleDefinition, RuleRevision, RuleScopeLevel
 from .refusals import R11, refuse
 
 L = RuleScopeLevel
-MOST_SPECIFIC_FIRST: Final = (L.STYLE, L.PRODUCT, L.LINE, L.UNIT, L.FACTORY)  # DEC-144 (a), PROVISIONAL
+MOST_SPECIFIC_FIRST: Final = (L.STYLE, L.PRODUCT, L.LINE, L.UNIT, L.FACTORY)  # DEC-144 (a)
 SCOPE_ID_COLUMNS: Final = tuple(f"{c}_id" for c in SCOPE_COLUMNS.values())
 RULES: Final = Kind(
     model=RuleRevision,

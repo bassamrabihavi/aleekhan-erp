@@ -187,7 +187,7 @@ describe("page 47: rules and master data", () => {
     expect(other).toHaveTextContent(LATER); // text of another field that looks like a time
   });
 
-  it("says that the order of the scopes is a temporary default, where a scope is chosen or read (DEC-144)", async () => {
+  it("says the order of the scopes, without calling it temporary, where a scope is chosen or read (DEC-144)", async () => {
     const SIM = "c2000000-0000-4000-8000-000000000002";
     const impacts = [{ domain: "ORDERS", availability: "COMPUTED", unavailable_reason: null, affected_count: 2 }];
     const sim = { simulation_id: SIM, revision_id: REV, state: "SUCCEEDED", requested_at: LATER, golden_passed: true, impacts, error_code: null, row_version: 3 };
@@ -197,10 +197,10 @@ describe("page 47: rules and master data", () => {
     await userEvent.click(screen.getByTestId("revision-edit"));
     for (const note of [told, screen.getByTestId("scope-order-hint")]) {
       expect(note).toHaveTextContent("استایل، محصول، خط، واحد، کارخانه");
-      expect(note).toHaveTextContent("موقت");
+      expect(note).not.toHaveTextContent("موقت"); // approved on 2026-12-27
       expect(note).toHaveTextContent("DEC-144");
     }
-    expect(screen.getByTestId("scope-order-list")).toHaveTextContent("تقدم موقت: استایل، محصول، خط، واحد، کارخانه");
+    expect(screen.getByTestId("scope-order-list")).toHaveTextContent("تقدم: استایل، محصول، خط، واحد، کارخانه");
     expect(screen.getByTestId("scope-order-list")).toHaveAttribute("title", told.textContent);
     const counted = await screen.findByTestId("simulation-scope");
     for (const part of ["نتیجه امروز", "از بین می‌رود", "تازه نتیجه می‌گیرد", "خط و واحد", "هنوز شروع نشده‌اند"]) expect(counted).toHaveTextContent(part);
@@ -427,10 +427,13 @@ describe("page 36: health and jobs (11.5)", () => {
     expect(screen.getByTestId("force-note")).toHaveTextContent("DEC-024");
   });
 
-  it("retry and both dead-letter actions answer that the employer's decision DEC-139 is awaited", async () => {
+  it("says that repeating is a temporary default (DEC-139); if the server closes it again, that it waits", async () => {
     const calls = stub(OPS, world({ [`POST /admin/jobs/${JOB}/retry`]: waiting, [`POST /admin/dead-letters/${EVENT}/discard`]: waiting }));
     open("#/ops");
+    const note = await screen.findByTestId("dead-note");
+    for (const part of ["پیش‌فرض موقت", "DEC-139", "مالک و IT", "فقط با مالک"]) expect(note).toHaveTextContent(part);
     await userEvent.click(await screen.findByTestId("job-retry"));
+    expect(screen.getByTestId("job-retry-dialog")).toHaveTextContent("پیش‌فرض موقت");
     await userEvent.type(screen.getByTestId("reason-input"), "تکرار ساختگی");
     await userEvent.click(screen.getByTestId("reason-submit"));
     expect(await screen.findByTestId("rule-blocked")).toHaveTextContent("DEC-139");
@@ -440,6 +443,28 @@ describe("page 36: health and jobs (11.5)", () => {
     await userEvent.click(screen.getByTestId("reason-submit"));
     expect(await screen.findByTestId("rule-blocked")).toHaveTextContent("این خطا نیست");
     expect(calls.find((c) => c.path.endsWith("/discard"))?.headers.get("If-Match")).toBe('"5"');
+  });
+
+  it("a repeated run is asked for once, with reason, version and key, and a second repeat says why not", async () => {
+    let done = false;
+    const run = { job_id: "d1000000-0000-4000-8000-000000000002", job_type: "syn_job", state: "QUEUED", queued_at: NOW, started_at: null, finished_at: null, progress: null, error_code: null, row_version: 1 };
+    const refusal = () => prob("STATE_TRANSITION_NOT_ALLOWED", 409, undefined, "JOB_NOT_RETRYABLE");
+    const calls = stub(OPS, world({ [`POST /admin/jobs/${JOB}/retry`]: () => { if (done) return refusal(); done = true; return ok(run); } }));
+    open("#/ops");
+    const ask = async () => {
+      await userEvent.click(await screen.findByTestId("job-retry"));
+      await userEvent.type(screen.getByTestId("reason-input"), "تکرار ساختگی");
+      await userEvent.dblClick(screen.getByTestId("reason-submit"));
+    };
+    await ask();
+    await waitFor(() => { expect(screen.queryByTestId("job-retry-dialog")).not.toBeInTheDocument(); });
+    const sent = calls.filter((c) => c.path.endsWith("/retry"));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.body).toEqual({ reason: "تکرار ساختگی" });
+    expect(sent[0]?.headers.get("If-Match")).toBe('"3"');
+    expect(sent[0]?.headers.get("Idempotency-Key")).toBeTruthy();
+    await ask();
+    expect(await screen.findByTestId("action-error")).toHaveTextContent("قبلاً تکرار شده است");
   });
 
   it("an event is set aside with a reason and is gone from the list", async () => {

@@ -5,7 +5,8 @@
 //          (DEC-111); a second person approves with MFA; publication waits for the invented decision DEC-999
 //   RULE-02 (page 47): a module rule is read-only (DEC-133); a version put back is decided by a second person (DEC-135); a failed golden case is shown and
 //          stops the submission; the simulation is queued and shows no invented figure
-//   OPS-01 (page 36): measured parts, queues, events; force stop unavailable (DEC-024); retry and replay wait for DEC-139
+//   OPS-01 (page 36): measured parts, queues, events; force stop unavailable (DEC-024); IT repeats a job and an event,
+//          only the owner discards an event (DEC-139 (a), a temporary default)
 //   [simulated failure] loading, error and stale states; keyboard; denied roles; axe; screenshots 1440/1180/768/390.
 import { expect, test, type Page } from "@playwright/test";
 
@@ -202,7 +203,7 @@ test("page 47: screenshots and axe (list, dossier, editor)", async ({ browser })
   await p.keyboard.press("Escape");
 });
 
-test("OPS-01 (page 36): parts, queues and events; no force stop; retry and replay wait for DEC-139", async ({ browser }) => {
+test("OPS-01 (page 36): parts, queues and events; no force stop; IT repeats, only the owner discards (DEC-139)", async ({ browser }) => {
   const ops = await who("ops", browser);
   const p = ops.page;
   await go(p, "/ops", "jobs-table");
@@ -214,19 +215,31 @@ test("OPS-01 (page 36): parts, queues and events; no force stop; retry and repla
   await expect(failed).toContainText("ناموفق");
   for (const b of await p.getByTestId("job-force-disabled").all()) await expect(b).toBeDisabled();
   await expect(p.getByTestId("force-note")).toContainText("DEC-024");
+  // DEC-139 (a), a temporary default: IT repeats a failed job once ...
+  await p.getByTestId("job-retry").first().click();
+  await expect(p.getByTestId("job-retry-dialog")).toContainText("پیش‌فرض موقت");
+  await shots11(p, "page36-retry", async () => { await expect(p.getByTestId("job-retry-dialog")).toBeVisible(); });
+  await p.keyboard.press("Escape");
   await decide(ops, "job-retry", "تکرار ساختگی");
-  await expectWaiting(p.getByTestId("job-retry-dialog"), "DEC-139");
+  await expect(p.getByTestId("job-retry-dialog")).toHaveCount(0, { timeout: 15_000 });
+  await expect(p.getByTestId("job-approval_expiry_sweep")).toHaveCount(2);
+  await expect(p.getByTestId("job-approval_expiry_sweep").filter({ hasText: "در صف" })).toHaveCount(1);
+  await decide(ops, "job-retry", "تکرار دوم ساختگی");
+  await expect(p.getByTestId("job-retry-dialog").getByTestId("action-error")).toContainText("قبلاً تکرار شده است", { timeout: 15_000 });
   await p.keyboard.press("Escape");
-  await expect(p.getByTestId("dead-note")).toContainText("DEC-139");
-  await decide(ops, "dead-replay", "ارسال دوباره ساختگی");
-  await expectWaiting(p.getByTestId("dead-letter-dialog"), "DEC-139");
-  await shots11(p, "page36-replay-waiting", async () => { await expect(p.getByTestId("rule-blocked")).toBeVisible(); });
-  await p.keyboard.press("Escape");
-  // setting an event aside belongs to the owner alone: IT is refused, whatever the open decision says
+  // ... and sends an event again; discarding it for good belongs to the owner alone
+  await expect(p.getByTestId("dead-note")).toContainText("پیش‌فرض موقت");
+  await expect(p.getByTestId("dead-letter-row")).toHaveCount(3);
   await decide(ops, "dead-discard", "کنار گذاشتن ساختگی");
   await expect(p.getByTestId("dead-letter-dialog").getByTestId("action-error")).toBeVisible({ timeout: 15_000 });
   await p.keyboard.press("Escape");
-  await expect(p.getByTestId("dead-letter-row")).toHaveCount(1); // nothing changed
+  await expect(p.getByTestId("dead-letter-row")).toHaveCount(3); // nothing changed
+  await decide(ops, "dead-replay", "ارسال دوباره ساختگی");
+  await expect(p.getByTestId("dead-letter-row")).toHaveCount(2, { timeout: 15_000 });
+  const boss = await who("owner", browser);
+  await go(boss.page, "/ops", "dead-letters-table");
+  await decide(boss, "dead-discard", "کنار گذاشتن ساختگی");
+  await expect(boss.page.getByTestId("dead-letter-row")).toHaveCount(1, { timeout: 15_000 });
   await p.getByTestId("job-filter").getByText("حفاظت‌شده").click();
   await expect(p.getByTestId("job-db_backup").first()).toBeVisible();
   await expect(p.getByTestId("job-cancel")).toHaveCount(0);

@@ -54,11 +54,11 @@ decides on the committed result of the winner.
 | approve, reject, publish a rule | DEC-111: approved, gate open |
 | publish a rule, use its result | also the decision the rule names (`decision_id`) |
 | roll a rule back | DEC-111 and DEC-135 (N11-3, the rest): approved, gate open, section 12 |
-| two scopes of one rule fit one record | DEC-144 (N11-12): **PROVISIONAL** (a), the more specific scope wins, gate open, section 13 |
+| two scopes of one rule fit one record | DEC-144 (N11-12): approved (a), the more specific scope wins, gate open, section 13 |
 | publish or retire a field; approve, reject, publish, roll back a layout; write values | DEC-136 (N11-4): approved (a), gate open |
 | roll back a layout; ask for, approve or reject the retirement of a field | also DEC-135, as above |
 | write values of a serial | also DEC-134 (N11-1) |
-| repeat a job; replay or discard a dead letter | DEC-139 (N11-8) |
+| repeat a job; replay or discard a dead letter | DEC-139 (N11-8): **PROVISIONAL** (a), gate open, section 14 |
 | store health samples | DEC-142 (N11-11), a retention period |
 | start a conversation, ask, confirm | DEC-137 (N11-6, open since 11.4) and DEC-140 (N11-9) |
 | turn the assistant on | DEC-140 (N11-9) and DEC-137 (N11-6), then provider, retention days, ceiling, data key |
@@ -174,7 +174,7 @@ state, not evidence.
 - **Heartbeat.** One row per process. An open row that is silent for 30 minutes is `RUNNER_LOST` if its process is gone and
   `RUNNER_SLOW` if it is alive (section 11). A heartbeat that cannot be written never stops the runner.
 - **Retry.** Only the housekeeping jobs, once per run, as a new run with `retry_of`. `run_housekeeping --queued`
-  executes it. A person asks for it (DEC-139, closed); the system does it only for a run whose process died (section 11). DXF, solver and BOM jobs are repeated in their modules (DEC-073).
+  executes it. A person asks for it (owner or IT, DEC-139, section 14); the system does it only for a run whose process died (section 11). DXF, solver and BOM jobs are repeated in their modules (DEC-073).
 - **Dead letters.** Permission and role are both needed: replay by owner or IT, discard by the owner.
 - **Force stop (SEC-02).** `force_kill` always refuses. Every attempt leaves an audit row `DENIED` with the refusal,
   the state and whether the job is protected. Characters of the reason that cannot be stored become a
@@ -393,15 +393,16 @@ All steps use the permissions that existed before (`...publish`, `...approve`); 
 `test_the_way_back_to_one_person` runs steps 1 and 2 inside a transaction. Even then an author of a restored **rule** cannot publish it (DEC-111).
 **To close the operations:** remove the DEC-135 line in `engine/rules.py`; the operations answer `RULE_NOT_APPROVED` again.
 
-## 13. Which scope of a rule wins (DEC-144, PROVISIONAL), and the way back
+## 13. Which scope of a rule wins (DEC-144), and the way back
 
-**A default, not an answer of the employer** (DEC-068 default, 2026-12-24 14:44 UTC; the card of 12:44 UTC got no answer; a later answer of the employer wins).
+**APPROVED (employer, 2026-12-27 05:09 UTC).** Applied as a default (DEC-068) from 2026-12-24 14:44 UTC, because the card of 12:44 UTC got no answer in time, and confirmed by him.
+His card named style and factory only; product, line and unit between them are our reading of the same principle (`PHASE_11_DECISION_INPUTS.md` N11-12).
 
 A rule can have revisions for the factory, a unit, a line, a product and a style. If more than one fits a record, the most specific applies:
 **style > product > line > unit > factory**. Only revisions in force at that time count, so a specific one takes over at its own start and never before. A unit fits only
 itself, not the units below it. The order is in the program (`rules/effective.py`, `MOST_SPECIFIC_FIRST`), not in the database; every result names the revision it used.
 
-Page 47 says that this is temporary in the list, in the file of a version and where a scope is chosen (`SCOPE_ORDER` in `phase11Shared.tsx`). No page shows the value of
+Page 47 states the order in the list, in the file of a version and where a scope is chosen (`SCOPE_ORDER` in `phase11Shared.tsx`). No page shows the value of
 `getEffectiveRule` itself, and no module uses a registry rule yet.
 
 **A specific version stays.** Once a version for one style (product, line, unit) has started, the wider one no longer applies there. No operation ends a scope: there are only new
@@ -410,12 +411,41 @@ versions of it, or an earlier one put back inside it. To follow the factory valu
 **A style alone, a line alone.** A caller that names only the style or the line gets the product or unit from the master data (`scopes_of`); an unknown one is refused.
 `getEffectiveRule` takes one entity: for a style it cannot see a version of a line or unit.
 
+**Technical note: if the employer ever wants something else**
+
+| Later answer | What to do |
+|---|---|
+| stop and ask | remove the DEC-144 line in `engine/rules.py`: two fitting scopes answer `RULE_NOT_APPROVED` with `decision_id` DEC-144 again (`test_two_fitting_scopes_stop_without_the_decision`). Then the marker in the contract becomes `x-aleekhan-blocked-in-part-by`, and the notes of the page go |
+| the more general one | turn `MOST_SPECIFIC_FIRST` round, with its tests, contract text and notes |
+
+No data has to be changed for either of them. Results that were already stored keep the revision they name.
+
+
+## 14. Failed jobs and events on page 36 (DEC-139, PROVISIONAL), and the way back
+
+**A default, not an answer of the employer** (DEC-068 default, 2026-12-28; the card of 2026-12-24 about 15:26 UTC got no answer; a later answer of the employer wins).
+
+| Action | Who | What it does |
+|---|---|---|
+| `retryJob` | owner or IT | a new QUEUED run of a failed or cancelled **housekeeping** job, once per run. The runner `run_housekeeping --queued` executes it; without that timer it stays in the queue |
+| `replayDeadLetter` | owner or IT | the event goes back to the queue of the dispatcher |
+| `discardDeadLetter` | owner only | final: the event is never delivered |
+
+All three need the permission **and** the role, a fresh MFA, a reason, the version of the record and an idempotency key; each success is in the audit. Refused: a protected job
+(`JOB_PROTECTED`), a job that waits or runs, a run that was already repeated (`JOB_NOT_RETRYABLE`), a job of a module (`JOB_OWNED_BY_MODULE`, DEC-073).
+
+**No permission was granted.** Until the matrix of DEC-134 gives them, the owner and IT get 403 too. In that matrix the three must not be marked «business approval»:
+the policy never lets a technical role such as `it_ops` hold such a right (Discovery section 9 marks them MFA only).
+
+**Not decided by it:** force stop (DEC-024, still refused); the repeats the system makes itself for a run whose process died, 3 runs at most (section 11), which were
+not on the card.
+
 **The way back**
 
 | Later answer | What to do |
 |---|---|
-| (a) confirmed | the label in `engine/rules.py` becomes `APPROVED ...`; marker `x-aleekhan-decided-by`; the word «موقت» leaves `SCOPE_ORDER` and the hint of `RulesPage.tsx`; the lists in the tests |
-| (b) stop and ask | remove the DEC-144 line in `engine/rules.py`: two fitting scopes answer `RULE_NOT_APPROVED` with `decision_id` DEC-144 again (`test_two_fitting_scopes_stop_without_the_decision`). Then the marker in the contract goes back to `x-aleekhan-blocked-in-part-by`, and the notes of the page go |
-| (c) the more general one | turn `MOST_SPECIFIC_FIRST` round, with its tests, contract text and notes |
+| (a) confirmed | the label in `engine/rules.py` becomes `APPROVED ...`; marker `x-aleekhan-decided-by`; `DefaultNote` leaves `OpsPage.tsx` and `OpsRuntime.tsx`; the lists in the tests |
+| (b) server console only | remove the DEC-139 line in `engine/rules.py`: the three answer `RULE_NOT_APPROVED` with `decision_id` DEC-139 (`test_dec139_closed_again`); marker `x-aleekhan-blocked-by`; the notes of the page become `WaitingNote` again |
+| other people | `ALLOWED_ROLES` in `jobs/retry.py` and `ops/dead_letters.py`, with the matrix |
 
-No data has to be changed for any of them. Results that were already stored keep the revision they name.
+Runs that were repeated and events that were sent again or discarded stay as they are; the audit names who did it.

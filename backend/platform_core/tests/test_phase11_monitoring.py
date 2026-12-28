@@ -142,11 +142,13 @@ def test_what_cannot_be_repeated(world: None, monkeypatch: pytest.MonkeyPatch) -
     old = failed_run()
     assert attempt(old, expected_version=99)[0] == "VERSION_CONFLICT"
     assert attempt(old, reason="")[0] == "VALIDATION_FAILED"
-    assert attempt(old, who=holder("management_viewer"))[0] == "ACCESS_DENIED"
+    # the employee holds the permission in this world: DEC-139 (a) also asks for the role
+    for role in ("management_viewer", "employee"):
+        assert attempt(old, who=holder(role))[0] == "ACCESS_DENIED"
     owned = [t for t in _job_types() if t not in jobs.HOUSEKEEPING_TYPES]
     assert owned
     assert attempt(failed_run(owned[0])) == ("STATE_TRANSITION_NOT_ALLOWED", ["JOB_OWNED_BY_MODULE"])
-    w.open_gates(monkeypatch, *w.ALL)  # N11-8 closed again
+    w.open_gates(monkeypatch, *w.ALL)  # DEC-139 closed again: the way back
     assert attempt(old) == ("RULE_NOT_APPROVED", ["GOVERNANCE_NOT_OPEN"])
     assert not JobRun.objects.filter(retry_of__isnull=False).exists()
 
@@ -203,14 +205,17 @@ def test_a_dead_letter_needs_gate_version_reason_and_shows_no_content(
     assert (shown.row.event_id, shown.row_version) == (row.event_id, row.row_version)
     assert not {"payload", "last_error", "actor_id"} & set(vars(shown.row))
 
-    def attempt(**over: Any) -> tuple[str, list[str]]:
+    def attempt(move: Any, **over: Any) -> tuple[str, list[str]]:
         values = {"expected_version": row.row_version, "reason": "synthetic", **over}
-        return code_of(lambda: dead_letters.replay(owner.caller, row.event_id, **values))
+        return code_of(lambda: move(owner.caller, row.event_id, **values))
 
-    assert attempt(expected_version=99)[0] == "VERSION_CONFLICT"
-    assert attempt(reason=" ")[0] == "VALIDATION_FAILED"
+    both = (dead_letters.replay, dead_letters.discard)
+    for move in both:
+        assert attempt(move, expected_version=99)[0] == "VERSION_CONFLICT"
+        assert attempt(move, reason=" ")[0] == "VALIDATION_FAILED"
     w.open_gates(monkeypatch, *w.ALL)
-    assert attempt() == ("RULE_NOT_APPROVED", ["GOVERNANCE_NOT_OPEN"])
+    for move in both:
+        assert attempt(move) == ("RULE_NOT_APPROVED", ["GOVERNANCE_NOT_OPEN"])
 
 
 # -------------------------------------------------------------------------------------- queues and health

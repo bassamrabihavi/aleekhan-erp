@@ -12,9 +12,9 @@ are decided. The exact card text is in the decision inputs.
 At 17:29 UTC he answered who approves and publishes a **rule**: a second person or the owner, never its author (approver part of
 N11-1 and N11-3; not layouts). The decision log now has both answers: DEC-110 = N11-5, DEC-111 = N11-3.
 On 2026-12-23 04:34 UTC he answered **N11-2 with option (a)**: page 47 shows all rules, existing rules stay in their modules,
-new ones are changed on page 47. Logged as DEC-133. Which scope wins was not on the card: N11-12 = DEC-144, PROVISIONAL (a) since 2026-12-24 14:44 UTC.
+new ones are changed on page 47. Logged as DEC-133. Which scope wins was not on the card: N11-12 = DEC-144, a default since 2026-12-24 14:44 UTC, APPROVED (a) on 2026-12-27 05:09 UTC.
 The other numbers: N11-1 = DEC-134, N11-3 (rest) = DEC-135, N11-4 = DEC-136, N11-6 = DEC-137, N11-7 = DEC-138, N11-8 = DEC-139,
-N11-9 = DEC-140, N11-10 = DEC-141, N11-11 (retention of health samples) = DEC-142. All are open, except:
+N11-9 = DEC-140, N11-10 = DEC-141, N11-11 (retention of health samples) = DEC-142. DEC-139 (a) is PROVISIONAL since 2026-12-28. All are open, except:
 On 2026-12-23 06:07 UTC he answered **N11-6 (DEC-137)**: questions and answers are kept 90 days, then deleted, and only the user reads
 them. The gate opens after the decision log shows it APPROVED.
 **DEC-135 is APPROVED** (employer, 2026-12-24 08:23 UTC): two people put back a rule or layout and retire a field. The card first got no answer
@@ -59,7 +59,7 @@ These three are the only rows with minimum phase 11 in `GLOBAL_ACCEPTANCE_CASES.
 | D7 | Parameters | no | no | complete: `params/service.py` | exists |
 | D8 | Dynamic fields + layout for Customer, Product, Style, Order, Serial | no | no | these entities are PHASE_02; publishing is refused by a CHECK today (`params/models.py` l.277) | **yes** (N11-4) |
 | D9 | The same for lots, receipts, GAP, batches, stations | **yes**, for warehouse forms | **yes**, for production forms | warehouse forms have no page yet (no warehouse page in `frontend/src/pages`); production tables do not exist | **no** |
-| D10 | Rule engine: revision, expression tree, golden cases, approve, publish, rollback | no | no | the revision pattern already exists in four modules (P11-C-01) | **yes** (N11-2 answered; N11-3; N11-12 for two fitting scopes) |
+| D10 | Rule engine: revision, expression tree, golden cases, approve, publish, rollback | no | no | the revision pattern already exists in four modules (P11-C-01) | **yes** (N11-2 answered; N11-3; N11-12 for two fitting scopes, answered) |
 | D11 | Rule simulation: impact on orders / plan | no | no | PHASE_02 and PHASE_05 data exist | **yes** |
 | D12 | Rule simulation: impact on reservations / output | **yes** | **yes** | reservations were gated by DEC-017, DEC-096, DEC-097 (all APPROVED by 2026-12-24), but there is no approved real stock before the PHASE_06 Gate; no production table | **no**: answers `NOT_AVAILABLE` |
 | D13 | Rules owned by warehouse or production | **yes** | **yes** | their rules are reviewed code behind DEC gates, not data (`warehouse/gates.py` OPERATION_GATES) | **no** |

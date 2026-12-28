@@ -14,9 +14,9 @@ assignment; the check runs in the same transaction as the write. Console access 
 factor of its own (DEC-054 C reasoning, same as ``bootstrap_owner``). No payload, error text or actor id is
 printed by the command.
 
-11.3 (D3, N11-8) adds the same two moves for a signed-in person: :func:`replay` and :func:`discard`. They need
-the planned permission **and** the role of :data:`ALLOWED_ROLES`, so a permission given to another role by
-mistake does not open them; a fresh MFA, a reason and the version of the row.
+11.3 (D3; DEC-139 (a), PROVISIONAL) adds the same two moves for a signed-in person: :func:`replay` and
+:func:`discard`. They need the planned permission **and** the role of :data:`ALLOWED_ROLES`, so a permission
+given to another role by mistake does not open them; a fresh MFA, a reason and the version of the row.
 """
 
 from __future__ import annotations

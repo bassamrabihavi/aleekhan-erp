@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan PHASE_11 API (preparatory, not merged into the main contract)
-  version: 0.13.0-unmerged
+  version: 0.14.0-unmerged
   description: ENGINE BUILT, NOT MERGED. The operations of this file are implemented (11.4) and routed, but the
     file is not part of openapi-draft.yaml and of its CONTRACT_VERSION. PHASE_11 is not formally started (depends
     on PHASE_06, in progress, and PHASE_07, not started); no step status, PASS or Gate is claimed. Permissions marked
@@ -153,12 +153,12 @@ paths:
       operationId: getEffectiveRule
       summary: Published revision effective at a time and scope
       x-aleekhan-permission: platform.rule.read
-      x-aleekhan-provisional-by:
+      x-aleekhan-decided-by:
       - DEC-144
       description: 'Requires permission `platform.rule.read` (PROPOSED, DEC-134; not in the catalogue, nobody holds
         it: 403). A rule of origin MODULE answers 409 RULE_OWNED_BY_MODULE. When more than one scope fits, the
-        more specific one wins, STYLE > PRODUCT > LINE > UNIT > FACTORY - DEC-144 PROVISIONAL (DEC-068 default; a later
-        employer answer wins); `matched_scope` names it.'
+        more specific one wins, STYLE > PRODUCT > LINE > UNIT > FACTORY (DEC-144, approved by the
+        employer on 2026-12-27); `matched_scope` names it.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/AtTime'
@@ -1096,11 +1096,11 @@ paths:
       summary: DEAD_LETTER to PENDING
       x-aleekhan-permission: platform.ops.dead_letter.replay
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
+      x-aleekhan-provisional-by:
       - DEC-139
       description: 'Requires permission `platform.ops.dead_letter.replay` (PROPOSED, DEC-134; not in the catalogue,
-        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-139) until it is
-        approved.'
+        nobody holds it: 403). Fresh MFA step-up. DEC-139 PROVISIONAL (DEC-068 default; a later
+        employer answer wins): owner or IT only.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1152,11 +1152,11 @@ paths:
       summary: DEAD_LETTER to DISCARDED (terminal)
       x-aleekhan-permission: platform.ops.dead_letter.discard
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
+      x-aleekhan-provisional-by:
       - DEC-139
       description: 'Requires permission `platform.ops.dead_letter.discard` (PROPOSED, DEC-134; not in the catalogue,
-        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-139) until it is
-        approved. Owner only (employer decision 2026-11-10, REV-0133).'
+        nobody holds it: 403). Fresh MFA step-up. DEC-139 PROVISIONAL (DEC-068 default; a later
+        employer answer wins). Owner only (employer decision 2026-11-10, REV-0133).'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -1209,10 +1209,11 @@ paths:
       summary: Queue a new run of a FAILED or CANCELLED housekeeping job
       x-aleekhan-permission: platform.ops.job.retry
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
+      x-aleekhan-provisional-by:
       - DEC-139
       description: 'Requires permission `platform.ops.job.retry` (PROPOSED, DEC-134; not in the catalogue, nobody
-        holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED (decision_id DEC-139) until it is approved.
+        holds it: 403). Fresh MFA step-up. DEC-139 PROVISIONAL (DEC-068 default; a later
+        employer answer wins): owner or IT only, housekeeping jobs only.
         A module-owned job (DXF, solver, BOM dry run) answers JOB_OWNED_BY_MODULE: it is retried only through its
         module. The answer is the new run with its own id; the failed run stays as it is.'
       parameters:
@@ -4223,7 +4224,7 @@ components:
           - LINE
           - PRODUCT
           - STYLE
-          description: When two scopes fit, the more specific one wins (DEC-144 PROVISIONAL).
+          description: When two scopes fit, the more specific one wins (DEC-144).
         entity_id:
           type:
           - string
@@ -7087,12 +7088,6 @@ x-aleekhan-conventions:
   - /admin/health
   - /admin/jobs/{job_id}
   blocked_by_decisions:
-    replayDeadLetter:
-    - DEC-139
-    discardDeadLetter:
-    - DEC-139
-    retryJob:
-    - DEC-139
     requestJobForceCancel:
     - DEC-024
     createAiConversation:
@@ -7108,8 +7103,12 @@ x-aleekhan-conventions:
     setAiBudget:
     - DEC-140
   provisional_by_decisions:
-    getEffectiveRule:
-    - DEC-144
+    replayDeadLetter:
+    - DEC-139
+    discardDeadLetter:
+    - DEC-139
+    retryJob:
+    - DEC-139
   blocked_in_part_by_decisions:
     updateDynamicFieldValues:
       DEC-134: 'entity_scope serial: no permission to change a serial exists.'

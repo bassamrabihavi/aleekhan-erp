@@ -12,9 +12,13 @@ import pytest
 
 from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase11_factories as f
+from platform_core.devtools.phase02_engine import Who, holder
 from platform_core.engine import idempotency as idem
 from platform_core.engine.errors import AleekhanError
+from platform_core.jobs import retry
+from platform_core.jobs.models import JobRun
 from platform_core.models import OutboxEvent
+from platform_core.ops import dead_letters
 from platform_core.params import field_values, fields, layouts
 from platform_core.params.layout_models import DynamicFieldRetirement
 from platform_core.rules import registry, simulation
@@ -25,6 +29,7 @@ from platform_core.tests.test_phase05_db_races import _second_session_waits_for_
 from . import phase11_world as w
 from .test_phase11_fields import act as act_layout
 from .test_phase11_fields import in_force, layout_of, put
+from .test_phase11_monitoring import MOVES, dead_letter, failed_run
 from .test_phase11_rules import act, plus
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -290,3 +295,36 @@ def test_a_retirement_and_a_layout_whose_condition_reads_the_field(p: w.People, 
     r.refresh_from_db()
     read.refresh_from_db()
     assert (r.status, read.status) == (("APPROVED", "RETIRED") if retire_first else ("PENDING", "PUBLISHED"))
+
+
+# ------------------------------------------------------------------------- DEC-139: two people on page 36
+def test_two_people_repeat_the_same_job(ops: tuple[Who, Who]) -> None:
+    run = failed_run()
+
+    def again(who: Who) -> Callable[[], Any]:
+        return lambda: retry.retry_job(
+            who.caller, run.pk, expected_version=run.row_version, reason="synthetic"
+        )
+
+    lost(race(again(ops[0]), again(ops[1])), "JOB_NOT_RETRYABLE")
+    assert JobRun.objects.get(retry_of=run).requested_by_id == ops[0].pk
+
+
+def test_an_event_is_sent_again_and_discarded_together(ops: tuple[Who, Who]) -> None:
+    row, (owner, it) = dead_letter(), ops
+    how: dict[str, Any] = {"expected_version": row.row_version, "reason": "synthetic"}
+    result = race(
+        lambda: dead_letters.replay(it.caller, row.event_id, **how),
+        lambda: dead_letters.discard(owner.caller, row.event_id, **how),
+    )
+    lost(result, "VERSION_CONFLICT")
+    row.refresh_from_db()
+    assert row.delivery_status == "PENDING"  # the discard is final, so it must not win over a newer state
+
+
+@pytest.fixture
+def ops(audit_cleanup: None, monkeypatch: pytest.MonkeyPatch) -> tuple[Who, Who]:
+    w.world(monkeypatch)
+    w.grant_planned(MOVES, (), {"owner_admin": MOVES, "it_ops": MOVES})
+    w.open_gates(monkeypatch, *w.ALL, "N11-8")
+    return holder("owner_admin"), holder("it_ops")

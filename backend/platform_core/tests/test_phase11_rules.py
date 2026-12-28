@@ -504,7 +504,7 @@ def test_an_older_draft_is_not_published_after_a_later_one(p: w.People) -> None:
 
 # --------------------------------------------------------------------------------------- scope, dependencies
 def test_the_most_specific_of_all_fitting_scopes_wins(p: w.People) -> None:
-    """DEC-144 (a), PROVISIONAL: style > product > line > unit > factory. Published in mixed order, so the
+    """DEC-144 (a): style > product > line > unit > factory. Published in mixed order, so the
     newest is not simply the winner, and one level after the other is left out."""
     _t, _c, product, style, _r = f2.styled()
     unit = org_unit()

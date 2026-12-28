@@ -43,7 +43,7 @@ It starts as `IN_REVIEW` (DEC-135, APPROVED; trigger of 1104). Its start moves t
 
 **Which revision applies at time t:** of the revisions of one scope with status PUBLISHED or SUPERSEDED and `effective_from
 <= t`, the one published last. The old revision therefore stays in effect until the new one starts.
-Which scope wins over another is DEC-144 (PROVISIONAL: the more specific one) and is not in the database (`PHASE_11_ENGINE.md` 13).
+Which scope wins over another is DEC-144 (the more specific one) and is not in the database (`PHASE_11_ENGINE.md` 13).
 
 ## 2. Migrations
 | Migration | Content | Reverse |
@@ -101,7 +101,7 @@ DELETE on 4 append-only tables; no UPDATE on placeholders; EXECUTE on 13 helper 
   by the system);
 - types and units inside an expression, and the results of the golden cases;
 - that a layout field without a dynamic definition is a real built-in field of the form;
-- which roles may write, approve or publish (the approver of rules is decided, the grants follow with a later matrix), publication of S3 fields (design limit), housekeeping-only retry (N11-8);
+- which roles may write, approve or publish (the approver of rules is decided, the grants follow with a later matrix), publication of S3 fields (design limit), housekeeping-only retry (N11-8 = DEC-139, a default since 2026-12-28);
 - audit and outbox rows of each change; the deletion job for AI texts.
 
 **Health samples** are append-only, the retention period is undecided, and no job may delete them today. So the table only grows, and after

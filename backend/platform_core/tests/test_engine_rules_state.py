@@ -25,8 +25,9 @@ GOLDEN_DIR = Path(__file__).parent / "golden"
 # whose implementation was reviewed; a reviewed commit adds a line here (removing it closes the gate again).
 # 06.8: none left of PHASE_06 - DEC-015 (a) was confirmed by the employer (APPROVED 2026-12-23 10:32 UTC)
 # 11.6: DEC-135 was confirmed by the employer (APPROVED 2026-12-24 08:23 UTC)
-# 11.8: DEC-144 (a), the more specific scope wins: no answer within 2 hours (2026-12-24 14:44 UTC)
-PROVISIONAL_DEC068: set[str] = {"DEC-144"}
+# 11.8: DEC-144 was confirmed by the employer (APPROVED 2026-12-27 05:09 UTC)
+# 11.8: DEC-139 (a), failed jobs and events on the web: no answer to the card of 2026-12-24 (2026-12-28)
+PROVISIONAL_DEC068: set[str] = {"DEC-139"}
 # decisions APPROVED by the employer (DECISION_LOG.csv) whose implementation is in the reviewed commit, with
 # the approved option: DEC-095 (c) 2026-12-22 13:33 UTC (06.4); DEC-015 (a) 10:32 UTC and DEC-016 (c)
 # 11:30 UTC and DEC-097 (a) 11:46 UTC on 2026-12-23 (06.8); DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a)
@@ -51,6 +52,7 @@ APPROVED_BY_EMPLOYER = {
     "DEC-136": "option (a) five forms, second person approves",  # 11.4: 2026-12-23 11:30 UTC
     "DEC-137": "option (a) 90 days",  # 11.4: card 2026-12-23 06:07 UTC
     "DEC-135": "two people, never an author or who asked",  # 11.6: 2026-12-24 08:23 UTC
+    "DEC-144": "option (a) the more specific scope wins",  # 11.8: card 2026-12-27 05:09 UTC
 }
 
 
@@ -60,8 +62,8 @@ def test_no_business_rule_approved_in_phase_00() -> None:
     (DEC-068 default, labelled as such): 06.8 = DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-097 (a) and the
     final wiring DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a), DEC-106 (a), all APPROVED;
     PHASE_04 engine = DEC-011 (signed method sheet), APPROVED;
-    11.3 / 11.4 = DEC-110, DEC-111, DEC-133, DEC-136 and DEC-137, 11.6 = DEC-135, all
-    APPROVED; 11.8 = DEC-144, PROVISIONAL."""
+    11.3 / 11.4 = DEC-110, DEC-111, DEC-133, DEC-136 and DEC-137, 11.6 = DEC-135, 11.8 = DEC-144,
+    all APPROVED; 11.8 = DEC-139, PROVISIONAL."""
     assert set(rules.APPROVED_RULE_DECISIONS) == PROVISIONAL_DEC068 | set(APPROVED_BY_EMPLOYER)
     for decision in PROVISIONAL_DEC068:
         assert rules.APPROVED_RULE_DECISIONS[decision].startswith("PROVISIONAL (DEC-068 default)"), decision

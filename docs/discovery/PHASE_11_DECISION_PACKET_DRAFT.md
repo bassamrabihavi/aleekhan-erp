@@ -7,7 +7,7 @@ time and the 2-hour deadline (DEC-068), translates, and asks **one question at a
 Asked: `<YYYY-MM-DD HH:MM UTC>`. Default after: `<asked + 2 h>`.
 Never by default: any further data for the cloud (N11-10), provider, account and cost ceiling (N11-9), a rule value, the period for keeping AI text, Gate acceptance.
 
-Order: N11-9, N11-1, DEC-024, N11-8, N11-7, N11-12, N11-11; later N11-10.
+Order: N11-9, N11-1, DEC-024, N11-8 (to confirm), N11-7, N11-11; later N11-10.
 
 ## DEC-023 (P0) — answered, do not ask again
 The employer chose (b), an external cloud service, on 2026-12-22 16:46 UTC. It covers the kind of service only.
@@ -41,7 +41,7 @@ automatic stop after an abnormal cost report stays, the owner is told and only h
 Answered on 2026-12-23 too: only people named by the owner use the assistant (06:31 UTC), and only such people draft rules and
 layouts (07:29 UTC). Only the owner revokes a tool of the assistant (11:04 UTC). Answered for **layouts**, 2026-12-24 11:33 UTC («نفر دوم یا شما»): the configuration approver or the owner approves, nobody his own work.
 To confirm: that the same people also publish a layout (our reading; the card said approve only).
-To ask: whether the owner also publishes a new field, who operates page 36 (asked on 2026-12-24, see N11-8), how the owner is told.
+To ask: whether the owner also publishes a new field, how the owner is told.
 
 Blocked while open: access to all new pages.
 
@@ -84,14 +84,15 @@ Answer 2026-12-23 11:30 UTC: (a). A second person approves layouts and new field
 
 Not part of the answer: no confidential (S3) fields, a limit of our design. Not asked: may the owner be the second person?
 
-## N11-8 = DEC-139 (P1) — repeating failed work from the web page
+## N11-8 = DEC-139 (P1), PROVISIONAL (a), not answered — repeating failed work from the web page
 - (a) Owner and IT may repeat failed messages and housekeeping jobs; only the owner may discard a message. **Recommended.**
-- (b) Only from the server console, as today.
+- (b) Only from the server console, as before.
 - (c) Repeat any job (bypasses DEC-073).
 
-Asked 2026-12-24, 15:3x UTC, together with «who sees page 36» (DEC-134); no answer yet. Recommended: owner and IT, discarding for good only the owner.
+Asked 2026-12-24, about 15:26 UTC, together with «who sees page 36» (DEC-134), no answer: (a) applies as a default from 2026-12-28 until he answers. List it in every report and in
+the Gate packet. To ask as well, it was not on the card: may the system itself repeat a run that died, 3 runs at most?
 
-Blocked while open: repeat and discard buttons.
+Waits for DEC-134: the buttons work only for people who get the permissions.
 
 ## N11-6 = DEC-137 (P1) — keeping questions and answers — answered, do not ask again
 Answer 2026-12-23 06:07 UTC: (a), 90 days.
@@ -118,15 +119,14 @@ shortage cases (GAP), production status. No default.
 
 Blocked while open: only the assistant's answers about these four.
 
-## N11-12 = DEC-144 (P1), PROVISIONAL (a), not answered — two values of one rule fit: which one applies?
+## N11-12 = DEC-144 (P1) — two values of one rule fit: which one applies? — answered, do not ask again
+Answer 2026-12-27 05:09 UTC: (a), «قانون دقیق‌تر (استایل)». It was a default from 2026-12-24 14:44 UTC.
 Example: a rule has one value for the whole factory and another for one style.
 - (a) The more specific one, here the value of the style. **Recommended.**
 - (b) None; the system stops until somebody corrects it.
 - (c) The more general one.
 
-To tell the employer with (a): once a style has its own value, a new factory value never reaches it again, and nothing in the program ends the value of a style yet.
-
-Asked 2026-12-24 12:44 UTC, no answer within 2 hours: (a) applies as a default from 14:44 UTC until he answers. List it in every report and in the Gate packet.
+To tell the employer: once a style has its own value, a new factory value never reaches it again, and nothing in the program ends the value of a style yet.
 
 ## N11-11 = DEC-142 (P1) — how long are health samples kept?
 How many days? No recommendation and no default. Blocked while open: storing samples; the live view works.

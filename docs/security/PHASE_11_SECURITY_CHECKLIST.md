@@ -94,11 +94,10 @@ failed, so it can see it. In faults 6 and 11 one layer was removed and the next 
 |---|---|---|
 | DEC-134 | who holds the new permissions | the keys do not exist, everybody gets 403 |
 | DEC-138 | notes from the assistant | refused |
-| DEC-139 | repeat and dead letters on the web | refused |
+| DEC-139 | repeat and dead letters on the web | PROVISIONAL default since 2026-12-28: owner and IT repeat, only the owner discards; not confirmed by the employer. The permissions are granted to nobody, so everybody still gets 403 |
 | DEC-140 | provider, account, terms, ceiling | the assistant cannot be turned on |
 | DEC-141 | capacity, downtime, shortage, production for the assistant | these four tools never answer |
 | DEC-142 | how long health samples are kept | none are stored |
-| DEC-144 | two scopes of one rule fit | PROVISIONAL default since 2026-12-24 14:44 UTC: the more specific scope wins; not confirmed by the employer |
 | DEC-024 | stop by force | always refused and audited |
 | PHASE_06 Gate | stock for the assistant | that tool never answers |
 

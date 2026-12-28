@@ -70,7 +70,7 @@ by a migration of 11.2; the grants follow with a later matrix. Logged as DEC-111
 تأیید کند؟». Chosen: «نفر دوم یا شما». Consequence text of that option: «مثل قوانین: تأییدکننده تنظیمات یا مالک تأیید می‌کند، ولی هیچ‌کس کار خودش را.»
 This is option (b) for **layouts** too: `config_approver` and `owner_admin`, never an author (the database refuses it by person). No grant is seeded.
 **Our reading, not his word:** the same people also publish a layout. The card names approving only (for rules it named both). To be confirmed with the rest of DEC-134.
-**Still open:** whether the owner also publishes a new **field** (`platform.config.field.publish`; the card named layouts only), who operates page 36 (asked, see N11-8), who publishes a layout, how the owner is told
+**Still open:** whether the owner also publishes a new **field** (`platform.config.field.publish`; the card named layouts only), who operates page 36 (default since 2026-12-28, see N11-8), who publishes a layout, how the owner is told
 about a cost stop, and the roles and grants themselves.
 
 ## N11-2 = DEC-133 (P1) — what the rule engine covers: ANSWERED (a)
@@ -168,16 +168,19 @@ This covers the copy in the company. The provider's own retention is part of N11
 
 No option lets the assistant execute anything. **Default?** (a) yes. **Blocks:** `createAiActionProposal`.
 
-## N11-8 = DEC-139 (P1) — retry and failed events on the web
+## N11-8 = DEC-139 (P1), PROVISIONAL (a) — retry and failed events on the web
 - (a) **Owner and IT may replay a failed event; only the owner may discard one (as decided 2026-11-10); owner and IT may
   re-run housekeeping jobs; DXF, solver and BOM jobs are re-run only in their own pages. MFA and reason. Recommended.**
 - (b) Keep it on the server console only. No new web risk; IT needs server access for each case.
 - (c) Retry for all jobs. Would bypass DEC-073.
 
-**Asked on 2026-12-24, 15:3x UTC, no answer yet:** who sees page 36 and repeats failed jobs. Recommended on the card: the owner and IT; only the owner discards for good. This is (a),
-and it also answers «who operates page 36» of DEC-134.
+**Not answered by the employer.** Asked on the card of 2026-12-24, about 15:26 UTC: who sees page 36 and repeats failed jobs. Recommended on the card: the owner and IT; only the owner
+discards for good. No answer, so (a) applies as PROVISIONAL (DEC-068 default) from 2026-12-28. A later answer wins; the way back is in `PHASE_11_ENGINE.md` section 14.
+It also covers «who operates page 36» of DEC-134. No permission is granted by it: the three operations still answer 403 to everybody.
 
-**Default?** (a) yes. **Blocks:** `replayDeadLetter`, `discardDeadLetter`, `retryJob`.
+**Still to ask, not on the card:**
+- The system itself repeats a housekeeping run whose process died, 3 runs at most. Is that right?
+- `management_viewer` may read the health of the system since PHASE_01 (`platform.ops.health.read`), so he sees the upper part of page 36, without the list of jobs. Keep it?
 
 ## N11-9 = DEC-140 (P0 proposed here, P1 in the register) — provider, account and cost ceiling
 **Needed from the employer. No default and no recommendation of a provider.** This document does not say which providers are
@@ -211,7 +214,7 @@ under the same limits as N11-5? Each one can be answered separately.
 number. A stored sample blocks the rollback of the PHASE_11 database.
 **Default?** no. **Blocks:** storing samples. The live health view works without them.
 
-## N11-12 = DEC-144 (P1), PROVISIONAL (a) — two scopes of one rule fit: which one wins?
+## N11-12 = DEC-144 (P1) — two scopes of one rule fit: which one wins?: ANSWERED (a)
 **Question.** A rule has one value for the whole factory and another for one style. Which value applies to that style?
 - (a) **The more specific one: style, then product, line, unit, factory. Recommended.**
 - (b) None: the system stops and asks for a correction.
@@ -220,8 +223,12 @@ number. A stored sample blocks the rollback of the PHASE_11 database.
 **To tell him with (a):** once a style has its own value, a new factory value never reaches that style again. Today no button ends the value of a style; it can only get a new one.
 If he wants «back to the factory value», that is a further operation to build.
 
-**Not answered by the employer.** Asked on the card of 2026-12-24 12:44 UTC; no answer within 2 hours, so (a) applies as PROVISIONAL (DEC-068 default) from 14:44 UTC. A later
-answer wins; the way back is in `PHASE_11_ENGINE.md` section 13. DEC-133 does not answer it. **Blocks:** nothing any more.
+**Answer.** Option (a), chosen by the employer on the decision card, 2026-12-27 05:09 UTC. Question: «اگر قانون کارخانه و قانون یک استایل فرق داشت، کدام اجرا شود؟».
+Chosen: «قانون دقیق‌تر (استایل)». Card text of that option: «قانون همان استایل اجرا می‌شود و بقیه استایل‌ها قانون کارخانه را دارند.» Before that (a) was in use as a default
+(DEC-068) from 2026-12-24 14:44 UTC, because the card of 12:44 UTC got no answer in time.
+**Our reading, not his words:** the card named style and factory only. The order of product, line and unit in between follows the same principle (the more precise rule applies).
+**Not on the card either:** that a new factory value never reaches a style that has its own (above). He should hear it before the first real rule. DEC-133 does not answer this question.
+Technical note for another answer: `PHASE_11_ENGINE.md` section 13. **Blocks:** nothing any more.
 
 ## Known limit to test in the UAT
 A customer name made only of ordinary words (for example «تولید جدید») is replaced also for a person without the customer
@@ -247,8 +254,8 @@ The priority is the one this paper proposed. The register (`control/decisions/DE
 | N11-5 = DEC-110 | P0 | answered: option 1, without customer names | not applicable | gateway frame, filter, order / serial / plan tools |
 | N11-6 = DEC-137 | P1 | answered: (a), 90 days; backups: a key per month, destroyed | not applicable | gateway frame |
 | N11-7 = DEC-138 | P1 | (a) | yes | all |
-| N11-8 = DEC-139 | P1 | (a) | yes | read views |
+| N11-8 = DEC-139 | P1 | PROVISIONAL (a) since 2026-12-28; no answer of the employer | applied | everything; permissions wait for DEC-134 |
 | N11-9 = DEC-140 | P0 | none; employer input | **no** | gateway frame |
 | N11-10 = DEC-141 | P1 | (a) keep them inside for now | **no** | the tools with the fake provider |
 | N11-11 = DEC-142 | P1 | none; a number of days | **no** | live health view |
-| N11-12 = DEC-144 | P1 | PROVISIONAL (a) since 2026-12-24 14:44 UTC: the more specific scope wins; no answer of the employer | applied | everything |
+| N11-12 = DEC-144 | P1 | ANSWERED (a), 2026-12-27 05:09 UTC: the more specific scope wins (a default since 2026-12-24 14:44 UTC) | not applicable | everything |

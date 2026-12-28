@@ -29,22 +29,22 @@ from django.test import Client, override_settings
 from platform_core.ai import gateway, runner
 from platform_core.ai.models import AiRequest
 from platform_core.ai.provider import use_test_provider
-from platform_core.authz import policy
 from platform_core.commercial.models import CustomerOrder
 from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase11_factories as f
 from platform_core.devtools.ai_fake_provider import FakeProvider
+from platform_core.devtools.engine_fixtures import ensure_catalogue
 from platform_core.devtools.phase01_factories import org_unit
 from platform_core.devtools.phase02_engine import Who, holder
 from platform_core.engine.context import db_now
 from platform_core.engine.idempotency import request_hash
-from platform_core.identity.models import Session
+from platform_core.identity.models import Permission, Session
 from platform_core.jobs import service as jobs
 from platform_core.jobs.models import JobRun
 from platform_core.models import AuditEvent, IdempotencyRecord, OutboxEvent
 from platform_core.params import layouts
 from platform_core.params.form_fields import FORMS
-from platform_core.rules import simulation
+from platform_core.rules import gates, simulation
 from platform_core.rules.models import RuleDefinition, RuleSimulation
 
 from . import openapi_contract as oc
@@ -268,7 +268,7 @@ def test_a_revision_is_found_only_below_its_own_rule(p: w.People) -> None:
 
 
 def test_the_more_specific_scope_is_answered(p: w.People, monkeypatch: pytest.MonkeyPatch) -> None:
-    """DEC-144 (a), PROVISIONAL; without the decision the operation refuses as before (option (b))."""
+    """DEC-144 (a); without the decision the operation refuses as before (option (b))."""
     rule, unit = w.new_rule(p.author), str(org_unit().pk)
     wide = w.published(p, rule)
     own = w.published(p, rule, scope={"level": "UNIT", "entity_id": unit})
@@ -571,9 +571,20 @@ OPS = (
 
 @pytest.fixture
 def owner(monkeypatch: pytest.MonkeyPatch) -> Who:
+    ensure_catalogue()
+    for action in OPS:  # the flags of Discovery section 9: MFA only. A technical role holds no approval right
+        Permission.objects.create(
+            action=action,
+            module="platform",
+            description_fa="مجوز ساختگی آزمون",
+            mfa_step_up=action != "platform.ops.dead_letter.read",
+            business_approval=False,
+            maker_checker=False,
+            matrix_version="9.9",
+            decision_id=w.RULE_DECISION,
+        )
     w.world(monkeypatch)
     w.grant_planned(OPS[2:3], (OPS[0], OPS[1], *OPS[3:]), {"owner_admin": OPS})
-    monkeypatch.setattr(policy, "OWNER_BA_ACTIONS", policy.OWNER_BA_ACTIONS | set(OPS))
     w.open_gates(monkeypatch, "N11-8")
     return holder("owner_admin")
 
@@ -603,6 +614,84 @@ def test_dead_letters_and_retry(owner: Who) -> None:
     assert new["state"] == "QUEUED" and new["job_id"] != str(run.pk)
     refused(post(c, path, WHY, **if_match(run.row_version)), tpl, "post", 409, "STATE_TRANSITION_NOT_ALLOWED",
             "JOB_NOT_RETRYABLE")  # fmt: skip
+
+
+MOVES = (
+    ("/admin/jobs/{job_id}/retry", "platform.ops.job.retry"),
+    ("/admin/dead-letters/{event_id}/replay", "platform.outbox.replay"),
+    ("/admin/dead-letters/{event_id}/discard", "platform.outbox.discard"),
+)
+
+
+def _target(tpl: str) -> tuple[str, dict[str, str], JobRun | OutboxEvent]:
+    if "job_id" in tpl:
+        run = failed_run()
+        return tpl.format(job_id=run.pk), if_match(run.row_version), run
+    row = dead_letter()
+    return tpl.format(event_id=row.event_id), if_match(row.row_version), row
+
+
+def _untouched(row: JobRun | OutboxEvent, action: str) -> None:
+    old = row.row_version
+    row.refresh_from_db()
+    assert row.row_version == old and not AuditEvent.objects.filter(action=action).exists()
+    assert not JobRun.objects.filter(retry_of__isnull=False).exists()
+
+
+@pytest.mark.parametrize(("tpl", "action"), MOVES)
+def test_dec139_role_mfa_double_click_and_audit(owner: Who, tpl: str, action: str) -> None:
+    """DEC-139 (a), PROVISIONAL. The permissions are the test's own: as delivered nobody holds them."""
+    w.grant_planned(OPS, (), {"it_ops": OPS, "employee": OPS})
+    owner_only = tpl.endswith("/discard")
+    path, key, row = _target(tpl)
+    for wrong in ["employee", *(["it_ops"] if owner_only else [])]:  # the permission alone is not enough
+        refused(post(cl(holder(wrong)), path, WHY, **key), tpl, "post", 403, "ACCESS_DENIED")
+    refused(post(cl_old(owner), path, WHY, **key), tpl, "post", 401, "MFA_REQUIRED")
+    refused(post(cl(owner), path, {"reason": " "}, **key), tpl, "post", 400, "VALIDATION_FAILED")
+    _untouched(row, action)
+    who = owner if owner_only else holder("it_ops")
+    c = cl(who)
+    first = ok(post(c, path, WHY, **key), tpl)
+    again = post(c, path, WHY, **key)  # the same click twice: the same answer, done once
+    assert again["Idempotent-Replayed"] == "true" and body(again) == first
+    status, code = (409, "STATE_TRANSITION_NOT_ALLOWED") if "job_id" in tpl else (412, "VERSION_CONFLICT")
+    refused(post(cl(owner), path, WHY, **if_match(row.row_version)), tpl, "post", status, code)
+    [log] = AuditEvent.objects.filter(action=action)
+    assert (log.actor_id, log.reason, log.outcome) == (who.pk, WHY["reason"], "SUCCESS")
+
+
+@pytest.mark.parametrize(("tpl", "action"), MOVES)
+def test_dec139_closed_again(owner: Who, monkeypatch: pytest.MonkeyPatch, tpl: str, action: str) -> None:
+    """The way back: without the line in the registry the operations name the decision and do nothing."""
+    path, key, row = _target(tpl)
+    w.open_gates(monkeypatch, *w.ALL)
+    out = refused(post(cl(owner), path, WHY, **key), tpl, "post", 409, "RULE_NOT_APPROVED")
+    assert out["decision_id"] == "DEC-139"
+    _untouched(row, action)
+
+
+@pytest.mark.parametrize(("tpl", "action"), MOVES)
+def test_dec139_opens_nothing_without_a_grant(tpl: str, action: str) -> None:
+    """With the real registry and the roles as they are in the matrix the owner and IT still get 403."""
+    ensure_catalogue()
+    assert gates.is_open("N11-8")
+    path, key, row = _target(tpl)
+    for role in ("owner_admin", "it_ops"):
+        refused(post(cl(holder(role)), path, WHY, **key), tpl, "post", 403, "ACCESS_DENIED")
+    _untouched(row, action)
+
+
+def test_dec139_repeats_no_protected_running_or_module_job(owner: Who) -> None:
+    tpl, c = MOVES[0][0], cl(owner)
+    running = jobs.start(jobs.enqueue(SYS, job_type=SWEEP, task_key="syn-running").pk)
+    for run, code, reason in (
+        (failed_run(PROTECTED), "JOB_PROTECTED", None),
+        (running, "STATE_TRANSITION_NOT_ALLOWED", "JOB_NOT_RETRYABLE"),
+        (failed_run("dxf_extraction"), "STATE_TRANSITION_NOT_ALLOWED", "JOB_OWNED_BY_MODULE"),
+    ):
+        path = tpl.format(job_id=run.pk)
+        refused(post(c, path, WHY, **if_match(run.row_version)), tpl, "post", 409, code, reason)
+        _untouched(run, "platform.ops.job.retry")
 
 
 def test_sec02_force_stop_is_refused_and_audited_over_http(owner: Who) -> None:

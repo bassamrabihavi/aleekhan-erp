@@ -14,12 +14,12 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_11 (دستیار AI، قوانین پویا و مانیتورینگ)
-COMMIT SHA: 45951b3d (last round, on top of 63d978ea; the PHASE_06 branch with the decision log was merged in 565a7f90)
+COMMIT SHA: PENDING_COMMIT_SHA (last round, on top of 08467f25, which has the PHASE_06 branch up to migration 0063)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: PREPARATORY, not started. PARTIAL in the sense of the report schema
-TIME OF REPORT (UTC): 2026-12-24
+TIME OF REPORT (UTC): 2026-12-28
 IMPLEMENTER: Claude Code (aleekhan-implementer); machine cloud-vm (ALEEKHAN_PRIVATE_DIR not set)
-SOURCE BASELINE: handoff v1.0, 03_PHASE_PLAN/PHASE_11.md; DECISION_LOG up to 2026-12-24; no private source read
+SOURCE BASELINE: handoff v1.0, 03_PHASE_PLAN/PHASE_11.md; DECISION_LOG as merged in 08467f25 (the rows for the two decisions of 2026-12-27 and 2026-12-28 are not in it yet); no private source read
 ```
 
 Companions: `TRACE_MAP.md` (requirement to code, test, evidence), `OPEN_ITEMS.md` (decisions, integration, IT, limits), `UAT_HOWTO_FA.md`.
@@ -53,15 +53,25 @@ Acceptance: AI-01, AI-02 and SEC-02 have tests and evidence (`TRACE_MAP.md` sect
 | REV-1242..1245, part of DEC-134, older versions | abce904d | `step-8/REVIEW_R2.md` PASS with REV-1251..1255 |
 | DEC-144 (a) as a default | f170ef1c | the same |
 | REV-1252..1255 | 6ebbb524 | `step-8/REVIEW_R3.md` PASS with REV-1261..1263 (P3) |
-| Last round: REV-1261..1263 | 45951b3d | **none yet** |
+| REV-1261..1263 | 45951b3d | **none yet** |
+| Last round: DEC-144 approved, DEC-139 (a) as a default | PENDING_COMMIT_SHA | **none yet** |
 
 `step-5/REPORT.json` was written afterwards from its `REPORT.md`; it has no new claim.
 
-The last round: page 47 and the documents say that the simulation leaves out published versions that have not started (REV-1261). `--first-run` stops when a key would leave
+The last round:
+
+- **DEC-144 (a) is APPROVED** by the employer (card of 2026-12-27 05:09 UTC; default since 2026-12-24 14:44 UTC). The card named factory and style. The order of product, line and unit
+  between them is our reading. Nothing in the calculation changed.
+- **DEC-139 (a) is PROVISIONAL** (DEC-068 default, 2026-12-28; the card of 2026-12-24 was not answered, a later answer wins). Owner and IT repeat failed housekeeping jobs and events, only the
+  owner discards for good. Page 36 says that this is temporary. Way back: `docs/engine/PHASE_11_ENGINE.md` section 14. **For the Gate packet.**
+- **No permission was granted:** as delivered, owner and IT still get 403 on these three operations.
+- **Gap closed:** the retry of a job asked for the permission only. It now asks for the role too, as the dead letters did.
+
+The round before (`45951b3d`): page 47 and the documents say that the simulation leaves out published versions that have not started (REV-1261). `--first-run` stops when a key would leave
 the copy by it, and the refusal points to the runbook (REV-1262). These reports are up to date after the merge; the time of the DEC-144 default is 14:44 UTC everywhere, as in
 the decision log. It said 14:47 before (REV-1263).
 
-The round before (`6ebbb524`):
+Before that (`6ebbb524`):
 
 - **Simulation (REV-1252):** for each order it compares the version that applies today over all scopes with the one that would apply. Before, it compared one scope only and could say
   0 although an order would lose its result. It gives one figure; losses and first results are in it, not apart. An apart figure needs a change of the guard in migration 1102.
@@ -69,8 +79,7 @@ The round before (`6ebbb524`):
 - **Copy of the keys (REV-1253):** refused on another machine that carries the same `copy-id`.
 - **REV-1255:** «the same people also publish a layout» is marked as our reading. **REV-1251:** the log row of DEC-144 came with the merge `565a7f90`.
 
-Before that (`f170ef1c`): **DEC-144 (a) is PROVISIONAL** (DEC-068 default, 2026-12-24 14:44 UTC; the employer did not answer the card of 12:44 UTC, a later answer wins). When
-several scopes of one rule fit, the most specific applies. Page 47 says that this is temporary. Way back: `docs/engine/PHASE_11_ENGINE.md` section 13. **For the Gate packet.**
+Before that (`f170ef1c`): DEC-144 (a) was built as a default (2026-12-24 14:44 UTC). When several scopes of one rule fit, the most specific applies. Approved since, see above.
 
 Before that (`abce904d`):
 
@@ -102,9 +111,9 @@ They follow `0061_dec017_matrix_v62`. 1101 and 1102 were changed in place, so a 
 
 ### API
 
-- `docs/api/planned/phase-11.yaml`, version `0.13.0-unmerged`: **84 operations on 70 paths**, all routed; separate from `openapi-draft.yaml`. Behaviour: `docs/api/PHASE_11_RUNTIME.md`.
+- `docs/api/planned/phase-11.yaml`, version `0.14.0-unmerged`: **84 operations on 70 paths**, all routed; separate from `openapi-draft.yaml`. Behaviour: `docs/api/PHASE_11_RUNTIME.md`.
 - 34 permissions are used; 4 exist since PHASE_01, 30 are proposals. No matrix migration.
-- Closed until a decision: 9 operations (DEC-138, 139, 140), force stop (DEC-024), a part of another (DEC-134). `getEffectiveRule` follows the default of DEC-144. List: `OPEN_ITEMS.md` part a.
+- Closed until a decision: 6 operations (DEC-138, 140), force stop (DEC-024), a part of another (DEC-134). `retryJob`, `replayDeadLetter` and `discardDeadLetter` follow the default of DEC-139. List: `OPEN_ITEMS.md` part a.
 
 ### Engine, runners and operations
 
@@ -135,21 +144,39 @@ readable field values and customer data in dumps, the log of the database server
 |---|---|---|
 | Deliberate faults, 11.7 | 15: 13 caught by a test, 2 held by a second layer | `deliberate_faults.log` |
 | Deliberate faults, follow-up | 7 of 7 caught | `followup-deliberate_faults.log` |
-| Deliberate faults, last round | 4 of 4 caught | `step-8/logs/r5-deliberate_faults.log` |
+| Deliberate faults, last round | 18 of 18 caught. The first run counted 16: its script misread the output of the two frontend cases; both were run again | `step-8/logs/r6-deliberate_faults.log`, `step-8/logs/r6-deliberate_faults_ui.log` |
+| Deliberate faults, `45951b3d` | 4 of 4 caught | `step-8/logs/r5-deliberate_faults.log` |
 | Deliberate faults, `6ebbb524` | 23 in the first run: 19 caught; the other four were gaps in the tests, closed, and caught since | `step-8/logs/r4-deliberate_faults.log`, `step-8/logs/r4-deliberate_faults_2.log` |
 | Deliberate faults, DEC-144 | 18: 17 caught; one is caught only by a test that is red until the log has its row, shown in a copy that has the row | `step-8/logs/dec144-deliberate_faults.log` |
 | Deliberate faults, `abce904d` | 25: 21 caught in the first run; two real gaps, closed by new test cases; one caught by a test that the first run had not selected; one held by a second layer | `step-8/logs/r3-deliberate_faults.log` |
 | Deliberate faults, `c6cb96e0` | 35 in the first run: 32 caught; one real gap, closed by a new test and caught since; two held by a second layer, caught when both layers are taken away | `step-8/logs/r2-deliberate_faults.log` |
 | Deliberate faults, monthly keys | 32 of 32, 23 of 23, 23 of 23 caught | `keys-deliberate_faults.log`, `keys-deliberate_faults_titles.log`, `keys-r2-deliberate_faults.log` |
-| Roles of the database | 335 passed, 0 failed | `step-8/logs/r2-roles_check.log` |
+| Roles of the database | 337 passed, 0 failed | `step-8/logs/r6-roles_check.log` |
 | Shipped packages, known vulnerabilities | none on the day of the scan | `dependency_and_secret_scan.log` |
 | Build and test tools (npm) | **11 findings: 2 critical, 1 high, 8 moderate; open** | the same |
 | Secrets, with history (at 11.7) | 0 | the same |
-| Secrets, files only | 0 | `step-8/logs/r5-secret_scan.log` |
+| Secrets, files only | 0 | `step-8/logs/r6-secret_scan.log` |
 
 ## 5. Test evidence
 
-**Last round (REV-1261..1263)**, on 63d978ea plus its uncommitted changes, only what it touched. Logs: `step-8/logs/`.
+**Last round (DEC-144 approved, DEC-139 default)**, on 08467f25 plus its uncommitted changes, only what it touched. Logs: `step-8/logs/`.
+
+| Group | Result | Log |
+|---|---|---|
+| Rules, expression, planned contract, registry, HTTP flows, races, copy of the keys | 267 passed, **2 failed** (they wait for the log rows, see below) | `r6-pytest_rules.log` |
+| The same two with their files, in a temporary copy that has both rows | 112 passed | `r6-pytest_with_log_rows.log` |
+| HTTP, events, integration, permissions, contracts, route parity | 5417 passed, **1 failed** (it still counted 10 closed operations; now 7, corrected) | `r6-pytest_api.log` |
+| That file again | 42 passed | `r6-pytest_contract_final.log` |
+| Contract and engine services of PHASE_06, monitoring, jobs, outbox | 209 passed | `r6-pytest_phase06.log` |
+| Browser tests of the four pages | 13 passed, 1 with the server stopped | `r6-playwright.log` |
+| Frontend unit tests | 311 passed | `r6-frontend_unit.log` |
+| ruff, format, mypy, missing migrations, type check, eslint, secrets (files) | clean | `r6-*.log` |
+
+**Two tests are red until the decision log has the rows of DEC-139 and DEC-144:**
+`test_phase11_rules.py::test_the_numbers_of_the_proposals_are_those_of_the_decision_log` and
+`test_api_contract_planned_phase11.py::test_blocked_operations_are_refused_and_decided_ones_are_logged`.
+
+**The round before (REV-1261..1263)**, on 63d978ea plus its uncommitted changes. Logs: `step-8/logs/`.
 
 | Group | Result | Log |
 |---|---|---|
@@ -157,13 +184,11 @@ readable field values and customer data in dumps, the log of the database server
 | Frontend unit tests | 294 passed | `r5-frontend_unit.log` |
 | ruff, format, mypy, type check, eslint, secrets (files) | clean | `r5-*.log` |
 
-**No test of this phase is known to be red.** The two that waited for the row of DEC-144 in the decision log pass since the merge (`r5-pytest.log`).
-
-**The round before (REV-1252..1255)**, on 031ab334 plus its uncommitted changes. Logs: `step-8/logs/`.
+**Before that (REV-1252..1255)**, on 031ab334 plus its uncommitted changes. Logs: `step-8/logs/`.
 
 | Group | Result | Log |
 |---|---|---|
-| Rules, expression, planned contract, registry, HTTP flows, copy of the keys, races | 253 passed, **2 failed** (they waited for the log row, see above) | `r4-pytest_rules.log` |
+| Rules, expression, planned contract, registry, HTTP flows, copy of the keys, races | 253 passed, **2 failed** (they waited for the first log row of DEC-144) | `r4-pytest_rules.log` |
 | Rules and copy of the keys again, after the last test cases | 80 passed, **1 failed** (one of these two) | `r4-pytest_rules_final.log` |
 | HTTP, events, integration, monitoring, drill, permissions, privacy, contracts, route parity | 5406 passed | `r4-pytest_api.log` |
 | Queries of a simulation with 1 and with 5 styles | before 86 and 98, now 83 and 83 | `r4-queries_before.log`, `r4-queries_after.log` |
@@ -215,15 +240,15 @@ Earlier runs are in the step reports. They are not added up here, because the gr
 
 ## 6. Demo / UI snapshots
 
-- Pages 36 and 45: `step-5/screenshots/` (unchanged since).
-- Pages 42 and 47: `step-8/screenshots/`; page 47 taken in the round of DEC-144 (`f170ef1c`). The sets in step-5 and step-6 still show the notice «قاعده موقت» of DEC-135, which was removed.
+- Page 45: `step-5/screenshots/`.
+- Pages 36, 42 and 47: `step-8/screenshots/`; 36 and 47 taken in the last round, except `page47-denied` (older). The page 36 set in step-5 is outdated: `page36-replay-waiting` shows the closed gate. The sets in step-5 and step-6 still show the notice «قاعده موقت» of DEC-135, which was removed.
 
 | Page | 1440 | 1180 | 768 | 390 | Source |
 |---|---|---|---|---|---|
-| 36 | 97.3 | 97.1 | 98.7 | 98.5 | `step-8/logs/r3-fidelity.md` |
+| 36 | 97.3 | 97.1 | 98.7 | 98.5 | `step-8/logs/r6-fidelity.md` |
 | 42 | 96.6 | 97.2 | 98.1 | 96.1 | `step-8/logs/r3-fidelity.md` |
 | 45 | 98.0 | 98.6 | 98.8 | 98.6 | `step-8/logs/r3-fidelity.md` |
-| 47 | 98.2 | 96.1 | 96.4 | 96.5 | `step-8/logs/r5-fidelity-47.md` |
+| 47 | 98.2 | 96.1 | 96.4 | 96.5 | `step-8/logs/r6-fidelity.md` |
 All are above 95 %, but **they are not a Gate baseline**: the tree had uncommitted files. The reviewer measured pages 42 (96.6, 97.2, 98.1, 96.1) and 47 (98.2, 96.1, 96.4, 96.5) on the clean commit
 `baf98513` (`REVIEW_DRAFT.md`). Pages 36, 42 and 47 also depend on long lists scrolling inside a fixed
 height. Without that limit pages 36 (87.8 to 91.1) and partly 42 and 47 fall below 95 % (`step-5/REPORT.md`).
@@ -231,9 +256,9 @@ height. Without that limit pages 36 (87.8 to 91.1) and partly 42 and 47 fall bel
 ## 7. Issues, conflicts and decisions
 
 - 17 conflicts, P11-C-01 to P11-C-17: `docs/discovery/PHASE_11_DISCOVERY.md` section 4. Still open: C-04 (DEC-024), C-06 (migration, backup and restore leave no job run) and C-11 (DEC-138).
-- Answered: DEC-023 in part, DEC-110, 111, 133, 135, 136, 137, and the switch of the assistant for the owner only and the approval of layouts (parts of DEC-134).
-- **PROVISIONAL, to be confirmed by the employer: DEC-144 (a).**
-- Open: DEC-024, 134 (rest), 138, 139, 140, 141, 142, and the values of the first real rule. `OPEN_ITEMS.md` part a. DEC-140 is P1 in the register; the discovery papers proposed P0.
+- Answered: DEC-023 in part, DEC-110, 111, 133, 135, 136, 137, 144, and the switch of the assistant for the owner only and the approval of layouts (parts of DEC-134).
+- **PROVISIONAL, to be confirmed by the employer: DEC-139 (a).**
+- Open: DEC-024, 134 (rest), 138, 140, 141, 142, and the values of the first real rule. `OPEN_ITEMS.md` part a. DEC-140 is P1 in the register; the discovery papers proposed P0.
 
 ## 8. Rollback
 
@@ -243,7 +268,7 @@ height. Without that limit pages 36 (87.8 to 91.1) and partly 42 and 47 fall bel
 
 ## 9. Review request
 
-An advisory review of the last round (REV-1261..1263): does each row of `TRACE_MAP.md` say the truth, is anything missing from `OPEN_ITEMS.md`? No Gate review is asked for.
+An advisory review of the last two rounds (REV-1261..1263; DEC-144 and DEC-139): does each row of `TRACE_MAP.md` say the truth, is anything missing from `OPEN_ITEMS.md`? No Gate review is asked for.
 
 ## 10. Next step
 

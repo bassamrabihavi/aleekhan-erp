@@ -29,6 +29,8 @@ const PEOPLE = {
   owner: [[], "owner_admin"],
   it: [AI_ADMIN11, "it_ops"],
 } as const;
+/** What the owner would get besides his present rights (DEC-134 is open: no migration grants it). */
+const OWNER_OPS11 = OPS11.filter((a) => a.includes("dead_letter") || a.endsWith("job.retry"));
 export type Who11 = keyof typeof PEOPLE;
 
 export interface Seed11 {
@@ -55,10 +57,10 @@ f2.ensure_phase02_catalogue()
 ${roles11Py}
 from django.db import connection, transaction
 from platform_core.identity.models import RolePermission
-# TEST-ONLY: the owner's keys of page 45 on the existing owner role (its guard trigger protects the approved matrix)
+# TEST-ONLY: the owner's keys of pages 36 and 45 on the existing owner role (its guard trigger protects the approved matrix)
 with transaction.atomic(), connection.cursor() as cur:
     cur.execute("ALTER TABLE platform_role_permission DISABLE TRIGGER trg_role_permission_guard")
-    for a in json.loads('${JSON.stringify(AI_ADMIN11)}'):
+    for a in json.loads('${JSON.stringify([...AI_ADMIN11, ...OWNER_OPS11])}'):
         RolePermission.objects.get_or_create(role=Role.objects.get(code="owner_admin"), permission_id=a, defaults={"grant_mode": "SCOPE", "max_sensitivity": ""})
     cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
     cur.execute("ALTER TABLE platform_role_permission ENABLE TRIGGER trg_role_permission_guard")
@@ -85,6 +87,9 @@ for key, (actions, role) in json.loads('${JSON.stringify(PEOPLE)}').items():
     people[key] = {"username": u.username, "secret": b32, "user_id": str(u.pk)}
 author11, checker11 = users["author"], users["checker"]
 ${world11Py(run)}
+# page 36: two more dead letters: one for the owner to discard, one that stays for the reader without rights
+for _n in ("2", "3"):
+    _oe11(delivery_status="DEAD_LETTER", attempts=3, last_error="SYN_ERROR", aggregate_id=f"syn-${run}-{_n}")
 author11, checker11 = users["designer"], users["approver"]
 ${layout11Py(run)}
 # page 45: one confirmed order to ask about

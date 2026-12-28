@@ -1,6 +1,6 @@
 # PHASE_11: open items (draft of 11.8)
 
-PHASE_11 is not started. State of the decisions: `control/decisions/DECISION_LOG.csv` and `DECISIONS_ADDENDUM.csv` on 2026-12-24.
+PHASE_11 is not started. State of the decisions: `control/decisions/DECISION_LOG.csv` and `DECISIONS_ADDENDUM.csv`; the answer to DEC-144 (2026-12-27) and the default for DEC-139 (2026-12-28) come with the next merge of the log.
 Full texts: `docs/discovery/PHASE_11_DECISION_INPUTS.md`.
 
 ## a. Decisions of the employer
@@ -9,11 +9,10 @@ Full texts: `docs/discovery/PHASE_11_DECISION_INPUTS.md`.
 
 | Decision | Question | Options | Recommendation | Default |
 |---|---|---|---|---|
-| **DEC-134** (rest) | Who publishes a new field, besides `config_approver` also the owner? Who sees page 36 (asked 2026-12-24, 15:3x UTC, together with DEC-139; no answer yet; recommended: owner and IT)? Which roles carry the rights? To confirm: those who approve a layout also publish it (our reading, his answer names approving only). **Answered:** rules (DEC-111) and, 2026-12-24 11:33 UTC, layouts: «نفر دوم یا شما», so `config_approver` or the owner, never an author | (a) the table in Discovery section 9: new roles «rule editor» and «AI user». (b) as (a), and the owner may also publish fields, never his own. (c) existing roles only | (a) | yes; no user gets a role by it |
+| **DEC-134** (rest) | Who publishes a new field, besides `config_approver` also the owner? Which roles carry the rights? To confirm: those who approve a layout also publish it (our reading, his answer names approving only). **Answered:** rules (DEC-111) and, 2026-12-24 11:33 UTC, layouts: «نفر دوم یا شما», so `config_approver` or the owner, never an author | (a) the table in Discovery section 9: new roles «rule editor» and «AI user». (b) as (a), and the owner may also publish fields, never his own. (c) existing roles only | (a) | yes; no user gets a role by it |
 | **DEC-024** | May a running job be stopped by force? This also covers the time and memory limits of two older services | (a) no, safe stop only. (b) a named list, by the owner. (c) every unprotected job | (a) | yes |
 | **DEC-138** | May the assistant make suggestions? | (a) a note with a page number. (b) a prefilled task after confirmation. (c) none | (a) | yes |
-| **DEC-139** | Who repeats failed jobs and events on the web? **Asked 2026-12-24, 15:3x UTC, no answer yet:** who sees page 36 and repeats failed jobs | (a) owner and IT repeat, only the owner discards, housekeeping jobs only. (b) server console only. (c) every job | (a) | yes |
-| **DEC-144** | Two values of one rule fit (factory and style). Which wins? | (a) the more specific one. (b) stop and ask. (c) the more general one | (a) | **applied as PROVISIONAL** since 2026-12-24 14:44 UTC: the card of 12:44 UTC got no answer. He still has to confirm or change it, and to know: once a style has its own value, a new factory value never reaches it again, and no operation ends the value of a style; way back: `PHASE_11_ENGINE.md` 13 |
+| **DEC-139** (to confirm) | Who sees page 36 and repeats failed jobs and events on the web? | (a) owner and IT repeat, only the owner discards, housekeeping jobs only. (b) server console only. (c) every job | (a) | **applied as PROVISIONAL** since 2026-12-28: the card of 2026-12-24, about 15:26 UTC, got no answer. He still has to confirm or change it; way back: `PHASE_11_ENGINE.md` 14 |
 | **DEC-140** (P1 in the register; the discovery papers proposed P0) | Provider, account of the company, written terms, place of the data, cost ceiling, acceptance that it does not work without internet | needed from the employer, not a choice between options | none for the provider | **no** |
 | **DEC-141** | May available capacity, machine downtime, GAP and later production status also be sent? | (a) not now, decide after the pilot of the assistant. (b) yes for those he names | (a) | **no** (data would leave the company) |
 | **DEC-142** | After how many days is a health sample deleted? | a number of days | none | **no** |
@@ -26,32 +25,36 @@ What each one opens:
 | DEC-134 | nearly every page and operation (30 permissions nobody holds); values of a serial |
 | DEC-024 | `requestJobForceCancel` (always refuses and records the attempt) |
 | DEC-138 | `createAiActionProposal` |
-| DEC-139 | `retryJob`, `replayDeadLetter`, `discardDeadLetter` |
+| DEC-139 | nothing; the default is in use and page 36 says that it is temporary. `retryJob`, `replayDeadLetter` and `discardDeadLetter` still answer 403 until DEC-134 grants them |
 | DEC-140 | `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`, `enableAiGateway`, `setAiBudget` |
 | DEC-141 | the tools for these four kinds of data |
 | DEC-142 | storing health samples; the live view works |
-| DEC-144 | nothing; the default is in use and page 47 says that it is temporary |
+
+**Answered since the last draft:** DEC-144 (a), 2026-12-27 05:09 UTC: the more specific rule applies (a default since 2026-12-24 14:44 UTC). His card named style and factory; product, line
+and unit between them are our reading. To tell him before the first real rule: once a style has its own value, a new factory value never reaches it again, and no operation
+ends the value of a style.
 
 Smaller questions without a number, to be asked together with the decision named:
 
 1. How is the owner told that the system stopped the assistant because of cost? (DEC-134; no message channel exists)
 2. How does the owner name the users of the assistant: by role or by person? (DEC-134)
 3. Does the month of the cost ceiling follow the Jalali or the Gregorian calendar? (DEC-140; both work)
-4. The system itself repeats a dead housekeeping run, 3 runs at most. Is that right? (DEC-139)
+4. The system itself repeats a dead housekeeping run, 3 runs at most. Is that right? It was not on the card of DEC-139.
 5. DEC-135 speaks of the two people. Two conditions were built with it and not named by him: a version that is put back starts at its publication, and the golden cases of the
    original count for it.
 6. A name made only of ordinary words («تولید جدید») is replaced also for a person who may not see customers. That shows that such a customer exists. Acceptable? (in the UAT)
 7. Can a customer be recognised without his name? The employer looks at the synthetic examples in `step-7/logs/r18_outgoing_message_samples.txt`. (R-18)
-8. The Gate acceptance of PHASE_06, PHASE_07 and later PHASE_11 is never a default.
+8. `management_viewer` can read the health of the system since PHASE_01, so he sees the upper part of page 36. Is that wanted, now that the page is for the owner and IT? (DEC-139)
+9. The Gate acceptance of PHASE_06, PHASE_07 and later PHASE_11 is never a default.
 
 ## b. Integration at the formal start, in this order
 
 1. [ ] The employer accepts PHASE_06 and PHASE_07 and starts PHASE_11. Read `PHASE_11.md` and the Discovery again: PHASE_07 may have changed tables, roles and error codes.
-2. [ ] Decisions: the confirmation of DEC-144 (PROVISIONAL since 2026-12-24) and the rest of DEC-134; write the answers into `DECISION_LOG` and the registry `engine/rules.py`, one reviewed line each.
+2. [ ] Decisions: the confirmation of DEC-139 (PROVISIONAL since 2026-12-28) and the rest of DEC-134; write the answers into `DECISION_LOG` and the registry `engine/rules.py`, one reviewed line each.
 3. [ ] Migrations: renumber 1101 to 1104 after the last one of that day. Then change the dependency of the first one, the names in 1102, `engine/events.py`,
        `ops/backup/drill.sh`, `ops/backup/rollback_rehearsal.sh`, `ops/db/roles_check.sh`, `ops/db/grants.sql`, the migration tests of phases 03 to 06 and 11, `test_schema.py`,
        `test_phase06_matrix.py`, `docs/ops/ROLLBACK.md` 3g and `docs/ops/BACKUP_RESTORE.md` 12. Write `phase11_guards.txt` again. No database may keep the old numbers.
-4. [ ] Permissions: a new version of the matrix by migration (30 keys, MFA flags, roles, grants as decided), `docs/security/PERMISSION_MATRIX_DRAFT.md`.
+4. [ ] Permissions: a new version of the matrix by migration (30 keys, MFA flags, roles, grants as decided; the keys of page 36 without the flag «business approval», else IT can never use them), `docs/security/PERMISSION_MATRIX_DRAFT.md`.
        The test that nobody holds the permissions is then replaced by one for the decided table.
 5. [ ] API: merge `docs/api/planned/phase-11.yaml` into `openapi-draft.yaml`, raise `CONTRACT_VERSION`, remove the word PROPOSED, simplify the route parity test, build the client types.
 6. [ ] Events: rows of PHASE_11 in `docs/integration/EVENT_CATALOGUE.md`; the golden event file with the new migration name.
