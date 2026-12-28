@@ -11,7 +11,9 @@ Assignments (``platform.identity.assignment.grant``, MFA step-up, reason):
 * role ACTIVE; scope GLOBAL / ORG_UNIT / ORG_UNIT_SUBTREE; optional end; no overlapping live duplicate (DB).
 * Self-assignment only with ``allow_self=True`` - always flagged (``self_assignment``, generated column) and
   audited (DEC-003).
-* A role holding a business-approval permission -> ``PENDING_APPROVAL`` + an approval request
+* A role holding a business-approval permission, or one that reads individual pay (P10-D17,
+  ``hr.payroll.read``; defined by the database function of 1008) -> ``PENDING_APPROVAL``
+  + an approval request
   (``platform.identity.assignment.grant`` / ``role_assignment``), decided by a third person holding
   ``platform.workflow.approval.decide`` in scope (never the grantor, never the grantee; DB guard
   ``ck_role_assignment_second_approval``). Approved -> ACTIVE; rejected/withdrawn/expired -> REVOKED.
@@ -26,6 +28,7 @@ from datetime import datetime
 from importlib import import_module
 from typing import Final
 
+from django.db import connection
 from django.db.models import Q
 
 from platform_core.authz.policy import Caller, require_permission, require_step_up
@@ -110,8 +113,11 @@ def current_matrix_version() -> str:
     return v
 
 
-def role_holds_business_approval(role_id: uuid.UUID) -> bool:
-    return RolePermission.objects.filter(role_id=role_id, permission__business_approval=True).exists()
+def role_needs_second_approval(role_id: uuid.UUID) -> bool:
+    """Business approval (DEC-032) or individual pay (P10-D17): the function that the database guard asks."""
+    with connection.cursor() as cur:
+        cur.execute("SELECT public.phase10_role_needs_second_approval(%s)", [role_id])
+        return bool(cur.fetchone()[0])
 
 
 def _audit_role(
@@ -308,7 +314,7 @@ def grant_role(
             raise NotFound()
         if role.status != RoleStatus.ACTIVE:
             raise StateTransitionNotAllowed("the role is not ACTIVE")
-        needs_second = role_holds_business_approval(role.pk)
+        needs_second = role_needs_second_approval(role.pk)
         with db_rules():
             ra = RoleAssignment.objects.create(
                 user_id=user_id,

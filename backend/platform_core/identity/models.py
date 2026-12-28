@@ -7,7 +7,8 @@ Decisions reflected in the schema (APPROVED 2026-11-04, control/decisions/DECISI
 
 * DEC-003: users only created inside the system (no AD/LDAP/SSO column exists); a TECHNICAL role never holds a
   business-approval permission (trigger ``trg_role_permission_no_ba_in_technical``).
-* DEC-032: role assignments of roles holding a business-approval permission need a second person
+* DEC-032: role assignments of roles holding a business-approval permission (P10-D17: or that
+  read individual pay) need a second person
   (``requires_second_approval`` forced by trigger; ACTIVE only with an APPROVED request decided by someone
   else).
 * DEC-050: TOTP only (CHECK); recovery codes stored as hashes only.

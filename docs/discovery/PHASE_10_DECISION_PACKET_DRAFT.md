@@ -282,12 +282,19 @@ Consequence of (a): the owner reviews these estimates only, and reads all of the
 
 ## P10-D17 (P1) — second approval for assigning the HR officer role (REV-1204)
 Asked 2026-12-24 23:25 UTC. No answer in two hours; option (a) was applied on 2026-12-28 15:05 UTC, when work resumed after the usage
-limit: **PROVISIONAL (DEC-068 default)**. A later answer of the employer wins. State: being built. **Before: the role is active at once.**
+limit: **PROVISIONAL (DEC-068 default)**. A later answer of the employer wins. State: built in 10.3j (server). **Before: the role was active at once.**
 The HR officer reads everybody's pay. The HR manager and finance manager roles already wait for a second person, because they hold an
 approval permission; the HR officer role holds none and so does not.
 - (a) The assignment is active only after a second person has approved it. **Recommended.**
 - (b) Keep it as it is: whoever may assign roles opens everybody's pay alone.
 Due before a person gets the role.
+
+### Built in 10.3j — our own choices until the employer answers
+1. The rule asks whether the role reads individual pay (`hr.payroll.read`), not for its name. A new role with this right waits too.
+2. This right is not added to a role that somebody already has: revoke, change the role, assign again with approval.
+3. **Somebody besides the owner must be able to approve**, or the HR officer never becomes active: a person with the role `workflow_approver`, or a second owner.
+4. Unchanged: the owner may approve the first HR **manager** alone, once (DEC-055), and the HR manager reads pay as well. The answer named the
+   HR officer only. **Open question:** should this exception end for roles that read pay?
 
 ## Owned elsewhere
 SWU scale and rework credit: DEC-012 follow-up, decided in PHASE_07. Time-study method sheet: DEC-011.

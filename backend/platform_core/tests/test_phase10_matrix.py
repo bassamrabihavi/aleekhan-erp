@@ -39,9 +39,10 @@ from platform_core.workforce.models import SkillValidity, WorkforceMember
 
 V100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
 APP = "platform_core"
-HEAD = (APP, "1007_phase10_owner_review")
+HEAD = (APP, "1008_phase10_pay_role_approval")
 V101 = "1005_phase10_labour_overhead"
 BEFORE = (APP, "1003_phase10_rollback_guard")
+BEFORE_1008 = (APP, "1007_phase10_owner_review")
 DOC = oc.REPO_ROOT / "docs" / "security" / "PHASE_10_PERMISSION_MATRIX.md"
 
 COLUMNS = {
@@ -547,7 +548,7 @@ def test_down_is_refused_while_a_person_holds_a_new_role(role: str) -> None:
     try:
         with pytest.raises(RuntimeError, match=rf"PHASE10_MATRIX_ROLLBACK_REFUSED: .*{role}"):
             _migrate(BEFORE)
-        # 1007, 1006 and 1005 went first, then 1004 refused
+        # 1008 to 1005 went first, then 1004 refused
         assert "1004_phase10_matrix_v100" in _applied() and V101 not in _applied()
         assert Role.objects.filter(code__in=NEW).count() == 4
     finally:
@@ -587,9 +588,11 @@ def test_1005_goes_down_and_up_and_not_while_a_run_or_a_charged_overhead_exists(
     f.labour_run()
     catalogue_1007 = _catalogue()
     try:
+        _migrate(BEFORE_1008)
+        schema_1007 = _snapshot()
         with pytest.raises(RuntimeError, match=r"PHASE10_LABOUR_ROLLBACK_REFUSED: .*hr_labour_rate_run"):
             _migrate(before)
-        assert V101 in _applied() and held() and _snapshot() == schema
+        assert V101 in _applied() and held() and _snapshot() == schema_1007
     finally:
         _migrate(_leaf())
     assert _catalogue() == catalogue_1007
@@ -613,9 +616,11 @@ def test_1007_goes_down_and_up_also_while_the_owner_role_is_held() -> None:
     }
     assert mine < full and not {a for _r, a in mine} & P.OWNER_BA_ACTIONS and len(P.OWNER_BA_ACTIONS) == 34
     try:
+        _migrate(BEFORE_1008)
+        schema_1007 = _snapshot()
         _migrate((APP, "1006_phase10_jobs"))
         assert full - grants() == mine and grants() < full
-        assert _snapshot() == schema  # no guard, no table
+        assert _snapshot() == schema_1007  # no guard, no table
         down = {r[0]: r[3] for r in _catalogue()["roles"]}
         up = {r[0]: r[3] for r in catalogue["roles"]}
         assert {r: (up[r], v) for r, v in down.items() if up[r] != v} == {"owner_admin": ("10.2", "10.1")}

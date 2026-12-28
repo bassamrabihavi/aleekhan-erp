@@ -77,6 +77,12 @@ p10_check "app: manage.py run_phase10_jobs" p10_manage "$APP" run_phase10_jobs
 p10_check "app: manage.py run_phase10_jobs --status" p10_manage "$APP" run_phase10_jobs --status
 p10_check "app: manage.py job_status --json (10.6)" p10_manage "$APP" job_status --json
 
+echo "== app role: nobody gets a role that reads pay without a second approval (P10-D17)"
+expect_refused "app: assign the HR officer role as ACTIVE" "$APP" "INSERT INTO platform_role_assignment (id, user_id, role_id, scope_kind, status, granted_via, granted_by_id, reason, revoke_reason) SELECT gen_random_uuid(), (SELECT id FROM platform_user ORDER BY id LIMIT 1), r.id, 'GLOBAL', 'ACTIVE', 'ADMIN', (SELECT id FROM platform_user ORDER BY id DESC LIMIT 1), 'synthetic', '' FROM platform_role r WHERE r.code = 'hr_officer'" ck_role_assignment_second_approval
+expect_denied "app: replace the rule for the second approval" "$APP" "CREATE OR REPLACE FUNCTION phase10_role_needs_second_approval(p_role_id uuid) RETURNS boolean LANGUAGE sql AS 'SELECT false'"
+expect_denied "app: DISABLE the guard of role assignments" "$APP" "ALTER TABLE platform_role_assignment DISABLE TRIGGER trg_role_assignment_guard"
+expect_denied "app: DROP the guard of pay grants" "$APP" "DROP TRIGGER trg_role_permission_pay_read ON platform_role_permission"
+
 echo "== readonly role: no pay (10.7)"
 for t in hr_pay_record hr_pay_change_request hr_pay_change_decision hr_pay_access_log hr_labour_rate_run \
   hr_labour_rate_run_input hr_pay_record_period_v costing_rate_revision costing_estimate costing_estimate_line \

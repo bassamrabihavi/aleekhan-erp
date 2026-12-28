@@ -1,0 +1,102 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.3",
+ "status": "COMPLETE",
+ "commit_sha": "working tree on 5bebc88 plus the merge of d09c1d5",
+ "scope": [
+  "10.3j: P10-D17 (a), second approval for a role that reads individual pay"
+ ],
+ "changes": [
+  "ADD migrations/1008_phase10_pay_role_approval.py, tests/test_phase10_pay_role_approval.py",
+  "MOD identity/roles.py, devtools/engine_fixtures.py, engine/events.py, phase10_role_checks.sh",
+  "MOD documents of PHASE_10 and pins in tests"
+ ],
+ "migrations": [
+  "1008_phase10_pay_role_approval"
+ ],
+ "security_evidence": [
+  "Engine and database guard ask one function",
+  "Grantor, grantee and the DEC-055 exception cannot approve an HR officer",
+  "The application role cannot change the rule"
+ ],
+ "decisions": [
+  "P10-D17 (a) PROVISIONAL, DEC-068 default 2026-12-28 15:05 UTC"
+ ],
+ "risks": [
+  "The owner may still approve the first HR manager alone (DEC-055)",
+  "Without a second approver no HR officer becomes active"
+ ],
+ "rollback": "revert; migrate platform_core 1007",
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy (600 files), makemigrations --check (clean)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3j/logs/static.log"
+  },
+  {
+   "command": "pytest the new test file, first run (3 failed, 8 passed: wrong field names in the tests)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3j/logs/pytest_new_tests_first_run_summary.log"
+  },
+  {
+   "command": "pytest the new file (11), roles, approvals, DEC-055, DEC-056, races, API flows of PHASE_01 (146 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3j/logs/pytest_rule_and_roles.log"
+  },
+  {
+   "command": "pytest matrix with 1004 to 1008 down and up, schema, jobs (102 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3j/logs/pytest_phase10_db.log"
+  },
+  {
+   "command": "pytest pins of phases 02 to 06, DEC-011, events (195 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3j/logs/pytest_pins.log"
+  },
+  {
+   "command": "pytest engine, labour, pay, contract, API, security of PHASE_10 (202 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3j/logs/pytest_phase10_api.log"
+  },
+  {
+   "command": "pytest migration round trips of phases 05 and 06 (14 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3j/logs/pytest_migrations_05_06.log"
+  },
+  {
+   "command": "pytest migration round trips of phases 03 and 04 (14 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3j/logs/pytest_migrations_03_04.log"
+  },
+  {
+   "command": "ops/db/roles_check.sh (390 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3j/logs/roles_check.log"
+  },
+  {
+   "command": "ops/backup/phase10_drill.sh (32 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3j/logs/phase10_drill.log"
+  },
+  {
+   "command": "full suite",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "e2e",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "performance",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "general drill and rollback rehearsal",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-3j/logs/"
+ ],
+ "review_request": "PASS"
+}
