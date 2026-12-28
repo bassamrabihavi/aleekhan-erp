@@ -303,7 +303,6 @@ DEC-144,PROVISIONAL,DEC-068 default,2026-12-24,"card cmsg_01BqA9vxuJ2bmJsRi2ozj9
 DEC-153,APPROVED,APPROVED (employer card PHASE_08),2026-12-24,"critical defect -> NCR compulsory"
 DEC-144,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"N11-12 (a) more specific scope wins"
 DEC-154,APPROVED,Bassam (employer),2026-12-24,card PHASE_07 thread 14:07:36 UTC 2026-12-24
-DEC-154,APPROVED,APPROVED (employer card PHASE_07),2026-12-24,"unhanded shift: production manager corrects after day end"
 DEC-155,PROVISIONAL,DEC-068 default,2026-12-24,"PHASE_09 card asked 13:57 UTC, no answer in 2h: option (a) warehouse manager corrects with a reason, old number and reason kept in history; card open"
 DEC-156,PROVISIONAL,DEC-068 default,2026-12-24,"PHASE_08 card asked 13:29 UTC, no answer in 2h: option (b) release after a recorded inspection with written result, quality manager gives a reason, lot marked without standard until approved; card open"
 DEC-155,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"(a) warehouse manager corrects with reason"
@@ -313,5 +312,5 @@ DEC-157,PROVISIONAL,DEC-068 default,2026-12-24,"PHASE_09 card cmsg_01BqA9vxuJ2bm
 DEC-157,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"N9-15 (a)"
 DEC-158,PROVISIONAL,DEC-068 default,2026-12-25,"PHASE_07 card asked 15:38 UTC, unanswered: option (a) from 19:03 UTC; card open"
 DEC-159,PROVISIONAL,DEC-068 default,2026-12-25,"PHASE_07 card asked 19:04 UTC, unanswered: option (a) from 21:19 UTC; card open"
-DEC-158,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"PHASE_07 transfer recount (a)"
-DEC-159,PROVISIONAL,PROVISIONAL (DEC-068 default),2026-12-24,"PHASE_07 late line stop (a)"
+DEC-160,PROVISIONAL,DEC-068 default,2026-12-28,"PHASE_07 card asked 2026-12-24 21:22 UTC, unanswered: option (a) from 23:23 UTC; card open"
+DEC-161,PROVISIONAL,DEC-068 default,2026-12-28,"PHASE_07 card asked 2026-12-24 23:24 UTC, unanswered: option (a) from 2026-12-25 02:23 UTC; card open"
