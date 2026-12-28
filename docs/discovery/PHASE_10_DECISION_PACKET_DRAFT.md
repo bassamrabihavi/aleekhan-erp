@@ -256,7 +256,7 @@ be corrected by another change with a later start date.
 Consequence of (a): a new end state of the request and a place for the reason, so a migration of the pay tables.
 
 ## P10-D12 (P2) — pay change of an inactive person
-Not asked yet. **Today: allowed without any notice.**
+Asked 2026-12-28 15:05 UTC, no answer yet. **Today: allowed without any notice.**
 - (a) Allow it, but show the approvers a warning that the person is inactive (settlement or correction of the past).
   **Recommended (reviewer).**
 - (b) Refuse it. A settlement after the person has left is then impossible in the system. (c) Keep it as it is.
@@ -281,7 +281,8 @@ Consequence of (a): the owner reviews these estimates only, and reads all of the
 4. The offer on such an estimate is unchanged: the commercial manager reviews and issues it without seeing the margin.
 
 ## P10-D17 (P1) — second approval for assigning the HR officer role (REV-1204)
-Asked 2026-12-24 23:25 UTC, no answer yet; the two hours end 2026-12-25 01:25 UTC. **Today: the role is active at once.**
+Asked 2026-12-24 23:25 UTC. No answer in two hours; option (a) was applied on 2026-12-28 15:05 UTC, when work resumed after the usage
+limit: **PROVISIONAL (DEC-068 default)**. A later answer of the employer wins. State: being built. **Before: the role is active at once.**
 The HR officer reads everybody's pay. The HR manager and finance manager roles already wait for a second person, because they hold an
 approval permission; the HR officer role holds none and so does not.
 - (a) The assignment is active only after a second person has approved it. **Recommended.**
