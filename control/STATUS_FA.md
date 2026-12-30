@@ -4,8 +4,8 @@
 
 ## خلاصه
 
-- **فاز فعال:** ندارد — قابل شروع: PHASE_07
-- **گام جاری:** —
+- **فاز فعال:** PHASE_07 برش، خطوط، بچ، اپراتور و توقف‌ها (فعال)
+- **گام جاری:** 07.1 Discovery & Contract (در صف)
 - **پیشرفت:** 56/120 گام قبول‌شده
 - **آماده تست شما:** 2 مورد
 - **تصمیم P0 باز (کل پروژه):** 5
@@ -26,8 +26,6 @@
 | DEC-018 | P1 | سیاست Offline/Queue در سالن و QR/device policy | تولید + IT | OPEN |
 | DEC-158 | P1 | Transfer confirmed by both lines with a wrong count: receiver sends it back with a reason; sender recounts and confirms again; only for units not yet used | Employer | PROVISIONAL |
 | DEC-159 | P1 | Unrecorded line stop of an earlier day: recorded later by the production manager only, with a written reason, marked as recorded late | Employer | PROVISIONAL |
-| DEC-160 | P1 | Operator starts work only on their own line; help on another line is started by that line's supervisor | Employer | PROVISIONAL |
-| DEC-161 | P1 | Next-shift supervisor absent: production manager names another supervisor of that line with a written reason; that person accepts or disputes the waiting handover | Employer | PROVISIONAL |
 
 ## گراف وابستگی فازها
 
@@ -40,7 +38,7 @@ flowchart LR
   P04["04 · ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان<br/>4w · پذیرفته‌شده"]:::ok
   P05["05 · تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی<br/>4w · پذیرفته‌شده"]:::ok
   P06["06 · انبار مواد، راهکاران، تفکیک و GAP<br/>4w · پذیرفته‌شده"]:::ok
-  P07["07 · برش، خطوط، بچ، اپراتور و توقف‌ها<br/>5w · شروع‌نشده"]:::ns
+  P07["07 · برش، خطوط، بچ، اپراتور و توقف‌ها<br/>5w · فعال"]:::act
   P08["08 · کیفیت مواد و محصول، گرید و بازکاری<br/>3w · شروع‌نشده"]:::ns
   P09["09 · انبار محصول، ارسال جزئی و بستن سریال<br/>2w · شروع‌نشده"]:::ns
   P10["10 · بهای تمام‌شده، منابع انسانی و داشبورد<br/>3w · شروع‌نشده"]:::ns
@@ -108,7 +106,7 @@ flowchart LR
 | PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۲۶ | ۱۴۰۵/۰۹/۲۷ |
 | PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۲۸ | ۱۴۰۵/۱۰/۰۱ |
 | PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۱۰/۰۱ | ۱۴۰۵/۱۰/۰۹ |
-| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۰۹ | ۱۴۰۵/۱۰/۲۳ |
+| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | فعال | 0/8 | 5 | ۱۴۰۵/۱۰/۰۹ | ۱۴۰۵/۱۰/۲۳ |
 | PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۲۳ | ۱۴۰۵/۱۱/۰۱ |
 | PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۱/۰۱ | ۱۴۰۵/۱۱/۰۷ |
 | PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۰۷ | ۱۴۰۵/۱۱/۱۵ |
@@ -119,18 +117,18 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2026-12-30T14:12:35+00:00` phase_started phase=PHASE_07 by=Bassam (employer), PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhTdYcUFvaEfnfDmtQGEA46M 2026-12-30 13:45:04 UTC
+- `2026-12-30T14:12:17+00:00` decision id=DEC-165 status=APPROVED by=Bassam (employer) note=PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhWzDADNYEJuU5NX6tMrmety 2026-12-30 13:48:34 UTC: option (b), against the recommendation: all stop reasons except quality problem are outside the operator's control; extends DEC-119
+- `2026-12-30T14:12:17+00:00` decision id=DEC-164 status=APPROVED by=Bassam (employer) note=PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh2pRG1Fpcscau5BZUVFAn6h 2026-12-30 13:17:54 UTC: option (a)
+- `2026-12-30T14:12:17+00:00` decision_added id=DEC-165 status=OPEN
+- `2026-12-30T14:12:17+00:00` decision_added id=DEC-164 status=OPEN
+- `2026-12-30T14:12:17+00:00` decision id=DEC-161 status=APPROVED by=Bassam (employer) note=PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhKNdFUf6fpsqAaErPJRhAPj 2026-12-30 13:17:28 UTC: option (a), production manager names a substitute supervisor with a reason; the new supervisor accepts or disputes
+- `2026-12-30T14:12:16+00:00` decision id=DEC-160 status=APPROVED by=Bassam (employer) note=PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1nCWn3iiybfY6aKxjDanZm 2026-12-30 13:17:18 UTC: option (a), operator starts only on own line; help started by that line's supervisor
+- `2026-12-30T14:12:16+00:00` decision id=DEC-163 status=APPROVED by=Bassam (employer) note=PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh7RVZrk4V1HwRV7WGzySzWS 2026-12-30 13:17:59 UTC: option (a), designs of pages 24, 25, 50 approved as shown (numbers are samples)
+- `2026-12-30T14:12:16+00:00` decision id=DEC-139 status=APPROVED by=Bassam (employer) note=PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1AsQoP78bpcV5qpvQe7AgS 2026-12-30 13:17:35 UTC: option (a), owner and IT see page 36 and repeat failed jobs; permanent discard only by the owner; viewing is a partial answer to DEC-134 (stays OPEN)
+- `2026-12-30T14:12:16+00:00` decision id=DEC-156 status=APPROVED by=Bassam (employer) note=PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhXE3mcHLKqybuggDXZ7DCSz 2026-12-30 13:16:49 UTC: option (b), material without an approved standard released after visual inspection; quality manager releases with a reason; item keeps label 'no standard'
+- `2026-12-30T14:12:16+00:00` decision id=DEC-155 status=APPROVED by=Bassam (employer) note=PHASE_09 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhHkJapDZ275R8xHk7za9JmR 2026-12-30 13:16:56 UTC: option (a), warehouse manager corrects a wrongly recorded delivered quantity with a reason; old figure and reason stay in history
 - `2026-12-30T13:17:52+00:00` gate phase=PHASE_06 verdict=ACCEPTED by=Bassam (employer) note=decision card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhVTBhqmaRrprdWGiJKGaME5, 2026-12-30 13:17 UTC: «بله، Gate فاز ۶ را می‌پذیرم» (card consequence: phase closed, merged to main; owner-only opening-balance approval under DEC-056 knowingly accepted); candidate code 887d637, packet 34cacfb
 - `2026-12-28T15:03:26+00:00` decision id=DEC-139 status=PROVISIONAL by=DEC-068 default note=PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1AsQoP78bpcV5qpvQe7AgS open since 2026-12-24 ~15:26 UTC: owner and IT see page 36 and repeat failed jobs/events; only the owner discards for good; housekeeping jobs only; card open; no grant now
 - `2026-12-28T15:02:59+00:00` decision id=DEC-163 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 2026-12-25 02:57 UTC, unanswered: option (a) from 04:57 UTC; card open
 - `2026-12-28T15:02:59+00:00` decision id=DEC-162 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 2026-12-25 01:32 UTC, unanswered: option (a) from 03:32 UTC; card open
-- `2026-12-28T15:02:59+00:00` decision_added id=DEC-163 status=OPEN
-- `2026-12-28T15:02:59+00:00` decision_added id=DEC-162 status=OPEN
-- `2026-12-28T15:02:59+00:00` decision id=DEC-144 status=APPROVED by=Bassam (employer) note=PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhURRMXxaTmLrvjdw3dBiXw8 2026-12-27 05:09 UTC: option (a), the more specific scope (style) wins over the factory rule; product/line/unit order is PHASE_11's reading of the same principle
-- `2026-12-28T15:02:35+00:00` decision id=DEC-161 status=PROVISIONAL by=DEC-068 default note=PHASE_07 card asked 2026-12-24 23:24 UTC, unanswered: option (a) from 2026-12-25 02:23 UTC; card open
-- `2026-12-28T15:02:35+00:00` decision id=DEC-160 status=PROVISIONAL by=DEC-068 default note=PHASE_07 card asked 2026-12-24 21:22 UTC, unanswered: option (a) from 23:23 UTC; card open
-- `2026-12-28T15:02:35+00:00` decision_added id=DEC-161 status=OPEN
-- `2026-12-28T15:02:35+00:00` decision_added id=DEC-160 status=OPEN
-- `2026-12-25T00:14:51+00:00` decision id=DEC-159 status=PROVISIONAL by=DEC-068 default note=PHASE_07 card asked 19:04 UTC, unanswered: option (a) from 21:19 UTC; card open
-- `2026-12-25T00:14:51+00:00` decision id=DEC-158 status=PROVISIONAL by=DEC-068 default note=PHASE_07 card asked 15:38 UTC, unanswered: option (a) from 19:03 UTC; card open
-- `2026-12-25T00:14:51+00:00` decision_added id=DEC-159 status=OPEN
-- `2026-12-25T00:14:51+00:00` decision_added id=DEC-158 status=OPEN
