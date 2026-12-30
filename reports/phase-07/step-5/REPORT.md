@@ -6,7 +6,7 @@ PHASE: PHASE_07 (work ahead of the formal start, authorised by the project owner
 STEP: 07.5, part 1 of 2 (pages 21 and 51 are not part of it)
 COMMIT SHA: round 1 = 9ab49b2; rework 1 = 6c0582fa (unfinished part saved as a179d62f)
 BRANCH/PR: claude/project-thread-w4pp16
-STATUS: review round 4 REWORK; rework 4, pages (section 54) and part 9 (section 55), not reviewed yet
+STATUS: review round 4 REWORK; review round 5 REWORK; rework 5, pages (section 56), not reviewed yet
 TIME OF REPORT (UTC): 2026-12-24
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
 MACHINE: cloud VM — ALEEKHAN_PRIVATE_DIR not set; every value in seeds, tests and screenshots is synthetic and labelled
@@ -18,6 +18,62 @@ answered. The pages follow them as shown.
 **Section 51 (page 51) is an own part, built on `3d03c126` and not reviewed yet.**
 
 **Sections 00 and 0 are the current state, 00 is the newer one. Sections 1 to 7 describe round 1; where they differ, the newer section applies.**
+
+## 56. Rework 5, pages: REV-1961 to REV-1965 (2026-12-30)
+Built on `b9ad90ce`; commit: see git. Not reviewed. Pages and tests only, no change in `backend/`. Harness: data switches added in
+`e2e/fidelity/fidelity.spec.ts`; `config`, `score`, `measure`, `structure`, specs, limit, masks and reference pictures are unchanged.
+
+| Finding | Now |
+|---|---|
+| 1961 | On 22, 23 and 28 the table, the alerts and the last three events keep the room of the picture and scroll inside. A line below says how many are out of view ("↓ ۳ هشدار پایین‌تر", also upwards); the list is then reachable with Tab and moves with the arrow keys. An entry that is cut counts as out of view. At 1100 px and less the picture has no box for alerts, so they are the last panel and show everything. Page 48 has the same sign. Found on the way: page 22 hid the fourth open stop behind "N more" and the third broken machine without any sign; now all are in the list |
+| 1962 | 44 px for the text buttons of the dialogs and for "تعیین سرپرست جایگزین"; the start and stand-in tests have no exception for `.btn--link` |
+| 1963 | A person taken out stays in the list until the search changes, so the focus stays on him |
+| 1964 | `name_mark` of helpers and of candidates is shown beside the name, also in the message after saving; without the field the pages work as before. Unit tests only, until the backend is merged |
+| 1965 | "جایگزین" everywhere. No page calls a rule "موقت". The own line, the absent supervisor and voiding have topics of their own (DEC-158 to DEC-161) |
+
+**New switches** (act after the floor is seeded; the run prints what it found): `FIDELITY_FLOOR_LONG_NAMES=1`, `_MORE_PEOPLE=15`,
+`_OPEN_STOP=1`, `_MORE_ENTRIES=12`, `_MORE_LINES=6`. For page 51 long names, entries and stop become its own machines, orders and
+instruments; people and lines change nothing there.
+
+| Enforced, 95; 1440 / 1180 / 768 / 390 | 22 | 23 | 28 | 48 | 51 |
+|---|---|---|---|---|---|
+| usual data | 96.6 / 95.9 / 96.9 / 95.1 | 96.5 / 96.4 / 96.9 / 95.5 | 96.4 / 95.7 / 96.7 / 95.4 | 97.6 / 98.1 / 98.4 / 98.4 | 97.0 / 97.9 / 97.8 / 98.2 |
+| long names | 96.1 / 95.5 / 96.6 / 95.0 | 96.6 / 96.4 / 96.9 / 95.2 | 96.3 / 95.6 / 96.6 / 95.4 | 97.4 / 97.9 / 98.4 / 98.5 | 97.0 / 97.9 / 97.7 / 98.3 |
+| 15 more people | 96.6 / 95.9 / 96.9 / 95.2 | 96.5 / 96.4 / 96.9 / 95.5 | 96.3 / 95.6 / 96.6 / 95.4 | 97.6 / 98.2 / 98.4 / 98.4 | 97.0 / 97.9 / 97.8 / 98.2 |
+| open stop | 96.7 / 96.0 / 97.0 / 95.3 | 96.5 / 96.4 / 96.9 / 95.5 | 96.5 / 95.7 / 97.0 / 95.7 | 97.5 / 98.0 / 98.4 / 98.4 | 97.0 / 97.9 / 97.8 / 98.2 |
+| 12 more entries | 96.5 / 95.8 / 96.7 / 95.1 | 96.5 / 96.4 / 96.8 / 95.3 | 96.4 / 95.7 / 96.7 / 95.5 | 97.6 / 98.1 / 98.4 / 98.4 | 97.0 / 97.8 / 97.7 / 98.3 |
+| 6 more lines | 96.6 / 95.9 / 96.9 / 95.1 | 96.5 / 96.4 / 96.9 / 95.5 | 96.4 / 95.7 / 96.7 / 95.4 | 97.7 / 98.2 / 98.5 / 98.5 | 97.0 / 97.9 / 97.8 / 98.2 |
+| all together | 96.1 / 95.5 / 96.4 / 95.1 | 96.6 / 96.5 / 96.8 / 95.1 | 96.3 / 95.6 / 96.8 / 95.6 | 97.1 / 97.6 / 98.3 / 98.4 | 97.0 / 97.8 / 97.7 / 98.3 |
+
+Logs: `logs/rework5_fidelity_{usual,long,people,stop,entries,lines,all}.log` and `.md`, exit code 0 each.
+
+Before the change, all cases together: lowest 22 90.3, 23 95.2, 28 93.5, 48 97.2, 51 97.0 (`rework5_fidelity_before_all`; the long name of
+the first line was shorter then).
+**Thin:** page 22 at 390 with long names is 95.017. Usual figures of 22 and 23 are up to 0.2 lower than in section 55.
+
+| Check | Result | Log in `logs/` |
+|---|---|---|
+| Unit tests, all of the frontend | 370 passed | `rework5_unit.log` |
+| E2E, all PHASE_07 specs, final tree | 89 passed, backend stopped 1 passed | `rework5_e2e_phase07.log` |
+| The same on the base `b9ad90ce` | 84 passed, 1 passed | `rework5_e2e_phase07_base_b9ad90ce.log` |
+| Lint, typecheck, build, fit CSS of 05, 06, 07, secret scan | exit 0 | `rework5_lint`, `_typecheck`, `_build`, `_css`, `_secret_scan` |
+
+Earlier E2E runs: `_e2e_new_specs_first_run` (a mistake in a new test); `_e2e_phase07_first_run` (1 failed: the new line moved the panels of page 48 at 768 by 22 px;
+corrected in the page); `_e2e_phase07_second_run` (88 passed, 1 failed).
+**That last failure is not explained.** The page 51 test `phase07-maint.spec.ts:430` found the upper edge of nine buttons 1 px out of reach. The tree was the one that passed afterwards; the test
+also passed three times alone (`_e2e_maint_alone_*`) and once after the specs before it (`_e2e_maint_order`, with a longer failure message in the test copy). None of the new style rules
+matches page 51. A rounding of the position is a guess. The test may fail again.
+
+**Limits.**
+- The API gives `name_mark` for people found by the search, which are those of other lines. Two people of the **own** line with one name still look alike: their names come from other reads that have no mark. This half of REV-1964 needs one more backend field.
+- The server still answers `DEC-068` for the own line, the stand-in and voiding when a rule is switched off; the page then shows a topic without "موقت".
+- Outside the dialogs, small text buttons ("مشاهده تاریخچه", names in the people table) keep their size.
+- The alerts keep their order; they are not sorted by severity. At 1440 and 1180 one or two are in view at once.
+
+Screenshots of pages 22, 23, 28 and 48 were refreshed on purpose; `28-full-*` is new.
+**Not run:** fidelity of the other 29 pages, E2E of the other phases, backend tests. Chromium 1243 stood in for 1248.
+
+**Rollback:** revert the files; no migration.
 
 ## 55. Part 9, page 28: before a start, an absent supervisor, late stops (2026-12-25 and 2026-12-28)
 Commit: committed in a8efa262 (first half saved as WIP `b40d2a7c`; built on `d20327b6`). Not reviewed. The harness is unchanged. Backend: section 19 of step 4.
@@ -38,6 +94,8 @@ Lost answer, double click and 412 follow `useIntent` in all of them.
 | 28 | 96.4 | 95.7 | 96.7 | 95.3 |
 | 48 | 97.6 | 98.1 | 98.4 | 98.4 |
 | 51 | 97.0 | 97.9 | 97.8 | 98.2 |
+
+Corrected in rework 5: these are the usual data only; with more people or an open stop pages 22, 23 and 28 were below 95 (section 56).
 
 Logs (`logs/part9_*`): `fidelity_enforced` (threshold 95); E2E of PHASE_07 84 passed plus 1 server-down (`e2e_phase07`); unit 362 passed (`unit`); `lint`,
 `typecheck`, `build`, `css`, `secret_scan`: exit 0. `e2e_first` has two failures of the new cases, both in the tests (a user without the synthetic mark, a name that several
@@ -163,11 +221,15 @@ Commit: committed in 8d4ad0e3 (built on 6fa6ee29). Not reviewed. Where it differ
 | 48, usual data | 97.6 | 98.1 | 96.2 | 98.5 |
 | 51, usual data | 97.0 | 97.9 | 97.8 | 98.2 |
 | 03, long names, six more rows | 97.1 | 96.8 | 96.4 | 96.3 |
-| 22, long names, six more rows | 96.7 | 95.8 | 96.7 | 95.2 |
-| 23, long names, six more rows | 96.7 | 96.5 | 96.6 | 95.3 |
-| 28, long names, six more rows | 96.5 | 95.7 | 96.7 | 95.3 |
+| 22, usual data (switches without effect here, see below) | 96.7 | 95.8 | 96.7 | 95.2 |
+| 23, usual data (switches without effect here, see below) | 96.7 | 96.5 | 96.6 | 95.3 |
+| 28, usual data (switches without effect here, see below) | 96.5 | 95.7 | 96.7 | 95.3 |
 | 48, long names, six more rows | 97.3 | 93.0 | 93.6 | 93.4 |
 | 51, long names, six more rows | 97.0 | 97.9 | 97.8 | 98.4 |
+
+**Corrected in rework 5 (REV-1961):** the rows 22, 23 and 28 of the second run were labelled "long names, six more rows". The switches
+`FIDELITY_LONG_NAMES` and `FIDELITY_MORE_LINES` act before the floor of these pages is seeded, so their people, entries, stops and
+own line were the usual ones. The rows prove nothing about more data; section 56 has the real measurement.
 
 Logs: `join_fidelity.md`, `join_fidelity_long_more.md` (this run ends with an error because of page 48), page 22 alone `join_p22_long_more.md`.
 
@@ -233,6 +295,9 @@ orders of his line. Every write goes through `useIntent`; a 412 shows the figure
 The harness changed in its data only: orders and instruments are seeded before page 51 and the viewer becomes maintenance
 officer. Weights, thresholds and specs are unchanged. The two upper panels have the fixed height of the picture and scroll
 inside, so about two rows show at once at 1440; the whole lists stand below.
+
+Corrected in rework 5: the two switches of that run did not reach the floor of pages 22, 23 and 28 (people, entries, stops, their own
+line), only the machines of page 51 that page 22 also shows. See section 56.
 
 ### Failures that are not from this part
 - **Page 22 at 1180 with long machine names: 90.8** (alerts, tasks and rules slip down). The base application gives the

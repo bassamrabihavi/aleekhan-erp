@@ -123,6 +123,8 @@ export interface LineHelper {
   home_line_id: string | null;
   home_line_title_fa: string | null;
   busy: boolean;
+  /** The username, only when another active user has the same name (REV-1964); a server without the field sends nothing. */
+  name_mark?: string | null;
 }
 export interface LineHelpers {
   items: LineHelper[];
@@ -217,7 +219,8 @@ export interface SupervisorChoice {
   supervisor: NamedUser;
   replaced_at: string | null;
   waiting_handovers: { handover_id: string; shift_instance_id: string; business_date: string; given_by: string; submitted_at: string }[];
-  candidates: NamedUser[];
+  /** `name_mark` as in LineHelper. */
+  candidates: (NamedUser & { name_mark?: string | null })[];
   row_version: number;
 }
 /** getShiftPlan: the shifts the approved calendar has for the line today (one, on a working day). */
@@ -320,7 +323,7 @@ export interface ProductionStop {
   /** recorded by the production manager after its day had ended (packet part 4, question 10) */
   recorded_late: boolean;
   late_reason: string | null;
-  /** a finished late stop that was entered wrongly; its first entry stays (register entry, provisional) */
+  /** a finished late stop that was entered wrongly; its first entry stays (register entry, approved) */
   voided_by: NamedUser | null;
   voided_at: string | null;
   void_reason: string | null;

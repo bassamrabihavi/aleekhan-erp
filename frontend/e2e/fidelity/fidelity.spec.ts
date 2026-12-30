@@ -254,8 +254,66 @@ for i, ln in enumerate(LineInstance.objects.order_by("title_fa")):
     more = " دوخت سفارشی مجلسی" + (" زنانه با پرداخت دستی" if i % 2 else "")
     LineInstance.objects.filter(pk=ln.pk).update(title_fa=f"{ln.title_fa}{more}")
 `;
+/** More data on the shop floor itself (REV-1961). The two aids above act before page 3, so the line, the people and the
+ * stations of pages 22 / 23 / 28 / 48, which are seeded later, never got it. These act right after that floor is seeded, and
+ * the same way before page 51, which has its own data. Data only: nothing here touches scoring. All off in the gate run. */
+const count = (name: string): number => {
+  const n = Number(process.env[name] ?? "0");
+  if (!Number.isInteger(n) || n < 0 || n > 60) throw new Error(`${name} must be a whole number from 0 to 60`);
+  return n;
+};
+const FLOOR = {
+  longNames: process.env.FIDELITY_FLOOR_LONG_NAMES === "1",
+  people: count("FIDELITY_FLOOR_MORE_PEOPLE"),
+  entries: count("FIDELITY_FLOOR_MORE_ENTRIES"),
+  openStop: process.env.FIDELITY_FLOOR_OPEN_STOP === "1",
+  lines: count("FIDELITY_FLOOR_MORE_LINES"),
+};
+/** Python that changes the seeded floor and prints what is there afterwards, so that a switch without effect is seen. Entries
+ * beyond the pieces that are left are recorded and taken back; both kinds of line stand in the lists. */
+const moreFloor = (username: string): string => `
+import uuid
+from datetime import timedelta
+from platform_core.devtools import phase05_factories as f5
+from platform_core.devtools.engine_fixtures import caller
+from platform_core.engine.context import db_now
+from platform_core.identity.models import User
+from platform_core.production import downtimes, floor
+from platform_core.production.models import ActivityParticipant, BatchOperation, ProductionDowntime, ProductionReasonCode, ProductionStation, QuantityLedgerEntry
+from platform_core.resources.models import LineInstance
+from platform_core.workforce.models import WorkforceMember
+u = User.objects.get(username="${username}")
+me = caller(u)
+line = LineInstance.objects.get(code="SYN-L1-${RUN.toUpperCase()}")
+def key(): return f"syn-{uuid.uuid4()}"
+act = ActivityParticipant.objects.get(member__user=u, to_at=None, activity__state="RUNNING").activity
+def out(): return floor.record_output(me, act.pk, good_qty=1, idempotency_key=key())
+def version(): return BatchOperation.objects.get(pk=act.batch_operation_id).row_version
+n, keep = ${String(FLOOR.entries)}, min(${String(FLOOR.entries)}, 3)
+for i in range((n - keep) // 2):
+    floor.reverse_entry(me, out().pk, reason="برگشت ساختگی", expected_version=version(), idempotency_key=key())
+for i in range(keep): out()
+for i in range(${String(FLOOR.people)}):
+    f5.member(home_line=line, display_label=f"نفر ساختگی افزوده {i + 1}")
+if ${FLOOR.openStop ? "True" : "False"}:
+    stop = ProductionReasonCode.objects.filter(kind="LINE_STOP", status="ACTIVE").order_by("title_fa").first()
+    downtimes.start_downtime(me, line_id=line.pk, reason_code_id=stop.pk, started_at=db_now() - timedelta(minutes=1))
+${FLOOR.lines > 0 ? moreLines(FLOOR.lines) : ""}
+if ${FLOOR.longNames ? "True" : "False"}:
+    for ln in LineInstance.objects.all():
+        LineInstance.objects.filter(pk=ln.pk).update(title_fa=f"{ln.title_fa} دوخت سفارشی مجلسی زنانه با پرداخت دستی")
+    for m in WorkforceMember.objects.filter(home_line=line):
+        WorkforceMember.objects.filter(pk=m.pk).update(display_label=f"{m.display_label} سیدمحمدرضا حسینی طباطبایی یزدی‌نژاد")
+    for st in ProductionStation.objects.filter(line__code__endswith="-${RUN.toUpperCase()}"):
+        ProductionStation.objects.filter(pk=st.pk).update(title_fa=f"{st.title_fa} دوخت و پرداخت نهایی دسته و بند")
+print("FLOOR: people", WorkforceMember.objects.filter(home_line=line).count(), "| entries of the line", QuantityLedgerEntry.objects.filter(batch_operation__line=line).count(),
+      "| open stops", ProductionDowntime.objects.filter(line=line, status="OPEN").count(), "| lines", LineInstance.objects.count(),
+      "| longest names", max(len(x.title_fa) for x in LineInstance.objects.all()), max(len(m.display_label) for m in WorkforceMember.objects.filter(home_line=line)))
+`;
+const LONG51 = process.env.FIDELITY_LONG_NAMES === "1" || FLOOR.longNames;
+const MORE51 = Math.max(MORE_LINES, FLOOR.entries);
 /** Page 51 (07.5): orders and instruments of the maintenance officer, seeded right before the page like the shop floor below.
- * The two aids above count here too: more machines, orders and instruments, and long names. */
+ * The aids above count here too: more machines, orders and instruments, long names, and one more machine that is down. */
 const seed51 = (username: string): string => `
 from platform_core.identity.models import User as _U51
 from platform_core.devtools import phase05_factories as f5
@@ -263,13 +321,19 @@ from platform_core.devtools.engine_fixtures import give_role
 from platform_core.maintenance.models import Downtime, Machine
 u = _U51.objects.get(username="${username}")
 give_role(u, "maintenance_officer")
-if ${process.env.FIDELITY_LONG_NAMES === "1" ? "True" : "False"}:
+if ${LONG51 ? "True" : "False"}:
     Machine.objects.update(title_fa="ماشین ساختگی دوخت سنگین دو سوزن با نام بلند برای آزمون نمایش (داده ساختگی)")
-for i in range(${String(MORE_LINES)}):
+for i in range(${String(MORE51)}):
     f5.machine(u, title_fa=f"ماشین ساختگی افزوده {i + 1}")
+if ${FLOOR.openStop ? "True" : "False"}:
+    import datetime as _dt
+    from platform_core.devtools.engine_fixtures import caller as _c
+    from platform_core.maintenance import register as _reg
+    from platform_core.engine.context import db_now as _now
+    _reg.record_downtime(_c(u), machine_id=f5.machine(u, title_fa="ماشین ساختگی خراب").pk, kind="BREAKDOWN", reason_text="خرابی ساختگی", start_at=_now() - _dt.timedelta(minutes=30))
 broken = Machine.objects.filter(pk__in=Downtime.objects.filter(kind="BREAKDOWN", status="OPEN").values("machine"))
 rest = Machine.objects.exclude(pk__in=broken.values("pk")).order_by("code")
-${maint51Py(RUN, { mnt: "u", machines: "[*broken, *rest]", more: MORE_LINES, long: process.env.FIDELITY_LONG_NAMES === "1" })}
+${maint51Py(RUN, { mnt: "u", machines: "[*broken, *rest]", more: MORE51, long: LONG51 })}
 `;
 const PAGES7 = ["22", "23", "28", "48"];
 const seed7 = (username: string): string => `
@@ -634,6 +698,7 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
     }
     if (!floor && PAGES7.includes(page)) {
       runPython(seed7(sd.person.username));
+      if (Object.values(FLOOR).some(Boolean)) console.log(runPython(moreFloor(sd.person.username)).trim());
       floor = true;
       await s.page.reload(); // the viewer has new roles
     }

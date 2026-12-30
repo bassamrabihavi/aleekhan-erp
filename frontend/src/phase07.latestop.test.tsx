@@ -157,7 +157,7 @@ describe("page 28, refusals of a stop say what to do (REV-1223)", () => {
   });
 
   it("the late stop: a wrong hour is explained while typing, «9:00» is one; the refusals and the rule that is off", async () => {
-    const answers = [refusal("ended_at", "INVALID"), refusal("started_at", "INVALID"), refusal("late_reason", "LATE_STOP_RULE_NOT_APPROVED", { code: "RULE_NOT_APPROVED", decision_id: "DEC-068" })];
+    const answers = [refusal("ended_at", "INVALID"), refusal("started_at", "INVALID"), refusal("late_reason", "LATE_STOP_RULE_NOT_APPROVED", { code: "RULE_NOT_APPROVED", decision_id: "DEC-159" })];
     show("production_manager", undefined, () => answers.shift() ?? json(row(), 201));
     const user = await openStop();
     await user.click(screen.getByTestId("late-open"));

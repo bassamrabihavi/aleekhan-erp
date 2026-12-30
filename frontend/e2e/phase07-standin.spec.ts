@@ -1,5 +1,5 @@
 // PHASE_07 / 07.4 E2E of page 28: the supervisor who has to check a handover is absent; the production manager names
-// another one (packet part 4, question 6, provisional), against the real stack. Synthetic data only.
+// another one (DEC-161), against the real stack. Synthetic data only.
 import { expect, test, type Page } from "@playwright/test";
 
 import { expectNoAxeViolations } from "./phase01-helpers";
@@ -72,7 +72,7 @@ test("the production manager sees what waits and what changes; two taps are one 
   await p.getByTestId("reason-input").fill("دلیل ساختگی آزمون");
   await expectNoAxeViolations(p);
   await shots7(p, "28-standin");
-  expect(await p.getByTestId("standin-dialog").locator("button:not(.btn--link), textarea, label.p7choices__item").evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.outerHTML.slice(0, 80)))).toEqual([]);
+  expect(await p.getByTestId("standin-dialog").locator("button, textarea, label.p7choices__item").evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.outerHTML.slice(0, 80)))).toEqual([]);
   await p.getByTestId("step-go").dblclick();
   await expect(p.getByTestId("saved")).toContainText(/سرپرست ساختگی سوم .*به‌جای سرپرست ساختگی خط یک/);
   expect(w).toHaveLength(1);

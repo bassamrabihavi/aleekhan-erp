@@ -8,7 +8,7 @@ import type { MaintenanceOrder, MeasuringInstrument } from "../api/phase07";
 
 /** Topic of the decisions the PHASE_07 rule gates name. */
 export const DECISION7: Readonly<Record<string, string>> = {
-  "DEC-068": "قاعده‌های موقت سالن: برگرداندن شمارش بین دو خط، ثبت دیرهنگام توقف و باطل کردن آن، جایگزینی سرپرست غایب و شروع کار روی خط دیگر", // rules without a number of their own; the reason below it names the one
+  "DEC-068": "شروع کار روی خط دیگر، جایگزینی سرپرست غایب و باطل کردن توقف دیرهنگام", // the server names these three so; the reason below it names the one
   "DEC-018": "کار بدون شبکه، دستگاه و برچسب",
   "DEC-113": "عدد SWU و اعتبار کار",
   "DEC-114": "یک سفارش در دو خط",
@@ -22,6 +22,10 @@ export const DECISION7: Readonly<Record<string, string>> = {
   "DEC-122": "مواد در کف سالن",
   "DEC-123": "لغو دستور کار آزادشده",
   "DEC-124": "دستور نگهداری و ابزار اندازه‌گیری",
+  "DEC-158": "برگرداندن شمارش تحویل بین دو خط",
+  "DEC-159": "ثبت دیرهنگام توقف خط",
+  "DEC-160": "شروع کار روی خط دیگر",
+  "DEC-161": "جایگزینی سرپرست غایب",
 };
 
 /** Persian text of every refusal reason and start blocker (production/refusals.py R7; src/phase07.test.tsx pins the
@@ -237,6 +241,8 @@ export function stopMinutes(stops: readonly { started_at: string; ended_at: stri
 
 /** A Latin text (a batch number) kept together inside a Persian one, where no element can stand: options, labels. */
 export const ltr = (x: string): string => `\u2066${x}\u2069`;
+/** A name in a plain text, with the username beside it when the server marks that somebody else has the same name (REV-1964). */
+export const nameText = (name: string, mark?: string | null): string => (mark ? `${name} (${ltr(mark)})` : name);
 
 /** «08:30» of what a person typed («۸:۳۰», "8:30"), or null. */
 export function hhmm(text: string): string | null {

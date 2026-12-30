@@ -25,7 +25,7 @@ import type { Intent } from "../lib/useIntent";
 import { useSaver, type Save } from "../lib/useSaver";
 import { moved, useSeen } from "../lib/useSeen";
 import { Denied, InfoButtons, SearchField, StatusFilter } from "./engTemplate";
-import { AlertsPanel, BatchNo, Choices, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, NoSwu, OfflineStrip, PiecesField, ReasonChoices, RefreshButton, RulesPanel, SavedStrip, SaveState, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep } from "./phase07Shared";
+import { AlertsPanel, BatchNo, Choices, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, NoSwu, OfflineStrip, PiecesField, ReasonChoices, RefreshButton, RulesPanel, ScrollBox, SavedStrip, SaveState, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep } from "./phase07Shared";
 
 const TITLE = "ترمینال اپراتور — ثبت سریع عملیات";
 const OWNER = "مالک: تولید. منبع: کارهای خط شما، دفتر تعداد تولید و شیفت باز خط. فقط کار خودتان نشان داده می‌شود.";
@@ -248,7 +248,7 @@ function Recent({ work, mayFix, blocked, onWrong, onMine, canMine }: { work: Ret
         {(x) => {
           const rows = x.recent_entries.filter((e) => (!t || e.serial_number.includes(t) || toFaDigits(e.serial_number).includes(toFaDigits(t)) || e.operation_title_fa.includes(t)) && (!status || (status === "REVERSED") === e.reversed));
           return (
-            <TableWrap>
+            <ScrollBox className="p3tablewrap" label="جدول ثبت‌های اخیر" what="ردیف" items="tbody tr" table>
               <table className="p3table p7table" data-testid="recent-table">
                 <thead><tr><th scope="col">زمان</th><th scope="col">سریال</th><th scope="col">عملیات</th><th scope="col">خروجی سالم</th><th scope="col">ضایعات</th><th scope="col">توقف (دقیقه)</th><th scope="col">وضعیت</th></tr></thead>
                 <tbody>
@@ -270,7 +270,7 @@ function Recent({ work, mayFix, blocked, onWrong, onMine, canMine }: { work: Ret
                 </tbody>
               </table>
               {x.recent_truncated ? <p className="field__hint">فقط ۱۰۰ ثبت آخر نشان داده شده است.</p> : null}
-            </TableWrap>
+            </ScrollBox>
           );
         }}
       </DataView>

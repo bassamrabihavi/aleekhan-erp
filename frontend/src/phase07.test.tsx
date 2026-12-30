@@ -785,6 +785,16 @@ describe("page 22, production lines", () => {
     expect(screen.getByTestId("resources-sub")).toHaveTextContent("۳ خط از ۵ خط، بقیه در جدول");
   });
 
+  it("every open stop and every machine that is down is an alert of its own, none is left out (REV-1961)", async () => {
+    const stop = (n: number) => ({ production_downtime_id: id(440 + n), line_id: LINE2, station_id: null, activity_id: null, reason_code_id: REASON, machine_downtime_id: null, started_at: NOW, ended_at: null, status: "OPEN", row_version: 1 });
+    const machine = (n: number) => ({ machine_id: id(420 + n), code: "SYN-M", title_fa: `ماشین خراب ${String(n)}`, resource_class_id: id(45), home_line_id: LINE, shared: false, slots_approved: 1, slots_proposed: null, status: "DOWN", row_version: 1 });
+    stub(MANAGER, lines({ "GET /production/downtimes": () => page([1, 2, 3, 4, 5].map(stop)), "GET /maintenance/machines": () => page([1, 2, 3].map(machine)) }));
+    renderAt(PAGE22);
+    await waitFor(() => { expect(screen.getAllByTestId("alert")).toHaveLength(9); }); // and the line without a shift
+    expect(screen.getByTestId("alerts-count")).toHaveTextContent("۹ مورد");
+    expect(screen.getByTestId("alerts")).toHaveTextContent("ماشین خراب 3 متوقف است");
+  });
+
   it("a day without an approved calendar is said, not counted as zero", async () => {
     stub(MANAGER, lines());
     renderAt(PAGE22);

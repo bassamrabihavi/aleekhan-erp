@@ -1,4 +1,4 @@
-// Page 28: the supervisor starts and resumes work for other people on his line (packet part 4, question 7, provisional).
+// Page 28: the supervisor starts and resumes work for other people on his line (DEC-160).
 //   * who works on another line than his own does not start by himself; the supervisor of that line does it for him;
 //   * the ready work of a batch comes with what stops it now, so a refusal is read before the button is pressed;
 //   * people of other lines are found by a part of the name (findLineHelpers): name, home line, at work now or not;
@@ -14,11 +14,11 @@ import { DataView } from "../components/DataView";
 import { Field } from "../components/Form";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toLatinDigits } from "../lib/jalali";
-import { clockFa, ltr, reason7 } from "../lib/labels07";
+import { clockFa, ltr, nameText, reason7 } from "../lib/labels07";
 import { useBatchWork, useLineBatches, useLineHelpers, useMachines7, useMachineStops, useMembers, useOpenActivities, usePausedWork, useStartNeeds, type BatchWork } from "../lib/queries07";
 import type { Intent } from "../lib/useIntent";
 import type { Save } from "../lib/useSaver";
-import { BatchNo, Choices, FactLines, StepDialog } from "./phase07Shared";
+import { BatchNo, Choices, FactLines, Name, StepDialog } from "./phase07Shared";
 
 interface Act { intent: Intent; save: Save; onClose: () => void }
 
@@ -69,6 +69,8 @@ interface Helper {
   absent: boolean;
   /** Found by name on another line: the title of his line, and whether he is at work now. */
   far?: { title: string | null; busy: boolean };
+  /** His username, when the server says that somebody else has the same name. */
+  mark?: string | null | undefined;
 }
 /** For a comparison of names as they are typed: one kind of yeh, kaf, space and digit. */
 const foldName = (s: string) => toFaDigits(s).replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/\u200c/g, " ").toLowerCase();
@@ -89,7 +91,7 @@ function refusedAlready(needs: StartNeeds | undefined, who: readonly Helper[], m
   const [kind, ...more] = needs.machine_classes;
   return [
     ...(who.length > needs.max_persons ? [needs.max_persons === 0 ? "این کار زمان انتظار است و نفر نمی‌گیرد؛ کسی را انتخاب نکنید." : `این کار حداکثر ${toFaDigits(needs.max_persons)} نفر می‌گیرد؛ نفر کمتری انتخاب کنید.`] : []),
-    ...(unskilled.length > 0 ? [`${unskilled.map((p) => p.name).join("، ")} مهارت لازم این کار را ${unskilled.length > 1 ? "ندارند" : "ندارد"}؛ نفر دیگری انتخاب کنید.`] : []),
+    ...(unskilled.length > 0 ? [`${unskilled.map((p) => nameText(p.name, p.mark)).join("، ")} مهارت لازم این کار را ${unskilled.length > 1 ? "ندارند" : "ندارد"}؛ نفر دیگری انتخاب کنید.`] : []),
     ...(more.length > 0 ? ["این کار چند نوع ماشین می‌خواهد و سامانه با یک ماشین آن را شروع نمی‌کند."] : kind && !machine ? [`این کار ماشین می‌خواهد (${kind.label_fa})؛ ماشین را انتخاب کنید.`] : []),
   ];
 }
@@ -115,9 +117,11 @@ export function StartForDialog({ line, lines, rows, stations, presence, worked, 
   const wanted = name.trim();
   const found = useLineHelpers(lineId, wanted);
   const searched = wanted.length >= 2;
-  const far = (found.data?.items ?? []).filter((h) => !near.some((p) => p.id === h.member_id)).map((h): Helper => ({ id: h.member_id, name: h.display_label, line: h.home_line_id, absent: false, far: { title: h.home_line_title_fa, busy: h.busy } }));
-  // a chosen person stays in the list, also when the search is about another name
+  const far = (found.data?.items ?? []).filter((h) => !near.some((p) => p.id === h.member_id)).map((h): Helper => ({ id: h.member_id, name: h.display_label, line: h.home_line_id, absent: false, mark: h.name_mark, far: { title: h.home_line_title_fa, busy: h.busy } }));
+  // a chosen person stays in the list, also when the search is about another name; who is taken out again stays until that
+  // name changes, so the focus stays on his line (REV-1963)
   const [who, setWho] = useState<readonly Helper[]>([]);
+  const [left, setLeft] = useState<readonly Helper[]>([]);
   const isIn = (id: string) => who.some((p) => p.id === id);
   const needs = useStartNeeds(at === "people" ? item?.operation ?? "" : "", item?.rework ?? null, who.map((p) => p.id));
   const [station, setStation] = useState("");
@@ -170,15 +174,16 @@ export function StartForDialog({ line, lines, rows, stations, presence, worked, 
     ];
   };
   // who is chosen stays where he stands, so the focus stays with him; what was typed last filters both parts at once
-  const matches = (p: Helper) => isIn(p.id) || !wanted || foldName(p.name).includes(foldName(wanted));
-  const gone = who.filter((p) => !near.some((x) => x.id === p.id) && !far.some((x) => x.id === p.id));
-  const others = [...(searched ? far : far.filter((p) => isIn(p.id))), ...gone].sort((a, b) => a.name.localeCompare(b.name, "fa"));
+  const stays = (id: string) => isIn(id) || left.some((p) => p.id === id);
+  const matches = (p: Helper) => stays(p.id) || !wanted || foldName(p.name).includes(foldName(wanted));
+  const gone = [...who, ...left.filter((p) => !isIn(p.id))].filter((p) => !near.some((x) => x.id === p.id) && !far.some((x) => x.id === p.id));
+  const others = [...(searched ? far : far.filter((p) => stays(p.id))), ...gone].sort((a, b) => a.name.localeCompare(b.name, "fa"));
   const shown = [...near, ...others].filter(matches);
   const stopped = item ? whyNot(item.blockers) : "این کار دیگر آماده نیست؛ کار دیگری انتخاب کنید.";
   const checking = needs.isFetching && (needs.isPending || needs.isPlaceholderData);
   const refused = refusedAlready(needs.data, who, useMachine);
   const nobody = needs.data?.max_persons === 0; // waiting time begins without people
-  const names = who.map((p) => p.name).join("، ");
+  const names = who.map((p) => nameText(p.name, p.mark)).join("، ");
   const done = (out: unknown) => {
     const a = (out as { data: Activity }).data;
     return [`${item?.title ?? "کار"}${names ? ` برای ${names}` : ""} شروع شد.`, ...(a.overlap_flag ? ["یکی از نفرات هم‌زمان کار باز دیگری هم دارد؛ این کار علامت خورد."] : []), ...a.warnings.map(reason7)].join(" ");
@@ -203,7 +208,7 @@ export function StartForDialog({ line, lines, rows, stations, presence, worked, 
           )}
         </DataView>
       )}
-      <Field label="جستجوی نام" hint="با دو حرف یا بیشتر، نفرات خط‌های دیگر هم پیدا می‌شوند.">{(id, hintId) => <input id={id} className="input p7select" autoComplete="off" maxLength={64} aria-describedby={hintId} value={name} onChange={(e) => { setName(e.target.value); }} data-testid="start-for-name" />}</Field>
+      <Field label="جستجوی نام" hint="با دو حرف یا بیشتر، نفرات خط‌های دیگر هم پیدا می‌شوند.">{(id, hintId) => <input id={id} className="input p7select" autoComplete="off" maxLength={64} aria-describedby={hintId} value={name} onChange={(e) => { setName(e.target.value); setLeft([]); }} data-testid="start-for-name" />}</Field>
       <DataView query={members} loading="در حال دریافت نفرات…" errorTitle="نفرات این خط دریافت نشد">
         {() => (
           <fieldset className="p7choices" data-testid="start-for-people">
@@ -212,8 +217,8 @@ export function StartForDialog({ line, lines, rows, stations, presence, worked, 
               const said = notes(p);
               return (
                 <label key={p.id} className="p7choices__item">
-                  <input type="checkbox" checked={isIn(p.id)} disabled={!isIn(p.id) && who.length >= 20} onChange={(e) => { setWho((w) => (e.target.checked ? [...w, p] : w.filter((x) => x.id !== p.id))); }} data-testid="start-for-person" />
-                  <span className="p7choices__text"><strong>{p.name}</strong>{said.length > 0 ? <small data-testid="start-for-note">{said.join(" ")}</small> : null}</span>
+                  <input type="checkbox" checked={isIn(p.id)} disabled={!isIn(p.id) && who.length >= 20} onChange={(e) => { setWho((w) => (e.target.checked ? [...w, p] : w.filter((x) => x.id !== p.id))); if (!e.target.checked) setLeft((l) => [...l.filter((x) => x.id !== p.id), p]); }} data-testid="start-for-person" />
+                  <span className="p7choices__text"><strong><Name name={p.name} mark={p.mark} /></strong>{said.length > 0 ? <small data-testid="start-for-note">{said.join(" ")}</small> : null}</span>
                 </label>
               );
             })}

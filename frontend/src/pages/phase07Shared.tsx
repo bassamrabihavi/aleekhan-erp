@@ -171,6 +171,11 @@ export function BatchNo({ no }: { no: string }) {
   return <bdi dir="ltr" data-testid="batch-no">{no}</bdi>;
 }
 
+/** The name of a person to choose, with his username when somebody else has the same name (REV-1964). */
+export function Name({ name, mark }: { name: string; mark?: string | null | undefined }) {
+  return mark ? <>{name} <bdi dir="ltr" className="p7mark" data-testid="name-mark">{mark}</bdi></> : <>{name}</>;
+}
+
 /** Pieces: a large field for Persian or Latin digits with − / + (one hand, gloves). */
 export function PiecesField({ label, value, onChange, max, min = 1, testId = "pieces" }: { label: string; value: string; onChange: (v: string) => void; max?: number | undefined; min?: number; testId?: string }) {
   const now = pieces(value, 0);
@@ -207,6 +212,60 @@ export function Choices({ legend, options, value, onChange, testId, empty }: { l
         </label>
       ))}
     </fieldset>
+  );
+}
+
+// ------------------------------------------------------------------------------------------- scrolling inside a panel
+/** How many entries of a scrolling list are not whole in view, above and below. */
+interface Hidden { above: number; below: number }
+const NOTHING: Hidden = { above: 0, below: 0 };
+function hiddenIn(box: HTMLElement, items: string, line: HTMLElement | null): Hidden {
+  // the line itself takes room: when everything fits without it, it goes
+  const room = box.clientHeight + (line ? line.offsetTop + line.offsetHeight - box.offsetTop - box.offsetHeight : 0);
+  if (box.scrollHeight <= Math.max(room, box.clientHeight + 1)) return NOTHING;
+  const top = box.getBoundingClientRect().top + box.clientTop;
+  const head = box.querySelector("thead")?.getBoundingClientRect().height ?? 0; // it stays in view and covers the rows behind it
+  const out = { above: 0, below: 0 };
+  for (const e of box.querySelectorAll(items)) {
+    const r = e.getBoundingClientRect();
+    if (r.top < top + head - 2) out.above += 1;
+    if (r.bottom > top + box.clientHeight + 2) out.below += 1;
+  }
+  return out;
+}
+
+/** A list that keeps to the room of its panel and scrolls inside (REV-1961). As long as an entry is cut or out of view, a line
+ * under the list says how many there are above and below; the list can then be reached and moved with the keyboard. A panel
+ * without a limited height shows everything and no line. `items`: selector of the entries; `what`: their name. */
+export function ScrollBox({ label, what, items, className = "", table = false, testId = "scroll-box", children }: { label: string; what: string; items: string; className?: string; table?: boolean; testId?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const lineRef = useRef<HTMLParagraphElement>(null);
+  const [hidden, setHidden] = useState<Hidden>(NOTHING);
+  // after every render: the entries may have changed; an observer reports once when it starts, and then on every new size
+  useEffect(() => {
+    const box = ref.current;
+    if (!box || typeof ResizeObserver === "undefined") return undefined;
+    const look = () => { const h = hiddenIn(box, items, lineRef.current); setHidden((was) => (was.above === h.above && was.below === h.below ? was : h)); };
+    const sizes = new ResizeObserver(look);
+    sizes.observe(box);
+    for (const e of box.children) sizes.observe(e);
+    box.addEventListener("scroll", look, { passive: true });
+    return () => { sizes.disconnect(); box.removeEventListener("scroll", look); };
+  });
+  const more = hidden.above > 0 || hidden.below > 0;
+  return (
+    <>
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be reachable by keyboard */}
+      <div ref={ref} className={`p7scroll ${className}`.trim()} role="region" aria-label={label} tabIndex={table || more ? 0 : undefined} data-testid={testId}>
+        {children}
+      </div>
+      {more ? (
+        <p ref={lineRef} className="p7scroll__more" data-testid="scroll-more">
+          {hidden.above > 0 ? <span><span aria-hidden="true">↑ </span>{toFaDigits(hidden.above)} {what} بالاتر</span> : null}
+          {hidden.below > 0 ? <span><span aria-hidden="true">↓ </span>{toFaDigits(hidden.below)} {what} پایین‌تر</span> : null}
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -255,16 +314,18 @@ export function AlertsPanel({ items, loading = false }: { items: Alert7[]; loadi
         <h2 id="p7-alerts">هشدارها و تصمیم‌های لازم</h2>
         <span className="p3pill" data-testid="alerts-count">{loading ? "…" : `${toFaDigits(items.length)} مورد`}</span>
       </div>
-      <ul className="p6alerts p7alerts">
-        {items.length === 0 && !loading ? <li className="p6alerts__item p6alerts__item--info"><Icon name="check" size={16} /><span>هشداری نیست.</span></li> : null}
-        {items.map((a) => (
-          <li key={a.key} className={a.tone === "danger" ? "p6alerts__item" : `p6alerts__item p6alerts__item--${a.tone}`} data-testid="alert">
-            <Icon name={a.tone === "info" ? "check" : "alert"} size={16} />
-            <span>{a.text}</span>
-            {a.action}
-          </li>
-        ))}
-      </ul>
+      <ScrollBox label="فهرست هشدارها" what="هشدار" items=".p6alerts__item">
+        <ul className="p6alerts p7alerts">
+          {items.length === 0 && !loading ? <li className="p6alerts__item p6alerts__item--info"><Icon name="check" size={16} /><span>هشداری نیست.</span></li> : null}
+          {items.map((a) => (
+            <li key={a.key} className={a.tone === "danger" ? "p6alerts__item" : `p6alerts__item p6alerts__item--${a.tone}`} data-testid="alert">
+              <Icon name={a.tone === "info" ? "check" : "alert"} size={16} />
+              <span>{a.text}</span>
+              {a.action}
+            </li>
+          ))}
+        </ul>
+      </ScrollBox>
     </section>
   );
 }
@@ -285,17 +346,19 @@ export function EventsPanel({ items, empty, loading = false }: { items: Event7[]
         <h2 id="p7-events">تسک‌ها و رویدادهای اخیر</h2>
         {items.length > 3 ? <button type="button" className="btn btn--link btn--small" aria-expanded={all} onClick={() => { setAll((x) => !x); }} data-testid="events-all">{all ? "کمتر" : "مشاهده تاریخچه"}</button> : null}
       </div>
-      <ul className="p3tasks p7tasks">
-        {loading ? <li className="p3tasks__item">در حال دریافت…</li> : null}
-        {!loading && items.length === 0 ? <li className="p3tasks__item"><span className="p3tasks__dot p3tasks__dot--ok" aria-hidden="true" />{empty}</li> : null}
-        {shown.map((e) => (
-          <li key={e.key} className="p3tasks__item" data-testid="event">
-            <span className={e.tone === "ok" ? "p3tasks__dot p3tasks__dot--ok" : "p3tasks__dot"} aria-hidden="true" />
-            <span className="p7tasks__text">{e.text}</span>
-            <span className="muted">{e.at}</span>
-          </li>
-        ))}
-      </ul>
+      <ScrollBox className={all ? "p7scroll--whole" : ""} label="فهرست رویدادها" what="رویداد" items=".p3tasks__item">
+        <ul className="p3tasks p7tasks">
+          {loading ? <li className="p3tasks__item">در حال دریافت…</li> : null}
+          {!loading && items.length === 0 ? <li className="p3tasks__item"><span className="p3tasks__dot p3tasks__dot--ok" aria-hidden="true" />{empty}</li> : null}
+          {shown.map((e) => (
+            <li key={e.key} className="p3tasks__item" data-testid="event">
+              <span className={e.tone === "ok" ? "p3tasks__dot p3tasks__dot--ok" : "p3tasks__dot"} aria-hidden="true" />
+              <span className="p7tasks__text">{e.text}</span>
+              <span className="muted">{e.at}</span>
+            </li>
+          ))}
+        </ul>
+      </ScrollBox>
     </section>
   );
 }

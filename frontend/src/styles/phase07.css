@@ -253,6 +253,17 @@ dd .p7none {
 }
 
 /* ---- current work (23) ---- */
+/* the two figures give way first when a long name needs more lines, so the panel keeps its height (page 23) */
+.p7work {
+  display: flex;
+  flex-direction: column;
+}
+.p7work > * {
+  flex: none;
+}
+.p7work > .p7tiles {
+  flex: 1 0 auto;
+}
 .p7tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -267,7 +278,7 @@ dd .p7none {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 112px;
+  min-height: 72px;
   border: 1px solid var(--color-line);
   border-radius: 12px;
   background: var(--color-info-tint);
@@ -375,6 +386,102 @@ dd .p7none {
   white-space: normal;
   text-align: center;
 }
+/* The table and the alerts keep the height of the picture (phase07-fit.css) whatever they hold, so the panels below stay
+   where they are (REV-1961): the list takes the room its panel leaves and scrolls inside, with a line under it that says how
+   many entries are out of view. Its smallest height keeps two lines readable when head and notes need more room. */
+.p7t [data-fid="table"],
+.p7t [data-fid="alerts"] {
+  display: flex;
+  flex-direction: column;
+}
+.p7t [data-fid="table"] > *,
+.p7t [data-fid="alerts"] > * {
+  flex: none;
+}
+/* beside each other: the columns have the height of the picture, and the list takes what the panel above it leaves */
+@media (min-width: 1101px) {
+  .p7t .p7t__main > [data-fid="table"],
+  .p7t .p7t__side > [data-fid="alerts"] {
+    flex: 1 0 auto;
+    min-height: 0;
+  }
+}
+.p7t .p3panel > .p7scroll {
+  flex: 1 1 0;
+  min-height: 120px;
+  overflow: auto;
+  overscroll-behavior: auto;
+}
+.p7t [data-fid="alerts"] > .p7scroll {
+  min-height: 60px;
+}
+/* the last three events: long names wrap and scroll; the history somebody opens is shown whole */
+.p7t [data-fid="tasks"] > .p7scroll {
+  display: flex;
+  flex-direction: column;
+  min-height: 80px;
+}
+.p7t [data-fid="tasks"] > .p7scroll > .p7tasks {
+  flex: 1 0 auto;
+}
+.p7t [data-fid="tasks"] > .p7scroll--whole {
+  flex: 1 0 auto;
+  overflow: visible;
+}
+.p7t [data-fid="alerts"] {
+  padding-block-end: 8px;
+}
+.p7t [data-fid="alerts"] .p3panel__head {
+  margin-block-end: 8px;
+}
+.p7scroll:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+.p7t [data-fid="table"] thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--color-surface-muted);
+}
+.p7scroll__more {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  gap: 16px;
+  margin: 4px 0 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: 18px;
+}
+/* one column: the alerts close the page and have no picture, so they show everything */
+@media (max-width: 1100px) {
+  .p7t [data-fid="alerts"] > .p7scroll {
+    flex: none;
+    overflow: visible;
+  }
+}
+/* 44 px to press (REV-1962): the button of an alert fills its line, the text buttons of a dialog have their own height */
+.p7alerts .p6alerts__item:has(> .btn) {
+  padding-block: 0;
+}
+.p7alerts .p6alerts__item > .btn {
+  flex: none;
+  min-height: 44px;
+}
+.p7step .btn--link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-width: 44px;
+  min-height: 44px;
+  text-align: start;
+}
+.p7mark {
+  color: var(--color-muted);
+  font-weight: var(--font-weight-medium);
+}
 .p7why {
   margin: 0 0 8px;
   font-weight: var(--font-weight-bold);
@@ -392,6 +499,7 @@ dd .p7none {
 }
 .p7t .p7tasks {
   flex: 1;
+  gap: 4px;
   display: grid;
   grid-auto-rows: 1fr;
   margin: 0;
@@ -817,7 +925,7 @@ dd .p7none {
 /* more alerts than fit: they scroll here, the head says how many there are */
 .p7hall__scroll {
   flex: 1 1 0;
-  min-height: 80px;
+  min-height: 58px; /* with the line that says how many are out of view (22 px) 80 px */
   overflow-y: auto;
 }
 .p7hall__pair {
