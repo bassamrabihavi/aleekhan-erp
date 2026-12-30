@@ -14,12 +14,12 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_11 (دستیار AI، قوانین پویا و مانیتورینگ)
-COMMIT SHA: 4cb9f688 (last round, on top of 4ce59a59, which has the PHASE_06 branch up to migration 0063)
+COMMIT SHA: 4cb9f688 (last round, on top of 4ce59a59, which has the PHASE_06 branch up to migration 0063; merged afterwards with that branch up to 0064 in 5eec71a2 and 014bb14b)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: PREPARATORY, not started. PARTIAL in the sense of the report schema
 TIME OF REPORT (UTC): 2026-12-30
 IMPLEMENTER: Claude Code (aleekhan-implementer); machine cloud-vm (ALEEKHAN_PRIVATE_DIR not set)
-SOURCE BASELINE: handoff v1.0, 03_PHASE_PLAN/PHASE_11.md; DECISION_LOG as merged in a544b55f (it still calls DEC-139 PROVISIONAL; the row for the answer of 2026-12-30 is not in it yet); no private source read
+SOURCE BASELINE: handoff v1.0, 03_PHASE_PLAN/PHASE_11.md; DECISION_LOG of ef35f139 (DEC-139 APPROVED), merged after the review; no private source read
 ```
 
 Companions: `TRACE_MAP.md` (requirement to code, test, evidence), `OPEN_ITEMS.md` (decisions, integration, IT, limits), `UAT_HOWTO_FA.md`.
@@ -55,7 +55,9 @@ Acceptance: AI-01, AI-02 and SEC-02 have tests and evidence (`TRACE_MAP.md` sect
 | REV-1252..1255 | 6ebbb524 | `step-8/REVIEW_R3.md` PASS with REV-1261..1263 (P3) |
 | REV-1261..1263 | 45951b3d | `step-8/REVIEW_R4.md` PASS with REV-1271 (P2), 1272 and 1273 (P3) |
 | DEC-144 approved, DEC-139 (a) as a default | 6f6c5cd2 | the same |
-| Last round: REV-1271..1273, DEC-139 approved | 4cb9f688 | **none yet** |
+| REV-1271..1273, DEC-139 approved | 4cb9f688 | `step-8/REVIEW_R5.md` PASS with REV-1281, 1283, 1284 (P3) and 1282 (P2) |
+| Merge of the PHASE_06 branch with migration 0064 | 5eec71a2, 014bb14b | the same |
+| REV-1281..1284, decision log with DEC-139 approved | the commit after ef35f139 was merged | **none**; runs after the merge: `logs/r8-*` |
 
 `step-5/REPORT.json` was written afterwards from its `REPORT.md`; it has no new claim.
 

@@ -16,9 +16,9 @@ Engineering and Production, 2026-12-24 11:33 UTC) opens standard / policy approv
 PHASE_11 DEC-110 (what the assistant may
 send), DEC-111 (who approves and publishes a rule), DEC-133 (what page 47 covers), DEC-136 (dynamic fields and
 form layouts), DEC-137 (how long the texts of the assistant are kept), DEC-135 (two people for a rollback
-and for the retirement of a field; default since 2026-12-24, confirmed the same day) and DEC-144 (which scope
-of a rule wins; default since 2026-12-24, confirmed 2026-12-27). PROVISIONAL, not answered by the employer:
-DEC-139 (failed jobs and events on the web).
+and for the retirement of a field; default since 2026-12-24, confirmed the same day), DEC-144 (which scope
+of a rule wins; default since 2026-12-24, confirmed 2026-12-27) and DEC-139 (failed jobs and events on the
+web; default since 2026-12-28, confirmed 2026-12-30).
 Governance decisions approved in ``control/`` (e.g. DEC-045 about the backup drill) are not business
 rules and do not belong here.
 """
