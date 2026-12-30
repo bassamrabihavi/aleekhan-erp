@@ -22,6 +22,7 @@ from platform_core.production import models as m
 from platform_core.production import startfor
 from platform_core.production.refusals import R7
 from platform_core.workforce.models import SkillValidity, WorkforceMember
+from platform_core.workforce.namesakes import marked
 
 from .phase07_floor import Doubles, doubles, new_line, refuses, supervisor
 from .phase07_plant import Plant
@@ -88,6 +89,21 @@ def test_people_of_one_name_are_told_apart(plant: Plant) -> None:
     assert (marks()[a.pk], marks()[b.pk]) == (login[one.user_id], login[two.user_id])
     WorkforceMember.objects.filter(pk=a.pk).update(display_label="SYN علی رضایی دوم")
     assert marks()[a.pk] is None
+
+
+def test_the_list_of_people_marks_them_without_a_query_for_each(plant: Plant) -> None:
+    """The same mark for everybody of a line, in ``/resources/workforce`` and in the presence."""
+    same = f"SYN نام یکی {SYN}"
+    with CaptureQueriesContext(connection) as few:
+        list(marked(WorkforceMember.objects.filter(home_line=plant.line)))
+    pair = [plant.person(plant.line, display_label=same) for _ in range(2)]
+    with CaptureQueriesContext(connection) as many:
+        people = marked(WorkforceMember.objects.filter(home_line=plant.line))
+        found = {p.pk: p.name_mark for p in people}  # type: ignore[attr-defined]
+    assert found == {plant.member.pk: None} | {
+        p.pk: User.objects.get(pk=who.user_id).username for who, p in pair
+    }
+    assert len(few) == len(many) == 1
 
 
 def test_busy_is_open_work_anywhere(plant: Plant) -> None:

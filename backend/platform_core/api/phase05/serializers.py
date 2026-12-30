@@ -354,6 +354,11 @@ def member(m: WorkforceMember) -> dict[str, Any]:
     }
 
 
+def listed_member(m: WorkforceMember) -> dict[str, Any]:
+    """In the list, where people of one name stand together (REV-1964, ``workforce.namesakes``)."""
+    return {**member(m), "name_mark": m.name_mark}  # type: ignore[attr-defined]
+
+
 def skill(s: SkillValidity) -> dict[str, Any]:
     return {
         "skill_validity_id": str(s.pk),

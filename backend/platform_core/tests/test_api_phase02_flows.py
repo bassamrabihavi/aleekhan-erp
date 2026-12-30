@@ -167,6 +167,8 @@ def test_customers_brands_numbers_search_duplicate_warning_and_412() -> None:
     assert int(c2["customer_no"].rsplit("-", 1)[1]) > int(c1["customer_no"].rsplit("-", 1)[1])
     found = ok(get(t.c["viewer"], path, {"q": name.replace("ي", "ی").replace("ك", "ک")[:20]}), path, "get")
     assert {x["customer_id"] for x in found["items"]} >= {c1["customer_id"], c2["customer_id"]}
+    # PostgreSQL has no NUL in a text
+    refused(get(t.c["viewer"], path, {"q": "a\x00b"}), path, "get", 400, "VALIDATION_FAILED", "INVALID")
     one = f"/identity/customers/{c1['customer_id']}"
     r = get(t.c["viewer"], one)
     got = ok(r, "/identity/customers/{customer_id}", "get")

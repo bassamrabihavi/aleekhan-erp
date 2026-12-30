@@ -3,8 +3,8 @@
 THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = rename + ``dependencies``.
 
 Forward: the six reasons of a line stop (F-3, part of DEC-119; employer card of 2026-12-24 08:26:36 UTC), ACTIVE, in his
-words. They name the decision instead of two people. ``outside_operator_control`` is his second answer to F-3 (DEC-119;
-register entry "F-3, control of the operator", employer card of 2026-12-30 13:48:34 UTC): all of the six except
+words. They name the decision instead of two people. ``outside_operator_control`` is his second answer to F-3 (DEC-165,
+APPROVED, employer card of 2026-12-30 13:48:34 UTC): all of the six except
 "مشکل کیفیت" are outside the control of the operator; the minutes of a stop for quality stay in his own figures. A
 database made before that answer has NULL there and is made anew. ``needs_machine`` is no answer of the employer but rule P07-INV-12: the minutes of a machine that
 stands come from its record in Maintenance, so the reason that says "the machine failed" names that record.

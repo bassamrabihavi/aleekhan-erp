@@ -44,9 +44,10 @@ APPROVED_BY_EMPLOYER = {
     "DEC-120": "(c)",
     "DEC-121": "(a)",
     "DEC-124": "(a)",
-    # cards of 2026-12-30: own line, an absent supervisor (voiding a late stop has no DEC number yet)
+    # cards of 2026-12-30: own line, an absent supervisor, voiding a wrong late stop
     "DEC-160": "(a)",
     "DEC-161": "(a)",
+    "DEC-164": "(a)",
     # PHASE_04 engine: DEC-011 (a) + the method sheet signed by Engineering and Production (2026-12-24 11:33
     # UTC)
     "DEC-011": "(a)",
@@ -59,7 +60,7 @@ def test_no_business_rule_approved_in_phase_00() -> None:
     (DEC-068 default, labelled as such): 06.8 = DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-097 (a) and the
     final wiring DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a), DEC-106 (a); 07.3 = DEC-113 to DEC-117
     (a); 07.4 = DEC-119 (a), DEC-120 (c), DEC-121 (a), DEC-124 (a), DEC-160 (a),
-    DEC-161 (a); all APPROVED."""
+    DEC-161 (a), DEC-164 (a); all APPROVED."""
     assert set(rules.APPROVED_RULE_DECISIONS) == PROVISIONAL_DEC068 | set(APPROVED_BY_EMPLOYER)
     for decision in PROVISIONAL_DEC068:
         assert rules.APPROVED_RULE_DECISIONS[decision].startswith("PROVISIONAL (DEC-068 default)"), decision

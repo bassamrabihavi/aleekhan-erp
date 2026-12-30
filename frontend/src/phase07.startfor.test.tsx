@@ -190,6 +190,28 @@ describe("page 28, work for other people", () => {
     expect(posts(calls)[0]?.body).toEqual({ member_ids: [id(15)] });
   });
 
+  it("two people of the own line with one name carry the mark too, before a start and before a resume (REV-1964)", async () => {
+    const twins = [{ ...member(ANNA, "علی رضایی", LINE), name_mark: "a.rezaei" }, { ...member(BEH, "علی رضایی", LINE), name_mark: "ali.rezaei2" }, { ...member(id(13), "ج ساختگی", LINE), name_mark: null }];
+    const calls = show({
+      "GET /resources/workforce": () => page(twins),
+      "GET /production/activities": (c) => page(c.params.get("state") === "PAUSED" ? [activity({ activity_id: ACT2, state: "PAUSED" })] : []),
+      [START]: () => json(activity(), 201),
+    });
+    const user = await openStart();
+    await user.click(screen.getByTestId("resume-for-open"));
+    expect(await screen.findByTestId("resume-for-work")).toHaveTextContent(/علی رضایی \(.ali\.rezaei2.\)/);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByTestId("start-for-open"));
+    await user.click((await screen.findAllByTestId("start-for-work-option"))[0] as HTMLElement);
+    await user.click(screen.getByTestId("step-go"));
+    await waitFor(() => { expect(screen.getAllByTestId("name-mark").map((x) => x.textContent)).toEqual(["a.rezaei", "ali.rezaei2"]); });
+    await user.click(screen.getByText("ali.rezaei2"));
+    await waitFor(() => { expect(screen.getByTestId("step-go")).toBeEnabled(); });
+    await user.click(screen.getByTestId("step-go"));
+    expect(await screen.findByTestId("saved")).toHaveTextContent(/علی رضایی \(.ali\.rezaei2.\) شروع شد/);
+    expect(posts(calls)[0]?.body).toEqual({ member_ids: [BEH] });
+  });
+
   it("waiting time takes nobody and starts without people", async () => {
     const calls = show({ [NEEDS]: (c) => json(needs(c, { max_persons: 0 })), [START]: () => json(activity({ participants: [] }), 201) });
     const user = await choosePeople(0);

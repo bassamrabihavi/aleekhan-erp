@@ -509,6 +509,22 @@ describe("page 28, line supervisor", () => {
     expect(screen.queryByRole("button", { name: /خروجی فایل|Excel|دانلود/ })).toBeNull();
   });
 
+  it("two people of one name are told apart in the people list, their figures and the presence (REV-1964)", async () => {
+    const twin = (n: number, mark: string | null) => ({ member_id: M[n], display_label: "علی رضایی", present: null, name_mark: mark });
+    stub(SUPERVISOR, supervisor({
+      [`GET /production/shifts/${SHIFT}/presence`]: () => json({ shift_instance_id: SHIFT, people: [twin(0, "a.rezaei"), twin(1, "ali.rezaei2")], recorded_at: null, row_version: 7 }),
+      [`GET /production/shifts/${SHIFT}/operator-performance`]: () => json({ shift_instance_id: SHIFT, rows: [perfRow(0, { display_label: "علی رضایی" })], as_of: NOW, truncated: false }),
+    }));
+    const user = userEvent.setup();
+    renderAt(PAGE28);
+    await waitFor(() => { expect(screen.getAllByTestId("name-mark").map((x) => x.textContent).sort()).toEqual(["a.rezaei", "ali.rezaei2"]); });
+    await user.click(screen.getByTestId("person-open")); // the one with figures
+    expect(screen.getByTestId("person-dialog")).toHaveTextContent(/علی رضایی \(.a\.rezaei.\)/);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByTestId("presence-open"));
+    expect(screen.getByRole("radiogroup", { name: /ali\.rezaei2/ })).toBeInTheDocument();
+  });
+
   it("presence: only what was marked is sent, with the version of the shift", async () => {
     const calls = stub(SUPERVISOR, supervisor({ [`POST /production/shifts/${SHIFT}/presence`]: () => json({ shift_instance_id: SHIFT, entries: [{ member_id: M[1], present: false }], row_version: 8 }) }));
     const user = userEvent.setup();

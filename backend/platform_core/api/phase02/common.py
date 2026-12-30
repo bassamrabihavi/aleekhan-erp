@@ -64,6 +64,8 @@ def search_q(request: Request, *fields: str) -> tuple[dict[str, Any], Q] | None:
         return None
     if not 1 <= len(raw) <= 100:
         raise ValidationFailed(errors=[FieldError("q", "PATTERN_MISMATCH")])
+    if "\x00" in raw:  # PostgreSQL has no such character in a text
+        raise ValidationFailed(errors=[FieldError("q", "INVALID")])
     needle = normalise(raw.strip())
     annotations: dict[str, Any] = {}
     cond = Q(pk__in=[])

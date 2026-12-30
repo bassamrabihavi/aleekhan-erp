@@ -283,7 +283,7 @@ def test_a_late_stop_is_recorded_once(plant: Plant, world: Doubles) -> None:
 
 
 def test_a_late_stop_is_voided_once_and_its_time_is_free_afterwards(plant: Plant, world: Doubles) -> None:
-    """Register entry "Late stop entered wrongly": two sessions; one against a new stop of that time."""
+    """DEC-164: two sessions; one against a new stop of that time."""
     at = tx(lambda: days_ago(open_shift(plant), 2)).planned_start_at
     cause = tx(lambda: f7.reason("LINE_STOP"))
     late = partial(

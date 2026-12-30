@@ -90,11 +90,12 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     "DEC-124": "APPROVED option (a) (employer 2026-12-24 04:36 UTC); 07.4; reports/phase-07/step-4/REPORT.md",
     # the hall board, with a display account of its own (card of 08:28 UTC)
     "DEC-121": "APPROVED option (a) (employer 2026-12-24 08:23 UTC); 07.4; reports/phase-07/step-4/REPORT.md",
-    # own work only on an own line; another supervisor for an absent one (cards of 2026-12-30). The third rule
-    # approved then, voiding a late stop that was entered wrongly, has no DEC number yet, so it cannot stand
-    # here: production/policy.py alone switches it
+    # own work only on an own line; another supervisor for an absent one; voiding a late stop that was
+    # entered wrongly (cards of 2026-12-30). DEC-165 of the same day (which stop reasons are outside the
+    # control of the operator) opens no operation, so it has no line here: migration 0702 holds the answer
     "DEC-160": "APPROVED option (a) (employer 2026-12-30 13:17 UTC); 07.4; reports/phase-07/step-4/REVIEW.md",
     "DEC-161": "APPROVED option (a) (employer 2026-12-30 13:17 UTC); 07.4; reports/phase-07/step-4/REVIEW.md",
+    "DEC-164": "APPROVED option (a) (employer 2026-12-30 13:17 UTC); 07.4; reports/phase-07/step-4/REVIEW.md",
     # PHASE_04 engine after the PHASE_06 Gate packet: DEC-011 time-study method sheet signed by Engineering
     # and Production (1405/10/03; delivered by the employer 2026-12-24 11:33 UTC, DECISION_LOG.md).
     # Implementation = engineering/time_method.py (the eight sheet items as constants and pure checks) +

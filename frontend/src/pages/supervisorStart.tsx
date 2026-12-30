@@ -78,8 +78,8 @@ const foldName = (s: string) => toFaDigits(s).replace(/ي/g, "ی").replace(/ك/g
 function useHelpers(presence: PresenceBoard | undefined, worked: readonly PerformanceRow[]) {
   const members = useMembers();
   const out = new Map<string, Helper>();
-  for (const m of members.data ?? []) out.set(m.member_id, { id: m.member_id, name: m.display_label, line: m.home_line_id, absent: false });
-  for (const p of presence?.people ?? []) out.set(p.member_id, { id: p.member_id, name: p.display_label, line: out.get(p.member_id)?.line, absent: p.present === false });
+  for (const m of members.data ?? []) out.set(m.member_id, { id: m.member_id, name: m.display_label, line: m.home_line_id, absent: false, mark: m.name_mark });
+  for (const p of presence?.people ?? []) out.set(p.member_id, { id: p.member_id, name: p.display_label, line: out.get(p.member_id)?.line, absent: p.present === false, mark: p.name_mark ?? out.get(p.member_id)?.mark });
   for (const r of worked) if (!out.has(r.member_id)) out.set(r.member_id, { id: r.member_id, name: r.display_label, line: undefined, absent: false });
   return { members, people: [...out.values()].sort((a, b) => a.name.localeCompare(b.name, "fa")) };
 }
@@ -251,7 +251,7 @@ export function ResumeForDialog({ rows, acts, presence, worked, intent, save, on
   const now = paused.find((a) => a.activity_id === picked?.activity_id);
   const gone = picked !== null && !now;
   const news = gone || (now && picked && now.row_version !== picked.row_version) ? { lines: gone ? ["این کار در این فاصله ادامه یافته یا بسته شده است."] : [], look: () => { setPicked(now ?? null); } } : null;
-  const names = (a: Activity) => [...new Set(a.participants.map((p) => p.member_id))].map((id) => people.find((p) => p.id === id)?.name ?? "یک نفر خارج از فهرست شما").join("، ");
+  const names = (a: Activity) => [...new Set(a.participants.map((p) => p.member_id))].map((id) => people.find((p) => p.id === id)).map((p) => (p ? nameText(p.name, p.mark) : "یک نفر خارج از فهرست شما")).join("، ");
   const blockers = (a: Activity): readonly string[] => {
     const all = about.data?.get(a.activity_id)?.operation?.start_blockers ?? [];
     return a.pass_kind === "REWORK" ? all.filter((x) => !NOT_FOR_REWORK.includes(x)) : all;

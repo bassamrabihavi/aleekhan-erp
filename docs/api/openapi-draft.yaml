@@ -381,7 +381,9 @@ info:
     `markTimeStandardRevalidation`; new `TimeStandardBasis`, `TimeAllowanceClass`. New refusal reasons
     RATING_NOT_ALLOWED, MATERIAL_CHANGE_NEEDS_NO_RESTUDY (400), SAMPLE_RULE_NOT_MET, ESTIMATE_CANNOT_REPLACE_MEASURED (409).
     PHASE_05: a published ESTIMATE or a standard flagged for re-study is used with a WARNING violation
-    (TIME_STANDARD_IS_ESTIMATE / TIME_STANDARD_RESTUDY_REQUIRED) and never makes a FIRM commitment.
+    (TIME_STANDARD_IS_ESTIMATE / TIME_STANDARD_RESTUDY_REQUIRED) and never makes a FIRM commitment. Amended in place
+    (PHASE_07 / 07.4 part 11, REV-1964, additive): `listWorkforceMembers` gives the optional `WorkforceMember.name_mark`; a
+    NUL character in a `q` parameter answers 400 VALIDATION_FAILED (INVALID).
 
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
@@ -44386,6 +44388,13 @@ components:
         row_version:
           type: integer
           minimum: 1
+        name_mark:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+          description: Only in listWorkforceMembers. The username of the person, only when another active user goes by the same
+            name (account or roster; Arabic and Persian letters are the same); else null. Also null for a person without an account.
     WorkforceMemberCreateRequest:
       type: object
       additionalProperties: false

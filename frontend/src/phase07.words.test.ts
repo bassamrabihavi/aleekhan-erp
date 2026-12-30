@@ -16,7 +16,8 @@ describe("words of the shop floor", () => {
 
   it("no page calls a rule «موقت»; each rule that can be switched off has a topic of its own", () => {
     expect(Object.entries(sources).filter(([, s]) => s.includes("موقت")).map(([f]) => f)).toEqual([]);
-    for (const part of ["خط دیگر", "سرپرست غایب", "باطل کردن توقف"]) expect(DECISION7["DEC-068"]).toContain(part);
+    for (const [d, part] of [["DEC-160", "خط دیگر"], ["DEC-161", "سرپرست غایب"], ["DEC-164", "باطل کردن توقف"]] as const) expect(DECISION7[d]).toContain(part);
+    expect(DECISION7["DEC-068"]).toBeUndefined(); // the server names each rule by its own number
     expect(DECISION7["DEC-158"]).toContain("برگرداندن شمارش");
     expect(DECISION7["DEC-159"]).toContain("ثبت دیرهنگام");
   });

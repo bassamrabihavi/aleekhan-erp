@@ -176,7 +176,7 @@ this branch ends at 0056 and other branches also add migrations.
 | `production_shift_instance` | line_id, business_date, calendar_revision_id, shift_id, planned_start / end, status, supervisor; replaced_supervisor?, supervisor_replaced_by?, _at?, supervisor_replace_reason | UNIQUE(line, business_date, shift); all four or none; the new supervisor ≠ the old one, ≠ who named him, ≠ who handed over |
 | `production_shift_target_revision`, `production_shift_presence` | revision_no, target, source, reason; member_id, present | append-only targets; UNIQUE(shift, member) |
 | `production_shift_handover`, `…_line` | snapshot figures, given_by, received_by, same_person, status; counted_qty? | one per shift instance; snapshot immutable |
-| `production_reason_code` | kind, code, title_fa, outside_operator_control, needs_machine, status | UNIQUE(kind, code); approver ≠ proposer; a row names either its proposer or the decision it comes from (`decision_id`). Seeded: the six reasons of a line stop (F-3, DEC-119, employer 2026-12-24 08:26:36 UTC) with `outside_operator_control` as he answered on 2026-12-30 13:48:34 UTC: all except «مشکل کیفیت»; nothing for pauses, scrap, rework, waste |
+| `production_reason_code` | kind, code, title_fa, outside_operator_control, needs_machine, status | UNIQUE(kind, code); approver ≠ proposer; a row names either its proposer or the decision it comes from (`decision_id`). Seeded: the six reasons of a line stop (F-3, DEC-119, employer 2026-12-24 08:26:36 UTC) with `outside_operator_control` as he answered on 2026-12-30 13:48:34 UTC (DEC-165): all except «مشکل کیفیت»; nothing for pauses, scrap, rework, waste |
 | `production_downtime` | line_id, station_id?, activity_id?, reason_code_id, machine_downtime_id?, started_at, ended_at?, late_reason, status, voided_by?, voided_at?, void_reason | ended > started; machine reference NOT NULL when the reason needs a machine; the service refuses a start before the day of the last shift of the line, or of an older open one (without a shift: today), unless the machine stop began earlier (REV-1031); a stop of a day that has ended is late: `late_reason` (DEC-159, 7.3.2) |
 | `production_station`, `production_terminal_device` | line_id, code, title; device_no, title, status, last_seen_at | UNIQUE(line, code); empty at start |
 | `production_offline_event` | device_event_id, device_id, device_seq, captured_by, kind, payload, payload_hash, device_time, received_at, clock_offset, result, transaction_id? | UNIQUE(device_event_id); UNIQUE(device, device_seq) among APPLIED ones; an APPLIED output or scrap has its own posting (UNIQUE), other kinds none; payload immutable |
@@ -424,9 +424,12 @@ machine and another day would change (REV-1217, `INVALID` on `machine_downtime_i
 `ended_at`; also in the database); one with the wrong machine is cancelled. The figures of a day are computed when read, so they follow; the frozen handover does not change.
 *Our readings:* the day of a stop is that of the shift holding its start, else its own calendar day; no late stop before the day of the
 first shift of the line; no limit of age, because nobody named one.
+Maintenance may release a machine **after** a late stop was recorded with it, with a time that is not after the beginning of that stop. Maintenance
+says when the machine ran again and is not hindered; the stop then gives no minutes to any day (`performance._stood_then`), and the production
+manager voids it and records the right one.
 
-**A late stop that was entered wrongly** (register entry "Late stop entered wrongly" (a), APPROVED by the employer 2026-12-30 13:17:54 UTC, no DEC
-number yet; one line in `policy.APPROVED` switches it off, then `VOID_STOP_RULE_NOT_APPROVED`): the production manager voids a
+**A late stop that was entered wrongly** (DEC-164 (a), APPROVED by the employer 2026-12-30 13:17:54 UTC;
+one line in `policy.APPROVED` switches it off, then `VOID_STOP_RULE_NOT_APPROVED`): the production manager voids a
 finished late stop with `voidProductionDowntime` and a written reason; nobody else (`REVERSAL_WINDOW_CLOSED`), and once. The row becomes
 `VOIDED` and keeps its times, its cause, who recorded it and `late_reason`; `voided_by`, `voided_at` and `void_reason` stand beside them in the
 data, the API, the audit and on page 28. No figure counts it and nothing overlaps it, so the right stop is recorded late again. A stop recorded in
@@ -709,7 +712,9 @@ work now or not, never where or on what. `getStartNeeds` gives for one operation
 and for every chosen person yes or no: has what the operation asks for. Neither the skill nor the reason of a "no" is said. Like the other reads of
 PHASE_07 both stand in the access log (path and result, without the words of the search) and not in the audit.
 **Two people of one name (REV-1964).** Both lists to choose from (`findLineHelpers`, the candidates of `getShiftSupervisorChoice`) carry `name_mark`: null,
-or the username when another active user goes by the same name, on his account or in the list of people. Without an account there is no username and no mark.
+or the username when another active user goes by the same name, on his account or in the list of people. Without an account there is no username and no mark. The people of the own lines carry the same mark
+in the presence of a shift (`getShiftPresence`) and in the list of the people (`listWorkforceMembers`, contract of PHASE_05, optional there);
+one query for all of them (`workforce/namesakes.py`).
 Switch of the own line rule: `policy.APPROVED`, "b" = every line as before.
 
 `resumeActivity` reads the same facts as a start, the people (still active) and the station included (REV-1008). When somebody
@@ -827,8 +832,8 @@ BOUND = operation exists in this contract or is served today; LATER = other phas
 | 28 | operator table, targets | BOUND; DEC-120 (c): own row, own line, both managements; group work marked, not divided; both targets shown, no SWU until its number is given |
 | 23, 28 | who may correct | BOUND `corrected_by`, `line_corrects_until` (7.3.2); an entry whose turn is somebody else's cannot be chosen |
 | 28 | correction | BOUND `reverseProductionEntry`, DEC-117 (a); `listWorkBatches` finds also a finished batch by `serial_number` |
-| 28 | stops outside control | BOUND; DEC-119 (a); of the six reasons all except «مشکل کیفیت» (F-3, employer 2026-12-30) |
-| 28 | a late stop entered wrongly | BOUND `voidProductionDowntime` from the list of late entries (`listProductionDowntimes` with `recorded_late`), production manager |
+| 28 | stops outside control | BOUND; DEC-119 (a); of the six reasons all except «مشکل کیفیت» (DEC-165, employer 2026-12-30) |
+| 28 | a late stop entered wrongly (DEC-164 (a)) | BOUND `voidProductionDowntime` from the list of late entries (`listProductionDowntimes` with `recorded_late`), production manager |
 | 28 | handover | BOUND `submitShiftHandover` …; DEC-118 (a); every waiting day by `status`, offered to its `receiver_user_id`; `getShiftPlan` names the calendar shift that `openShift` needs |
 | 28 | an absent supervisor | `getShiftSupervisorChoice`, `replaceShiftSupervisor` for the production manager: BOUND, beside the waiting day among the alerts; a waiting shift names `receiver_shift_instance_id` |
 | 28 | start for other people | BOUND `startOperation`, `startReworkActivity`, `resumeActivity`; people of other lines by `findLineHelpers`, what the start checks by `getStartNeeds` (8.1) |

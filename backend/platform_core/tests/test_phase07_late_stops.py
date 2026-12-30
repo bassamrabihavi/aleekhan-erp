@@ -14,9 +14,11 @@ from django.db.utils import DatabaseError
 
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase07_factories as f7
+from platform_core.devtools.engine_fixtures import with_role
 from platform_core.devtools.phase01_factories import user
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import AccessDenied, NotFound, ValidationFailed, VersionConflict
+from platform_core.maintenance import register
 from platform_core.maintenance.models import Downtime
 from platform_core.production import downtimes, p7common, performance, policy, shifts
 from platform_core.production import models as m
@@ -277,6 +279,43 @@ def test_a_late_stop_ends_beside_a_stop_of_today(plant: Plant, day: m.ShiftInsta
     runs = downtimes.resolve_downtime(plant.sup, runs.pk, expected_version=runs.row_version)
     settle()
     assert (runs.status, plain.status) == ("RESOLVED", "OPEN")
+
+
+def test_a_machine_released_before_the_late_stop_that_names_it(plant: Plant, day: m.ShiftInstance) -> None:
+    """The machine still stood when the stop was recorded; then Maintenance releases it with the time at which
+    it really ran again, a day before that stop. Maintenance is not hindered, and no other day gets minutes
+    from the stop (the rest of REV-1941)."""
+    begin(plant)
+    with as_owner():
+        m.ActivityParticipant.objects.update(from_at=day.planned_start_at)
+        machine = f5.machine(user(), home_line=plant.line)
+        m.ProductionActivity.objects.update(machine=machine)
+    broken = Downtime.objects.create(
+        machine=machine,
+        kind="BREAKDOWN",
+        reason_text=WHY,
+        start_at=day.planned_start_at,
+        recorded_by=user(),
+    )
+    needs = f7.reason("LINE_STOP", needs_machine=True, outside_operator_control=True)
+    mine = late(plant, day.planned_start_at + DAY, reason_code_id=needs.pk, machine_downtime_id=broken.pk)
+    settle()
+
+    def released(at: dt.datetime) -> Any:
+        with transaction.atomic():
+            register.release_downtime(
+                with_role("maintenance_officer")[1],
+                broken.pk,
+                expected_version=broken.row_version,
+                actual_recovery_at=at,
+            )
+            settle()
+            (row,) = performance.shift_performance(plant.pm, day.pk)[1]
+            transaction.set_rollback(True)
+        return row.excluded_min
+
+    assert released(mine.started_at + MINUTE) > 10  # it stood then: its minutes are those of the machine
+    assert released(mine.started_at) == released(day.planned_start_at + 10 * MINUTE) == 0
 
 
 def test_one_line_of_the_policy_switches_it_off(

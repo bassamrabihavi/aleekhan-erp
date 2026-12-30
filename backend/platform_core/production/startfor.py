@@ -7,7 +7,7 @@ without an owner), so an operator, who holds it for his own work only, reads nei
 * :func:`helpers`: people whose home line is another one, or who have none. Those of the own line are in the
   list of people he may read already. Only by a part of the name, so nobody lists the whole factory, and only
   what is needed to choose: name, id, home line, at work now or not, and the username of who shares his name
-  with another active user (``namesakes``). Neither where nor on what.
+  with another active user (``workforce.namesakes``). Neither where nor on what.
 * :func:`start_needs`: of a person only yes or no. Which skill is missing, since when or why (no record,
   expired, revoked, learner) is not said, and neither is the name of the skill the operation asks for.
 
@@ -28,11 +28,11 @@ from platform_core.engine.errors import NotFound
 from platform_core.engineering.opc_models import ResourceClass, ResourceKind
 from platform_core.resources.models import LineInstance
 from platform_core.workforce.models import MemberStatus, WorkforceMember
+from platform_core.workforce.namesakes import FROM, TO, name_mark, plain
 
 from .facts import required_classes, skilled
 from .floor import RECORD, active_people, most_people
 from .models import ActivityParticipant, BatchOperation, ReworkOrder
-from .namesakes import FROM, TO, name_mark, plain
 from .p7common import authorize, line_scope, uuid7, uuids7
 from .refusals import R7, refuse
 

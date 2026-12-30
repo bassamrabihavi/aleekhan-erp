@@ -30,6 +30,7 @@ from platform_core.planning.calendar_windows import local_day
 from platform_core.planning.capacity import load_calendars, revision_on
 from platform_core.resources.models import CalendarShift, LineInstance
 from platform_core.workforce.models import WorkforceMember
+from platform_core.workforce.namesakes import marked
 
 from .batches import active_line
 from .book import pieces
@@ -288,12 +289,13 @@ def people_of(line_id: uuid.UUID, day: dt.date) -> QuerySet[WorkforceMember]:
 
 
 def presence_list(shift: ShiftInstance) -> list[tuple[WorkforceMember, bool | None]]:
-    """The people of the line on that day and whoever was already marked; None: nothing is recorded of him."""
+    """The people of the line on that day and whoever was already marked; None: nothing is recorded of him.
+    Each carries ``name_mark`` (REV-1964)."""
     known = dict(ShiftPresence.objects.filter(shift_instance=shift).values_list("member_id", "present"))
     people = WorkforceMember.objects.filter(
         Q(pk__in=people_of(shift.line_id, shift.business_date).values("pk")) | Q(pk__in=known)
     )
-    return [(p, known.get(p.pk)) for p in people.order_by("display_label", "pk")]
+    return [(p, known.get(p.pk)) for p in marked(people).order_by("display_label", "pk")]
 
 
 def record_presence(

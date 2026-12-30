@@ -9,11 +9,12 @@ from __future__ import annotations
 
 from typing import Final
 
-from django.db.models import Case, CharField, Exists, F, Func, OuterRef, TextField, Value, When
+from django.db.models import Case, CharField, Exists, F, Func, OuterRef, QuerySet, TextField, Value, When
 from django.db.models.functions import Lower
 
 from platform_core.identity.models import User, UserStatus
-from platform_core.workforce.models import WorkforceMember
+
+from .models import WorkforceMember
 
 # Arabic yeh and kaf and the half-space, as in the other searches
 FROM: Final = "يك\u200c"
@@ -22,6 +23,13 @@ TO: Final = "یک "
 
 def plain(field: str) -> Func:
     return Func(Lower(F(field)), Value(FROM), Value(TO), function="translate", output_field=TextField())
+
+
+def marked(people: QuerySet[WorkforceMember]) -> QuerySet[WorkforceMember]:
+    """Each of ``people`` with his mark as ``name_mark``."""
+    return people.annotate(plain_label=plain("display_label")).annotate(
+        name_mark=name_mark("plain_label", "user")
+    )
 
 
 def name_mark(label: str, user: str) -> Case:

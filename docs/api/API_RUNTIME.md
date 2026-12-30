@@ -695,6 +695,9 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   v6.3 (migration 0062) moves `engineering.time_standard.publish` to planning_manager; observations carry the
   study-local `operator_no`; a standard draft names `allowance_class` (and `basis` MEASURED / ESTIMATE «تخمین»); a
   re-study flag names its cause (MATERIAL refused). PHASE_05 never makes an ESTIMATE or a flagged standard FIRM.
+- PHASE_07 / 07.4 part 11, amended in place in `0.22.0-draft`: `listWorkforceMembers` carries the optional `name_mark`
+  (`workforce/namesakes.py`): the username, only when another active user goes by the same name. `q` with a NUL character
+  answers 400 (`errors[].code` INVALID) in every list that uses `phase02.common.search_q`.
 - Rahkaran stays import only: `createImportBatch` reads a CLEAN xlsx document revision (sha256 must match) from the
   encrypted store; raw cells are an offset page (`offset` >= 0, 1 <= `limit` <= 100, `next_offset`); the snapshot
   list and the availability carry the stale banner (`as_of`, `freshness`, `threshold_hours`, `threshold_basis`

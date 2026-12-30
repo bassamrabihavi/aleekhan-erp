@@ -1,0 +1,52 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________ test_a_machine_released_before_the_late_stop_that_names_it __________
+
+plant = <platform_core.tests.phase07_plant.Plant object at 0x7f48bc360fb0>
+day = <ShiftInstance: d936dc5f-e166-4a49-be1c-ada3eb723d3c 2026-12-28>
+
+    def test_a_machine_released_before_the_late_stop_that_names_it(plant: Plant, day: m.ShiftInstance) -> None:
+        """The machine still stood when the stop was recorded; then Maintenance releases it with the time at which
+        it really ran again, a day before that stop. Maintenance is not hindered, and no other day gets minutes
+        from the stop (the rest of REV-1941)."""
+        begin(plant)
+        with as_owner():
+            m.ActivityParticipant.objects.update(from_at=day.planned_start_at)
+            machine = f5.machine(user(), home_line=plant.line)
+            m.ProductionActivity.objects.update(machine=machine)
+        broken = Downtime.objects.create(
+            machine=machine,
+            kind="BREAKDOWN",
+            reason_text=WHY,
+            start_at=day.planned_start_at,
+            recorded_by=user(),
+        )
+        needs = f7.reason("LINE_STOP", needs_machine=True, outside_operator_control=True)
+        mine = late(plant, day.planned_start_at + DAY, reason_code_id=needs.pk, machine_downtime_id=broken.pk)
+        settle()
+    
+        def released(at: dt.datetime) -> Any:
+            with transaction.atomic():
+                register.release_downtime(
+                    with_role("maintenance_officer")[1],
+                    broken.pk,
+                    expected_version=broken.row_version,
+                    actual_recovery_at=at,
+                )
+                settle()
+                (row,) = performance.shift_performance(plant.pm, day.pk)[1]
+                transaction.set_rollback(True)
+            return row.excluded_min
+    
+        assert released(mine.started_at + MINUTE) > 10  # it stood then: its minutes are those of the machine
+>       assert released(mine.started_at) == released(day.planned_start_at + 10 * MINUTE) == 0
+E       AssertionError: assert Decimal('120.0000') == Decimal('10.0000')
+E        +  where Decimal('120.0000') = <function test_a_machine_released_before_the_late_stop_that_names_it.<locals>.released at 0x7f48ba132020>(datetime.datetime(2026, 12, 29, 15, 8, 30, 437429, tzinfo=datetime.timezone.utc))
+E        +    where datetime.datetime(2026, 12, 29, 15, 8, 30, 437429, tzinfo=datetime.timezone.utc) = <ProductionDowntime: d936dc5f-e166-4a49-be1c-ada3eb723d3c [RESOLVED]>.started_at
+E        +  and   Decimal('10.0000') = <function test_a_machine_released_before_the_late_stop_that_names_it.<locals>.released at 0x7f48ba132020>((datetime.datetime(2026, 12, 28, 15, 8, 30, 437429, tzinfo=datetime.timezone.utc) + (10 * datetime.timedelta(seconds=60))))
+E        +    where datetime.datetime(2026, 12, 28, 15, 8, 30, 437429, tzinfo=datetime.timezone.utc) = <ShiftInstance: d936dc5f-e166-4a49-be1c-ada3eb723d3c 2026-12-28>.planned_start_at
+
+platform_core/tests/test_phase07_late_stops.py:318: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase07_late_stops.py::test_a_machine_released_before_the_late_stop_that_names_it
+1 failed, 17 deselected in 67.78s (0:01:07)

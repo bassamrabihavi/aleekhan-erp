@@ -122,7 +122,7 @@ PROPOSED and are not asked here.
 - **Consequences.** (c) no analysis; (b) one stop may be recorded several times.
 - **Recommendation «فقط پیشنهاد»:** (a). **Safe as PROVISIONAL:** yes for the way; the list itself no (F-3).
 - **APPROVED (a)**, 2026-12-23 10:34 UTC. Built in 07.4. The reasons of a line stop came on 2026-12-24 08:26:36 UTC
-  (six, seeded by `0702`). On 2026-12-30 13:48:34 UTC the employer answered that all of them except «مشکل کیفیت» lie outside the
+  (six, seeded by `0702`). On 2026-12-30 13:48:34 UTC (DEC-165) the employer answered that all of them except «مشکل کیفیت» lie outside the
   operator's control. The reasons for pauses, scrap and rework stay open (F-3).
 
 ## 9. DEC-120 (P1) — personal figures and presence
@@ -233,7 +233,7 @@ None of these is guessed; the tables stay empty until they come.
 |---|---|---|
 | F-1 | List of stations and their operations; comparison with the old progress workbook (work machine) | stations, page 22 |
 | F-2 | Which lines exist, and is cutting a line of its own | lines, handover from cutting |
-| F-3 | Reasons for pauses, scrap, rework, material waste, and which of those are outside the operator's control (line stops: answered, 2026-12-24 and 2026-12-30) | DEC-119, DEC-115 |
+| F-3 | Reasons for pauses, scrap, rework, material waste, and which of those are outside the operator's control (line stops: answered, 2026-12-24 and 2026-12-30, DEC-165) | DEC-119, DEC-115 |
 | F-4 | Tablets, printers, screens; Wi-Fi coverage; largest clock error and age accepted for an offline entry | DEC-018 |
 | F-5 | Which materials are measured when used; how offcuts are measured | DEC-122 |
 | F-6 | From Engineering: is "cut quantity" the same as the BOM quantity; are left and right shoes separate parts | input rule |

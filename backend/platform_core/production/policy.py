@@ -27,7 +27,7 @@ from typing import Final
 
 from platform_core.planning.calendar_windows import TEHRAN
 
-from .refusals import GATE_REASON, LATE_STOP, OWN_LINE, SEND_BACK, SUPERVISOR, UNNUMBERED, VOID_STOP, refuse
+from .refusals import GATE_REASON, LATE_STOP, OWN_LINE, SEND_BACK, SUPERVISOR, VOID_STOP, refuse
 
 # options with an implementation; every other option is refused like an open decision
 IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
@@ -68,8 +68,6 @@ class Policy:
         """The chosen option of ``item``; refused when there is none or it has no implementation."""
         option = self.options.get(item)
         if option is None or option not in IMPLEMENTED.get(item, frozenset()):
-            if item in UNNUMBERED:
-                refuse(UNNUMBERED[item][0], detail=f"no approved rule: {item}")
             refuse(GATE_REASON[item])
         return option
 
@@ -92,8 +90,8 @@ APPROVED: Final = Policy(  # by the employer, 2026-12-22 to 2026-12-30
             # DEC-161, 2026-12-30 13:17:28 UTC. Without this line nobody replaces a supervisor (409
             # RULE_NOT_APPROVED); who was named before stays
             SUPERVISOR: "a",
-            # 2026-12-30 13:17:54 UTC, register entry "Late stop entered wrongly", no DEC number yet. Without
-            # this line no late stop is voided (409 RULE_NOT_APPROVED); what was voided before stays voided
+            # DEC-164, 2026-12-30 13:17:54 UTC. Without this line no late stop is voided (409
+            # RULE_NOT_APPROVED); what was voided before stays voided
             VOID_STOP: "a",
         }
     )
@@ -110,6 +108,10 @@ PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType(  # DEC-068 default, no
 )
 IN_FORCE: Final = Policy(MappingProxyType({**APPROVED.options, **PROVISIONAL}))
 RECOMMENDED: Final = Policy(MappingProxyType({**IN_FORCE.options}))  # nothing is only recommended now
+
+
+# DEC-165 (APPROVED, 2026-12-30 13:48:34 UTC), which reasons of a line stop are outside the control of the
+# operator, opens no operation and so is no option here: the answer stands in the six rows of migration 0702
 
 
 # ------------------------------------------------------------------------------------------- corrections

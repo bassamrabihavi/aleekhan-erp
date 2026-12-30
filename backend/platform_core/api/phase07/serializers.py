@@ -732,7 +732,12 @@ def presence_board(s: m.ShiftInstance) -> Row:
     return {
         "shift_instance_id": str(s.pk),
         "people": [
-            {"member_id": str(p.pk), "display_label": p.display_label, "present": present}
+            {
+                "member_id": str(p.pk),
+                "display_label": p.display_label,
+                "present": present,
+                "name_mark": p.name_mark,  # type: ignore[attr-defined]
+            }
             for p, present in presence_list(s)
         ],
         "recorded_at": utc(

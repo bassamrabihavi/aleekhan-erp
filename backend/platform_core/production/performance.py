@@ -13,9 +13,10 @@ decided; nothing is deleted here.
   a reversal (discovery 7.3.2). A reversed entry does not count, whenever it was reversed.
 * Minutes are those of the clock: two works at once on the same operation count each minute once (REV-1018).
 * ``excluded``: minutes of his work during a stop outside the control of the operator, each minute once. The
-  minutes of a stopped machine are read from Maintenance (P07-INV-12).
+  minutes of a stopped machine are read from Maintenance (P07-INV-12), for a late stop only while that machine
+  stood in the time of the stop.
 * Of the six reasons of a line stop (F-3) all are outside his control except a quality problem, whose minutes
-  stay in his own figures (employer, 2026-12-30 13:48:34 UTC; seeded by 0702).
+  stay in his own figures (DEC-165, employer 2026-12-30 13:48:34 UTC; seeded by 0702).
 * ``undecided``: the same for stops whose reason has no answer yet to "outside the control of the operator?".
   They are neither excluded nor held against him; whoever reads the row sees them. No seeded reason is one.
 * What a person earned needs the SWU number and is not computed.
@@ -36,6 +37,7 @@ from django.db.models import Q
 from platform_core.authz.policy import Caller, RecordScope
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import NotFound
+from platform_core.maintenance.models import Downtime
 
 from .models import (
     STOP_UNDONE,
@@ -113,6 +115,15 @@ class _Stop:
         return self.station_id is None or self.station_id == work.station_id
 
 
+def _stood_then(d: ProductionDowntime, stop: Downtime) -> bool:
+    """A late stop names a machine that stood in its own time (REV-1217). Maintenance may release that machine
+    afterwards with an earlier time: then the stop gives no minutes, else another day would change."""
+    if not d.late_reason:
+        return True
+    begins = d.ended_at is None or stop.start_at < d.ended_at
+    return begins and (stop.actual_recovery_at is None or stop.actual_recovery_at > d.started_at)
+
+
 def _stops(line_id: uuid.UUID, window: Span) -> list[_Stop]:
     rows = (
         ProductionDowntime.objects.filter(line_id=line_id)
@@ -136,7 +147,7 @@ def _stops(line_id: uuid.UUID, window: Span) -> list[_Stop]:
         stop = d.machine_downtime
         if stop is None:
             span = _cut(d.started_at, d.ended_at, window)
-        elif stop.status == "CANCELLED":
+        elif stop.status == "CANCELLED" or not _stood_then(d, stop):
             continue
         else:
             span = _cut(stop.start_at, stop.actual_recovery_at, window)

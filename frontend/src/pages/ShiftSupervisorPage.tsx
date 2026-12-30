@@ -9,7 +9,7 @@
 //     and this line counts anew (DEC-158, provisional). Handing over for the first time has no place here;
 //   * the production manager names another supervisor when the one a handover waits for is absent (DEC-161):
 //     supervisorStandin.tsx;
-//   * a finished late stop that was entered wrongly is voided by the production manager and stays in the list (approved):
+//   * a finished late stop that was entered wrongly is voided by the production manager and stays in the list (DEC-164):
 //     supervisorLate.tsx;
 //   * the supervisor starts and resumes work for other people on his line (DEC-160): supervisorStart.tsx;
 //   * no SWU figure, no percent (DEC-113): «تعیین نشده».
@@ -30,7 +30,7 @@ import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { useOnline } from "../lib/hooks";
 import { formatJalaliDate, todayTehranIso, toLatinDigits } from "../lib/jalali";
 import { toneLabel, type ToneLabel } from "../lib/labels";
-import { clockFa, ENTRY_KIND, hhmm, lateSpan, ltr, minutesFa, minutesInput, NO_SWU_WHY, pieces, SHIFT_STATUS, stoodThen, stopCounts, stopMinutes } from "../lib/labels07";
+import { clockFa, ENTRY_KIND, hhmm, lateSpan, ltr, minutesFa, minutesInput, nameText, NO_SWU_WHY, pieces, SHIFT_STATUS, stoodThen, stopCounts, stopMinutes } from "../lib/labels07";
 import { fetchAllOptions } from "../lib/paging";
 import { useHandover, useLineBatches, useLineBoard, useOpenActivities, usePerformance, usePresence, useReasonNames, useReasons, useServerClock, useShiftPlan, useShifts, useStations, useStops, useTransfers, useWaitingShifts } from "../lib/queries07";
 import type { Intent } from "../lib/useIntent";
@@ -40,7 +40,7 @@ import { Denied, InfoButtons, SearchField, StatusFilter } from "./engTemplate";
 import { LateEntriesDialog, VoidDialog } from "./supervisorLate";
 import { StandinDialog } from "./supervisorStandin";
 import { ResumeForDialog, StartForDialog } from "./supervisorStart";
-import { AlertsPanel, Answer, Bar7, BatchNo, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, LookButton, NoSwu, OfflineStrip, PiecesField, ReasonChoices, RefreshButton, RulesPanel, SavedStrip, SaveState, ScrollBox, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep, type Event7 } from "./phase07Shared";
+import { AlertsPanel, Answer, Bar7, BatchNo, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, LookButton, Name, NoSwu, OfflineStrip, PiecesField, ReasonChoices, RefreshButton, RulesPanel, SavedStrip, SaveState, ScrollBox, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep, type Event7 } from "./phase07Shared";
 
 const TITLE = "داشبورد سرپرست خط و تحویل شیفت";
 const OWNER = "مالک: تولید. منبع: شیفت باز خط، حضور ثبت‌شده، دفتر تعداد تولید و توقف‌ها. کارکرد هر نفر را خود او، سرپرست خط، مدیر تولید و مدیریت می‌بینند.";
@@ -261,7 +261,7 @@ function Supervisor() {
       {open === "target" && shift ? <TargetDialog shift={shift} intent={intent} save={save} onClose={close} /> : null}
       {open === "open" ? <OpenDialog lineId={lineId} plan={plan} intent={intent} save={save} onClose={close} /> : null}
       {open === "withdraw" && shift ? <WithdrawDialog shift={shift} intent={intent} save={save} onClose={close} /> : null}
-      {person ? <PersonDialog rows={(perf.data?.rows ?? []).filter((r) => r.member_id === person)} onClose={close} /> : null}
+      {person ? <PersonDialog rows={(perf.data?.rows ?? []).filter((r) => r.member_id === person)} mark={people.find((p) => p.member === person)?.mark} onClose={close} /> : null}
     </T7Page>
   );
 }
@@ -278,6 +278,8 @@ interface PersonLine {
   key: string;
   member: string;
   name: string;
+  /** his username, when the server says that somebody else has the same name (REV-1964) */
+  mark: string | null | undefined;
   operation: string;
   station: string;
   serial: string;
@@ -288,12 +290,14 @@ interface PersonLine {
 function peopleOf(perf: Performance | undefined, presence: PresenceBoard | undefined, acts: readonly Activity[], rows: readonly LineRow[], stations: readonly Station[]): PersonLine[] {
   const out: PersonLine[] = [];
   const at = new Map(rows.map((r) => [r.batch_operation_id, r]));
+  const marks = new Map((presence?.people ?? []).map((p) => [p.member_id, p.name_mark]));
   for (const r of perf?.rows ?? []) {
     const a = acts.find((x) => x.participants.some((p) => p.member_id === r.member_id && p.to_at === null) && at.get(x.batch_operation_id)?.opc_operation_id === r.opc_operation_id);
     out.push({
       key: `${r.member_id}/${r.opc_operation_id}`,
       member: r.member_id,
       name: r.display_label,
+      mark: marks.get(r.member_id),
       operation: r.operation_title_fa,
       station: stations.find((s) => s.station_id === a?.station_id)?.title_fa ?? "—",
       serial: (a && at.get(a.batch_operation_id)?.serial_number) ?? "—",
@@ -303,7 +307,7 @@ function peopleOf(perf: Performance | undefined, presence: PresenceBoard | undef
   }
   for (const p of presence?.people ?? []) {
     if (out.some((x) => x.member === p.member_id)) continue;
-    out.push({ key: p.member_id, member: p.member_id, name: p.display_label, operation: "", station: "—", serial: "—", state: p.present === null ? "UNKNOWN" : p.present ? "PRESENT" : "ABSENT", figures: false });
+    out.push({ key: p.member_id, member: p.member_id, name: p.display_label, mark: p.name_mark, operation: "", station: "—", serial: "—", state: p.present === null ? "UNKNOWN" : p.present ? "PRESENT" : "ABSENT", figures: false });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, "fa")); // by name, never by a figure (DEC-120 (c))
 }
@@ -419,7 +423,7 @@ function People({ query, at, rows, empty, truncated, onPerson, tools, why }: { q
   const [term, setTerm] = useState("");
   const [state, setState] = useState("");
   const t = toFaDigits(term.trim());
-  const shown = rows.filter((r) => (!t || toFaDigits(`${r.name} ${r.operation} ${r.station} ${r.serial}`).includes(t)) && (!state || r.state === state));
+  const shown = rows.filter((r) => (!t || toFaDigits(`${r.name} ${r.mark ?? ""} ${r.operation} ${r.station} ${r.serial}`).includes(t)) && (!state || r.state === state));
   return (
     <Table7 title="عملکرد و وضعیت اپراتورهای شیفت" titleId="people-title" actions={<>{tools}<RefreshButton query={query} /></>} filters={<><SearchField value={term} onChange={setTerm} placeholder="نام یا ایستگاه" /><StatusFilter value={state} onChange={setState} options={STATE} /></>} note={<DataTime query={query} at={at} />}>
       <WhyLine why={why} testId="tools-why" />
@@ -431,7 +435,7 @@ function People({ query, at, rows, empty, truncated, onPerson, tools, why }: { q
               <tbody>
                 {shown.map((r) => (
                   <tr key={r.key} data-testid="person-row">
-                    <td>{r.figures ? <button type="button" className="btn btn--link btn--small" onClick={() => { onPerson(r.member); }} data-testid="person-open">{r.name}</button> : r.name}{r.operation ? <small className="cell-sub">{r.operation}</small> : null}</td>
+                    <td>{r.figures ? <button type="button" className="btn btn--link btn--small" onClick={() => { onPerson(r.member); }} data-testid="person-open"><Name name={r.name} mark={r.mark} /></button> : <Name name={r.name} mark={r.mark} />}{r.operation ? <small className="cell-sub">{r.operation}</small> : null}</td>
                     <td>{r.station}</td>
                     <td><bdi dir="ltr">{toFaDigits(r.serial)}</bdi></td>
                     <td><NoSwu /></td>
@@ -451,9 +455,9 @@ function People({ query, at, rows, empty, truncated, onPerson, tools, why }: { q
   );
 }
 
-function PersonDialog({ rows, onClose }: { rows: PerformanceRow[]; onClose: () => void }) {
+function PersonDialog({ rows, mark, onClose }: { rows: PerformanceRow[]; mark: string | null | undefined; onClose: () => void }) {
   return (
-    <Dialog title={`کارکرد ${rows[0]?.display_label ?? ""} در این شیفت`} onClose={onClose} testId="person-dialog">
+    <Dialog title={`کارکرد ${nameText(rows[0]?.display_label ?? "", mark)} در این شیفت`} onClose={onClose} testId="person-dialog">
       <TableWrap>
         <table className="p3table p7table">
           <thead><tr><th scope="col">عملیات</th><th scope="col">سالم</th><th scope="col">ضایعات</th><th scope="col">دوباره‌کاری (عدد)</th><th scope="col">دقیقه کار</th><th scope="col">از آن، دوباره‌کاری</th><th scope="col">توقف خارج از کنترل (دقیقه)</th><th scope="col">SWU</th></tr></thead>
@@ -624,7 +628,7 @@ function PresenceDialog({ board, intent, save, onClose }: Act & { board: Presenc
   const [marks, setMarks] = useState<Record<string, boolean>>({});
   const { seen, changed, look } = useSeen(board);
   const word = (v: boolean | null | undefined) => (v === undefined ? null : v === null ? "ثبت نشده" : v ? "حاضر" : "غایب");
-  const news = changed ? { lines: board.people.map((p) => moved(p.display_label, word(seen?.people.find((x) => x.member_id === p.member_id)?.present), word(p.present))), look } : null;
+  const news = changed ? { lines: board.people.map((p) => moved(nameText(p.display_label, p.name_mark), word(seen?.people.find((x) => x.member_id === p.member_id)?.present), word(p.present))), look } : null;
   const entries = board.people.flatMap((p) => { const v = marks[p.member_id]; return v === undefined || v === p.present ? [] : [{ member_id: p.member_id, present: v }]; });
   return (
     <StepDialog title="حضور و غیاب" onClose={onClose} intent={intent} changed={news} testId="presence-dialog" submit="ثبت حضور" disabled={entries.length === 0} onSubmit={() => save("حضور و غیاب", "حضور ثبت شد.", (key) => send7(`/production/shifts/${board.shift_instance_id}/presence`, g7.presenceResult, { entries }, key, (seen ?? board).row_version))}>
@@ -634,7 +638,7 @@ function PresenceDialog({ board, intent, save, onClose }: Act & { board: Presenc
           const v = marks[p.member_id] ?? p.present;
           return (
             <li key={p.member_id} className="p7presence__row" data-testid="presence-row">
-              <span id={`pr-${p.member_id}`}>{p.display_label}</span>
+              <span id={`pr-${p.member_id}`}><Name name={p.display_label} mark={p.name_mark} /></span>
               <span className="p7presence__pick" role="radiogroup" aria-labelledby={`pr-${p.member_id}`}>
                 {([[true, "حاضر"], [false, "غایب"]] as const).map(([x, label]) => (
                   <label key={label} className="p7presence__opt"><input type="radio" name={p.member_id} checked={v === x} onChange={() => { setMarks((m) => ({ ...m, [p.member_id]: x })); }} />{label}</label>

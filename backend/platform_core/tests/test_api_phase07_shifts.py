@@ -216,12 +216,22 @@ def test_presence_and_what_a_person_did(doubles: Doubles) -> None:
     assert {x["member_id"]: x["present"] for x in seen["people"]} == {member: True, str(colleague.pk): None}
     assert (seen["row_version"], seen["recorded_at"]) == (p["row_version"], p["recorded_at"])
     assert h.sup.last["ETag"] == f'"{p["row_version"]}"' and h.sup.last["Cache-Control"] == "no-store"
+    assert [x["name_mark"] for x in seen["people"]] == [None, None]
     left = f5.member(home_line=h.line, display_label="ساختگی رفته")
     type(left).objects.filter(pk=left.pk).update(status="INACTIVE")
     assert h.pm.get(f"{path}/presence") == seen
     h.other.get(f"{path}/presence", 404)
     for role in ("operator_terminal", "management_viewer", "planning_manager"):
         h.person(role).get(f"{path}/presence", 403)
+
+    # REV-1964: two people of the own line with one name, here and in the list of the people
+    a_person, twin = h.p.person(h.line, display_label="ساختگی دوم")
+    marks = {
+        str(colleague.pk): User.objects.get(pk=colleague.user_id).username,
+        str(twin.pk): User.objects.get(pk=a_person.user_id).username,
+        member: None,
+    }
+    assert {x["member_id"]: x["name_mark"] for x in h.sup.get(f"{path}/presence")["people"]} == marks
 
     figures = f"{path}/operator-performance"
     h.op.get(figures, 404)  # he took no part yet

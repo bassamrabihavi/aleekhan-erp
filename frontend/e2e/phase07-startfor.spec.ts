@@ -245,3 +245,40 @@ SkillValidity.objects.filter(pk=row.pk).update(status="APPROVED", decided_by=use
   await saved(p, `${far} شروع شد`);
   expect(w).toHaveLength(1);
 });
+
+test("two people of the own line with one name: the username tells them apart, and the chosen one is the one who starts (REV-1964)", async ({ browser }) => {
+  const p = await who("sup", browser);
+  const same = `نفر ساختگی هم‌نام ${seed.run}`;
+  // everybody of the line has an account; two of them get one name
+  const names = JSON.parse(python7(`
+import json
+from platform_core.workforce.models import WorkforceMember
+pair = list(WorkforceMember.objects.filter(home_line_id="${seed.w7.line_id}", display_label__in=["اپراتور ساختگی دو", "اپراتور ساختگی سه"]).select_related("user").order_by("user__username"))
+WorkforceMember.objects.filter(pk__in=[x.pk for x in pair]).update(display_label="${same}")
+print("N:" + json.dumps([[str(x.pk), x.user.username] for x in pair]))
+`, "N:")) as [string, string][];
+  expect(names).toHaveLength(2);
+  const [one, two] = names as [[string, string], [string, string]];
+  await go7(p, URL28, "people-table");
+  const inTable = p.getByTestId("person-row").filter({ hasText: same });
+  for (const [, login] of names) await expect(inTable.filter({ hasText: login }).first()).toBeVisible();
+  await expect(p.getByTestId("person-row").filter({ hasText: "اپراتور ساختگی یک" }).getByTestId("name-mark")).toHaveCount(0);
+  await shots7(p, "28-one-name-list");
+  const w = writes(p);
+  await choose(p, "برش ساختگی");
+  await expect(person(p, same)).toHaveCount(2);
+  await expect(person(p, one[1])).toHaveCount(1);
+  await person(p, two[1]).click();
+  await expect(person(p, two[1]).getByTestId("start-for-person")).toBeChecked();
+  await expect(person(p, one[1]).getByTestId("start-for-person")).not.toBeChecked();
+  await expect(p.getByTestId("step-go")).toBeEnabled();
+  await expectNoAxeViolations(p);
+  await shots7(p, "28-one-name-start");
+  await p.getByTestId("step-go").click();
+  await saved(p, two[1]);
+  expect(w).toHaveLength(1);
+  expect(python7(`
+from platform_core.production.models import ActivityParticipant
+print("N:" + str(ActivityParticipant.objects.order_by("-from_at").first().member_id))
+`, "N:")).toBe(two[0]);
+});

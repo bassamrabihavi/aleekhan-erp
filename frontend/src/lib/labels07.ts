@@ -8,7 +8,6 @@ import type { MaintenanceOrder, MeasuringInstrument } from "../api/phase07";
 
 /** Topic of the decisions the PHASE_07 rule gates name. */
 export const DECISION7: Readonly<Record<string, string>> = {
-  "DEC-068": "شروع کار روی خط دیگر، جایگزینی سرپرست غایب و باطل کردن توقف دیرهنگام", // the server names these three so; the reason below it names the one
   "DEC-018": "کار بدون شبکه، دستگاه و برچسب",
   "DEC-113": "عدد SWU و اعتبار کار",
   "DEC-114": "یک سفارش در دو خط",
@@ -26,6 +25,7 @@ export const DECISION7: Readonly<Record<string, string>> = {
   "DEC-159": "ثبت دیرهنگام توقف خط",
   "DEC-160": "شروع کار روی خط دیگر",
   "DEC-161": "جایگزینی سرپرست غایب",
+  "DEC-164": "باطل کردن توقف دیرهنگام",
 };
 
 /** Persian text of every refusal reason and start blocker (production/refusals.py R7; src/phase07.test.tsx pins the

@@ -2530,7 +2530,7 @@ CREATE CONSTRAINT TRIGGER trg_production_downtime_late AFTER INSERT ON public.pr
 CREATE CONSTRAINT TRIGGER trg_production_downtime_late_end AFTER UPDATE ON public.production_downtime
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.late_reason <> '' AND OLD.status = 'OPEN' AND NEW.status = 'RESOLVED')
     EXECUTE FUNCTION phase07_late_downtime();
--- A finished late stop that was entered wrongly is voided (register entry "Late stop entered wrongly" (a)): who, when and why
+-- A finished late stop that was entered wrongly is voided (DEC-164 (a)): who, when and why
 -- come with it, and the first entry stays as it was. Who may is a rule of the service.
 CREATE FUNCTION phase07_void_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$

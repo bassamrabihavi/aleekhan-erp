@@ -191,8 +191,7 @@ class R7(StrEnum):
     LATE_STOP_RULE_NOT_APPROVED = "LATE_STOP_RULE_NOT_APPROVED"  # DEC-159 a stop of an earlier day
     OWN_LINE_RULE_NOT_APPROVED = "OWN_LINE_RULE_NOT_APPROVED"  # DEC-160 starting on another line
     SUPERVISOR_RULE_NOT_APPROVED = "SUPERVISOR_RULE_NOT_APPROVED"  # DEC-161 an absent supervisor
-    # register entry "Late stop entered wrongly": a finished late stop is voided
-    VOID_STOP_RULE_NOT_APPROVED = "VOID_STOP_RULE_NOT_APPROVED"
+    VOID_STOP_RULE_NOT_APPROVED = "VOID_STOP_RULE_NOT_APPROVED"  # DEC-164 voiding a wrong late stop
     # --- idempotency (422 IDEMPOTENCY_KEY_REUSED)
     IDEMPOTENCY_PAYLOAD_MISMATCH = "IDEMPOTENCY_PAYLOAD_MISMATCH"
 
@@ -215,24 +214,15 @@ GATE_REASON: Final[Mapping[str, R7]] = MappingProxyType(
         "DEC-159": R7.LATE_STOP_RULE_NOT_APPROVED,
         "DEC-160": R7.OWN_LINE_RULE_NOT_APPROVED,
         "DEC-161": R7.SUPERVISOR_RULE_NOT_APPROVED,
+        "DEC-164": R7.VOID_STOP_RULE_NOT_APPROVED,
     }
 )
 SEND_BACK: Final = "DEC-158"
 LATE_STOP: Final = "DEC-159"
 OWN_LINE: Final = "DEC-160"
 SUPERVISOR: Final = "DEC-161"
-# Rules the register holds without a DEC number of their own, by its name for them. The one there is, voiding
-# a late stop, is APPROVED (employer card, 2026-12-30 13:17:54 UTC). A refusal has to carry a number and none
-# is made up: until the rule gets its own it names DEC-068, by which it first came into force.
-VOID_STOP: Final = "late stop entered wrongly"
-UNNUMBERED: Final[Mapping[str, tuple[R7, str]]] = MappingProxyType(
-    {
-        VOID_STOP: (R7.VOID_STOP_RULE_NOT_APPROVED, "DEC-068"),
-    }
-)
-REASON_DECISION: Final[Mapping[R7, str]] = MappingProxyType(
-    {r: d for d, r in GATE_REASON.items()} | dict(UNNUMBERED.values())
-)
+VOID_STOP: Final = "DEC-164"
+REASON_DECISION: Final[Mapping[R7, str]] = MappingProxyType({r: d for d, r in GATE_REASON.items()})
 
 _OTHER: Final[dict[R7, ErrorCode]] = {
     R7.REQUIRED: ErrorCode.VALIDATION_FAILED,

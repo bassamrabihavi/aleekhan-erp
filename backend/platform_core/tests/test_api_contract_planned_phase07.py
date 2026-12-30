@@ -586,18 +586,16 @@ def test_the_day_is_handed_to_the_next_supervisor() -> None:
 
 
 def test_the_numbers_of_the_later_rules() -> None:
-    """DEC-158 and DEC-159 are PROVISIONAL, the others APPROVED; the one without a number says so."""
+    """DEC-158 and DEC-159 are PROVISIONAL, the others APPROVED."""
     for rule, said in (
         ("send_back_rule", ("DEC-158 (a), PROVISIONAL", "SEND_BACK_RULE_NOT_APPROVED")),
         ("late_stop_rule", ("DEC-159 (a), PROVISIONAL", "LATE_STOP_RULE_NOT_APPROVED")),
         ("own_line_rule", ("DEC-160 (a) APPROVED", "OWN_LINE_RULE_NOT_APPROVED")),
         ("supervisor_rule", ("DEC-161 (a) APPROVED", "SUPERVISOR_RULE_NOT_APPROVED")),
-        (
-            "void_stop_rule",
-            ("Late stop entered wrongly", "APPROVED", "no DEC number yet", "VOID_STOP_RULE"),
-        ),
+        ("void_stop_rule", ("DEC-164 (a) APPROVED", "VOID_STOP_RULE_NOT_APPROVED")),
     ):
         assert all(x in _conv()[rule] for x in said), rule
+    assert "DEC-165" in _schema("ReasonCode")["description"]
     everything = PART_PATH.read_text(encoding="utf-8") + DISCOVERY.read_text(encoding="utf-8")
     assert not re.search(r"question (6|7|9|10)\b", everything)
     for rule in ("own_line_rule", "supervisor_rule", "void_stop_rule"):
@@ -606,7 +604,7 @@ def test_the_numbers_of_the_later_rules() -> None:
 
 def test_a_person_is_marked_only_where_somebody_is_chosen() -> None:
     """REV-1964: null, or the username when another active user has the same name."""
-    for name in ("LineHelper", "ShiftSupervisorCandidate"):
+    for name in ("LineHelper", "ShiftSupervisorCandidate", "ShiftPresencePerson"):
         assert "name_mark" in _schema(name)["required"]
         assert _schema(name)["properties"]["name_mark"]["type"] == ["string", "null"]
     assert "name_mark" not in _schema("ShiftSupervisorPerson")["properties"]

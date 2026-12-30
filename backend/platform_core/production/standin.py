@@ -23,9 +23,9 @@ from platform_core.authz import policy as authz
 from platform_core.authz.policy import Caller, RecordScope
 from platform_core.engine.errors import AccessDenied
 from platform_core.identity.models import AssignmentStatus, RoleAssignment, User
+from platform_core.workforce.namesakes import name_mark, plain
 
 from .models import ShiftHandover, ShiftInstance
-from .namesakes import name_mark, plain
 from .p7common import (
     authorize,
     changing,

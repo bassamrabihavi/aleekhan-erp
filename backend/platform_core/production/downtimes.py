@@ -10,9 +10,9 @@ two-hour rule, switched in ``policy.PROVISIONAL``): the row keeps the reason as 
 recorded stop of the line, and the figures of that day are read from it like from any other. Ending a stop
 that still runs stays with the line.
 
-A finished late stop that was entered wrongly he voids, with a reason (register entry "Late stop entered
-wrongly" (a), APPROVED 2026-12-30, without a DEC number): it leaves the figures and nothing
-overlaps it any more; the entry, who voided it, when and why stay. A stop recorded in time is never voided.
+A finished late stop that was entered wrongly he voids, with a reason (DEC-164 (a), APPROVED
+2026-12-30): it leaves the figures and nothing overlaps it any more; the entry, who voided it, when and why
+stay. A stop recorded in time is never voided.
 """
 
 from __future__ import annotations

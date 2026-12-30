@@ -28,6 +28,7 @@ from platform_core.resources import lines as ln_engine
 from platform_core.resources.models import CalendarRevision, CalendarShift, LineInstance, ResourceCalendar
 from platform_core.workforce import roster
 from platform_core.workforce.models import PlannedAbsence, ShiftAssignment, SkillValidity, WorkforceMember
+from platform_core.workforce.namesakes import marked
 
 from ..phase01.common import body_of, etag_response, if_match, query_choice, query_uuid, utc_req
 from ..phase02.common import object_or_404, scoped
@@ -374,7 +375,8 @@ class MembersView(Phase05View):
         line_id = query_uuid(request, "line_id")
         if line_id is not None:
             qs = qs.filter(home_line_id=line_id)
-        return paginate_batch(request, self, qs, S.rows_of(S.member), ordering=("display_label", "id"))
+        rows = S.rows_of(S.listed_member)
+        return paginate_batch(request, self, marked(qs), rows, ordering=("display_label", "id"))
 
     def post(self, request: Request) -> Response:
         data = body_of(request, "WorkforceMemberCreateRequest")

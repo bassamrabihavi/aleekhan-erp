@@ -178,6 +178,8 @@ export interface WorkforceMember {
   crew_code: string | null;
   status: string;
   row_version: number;
+  /** Only in the list: the username, when another active user has the same name (REV-1964). */
+  name_mark?: string | null;
 }
 
 /** A skill of a person for one class of work (listMemberSkills). */

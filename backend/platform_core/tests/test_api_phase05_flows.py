@@ -520,7 +520,8 @@ def test_lines_roster_skills_absences_and_the_line_scope(p: dict[str, Who]) -> N
         "row_version",
     }
     wrote("workforce.member.create", "workforce.member.created")
-    assert [x["member_id"] for x in ok(call(lsup, "get", WF), WF, "get")["items"]] == [m1["member_id"]]
+    (seen,) = ok(call(lsup, "get", WF), WF, "get")["items"]
+    assert seen == {**m1, "name_mark": None}  # REV-1964: only the list has the mark
     refused(call(lsup, "get", MEM, ids={"member_id": m2["member_id"]}), MEM, "get", 404, "NOT_FOUND")
     refused(call(c["viewer"], "get", WF), WF, "get", 403, "ACCESS_DENIED")  # labels: roster readers only
     r = call(

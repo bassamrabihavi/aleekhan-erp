@@ -9030,7 +9030,7 @@ components:
       type: object
       additionalProperties: false
       description: 'Entered by the factory. Seeded: only the six reasons of a line stop the employer decided on 2026-12-24 (F-3, DEC-119);
-        they carry decision_id and no person. outside_operator_control of the six was answered on 2026-12-30 (F-3, DEC-119): true for all
+        they carry decision_id and no person. outside_operator_control of the six was answered on 2026-12-30 (F-3, DEC-165): true for all
         except the quality problem.'
       required:
       - reason_code_id
@@ -9894,6 +9894,7 @@ components:
       - member_id
       - display_label
       - present
+      - name_mark
       properties:
         member_id:
           type: string
@@ -9905,6 +9906,12 @@ components:
           type:
           - boolean
           - 'null'
+        name_mark:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+          description: As in LineHelper (REV-1964).
     ShiftPresenceEntry:
       type: object
       additionalProperties: false
@@ -11150,8 +11157,10 @@ x-aleekhan-conventions:
       (REVERSAL_WINDOW_CLOSED), with late_reason, and it carries recorded_late for good. It begins on or after the day of the
       first shift of the line, lies in the past and over no recorded, neither cancelled nor voided stop of the same line, whatever station
       (STOP_OVERLAPS). A machine stop it names overlaps its own time (INVALID on machine_downtime_id; asked again when a stop that still ran gets its
-      end, INVALID on ended_at). The figures of that day are read from it like from any other stop.'
-    void_stop_rule: 'Register entry "Late stop entered wrongly" (a), APPROVED 2026-12-30 (no DEC number yet; one line in
+      end, INVALID on ended_at). The figures of that day are read from it like from any other stop, but
+      when Maintenance later releases that machine with a time that is not after the beginning of the late stop, it gives no minutes to
+      any day.'
+    void_stop_rule: 'DEC-164 (a) APPROVED, 2026-12-30 (one line in
       production/policy.py switches it off, then VOID_STOP_RULE_NOT_APPROVED). A finished late stop (recorded_late, RESOLVED) that was
       entered wrongly: only the production manager voids it (REVERSAL_WINDOW_CLOSED), with a written reason, once. The row becomes VOIDED,
       keeps its times and late_reason, and names voided_by, voided_at and void_reason. No figure counts it and nothing overlaps it any
