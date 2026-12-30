@@ -3,6 +3,7 @@ the finance manager, the finance manager every other one. Real roles, SYNTHETIC 
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import uuid
 from typing import Any
@@ -10,6 +11,7 @@ from typing import Any
 import pytest
 from django.db import transaction
 
+from platform_core.authz.policy import Caller
 from platform_core.costing import commands, estimates, policy, read
 from platform_core.costing.access import FINANCE_VIEW, Access
 from platform_core.costing.models import Estimate
@@ -17,9 +19,10 @@ from platform_core.costing.refusals import R10
 from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools.phase02_engine import Who
 from platform_core.devtools.phase02_engine import holder as role_holder
-from platform_core.engine.errors import AleekhanError, ErrorCode
+from platform_core.engine.errors import AleekhanError, ErrorCode, MfaRequired
+from platform_core.engine.uow import UnitOfWork
 from platform_core.hr.models import LabourRateRun, LabourRateRunInput, PayAccessLog
-from platform_core.models import AuditEvent
+from platform_core.models import AuditEvent, IdempotencyRecord
 from platform_core.tests import phase10_world as w
 from platform_core.tests.phase10_api import Session
 from platform_core.tests.test_api_phase10_access import http as http  # pytest fixture
@@ -38,6 +41,14 @@ def complete(http: None, monkeypatch: pytest.MonkeyPatch) -> None:
 
 def made(by: Who, members: int, **over: Any) -> Estimate:
     return estimates.create_estimate(by.caller, **{**w.world(members=members).body, **over})
+
+
+def stale_caller(who: Who) -> Caller:
+    return dataclasses.replace(who.caller, mfa_verified_at=None)
+
+
+def fails(*_: Any, **__: Any) -> None:
+    raise RuntimeError("synthetic")
 
 
 def reviewed(who: Who, est: Estimate) -> Estimate:
@@ -68,20 +79,28 @@ def test_each_reviews_his_own_kind_and_the_read_says_whose_it_is(members: int) -
     shown = finance.ask("getEstimate", target=est["id"])
     assert shown["review_by"] == ("OWNER" if hidden else "FINANCE")
     assert (not AMOUNTS & set(shown)) if hidden else AMOUNTS <= set(shown)
-    for role in ("cost_officer", "finance_manager", "commercial_officer", "commercial_manager"):
-        who = Session.of(role_holder(role))
+    for role in ("cost_officer", "finance_manager", "owner_admin", "commercial_manager"):
+        who = Session.of(role_holder(role), mfa=False)
         (item,) = who.ask("listEstimates")["items"]
-        assert (
-            item["review_by"] == who.ask("getEstimate", target=est["id"])["review_by"] == shown["review_by"]
-        )
+        for got in (item, who.ask("getEstimate", target=est["id"])):
+            assert got["review_by"] == shown["review_by"]
+            assert got["may_review"] is (role == ("owner_admin" if hidden else "finance_manager")), role
+    # REV-1463: nothing that differs between the kinds for whoever sees no cost
+    seller = Session.of(role_holder("commercial_officer"))
+    for got in (seller.ask("listEstimates")["items"][0], seller.ask("getEstimate", target=est["id"])):
+        assert not {"review_by", "may_review"} & set(got)
 
     wrong, right, reason = (finance, owner, BY_OWNER) if hidden else (owner, finance, BY_FINANCE)
     ask: dict[str, Any] = {"target": est["id"], "version": est["row_version"]}
     wrong.fail("reviewEstimate", NOTE, status=403, reason=reason, **ask)
     done = right.do("reviewEstimate", NOTE, **ask)
     assert done["status"] == "REVIEWED" and not AMOUNTS & set(done)
-    assert finance.ask("getEstimate", target=est["id"])["review_by"] == shown["review_by"]
-    # nothing hidden was shown to anybody
+    for who in (finance, owner):  # reviewed: open to nobody any more
+        after = who.ask("getEstimate", target=est["id"])
+        assert (after["review_by"], after["may_review"]) == (shown["review_by"], False)
+    if hidden:  # the owner saw the amounts just now, and that is logged; nobody else did
+        assert set(PayAccessLog.objects.values_list("actor_id", flat=True)) <= {owner.who.pk}
+        return
     assert not PayAccessLog.objects.exists()
     assert not AuditEvent.objects.filter(action="costing.restricted_rate.read").exists()
 
@@ -127,6 +146,79 @@ def test_the_owner_sees_the_amounts_he_decides_on_and_each_look_is_logged(member
     assert not AMOUNTS & set(finance.ask("getEstimate", target=est["id"]))
     for op_id in ("listCostRateCards", "listMaterialPrices", "listQuotes", "listLabourRateRuns"):
         owner.ask(op_id, status=403)
+
+
+def test_the_owner_reviews_only_with_the_mfa_that_shows_him_the_amounts() -> None:
+    """REV-1461: nobody approves a total he does not see. Finance needs no fresh MFA, as before."""
+    cost, finance, owner = map(role_holder, ("cost_officer", "finance_manager", "owner_admin"))
+    est, plain = made(cost, 1), made(cost, 3)
+    stale, fresh = Session.of(owner, mfa=False), Session.of(owner)
+    ask: dict[str, Any] = {"target": est.pk, "version": est.row_version}
+    assert stale.ask("getEstimate", target=est.pk)["may_review"] is True  # the page asks for the step-up
+    key = uuid.uuid4()
+    with pytest.raises(MfaRequired):
+        send: dict[str, Any] = {"operation": "reviewEstimate", "body": NOTE, "target": est.pk,
+                                "expected_version": est.row_version, "key": key}  # fmt: skip
+        commands.run(stale_caller(owner), **send)
+    stale.ask("reviewEstimate", NOTE, status=401, **ask)
+    est.refresh_from_db()
+    assert (est.status, est.row_version, est.reviewed_by_id) == ("CALCULATED", ask["version"], None)
+    # somebody else is not asked for an MFA: he gets his own refusal
+    Session.of(finance, mfa=False).fail("reviewEstimate", NOTE, status=403, reason=BY_OWNER, **ask)
+    stale.fail(
+        "reviewEstimate", NOTE, status=403, reason=BY_FINANCE, target=plain.pk, version=plain.row_version
+    )
+    # the refusal is not kept: the same key works after the step-up
+    done = commands.run(owner.caller, **send)
+    assert (done.replayed, done.response.body["status"]) == (False, "REVIEWED")
+    Session.of(finance, mfa=False).do("reviewEstimate", NOTE, target=plain.pk, version=plain.row_version)
+    assert fresh.ask("getEstimate", target=est.pk)["may_review"] is False
+
+
+def test_may_review_is_about_the_caller_the_state_and_the_age() -> None:
+    cost, finance = role_holder("cost_officer"), role_holder("finance_manager")
+    maker = role_holder("cost_officer", "owner_admin", "finance_manager")
+
+    def shown(who: Who, est: Estimate) -> set[bool]:
+        one = read.get_estimate(who.caller, est.pk)
+        (item,) = [e for e in read.list_estimates(who.caller) if e["id"] == str(est.pk)]
+        return {one["may_review"], item["may_review"]}
+
+    own, foreign, incomplete, outdated = (
+        made(maker, 3),
+        made(cost, 3),
+        made(cost, 3, as_of="2019-01-01"),
+        made(cost, 3),
+    )
+    assert shown(maker, own) == {False} and shown(finance, own) == {True}
+    assert shown(maker, foreign) == shown(finance, foreign) == {True}
+    assert shown(finance, incomplete) == {False}
+    with transaction.atomic(), w.unguarded():
+        type(outdated.bom_revision).objects.filter(pk=outdated.bom_revision_id).update(status="SUPERSEDED")
+    assert shown(finance, outdated) == {False}
+    # what may_review promises, the review keeps
+    refused(maker, own, R10.APPROVER_IS_MAKER)
+    for est in (own, foreign):
+        assert reviewed(finance, est).status == "REVIEWED" and shown(finance, est) == {False}
+
+
+def test_a_refusal_and_its_audit_row_are_stored_together(monkeypatch: pytest.MonkeyPatch) -> None:
+    """REV-1462: a failing audit write does not leave a stored refusal without a row."""
+    cost, finance = map(role_holder, ("cost_officer", "finance_manager"))
+    est = made(cost, 1)
+    send: dict[str, Any] = {"operation": "reviewEstimate", "body": NOTE, "target": est.pk,
+                            "expected_version": est.row_version, "key": uuid.uuid4()}  # fmt: skip
+    rows = AuditEvent.objects.filter(action="costing.estimate.review", outcome="DENIED")
+    with monkeypatch.context() as broken:
+        broken.setattr(UnitOfWork, "audit", fails)
+        with pytest.raises(RuntimeError, match="synthetic"):
+            commands.run(finance.caller, **send)
+    assert not rows.exists()
+    assert IdempotencyRecord.objects.get(key=send["key"]).state == "FAILED_RETRYABLE"
+    with pytest.raises(AleekhanError) as info:
+        commands.run(finance.caller, **send)
+    assert [e.code for e in info.value.errors] == [BY_OWNER] and rows.count() == 1
+    assert commands.run(finance.caller, **send).replayed and rows.count() == 1
 
 
 def test_the_refusals_give_no_cause_and_are_audited() -> None:

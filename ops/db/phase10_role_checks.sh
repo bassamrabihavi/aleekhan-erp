@@ -83,6 +83,25 @@ expect_denied "app: replace the rule for the second approval" "$APP" "CREATE OR 
 expect_denied "app: DISABLE the guard of role assignments" "$APP" "ALTER TABLE platform_role_assignment DISABLE TRIGGER trg_role_assignment_guard"
 expect_denied "app: DROP the guard of pay grants" "$APP" "DROP TRIGGER trg_role_permission_pay_read ON platform_role_permission"
 
+echo "== app role: no pay change of an inactive person, past the engine (P10-D12)"
+p10_check "app: request and approval are refused, a rejection is not" p10_manage "$APP" shell -c "
+from django.db import IntegrityError, transaction
+from platform_core.devtools import phase05_factories as f5
+from platform_core.devtools import phase10_factories as f
+def refused(fn):
+    try:
+        with transaction.atomic(): fn()
+    except IntegrityError as exc:
+        return '_member_active' in str(exc)
+m = f5.member()
+req = f.pay_request(m)
+f.submit_pay(req)
+type(m).objects.filter(pk=m.pk).update(status='INACTIVE')
+assert refused(lambda: f.pay_request(m)) and refused(lambda: f.pay_decision(req, 'PERFORMANCE_REVIEW'))
+f.pay_decision(req, 'PERFORMANCE_REVIEW', decision='REJECT')
+"
+expect_denied "app: DISABLE the guard of inactive persons" "$APP" "ALTER TABLE hr_pay_change_decision DISABLE TRIGGER trg_hr_pay_change_decision_active"
+
 echo "== readonly role: no pay (10.7)"
 for t in hr_pay_record hr_pay_change_request hr_pay_change_decision hr_pay_access_log hr_labour_rate_run \
   hr_labour_rate_run_input hr_pay_record_period_v costing_rate_revision costing_estimate costing_estimate_line \

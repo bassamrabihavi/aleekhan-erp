@@ -11,7 +11,9 @@ its line, but its minutes are not used: ``TIME_STANDARD_MISSING``. An outdated e
 P10-D16 (a), PROVISIONAL: the owner reviews an estimate whose amounts are hidden from the finance manager, the
 finance manager every other one (``views.review_by``, the answer of the read too). It is asked again under the
 lock of the review and before the state of the estimate, so whoever may not review it learns nothing else.
-The role that gives the permission decides: with both roles somebody may review both, but never his own.
+The role that gives the permission decides: with both roles somebody may review both, but never his own. The
+owner needs the fresh MFA that shows him the amounts (``hr.payroll.read``), checked at the same place, so
+somebody else gets his refusal and is not asked for one.
 
 The quantity is whole: the output unit is an order unit, and those (PIECE, PAIR; DEC-058) are counted. Whether
 a result fits is decided by ``pure.check_limits`` without any rate or price (REV-1041).
@@ -24,7 +26,7 @@ from typing import Any, Final
 
 from django.db.models.functions import Now
 
-from platform_core.authz.policy import OWNER_ROLE, Caller, ScopeFacts, effective_grants, grant_allows
+from platform_core.authz.policy import Caller, require_step_up
 from platform_core.engine.uow import unit_of_work
 from platform_core.engineering.bom_models import BomRevision
 from platform_core.engineering.models import RevisionStatus
@@ -32,10 +34,10 @@ from platform_core.engineering.opc_models import (
     OpcRevision,
 )
 from platform_core.product_identity.models import StyleRevision
-from platform_core.product_identity.usecase import GLOBAL_RECORD
 
 from . import machines, policy
-from .access import restricted_runs
+from .access import PAYROLL, restricted_runs, reviewer_kinds
+from .access import REVIEW as REVIEW
 from .estimate_inputs import collect_inputs
 from .models import (
     Completeness,
@@ -68,7 +70,6 @@ from .refusals import R10, refuse
 from .views import review_by
 
 MANAGE: Final = "costing.estimate.manage"
-REVIEW: Final = "costing.estimate.review"
 ESTIMATE: Final = "costing.estimate"
 _DECIDED: Final = (RevisionStatus.APPROVED, RevisionStatus.SUPERSEDED)
 
@@ -167,12 +168,9 @@ def create_estimate(
 def _right_reviewer(caller: Caller, est: Estimate) -> None:
     """The refusals name the other reviewer and never why: which rate or person is the reason stays hidden."""
     needed = review_by(est.pk in restricted_runs([est.pk]))
-    mine = {
-        ReviewBy.OWNER if g.role_code == OWNER_ROLE else ReviewBy.FINANCE
-        for g in effective_grants(caller.user_id, REVIEW)
-        if grant_allows(g, GLOBAL_RECORD, ScopeFacts(caller.user_id))
-    }
-    if needed in mine:
+    if needed in reviewer_kinds(caller):
+        if needed == ReviewBy.OWNER:
+            require_step_up(caller, PAYROLL)  # without it he does not see the amounts either (REV-1461)
         return
     if needed == ReviewBy.OWNER:
         refuse(R10.ESTIMATE_REVIEW_BY_OWNER, detail="the owner reviews this estimate")

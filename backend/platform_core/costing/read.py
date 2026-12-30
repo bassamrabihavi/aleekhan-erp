@@ -22,11 +22,13 @@ from platform_core.engineering.time_models import TimeStandard
 from platform_core.product_identity.models import StyleRevision
 from platform_core.product_identity.usecase import GLOBAL_RECORD
 
-from . import views
-from .access import Access, log_restricted, restricted_runs, run_restricted
+from . import machines, views
+from .access import Access, log_restricted, restricted_runs, reviewer_kinds, run_restricted
 from .models import (
+    Completeness,
     Estimate,
     EstimateLine,
+    EstimateStatus,
     LineSourceKind,
     MaterialPriceRevision,
     Quote,
@@ -169,12 +171,30 @@ def _estimates(caller: Caller, rows: Slice[Estimate], request_id: uuid.UUID | No
             caller, "costing.estimate", {r for runs in restricted.values() for r in runs}, request_id
         )
     operations = _operations_of(ln for shown in lines.values() for ln in shown) if access.breakdown else {}
+    mine = reviewer_kinds(caller) if access.margin else frozenset()
+
+    def review(e: Estimate) -> dict[str, Any]:
+        """Only for readers of cost: that a rate is hidden is news to anybody else (REV-1463).
+        ``may_review`` adds only what he knows of himself; it is no promise, the review asks again."""
+        if not access.margin:
+            return {}
+        by = views.review_by(e.pk in restricted)
+        open_ = machines.ESTIMATE.can(e.status, EstimateStatus.REVIEWED)
+        complete = e.completeness == Completeness.COMPLETE
+        may = by in mine and e.created_by_id != caller.user_id and open_ and complete
+        return {"review_by": by, "may_review": may}
+
     return rows.map(
         lambda e: {
             **views.estimate(e, lines[e.pk], access, restricted=e.pk in restricted, operations=operations),
-            "review_by": views.review_by(e.pk in restricted),
+            **review(e),
         }
     )
+
+
+def _not_if_outdated(shown: dict[str, Any], outdated: bool) -> None:
+    if outdated and "may_review" in shown:
+        shown["may_review"] = False
 
 
 def get_estimate(
@@ -187,6 +207,7 @@ def get_estimate(
     shown = _estimates(caller, Slice([row], more=False), request_id)[0]
     # only here: in a list it would cost a calculation per row, and answers of writes are stored for replays
     shown["outdated_kinds"] = outdated_kinds(row, today())
+    _not_if_outdated(shown, bool(shown["outdated_kinds"]))
     if can(caller, ESTIMATE_MANAGE, GLOBAL_RECORD):  # the names are open to the cost officer only (P10-D15)
         shown["basis"] = views.basis_names(row.style_revision, row.bom_revision, row.opc_revision)
     return shown
@@ -209,6 +230,7 @@ def list_estimates(
     shown = _estimates(caller, rows, request_id)
     for e in shown:
         e["known_outdated"] = uuid.UUID(e["id"]) in known
+        _not_if_outdated(e, e["known_outdated"])
     return shown
 
 

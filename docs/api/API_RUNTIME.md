@@ -718,7 +718,7 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   (expiry ascending, lots without expiry last) — server-side, so the filter and the order hold across pages.
 - `CONTRACT_VERSION` = `0.18.0-draft`. Tests: `test_api_phase06_contract.py`, `test_phase06_integration.py`.
 
-## PHASE_10 / 10.4, 10.3b to 10.3j (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.10.0-draft)
+## PHASE_10 / 10.4, 10.3b to 10.3k (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.11.0-draft)
 
 Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 48 of 49 operations are routed;
 `GET /hr/performance-summary` waits for PHASE_07 and is not (404). The merge into `openapi-draft.yaml` is open.
@@ -734,6 +734,10 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 48 of 49 op
   requests, because that refusal is audited).
 - **Idempotency** is that of the engine (`commands.run`), not of `api/idempotent.py`. A replay has the status,
   `ETag` and body of the first answer and `Idempotent-Replayed: true`; it needs the present permission and scope.
+- **Refusals with an audit row** (10.3k, REV-1462): the row and the refusal stored for the `Idempotency-Key` are one transaction. If it fails, the answer is
+  500 and the same request may be sent again.
+- **Inactive person** (10.3k, P10-D12): create, submit and `APPROVE` are 409 `PAY_MEMBER_INACTIVE` (`errors[].field` = `member_id`); `REJECT` and withdraw work. The refusal is
+  kept for the `Idempotency-Key`: after the person is active again, send a new key. A change approved before takes effect on its day.
 - **Pay decisions**: a request that the caller's list hides is 404 like an unknown id, whatever its version or
   stage, and the attempt is audited.
 - **Pay**: `POST /hr/pay-change-requests/{id}/view` also answers a decider without `hr.payroll.read`, only while the request waits at
@@ -772,6 +776,9 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 48 of 49 op
 - **Who reviews an estimate** (10.3h, P10-D16, PROVISIONAL): `review_by` in `getEstimate` and `listEstimates` is `OWNER` when its amounts are hidden from
   the finance manager, else `FINANCE`. `reviewEstimate` by the other one is 403 `ACCESS_DENIED` with `errors[].code` `ESTIMATE_REVIEW_BY_OWNER` or
   `ESTIMATE_REVIEW_BY_FINANCE`, without a cause, and audited. It is decided again inside the review. Answers of writes have no `review_by`.
+  The owner's review needs the fresh MFA of `hr.payroll.read` (401 `MFA_REQUIRED`, not kept for the key; 10.3k); the finance manager's needs none.
+- **May the caller review it** (10.3k): `may_review` next to `review_by` = the role fits, he did not make it, and it is CALCULATED, COMPLETE and not outdated (in the
+  list: not `known_outdated`). A missing fresh MFA does not make it false. Both fields are absent without `costing.margin.read` (commercial officer).
   The owner reads estimates with their amounts (matrix v10.2); those with a hidden rate only with a fresh MFA, and each such read is logged.
 - **Basis of an estimate** (10.3f, P10-D15, PROVISIONAL): `GET /costing/estimate-bases` needs `costing.estimate.manage`. Names, numbers and ids of the active
   style revisions with an approved BOM and OPC revision; every word of `q` is part of a name (type, category, product, style) or a number, Persian digits too; in the order of the names; `style_of_revision_id` = the present basis of the style of any

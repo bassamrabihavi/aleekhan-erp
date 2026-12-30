@@ -18,6 +18,9 @@ INV-10-07, -08). Pay is the full cost to the employer per Jalali year (P10-D9).
   approval.
   Requests that could never take effect are refused (start not after the newest record, or equal to that of
   another approved request), and approved requests of a member take effect in the order of their start.
+* **Inactive persons** (P10-D12, the employer 2026-12-30): no request, no submission and no approval while the
+  roster entry is not ACTIVE, also at a later stage. Rejecting and withdrawing stay possible. A change
+  approved before keeps its approval and takes effect on its day. Database: 1009.
 * No outbox event and no service account: only the sweep runs as the system, and it decides nothing.
 """
 
@@ -49,6 +52,7 @@ from platform_core.costing.p10common import (
     text,
     today,
 )
+from platform_core.costing.p10engine import Record, Refused, refusals_recorded
 from platform_core.costing.read import Slice, _page
 from platform_core.costing.refusals import R10
 from platform_core.costing.refusals import refuse as refuse10
@@ -66,7 +70,7 @@ from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work, unit
 from platform_core.jobs.sweeps import PAGE, Sweep, SweepIncomplete
 from platform_core.models import AuditOutcome
 from platform_core.product_identity.usecase import GLOBAL_RECORD
-from platform_core.workforce.models import WorkforceMember
+from platform_core.workforce.models import MemberStatus, WorkforceMember
 
 from . import machines, vault, views
 from .models import (
@@ -117,29 +121,30 @@ def refusal_audited(
     request_id: uuid.UUID | None,
     *,
     member_id: str | Callable[[], str | None] | None = None,
-) -> Iterator[None]:
-    """INV-10-08, TC20: a refused attempt on pay leaves an audit row of its own transaction. ``member_id`` =
-    the person named in the request, or how to find it out once the attempt is refused."""
+) -> Iterator[Refused]:
+    """INV-10-08, TC20: a refused attempt on pay leaves an audit row, in the transaction that stores the
+    refusal for its key or else in one of its own. ``member_id`` = the person named in the
+    request, or how to find it out once the attempt is refused."""
     outermost()
-    try:
-        yield
-    except AleekhanError as exc:
+
+    def row_of(exc: AleekhanError) -> Record | None:
         if not _to_audit(exc):
-            raise
+            return None
         about = member_id() if callable(member_id) else member_id
-        with unit_of_work(caller.context(request_id), require_event=False) as uow:
-            uow.audit(
-                action=action,
-                resource_type=resource,
-                resource_id=str(target or ""),
-                outcome=AuditOutcome.DENIED,
-                after={
-                    "code": exc.code.value,
-                    "reasons": [e.code for e in exc.errors],
-                    **({"member_id": about} if about else {}),
-                },
-            )
-        raise
+        return lambda uow: uow.audit(
+            action=action,
+            resource_type=resource,
+            resource_id=str(target or ""),
+            outcome=AuditOutcome.DENIED,
+            after={
+                "code": exc.code.value,
+                "reasons": [e.code for e in exc.errors],
+                **({"member_id": about} if about else {}),
+            },
+        )
+
+    with refusals_recorded(caller, request_id, row_of) as refused:
+        yield refused
 
 
 @contextmanager
@@ -163,6 +168,12 @@ def _audit(uow: UnitOfWork, verb: str, req: PayChangeRequest, before: str | None
         before={"stage": before} if before else None,
         after={"stage": req.stage, "member_id": str(req.member_id)},
     )
+
+
+def _active(member: WorkforceMember) -> None:
+    """Read under the lock of the unit of work, which a deactivation takes as well."""
+    if member.status != MemberStatus.ACTIVE:
+        refuse(H10.PAY_MEMBER_INACTIVE, field="member_id", detail="this person is not active")
 
 
 def _can_take_effect(member_id: uuid.UUID, start: dt.date) -> None:
@@ -198,6 +209,7 @@ def create_pay_request(
     with unit_of_work(caller.context(request_id), require_event=False) as uow:
         member = one(WorkforceMember.objects.all(), member_id, field="member_id")
         not_own(caller, member)
+        _active(member)
         _can_take_effect(member.pk, start)
         pk = uuid.uuid4()
         key_ref, blob = vault.seal(value, pk)
@@ -236,7 +248,9 @@ def _leave_draft(
         check_version(req, expected_version)
         edge(machines.PAY, req.stage, target)
         if target == PayStage.PERFORMANCE_REVIEW:
-            not_own(caller, WorkforceMember.objects.get(pk=req.member_id))  # linked after the draft
+            member = WorkforceMember.objects.get(pk=req.member_id)
+            not_own(caller, member)  # linked after the draft
+            _active(member)
             _can_take_effect(req.member_id, req.effective_from)
         PayChangeRequest.objects.filter(pk=req.pk).update(stage=target, updated_by_id=caller.user_id)
         req.refresh_from_db()
@@ -333,13 +347,15 @@ def decide_pay_request(
         if not _may(caller, STAGE_PERMISSION[stage]):
             raise AccessDenied()  # without the name of the permission: it tells the stage
         authorize(caller, STAGE_PERMISSION[stage])  # its fresh MFA
-        not_own(caller, WorkforceMember.objects.get(pk=req.member_id))
+        member = WorkforceMember.objects.get(pk=req.member_id)
+        not_own(caller, member)
         not_maker(caller, req.requested_by_id, req.created_by_id)
         if PayChangeDecision.objects.filter(request=req, decided_by_id=caller.user_id).exists():
             refuse(H10.PAY_STAGE_ALREADY_DECIDED, detail="nobody decides two stages of one request")
         approve = decision == PayDecision.APPROVE
         edge(machines.PAY, stage, _NEXT[stage] if approve else PayStage.REJECTED)
         if approve:
+            _active(member)
             _can_take_effect(req.member_id, req.effective_from)
         with _db_guard():
             PayChangeDecision.objects.create(

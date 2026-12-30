@@ -126,8 +126,10 @@ it for which estimate:
 - One test for both: the function that hides the amounts on read, for what the role finance manager sees. It is asked inside the
   transaction of the review, before the state, completeness and age of the estimate.
 - The refusals name no rate, group or person. Each leaves an audit row `costing.estimate.review` with the outcome DENIED.
-- Whoever may read an estimate sees in `review_by` who reviews it: also the cost officer and the commercial roles. That says at most that
-  some labour rate in it is hidden.
+- Whoever reads cost (`costing.margin.read`: COST, FIN, CM, OA) sees in `review_by` who reviews an estimate, and in `may_review` whether he
+  may do it himself. That says at most that some labour rate in it is hidden. The commercial officer gets neither (10.3k, REV-1463).
+- The owner's review needs the fresh MFA of `hr.payroll.read`, which shows him the amounts (401 `MFA_REQUIRED`; 10.3k, REV-1461). The finance
+  manager's needs none. The wrong reviewer is refused before that and is not asked for an MFA.
 - Maker ≠ checker for everybody. A person with both roles may review both kinds, but not his own.
 - The permission is no business approval, so the list of 34 approvals of the owner and its three database guards are unchanged.
 - **The owner reads estimates to decide on the amounts** (v10.2: `costing.estimate.read`, `costing.margin.read`, `costing.breakdown.read`). Our reading of
@@ -162,6 +164,10 @@ Nobody decides a request about himself, and nobody decides two stages of one req
   decide a later one. Whether a named deputy should exist is a question for the employer.
 - The rule compares the user with the user linked to the roster entry of the person. **Without that link the system cannot know that
   the request is about him**: link the roster entries of the production manager and the owner before pay is used.
+
+## A request about an inactive person (P10-D12, decided by the employer 2026-12-30)
+Nobody creates, submits or approves it (409 `PAY_MEMBER_INACTIVE`; engine and database). Rejecting and withdrawing stay possible. Who may not know the
+request still gets 404. HR may read who is inactive anyway; the production manager learns it from this refusal, for a request that waits for him.
 
 ## Known limits
 - **Review of an offer.** The contract has one permission for drafting and reviewing (`costing.quote.manage`), so the

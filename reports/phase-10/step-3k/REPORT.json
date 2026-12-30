@@ -1,0 +1,119 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.3",
+ "status": "COMPLETE",
+ "commit_sha": "working tree on 226dda5",
+ "scope": [
+  "10.3k: REV-1461 to REV-1464, may_review, P10-D12"
+ ],
+ "changes": [
+  "MOD costing/access, commands, estimates, p10engine, read; hr/commands, pay, refusals; engine/idempotency, events",
+  "ADD migration 1009, tests/test_phase10_inactive_pay.py",
+  "MOD tests, contract 10.11.0-draft, documents, ops/db/phase10_role_checks.sh"
+ ],
+ "migrations": [
+  "1009_phase10_inactive_member_pay (reversible)"
+ ],
+ "security_evidence": [
+  "stale MFA refused, fresh accepted",
+  "hidden rate is not visible to the commercial officer",
+  "refusal and audit row in one transaction",
+  "application role cannot approve for an inactive person"
+ ],
+ "decisions": [
+  "P10-D12 (b), employer 2026-12-30",
+  "P10-D16 (a), PROVISIONAL"
+ ],
+ "risks": [
+  "A change approved before the person became inactive still takes effect",
+  "The page needs may_review and the new refusal text"
+ ],
+ "rollback": "migrate to 1008, revert the code",
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy (602 files), makemigrations --check (clean)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3k/logs/static.log"
+  },
+  {
+   "command": "pytest contract and schema, first run (1 failed, 77 passed: the new reason was missing in the discovery list)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3k/logs/first_run_contract.log"
+  },
+  {
+   "command": "pytest reviewer, inactive person, HR services and races, idempotency (115 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3k/logs/01_reviewer_pay.log"
+  },
+  {
+   "command": "pytest contract, access, pay API, security (47 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3k/logs/02_api.log"
+  },
+  {
+   "command": "pytest matrix and pay role with 1004 to 1009 down and up (33 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3k/logs/03_matrix.log"
+  },
+  {
+   "command": "pytest costing engine, outdated, races, bases, labour rates (169 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3k/logs/04_engine.log"
+  },
+  {
+   "command": "pytest jobs, schema, disclosure, HR rules (149 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3k/logs/05_jobs_schema.log"
+  },
+  {
+   "command": "pytest migration round trips of phases 03 and 05 (10 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3k/logs/06_migr_03_05.log"
+  },
+  {
+   "command": "pytest pins, schema, privacy, events of phases 01 to 06 (424 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3k/logs/07_pins.log"
+  },
+  {
+   "command": "pytest matrix of phase 06, DEC-011 (33 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3k/logs/08_matrix06_dec011.log"
+  },
+  {
+   "command": "pytest migration round trips of phases 04 and 06 (18 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3k/logs/09_migr_04_06.log"
+  },
+  {
+   "command": "ops/db/roles_check.sh, DATABASE_URL unset (392 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3k/logs/roles_check.log"
+  },
+  {
+   "command": "ops/backup/phase10_drill.sh, DATABASE_URL unset (32 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3k/logs/phase10_drill.log"
+  },
+  {
+   "command": "full suite",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "e2e",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "performance",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "general drill and rollback rehearsal",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-3k/logs/"
+ ],
+ "review_request": "PASS"
+}

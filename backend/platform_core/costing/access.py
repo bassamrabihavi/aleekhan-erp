@@ -22,7 +22,15 @@ from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from typing import Final
 
-from platform_core.authz.policy import Caller, can, require_step_up
+from platform_core.authz.policy import (
+    OWNER_ROLE,
+    Caller,
+    ScopeFacts,
+    can,
+    effective_grants,
+    grant_allows,
+    require_step_up,
+)
 from platform_core.engine.errors import AccessDenied, MfaRequired
 from platform_core.engine.uow import unit_of_work
 from platform_core.hr.models import LabourRateRun, LabourRateRunInput, PayAccessLog
@@ -30,11 +38,12 @@ from platform_core.product_identity.usecase import GLOBAL_RECORD
 
 from .models import EstimateLine
 from .p10common import outermost
-from .policy import HiddenReason, hidden_reason
+from .policy import HiddenReason, ReviewBy, hidden_reason
 
 BREAKDOWN: Final = "costing.breakdown.read"
 MARGIN: Final = "costing.margin.read"
 PAYROLL: Final = "hr.payroll.read"
+REVIEW: Final = "costing.estimate.review"
 PURPOSE: Final = "labour rate of a group of one person shown in costing"
 
 
@@ -62,6 +71,15 @@ class Access:
 WRITE: Final = Access()
 # what the role finance_manager sees; it never holds hr.payroll.read (matrix, DEC-022)
 FINANCE_VIEW: Final = Access(breakdown=True, margin=True)
+
+
+def reviewer_kinds(caller: Caller) -> frozenset[ReviewBy]:
+    """Which estimates the caller may review (P10-D16): the role that gives the permission decides."""
+    return frozenset(
+        ReviewBy.OWNER if g.role_code == OWNER_ROLE else ReviewBy.FINANCE
+        for g in effective_grants(caller.user_id, REVIEW)
+        if grant_allows(g, GLOBAL_RECORD, ScopeFacts(caller.user_id))
+    )
 
 
 def run_hidden(run: LabourRateRun | None) -> HiddenReason | None:

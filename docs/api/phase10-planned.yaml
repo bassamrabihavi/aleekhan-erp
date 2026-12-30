@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Aleekhan Factory Platform API - PHASE_10 operations
-  version: 10.10.0-draft
+  version: 10.11.0-draft
   description: |
     DRAFT of step 10.4, prepared ahead of the formal start of PHASE_10 and NOT approved. Routed, except getPerformanceSummary (x-aleekhan-status planned: it waits for PHASE_07). Roles and permissions are those of docs/security/PHASE_10_PERMISSION_MATRIX.md (P10-D1 (a), approved by the employer 2026-12-24 08:23 UTC). No person holds one of the new roles yet; without a role every operation answers 403. An assignment of a role that reads individual pay (hr.payroll.read; the HR officer too) answers PENDING_APPROVAL and gives no right until a second person has approved it (P10-D17, PROVISIONAL; the operation is createRoleAssignment of openapi-draft.yaml, whose text still names business approvals only).
     Kept apart from openapi-draft.yaml while several phases work in parallel; the merge is done with the PHASE_06 thread. No schema name collides with that file.
@@ -40,6 +40,7 @@ x-aleekhan-refusal-reasons:
   - QUOTE_EXPIRED
   - QUOTE_ISSUED_IMMUTABLE
   - PAY_REQUEST_STAGE_ORDER
+  - PAY_MEMBER_INACTIVE
   - LABOUR_RUN_BUSY
   - LABOUR_DATA_CHANGED
   - LABOUR_RUN_TIME_LIMIT
@@ -671,7 +672,10 @@ paths:
         manager every other one (Estimate.review_by). The other one gets 403 ACCESS_DENIED with errors[].code ESTIMATE_REVIEW_BY_OWNER or
         ESTIMATE_REVIEW_BY_FINANCE, without the cause. It is decided inside the review, not when the estimate was read. The maker never reviews.
         The owner reads the amounts with costing.margin.read, costing.breakdown.read and, for a hidden rate, hr.payroll.read with a fresh MFA.
+        His review needs the same fresh MFA, otherwise 401 MFA_REQUIRED, which is not kept for the Idempotency-Key. The review of the finance
+        manager needs none.
       x-aleekhan-permission: costing.estimate.review
+      x-aleekhan-mfa-step-up-when: the reviewer is the owner (Estimate.review_by = OWNER)
       x-aleekhan-blocked-by:
       - DEC-021
       parameters:
@@ -1686,6 +1690,7 @@ paths:
       - hr-payroll
       operationId: createPayChangeRequest
       summary: Create a pay change request
+      description: An inactive person gets no pay change (P10-D12, decided by the employer 2026-12-30), 409 with errors[].code PAY_MEMBER_INACTIVE.
       x-aleekhan-permission: hr.payroll_request.create
       x-aleekhan-blocked-by:
       - DEC-022
@@ -1798,6 +1803,7 @@ paths:
       - hr-payroll
       operationId: submitPayChangeRequest
       summary: Submit an own draft to the performance review
+      description: 409 PAY_MEMBER_INACTIVE when the person has become inactive (P10-D12). Withdrawing stays possible.
       x-aleekhan-permission: hr.payroll_request.create
       x-aleekhan-blocked-by:
       - DEC-022
@@ -1899,7 +1905,8 @@ paths:
         HR_REVIEW: hr.payroll_hr.decide
         MANAGEMENT_APPROVAL: hr.payroll_management.decide
       description: Decides the current stage. Needs the permission of that stage as well (fresh MFA). The requester,
-        the person concerned and whoever decided an earlier stage are refused.
+        the person concerned and whoever decided an earlier stage are refused. APPROVE is refused with 409
+        PAY_MEMBER_INACTIVE while the person is inactive (P10-D12); REJECT stays possible. A change approved before takes effect.
       x-aleekhan-rate-limit: pay_write
   /hr/pay-change-requests/{pay_request_id}/withdraw:
     parameters:
@@ -2763,11 +2770,17 @@ components:
           $ref: '#/components/schemas/EstimateBasisNames'
         review_by:
           description: In the answers of getEstimate and listEstimates, not in answers of writes. Who may review it, whatever its status; OWNER =
-            its amounts are hidden from the finance manager. Says neither which rate nor whose (P10-D16, PROVISIONAL).
+            its amounts are hidden from the finance manager. Says neither which rate nor whose (P10-D16, PROVISIONAL). Absent without
+            costing.margin.read.
           type: string
           enum:
           - FINANCE
           - OWNER
+        may_review:
+          description: Present and absent with review_by. true = the caller holds the role review_by names, did not make the estimate, and it is
+            CALCULATED, COMPLETE and not outdated (in listEstimates, not known_outdated). A missing fresh MFA does not make it false; reviewEstimate
+            then answers 401 MFA_REQUIRED. No promise, the review checks everything again.
+          type: boolean
         problem_count:
           type: integer
           minimum: 0

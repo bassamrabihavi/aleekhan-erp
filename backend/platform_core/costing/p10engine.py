@@ -6,12 +6,14 @@ from __future__ import annotations
 import inspect
 import re
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from typing import Any, Final, NoReturn
 
 from platform_core.authz.policy import Caller
 from platform_core.engine.errors import (
     AleekhanError,
+    ClientError,
     ErrorCode,
     FieldError,
     RuleNotApproved,
@@ -26,7 +28,7 @@ from platform_core.engine.idempotency import (
     request_hash,
     run_idempotent,
 )
-from platform_core.engine.uow import UnitOfWork
+from platform_core.engine.uow import UnitOfWork, unit_of_work
 from platform_core.engineering.common import authorize
 from platform_core.models import IdempotencyRecord
 
@@ -56,6 +58,35 @@ def refuse_as(
         exc = SelfApprovalForbidden(detail, errors=errors)
     exc.transient = transient
     raise exc
+
+
+type Record = Callable[[UnitOfWork], object]
+type Refused = Callable[[ClientError], Record | None]
+
+
+@contextmanager
+def refusals_recorded(
+    caller: Caller, request_id: uuid.UUID | None, row_of: Callable[[AleekhanError], Record | None]
+) -> Iterator[Refused]:
+    """One audit row per refusal for which ``row_of`` gives one. A refusal that is stored for its idempotency
+    key takes the row along in the same transaction: pass the yielded function on as ``refused`` (REV-1462).
+    Every other one gets a transaction of its own here."""
+    written: list[BaseException] = []
+
+    def with_the_answer(exc: ClientError) -> Record | None:
+        record = row_of(exc)
+        if record is not None:
+            written.append(exc)
+        return record
+
+    try:
+        yield with_the_answer
+    except AleekhanError as exc:
+        record = None if any(exc is done for done in written) else row_of(exc)
+        if record is not None:
+            with unit_of_work(caller.context(request_id), require_event=False) as uow:
+                record(uow)
+        raise
 
 
 _RESERVED: Final = frozenset({"request_id", "expected_version"})  # of the request, never of its body
@@ -99,6 +130,7 @@ def run_command(
     seal: Callable[[Mapping[str, Any]], Sequence[Any]] = _plain,
     guard: Callable[[], None] | None = None,
     prepare: Callable[..., Callable[[uuid.UUID | None], Any]] | None = None,
+    refused: Refused | None = None,
 ) -> IdempotentResult:
     """The result keeps the HTTP status, because a replayed refusal comes back as a stored problem and not as
     an exception; ``seal`` turns the body into what may be hashed into the idempotency record, first the form
@@ -109,7 +141,8 @@ def run_command(
     The permission is checked before the idempotency record is looked at: a replay gives the stored answer
     only to somebody who may still do the operation (REV-1122). ``guard`` = a further check of the caller and
     the target, also before the record. ``prepare`` = the service in two parts: called with the body before
-    the write lock, it returns the part that writes, which gets the request id (``hr.labour_runs``)."""
+    the write lock, it returns the part that writes, which gets the request id (``hr.labour_runs``).
+    ``refused`` = from :func:`refusals_recorded`."""
     service, view, permission = commands[operation]
     authorize(caller, permission)
     _check_keys(service, body)
@@ -149,4 +182,5 @@ def run_command(
         handler=handler,
         require_event=require_event,
         prepare=None if prepare is None else lambda: ready.append(prepare(caller, **body)),
+        refused=refused,
     )

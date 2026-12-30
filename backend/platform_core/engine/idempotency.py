@@ -273,6 +273,7 @@ def run_idempotent(
     lease: timedelta = IN_PROGRESS_LEASE,
     using: str = "default",
     prepare: Callable[[], None] | None = None,
+    refused: Callable[[ClientError], Callable[[UnitOfWork], object] | None] | None = None,
 ) -> IdempotentResult:
     """Execute ``handler`` at most once per (actor, key, request); replay the stored response otherwise.
 
@@ -284,6 +285,10 @@ def run_idempotent(
     ``prepare`` = long work that needs no lock (PHASE_10, REV-1336): it runs after the claim and before the
     unit of work, so not for a replay, and its refusal is kept or released like one of the handler. It writes
     nothing, and the handler checks under the lock that what it read is still true.
+
+    ``refused`` = asked for a refusal that will be stored: it returns what has to be recorded with it, or None
+    (PHASE_10, REV-1462). Record and stored refusal are one transaction. If it fails, the claim is
+    released, so the repetition is refused and recorded again, and the caller gets the failure instead.
     """
     actor_id = ctx.actor.actor_id
     if actor_id is None:
@@ -317,6 +322,17 @@ def run_idempotent(
         # (e.g. lost DB connection) the lease lets a retry take over later; never mask the original exception.
         stored = False
         if isinstance(exc, ClientError) and is_replayable_client_error(exc):
+            record = refused(exc) if refused is not None else None
+            if record is not None:
+                try:
+                    with unit_of_work(ctx, require_event=False, using=using) as uow:
+                        record(uow)
+                        complete(claim, stored_problem(exc, ctx), using=using)
+                except BaseException:
+                    with contextlib.suppress(Exception):
+                        release_for_retry(claim, using=using)
+                    raise
+                raise
             with contextlib.suppress(Exception):
                 complete(claim, stored_problem(exc, ctx), using=using)
                 stored = True

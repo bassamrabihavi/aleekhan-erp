@@ -249,17 +249,25 @@ this can be repeated without end. Options: allow it (as built), or ask for fresh
 made before the answer.
 
 ## P10-D11 (P1) — cancelling an approved pay change before it starts
-Not asked yet. **Today: not possible.** An approved change with a later start date takes effect on that day; a mistake can only
+Asked 2026-12-30 14:42 UTC, no answer yet. **Today: not possible.** An approved change with a later start date takes effect on that day; a mistake can only
 be corrected by another change with a later start date.
 - (a) Allow it until the start date, with a reason and the approval of management. **Recommended (reviewer).**
 - (b) Keep it as it is.
 Consequence of (a): a new end state of the request and a place for the reason, so a migration of the pay tables.
 
 ## P10-D12 (P2) — pay change of an inactive person
-Asked 2026-12-28 15:03 UTC. **ANSWERED by the employer 2026-12-30 13:19 UTC: (b), refuse it.** State: being built.
+Asked 2026-12-28 15:03 UTC. **ANSWERED by the employer 2026-12-30 13:19 UTC: (b), refuse it.** State: built in 10.3k (server).
 - (a) Allow it, but show the approvers a warning that the person is inactive (this was our recommendation).
 - (b) **Refuse it. Chosen.** A settlement or correction after the person has left is then not possible in the system.
 - (c) Keep it as it was (allowed without any notice).
+
+### Built in 10.3k — our own choices, the answer does not name them
+1. "Inactive" = the entry in the roster is not ACTIVE at that moment. No new state and no leaving date.
+2. Refused: a new request, its submission, and each approval, also when the person became inactive in between. Rejecting a
+   waiting request and withdrawing a draft stay possible, so nothing hangs. A submitted request that nobody decides stays open.
+3. If the person is active again, the same request goes on where it was.
+4. **A change that was fully approved before stays approved and takes effect on its start date**, though the person is inactive then. The pay record is
+   written; it counts in a labour rate only if he is active again. There is no way to stop it (P10-D11 is not answered).
 
 ## P10-D16 (P1) — who reviews an estimate whose amounts are hidden from Finance
 Asked 2026-12-24 21:24 UTC. No answer in two hours, so option (a) was applied on 2026-12-24 23:25 UTC: **PROVISIONAL (DEC-068 default)**.
@@ -277,8 +285,9 @@ Consequence of (a): the owner reviews these estimates only, and reads all of the
 3. **The owner sees every estimate with total, unit cost and lines.** This is our reading of the provisional option (a), not a separate answer of
    the employer: whoever decides on the amounts has to see them, and he said on 2026-12-22 that the owner sees individual pay. He got
    `costing.estimate.read`, `costing.margin.read` and `costing.breakdown.read` besides the review; going back removes all four. Amounts with a
-   hidden rate are shown to him after a fresh MFA only, and each time is logged.
+   hidden rate are shown to him after a fresh MFA only, and each time is logged. His review of such an estimate needs the same fresh MFA (10.3k).
 4. The offer on such an estimate is unchanged: the commercial manager reviews and issues it without seeing the margin.
+5. Who reviews an estimate is shown only to those who read cost (10.3k). The commercial officer does not learn that a rate is hidden.
 
 ## P10-D17 (P1) — second approval for assigning the HR officer role (REV-1204)
 Asked 2026-12-24 23:25 UTC. No answer in two hours; option (a) was applied on 2026-12-28 15:05 UTC, when work resumed after the usage
@@ -297,10 +306,24 @@ Due before a person gets the role.
    HR officer only. **Open question:** should this exception end for roles that read pay?
 
 ## P10-D18 (P1) — who decides a pay change about the production manager or the owner
-Asked 2026-12-30 13:25 UTC, no answer yet. **Today: (a).** Nobody decides a request about himself.
-- (a) A second person with the same role. Without one the request waits without end.
-- (b) A named deputy for each of the two, who sees and decides only these requests. The names are the employer's to give. **Recommended.**
+Asked 2026-12-30 13:20 UTC. **ANSWERED by the employer 2026-12-30 13:41 UTC: (b), a named deputy.** State: being built.
+Nobody decides a request about himself.
+- (a) A second person with the same role. Without one the request waits without end (the behaviour before).
+- (b) **A named deputy for each of the two, who sees and decides only these requests. Chosen.** The names are the employer's to give and are
+  asked before real pay is entered.
 - (c) The stage of the person himself falls away and the other two decide: two approvals instead of three.
+
+## P10-D19 (P1) — the owner alone can open everybody's pay (REV-1477)
+Not asked yet; due before anyone gets an HR role. DEC-055 lets the owner approve the FIRST holder of a role with a business approval
+himself, once per role and audited. So he can (1) appoint the first `hr_manager` alone, and (2) make a second account the first
+`workflow_approver` and approve an `hr_officer` with it.
+- (a) Accept it: the owner may read all pay anyway (his own answer of 2026-12-22), and somebody has to be first.
+- (b) End the exception for roles that read pay. Then an independent approver must exist before the first HR appointment.
+The reviewer recommends (b). It does not close way (2) by itself.
+
+## DEC-011 item 7 — a standard labelled "estimate" (REV-1476)
+No question: the signed DEC-011 already requires the label. The cost estimate therefore says which of its lines rest on an estimated,
+not measured, time. The price itself is not refused. State: being built.
 
 ## Owned elsewhere
 SWU scale and rework credit: DEC-012 follow-up, decided in PHASE_07. Time-study method sheet: DEC-011.

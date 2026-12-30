@@ -19,6 +19,10 @@ answered: the owner and HR see pay; production manager, HR manager and owner dec
 | `1006_phase10_jobs` | seeds three job types (`pay_effect_sweep`, `certificate_expiry_sweep`, `quote_expiry_sweep`); no schema change | the types go with their job runs; audit rows stay |
 | `1007_phase10_owner_review` | matrix v10.2: `costing.estimate.review`, `costing.estimate.read`, `costing.margin.read` and `costing.breakdown.read` for `owner_admin` (P10-D16); no schema change | the four grants are removed, the owner is back on 10.1; reviews stay |
 | `1008_phase10_pay_role_approval` | a role that reads individual pay needs a second approval (P10-D17): function `phase10_role_needs_second_approval`, asked by `platform_role_assignment_guard`; trigger `trg_role_permission_pay_read` on `platform_role_permission`. **Refused** forward (`PHASE10_PAY_ROLE_NOT_APPROVED`) while such a role was assigned without approval | the guard of 0014 is back, trigger and function go; waiting assignments keep waiting |
+| `1009_phase10_inactive_member_pay` | no pay change of an inactive person (P10-D12): function `phase10_pay_member_active` with three triggers (new request, DRAFT -> PERFORMANCE_REVIEW, decision APPROVE); the member row is locked. No existing row is changed or refused | triggers and function go; no data is lost |
+
+**Going back below 1007 belongs together with going back to the code before 10.3h.** With 1007 undone and the newer code running, the owner has no review right and Finance
+is refused, so nobody can review an estimate with a hidden rate; nothing is lost, it waits.
 
 No existing table is changed; one existing table gets a trigger (1008). The only changed functions are the guard of role assignments (1008) and the three guards that list the business approvals of
 the owner (`platform_role_permission_guard`, `platform_role_kind_guard`, `platform_permission_ba_guard`: two more entries, 1005);

@@ -1,0 +1,12 @@
+......................................................................F. [ 92%]
+......                                                                   [100%]
+=================================== FAILURES ===================================
+______________ test_refusal_reasons_use_existing_top_level_codes _______________
+platform_core/tests/test_api_contract_planned_phase10.py:295: in test_refusal_reasons_use_existing_top_level_codes
+    assert f"`{name}`" in discovery, name
+E   AssertionError: PAY_MEMBER_INACTIVE
+E   assert '`PAY_MEMBER_INACTIVE`' in '# PHASE_10 / 10.1 — Discovery & Contract (Cost, HR & BI)\n\nStatus: DRAFT, prepared **ahead of the formal start** (20...d collections; accounting entries; any write to Rahkaran; AI\nrecommendations on pay (PHASE_11); attendance devices.\n'
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_contract_planned_phase10.py::test_refusal_reasons_use_existing_top_level_codes
+1 failed, 77 passed in 288.06s (0:04:48)
+exit 1

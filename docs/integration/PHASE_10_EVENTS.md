@@ -78,7 +78,7 @@ to write. Events of PHASE_10 have no consumer either; the dispatcher acknowledge
 
 | Change elsewhere | Events | Why no consumer |
 |---|---|---|
-| A person leaves or comes back | `workforce.member.changed` | A labour rate run counts who is ACTIVE when it is made; earlier runs stay as they were. Certificates expire by date for everybody. An approved pay change of a person who left still takes effect: P10-D12 is open, so nothing is stopped or announced |
+| A person leaves or comes back | `workforce.member.changed` | A labour rate run counts who is ACTIVE when it is made; earlier runs stay as they were. Certificates expire by date for everybody. A pay change of a person who left is not created, submitted or approved: read under the lock at each step (P10-D12, 10.3k). One approved before still takes effect; nothing is announced |
 | Skill approved, rejected, revoked | `workforce.skill.*` | Read by the run and by every use case on a skill level |
 | Shift assignment, calendar | `workforce.shift_assignment.*`, `resource.calendar_revision.*` | The run reads assignment and approved calendar of the whole year; a missing or replaced calendar refuses it with the first missing day. An approved rate stays in force until a new one is approved |
 | Planned absence | `workforce.absence.*` | Not part of the attendance minutes (P10-D9, own choice 5) |

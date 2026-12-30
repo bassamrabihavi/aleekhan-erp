@@ -21,13 +21,12 @@ from typing import Any, Final
 from platform_core.authz.policy import Caller
 from platform_core.engine.errors import AleekhanError
 from platform_core.engine.idempotency import IdempotentResult
-from platform_core.engine.uow import unit_of_work
 from platform_core.models import AuditOutcome
 
 from . import estimates, quotes, rates, views
 from .access import WRITE
 from .models import Estimate, EstimateLine, Quote, QuoteRevision, RateRevision
-from .p10engine import Command, run_command
+from .p10engine import Command, Record, refusals_recorded, run_command
 from .refusals import R10
 
 
@@ -82,7 +81,20 @@ def run(
     """``body`` = the JSON request; ``target`` = the id in the path; ``expected_version`` = ``If-Match``, part
     of the request hash like the target. The result keeps the HTTP status: a replayed refusal comes back as
     the stored problem and not as an exception."""
-    try:
+
+    def row_of(exc: AleekhanError) -> Record | None:
+        reasons = [e.code for e in exc.errors]
+        if _WRONG_REVIEWER.isdisjoint(reasons):
+            return None
+        return lambda uow: uow.audit(  # P10-D16, as a refusal on pay
+            action=f"{estimates.ESTIMATE}.review",
+            resource_type=estimates.ESTIMATE,
+            resource_id=str(target),
+            outcome=AuditOutcome.DENIED,
+            after={"code": exc.code.value, "reasons": reasons},
+        )
+
+    with refusals_recorded(caller, request_id, row_of) as refused:
         return run_command(
             _COMMANDS,
             "costing",
@@ -93,18 +105,5 @@ def run(
             target=target,
             expected_version=expected_version,
             request_id=request_id,
+            refused=refused,
         )
-    except AleekhanError as exc:
-        reasons = [e.code for e in exc.errors]
-        if _WRONG_REVIEWER.isdisjoint(reasons):
-            raise
-        # P10-D16: as a refusal on pay (``hr.pay.refusal_audited``), in a transaction of its own
-        with unit_of_work(caller.context(request_id), require_event=False) as uow:
-            uow.audit(
-                action=f"{estimates.ESTIMATE}.review",
-                resource_type=estimates.ESTIMATE,
-                resource_id=str(target),
-                outcome=AuditOutcome.DENIED,
-                after={"code": exc.code.value, "reasons": reasons},
-            )
-        raise

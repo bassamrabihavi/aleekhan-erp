@@ -97,5 +97,7 @@ def run(
     about = uuid_text(body.get("member_id"))
     with pay.refusal_audited(
         caller, f"{pay.REQUEST}.write", pay.REQUEST, target, request_id, member_id=about
-    ):
-        return run_command(_COMMANDS, "hr", caller, **send, require_event=False, seal=seal, guard=known)
+    ) as refused:
+        return run_command(
+            _COMMANDS, "hr", caller, **send, require_event=False, seal=seal, guard=known, refused=refused
+        )

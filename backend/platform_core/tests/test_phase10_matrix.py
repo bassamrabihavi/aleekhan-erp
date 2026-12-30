@@ -39,7 +39,7 @@ from platform_core.workforce.models import SkillValidity, WorkforceMember
 
 V100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
 APP = "platform_core"
-HEAD = (APP, "1008_phase10_pay_role_approval")
+HEAD = (APP, "1009_phase10_inactive_member_pay")
 V101 = "1005_phase10_labour_overhead"
 BEFORE = (APP, "1003_phase10_rollback_guard")
 BEFORE_1008 = (APP, "1007_phase10_owner_review")
@@ -548,7 +548,7 @@ def test_down_is_refused_while_a_person_holds_a_new_role(role: str) -> None:
     try:
         with pytest.raises(RuntimeError, match=rf"PHASE10_MATRIX_ROLLBACK_REFUSED: .*{role}"):
             _migrate(BEFORE)
-        # 1008 to 1005 went first, then 1004 refused
+        # 1009 to 1005 went first, then 1004 refused
         assert "1004_phase10_matrix_v100" in _applied() and V101 not in _applied()
         assert Role.objects.filter(code__in=NEW).count() == 4
     finally:
