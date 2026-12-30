@@ -385,6 +385,7 @@ CR_ALLOWED = {
     ("APPROVED", "APPLIED"),
     ("APPROVED", "EXPIRED"),
     ("APPROVED", "REJECTED"),  # planning rejection of a due-date change only (amendment 2026-11-14)
+    ("APPROVED", "WITHDRAWN"),  # only while the order is FULFILLED (REV-1943), test_phase09_delivery_status
 }
 
 

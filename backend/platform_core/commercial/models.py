@@ -118,9 +118,9 @@ class OrderStatus(models.TextChoices):
     ON_HOLD = "ON_HOLD", "On hold (single hold state, DEC-059)"
     CANCELLED = "CANCELLED", "Cancelled"
     # derived from the serials when goods leave or are owed again (``fulfilment``, 09.6); nobody writes CLOSED
-    PARTIAL_FULFILLED = "PARTIAL_FULFILLED", "Partially fulfilled (later phase)"
-    FULFILLED = "FULFILLED", "Fulfilled (later phase)"
-    CLOSED = "CLOSED", "Closed (later phase, DEC-020)"
+    PARTIAL_FULFILLED = "PARTIAL_FULFILLED", "Partially fulfilled (some goods have left)"
+    FULFILLED = "FULFILLED", "Fulfilled (the serial of every live line is closed)"
+    CLOSED = "CLOSED", "Closed (nobody writes it: who closes an order is not decided)"
 
 
 HOLDABLE = (OrderStatus.CONFIRMED, OrderStatus.RELEASED_TO_PLAN, OrderStatus.PARTIAL_FULFILLED)

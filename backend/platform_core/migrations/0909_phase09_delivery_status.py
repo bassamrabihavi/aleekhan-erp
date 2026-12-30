@@ -12,6 +12,7 @@ The quantities of ``phase09_serial_facts`` are the only truth. ``phase09_deliver
    without a new order version. A PARTIAL_FULFILLED order may be held; what a held order returns to does not change.
 3. ``commercial_line_guard`` (0020) and ``commercial_change_request_guard`` (0025): the quantity of a PARTIALLY_DELIVERED serial of a
    PARTIAL_FULFILLED order may be lowered, never below what has left (C9-8). Everything else stays frozen after the release.
+   A request that was open when the order became FULFILLED is not approved any more, and an approved one may be withdrawn (REV-1943).
 4. At the COMMIT the other way round (``phase09_check_serial``, ``phase09_check_order``): goods that left, came back or
    are owed again without the step of the serial and the order are refused, also after a changed quantity or a resumed hold.
 5. The orders of a shipment are locked before their lines and not only shared (``phase09_lock_order_lines``,
@@ -19,6 +20,9 @@ The quantities of ``phase09_serial_facts`` are the only truth. ``phase09_deliver
 6. ``planning_demand_v`` (0047): also the lines of PARTIAL_FULFILLED orders, with the quantity that is still owed.
 7. ``phase06_separation_guard`` (0052): material is also issued for a PARTIALLY_DELIVERED serial, whose rest or replacement is
    still made (C9-7).
+
+Forward also brings the departures along that are older than this migration (``bring_along``, REV-1944): serials, their orders and
+what a held order returns to. No audit row and no event is written for it; this migration is the record.
 
 Reverse: every text as it was, byte for byte. **Refused** (``PHASE09_ROLLBACK_REFUSED``) while a serial or an order is in a delivery state.
 Frozen data: this file must not import application code (only the frozen texts of earlier migrations).
@@ -135,6 +139,22 @@ CHANGES: dict[str, tuple[tuple[str, str], ...]] = {
             "IF released AND NEW.kind NOT IN ('DUE_DATE_CHANGE', 'HOLD', 'RESUME') THEN",
             "IF released AND NEW.kind NOT IN ('DUE_DATE_CHANGE', 'HOLD', 'RESUME')\n"
             "           AND NOT (NEW.kind = 'QTY_CHANGE' AND ord.status = 'PARTIAL_FULFILLED') THEN",
+        ),
+        (
+            "        OR (OLD.status = 'APPROVED' AND NEW.status = 'REJECTED' AND NEW.planning_rejected_by_id IS NOT NULL)) THEN\n",
+            """        OR (OLD.status = 'APPROVED' AND NEW.status = 'REJECTED' AND NEW.planning_rejected_by_id IS NOT NULL)
+        -- REV-1943: the goods have all left, so nobody can apply it any more
+        OR (OLD.status = 'APPROVED' AND NEW.status = 'WITHDRAWN' AND ord.status = 'FULFILLED')) THEN
+""",
+        ),
+        (
+            "    IF OLD.status <> 'DRAFT' THEN\n",
+            """    IF OLD.status = 'SUBMITTED' AND NEW.status = 'APPROVED' AND ord.status = 'FULFILLED' THEN
+        RAISE EXCEPTION 'ck_commercial_cr_order_fulfilled: the goods have all left, a request is only rejected or withdrawn (REV-1943)'
+            USING ERRCODE = 'restrict_violation';
+    END IF;
+    IF OLD.status <> 'DRAFT' THEN
+""",
         ),
     ),
     "phase06_separation_guard": (
@@ -296,8 +316,49 @@ DELIVERY_STATES = (
 )
 
 
-def forward(apps: Any, schema_editor: Any) -> None:
-    """Nothing to seed. A serial with older departures follows with the next command on it."""
+# REV-1944. Every statement asks the quantities, changes only what does not follow them yet and passes the guards.
+HELD_ORDERS_SQL = """
+UPDATE public.commercial_customer_order o SET status_before_hold = 'PARTIAL_FULFILLED'
+ WHERE o.status = 'ON_HOLD' AND o.status_before_hold = 'RELEASED_TO_PLAN' AND public.phase09_order_delivery(o.id) IS NOT NULL;
+"""
+SERIALS_SQL = """
+UPDATE public.identity_serial s SET status = CASE public.phase09_delivery_status(s.id) WHEN 'CLOSED' THEN 'DELIVERED' ELSE 'PARTIALLY_DELIVERED' END
+ WHERE s.status = 'IN_PRODUCTION' AND s.id IN (SELECT serial_id FROM public.dispatch_shipment_line)
+   AND public.phase09_delivery_status(s.id) IS NOT NULL;
+UPDATE public.identity_serial SET status = 'CLOSED' WHERE status = 'DELIVERED';
+"""
+ORDERS_SQL = """
+UPDATE public.commercial_customer_order o SET status = public.phase09_order_delivery(o.id)
+ WHERE o.status = 'RELEASED_TO_PLAN' AND public.phase09_order_delivery(o.id) IS NOT NULL;
+"""
+LEFT_BEHIND_SQL = """
+SELECT (SELECT count(*) FROM public.identity_serial s WHERE s.id IN (SELECT serial_id FROM public.dispatch_shipment_line)
+           AND public.phase09_delivery_status(s.id) <> s.status)
+     + (SELECT count(*) FROM public.commercial_customer_order o
+         WHERE public.phase09_order_delivery(o.id) <> CASE o.status WHEN 'ON_HOLD' THEN coalesce(nullif(o.status_before_hold, 'PARTIAL_FULFILLED'),
+                                                                                        public.phase09_order_delivery(o.id)) ELSE o.status END)
+"""
+
+
+def bring_along(*statements: str) -> Any:
+    def forward(apps: Any, schema_editor: Any) -> None:
+        with schema_editor.connection.cursor() as cur:
+            for sql in statements:
+                cur.execute(sql)
+            # nothing may wait on these tables when the next statement changes them
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            cur.execute("SET CONSTRAINTS ALL DEFERRED")
+
+    return forward
+
+
+def nothing_is_left_behind(apps: Any, schema_editor: Any) -> None:
+    """A departure of a serial or an order in an unexpected state stops the migration instead of staying wrong in silence."""
+    with schema_editor.connection.cursor() as cur:
+        cur.execute(LEFT_BEHIND_SQL)
+        found = cur.fetchone()[0]
+    if found:
+        raise RuntimeError(f"PHASE09_DELIVERY_STATUS_UNCLEAR: {found} serials or orders with departures are in no state that can follow them")
 
 
 def refuse_while_used(apps: Any, schema_editor: Any) -> None:
@@ -338,6 +399,23 @@ def _hold_check(states: tuple[str, ...]) -> models.CheckConstraint:
     )
 
 
+ORDER_STATUS = models.CharField(
+    choices=[
+        ("DRAFT", "Draft (edited directly)"),
+        ("VALIDATED", "Validated"),
+        ("CONFIRMED", "Confirmed by planning; serials allocated (DEC-006 L-A / DEC-057)"),
+        ("RELEASED_TO_PLAN", "Released to planning"),
+        ("ON_HOLD", "On hold (single hold state, DEC-059)"),
+        ("CANCELLED", "Cancelled"),
+        ("PARTIAL_FULFILLED", "Partially fulfilled (some goods have left)"),
+        ("FULFILLED", "Fulfilled (the serial of every live line is closed)"),
+        ("CLOSED", "Closed (nobody writes it: who closes an order is not decided)"),
+    ],
+    db_default="DRAFT",
+    max_length=20,
+)
+
+
 class Migration(migrations.Migration):
     dependencies = [
         ("platform_core", "0908_phase09_delivery_rollback_guard"),
@@ -346,9 +424,19 @@ class Migration(migrations.Migration):
     operations = [
         migrations.RemoveConstraint(model_name="customerorder", name="ck_commercial_order_hold_consistent"),
         migrations.AddConstraint(model_name="customerorder", constraint=_hold_check(HOLDABLE)),
+        # only the texts of the states; nothing in the database
+        migrations.AlterField(model_name="customerorder", name="status", field=ORDER_STATUS),
         migrations.RunSQL(sql=FUNCTIONS_SQL, reverse_sql=FUNCTIONS_REVERSE_SQL),
-        *(migrations.RunSQL(sql=AFTER[name], reverse_sql=BEFORE[name]) for name in CHANGES),
+        # the guard of the serial first; the held orders while the old guard of the order is in place: the new one keeps what they return to
+        migrations.RunSQL(sql=AFTER["identity_serial_guard"], reverse_sql=BEFORE["identity_serial_guard"]),
+        migrations.RunPython(bring_along(SERIALS_SQL, HELD_ORDERS_SQL), migrations.RunPython.noop),
+        *(
+            migrations.RunSQL(sql=AFTER[name], reverse_sql=BEFORE[name])
+            for name in CHANGES
+            if name != "identity_serial_guard"
+        ),
+        migrations.RunPython(bring_along(ORDERS_SQL), migrations.RunPython.noop),
         migrations.RunSQL(sql=VIEW_AFTER, reverse_sql=VIEW_BEFORE),
         migrations.RunSQL(sql=TRIGGERS_SQL, reverse_sql=TRIGGERS_REVERSE_SQL),
-        migrations.RunPython(forward, refuse_while_used),
+        migrations.RunPython(nothing_is_left_behind, refuse_while_used),
     ]

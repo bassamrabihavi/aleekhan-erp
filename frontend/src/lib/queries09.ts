@@ -228,21 +228,3 @@ export function useReturn(id: string | null) {
     queryFn: async ({ signal }) => (await get9(`/dispatch/returns/${id ?? ""}`, g9.goodsReturn, undefined, signal)).data,
   });
 }
-
-/** The number of a serial for the lists that only name its id: from its receipts for the store, otherwise from its closeout. */
-export function useSerialNumber(id: string): string | null {
-  const { can } = useAuth();
-  const store = can(PERM9.stockRead);
-  const q = useQuery({
-    queryKey: ["p9-serial-number", id, store],
-    staleTime: Infinity, // the number of a serial never changes
-    queryFn: async ({ signal }) => {
-      if (store) {
-        const found = (await get9("/fg/receipts", g9.receiptPage, { serial_id: id, page_size: 1 }, signal)).data.items[0];
-        if (found) return found.serial_number;
-      }
-      return can(PERM9.shipmentRead) ? (await get9(`/dispatch/serials/${id}/closeout`, g9.closeout, undefined, signal)).data.serial_number : null;
-    },
-  });
-  return q.data ?? null;
-}

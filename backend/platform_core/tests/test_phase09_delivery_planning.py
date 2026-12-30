@@ -1,0 +1,208 @@
+"""PHASE_09 / 09.6: what planning does with goods that have left, through the real path: a committed plan, a
+real departure, a new run and its apply (REV-1942). SYNTHETIC values only («محیط آزمایشی — داده ساختگی»)."""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from typing import Any
+
+import pytest
+
+from platform_core.commercial.models import CustomerOrder, CustomerOrderLine
+from platform_core.devtools import phase02_engine as e
+from platform_core.devtools import phase02_factories as f2
+from platform_core.devtools import phase03_factories as f3
+from platform_core.devtools import phase04_factories as f4
+from platform_core.devtools import phase05_factories as f5
+from platform_core.devtools.engine_fixtures import ensure_migration_seeds
+from platform_core.devtools.phase01_factories import user
+from platform_core.engine.context import db_now
+from platform_core.engineering.opc_models import OpcOperation, OpcRevision
+from platform_core.planning import apply as apply_mod
+from platform_core.planning import scenarios, snapshot
+from platform_core.planning.models import Commitment, CommittedAllocation, OperationInstance, ScheduleVersion
+from platform_core.product_identity.models import Serial
+from platform_core.resources.models import LineProductType
+
+from . import phase05_world as w5
+from .phase09_delivery_world import Depot, depot, ordered, second_goods, with_package
+from .test_phase05_engine_services import _approve, _run
+
+pytestmark = pytest.mark.django_db
+CUT, GATE, PACK = "000", "001", "002"  # the route of phase08_product_factories.Goods
+
+
+class Mill:
+    """Two serials of one order, 10 pieces each, three operations of 60 minutes; all goods wait in the store.
+    The plan is committed and the first operation of each serial is frozen."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.p = w5.people()
+        self.first, self.second = ordered(2)
+        self.depot: Depot = depot(ordered=with_package(self.first))
+        self.rec2, self.loc2 = second_goods(self.depot, self.second)
+        self.docs = {ln.pk: self.depot.document(ln, 10) for ln in (self.first, self.second)}
+        policy = w5.approved_policy(user(), user())
+        for ln in (self.first, self.second):
+            assert ln.serial is not None
+            rev = OpcRevision.objects.get(style_revision=ln.serial.style_revision_id)
+            f4.decide(OpcRevision, rev, user(), user())
+            for op in OpcOperation.objects.filter(opc_revision=rev):
+                spec = w5.OpSpec(op.seq_label)
+                w5._published(op, ln.serial.style_revision, spec, (user(), user(), user()), policy)
+        w = w5.World(
+            self.p,
+            self.first.style,
+            None,
+            [self.first, self.second],
+            [],
+            None,
+            None,
+            {},
+            {},  # type: ignore[arg-type]
+        )
+        line = w5.add_line(w, "L1")
+        LineProductType.objects.create(
+            line=line, product_class_id=self.second.style.product.product_type_id, created_by=user()
+        )
+        for name in ("A", "B"):
+            w5.add_member(w, name, "L1")
+        self.world = w
+        self.v1 = self.applied(self.run())
+        starts = {
+            no: list(
+                self.instances(self.v1).filter(opc_operation__seq_label=no).values_list("start_at", flat=True)
+            )
+            for no in (CUT, GATE)
+        }
+        assert len(starts[CUT]) == 2 and max(starts[CUT]) < min(starts[GATE])
+        minutes = int((max(starts[CUT]) - db_now()).total_seconds() // 60) + 5
+        monkeypatch.setitem(snapshot.TECHNICAL_DEFAULT_RULE_SET, "freeze_minutes", minutes)
+
+    def run(self, *scope: CustomerOrderLine) -> Any:
+        who = self.p["plm"].caller
+        sc = scenarios.create_scenario(
+            who, code=f"SYN-SC-{uuid.uuid4().hex[:8].upper()}", title_fa="سناریوی ساختگی",
+            kind="COMMIT_CANDIDATE", horizon_from=w5.H0, horizon_to=w5.H0 + dt.timedelta(days=3),
+        )  # fmt: skip
+        if scope:
+            ids = [ln.pk for ln in scope]
+            sc = scenarios.set_scenario_scope(who, sc.pk, expected_version=sc.row_version, order_line_ids=ids)
+        r = _run(self.world, sc)
+        assert (r.state, r.solver_status) == ("SUCCEEDED", "OPTIMAL"), (r.error_code, r.input_snapshot)
+        return r
+
+    def applied(self, r: Any) -> ScheduleVersion:
+        r = _approve(self.world, r)
+        return apply_mod.apply_scenario_run(self.p["po"].caller, r.pk, expected_version=r.row_version)
+
+    @staticmethod
+    def instances(v: ScheduleVersion, ln: CustomerOrderLine | None = None) -> Any:
+        rows = OperationInstance.objects.filter(schedule_version=v)
+        return rows if ln is None else rows.filter(order_line=ln)
+
+    def leave(self, ln: CustomerOrderLine, qty: int) -> None:
+        w, goods = self.depot, (self.depot.rec, self.depot.a)
+        if ln.pk == self.second.pk:
+            goods = (self.rec2, self.loc2)
+        w.depart(w.pick(w.plan(qty, self.docs[ln.pk], ln), (*goods, qty)))
+
+    # --- what a run and a version say about one serial
+    @staticmethod
+    def input_of(r: Any, ln: CustomerOrderLine) -> tuple[str, dict[str, tuple[str, str, bool]]]:
+        """Owed quantity, and per operation: its quantity, its person minutes, frozen."""
+        sid, snap = str(ln.serial_id), r.input_snapshot
+        (s,) = [x for x in snap["serials"] if x["serial_id"] == sid]
+        names = {str(o.pk): o.seq_label for o in OpcOperation.objects.all()}
+        ops = {
+            names[o["opc_operation_id"]]: (o["quantity"], o["person_minutes"], o["fixed"] is not None)
+            for o in snap["operations"]
+            if o["serial_id"] == sid
+        }
+        return s["quantity"], ops
+
+    def planned(self, v: ScheduleVersion, ln: CustomerOrderLine) -> dict[str, tuple[int, int]]:
+        """Operation -> (quantity, minutes) in the committed version."""
+        return {
+            i.opc_operation.seq_label: (int(i.quantity), int((i.end_at - i.start_at).total_seconds() // 60))
+            for i in self.instances(v, ln).select_related("opc_operation")
+        }
+
+    @staticmethod
+    def committed(ln: CustomerOrderLine) -> list[int]:
+        """The versions of the plan in which the serial has a current commitment."""
+        rows = Commitment.objects.filter(order_line=ln).exclude(status="SUPERSEDED")
+        return list(rows.values_list("schedule_version__version_no", flat=True))
+
+
+@pytest.fixture
+def mill(monkeypatch: pytest.MonkeyPatch) -> Mill:
+    ensure_migration_seeds()
+    f2.ensure_phase02_catalogue()
+    f3.ensure_phase03_catalogue()
+    f4.ensure_phase04_catalogue()
+    f5.ensure_phase05_catalogue()
+    return Mill(monkeypatch)
+
+
+WHOLE = {CUT: (10, 60), GATE: (10, 60), PACK: (10, 60)}
+FROZEN = ("10", "60", True)
+
+
+def test_planning_makes_only_what_is_still_owed(mill: Mill) -> None:
+    """One serial has left altogether, 3 of 10 of the other. Before: 60 minutes each, for all pieces again,
+    and a new commitment for goods that the customer has."""
+    m, v1 = mill, mill.v1
+    assert m.planned(v1, m.first) == m.planned(v1, m.second) == WHOLE
+    assert m.committed(m.first) == m.committed(m.second) == [v1.version_no]
+    before = list(
+        m.instances(v1).filter(opc_operation__seq_label=CUT).values_list("serial", "start_at", "end_at")
+    )
+    m.leave(m.first, 10)
+    m.leave(m.second, 3)
+    assert Serial.objects.get(pk=m.first.serial_id).status == "CLOSED"
+
+    r = m.run()
+    assert m.input_of(r, m.first) == ("0", {CUT: FROZEN})
+    assert m.input_of(r, m.second) == (
+        "7",
+        {CUT: FROZEN, GATE: ("7", "42", False), PACK: ("7", "42", False)},
+    )
+    assert not [v for v in r.input_snapshot["violations"] if v["ref_id"] == str(m.first.serial_id)]
+    v2 = m.applied(r)
+    assert m.planned(v2, m.first) == {CUT: (10, 60)}
+    assert m.planned(v2, m.second) == {CUT: (10, 60), GATE: (7, 42), PACK: (7, 42)}
+    assert m.committed(m.first) == [] and m.committed(m.second) == [v2.version_no]
+    after = m.instances(v2).filter(opc_operation__seq_label=CUT)
+    assert sorted(after.values_list("serial", "start_at", "end_at")) == sorted(before)  # frozen: not moved
+    assert set(after.values_list("frozen", flat=True)) == {True}
+    minutes = CommittedAllocation.objects.filter(operation_instance__in=after)
+    assert [int(x) for x in minutes.values_list("person_min", flat=True)] == [60, 60]
+
+    # the rest leaves: the next plan keeps the frozen work and nothing else
+    m.leave(m.second, 7)
+    v3 = m.applied(m.run())
+    assert m.planned(v3, m.first) == m.planned(v3, m.second) == {CUT: (10, 60)}
+    assert m.committed(m.first) == m.committed(m.second) == []
+
+
+def test_a_serial_outside_the_scope_of_the_scenario_is_planned_for_its_rest(mill: Mill) -> None:
+    m = mill
+    m.leave(m.first, 3)
+    r = m.run(m.second)
+    owed = {CUT: FROZEN, GATE: ("7", "42", False), PACK: ("7", "42", False)}
+    assert m.input_of(r, m.first) == ("7", owed)
+    assert m.input_of(r, m.second)[0] == "10"
+    v2 = m.applied(r)
+    assert m.planned(v2, m.first) == {CUT: (10, 60), GATE: (7, 42), PACK: (7, 42)}
+    assert m.committed(m.first) == m.committed(m.second) == [v2.version_no]
+
+
+def test_a_held_order_owes_its_rest_too(mill: Mill) -> None:
+    """No demand while it is held; its frozen operation brings it in, as before, but with 7 pieces."""
+    m = mill
+    m.leave(m.first, 3)
+    e.applied(e.people(), CustomerOrder.objects.get(pk=m.first.order_id), "HOLD")
+    r = m.run()
+    assert m.input_of(r, m.first)[0] == "7" and m.input_of(r, m.second)[0] == "10"

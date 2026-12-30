@@ -371,7 +371,10 @@ function NewChangeForm({ o, version }: { o: CustomerOrder; version: number }) {
   const [qty, setQty] = useState("");
   const [due, setDue] = useState<string | null>(null);
   const [reason, setReason] = useState("");
-  const live = o.lines.filter((l) => l.status === "CONFIRMED");
+  const partly = o.status === "PARTIAL_FULFILLED";
+  // of an order with goods outside, only the quantity of a serial that has partly left is lowered (DEC-159)
+  const live = o.lines.filter((l) => l.status === "CONFIRMED" && (kind !== "QTY_CHANGE" || !partly || (l.shipped_qty !== undefined && l.shipped_qty < l.quantity)));
+  const chosen = live.find((l) => l.line_id === lineId);
   function items(): ChangeItem[] | null {
     switch (kind) {
       case "QTY_CHANGE": {
@@ -435,7 +438,7 @@ function NewChangeForm({ o, version }: { o: CustomerOrder; version: number }) {
                   <option value="">{kind === "DUE_DATE_CHANGE" ? "سربرگ سفارش" : "انتخاب کنید"}</option>
                   {live.map((l) => (
                     <option key={l.line_id} value={l.line_id}>
-                      ردیف {l.line_no} · سریال {l.serial_number ?? "—"} · {l.quantity} {UOM[l.uom] ?? l.uom}
+                      ردیف {l.line_no} · سریال {l.serial_number ?? "—"} · {l.quantity} {UOM[l.uom] ?? l.uom}{l.shipped_qty ? ` · ${toFaDigits(l.shipped_qty)} ارسال‌شده` : ""}
                     </option>
                   ))}
                 </select>
@@ -443,7 +446,7 @@ function NewChangeForm({ o, version }: { o: CustomerOrder; version: number }) {
             </Field>
           ) : null}
           {kind === "QTY_CHANGE" ? (
-            <Field label="تعداد جدید *" hint={o.status === "PARTIAL_FULFILLED" ? "بخشی از این سفارش ارسال شده است: فقط تعداد سریالی که بخشی از آن ارسال شده کم می‌شود، و نه کمتر از تعداد ارسال‌شده." : "سریال ردیف همان می‌ماند؛ فقط نسخه جدید سفارش ساخته می‌شود."}>
+            <Field label="تعداد جدید *" hint={!partly ? "سریال ردیف همان می‌ماند؛ فقط نسخه جدید سفارش ساخته می‌شود." : chosen?.shipped_qty ? `${toFaDigits(chosen.shipped_qty)} عدد از این سریال ارسال شده است؛ کمترین تعداد مجاز ${toFaDigits(chosen.shipped_qty)} است.` : "بخشی از این سفارش ارسال شده است: فقط تعداد سریالی که بخشی از آن ارسال شده کم می‌شود، و نه کمتر از تعداد ارسال‌شده."}>
               {(id, hintId) => <input id={id} className="input" dir="ltr" inputMode="numeric" aria-describedby={hintId} value={qty} onChange={(e) => { setQty(e.target.value.replace(/[^0-9]/g, "")); }} data-testid="change-qty" />}
             </Field>
           ) : null}
@@ -499,10 +502,13 @@ function ChangeView({ cr, version }: { cr: ChangeRequest; version: number }) {
     queryFn: async ({ signal }) => (await get(`/commercial/change-requests/${cr.change_request_id}/impact`, g.impact, undefined, signal)).data,
   });
   const planningOpen = cr.planning_required && !cr.planning_approved_by && !cr.planning_rejected_by;
+  // every piece has left: nobody approves or applies it any more; it is rejected or withdrawn (REV-1943)
+  const fulfilled = order.data?.status === "FULFILLED";
+  const undecided = cr.status === "SUBMITTED" || cr.status === "APPROVED";
   const canDecide = cr.status === "SUBMITTED" && can(PERM.changeDecide) && !mine && cr.planning_approved_by !== me?.user.user_id;
   const canPlan = planningOpen && (cr.status === "SUBMITTED" || cr.status === "APPROVED") && can(PERM.changePlanning) && !mine && cr.decided_by !== me?.user.user_id;
-  const canApply = cr.status === "APPROVED" && can(PERM.changeApply) && (!cr.planning_required || !!cr.planning_approved_by);
-  const canWithdraw = (cr.status === "DRAFT" || cr.status === "SUBMITTED") && mine && can(PERM.changeRequest);
+  const canApply = !fulfilled && cr.status === "APPROVED" && can(PERM.changeApply) && (!cr.planning_required || !!cr.planning_approved_by);
+  const canWithdraw = (cr.status === "DRAFT" || cr.status === "SUBMITTED" || (fulfilled && cr.status === "APPROVED")) && mine && can(PERM.changeRequest);
   return (
     <>
       <section className="panel panel--wide" aria-labelledby="cr-title" data-testid="change-detail">
@@ -536,19 +542,20 @@ function ChangeView({ cr, version }: { cr: ChangeRequest; version: number }) {
         <div className="actions" role="group" aria-label="اقدام‌های درخواست تغییر">
           {canDecide ? (
             <>
-              <button type="button" className="btn btn--primary" onClick={() => { action.reset(); setOp("approve"); }} data-testid="cr-approve">تأیید بازرگانی</button>
+              {fulfilled ? null : <button type="button" className="btn btn--primary" onClick={() => { action.reset(); setOp("approve"); }} data-testid="cr-approve">تأیید بازرگانی</button>}
               <button type="button" className="btn btn--danger-outline" onClick={() => { action.reset(); setOp("reject"); }} data-testid="cr-reject">رد</button>
             </>
           ) : null}
           {canPlan ? (
             <>
-              <button type="button" className="btn btn--primary" onClick={() => { action.reset(); setOp("plan-approve"); }} data-testid="cr-plan-approve">تأیید برنامه‌ریزی</button>
+              {fulfilled ? null : <button type="button" className="btn btn--primary" onClick={() => { action.reset(); setOp("plan-approve"); }} data-testid="cr-plan-approve">تأیید برنامه‌ریزی</button>}
               <button type="button" className="btn btn--danger-outline" onClick={() => { action.reset(); setOp("plan-reject"); }} data-testid="cr-plan-reject">رد برنامه‌ریزی</button>
             </>
           ) : null}
           {canApply ? <button type="button" className="btn btn--primary" onClick={() => { action.reset(); setOp("apply"); }} data-testid="cr-apply">اعمال تغییر</button> : null}
           {canWithdraw ? <button type="button" className="btn btn--secondary" onClick={() => { action.reset(); setOp("withdraw"); }} data-testid="cr-withdraw">پس گرفتن</button> : null}
         </div>
+        {fulfilled && undecided ? <p className="notice notice--info" data-testid="cr-fulfilled">همه کالای این سفارش ارسال شده است؛ این درخواست دیگر تأیید یا اعمال نمی‌شود. درخواست‌کننده آن را پس می‌گیرد یا درخواست رد می‌شود.</p> : null}
         {mine && cr.status === "SUBMITTED" ? <p className="field__hint" data-testid="cr-own">این درخواست را خودتان ثبت کرده‌اید؛ تصمیم با فرد دیگری است.</p> : null}
         {!op ? <ActionError error={action.error} /> : null}
         {op ? <DecisionDialog cr={cr} version={version} op={op} action={action} onClose={() => { setOp(null); }} /> : null}

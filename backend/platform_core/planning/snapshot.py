@@ -9,7 +9,8 @@ and refuses when the hash differs (``INPUT_SNAPSHOT_STALE``). Nothing is invente
 
 * **demand** (C-194): ``planning_demand_v`` (CONFIRMED lines of released orders, the quantity still owed),
   limited to the scenario's scope rows when it has any; serials with frozen operations of the COMMITTED
-  version are always in.
+  version are always in, with the quantity still owed. One that owes nothing any more (delivered, 09.6)
+  keeps its frozen operations and gets no other one, no due date and no new commitment (REV-1942).
 * **operations** (INV-05-18): only from the OPC revision pinned by the serial's RELEASED technical package
   (else ``OPC_NOT_RELEASED``, the serial is not scheduled); optional operations are not scheduled;
   FINISH_START
@@ -34,7 +35,7 @@ and refuses when the hash differs (``INPUT_SNAPSHOT_STALE``). Nothing is invente
   machines from the donor line to the receiver line inside the transfer period.
 * **frozen operations** (INV-05-04 / -17): instances of the COMMITTED version marked ``frozen`` or starting
   before ``as_of`` + the freeze horizon (TECHNICAL DEFAULT 0 minutes until DEC-088 values exist) are fixed
-  with their resources; ``applyScenarioRun`` refuses a run that moved one (``FROZEN_OPERATION_MOVED``).
+  with their resources, quantity and minutes; ``applyScenarioRun`` refuses a run that moved one (``FROZEN_OPERATION_MOVED``).
 * **FastTrack** (DEC-014 (a)): REQUESTED / APPROVED requests prioritise their serial **only in WHAT_IF runs**;
   in committable runs they are ignored with ``FASTTRACK_RULE_NOT_APPROVED`` (no approved cap / freeze values).
 * **rule set** (DEC-088 (a)): :func:`current_rule_set` - TECHNICAL_DEFAULT until the employer's values are
@@ -102,7 +103,7 @@ from .models import (
 from .p5common import canonical_json, dec_text, sha256_of
 from .refusals import Violation
 
-SNAPSHOT_VERSION: Final = 1
+SNAPSHOT_VERSION: Final = 2  # 2: the quantity of every operation, frozen ones keep theirs (REV-1942)
 MAX_HORIZON_DAYS: Final = 92  # TECHNICAL DEFAULT (model size), not a business number
 TECHNICAL_DEFAULT_RULE_SET: Final[dict[str, Any]] = {
     # DEC-088 (a): lexicographic order of the objective; the values (time limit, freeze horizon, FastTrack
@@ -181,6 +182,17 @@ def demand_rows() -> list[dict[str, Any]]:
         return [dict(zip(cols, row, strict=True)) for row in cur.fetchall()]
 
 
+def _pieces_left(order_line_ids: list[str]) -> dict[uuid.UUID, int]:
+    """How many pieces of each line have left the factory and are not owed again (as ``planning_demand_v``)."""
+    with connection.cursor() as cur:
+        cur.execute(
+            "SELECT l.id, f.in_transit + f.delivered FROM public.commercial_customer_order_line l,"
+            " LATERAL public.phase09_serial_facts(l.serial_id) f WHERE l.id = ANY(%s::uuid[])",
+            [order_line_ids],
+        )
+        return {row[0]: int(row[1]) for row in cur.fetchall()}
+
+
 class _Builder:
     def __init__(self, scenario: CapacityScenario, as_of: dt.datetime) -> None:
         self.sc = scenario
@@ -235,8 +247,9 @@ class _Builder:
             for x in ScenarioOrderLine.objects.filter(scenario=sc).values_list("order_line_id", flat=True)
         }
         wanted = sorted(set(demand) & scope) if scope else sorted(demand)
-        frozen_lines = sorted({f["order_line_id"] for f in frozen} - set(wanted))
-        rows = [demand[k] for k in wanted] + self._extra_rows(frozen_lines)
+        frozen_lines = {f["order_line_id"] for f in frozen} - set(wanted)
+        rows = [demand[k] for k in (*wanted, *sorted(frozen_lines & set(demand)))]
+        rows += self._extra_rows(sorted(frozen_lines - set(demand)))
         open_ft = {
             str(s)
             for s in FastTrackRequest.objects.filter(status__in=FASTTRACK_OPEN).values_list(
@@ -290,6 +303,8 @@ class _Builder:
         }
 
     def _extra_rows(self, order_line_ids: list[str]) -> list[dict[str, Any]]:
+        """Lines with frozen operations that are no demand now (delivered, held), with what they still owe."""
+        left = _pieces_left(order_line_ids)
         out = []
         for ln in CustomerOrderLine.objects.filter(pk__in=order_line_ids).select_related("order", "style"):
             out.append(
@@ -300,7 +315,7 @@ class _Builder:
                     "product_id": ln.style.product_id,
                     "style_id": ln.style_id,
                     "style_revision_id": ln.style_revision_id,
-                    "quantity": ln.quantity,
+                    "quantity": ln.quantity - left[ln.pk],
                     "uom_code": ln.uom_id,
                     "requested_due_date": ln.requested_due_date,
                 }
@@ -337,6 +352,7 @@ class _Builder:
                     "order_line_id": str(i.order_line_id),
                     "opc_operation_id": str(i.opc_operation_id),
                     "line_id": str(i.line_id) if i.line_id else None,
+                    "quantity": str(i.quantity),
                     "start_at": i.start_at.astimezone(dt.UTC).isoformat(),
                     "end_at": i.end_at.astimezone(dt.UTC).isoformat(),
                     "start": to_min(i.start_at, self.h0),
@@ -410,7 +426,7 @@ class _Builder:
         if pkg is None or pkg.released_opc_revision_id is None:
             self.violate(Violation.OPC_NOT_RELEASED, Severity.HARD, "serial", sid)
             return None, []
-        qty = Decimal(row["quantity"])
+        owed = Decimal(row["quantity"])
         my_frozen = {f["opc_operation_id"]: f for f in frozen if f["serial_id"] == sid}
         lines = sorted({f["line_id"] for f in my_frozen.values() if f["line_id"]}) or self._eligible_lines(
             row["product_id"], row["style_id"]
@@ -424,6 +440,8 @@ class _Builder:
                 opc_revision_id=pkg.released_opc_revision_id, optional=False
             ).order_by("seq_label", "id")
         )
+        if owed <= 0:  # nothing more to make: only what is fixed already
+            ops_rows = [o for o in ops_rows if str(o.pk) in my_frozen]
         op_ids = {o.pk for o in ops_rows}
         preds: dict[str, list[str]] = defaultdict(list)
         for d in OpcDependency.objects.filter(opc_revision_id=pkg.released_opc_revision_id):
@@ -439,6 +457,8 @@ class _Builder:
         ft = sid in open_ft
         for o in ops_rows:
             key = f"{sid}:{o.pk}"
+            fz = my_frozen.get(str(o.pk))
+            qty = Decimal(fz["quantity"]) if fz else owed  # a frozen operation stays as it was planned
             skills: list[str | None] = []
             mclasses: list[str] = []
             for kind, cls, q in reqs.get(o.pk, []):
@@ -522,13 +542,13 @@ class _Builder:
                 )
                 blocked = True
                 continue
-            fz = my_frozen.get(str(o.pk))
             out_ops.append(
                 {
                     "key": key,
                     "serial_id": sid,
                     "opc_operation_id": str(o.pk),
                     "op_kind": o.op_kind,
+                    "quantity": dec_text(qty),
                     "duration": (fz["end"] - fz["start"]) if fz else _elapsed(needed),
                     "person_minutes": dec_text(person_minutes),
                     "machine_minutes": dec_text(machine_minutes),
@@ -553,7 +573,7 @@ class _Builder:
             self.violate(Violation.FASTTRACK_RULE_NOT_APPROVED, Severity.WARNING, "serial", sid)
         elif ft:
             self.violate(Violation.FASTTRACK_SIMULATED, Severity.WARNING, "serial", sid)
-        due = row["requested_due_date"]
+        due = row["requested_due_date"] if owed > 0 else None  # a delivered serial is not late
         due_min = None
         if due is not None:
             end_of_day = dt.datetime.combine(due + dt.timedelta(days=1), dt.time(0), tzinfo=cw.TEHRAN)

@@ -704,10 +704,12 @@ def demand_buckets(caller: Caller, version_id: uuid.UUID) -> list[dict[str, Any]
     **stale**: it is still shown in ``consumed`` (the ledger is append-only and a consumption reversal is not
     decided, DEC-089) but it no longer reduces the remaining forecast - ``remaining`` / ``total`` are
     recomputed from the valid rows only (``consumed_stale`` = the excluded quantity, ``consumption_stale``
-    flags the bucket), so the total never under-states demand silently.
+    flags the bucket).
 
     09.6: ``firm`` is what is still owed. Pieces that have left keep their part of the forecast consumed, so a
-    delivery lowers the total and never gives the forecast back."""
+    delivery lowers the total and never gives the forecast back. A **lowered quantity** does (REV-1941): a
+    ledger row is valid up to the present ordered quantity of its line and the rest is stale, because the
+    customer no longer wants these pieces and the forecast expects them again."""
     authorize(caller, READ)
     v = ProgramVersion.objects.filter(pk=version_id).first()
     if v is None:
@@ -720,10 +722,13 @@ def demand_buckets(caller: Caller, version_id: uuid.UUID) -> list[dict[str, Any]
         in_ledger = {str(c.order_line_id) for c in ledger}
         f = _line_dict(ln)
         matching = [o for o in orders if line_matches(f, o)]
-        matching_ids = {str(o["order_line_id"]) for o in matching}
+        ordered = {str(o["order_line_id"]): Decimal(o["ordered_quantity"]) for o in matching}
         firm = sum((Decimal(o["quantity"]) for o in matching), Decimal(0))
-        stale = sum((c.consumed_qty for c in ledger if str(c.order_line_id) not in matching_ids), Decimal(0))
-        valid = consumed - stale
+        # one ledger row per order line and version (``done`` in match_consumption)
+        valid = sum(
+            (min(c.consumed_qty, ordered.get(str(c.order_line_id), Decimal(0))) for c in ledger), Decimal(0)
+        )
+        stale = consumed - valid
         remaining = max(Decimal(0), ln.quantity - valid)
         total = bucket_total(ln.quantity, valid, firm)
         pending = remaining > 0 and any(str(o["order_line_id"]) not in in_ledger for o in matching)

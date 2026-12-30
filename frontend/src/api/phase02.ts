@@ -267,6 +267,8 @@ export interface OrderLine {
   serial_id: string | null;
   serial_number: string | null;
   order_version: number | null;
+  /** PHASE_09: pieces that have left the factory; absent while none has. */
+  shipped_qty?: number;
   row_version: number;
 }
 export interface CustomerOrder {

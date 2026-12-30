@@ -27,7 +27,8 @@ RELEASED by construction, INV-05-18); otherwise TENTATIVE (shown, never as firm)
 constraints PHASE_05 cannot verify (MATERIAL, QUALITY_HOLD, WIP_PROGRESS + TOOL_PROMISE when a tool / rack is
 needed; INV-05-20). Status: LATE when the committed date is after the requested due date, else ON_TRACK
 (AT_RISK needs a threshold that is not decided - STATE_TRANSITIONS 8.9). A serial of the previous version that
-is not in the new plan keeps no current commitment (its old one is SUPERSEDED).
+is not in the new plan keeps no current commitment (its old one is SUPERSEDED); neither does one that owes
+nothing any more and is there only with its frozen operations (REV-1942).
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 from collections import defaultdict
+from decimal import Decimal
 from typing import Any, Final
 
 from django.db.models import Max
@@ -266,7 +268,7 @@ def apply_scenario_run(
                 order_line_id=s["order_line_id"],
                 serial_id=o["serial_id"],
                 opc_operation_id=o["opc_operation_id"],
-                quantity=s["quantity"],
+                quantity=o["quantity"],
                 uom_id=s["uom"],
                 time_standard_id=o["time_standard_id"],
                 line_id=p["line"],
@@ -303,6 +305,8 @@ def apply_scenario_run(
         n_cm = 0
         for sid in sorted(by_serial):
             s = serials[sid]
+            if Decimal(s["quantity"]) <= 0:
+                continue
             end = max(h0 + dt.timedelta(minutes=int(plan[k]["end"])) for k in by_serial[sid])
             committed_date = cw.local_day(end - dt.timedelta(microseconds=1))
             firm = (

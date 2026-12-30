@@ -662,7 +662,7 @@ function Lines({ o, version }: { o: CustomerOrder; version: number }) {
               <tr key={ln.line_id}>
                 <td data-label="ردیف">{toFaDigits(ln.line_no)}</td>
                 <td data-label="کد ۱۴رقمی"><Code14 code={ln.product_code} /></td>
-                <td data-label="تعداد">{toFaDigits(ln.quantity)} {UOM[ln.uom] ?? ln.uom}</td>
+                <td data-label="تعداد">{toFaDigits(ln.quantity)} {UOM[ln.uom] ?? ln.uom}{ln.shipped_qty ? <small className="cell-sub" data-testid="line-shipped">{toFaDigits(ln.shipped_qty)} ارسال‌شده · {toFaDigits(ln.quantity - ln.shipped_qty)} مانده</small> : null}</td>
                 <td data-label="تحویل">{formatJalaliDate(ln.requested_due_date)}</td>
                 <td data-label="وضعیت"><StatusChip {...toneLabel(LINE_STATUS, ln.status)} /></td>
                 <td data-label="سریال">

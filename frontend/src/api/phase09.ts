@@ -136,6 +136,7 @@ export interface DispatchReturn {
   receipt_id: string | null;
   graded_release_id: string | null;
   serial_id: string;
+  serial_number: string;
   origin: ReturnOrigin;
   qty: number;
   counted_qty: number | null;
@@ -203,6 +204,7 @@ export interface FgDiscrepancy {
   discrepancy_id: string;
   qc_release_id: string;
   serial_id: string;
+  serial_number: string;
   released_qty: number;
   counted_qty: number;
   state: "OPEN" | "RESOLVED";
@@ -228,6 +230,7 @@ export interface FgLedgerEntry {
   transaction_id: string;
   kind: string;
   serial_id: string;
+  serial_number: string;
   qc_release_id: string | null;
   return_id: string | null;
   qty: number;
@@ -241,11 +244,19 @@ export interface FgLedgerEntry {
 export interface FgCountLine {
   line_id: string;
   serial_id: string;
+  serial_number: string;
   qc_release_id: string;
   location_id: string;
   counted_qty: number;
   /** null = not shown to this person (blind count); never a zero. */
   expected_qty: number | null;
+}
+/** What a counter looks for: no quantity, by contract. */
+export interface FgCountGoods {
+  serial_id: string;
+  serial_number: string;
+  qc_release_id: string;
+  actual_grade: string;
 }
 export interface FgCount {
   count_id: string;
@@ -269,14 +280,15 @@ const shipment = (v: unknown): v is Shipment =>
 const commitment = (v: unknown): v is OpenCommitment =>
   shape<OpenCommitment>("serial_id", "serial_number", "customer_id", "ordered_qty", "planned_qty", "quantities", "dispatchable_qty")(v) && quantities(v.quantities);
 const goodsReturn = (v: unknown): v is DispatchReturn =>
-  shape<DispatchReturn>("return_id", "return_no", "serial_id", "origin", "qty", "counted_qty", "state", "decided_parts", "outcomes", "row_version")(v) && Array.isArray(v.decided_parts) && Array.isArray(v.outcomes);
+  shape<DispatchReturn>("return_id", "return_no", "serial_id", "serial_number", "origin", "qty", "counted_qty", "state", "decided_parts", "outcomes", "row_version")(v) && Array.isArray(v.decided_parts) && Array.isArray(v.outcomes);
 const receipt = shape<FgReceipt>("receipt_id", "receipt_no", "qc_release_id", "serial_id", "serial_number", "actual_grade", "released_qty", "counted_qty", "location_id", "erp_document_ref", "state", "counted_by", "counted_at", "row_version");
-const discrepancy = shape<FgDiscrepancy>("discrepancy_id", "qc_release_id", "serial_id", "released_qty", "counted_qty", "state", "resolution", "row_version");
+const discrepancy = shape<FgDiscrepancy>("discrepancy_id", "qc_release_id", "serial_id", "serial_number", "released_qty", "counted_qty", "state", "resolution", "row_version");
 const stockRow = (v: unknown): v is FgStockRow =>
   shape<FgStockRow>("serial_id", "serial_number", "qc_release_id", "return_id", "location_id", "on_hand_qty", "picked_qty", "dispatchable_qty", "blocked_reasons")(v) && texts(v.blocked_reasons);
 const release = shape<ReceivableRelease>("qc_release_id", "serial_id", "serial_number", "actual_grade", "released_qty", "received_qty", "receivable_qty", "release_state");
-const entry = shape<FgLedgerEntry>("entry_id", "kind", "serial_id", "qty", "recorded_at");
-const countLine = shape<FgCountLine>("line_id", "serial_id", "qc_release_id", "counted_qty", "expected_qty");
+const entry = shape<FgLedgerEntry>("entry_id", "kind", "serial_id", "serial_number", "qty", "recorded_at");
+const countLine = shape<FgCountLine>("line_id", "serial_id", "serial_number", "qc_release_id", "counted_qty", "expected_qty");
+const countGoods = shape<FgCountGoods>("serial_id", "serial_number", "qc_release_id", "actual_grade");
 /** `expected_qty` and `uncounted_release_ids` have to be in the answer: missing is not the same as «not shown». */
 const count = (v: unknown): v is FgCount =>
   shape<FgCount>("count_id", "count_no", "state", "location_id", "lines", "uncounted_release_ids", "counted_by", "row_version")(v) && Array.isArray(v.lines) && v.lines.every(countLine) && texts(v.counted_by);
@@ -310,6 +322,7 @@ export const g9 = {
   ledgerPage: pageOf(entry),
   count,
   countPage: pageOf(count),
+  countGoodsPage: pageOf(countGoods),
   posting: (v: unknown): v is { transaction_id: string; entries: FgLedgerEntry[] } =>
     shape<{ transaction_id: string; entries: FgLedgerEntry[] }>("transaction_id", "entries")(v) && Array.isArray(v.entries),
 };

@@ -28,19 +28,11 @@ export const customerPick: FetchPick = async (q, cursor, signal) => {
 export const goodsLabel = (g: { serial_number: string; actual_grade: string | null; qc_release_id: string | null }): string =>
   `سریال ${g.serial_number} · گرید ${g.actual_grade ?? "—"} · آزادسازی ${(g.qc_release_id ?? "").slice(0, 8)}`;
 
-/** Serials for a line of a blind count. Never `/fg/stock`: its answer has the quantity of the books (REV-1924). The server
- * search when the caller may read serials, otherwise the serials of the receipts, page by page. */
-export const countSerials = (maySearch: boolean): FetchPick => async (q, cursor, signal) => {
-  if (maySearch) return serialPick(true)(q, cursor, signal);
-  const d = (await get9("/fg/receipts", g9.receiptPage, { cursor, page_size: 100 }, signal)).data;
-  return { options: [...new Map(d.items.map((x) => [x.serial_id, { id: x.serial_id, label: x.serial_number }])).values()], next: d.page.next_cursor };
-};
-
-/** The releases of one serial that ever came into the store, without any quantity in the label. The API gives the id of a
- * release only together with the quantity of its receipt; that is what once came in, not what a place holds now. */
-export const countReleases = (serial_id: string): FetchPick => async (_q, cursor, signal) => {
-  const d = (await get9("/fg/receipts", g9.receiptPage, { serial_id, cursor, page_size: 100 }, signal)).data;
-  return { options: [...new Map(d.items.map((x) => [x.qc_release_id, { id: x.qc_release_id, label: `گرید ${x.actual_grade} · آزادسازی ${x.qc_release_id.slice(0, 8)}` }])).values()], next: d.page.next_cursor };
+/** The goods for a line of a blind count, without any quantity (REV-1924): what lies in the place, or with a serial number
+ * every release of that serial that the store has received. The id names the serial and the release. */
+export const countGoods = (count: string, serial_number: string): FetchPick => async (_q, cursor, signal) => {
+  const d = (await get9(`/fg/counts/${count}/goods`, g9.countGoodsPage, { serial_number: serial_number || undefined, cursor, page_size: 100 }, signal)).data;
+  return { options: d.items.map((x) => ({ id: `${x.serial_id} ${x.qc_release_id}`, label: goodsLabel(x) })), next: d.page.next_cursor };
 };
 
 /** Documents that can be a proof of delivery: S2 or higher (the file has personal data). */

@@ -15,7 +15,7 @@ from django.db.models.functions import Now
 
 from platform_core.commercial import changes
 from platform_core.commercial.fulfilment import set_delivery_status
-from platform_core.commercial.models import CustomerOrder, CustomerOrderLine, OrderStatus
+from platform_core.commercial.models import CustomerOrder, CustomerOrderLine, OrderChangeRequest, OrderStatus
 from platform_core.devtools import phase02_engine as e
 from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase08_product_factories as p8
@@ -26,11 +26,12 @@ from platform_core.dispatch.commands import Command
 from platform_core.dispatch.delivery_models import DispatchSerialCloseout
 from platform_core.dispatch.refusals import R9
 from platform_core.dispatch.services import deliveries, returns, shipments
-from platform_core.engine.errors import AleekhanError, EngineContractError
+from platform_core.engine.errors import AleekhanError, EngineContractError, NotFound
 from platform_core.engine.uow import NothingToDo, unit_of_work, unit_of_work_or_nothing
 from platform_core.engineering.bom_models import BomNode
 from platform_core.models import AuditEvent, OutboxEvent
 from platform_core.planning import programs
+from platform_core.planning.models import ProgramVersion
 from platform_core.product_identity.models import Serial, SerialStatus
 from platform_core.product_identity.serials import mark_in_production
 from platform_core.production import models as m
@@ -503,8 +504,8 @@ def test_material_is_separated_for_what_is_still_owed(w: Depot) -> None:
     assert SeparationLine.objects.get(separation=sep).required_qty == Decimal(9)  # 6 owed, 1.5 each
 
 
-def test_delivered_pieces_do_not_give_their_forecast_back(w: Depot) -> None:
-    """DEC-089 (a): firm = what is owed; the forecast stays consumed by the whole order line."""
+def forecast_of_25(w: Depot) -> tuple[Any, ProgramVersion]:
+    """An approved program that expects 25 pieces of the product in the month of the order."""
     po, head = e.holder("planning_officer"), e.holder("planning_manager")
     prog = programs.create_program(
         po.caller, kind="SEASON", code="PG-1409-1", title_fa="برنامه ساختگی",
@@ -518,6 +519,12 @@ def test_delivered_pieces_do_not_give_their_forecast_back(w: Depot) -> None:
     v.refresh_from_db()
     v = programs.submit_program_version(po.caller, v.pk, expected_version=v.row_version)
     v = programs.decide_program_version(head.caller, v.pk, approve=True, expected_version=v.row_version)
+    return po, v
+
+
+def test_delivered_pieces_do_not_give_their_forecast_back(w: Depot) -> None:
+    """DEC-089 (a): firm = what is owed; the forecast stays consumed by the whole order line."""
+    po, v = forecast_of_25(w)
 
     def bucket() -> tuple[Any, ...]:
         (b,) = programs.demand_buckets(po.caller, v.pk)
@@ -532,3 +539,101 @@ def test_delivered_pieces_do_not_give_their_forecast_back(w: Depot) -> None:
     assert bucket() == ("10", "7", 1, "15", "22")
     w.gone(7, dl)
     assert bucket() == ("10", "0", 0, "15", "15") and programs.firm_demand() == []
+
+
+def test_a_lowered_quantity_gives_its_forecast_back(w: Depot, p: e.People) -> None:
+    """REV-1941: the customer no longer wants these pieces, so the forecast expects them again. The ledger row
+    stays as it was; what it holds too much is stale and said."""
+    po, v = forecast_of_25(w)
+    dl = w.document(w.ln, 10)
+    w.gone(3, dl)
+    preview = programs.preview_consumption(po.caller, v.pk)
+    programs.apply_consumption(po.caller, v.pk, preview_hash=preview["preview_hash"])
+
+    def bucket() -> tuple[Any, ...]:
+        (b,) = programs.demand_buckets(po.caller, v.pk)
+        assert b["consumed"] == "10" and b["consumption_stale"] is (b["consumed_stale"] != "0")
+        assert b["consumption_pending"] is False
+        return b["consumed_stale"], b["firm"], b["remaining_forecast"], b["total_demand"]
+
+    assert bucket() == ("0", "7", "15", "22")
+    qty(p, w.ln, 5)
+    assert bucket() == ("5", "2", "20", "22")  # not 15 and 17
+    assert programs.preview_consumption(po.caller, v.pk)["rows"] == []  # an order consumes once
+    w.gone(1, dl)
+    assert bucket() == ("5", "1", "20", "21")  # a delivery alone gives nothing back
+    qty(p, w.ln, 4)
+    assert bucket() == ("6", "0", "21", "21") and states(w) == (S.CLOSED, ORD.FULFILLED)
+
+
+# ====================================================================== a request that is open when the last goods leave
+def _open(w: Depot, p: e.People, kind: str, items: list[dict[str, Any]] | None = None) -> OrderChangeRequest:
+    o = order_of(w)
+    return changes.create_change_request(
+        p.co.caller, o.pk, kind=kind, items=items or [], reason="synthetic change",
+        expected_version=o.row_version, submit=True,
+    )  # fmt: skip
+
+
+def _decide(who: Any, cr: OrderChangeRequest, *, approve: bool = True) -> OrderChangeRequest:
+    return changes.decide_change_request(
+        who.caller, cr.pk, approve=approve, expected_version=cr.row_version, note="synthetic note"
+    )
+
+
+def _withdraw(who: Any, cr: OrderChangeRequest) -> OrderChangeRequest:
+    return changes.withdraw_change_request(
+        who.caller, cr.pk, expected_version=cr.row_version, reason="synthetic reason"
+    )
+
+
+@pytest.mark.parametrize("way", ["withdraw", "reject"])
+def test_a_request_of_a_fulfilled_order_is_not_approved_and_has_a_way_out(
+    w: Depot, p: e.People, way: str
+) -> None:
+    """REV-1943."""
+    dl = w.document(w.ln, 10)
+    w.gone(3, dl)
+    cr = _open(w, p, "HOLD")
+    w.gone(7, dl)
+    assert reason_of(lambda: _decide(p.cm, cr)) == "STATE_NOT_ALLOWED"
+    with pytest.raises(DatabaseError, match="ck_commercial_cr_order_fulfilled"):
+        _write("commercial_order_change_request", cr.pk, status="APPROVED")
+    done = _withdraw(p.co, cr) if way == "withdraw" else _decide(p.cm, cr, approve=False)
+    assert done.status == ("WITHDRAWN" if way == "withdraw" else "REJECTED")
+    assert states(w) == (S.CLOSED, ORD.FULFILLED)
+
+
+def test_an_approved_request_of_a_fulfilled_order_is_withdrawn_by_its_requester(w: Depot, p: e.People) -> None:
+    """REV-1943: nobody can apply it. While it is applicable it cannot be withdrawn, as before."""
+    dl = w.document(w.ln, 10)
+    w.gone(3, dl)
+    cr = _decide(p.cm, _open(w, p, "HOLD"))
+    assert reason_of(lambda: _withdraw(p.co, cr)) == "STATE_NOT_ALLOWED"
+    with pytest.raises(DatabaseError, match="ck_commercial_cr_lifecycle"):
+        _write("commercial_order_change_request", cr.pk, status="WITHDRAWN")
+    last = w.gone(7, dl)
+    apply = lambda: changes.apply_change_request(p.po.caller, cr.pk, expected_version=cr.row_version)  # noqa: E731
+    assert reason_of(apply) == "STATE_NOT_ALLOWED"
+    with pytest.raises(NotFound):
+        _withdraw(p.co2, cr)  # only the requester
+    assert _withdraw(p.co, cr).status == "WITHDRAWN"
+    w.deliver(last, 7)
+    w.back(last, 1)  # the order is open again and takes a new request
+    assert _open(w, p, "HOLD").status == "SUBMITTED"
+
+
+def test_planning_rejects_but_does_not_approve_for_a_fulfilled_order(w: Depot, p: e.People) -> None:
+    dl = w.document(w.ln, 10)
+    w.gone(3, dl)
+    due = [{"line_id": str(w.ln.pk), "requested_due_date": "2030-04-01"}]
+    cr = _decide(p.cm, _open(w, p, "DUE_DATE_CHANGE", due))
+    w.gone(7, dl)
+
+    def planning(*, approve: bool) -> OrderChangeRequest:
+        return changes.planning_decide_change_request(
+            p.po.caller, cr.pk, approve=approve, expected_version=cr.row_version, note="synthetic note"
+        )
+
+    assert reason_of(lambda: planning(approve=True)) == "STATE_NOT_ALLOWED"
+    assert planning(approve=False).status == "REJECTED"

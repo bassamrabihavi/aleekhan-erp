@@ -44,6 +44,14 @@ x-aleekhan-fragment:
     COUNT_STALE: STATE_TRANSITION_NOT_ALLOWED
     COUNT_SURPLUS_NOT_RECEIVED: STATE_TRANSITION_NOT_ALLOWED
     APPROVER_IS_MAKER: SELF_APPROVAL_FORBIDDEN
+  extends:
+    CustomerOrderLine:
+      shipped_qty:
+        type: integer
+        minimum: 1
+        readOnly: true
+        description: Pieces of the serial that have left the factory and are not owed again; the quantity cannot be
+          lowered below it (QTY_BELOW_SHIPPED). Absent while it is 0. For everybody who may read the order.
   rules:
     stock_out: dispatchShipment is the only operation that takes goods out of stock for a customer; a sales document
       never posts stock (FG-02).
@@ -1054,6 +1062,55 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /fg/counts/{count_id}/goods:
+    x-aleekhan-status: routed
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: count_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - fg-stock
+      operationId: listFgCountGoods
+      summary: What the counter looks for in the location
+      description: 'Requires permission `fg.count.manage` (planned roles: warehouse_officer; no role holds it before
+        the matrix is seeded). A record outside the caller''s scope answers 404. The released goods in the location
+        of an OPEN count, by serial number. Blind: the answer has no quantity and no value that depends on one.
+        Goods of a return are not listed, because they have no release and are not counted. A count that is not
+        OPEN answers STATE_NOT_ALLOWED.'
+      x-aleekhan-permission: fg.count.manage
+      x-aleekhan-planned-roles:
+      - warehouse_officer
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgCountGoodsPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
   /fg/counts/{count_id}/lines:
@@ -2879,6 +2936,7 @@ components:
       - receipt_id
       - graded_release_id
       - serial_id
+      - serial_number
       - origin
       - qty
       - counted_qty
@@ -2914,6 +2972,9 @@ components:
         serial_id:
           type: string
           format: uuid
+        serial_number:
+          type: string
+          readOnly: true
         origin:
           type: string
           enum:
@@ -3181,12 +3242,47 @@ components:
         location_id:
           type: string
           format: uuid
+    FgCountGoods:
+      type: object
+      description: One release that a blind count looks for. A quantity never belongs here.
+      additionalProperties: false
+      required:
+      - serial_id
+      - serial_number
+      - qc_release_id
+      - actual_grade
+      properties:
+        serial_id:
+          type: string
+          format: uuid
+        serial_number:
+          type: string
+        qc_release_id:
+          type: string
+          format: uuid
+        actual_grade:
+          type: string
+    FgCountGoodsPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/FgCountGoods'
+        page:
+          $ref: '#/components/schemas/PageMeta'
     FgCountLine:
       type: object
       additionalProperties: false
       required:
       - line_id
       - serial_id
+      - serial_number
       - qc_release_id
       - location_id
       - counted_qty
@@ -3198,6 +3294,9 @@ components:
         serial_id:
           type: string
           format: uuid
+        serial_number:
+          type: string
+          readOnly: true
         qc_release_id:
           type: string
           format: uuid
@@ -3261,6 +3360,7 @@ components:
       - discrepancy_id
       - qc_release_id
       - serial_id
+      - serial_number
       - released_qty
       - counted_qty
       - state
@@ -3278,6 +3378,9 @@ components:
         serial_id:
           type: string
           format: uuid
+        serial_number:
+          type: string
+          readOnly: true
         released_qty:
           type: integer
           minimum: 1
@@ -3351,6 +3454,7 @@ components:
       - transaction_id
       - kind
       - serial_id
+      - serial_number
       - qc_release_id
       - return_id
       - qty
@@ -3372,6 +3476,9 @@ components:
         serial_id:
           type: string
           format: uuid
+        serial_number:
+          type: string
+          readOnly: true
         qc_release_id:
           type:
           - string

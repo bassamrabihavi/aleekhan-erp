@@ -13,7 +13,7 @@ import { toFaDigits } from "../lib/format";
 import { useNow } from "../lib/hooks";
 import { CONFLICT_TITLE9, REASON9_HERE, REPLAYED9, wholeNumber } from "../lib/labels09";
 import { useCustomerNames } from "../lib/queries02";
-import { current, useFgLocations, useSerialNumber, type Command9, type Reading } from "../lib/queries09";
+import { current, useFgLocations, type Command9, type Reading } from "../lib/queries09";
 
 export function Failure({ error, reasons }: { error: unknown; reasons?: Readonly<Record<string, string>> }) {
   return <ActionError error={error} reasons={{ ...REASON9_HERE, ...reasons }} title={isDocumentConflict(error) ? CONFLICT_TITLE9 : undefined} />;
@@ -48,11 +48,6 @@ export function PhoneRows({ rows, all, onToggle }: { rows: number; all: boolean;
 
 export function CustomerRef({ id }: { id: string }) {
   return <CustomerName id={id} names={useCustomerNames()} />;
-}
-
-export function SerialRef({ id }: { id: string }) {
-  const n = useSerialNumber(id);
-  return n ? <Num value={n} /> : <ShortId id={id} />;
 }
 
 /** Code of a finished-goods location. */

@@ -24,7 +24,7 @@ import { usePaging } from "../lib/queries06";
 import { current, useCommand9, useStockOf, type Command9, type Reading } from "../lib/queries09";
 import { Denied, InfoButtons, Kpis, SearchField } from "./engTemplate";
 import { CountDialog, IssueBlockedDialog, LocationDialog, MoveDialog, ReceiptDialog, ReceiveDialog, ResolveDialog, RetireDialog, StartCountDialog } from "./fgDialogs";
-import { PhoneRows, PlaceRef, Replayed, SerialRef, StaleMark, SummaryKpi } from "./p9Shared";
+import { PhoneRows, PlaceRef, Replayed, StaleMark, SummaryKpi } from "./p9Shared";
 import { P3Head } from "./phase03Shared";
 import { P6Pager, ProductionChips } from "./phase06Shared";
 
@@ -48,8 +48,8 @@ export function FinishedGoodsPage() {
   return <StoreView />;
 }
 
-function useSummary() {
-  return useQuery({ queryKey: [...K9.store, "summary"], queryFn: async ({ signal }) => (await get9("/fg/summary", g9.fgSummary, undefined, signal)).data });
+function useSummary(blind: boolean) {
+  return useQuery({ enabled: !blind, queryKey: [...K9.store, "summary"], queryFn: async ({ signal }) => (await get9("/fg/summary", g9.fgSummary, undefined, signal)).data });
 }
 
 function StoreView() {
@@ -67,11 +67,14 @@ function StoreView() {
   const commands: Commands = { receive: useCommand9(), match: useCommand9(), back: useCommand9(), resolve: useCommand9(), move: useCommand9(), grade: useCommand9(), issue: useCommand9(), count: useCommand9(), location: useCommand9() };
   const filters = { state: state || undefined, serial_id: serial || undefined };
   const paging = usePaging(filters);
+  // While a count is open on the screen, nothing that has a quantity of the books is read (REV-1924).
+  const blind = counting !== null;
   const list = useQuery({
+    enabled: !blind,
     queryKey: [...K9.store, "receipts", filters, paging.cursor],
     queryFn: async ({ signal }) => (await get9("/fg/receipts", g9.receiptPage, { ...filters, cursor: paging.cursor, page_size: 20 }, signal)).data,
   });
-  const summary = useSummary();
+  const summary = useSummary(blind);
   const all = list.data?.items ?? [];
   const wanted = toLatinDigits(term).trim().toLowerCase();
   const rows = all.filter((r) => !wanted || [r.receipt_no, r.serial_number, r.erp_document_ref ?? ""].some((x) => x.toLowerCase().includes(wanted)));
@@ -107,7 +110,7 @@ function StoreView() {
           </Kpis>
           <div className="p6qa__grid p9grid">
             <div className="p6qa__main">
-              <Flow receipt={shown} list={list} paused={counting !== null} />
+              <Flow receipt={shown} list={list} paused={blind} />
               <section className={allRows ? "panel p3panel p9table--all" : "panel p3panel"} aria-labelledby="p26-table" data-fid="table" data-testid="receipts-panel">
                 <div className="p3panel__head">
                   <h2 id="p26-table">رسیدها و موجودی محصول نهایی{rows.length > 1 ? <small className="p9count"> ({toFaDigits(rows.length)} ردیف)</small> : null}</h2>
@@ -132,11 +135,11 @@ function StoreView() {
             </div>
             <div className="p6qa__side">
               <Matching summary={summary} />
-              <Alerts onGo={goTo} summary={summary} />
+              <Alerts onGo={goTo} summary={summary} blind={blind} />
             </div>
           </div>
           <div className="p6qa__bottom">
-            <Events onHistory={() => { goTo("ledger"); }} />
+            <Events blind={blind} onHistory={() => { goTo("ledger"); }} />
             <section className="panel p3panel" aria-labelledby="p26-rules" data-fid="rules" data-testid="fg-rules">
               <div className="p3panel__head"><h2 id="p26-rules">قواعد تخصصی این صفحه</h2></div>
               <ul className="p9rules">
@@ -198,7 +201,7 @@ function ReceiptTable({ rows, shown, onOpen }: { rows: FgReceipt[]; shown: FgRec
 type Step = "done" | "now" | "idle" | "stopped";
 const ICONS = ["quality", "inbox", "cube", "documents", "truck"] as const;
 
-/** `paused` while a count is open: this read has the quantity of the books, and the counter must not get it (REV-1924). */
+/** `paused` while a count is open, as every read with a quantity of the books. */
 function Flow({ receipt, list, paused }: { receipt: FgReceipt | null; list: Reading; paused: boolean }) {
   const read = useStockOf(receipt ? [receipt.serial_id] : [], !paused);
   const stock = current(read);
@@ -259,8 +262,8 @@ function Matching({ summary }: { summary: Summary }) {
   );
 }
 
-function useDiscrepancies(cursor: string | undefined) {
-  return useQuery({ queryKey: [...K9.store, "discrepancies", cursor], queryFn: async ({ signal }) => (await get9("/fg/discrepancies", g9.discrepancyPage, { cursor, page_size: 10 }, signal)).data });
+function useDiscrepancies(cursor: string | undefined, blind = false) {
+  return useQuery({ enabled: !blind, queryKey: [...K9.store, "discrepancies", cursor], queryFn: async ({ signal }) => (await get9("/fg/discrepancies", g9.discrepancyPage, { cursor, page_size: 10 }, signal)).data });
 }
 function useCounts(cursor: string | undefined) {
   return useQuery({ queryKey: [...K9.store, "counts", cursor], queryFn: async ({ signal }) => (await get9("/fg/counts", g9.countPage, { cursor, page_size: 10 }, signal)).data });
@@ -269,12 +272,12 @@ function useCounts(cursor: string | undefined) {
 function useWaitingCounts() {
   return useQuery({ queryKey: [...K9.store, "counts", "waiting"], queryFn: async ({ signal }) => (await get9("/fg/counts", g9.countPage, { state: "SUBMITTED", page_size: 10 }, signal)).data });
 }
-function useLedger(cursor: string | undefined) {
-  return useQuery({ queryKey: [...K9.store, "ledger", cursor], queryFn: async ({ signal }) => (await get9("/fg/ledger-entries", g9.ledgerPage, { cursor, page_size: 10 }, signal)).data });
+function useLedger(cursor: string | undefined, blind = false) {
+  return useQuery({ enabled: !blind, queryKey: [...K9.store, "ledger", cursor], queryFn: async ({ signal }) => (await get9("/fg/ledger-entries", g9.ledgerPage, { cursor, page_size: 10 }, signal)).data });
 }
 
-function Alerts({ summary, onGo }: { summary: Summary; onGo: (t: Tab) => void }) {
-  const open = useDiscrepancies(undefined);
+function Alerts({ summary, onGo, blind }: { summary: Summary; onGo: (t: Tab) => void; blind: boolean }) {
+  const open = useDiscrepancies(undefined, blind);
   const counts = useWaitingCounts();
   const wrong = open.data?.items.filter((d) => d.state === "OPEN") ?? [];
   const waiting = counts.data?.items.filter((c) => c.state === "SUBMITTED") ?? [];
@@ -290,7 +293,7 @@ function Alerts({ summary, onGo }: { summary: Summary; onGo: (t: Tab) => void })
       <StaleMark queries={[open, counts, current(summary)].map((q) => ({ ...q, isError: false }))} />
       <ul className="p6alerts">
         {failed ? <li className="p6alerts__item" role="alert" data-testid="alerts-failed"><Icon name="alert" size={16} /><span>بخشی از هشدارها دریافت نشد؛ نبود هشدار را به معنی نبود مشکل نگیرید و هشدارهای زیر را شاید قدیمی بدانید.</span></li> : null}
-        {first ? <li className="p6alerts__item" data-testid="alert-discrepancy"><Icon name="alert" size={16} /><span>سریال <SerialRef id={first.serial_id} />: {toFaDigits(Math.abs(first.released_qty - first.counted_qty))} عدد اختلاف بین QC و انبار{(figures?.open_discrepancies ?? 0) > 1 ? ` و ${toFaDigits((figures?.open_discrepancies ?? 1) - 1)} مغایرت دیگر` : ""}</span></li> : null}
+        {first ? <li className="p6alerts__item" data-testid="alert-discrepancy"><Icon name="alert" size={16} /><span>سریال <Num value={first.serial_number} />: {toFaDigits(Math.abs(first.released_qty - first.counted_qty))} عدد اختلاف بین QC و انبار{(figures?.open_discrepancies ?? 0) > 1 ? ` و ${toFaDigits((figures?.open_discrepancies ?? 1) - 1)} مغایرت دیگر` : ""}</span></li> : null}
         {waiting.length > 0 ? <li className="p6alerts__item p6alerts__item--decision" data-testid="alert-count"><Icon name="alertCircle" size={16} /><span>{more ? "بیش از " : ""}{toFaDigits(waiting.length)} شمارش در انتظار تأیید است.</span></li> : null}
         {unmatched > 0 ? <li className="p6alerts__item p6alerts__item--decision" data-testid="alert-unmatched"><Icon name="alertCircle" size={16} /><span>{first && waiting.length > 0 ? "و ۱ مورد دیگر: " : ""}{toFaDigits(unmatched)} رسید هنوز شماره راهکاران ندارد.</span></li> : null}
         {known && !first && waiting.length === 0 && more ? <li className="p6alerts__item p6alerts__item--decision" data-testid="alerts-cut"><Icon name="alertCircle" size={16} /><span>فقط {toFaDigits(counts.data.items.length)} شمارش تازه‌تر دیده شد؛ شاید شمارش قدیمی‌تری در انتظار تأیید باشد.</span></li> : null}
@@ -300,13 +303,13 @@ function Alerts({ summary, onGo }: { summary: Summary; onGo: (t: Tab) => void })
   );
 }
 
-function Events({ onHistory }: { onHistory: () => void }) {
-  const q = useLedger(undefined);
+function Events({ onHistory, blind }: { onHistory: () => void; blind: boolean }) {
+  const q = useLedger(undefined, blind);
   return (
     <section className="panel p3panel" aria-labelledby="p26-tasks" data-fid="tasks" data-testid="tasks">
       <div className="p3panel__head"><h2 id="p26-tasks">تسک‌ها و رویدادهای اخیر</h2><button type="button" className="btn btn--outline btn--small" onClick={onHistory} data-testid="history-open">مشاهده تاریخچه</button></div>
       <DataView query={q} loading="در حال دریافت رویدادها…" errorTitle="رویدادها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "هنوز تغییری در موجودی ثبت نشده است." }}>
-        {(d) => <ul className="p9rules">{d.items.slice(0, 3).map((e) => <li key={e.entry_id} className="p9rules__item" data-testid="event"><span className="p3tasks__dot" aria-hidden="true" /><span>{LEDGER_KIND9[e.kind] ?? e.kind}: {toFaDigits(e.qty)} عدد، سریال <SerialRef id={e.serial_id} /></span><small className="p9when">{formatJalaliDateTime(e.recorded_at)}</small></li>)}</ul>}
+        {(d) => <ul className="p9rules">{d.items.slice(0, 3).map((e) => <li key={e.entry_id} className="p9rules__item" data-testid="event"><span className="p3tasks__dot" aria-hidden="true" /><span>{LEDGER_KIND9[e.kind] ?? e.kind}: {toFaDigits(e.qty)} عدد، سریال <Num value={e.serial_number} /></span><small className="p9when">{formatJalaliDateTime(e.recorded_at)}</small></li>)}</ul>}
       </DataView>
     </section>
   );
@@ -412,7 +415,7 @@ function Discrepancies({ command }: { command: Command9 }) {
               <tbody>
                 {d.items.map((x) => (
                   <tr key={x.discrepancy_id} data-testid="discrepancy-row">
-                    <td data-label="سریال"><SerialRef id={x.serial_id} /></td>
+                    <td data-label="سریال"><Num value={x.serial_number} /></td>
                     <td data-label="آزادشده QC">{toFaDigits(x.released_qty)}</td>
                     <td data-label="شمارش انبار">{toFaDigits(x.counted_qty)}</td>
                     <td data-label="اختلاف">{toFaDigits(Math.abs(x.released_qty - x.counted_qty))}</td>
@@ -478,7 +481,7 @@ function Ledger() {
                   <tr key={e.entry_id} data-testid="ledger-row">
                     <td data-label="زمان">{formatJalaliDateTime(e.recorded_at)}</td>
                     <td data-label="نوع">{LEDGER_KIND9[e.kind] ?? e.kind}</td>
-                    <td data-label="سریال"><SerialRef id={e.serial_id} /></td>
+                    <td data-label="سریال"><Num value={e.serial_number} /></td>
                     <td data-label="تعداد">{toFaDigits(e.qty)}</td>
                     <td data-label="از محل"><PlaceRef id={e.from_location_id} /></td>
                     <td data-label="به محل"><PlaceRef id={e.to_location_id} /></td>

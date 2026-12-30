@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type SyntheticEvent } from "react";
 
 import { g9, get9, K9, PERM9, type FgCount, type FgDiscrepancy, type FgLocation, type FgReceipt, type FgStockRow } from "../api/phase09";
-import { PERM } from "../api/phase02";
 import { useAuth } from "../auth/context";
 import { DataView } from "../components/DataView";
 import { Dialog } from "../components/Dialog";
@@ -14,11 +13,12 @@ import { TableWrap } from "../components/Phase03";
 import { SearchPicker } from "../components/SearchPicker";
 import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
+import { toLatinDigits } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { COUNT_STATE, LOCATION_KIND9, NOT_SHOWN, RECEIPT_STATE, RESOLUTION, wholeNumber } from "../lib/labels09";
-import { countReleases, countSerials, goodsLabel } from "../lib/p9pickers";
+import { countGoods, goodsLabel } from "../lib/p9pickers";
 import { useReceivable, type Command9 } from "../lib/queries09";
-import { Buttons, Failure, PlaceRef, PlaceSelect, QtyInput, Replayed, SerialRef } from "./p9Shared";
+import { Buttons, Failure, PlaceRef, PlaceSelect, QtyInput, Replayed } from "./p9Shared";
 
 // ------------------------------------------------------------------------------------------- receipt
 export function ReceiveDialog({ command, release: first = "", onClose }: { command: Command9; release?: string; onClose: () => void }) {
@@ -124,7 +124,7 @@ export function ResolveDialog({ row, command, onClose }: { row: FgDiscrepancy; c
   return (
     <Dialog title="رفع مغایرت دریافت" onClose={onClose} testId="resolve-dialog">
       <form className="form" onSubmit={submit}>
-        <p className="lead">سریال <SerialRef id={row.serial_id} />: QC {toFaDigits(row.released_qty)} عدد آزاد کرده و انبار {toFaDigits(row.counted_qty)} عدد شمرده است. اختلاف {toFaDigits(Math.abs(row.released_qty - row.counted_qty))} عدد است.</p>
+        <p className="lead">سریال <Num value={row.serial_number} />: QC {toFaDigits(row.released_qty)} عدد آزاد کرده و انبار {toFaDigits(row.counted_qty)} عدد شمرده است. اختلاف {toFaDigits(Math.abs(row.released_qty - row.counted_qty))} عدد است.</p>
         <Field label="نتیجه بررسی">{(id) => <select id={id} className="input" value={how} onChange={(e) => { setHow(e.target.value); }} data-testid="resolve-how"><option value="">— انتخاب نتیجه —</option>{Object.entries(RESOLUTION).filter(([k]) => k !== "RECEIPT_RETURNED").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Field>
         <Field label="توضیح">{(id) => <textarea id={id} className="input" rows={2} maxLength={500} value={reason} onChange={(e) => { setReason(e.target.value); }} data-testid="resolve-reason" />}</Field>
         <Failure error={command.error} />
@@ -207,20 +207,27 @@ export function StartCountDialog({ command, onClose, onStarted }: { command: Com
 }
 
 function CountEntry({ count, command }: { count: FgCount; command: Command9 }) {
-  const { can } = useAuth();
-  const search = can(PERM.serialRead);
-  const [serial, setSerial] = useState("");
-  const [release, setRelease] = useState("");
+  const [goods, setGoods] = useState("");
+  const [typed, setTyped] = useState("");
+  const [asked, setAsked] = useState("");
   const [qty, setQty] = useState("");
+  const [serial = "", release = ""] = goods.split(" ");
+  const ask = (n: string) => { setAsked(n); setGoods(""); };
   const submit = (e: SyntheticEvent) => {
     e.preventDefault();
-    void command.send({ method: "POST", path: `/fg/counts/${count.count_id}/lines`, body: { serial_id: serial, qc_release_id: release, counted_qty: wholeNumber(qty, 0) } }, g9.count, count.row_version).then((x) => { if (x) { setSerial(""); setRelease(""); setQty(""); } });
+    void command.send({ method: "POST", path: `/fg/counts/${count.count_id}/lines`, body: { serial_id: serial, qc_release_id: release, counted_qty: wholeNumber(qty, 0) } }, g9.count, count.row_version).then((x) => { if (x) { setTyped(""); ask(""); setQty(""); } });
   };
   return (
     <form className="form" onSubmit={submit} data-testid="count-entry">
       <h3 className="dialog__sub">ثبت یک کالا</h3>
-      <SearchPicker label="سریال کالای پیداشده" testId="count-serial" value={serial} onChange={(x) => { setSerial(x); setRelease(""); }} queryKey={[...K9.store, "count-serials", search]} fetchPage={countSerials(search)} searchable={search} emptyLabel="— انتخاب سریال —" noneHint="هنوز کالایی دریافت نشده است." />
-      {serial ? <SearchPicker key={serial} label="آزادسازی (روی برچسب کالا)" testId="count-goods" value={release} onChange={setRelease} queryKey={[...K9.store, "count-releases", serial]} fetchPage={countReleases(serial)} searchable={false} emptyLabel="— انتخاب آزادسازی —" noneHint="از این سریال هیچ رسیدی در انبار نیست؛ اول با رسید دریافت شود." /> : null}
+      <SearchPicker key={asked} label={asked ? `کالاهای سریال ${asked}` : "کالاهای این محل (روی برچسب کالا)"} testId="count-goods" value={goods} onChange={setGoods} queryKey={[...K9.store, "count-goods", count.count_id, asked]} fetchPage={countGoods(count.count_id, asked)} searchable={false} emptyLabel="— انتخاب کالا —" noneHint={asked ? "از این سریال هیچ رسیدی در انبار نیست؛ اول با رسید دریافت شود." : "برای این محل کالایی ثبت نشده است؛ کالای پیداشده را با شماره سریال جستجو کنید."} />
+      {asked ? <button type="button" className="btn btn--link btn--small" onClick={() => { setTyped(""); ask(""); }} data-testid="count-all">برگشت به کالاهای این محل</button> : (
+        <details className="p9more" data-testid="count-other">
+          <summary>کالای پیداشده در فهرست نیست؟</summary>
+          <Field label="شماره سریال روی برچسب">{(id) => <input id={id} className="input" dir="ltr" inputMode="numeric" maxLength={32} value={typed} onChange={(e) => { setTyped(e.target.value); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); ask(toLatinDigits(typed).trim()); } }} data-testid="count-number" />}</Field>
+          <button type="button" className="btn btn--outline btn--small" disabled={typed.trim() === ""} onClick={() => { ask(toLatinDigits(typed).trim()); }} data-testid="count-find">پیدا کردن</button>
+        </details>
+      )}
       <Field label="تعداد شمرده‌شده" hint="اگر این کالا در محل نبود، صفر بنویسید. ثبت دوباره همان کالا، عدد خود شما را عوض می‌کند.">{(id, hint) => <span aria-describedby={hint}><QtyInput id={id} low={0} value={qty} onChange={setQty} testId="count-qty" /></span>}</Field>
       <div className="form__actions"><button type="submit" className="btn btn--outline" disabled={command.pending || release === "" || wholeNumber(qty, 0) === null} data-testid="count-add">ثبت این کالا</button></div>
     </form>
@@ -253,7 +260,7 @@ export function CountDialog({ id, command, onClose }: { id: string; command: Com
                       <tbody>
                         {c.lines.map((l) => (
                           <tr key={l.line_id} data-testid="count-line">
-                            <td data-label="سریال"><SerialRef id={l.serial_id} /></td>
+                            <td data-label="سریال"><Num value={l.serial_number} /></td>
                             <td data-label="آزادسازی"><ShortId id={l.qc_release_id} /></td>
                             <td data-label="شمرده‌شده">{toFaDigits(l.counted_qty)}</td>
                             {open ? null : (

@@ -4,7 +4,7 @@ A confirmed order is never edited in place. Every change is a change request (CR
 
     create (DRAFT or SUBMITTED)  commercial.change.request  (commercial_officer, planning_officer)
     submit  DRAFT -> SUBMITTED   the requester
-    withdraw DRAFT/SUBMITTED -> WITHDRAWN   the requester
+    withdraw DRAFT/SUBMITTED -> WITHDRAWN   the requester; also APPROVED, once the order is FULFILLED
     decide  SUBMITTED -> APPROVED / REJECTED  commercial.change.decide (commercial_manager, or the owner
                                   directly; business approval + fresh MFA); never the requester (DEC-057)
     planning decision (DUE_DATE_CHANGE only)  commercial.change.planning_approve (planning_officer,
@@ -22,7 +22,8 @@ CANCELLED and is never re-used), HOLD (single ON_HOLD with the stored previous s
 After release only DUE_DATE_CHANGE / HOLD / RESUME. When goods have left (PARTIAL_FULFILLED, 09.6) also
 QTY_CHANGE, as far as DEC-128 (a) and DEC-127 decided it: a partly delivered serial is lowered, never below
 what has left. More pieces, and the other serials of the order, are not decided and stay refused; so is every
-change of a FULFILLED order. A held order whose stored state is CONFIRMED may be
+change of a FULFILLED order. A request that was open when the last goods left can no longer be approved or
+applied; its requester withdraws it, also when it is approved already, or it is rejected (REV-1943). A held order whose stored state is CONFIRMED may be
 cancelled directly (CANCEL_ORDER / CANCEL_LINE, amendment 2026-11-12); quantity, due date and new lines on a
 held order are not decided and are refused (``ORDER_ON_HOLD``). Concurrent CRs on the same base are safe: the
 first applied one moves the version, every other one is then ``STALE_BASE_VERSION`` (re-submit).
@@ -110,7 +111,8 @@ CHANGE_MACHINE: Final = StateMachine(
         # EXPIRED: 30 days unanswered (DEC-059 amendment 2026-11-17), written by the expiry sweep
         C.SUBMITTED: frozenset({C.APPROVED, C.REJECTED, C.WITHDRAWN, C.EXPIRED}),
         # APPROVED -> REJECTED: only a planning rejection of a due-date change (amendment 2026-11-14)
-        C.APPROVED: frozenset({C.APPLIED, C.EXPIRED, C.REJECTED}),
+        # APPROVED -> WITHDRAWN: only when the order is FULFILLED, so nobody can apply it any more (REV-1943)
+        C.APPROVED: frozenset({C.APPLIED, C.EXPIRED, C.REJECTED, C.WITHDRAWN}),
         C.REJECTED: frozenset(),
         C.APPLIED: frozenset(),
         C.WITHDRAWN: frozenset(),
@@ -245,10 +247,21 @@ def _one_open_backstop(exc: StateTransitionNotAllowed) -> None:
     raise exc
 
 
+def _refuse_if_fulfilled(o: CustomerOrder) -> None:
+    """REV-1943: an open request of an order whose goods have all left cannot come true."""
+    if o.status == O.FULFILLED:
+        refuse(
+            Reason.STATE_NOT_ALLOWED,
+            field="order",
+            detail="the order is completely delivered; an open request can only be rejected or withdrawn",
+        )
+
+
 def check_kind_allowed(o: CustomerOrder, kind: str) -> None:
     """DEC-059 (+ amendment 2026-11-12): which kinds a CR may have in the order's current state."""
     if kind not in K.values:
         refuse(Reason.INVALID, field="kind")
+    _refuse_if_fulfilled(o)
     if o.status not in (O.CONFIRMED, O.RELEASED_TO_PLAN, O.PARTIAL_FULFILLED, O.ON_HOLD):
         refuse(
             Reason.STATE_NOT_ALLOWED, field="order", detail="change requests exist only for confirmed orders"
@@ -490,8 +503,11 @@ def withdraw_change_request(
         _requester_only(caller, cr)
         check_version(cr, expected_version)
         CHANGE_MACHINE.assert_transition(cr.status, C.WITHDRAWN)
+        if cr.status == C.APPROVED and lock(CustomerOrder, cr.order_id).status != O.FULFILLED:
+            refuse(Reason.STATE_NOT_ALLOWED, field="status", detail="an approved request is applied")
         before = _view(cr)
-        OrderChangeRequest.objects.filter(pk=cr.pk).update(status=C.WITHDRAWN)
+        with db_rules():
+            OrderChangeRequest.objects.filter(pk=cr.pk).update(status=C.WITHDRAWN)
         cr.refresh_from_db()
         _event(uow, "withdraw", "withdrawn", cr, before=before, reason=text)
     return cr
@@ -520,6 +536,8 @@ def decide_change_request(
             refuse(Reason.STATE_NOT_ALLOWED, field="status")
         _refuse_if_overdue(cr)
         CHANGE_MACHINE.assert_transition(cr.status, target)
+        if approve:
+            _refuse_if_fulfilled(lock(CustomerOrder, cr.order_id))
         before = _view(cr)
         with db_rules():
             OrderChangeRequest.objects.filter(pk=cr.pk).update(
@@ -567,6 +585,8 @@ def planning_decide_change_request(
         if cr.planning_approved_by_id is not None:
             refuse(Reason.PLANNING_ALREADY_APPROVED, field="change_request")
         _refuse_if_overdue(cr)
+        if approve:
+            _refuse_if_fulfilled(lock(CustomerOrder, cr.order_id))
         before = _view(cr)
         with db_rules():
             if approve:

@@ -16,7 +16,7 @@ import { localInputToUtc, tehranIsoDate } from "../lib/labels05";
 import { CLOSE_CAUSE, DISPOSITION, reasonText, RETURN_ORIGIN, returnReason, returnState, wholeNumber } from "../lib/labels09";
 import { clockTime, hasInvalidField, proofDocuments, proofRevisions } from "../lib/p9pickers";
 import { serverNow, useCloseout, useEligibility, useReturn, useReturnsOf, useStockOf, useWrongEntries, type Command9 } from "../lib/queries09";
-import { Buttons, Failure, PlaceRef, PlaceSelect, QtyInput, Replayed, SerialRef } from "./p9Shared";
+import { Buttons, Failure, PlaceRef, PlaceSelect, QtyInput, Replayed } from "./p9Shared";
 
 const sum = (values: readonly (number | null)[]): number => values.reduce<number>((a, b) => a + (b ?? 0), 0);
 
@@ -242,7 +242,7 @@ export function ReturnTable({ rows, onOpen, withSerial = true }: { rows: Dispatc
           {rows.map((r) => (
             <tr key={r.return_id} data-testid="return-row">
               <td data-label="برگشت"><button type="button" className="linkbtn" onClick={() => { onOpen(r.return_id); }} data-testid="return-open"><bdi dir="ltr">{r.return_no}</bdi></button></td>
-              {withSerial ? <td data-label="سریال"><SerialRef id={r.serial_id} /></td> : null}
+              {withSerial ? <td data-label="سریال"><Num value={r.serial_number} /></td> : null}
               <td data-label="نوع">{RETURN_ORIGIN[r.origin]}</td>
               <td data-label="مقدار">{toFaDigits(r.qty)}</td>
               <td data-label="شمرده‌شده">{r.counted_qty === null ? "شمرده نشده" : toFaDigits(r.counted_qty)}</td>
@@ -375,7 +375,7 @@ export function ReturnDialog({ id, command, onClose }: { id: string; command: Co
               <>
                 <dl className="meta meta--rows">
                   <div><dt>وضعیت</dt><dd><StatusChip {...returnState(r)} testId="return-state" /></dd></div>
-                  <div><dt>سریال</dt><dd><SerialRef id={r.serial_id} /></dd></div>
+                  <div><dt>سریال</dt><dd><Num value={r.serial_number} /></dd></div>
                   <div><dt>نوع</dt><dd>{RETURN_ORIGIN[r.origin]}</dd></div>
                   <div><dt>مقدار</dt><dd>{toFaDigits(r.qty)}{r.counted_qty === null ? " (هنوز شمرده نشده)" : ` · شمرده‌شده ${toFaDigits(r.counted_qty)}`}</dd></div>
                   <div><dt>دلیل</dt><dd>{returnReason(r.reason)}</dd></div>
