@@ -127,7 +127,7 @@ function OrderList() {
       <DataView query={list} loading="در حال دریافت سفارش‌ها…" errorTitle="سفارش‌ها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "سفارشی پیدا نشد." }}>
         {(d) => (
           <>
-            <table className="table table--cards" data-testid="orders-table">
+            <table className="table table--cards table--orders" data-testid="orders-table">
               <caption className="sr-only">فهرست سفارش‌ها</caption>
               <thead>
                 <tr>

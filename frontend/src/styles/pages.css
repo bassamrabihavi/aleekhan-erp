@@ -2045,3 +2045,11 @@ button.pagetabs__item {
 .counter__value {
   text-align: center;
 }
+
+/* Tablet: long order and customer numbers break inside their cell, so the list of orders stays inside the page. */
+@media (max-width: 1024px) {
+  .table--orders .code14 {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

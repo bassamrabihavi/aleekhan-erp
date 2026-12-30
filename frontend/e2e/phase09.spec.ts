@@ -717,6 +717,28 @@ test("a correction needs a reason and MFA; goods sent back after acceptance; rec
   await shots9(wm, "after-story", async () => { await expect(wm.getByTestId("commitments-panel")).toBeVisible(); });
 });
 
+test("09.6: the order shows that a part has left, and its quantity cannot go below that", async ({ browser }) => {
+  const co = await who("co", browser);
+  await co.goto("/#/orders");
+  await co.reload();
+  await co.getByTestId("order-status-filter").selectOption("PARTIAL_FULFILLED");
+  await expect(co.getByTestId("order-open")).toHaveCount(1); // only the order of the story has goods outside
+  await shots9(co, "orders-partly-delivered", async () => { await expect(co.getByTestId("orders-table")).toContainText("تحویل بخشی"); });
+  await co.getByTestId("order-open").click();
+  await expect(co.getByTestId("order-status")).toContainText("تحویل بخشی");
+  await expect(co.locator("main")).toContainText(seed.story);
+  await shots9(co, "order-partly-delivered", async () => { await expect(co.getByTestId("order-request-change")).toBeVisible(); });
+  await co.getByTestId("order-request-change").click();
+  await co.getByTestId("change-kind").selectOption("QTY_CHANGE");
+  await choose(co.getByTestId("change-line"), seed.story);
+  await co.getByTestId("change-qty").fill("6"); // 7 of 10 have left and stayed away
+  await co.getByTestId("change-reason").fill("کمتر از ارسال‌شده (ساختگی)");
+  await co.getByTestId("change-submit").click();
+  await expect(co.getByTestId("action-error")).toContainText("از آنچه از کارخانه خارج شده کمتر است");
+  await expectNoAxeViolations(co);
+  await shots9(co, "change-below-shipped", async () => { await co.getByTestId("action-error").scrollIntoViewIfNeeded(); });
+});
+
 test("a short final count opens a discrepancy; the manager closes it; a move between two places", async ({ browser }) => {
   const wo = await who("wo", browser);
   await store(wo);

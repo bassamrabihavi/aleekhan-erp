@@ -1,10 +1,11 @@
 """E2E only (07.5): the unchanged ``manage.py runserver_e2e`` with a test double for Quality and Warehouse.
 
 Work on an operation starts only when Quality (PHASE_08) and the material receipts (PHASE_06 integration) answer.
-Neither is connected in the application, so today every start is refused. To test the steps after a start in a browser,
-this launcher - not the application - connects a double. It answers for the batches listed in ``E2E_P07_PORTS_FILE``
+The receipts are not connected in the application, so today every start is refused. To test the steps after a start in a
+browser, this launcher - not the application - connects a double. It answers for the batches listed in ``E2E_P07_PORTS_FILE``
 (JSON list of ids, written by the seed) and says "not known" for every other batch, so the real refusal is
-tested on the same server. Refuses to run outside ``ALEEKHAN_ENV=dev``.
+tested on the same server. What else Production asks of Quality (rights, releases, decisions) is answered by the real one,
+which PHASE_09 needs on this server. Refuses to run outside ``ALEEKHAN_ENV=dev``.
 """
 
 from __future__ import annotations
@@ -33,7 +34,12 @@ def main() -> None:
     def known(batch: object) -> bool:
         return listed.exists() and str(batch) in json.loads(listed.read_text(encoding="utf-8"))
 
+    real_quality = ports._connected.quality  # connected by the application at start-up
+
     class Double:
+        def __getattr__(self, name):
+            return getattr(real_quality, name)
+
         def quality_hold_state(self, caller, *, work_batch_id=None, material_lot_id=None):
             return Hold.CLEAR if known(work_batch_id) else Hold.UNKNOWN
 
