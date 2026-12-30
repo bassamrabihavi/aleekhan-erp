@@ -6,7 +6,7 @@
 //   RULE-02 (page 47): a module rule is read-only (DEC-133); a version put back is decided by a second person (DEC-135); a failed golden case is shown and
 //          stops the submission; the simulation is queued and shows no invented figure
 //   OPS-01 (page 36): measured parts, queues, events; force stop unavailable (DEC-024); IT repeats a job and an event,
-//          only the owner discards an event (DEC-139 (a), a temporary default)
+//          only the owner discards an event (DEC-139 (a))
 //   [simulated failure] loading, error and stale states; keyboard; denied roles; axe; screenshots 1440/1180/768/390.
 import { expect, test, type Page } from "@playwright/test";
 
@@ -215,9 +215,9 @@ test("OPS-01 (page 36): parts, queues and events; no force stop; IT repeats, onl
   await expect(failed).toContainText("ناموفق");
   for (const b of await p.getByTestId("job-force-disabled").all()) await expect(b).toBeDisabled();
   await expect(p.getByTestId("force-note")).toContainText("DEC-024");
-  // DEC-139 (a), a temporary default: IT repeats a failed job once ...
+  // DEC-139 (a): IT repeats a failed job once ...
   await p.getByTestId("job-retry").first().click();
-  await expect(p.getByTestId("job-retry-dialog")).toContainText("پیش‌فرض موقت");
+  await expect(p.getByTestId("job-retry-dialog")).toContainText("فقط مالک یا IT");
   await shots11(p, "page36-retry", async () => { await expect(p.getByTestId("job-retry-dialog")).toBeVisible(); });
   await p.keyboard.press("Escape");
   await decide(ops, "job-retry", "تکرار ساختگی");
@@ -228,7 +228,7 @@ test("OPS-01 (page 36): parts, queues and events; no force stop; IT repeats, onl
   await expect(p.getByTestId("job-retry-dialog").getByTestId("action-error")).toContainText("قبلاً تکرار شده است", { timeout: 15_000 });
   await p.keyboard.press("Escape");
   // ... and sends an event again; discarding it for good belongs to the owner alone
-  await expect(p.getByTestId("dead-note")).toContainText("پیش‌فرض موقت");
+  await expect(p.getByTestId("dead-note")).toContainText("فقط با مالک");
   await expect(p.getByTestId("dead-letter-row")).toHaveCount(3);
   await decide(ops, "dead-discard", "کنار گذاشتن ساختگی");
   await expect(p.getByTestId("dead-letter-dialog").getByTestId("action-error")).toBeVisible({ timeout: 15_000 });

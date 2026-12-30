@@ -14,7 +14,7 @@ N11-1 and N11-3; not layouts). The decision log now has both answers: DEC-110 = 
 On 2026-12-23 04:34 UTC he answered **N11-2 with option (a)**: page 47 shows all rules, existing rules stay in their modules,
 new ones are changed on page 47. Logged as DEC-133. Which scope wins was not on the card: N11-12 = DEC-144, a default since 2026-12-24 14:44 UTC, APPROVED (a) on 2026-12-27 05:09 UTC.
 The other numbers: N11-1 = DEC-134, N11-3 (rest) = DEC-135, N11-4 = DEC-136, N11-6 = DEC-137, N11-7 = DEC-138, N11-8 = DEC-139,
-N11-9 = DEC-140, N11-10 = DEC-141, N11-11 (retention of health samples) = DEC-142. DEC-139 (a) is PROVISIONAL since 2026-12-28. All are open, except:
+N11-9 = DEC-140, N11-10 = DEC-141, N11-11 (retention of health samples) = DEC-142. All are open, except DEC-139 (a), APPROVED 2026-12-30 13:17 UTC, and:
 On 2026-12-23 06:07 UTC he answered **N11-6 (DEC-137)**: questions and answers are kept 90 days, then deleted, and only the user reads
 them. The gate opens after the decision log shows it APPROVED.
 **DEC-135 is APPROVED** (employer, 2026-12-24 08:23 UTC): two people put back a rule or layout and retire a field. The card first got no answer
@@ -23,6 +23,7 @@ On 2026-12-23 he also answered parts of **N11-1 (DEC-134, stays OPEN)**: 08:14 U
 not stop it; 10:41 UTC the automatic stop after an abnormal cost report stays, the owner is told, and only the owner turns it on
 again. Only the owner may revoke a tool of the assistant (11:04 UTC).
 On 2026-12-24 11:33 UTC a further part (DEC-134 stays OPEN): a new **layout** is approved by the configuration approver or the owner, never by its author. No grant is seeded.
+On 2026-12-30 13:17 UTC, with DEC-139, a further part (DEC-134 stays OPEN): the owner and IT see page 36. No grant is seeded.
 At 11:30 UTC he answered **N11-4 (DEC-136) with option (a)**: five forms first, a second person approves layouts and new fields and
 never the author, a mandatory field counts only for records made after its start. No S3 field is our design limit. The gate is open.
 Reworked after the independent review (`reports/phase-11/step-1/REVIEW.md`, REV-1101 … REV-1107).

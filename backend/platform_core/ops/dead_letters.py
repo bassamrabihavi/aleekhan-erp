@@ -1,7 +1,8 @@
 """Dead-letter handling from the server console (PHASE_01 / 01.7, REV-0129; roles REV-0133).
 
-The contract has no HTTP operation for dead letters (docs/integration/README.md section 9), so the two human
-moves on a DEAD_LETTER event run as ``manage.py outbox_dead_letter`` on the server console:
+The main contract has no HTTP operation for dead letters (docs/integration/README.md section 9; the
+planned one of PHASE_11 has, see the end), so the two human moves on a DEAD_LETTER event run as
+``manage.py outbox_dead_letter`` on the server console:
 
 * ``replay``  - DEAD_LETTER -> PENDING (the cause was fixed; the event is delivered again);
 * ``discard`` - DEAD_LETTER -> DISCARDED (terminal; the event is never delivered and later events of the same
@@ -14,9 +15,10 @@ assignment; the check runs in the same transaction as the write. Console access 
 factor of its own (DEC-054 C reasoning, same as ``bootstrap_owner``). No payload, error text or actor id is
 printed by the command.
 
-11.3 (D3; DEC-139 (a), PROVISIONAL) adds the same two moves for a signed-in person: :func:`replay` and
+11.3 (D3; DEC-139 (a)) adds the same two moves for a signed-in person: :func:`replay` and
 :func:`discard`. They need the planned permission **and** the role of :data:`ALLOWED_ROLES`, so a permission
-given to another role by mistake does not open them; a fresh MFA, a reason and the version of the row.
+given to another role by mistake does not open them; a fresh MFA, whatever the flag of the permission says
+(REV-1272); a reason and the version of the row.
 """
 
 from __future__ import annotations
@@ -27,7 +29,14 @@ from typing import Final
 
 from django.db import models, transaction
 
-from platform_core.authz.policy import IT_OPS_ROLE, OWNER_ROLE, Caller, console_user, holds_role
+from platform_core.authz.policy import (
+    IT_OPS_ROLE,
+    OWNER_ROLE,
+    Caller,
+    console_user,
+    holds_role,
+    require_fresh_mfa,
+)
 from platform_core.engine import outbox
 from platform_core.engine.context import Actor, RequestContext
 from platform_core.engine.errors import AccessDenied, NotFound
@@ -156,6 +165,7 @@ def _move(
     authorize(caller, PERMISSION[action])
     if not any(holds_role(caller.user_id, r) for r in ALLOWED_ROLES[action]):
         raise AccessDenied()
+    require_fresh_mfa(caller)
     gates.require_operation(f"{action}DeadLetter")
     why = reason_of(reason)
     ctx = caller.context(request_id)

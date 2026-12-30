@@ -58,7 +58,7 @@ decides on the committed result of the winner.
 | publish or retire a field; approve, reject, publish, roll back a layout; write values | DEC-136 (N11-4): approved (a), gate open |
 | roll back a layout; ask for, approve or reject the retirement of a field | also DEC-135, as above |
 | write values of a serial | also DEC-134 (N11-1) |
-| repeat a job; replay or discard a dead letter | DEC-139 (N11-8): **PROVISIONAL** (a), gate open, section 14 |
+| repeat a job; replay or discard a dead letter | DEC-139 (N11-8): **APPROVED** (a), gate open, section 14 |
 | store health samples | DEC-142 (N11-11), a retention period |
 | start a conversation, ask, confirm | DEC-137 (N11-6, open since 11.4) and DEC-140 (N11-9) |
 | turn the assistant on | DEC-140 (N11-9) and DEC-137 (N11-6), then provider, retention days, ceiling, data key |
@@ -421,9 +421,11 @@ versions of it, or an earlier one put back inside it. To follow the factory valu
 No data has to be changed for either of them. Results that were already stored keep the revision they name.
 
 
-## 14. Failed jobs and events on page 36 (DEC-139, PROVISIONAL), and the way back
+## 14. Failed jobs and events on page 36 (DEC-139, APPROVED), and the way back
 
-**A default, not an answer of the employer** (DEC-068 default, 2026-12-28; the card of 2026-12-24 about 15:26 UTC got no answer; a later answer of the employer wins).
+**APPROVED (a)** by the employer on 2026-12-30 13:17 UTC: «شما و واحد IT», card text «هر دو می‌بینید و دوباره اجرا می‌کنید؛ کنار گذاشتن همیشگی فقط با شماست.»
+It was a default (DEC-068) from 2026-12-28 on; the behaviour is the same. **Our reading, not on the card:** only housekeeping jobs are repeated here, the jobs of a module in
+their own pages (DEC-073).
 
 | Action | Who | What it does |
 |---|---|---|
@@ -431,7 +433,8 @@ No data has to be changed for either of them. Results that were already stored k
 | `replayDeadLetter` | owner or IT | the event goes back to the queue of the dispatcher |
 | `discardDeadLetter` | owner only | final: the event is never delivered |
 
-All three need the permission **and** the role, a fresh MFA, a reason, the version of the record and an idempotency key; each success is in the audit. Refused: a protected job
+All three need the permission **and** the role, a fresh MFA (role and MFA are checked in the code, also if the flag `mfa_step_up` of the permission is missing; the setting
+`mfa_step_up_inside_network` counts as everywhere), a reason, the version of the record and an idempotency key; each success is in the audit. Refused: a protected job
 (`JOB_PROTECTED`), a job that waits or runs, a run that was already repeated (`JOB_NOT_RETRYABLE`), a job of a module (`JOB_OWNED_BY_MODULE`, DEC-073).
 
 **No permission was granted.** Until the matrix of DEC-134 gives them, the owner and IT get 403 too. In that matrix the three must not be marked «business approval»:
@@ -444,8 +447,7 @@ not on the card.
 
 | Later answer | What to do |
 |---|---|
-| (a) confirmed | the label in `engine/rules.py` becomes `APPROVED ...`; marker `x-aleekhan-decided-by`; `DefaultNote` leaves `OpsPage.tsx` and `OpsRuntime.tsx`; the lists in the tests |
-| (b) server console only | remove the DEC-139 line in `engine/rules.py`: the three answer `RULE_NOT_APPROVED` with `decision_id` DEC-139 (`test_dec139_closed_again`); marker `x-aleekhan-blocked-by`; the notes of the page become `WaitingNote` again |
+| (b) server console only | remove the DEC-139 line in `engine/rules.py`: the three answer `RULE_NOT_APPROVED` with `decision_id` DEC-139 (`test_dec139_closed_again`); marker `x-aleekhan-blocked-by`; the notes of the page become `WaitingNote`. **A repeat that is already queued still runs** at the next pass of `run_housekeeping --queued`; to stop it, cancel the queued run (page 36, «پایان امن») before that pass |
 | other people | `ALLOWED_ROLES` in `jobs/retry.py` and `ops/dead_letters.py`, with the matrix |
 
 Runs that were repeated and events that were sent again or discarded stay as they are; the audit names who did it.

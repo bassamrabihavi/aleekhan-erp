@@ -640,7 +640,7 @@ def _untouched(row: JobRun | OutboxEvent, action: str) -> None:
 
 @pytest.mark.parametrize(("tpl", "action"), MOVES)
 def test_dec139_role_mfa_double_click_and_audit(owner: Who, tpl: str, action: str) -> None:
-    """DEC-139 (a), PROVISIONAL. The permissions are the test's own: as delivered nobody holds them."""
+    """DEC-139 (a). The permissions are the test's own: as delivered nobody holds them."""
     w.grant_planned(OPS, (), {"it_ops": OPS, "employee": OPS})
     owner_only = tpl.endswith("/discard")
     path, key, row = _target(tpl)
@@ -658,6 +658,19 @@ def test_dec139_role_mfa_double_click_and_audit(owner: Who, tpl: str, action: st
     refused(post(cl(owner), path, WHY, **if_match(row.row_version)), tpl, "post", status, code)
     [log] = AuditEvent.objects.filter(action=action)
     assert (log.actor_id, log.reason, log.outcome) == (who.pk, WHY["reason"], "SUCCESS")
+
+
+@pytest.mark.parametrize(("tpl", "action"), MOVES)
+def test_rev1272_old_mfa_is_refused_without_the_flag(owner: Who, tpl: str, action: str) -> None:
+    """A later matrix may forget the MFA flag of these permissions: the code asks for a fresh MFA itself."""
+    assert Permission.objects.filter(action__in=OPS).update(mfa_step_up=False) == len(OPS)
+    path, key, row = _target(tpl)
+    refused(post(cl_old(owner), path, WHY, **key), tpl, "post", 401, "MFA_REQUIRED")
+    never = cl(owner)
+    Session.objects.filter(user=owner.user).update(mfa_verified_at=None)
+    refused(post(never, path, WHY, **key), tpl, "post", 401, "MFA_REQUIRED")
+    _untouched(row, action)
+    ok(post(cl(owner), path, WHY, **key), tpl)  # fresh again: the same key works, nothing was stored for it
 
 
 @pytest.mark.parametrize(("tpl", "action"), MOVES)

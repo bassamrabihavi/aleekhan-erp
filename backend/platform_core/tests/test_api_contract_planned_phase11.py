@@ -68,12 +68,12 @@ DECIDED: dict[str, set[str]] = {
     **{k: {"DEC-135", "DEC-136"} for k in ("rollbackFormLayout", *_RETIRE)},
     **{k: {"DEC-137"} for k in _QUESTION},
     "getEffectiveRule": {"DEC-144"},  # PROVISIONAL until 2026-12-27 05:09 UTC
+    # PROVISIONAL until 2026-12-30 13:17 UTC
+    **{k: {"DEC-139"} for k in ("replayDeadLetter", "discardDeadLetter", "retryJob")},
 }
 # applied by default because nobody answered (DEC-068); never shown as decided by the employer
-# (DEC-135 was one of them until 2026-12-24 08:23 UTC)
-PROVISIONAL: dict[str, set[str]] = {
-    k: {"DEC-139"} for k in ("replayDeadLetter", "discardDeadLetter", "retryJob")
-}
+# (DEC-135, DEC-144 and DEC-139 were such defaults; none is left)
+PROVISIONAL: dict[str, set[str]] = {}
 IN_PART = {"updateDynamicFieldValues": {"DEC-134"}}
 # DEC-110: exactly what may leave the company: tool -> (category, fields, fields sent only as a placeholder)
 OUTBOUND: dict[str, tuple[str, set[str], set[str]]] = {
@@ -274,7 +274,7 @@ def _decisions() -> tuple[set[str], dict[str, str]]:
 # ------------------------------------------------------------------------------------------- document
 def test_document_is_valid_and_says_that_it_is_not_merged() -> None:
     validate(doc())
-    assert doc()["openapi"].startswith("3.1") and doc()["info"]["version"] == "0.14.0-unmerged"
+    assert doc()["openapi"].startswith("3.1") and doc()["info"]["version"] == "0.15.0-unmerged"
     for path, item in doc()["paths"].items():
         assert item["x-aleekhan-merged-into-main-contract"] is False, path
         assert not {"x-aleekhan-status", "x-aleekhan-step"} & set(item), (

@@ -427,13 +427,15 @@ describe("page 36: health and jobs (11.5)", () => {
     expect(screen.getByTestId("force-note")).toHaveTextContent("DEC-024");
   });
 
-  it("says that repeating is a temporary default (DEC-139); if the server closes it again, that it waits", async () => {
+  it("says who repeats and who discards (DEC-139), without calling it temporary; if the server closes it again, that it waits", async () => {
     const calls = stub(OPS, world({ [`POST /admin/jobs/${JOB}/retry`]: waiting, [`POST /admin/dead-letters/${EVENT}/discard`]: waiting }));
     open("#/ops");
     const note = await screen.findByTestId("dead-note");
-    for (const part of ["پیش‌فرض موقت", "DEC-139", "مالک و IT", "فقط با مالک"]) expect(note).toHaveTextContent(part);
+    for (const part of ["DEC-139", "مالک و IT", "فقط با مالک"]) expect(note).toHaveTextContent(part);
+    expect(note).not.toHaveTextContent("موقت");
     await userEvent.click(await screen.findByTestId("job-retry"));
-    expect(screen.getByTestId("job-retry-dialog")).toHaveTextContent("پیش‌فرض موقت");
+    expect(screen.getByTestId("job-retry-dialog")).toHaveTextContent("فقط مالک یا IT تکرار می‌کند (DEC-139)");
+    expect(screen.getByTestId("job-retry-dialog")).not.toHaveTextContent("موقت");
     await userEvent.type(screen.getByTestId("reason-input"), "تکرار ساختگی");
     await userEvent.click(screen.getByTestId("reason-submit"));
     expect(await screen.findByTestId("rule-blocked")).toHaveTextContent("DEC-139");

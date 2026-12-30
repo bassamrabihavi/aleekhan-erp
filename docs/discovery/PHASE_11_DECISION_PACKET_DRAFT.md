@@ -84,13 +84,14 @@ Answer 2026-12-23 11:30 UTC: (a). A second person approves layouts and new field
 
 Not part of the answer: no confidential (S3) fields, a limit of our design. Not asked: may the owner be the second person?
 
-## N11-8 = DEC-139 (P1), PROVISIONAL (a), not answered — repeating failed work from the web page
+## N11-8 = DEC-139 (P1) — repeating failed work from the web page — answered, do not ask again
+Answer 2026-12-30 13:17 UTC: (a), «شما و واحد IT», card text «هر دو می‌بینید و دوباره اجرا می‌کنید؛ کنار گذاشتن همیشگی فقط با شماست.»
 - (a) Owner and IT may repeat failed messages and housekeeping jobs; only the owner may discard a message. **Recommended.**
 - (b) Only from the server console, as before.
 - (c) Repeat any job (bypasses DEC-073).
 
-Asked 2026-12-24, about 15:26 UTC, together with «who sees page 36» (DEC-134), no answer: (a) applies as a default from 2026-12-28 until he answers. List it in every report and in
-the Gate packet. To ask as well, it was not on the card: may the system itself repeat a run that died, 3 runs at most?
+Asked 2026-12-24, about 15:26 UTC, together with «who sees page 36» (DEC-134); a default from 2026-12-28 until the answer. «Housekeeping jobs only» is our reading.
+Still to ask, it was not on the card: may the system itself repeat a run that died, 3 runs at most?
 
 Waits for DEC-134: the buttons work only for people who get the permissions.
 

@@ -1,10 +1,12 @@
-"""Retry of a housekeeping run from the web (PHASE_11 / 11.3, D4; DEC-139 (a), PROVISIONAL).
+"""Retry of a housekeeping run from the web (PHASE_11 / 11.3, D4; DEC-139 (a)).
 
 * The failed or cancelled run stays as it is. The retry is a **new** QUEUED run of the same type that names it
   in ``retry_of``; the database allows one retry per run (UNIQUE) and never of a protected type.
-* Owner or IT, by role as well as by permission, like the dead letters (``ops/dead_letters.py``).
+* Owner or IT, by role as well as by permission, like the dead letters (``ops/dead_letters.py``), and
+  with a fresh MFA, whatever the flag of the permission says (REV-1272).
 * Only :data:`jobs.service.HOUSEKEEPING_TYPES`: these jobs are idempotent sweeps. DXF, solver and BOM jobs
-  belong to their modules (``JOB_OWNED_BY_MODULE``, DEC-073).
+  belong to their modules (``JOB_OWNED_BY_MODULE``, DEC-073). The card of DEC-139 did not say this: our
+  reading.
 * Nothing runs in the request: :func:`run_queued_retries` executes the queue (``manage.py run_housekeeping
   --queued``). It also takes a run whose process died between queueing and starting it (11.6). Runs that died
   later are closed and repeated by ``jobs/recovery.py``.
@@ -20,7 +22,7 @@ from typing import Final
 
 from django.db.models import Q
 
-from platform_core.authz.policy import IT_OPS_ROLE, OWNER_ROLE, Caller, holds_role
+from platform_core.authz.policy import IT_OPS_ROLE, OWNER_ROLE, Caller, holds_role, require_fresh_mfa
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import AccessDenied, JobProtected, StateTransitionNotAllowed
 from platform_core.engine.uow import UnitOfWork, unit_of_work
@@ -49,6 +51,7 @@ def retry_job(
     authorize(caller, RETRY)
     if not any(holds_role(caller.user_id, r) for r in ALLOWED_ROLES):
         raise AccessDenied()
+    require_fresh_mfa(caller)
     gates.require_operation("retryJob")
     why = reason_of(reason)
     with unit_of_work(caller.context(request_id)) as uow:

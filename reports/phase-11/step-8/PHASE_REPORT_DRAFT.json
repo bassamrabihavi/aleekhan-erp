@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_11",
   "step": "11.8",
-  "commit_sha": "6f6c5cd2",
+  "commit_sha": "PENDING_COMMIT_SHA",
   "status": "PARTIAL",
   "scope": [
     "DRAFT. PHASE_11 is not formally started. No phase status, step status, PASS or Gate is claimed",
@@ -17,8 +17,9 @@
     "abce904d: older versions of rules and layouts, up to 100 protected runs of each kind (pages 36, 42, 47); part of DEC-134 recorded, no grant",
     "f170ef1c: DEC-144 (a) as PROVISIONAL (engine/rules.py, rules/effective.py), phase-11.yaml 0.13.0-unmerged, notes on page 47",
     "6ebbb524: REV-1252 (rules/simulation.py, rules/effective.py: comparison over all scopes), REV-1253 (copy_ai_keys.py: copy-machine), REV-1254, REV-1255; no migration, no contract version",
-    "45951b3d, not reviewed yet: REV-1261 (texts), REV-1262 (copy_ai_keys.py: a first run that would remove a key stops), REV-1263 (reports, time of the DEC-144 default)",
-    "Last round, not reviewed yet: DEC-144 APPROVED (marks and texts only); DEC-139 (a) PROVISIONAL (engine/rules.py; jobs/retry.py asks for the role too; notes on page 36); phase-11.yaml 0.14.0-unmerged; no migration, no grant"
+    "45951b3d: REV-1261 (texts), REV-1262 (copy_ai_keys.py: a first run that would remove a key stops), REV-1263 (reports, time of the DEC-144 default)",
+    "6f6c5cd2: DEC-144 APPROVED (marks and texts only); DEC-139 (a) PROVISIONAL (engine/rules.py; jobs/retry.py asks for the role too; notes on page 36); phase-11.yaml 0.14.0-unmerged; no migration, no grant",
+    "Last round, not reviewed yet: DEC-139 (a) APPROVED (marks and texts; page 36 no longer says temporary); REV-1272 (authz/policy.py, jobs/retry.py, ops/dead_letters.py ask for a fresh MFA without the flag); REV-1271, REV-1273 (texts); phase-11.yaml 0.15.0-unmerged; no migration, no grant"
   ],
   "migrations": [
     "1101_phase11_schema (temporary number, not merged)",
@@ -28,57 +29,97 @@
   ],
   "test_evidence": [
     {
-      "command": "Last round, pytest: rules, expression, planned contract, registry, HTTP flows, races, copy of the keys (267 passed, 2 failed: they wait for the rows of DEC-139 and DEC-144 in DECISION_LOG.csv)",
+      "command": "Last round, pytest: rules, planned contract, registry, HTTP flows, races, authorization engine (199 passed, 2 failed: they wait for the APPROVED row of DEC-139 in DECISION_LOG.csv)",
       "outcome": "FAIL",
-      "log_path": "reports/phase-11/step-8/logs/r6-pytest_rules.log"
+      "log_path": "reports/phase-11/step-8/logs/r7-pytest_rules.log"
     },
     {
-      "command": "Last round, the same two and their files in a copy that has both rows (112 passed)",
+      "command": "Last round, the same two and their files in a copy that has the row (112 passed)",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-8/logs/r6-pytest_with_log_rows.log"
+      "log_path": "reports/phase-11/step-8/logs/r7-pytest_with_log_row.log"
     },
     {
-      "command": "Last round, pytest: HTTP, events, integration, permissions, contracts, route parity (5417 passed, 1 failed: an old count of closed operations, corrected)",
-      "outcome": "FAIL",
-      "log_path": "reports/phase-11/step-8/logs/r6-pytest_api.log"
-    },
-    {
-      "command": "Last round, that file again (42 passed)",
+      "command": "Last round, pytest: HTTP, events, integration, monitoring, permissions, contracts, route parity (5418 passed)",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-8/logs/r6-pytest_contract_final.log"
+      "log_path": "reports/phase-11/step-8/logs/r7-pytest_api.log"
     },
     {
       "command": "Last round, pytest: PHASE_06 contract and engine services, monitoring, jobs, outbox (209 passed)",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-8/logs/r6-pytest_phase06.log"
+      "log_path": "reports/phase-11/step-8/logs/r7-pytest_phase01_06.log"
     },
     {
       "command": "Last round, Playwright phase11, phase11b (13 passed, 1 with the server stopped)",
       "outcome": "PASS",
-      "log_path": "reports/phase-11/step-8/logs/r6-playwright.log"
+      "log_path": "reports/phase-11/step-8/logs/r7-playwright.log"
     },
     {
       "command": "Last round, frontend unit tests (311 passed)",
       "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r7-frontend_unit.log"
+    },
+    {
+      "command": "Last round, fidelity of page 36, enforced, modified tree",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r7-fidelity-36.md"
+    },
+    {
+      "command": "Last round, deliberate faults: 10 of 10 caught; the test for a session that never had an MFA was not in the first selection and was run after it (`r7-deliberate_faults_2.log`)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r7-deliberate_faults.log"
+    },
+    {
+      "command": "6f6c5cd2, pytest: rules, expression, planned contract, registry, HTTP flows, races, copy of the keys (267 passed, 2 failed: they wait for the rows of DEC-139 and DEC-144 in DECISION_LOG.csv)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-8/logs/r6-pytest_rules.log"
+    },
+    {
+      "command": "6f6c5cd2, the same two and their files in a copy that has both rows (112 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r6-pytest_with_log_rows.log"
+    },
+    {
+      "command": "6f6c5cd2, pytest: HTTP, events, integration, permissions, contracts, route parity (5417 passed, 1 failed: an old count of closed operations, corrected)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-8/logs/r6-pytest_api.log"
+    },
+    {
+      "command": "6f6c5cd2, that file again (42 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r6-pytest_contract_final.log"
+    },
+    {
+      "command": "6f6c5cd2, pytest: PHASE_06 contract and engine services, monitoring, jobs, outbox (209 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r6-pytest_phase06.log"
+    },
+    {
+      "command": "6f6c5cd2, Playwright phase11, phase11b (13 passed, 1 with the server stopped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r6-playwright.log"
+    },
+    {
+      "command": "6f6c5cd2, frontend unit tests (311 passed)",
+      "outcome": "PASS",
       "log_path": "reports/phase-11/step-8/logs/r6-frontend_unit.log"
     },
     {
-      "command": "Last round, fidelity of pages 36 and 47, enforced, modified tree (lowest 96.1 %)",
+      "command": "6f6c5cd2, fidelity of pages 36 and 47, enforced, modified tree (lowest 96.1 %)",
       "outcome": "PASS",
       "log_path": "reports/phase-11/step-8/logs/r6-fidelity.md"
     },
     {
-      "command": "Last round, ops/db/roles_check.sh (337 passed, 0 failed)",
+      "command": "6f6c5cd2, ops/db/roles_check.sh (337 passed, 0 failed)",
       "outcome": "PASS",
       "log_path": "reports/phase-11/step-8/logs/r6-roles_check.log"
     },
     {
-      "command": "Last round, 18 deliberate faults: 16 counted as caught; the script misread the two frontend cases",
+      "command": "6f6c5cd2, 18 deliberate faults: 16 counted as caught; the script misread the two frontend cases",
       "outcome": "PASS",
       "log_path": "reports/phase-11/step-8/logs/r6-deliberate_faults.log"
     },
     {
-      "command": "Last round, those two again: caught",
+      "command": "6f6c5cd2, those two again: caught",
       "outcome": "PASS",
       "log_path": "reports/phase-11/step-8/logs/r6-deliberate_faults_ui.log"
     },
@@ -320,16 +361,17 @@
     "reports/phase-11/step-8/logs/r4-deliberate_faults.log",
     "reports/phase-11/step-8/logs/r5-deliberate_faults.log",
     "reports/phase-11/step-8/logs/r6-deliberate_faults.log",
-    "reports/phase-11/step-8/logs/r6-secret_scan.log"
+    "reports/phase-11/step-8/logs/r6-secret_scan.log",
+    "reports/phase-11/step-8/logs/r7-deliberate_faults.log",
+    "reports/phase-11/step-8/logs/r7-secret_scan.log"
   ],
   "decisions": [
-    "Answered: DEC-023 in part, DEC-110, DEC-111, DEC-133, DEC-135, DEC-136, DEC-137 with the monthly keys, DEC-144 (a) (2026-12-27 05:09 UTC); the switch of the assistant for the owner only and the approval of layouts by a second person or the owner (parts of DEC-134)",
-    "PROVISIONAL (DEC-068 default, 2026-12-28), not answered by the employer: DEC-139 (a), owner and IT repeat, only the owner discards",
+    "Answered: DEC-023 in part, DEC-110, DEC-111, DEC-133, DEC-135, DEC-136, DEC-137 with the monthly keys, DEC-144 (a) (2026-12-27 05:09 UTC); the switch of the assistant for the owner only and the approval of layouts by a second person or the owner (parts of DEC-134); DEC-139 (a) (2026-12-30 13:17 UTC), with it the view of page 36 for the owner and IT (part of DEC-134)",
     "Open: DEC-024, DEC-134 (rest), DEC-138, DEC-140, DEC-141, DEC-142, the first real rule and its values"
   ],
   "risks": [
-    "The fixes of REV-1261 to 1263 and the last round are not reviewed yet",
-    "Two tests are red until DECISION_LOG.csv has the rows of DEC-139 and DEC-144",
+    "The last round (REV-1271 to 1273, DEC-139 approved) is not reviewed yet",
+    "Two tests are red until DECISION_LOG.csv says APPROVED for DEC-139",
     "The copy script for the keys never ran on a mount of another machine",
     "The assistant was never tried with a real provider",
     "No form of a module reads a layout yet",

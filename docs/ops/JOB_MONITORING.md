@@ -109,7 +109,8 @@ python manage.py outbox_dead_letter discard --user <username> --event-id <uuid> 
 (e.g. SCHEMA_VERSION_UNSUPPORTED) no longer blocks its aggregate forever. `replay` needs an ACTIVE `owner_admin` or
 `it_ops` holder, `discard` an ACTIVE `owner_admin` (employer decision 2026-11-10, REV-0133; `--owner` is kept as
 an alias of `--user`). Both need a reason and are audited as that user (`platform.outbox.replay` / `platform.outbox.discard`). A compensation
-record of the dead letter stays open for the consuming module. No HTTP operation (contract item).
+record of the dead letter stays open for the consuming module. The main contract has no HTTP operation; the planned contract
+of PHASE_11 (`docs/api/planned/phase-11.yaml`, not merged, nobody holds the permissions) has the same two moves for page 36.
 
 `blocked_aggregates` (REV-0130) now counts only aggregates with events really waiting behind a dead letter (=
 the OpenAPI description); a dead letter with nothing behind it shows in `dead_letters` / `DEAD_LETTER_PRESENT`.

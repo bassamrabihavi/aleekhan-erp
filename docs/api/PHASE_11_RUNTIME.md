@@ -1,6 +1,6 @@
 # API runtime of PHASE_11 (11.4)
 
-Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.14.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
+Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.15.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
 General behaviour (request id, errors, cursors, ETag, idempotency): [API_RUNTIME.md](API_RUNTIME.md). Engine:
 [../engine/PHASE_11_ENGINE.md](../engine/PHASE_11_ENGINE.md).
 
@@ -50,9 +50,9 @@ DEC-135 is open: a default (DEC-068) since 2026-12-24, **APPROVED** by the emplo
 `x-aleekhan-decided-by`.
 DEC-144 is open: a default (DEC-068) since 2026-12-24 14:44 UTC, **APPROVED** by the employer on 2026-12-27 05:09 UTC: when two scopes of one rule fit, `getEffectiveRule`
 answers the more specific one, style > product > line > unit > factory, and names it in `matched_scope`. The contract marks it with `x-aleekhan-decided-by`.
-DEC-139 is open as **PROVISIONAL** (DEC-068 default, 2026-12-28; the card of 2026-12-24 about 15:26 UTC got no answer; a later answer of the employer wins): `retryJob` and
-`replayDeadLetter` for owner or IT, `discardDeadLetter` for the owner. The contract marks them with `x-aleekhan-provisional-by`. A client must say that this is a temporary
-default. **Nobody holds the three permissions (DEC-134), so as delivered they still answer 403.** Way back: `PHASE_11_ENGINE.md` section 14.
+DEC-139 is open: a default (DEC-068) since 2026-12-28, **APPROVED** by the employer on 2026-12-30 13:17 UTC: `retryJob` and `replayDeadLetter` for owner or IT,
+`discardDeadLetter` for the owner. The contract marks them with `x-aleekhan-decided-by`. The code asks for role and fresh MFA itself, whatever the flags of the permission say.
+**Nobody holds the three permissions (DEC-134), so as delivered they still answer 403.** Way back: `PHASE_11_ENGINE.md` section 14.
 
 A test compares these markers with `rules/gates.py` and with the decision log.
 

@@ -20,8 +20,8 @@ DEC-135 (two people put a version back or retire a field) is open since 11.6, fi
 DEC-068; APPROVED by the employer on 2026-12-24 08:23 UTC.
 DEC-144 (the more specific scope of a rule wins) is open since 2026-12-24 14:44 UTC, first as a default of
 DEC-068; APPROVED by the employer on 2026-12-27 05:09 UTC.
-DEC-139 (failed jobs and events on the web) is open as PROVISIONAL (DEC-068 default, 2026-12-28): the employer
-has not answered, a later answer wins.
+DEC-139 (failed jobs and events on the web) is open since 2026-12-28, first as a default of DEC-068;
+APPROVED by the employer on 2026-12-30 13:17 UTC.
 DEC-024 (force stop) has no gate: there is nothing behind it that could be opened
 (``jobs.service.force_kill``).
 """
@@ -44,7 +44,7 @@ PROPOSAL_DECISION: Final[Mapping[str, str | None]] = MappingProxyType(
         "N11-4": "DEC-136",  # dynamic fields and form layouts: APPROVED (a)
         "N11-6": "DEC-137",  # how long questions and answers are kept, and who reads them
         "N11-7": "DEC-138",  # suggestions of the assistant
-        "N11-8": "DEC-139",  # retry and dead letters on the web: PROVISIONAL (a)
+        "N11-8": "DEC-139",  # retry and dead letters on the web: APPROVED (a)
         "N11-9": "DEC-140",  # provider, account, terms and cost ceiling of the assistant
         "N11-10": "DEC-141",  # more data for the cloud service (capacity, downtime, GAP, production)
         "N11-11": "DEC-142",  # how long health samples are kept (they block the rollback of 1103)

@@ -1,0 +1,11 @@
+# command: python /tmp/s10/faults2.py
+# cwd: /tmp/s10
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_p11a
+# started (UTC): 2026-12-30 13:54:18
+# ---- output
+control: ([], '18 passed in 56.22s')
+1 CAUGHT a session that never had an MFA passes | 1 failed, 17 passed in 56.60s
+     FAILED platform_core/tests/test_phase01_authz_engine.py::test_step_up_window_is_the_parameter_also_inside_the_network
+1 of 1 caught
+# exit code: 0
+# finished (UTC): 2026-12-30 13:56:13

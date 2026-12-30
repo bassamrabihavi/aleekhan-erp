@@ -71,7 +71,7 @@ failed, so it can see it. In faults 6 and 11 one layer was removed and the next 
 | 4.2 | The program enforces the proposed table exactly | DONE as enforcement; the table itself is OPEN (DEC-134) | R `::test_the_proposed_table_opens_what_it_names_and_nothing_else` reads the table from the discovery document; `test_api_phase11_contract.py::test_holder_passes_and_everybody_else_is_refused` |
 | 4.3 | Records of other people | DONE | `test_conversations_of_another_person_do_not_exist`, `test_a_note_of_another_person_does_not_exist`, `test_values_of_a_record_of_somebody_else_do_not_exist`, `test_unknown_records_are_404` |
 | 4.4 | Field level | DONE | R tests of section 5; `test_a_higher_class_is_hidden_and_redacted`, `test_a_hidden_value_is_in_no_read_and_in_no_answer_of_a_change`. Faults 9, 10 |
-| 4.5 | Fresh second factor | DONE | `test_holder_passes_and_everybody_else_is_refused`, `test_an_owner_without_a_fresh_mfa_may_stop_and_not_start` |
+| 4.5 | Fresh second factor; for retry, replay and discard also without the flag of the permission (REV-1272) | DONE | `test_rev1272_old_mfa_is_refused_without_the_flag`, `test_holder_passes_and_everybody_else_is_refused`, `test_an_owner_without_a_fresh_mfa_may_stop_and_not_start` |
 | 4.6 | Only the owner: stop the assistant, take back a tool, set the ceiling | DONE | `test_only_the_owner_moves_the_switch_and_a_refusal_is_audited`, `test_only_the_owner_revokes_a_tool`, `test_the_budget_is_versioned_audited_and_for_the_owner` |
 | 4.7 | Least-privilege role of the database, also for a question and a simulation | DONE | `ops/db/roles_check.sh`, `logs/roles_check.log`. Fault 15 |
 
@@ -94,7 +94,6 @@ failed, so it can see it. In faults 6 and 11 one layer was removed and the next 
 |---|---|---|
 | DEC-134 | who holds the new permissions | the keys do not exist, everybody gets 403 |
 | DEC-138 | notes from the assistant | refused |
-| DEC-139 | repeat and dead letters on the web | PROVISIONAL default since 2026-12-28: owner and IT repeat, only the owner discards; not confirmed by the employer. The permissions are granted to nobody, so everybody still gets 403 |
 | DEC-140 | provider, account, terms, ceiling | the assistant cannot be turned on |
 | DEC-141 | capacity, downtime, shortage, production for the assistant | these four tools never answer |
 | DEC-142 | how long health samples are kept | none are stored |

@@ -389,8 +389,13 @@ def require_record(caller: Caller, action: str, record: RecordScope) -> Decision
 
 def require_step_up(caller: Caller, action: str) -> None:
     """401 ``MFA_REQUIRED`` unless a fresh MFA verification exists (permission flagged ``mfa_step_up``)."""
-    if not permission_flags(action).mfa_step_up:
-        return
+    if permission_flags(action).mfa_step_up:
+        require_fresh_mfa(caller)
+
+
+def require_fresh_mfa(caller: Caller) -> None:
+    """The same check for an action whose code demands it, also if the flag of the permission is missing.
+    ``mfa_step_up_inside_network`` (DEC-049 item 5) counts here too."""
     if caller.network_zone == "INTERNAL" and not effective_bool("mfa_step_up_inside_network"):
         return
     window = effective_minutes("mfa_step_up_window_minutes")

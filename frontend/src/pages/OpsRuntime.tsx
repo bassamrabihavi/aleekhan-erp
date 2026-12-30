@@ -19,7 +19,7 @@ import { nowUtc, QK, useCursor } from "../lib/queries";
 import { OPS_REFRESH_MS, useHealth, useIntegrity, useJobDefinitions, useSubsystems } from "../lib/queries11";
 import { useAction } from "../lib/useAction";
 import { Section } from "./phase05Shared";
-import { Action11, CutHint, DefaultNote, WaitingNote } from "./phase11Shared";
+import { Action11, CutHint, WaitingNote } from "./phase11Shared";
 import { Pager } from "./SecurityPage";
 
 // the measurement of all parts is a costly read of the server (30 per minute and person): once a minute is enough
@@ -232,7 +232,7 @@ export function DeadLettersPanel() {
   const open = (kind: keyof typeof MOVES, row: DeadLetter) => { action.reset(); setMove({ kind, row }); };
   return (
     <Section title="رویدادهای شکست‌خورده نهایی" titleId="p36-dead" testId="dead-letters-panel">
-      <DefaultNote decision="DEC-139" testId="dead-note">مالک و IT کار نگهداری یا رویداد ناموفق را تکرار می‌کنند؛ کنار گذاشتن همیشگی رویداد فقط با مالک است.</DefaultNote>
+      <p className="gatenote" data-testid="dead-note">مالک و IT کار نگهداری یا رویداد ناموفق را تکرار می‌کنند؛ کنار گذاشتن همیشگی رویداد فقط با مالک است (DEC-139).</p>
       {allowed ? (
         <DataView query={q} loading="در حال دریافت رویدادها…" errorTitle="رویدادهای شکست‌خورده دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "رویداد شکست‌خورده‌ای نیست." }}>
           {(d) => (

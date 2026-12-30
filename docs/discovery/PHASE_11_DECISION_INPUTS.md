@@ -70,7 +70,9 @@ by a migration of 11.2; the grants follow with a later matrix. Logged as DEC-111
 تأیید کند؟». Chosen: «نفر دوم یا شما». Consequence text of that option: «مثل قوانین: تأییدکننده تنظیمات یا مالک تأیید می‌کند، ولی هیچ‌کس کار خودش را.»
 This is option (b) for **layouts** too: `config_approver` and `owner_admin`, never an author (the database refuses it by person). No grant is seeded.
 **Our reading, not his word:** the same people also publish a layout. The card names approving only (for rules it named both). To be confirmed with the rest of DEC-134.
-**Still open:** whether the owner also publishes a new **field** (`platform.config.field.publish`; the card named layouts only), who operates page 36 (default since 2026-12-28, see N11-8), who publishes a layout, how the owner is told
+**Answered in part: who sees and operates page 36 (2026-12-30 13:17 UTC; DEC-134 stays OPEN).** The owner and IT, see N11-8. No grant is seeded. `management_viewer` sees the upper part since
+PHASE_01; whether that stays is an open question.
+**Still open:** whether the owner also publishes a new **field** (`platform.config.field.publish`; the card named layouts only), who publishes a layout, how the owner is told
 about a cost stop, and the roles and grants themselves.
 
 ## N11-2 = DEC-133 (P1) — what the rule engine covers: ANSWERED (a)
@@ -168,15 +170,17 @@ This covers the copy in the company. The provider's own retention is part of N11
 
 No option lets the assistant execute anything. **Default?** (a) yes. **Blocks:** `createAiActionProposal`.
 
-## N11-8 = DEC-139 (P1), PROVISIONAL (a) — retry and failed events on the web
+## N11-8 = DEC-139 (P1), APPROVED (a) — retry and failed events on the web
 - (a) **Owner and IT may replay a failed event; only the owner may discard one (as decided 2026-11-10); owner and IT may
   re-run housekeeping jobs; DXF, solver and BOM jobs are re-run only in their own pages. MFA and reason. Recommended.**
 - (b) Keep it on the server console only. No new web risk; IT needs server access for each case.
 - (c) Retry for all jobs. Would bypass DEC-073.
 
-**Not answered by the employer.** Asked on the card of 2026-12-24, about 15:26 UTC: who sees page 36 and repeats failed jobs. Recommended on the card: the owner and IT; only the owner
-discards for good. No answer, so (a) applies as PROVISIONAL (DEC-068 default) from 2026-12-28. A later answer wins; the way back is in `PHASE_11_ENGINE.md` section 14.
-It also covers «who operates page 36» of DEC-134. No permission is granted by it: the three operations still answer 403 to everybody.
+**Answered by the employer, 2026-12-30 13:17 UTC.** Card of 2026-12-24, about 15:26 UTC. Question: «چه کسی صفحه سلامت سیستم را ببیند و کار ناموفق را دوباره اجرا کند؟».
+Chosen: «شما و واحد IT», card text «هر دو می‌بینید و دوباره اجرا می‌کنید؛ کنار گذاشتن همیشگی فقط با شماست.»
+From 2026-12-28 until then (a) was applied as a default (DEC-068). The way back is in `PHASE_11_ENGINE.md` section 14.
+**Our reading, not his word:** only housekeeping jobs are repeated on page 36; the jobs of a module stay in its own pages (DEC-073). The card spoke of failed work in general.
+Seeing page 36 is also a part answer to DEC-134 (stays OPEN). No permission is granted by it: the three operations still answer 403 to everybody.
 
 **Still to ask, not on the card:**
 - The system itself repeats a housekeeping run whose process died, 3 runs at most. Is that right?
@@ -254,7 +258,7 @@ The priority is the one this paper proposed. The register (`control/decisions/DE
 | N11-5 = DEC-110 | P0 | answered: option 1, without customer names | not applicable | gateway frame, filter, order / serial / plan tools |
 | N11-6 = DEC-137 | P1 | answered: (a), 90 days; backups: a key per month, destroyed | not applicable | gateway frame |
 | N11-7 = DEC-138 | P1 | (a) | yes | all |
-| N11-8 = DEC-139 | P1 | PROVISIONAL (a) since 2026-12-28; no answer of the employer | applied | everything; permissions wait for DEC-134 |
+| N11-8 = DEC-139 | P1 | ANSWERED (a), 2026-12-30 13:17 UTC: owner and IT repeat, only the owner discards (a default since 2026-12-28) | not applicable | everything; permissions wait for DEC-134 |
 | N11-9 = DEC-140 | P0 | none; employer input | **no** | gateway frame |
 | N11-10 = DEC-141 | P1 | (a) keep them inside for now | **no** | the tools with the fake provider |
 | N11-11 = DEC-142 | P1 | none; a number of days | **no** | live health view |

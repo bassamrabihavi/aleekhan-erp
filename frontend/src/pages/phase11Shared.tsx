@@ -23,15 +23,6 @@ export function WaitingNote({ decision, children, testId = "waiting-note" }: { d
   );
 }
 
-/** A recommendation that is applied because the employer has not answered yet (DEC-068); a later answer wins. */
-export function DefaultNote({ decision, children, testId }: { decision: string; children: ReactNode; testId?: string | undefined }) {
-  return (
-    <p className="gatenote" data-testid={testId}>
-      پیش‌فرض موقت تا پاسخ کارفرما (<bdi dir="ltr">{decision}</bdi>): {children}
-    </p>
-  );
-}
-
 /** Why the reader may not decide on a revision that was put back. */
 export const RESTORED_OWN = `شما این نسخه را برگردانده‌اید یا در نوشتن محتوای آن نقش داشته‌اید؛ نفر دوم تصمیم می‌گیرد و مالک هم استثنا نیست (DEC-135).`;
 

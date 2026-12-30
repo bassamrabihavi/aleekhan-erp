@@ -136,13 +136,13 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # only, the levels between follow the same principle. Removing this line: the lookup stops again.
     "DEC-144": "APPROVED option (a) the more specific scope wins (employer 2026-12-27 05:09 UTC); 11.8; "
     "reports/phase-11/step-8/REVIEW_R2.md",
-    # PHASE_11 / 11.8: DEC-139 (N11-8) opened as PROVISIONAL (DEC-068 default, 2026-12-28): the card of
-    # 2026-12-24 about 15:26 UTC got no answer, so (a), the recommendation, applies until he answers. Owner
-    # and IT repeat a failed housekeeping job or event on page 36, only the owner discards an event for good
-    # (jobs/retry.py, ops/dead_letters.py). It grants no permission: until DEC-134 everybody gets 403. Not
-    # force stop (DEC-024), not the repeats the system makes itself. Removing this line closes the three.
-    "DEC-139": "PROVISIONAL (DEC-068 default) option (a) owner and IT repeat, only the owner discards; 11.8; "
-    "reports/phase-11/step-8/PHASE_REPORT_DRAFT.md",
+    # PHASE_11 / 11.8: DEC-139 (N11-8) opened as PROVISIONAL (DEC-068 default, 2026-12-28), APPROVED by the
+    # employer on 2026-12-30 13:17 UTC (card: owner and IT see page 36 and repeat, only the owner discards
+    # for good). See jobs/retry.py, ops/dead_letters.py. "Housekeeping jobs only" was not on the card: our
+    # reading (DEC-073). It grants no permission: until DEC-134 everybody gets 403. Not force stop (DEC-024),
+    # not the repeats the system makes itself. Removing this line closes the three.
+    "DEC-139": "APPROVED option (a) owner and IT repeat, only the owner discards (employer "
+    "2026-12-30 13:17 UTC); 11.8; reports/phase-11/step-8/REVIEW_R4.md",
 }
 APPROVED_RULE_DECISIONS: Final[Mapping[str, str]] = MappingProxyType(_APPROVED_RULE_DECISIONS)
 

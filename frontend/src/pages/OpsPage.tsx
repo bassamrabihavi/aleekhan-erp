@@ -24,7 +24,7 @@ import { OPS_REFRESH_MS, useHealth, useIntegrity, useJobDefinitions } from "../l
 import { useAction } from "../lib/useAction";
 import { DeadLettersPanel, EventsPanel, OpsKpis, QueuesPanel, RecoveryPanel, SubsystemsPanel } from "./OpsRuntime";
 import { Section, ToggleBar } from "./phase05Shared";
-import { Action11, CutHint, DefaultNote, P11Tabs } from "./phase11Shared";
+import { Action11, CutHint, P11Tabs } from "./phase11Shared";
 import { Pager } from "./SecurityPage";
 
 function duration(j: Job): string {
@@ -406,7 +406,7 @@ function JobsPanel() {
       {dialog?.kind === "retry" ? (
         <ReasonDialog
           title="اجرای دوباره Job"
-          description={<><p>یک اجرای تازه در صف می‌گذارد و هر اجرا فقط یک بار تکرار می‌شود. فقط کارهای نگهداری این‌جا تکرار می‌شود؛ کار هر ماژول در صفحه خودش.</p><DefaultNote decision="DEC-139">فقط مالک یا IT.</DefaultNote></>}
+          description={<><p>یک اجرای تازه در صف می‌گذارد و هر اجرا فقط یک بار تکرار می‌شود. فقط کارهای نگهداری این‌جا تکرار می‌شود؛ کار هر ماژول در صفحه خودش.</p><p className="gatenote">فقط مالک یا IT تکرار می‌کند (DEC-139).</p></>}
           submitLabel="درخواست اجرای دوباره"
           action={action}
           onClose={() => { setDialog(null); }}
