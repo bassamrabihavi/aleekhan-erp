@@ -483,7 +483,7 @@ Not run: contracts and privacy of phases 01 to 06, migrations of 03 to 05, the o
 ---
 
 ## 18. PHASE_06 up to 0063, review round 4, an absent supervisor (part 8, 2026-12-25)
-Commit: not committed yet; on `546f6521`. The merge of PHASE_06 (`95194758`) is a commit of its own; everything else of this section comes after it.
+Commit: committed in 3061ea76; on `546f6521`. The merge of PHASE_06 (`95194758`) is a commit of its own; everything else of this section comes after it.
 
 ### 18.1 Merge of PHASE_06 (matrix 6.3, time method, contract 0.22.0-draft)
 | Place | Resolved to |
@@ -551,7 +551,7 @@ Not run: E2E and fidelity (no page changed; the frontend got only five texts), t
 ---
 
 ## 19. What the supervisor reads before a start, and voiding a wrong late stop (part 9, 2026-12-25 and 2026-12-28)
-Commit: not committed yet (first half saved as WIP `b40d2a7c`; built on `d20327b6`). Not reviewed. Pages: section 55 of step 5.
+Commit: committed in a8efa262 (first half saved as WIP `b40d2a7c`; built on `d20327b6`). Not reviewed. Pages: section 55 of step 5.
 
 ### 19.1 Two reads for the supervisor (`production/startfor.py`)
 Both need `production.activity.record` on the line itself, without the "own" reading: an operator and another line get 404, the production manager 403. Nothing else is new in the matrix.

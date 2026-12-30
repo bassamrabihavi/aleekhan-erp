@@ -28,7 +28,7 @@
     "PART 5, outside production: api/phase05/maintenance_views.py, maintenance/register.py, engine/idempotency.py, engine/events.py, tests/test_phase05_engine_services.py",
     "PART 5, NEW tests: test_phase07_send_back.py, test_phase07_late_stops.py, phase07_reversal.py; phase07.sendback and latestop (unit and E2E)",
     "Part 7 (546f6521): starting and resuming only on the own line (packet part 4, question 7 (a), PROVISIONAL); 0700 as one operation, same schema. Contract: 98 refusal reasons",
-    "Part 8 (not committed yet, on 546f6521): merge of PHASE_06 up to 0063; REV-1215 to 1218; DEC-158 and DEC-159 named; an absent supervisor is replaced by the production manager (packet part 4, question 6 (a), PROVISIONAL): production/standin.py. Contract: 112 operations on 100 paths, 102 refusal reasons"
+    "Part 8 (committed in 3061ea76, on 546f6521): merge of PHASE_06 up to 0063; REV-1215 to 1218; DEC-158 and DEC-159 named; an absent supervisor is replaced by the production manager (packet part 4, question 6 (a), PROVISIONAL): production/standin.py. Contract: 112 operations on 100 paths, 102 refusal reasons"
   ],
   "migrations": [
     "0700_phase07_schema (edited in place)",

@@ -20,7 +20,7 @@ answered. The pages follow them as shown.
 **Sections 00 and 0 are the current state, 00 is the newer one. Sections 1 to 7 describe round 1; where they differ, the newer section applies.**
 
 ## 55. Part 9, page 28: before a start, an absent supervisor, late stops (2026-12-25 and 2026-12-28)
-Commit: not committed yet (first half saved as WIP `b40d2a7c`; built on `d20327b6`). Not reviewed. The harness is unchanged. Backend: section 19 of step 4.
+Commit: committed in a8efa262 (first half saved as WIP `b40d2a7c`; built on `d20327b6`). Not reviewed. The harness is unchanged. Backend: section 19 of step 4.
 
 | Action | Now |
 |---|---|
@@ -62,7 +62,7 @@ Left out: material receipts, use and returns (warehouse), labels, devices and of
 **Rollback:** revert the files.
 
 ## 54. Rework 4, pages: REV-1221 to REV-1225, and page 28 starts work for others (2026-12-25)
-Commit: not committed yet (built on 546f6521). Not reviewed. No change in the backend, the API or the fidelity harness.
+Commit: committed in a3c17a15 (built on 546f6521). Not reviewed. No change in the backend, the API or the fidelity harness.
 
 **REV-1221.** Page 48 has the wall layout (lines and alerts turn, menu and bars off) with the button, with full screen of the
 browser (F11, kiosk) and for the account of the hall screen without any touch, also right after a sign-in. An ordinary window of
@@ -100,7 +100,7 @@ In the E2E case for F11 this answer is simulated; the F11 key itself was not pre
 Chromium 1243 stood in for 1248, as in earlier rounds. Screenshots of pages 28 and 48 and `23-start-choice` were refreshed on purpose.
 
 ## 53. Rework 3, pages: REV-1161, 1162, 1164, 1165, 1166, 1167 (2026-12-24)
-Commit: not committed yet (built on 7c6fbcf0). Not reviewed. REV-1163 and the server side of REV-1165 are not part of it.
+Commit: committed in c84e5b26 (built on 7c6fbcf0). Not reviewed. REV-1163 and the server side of REV-1165 are not part of it.
 Correction to section 52: page 48 with long names and more lines was 92.8 at 1440, not 97.3, and long names alone were enough.
 
 | REV | Now |
@@ -143,7 +143,7 @@ Pictures: `screenshots/phase07-48-wall-1920x1080.png`, `-1366x768`, `-3840x2160`
 - An answer that arrives by itself after the page was left and opened again still brings neither message nor certificate dialog; "سابقه" has it (read in the code).
 
 ## 52. Page 51 joined with the backend, corrections, page 22, hall screen (2026-12-24)
-Commit: not committed yet (built on 6fa6ee29). Not reviewed. Where it differs from section 51, this section applies: its limits on units, certificates,
+Commit: committed in 8d4ad0e3 (built on 6fa6ee29). Not reviewed. Where it differs from section 51, this section applies: its limits on units, certificates,
 «رها کردن», notes of an order and the device clock are solved.
 
 | Page | Now |
@@ -186,7 +186,7 @@ Earlier runs: `join_e2e_a.log` and `join_e2e_b.log` (each with failures of new t
 ## 51. Page 51 — maintenance and calibration
 
 ```
-COMMIT SHA: not committed yet (built on 3d03c126, branch claude/tmp-ui07)
+COMMIT SHA: committed in dbec907e (built on 3d03c126, branch claude/tmp-ui07)
 STATUS: complete for what the backend offers; not reviewed
 TIME OF REPORT (UTC): 2026-12-24
 ```
@@ -258,7 +258,7 @@ the backend tests (no backend change).
 
 ## 00. Rework 2 (REV-1071 to REV-1074)
 
-Commit sha: not committed yet (worktree branch `claude/tmp-ui07`, on 05edf0d3). REV-1075 is left to the older phases.
+Commit sha: committed in c70d29a0 (worktree branch `claude/tmp-ui07`, on 05edf0d3). REV-1075 is left to the older phases.
 Where section 0 speaks of `getCommandOutcome`, this section applies.
 
 | REV | Change | Proof |
