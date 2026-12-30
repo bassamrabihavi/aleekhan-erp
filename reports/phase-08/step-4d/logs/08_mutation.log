@@ -1,0 +1,14 @@
+$ python <tmp>/s4d/reports/phase-08/step-4d/logs/mutation.py <tmp>/s4m
+tree: 08.4d working tree on aa222187; database test_imp_b
+DETECTED measurement of a lot without the right: test_the_product_inspector_stays_with_products | 1 failed, 25 passed in 244.99s (0:04:04)
+DETECTED defect of a lot without the right: test_the_product_inspector_stays_with_products | 1 failed, 25 passed in 260.10s (0:04:20)
+DETECTED file of a lot without the right: test_the_product_inspector_stays_with_products | 1 failed, 25 passed in 261.06s (0:04:21)
+DETECTED replaced critical entries not shown: test_the_decider_sees_that_a_critical_entry_was_replaced[True], test_the_decider_sees_that_a_critical_entry_was_replaced[False] | 2 failed, 24 passed in 254.41s (0:04:14)
+DETECTED replaced critical entries of lots not shown: test_the_decider_sees_that_a_critical_entry_was_replaced[True] | 1 failed, 25 passed in 259.76s (0:04:19)
+DETECTED submissions with held pieces forgotten: test_a_submission_of_which_only_held_pieces_are_left_is_still_open | 1 failed, 25 passed in 251.16s (0:04:11)
+DETECTED cancelled inspection of a return accepted: test_a_cancelled_inspection_of_a_return_is_not_decided | 1 failed, 25 passed in 247.16s (0:04:07)
+DETECTED written result of products dropped: test_a_written_result_of_products_is_refused_not_dropped | 1 failed, 25 passed in 229.68s (0:03:49)
+DETECTED cursor after the last full page: test_the_last_full_page_of_both_kinds_has_no_cursor | 1 failed, 25 passed in 242.96s (0:04:02)
+DETECTED proposals carry the decision: test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned | 1 failed, 27 passed in 397.62s (0:06:37)
+10 mutations, 0 not detected or broken
+EXIT 0

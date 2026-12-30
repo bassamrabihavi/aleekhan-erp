@@ -139,7 +139,7 @@ def _apply(uow: UnitOfWork, caller: Caller, lt: MaterialLot, kind: str, why: str
 
 def hold_raised_lots(uow: UnitOfWork, caller: Caller, cycle_count_id: uuid.UUID) -> None:
     """After the entries of an approved count, in its transaction: Quality names the released lots that
-    it made larger, and each is put on hold (REV-1351, PROVISIONAL by DEC-068). It follows from the count, so
+    it made larger, and each is put on hold (DEC-162, PROVISIONAL by DEC-068). It follows from the count, so
     nobody is asked for the right to apply a hold; the approver of the count applied it and cannot lift it."""
     port = ports.inspection()
     if port is None:

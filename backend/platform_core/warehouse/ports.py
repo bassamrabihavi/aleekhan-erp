@@ -5,7 +5,7 @@ Quality connects itself at start-up (``PlatformCoreConfig.ready``); the warehous
 connected = no release, the safe side. The database refuses the same for every other writer (0807, 0809).
 
 Second question, PROVISIONAL by DEC-068: which released lots a count made larger, so that they are put on hold
-(REV-1351)."""
+(DEC-162)."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ class InspectionPort(Protocol):
 
     def raised_by_count(self, cycle_count_id: uuid.UUID) -> Mapping[uuid.UUID, str]:
         """Released lots that the posted count made larger and that need a new inspection, each with the
-        reason of its hold (REV-1351, PROVISIONAL by DEC-068)."""
+        reason of its hold (DEC-162, PROVISIONAL by DEC-068)."""
         ...
 
 

@@ -1,0 +1,82 @@
+{
+ "phase": "PHASE_08",
+ "step": "08.4",
+ "commit_sha": "PENDING",
+ "status": "PARTIAL",
+ "scope": [
+  "WORK-AHEAD: PHASE_08 not formally started",
+  "08.4d: REV-1370 to 1373 of the review of 08.4b; DEC-156 and DEC-163 APPROVED",
+  "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+ ],
+ "changes": [
+  "backend/platform_core/quality/services/lots.py: three commands ask qa.material_hold.read",
+  "backend/platform_core/devtools/phase03_factories.py: decision per permission",
+  "comments (DEC-156, DEC-162) in quality, warehouse and api/phase08",
+  "tests: test_api_phase08_products.py, test_phase08_matrix.py, test_api_contract_planned_phase08.py",
+  "docs/api/planned/phase-08.yaml; docs/discovery/PHASE_08_{INTEGRATION_NOTES,DISCOVERY,DECISION_INPUTS}.md"
+ ],
+ "migrations": [
+  "No new one; 0807 (comments) and 0808 (decision_id of nine permissions) changed in place: create every database anew"
+ ],
+ "test_evidence": [
+  {
+   "command": "ruff, format, mypy, makemigrations --check, secret scan: clean",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4d/logs/01_static.log"
+  },
+  {
+   "command": "API of PHASE_06 and 08, contracts, events: 311 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4d/logs/03_pytest_api.log"
+  },
+  {
+   "command": "engine, schema, lot races: 246 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4d/logs/04_pytest_engine.log"
+  },
+  {
+   "command": "matrices, schemas, migrations, PHASE_06 services: 148 passed, 6 failed (test factory seeded another decision_id)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-08/step-4d/logs/05_pytest_matrix.log"
+  },
+  {
+   "command": "matrices, migrations of PHASE_07 and 08, API contract after the fix: 64 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4d/logs/05b_pytest_matrix.log"
+  },
+  {
+   "command": "ops/db/roles_check.sh: 437 passed, 0 failed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4d/logs/07_roles_check.log"
+  },
+  {
+   "command": "mutation: 10 weakened rules, all detected",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4d/logs/08_mutation.log"
+  },
+  {
+   "command": "mutation of the decision_id rule after the fix: detected",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4d/logs/08b_mutation_proposals.log"
+  }
+ ],
+ "security_evidence": [
+  "The product inspector gets 403 on every write into the inspection of a lot",
+  "No new grant; quality roles still get 403 on POST /documents",
+  "Synthetic fixtures only; logs redacted"
+ ],
+ "decisions": [
+  "DEC-156 (b) and DEC-163 APPROVED by the employer 2026-12-30",
+  "DEC-162 stays PROVISIONAL",
+  "Nine permissions of matrix 8.1 carry DEC-068: proposals without an answer"
+ ],
+ "risks": [
+  "A database that applied 0808 before keeps the old decision_id",
+  "The evidence of a reversal or correction needs a document controller"
+ ],
+ "evidence_paths": [
+  "reports/phase-08/step-4d/logs/"
+ ],
+ "rollback": "revert the commit; create the database anew",
+ "review_request": "PASS"
+}

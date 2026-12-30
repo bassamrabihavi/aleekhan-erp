@@ -16,7 +16,7 @@ merge or a new dependency.
    and has no critical finding; and by a person who worked neither on it nor on an inspection of the lot that found a
    critical defect. Without a standard of the material the inspector writes the result down and the decider gives a
    reason; the lot carries the mark "without standard" until its standard is in force
-   (``phase08_lot_without_standard``; DEC-156, PROVISIONAL by the 2-hour rule DEC-068, not an employer decision).
+   (``phase08_lot_without_standard``; DEC-156 APPROVED by the employer, 2026-12-30).
    Triggers on ``warehouse_quality_hold`` and ``warehouse_material_lot`` (PHASE_06 agreed) keep it for every writer.
    After a critical finding no decision on the lot (release, keep, reject, also from the hold page of the warehouse) is
    recorded until a case (NCR) of this lot is opened; the decision names it (DEC-153, employer card 2026-12-24
@@ -136,7 +136,7 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
        AND r.effective_from <= statement_timestamp() AND (r.effective_to IS NULL OR r.effective_to > statement_timestamp())
 $fn$;
 
--- The mark "without standard" (DEC-156, PROVISIONAL): the last release of the lot, or for a remnant without one that of
+-- The mark "without standard" (DEC-156): the last release of the lot, or for a remnant without one that of
 -- its nearest parent, was decided without a standard, and no approved standard of the material came into force since
 -- that inspection was started. Once gone it stays away, also when that standard ends later (*).
 CREATE FUNCTION phase08_lot_without_standard(p_lot uuid) RETURNS boolean
@@ -201,7 +201,7 @@ BEGIN
     IF public.phase08_lot_quantity(p_lot) <= 0 THEN  -- INTERIM (REV-1364)
         RETURN 'LOT_EMPTY';
     END IF;
-    IF i.spec_revision_id IS NULL THEN  -- DEC-156 (PROVISIONAL); the CHECKs demand the written result and the reason
+    IF i.spec_revision_id IS NULL THEN  -- DEC-156; the CHECKs demand the written result and the reason
         IF public.phase08_standard_of_lot(p_lot) IS NOT NULL THEN
             RETURN 'STANDARD_CAME_LATER';
         END IF;

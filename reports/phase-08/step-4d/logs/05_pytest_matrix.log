@@ -1,0 +1,66 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase0[678]_matrix.py platform_core/tests/test_phase01_schema.py platform_core/tests/test_phase06_schema.py platform_core/tests/test_phase08_migrations.py platform_core/tests/test_phase06_engine_services.py
+tree: 08.4d working tree on aa222187; database test_imp_b
+........................................................................ [ 46%]
+..........................................FF.F.............F.F...F...... [ 93%]
+..........                                                               [100%]
+=================================== FAILURES ===================================
+________ test_0060_reverse_restores_matrix_v60_and_forward_restores_v61 ________
+platform_core/tests/test_phase06_matrix.py:417: in test_0060_reverse_restores_matrix_v60_and_forward_restores_v61
+    assert _catalogue() == catalogue_before
+E   AssertionError: assert {'sources': [... '1.0'), ...]} == {'sources': [... '1.0'), ...]}
+E     
+E     Omitting 2 identical items, use -vv to show
+E     Differing items:
+E     {'permissions': [('commercial.change.apply', '2.0', 'DEC-057'), ('commercial.change.decide', '2.0', 'DEC-057'), ('comm...-057'), ('commercial.change.request', '2.0', 'DEC-057'), ('commercial.cliche_artwork.approve', '3.0', 'DEC-062'), ...]} != {'permissions': [('commercial.change.apply', '2.0', 'DEC-057'), ('commercial.change.decide', '2.0', 'DEC-057'), ('comm...-057'), ('commercial.change.request', '2.0', 'DEC-057'), ('commercial.cliche_artwork.approve', '3.0', 'DEC-062'), ...]}
+E     Use -v to get more diff
+________ test_0054_reverse_restores_matrix_v50_and_forward_restores_v60 ________
+platform_core/tests/test_phase06_matrix.py:451: in test_0054_reverse_restores_matrix_v50_and_forward_restores_v60
+    assert _catalogue() == catalogue_before
+E   AssertionError: assert {'sources': [... '1.0'), ...]} == {'sources': [... '1.0'), ...]}
+E     
+E     Omitting 2 identical items, use -vv to show
+E     Differing items:
+E     {'permissions': [('commercial.change.apply', '2.0', 'DEC-057'), ('commercial.change.decide', '2.0', 'DEC-057'), ('comm...-057'), ('commercial.change.request', '2.0', 'DEC-057'), ('commercial.cliche_artwork.approve', '3.0', 'DEC-062'), ...]} != {'permissions': [('commercial.change.apply', '2.0', 'DEC-057'), ('commercial.change.decide', '2.0', 'DEC-057'), ('comm...-057'), ('commercial.change.request', '2.0', 'DEC-057'), ('commercial.cliche_artwork.approve', '3.0', 'DEC-062'), ...]}
+E     Use -v to get more diff
+______________________ test_reverse_puts_every_role_back _______________________
+platform_core/tests/test_phase07_matrix.py:216: in test_reverse_puts_every_role_back
+    assert (_snapshot(), _catalogue()) == (schema, catalogue)
+E   AssertionError: assert ({'columns': ...'1.0'), ...]}) == ({'columns': ...'1.0'), ...]})
+E     
+E     At index 1 diff: {'sources': [('legacy_bom_xlsx', 'EXCEL_FILE', 'READ_ONLY', 'DEC-031', True), ('legacy_cliche_xlsx', 'EXCEL_FILE', 'READ_ONLY', 'DEC-009', True), ('legacy_die_tracker_xlsx', 'EXCEL_FILE', 'READ_ONLY', 'DEC-007', True), ('rahkaran_excel', 'EXCEL_FILE', 'READ_ONLY', 'DEC-016', True), ('rahkaran_item_list_xlsx', 'EXCEL_FILE', 'READ_ONLY', 'DEC-076', True)], 'permissions': [('commercial.change.apply', '2.0', 'DEC-057'), ('commercial.change.decide', '2.0', 'DEC-057'), ('commercial.change.planning_approve', '2.1', 'DEC-059'), ('commercial.change.read', '2.0',...
+E     
+E     ...Full output truncated (2 lines hidden), use '-vv' to show
+______ test_the_reverse_of_v81_restores_v80_also_with_people_in_the_roles ______
+platform_core/tests/test_phase08_matrix.py:608: in test_the_reverse_of_v81_restores_v80_also_with_people_in_the_roles
+    assert (_snapshot(), _catalogue(), _cells()) == (schema, catalogue, before)
+E   AssertionError: assert ({'columns': ...E', ''), ...}) == ({'columns': ...E', ''), ...})
+E     
+E     At index 1 diff: {'sources': [('legacy_bom_xlsx', 'EXCEL_FILE', 'READ_ONLY', 'DEC-031', True), ('legacy_cliche_xlsx', 'EXCEL_FILE', 'READ_ONLY', 'DEC-009', True), ('legacy_die_tracker_xlsx', 'EXCEL_FILE', 'READ_ONLY', 'DEC-007', True), ('rahkaran_excel', 'EXCEL_FILE', 'READ_ONLY', 'DEC-016', True), ('rahkaran_item_list_xlsx', 'EXCEL_FILE', 'READ_ONLY', 'DEC-076', True)], 'permissions': [('commercial.change.apply', '2.0', 'DEC-057'), ('commercial.change.decide', '2.0', 'DEC-057'), ('commercial.change.planning_approve', '2.1', 'DEC-059'), ('commercial.change.read', '2.0',...
+E     
+E     ...Full output truncated (2 lines hidden), use '-vv' to show
+________ test_the_reverse_restores_matrix_v70_and_forward_the_same_rows ________
+platform_core/tests/test_phase08_matrix.py:665: in test_the_reverse_restores_matrix_v70_and_forward_the_same_rows
+    assert (_snapshot(), _catalogue(), cells()) == (schema, catalogue, before)
+E   AssertionError: assert ({'columns': ...E', ''), ...}) == ({'columns': ...E', ''), ...})
+E     
+E     At index 1 diff: {'sources': [('legacy_bom_xlsx', 'EXCEL_FILE', 'READ_ONLY', 'DEC-031', True), ('legacy_cliche_xlsx', 'EXCEL_FILE', 'READ_ONLY', 'DEC-009', True), ('legacy_die_tracker_xlsx', 'EXCEL_FILE', 'READ_ONLY', 'DEC-007', True), ('rahkaran_excel', 'EXCEL_FILE', 'READ_ONLY', 'DEC-016', True), ('rahkaran_item_list_xlsx', 'EXCEL_FILE', 'READ_ONLY', 'DEC-076', True)], 'permissions': [('commercial.change.apply', '2.0', 'DEC-057'), ('commercial.change.decide', '2.0', 'DEC-057'), ('commercial.change.planning_approve', '2.1', 'DEC-059'), ('commercial.change.read', '2.0',...
+E     
+E     ...Full output truncated (2 lines hidden), use '-vv' to show
+_____ test_reverse_to_the_phase07_head_and_forward_restore_the_same_schema _____
+platform_core/tests/test_phase08_migrations.py:60: in test_reverse_to_the_phase07_head_and_forward_restore_the_same_schema
+    assert _catalogue() == catalogue
+E   AssertionError: assert {'sources': [... '1.0'), ...]} == {'sources': [... '1.0'), ...]}
+E     
+E     Omitting 2 identical items, use -vv to show
+E     Differing items:
+E     {'permissions': [('commercial.change.apply', '2.0', 'DEC-057'), ('commercial.change.decide', '2.0', 'DEC-057'), ('comm...-057'), ('commercial.change.request', '2.0', 'DEC-057'), ('commercial.cliche_artwork.approve', '3.0', 'DEC-062'), ...]} != {'permissions': [('commercial.change.apply', '2.0', 'DEC-057'), ('commercial.change.decide', '2.0', 'DEC-057'), ('comm...-057'), ('commercial.change.request', '2.0', 'DEC-057'), ('commercial.cliche_artwork.approve', '3.0', 'DEC-062'), ...]}
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase06_matrix.py::test_0060_reverse_restores_matrix_v60_and_forward_restores_v61
+FAILED platform_core/tests/test_phase06_matrix.py::test_0054_reverse_restores_matrix_v50_and_forward_restores_v60
+FAILED platform_core/tests/test_phase07_matrix.py::test_reverse_puts_every_role_back
+FAILED platform_core/tests/test_phase08_matrix.py::test_the_reverse_of_v81_restores_v80_also_with_people_in_the_roles
+FAILED platform_core/tests/test_phase08_matrix.py::test_the_reverse_restores_matrix_v70_and_forward_the_same_rows
+FAILED platform_core/tests/test_phase08_migrations.py::test_reverse_to_the_phase07_head_and_forward_restore_the_same_schema
+6 failed, 148 passed in 1054.18s (0:17:34)
+EXIT 1

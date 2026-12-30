@@ -177,7 +177,13 @@ def test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned() -> None:
     rows = Permission.objects.filter(action__startswith="quality.")
     seeded = {p.action: (p.description_fa, p.mfa_step_up, p.business_approval, p.maker_checker) for p in rows}
     assert seeded == names.PERMISSIONS
-    assert {(p.module, p.decision_id) for p in rows} == {("quality", "DEC-143")}
+    assert {p.module for p in rows} == {"quality"}
+    # REV-1373: DEC-143 stands only on what it settles, the proposals do not claim a decision on the cell
+    settled = {"quality.inspection.record", "quality.incoming_inspection.decide"}
+    settled |= {"quality.qc_disposition.decide", "quality.qc_disposition.reverse"}
+    decided = {p.action for p in rows if p.decision_id == "DEC-143" and p.matrix_version == "8.1"}
+    assert decided == settled == set(M81.SETTLED)
+    assert {p.decision_id for p in rows if p.action in set(M81.PERMISSIONS) - settled} == {M81.PROPOSAL}
     assert {p.action for p in rows if p.matrix_version == "8.1"} == set(M81.PERMISSIONS)
     assert {p.action for p in rows if p.matrix_version == "8.0"} == set(M.PERMISSIONS)
     grants = RolePermission.objects.filter(permission__action__startswith="quality.")

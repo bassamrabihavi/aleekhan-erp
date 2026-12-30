@@ -138,7 +138,7 @@ def test_one_open_inspection_per_lot(w: World) -> None:
 
 
 def test_a_count_that_raises_a_lot_and_a_reservation(w: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    """0809 (REV-1351, PROVISIONAL): in both orders the lot ends on hold, and no reservation goes past it."""
+    """0809 (DEC-162, PROVISIONAL): in both orders the lot ends on hold, and no reservation goes past it."""
     w6.grant_withheld()
     w6.open_rules(monkeypatch, *w6.ALL_GATES)
     p = w6.people()

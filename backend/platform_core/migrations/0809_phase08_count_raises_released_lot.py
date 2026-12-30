@@ -1,8 +1,8 @@
 """PHASE_08 / 08.4c (WORK-AHEAD, the phase is not formally started): an approved count that adds quantity to a RELEASED
-material lot puts the whole lot on hold until a new inspection is recorded and decided (REV-1351). Temporary number, see
+material lot puts the whole lot on hold until a new inspection is recorded and decided (REV-1351 = DEC-162). Temporary number, see
 ``0800_phase08_quality_core``. No table, no row.
 
-**PROVISIONAL (option a) by the 2-hour rule DEC-068; the employer card of 2026-12-25 01:32 UTC is unanswered. This is not
+**DEC-162, PROVISIONAL (option a) by the 2-hour rule DEC-068; the employer card of 2026-12-25 01:32 UTC is unanswered. This is not
 an employer decision.** To take it back: reverse this migration and let ``HoldGuard.raised_by_count`` answer nothing.
 Lots that are on hold by then stay on hold until they are inspected.
 

@@ -610,7 +610,7 @@ Models `quality/lot_models.py`; services `quality/services/lots.py`; reads `lot_
 | a critical defect: not cancelled, not released on that inspection | DEC-149 |
 | after a critical defect every decision names an open case of the lot | DEC-153, §38 |
 | who applied a hold does not lift it | PHASE_06, unchanged |
-| a material without an approved standard: written result, reason of the quality manager, mark "without standard" | **DEC-156, PROVISIONAL (b)** by the 2-hour rule DEC-068; the card is unanswered since 2026-12-24 13:29 UTC. Not an employer decision; §39 |
+| a material without an approved standard: written result, reason of the quality manager, mark "without standard" | **DEC-156 APPROVED (b)**, employer card 2026-12-30; §39 |
 
 **INTERIM (cautious choices of this step, not decided by the employer):**
 1. The standard that the inspection names must be in force when the hold is lifted. If it ended since (retired, or replaced by a newer revision), a new inspection is necessary: `INSPECTION_OUTDATED`, `STANDARD_ENDED` in the detail (REV-1361).
@@ -651,7 +651,7 @@ Models `quality/lot_models.py`; services `quality/services/lots.py`; reads `lot_
 
 ## 36. Texts and proposals
 - Grants (granted by matrix 8.1, 0808; §42): `quality.incoming_inspection.decide` to `quality_manager` alone, with MFA; `quality.inspection.record` and `quality.inspection.read` to `qa_inspector` as well. `qa.material_hold.release` already belongs to `quality_manager` (matrix 8.0); RELEASE and REJECT_LOT of an inspected lot need both, because the hold page decides on no inspection (this ends REV-1353).
-  Starting, ending and deciding an inspection also needs `qa.material_hold.read`, which `qa_inspector` and `quality_manager` have and `qc_inspector` has not: he stays with products.
+  Every write into the inspection of a lot also needs `qa.material_hold.read` (start, measurement, defect, file, submit, cancel, decide; until 08.4d the three in the middle did not ask it, REV-1370), which `qa_inspector` and `quality_manager` have and `qc_inspector` has not: he stays with products.
 - `docs/engine/ERROR_CODES.md` §9: "`INSPECTION_OUTDATED` | 409 | the inspection does not cover this hold or the lot grew"; "`INCOMING_POLICY_NOT_DECIDED` | 409 `RULE_NOT_APPROVED` | gate N8-4, open since DEC-151".
 - `docs/integration/EVENT_CATALOGUE.md` §10: `quality.lot_inspection.started`, `.measured`, `.defect_found`, `.evidence_attached`, `.submitted`, `.decided`, `.cancelled`; payload id, material_lot_id, status.
 - `docs/db/ERD.md`: material lot 1—n lot inspection 1—n measurement / defect / evidence; lot inspection n—1 standard revision; the decision names one hold.
@@ -706,8 +706,8 @@ Models `quality/lot_models.py`; services `quality/services/lots.py`; reads `lot_
 
 # PHASE_08 / 08.3e (hold page, material without a standard, shipped quantity) — integration notes
 
-## 39. Material without a standard (DEC-156, PROVISIONAL)
-**DEC-156, PROVISIONAL option (b)** by the 2-hour rule DEC-068: the card is unanswered since 2026-12-24 13:29 UTC. **It is not an employer decision and must not be shown as APPROVED.** A later answer wins.
+## 39. Material without a standard (DEC-156, APPROVED)
+**DEC-156 APPROVED, option (b)**, employer card of 2026-12-30 (from 2026-12-24 until then it was a default of DEC-068).
 
 | Step | Rule |
 |---|---|
@@ -720,9 +720,9 @@ Models `quality/lot_models.py`; services `quality/services/lots.py`; reads `lot_
 - The mark is derived. It goes away when the standard is in force, without a write, and does not come back when that standard ends (INTERIM). A standard approved for a later day removes it on that day. A remnant has the mark of its parent.
 - INTERIM: a standard that came into force after the start of the inspection is used: `INSPECTION_OUTDATED` (`STANDARD_CAME_LATER` in the detail), new inspection. Lots released before stay released; they are not inspected again.
 - Neither text appears in a log or an event.
-- **If the employer chooses the other option** (nothing leaves without a standard): one line in `phase08_lot_release_refusal` (0807) answers `NO_APPROVED_SPEC` again; the two columns stay empty. Lots released until then keep their mark.
+- **To change it later** (nothing leaves without a standard): one line in `phase08_lot_release_refusal` (0807) answers `NO_APPROVED_SPEC` again; the two columns stay empty. Lots released until then keep their mark.
 - `docs/db/ERD.md`: `quality_lot_inspection` has `written_result`, `without_standard_reason`; `quality_return_reinspection` has `shipped_quantities` (JSON object: release record id to pieces).
-- `CHANGELOG.md`: "08.3e the hold page decides on no inspection; material without a standard (DEC-156, PROVISIONAL); shipped quantity per release record of a return; faster migrations (work-ahead, no route)."
+- `CHANGELOG.md`: "08.3e the hold page decides on no inspection; material without a standard (DEC-156); shipped quantity per release record of a return; faster migrations (work-ahead, no route)."
 - UI (08.5): the inspection page of such a lot asks for the written result instead of values; the decision page says «این ماده استاندارد تأییدشده ندارد» and asks for the reason; the list of lots shows «بدون استاندارد».
 
 ## 40. Speed of the migrations
@@ -745,7 +745,9 @@ Django renders the models again for every separate operation. 0807 had 60 operat
 
 ## 42. Matrix 8.1: what is decided and what is a proposal
 **DEC-143 settles:** the two inspectors record, only the quality manager decides, nobody decides on his own inspection. That covers `inspection.record` (QAI, QCI) and QM alone for `incoming_inspection.decide`, `qc_disposition.decide`, `qc_disposition.reverse`.
-**Everything else is a PROPOSAL of PHASE_08 for the employer** (seeded, no user assigned, so nobody uses it before he assigns the roles):
+**Everything else is a PROPOSAL of PHASE_08 for the employer** (seeded, no user assigned, so nobody uses it before he assigns the roles).
+In the catalogue only the four permissions that DEC-143 settles carry `decision_id` DEC-143. The nine proposed ones carry DEC-068, the rule for a default without an answer: the column takes only `DEC-nnn` and may not be empty (REV-1373). After the answer a small migration writes its number.
+
 
 | No. | Cell | Granted | Reason |
 |---|---|---|---|
@@ -758,7 +760,7 @@ Django renders the models again for every separate operation. 0807 had 60 operat
 | 7 | `release_record.withdraw`, `release_record.correct` (MFA) | QM | they change what a decision released |
 | 8 | `blocked_goods.hand_over` | `warehouse_officer`, `warehouse_manager`, QM | the officer posts the goods out; QM needs it because the decision on a wrong receipt or a wrong grade hands the goods over itself (§32) |
 
-- `inspection.record` is one permission: it cannot separate material from products. QCI cannot start or decide a lot, because he has no `qa.material_hold.read`; nothing stops QAI from inspecting products. If the employer wants that separated, the permission is split in two.
+- `inspection.record` is one permission: it cannot separate material from products. QCI can only read the inspection of a lot and writes nothing into it, because every such command also asks `qa.material_hold.read`, which he has not (REV-1370, closed in 08.4d); nothing stops QAI from inspecting products. If the employer wants that separated, the permission is split in two.
 - Not granted to anybody new: `production.batch.read` (QCI has none), a read for the warehouse, for production and for planning. `quality.summary.read` is not seeded.
 - `hand_over` has no MFA: the decision before it had it, and Production checks the recorded decision.
 - For a **customer return** Production asks `qc_disposition.decide`, not `hand_over` (`production/interfaces.py`). So a quality manager without `hand_over` is refused for GRADE_ERROR and RECEIPT_ENTRY_ERROR with rework or scrap, and is not for goods that a customer sent back. Both are tested.
@@ -767,7 +769,7 @@ Django renders the models again for every separate operation. 0807 had 60 operat
 
 ## 43. Contract changes (`docs/api/planned/phase-08.yaml`)
 - `Inspection` serves both kinds. Every field is always there; what the kind does not have is `null`. A product has `inspected_quantity` (integer), a lot `inspected_quantity_text` and `lot_quantity_text` (decimal text) with `uom`. `InspectionDefect` has `quantity` and `quantity_text` in the same way. The field of the other kind is refused by name.
-- New schema `InspectionSubmitRequest`; `written_result` and `without_standard_reason` are DEC-156, **PROVISIONAL**.
+- New schema `InspectionSubmitRequest`; `written_result` and `without_standard_reason` are DEC-156 (APPROVED 2026-12-30).
 - `supersedes_inspection_defect_id` names the replaced entry of both kinds.
 - **New: `listInspectionFiles`, `downloadInspectionFile`.** The quality manager has no right on documents (REV-1280) and could not open the evidence that he decides on.
 - New filter `awaiting_correction` of `listReleaseRecords`: withdrawn alone, no correction yet.
@@ -779,6 +781,8 @@ Django renders the models again for every separate operation. 0807 had 60 operat
 ## 44. Gaps
 - Closed in 08.4c (§48): the files of release records, product holds and reversals; an inspection of products that names no standard while one is in force.
 - No route tells the page which standard is in force (`getEffectiveQualitySpec`, DEC-019 Q5): it filters `listQualitySpecs`.
+- **The compulsory file of a reversal and of a correction needs a second department** (REV-1371). `reverseQcDisposition` and `correctReleaseRecord` ask for at least one file, but no quality role may upload (`POST /documents` answers 403 to `quality_manager`, `qa_inspector` and `qc_inspector`). Today a `document_controller` registers the document first, with owner entity `quality_disposition` and the id of the decision, or `quality_release_record` and the id of the release record, and uploads the file; once the scan calls it CLEAN, the quality manager names it. The same way serves every other quality file (`quality_ncr`, `quality_deviation_permit`, `quality_inspection`, `quality_lot_inspection`, `quality_product_hold`).
+  Question to the employer: may quality people upload the evidence of their own records? Nothing is granted until he answers.
 - `apply_hold`, the notice of a return and the issue of blocked goods need PHASE_09 before they mean something in the store.
 
 ## 45. Review points of 08.3e (REV-1360 to 1364)
@@ -794,8 +798,8 @@ Django renders the models again for every separate operation. 0807 had 60 operat
 
 # PHASE_08 / 08.4c (count that raises a released lot, files, standard, Persian texts) — integration notes
 
-## 47. A count that adds quantity to a released lot (REV-1351): PROVISIONAL (a)
-**PROVISIONAL by the 2-hour rule DEC-068; the employer card of 2026-12-25 01:32 UTC is unanswered. Not an employer decision.** The DEC number follows from the coordinator.
+## 47. A count that adds quantity to a released lot (REV-1351 = DEC-162): PROVISIONAL (a)
+**PROVISIONAL by the 2-hour rule DEC-068; the employer card of 2026-12-25 01:32 UTC is unanswered. Not an employer decision.** Number: DEC-162.
 
 **Rule:** when an approved count adds quantity to a RELEASED material lot, the whole lot is held until a new inspection is recorded and decided. A count that lowers or confirms the quantity changes nothing.
 
@@ -837,5 +841,18 @@ Django renders the models again for every separate operation. 0807 had 60 operat
 ## 50. Texts
 - `docs/ops/ROLLBACK.md`: "`0809_phase08_count_raises_released_lot` is reversible at any time (a trigger and two functions, no row). Lots that it put on hold stay on hold."
 - `docs/engine/ERROR_CODES.md` (row `LOT_INSPECTION_REQUIRED`): "also when a count would raise a released lot and Quality is not connected; `approveCountAdjustment`, `postOpeningBalance`".
-- Decision register: "REV-1351, PROVISIONAL (a) by DEC-068: a count that adds quantity to a released lot holds the whole lot until a new inspection. Card of 2026-12-25 01:32 UTC, unanswered."
+- Decision register: "DEC-162 (REV-1351), PROVISIONAL (a) by DEC-068: a count that adds quantity to a released lot holds the whole lot until a new inspection. Card of 2026-12-25 01:32 UTC, unanswered."
 - `CHANGELOG.md`: "08.4c a count that raises a released lot holds it (0809, PROVISIONAL); files of release records, holds and reversals; an inspection names the standard in force; Persian texts of the refusal reasons of Quality."
+
+# PHASE_08 / 08.4d (review points of 08.4b, employer answers of 2026-12-30) — integration notes
+
+## 51. What changed
+- REV-1370: §36, §42. REV-1371: §44 and the contract; one test takes the real way over HTTP. REV-1372: tests only. REV-1373: §42.
+- **0807 (comments) and 0808 (`decision_id` of nine rows) are changed in place.** No structure and no grant changes. A database that applied 0808 keeps DEC-143 on the nine rows; create it anew.
+- DEC-156 is APPROVED (b), DEC-163 is APPROVED (mockups of pages 24, 25 and 50 as shown). DEC-162 stays PROVISIONAL.
+
+## 52. Texts
+- Decision register: DEC-156 APPROVED (b) and DEC-163 APPROVED, both 2026-12-30.
+- `docs/ui/MOCKUP_SIGNOFF.md`: pages 24, 25 and 50 (PHASE_08), APPROVED as shown (DEC-163), G-1 applies, 2026-12-30.
+- `docs/security/PERMISSION_MATRIX_DRAFT.md` (matrix 8.1): "nine of the 13 permissions carry DEC-068 instead of a decision until the employer answers the eight cells".
+- `CHANGELOG.md`: "08.4d the product inspector writes nothing into the inspection of a lot; provenance of matrix 8.1; tests for five rules."

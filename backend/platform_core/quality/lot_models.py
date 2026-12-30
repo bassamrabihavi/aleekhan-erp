@@ -9,7 +9,7 @@ these.
 ``covered_holds`` are the ACTIVE holds of the lot at the moment of the submission, written by the database: an
 inspection says nothing about a hold that came after it. ``lot_quantity`` is what lay in the lot then.
 ``written_result`` takes the place of the values when the material has no approved standard, and
-``without_standard_reason`` is why such a lot was released all the same (DEC-156, PROVISIONAL). The mark
+``without_standard_reason`` is why such a lot was released all the same (DEC-156). The mark
 "without standard" is not stored: the database derives it (``phase08_lot_without_standard``), so it goes away
 by itself.
 No grade: the list of material grades is open (DEC-019 Q2)."""

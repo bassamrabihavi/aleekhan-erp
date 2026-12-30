@@ -137,6 +137,8 @@ def _ensure_matrix_v31() -> None:
 
 
 def _ensure_matrix_v30(v30: Any) -> None:
+    """``decision_of``: a matrix (8.1) whose permissions do not all come from one decision."""
+    decision_of = getattr(v30, "decision_of", lambda action: v30.DECISION)
     for action, (desc, mfa, ba, sod) in v30.PERMISSIONS.items():
         Permission.objects.create(
             action=action,
@@ -146,7 +148,7 @@ def _ensure_matrix_v30(v30: Any) -> None:
             business_approval=ba,
             maker_checker=sod,
             matrix_version=v30.MATRIX_VERSION,
-            decision_id=v30.DECISION,
+            decision_id=decision_of(action),
         )
     new_roles = {
         code: Role.objects.create(

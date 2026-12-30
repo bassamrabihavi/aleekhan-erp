@@ -79,7 +79,7 @@ def submit(i: QualityLotInspection, qty: str = "1") -> Any:
     by = i.created_by
     assert by is not None
     QualityLotInspection.objects.filter(pk=i.pk).update(inspected_quantity=Decimal(qty), updated_by=by)
-    written = {} if i.spec_revision_id else {"written_result": f8.NOTE}  # DEC-156 (PROVISIONAL)
+    written = {} if i.spec_revision_id else {"written_result": f8.NOTE}  # DEC-156
     return f8.step(i, by, "SUBMITTED", inspected_by=by, submitted_at=Now(), **written)
 
 

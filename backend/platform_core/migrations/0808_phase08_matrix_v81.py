@@ -4,7 +4,10 @@ and additive. Temporary number, see ``0800_phase08_quality_core``. **PHASE_09 de
 Source: DEC-143 (= N8-1 (a)), APPROVED by the employer (card, 2026-12-23 06:06 UTC): material inspectors and product
 inspectors inspect, the quality manager decides, nobody decides on his own inspection. The cells that this
 decision does not settle (who reads, who applies a hold, who hands blocked goods over) are a **PROPOSAL** to the
-employer, one line of reason each in docs/discovery/PHASE_08_INTEGRATION_NOTES.md section 41.
+employer, one line of reason each in docs/discovery/PHASE_08_INTEGRATION_NOTES.md section 42.
+``decision_id`` of a row is therefore DEC-143 only for the four permissions of ``SETTLED``. The column allows no empty
+value and no other form, so the proposals carry DEC-068 (the rule for a default without an answer), as 0049 did
+with a PROVISIONAL decision; a later migration writes the number of the answer.
 
 * The permissions that 0803 left out (``LATER``) because their operations were not routed; ``quality.summary.read``
   is still left out. MFA as in the contract; every MFA row is a business approval with maker != checker.
@@ -24,6 +27,7 @@ from django.db import migrations
 
 MATRIX_VERSION = "8.1"
 DECISION = "DEC-143"
+PROPOSAL = "DEC-068"  # no decision on the cell: a proposal that waits for the employer
 OWNER = "owner_admin"
 QAI = "qa_inspector"
 QCI = "qc_inspector"
@@ -63,7 +67,14 @@ PERMISSIONS: dict[str, tuple[str, bool, bool, bool]] = {
     "quality.blocked_goods.hand_over": ("تحویل کالای مسدود به تولید یا ضایعات", *_NONE),
 }
 
-# action -> role codes; the cells of DEC-143 itself are ``inspection.record`` and the rows of quality_manager alone
+# what DEC-143 itself settles: who records and who decides
+SETTLED: tuple[str, ...] = (
+    "quality.inspection.record",
+    "quality.incoming_inspection.decide",
+    "quality.qc_disposition.decide",
+    "quality.qc_disposition.reverse",
+)
+# action -> role codes
 MATRIX: dict[str, tuple[str, ...]] = {
     "quality.inspection.read": (OWNER, QAI, QCI, QM),
     "quality.inspection.record": (QAI, QCI),
@@ -84,6 +95,10 @@ GRANTS = MATRIX
 LATER: tuple[str, ...] = ("quality.summary.read",)
 assert set(MATRIX) == set(PERMISSIONS) and not set(LATER) & set(PERMISSIONS)
 assert {c for codes in MATRIX.values() for c in codes} == set(PREVIOUS_VERSIONS)
+
+
+def decision_of(action: str) -> str:
+    return DECISION if action in SETTLED else PROPOSAL
 
 
 def _roles(apps: Any, db: str) -> list[str]:
@@ -125,7 +140,7 @@ def seed(apps: Any, schema_editor: Any) -> None:
             business_approval=ba,
             maker_checker=sod,
             matrix_version=MATRIX_VERSION,
-            decision_id=DECISION,
+            decision_id=decision_of(action),
         )
     grant = apps.get_model("platform_core", "RolePermission").objects.using(db)
     # ACTIVE roles: owner-only bypass of the frozen-grant guard, inside this transaction (as 0803)

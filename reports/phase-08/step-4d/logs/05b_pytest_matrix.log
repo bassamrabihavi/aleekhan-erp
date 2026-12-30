@@ -1,0 +1,5 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase0[678]_matrix.py platform_core/tests/test_phase08_migrations.py platform_core/tests/test_phase07_migrations.py platform_core/tests/test_api_phase08_contract.py
+tree: 08.4d working tree on aa222187, factory corrected; database test_imp_a
+................................................................         [100%]
+64 passed in 1304.09s (0:21:44)
+EXIT 0

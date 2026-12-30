@@ -1210,7 +1210,7 @@ def approve_count(
 ) -> tuple[CycleCount, PostingResult | None]:
     """DEC-102 (a): variances become COUNT_ADJUSTMENT entries only by this approval (never automatic). An
     OPENING count posts nothing here (``post_opening_balance``). A released lot that got more is put on hold
-    until a new inspection (REV-1351, PROVISIONAL by DEC-068; ``holds.hold_raised_lots``)."""
+    until a new inspection (DEC-162, PROVISIONAL by DEC-068; ``holds.hold_raised_lots``)."""
     authorize(caller, COUNT_APPROVE)
     gates.require_operation("approveCountAdjustment")
     memo = text(note, field="note", max_len=500)

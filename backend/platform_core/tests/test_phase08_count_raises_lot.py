@@ -1,5 +1,5 @@
 """PHASE_08 / 08.4c (WORK-AHEAD): an approved count that adds quantity to a released material lot puts the
-whole lot on hold until a new inspection is recorded and decided (REV-1351). PROVISIONAL (option a) by the
+whole lot on hold until a new inspection is recorded and decided (DEC-162). PROVISIONAL (option a) by the
 2-hour rule DEC-068, no decision of the employer. Synthetic data only."""
 
 from __future__ import annotations

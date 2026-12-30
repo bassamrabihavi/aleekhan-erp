@@ -5,7 +5,7 @@ Seven paths under an inspection serve both kinds; ``services.both_kinds`` finds 
 measurement and a defect are entries of the inspection: their answer carries **its** version as ETag.
 
 ``actual_grade_text`` of a lot answers 409 ``RULE_NOT_APPROVED``: the list of material grades is open (DEC-019
-Q2). The release of a lot without an approved standard is DEC-156, PROVISIONAL by the 2-hour rule DEC-068."""
+Q2). The release of a lot without an approved standard is DEC-156, APPROVED 2026-12-30."""
 
 from __future__ import annotations
 
