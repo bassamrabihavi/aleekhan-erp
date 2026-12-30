@@ -171,6 +171,7 @@ by default: it waits for the answer.
 Blocks nothing: (a) is built.
 
 ## N9-15 = DEC-157 (P2) — a departure that is recorded late
+**ANSWERED 2026-12-30 16:14 UTC (card): (a), recorded with its real time and a reason. APPROVED, replaces the provisional default.** How many days late an entry may be was not asked.
 **PROVISIONAL: option (a)** (DEC-068 default; card asked 2026-12-24 16:57 UTC, unanswered at 18:57 UTC; still open, a later
 answer wins).
 - (a) **Recorded with its real time and a reason; the person who recorded it stays visible.** Recommended.

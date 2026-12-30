@@ -1,0 +1,4 @@
+# orchestrator, commit 46e92906, worktree: pytest --create-db test_phase05_migrations.py
+.....                                                                    [100%]
+5 passed in 1337.88s (0:22:17)
+exit=0
