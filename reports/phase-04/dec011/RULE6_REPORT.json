@@ -1,0 +1,68 @@
+{
+  "phase": "PHASE_04",
+  "step": "04.8",
+  "commit_sha": "34fecedefed7fa85e9f349bf1a1a1abc2574fc6d",
+  "status": "COMPLETE",
+  "scope": [
+    "PHASE_04 follow-up after the PHASE_06 Gate packet: DEC-011 signed time-study method sheet item 6 (style time groups) and item 8 (re-study causes); closes REV-1115. The schema has no own step number for follow-ups, so 04.8 (the last PHASE_04 step) is used.",
+    "Rework 1 for REV-1116 (report + interpretations), REV-1117 (two tests), REV-1118 (fresh logs + screenshots), REV-1119 (docs); test_schema 0064 tables; exact price assertion in the Rahkaran HTTP test. Rework is NOT committed yet (working tree on top of ef35f13)."
+  ],
+  "changes": [
+    "backend/platform_core/engineering/time_groups.py, time_models.py, time_standards.py, planning/snapshot.py, api/phase04/* (commit 34feced)",
+    "frontend/src/pages/TimeStudyPage.tsx, frontend/src/api/phase04.ts, frontend/e2e/phase04-dec011.spec.ts (commit 34feced)",
+    "backend/platform_core/tests/test_phase04_style_time_groups.py: REV-1117 tests (same style new revision, newest source revision wins) (rework)",
+    "backend/platform_core/tests/test_schema.py: 0064 TABLES in the expected table set (rework)",
+    "backend/platform_core/tests/test_api_phase06_flows.py: exact-value price assertion instead of substring '1234' (rework)",
+    "docs/security/PERMISSION_MATRIX_DRAFT.md section 17, docs/api/API_RUNTIME.md, docs/db/ERD.md section 12, docs/security/PHASE_04_SECURITY_CHECKLIST.md, docs/engine/ERROR_CODES.md (rework)",
+    "reports/phase-04/dec011/RULE6_REPORT.md, RULE6_REPORT.json, logs/rule6rw1_*.log, screenshots_rule6/ (rework)"
+  ],
+  "migrations": [
+    "0064_dec011_style_time_groups (commit 34feced; reversible, reverse refused while a group exists; unchanged by the rework)"
+  ],
+  "test_evidence": [
+    {"command": "ruff check . (backend): all checks passed", "outcome": "PASS", "log_path": "reports/phase-04/dec011/logs/rule6rw1_ruff_check.log"},
+    {"command": "ruff format --check . (backend): 520 files already formatted", "outcome": "PASS", "log_path": "reports/phase-04/dec011/logs/rule6rw1_ruff_format.log"},
+    {"command": "mypy platform_core: no issues in 512 source files", "outcome": "PASS", "log_path": "reports/phase-04/dec011/logs/rule6rw1_mypy.log"},
+    {"command": "pytest --create-db phase04 set incl. test_phase04_style_time_groups, test_phase04_dec011, api phase04 contract/flows, phase04 schema, test_schema: 474 passed", "outcome": "PASS", "log_path": "reports/phase-04/dec011/logs/rule6rw1_pytest_phase04.log"},
+    {"command": "pytest --create-db phase05/06 set incl. phase06 matrix, phase05 engine services (snapshot), api phase05/06 contract, api phase06 flows (Rahkaran): 791 passed", "outcome": "PASS", "log_path": "reports/phase-04/dec011/logs/rule6rw1_pytest_phase05_06.log"},
+    {"command": "pytest --create-db phase03/04/05/06 migrations: 28 passed", "outcome": "PASS", "log_path": "reports/phase-04/dec011/logs/rule6rw1_pytest_migrations.log"},
+    {"command": "bash ops/db/roles_check.sh: passed=302 failed=0", "outcome": "PASS", "log_path": "reports/phase-04/dec011/logs/rule6rw1_roles_check.log"},
+    {"command": "bash ops/backup/drill.sh: drill PASS", "outcome": "PASS", "log_path": "reports/phase-04/dec011/logs/rule6rw1_drill.log"},
+    {"command": "bash ops/backup/rollback_rehearsal.sh: rehearsal PASS (failures: 0)", "outcome": "PASS", "log_path": "reports/phase-04/dec011/logs/rule6rw1_rollback_rehearsal.log"},
+    {"command": "npx tsc --noEmit", "outcome": "PASS", "log_path": "reports/phase-04/dec011/logs/rule6rw1_tsc.log"},
+    {"command": "npx eslint .", "outcome": "PASS", "log_path": "reports/phase-04/dec011/logs/rule6rw1_eslint.log"},
+    {"command": "npx vitest run: 22 files, 249 passed", "outcome": "PASS", "log_path": "reports/phase-04/dec011/logs/rule6rw1_vitest.log"},
+    {"command": "E2E_SPECS='e2e/phase04.spec.ts e2e/phase04-dec011.spec.ts' bash scripts/e2e.sh (bundled chromium, PLAYWRIGHT_BROWSERS_PATH=/tmp/pwb): 9 passed + backend-down 1 passed", "outcome": "PASS", "log_path": "reports/phase-04/dec011/logs/rule6rw1_e2e.log"}
+  ],
+  "security_evidence": [
+    "Matrix v6.4: read ENG/ENGA/PLM/PM, manage ENG, approve ENGA (MFA+BA+SoD); owner_admin none (DEC-003): test_matrix_v64_grants_and_flags",
+    "Maker/submitter never decides (engine APPROVER_IS_MAKER + DB CHECK ck_engineering_style_time_group_decided_by_other): test_group_separation_of_duties_engine_and_db",
+    "Fresh MFA for approval: test_group_maker_approver_mfa_audit_and_outbox; HTTP 401 MFA_REQUIRED in test_http_group_flow_and_resolution_reuse_block",
+    "No delete / append-only members: DB triggers + ops/db/grants.sql; roles_check passed=302 failed=0",
+    "No person data in payloads or UI (UUIDs, codes, counts, style number + name)"
+  ],
+  "decisions": [
+    "Interpretation (reversible): operation key = operation template code; no template = no reuse",
+    "Interpretation (reversible): part shape = PART node pattern DXF SHA-256 + die revision; a shape not on record on either side blocks reuse",
+    "Interpretation (reversible): an ambiguous match (more than one qualifying source) gives no reuse, never an average; an ambiguous exact scope never falls back to a group",
+    "Interpretation (reversible): an ESTIMATE (or re-study-flagged) source is reused with its label but never FIRM in PHASE_05",
+    "Interpretation (reversible): a group needs at least two styles; so a material-only new revision of style A reuses A's earlier time only if A is in an approved group with another style",
+    "Interpretation (reversible): output unit must match (piece vs pair never mixed, DEC-058)",
+    "Interpretation (reversible): same machine = identical resource requirement list (class, quantity, concurrency, die/jig/cliche revision)",
+    "Interpretation (reversible): no retire; only approving a new revision of the same code supersedes the approved one",
+    "Interpretation (reversible): a style may be in several approved groups; candidates come from all shared groups, the one-source rule applies across them; the reuse block names the first shared group by group_code",
+    "Interpretation (reversible): per source style its newest qualifying style revision counts; an older qualifying revision is used if the newest does not qualify",
+    "Interpretation (reversible): planning_manager and production_manager read groups only"
+  ],
+  "risks": [
+    "Rework not committed: E2E build stamp shows ef35f13 (no frontend file changed by the rework)",
+    "Full-page screenshots show the fixed top bar / bottom navigation painted mid-page (capture artefact of fixed elements)"
+  ],
+  "evidence_paths": [
+    "reports/phase-04/dec011/RULE6_REPORT.md",
+    "reports/phase-04/dec011/logs/",
+    "reports/phase-04/dec011/screenshots_rule6/"
+  ],
+  "rollback": "python manage.py migrate platform_core 0063_dec011_time_method on an environment without groups (refused with STYLE_TIME_GROUP_ROLLBACK_REFUSED while a group exists); the rework adds no migration.",
+  "review_request": "PASS"
+}
