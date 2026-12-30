@@ -747,8 +747,8 @@
         "PHASE_06"
       ],
       "est_weeks": 5,
-      "state": "NOT_STARTED",
-      "started_at": null,
+      "state": "ACTIVE",
+      "started_at": "2026-12-30T14:12:35+00:00",
       "gate_pending_at": null,
       "accepted_at": null,
       "accepted_by": null,
@@ -3499,13 +3499,13 @@
       "gate": "Phase-11",
       "domain": "Admin",
       "issue": "پیشنهاد فاز ۱۱ — N11-8: تلاش دوباره و رویدادهای ناموفق (رزرو شماره)",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_11",
       "source": "PHASE_11 thread 2026-12-23",
-      "resolution": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1AsQoP78bpcV5qpvQe7AgS open since 2026-12-24 ~15:26 UTC: owner and IT see page 36 and repeat failed jobs/events; only the owner discards for good; housekeeping jobs only; card open; no grant now",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-28T15:03:26+00:00"
+      "resolution": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1AsQoP78bpcV5qpvQe7AgS 2026-12-30 13:17:35 UTC: option (a), owner and IT see page 36 and repeat failed jobs; permanent discard only by the owner; viewing is a partial answer to DEC-134 (stays OPEN)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-30T14:12:16+00:00"
     },
     {
       "id": "DEC-140",
@@ -3723,13 +3723,13 @@
       "gate": "G09",
       "domain": "dispatch",
       "issue": "Wrongly recorded customer delivered quantity: who corrects it",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "Employer",
       "phase": "PHASE_09",
       "source": "PHASE_09 thread",
-      "resolution": "PHASE_09 card asked 13:57 UTC, no answer in 2h: option (a) warehouse manager corrects with a reason, old number and reason kept in history; card open",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-24T17:20:21+00:00"
+      "resolution": "PHASE_09 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhHkJapDZ275R8xHk7za9JmR 2026-12-30 13:16:56 UTC: option (a), warehouse manager corrects a wrongly recorded delivered quantity with a reason; old figure and reason stay in history",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-30T14:12:16+00:00"
     },
     {
       "id": "DEC-156",
@@ -3737,13 +3737,13 @@
       "gate": "G08",
       "domain": "quality",
       "issue": "Material without an approved standard: may it be released",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "Employer",
       "phase": "PHASE_08",
       "source": "PHASE_08 thread",
-      "resolution": "PHASE_08 card asked 13:29 UTC, no answer in 2h: option (b) release after a recorded inspection with written result, quality manager gives a reason, lot marked without standard until approved; card open",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-24T17:20:21+00:00"
+      "resolution": "PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhXE3mcHLKqybuggDXZ7DCSz 2026-12-30 13:16:49 UTC: option (b), material without an approved standard released after visual inspection; quality manager releases with a reason; item keeps label 'no standard'",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-30T14:12:16+00:00"
     },
     {
       "id": "DEC-157",
@@ -3793,13 +3793,13 @@
       "gate": "G07",
       "domain": "production",
       "issue": "Operator starts work only on their own line; help on another line is started by that line's supervisor",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "Employer",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread card 2026-12-24 21:22 UTC",
-      "resolution": "PHASE_07 card asked 2026-12-24 21:22 UTC, unanswered: option (a) from 23:23 UTC; card open",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-28T15:02:35+00:00"
+      "resolution": "PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1nCWn3iiybfY6aKxjDanZm 2026-12-30 13:17:18 UTC: option (a), operator starts only on own line; help started by that line's supervisor",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-30T14:12:16+00:00"
     },
     {
       "id": "DEC-161",
@@ -3807,13 +3807,13 @@
       "gate": "G07",
       "domain": "production",
       "issue": "Next-shift supervisor absent: production manager names another supervisor of that line with a written reason; that person accepts or disputes the waiting handover",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "Employer",
       "phase": "PHASE_07",
       "source": "PHASE_07 thread card 2026-12-24 23:24 UTC",
-      "resolution": "PHASE_07 card asked 2026-12-24 23:24 UTC, unanswered: option (a) from 2026-12-25 02:23 UTC; card open",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-28T15:02:35+00:00"
+      "resolution": "PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhKNdFUf6fpsqAaErPJRhAPj 2026-12-30 13:17:28 UTC: option (a), production manager names a substitute supervisor with a reason; the new supervisor accepts or disputes",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-30T14:12:17+00:00"
     },
     {
       "id": "DEC-162",
@@ -3835,13 +3835,41 @@
       "gate": "G08",
       "domain": "ui",
       "issue": "Mockups of pages 24, 25 and 50 approved as shown, with global rule G-1 (DEC-061)",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "Employer",
       "phase": "PHASE_08",
       "source": "PHASE_08 thread card 2026-12-25 02:57 UTC",
-      "resolution": "PHASE_08 card asked 2026-12-25 02:57 UTC, unanswered: option (a) from 04:57 UTC; card open",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-28T15:02:59+00:00"
+      "resolution": "PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh7RVZrk4V1HwRV7WGzySzWS 2026-12-30 13:17:59 UTC: option (a), designs of pages 24, 25, 50 approved as shown (numbers are samples)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-30T14:12:16+00:00"
+    },
+    {
+      "id": "DEC-164",
+      "priority": "P1",
+      "gate": "G07",
+      "domain": "production",
+      "issue": "A finished late line stop entered wrongly can be voided only by the production manager with a written reason; it leaves the figures, the first entry and the reason stay visible",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread card 2026-12-30 13:17:54 UTC",
+      "resolution": "PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh2pRG1Fpcscau5BZUVFAn6h 2026-12-30 13:17:54 UTC: option (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-30T14:12:17+00:00"
+    },
+    {
+      "id": "DEC-165",
+      "priority": "P1",
+      "gate": "G07",
+      "domain": "production",
+      "issue": "Line stop reasons outside the operator's control: all except quality problem; a quality stop counts in the operator's own figures",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread card 2026-12-30 13:48:34 UTC",
+      "resolution": "PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhWzDADNYEJuU5NX6tMrmety 2026-12-30 13:48:34 UTC: option (b), against the recommendation: all stop reasons except quality problem are outside the operator's control; extends DEC-119",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2026-12-30T14:12:17+00:00"
     }
   ],
   "ready_for_test": [
@@ -8323,7 +8351,89 @@
       "verdict": "ACCEPTED",
       "by": "Bassam (employer)",
       "note": "decision card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhVTBhqmaRrprdWGiJKGaME5, 2026-12-30 13:17 UTC: «بله، Gate فاز ۶ را می‌پذیرم» (card consequence: phase closed, merged to main; owner-only opening-balance approval under DEC-056 knowingly accepted); candidate code 887d637, packet 34cacfb"
+    },
+    {
+      "at": "2026-12-30T14:12:16+00:00",
+      "kind": "decision",
+      "id": "DEC-155",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_09 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhHkJapDZ275R8xHk7za9JmR 2026-12-30 13:16:56 UTC: option (a), warehouse manager corrects a wrongly recorded delivered quantity with a reason; old figure and reason stay in history"
+    },
+    {
+      "at": "2026-12-30T14:12:16+00:00",
+      "kind": "decision",
+      "id": "DEC-156",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhXE3mcHLKqybuggDXZ7DCSz 2026-12-30 13:16:49 UTC: option (b), material without an approved standard released after visual inspection; quality manager releases with a reason; item keeps label 'no standard'"
+    },
+    {
+      "at": "2026-12-30T14:12:16+00:00",
+      "kind": "decision",
+      "id": "DEC-139",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1AsQoP78bpcV5qpvQe7AgS 2026-12-30 13:17:35 UTC: option (a), owner and IT see page 36 and repeat failed jobs; permanent discard only by the owner; viewing is a partial answer to DEC-134 (stays OPEN)"
+    },
+    {
+      "at": "2026-12-30T14:12:16+00:00",
+      "kind": "decision",
+      "id": "DEC-163",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh7RVZrk4V1HwRV7WGzySzWS 2026-12-30 13:17:59 UTC: option (a), designs of pages 24, 25, 50 approved as shown (numbers are samples)"
+    },
+    {
+      "at": "2026-12-30T14:12:16+00:00",
+      "kind": "decision",
+      "id": "DEC-160",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1nCWn3iiybfY6aKxjDanZm 2026-12-30 13:17:18 UTC: option (a), operator starts only on own line; help started by that line's supervisor"
+    },
+    {
+      "at": "2026-12-30T14:12:17+00:00",
+      "kind": "decision",
+      "id": "DEC-161",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhKNdFUf6fpsqAaErPJRhAPj 2026-12-30 13:17:28 UTC: option (a), production manager names a substitute supervisor with a reason; the new supervisor accepts or disputes"
+    },
+    {
+      "at": "2026-12-30T14:12:17+00:00",
+      "kind": "decision_added",
+      "id": "DEC-164",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-30T14:12:17+00:00",
+      "kind": "decision_added",
+      "id": "DEC-165",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-30T14:12:17+00:00",
+      "kind": "decision",
+      "id": "DEC-164",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh2pRG1Fpcscau5BZUVFAn6h 2026-12-30 13:17:54 UTC: option (a)"
+    },
+    {
+      "at": "2026-12-30T14:12:17+00:00",
+      "kind": "decision",
+      "id": "DEC-165",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhWzDADNYEJuU5NX6tMrmety 2026-12-30 13:48:34 UTC: option (b), against the recommendation: all stop reasons except quality problem are outside the operator's control; extends DEC-119"
+    },
+    {
+      "at": "2026-12-30T14:12:35+00:00",
+      "kind": "phase_started",
+      "phase": "PHASE_07",
+      "by": "Bassam (employer), PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhTdYcUFvaEfnfDmtQGEA46M 2026-12-30 13:45:04 UTC"
     }
   ],
-  "updated_at": "2026-12-30T13:17:52+00:00"
+  "updated_at": "2026-12-30T14:12:35+00:00"
 }
