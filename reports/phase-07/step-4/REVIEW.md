@@ -1,5 +1,54 @@
 VERDICT: PASS
 
+PHASE/STEP: PHASE_07 / 07.4 parts 7 to 9 (work ahead, not a Gate), review round 5. COMMIT: 4d3d5894, judged as `git diff 624015da 4d3d5894 -- backend docs ops control`.
+
+No P0 and no P1. One P2 (REV-1941, a rest of REV-1217) and three P3. DEC-160, DEC-161 and "Late stop entered wrongly" are APPROVED (employer cards 2026-12-30, register) and the code follows them. DEC-158 and DEC-159 are still PROVISIONAL. Probes and tests ran on a private copy with own databases (`test_r5d_*`, dropped); only this file was changed.
+
+## CHECKS (round 5)
+
+**1. Earlier issues.**
+- REV-1215 closed: `_within` counts both kinds; both orders tested (rerun).
+- REV-1216 closed: own random walk, 8 seeds of 140 tries (cut, paint, stamp, undo on both sides, give, take, dispute, send back), 48 counts sent back while running, 8 of them larger than their own count. After every step the handed sets were between 0 and what the sender made and the receiver never used more than came; at the end nothing stayed on the receiving line. The limit "right count is zero" is stated openly.
+- REV-1217 **not fully closed**: closed for a stop recorded with its end, open for one recorded without: REV-1941.
+- REV-1218: the sections name their commits, the JSON is behind again: REV-1944.
+
+**2. Own line (DEC-160).** OK. Start, rework and resume check it behind the locks; there is one place that creates an activity (`floor.py:238`). An operator cannot start for or together with a helper, and a helper cannot start for a local (probe: refused). Moved, lent, ended and not begun assignments, no line, supervisor of another line: tests rerun.
+
+**3. Absent supervisor (DEC-161).** OK. Production manager only, written reason, only while a handover waits; not who handed over, not a production manager, not a disabled account. Named and named back again: works, the audit has both. Withdrawing against naming, both orders: the second gets `VERSION_CONFLICT`; naming against deciding: race test rerun. By SQL the reason cannot be changed and the four columns cannot be cleared.
+
+**4. Voiding a late stop.** OK. Production manager only, once, reason, version; the first entry stays; the figures leave it out (every reader of the table checked). A stop ended by the line at the same moment is voided afterwards; two new stops for the freed time: one is refused. By SQL: no DELETE, no insert as VOIDED, no change afterwards.
+
+**5. Two reads.** Rights OK: another line and an operator 404, production manager 403; planning manager, planning officer, owner_admin and maintenance officer 403 (probe). At most 20 names, wildcards are plain text, the searched words are not in the access log. One fault: REV-1942.
+
+**6. Idempotency.** OK: replay gives the same answer, one audit row and one event (tests rerun). After the stored answer is gone a repeated versioned command gets 412 and changes nothing, as in the earlier rounds.
+
+**7. Migrations.** OK. `sqlmigrate` of 0700 as one step and as single steps: identical forward (648 lines) and back (50). 0703 to 0063 and forward again: dumps identical (47 578 lines), no `phase07_` object left at 0063. The merge parts fit: 0700 follows 0063, matrix 7.0 starts from 6.3 (matrix tests rerun).
+
+- R01 OK. R02 OK: readings of ours are listed for the employer. R03, R04 OK with REV-1941. R05 OK. R06 OK. R07 n/a here (step 5). R08 OK with REV-1942. R09 OK. R10 OK, doubles only. R11: load not checked. R13: REV-1943, REV-1944. R14 left to the employer.
+- R12, run by me, all passed: own line, stand-in, start for, late stops, send back, interfaces, stops, shifts, boards, people 157; floor races, guards, matrix, schema, engine, floor services, HTTP, planned contract, migrations of PHASE_07 336; corrections, other races, guard flows, approvals, display, held pieces, route parity 5598. ruff, format, mypy (618 files), makemigrations clean.
+- Own `db_roundtrip.sh`: ended by my own time limit after the way back to 0063 had passed, so its final comparison is taken from the log.
+- Only read in the logs (part 9, exit 0): `roundtrip.log`, `roles_check.log` (360), `contracts.log` (6746), `privacy.log` (188), `schema_matrix_all.log` (231).
+
+## ISSUES (round 5)
+
+- REV-1941 [P2] `backend/platform_core/production/downtimes.py:157` (`_at_that_time`, called only when the stop is recorded; `_end` at 248 does not), `backend/platform_core/migrations/0701_phase07_db_guards.py:2527` — a late stop recorded **without** an end may name a machine stop that begins later; when the line then ends it before that machine stop began, nothing checks again (the trigger is AFTER INSERT only). The figures are read from the machine stop, so another day changes. — repro (done): machine stop since today's shift began; production manager records a late stop two days ago, no `ended_at`, naming it; supervisor resolves it with `ended_at` = start + 5 minutes: accepted, and today's `excluded_min` of the worker goes from 0 to 60. Voiding the stop puts it right. — expected fix: when a late stop with `machine_downtime_id` gets its end, require the overlap with [started_at, ended_at), in the service and in the database (also on UPDATE to RESOLVED). — regression test required.
+- REV-1942 [P3] `backend/platform_core/production/startfor.py:61` (`helpers`) — a NUL character in `q` gives 500 (`DataError`), the class of fault REV-1028 closed. — repro (done): GET `/production/lines/{id}/helpers?q=a%00b` as supervisor of the line: 500. `getStartNeeds` answers 400. — expected fix: 400 `INVALID` on `q`, for example with `storable` (`api/parsers.py:29`). By reading only, not tried: `q` of the list of users (`api/phase01/identity_views.py:77`, not part of this change) looks the same. — regression test required.
+- REV-1943 [P3] `backend/platform_core/production/policy.py:90` (`PROVISIONAL`), `production/refusals.py:227` (`UNNUMBERED`), `docs/api/planned/phase-07.yaml:11069` (`own_line_rule`, `supervisor_rule`, `void_stop_rule`), `docs/discovery/PHASE_07_DISCOVERY.md`, `PHASE_07_DECISION_PACKET_DRAFT.md` — the three rules approved on 2026-12-30 still stand as PROVISIONAL without a number, a refusal would name DEC-068, and they are not in the approved-rule registry (`engine/rules.py`). Behaviour is right. DEC-160 and DEC-161 are not in `DECISION_LOG` and the addendum either; voiding has no DEC number. — expected fix: move them to `APPROVED` and the registry with their numbers, give voiding a number, correct the texts, before the Gate. — the existing switch tests follow.
+- REV-1944 [P3] `reports/phase-07/step-4/REPORT.json:4` — `commit_sha` is 546f6521 and part 9 (a8efa262) is missing; the three rules are named PROVISIONAL or not at all. Same fault as REV-1218. — expected fix: bring it level with `REPORT.md` section 19. — no test.
+
+NOT CHECKED: pages (step 5), full CI (DEC-083), load, the real modules of PHASE_08 and PHASE_09, the merged parts of PHASE_06 themselves, migrations of 03 to 06, contracts and privacy of other phases (logs only).
+
+## EMPLOYER ATTENTION (round 5)
+
+- هر سه پاسخ شما (شروع کار فقط روی خط خودش، سرپرست جایگزین، ابطال توقف اشتباه) در سیستم رعایت شده است.
+- دو قاعده هنوز موقت است و تأیید شما را می‌خواهد: برگرداندن شمارش اشتباه بین دو خط (DEC-158) و ثبت دیرهنگام توقف خط به دست مدیر تولید (DEC-159).
+
+---
+
+# Round 4
+
+ROUND 4 VERDICT: PASS
+
 PHASE/STEP: PHASE_07 / 07.4 part 5 and the goods_decision change (work ahead, not a Gate), review round 4. COMMIT: 624015da, judged as `git diff b1c741d4 624015da -- backend docs ops`. The merge 1945d56f has no conflict and brings nothing in these folders; its two conflicts are in `frontend/`.
 
 No P0 and no P1. One P2 (REV-1215) and three P3. Own probes ran on a private copy with own databases (`test_r7s_*`); only this file was changed.

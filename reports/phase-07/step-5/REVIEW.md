@@ -1,4 +1,89 @@
-VERDICT: PASS
+VERDICT: REWORK
+
+PHASE/STEP: PHASE_07 / 07.5 pages (rework 4 and part 9), work ahead, not a Gate, review round 5. COMMIT: 4d3d5894 (frontend compared with 624015da)
+
+One P1: pages 22, 23 and 28 fall below 95 % with more rows or one more alert (REV-1961). The new actions of page 28 work, REV-1221 to REV-1225 are closed. Four P3. Only this file was written here; probes ran in private copies (other ports, own databases, dropped again).
+
+## FIDELITY, PAGE 28 (own runs, threshold 95.0)
+| Data | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| usual | 96.5 | 95.7 | 96.7 | 95.3 |
+| long names of line, people and stations | 96.4 | 95.6 | 96.6 | 95.3 |
+| 6 more people | 96.4 | 95.7 | 96.6 | **93.3** |
+| 15 more people | 96.4 | 95.7 | 96.6 | **93.3** |
+| long names and 6 more people | 96.4 | 95.6 | 96.5 | **93.4** |
+| one open line stop (one more alert) | 96.6 | **92.3** | 96.9 | 95.3 |
+| open stop and 6 more people | 96.5 | **92.3** | 96.7 | **93.3** |
+| long names, 15 more people, open stop | 96.4 | **92.2** | 96.6 | **93.3** |
+
+Other pages:
+
+| Page, data | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| 22 usual | 96.8 | 96.1 | 96.9 | 95.2 |
+| 23 usual | 96.7 | 96.5 | 96.6 | 95.2 |
+| 48 usual | 97.6 | 98.1 | 98.4 | 98.4 |
+| 22, all together* | 95.8 | **91.9** | 96.6 | **93.3** |
+| 23, all together* | 96.6 | **91.5** | 96.5 | 95.2 |
+| 48, all together* | 97.3 | 97.7 | 98.2 | 98.4 |
+
+\* long names, 15 more people, an open stop and three more output entries. The single causes were not separated for 22 and 23.
+
+- **Not new, but never seen before.** The old pages (frontend/src of 624015da) give the same: 93.4 at 390 with 6 more people, 92.3 at 1180 with an open stop.
+- **Why the earlier rounds missed it.** `FIDELITY_LONG_NAMES` and `FIDELITY_MORE_LINES` act before page 3. The floor of pages 22, 23 and 28 is seeded later, so its line, people and stations kept short names and three rows. The "long names" rows for these pages in rounds 3 and 4 therefore proved nothing. My runs changed the data after the floor was seeded; scoring, specs and thresholds are untouched (`frontend/e2e/fidelity` is identical to 624015da in the commit).
+
+## REV-1221 TO REV-1225
+| REV | State | Evidence |
+|---|---|---|
+| 1221 P2 | closed | run: hall account without a touch, also after a new sign-in, all 14 lines come. Own sizes: 1920x1200, 1366x768, 1280x560, 1280x720, 2560x1080, 1080x1400, 2160x3840, 1600x900: nothing cut. F11 only simulated |
+| 1222 P3 | closed | pictures: number in one piece, Latin, in the right place |
+| 1223 P3 | closed | own probe: "9:00" and "۱۰:۰۰" are taken; the sentences for the refusals were read |
+| 1224 P3 | closed | run: focus inside the dialog after "look" |
+| 1225 P3 | closed | (a) unit test; (b) run at 390; 360 not measured |
+
+## NEW ACTIONS OF PAGE 28 (real backend)
+| Case | Start for others | Stand-in | Void |
+|---|---|---|---|
+| double click | one request (run) | one (run) | one (own probe) |
+| answer lost, sent again | same key, once (run) | same key, once (run) | same key, once (run) |
+| dropped, delivered late (own probe) | 409 COMMAND_CANCELLED, nobody added | 409, supervisor unchanged | 409, still valid |
+| colleague was faster (412) | shown when resuming (run) | new name shown first (run) | "قبلاً باطل شده است", nothing sent twice (own probe) |
+
+- **Check before pressing:** number of people, skill and machine are said, the button is off and no request goes out (run). If that check fails, the button stays on and the page says that the server decides at the start (own probe).
+- **Who:** the supervisor gets no stand-in button and 403 on its read, and no void button. The production manager cannot start work and reads why. Management sees everything disabled; Quality and operators have no access (own probe).
+- **Decisions:** the pages follow DEC-160, DEC-161 and the approved voiding of a late stop.
+- **Honesty:** SWU stays "تعیین نشده"; skill is only yes or no; the page says that the new supervisor gets no message. Nothing made up found.
+
+## CHECKS
+- R01 OK. R02 OK: all three rules are approved by the employer.
+- R03, R05, R10 n/a for the pages. R04 OK: table above.
+- R06, R08 OK: roles probed; `tools/secret_scan.py` 0 findings (tree only).
+- R07 ✘ REV-1961. RTL, axe and four widths run; 44 px REV-1962; focus REV-1963.
+- R09 OK: existing commands only. R11 OK: lost answers and offline run.
+- R12 OK, own runs: six PHASE_07 specs (latestop, standin, startfor, hall, terminal, sendback) 40 passed, backend stopped 1 passed; vitest of PHASE_04, 06 and 07 185 passed; typecheck and eslint of src clean.
+- R13 ✘ minor: the report shows only the usual data for page 28, and still calls the approved rules provisional (REV-1965).
+- R14 left to the employer.
+
+ISSUES:
+- REV-1961 [P1] frontend/src/styles/phase07.css (table and alerts panel of `.p7t`), pages 22, 23, 28 — more rows or one more alert push the lower panels down. Page 28 at 390: from the fourth person on, "rules" is misplaced. Page 28 at 1180: with one open stop, "tasks" and "rules" are misplaced. Pages 22 and 23 fail at 1180, page 22 also at 390. — Repro: in `fidelity.spec.ts`, after `seed7`, add 6 `f5.member(home_line=<SYN-L1 line>)`, or `start_downtime` on that line; `FIDELITY_ENFORCE=1 FIDELITY_PAGES=28`. — Expected: at least 95 % at every width; table and alerts keep the height of the picture and scroll inside, reachable by keyboard, nothing cut. — Test: switches for long names, more people, more entries and an open stop that act after the floor is seeded; enforced runs of 22, 23, 28, each cause alone and together.
+- REV-1962 [P3] frontend/src/pages/supervisorStart.tsx:133, 190; ShiftSupervisorPage.tsx:727, 728 — the text buttons are 25 px high (measured at 390: "انتخاب کار دیگر", "توقف روزهای قبل…", "ثبت‌های دیرهنگام این خط"; "ادامه کار متوقف" has the same class). They are the only way to those steps, and two lie directly below each other. The button "تعیین سرپرست جانشین" in the alert is 39 px. The start test leaves `.btn--link` out of its 44 px check. — Expected: 44 px to press. — Test: the same check without the exception.
+- REV-1963 [P3] supervisorStart.tsx, `matches` / `others` — choose somebody of another line, search for another name, take the first one out by keyboard: his row disappears and the focus falls to the page body; the next Tab starts at the top of the dialog. — Expected: the row stays until the search changes, or the focus goes to the next person. — Test: `activeElement` inside the dialog after Space.
+- REV-1964 [P3] supervisorStart.tsx (people), supervisorStandin.tsx:57 — people with the same name look exactly alike: two "علی رضایی" of one line, two supervisors with one name. A wrong choice books the work, or gives the handover, to the wrong person. With more than 20 of one name the hint "نام را کامل‌تر بنویسید" cannot help. — Expected: when names are equal, one more distinguishing mark that the server may show; needs a small API addition. — Test: two equal names can be told apart.
+- REV-1965 [P3] labels07.ts:11, 101, 133, 154, and headers of the three supervisor*.tsx files — wording. The page says "جانشین", the refusals say "جایگزین" for the same person. `DEC-068` still calls the stand-in, the own-line rule and voiding "موقت", though they are approved (shown only if a rule is switched off). — Expected: one word, and only the rules that are still provisional. — Test: text of the refusals.
+
+## NOT CHECKED
+Backend suites and migrations; build; the specs supervisor, writes, late, lines and maint (taken from log `part9_e2e_phase07`: 84 passed); page 51 and the other 29 fidelity pages; page 48 at 360; F11, real phones, wall screens and screen readers. In my probe "booked, answer lost, dropped" for the start the work was there once, but I did not capture the message. PHASE_04 parts of the difference were not reviewed (merged from PHASE_06).
+
+EMPLOYER ATTENTION:
+- صفحه‌های ۲۲، ۲۳ و ۲۸ با نفرات یا هشدار بیشتر زیر ۹۵٪ می‌روند (کمترین ۹۱٫۵٪) و باید اصلاح شوند.
+- سه قاعده تازه (شروع کار کمکی، سرپرست جانشین، باطل کردن توقف) با تصمیم شما می‌خواند.
+- این بررسی جای پذیرش Gate را نمی‌گیرد.
+
+---
+
+# ROUND 4 (624015da), superseded
+
+Round 4 result: PASS
 
 PHASE/STEP: PHASE_07 / 07.5 pages (rework 3) and the two new actions of page 28 (07.4), work ahead, not a Gate, review round 4. COMMIT: 624015da (frontend compared with b1c741d4)
 
