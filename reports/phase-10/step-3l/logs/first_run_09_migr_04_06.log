@@ -1,0 +1,27 @@
+F........F........                                                       [100%]
+=================================== FAILURES ===================================
+______ test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema ______
+platform_core/tests/test_phase04_migrations.py:145: in test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema
+    assert after["permissions"] == [
+E   AssertionError: assert [('commercial...EC-062'), ...] == [('commercial...EC-062'), ...]
+E     
+E     At index 42 diff: ('identity.code_rule.approve', '2.0', 'DEC-057') != ('hr.payroll_management.deputise', '10.3', 'DEC-022')
+E     Right contains 2 more items, first extra item: ('toolroom.instance.read', '3.0', 'DEC-062')
+E     Use -v to get more diff
+_ test_0051_0054_reverse_to_0050_and_forward_restore_the_same_schema_and_catalogue _
+platform_core/tests/test_phase06_migrations.py:88: in test_0051_0054_reverse_to_0050_and_forward_restore_the_same_schema_and_catalogue
+    assert _catalogue() == without_v60(catalogue_before)  # 0053 seeds nothing; 0054 = matrix v6.0
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert {'sources': [... '1.0'), ...]} == {'sources': [... '1.0'), ...]}
+E     
+E     Omitting 1 identical items, use -vv to show
+E     Differing items:
+E     {'permissions': [('commercial.change.apply', '2.0', 'DEC-057'), ('commercial.change.decide', '2.0', 'DEC-057'), ('comm...-057'), ('commercial.change.request', '2.0', 'DEC-057'), ('commercial.cliche_artwork.approve', '3.0', 'DEC-062'), ...]} != {'permissions': [('commercial.change.apply', '2.0', 'DEC-057'), ('commercial.change.decide', '2.0', 'DEC-057'), ('comm...-057'), ('commercial.change.request', '2.0', 'DEC-057'), ('commercial.cliche_artwork.approve', '3.0', 'DEC-062'), ...]}
+E     {'roles': [('code_rule_approver',...
+E     
+E     ...Full output truncated (2 lines hidden), use '-vv' to show
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase04_migrations.py::test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema
+FAILED platform_core/tests/test_phase06_migrations.py::test_0051_0054_reverse_to_0050_and_forward_restore_the_same_schema_and_catalogue
+2 failed, 16 passed in 1986.10s (0:33:06)
+exit 1

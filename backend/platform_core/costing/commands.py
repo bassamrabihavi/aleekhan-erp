@@ -36,7 +36,7 @@ def _estimate(e: Estimate) -> dict[str, Any]:
 
 
 def _quote(q: Quote) -> dict[str, Any]:
-    revisions = list(QuoteRevision.objects.filter(quote=q).order_by("revision_no"))
+    revisions = list(QuoteRevision.objects.filter(quote=q).select_related("estimate").order_by("revision_no"))
     return views.quote(q, revisions, WRITE, restricted={r.estimate_id for r in revisions})
 
 

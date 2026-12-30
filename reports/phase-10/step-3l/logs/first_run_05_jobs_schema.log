@@ -1,0 +1,16 @@
+........................................................................ [ 69%]
+.......................F........                                         [100%]
+=================================== FAILURES ===================================
+___ test_every_column_of_a_mutable_table_is_immutable_stamped_or_bookkeeping ___
+platform_core/tests/test_phase10_schema.py:215: in test_every_column_of_a_mutable_table_is_immutable_stamped_or_bookkeeping
+    assert sorted(covered) == sorted(str(fl.column) for fl in m._meta.concrete_fields), t
+E   AssertionError: costing_estimate
+E   assert ['as_of', 'bo...mate_no', ...] == ['as_of', 'bo...mate_no', ...]
+E     
+E     At index 6 diff: 'id' != 'estimated_time'
+E     Right contains one more item: 'updated_by_id'
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase10_schema.py::test_every_column_of_a_mutable_table_is_immutable_stamped_or_bookkeeping
+1 failed, 103 passed in 331.42s (0:05:31)
+exit 1

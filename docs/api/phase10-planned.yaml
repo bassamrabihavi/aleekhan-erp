@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Aleekhan Factory Platform API - PHASE_10 operations
-  version: 10.11.0-draft
+  version: 10.12.0-draft
   description: |
     DRAFT of step 10.4, prepared ahead of the formal start of PHASE_10 and NOT approved. Routed, except getPerformanceSummary (x-aleekhan-status planned: it waits for PHASE_07). Roles and permissions are those of docs/security/PHASE_10_PERMISSION_MATRIX.md (P10-D1 (a), approved by the employer 2026-12-24 08:23 UTC). No person holds one of the new roles yet; without a role every operation answers 403. An assignment of a role that reads individual pay (hr.payroll.read; the HR officer too) answers PENDING_APPROVAL and gives no right until a second person has approved it (P10-D17, PROVISIONAL; the operation is createRoleAssignment of openapi-draft.yaml, whose text still names business approvals only).
     Kept apart from openapi-draft.yaml while several phases work in parallel; the merge is done with the PHASE_06 thread. No schema name collides with that file.
@@ -1786,7 +1786,7 @@ paths:
       x-aleekhan-additional-permissions:
       - hr.payroll.read
       description: Shows a pay value, so it needs hr.payroll.read as well, or the permission of the stage the request is
-        waiting at (x-aleekhan-stage-permissions of decidePayChangeRequest). Whoever has only the latter gets 404 for a
+        waiting at (x-aleekhan-stage-permissions and x-aleekhan-deputy-permissions of decidePayChangeRequest). Whoever has only the latter gets 404 for a
         request at another stage, also after his own decision, and for one about himself. Each answer writes one
         access-log row.
       x-aleekhan-rate-limit: pay_view
@@ -1904,9 +1904,14 @@ paths:
         PERFORMANCE_REVIEW: hr.payroll_performance.decide
         HR_REVIEW: hr.payroll_hr.decide
         MANAGEMENT_APPROVAL: hr.payroll_management.decide
+      x-aleekhan-deputy-permissions:
+        PERFORMANCE_REVIEW: hr.payroll_performance.deputise
+        MANAGEMENT_APPROVAL: hr.payroll_management.deputise
       description: Decides the current stage. Needs the permission of that stage as well (fresh MFA). The requester,
         the person concerned and whoever decided an earlier stage are refused. APPROVE is refused with 409
         PAY_MEMBER_INACTIVE while the person is inactive (P10-D12); REJECT stays possible. A change approved before takes effect.
+        A named deputy (x-aleekhan-deputy-permissions, P10-D18) decides like a holder of the stage, but only a request about somebody who holds
+        that stage himself; every other request is unknown to him (404).
       x-aleekhan-rate-limit: pay_write
   /hr/pay-change-requests/{pay_request_id}/withdraw:
     parameters:
@@ -2691,6 +2696,7 @@ components:
       - rule_version
       - in_overhead_rate
       - problem_count
+      - estimated_time
       properties:
         id:
           type: string
@@ -2781,6 +2787,13 @@ components:
             CALCULATED, COMPLETE and not outdated (in listEstimates, not known_outdated). A missing fresh MFA does not make it false; reviewEstimate
             then answers 401 MFA_REQUIRED. No promise, the review checks everything again.
           type: boolean
+        estimated_time:
+          description: true = at least one line rests on an estimated («تخمین»), not measured, time standard (DEC-011, item 7). The price is not refused.
+            Everybody who may read the estimate sees it, also when its amounts are hidden; it says nothing about them. As of the calculation, it does not
+            change later. null = calculated before this was recorded.
+          type:
+          - boolean
+          - 'null'
         problem_count:
           type: integer
           minimum: 0
@@ -2932,7 +2945,7 @@ components:
         opc_operation_id is the operation of the time standard the line names; it is null for every other line,
         also for an operation WITHOUT a usable standard: which one it is, is not stored (gap, needs a column).
         A published standard may be one that engineering labelled as an estimate (DEC-011, item 7). It is priced like a
-        measured one and the line does not say so (gap); the standard itself does.'
+        measured one, and estimated_time says so.'
       type: object
       additionalProperties: false
       required:
@@ -2947,6 +2960,7 @@ components:
       - rate_revision_id
       - amount_rial
       - problem
+      - estimated_time
       properties:
         component:
           $ref: '#/components/schemas/CostComponent'
@@ -2999,6 +3013,12 @@ components:
           anyOf:
           - $ref: '#/components/schemas/EstimateProblem'
           - type: 'null'
+        estimated_time:
+          description: true = the line rests on an estimated («تخمین»), not measured, time standard; the overhead line when a labour line does.
+            null = calculated before this was recorded.
+          type:
+          - boolean
+          - 'null'
     EstimatePage:
       type: object
       additionalProperties: false
@@ -3675,6 +3695,7 @@ components:
       - request_no
       - member_id
       - member_name
+      - waiting_for
       - stage
       - proposed_salary_value
       - effective_from
@@ -3683,6 +3704,10 @@ components:
       - decisions
       - access_log_id
       properties:
+        waiting_for:
+          anyOf:
+          - $ref: '#/components/schemas/PayWaitingFor'
+          - type: 'null'
         id:
           type: string
           format: uuid
@@ -3753,9 +3778,14 @@ components:
       - request_no
       - member_id
       - member_name
+      - waiting_for
       - stage
       - effective_from
       properties:
+        waiting_for:
+          anyOf:
+          - $ref: '#/components/schemas/PayWaitingFor'
+          - type: 'null'
         id:
           type: string
           format: uuid
@@ -3859,6 +3889,17 @@ components:
       - EFFECTIVE
       - REJECTED
       - WITHDRAWN
+    PayWaitingFor:
+      description: Who can decide the request at its stage now (P10-D18); null at any other stage. The requester, the person concerned and earlier
+        deciders do not count. DEPUTY = it is about somebody who holds this stage himself, and his deputy can decide (another holder of the role
+        can as well). DEPUTY_MISSING = the same, but no deputy is named who may decide; it waits. STAGE_HOLDER_MISSING = nobody with the
+        role of this stage may decide it; it waits.
+      type: string
+      enum:
+      - STAGE_HOLDER
+      - DEPUTY
+      - STAGE_HOLDER_MISSING
+      - DEPUTY_MISSING
     PayValueRial:
       description: S4 confidential pay value in rial, decimal text. It is the full employer cost of one person for
         one whole Jalali year (P10-D9). Only in responses and
@@ -4047,6 +4088,7 @@ components:
       - quote_id
       - revision_no
       - estimate_id
+      - estimated_time
       - unit_price_rial
       - valid_until
       - status
@@ -4069,6 +4111,11 @@ components:
         estimate_id:
           type: string
           format: uuid
+        estimated_time:
+          description: estimated_time of the estimate.
+          type:
+          - boolean
+          - 'null'
         unit_price_rial:
           $ref: '#/components/schemas/MoneyRial'
         valid_until:

@@ -59,6 +59,10 @@ START_UTC = dt.datetime(2019, 12, 1, tzinfo=dt.UTC)
 MATRIX = import_module("platform_core.migrations.1004_phase10_matrix_v100")
 PERMISSIONS: dict[str, bool] = {
     **{action: flags[1] for action, flags in MATRIX.PERMISSIONS.items()},
+    **{
+        a: v[1]
+        for a, v in import_module("platform_core.migrations.1010_phase10_pay_deputies").PERMISSIONS.items()
+    },
     "commercial.order.read": False,  # of another module, for the lineage tests
 }
 COSTING = tuple(p for p in PERMISSIONS if p.startswith("costing."))

@@ -280,7 +280,11 @@ def list_estimate_bases(
 def _quotes(caller: Caller, rows: Slice[Quote], request_id: uuid.UUID | None) -> Slice[dict[str, Any]]:
     access = Access.of(caller)
     revisions: dict[uuid.UUID, list[QuoteRevision]] = defaultdict(list)
-    for r in QuoteRevision.objects.filter(quote__in=[q.pk for q in rows]).order_by("quote_id", "revision_no"):
+    for r in (
+        QuoteRevision.objects.filter(quote__in=[q.pk for q in rows])
+        .select_related("estimate")
+        .order_by("quote_id", "revision_no")
+    ):
         revisions[r.quote_id].append(r)
     restricted = restricted_runs({r.estimate_id for rs in revisions.values() for r in rs})
     if views.shows_cost(access, True):

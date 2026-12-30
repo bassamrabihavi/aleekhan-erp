@@ -20,11 +20,13 @@ answered: the owner and HR see pay; production manager, HR manager and owner dec
 | `1007_phase10_owner_review` | matrix v10.2: `costing.estimate.review`, `costing.estimate.read`, `costing.margin.read` and `costing.breakdown.read` for `owner_admin` (P10-D16); no schema change | the four grants are removed, the owner is back on 10.1; reviews stay |
 | `1008_phase10_pay_role_approval` | a role that reads individual pay needs a second approval (P10-D17): function `phase10_role_needs_second_approval`, asked by `platform_role_assignment_guard`; trigger `trg_role_permission_pay_read` on `platform_role_permission`. **Refused** forward (`PHASE10_PAY_ROLE_NOT_APPROVED`) while such a role was assigned without approval | the guard of 0014 is back, trigger and function go; waiting assignments keep waiting |
 | `1009_phase10_inactive_member_pay` | no pay change of an inactive person (P10-D12): function `phase10_pay_member_active` with three triggers (new request, DRAFT -> PERFORMANCE_REVIEW, decision APPROVE); the member row is locked. No existing row is changed or refused | triggers and function go; no data is lost |
+| `1010_phase10_pay_deputies` | matrix v10.3: two permissions `hr.payroll_*.deputise`, two roles `pay_deputy_*`, nobody assigned (P10-D18); functions `phase10_holders_of`, `phase10_role_is_pay_deputy`; trigger on `hr_pay_change_decision` (nobody about himself; a deputy only about a holder of the stage); trigger `trg_approval_request_pay_deputy` on `platform_approval_request` (no DEC-055 for these roles) | **refused** (`PHASE10_DEPUTY_ROLLBACK_REFUSED`) while an assignment to one of the two roles exists, also an ended one |
+| `1011_phase10_estimated_time` | nullable `estimated_time` on `costing_estimate` and `costing_estimate_line` (DEC-011 item 7), written by two triggers from the basis of the standard; rows of before keep NULL | columns, CHECK and triggers go **with the labels**: after going up again these estimates say "not recorded"; estimates stay |
 
 **Going back below 1007 belongs together with going back to the code before 10.3h.** With 1007 undone and the newer code running, the owner has no review right and Finance
 is refused, so nobody can review an estimate with a hidden rate; nothing is lost, it waits.
 
-No existing table is changed; one existing table gets a trigger (1008). The only changed functions are the guard of role assignments (1008) and the three guards that list the business approvals of
+No existing table is changed; two existing tables get a trigger (`platform_role_permission` 1008, `platform_approval_request` 1010). The only changed functions are the guard of role assignments (1008) and the three guards that list the business approvals of
 the owner (`platform_role_permission_guard`, `platform_role_kind_guard`, `platform_permission_ba_guard`: two more entries, 1005);
 tested: the schema at `0063` is equal before and after.
 To renumber: rename the files, move the dependency of the first one, set `PREVIOUS_VERSIONS` of 1004 and 1005 to the matrix
@@ -127,8 +129,7 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
 
 ## 4. Not enforced here
 - Amount = quantity x rate, unit conversion and rounding: engine (10.3).
-- Whether the minutes were measured: a published standard with the basis ESTIMATE (DEC-011, `0063`) is priced like a measured one, and
-  neither the line nor the estimate says so.
+- For an estimate of before 1011: whether its minutes were measured (`estimated_time` is NULL).
 - Approved `equivalence_scope` of a time standard (DEC-011): the database refuses a standard of another style or OPC
   revision; 10.3 opens this with its rule and test.
 - Coverage of an estimate beyond section 3: which alternative is used and that only one is, optional operations, waiting

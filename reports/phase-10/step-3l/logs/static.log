@@ -1,0 +1,19 @@
+$ ruff check .
+E501 Line too long (115 > 110)
+ --> platform_core/api/phase10/common.py:5:111
+  |
+3 | * **Permission** per operation as in ``docs/api/phase10-planned.yaml``, with a fresh MFA where the permission
+4 |   asks for it. The matrix v10.3 (1004, 1005, 1007, 1010) gives them to roles; no person holds a new role
+5 |   until the owner assigns one, and without a role every operation answers 403. A permission held outside the GLOBAL
+  |                                                                                                               ^^^^^
+6 |   scope gives an empty list, and 404 everywhere else (the engine).
+7 | * **Order**: rate limit, permission, ``Idempotency-Key``, ``If-Match``, body, engine.
+  |
+
+Found 1 error.
+$ ruff format --check .
+606 files already formatted
+$ mypy .
+Success: no issues found in 606 source files
+$ makemigrations --check
+No changes detected

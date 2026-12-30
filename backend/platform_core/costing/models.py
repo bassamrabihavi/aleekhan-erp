@@ -247,6 +247,8 @@ class Estimate(AuditColumns):
     reviewed_by = _user_fk()
     reviewed_at = models.DateTimeField(null=True, blank=True)
     review_note = models.TextField(blank=True, db_default="")
+    # DEC-011 item 7: a line rests on an estimated time; NULL = calculated before 1011. Set by the database
+    estimated_time = models.BooleanField(null=True, blank=True)
 
     class Meta:
         db_table = "costing_estimate"
@@ -364,6 +366,7 @@ class EstimateLine(CreatedColumns):
     problem = models.CharField(  # noqa: DJ001 - NULL = no problem (contract)
         max_length=24, choices=EstimateProblem.choices, null=True, blank=True
     )
+    estimated_time = models.BooleanField(null=True, blank=True)  # as of the estimate
 
     class Meta:
         db_table = "costing_estimate_line"
@@ -413,6 +416,12 @@ class EstimateLine(CreatedColumns):
             CheckConstraint(
                 condition=Q(input_qty__isnull=True) | Q(input_qty__gte=0),
                 name="ck_costing_estimate_line_qty_nonneg",
+            ),
+            CheckConstraint(
+                condition=~Q(component=CostComponent.MATERIAL)
+                | Q(estimated_time__isnull=True)
+                | Q(estimated_time=False),
+                name="ck_costing_estimate_line_material_time",
             ),
             CheckConstraint(
                 condition=trimmed_nonempty("input_unit"), name="ck_costing_estimate_line_input_unit"

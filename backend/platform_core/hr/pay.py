@@ -11,8 +11,10 @@ INV-10-07, -08). Pay is the full cost to the employer per Jalali year (P10-D9).
   decider, nor the member. WHO decides a stage (DEC-022) is a permission:
   ``hr.payroll_request.decide`` of the contract plus the one of the stage (:data:`STAGE_PERMISSION`). With the
   contract permission alone an HR person could give the management approval. Performance: production manager,
-  HR: HR manager, management: owner (matrix v10.1, 1005). A request about the only person who could decide its
-  stage waits there: nobody steps in, another holder of the same role has to be assigned.
+  HR: HR manager, management: owner (matrix v10.1, 1005). A request about somebody who
+  holds the right of the stage himself is decided by another holder or by his **deputy** (P10-D18, 1010): a
+  role whose right (:data:`DEPUTY_PERMISSION`) counts for such requests only. Without either it waits, and
+  ``waiting_for`` says so. The HR stage has no deputy.
 * **Effect.** The pay record is written in the transaction of the last approval when the start date has come,
   otherwise by the job of :func:`pay_sweep` on that day; ``created_by`` is the person who gave the last
   approval.
@@ -29,12 +31,15 @@ from __future__ import annotations
 import datetime as dt
 import re
 import uuid
-from collections.abc import Callable, Iterable, Iterator
+from collections import defaultdict
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
+from enum import StrEnum
 from typing import Any, Final
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import Max, Q, QuerySet
+from django.db.models.expressions import RawSQL
 from django.views.decorators.debug import sensitive_variables
 
 from platform_core.authz.policy import Caller, can
@@ -67,6 +72,7 @@ from platform_core.engine.errors import (
     SelfApprovalForbidden,
 )
 from platform_core.engine.uow import NothingToDo, UnitOfWork, unit_of_work, unit_of_work_or_nothing
+from platform_core.identity.models import User, UserStatus
 from platform_core.jobs.sweeps import PAGE, Sweep, SweepIncomplete
 from platform_core.models import AuditOutcome
 from platform_core.product_identity.usecase import GLOBAL_RECORD
@@ -93,6 +99,11 @@ STAGE_PERMISSION: Final = {
     PayStage.PERFORMANCE_REVIEW: "hr.payroll_performance.decide",
     PayStage.HR_REVIEW: "hr.payroll_hr.decide",
     PayStage.MANAGEMENT_APPROVAL: "hr.payroll_management.decide",
+}
+# the right of the stage, but only for a request about a person who holds the stage himself (P10-D18)
+DEPUTY_PERMISSION: Final = {
+    PayStage.PERFORMANCE_REVIEW: "hr.payroll_performance.deputise",
+    PayStage.MANAGEMENT_APPROVAL: "hr.payroll_management.deputise",
 }
 _NEXT: Final = {
     PayStage.PERFORMANCE_REVIEW: PayStage.HR_REVIEW,
@@ -159,14 +170,20 @@ def _db_guard() -> Iterator[None]:
         raise EngineContractError(f"pay write refused by {rule[0] if rule else 'the database'}") from None
 
 
-def _audit(uow: UnitOfWork, verb: str, req: PayChangeRequest, before: str | None = None) -> None:
+def _audit(
+    uow: UnitOfWork, verb: str, req: PayChangeRequest, before: str | None = None, *, deputy: bool = False
+) -> None:
     uow.audit(
         action=f"{REQUEST}.{verb}",
         resource_type=REQUEST,
         resource_id=str(req.pk),
         resource_version=req.row_version,
         before={"stage": before} if before else None,
-        after={"stage": req.stage, "member_id": str(req.member_id)},
+        after={
+            "stage": req.stage,
+            "member_id": str(req.member_id),
+            **({"as_deputy": True} if deputy else {}),
+        },
     )
 
 
@@ -292,7 +309,79 @@ def _stages(caller: Caller) -> list[PayStage]:
 
 def _waiting(caller: Caller) -> Q:
     """What waits at a stage of the caller. One about himself does not exist for him (REV-1243)."""
-    return Q(stage__in=_stages(caller)) & ~Q(member__user_id=caller.user_id)
+    mine = Q(stage__in=_stages(caller))
+    for stage in _deputy_stages(caller):
+        mine |= Q(stage=stage, member__user_id__in=_holders(STAGE_PERMISSION[stage]))
+    return mine & ~Q(member__user_id=caller.user_id)
+
+
+def _deputy_stages(caller: Caller) -> list[PayStage]:
+    return [stage for stage, permission in DEPUTY_PERMISSION.items() if _may(caller, permission)]
+
+
+def _holders(action: str) -> RawSQL:
+    """The users with this right: the function that the guard of 1010 asks."""
+    return RawSQL("SELECT public.phase10_holders_of(%s)", [action])
+
+
+def _right(caller: Caller, req: PayChangeRequest) -> str:
+    """The permission with which the caller decides ``req`` at its stage: the one of the stage, or that of the
+    deputy of the person concerned. The refusal does not name it: it tells the stage."""
+    stage = PayStage(req.stage)
+    if _may(caller, STAGE_PERMISSION[stage]):
+        return STAGE_PERMISSION[stage]
+    if stage in _deputy_stages(caller):
+        about = PayChangeRequest.objects.filter(
+            pk=req.pk, member__user_id__in=_holders(STAGE_PERMISSION[stage])
+        )
+        if about.exists():
+            return DEPUTY_PERMISSION[stage]
+    raise AccessDenied()
+
+
+class WaitingFor(StrEnum):
+    """Who can decide a request at its stage now."""
+
+    STAGE_HOLDER = "STAGE_HOLDER"
+    DEPUTY = "DEPUTY"
+    STAGE_HOLDER_MISSING = "STAGE_HOLDER_MISSING"  # nobody who may, and this stage or person has no deputy
+    DEPUTY_MISSING = "DEPUTY_MISSING"  # about the holder himself, and no deputy is named who may decide
+
+
+def _waiting_for(rows: Sequence[PayChangeRequest]) -> dict[uuid.UUID, WaitingFor]:
+    """Of the rows at a decision stage (with ``member``), with the same number of queries for any page."""
+    open_ = [r for r in rows if r.stage in DECISION_STAGES]
+    stages = {PayStage(r.stage) for r in open_}
+    actions = {p[s] for p in (STAGE_PERMISSION, DEPUTY_PERMISSION) for s in stages if s in p}
+    held: dict[str, set[uuid.UUID]] = {}
+    with connection.cursor() as cur:
+        for action in actions:
+            cur.execute("SELECT public.phase10_holders_of(%s)", [action])
+            held[action] = {pk for (pk,) in cur.fetchall()}
+    working = set(
+        User.objects.filter(pk__in=set().union(*held.values()), status=UserStatus.ACTIVE).values_list(
+            "pk", flat=True
+        )
+    )
+    decided: dict[uuid.UUID, set[uuid.UUID]] = defaultdict(set)
+    for pk, by in PayChangeDecision.objects.filter(request__in=open_).values_list("request", "decided_by"):
+        decided[pk].add(by)
+    out = {}
+    for r in open_:
+        stage, subject = PayStage(r.stage), r.member.user_id
+        able = working - {subject, r.requested_by_id, r.created_by_id} - decided[r.pk]
+        holders = held[STAGE_PERMISSION[stage]]
+        deputies = held.get(DEPUTY_PERMISSION.get(stage, ""), set())
+        own = subject in holders
+        if own and able & deputies:
+            out[r.pk] = WaitingFor.DEPUTY
+        elif able & holders:
+            out[r.pk] = WaitingFor.STAGE_HOLDER
+        elif own and stage in DEPUTY_PERMISSION:
+            out[r.pk] = WaitingFor.DEPUTY_MISSING
+        else:
+            out[r.pk] = WaitingFor.STAGE_HOLDER_MISSING
+    return out
 
 
 def _listed(caller: Caller) -> Q:
@@ -314,7 +403,7 @@ def check_decider(caller: Caller, pay_request_id: uuid.UUID) -> None:
     answer is not given again (REV-1122)."""
     authorize(caller, DECIDE)
     own = PayChangeDecision.objects.filter(request_id=pay_request_id, decided_by_id=caller.user_id).first()
-    held = own is not None and own.stage in _stages(caller)
+    held = own is not None and own.stage in {*_stages(caller), *_deputy_stages(caller)}
     if not held and not _knows(caller, pay_request_id):
         raise NotFound()
     if own is not None and not held:
@@ -344,9 +433,8 @@ def decide_pay_request(
         if req.stage not in DECISION_STAGES:
             refuse(H10.PAY_REQUEST_STAGE_ORDER, field="stage", detail="the request is at no decision stage")
         stage = PayStage(req.stage)
-        if not _may(caller, STAGE_PERMISSION[stage]):
-            raise AccessDenied()  # without the name of the permission: it tells the stage
-        authorize(caller, STAGE_PERMISSION[stage])  # its fresh MFA
+        right = _right(caller, req)
+        authorize(caller, right)  # its fresh MFA
         member = WorkforceMember.objects.get(pk=req.member_id)
         not_own(caller, member)
         not_maker(caller, req.requested_by_id, req.created_by_id)
@@ -362,7 +450,13 @@ def decide_pay_request(
                 request=req, stage=stage, decision=decision, decided_by_id=caller.user_id, note=why
             )
         req.refresh_from_db()
-        _audit(uow, "approve" if approve else "reject", req, before=stage)
+        _audit(
+            uow,
+            "approve" if approve else "reject",
+            req,
+            before=stage,
+            deputy=right != STAGE_PERMISSION[stage],
+        )
         if req.stage == PayStage.APPROVED:
             _apply_due(uow, req.member_id, today())
             req.refresh_from_db()
@@ -459,11 +553,14 @@ def list_pay_requests(
     request_id: uuid.UUID | None = None,
 ) -> Slice[dict[str, Any]]:
     """Without values, with the name of the person. Requests he made and those waiting at a stage he may
-    decide, except about himself; all of them for a reader of pay."""
+    decide, except about himself; all of them for a reader of pay. A deputy finds only those about the
+    person he stands in for. ``waiting_for`` = who can decide it now (:class:`WaitingFor`)."""
     with refusal_audited(caller, f"{REQUEST}.list", REQUEST, None, request_id):
         authorize(caller, READ)
     rows = PayChangeRequest.objects.filter(_listed(caller)).select_related("member")
-    return _page(rows, after, limit).map(views.pay_request_item)
+    page = _page(rows, after, limit)
+    waits = _waiting_for(page)
+    return page.map(lambda r: views.pay_request_item(r, waits.get(r.pk)))
 
 
 def _may(caller: Caller, action: str) -> bool:
@@ -534,7 +631,7 @@ def get_pay_request(
     about himself, and this one no longer after the stage is decided."""
     with refusal_audited(caller, "hr.pay.read", REQUEST, pay_request_id, request_id):
         authorize(caller, READ)
-        stages = [] if _may(caller, PAY_READ) else _stages(caller)
+        stages = [] if _may(caller, PAY_READ) else [*_stages(caller), *_deputy_stages(caller)]
         if not stages:
             authorize(caller, PAY_READ)
         why = text(purpose, field="purpose")
@@ -544,7 +641,7 @@ def get_pay_request(
             if req is None or (stages and not waits.exists()):
                 raise NotFound()
             if stages:
-                authorize(caller, STAGE_PERMISSION[PayStage(req.stage)])  # its fresh MFA
+                authorize(caller, _right(caller, req))  # its fresh MFA
                 not_maker(caller, req.requested_by_id, req.created_by_id)
             log_id = _log(uow, caller, req.member_id, why, request_id, req)
             value = vault.unseal(
@@ -553,5 +650,5 @@ def get_pay_request(
                 request_id=req.pk,
             )
             decisions = list(PayChangeDecision.objects.filter(request=req).order_by("decided_at"))
-            answer = views.pay_request(req, value, decisions, log_id)
+            answer = views.pay_request(req, value, decisions, log_id, _waiting_for([req]).get(req.pk))
     return answer

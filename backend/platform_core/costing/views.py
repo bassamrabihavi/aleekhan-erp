@@ -124,6 +124,7 @@ def _line(ln: EstimateLine, operations: Mapping[Any, Any]) -> dict[str, Any]:
         "rate_revision_id": _id(ln.rate_revision_id),
         "amount_rial": dec(ln.amount_rial),
         "problem": ln.problem,
+        "estimated_time": ln.estimated_time,
     }
 
 
@@ -160,6 +161,7 @@ def estimate(
         "rule_version": e.rule_version,
         "in_overhead_rate": in_overhead_rate(e.rule_version),
         "problem_count": sum(1 for ln in lines if ln.problem),
+        "estimated_time": e.estimated_time,
     }
     if shows_cost(access, restricted):
         total = e.total_amount_rial
@@ -218,6 +220,7 @@ def quote_revision(r: QuoteRevision, access: Access, *, restricted: bool) -> dic
         "quote_id": str(r.quote_id),
         "revision_no": r.revision_no,
         "estimate_id": str(r.estimate_id),
+        "estimated_time": r.estimate.estimated_time,  # of the estimate, says nothing of its amounts
         "unit_price_rial": dec(r.unit_price_rial),
         "valid_until": _iso(r.valid_until),
         "status": r.status,

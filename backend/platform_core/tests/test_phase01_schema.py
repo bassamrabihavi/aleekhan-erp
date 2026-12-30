@@ -272,6 +272,7 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         "data_integration_officer",
     }
     phase10_roles = {"cost_officer", "finance_manager", "hr_officer", "hr_manager"}
+    phase10_roles |= {"pay_deputy_production", "pay_deputy_owner"}  # 1010
     assert (
         set(roles)
         == set(ROLE_COLUMNS.values())

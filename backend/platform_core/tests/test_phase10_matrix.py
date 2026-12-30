@@ -39,7 +39,7 @@ from platform_core.workforce.models import SkillValidity, WorkforceMember
 
 V100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
 APP = "platform_core"
-HEAD = (APP, "1009_phase10_inactive_member_pay")
+HEAD = (APP, "1011_phase10_estimated_time")
 V101 = "1005_phase10_labour_overhead"
 BEFORE = (APP, "1003_phase10_rollback_guard")
 BEFORE_1008 = (APP, "1007_phase10_owner_review")
@@ -57,8 +57,11 @@ COLUMNS = {
     "OA": "owner_admin",
     "MGT": "management_viewer",
     "PM": "production_manager",
+    "DPM": "pay_deputy_production",
+    "DOA": "pay_deputy_owner",
 }
 NEW = ("cost_officer", "finance_manager", "hr_officer", "hr_manager")
+DEPUTIES = ("pay_deputy_production", "pay_deputy_owner")
 # permission -> (flags, holders); MBS = fresh MFA, business approval, maker != checker
 GOLDEN: dict[str, tuple[str, str]] = {
     "costing.rate.read": ("", "COST FIN"),
@@ -81,12 +84,14 @@ GOLDEN: dict[str, tuple[str, str]] = {
     "hr.performance.read": ("", ""),
     "hr.labour_rate.run": ("M", "HRO"),
     "hr.payroll.read": ("M", "HRO HRM OA"),
-    "hr.payroll_request.read": ("M", "HRO HRM OA PM"),
+    "hr.payroll_request.read": ("M", "HRO HRM OA PM DPM DOA"),
     "hr.payroll_request.create": ("", "HRO"),
-    "hr.payroll_request.decide": ("MBS", "HRM OA PM"),
+    "hr.payroll_request.decide": ("MBS", "HRM OA PM DPM DOA"),
     "hr.payroll_performance.decide": ("MBS", "PM"),
     "hr.payroll_hr.decide": ("MBS", "HRM"),
     "hr.payroll_management.decide": ("MBS", "OA"),
+    "hr.payroll_performance.deputise": ("MBS", "DPM"),
+    "hr.payroll_management.deputise": ("MBS", "DOA"),
     "analytics.metric.read": ("", "OA MGT"),
     "analytics.metric.manage": ("", ""),
     "analytics.metric.approve": ("MBS", ""),
@@ -114,14 +119,15 @@ def test_every_permission_of_the_contract_is_in_the_matrix_with_its_mfa_flag() -
     for _path, _method, op in contract._operations():
         name, mfa = op["x-aleekhan-permission"], op.get("x-aleekhan-mfa-step-up", False)
         assert asked.setdefault(name, mfa) is mfa, name
-        asked.update(dict.fromkeys(op.get("x-aleekhan-stage-permissions", {}).values(), True))
+        for key in ("stage", "deputy"):
+            asked.update(dict.fromkeys(op.get(f"x-aleekhan-{key}-permissions", {}).values(), True))
         for more in op.get("x-aleekhan-additional-permissions", []):
             assert more in GOLDEN, more
-    assert set(pay.STAGE_PERMISSION.values()) <= set(asked)
+    assert {*pay.STAGE_PERMISSION.values(), *pay.DEPUTY_PERMISSION.values()} <= set(asked)
     asked.update({"costing.breakdown.read": False, "costing.margin.read": False})  # permissions of fields
     assert {a: "M" in of for a, (of, _who) in GOLDEN.items()} == asked
     text = contract.PLANNED_PATH.read_text(encoding="utf-8")
-    verbs = "read|propose|manage|approve|review|issue|run|create|decide"
+    verbs = "read|propose|manage|approve|review|issue|run|create|decide|deputise"
     named = set(re.findall(rf"\b(?:costing|hr|analytics)\.[a-z_]+\.(?:{verbs})\b", text))
     assert named == set(GOLDEN)
     assert set(w.PERMISSIONS) == {*GOLDEN, "commercial.order.read"}
@@ -146,7 +152,8 @@ def test_the_database_holds_the_golden_matrix_and_nobody_is_assigned() -> None:
     ours = Permission.objects.filter(action__regex=r"^(costing|hr|analytics)[.]")
     assert {p.action: flags(p) for p in ours} == {a: of for a, (of, _who) in GOLDEN.items()}
     assert {(p.matrix_version, p.decision_id, p.module == p.action.split(".")[0]) for p in ours} == {
-        ("10.0", "DEC-068", True)
+        ("10.0", "DEC-068", True),
+        ("10.3", "DEC-022", True),  # 1010, P10-D18
     }
     rows = RolePermission.objects.filter(permission__in=ours)
     held: dict[str, set[str]] = {}
@@ -157,14 +164,15 @@ def test_the_database_holds_the_golden_matrix_and_nobody_is_assigned() -> None:
     roles = {r.code: r for r in Role.objects.filter(code__in=list(COLUMNS.values()))}
     versions = {c: r.matrix_version for c, r in roles.items()}
     moved = {"hr_officer": "10.1", "production_manager": "10.1", "owner_admin": "10.2"}  # 1005, 1007
+    moved |= dict.fromkeys(DEPUTIES, "10.3")  # 1010
     assert versions == {c: moved.get(c, "10.0") for c in COLUMNS.values()}
-    assert {(roles[c].kind, roles[c].status, roles[c].provenance) for c in NEW} == {
+    assert {(roles[c].kind, roles[c].status, roles[c].provenance) for c in (*NEW, *DEPUTIES)} == {
         ("BUSINESS", "ACTIVE", "MIGRATION_SEED")
     }
     # the new roles hold nothing of another module
-    others = RolePermission.objects.filter(role__code__in=NEW).exclude(permission__in=ours)
+    others = RolePermission.objects.filter(role__code__in=(*NEW, *DEPUTIES)).exclude(permission__in=ours)
     assert not others.exists()
-    assert not RoleAssignment.objects.filter(role__code__in=NEW).exists()  # DEC-003
+    assert not RoleAssignment.objects.filter(role__code__in=(*NEW, *DEPUTIES)).exists()  # DEC-003
 
 
 @db
@@ -172,7 +180,7 @@ def test_pay_is_read_by_hr_and_the_owner_and_decided_by_the_named_roles_only() -
     pay_actions = [a for a in GOLDEN if a.startswith("hr.payroll")]
     rows = RolePermission.objects.filter(permission_id__in=pay_actions)
     assert set(rows.values_list("role__code", flat=True)) == {
-        "hr_officer", "hr_manager", "owner_admin", "production_manager",
+        "hr_officer", "hr_manager", "owner_admin", "production_manager", *DEPUTIES,
     }  # fmt: skip
     assert set(rows.filter(permission_id=pay.PAY_READ).values_list("role__code", flat=True)) == {
         "hr_officer", "hr_manager", "owner_admin",
@@ -181,6 +189,8 @@ def test_pay_is_read_by_hr_and_the_owner_and_decided_by_the_named_roles_only() -
     for code, held in (
         ("owner_admin", decider | {pay.PAY_READ, "hr.payroll_management.decide"}),
         ("production_manager", decider | {"hr.payroll_performance.decide"}),
+        ("pay_deputy_production", decider | {"hr.payroll_performance.deputise"}),
+        ("pay_deputy_owner", decider | {"hr.payroll_management.deputise"}),
     ):
         mine = RolePermission.objects.filter(role__code=code, permission__action__startswith="hr.")
         assert set(mine.values_list("permission_id", flat=True)) == held
@@ -277,6 +287,7 @@ def test_each_role_can_do_its_operations_and_no_other(http: None, settings: Any)
         "getEstimate", "listEstimates",
     }  # fmt: skip
     assert done["production_manager"] == asks
+    assert done["pay_deputy_production"] == done["pay_deputy_owner"] == asks
     assert not PayAccessLog.objects.exists()  # every person asked for is unknown
 
 
@@ -548,7 +559,7 @@ def test_down_is_refused_while_a_person_holds_a_new_role(role: str) -> None:
     try:
         with pytest.raises(RuntimeError, match=rf"PHASE10_MATRIX_ROLLBACK_REFUSED: .*{role}"):
             _migrate(BEFORE)
-        # 1009 to 1005 went first, then 1004 refused
+        # 1011 to 1005 went first, then 1004 refused
         assert "1004_phase10_matrix_v100" in _applied() and V101 not in _applied()
         assert Role.objects.filter(code__in=NEW).count() == 4
     finally:
@@ -619,7 +630,8 @@ def test_1007_goes_down_and_up_also_while_the_owner_role_is_held() -> None:
         _migrate(BEFORE_1008)
         schema_1007 = _snapshot()
         _migrate((APP, "1006_phase10_jobs"))
-        assert full - grants() == mine and grants() < full
+        deputies = {(r, a) for r in DEPUTIES for a in HELD[r]}  # 1010 went first
+        assert full - grants() == mine | deputies and grants() < full
         assert _snapshot() == schema_1007  # no guard, no table
         down = {r[0]: r[3] for r in _catalogue()["roles"]}
         up = {r[0]: r[3] for r in catalogue["roles"]}

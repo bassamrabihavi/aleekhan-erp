@@ -102,6 +102,13 @@ f.pay_decision(req, 'PERFORMANCE_REVIEW', decision='REJECT')
 "
 expect_denied "app: DISABLE the guard of inactive persons" "$APP" "ALTER TABLE hr_pay_change_decision DISABLE TRIGGER trg_hr_pay_change_decision_active"
 
+echo "== app role: a deputy decides only for the person he stands in for (P10-D18); labels of estimates (DEC-011)"
+expect_denied "app: replace the rule who holds a stage" "$APP" "CREATE OR REPLACE FUNCTION phase10_holders_of(p_action text) RETURNS SETOF uuid LANGUAGE sql AS 'SELECT id FROM platform_user'"
+expect_denied "app: DISABLE the guard of deputies" "$APP" "ALTER TABLE hr_pay_change_decision DISABLE TRIGGER trg_hr_pay_change_decision_deputy"
+expect_denied "app: DISABLE the second approval of deputies" "$APP" "ALTER TABLE platform_approval_request DISABLE TRIGGER trg_approval_request_pay_deputy"
+expect_ok "app: ask who holds a stage" "$APP" "SELECT count(*) FROM phase10_holders_of('hr.payroll_performance.decide')"
+expect_denied "app: DISABLE the label of estimated times" "$APP" "ALTER TABLE costing_estimate DISABLE TRIGGER trg_costing_estimate_time"
+
 echo "== readonly role: no pay (10.7)"
 for t in hr_pay_record hr_pay_change_request hr_pay_change_decision hr_pay_access_log hr_labour_rate_run \
   hr_labour_rate_run_input hr_pay_record_period_v costing_rate_revision costing_estimate costing_estimate_line \

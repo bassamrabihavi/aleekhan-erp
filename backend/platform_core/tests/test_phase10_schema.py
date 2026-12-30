@@ -203,6 +203,10 @@ def test_money_and_pay_columns_are_known_to_the_redaction_guard_and_pay_is_only_
     )} == {"pay_record_id", "member_id", "effective_from", "effective_to"}  # fmt: skip
 
 
+LATER_COLUMNS = {"costing_estimate": ["estimated_time"]}  # guarded by 1011 (test_phase10_estimated_time)
+
+
+@db
 def test_every_column_of_a_mutable_table_is_immutable_stamped_or_bookkeeping() -> None:
     assert set(GUARDS.IMMUTABLE) == set(GUARDS.MUTABLE)
     for m in MODELS:
@@ -211,6 +215,7 @@ def test_every_column_of_a_mutable_table_is_immutable_stamped_or_bookkeeping() -
             continue
         covered = [*GUARDS.IMMUTABLE[t], *GUARDS.FREE.get(t, ())]
         covered += [c for _s, cols in GUARDS.STAMPED.get(t, ()) for c in cols]
+        covered += LATER_COLUMNS.get(t, [])
         covered += [*GUARDS.BOOKKEEPING, *([GUARDS.STATE[t]] if t in GUARDS.STATE else [])]
         assert sorted(covered) == sorted(str(fl.column) for fl in m._meta.concrete_fields), t
 
@@ -1533,6 +1538,9 @@ def test_a_line_and_a_backdated_end_of_its_price_never_both_succeed() -> None:
 
 
 # ======================================================================================== migrations
+V103 = import_module("platform_core.migrations.1010_phase10_pay_deputies")
+# on tables of PHASE_01: 1008 (P10-D17) and 1010 (P10-D18)
+LATER_TRIGGERS = {"trg_role_permission_pay_read", "trg_approval_request_pay_deputy"}
 P10 = {"1001_phase10_schema", "1002_phase10_db_guards", "1003_phase10_rollback_guard"}
 
 
@@ -1540,11 +1548,13 @@ def without_v100(catalogue: dict[str, list[tuple[Any, ...]]]) -> dict[str, list[
     """The catalogue as the reverse of 1005 and 1004 leaves it."""
     return {
         "sources": catalogue["sources"],
-        "permissions": [p for p in catalogue["permissions"] if p[0] not in MATRIX.PERMISSIONS],
+        "permissions": [
+            p for p in catalogue["permissions"] if p[0] not in {**MATRIX.PERMISSIONS, **V103.PERMISSIONS}
+        ],
         "roles": [
             (code, kind, status, {**V101.PREVIOUS_VERSIONS, **MATRIX.PREVIOUS_VERSIONS}.get(code, version))
             for code, kind, status, version in catalogue["roles"]
-            if code not in MATRIX.ROLES
+            if code not in {**MATRIX.ROLES, **V103.ROLES}
         ],
     }
 
@@ -1572,7 +1582,7 @@ def test_migrate_down_and_up_restores_the_same_schema_and_touches_nothing_else()
     assert _catalogue() == catalogue
     # the only difference to 0063 is the PHASE_10 objects and the list of the owner's approvals in three
     # functions (1005, DEC-022): no existing table, trigger or other function changed.
-    # 1008 (P10-D17): the guard of role assignments, and one trigger on the grants of a role
+    # 1008 (P10-D17): the guard of role assignments; LATER_TRIGGERS
     own = {*TABLES, "hr_pay_record_period_v"}
     for part, rows in full.items():
         mine = {r[0] for r in rows} - {r[0] for r in down[part]}
@@ -1583,8 +1593,8 @@ def test_migrate_down_and_up_restores_the_same_schema_and_touches_nothing_else()
                 "platform_role_assignment_guard",  # 1008, P10-D17
             }
         else:
-            if part == "triggers":  # 1008: the one new trigger on an existing table
-                old = [r for r in old if r[1] != "trg_role_permission_pay_read"]
+            if part == "triggers":
+                old = [r for r in old if r[1] not in LATER_TRIGGERS]
             assert old == down[part], part
         assert mine <= own if part != "functions" else all(n.startswith("phase10_") for n in mine), part
 

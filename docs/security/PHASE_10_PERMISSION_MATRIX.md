@@ -1,9 +1,10 @@
-# Permission matrix v10.2 — PHASE_10 (costing, HR and pay, metrics)
+# Permission matrix v10.3 — PHASE_10 (costing, HR and pay, metrics)
 Status: P10-D1 option (a), **approved by the employer 2026-12-24 08:23 UTC** (applied since 2026-12-23 02:35 UTC as a default).
 A later answer becomes a new matrix version. Seeded by
 `backend/platform_core/migrations/1004_phase10_matrix_v100.py` (v10.0) and `1005_phase10_labour_overhead.py` (v10.1:
 `hr.labour_rate.run` for `hr_officer`, and the approvers of a pay change for `production_manager` and `owner_admin`) and
-`1007_phase10_owner_review.py` (v10.2: `costing.estimate.review` and the reads of estimates and their amounts for `owner_admin`, P10-D16 PROVISIONAL; temporary numbers, reversible), pinned by
+`1007_phase10_owner_review.py` (v10.2: `costing.estimate.review` and the reads of estimates and their amounts for `owner_admin`, P10-D16 PROVISIONAL) and `1010_phase10_pay_deputies.py`
+(v10.3: the two deputies, P10-D18; temporary numbers, reversible), pinned by
 `backend/platform_core/tests/test_phase10_matrix.py`, which also reads the table below. To be moved into
 `PERMISSION_MATRIX_DRAFT.md` when the phases are merged. Conventions as there: `MFA` = fresh MFA, `BA` = business
 approval, `SoD` = maker ≠ checker, enforced by the engine. Scope: GLOBAL for every row.
@@ -11,41 +12,43 @@ approval, `SoD` = maker ≠ checker, enforced by the engine. Scope: GLOBAL for e
 **No person is assigned to a new role** (DEC-003). People who already hold one of the seven existing roles get the new
 cells of that role as soon as the migration runs.
 
-New roles (BUSINESS): `cost_officer` (COST), `finance_manager` (FIN), `hr_officer` (HRO), `hr_manager` (HRM). Existing roles
+New roles (BUSINESS): `cost_officer` (COST), `finance_manager` (FIN), `hr_officer` (HRO), `hr_manager` (HRM), and since v10.3 `pay_deputy_production` (DPM) and `pay_deputy_owner` (DOA). Existing roles
 that gain cells: `commercial_officer` (CO), `commercial_manager` (CM), `supply_officer` (SO), `supply_manager` (SM),
 `owner_admin` (OA), `management_viewer` (MGT), `production_manager` (PM). Every other role holds nothing of PHASE_10.
 
-| Permission | Flags | COST | FIN | HRO | HRM | CO | CM | SO | SM | OA | MGT | PM |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `costing.rate.read` |  | ● | ● | — | — | — | — | — | — | — | — | — |
-| `costing.rate.propose` |  | ● | — | — | — | — | — | — | — | — | — | — |
-| `costing.rate.approve` | MFA, BA, SoD | — | ● | — | — | — | — | — | — | — | — | — |
-| `costing.material_price.read` |  | ● | ● | — | — | — | — | ● | ● | — | — | — |
-| `costing.material_price.propose` |  | — | — | — | — | — | — | ● | — | — | — | — |
-| `costing.material_price.approve` | MFA, BA, SoD | — | — | — | — | — | — | — | ● | — | — | — |
-| `costing.estimate.read` |  | ● | ● | — | — | ● | ● | — | — | ● | — | — |
-| `costing.estimate.manage` |  | ● | — | — | — | — | — | — | — | — | — | — |
-| `costing.estimate.review` | SoD | — | ● | — | — | — | — | — | — | ● | — | — |
-| `costing.breakdown.read` |  | ● | ● | — | — | — | — | — | — | ● | — | — |
-| `costing.margin.read` |  | ● | ● | — | — | — | ● | — | — | ● | — | — |
-| `costing.quote.read` |  | — | — | — | — | ● | ● | — | — | — | — | — |
-| `costing.quote.manage` |  | — | — | — | — | ● | ● | — | — | — | — | — |
-| `costing.quote.issue` | MFA, BA, SoD | — | — | — | — | — | ● | — | — | — | — | — |
-| `hr.skill.read` |  | — | — | ● | ● | — | — | — | — | — | — | — |
-| `hr.skill.manage` |  | — | — | ● | — | — | — | — | — | — | — | — |
-| `hr.skill.approve` | MFA, BA, SoD | — | — | — | ● | — | — | — | — | — | — | — |
-| `hr.performance.read` |  | — | — | — | — | — | — | — | — | — | — | — |
-| `hr.labour_rate.run` | MFA | — | — | ● | — | — | — | — | — | — | — | — |
-| `hr.payroll.read` | MFA | — | — | ● | ● | — | — | — | — | ● | — | — |
-| `hr.payroll_request.read` | MFA | — | — | ● | ● | — | — | — | — | ● | — | ● |
-| `hr.payroll_request.create` |  | — | — | ● | — | — | — | — | — | — | — | — |
-| `hr.payroll_request.decide` | MFA, BA, SoD | — | — | — | ● | — | — | — | — | ● | — | ● |
-| `hr.payroll_performance.decide` | MFA, BA, SoD | — | — | — | — | — | — | — | — | — | — | ● |
-| `hr.payroll_hr.decide` | MFA, BA, SoD | — | — | — | ● | — | — | — | — | — | — | — |
-| `hr.payroll_management.decide` | MFA, BA, SoD | — | — | — | — | — | — | — | — | ● | — | — |
-| `analytics.metric.read` |  | — | — | — | — | — | — | — | — | ● | ● | — |
-| `analytics.metric.manage` |  | — | — | — | — | — | — | — | — | — | — | — |
-| `analytics.metric.approve` | MFA, BA, SoD | — | — | — | — | — | — | — | — | — | — | — |
+| Permission | Flags | COST | FIN | HRO | HRM | CO | CM | SO | SM | OA | MGT | PM | DPM | DOA |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `costing.rate.read` |  | ● | ● | — | — | — | — | — | — | — | — | — | — | — |
+| `costing.rate.propose` |  | ● | — | — | — | — | — | — | — | — | — | — | — | — |
+| `costing.rate.approve` | MFA, BA, SoD | — | ● | — | — | — | — | — | — | — | — | — | — | — |
+| `costing.material_price.read` |  | ● | ● | — | — | — | — | ● | ● | — | — | — | — | — |
+| `costing.material_price.propose` |  | — | — | — | — | — | — | ● | — | — | — | — | — | — |
+| `costing.material_price.approve` | MFA, BA, SoD | — | — | — | — | — | — | — | ● | — | — | — | — | — |
+| `costing.estimate.read` |  | ● | ● | — | — | ● | ● | — | — | ● | — | — | — | — |
+| `costing.estimate.manage` |  | ● | — | — | — | — | — | — | — | — | — | — | — | — |
+| `costing.estimate.review` | SoD | — | ● | — | — | — | — | — | — | ● | — | — | — | — |
+| `costing.breakdown.read` |  | ● | ● | — | — | — | — | — | — | ● | — | — | — | — |
+| `costing.margin.read` |  | ● | ● | — | — | — | ● | — | — | ● | — | — | — | — |
+| `costing.quote.read` |  | — | — | — | — | ● | ● | — | — | — | — | — | — | — |
+| `costing.quote.manage` |  | — | — | — | — | ● | ● | — | — | — | — | — | — | — |
+| `costing.quote.issue` | MFA, BA, SoD | — | — | — | — | — | ● | — | — | — | — | — | — | — |
+| `hr.skill.read` |  | — | — | ● | ● | — | — | — | — | — | — | — | — | — |
+| `hr.skill.manage` |  | — | — | ● | — | — | — | — | — | — | — | — | — | — |
+| `hr.skill.approve` | MFA, BA, SoD | — | — | — | ● | — | — | — | — | — | — | — | — | — |
+| `hr.performance.read` |  | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| `hr.labour_rate.run` | MFA | — | — | ● | — | — | — | — | — | — | — | — | — | — |
+| `hr.payroll.read` | MFA | — | — | ● | ● | — | — | — | — | ● | — | — | — | — |
+| `hr.payroll_request.read` | MFA | — | — | ● | ● | — | — | — | — | ● | — | ● | ● | ● |
+| `hr.payroll_request.create` |  | — | — | ● | — | — | — | — | — | — | — | — | — | — |
+| `hr.payroll_request.decide` | MFA, BA, SoD | — | — | — | ● | — | — | — | — | ● | — | ● | ● | ● |
+| `hr.payroll_performance.decide` | MFA, BA, SoD | — | — | — | — | — | — | — | — | — | — | ● | — | — |
+| `hr.payroll_hr.decide` | MFA, BA, SoD | — | — | — | ● | — | — | — | — | — | — | — | — | — |
+| `hr.payroll_management.decide` | MFA, BA, SoD | — | — | — | — | — | — | — | — | ● | — | — | — | — |
+| `hr.payroll_performance.deputise` | MFA, BA, SoD | — | — | — | — | — | — | — | — | — | — | — | ● | — |
+| `hr.payroll_management.deputise` | MFA, BA, SoD | — | — | — | — | — | — | — | — | — | — | — | — | ● |
+| `analytics.metric.read` |  | — | — | — | — | — | — | — | — | ● | ● | — | — | — |
+| `analytics.metric.manage` |  | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| `analytics.metric.approve` | MFA, BA, SoD | — | — | — | — | — | — | — | — | — | — | — | — | — |
 
 Nobody holds, on purpose:
 | Permission | Why |
@@ -154,14 +157,29 @@ PROVISIONAL (DEC-068 default, 2026-12-28 15:05 UTC), option (a), migration `1008
 - **Assignments that are active already**: 1008 changes none. It refuses to run (`PHASE10_PAY_ROLE_NOT_APPROVED`, names the role) while one of a role
   that reads pay never needed an approval, except the first owner. No person holds `hr_officer` yet.
 
-## A request about a decider himself
-Nobody decides a request about himself, and nobody decides two stages of one request.
-- About the production manager: the request does not exist for him: not in his list, and 404 when he opens or decides it. It waits at the performance stage until
-  **another person with the role `production_manager`** decides. The owner, HR and the system never step in.
-- About the owner: he sees it, because he may read all pay, and gets 403 (`OWN_RECORD`) when he decides. It passes the first two stages and waits at the last one until **another person with `owner_admin`** decides.
-- A submitted request cannot be withdrawn (only a draft can), so without a second holder of the role it stays open without any
-  effect. Assigning the role to a second person waits for an approval (above). A person who then decides an earlier stage cannot
-  decide a later one. Whether a named deputy should exist is a question for the employer.
+## A request about a decider himself: the deputies (P10-D18, decided by the employer 2026-12-30)
+Nobody decides a request about himself, and nobody decides two stages of one request. Therefore the production manager's stage and the owner's stage
+each have a **named deputy**: a user with the role `pay_deputy_production` or `pay_deputy_owner`. No name is in the code; the employer names them before real pay is entered.
+- **What a deputy sees**: only a request about somebody who holds that stage himself, only while it waits at that stage. Any other request is unknown to him (404).
+  No pay record, labour rate, estimate or list of employees. Each view of the amount is logged; list, view and decision need a fresh MFA.
+- **Naming** is the ordinary assignment of a role: audited, revocable, may have an end date, scope GLOBAL (with another scope it has no effect). It is active
+  only after a second person approved it. **The owner cannot approve it alone, also not for the first deputy** (DEC-055 does not apply to these two roles).
+- **He is never** the requester, the person concerned or an earlier decider (403 with the known reasons; 404 for a request about himself). His decisions carry
+  `as_deputy` in the audit.
+- **`waiting_for`** in list and view says who can decide now: `STAGE_HOLDER`, `DEPUTY`, `DEPUTY_MISSING` (it is about the holder, and nobody is named who may decide), `STAGE_HOLDER_MISSING`.
+
+| Case | What happens |
+|---|---|
+| Two production managers | The other one may decide a request about the first, as before; the deputy may as well. Whoever is first decides. The deputy stands in for both |
+| The person holds both roles | Each stage has its deputy. One person who is deputy for both decides only one of them; for the other a second person is needed |
+| The deputy leaves or his account is off | The request waits (`DEPUTY_MISSING`); the next deputy finds it. What he decided stays |
+| The person loses the role while the request waits | It is a request like any other: a new holder decides, the deputy no longer sees it |
+| The person's account is off, the role is not revoked | Still his deputy |
+| A request about the HR manager | The HR stage has no deputy (not asked): another HR manager decides, or it waits (`STAGE_HOLDER_MISSING`) |
+| A request about a deputy | An ordinary one |
+
+- About the owner: he sees it, because he may read all pay, and gets 403 (`OWN_RECORD`) when he decides. The production manager does not see one about himself.
+- A submitted request cannot be withdrawn (only a draft can), so it waits until somebody who may decides it.
 - The rule compares the user with the user linked to the roster entry of the person. **Without that link the system cannot know that
   the request is about him**: link the roster entries of the production manager and the owner before pay is used.
 

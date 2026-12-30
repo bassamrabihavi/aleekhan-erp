@@ -718,15 +718,15 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   (expiry ascending, lots without expiry last) — server-side, so the filter and the order hold across pages.
 - `CONTRACT_VERSION` = `0.18.0-draft`. Tests: `test_api_phase06_contract.py`, `test_phase06_integration.py`.
 
-## PHASE_10 / 10.4, 10.3b to 10.3k (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.11.0-draft)
+## PHASE_10 / 10.4, 10.3b to 10.3l (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.12.0-draft)
 
 Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 48 of 49 operations are routed;
 `GET /hr/performance-summary` waits for PHASE_07 and is not (404). The merge into `openapi-draft.yaml` is open.
 
-- **Roles**: matrix v10.2, seeded by migrations 1004, 1005 and 1007 ([PHASE_10_PERMISSION_MATRIX.md](../security/PHASE_10_PERMISSION_MATRIX.md);
+- **Roles**: matrix v10.3, seeded by migrations 1004, 1005, 1007 and 1010 ([PHASE_10_PERMISSION_MATRIX.md](../security/PHASE_10_PERMISSION_MATRIX.md);
   P10-D1 (a), approved by the employer 2026-12-24). No person is assigned to a new role; without a role every operation answers 403. A pay
-  request is decided by the production manager, then the HR manager, then the owner (`owner_admin`). A request about the only
-  holder of the role of its stage waits there (matrix document, "A request about a decider himself").
+  request is decided by the production manager, then the HR manager, then the owner (`owner_admin`). A request about somebody who
+  holds the performance or management stage himself can be decided by his named deputy (10.3l, P10-D18; matrix document, "A request about a decider himself").
 - **Assigning a role that reads pay** (10.3j, P10-D17, PROVISIONAL): the role assignment of PHASE_01 answers `PENDING_APPROVAL` also for `hr_officer` and any
   other role with `hr.payroll.read`; it gives no right until a second person approves (matrix document).
 - **Order**: rate limit, session, permission (+ fresh MFA), `Idempotency-Key`, `If-Match`, body, engine. A
@@ -740,6 +740,10 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 48 of 49 op
   kept for the `Idempotency-Key`: after the person is active again, send a new key. A change approved before takes effect on its day.
 - **Pay decisions**: a request that the caller's list hides is 404 like an unknown id, whatever its version or
   stage, and the attempt is audited.
+- **`waiting_for`** (10.3l) in list and view of a pay request: `STAGE_HOLDER`, `DEPUTY`, `DEPUTY_MISSING`, `STAGE_HOLDER_MISSING`, or null at no decision stage. It is worked out at each read
+  from the roles of that moment; answers of writes do not have it.
+- **Deputies** (10.3l): roles `pay_deputy_production` and `pay_deputy_owner`, assigned with the role assignment of PHASE_01. It answers `PENDING_APPROVAL`;
+  `bootstrap-approve` is 403 `SELF_APPROVAL_FORBIDDEN` for them.
 - **Pay**: `POST /hr/pay-change-requests/{id}/view` also answers a decider without `hr.payroll.read`, only while the request waits at
   his stage and is not about himself; otherwise 404. One about himself is not in his list either.
   List and view carry `member_name` (roster label) for whoever may read the request (REV-1262); the answers of writes do not,
@@ -780,6 +784,8 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 48 of 49 op
 - **May the caller review it** (10.3k): `may_review` next to `review_by` = the role fits, he did not make it, and it is CALCULATED, COMPLETE and not outdated (in the
   list: not `known_outdated`). A missing fresh MFA does not make it false. Both fields are absent without `costing.margin.read` (commercial officer).
   The owner reads estimates with their amounts (matrix v10.2); those with a hidden rate only with a fresh MFA, and each such read is logged.
+- **Estimated times** (10.3l, DEC-011 item 7): `estimated_time` on estimate, its lines, list items and offer revisions. true = a time standard with the basis ESTIMATE is behind it;
+  false = not; null = calculated before 10.3l. It refuses nothing, and it is shown when the amounts are hidden (the lines are not).
 - **Basis of an estimate** (10.3f, P10-D15, PROVISIONAL): `GET /costing/estimate-bases` needs `costing.estimate.manage`. Names, numbers and ids of the active
   style revisions with an approved BOM and OPC revision; every word of `q` is part of a name (type, category, product, style) or a number, Persian digits too; in the order of the names; `style_of_revision_id` = the present basis of the style of any
   revision, so from an outdated estimate. `getEstimate` has `basis` (the names) for holders of this permission only.

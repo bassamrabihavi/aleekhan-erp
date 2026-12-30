@@ -108,17 +108,22 @@ def pay_request_summary(r: PayChangeRequest) -> dict[str, Any]:
     }
 
 
-def pay_request_item(r: PayChangeRequest) -> dict[str, Any]:
-    """For the two reads, whose answers are not stored: with the roster label of the person (REV-1262)."""
-    return {**pay_request_summary(r), "member_name": r.member.display_label}
+def pay_request_item(r: PayChangeRequest, waiting_for: str | None) -> dict[str, Any]:
+    """For the two reads, whose answers are not stored: with the roster label of the person (REV-1262) and who
+    can decide it now (P10-D18); ``None`` = it is at no decision stage."""
+    return {**pay_request_summary(r), "member_name": r.member.display_label, "waiting_for": waiting_for}
 
 
 @sensitive_variables("value")
 def pay_request(
-    r: PayChangeRequest, value: Decimal, decisions: Sequence[PayChangeDecision], access_log_id: uuid.UUID
+    r: PayChangeRequest,
+    value: Decimal,
+    decisions: Sequence[PayChangeDecision],
+    access_log_id: uuid.UUID,
+    waiting_for: str | None,
 ) -> dict[str, Any]:
     return {
-        **pay_request_item(r),
+        **pay_request_item(r, waiting_for),
         "proposed_salary_value": dec(value),
         "reason": r.reason,
         "requested_by": str(r.requested_by_id),

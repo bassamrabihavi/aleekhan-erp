@@ -139,6 +139,7 @@ def create_estimate(
                 price_revision_id=ln.price_id,
                 amount_rial=ln.amount,
                 problem=ln.problem,
+                estimated_time=ln.estimated_time,
                 created_by_id=caller.user_id,
             )
             for n, (ln, shown) in enumerate(zip(result.lines, stored, strict=True), 1)

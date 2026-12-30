@@ -74,6 +74,12 @@ fingerprint() {  # rows and content of every table, state of every trigger
   done
   admin -d "$1" -c "SELECT 'triggers', count(*), md5(string_agg(tgrelid::regclass || tgname || tgenabled::text, ',' ORDER BY tgrelid::regclass::text, tgname)) FROM pg_trigger WHERE NOT tgisinternal"
 }
+kept() {  # what a refused way back must not change. The label of 1011 goes with its column: 1011 is undone before 1005 refuses
+  fingerprint "$1" | grep -E '^(costing|hr|analytics|platform_audit)_' | grep -vE '^costing_estimate(_line)?[|]'
+  for t in costing_estimate costing_estimate_line; do
+    admin -d "$1" -c "SELECT '$t', count(*), md5(string_agg((to_jsonb(x) - 'estimated_time')::text, E'\n' ORDER BY x.id)) FROM $t x" || return 1
+  done
+}
 CLOSED="costing_estimate costing_estimate_line costing_quote_revision costing_rate_revision hr_labour_rate_run
   hr_labour_rate_run_input hr_pay_access_log hr_pay_change_decision hr_pay_change_request hr_pay_record
   hr_pay_record_period_v platform_idempotency_record"
@@ -164,14 +170,14 @@ new_db "$BASE" && manage "$BASE" migrate platform_core 0063 --noinput >/dev/null
 new_db "${P}_head" && manage "${P}_head" migrate --noinput >/dev/null && schema "${P}_head" >"$WORK/head.sql" || exit 1
 for m in full rows role none; do new_db "${P}_$m" "${P}_head" || exit 1; done
 for m in full rows role; do seed "${P}_$m" "$m" || exit 1; done
-fingerprint "${P}_full" | grep -E '^(costing|hr|analytics|platform_audit)_' >"$WORK/full_before.txt"
+kept "${P}_full" >"$WORK/full_before.txt"
 check "no rows: down to 0063" manage "${P}_none" migrate platform_core 0063 --noinput
 schema "${P}_none" >"$WORK/none.sql"
 check "the schema is that of a new 0063" diff -q "$WORK/base.sql" "$WORK/none.sql"
 check "up again: the schema is that of a new head" forward "${P}_none"
 check "labour rate run or overhead line: 1005 refuses, 1006 is gone" refuses "${P}_full" 0063 PHASE10_LABOUR_ROLLBACK_REFUSED 1005_phase10_labour_overhead
-fingerprint "${P}_full" | grep -E '^(costing|hr|analytics|platform_audit)_' >"$WORK/full_after.txt"
-check "no row of PHASE_10 and no audit row is lost" diff "$WORK/full_before.txt" "$WORK/full_after.txt"
+kept "${P}_full" >"$WORK/full_after.txt"
+check "no row of PHASE_10 and no audit row is lost (the label of estimated times is, with 1011)" diff "$WORK/full_before.txt" "$WORK/full_after.txt"
 check "a person holds a new role: 1004 refuses" refuses "${P}_role" 0063 PHASE10_MATRIX_ROLLBACK_REFUSED 1004_phase10_matrix_v100
 check "other rows: 1003 refuses" refuses "${P}_rows" 0063 PHASE10_ROLLBACK_REFUSED 1003_phase10_rollback_guard
 for m in full role rows; do check "after the refusal, $m: up again to head" forward "${P}_$m"; done

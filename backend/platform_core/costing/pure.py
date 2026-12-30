@@ -23,6 +23,9 @@ Without a rate in force the line has the problem ``RATE_MISSING``, also when the
 order cost have no line and no zero; the estimate names them (``policy.in_overhead_rate``). Packaging that
 is a BOM line is material.
 
+**Estimated times** (DEC-011, item 7): a line that rests on a standard with the basis ESTIMATE is priced like
+any other and says so; the overhead does when one of the labour lines does.
+
 **Undecided rules** become ``COMPONENT_POLICY_MISSING``: a component without a policy, minutes of persons or
 machines measured on a WAIT operation (work and not waiting; the operation has the wrong kind), which of
 several alternatives or price bases counts, whether an optional operation counts and how minutes are divided
@@ -196,6 +199,7 @@ class StandardIn:
     setup_machine_min: Decimal | None
     wait_min: Decimal | None
     revalidation: bool = False  # flagged by engineering: its minutes are not used until a new revision
+    estimated: bool = False  # published with the basis ESTIMATE, not measured (DEC-011, item 7)
 
 
 @dataclass(frozen=True)
@@ -245,6 +249,7 @@ class CostLine:
     rate_id: uuid.UUID | None = None
     price_id: uuid.UUID | None = None
     amount: Decimal | None = None  # rounded, as stored
+    estimated_time: bool = False  # rests on an estimated time standard; a label, no part of the hash
 
     @property
     def stored_qty(self) -> Decimal | None:
@@ -404,6 +409,7 @@ def _timed(
             problem,
             rate_id=rate.id if rate else None,
             amount=amount,
+            estimated_time=std.estimated,
         )
 
     if minutes is None:
@@ -437,6 +443,7 @@ def _operation(op: OperationIn, chosen: bool, inp: CostInputs, policy: CostPolic
                 None,
                 MACHINE_MINUTE if main == C.MACHINE else PERSON_MINUTE,
                 problem,
+                estimated_time=std is not None and std.estimated,
             )
         ]
     uses_machine = is_machine or bool(op.machine_classes)
@@ -484,6 +491,7 @@ def _waiting(op: OperationIn) -> list[CostLine]:
             None,
             PERSON_MINUTE if component in (C.LABOUR, C.SETUP_LABOUR) else MACHINE_MINUTE,
             P.COMPONENT_POLICY_MISSING,
+            estimated_time=std.estimated,
         )
         for component, minutes in measured
         if minutes
@@ -517,6 +525,7 @@ def _overhead(labour: Sequence[CostLine], inp: CostInputs) -> CostLine:
             problem,
             rate_id=rate.id if rate else None,
             amount=round_money(qty * rate.amount) if rate and qty is not None else None,
+            estimated_time=any(ln.estimated_time for ln in labour),
         )
 
     unknown = {ln.problem for ln in labour if ln.input_qty is None}

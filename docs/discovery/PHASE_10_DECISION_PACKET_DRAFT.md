@@ -306,12 +306,22 @@ Due before a person gets the role.
    HR officer only. **Open question:** should this exception end for roles that read pay?
 
 ## P10-D18 (P1) — who decides a pay change about the production manager or the owner
-Asked 2026-12-30 13:20 UTC. **ANSWERED by the employer 2026-12-30 13:41 UTC: (b), a named deputy.** State: being built.
+Asked 2026-12-30 13:20 UTC. **ANSWERED by the employer 2026-12-30 13:41 UTC: (b), a named deputy.** State: built in 10.3l (server); nobody is named.
 Nobody decides a request about himself.
 - (a) A second person with the same role. Without one the request waits without end (the behaviour before).
 - (b) **A named deputy for each of the two, who sees and decides only these requests. Chosen.** The names are the employer's to give and are
   asked before real pay is entered.
 - (c) The stage of the person himself falls away and the other two decide: two approvals instead of three.
+
+### Built in 10.3l — our own choices, the answer does not name them
+1. A deputy is a role (`pay_deputy_production`, `pay_deputy_owner`), given to a named user like any other role. It counts only for a request about somebody who holds
+   that stage himself, at that stage.
+2. Naming him needs a second person. **The owner cannot name his own deputy alone, also not the first one** (the exception of DEC-055 does not apply to these two roles).
+   So a person with the role `workflow_approver`, or a second owner, must exist first.
+3. A second production manager or owner may still decide too, as before. Whoever is first decides.
+4. A request about the HR manager has no deputy: only another HR manager decides it. Not asked. **Open question.**
+5. Without a deputy the request waits and says so (`DEPUTY_MISSING`).
+**Still open:** the two names. Limit: the owner can make a second account of his own the approver (P10-D19, way 2); this rule does not close that.
 
 ## P10-D19 (P1) — the owner alone can open everybody's pay (REV-1477)
 Not asked yet; due before anyone gets an HR role. DEC-055 lets the owner approve the FIRST holder of a role with a business approval
@@ -323,7 +333,9 @@ The reviewer recommends (b). It does not close way (2) by itself.
 
 ## DEC-011 item 7 — a standard labelled "estimate" (REV-1476)
 No question: the signed DEC-011 already requires the label. The cost estimate therefore says which of its lines rest on an estimated,
-not measured, time. The price itself is not refused. State: being built.
+not measured, time. The price itself is not refused. State: built in 10.3l (server).
+Our own choices: the estimate, its lines, the list and each offer carry the label; everybody who may read the estimate or the offer sees it, also the commercial roles. It is stored
+with the estimate and does not change when the time is measured later (then the estimate is outdated anyway). Estimates of before say "not recorded".
 
 ## Owned elsewhere
 SWU scale and rework credit: DEC-012 follow-up, decided in PHASE_07. Time-study method sheet: DEC-011.

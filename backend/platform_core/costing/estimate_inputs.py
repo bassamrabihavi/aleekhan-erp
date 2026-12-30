@@ -24,7 +24,7 @@ from platform_core.engineering.opc_models import (
     OpcRevision,
     ResourceKind,
 )
-from platform_core.engineering.time_models import StandardStatus, TimeStandard
+from platform_core.engineering.time_models import StandardBasis, StandardStatus, TimeStandard
 from platform_core.material.models import ConversionStatus, MaterialUom, MaterialUomConversion
 from platform_core.material.units import Factor
 from platform_core.product_identity.jalali import TEHRAN
@@ -94,6 +94,7 @@ def _operations(opc: OpcRevision, as_of: dt.date) -> list[OperationIn]:
             s.setup_machine_min_per_batch,
             s.wait_calendar_min,
             s.revalidation_required,
+            s.basis == StandardBasis.ESTIMATE,
         )
 
     return [

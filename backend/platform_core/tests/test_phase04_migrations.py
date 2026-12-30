@@ -29,8 +29,8 @@ BEFORE = (APP, "0038_dec073_dxf_run_retry")
 # or a v6.0 role holder exists - test_phase06_migrations.py / test_phase06_matrix.py)
 # 06.4: 0056 DEC-095 (c) + 0057 REV-0641; 06.6: 0058 + 0059; 06.8: 0060 matrix v6.1 (DEC-015 (a)) + 0061
 # matrix v6.2 (DEC-017 (b)); DEC-011 signed sheet: 0062 matrix v6.3 + 0063 time method columns; PHASE_10
-# (temporary numbers) 1001-1009 on top of 0063
-HEAD = (APP, "1009_phase10_inactive_member_pay")
+# (temporary numbers) 1001-1011 on top of 0063
+HEAD = (APP, "1011_phase10_estimated_time")
 P04_SEED = (APP, "0041_phase04_seed_catalogue")
 GUARDS = import_module("platform_core.migrations.0040_phase04_db_guards")
 SEED = import_module("platform_core.migrations.0041_phase04_seed_catalogue")
@@ -39,6 +39,7 @@ V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
 V62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")  # + warehouse.gap.cancel (DEC-098 (a))
 V100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
+V103 = import_module("platform_core.migrations.1010_phase10_pay_deputies")
 P03 = import_module("platform_core.migrations.0031_phase03_db_guards")
 
 
@@ -142,10 +143,11 @@ def test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema() -> None
         after = _catalogue()
         phase04_sources = {s["code"] for s in SEED.SOURCES}
         v40_roles = set(V40.ROLES) | set(V50.ROLES) | set(V60.ROLES) | set(V100.ROLES)
+        v40_roles |= set(V103.ROLES)
         assert after["permissions"] == [
             p
             for p in catalogue_before["permissions"]
-            if not any(p[0] in v.PERMISSIONS for v in (V40, V50, V60, V100))
+            if not any(p[0] in v.PERMISSIONS for v in (V40, V50, V60, V100, V103))
             and p[0] not in V62.NEW_PERMISSIONS
         ]
         assert after["roles"] == [
