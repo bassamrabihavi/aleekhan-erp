@@ -1,0 +1,63 @@
+{
+  "phase": "PHASE_09",
+  "step": "09.6",
+  "commit_sha": "4973ebb9",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK-AHEAD: PHASE_09 not formally started",
+    "Delivery state of a serial and its order"
+  ],
+  "changes": [
+    "NEW commercial/fulfilment.py, commercial/ports.py, dispatch/commercial_port.py",
+    "CHANGED commercial, product_identity, planning, dispatch services",
+    "CHANGED labels02, ChangesPage, OrdersPage, pages.css, e2e/phase07_server.py, e2e/phase09.spec.ts"
+  ],
+  "migrations": [
+    "0909_phase09_delivery_status"
+  ],
+  "test_evidence": [
+    {
+      "command": "status and races (74 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-6/logs/60_orch_status.log"
+    },
+    {
+      "command": "delivery engine and API flows (95 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-6/logs/61_orch_engine.log"
+    },
+    {
+      "command": "PHASE_09 migrations (10 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-6/logs/62_orch_migrations.log"
+    },
+    {
+      "command": "Playwright phase09.spec.ts (22 + 1 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-6/logs/69_orch_e2e_phase09_order.log"
+    },
+    {
+      "command": "Playwright phase07 specs (36 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-6/logs/65_orch_e2e_phase07.log"
+    }
+  ],
+  "security_evidence": [
+    "roles check 485 passed",
+    "No permission seeded",
+    "Synthetic fixtures only"
+  ],
+  "decisions": [
+    "No decision taken; DEC-020, 127, 128 applied"
+  ],
+  "risks": [
+    "0909 replaces guards of other phases: it must start from their newest text at every merge",
+    "Six open questions stay refused"
+  ],
+  "evidence_paths": [
+    "reports/phase-09/step-6/logs/",
+    "reports/phase-09/step-6/screenshots/"
+  ],
+  "rollback": "reverse 0909, revert the commits",
+  "review_request": "PASS"
+}

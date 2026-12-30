@@ -1,0 +1,4 @@
+# orchestrator, commit 3cb314c0, 2026-12-30T13:19:44Z: pytest --create-db test_phase09_migrations.py
+..........                                                               [100%]
+10 passed in 491.90s (0:08:11)
+exit=0
