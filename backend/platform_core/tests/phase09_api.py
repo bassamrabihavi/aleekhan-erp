@@ -51,7 +51,7 @@ MAY: Final[dict[str, set[str]]] = {
     "matchReceiptDocument": _STORE,
     "resolveFgDiscrepancy": {"wm"},
     "moveFgStock": _STORE,
-    "issueBlockedStock": _STORE,  # with quality.blocked_goods.hand_over of PHASE_08 (notes s.34)
+    "issueBlockedStock": _STORE,  # with quality.blocked_goods.hand_over of PHASE_08 (0808)
     "startFgCount": _STORE,
     "recordFgCountLine": _STORE,
     "submitFgCount": _STORE,

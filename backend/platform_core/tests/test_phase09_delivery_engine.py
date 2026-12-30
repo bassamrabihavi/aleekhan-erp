@@ -62,12 +62,13 @@ from platform_core.models import AuditEvent, OutboxEvent
 from platform_core.product_identity.models import Serial
 from platform_core.production.models import FgReceiptMirror, WorkBatch
 from platform_core.quality import product_models as q
+from platform_core.quality.services import returns as quality_returns
 
 from . import openapi_contract as oc
 from .phase09_delivery_world import DELIVERY_COMMANDS, DELIVERY_READS, Depot, depot
 from .phase09_world import GUARD, NOTE, YEAR, codes, pairs, permission, refused
 from .test_api_contract_planned_phase09 import by_id, fragment
-from .test_phase09_delivery_schema import _triggers_off
+from .test_phase09_delivery_schema import _triggers_off, undone
 
 pytestmark = pytest.mark.django_db
 SCHEMAS = fragment()["components"]["schemas"]
@@ -884,15 +885,92 @@ def test_quality_decides_no_more_than_left_under_a_release(w: Depot) -> None:
     assert not q.QualityReturnDisposition.objects.exists()
 
 
-def test_more_than_left_after_an_earlier_return_stays_in_quarantine(w: Depot) -> None:
-    """REV-0973. PHASE_08 at 67258190 does not subtract other returns of the line yet, so it decides here; its
-    next commit refuses the second decision itself, and then this test changes. Our guard stays behind it."""
+def test_the_numbers_of_a_line_stay_as_first_booked(w: Depot) -> None:
+    """PHASE_08 notes section 31: it refuses a request that says another number for the same line. A wrong
+    departure, a corrected result, a decision and the same goods on another line change nothing in it."""
+    dl = w.document(w.ln, 10)
+    second = w.release(4)
+    w.receive(4, rec=second, loc=w.b)
+    sh = w.gone(7, dl, (w.rec, w.a, 5), (second, w.b, 2))
+    left = {w.rec.pk: 5, second.pk: 2}
+
+    def asks(r: DispatchReturn) -> DispatchReturn:
+        assert _asked(r) == {str(pk): n for pk, n in left.items()}
+        assert partners.shipped_with(line_of(sh).pk) == left
+        return r
+
+    never_left = asks(w.count_in(w.back(sh, 1, "DISPATCH_ENTRY_ERROR"), 1))
+    w.judged(never_left, ("RELEASED", 1, second))
+    w.close(never_left)
+    again = w.gone(1, dl, (w.new_release(never_left), w.a, 1))  # with a line of its own
+    w.deliver(sh, 4, 2, 1)
+    asks(w.count_in(w.refusal(), 1))
+    w.correct(sh, 5, 2)  # the lost piece had arrived
+    asks(w.count_in(w.back(sh, 1), 1))
+    w.correct(sh, 3, 3, 1)  # and now a smaller number
+    asks(w.count_in(w.refusal(), 1))
+    asks(w.count_in(w.back(sh, 2), 2))
+    assert partners.shipped_with(line_of(again).pk) == {w.new_release(never_left).pk: 1}
+
+
+def _one_too_many(w: Depot) -> tuple[DispatchReturn, tuple[str, int, Any]]:
+    """Two left under the second release and the first return of the line took both. The answer is another
+    inspected return and a decision that gives the release a third piece."""
     second, sh = _two_releases(w)
     first, other = w.count_in(w.back(sh, 2), 2), w.count_in(w.back(sh, 1), 1)
     w.judged(first, ("SCRAP", 2, second))
     w.close(first)
-    w.judged(other, ("SCRAP", 1, second))
+    w.inspected(other)
+    return other, ("SCRAP", 1, second)
+
+
+def test_quality_counts_the_earlier_returns_of_the_line(w: Depot) -> None:
+    """REV-1360: the numbers are gross, Quality subtracts. The goods wait for a decision that fits."""
+    other, third = _one_too_many(w)
+    with pytest.raises(AleekhanError) as exc:
+        w.decided(other, third)
+    assert codes(exc.value) == ["RETURN_QUANTITY_EXCEEDED"] and exc.value.detail != GUARD
+    assert not q.QualityReturnDisposition.objects.filter(return_reinspection__return_id=other.pk).exists()
+    refused(lambda: w.close(other, outcomes=[_part("SCRAP", 1)]), R9.RETURN_NOT_REINSPECTED)
+    assert FgStockBalance.objects.get(goods_return=other).on_hand_qty == 1
+    w.decided(other, ("SCRAP", 1, w.rec))
+    assert w.close(other).state == "CLOSED"
+
+
+def test_more_than_left_after_an_earlier_return_stays_in_quarantine(
+    w: Depot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REV-0973: our own guard behind the two checks of Quality, which are switched off here (TEST-ONLY)."""
+    other, third = _one_too_many(w)
+    monkeypatch.setattr(quality_returns, "_within_shipped", lambda _q, _parts: None)
+    with pytest.raises(AleekhanError) as exc:
+        w.decided(other, third)  # their second check, in the database
+    assert exc.value.detail == GUARD and codes(exc.value) == ["RETURN_QUANTITY_EXCEEDED"]
+    _triggers_off("quality_return_disposition_part")
+    w.decided(other, third)
     refused(lambda: w.close(other), R9.RETURN_EXCEEDS_DELIVERED, GUARD)
+
+
+def test_what_quality_refuses_at_the_count_is_said_in_our_words(w: Depot) -> None:
+    """Quality holds a return of the line that the store does not know (it cannot happen through our
+    commands): first one that uses up the pieces, then one with another number for the line."""
+    for qty, gross, reason in ((9, 10, R9.RETURN_EXCEEDS_DELIVERED), (1, 9, R9.STATE_NOT_ALLOWED)):
+        with undone():
+            sh = w.gone(10)
+            w.deliver(sh, 10)
+            r = w.back(sh, 2)
+            w.plant.came_back(
+                [w.rec], qty, "AFTER_ACCEPTANCE", shipped=[(w.rec.pk, gross)], line=line_of(sh).pk
+            )
+            refused(lambda r=r: w.count_in(r, 2), reason)  # type: ignore[misc]
+
+
+def test_a_wrong_grade_is_counted_while_quality_holds_it(w: Depot) -> None:
+    held = p8.hold(w.rec)
+    out = w.call(returns.return_wrongly_graded_stock, w.wm, qc_release_id=w.rec.pk, reason=NOTE)
+    r = DispatchReturn.objects.get(pk=out.id)
+    p8.lift(held)
+    refused(lambda: w.count_in(r, 10), R9.STATE_NOT_ALLOWED)
 
 
 # ====================================================================== wrong receipt

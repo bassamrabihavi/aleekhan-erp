@@ -23,7 +23,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("platform_core", "0807_phase08_incoming_inspection"),
+        ("platform_core", "0808_phase08_matrix_v81"),
     ]
 
     operations = [

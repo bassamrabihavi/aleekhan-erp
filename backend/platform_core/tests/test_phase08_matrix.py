@@ -586,8 +586,11 @@ def _cells() -> set[tuple[Any, ...]]:
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.usefixtures("phase04_tx")
 def test_the_reverse_of_v81_restores_v80_also_with_people_in_the_roles() -> None:
-    schema, catalogue, before = _snapshot(), _catalogue(), _cells()
+    whole, catalogue, before = _snapshot(), _catalogue(), _cells()
     try:
+        _migrate(names.HEAD)  # the empty tables of PHASE_09 on top go first
+        schema = _snapshot()
+        assert _cells() == before
         _migrate((names.APP, names.INCOMING))
         assert names.MATRIX_V81 not in _applied() and names.MATRIX in _applied()
         assert _versions() == {OWNER: "8.0", QAI: "8.0", CM: "8.0", QCI: "8.0", QM: "8.0"} | dict.fromkeys(
@@ -598,7 +601,7 @@ def test_the_reverse_of_v81_restores_v80_also_with_people_in_the_roles() -> None
         assert not _rows("SELECT tgname FROM pg_trigger WHERE tgname LIKE 'trg_role%%' AND tgenabled = 'D'")
     finally:
         _migrate(_leaf())
-    assert (_snapshot(), _catalogue(), _cells()) == (schema, catalogue, before)
+    assert (_snapshot(), _catalogue(), _cells()) == (whole, catalogue, before)
     assert not _rows("SELECT tgname FROM pg_trigger WHERE tgname LIKE 'trg_role%%' AND tgenabled = 'D'")
 
 
@@ -628,7 +631,7 @@ def test_v81_never_replaces_a_newer_version_of_another_phase() -> None:
     finally:
         set_version("7.0")
         _migrate(_leaf())
-    assert _leaf() == names.HEAD
+    assert _leaf() == p09.HEAD
 
 
 @pytest.mark.django_db(transaction=True)

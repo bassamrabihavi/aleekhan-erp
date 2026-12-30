@@ -1,0 +1,29 @@
+# HEAD a15e815a plus the uncommitted follow-up, 2026-12-30T14:19:00Z: ALEEKHAN_TEST_DB_NAME=test_p09_mc1 python -m pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_api_contract.py platform_core/tests/test_api_contract_planned.py platform_core/tests/test_api_contract_planned_phase07.py platform_core/tests/test_api_contract_planned_phase08.py platform_core/tests/test_api_contract_planned_phase09.py platform_core/tests/test_integration_events.py platform_core/tests/test_outbox_event.py platform_core/tests/test_phase06_matrix.py platform_core/tests/test_phase07_matrix.py platform_core/tests/test_phase08_matrix.py platform_core/tests/test_api_phase02_integration_access.py platform_core/tests/test_phase01_schema.py platform_core/tests/test_phase01_step5_backend.py platform_core/tests/test_phase01_step7_dec056_v13.py platform_core/tests/test_phase02_schema.py
+........................................................................ [ 23%]
+........................................................................ [ 46%]
+.............FF......................................................... [ 69%]
+........................................................................ [ 92%]
+.........................                                                [100%]
+=================================== FAILURES ===================================
+______ test_the_reverse_of_v81_restores_v80_also_with_people_in_the_roles ______
+platform_core/tests/test_phase08_matrix.py:597: in test_the_reverse_of_v81_restores_v80_also_with_people_in_the_roles
+    assert _snapshot() == schema
+E   AssertionError: assert {'columns': [...'), ...], ...} == {'columns': [...'), ...], ...}
+E     
+E     Differing items:
+E     {'indexes': [('commercial_cliche_artwork_approval', 'commercial_cliche_artwork_approval_pkey', 'CREATE UNIQUE INDEX co...key', 'CREATE UNIQUE INDEX commercial_customer_order_pkey ON public.commercial_customer_order USING btree (id)'), ...]} != {'indexes': [('commercial_cliche_artwork_approval', 'commercial_cliche_artwork_approval_pkey', 'CREATE UNIQUE INDEX co...key', 'CREATE UNIQUE INDEX commercial_customer_order_pkey ON public.commercial_customer_order USING btree (id)'), ...]}
+E     {'constraints': [('commercial_cliche_artwork_approval', 'ck_commercial_artwo...
+E     
+E     ...Full output truncated (5 lines hidden), use '-vv' to show
+___________ test_v81_never_replaces_a_newer_version_of_another_phase ___________
+platform_core/tests/test_phase08_matrix.py:631: in test_v81_never_replaces_a_newer_version_of_another_phase
+    assert _leaf() == names.HEAD
+E   AssertionError: assert ('platform_co...ivery_status') == ('platform_co...8_matrix_v81')
+E     
+E     At index 1 diff: '0909_phase09_delivery_status' != '0808_phase08_matrix_v81'
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase08_matrix.py::test_the_reverse_of_v81_restores_v80_also_with_people_in_the_roles
+FAILED platform_core/tests/test_phase08_matrix.py::test_v81_never_replaces_a_newer_version_of_another_phase
+2 failed, 311 passed in 1750.21s (0:29:10)
+exit=1

@@ -12,7 +12,7 @@ Five tables (`fg_location`, `dispatch_sales_document`, `dispatch_sales_document_
 1. Rename `0900_phase09_dispatch_core`, `0901_phase09_dispatch_core_guards` and `0902_phase09_dispatch_core_rollback_guard` in
    `backend/platform_core/migrations/` to the next free numbers. Keep the form `NNNN_name`:
    `ck_outbox_event_schema_migration_fmt` refuses an outbox row that names a head in another form.
-2. `dependencies`: 0900 → the head at that time (now `0807_phase08_incoming_inspection`), 0901 → 0900, 0902 → 0901.
+2. `dependencies`: 0900 → the head at that time (now `0808_phase08_matrix_v81`), 0901 → 0900, 0902 → 0901.
    If another branch (PHASE_07, PHASE_08) also adds a migration after 0059, Django reports two leaves until 0900 is re-pointed.
 3. `backend/platform_core/tests/phase09_names.py`: `CORE`, `GUARDS`, `ROLLBACK_GUARD` (`BEFORE` follows from the dependency). All tests read these.
 4. `backend/platform_core/engine/events.py` `SCHEMA_MIGRATION_HEAD` and `tests/golden/event_catalogue.golden.json`: the new name of 0902,
@@ -577,7 +577,7 @@ The order of the writes is that of §28 for every command. The events carry ids 
 - `ORDER_QTY_CHANGED`: the change request that alters the quantity of a partly delivered serial calls `closeout.follow` itself, with the person who applied it.
 
 **PHASE_08.**
-- The request names the pieces that left per release: §34.
+- The request names the pieces that left per release: §34. Quality subtracts the other returns of the line since §36.
 - `partners.blocked_pieces_gone(disposition_id)` is for `endBlockedGoodsDisposition`: True when no piece of the release of this decision lies in the store any more, also none that is picked. The caller holds the release record.
 - `returnFgReceipt` is refused (STOCK_NOT_AVAILABLE) while any decision on blocked goods of the release is open: pieces of a release cannot be told apart.
 - Our connected port changes one of their tests (`test_refused_goods_for_rework_wait_for_the_port_of_phase_09`): Production now asks our store and gets "no such return", so the reason is INVALID instead of INTERFACE_NOT_CONNECTED. Nothing is written, as before.
@@ -607,7 +607,7 @@ can never be reversed; its goods come back only as a wrong grade or from the cus
 
 **Gaps.**
 - The serial status: closed in 09.6, §35.
-- Nobody with the planned role alone could issue blocked goods: settled, §34.
+- Nobody with the planned role alone could issue blocked goods: settled, §34; the right is seeded since §36.
 - A found tenth piece of a short wrong grade has no way back into the books (REV-0978, §28).
 - **Pieces recorded as lost and found later have no way back into the books** once the shipment is RECONCILED or a replacement was planned or sent (REV-1902): `authorizeReturn` answers RETURN_EXCEEDS_DELIVERED,
   `correctCustomerReceipt` STATE_NOT_ALLOWED after RECONCILED, and the rule against correcting replaced pieces after a replacement. Question for the employer: N9-16. No rule is built.
@@ -708,7 +708,7 @@ On a phone the main table stays a window of 150 px; a button under it says that 
 
 ## 34. Fourth merge: PHASE_08 at 67258190, PHASE_07 at 546f6521 (2026-12-25)
 Two merge commits, PHASE_08 first (it holds PHASE_07 at 7c6fbcf0 and PHASE_06 at 887d637). Order of the migrations: … 0060, **0061** (matrix v6.2), 0700 – 0703, 0800 – 0807, 0900 – 0908. One leaf; 0900 still
-depends on 0807. 0700, 0701, 0804, 0805 and 0807 were changed in place, so **every database that has 0700 or later must be created again**. Contract 0.21.0-draft.
+depended on 0807 (since §36 on 0808). 0700, 0701, 0804, 0805 and 0807 were changed in place, so **every database that has 0700 or later must be created again**. Contract 0.21.0-draft.
 
 **Conflicts and how they were solved.**
 
@@ -726,16 +726,15 @@ depends on 0807. 0700, 0701, 0804, 0805 and 0807 were changed in place, so **eve
 1. **`shipped_quantities` is connected** (agreed with PHASE_08, 2026-12-25 01:30 UTC). `partners.ask_reinspection` sends `partners.shipped_with(line)`, pairs of release and whole pieces, for REFUSED, AFTER_ACCEPTANCE and DISPATCH_ENTRY_ERROR, and nothing for the two
    origins without a shipment. It is the plain number that left with the line. It never changes and is the same for every return of the line. Quality subtracts the other returns of the line itself, at its decision. This answers REV-1360: the number is gross.
    Quality refuses more pieces under a release than left with the line (`RETURN_QUANTITY_EXCEEDED`), before anything is written.
-   **Open until their next commit:** their check looks at one return alone. With two returns of a line of several releases it can still decide too much; `closeReturn` then refuses with RETURN_EXCEEDS_DELIVERED and the goods stay in quarantine.
-   `test_more_than_left_after_an_earlier_return_stays_in_quarantine` shows it and has to change with that commit.
+   (Settled, §36: at 67258190 their check looked at one return alone; now Quality subtracts the other returns of the line.)
 2. **The planned warehouse role alone can issue blocked goods.** Production asks the caller for `quality.blocked_goods.hand_over` (and `production.batch.read`) and no longer for a right to decide; what was decided it reads from Quality. This closes the gap of §29, §30, §31 and §33.
-   The permission is in no matrix yet, so the product still answers 403. It has to be seeded with ours; PHASE_08 proposes `warehouse_officer`, `warehouse_manager` and `quality_manager` (its notes §30). Our tests seed it that way.
+   (Settled, §36: matrix 8.1 seeds it for `warehouse_officer`, `warehouse_manager` and `quality_manager`. The product still answers 403, because our own `fg.stock.*` permissions are not seeded.)
 3. `goods_decision` (PHASE_07 624015da): Production takes the row of the outcome and source batch, never opens more than was decided **and** posted out, and the rows together may not exceed `returned_qty`. Nothing to change here: we call only `blocked.goods_issued` with the total of our
    ledger, which writes the posted number before it calls Production; `customer_return` answers with the counted quantity, which is the sum of the parts of QC.
 4. The tests of PHASE_07 take a receipt back with our `phase09_factories.unreceived_alone` (`tests/phase07_reversal.py`). Its name and arguments are now used by another phase.
 
 **What the next merge brings.**
-- PHASE_08: the subtraction (1).
+- PHASE_08: the subtraction (1). It came with §36.
 - PHASE_06 at 95194758: last migration 0063, matrix v6.3, contract 0.22.0-draft. Check the places that name 0061 as the last one and the dependency of 0700.
 
 ## 35. The serial and its order show the delivery (09.6, 2026-12-28)
@@ -796,3 +795,37 @@ If a later migration of PHASE_02, 05, 06 or 07 replaces one of them, 0909 has to
 - `docs/discovery/STATE_TRANSITIONS.md` §5.4, the row of the delivery: "IN_PRODUCTION → PARTIALLY_DELIVERED; IN_PRODUCTION / PARTIALLY_DELIVERED → DELIVERED → CLOSED in one command; CLOSED → PARTIALLY_DELIVERED when pieces are owed or a return is open again (DEC-020; 0909)".
   Its row RELEASED_TO_PLAN of the order: "→ PARTIAL_FULFILLED ↔ FULFILLED, derived from the serials (0909); FULFILLED → CLOSED stays BLOCKED".
 - `CHANGELOG.md`: one line. Renumber 0909 with the others (§2); its docstring and `phase09_names.DELIVERY_STATUS` name it. Every database has to run it.
+
+## 36. Fifth merge: PHASE_08 at 51b02a6d (2026-12-30)
+One merge commit, exactly that state (08.4b, reviewed: PASS). It brings the HTTP API of Quality (39 operations), matrix 8.1 (`0808_phase08_matrix_v81`) and the subtraction of returns. It brings nothing new of PHASE_06 and PHASE_07.
+Order of the migrations: … 0800 – 0808, 0900 – 0909; one leaf; **0900 depends on 0808**. 0804, 0805 and 0807 were changed in place, so **every database that has 0804 or later must be created again**. Contract still 0.21.0-draft.
+
+**Conflicts and how they were solved.**
+
+| File | Kept |
+|---|---|
+| `engine/events.py`, `event_catalogue.golden.json` | Our last migration (0909); it is the leaf |
+| `test_phase03_migrations.py`, `test_phase04_migrations.py`, `test_phase06_matrix.py` | Theirs (`V81`, `MOVED_ON`), with `phase09_names.HEAD` as the last migration |
+| `test_phase08_migrations.py` | Theirs; only our comment beside the same line |
+| `test_phase08_matrix.py` (no conflict, adapted after the merge) | Their two new tests of 0808 expected it to be the leaf. They go to it first, so our tables on top are not in the comparison, and end at `phase09_names.HEAD` |
+
+The functions that 0904 – 0909 read (`phase08_record_balance`, `phase08_receivable`, `phase08_required_grade`, `phase08_permit_fits`) did not change, and 0808 defines none. 0909 replaces no function of PHASE_08.
+
+**What changed for us.**
+1. **Quality subtracts the other returns of the same shipment line**, at our request and at its decision, under a lock of the line. `partners.shipped_with(line)` stays the plain number as first booked: it reads the DISPATCH entries of the ledger, which are never changed. A wrong departure, a corrected
+   result and a decided return change nothing in it (`test_the_numbers_of_a_line_stay_as_first_booked`). The notice always names every release of the line, so all lists of a line are equal and the limit for partly overlapping lists (their §31) does not concern us.
+2. Quality itself refuses the third piece of a release under which two left (`RETURN_QUANTITY_EXCEEDED`), and the return can still be decided correctly (`test_quality_counts_the_earlier_returns_of_the_line`). Our guard `ck_dispatch_return_within_release` stays behind it:
+   `test_more_than_left_after_an_earlier_return_stays_in_quarantine` switches both of their checks off and shows it.
+3. **Every reason that Quality can give inside our commands is now one of ours** (`partners.THEIRS`), so it has a Persian text in `labels09.ts` already: `RETURN_QUANTITY_EXCEEDED` → `RETURN_EXCEEDS_DELIVERED` (at `counted_qty`); `RETURN_REQUEST_CONTENT_DIFFERS`, `RETURN_ALREADY_DECIDED`,
+   `RELEASE_NOT_ON_HOLD` → `STATE_NOT_ALLOWED`; `SUBJECT_REFERENCE_MISMATCH`, `RELEASE_NOT_OF_RETURN` → `INVALID`. A test reads their source, so a new reason there fails here first.
+4. Locks: their lock of the line comes before the releases, and our count holds the releases already. Both sides take the work orders and batches first, so there is no circle (`test_a_count_and_a_decision_on_two_returns_of_one_line`, both orders).
+5. `quality.blocked_goods.hand_over` is seeded with exactly the holders that our tests seeded, so that seed is gone. No PHASE_09 permission is seeded by 0808. `phase08_world.seed_permissions` is still needed: its role holds every quality permission, and one person of the tests plays several of them.
+6. `Plant.came_back(line=…)` of their tests replaces nothing here: our returns go through our own commands. We use it to play a return that the store does not know.
+
+**Open points for PHASE_08.**
+- `endBlockedGoodsDisposition` is routed now but does not ask `partners.blocked_pieces_gone`; their §31 says that it must before the command is served. `decideBlockedGoods` does not ask `partners.free_in_store` either.
+- `releaseProductHold` does not look at an open notice of a wrong grade. When the hold is lifted between `returnWronglyGradedStock` and the count, the count is refused (`STATE_NOT_ALLOWED`) until Quality holds the release again (`test_a_wrong_grade_is_counted_while_quality_holds_it`).
+
+**What the next merge brings** (neither is reviewed yet, so neither is here).
+- PHASE_08: `0809_phase08_count_raises_released_lot`. 0900 must then depend on it.
+- PHASE_07 at 612dd5e9, with PHASE_06 up to 0063: matrix v6.3 and contract 0.22.0-draft. Check the places that name 0061 as the last one, the dependency of 0700 and `PREVIOUS_VERSIONS` of 0803 and 0808.

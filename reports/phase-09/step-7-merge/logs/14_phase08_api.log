@@ -1,0 +1,4 @@
+# HEAD a15e815a plus the uncommitted follow-up, 2026-12-30T15:06:35Z: ALEEKHAN_TEST_DB_NAME=test_p09_mc1 python -m pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_api_phase08_contract.py platform_core/tests/test_api_phase08_flows.py platform_core/tests/test_api_phase08_products.py
+..............................................                           [100%]
+46 passed in 364.04s (0:06:04)
+exit=0

@@ -1,0 +1,4 @@
+# HEAD a15e815a plus the uncommitted follow-up, 2026-12-30T14:48:37Z: ALEEKHAN_TEST_DB_NAME=test_p09_mc2 python -m pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_phase08_matrix.py::test_the_reverse_of_v81_restores_v80_also_with_people_in_the_roles platform_core/tests/test_phase08_matrix.py::test_v81_never_replaces_a_newer_version_of_another_phase
+..                                                                       [100%]
+2 passed in 261.96s (0:04:21)
+exit=0

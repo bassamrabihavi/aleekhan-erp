@@ -31,8 +31,8 @@ from platform_core.quality.services import returns as quality_returns
 
 from . import phase08_world
 from .phase08_product_world import Plant
-from .phase09_stock_world import HANDS_OVER, Shop
-from .phase09_world import NOTE, grant, pairs, seed_permissions
+from .phase09_stock_world import Shop
+from .phase09_world import NOTE, pairs, seed_permissions
 
 DELIVERY_COMMANDS: dict[str, Callable[..., Outcome]] = {
     "pickShipment": deliveries.pick_shipment,
@@ -152,6 +152,10 @@ class Depot(Shop):
 
     def judged(self, r: DispatchReturn, *parts: Part) -> list[dict[str, Any]]:
         """QC inspects and decides; the answer is what the store has to post."""
+        self.inspected(r)
+        return self.decided(r, *parts)
+
+    def inspected(self, r: DispatchReturn) -> None:
         w8, plant = self.quality, self.plant
         req = q.QualityReturnReinspection.objects.get(return_id=r.pk)
         assert self.goods.spec is not None
@@ -164,6 +168,8 @@ class Depot(Shop):
         i = q.QualityInspection.objects.get(pk=out.id)
         plant.answer(i)
         w8.call(inspections.submit_inspection, w8.m, i, inspected_quantity=r.counted_qty, note=f8.NOTE)
+
+    def decided(self, r: DispatchReturn, *parts: Part) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
         for kind, n, rec in parts:
             row: dict[str, Any] = {"outcome": kind, "quantity": n, "original_release_record_id": rec.pk}
@@ -173,7 +179,8 @@ class Depot(Shop):
             if kind == "SCRAP":
                 row["scrap_confirmed"] = True
             rows.append(row)
-        req.refresh_from_db()
+        req = q.QualityReturnReinspection.objects.get(return_id=r.pk)
+        w8 = self.quality
         w8.call(quality_returns.decide_return, w8.a, req, parts=rows, note=f8.NOTE)
         return self.outcomes(r)
 
@@ -224,9 +231,8 @@ class Depot(Shop):
 
 
 def depot(**kw: Any) -> Depot:
-    phase08_world.seed_permissions()  # with the permission to hand blocked goods over
+    phase08_world.seed_permissions()  # one role with every quality permission
     seed_permissions()
-    grant(HANDS_OVER)
     return Depot(**kw)
 
 

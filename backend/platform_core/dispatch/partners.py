@@ -40,6 +40,14 @@ THEIRS: Final = {
     R8.DEVIATION_NOT_VALID.value: R9.GRADE_NOT_ELIGIBLE,
     R8.DEVIATION_DOES_NOT_MATCH.value: R9.GRADE_NOT_ELIGIBLE,
     R8.DEVIATION_QUANTITY_EXCEEDED.value: R9.GRADE_NOT_ELIGIBLE,
+    # all returns of a shipment line together, or the pieces that can come back under the releases
+    R8.RETURN_QUANTITY_EXCEEDED.value: R9.RETURN_EXCEEDS_DELIVERED,
+    # Quality knows other facts of this return than we do; nothing that a person can enter differently
+    R8.SUBJECT_REFERENCE_MISMATCH.value: R9.INVALID,
+    R8.RELEASE_NOT_OF_RETURN.value: R9.INVALID,
+    R8.RETURN_REQUEST_CONTENT_DIFFERS.value: R9.STATE_NOT_ALLOWED,
+    R8.RETURN_ALREADY_DECIDED.value: R9.STATE_NOT_ALLOWED,
+    R8.RELEASE_NOT_ON_HOLD.value: R9.STATE_NOT_ALLOWED,  # a wrong grade is counted while QC holds it
 }
 
 
@@ -162,7 +170,8 @@ def book_permit_use(cmd: Any, lines: list[dict[str, Any]]) -> None:
 
 
 def shipped_with(shipment_line_id: uuid.UUID) -> dict[uuid.UUID, int]:
-    """What left with a shipment line, whole pieces per release. It never changes."""
+    """What left with a shipment line, whole pieces per release. It never changes: the ledger only grows
+    and a line leaves once. No correction and no return is subtracted (Quality relies on it, notes s.36)."""
     left = FgStockLedgerEntry.objects.filter(kind="DISPATCH", shipment_line=shipment_line_id)
     rows = left.values("qc_release_id").annotate(n=Sum("qty")).order_by("qc_release_id")
     return {r["qc_release_id"]: int(r["n"]) for r in rows}
@@ -186,7 +195,7 @@ def announce(cmd: Any, back: DispatchReturn, release_ids: list[uuid.UUID], qty: 
 def ask_reinspection(cmd: Any, back: DispatchReturn) -> None:
     """The counted goods wait in quarantine for the decision of Quality. Of shipped goods it also gets what
     left with the line per release: the plain numbers, also when an earlier return of the line used some.
-    Quality subtracts those itself at its decision (agreed with PHASE_08, 2026-12-25; notes section 34)."""
+    Quality subtracts those itself, at this request and at its decision (notes section 36)."""
     line = back.shipment_line_id
     _translated(
         lambda: returns.request_reinspection(
@@ -200,10 +209,13 @@ def ask_reinspection(cmd: Any, back: DispatchReturn) -> None:
             shipped_quantities=None if line is None else list(shipped_with(line).items()),
             request_id=cmd.uow.ctx.request_id,
         ),
-        "return_id",
+        "counted_qty",
     )
 
 
 def nothing_arrived(cmd: Any, back: DispatchReturn) -> None:
     """The count found nothing: the notice of goods that left the store ends."""
-    returns.counted_zero(cmd.caller, return_id=back.pk, request_id=cmd.uow.ctx.request_id)
+    _translated(
+        lambda: returns.counted_zero(cmd.caller, return_id=back.pk, request_id=cmd.uow.ctx.request_id),
+        "return_id",
+    )

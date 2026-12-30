@@ -28,7 +28,10 @@ from platform_core.dispatch.partners import THEIRS
 from platform_core.dispatch.refusals import R9
 from platform_core.dispatch.services import receipts, stock_reads
 from platform_core.production.refusals import R7
+from platform_core.quality.commands import _DB_RULES as QUALITY_RULES
 from platform_core.quality.refusals import R8
+from platform_core.quality.services import blocked, permit_use
+from platform_core.quality.services import returns as quality_returns
 
 from . import phase09_names as names
 from .phase09_delivery_world import DELIVERY_COMMANDS, DELIVERY_READS
@@ -188,6 +191,26 @@ def test_reasons_of_the_partners_exist() -> None:
     theirs = {r.value for r in R7} | {r.value for r in R8}
     assert set(THEIRS) <= theirs
     assert set(THEIRS.values()) <= set(R9)
+
+
+def test_every_reason_of_quality_inside_our_commands_is_one_of_ours() -> None:
+    """Read from the source of the functions that we call, and from the names of the database rules behind
+    them: a new reason there fails here until :data:`THEIRS` says what the user is told."""
+    called = (
+        quality_returns.announce,
+        quality_returns.request_reinspection,
+        quality_returns._notice,
+        quality_returns._within_line,
+        quality_returns._shipped,
+        quality_returns.counted_zero,
+        blocked.goods_issued,
+        permit_use.book_use,
+    )
+    found = {name for fn in called for name in re.findall(r"\bR8\.([A-Z_]+)", inspect.getsource(fn))}
+    behind = ("_quality_return_reinspection", "_quality_return_notice", "_quality_deviation_permit_use")
+    found |= {r.value for rule, r in QUALITY_RULES if rule[2:].startswith(behind)}
+    assert {"RETURN_QUANTITY_EXCEEDED", "RETURN_REQUEST_CONTENT_DIFFERS"} <= found  # the search is not blind
+    assert found - set(THEIRS) <= {r.value for r in R9}
 
 
 @pytest.mark.parametrize("package", ["production", "quality"])

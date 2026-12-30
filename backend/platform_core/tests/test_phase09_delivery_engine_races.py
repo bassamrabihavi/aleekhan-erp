@@ -211,6 +211,23 @@ def test_a_return_is_counted_or_cancelled(w: Depot) -> None:
     assert (r.state, r.counted_qty) == ("RECEIVED_IN_QUARANTINE", 3)
 
 
+@pytest.mark.parametrize("store_first", [True, False])
+def test_a_count_and_a_decision_on_two_returns_of_one_line(w: Depot, store_first: bool) -> None:
+    """Quality locks the shipment line before the releases, our count holds the releases already. Both take
+    the batches first, so they wait for each other in one order and never in a circle."""
+    sh = w.gone(6)
+    w.deliver(sh, 6)
+    first, other = w.count_in(w.back(sh, 3), 3), w.back(sh, 3)
+    late = _own(other)
+    steps = [lambda: w.count_in(late, 3), lambda: w.judged(first, ("SCRAP", 3, w.rec))]
+    result = _race(w, *(steps if store_first else reversed(steps)))
+    assert not isinstance(result, BaseException), result
+    w.close(_own(first))
+    w.judged(_own(other), ("SCRAP", 3, w.rec))
+    w.close(_own(other))
+    assert w.quantities() == (0, 0, 10, 0)
+
+
 def test_a_return_is_closed_once(w: Depot) -> None:
     sh = w.gone(6)
     w.deliver(sh, 6)

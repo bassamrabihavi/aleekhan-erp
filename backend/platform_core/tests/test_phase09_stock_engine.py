@@ -338,7 +338,9 @@ def test_an_ended_decision_is_not_posted_out(w: Shop) -> None:
 
 
 def test_the_right_to_hand_over_is_needed_too(w: Shop) -> None:
-    """Production asks for it (notes s.34). It is in no matrix yet, so the planned role alone does not do."""
+    """Production asks for it (notes s.34). Matrix 8.1 gives it to the planned roles of this command."""
+    product = RolePermission.objects.filter(permission_id=HAND_OVER).exclude(role__matrix_version="99.0")
+    assert {"warehouse_officer", "warehouse_manager"} <= set(product.values_list("role__code", flat=True))
     b = _blocked(w)
     with connection.cursor() as cur:  # TEST-ONLY: the role loses the right
         cur.execute("ALTER TABLE platform_role_permission DISABLE TRIGGER USER")

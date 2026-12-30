@@ -716,7 +716,7 @@ BEGIN
             RAISE EXCEPTION 'ck_dispatch_return_decided: RETURN_NOT_REINSPECTED, QC has not decided on this return' USING ERRCODE = 'check_violation';
         END IF;
         IF NEW.state = 'REINSPECTED' THEN
-            -- PHASE_08 knows shipped pieces only under a permit; the ledger knows what left under each release (REV-0973)
+            -- PHASE_08 checks the same from the numbers that we sent; this reads the ledger itself (REV-0973)
             IF NEW.shipment_line_id IS NOT NULL AND EXISTS (
                 SELECT 1 FROM public.quality_return_disposition_part x JOIN public.quality_return_disposition d ON d.id = x.return_disposition_id
                   JOIN public.quality_return_reinspection q ON q.id = d.return_reinspection_id JOIN public.dispatch_return r ON r.id = q.return_id

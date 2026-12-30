@@ -3,7 +3,7 @@
 // No migration seeds a PHASE_09 permission: in the product every call answers 403 and pages 26 and 27 show the no-access
 // state. `seedPermissions9` calls backend `tests/phase09_world.seed_permissions`, which reads the planned roles from the
 // contract fragment. The decision of QC on returned goods has no page yet (PHASE_08), so `decideReturn9` plays QC through the
-// services of PHASE_08; their planned permissions are seeded for that alone.
+// services of PHASE_08, with the test role of phase08_world (it holds every quality permission).
 // It cannot reach a real system: the helpers refuse unless ALEEKHAN_ENV is "test" AND the database is named test_*, they live
 // in the test package, and they are started here from a console, never through the API. The E2E server itself runs with
 // ALEEKHAN_ENV=dev, so only these short processes get the test environment, and only on a throw-away test_* database.

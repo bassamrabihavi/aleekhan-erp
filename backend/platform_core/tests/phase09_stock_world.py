@@ -15,11 +15,10 @@ from platform_core.dispatch.services import counts, receipts, stock
 from platform_core.dispatch.stock_models import FgCount, FgReceipt, FgReceiptDiscrepancy
 from platform_core.quality.product_models import QualityReleaseRecord
 
-from .phase09_world import NOTE, World, grant, permission, seed_permissions
+from .phase09_world import NOTE, World, seed_permissions
 
-# Production asks it of who hands blocked goods over. Not seeded; holders as PHASE_08 proposes (notes s.30)
+# Production asks it of who hands blocked goods over. Seeded by matrix 8.1 of PHASE_08 (0808)
 HAND_OVER = "quality.blocked_goods.hand_over"
-HANDS_OVER = {HAND_OVER: ["warehouse_officer", "warehouse_manager", "quality_manager"]}
 STOCK_COMMANDS: dict[str, Callable[..., Outcome]] = {
     "postFgReceipt": receipts.post_receipt,
     "matchReceiptDocument": receipts.match_receipt_document,
@@ -118,6 +117,4 @@ class Shop(World):
 
 def shop(**kw: Any) -> Shop:
     seed_permissions()
-    permission(HAND_OVER)
-    grant(HANDS_OVER)
     return Shop(**kw)
