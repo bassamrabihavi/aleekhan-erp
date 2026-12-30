@@ -296,6 +296,12 @@ Due before a person gets the role.
 4. Unchanged: the owner may approve the first HR **manager** alone, once (DEC-055), and the HR manager reads pay as well. The answer named the
    HR officer only. **Open question:** should this exception end for roles that read pay?
 
+## P10-D18 (P1) — who decides a pay change about the production manager or the owner
+Asked 2026-12-30 13:25 UTC, no answer yet. **Today: (a).** Nobody decides a request about himself.
+- (a) A second person with the same role. Without one the request waits without end.
+- (b) A named deputy for each of the two, who sees and decides only these requests. The names are the employer's to give. **Recommended.**
+- (c) The stage of the person himself falls away and the other two decide: two approvals instead of three.
+
 ## Owned elsewhere
 SWU scale and rework credit: DEC-012 follow-up, decided in PHASE_07. Time-study method sheet: DEC-011.
 
