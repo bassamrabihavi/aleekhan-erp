@@ -4,14 +4,14 @@
 //   * figures of one person: per operation, never summed, never ranked, no export (DEC-120 (c)); presence is yes / no;
 //   * a stop of the line is recorded here with an approved reason (DEC-119 (a)); a wrong entry is reversed here after the
 //     operator (DEC-117 (a)); a stop of an earlier day that nobody recorded only by the production manager, with a reason and
-//     marked as late (packet part 4, question 10, provisional);
+//     marked as late (DEC-159, provisional);
 //   * a count of another line that both sides confirmed and that was wrong is sent back with a reason; the sender counts again
-//     and this line counts anew (packet part 4, question 9, provisional). Handing over for the first time has no place here;
-//   * the production manager names another supervisor when the one a handover waits for is absent (question 6, provisional):
+//     and this line counts anew (DEC-158, provisional). Handing over for the first time has no place here;
+//   * the production manager names another supervisor when the one a handover waits for is absent (DEC-161):
 //     supervisorStandin.tsx;
-//   * a finished late stop that was entered wrongly is voided by the production manager and stays in the list (provisional):
+//   * a finished late stop that was entered wrongly is voided by the production manager and stays in the list (approved):
 //     supervisorLate.tsx;
-//   * the supervisor starts and resumes work for other people on his line (question 7, provisional): supervisorStart.tsx;
+//   * the supervisor starts and resumes work for other people on his line (DEC-160): supervisorStart.tsx;
 //   * no SWU figure, no percent (DEC-113): «تعیین نشده».
 // The rows are in the order of the people's names; there is no sorting by a figure.
 import { useQuery } from "@tanstack/react-query";
@@ -40,7 +40,7 @@ import { Denied, InfoButtons, SearchField, StatusFilter } from "./engTemplate";
 import { LateEntriesDialog, VoidDialog } from "./supervisorLate";
 import { StandinDialog } from "./supervisorStandin";
 import { ResumeForDialog, StartForDialog } from "./supervisorStart";
-import { AlertsPanel, Answer, Bar7, BatchNo, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, LookButton, NoSwu, OfflineStrip, PiecesField, ReasonChoices, RefreshButton, RulesPanel, SavedStrip, SaveState, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep, type Event7 } from "./phase07Shared";
+import { AlertsPanel, Answer, Bar7, BatchNo, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, LookButton, NoSwu, OfflineStrip, PiecesField, ReasonChoices, RefreshButton, RulesPanel, SavedStrip, SaveState, ScrollBox, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep, type Event7 } from "./phase07Shared";
 
 const TITLE = "داشبورد سرپرست خط و تحویل شیفت";
 const OWNER = "مالک: تولید. منبع: شیفت باز خط، حضور ثبت‌شده، دفتر تعداد تولید و توقف‌ها. کارکرد هر نفر را خود او، سرپرست خط، مدیر تولید و مدیریت می‌بینند.";
@@ -374,7 +374,7 @@ function alertsOf(x: AlertIn): Alert7[] {
       tone: "decision",
       text: `شیفت ${formatJalaliDate(p.business_date)} منتظر تأیید است؛ ${mine ? "با شماست." : p.receiver_user_id ? "با سرپرست روز کاری بعد آن است." : "اول شیفت امروز باز شود."}`,
       ...(mine ? { action: <button type="button" className="btn btn--outline btn--small" disabled={x.off !== null} onClick={() => { x.onReceive(p); }} data-testid="receive-open">بررسی و دریافت</button> }
-        : replace && by ? { action: <button type="button" className="btn btn--outline btn--small" disabled={x.off !== null} onClick={() => { replace(by); }} data-testid="standin-open">تعیین سرپرست جانشین</button> } : {}),
+        : replace && by ? { action: <button type="button" className="btn btn--outline btn--small" disabled={x.off !== null} onClick={() => { replace(by); }} data-testid="standin-open">تعیین سرپرست جایگزین</button> } : {}),
     });
   }
   if (x.openStops.length > 0)
@@ -425,7 +425,7 @@ function People({ query, at, rows, empty, truncated, onPerson, tools, why }: { q
       <WhyLine why={why} testId="tools-why" />
       <DataView<unknown> query={query} loading="در حال دریافت نفرات…" errorTitle="نفرات شیفت دریافت نشد">
         {() => (
-          <TableWrap>
+          <ScrollBox className="p3tablewrap" label="جدول اپراتورهای شیفت" what="ردیف" items="tbody tr" table>
             <table className="p3table p7table" data-testid="people-table">
               <thead><tr><th scope="col">اپراتور</th><th scope="col">ایستگاه</th><th scope="col">سریال</th><th scope="col">هدف اولیه</th><th scope="col">هدف اصلاح‌شده</th><th scope="col">SWU واقعی</th><th scope="col">وضعیت</th></tr></thead>
               <tbody>
@@ -444,7 +444,7 @@ function People({ query, at, rows, empty, truncated, onPerson, tools, why }: { q
               </tbody>
             </table>
             {truncated ? <p className="field__hint">همه ردیف‌ها نشان داده نشده‌اند.</p> : null}
-          </TableWrap>
+          </ScrollBox>
         )}
       </DataView>
     </Table7>

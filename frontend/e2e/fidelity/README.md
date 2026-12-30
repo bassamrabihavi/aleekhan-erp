@@ -42,6 +42,13 @@ Options:
   factory with more lines?). `FIDELITY_LONG_NAMES=1` gives every line a
   long name (REV-1074). Both off by default: the gate run keeps its data. For page 51 they add machines, orders and
   instruments, and give machines and instruments long names.
+  They act before page 3, so they do **not** reach the line, the people and the stations of pages 22, 23 and 28.
+- More data on the shop floor itself (REV-1961): these act right after the floor of pages 22 / 23 / 28 / 48 is seeded. All
+  off by default; each can be used alone or with the others. The run prints a line `FLOOR:` with what is then in the database.
+  `FIDELITY_FLOOR_LONG_NAMES=1` (lines, stations, people of the line), `FIDELITY_FLOOR_MORE_PEOPLE=15`,
+  `FIDELITY_FLOOR_OPEN_STOP=1` (an open stop of the line), `FIDELITY_FLOOR_MORE_ENTRIES=12` (output entries; those beyond the
+  free pieces are taken back), `FIDELITY_FLOOR_MORE_LINES=6`. Page 51 is seeded earlier and follows them with its own data:
+  long names, that many more machines, orders and instruments, one more machine that is down; people and lines do not appear there.
 - `FIDELITY_ENFORCE=1` makes the run fail unless every page reaches the threshold at every width. Use it as the
   gate after the restyle (REV-0295).
 - Mockup-only run (no backend, no database), to extract or verify the specs:

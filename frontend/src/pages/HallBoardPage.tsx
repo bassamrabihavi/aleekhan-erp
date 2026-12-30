@@ -26,7 +26,7 @@ import { formatJalaliDate } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { clockFa, HALL_ALERT, HALL_STATE } from "../lib/labels07";
 import { Section, ToggleBar } from "./phase05Shared";
-import { DataTime, NoSwu, OfflineStrip } from "./phase07Shared";
+import { DataTime, NoSwu, OfflineStrip, ScrollBox } from "./phase07Shared";
 
 const OWNER_LINE = "تولید · نمایشگر عمومی سالن · صفحه ۴۸";
 const TITLE = "تابلوی زنده عملکرد سالن تولید";
@@ -279,7 +279,6 @@ function Alerts({ board, wall }: { board: HallBoard; wall: boolean }) {
     );
   }
   return (
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be reachable by keyboard
-    <div className="p7hall__scroll" tabIndex={0} role="region" aria-label="فهرست هشدارهای سالن" data-testid="hall-alerts-list">{list(hot)}</div>
+    <ScrollBox className="p7hall__scroll" label="فهرست هشدارهای سالن" what="هشدار" items="li" testId="hall-alerts-list">{list(hot)}</ScrollBox>
   );
 }

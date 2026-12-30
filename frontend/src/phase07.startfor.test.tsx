@@ -1,4 +1,4 @@
-// Page 28: the supervisor starts and resumes work for other people (packet part 4, question 7, provisional). The rest of the
+// Page 28: the supervisor starts and resumes work for other people (DEC-160). The rest of the
 // page is in phase07.test.tsx. Every value is SYNTHETIC (SYN-…).
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -151,6 +151,43 @@ describe("page 28, work for other people", () => {
     await user.click(screen.getByTestId("step-go"));
     expect(await screen.findByTestId("saved")).toHaveTextContent("برای کریم دور شروع شد");
     expect(posts(calls)[0]?.body).toEqual({ member_ids: [id(14)] });
+  });
+
+  it("who is taken out again stays in the list and keeps the focus until the search changes (REV-1963)", async () => {
+    const far = { member_id: id(14), display_label: "کریم دور", home_line_id: id(40), home_line_title_fa: "خط ساختگی نه", busy: false };
+    show({ [`GET /production/lines/${LINE}/helpers`]: (c) => json({ items: c.params.get("q") === "کریم" ? [far] : [], truncated: false }) });
+    const user = await choosePeople(0);
+    const box = (name: string) => within(screen.getByText(name).closest("label") as HTMLElement).getByTestId<HTMLInputElement>("start-for-person");
+    await user.type(screen.getByTestId("start-for-name"), "کریم");
+    await user.click(await screen.findByText("کریم دور"));
+    await user.clear(screen.getByTestId("start-for-name"));
+    await user.type(screen.getByTestId("start-for-name"), "الف");
+    await waitFor(() => { expect(screen.getAllByTestId("start-for-person")).toHaveLength(2); });
+    box("کریم دور").focus();
+    await user.keyboard(" ");
+    expect(box("کریم دور")).not.toBeChecked();
+    expect(box("کریم دور")).toHaveFocus();
+    await user.keyboard(" "); // and he can be chosen again from there
+    expect(box("کریم دور")).toBeChecked();
+    await user.keyboard(" ");
+    await user.type(screen.getByTestId("start-for-name"), " س");
+    await waitFor(() => { expect(screen.queryByText("کریم دور")).toBeNull(); });
+    expect(screen.getByTestId("start-for-name")).toHaveFocus();
+  });
+
+  it("two people with one name are told apart by the mark of the server, in the list, the refusal and the message (REV-1964)", async () => {
+    const twin = (n: number, mark: string | null) => ({ member_id: id(n), display_label: "علی رضایی", home_line_id: id(40), home_line_title_fa: "خط ساختگی نه", busy: false, name_mark: mark });
+    const other = { ...twin(16, null), display_label: "علی یکتا" };
+    const calls = show({ [`GET /production/lines/${LINE}/helpers`]: () => json({ items: [twin(14, "a.rezaei"), twin(15, "ali.rezaei2"), other], truncated: false }), [START]: () => json(activity(), 201) });
+    const user = await choosePeople(0);
+    await user.type(screen.getByTestId("start-for-name"), "علی");
+    await waitFor(() => { expect(screen.getAllByTestId("name-mark").map((x) => x.textContent)).toEqual(["a.rezaei", "ali.rezaei2"]); });
+    expect(screen.getByText("علی یکتا")).toBeInTheDocument();
+    await user.click(screen.getByText("ali.rezaei2"));
+    await waitFor(() => { expect(screen.getByTestId("step-go")).toBeEnabled(); });
+    await user.click(screen.getByTestId("step-go"));
+    expect(await screen.findByTestId("saved")).toHaveTextContent(/علی رضایی \(.ali\.rezaei2.\) شروع شد/);
+    expect(posts(calls)[0]?.body).toEqual({ member_ids: [id(15)] });
   });
 
   it("waiting time takes nobody and starts without people", async () => {

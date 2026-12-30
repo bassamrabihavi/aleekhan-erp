@@ -12,7 +12,6 @@ import { g5, get5, PERM5, type AvailableCapacity, type Downtime, type Machine } 
 import { K7, PERM7, type Activity, type LineRow, type ProductionStop, type ReasonCode, type Station } from "../api/phase07";
 import { useAuth } from "../auth/context";
 import { DataView } from "../components/DataView";
-import { TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
 import { toFaDigits } from "../lib/format";
 import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
@@ -21,7 +20,7 @@ import { clockFa, minutesFa, stopCounts } from "../lib/labels07";
 import { fetchAllOptions } from "../lib/paging";
 import { useLineBoard, useOpenActivities, useReasonNames, useStations, useStops } from "../lib/queries07";
 import { Denied, InfoButtons, SearchField, StatusFilter } from "./engTemplate";
-import { AlertsPanel, Bar7, CyclePanel, DataTime, EventsPanel, FactLines, Kpi7, NoSwu, OfflineStrip, RefreshButton, RulesPanel, T7Page, Table7, type Alert7, type CycleStep, type Event7 } from "./phase07Shared";
+import { AlertsPanel, Bar7, CyclePanel, DataTime, EventsPanel, FactLines, Kpi7, NoSwu, OfflineStrip, RefreshButton, RulesPanel, ScrollBox, T7Page, Table7, type Alert7, type CycleStep, type Event7 } from "./phase07Shared";
 
 const TITLE = "مدیریت اجرای خطوط تولید";
 const OWNER = "مالک: تولید. منبع: دسته‌های آزادشده، کارهای باز، ایستگاه‌ها و توقف‌های خط؛ ماشین‌ها و ظرفیت روز از برنامه‌ریزی و نگهداری. هر کس فقط خط‌های حوزه خودش را می‌بیند.";
@@ -203,9 +202,8 @@ function peopleMinutes(c: AvailableCapacity): string {
 }
 
 function alertsOf(lines: readonly Line[], stops: readonly ProductionStop[], reasons: ReadonlyMap<string, ReasonCode> | undefined, machines: readonly Machine[], down: readonly Downtime[], truncated: boolean): Alert7[] {
-  const out: Alert7[] = stops.slice(0, 3).map((s) => ({ key: s.production_downtime_id, tone: "danger", text: `${lines.find((l) => l.id === s.line_id)?.title ?? "خط"}: ${reasons?.get(s.reason_code_id)?.title_fa ?? "توقف"} از ساعت ${clockFa(s.started_at)}.` }));
-  if (stops.length > 3) out.push({ key: "more", tone: "danger", text: `${toFaDigits(stops.length - 3)} توقف باز دیگر.` });
-  for (const m of machines.filter((x) => x.status === "DOWN").slice(0, 2)) out.push({ key: m.machine_id, tone: "danger", text: `${m.title_fa} متوقف است${down.some((d) => d.machine_id === m.machine_id && d.estimated_recovery_at === null) ? "؛ زمان بازگشت معلوم نیست" : ""}.` });
+  const out: Alert7[] = stops.map((s) => ({ key: s.production_downtime_id, tone: "danger", text: `${lines.find((l) => l.id === s.line_id)?.title ?? "خط"}: ${reasons?.get(s.reason_code_id)?.title_fa ?? "توقف"} از ساعت ${clockFa(s.started_at)}.` }));
+  for (const m of machines.filter((x) => x.status === "DOWN")) out.push({ key: m.machine_id, tone: "danger", text: `${m.title_fa} متوقف است${down.some((d) => d.machine_id === m.machine_id && d.estimated_recovery_at === null) ? "؛ زمان بازگشت معلوم نیست" : ""}.` });
   const idle = lines.filter((l) => !l.shift);
   if (idle.length > 0) out.push({ key: "idle", tone: "decision", text: `${idle.length === 1 ? idle[0]?.title ?? "" : `${toFaDigits(idle.length)} خط`}: شیفت امروز باز نشده است.` });
   if (truncated) out.push({ key: "cut", tone: "decision", text: "همه عملیات‌ها در این فهرست جا نشده‌اند." });
@@ -253,7 +251,7 @@ function LinesTable({ board, rows, calendars }: { board: ReturnType<typeof useLi
     >
       <DataView query={board} loading="در حال دریافت خط‌ها…" errorTitle="خط‌ها دریافت نشد">
         {(b) => (
-          <TableWrap>
+          <ScrollBox className="p3tablewrap" label="جدول خط‌ها و عملیات جاری" what="ردیف" items="tbody tr" table>
             <table className="p3table p7table" data-testid="lines-table" aria-label={`خط‌ها در ${formatJalaliDate(todayTehranIso(new Date(b.as_of)))}`}>
               <thead><tr><th scope="col">خط</th><th scope="col">سریال</th><th scope="col">ایستگاه فعال</th><th scope="col">منبع اصلی</th><th scope="col">هدف SWU</th><th scope="col">واقعی SWU</th><th scope="col">وضعیت</th></tr></thead>
               <tbody>
@@ -271,7 +269,7 @@ function LinesTable({ board, rows, calendars }: { board: ReturnType<typeof useLi
                 {shown.length === 0 ? <tr><td colSpan={7} className="table__empty" data-testid="lines-empty">{rows.length > 0 ? "ردیفی با این جستجو نیست." : "خط فعالی در حوزه شما ثبت نشده است."}</td></tr> : null}
               </tbody>
             </table>
-          </TableWrap>
+          </ScrollBox>
         )}
       </DataView>
     </Table7>

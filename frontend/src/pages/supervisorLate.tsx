@@ -1,4 +1,4 @@
-// Page 28: the late entries of a line, and voiding a wrong one (register entry "Late stop entered wrongly", provisional).
+// Page 28: the late entries of a line, and voiding a wrong one (register entry "Late stop entered wrongly", approved).
 //   * everybody who may record a stop reads them, also the voided ones: who voided it, when and why stand beside the entry;
 //   * the production manager alone voids a finished one, with a reason, once. It leaves the figures; the right stop is then
 //     recorded late again. One that still runs is cancelled from the list of open stops.

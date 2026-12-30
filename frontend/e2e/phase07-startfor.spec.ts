@@ -1,5 +1,4 @@
-// PHASE_07 / 07.5 E2E of page 28: the supervisor starts and resumes work for other people (packet part 4, question 7,
-// provisional), against the real stack. Synthetic data only.
+// PHASE_07 / 07.5 E2E of page 28: the supervisor starts and resumes work for other people (DEC-160), against the real stack. Synthetic data only.
 import { expect, test, type Page } from "@playwright/test";
 
 import { expectNoAxeViolations } from "./phase01-helpers";
@@ -91,7 +90,7 @@ test("work that cannot start says why; ready work starts for one person, two tap
   await expect(p.getByTestId("step-go")).toBeEnabled(); // the server was asked about him
   await expectNoAxeViolations(p);
   await shots7(p, "28-start-for-people");
-  expect(await p.getByTestId("start-for-dialog").locator("button:not(.btn--link), select, input:not([type=checkbox])").evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.outerHTML.slice(0, 80)))).toEqual([]);
+  expect(await p.getByTestId("start-for-dialog").locator("button, select, input:not([type=checkbox])").evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.outerHTML.slice(0, 80)))).toEqual([]);
   await p.getByTestId("step-go").dblclick();
   await saved(p, "برش ساختگی برای اپراتور ساختگی سه شروع شد");
   expect(w).toHaveLength(1);

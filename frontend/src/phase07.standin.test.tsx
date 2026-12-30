@@ -1,4 +1,4 @@
-// Page 28: the production manager names another supervisor for a waiting handover (packet part 4, question 6, provisional).
+// Page 28: the production manager names another supervisor for a waiting handover (DEC-161).
 // Every value is SYNTHETIC.
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -120,7 +120,21 @@ describe("page 28, an absent supervisor", () => {
     await user.click(screen.getByTestId("standin-candidate-option"));
     await user.type(screen.getByTestId("reason-input"), "دلیل ساختگی");
     await user.click(screen.getByTestId("step-go"));
-    expect(await screen.findByTestId("gone-dialog")).toHaveTextContent("جانشین لازم نیست");
+    expect(await screen.findByTestId("gone-dialog")).toHaveTextContent("جایگزین لازم نیست");
+  });
+
+  it("two candidates with one name are told apart by the mark of the server (REV-1964)", async () => {
+    const twin = (n: number, mark: string | null, name = "سرپرست دوم") => ({ user_id: id(n), display_name: name, name_mark: mark });
+    const calls = show("production_manager", { [`GET ${PATH}`]: () => json(choice({ candidates: [twin(5, "syn.second"), twin(8, "syn.second2"), twin(9, null, "سرپرست سوم")] })) });
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("standin-open"));
+    await waitFor(() => { expect(screen.getAllByTestId("standin-candidate-option")).toHaveLength(3); });
+    expect(screen.getAllByTestId("name-mark").map((x) => x.textContent)).toEqual(["syn.second", "syn.second2"]);
+    await user.click(screen.getByText("syn.second2"));
+    await user.type(screen.getByTestId("reason-input"), "دلیل ساختگی");
+    await user.click(screen.getByTestId("step-go"));
+    expect(await screen.findByTestId("saved")).toHaveTextContent(/سرپرست دوم \(.syn\.second2.\) به‌جای سرپرست غایب/);
+    expect(posts(calls)[0]?.body).toEqual({ supervisor_user_id: id(8), reason: "دلیل ساختگی" });
   });
 
   it("without another supervisor the page says what is missing", async () => {

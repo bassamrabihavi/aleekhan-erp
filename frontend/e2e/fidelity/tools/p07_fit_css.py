@@ -1,7 +1,8 @@
 """Writes ``src/styles/phase07-fit.css`` (07.5, DEC-061) from the specs of the PHASE_07 pages, with the reader and the
 writer of ``p06_fit_css.py`` (page 24, the same 21_28 template). Heading, page chips and KPI cards take the distances and
 the heights of their spec boxes; every body region gets min-height = spec height x page / content ratio. All in cqw of
-the page container. Content may grow taller (never clipped); the long tables scroll inside their wrap.
+the page container. The table and the alerts of pages 22 / 23 / 28 keep that height and scroll inside (phase07.css,
+.p7scroll, REV-1961); other content may grow taller (never clipped).
 
 Run from frontend/: ``python3 e2e/fidelity/tools/p07_fit_css.py > src/styles/phase07-fit.css`` (``--check`` compares).
 """
@@ -14,9 +15,6 @@ from p06_fit_css import MAINW, MEDIA5, P24_MEDIA, PAD, STYLES, box, emit, spec
 
 OUT = STYLES / "phase07-fit.css"
 CONTENT = {"1440": 1376, "1180": 1116, "768": 704, "390": 390}
-HEAD = {  # px under the table title, filters and pager that stay outside the scroll box
-    "1440": 150, "1180": 150, "768": 155, "390": 185,
-}
 TOP = {"1440": 20, "1180": 18, "768": 14, "390": 10}  # px of the page above its first line (phase03 .page padding)
 PAGES = {
     "23": ("flow", "table", "work", "alerts", "tasks", "rules"),
@@ -69,10 +67,16 @@ def rules(page: str) -> list[tuple[str | None, str, list[str]]]:
             if not b:
                 continue
             v = round(b["h"] * f * 100, 1)
+            # beside each other, table and alerts take what the panel above leaves of their column (phase07.css), so the
+            # column carries the height of both; the alerts have a box in the wide pictures only
+            above = {"alerts": PAGES[page][2], "table": "flow"}.get(rid)
+            if above and w in ("1440", "1180"):
+                a = box(page, above, w)
+                assert a
+                column = "side" if rid == "alerts" else "main"
+                total = round((a["h"] + b["h"]) * f * 100, 1)
+                out.append((media, f".p7t--p{page} .p7t__{column}", [f"min-height: calc({total}cqw + 12px);"]))
             out.append((media, f'.p7t--p{page} [data-fid="{rid}"]', [f"min-height: {v}cqw;"]))
-            if rid == "table":
-                cap = f"max-height: max(160px, calc({v}cqw - {HEAD[w]}px));"
-                out.append((media, f'.p7t--p{page} [data-fid="table"] .p3tablewrap', [cap, "overflow: auto;"]))
     return out
 
 
