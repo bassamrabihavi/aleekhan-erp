@@ -25,6 +25,7 @@ import { worldPy, type World5 } from "../phase05-seed";
 import { world6Py, type World6 } from "../phase06-seed";
 import { maint51Py } from "../phase07-maint-seed";
 import { world7Py } from "../phase07-seed";
+import { world6Again, world8Py } from "../phase08-seed";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(1_800_000); // 06.5: 34 pages x 4 widths take ~20 min (23 pages fitted 15 min); a run-time limit, not a scoring parameter
@@ -270,6 +271,15 @@ for i in range(${String(MORE_LINES)}):
 broken = Machine.objects.filter(pk__in=Downtime.objects.filter(kind="BREAKDOWN", status="OPEN").values("machine"))
 rest = Machine.objects.exclude(pk__in=broken.values("pk")).order_by("code")
 ${maint51Py(RUN, { mnt: "u", machines: "[*broken, *rest]", more: MORE_LINES, long: process.env.FIDELITY_LONG_NAMES === "1" })}
+`;
+/** Page 24 (08.5): inspected lots, a material standard and defect codes, seeded right before the page; the viewer becomes
+ * material inspector for it. */
+const seed24 = (username: string, w6: World6): string => `
+from platform_core.identity.models import User as _U8
+from platform_core.devtools.engine_fixtures import give_role
+give_role(_U8.objects.get(username="${username}"), "qa_inspector")
+${world6Again(w6)}
+${world8Py(RUN)}
 `;
 const PAGES7 = ["22", "23", "28", "48"];
 const seed7 = (username: string): string => `
@@ -631,6 +641,10 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
     if (page === "51") {
       runPython(seed51(sd.person.username));
       await s.page.reload(); // the viewer is maintenance officer now
+    }
+    if (page === "24") {
+      runPython(seed24(sd.person.username, sd.p6));
+      await s.page.reload(); // the viewer is material inspector now
     }
     if (!floor && PAGES7.includes(page)) {
       runPython(seed7(sd.person.username));

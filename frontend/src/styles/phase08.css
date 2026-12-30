@@ -1,0 +1,204 @@
+/* PHASE_08, page 24 (08.5): inspection of a material lot. Tokens of tokens.css only. */
+.p8facts {
+  display: grid;
+  gap: 0 16px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  margin: 0 0 8px;
+  font-size: var(--font-size-sm);
+}
+.p8facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 6px;
+  border-block-end: 1px solid var(--color-line);
+}
+.p8facts dt {
+  color: var(--color-muted);
+  flex: none;
+}
+.p8facts dd {
+  margin: 0;
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
+}
+.p8part {
+  margin-block-start: 12px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--color-line);
+}
+.p8form {
+  display: grid;
+  gap: 8px 12px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: start;
+}
+.p8form__wide {
+  grid-column: 1 / -1;
+}
+.p8choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.p8choice label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+.p8old {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+.p8ends {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-inline-start: 6px;
+}
+.p8check {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--color-success-tint);
+  color: var(--color-success);
+}
+.p8event {
+  flex: 1;
+  min-width: 0;
+}
+.p8count {
+  margin-inline-start: auto;
+  align-self: flex-end;
+  font-size: var(--font-size-xs);
+}
+/* G-1 (employer 2026-12-03): title, number and note of a KPI card are centred, also where the mockup shows them at the edge */
+.p6qa.p3page--p24 .p3kpi {
+  align-items: center;
+  text-align: center;
+}
+/* every waiting decision and active hold is in the list; the panel keeps the height of the mockup and scrolls inside */
+.p8alerts {
+  max-height: 108px;
+  overflow: auto;
+}
+@media (max-width: 900px) {
+  .p8alerts {
+    max-height: 150px;
+  }
+}
+@media (max-width: 600px) {
+  .p8alerts {
+    max-height: 116px;
+  }
+}
+/* desktop: the snapshot box is not in the mockup, so the rows of the standard panel are denser to keep its height */
+@media (min-width: 901px) {
+  .p6qa.p3page--p24 [data-fid="standard"] .p6facts {
+    margin-block-start: 4px;
+  }
+  .p6qa.p3page--p24 [data-fid="standard"] .p6facts > div {
+    padding-block: 3px;
+  }
+  .p6qa.p3page--p24 [data-fid="standard"] .p6grades__card {
+    min-height: 60px;
+  }
+}
+/* the lot table uses the free height of its panel (more rows than the value of phase06-fit.css, same panel height) */
+.p6qa.p3page--p24 [data-fid="table"] .p3tablewrap {
+  max-height: max(160px, calc(27.3cqw - 142px));
+}
+@media (max-width: 1200px) {
+  .p6qa.p3page--p24 [data-fid="table"] .p3tablewrap {
+    max-height: max(160px, calc(34cqw - 142px));
+  }
+}
+@media (max-width: 900px) {
+  .p6qa.p3page--p24 [data-fid="table"] .p3tablewrap {
+    max-height: max(160px, calc(58.2cqw - 142px));
+  }
+}
+@media (max-width: 600px) {
+  .p6qa.p3page--p24 [data-fid="table"] .p3tablewrap {
+    max-height: max(160px, calc(106.8cqw - 190px));
+  }
+}
+/* as in the mockup: panel heads are ruled off, event rows are separated, the two visible alerts fill their panel */
+.p6qa.p3page--p24 :is([data-fid="flow"], [data-fid="alerts"], [data-fid="tasks"], [data-fid="rules"]) .p3panel__head {
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--color-line);
+}
+.p6qa.p3page--p24 [data-fid="tasks"] .p3tasks__item + .p3tasks__item {
+  border-block-start: 1px solid var(--color-line);
+}
+/* the rows of the two bottom panels take the free height of their panel */
+.p6qa.p3page--p24 :is([data-fid="tasks"], [data-fid="rules"], [data-fid="alerts"]) {
+  display: flex;
+  flex-direction: column;
+}
+.p6qa.p3page--p24 :is([data-fid="tasks"], [data-fid="rules"]) .p3tasks {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.p6qa.p3page--p24 :is([data-fid="tasks"], [data-fid="rules"]) .p3tasks__item {
+  flex: 1;
+  align-items: center;
+}
+@media (max-width: 900px) {
+  .p8alerts {
+    margin-block-start: 12px;
+  }
+  .p8alerts .p6alerts {
+    gap: 14px;
+  }
+  .p8alerts .p6alerts__item {
+    min-height: 58px;
+  }
+  .p8alerts {
+    max-height: 130px;
+  }
+}
+@media (max-width: 600px) {
+  .p8alerts {
+    max-height: 130px;
+  }
+  .p6qa.p3page--p24 [data-fid="rules"] .p3tasks__item {
+    padding-inline-end: 0;
+  }
+  /* one or two lines of text: the numbers of the four cards stay on one line */
+  .p6qa.p3page--p24 .p3kpi__label {
+    display: flex;
+    align-items: center;
+    min-height: 3.2em;
+  }
+  .p6qa.p3page--p24 .p3kpi__note {
+    min-height: 4.6em;
+  }
+}
+/* the source line of the flow panel is small print, as in the mockup */
+.p6qa.p3page--p24 [data-fid="flow"] .p3panel__head > .muted {
+  font-size: 11px;
+}
+.p8small {
+  font-size: 11px;
+}
+.p6qa.p3page--p24 [data-fid="tasks"] .p3panel__head .btn--link {
+  padding-inline: 0;
+}
+.p6qa.p3page--p24 :is([data-fid="tasks"], [data-fid="rules"]) {
+  padding-block-end: 4px;
+}
+@media (max-width: 600px) {
+  .p6qa.p3page--p24 :is([data-fid="tasks"], [data-fid="rules"]) .p3panel__head {
+    padding-block: 6px 12px;
+  }
+}

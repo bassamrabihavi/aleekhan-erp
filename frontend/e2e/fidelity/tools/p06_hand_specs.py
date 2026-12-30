@@ -12,11 +12,12 @@ hand pages", "PHASE_04 pages"):
   capture (as 13 / 14 / 15): its width puts the visible left padding on the right too.
 * 24 (bottom-right of ``21_28/previews/contact_21_24.jpg``, 1700 x 1160): the 21_28 template (four KPI cards; a
   side column «استاندارد بازرسی» / «هشدارها» beside «چرخه و جریان عملیاتی» / «بازرسی محموله‌ها»; bottom
-  «قواعد تخصیصی» | «تسک‌ها و رویدادهای اخیر»). Boxes read off a 2x crop of the sheet (sheet = 860 + crop / 2,
+  «قواعد تخصصی» | «تسک‌ها و رویدادهای اخیر»). Boxes read off a 2x crop of the sheet (sheet = 860 + crop / 2,
   595 + crop / 2): content x 866, top y 621, width 557.5; page origin 866 / 601, width 578 (side rail included). Shell
   regions are page 17's (the catalogue's shared shell, as for every page at 768 / 390). Same 1180 / 768 / 390 rules.
-  Only the PHASE_06 part of page 24 is built (quarantine / hold / release / reject / lot grade); the inspection
-  parts are PHASE_08 and stay honest «در دست ساخت» actions inside the same regions.
+  08.5 (the page is whole now): the labels that the PHASE_06 part could not show are added from the same render - the owner
+  chip, both table buttons, the search label, the table columns, the five facts, the history link, the traceability bar -
+  and the rule rows are check badges, as in the render (06.5 listed dots). No box and no other form value changed.
 * Labels: the visible headings / labels of the picture, never its numbers or demo rows; the chips of 24 are the
   catalogue titles of pages 21-28 as far as readable at the sheet resolution (read by eye).
 * Structure: the region's 1440 box in the sheet at every width (config.ts SHEET_FRAMES).
@@ -148,16 +149,16 @@ T_STACK = [
 # ------------------------------------------------------------------- page 24 (21_28 template)
 # normalised content boxes (x, y, w, h) / content width, read off the 2x crop (content x 12, top 52, width 1115)
 P24 = {
-    "page-header": ((0.648, 0.0386, 0.3345, 0.0628), "header", "سربرگ و عنوان صفحه", ["تضمین کیفیت مواد و قرنطینه (QA)"]),
+    "page-header": ((0.648, 0.0386, 0.3345, 0.0628), "header", "سربرگ و عنوان صفحه", ["ماژول مالک: تضمین کیفیت", "تضمین کیفیت مواد و قرنطینه (QA)"]),
     "header-actions": ((0.0143, 0.0547, 0.2215, 0.0287), "actions", "دکمه‌های اقدام صفحه", [*ACT, "ثبت نتیجه بازرسی"]),
     "page-chips": ((0.0143, 0.113, 0.9686, 0.0287), "tabs", "نوار صفحات ۲۱ تا ۲۸", CHIPS_21_28),
     "kpis": ((0.0143, 0.1552, 0.9686, 0.0834), "kpis", "کارت‌های شاخص (KPI)", ["کالا در انتظار بازرسی", "کالا قرنطینه", "قبول‌شده امروز", "استاندارد فعال"]),
-    "flow": ((0.2852, 0.2511, 0.6978, 0.191), "chart", "چرخه و جریان عملیاتی", ["چرخه و جریان عملیاتی", "ثبت رسید", "نمونه‌برداری", "بازرسی ورودی", "تخصیص گرید", "آزاد / Hold / رد"]),
-    "table": ((0.2852, 0.4538, 0.6978, 0.2637), "table", "بازرسی محموله‌ها", ["بازرسی محموله‌ها", "Lot", "ماده", "گرید", "وضعیت"]),
-    "standard": ((0.0161, 0.2511, 0.2601, 0.330), "panel", "استاندارد بازرسی", ["استاندارد بازرسی"]),
-    "alerts": ((0.0161, 0.5919, 0.2601, 0.1238), "events", "هشدارها و تصمیم‌های لازم", ["هشدارها و تصمیم‌های لازم"]),
-    "tasks": ((0.505, 0.730, 0.478, 0.1247), "events", "تسک‌ها و رویدادهای اخیر", ["تسک‌ها و رویدادهای اخیر"]),
-    "rules": ((0.0161, 0.730, 0.478, 0.1247), "events", "قواعد تخصیصی این صفحه", ["قواعد تخصیصی این صفحه"]),
+    "flow": ((0.2852, 0.2511, 0.6978, 0.191), "chart", "چرخه و جریان عملیاتی", ["چرخه و جریان عملیاتی", "ثبت رسید", "نمونه‌برداری", "بازرسی ورودی", "تخصیص گرید", "آزاد / Hold / رد", "Traceability"]),
+    "table": ((0.2852, 0.4538, 0.6978, 0.2637), "table", "بازرسی محموله‌ها", ["بازرسی محموله‌ها", "افزودن نمونه", "کنترل داده‌ها", "جستجو در جدول", "شناسه Lot", "ماده", "تأمین‌کننده", "گرید پیشنهادی", "نمونه", "نتیجه اولیه", "وضعیت"]),
+    "standard": ((0.0161, 0.2511, 0.2601, 0.330), "panel", "استاندارد بازرسی", ["استاندارد بازرسی", "مشتری", "گرید لازم", "نسخه استاندارد", "شیوه نمونه‌برداری", "تخصیص مواد"]),
+    "alerts": ((0.0161, 0.5919, 0.2601, 0.1238), "events", "هشدارها و تصمیم‌های لازم", ["هشدارها و تصمیم‌های لازم", "قابل پیگیری"]),
+    "tasks": ((0.505, 0.730, 0.478, 0.1247), "events", "تسک‌ها و رویدادهای اخیر", ["تسک‌ها و رویدادهای اخیر", "مشاهده تاریخچه"]),
+    "rules": ((0.0161, 0.730, 0.478, 0.1247), "events", "قواعد تخصصی این صفحه", ["قواعد تخصصی این صفحه"]),
 }
 P24_FORM = {
     "page-header": {"features": {}},
@@ -165,11 +166,11 @@ P24_FORM = {
     "page-chips": {"features": {"row_controls": 8}},
     "kpis": {"features": {"cards": 4, "big_px": 20}},
     "flow": {"features": {"circles": 5}},
-    "table": {"features": {"tables": 1, "buttons": 1}, "data_rows": True},
+    "table": {"features": {"tables": 1, "buttons": 2}, "data_rows": True},
     "standard": {"features": {"cards": 4}},
     "alerts": {"features": {"cards": 2}, "data_rows": True},
     "tasks": {"features": {"dots": 2}, "data_rows": True},
-    "rules": {"features": {"dots": 2}, "data_rows": True},
+    "rules": {"features": {"icons": 3}, "data_rows": True},
 }
 P24_STACK = [
     ("page-header", 0.03, 0.2),
@@ -270,7 +271,7 @@ def main() -> None:
         regions.append({"id": rid, "label_fa": label, "kind": kind, "frame": "content", "children": labels, "widths": widths})
     write("24", "تضمین کیفیت مواد و قرنطینه (QA)", "/qa/materials", "qa-page", SHEET_21_28, sha[SHEET_21_28], tpl,
           note("24", SHEET_21_28, "bottom-right panel of contact_21_24.jpg; a 2x crop of the sheet, content x 866, top y 621, width 557.5 sheet px", "the chip of page 28 is cut at the sheet edge (its label is not required)",
-               "FORM: four KPI cards with a big value, a five-step cycle of circled icons, the lot table, four status cards in the standard panel, alert cards and dotted task / rule rows. Only the PHASE_06 part is built; the inspection actions are PHASE_08 («در دست ساخت») in the same regions."),
+               "FORM: four KPI cards with a big value, a five-step cycle of circled icons, the lot table, four status cards in the standard panel, alert cards, dotted task rows and rule rows with a check badge. 08.5: labels of the whole page added from the same render; the boxes are those of 06.5. The pill «الزام طراحی» of the rules is a caption of the prototype."),
           regions)
 
 
