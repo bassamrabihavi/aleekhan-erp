@@ -1,0 +1,108 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.3",
+ "status": "COMPLETE",
+ "commit_sha": "working tree on 5bebc88",
+ "scope": [
+  "10.3i: merge of d09c1d5 (PHASE_06, DEC-011)"
+ ],
+ "changes": [
+  "MERGE d09c1d5",
+  "MOD migrations 1001 (dependency 0063) and 1005 (production_manager back to 6.3)",
+  "MOD tests, phase10_drill.sh, errorLabels.ts, contract and table document"
+ ],
+ "migrations": [
+  "0062_dec011_matrix_v63 (merged)",
+  "0063_dec011_time_method (merged)",
+  "1001 and 1005 changed"
+ ],
+ "security_evidence": [
+  "matrix, guards and pins after the merge pass",
+  "rollback restores the role versions of 0062"
+ ],
+ "decisions": [
+  "DEC-011 (merged, employer 2026-12-24)"
+ ],
+ "risks": [
+  "A cost estimate does not say that a time was only estimated",
+  "A changed tool flags standards and makes new cost estimates incomplete"
+ ],
+ "rollback": "git merge --abort",
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy (598 files), makemigrations --check (clean)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3i/logs/static.log"
+  },
+  {
+   "command": "pytest matrix with 1004 to 1007 down and up, schema, jobs, pins of phases 01 to 06, events (345 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3i/logs/pytest_matrix_pins.log"
+  },
+  {
+   "command": "pytest engine, contract, API, security, pay; first run (1 failed, 227 passed: my new test looked for a word that is also the name of another field)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3i/logs/pytest_engine_api_first_run.log"
+  },
+  {
+   "command": "pytest DEC-011, PHASE_04 engine, contract, privacy; first run (1 failed, 296 passed: head and role version pinned without PHASE_10)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3i/logs/pytest_phase04_dec011_first_run.log"
+  },
+  {
+   "command": "pytest the corrected files again (99 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3i/logs/pytest_failed_files_rerun.log"
+  },
+  {
+   "command": "pytest contracts of phases 03, 05, 06, flows of 04, engine of 06, rule registry (737 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3i/logs/pytest_contracts_03_05_06.log"
+  },
+  {
+   "command": "pytest migration round trips of phases 03 to 06 (28 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3i/logs/pytest_migrations_03_to_06.log"
+  },
+  {
+   "command": "ops/db/roles_check.sh (386 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3i/logs/roles_check.log"
+  },
+  {
+   "command": "ops/backup/phase10_drill.sh (32 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3i/logs/phase10_drill.log"
+  },
+  {
+   "command": "frontend tsc and eslint (src, e2e) (clean)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3i/logs/frontend_static.log"
+  },
+  {
+   "command": "frontend vitest (370 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3i/logs/vitest.log"
+  },
+  {
+   "command": "full suite",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "e2e",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "performance",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "general drill and rollback rehearsal",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-3i/logs/"
+ ],
+ "review_request": "PASS"
+}

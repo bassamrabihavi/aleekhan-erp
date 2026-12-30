@@ -3,7 +3,7 @@ info:
   title: Aleekhan Factory Platform API - PHASE_10 operations
   version: 10.10.0-draft
   description: |
-    DRAFT of step 10.4, prepared ahead of the formal start of PHASE_10 and NOT approved. Routed, except getPerformanceSummary (x-aleekhan-status planned: it waits for PHASE_07). Roles and permissions are those of docs/security/PHASE_10_PERMISSION_MATRIX.md (P10-D1 (a), approved by the employer 2026-12-24 08:23 UTC). No person holds one of the new roles yet; without a role every operation answers 403.
+    DRAFT of step 10.4, prepared ahead of the formal start of PHASE_10 and NOT approved. Routed, except getPerformanceSummary (x-aleekhan-status planned: it waits for PHASE_07). Roles and permissions are those of docs/security/PHASE_10_PERMISSION_MATRIX.md (P10-D1 (a), approved by the employer 2026-12-24 08:23 UTC). No person holds one of the new roles yet; without a role every operation answers 403. An assignment of a role that reads individual pay (hr.payroll.read; the HR officer too) answers PENDING_APPROVAL and gives no right until a second person has approved it (P10-D17, PROVISIONAL; the operation is createRoleAssignment of openapi-draft.yaml, whose text still names business approvals only).
     Kept apart from openapi-draft.yaml while several phases work in parallel; the merge is done with the PHASE_06 thread. No schema name collides with that file.
     Common parameters, headers and responses are references into openapi-draft.yaml. Temporary ids P10-*: docs/discovery/PHASE_10_DISCOVERY.md and PHASE_10_DECISION_PACKET_DRAFT.md.
     DEC-021 is answered (c), overhead is charged per labour minute, and P10-D9 is answered (a) with a pay value for one whole Jalali year. Operations keep naming DEC-021, P10-D8 and P10-D9 because our own choices around these answers are not confirmed yet.
@@ -2917,7 +2917,9 @@ components:
         an id is never invented. An overhead line is the overhead rate times the minutes of all LABOUR lines; its source
         is the rate card with the number of the rate revision.
         opc_operation_id is the operation of the time standard the line names; it is null for every other line,
-        also for an operation WITHOUT a usable standard: which one it is, is not stored (gap, needs a column).'
+        also for an operation WITHOUT a usable standard: which one it is, is not stored (gap, needs a column).
+        A published standard may be one that engineering labelled as an estimate (DEC-011, item 7). It is priced like a
+        measured one and the line does not say so (gap); the standard itself does.'
       type: object
       additionalProperties: false
       required:

@@ -692,6 +692,11 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   `approveFastTrackRequest` still answers 409 `RULE_NOT_APPROVED` (FASTTRACK_RULE_NOT_APPROVED) because the DEC-014
   FastTrack limit and freeze period are still open; DEC-088 parameter values stay open (TECHNICAL_DEFAULT rule set);
   DEC-034 overtime is not counted until its rule is given (`implemented_phase05.open_parts`).
+- PHASE_04 engine, DEC-011 signed method sheet (`CONTRACT_VERSION` = `0.22.0-draft`): time policy approval and
+  standard approval / publication are open (DEC-011 in the reviewed rule registry); new `submitTimePolicy`; matrix
+  v6.3 (migration 0062) moves `engineering.time_standard.publish` to planning_manager; observations carry the
+  study-local `operator_no`; a standard draft names `allowance_class` (and `basis` MEASURED / ESTIMATE «تخمین»); a
+  re-study flag names its cause (MATERIAL refused). PHASE_05 never makes an ESTIMATE or a flagged standard FIRM.
 - Rahkaran stays import only: `createImportBatch` reads a CLEAN xlsx document revision (sha256 must match) from the
   encrypted store; raw cells are an offset page (`offset` >= 0, 1 <= `limit` <= 100, `next_offset`); the snapshot
   list and the availability carry the stale banner (`as_of`, `freshness`, `threshold_hours`, `threshold_basis`
@@ -713,7 +718,7 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   (expiry ascending, lots without expiry last) — server-side, so the filter and the order hold across pages.
 - `CONTRACT_VERSION` = `0.18.0-draft`. Tests: `test_api_phase06_contract.py`, `test_phase06_integration.py`.
 
-## PHASE_10 / 10.4, 10.3b to 10.3h (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.10.0-draft)
+## PHASE_10 / 10.4, 10.3b to 10.3j (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.10.0-draft)
 
 Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 48 of 49 operations are routed;
 `GET /hr/performance-summary` waits for PHASE_07 and is not (404). The merge into `openapi-draft.yaml` is open.
@@ -722,6 +727,8 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 48 of 49 op
   P10-D1 (a), approved by the employer 2026-12-24). No person is assigned to a new role; without a role every operation answers 403. A pay
   request is decided by the production manager, then the HR manager, then the owner (`owner_admin`). A request about the only
   holder of the role of its stage waits there (matrix document, "A request about a decider himself").
+- **Assigning a role that reads pay** (10.3j, P10-D17, PROVISIONAL): the role assignment of PHASE_01 answers `PENDING_APPROVAL` also for `hr_officer` and any
+  other role with `hr.payroll.read`; it gives no right until a second person approves (matrix document).
 - **Order**: rate limit, session, permission (+ fresh MFA), `Idempotency-Key`, `If-Match`, body, engine. A
   permission held outside the GLOBAL scope gives an empty list and 404 elsewhere (also for the list of pay
   requests, because that refusal is audited).

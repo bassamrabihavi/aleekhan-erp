@@ -1,0 +1,7 @@
+E   django.core.exceptions.FieldError: Cannot resolve keyword 'permissions' into field. Choices are: assignments, code, created_at, created_by, create
+E   django.core.exceptions.FieldError: Cannot resolve keyword 'seq' into field. Choices are: action, actor_id, actor_type, after, before, chain_seq, c
+E   django.core.exceptions.FieldError: Cannot resolve keyword 'seq' into field. Choices are: action, actor_id, actor_type, after, before, chain_seq, c
+FAILED platform_core/tests/test_phase10_pay_role_approval.py::test_the_permission_decides_and_not_the_name_of_the_role
+FAILED platform_core/tests/test_phase10_pay_role_approval.py::test_the_role_opens_pay_only_after_a_third_person_approved[True]
+FAILED platform_core/tests/test_phase10_pay_role_approval.py::test_the_role_opens_pay_only_after_a_third_person_approved[False]
+3 failed, 8 passed in 42.82s

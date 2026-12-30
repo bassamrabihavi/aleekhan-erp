@@ -23,6 +23,7 @@ from platform_core.authz.policy import Caller
 from platform_core.engine.context import db_now
 from platform_core.identity.models import Credential, Role, RoleAssignment, RolePermission, User
 from platform_core.identity.passwords import hash_password
+from platform_core.identity.roles import role_needs_second_approval
 from platform_core.workflow.models import ApprovalRequest
 
 from .phase01_factories import SYN, ensure_parameters, user
@@ -60,10 +61,6 @@ def person(*, status: str = "ACTIVE", password: str = PASSWORD, one_time: bool =
     return u
 
 
-def holds_ba(role_code: str) -> bool:
-    return RolePermission.objects.filter(role__code=role_code, permission__business_approval=True).exists()
-
-
 def give_role(
     who: User,
     role_code: str,
@@ -74,17 +71,19 @@ def give_role(
     valid_to: Any = None,
 ) -> RoleAssignment:
     grantor = granted_by or user()
+    role = Role.objects.get(code=role_code)
+    waits = role_needs_second_approval(role.pk)
     ra = RoleAssignment.objects.create(
         user=who,
-        role=Role.objects.get(code=role_code),
+        role=role,
         scope_kind=scope_kind,
         scope_unit=scope_unit,
-        status="PENDING_APPROVAL" if holds_ba(role_code) else "ACTIVE",
+        status="PENDING_APPROVAL" if waits else "ACTIVE",
         granted_by=grantor,
         reason="synthetic test grant",
         valid_to=valid_to,
     )
-    if holds_ba(role_code):
+    if waits:
         decider = user()
         now = timezone.now()
         req = ApprovalRequest.objects.create(

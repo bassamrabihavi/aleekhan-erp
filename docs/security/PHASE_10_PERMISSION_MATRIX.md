@@ -136,13 +136,29 @@ it for which estimate:
 - Showing him such amounts is logged as for everybody: one audit row `costing.restricted_rate.read` with the ids of the runs, and for a group
   of one person also a row in `hr_pay_access_log` with that person. If the log cannot be written, nothing is shown.
 
+## Assigning a role that reads individual pay (P10-D17)
+PROVISIONAL (DEC-068 default, 2026-12-28 15:05 UTC), option (a), migration `1008_phase10_pay_role_approval`. No permission, grant or matrix version changes.
+- **Rule**: an assignment waits (`PENDING_APPROVAL`) until a second person approves it when the role holds a business approval (DEC-032, as before)
+  **or `hr.payroll.read`**. The permission counts, not the name, so a new role with it is covered. One database function
+  (`phase10_role_needs_second_approval`) is asked by the engine and by the guard of the assignment.
+- **Who approves**: as for every waiting assignment, a holder of `platform.workflow.approval.decide` (`workflow_approver` or another owner) with a fresh MFA, neither the one who
+  assigned nor the one who gets the role. Without such a person the assignment waits and ends after 30 days.
+- **Effect today**: only `hr_officer` is new. `hr_manager` and `owner_admin` read pay too, but waited already, because they hold business approvals.
+- **The owner**: a further owner waits for a second person. The first owner, made at the server console, does not: nobody could approve him.
+- **Exception that stays (DEC-055)**: the owner may approve his own assignment of the FIRST holder of a role with a business approval, once per role. That
+  includes `hr_manager`, who reads pay. It does not work for `hr_officer`, who holds no business approval.
+- **Adding `hr.payroll.read` to a role**: refused by the database (`ck_role_permission_pay_read_held`) while somebody holds the role or waits for it, also inside a later
+  matrix migration. Revoke, migrate, assign again; the new assignments then wait for approval.
+- **Assignments that are active already**: 1008 changes none. It refuses to run (`PHASE10_PAY_ROLE_NOT_APPROVED`, names the role) while one of a role
+  that reads pay never needed an approval, except the first owner. No person holds `hr_officer` yet.
+
 ## A request about a decider himself
 Nobody decides a request about himself, and nobody decides two stages of one request.
 - About the production manager: the request does not exist for him: not in his list, and 404 when he opens or decides it. It waits at the performance stage until
   **another person with the role `production_manager`** decides. The owner, HR and the system never step in.
 - About the owner: he sees it, because he may read all pay, and gets 403 (`OWN_RECORD`) when he decides. It passes the first two stages and waits at the last one until **another person with `owner_admin`** decides.
 - A submitted request cannot be withdrawn (only a draft can), so without a second holder of the role it stays open without any
-  effect. Assigning the role to a second person is an ordinary, audited assignment. A person who then decides an earlier stage cannot
+  effect. Assigning the role to a second person waits for an approval (above). A person who then decides an earlier stage cannot
   decide a later one. Whether a named deputy should exist is a question for the employer.
 - The rule compares the user with the user linked to the roster entry of the person. **Without that link the system cannot know that
   the request is about him**: link the roster entries of the production manager and the owner before pay is used.

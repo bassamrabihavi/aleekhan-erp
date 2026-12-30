@@ -1,4 +1,4 @@
-# stage migration | 2026-12-24T09:36:00Z | machine cloud-vm | Linux
+# stage migration | 2026-12-24T17:29:01Z | machine cloud-vm | Linux
 # command (bash tools/ci_local.sh <out> migration runs this function):
 #   stage_migration () 
 #   { 

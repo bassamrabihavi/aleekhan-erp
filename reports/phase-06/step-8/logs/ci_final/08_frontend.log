@@ -1,4 +1,4 @@
-# stage frontend | 2026-12-24T09:51:26Z | machine cloud-vm | Linux
+# stage frontend | 2026-12-24T17:46:15Z | machine cloud-vm | Linux
 # command (bash tools/ci_local.sh <out> frontend runs this function):
 #   stage_frontend () 
 #   { 
@@ -28,12 +28,12 @@ added 360 packages in 8s
 
 Not implemented: navigation to another Document
 
- Test Files  18 passed (18)
-      Tests  225 passed (225)
-   Start at  09:53:10
-   Duration  15.64s (tests 42%, environment 30%, transform 16%, import 9%, setup 3%)
+ Test Files  19 passed (19)
+      Tests  229 passed (229)
+   Start at  17:48:07
+   Duration  16.32s (tests 41%, environment 29%, transform 17%, import 9%, setup 4%)
 
-Environment  jsdom was created 18 times · 12.90s total, 30% of tracked time
+Environment  jsdom was created 19 times · 13.06s total, 29% of tracked time
              create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
              learn more: https://vitest.dev/guide/improving-performance#test-environments
 
@@ -49,17 +49,17 @@ computing gzip size...
 dist/index.html                                 0.48 kB │ gzip:   0.33 kB
 dist/assets/aleekhan-logo-8GxSDCSH.png         61.75 kB
 dist/assets/Vazirmatn_wght_-BeciDpKm.woff2    111.15 kB
-dist/assets/index-DJdJ93MY.css                197.02 kB │ gzip:  29.07 kB
-dist/assets/index-f-HPdKsk.js               1,278.25 kB │ gzip: 309.36 kB
+dist/assets/index-DT4AEU_I.css                200.39 kB │ gzip:  29.47 kB
+dist/assets/index-obqeOPoi.js               1,279.48 kB │ gzip: 309.65 kB
 
 [plugin builtin:vite-reporter] 
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 484ms
+✓ built in 536ms
 Vazirmatn_wght_-BeciDpKm.woff2
 aleekhan-logo-8GxSDCSH.png
-index-DJdJ93MY.css
-index-f-HPdKsk.js
+index-DT4AEU_I.css
+index-obqeOPoi.js
 # exit code: 0

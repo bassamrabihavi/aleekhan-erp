@@ -11,17 +11,18 @@ answered: the owner and HR see pay; production manager, HR manager and owner dec
 ## 1. Migrations (temporary numbers, app `platform_core`)
 | Migration | Content | Reverse |
 |---|---|---|
-| `1001_phase10_schema` | 20 new tables; every CHECK / UNIQUE / FK / index inside `CreateModel`; depends on `0061` | tables dropped |
+| `1001_phase10_schema` | 20 new tables; every CHECK / UNIQUE / FK / index inside `CreateModel`; depends on `0063` | tables dropped |
 | `1002_phase10_db_guards` | exclusion constraints, ciphertext CHECKs, `phase10_*` trigger functions, generic triggers, view `hr_pay_record_period_v`, `fk_` renaming | all removed, names restored |
 | `1003_phase10_rollback_guard` | seeds nothing | **refused** (`PHASE10_ROLLBACK_REFUSED`) while any PHASE_10 row exists |
 | `1004_phase10_matrix_v100` | permission matrix v10.0: 29 permissions, 4 new roles, 40 grants; no person; no schema change | **refused** (`PHASE10_MATRIX_ROLLBACK_REFUSED`) while a person holds a new role |
 | `1005_phase10_labour_overhead` | `hr_labour_rate_run.reveals_pay` with its CHECK; one overhead card per driver; an overhead line may say `RATE_MISSING` without a source, a priced one names the card and number of its rate (trigger); matrix v10.1: `hr.labour_rate.run` for `hr_officer`, the pay stages of `production_manager` and `owner_admin` | **refused** (`PHASE10_LABOUR_ROLLBACK_REFUSED`) while a labour rate run, or an overhead line that is priced or has `RATE_MISSING`, exists |
 | `1006_phase10_jobs` | seeds three job types (`pay_effect_sweep`, `certificate_expiry_sweep`, `quote_expiry_sweep`); no schema change | the types go with their job runs; audit rows stay |
 | `1007_phase10_owner_review` | matrix v10.2: `costing.estimate.review`, `costing.estimate.read`, `costing.margin.read` and `costing.breakdown.read` for `owner_admin` (P10-D16); no schema change | the four grants are removed, the owner is back on 10.1; reviews stay |
+| `1008_phase10_pay_role_approval` | a role that reads individual pay needs a second approval (P10-D17): function `phase10_role_needs_second_approval`, asked by `platform_role_assignment_guard`; trigger `trg_role_permission_pay_read` on `platform_role_permission`. **Refused** forward (`PHASE10_PAY_ROLE_NOT_APPROVED`) while such a role was assigned without approval | the guard of 0014 is back, trigger and function go; waiting assignments keep waiting |
 
-No existing table or trigger is changed. The only changed functions are the three guards that list the business approvals of
+No existing table is changed; one existing table gets a trigger (1008). The only changed functions are the guard of role assignments (1008) and the three guards that list the business approvals of
 the owner (`platform_role_permission_guard`, `platform_role_kind_guard`, `platform_permission_ba_guard`: two more entries, 1005);
-tested: the schema at `0061` is equal before and after.
+tested: the schema at `0063` is equal before and after.
 To renumber: rename the files, move the dependency of the first one, set `PREVIOUS_VERSIONS` of 1004 and 1005 to the matrix
 before them and the guard bodies in 1005 to those of the last migration that changed them (now 0060), then change `SCHEMA_MIGRATION_HEAD`, the event
 golden file, the `HEAD` pins of the migration tests and the names in `test_schema.py` / `test_phase10_schema.py`.
@@ -122,6 +123,8 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
 
 ## 4. Not enforced here
 - Amount = quantity x rate, unit conversion and rounding: engine (10.3).
+- Whether the minutes were measured: a published standard with the basis ESTIMATE (DEC-011, `0063`) is priced like a measured one, and
+  neither the line nor the estimate says so.
 - Approved `equivalence_scope` of a time standard (DEC-011): the database refuses a standard of another style or OPC
   revision; 10.3 opens this with its rule and test.
 - Coverage of an estimate beyond section 3: which alternative is used and that only one is, optional operations, waiting
