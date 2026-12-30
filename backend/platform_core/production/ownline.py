@@ -1,4 +1,4 @@
-"""Own work begins and goes on only on an own line (packet part 4, question 7 (a), PROVISIONAL). Help on
+"""Own work begins and goes on only on an own line (DEC-160 (a), APPROVED 2026-12-30). Help on
 another line is started by the supervisor of that line, who holds the right for the line itself; so whoever
 does may start there.
 

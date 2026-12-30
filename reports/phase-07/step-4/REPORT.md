@@ -599,3 +599,52 @@ the line reads who voided it and why. (4) A handover that was already frozen doe
 Not run: migrations of phases 03 to 06, the other tests of phases 00 to 06, full CI (DEC-083), load, and the branches of PHASE_08 and PHASE_09 with these migrations.
 
 **Rollback:** revert the files; a database goes back to 0063 with these files, refused while a PHASE_07 table has rows. One with an earlier 0700 or 0701 is recreated.
+
+## 20. After review round 5: REV-1941 to 1944, REV-1964 (server), approved rules, control of the operator (part 10, 2026-12-30)
+Commit: not committed when this was written; built on `b9ad90ce`. Not reviewed. Backend and documents only; the page side of REV-1964 belongs to step 5.
+
+### 20.1 What changed
+| Point | Built |
+|---|---|
+| REV-1941 | A late stop that names the stop of a machine is compared with it again when it gets its end: `_end` in `downtimes.py` (`INVALID` on `ended_at`) and the new trigger `trg_production_downtime_late_end` (0701). Only the machine is asked again, not the overlap with other stops: a stop recorded in time while the late one still ran must not keep it from ending. A stop with the wrong machine is cancelled by the production manager; a CANCELLED or VOIDED one is no longer compared |
+| REV-1942 | NUL in `q` of `findLineHelpers`: 400 `INVALID`. The list of users (`GET /admin/users?q=`) had the same fault, seen as 500 on the old code; corrected the same way |
+| REV-1943 | DEC-160 (a) and DEC-161 (a) are APPROVED in `policy.py`, in the registry `engine/rules.py`, in `GATE_REASON`, contract, discovery, ERD and packet; a refusal names them. DEC-158 and DEC-159 stay PROVISIONAL |
+| Voiding a late stop | APPROVED in the same places, **still without a DEC number**. The registry takes only DEC numbers, so `policy.APPROVED` alone switches this rule, and a refusal (only if it is switched off) still carries DEC-068, by which it first came into force |
+| F-3, control of the operator | `0702` seeds all of the six as outside the control of the operator except «مشکل کیفیت» (register entry "F-3, control of the operator", 2026-12-30 13:48:34 UTC). The minutes of a quality stop stay in the figures of the person; those of the other five are `excluded_stop_min`. `undecided_stop_min` stays in the API and is 0 for the six. Reasons for pauses, scrap and rework stay undecided, none is seeded |
+| REV-1964 | `name_mark` in `LineHelper` and in the new schema `ShiftSupervisorCandidate` (`production/namesakes.py`): null, or the username when another active user goes by the same name. `ShiftSupervisorPerson` (present supervisor, who voided) does not have it |
+| REV-1944 | `REPORT.json`: commit of part 9, parts 9 and 10, decisions |
+
+Migrations: 0701 and 0702 edited in place, no new file, no change of the models. A database made with an earlier 0701 or 0702 is recreated; it would keep NULL for the six reasons and lack the trigger.
+
+### 20.2 Our readings
+1. "The same name" is the name of the account or the name in the list of people (the lists show one or the other); Arabic and Persian letters are the same. The other person need not stand in the same answer.
+2. A person without an account has no username: two of them with one name still look alike.
+3. The mark follows the wording "another active user": of an active and a disabled person of one name only the disabled one is marked.
+4. The username of a namesake is now seen by the supervisor who searches and by the production manager. It appears nowhere else.
+
+### 20.3 Tests (`logs/part10/`)
+| Check | Result | Log |
+|---|---|---|
+| the new tests on the old code: they fail there (10 failed, 3 passed) | as expected | `regression_on_old_code.log` |
+| services of PHASE_07 and rules state, two halves | 188 and 147 passed | `phase07_services.log`, `phase07_services_2.log` |
+| HTTP of PHASE_07 and planned contract, first run | 120 passed, 1 failed (a test still expected NULL for the six) | `api07_first_run.log` |
+| the same, all again after the correction of that test | 121 passed | `api07.log` |
+| database rules | 62 passed | `phase07_guards.log` |
+| engine, equivalence, schema, matrix 7.0 | 535 passed | `phase07_engine_schema.log` |
+| two sessions at once | 41 passed | `phase07_races.log` |
+| migrations of PHASE_07 | 3 passed | `phase07_migrations.log` |
+| contracts (shared, planned, PHASE_01), users over HTTP, events, engine of PHASE_06 | 291 passed | `contracts.log` |
+| privacy 01 to 06 | 188 passed | `privacy.log` |
+| round trip | pass, schema difference empty, 47 585 lines | `roundtrip.log` |
+| roles of the database | 360 passed | `roles_check.log` |
+| ruff, format, mypy (619 files), makemigrations, secret scan | pass | `static.log` |
+
+Both probes of the reviewer were run again on this tree: the late stop is refused with `INVALID`, the search with NUL answers without an error of the server (not kept as a log).
+
+Not run: route parity, BOLA and the contracts of PHASE_02 to 06 (no route or right changed), schemas and migrations of the other phases, frontend and E2E, full CI (DEC-083), load.
+
+### 20.4 Found, not changed
+- The shared search of PHASE_02 (`api/phase02/common.py`, `search_q`), also used by lists of PHASE_03, has the same fault: `q` with NUL on `/identity/products` and `/identity/customers` answers 500 (own probe).
+- By reading only: when Maintenance releases a machine with a recovery time before the start of a late stop that names it, nothing compares the two again. The figures then follow the machine. That write belongs to PHASE_05.
+
+**Rollback:** as in section 19.

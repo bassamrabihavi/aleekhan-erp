@@ -209,6 +209,76 @@ def test_the_stop_of_a_machine_it_names_ran_at_the_same_time(plant: Plant, day: 
     assert stop(broken(30, None), None).status == "OPEN"  # the stop still runs, so it reaches every later one
 
 
+def test_a_late_stop_that_gets_its_end_later_is_asked_again(plant: Plant, day: m.ShiftInstance) -> None:
+    """REV-1941: recorded while it still ran, with a machine that stood only today, and ended before that."""
+    needs = f7.reason("LINE_STOP", needs_machine=True, outside_operator_control=True)
+    machine, today = f5.machine(user(), home_line=plant.line), open_shift(plant)
+    begin(plant)
+    with as_owner():
+        m.ProductionActivity.objects.update(machine=machine)
+        m.ActivityParticipant.objects.update(from_at=today.planned_start_at)
+        broken = Downtime.objects.create(
+            machine=machine,
+            kind="BREAKDOWN",
+            reason_text=WHY,
+            start_at=today.planned_start_at,
+            recorded_by=user(),
+        )
+
+    def minutes() -> Any:
+        (row,) = performance.shift_performance(plant.pm, today.pk)[1]
+        return row.excluded_min
+
+    def runs() -> m.ProductionDowntime:
+        d = late(plant, day.planned_start_at, None, reason_code_id=needs.pk, machine_downtime_id=broken.pk)
+        settle()
+        return d
+
+    def end(d: m.ProductionDowntime, at: dt.datetime) -> m.ProductionDowntime:
+        return downtimes.resolve_downtime(plant.sup, d.pk, ended_at=at, expected_version=d.row_version)
+
+    d = runs()
+    for at in (d.started_at + 5 * MINUTE, broken.start_at):  # touching is not enough
+        with refuses(R7.INVALID, field="ended_at"):
+            end(d, at)
+        with pytest.raises(DatabaseError, match="ck_production_downtime_late_machine"), transaction.atomic():
+            m.ProductionDowntime.objects.filter(pk=d.pk).update(status="RESOLVED", ended_at=at)
+            settle()
+    d.refresh_from_db()
+    assert d.status == "OPEN"
+    # the wrong machine: the production manager cancels it, also when that machine ran again before the stop
+    with as_owner():
+        Downtime.objects.filter(pk=broken.pk).update(
+            start_at=d.started_at - 20 * MINUTE,
+            status="RELEASED",
+            actual_recovery_at=d.started_at - 10 * MINUTE,
+            released_by=user(),
+        )
+    downtimes.cancel_downtime(plant.pm, d.pk, reason=WHY, expected_version=d.row_version)
+    settle()
+    with as_owner():
+        Downtime.objects.filter(pk=broken.pk).update(
+            start_at=today.planned_start_at, status="OPEN", actual_recovery_at=None, released_by=None
+        )
+    assert minutes() == 0
+    # the right machine: the end lies in its stop
+    done = end(runs(), broken.start_at + MINUTE)
+    settle()
+    assert done.status == "RESOLVED"
+
+
+def test_a_late_stop_ends_beside_a_stop_of_today(plant: Plant, day: m.ShiftInstance) -> None:
+    """Only the machine is asked again: a stop recorded in time while the late one ran hinders nobody."""
+    runs = late(plant, day.planned_start_at, None)
+    settle()
+    plain = downtimes.start_downtime(
+        plant.sup, line_id=plant.line.pk, reason_code_id=f7.reason("LINE_STOP").pk
+    )
+    runs = downtimes.resolve_downtime(plant.sup, runs.pk, expected_version=runs.row_version)
+    settle()
+    assert (runs.status, plain.status) == ("RESOLVED", "OPEN")
+
+
 def test_one_line_of_the_policy_switches_it_off(
     plant: Plant, day: m.ShiftInstance, monkeypatch: pytest.MonkeyPatch
 ) -> None:

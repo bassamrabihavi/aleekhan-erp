@@ -440,9 +440,9 @@ def test_tool_and_quality_hold_are_fixed_start_blockers() -> None:
 
 
 def test_the_rule_of_the_own_line_is_told_where_work_begins() -> None:
-    """Packet part 4, question 7 (a), PROVISIONAL."""
+    """DEC-160 (a), APPROVED 2026-12-30."""
     rule = _conv()["own_line_rule"]
-    assert "PROVISIONAL" in rule and "question 7" in rule
+    assert "DEC-160 (a) APPROVED" in rule
     for reason in ("LINE_NOT_OWN", "PERSON_HAS_NO_LINE"):
         assert _conv()["refusal_reasons"][reason] == "STATE_TRANSITION_NOT_ALLOWED" and reason in rule
         for op_id in ("startOperation", "startReworkActivity", "resumeActivity"):
@@ -585,22 +585,35 @@ def test_the_day_is_handed_to_the_next_supervisor() -> None:
         assert not body & {"same_person", "given_by", "received_by"}, op_id  # the server sets them
 
 
-def test_the_numbers_of_the_provisional_rules() -> None:
-    """DEC-158 and DEC-159; the rules without a number are named by the entry of the register."""
+def test_the_numbers_of_the_later_rules() -> None:
+    """DEC-158 and DEC-159 are PROVISIONAL, the others APPROVED; the one without a number says so."""
     for rule, said in (
         ("send_back_rule", ("DEC-158 (a), PROVISIONAL", "SEND_BACK_RULE_NOT_APPROVED")),
         ("late_stop_rule", ("DEC-159 (a), PROVISIONAL", "LATE_STOP_RULE_NOT_APPROVED")),
-        ("own_line_rule", ("PROVISIONAL", "question 7")),
-        ("supervisor_rule", ("PROVISIONAL", "question 6", "SUPERVISOR_RULE_NOT_APPROVED")),
-        ("void_stop_rule", ("PROVISIONAL", "Late stop entered wrongly", "VOID_STOP_RULE_NOT_APPROVED")),
+        ("own_line_rule", ("DEC-160 (a) APPROVED", "OWN_LINE_RULE_NOT_APPROVED")),
+        ("supervisor_rule", ("DEC-161 (a) APPROVED", "SUPERVISOR_RULE_NOT_APPROVED")),
+        (
+            "void_stop_rule",
+            ("Late stop entered wrongly", "APPROVED", "no DEC number yet", "VOID_STOP_RULE"),
+        ),
     ):
         assert all(x in _conv()[rule] for x in said), rule
     everything = PART_PATH.read_text(encoding="utf-8") + DISCOVERY.read_text(encoding="utf-8")
-    assert "question 9" not in everything and "question 10" not in everything
+    assert not re.search(r"question (6|7|9|10)\b", everything)
+    for rule in ("own_line_rule", "supervisor_rule", "void_stop_rule"):
+        assert "PROVISIONAL" not in _conv()[rule], rule
+
+
+def test_a_person_is_marked_only_where_somebody_is_chosen() -> None:
+    """REV-1964: null, or the username when another active user has the same name."""
+    for name in ("LineHelper", "ShiftSupervisorCandidate"):
+        assert "name_mark" in _schema(name)["required"]
+        assert _schema(name)["properties"]["name_mark"]["type"] == ["string", "null"]
+    assert "name_mark" not in _schema("ShiftSupervisorPerson")["properties"]
 
 
 def test_an_absent_supervisor_is_replaced_by_the_production_manager() -> None:
-    """Packet part 4, question 6 (a), PROVISIONAL."""
+    """DEC-161 (a), APPROVED 2026-12-30."""
     rule, reasons = _conv()["supervisor_rule"], _conv()["refusal_reasons"]
     text = _by_id()["replaceShiftSupervisor"]["description"]
     for reason, code in (

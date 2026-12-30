@@ -1,4 +1,4 @@
-"""The supervisor who opened the next shift is absent (packet part 4, question 6 (a), PROVISIONAL): the
+"""The supervisor who opened the next shift is absent (DEC-161 (a), APPROVED 2026-12-30): the
 production manager names another one with a reason, who accepts or disputes the waiting handover (synthetic
 data)."""
 
@@ -13,6 +13,7 @@ from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
 from platform_core.devtools.engine_fixtures import give_role, with_role
+from platform_core.devtools.phase01_factories import SYN
 from platform_core.engine.errors import AccessDenied, NotFound, VersionConflict
 from platform_core.identity.models import User
 from platform_core.models import AuditEvent
@@ -134,10 +135,29 @@ def test_who_can_take_over(w: Waiting) -> None:
     assert rows() == before
     choice = standin.supervisor_choice(w.p.pm, w.today.pk)
     assert [h.pk for h in choice.handovers] == [w.handover.pk] and choice.supervisor.pk == w.away.user_id
-    assert [u.pk for u in choice.candidates] == [w.mate.user_id]  # exactly the one who is not refused
+    # exactly the one who is not refused
+    assert [(u.user_id, u.name_mark) for u in choice.candidates] == [(w.mate.user_id, None)]
     for caller in (w.p.sup, w.mate, w.p.operator):
         with pytest.raises(AccessDenied):
             standin.supervisor_choice(caller, w.today.pk)
+
+
+def test_two_candidates_of_one_name_are_told_apart(w: Waiting) -> None:
+    """REV-1964: the username, and only while another active user has the name."""
+    second = supervisor(w.p.line)
+    people = {x.user_id: User.objects.get(pk=x.user_id).username for x in (w.mate, second)}
+
+    def marks() -> dict[Any, str | None]:
+        return {c.user_id: c.name_mark for c in standin.supervisor_choice(w.p.pm, w.today.pk).candidates}
+
+    assert marks() == dict.fromkeys(people)
+    User.objects.filter(pk__in=people).update(display_name=f"علی رضایی {SYN}")
+    assert marks() == people
+    User.objects.filter(pk=second.user_id).update(status="DISABLED")
+    assert marks() == {w.mate.user_id: None}
+    # whoever is no candidate counts too: he is somebody else of that name
+    User.objects.filter(pk=w.p.operator.user_id).update(display_name=f"علي رضايي {SYN}")
+    assert marks() == {w.mate.user_id: people[w.mate.user_id]}
 
 
 def test_only_while_a_handover_waits_for_this_shift(w: Waiting) -> None:
@@ -208,7 +228,7 @@ def test_he_does_not_take_over_what_he_hands_over_later(w: Waiting) -> None:
 
 def test_one_line_of_the_policy_switches_it_off(w: Waiting, monkeypatch: pytest.MonkeyPatch) -> None:
     w.name(w.mate)
-    assert policy.PROVISIONAL[SUPERVISOR] == "a"
+    assert policy.APPROVED.options[SUPERVISOR] == "a" and SUPERVISOR not in policy.PROVISIONAL
     left = {k: v for k, v in policy.IN_FORCE.options.items() if k != SUPERVISOR}
     monkeypatch.setattr(p7common, "IN_FORCE", policy.Policy(MappingProxyType(left)))
     before = rows()

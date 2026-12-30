@@ -34,7 +34,14 @@ from platform_core.production.book import (
 )
 from platform_core.production.calibration import Calibration, CalibrationState, calibration_state
 from platform_core.production.locks import BATCH_TABLE, ORDER_TABLE, lock_order
-from platform_core.production.policy import APPROVED, IN_FORCE, NOTHING_DECIDED, RECOMMENDED, Policy
+from platform_core.production.policy import (
+    APPROVED,
+    IN_FORCE,
+    NOTHING_DECIDED,
+    PROVISIONAL,
+    RECOMMENDED,
+    Policy,
+)
 from platform_core.production.refusals import (
     ENGINE_ONLY,
     GATE_REASON,
@@ -44,6 +51,7 @@ from platform_core.production.refusals import (
     REASON_CODE,
     SEND_BACK,
     SUPERVISOR,
+    UNNUMBERED,
     VOID_STOP,
     refuse,
 )
@@ -189,19 +197,20 @@ def test_nothing_is_decided_by_default_and_unbuilt_options_are_refused() -> None
     )
     assert dict(APPROVED.options) == dict.fromkeys(
         [f"DEC-{n}" for n in ("113", "114", "115", "116", "117", "119", "121", "124", "018")], "a"
-    ) | {"DEC-120": "c"}
-    # five rules are PROVISIONAL; three of them have no DEC number yet and name DEC-068, the two-hour rule
-    assert (SEND_BACK, LATE_STOP) == ("DEC-158", "DEC-159")
-    new = {SEND_BACK: "a", LATE_STOP: "a", OWN_LINE: "a", SUPERVISOR: "a", VOID_STOP: "a"}
-    assert dict(IN_FORCE.options) == dict(APPROVED.options) | new
+    ) | {"DEC-120": "c", "DEC-160": "a", "DEC-161": "a", VOID_STOP: "a"}
+    assert (SEND_BACK, LATE_STOP, OWN_LINE, SUPERVISOR) == ("DEC-158", "DEC-159", "DEC-160", "DEC-161")
+    assert dict(PROVISIONAL) == {SEND_BACK: "a", LATE_STOP: "a"}
+    assert dict(IN_FORCE.options) == dict(APPROVED.options) | dict(PROVISIONAL)
+    # voiding a late stop is approved without a DEC number of its own: none is made up
+    assert set(UNNUMBERED) == {VOID_STOP} and not VOID_STOP.startswith("DEC-")
     for item, why, number in (
-        (OWN_LINE, R7.OWN_LINE_RULE_NOT_APPROVED, "DEC-068"),
-        (SUPERVISOR, R7.SUPERVISOR_RULE_NOT_APPROVED, "DEC-068"),
+        (OWN_LINE, R7.OWN_LINE_RULE_NOT_APPROVED, "DEC-160"),
+        (SUPERVISOR, R7.SUPERVISOR_RULE_NOT_APPROVED, "DEC-161"),
         (VOID_STOP, R7.VOID_STOP_RULE_NOT_APPROVED, "DEC-068"),
         (SEND_BACK, R7.SEND_BACK_RULE_NOT_APPROVED, "DEC-158"),
         (LATE_STOP, R7.LATE_STOP_RULE_NOT_APPROVED, "DEC-159"),
     ):
-        exc = refused(partial(APPROVED.require, item), why)
+        exc = refused(partial(NOTHING_DECIDED.require, item), why)
         assert (exc.code, exc.decision_id) == (ErrorCode.RULE_NOT_APPROVED, number)
     assert dict(RECOMMENDED.options) == dict(IN_FORCE.options)  # REV-0983: equal to the register
     g = Floor(CHAIN, policy=APPROVED)

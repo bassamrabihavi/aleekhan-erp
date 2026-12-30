@@ -84,6 +84,9 @@ def test_user_administration_with_etag_if_match_and_pagination() -> None:
     assert nxt["items"][0]["user_id"] != page["items"][0]["user_id"]
     refused(get(c, "/admin/users", {"page_size": 0}), "/admin/users", "get", 400, "VALIDATION_FAILED")
     refused(get(c, "/admin/users", {"cursor": "cD1ub3Bl"}), "/admin/users", "get", 400, "VALIDATION_FAILED")
+    r = get(c, "/admin/users", {"q": "a\x00b"})  # REV-1942: PostgreSQL has no NUL in a text
+    refused(r, "/admin/users", "get", 400, "VALIDATION_FAILED")
+    assert r.json()["errors"] == [{"field": "q", "code": "INVALID"}]
     filtered = ok(get(c, "/admin/users", {"q": target.username}), "/admin/users", "get")
     assert [u["user_id"] for u in filtered["items"]] == [str(target.pk)]
     # object + ETag

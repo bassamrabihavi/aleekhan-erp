@@ -690,7 +690,10 @@ def supervisor_choice(c: SupervisorChoice) -> Row:
             }
             for h in c.handovers[:50]
         ],
-        "candidates": [named(u) for u in c.candidates[:200]],
+        "candidates": [
+            {"user_id": str(p.user_id), "display_name": p.display_name, "name_mark": p.name_mark}
+            for p in c.candidates[:200]
+        ],
         "row_version": s.row_version,
     }
 
@@ -765,6 +768,7 @@ def helper(h: Helper) -> Row:
         "home_line_id": sid(h.home_line_id),
         "home_line_title_fa": h.home_line_title_fa,
         "busy": h.busy,
+        "name_mark": h.name_mark,
     }
 
 

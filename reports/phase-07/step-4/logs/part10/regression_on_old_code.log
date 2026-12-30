@@ -1,0 +1,441 @@
+new tests on the code of b9ad90ce (git archive): the four faults show
+F.FFFFFFFF.F.                                                            [100%]
+=================================== FAILURES ===================================
+___________ test_a_late_stop_that_gets_its_end_later_is_asked_again ____________
+
+plant = <platform_core.tests.phase07_plant.Plant object at 0x7fa19c5ce1b0>
+day = <ShiftInstance: 93f5154b-8f8d-4a00-932d-071b72600f7f 2026-12-28>
+
+    def test_a_late_stop_that_gets_its_end_later_is_asked_again(plant: Plant, day: m.ShiftInstance) -> None:
+        """REV-1941: recorded while it still ran, with a machine that stood only today, and ended before that."""
+        needs = f7.reason("LINE_STOP", needs_machine=True, outside_operator_control=True)
+        machine, today = f5.machine(user(), home_line=plant.line), open_shift(plant)
+        begin(plant)
+        with as_owner():
+            m.ProductionActivity.objects.update(machine=machine)
+            m.ActivityParticipant.objects.update(from_at=today.planned_start_at)
+            broken = Downtime.objects.create(
+                machine=machine,
+                kind="BREAKDOWN",
+                reason_text=WHY,
+                start_at=today.planned_start_at,
+                recorded_by=user(),
+            )
+    
+        def minutes() -> Any:
+            (row,) = performance.shift_performance(plant.pm, today.pk)[1]
+            return row.excluded_min
+    
+        def runs() -> m.ProductionDowntime:
+            d = late(plant, day.planned_start_at, None, reason_code_id=needs.pk, machine_downtime_id=broken.pk)
+            settle()
+            return d
+    
+        def end(d: m.ProductionDowntime, at: dt.datetime) -> m.ProductionDowntime:
+            return downtimes.resolve_downtime(plant.sup, d.pk, ended_at=at, expected_version=d.row_version)
+    
+        d = runs()
+        for at in (d.started_at + 5 * MINUTE, broken.start_at):  # touching is not enough
+>           with refuses(R7.INVALID, field="ended_at"):
+
+platform_core/tests/test_phase07_late_stops.py:242: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.12/contextlib.py:144: in __exit__
+    next(self.gen)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+reason = <R7.INVALID: 'INVALID'>, fields = {'field': 'ended_at'}
+
+    @contextmanager
+    def refuses(reason: R7, **fields: Any) -> Iterator[None]:
+>       with pytest.raises(AleekhanError) as exc:
+E       Failed: DID NOT RAISE AleekhanError
+
+platform_core/tests/phase07_floor.py:264: Failed
+__________ test_exactly_the_six_and_only_quality_is_the_operators_own __________
+
+    def test_exactly_the_six_and_only_quality_is_the_operators_own() -> None:
+        f7.ensure_phase07_catalogue()
+        rows = list(m.ProductionReasonCode.objects.all())
+        assert {r.title_fa for r in rows} == SIX and len(rows) == 6
+        for r in rows:
+            assert (r.kind, r.status, r.decision_id) == ("LINE_STOP", "ACTIVE", "DEC-119")
+>           assert r.outside_operator_control is (r.title_fa != QUALITY)
+E           AssertionError: assert None is ('خرابی دستگاه' != 'مشکل کیفیت')
+E            +  where None = <ProductionReasonCode: MACHINE_FAILURE>.outside_operator_control
+E            +  and   'خرابی دستگاه' = <ProductionReasonCode: MACHINE_FAILURE>.title_fa
+
+platform_core/tests/test_phase07_reasons.py:57: AssertionError
+_ test_only_the_minutes_of_a_quality_stop_stay_with_the_person[\u062a\u0639\u0648\u06cc\u0636 \u0642\u0627\u0644\u0628 \u06cc\u0627 \u0645\u062f\u0644] _
+
+plant = <platform_core.tests.phase07_plant.Plant object at 0x7fa19c543bf0>
+title = 'تعویض قالب یا مدل'
+
+    @pytest.mark.parametrize("title", sorted(SIX))
+    def test_only_the_minutes_of_a_quality_stop_stay_with_the_person(plant: Plant, title: str) -> None:
+        a, s, why = begin(plant), open_shift(plant), decided(title)
+        earlier(a, 50, 10)
+        over: dict[str, Any] = {}
+        if why.needs_machine:  # its minutes are those of the machine he works on
+            machine = f5.machine(user(), home_line=plant.line)
+            now = db_now()
+            with as_owner():
+                m.ProductionActivity.objects.filter(pk=a.pk).update(machine=machine)
+                over["machine_downtime"] = Downtime.objects.create(
+                    machine=machine,
+                    kind="BREAKDOWN",
+                    reason_text=WHY,
+                    start_at=now - 40 * MINUTE,
+                    actual_recovery_at=now - 30 * MINUTE,
+                    status="RELEASED",
+                    released_by=user(),
+                    recorded_by=user(),
+                )
+        d = stop(plant, 40, 30, **over)
+        with as_owner():
+            m.ProductionDowntime.objects.filter(pk=d.pk).update(reason_code=why)
+        (r,) = of(plant.sup, s)
+        figures = [round(x, 1) for x in (r.worked_min, r.excluded_min, r.undecided_min)]
+>       assert figures == [40, 0 if title == QUALITY else 10, 0]
+E       AssertionError: assert [Decimal('40....cimal('10.0')] == [40, 10, 0]
+E         
+E         At index 1 diff: Decimal('0.0') != 10
+E         Use -v to get more diff
+
+platform_core/tests/test_phase07_reasons.py:128: AssertionError
+_ test_only_the_minutes_of_a_quality_stop_stay_with_the_person[\u062e\u0631\u0627\u0628\u06cc \u062f\u0633\u062a\u06af\u0627\u0647] _
+
+plant = <platform_core.tests.phase07_plant.Plant object at 0x7fa19cfe9bb0>
+title = 'خرابی دستگاه'
+
+    @pytest.mark.parametrize("title", sorted(SIX))
+    def test_only_the_minutes_of_a_quality_stop_stay_with_the_person(plant: Plant, title: str) -> None:
+        a, s, why = begin(plant), open_shift(plant), decided(title)
+        earlier(a, 50, 10)
+        over: dict[str, Any] = {}
+        if why.needs_machine:  # its minutes are those of the machine he works on
+            machine = f5.machine(user(), home_line=plant.line)
+            now = db_now()
+            with as_owner():
+                m.ProductionActivity.objects.filter(pk=a.pk).update(machine=machine)
+                over["machine_downtime"] = Downtime.objects.create(
+                    machine=machine,
+                    kind="BREAKDOWN",
+                    reason_text=WHY,
+                    start_at=now - 40 * MINUTE,
+                    actual_recovery_at=now - 30 * MINUTE,
+                    status="RELEASED",
+                    released_by=user(),
+                    recorded_by=user(),
+                )
+        d = stop(plant, 40, 30, **over)
+        with as_owner():
+            m.ProductionDowntime.objects.filter(pk=d.pk).update(reason_code=why)
+        (r,) = of(plant.sup, s)
+        figures = [round(x, 1) for x in (r.worked_min, r.excluded_min, r.undecided_min)]
+>       assert figures == [40, 0 if title == QUALITY else 10, 0]
+E       AssertionError: assert [Decimal('40....cimal('10.0')] == [40, 10, 0]
+E         
+E         At index 1 diff: Decimal('0.0') != 10
+E         Use -v to get more diff
+
+platform_core/tests/test_phase07_reasons.py:128: AssertionError
+_ test_only_the_minutes_of_a_quality_stop_stay_with_the_person[\u0642\u0637\u0639 \u0628\u0631\u0642] _
+
+plant = <platform_core.tests.phase07_plant.Plant object at 0x7fa19b726390>
+title = 'قطع برق'
+
+    @pytest.mark.parametrize("title", sorted(SIX))
+    def test_only_the_minutes_of_a_quality_stop_stay_with_the_person(plant: Plant, title: str) -> None:
+        a, s, why = begin(plant), open_shift(plant), decided(title)
+        earlier(a, 50, 10)
+        over: dict[str, Any] = {}
+        if why.needs_machine:  # its minutes are those of the machine he works on
+            machine = f5.machine(user(), home_line=plant.line)
+            now = db_now()
+            with as_owner():
+                m.ProductionActivity.objects.filter(pk=a.pk).update(machine=machine)
+                over["machine_downtime"] = Downtime.objects.create(
+                    machine=machine,
+                    kind="BREAKDOWN",
+                    reason_text=WHY,
+                    start_at=now - 40 * MINUTE,
+                    actual_recovery_at=now - 30 * MINUTE,
+                    status="RELEASED",
+                    released_by=user(),
+                    recorded_by=user(),
+                )
+        d = stop(plant, 40, 30, **over)
+        with as_owner():
+            m.ProductionDowntime.objects.filter(pk=d.pk).update(reason_code=why)
+        (r,) = of(plant.sup, s)
+        figures = [round(x, 1) for x in (r.worked_min, r.excluded_min, r.undecided_min)]
+>       assert figures == [40, 0 if title == QUALITY else 10, 0]
+E       AssertionError: assert [Decimal('40....cimal('10.0')] == [40, 10, 0]
+E         
+E         At index 1 diff: Decimal('0.0') != 10
+E         Use -v to get more diff
+
+platform_core/tests/test_phase07_reasons.py:128: AssertionError
+_ test_only_the_minutes_of_a_quality_stop_stay_with_the_person[\u0645\u0634\u06a9\u0644 \u06a9\u06cc\u0641\u06cc\u062a] _
+
+plant = <platform_core.tests.phase07_plant.Plant object at 0x7fa19c5408c0>
+title = 'مشکل کیفیت'
+
+    @pytest.mark.parametrize("title", sorted(SIX))
+    def test_only_the_minutes_of_a_quality_stop_stay_with_the_person(plant: Plant, title: str) -> None:
+        a, s, why = begin(plant), open_shift(plant), decided(title)
+        earlier(a, 50, 10)
+        over: dict[str, Any] = {}
+        if why.needs_machine:  # its minutes are those of the machine he works on
+            machine = f5.machine(user(), home_line=plant.line)
+            now = db_now()
+            with as_owner():
+                m.ProductionActivity.objects.filter(pk=a.pk).update(machine=machine)
+                over["machine_downtime"] = Downtime.objects.create(
+                    machine=machine,
+                    kind="BREAKDOWN",
+                    reason_text=WHY,
+                    start_at=now - 40 * MINUTE,
+                    actual_recovery_at=now - 30 * MINUTE,
+                    status="RELEASED",
+                    released_by=user(),
+                    recorded_by=user(),
+                )
+        d = stop(plant, 40, 30, **over)
+        with as_owner():
+            m.ProductionDowntime.objects.filter(pk=d.pk).update(reason_code=why)
+        (r,) = of(plant.sup, s)
+        figures = [round(x, 1) for x in (r.worked_min, r.excluded_min, r.undecided_min)]
+>       assert figures == [40, 0 if title == QUALITY else 10, 0]
+E       AssertionError: assert [Decimal('40....cimal('10.0')] == [40, 0, 0]
+E         
+E         At index 2 diff: Decimal('10.0') != 0
+E         Use -v to get more diff
+
+platform_core/tests/test_phase07_reasons.py:128: AssertionError
+_ test_only_the_minutes_of_a_quality_stop_stay_with_the_person[\u0646\u0628\u0648\u062f \u0646\u06cc\u0631\u0648] _
+
+plant = <platform_core.tests.phase07_plant.Plant object at 0x7fa19c540b90>
+title = 'نبود نیرو'
+
+    @pytest.mark.parametrize("title", sorted(SIX))
+    def test_only_the_minutes_of_a_quality_stop_stay_with_the_person(plant: Plant, title: str) -> None:
+        a, s, why = begin(plant), open_shift(plant), decided(title)
+        earlier(a, 50, 10)
+        over: dict[str, Any] = {}
+        if why.needs_machine:  # its minutes are those of the machine he works on
+            machine = f5.machine(user(), home_line=plant.line)
+            now = db_now()
+            with as_owner():
+                m.ProductionActivity.objects.filter(pk=a.pk).update(machine=machine)
+                over["machine_downtime"] = Downtime.objects.create(
+                    machine=machine,
+                    kind="BREAKDOWN",
+                    reason_text=WHY,
+                    start_at=now - 40 * MINUTE,
+                    actual_recovery_at=now - 30 * MINUTE,
+                    status="RELEASED",
+                    released_by=user(),
+                    recorded_by=user(),
+                )
+        d = stop(plant, 40, 30, **over)
+        with as_owner():
+            m.ProductionDowntime.objects.filter(pk=d.pk).update(reason_code=why)
+        (r,) = of(plant.sup, s)
+        figures = [round(x, 1) for x in (r.worked_min, r.excluded_min, r.undecided_min)]
+>       assert figures == [40, 0 if title == QUALITY else 10, 0]
+E       AssertionError: assert [Decimal('40....cimal('10.0')] == [40, 10, 0]
+E         
+E         At index 1 diff: Decimal('0.0') != 10
+E         Use -v to get more diff
+
+platform_core/tests/test_phase07_reasons.py:128: AssertionError
+_ test_only_the_minutes_of_a_quality_stop_stay_with_the_person[\u0646\u0631\u0633\u06cc\u062f\u0646 \u0645\u0648\u0627\u062f] _
+
+plant = <platform_core.tests.phase07_plant.Plant object at 0x7fa19cfe95b0>
+title = 'نرسیدن مواد'
+
+    @pytest.mark.parametrize("title", sorted(SIX))
+    def test_only_the_minutes_of_a_quality_stop_stay_with_the_person(plant: Plant, title: str) -> None:
+        a, s, why = begin(plant), open_shift(plant), decided(title)
+        earlier(a, 50, 10)
+        over: dict[str, Any] = {}
+        if why.needs_machine:  # its minutes are those of the machine he works on
+            machine = f5.machine(user(), home_line=plant.line)
+            now = db_now()
+            with as_owner():
+                m.ProductionActivity.objects.filter(pk=a.pk).update(machine=machine)
+                over["machine_downtime"] = Downtime.objects.create(
+                    machine=machine,
+                    kind="BREAKDOWN",
+                    reason_text=WHY,
+                    start_at=now - 40 * MINUTE,
+                    actual_recovery_at=now - 30 * MINUTE,
+                    status="RELEASED",
+                    released_by=user(),
+                    recorded_by=user(),
+                )
+        d = stop(plant, 40, 30, **over)
+        with as_owner():
+            m.ProductionDowntime.objects.filter(pk=d.pk).update(reason_code=why)
+        (r,) = of(plant.sup, s)
+        figures = [round(x, 1) for x in (r.worked_min, r.excluded_min, r.undecided_min)]
+>       assert figures == [40, 0 if title == QUALITY else 10, 0]
+E       AssertionError: assert [Decimal('40....cimal('10.0')] == [40, 10, 0]
+E         
+E         At index 1 diff: Decimal('0.0') != 10
+E         Use -v to get more diff
+
+platform_core/tests/test_phase07_reasons.py:128: AssertionError
+__________ test_user_administration_with_etag_if_match_and_pagination __________
+
+    def test_user_administration_with_etag_if_match_and_pagination() -> None:
+        owner = with_roles("owner_admin")
+        c = session_client(owner)
+        target = person()
+        Session.objects.filter(user=target).delete()
+        # list + cursor pagination
+        page = ok(get(c, "/admin/users", {"page_size": 1}), "/admin/users", "get")
+        assert len(page["items"]) == 1 and page["page"]["next_cursor"]
+        nxt = ok(
+            get(c, "/admin/users", {"page_size": 1, "cursor": page["page"]["next_cursor"]}), "/admin/users", "get"
+        )
+        assert nxt["items"][0]["user_id"] != page["items"][0]["user_id"]
+        refused(get(c, "/admin/users", {"page_size": 0}), "/admin/users", "get", 400, "VALIDATION_FAILED")
+        refused(get(c, "/admin/users", {"cursor": "cD1ub3Bl"}), "/admin/users", "get", 400, "VALIDATION_FAILED")
+        r = get(c, "/admin/users", {"q": "a\x00b"})  # REV-1942: PostgreSQL has no NUL in a text
+>       refused(r, "/admin/users", "get", 400, "VALIDATION_FAILED")
+
+platform_core/tests/test_api_phase01_flows.py:88: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+resp = <Response status_code=500, "application/problem+json">
+path = '/admin/users', method = 'get', status = 400, error = 'VALIDATION_FAILED'
+
+    def refused(resp: Any, path: str, method: str, status: int, error: str) -> None:
+>       assert resp.status_code == status and code(resp) == error, (path, resp.status_code, resp.content[:300])
+E       AssertionError: ('/admin/users', 500, b'{"type":"https://errors.aleekhan.invalid/INTERNAL_ERROR","title":"Internal error","status":500...\xb6\xd9\x88\xd8\xb9 \xd8\xab\xd8\xa8\xd8\xaa \xd8\xb4\xd8\xaf.","request_id":"af110b3c-e2bf-4b1e-878b-a2b9266f6b0d"}')
+E       assert (500 == 400)
+E        +  where 500 = <Response status_code=500, "application/problem+json">.status_code
+
+platform_core/tests/test_api_phase01_flows.py:68: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-30T14:19:51.916+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e5f51e8b-0d68-443b-9fa5-5b6b97be2a62", "event": "http_request", "method": "GET", "path": "/api/v1/admin/users", "status": 200, "duration_ms": 1136.3}
+{"ts": "2026-12-30T14:19:55.922+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "19b386d0-f6c8-4825-981a-a6559feaa8d1", "event": "http_request", "method": "GET", "path": "/api/v1/admin/users", "status": 200, "duration_ms": 30.4}
+{"ts": "2026-12-30T14:19:55.950+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "80adeb81-190c-4e3f-a50d-aa151392c155", "event": "http_request", "method": "GET", "path": "/api/v1/admin/users", "status": 400, "duration_ms": 26.3, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-30T14:19:55.950+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/admin/users", "request_id": "80adeb81-190c-4e3f-a50d-aa151392c155"}
+{"ts": "2026-12-30T14:19:55.975+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "aeac2f4d-c3ad-4f02-892c-68092e8e35c2", "event": "http_request", "method": "GET", "path": "/api/v1/admin/users", "status": 400, "duration_ms": 23.6, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-30T14:19:55.975+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/admin/users", "request_id": "aeac2f4d-c3ad-4f02-892c-68092e8e35c2"}
+{"ts": "2026-12-30T14:19:56.000+00:00", "level": "ERROR", "logger": "aleekhan.api", "msg": "unhandled error", "request_id": "af110b3c-e2bf-4b1e-878b-a2b9266f6b0d", "event": "api_error", "error_code": "INTERNAL_ERROR", "exc_type": "django.db.utils.DataError", "stack": ["/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/views.py:523:dispatch", "/tmp/p10/old/backend/platform_core/api/phase01/identity_views.py:78:get", "/tmp/p10/old/backend/platform_core/api/phase01/common.py:510:paginate", "/tmp/p10/old/backend/platform_core/api/pagination.py:76:paginate_queryset", "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/pagination.py:584:paginate_queryset", "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py:386:__iter__", "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py:1954:_fetch_all", "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py:93:__iter__", "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/sql/compiler.py:1623:execute_sql", "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py:79:execute", "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py:92:_execute_with_wrappers", "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py:100:_execute", "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/utils.py:91:__exit__", "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py:105:_execute", "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/cursor.py:117:execute"]}
+{"ts": "2026-12-30T14:19:56.004+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "af110b3c-e2bf-4b1e-878b-a2b9266f6b0d", "event": "http_request", "method": "GET", "path": "/api/v1/admin/users", "status": 500, "duration_ms": 27.8, "error_code": "INTERNAL_ERROR"}
+{"ts": "2026-12-30T14:19:56.004+00:00", "level": "ERROR", "logger": "django.request", "msg": "Internal Server Error: /api/v1/admin/users", "request_id": "af110b3c-e2bf-4b1e-878b-a2b9266f6b0d"}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/admin/users
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/admin/users
+ERROR    aleekhan.api:problems.py:93 unhandled error
+Traceback (most recent call last):
+  File "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.DataError: PostgreSQL text fields cannot contain NUL (0x00) bytes
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/p10/old/backend/platform_core/api/phase01/identity_views.py", line 78, in get
+    return paginate(request, self, qs, S.user)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/p10/old/backend/platform_core/api/phase01/common.py", line 510, in paginate
+    page = paginator.paginate_queryset(qs, request, view)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/p10/old/backend/platform_core/api/pagination.py", line 76, in paginate_queryset
+    return super().paginate_queryset(queryset, request, view)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/pagination.py", line 584, in paginate_queryset
+    results = list(queryset[offset:offset + self.page_size + 1])
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py", line 386, in __iter__
+    self._fetch_all()
+  File "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py", line 1954, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py", line 93, in __iter__
+    results = compiler.execute_sql(
+              ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/sql/compiler.py", line 1623, in execute_sql
+    cursor.execute(sql, params)
+  File "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+  File "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+django.db.utils.DataError: PostgreSQL text fields cannot contain NUL (0x00) bytes
+INFO     aleekhan.access:request_id.py:63 request
+ERROR    django.request:log.py:293 Internal Server Error: /api/v1/admin/users
+_____ test_a_helper_of_another_line_is_found_and_checked_before_the_start ______
+
+doubles = <platform_core.tests.phase07_floor.Doubles object at 0x7fa18a537f80>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x7fa18b2efef0>
+
+    def test_a_helper_of_another_line_is_found_and_checked_before_the_start(
+        doubles: Doubles, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """DEC-160: what the supervisor reads before he starts for somebody else."""
+        h = Hall(CHAIN).running(6)
+        guest, member = h.p.person(h.other_line, display_label="SYN کمکی خط دیگر")
+        path, needs = f"/production/lines/{h.line.pk}/helpers", f"{h.operation('cut')}/start-needs"
+        with caplog.at_level("INFO", logger="aleekhan.access"):
+            out = h.sup.get(path, q="كمكي")
+        row = {
+            "member_id": str(member.pk),
+            "display_label": "SYN کمکی خط دیگر",
+            "home_line_id": str(h.other_line.pk),
+            "home_line_title_fa": h.other_line.title_fa,
+            "busy": False,
+            "name_mark": None,
+        }
+>       assert out == {"items": [row], "truncated": False} and h.sup.last["Cache-Control"] == "no-store"
+E       AssertionError: assert ({'items': [{'...cated': False} == {'items': [{'...cated': False}
+E         
+E         Omitting 1 identical items, use -vv to show
+E         Differing items:
+E         {'items': [{'member_id': '4c44e84c-2fe2-4eac-9763-e15be803fff5', 'display_label': 'SYN کمکی خط دیگر', 'home_line_id': '512a2fb4-6ab1-4b86-9072-2209e4c21651', 'home_line_title_fa': 'خط ساختگی (محیط آزمایشی — داده ساختگی)', ...}]} != {'items': [{'member_id': '4c44e84c-2fe2-4eac-9763-e15be803fff5', 'display_label': 'SYN کمکی خط دیگر', 'home_line_id': '512a2fb4-6ab1-4b86-9072-2209e4c21651', 'home_line_title_fa': 'خط ساختگی (محیط آزمایشی — داده ساختگی)', ...}]}
+E         Use -v to get more diff)
+
+platform_core/tests/test_api_phase07_floor.py:81: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-30T14:20:00.613+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5e1b55db-0593-4152-948e-cfc479d9829d", "event": "http_request", "method": "GET", "path": "/api/v1/production/lines/b6b7a539-717b-4047-a452-f8a7d6d68dde/helpers", "status": 200, "duration_ms": 74.4}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase07_late_stops.py::test_a_late_stop_that_gets_its_end_later_is_asked_again
+FAILED platform_core/tests/test_phase07_reasons.py::test_exactly_the_six_and_only_quality_is_the_operators_own
+FAILED platform_core/tests/test_phase07_reasons.py::test_only_the_minutes_of_a_quality_stop_stay_with_the_person[\u062a\u0639\u0648\u06cc\u0636 \u0642\u0627\u0644\u0628 \u06cc\u0627 \u0645\u062f\u0644]
+FAILED platform_core/tests/test_phase07_reasons.py::test_only_the_minutes_of_a_quality_stop_stay_with_the_person[\u062e\u0631\u0627\u0628\u06cc \u062f\u0633\u062a\u06af\u0627\u0647]
+FAILED platform_core/tests/test_phase07_reasons.py::test_only_the_minutes_of_a_quality_stop_stay_with_the_person[\u0642\u0637\u0639 \u0628\u0631\u0642]
+FAILED platform_core/tests/test_phase07_reasons.py::test_only_the_minutes_of_a_quality_stop_stay_with_the_person[\u0645\u0634\u06a9\u0644 \u06a9\u06cc\u0641\u06cc\u062a]
+FAILED platform_core/tests/test_phase07_reasons.py::test_only_the_minutes_of_a_quality_stop_stay_with_the_person[\u0646\u0628\u0648\u062f \u0646\u06cc\u0631\u0648]
+FAILED platform_core/tests/test_phase07_reasons.py::test_only_the_minutes_of_a_quality_stop_stay_with_the_person[\u0646\u0631\u0633\u06cc\u062f\u0646 \u0645\u0648\u0627\u062f]
+FAILED platform_core/tests/test_api_phase01_flows.py::test_user_administration_with_etag_if_match_and_pagination
+FAILED platform_core/tests/test_api_phase07_floor.py::test_a_helper_of_another_line_is_found_and_checked_before_the_start
+10 failed, 3 passed, 43 deselected in 105.21s (0:01:45)

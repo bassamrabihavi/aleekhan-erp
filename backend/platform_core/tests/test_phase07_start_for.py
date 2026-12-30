@@ -13,9 +13,10 @@ from django.db.models.functions import Now
 from django.test.utils import CaptureQueriesContext
 
 from platform_core.devtools import phase05_factories as f5
-from platform_core.devtools.phase01_factories import user
+from platform_core.devtools.phase01_factories import SYN, user
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import AccessDenied, AleekhanError, NotFound
+from platform_core.identity.models import User
 from platform_core.planning.calendar_windows import local_day
 from platform_core.production import models as m
 from platform_core.production import startfor
@@ -59,10 +60,34 @@ def test_people_of_other_lines_by_name_and_nobody_else(plant: Plant) -> None:
     assert names(plant, " كريمي ") == ["SYN آزاد کریمی"] and names(plant, "بی\u200cخط") == ["SYN بی خط"]
     assert names(plant, "%%") == names(plant, "__") == []
     (found,), more = startfor.helpers(plant.sup, plant.line.pk, "آزاد")
-    assert found == startfor.Helper(helper.pk, "SYN آزاد کریمی", far.pk, far.title_fa, False) and not more
+    assert (
+        found == startfor.Helper(helper.pk, "SYN آزاد کریمی", far.pk, far.title_fa, False, None) and not more
+    )
     # nothing else of a person ever leaves this read
     fields = [f.name for f in dataclasses.fields(startfor.Helper)]
-    assert fields == ["member_id", "display_label", "home_line_id", "home_line_title_fa", "busy"]
+    assert fields == ["member_id", "display_label", "home_line_id", "home_line_title_fa", "busy", "name_mark"]
+
+
+def test_people_of_one_name_are_told_apart(plant: Plant) -> None:
+    """REV-1964: the username, and only while another active user goes by the same name."""
+    far, same = new_line(), f"SYN علی رضایی {SYN}"
+    (one, a), (two, b) = (plant.person(far, display_label=same) for _ in range(2))
+    f5.member(display_label=same, home_line=far)  # no account: no username to show
+    login = {x.user_id: User.objects.get(pk=x.user_id).username for x in (one, two)}
+
+    def marks() -> dict[Any, str | None]:
+        return {h.member_id: h.name_mark for h in startfor.helpers(plant.sup, plant.line.pk, "رضایی")[0]}
+
+    assert set(marks().values()) == {login[one.user_id], login[two.user_id], None}
+    assert (marks()[a.pk], marks()[b.pk]) == (login[one.user_id], login[two.user_id])
+    User.objects.filter(pk=two.user_id).update(status="DISABLED")
+    # only one active user has the name now: he needs no mark, the other one keeps his
+    assert (marks()[a.pk], marks()[b.pk]) == (None, login[two.user_id])
+    # another one who is not in this answer, by the name of his account, with Arabic letters
+    User.objects.filter(pk=plant.operator.user_id).update(display_name=f"SYN علي رضايي {SYN}")
+    assert (marks()[a.pk], marks()[b.pk]) == (login[one.user_id], login[two.user_id])
+    WorkforceMember.objects.filter(pk=a.pk).update(display_label="SYN علی رضایی دوم")
+    assert marks()[a.pk] is None
 
 
 def test_busy_is_open_work_anywhere(plant: Plant) -> None:
@@ -93,7 +118,7 @@ def test_one_answer_is_short_and_says_so(plant: Plant) -> None:
     assert len(found) == startfor.MOST and more and len(many) == len(nobody)  # never row by row
 
 
-@pytest.mark.parametrize("q", [None, "", "  ", " a ", "x" * 65, 12])
+@pytest.mark.parametrize("q", [None, "", "  ", " a ", "x" * 65, 12, "a\x00b"])
 def test_without_a_part_of_the_name_nobody_is_listed(plant: Plant, q: Any) -> None:
     with refuses(R7.INVALID):
         startfor.helpers(plant.sup, plant.line.pk, q)

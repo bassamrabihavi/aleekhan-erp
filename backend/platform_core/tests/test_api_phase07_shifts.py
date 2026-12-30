@@ -18,6 +18,7 @@ from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.engine_fixtures import with_role
 from platform_core.devtools.phase01_factories import user
 from platform_core.engine.context import db_now
+from platform_core.identity.models import User
 from platform_core.maintenance.models import Downtime
 from platform_core.production import models as m
 from platform_core.production.refusals import R7
@@ -338,9 +339,9 @@ def test_a_reason_is_proposed_by_one_and_approved_by_another(doubles: Doubles) -
     assert [x["code"] for x in ours] == ["SYN-OWN", "SYN-POWER"] and all(x["proposed_by"] for x in ours)
     decided = [x for x in items if x["decision_id"] == "DEC-119"]  # the six of the employer (F-3)
     assert len(decided) == len(items) - 2 == 6
-    assert {(x["outside_operator_control"], x["proposed_by"], x["status"]) for x in decided} == {
-        (None, None, "ACTIVE")
-    }
+    assert {(x["proposed_by"], x["status"]) for x in decided} == {(None, "ACTIVE")}
+    # the answer of 2026-12-30: only a quality problem is the operator's own
+    assert [x["title_fa"] for x in decided if x["outside_operator_control"] is not True] == ["مشکل کیفیت"]
     for kind in ("PAUSE", "SCRAP", "REWORK", "MATERIAL_WASTE"):  # not answered yet: none
         assert not [x for x in h.op.get(REASONS, kind=kind)["items"] if x["decision_id"]]
     given = {**new, "code": "SYN-OPEN", "outside_operator_control": None}
@@ -739,7 +740,7 @@ def test_every_waiting_handover_names_its_receiver(doubles: Doubles) -> None:
 
 
 def test_an_absent_supervisor_is_replaced(doubles: Doubles) -> None:
-    """Packet part 4, question 6 (a): from the waiting day to the new name."""
+    """DEC-161 (a): from the waiting day to the new name."""
     h = Hall(CHAIN)
     calendar = daily_calendar()
     give_calendar(h.line, calendar)
@@ -758,7 +759,12 @@ def test_an_absent_supervisor_is_replaced(doubles: Doubles) -> None:
     choice = h.pm.get(path)
     assert h.pm.last["ETag"] == f'"{choice["row_version"]}"'
     assert choice["supervisor"]["user_id"] == old and choice["replaced_user_id"] is None
-    assert [x["user_id"] for x in choice["candidates"]] == [str(mate.caller.user_id)]
+    account = User.objects.get(pk=mate.caller.user_id)
+    candidate = {"user_id": str(account.pk), "display_name": account.display_name, "name_mark": None}
+    assert choice["candidates"] == [candidate]
+    User.objects.filter(pk=old).update(display_name=account.display_name)  # REV-1964
+    assert h.pm.get(path)["candidates"] == [{**candidate, "name_mark": account.username}]
+    assert "name_mark" not in h.pm.get(path)["supervisor"]
     (waits,) = choice["waiting_handovers"]
     assert (waits["handover_id"], waits["given_by"]) == (given["handover_id"], str(h.sup.caller.user_id))
     mate.get(path, 403)

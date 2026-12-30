@@ -14,8 +14,10 @@ decided; nothing is deleted here.
 * Minutes are those of the clock: two works at once on the same operation count each minute once (REV-1018).
 * ``excluded``: minutes of his work during a stop outside the control of the operator, each minute once. The
   minutes of a stopped machine are read from Maintenance (P07-INV-12).
-* ``undecided``: the same for stops whose reason has no answer yet to "outside the control of the operator?"
-  (the six reasons of F-3). They are neither excluded nor held against him; whoever reads the row sees them.
+* Of the six reasons of a line stop (F-3) all are outside his control except a quality problem, whose minutes
+  stay in his own figures (employer, 2026-12-30 13:48:34 UTC; seeded by 0702).
+* ``undecided``: the same for stops whose reason has no answer yet to "outside the control of the operator?".
+  They are neither excluded nor held against him; whoever reads the row sees them. No seeded reason is one.
 * What a person earned needs the SWU number and is not computed.
 """
 

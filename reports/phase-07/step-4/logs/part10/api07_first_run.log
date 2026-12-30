@@ -1,0 +1,94 @@
+$ pytest platform_core/tests/test_api_contract_planned_phase07.py platform_core/tests/test_api_phase07_closed_keys.py platform_core/tests/test_api_phase07_contract.py platform_core/tests/test_api_phase07_floor.py platform_core/tests/test_api_phase07_orders.py platform_core/tests/test_api_phase07_shifts.py
+Wed Dec 30 14:24:47 UTC 2026
+..................................................................F..... [ 59%]
+.................................................                        [100%]
+=================================== FAILURES ===================================
+___________ test_a_reason_is_proposed_by_one_and_approved_by_another ___________
+
+doubles = <platform_core.tests.phase07_floor.Doubles object at 0x7ff2133ad100>
+
+    def test_a_reason_is_proposed_by_one_and_approved_by_another(doubles: Doubles) -> None:
+        h = Hall(CHAIN)
+        new = {
+            "kind": "LINE_STOP",
+            "code": "SYN-POWER",
+            "title_fa": "علت ساختگی",
+            "outside_operator_control": True,
+            "needs_machine": False,
+        }
+        r = h.sup.whole(REASONS, new)
+        assert r["status"] == "PROPOSED"
+        h.sup.refused(R7.CODE_ALREADY_USED, REASONS, new)
+        path = f"{REASONS}/{r['reason_code_id']}"
+        h.sup.do(f"{path}/approve", v=r, status=403)
+        r = h.pm.whole(f"{path}/approve", v=r)
+        assert r["status"] == "ACTIVE"
+        r = h.sup.whole(f"{path}/retire", REASON, v=r)
+        assert r["status"] == "RETIRED"
+        h.pm.refused(R7.STATE_NOT_ALLOWED, f"{path}/approve", v=r)
+        own = h.pm.do(REASONS, {**new, "code": "SYN-OWN"})
+        h.pm.refused(R7.APPROVER_IS_REQUESTER, f"{REASONS}/{own['reason_code_id']}/approve", v=own, status=403)
+        items = h.op.get(REASONS, kind="LINE_STOP")["items"]
+        ours = [x for x in items if x["decision_id"] is None]
+        assert [x["code"] for x in ours] == ["SYN-OWN", "SYN-POWER"] and all(x["proposed_by"] for x in ours)
+        decided = [x for x in items if x["decision_id"] == "DEC-119"]  # the six of the employer (F-3)
+        assert len(decided) == len(items) - 2 == 6
+>       assert {(x["outside_operator_control"], x["proposed_by"], x["status"]) for x in decided} == {
+            (None, None, "ACTIVE")
+        }
+E       AssertionError: assert {(False, None...ne, 'ACTIVE')} == {(None, None, 'ACTIVE')}
+E         
+E         Extra items in the left set:
+E         (True, None, 'ACTIVE')
+E         (False, None, 'ACTIVE')
+E         Extra items in the right set:
+E         (None, None, 'ACTIVE')
+E         Use -v to get more diff
+
+platform_core/tests/test_api_phase07_shifts.py:342: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-30T14:29:18.634+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7e4d3f0e-a80a-43be-a34d-2eb28f467a61", "event": "http_request", "method": "POST", "path": "/api/v1/production/reason-codes", "status": 201, "duration_ms": 33.4}
+{"ts": "2026-12-30T14:29:18.656+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "67561984-a9fd-4224-ab1e-e629cee2c366", "event": "http_request", "method": "POST", "path": "/api/v1/production/reason-codes", "status": 201, "duration_ms": 17.8}
+{"ts": "2026-12-30T14:29:18.696+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4ce2aa48-00c6-41f5-8451-0753018c79a2", "event": "http_request", "method": "POST", "path": "/api/v1/production/reason-codes", "status": 409, "duration_ms": 36.4, "error_code": "STATE_TRANSITION_NOT_ALLOWED"}
+{"ts": "2026-12-30T14:29:18.696+00:00", "level": "WARNING", "logger": "django.request", "msg": "Conflict: /api/v1/production/reason-codes", "request_id": "4ce2aa48-00c6-41f5-8451-0753018c79a2"}
+{"ts": "2026-12-30T14:29:18.710+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2b4e1a7b-b00d-4540-8782-45000467b3da", "event": "http_request", "method": "POST", "path": "/api/v1/production/reason-codes/738a78d6-ee5d-4926-8dd0-f207910e1dfd/approve", "status": 403, "duration_ms": 12.9, "error_code": "ACCESS_DENIED"}
+{"ts": "2026-12-30T14:29:18.710+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/production/reason-codes/738a78d6-ee5d-4926-8dd0-f207910e1dfd/approve", "request_id": "2b4e1a7b-b00d-4540-8782-45000467b3da"}
+{"ts": "2026-12-30T14:29:18.760+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "faf8e7bb-99fd-4213-aa78-b4e7ecc0e5ea", "event": "http_request", "method": "POST", "path": "/api/v1/production/reason-codes/738a78d6-ee5d-4926-8dd0-f207910e1dfd/approve", "status": 412, "duration_ms": 48.6, "error_code": "VERSION_CONFLICT"}
+{"ts": "2026-12-30T14:29:18.760+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Failed: /api/v1/production/reason-codes/738a78d6-ee5d-4926-8dd0-f207910e1dfd/approve", "request_id": "faf8e7bb-99fd-4213-aa78-b4e7ecc0e5ea"}
+{"ts": "2026-12-30T14:29:18.826+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8bb632c7-dc74-4ea6-9e6f-72f1fb853007", "event": "http_request", "method": "POST", "path": "/api/v1/production/reason-codes/738a78d6-ee5d-4926-8dd0-f207910e1dfd/approve", "status": 200, "duration_ms": 64.8}
+{"ts": "2026-12-30T14:29:18.844+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "41293235-26b0-4280-a4aa-15450a98ef55", "event": "http_request", "method": "POST", "path": "/api/v1/production/reason-codes/738a78d6-ee5d-4926-8dd0-f207910e1dfd/approve", "status": 200, "duration_ms": 14.4}
+{"ts": "2026-12-30T14:29:18.886+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f7521463-81c6-4866-86a7-391168ea3519", "event": "http_request", "method": "POST", "path": "/api/v1/production/reason-codes/738a78d6-ee5d-4926-8dd0-f207910e1dfd/retire", "status": 412, "duration_ms": 38.2, "error_code": "VERSION_CONFLICT"}
+{"ts": "2026-12-30T14:29:18.886+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Failed: /api/v1/production/reason-codes/738a78d6-ee5d-4926-8dd0-f207910e1dfd/retire", "request_id": "f7521463-81c6-4866-86a7-391168ea3519"}
+{"ts": "2026-12-30T14:29:18.926+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1d0440d8-83e6-4280-abbb-f5f291a2f873", "event": "http_request", "method": "POST", "path": "/api/v1/production/reason-codes/738a78d6-ee5d-4926-8dd0-f207910e1dfd/retire", "status": 200, "duration_ms": 38.4}
+{"ts": "2026-12-30T14:29:18.942+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4dc12eda-f3fb-4f93-aebe-0aebc09dc558", "event": "http_request", "method": "POST", "path": "/api/v1/production/reason-codes/738a78d6-ee5d-4926-8dd0-f207910e1dfd/retire", "status": 200, "duration_ms": 13.3}
+{"ts": "2026-12-30T14:29:18.991+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0795177e-00df-455e-9877-38f152e73dee", "event": "http_request", "method": "POST", "path": "/api/v1/production/reason-codes/738a78d6-ee5d-4926-8dd0-f207910e1dfd/approve", "status": 409, "duration_ms": 47.0, "error_code": "STATE_TRANSITION_NOT_ALLOWED"}
+{"ts": "2026-12-30T14:29:18.991+00:00", "level": "WARNING", "logger": "django.request", "msg": "Conflict: /api/v1/production/reason-codes/738a78d6-ee5d-4926-8dd0-f207910e1dfd/approve", "request_id": "0795177e-00df-455e-9877-38f152e73dee"}
+{"ts": "2026-12-30T14:29:19.029+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "396fe1a3-d36f-4875-baa1-aaef87786039", "event": "http_request", "method": "POST", "path": "/api/v1/production/reason-codes", "status": 201, "duration_ms": 36.7}
+{"ts": "2026-12-30T14:29:19.077+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4eb46923-3cf4-4c51-bec0-fc4c561c9df0", "event": "http_request", "method": "POST", "path": "/api/v1/production/reason-codes/8e911645-86e6-4426-ada6-df2b5255ee9a/approve", "status": 403, "duration_ms": 47.0, "error_code": "SELF_APPROVAL_FORBIDDEN"}
+{"ts": "2026-12-30T14:29:19.077+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/production/reason-codes/8e911645-86e6-4426-ada6-df2b5255ee9a/approve", "request_id": "4eb46923-3cf4-4c51-bec0-fc4c561c9df0"}
+{"ts": "2026-12-30T14:29:19.094+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "baf8273f-6f6f-41df-aa29-81681a66904f", "event": "http_request", "method": "GET", "path": "/api/v1/production/reason-codes", "status": 200, "duration_ms": 16.4}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Conflict: /api/v1/production/reason-codes
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/production/reason-codes/738a78d6-ee5d-4926-8dd0-f207910e1dfd/approve
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Failed: /api/v1/production/reason-codes/738a78d6-ee5d-4926-8dd0-f207910e1dfd/approve
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Failed: /api/v1/production/reason-codes/738a78d6-ee5d-4926-8dd0-f207910e1dfd/retire
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Conflict: /api/v1/production/reason-codes/738a78d6-ee5d-4926-8dd0-f207910e1dfd/approve
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/production/reason-codes/8e911645-86e6-4426-ada6-df2b5255ee9a/approve
+INFO     aleekhan.access:request_id.py:63 request
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase07_shifts.py::test_a_reason_is_proposed_by_one_and_approved_by_another
+1 failed, 120 passed in 312.14s (0:05:12)
+exit 1

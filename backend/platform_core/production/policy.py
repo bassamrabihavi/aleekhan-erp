@@ -75,7 +75,7 @@ class Policy:
 
 
 NOTHING_DECIDED: Final = Policy()
-APPROVED: Final = Policy(  # by the employer, 2026-12-22 to 2026-12-24
+APPROVED: Final = Policy(  # by the employer, 2026-12-22 to 2026-12-30
     MappingProxyType(
         dict.fromkeys(
             (
@@ -85,6 +85,17 @@ APPROVED: Final = Policy(  # by the employer, 2026-12-22 to 2026-12-24
             "a",
         )
         | {"DEC-120": "c"}
+        | {
+            # DEC-160, 2026-12-30 13:17:18 UTC. "b" lets everybody start on every line again; without this
+            # line a start on another line is refused as undecided. Work that runs is not touched by either
+            OWN_LINE: "a",
+            # DEC-161, 2026-12-30 13:17:28 UTC. Without this line nobody replaces a supervisor (409
+            # RULE_NOT_APPROVED); who was named before stays
+            SUPERVISOR: "a",
+            # 2026-12-30 13:17:54 UTC, register entry "Late stop entered wrongly", no DEC number yet. Without
+            # this line no late stop is voided (409 RULE_NOT_APPROVED); what was voided before stays voided
+            VOID_STOP: "a",
+        }
     )
 )
 PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType(  # DEC-068 default, no answer of the employer yet
@@ -95,15 +106,6 @@ PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType(  # DEC-068 default, no
         # DEC-159, asked 2026-12-24 19:04 UTC, applied 21:19. Without this line late_reason is refused (409
         # RULE_NOT_APPROVED) and an earlier day follows only DEC-154 and REV-1031 again; marks stay
         LATE_STOP: "a",
-        # asked 2026-12-24 21:22 UTC, applied 23:23. "b" lets everybody start on every line again; without
-        # this line a start on another line is refused as undecided. Work that runs is not touched by either
-        OWN_LINE: "a",
-        # asked 2026-12-24 23:24 UTC, so not in force by the two-hour rule before 2026-12-25 01:24. Without
-        # this line nobody replaces a supervisor (409 RULE_NOT_APPROVED); who was named before stays
-        SUPERVISOR: "a",
-        # asked 2026-12-25 02:24 UTC, applied 2026-12-28 15:03. Without this line no late stop is voided (409
-        # RULE_NOT_APPROVED); what was voided before stays voided
-        VOID_STOP: "a",
     }
 )
 IN_FORCE: Final = Policy(MappingProxyType({**APPROVED.options, **PROVISIONAL}))

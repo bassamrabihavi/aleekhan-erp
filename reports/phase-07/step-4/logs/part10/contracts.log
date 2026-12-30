@@ -1,0 +1,9 @@
+$ pytest platform_core/tests/test_api_contract.py platform_core/tests/test_api_contract_planned.py platform_core/tests/test_api_phase01_contract.py platform_core/tests/test_api_phase01_flows.py platform_core/tests/test_integration_events.py platform_core/tests/test_phase06_engine_pure.py
+Wed Dec 30 14:46:31 UTC 2026
+........................................................................ [ 24%]
+........................................................................ [ 49%]
+........................................................................ [ 74%]
+........................................................................ [ 98%]
+...                                                                      [100%]
+291 passed in 117.86s (0:01:57)
+exit 0

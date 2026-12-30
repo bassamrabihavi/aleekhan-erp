@@ -1,12 +1,13 @@
-"""What the supervisor of a line reads before he starts work for other people (packet part 4, question 7 (a),
-PROVISIONAL): who can help, and what the start of one operation will check. Read only.
+"""What the supervisor of a line reads before he starts work for other people (DEC-160 (a), APPROVED
+2026-12-30): who can help, and what the start of one operation will check. Read only.
 
 Both need the right of the start itself, ``production.activity.record``, for the **line** (:func:`line_scope`
 without an owner), so an operator, who holds it for his own work only, reads neither.
 
 * :func:`helpers`: people whose home line is another one, or who have none. Those of the own line are in the
   list of people he may read already. Only by a part of the name, so nobody lists the whole factory, and only
-  what is needed to choose: name, id, home line, at work now or not. Neither where nor on what.
+  what is needed to choose: name, id, home line, at work now or not, and the username of who shares his name
+  with another active user (``namesakes``). Neither where nor on what.
 * :func:`start_needs`: of a person only yes or no. Which skill is missing, since when or why (no record,
   expired, revoked, learner) is not said, and neither is the name of the skill the operation asks for.
 
@@ -20,8 +21,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
-from django.db.models import Exists, F, Func, OuterRef, TextField, Value
-from django.db.models.functions import Lower
+from django.db.models import Exists, OuterRef
 
 from platform_core.authz.policy import Caller
 from platform_core.engine.errors import NotFound
@@ -32,15 +32,13 @@ from platform_core.workforce.models import MemberStatus, WorkforceMember
 from .facts import required_classes, skilled
 from .floor import RECORD, active_people, most_people
 from .models import ActivityParticipant, BatchOperation, ReworkOrder
+from .namesakes import FROM, TO, name_mark, plain
 from .p7common import authorize, line_scope, uuid7, uuids7
 from .refusals import R7, refuse
 
 MOST: Final = 20  # rows of one answer, and people of one question (contract)
 SHORTEST: Final = 2
 _OPEN: Final = ("OPEN", "IN_PROGRESS")
-# Arabic yeh and kaf and the half-space, as in the other searches
-_FROM: Final = "يك\u200c"
-_TO: Final = "یک "
 
 
 @dataclass(frozen=True)
@@ -50,6 +48,7 @@ class Helper:
     home_line_id: uuid.UUID | None
     home_line_title_fa: str | None
     busy: bool
+    name_mark: str | None  # the username, only when another active user has the same name
 
 
 def helpers(caller: Caller, line_id: Any, q: Any) -> tuple[list[Helper], bool]:
@@ -59,19 +58,17 @@ def helpers(caller: Caller, line_id: Any, q: Any) -> tuple[list[Helper], bool]:
     if not LineInstance.objects.filter(pk=line).exists():
         raise NotFound()
     part = q.strip() if isinstance(q, str) else ""
-    if not SHORTEST <= len(part) <= 64:
+    if not SHORTEST <= len(part) <= 64 or "\x00" in part:  # PostgreSQL has no NUL in a text (REV-1942)
         refuse(R7.INVALID, field="q", detail=f"a part of the name, {SHORTEST} to 64 characters")
-    label = Func(
-        Lower(F("display_label")), Value(_FROM), Value(_TO), function="translate", output_field=TextField()
-    )
     at_work = ActivityParticipant.objects.filter(member=OuterRef("pk"), to_at__isnull=True)
     rows = (
         WorkforceMember.objects.filter(status=MemberStatus.ACTIVE)
         .exclude(home_line_id=line)
-        .annotate(label=label, busy=Exists(at_work))
-        .filter(label__contains=part.translate(str.maketrans(_FROM, _TO)).lower())
+        .annotate(label=plain("display_label"), busy=Exists(at_work))
+        .annotate(mark=name_mark("label", "user"))
+        .filter(label__contains=part.translate(str.maketrans(FROM, TO)).lower())
         .order_by("display_label", "pk")
-        .values_list("pk", "display_label", "home_line_id", "home_line__title_fa", "busy")
+        .values_list("pk", "display_label", "home_line_id", "home_line__title_fa", "busy", "mark")
     )
     found = [Helper(*r) for r in rows[: MOST + 1]]
     return found[:MOST], len(found) > MOST

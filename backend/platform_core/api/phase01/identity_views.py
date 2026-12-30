@@ -70,6 +70,8 @@ class UsersView(Phase01View):
         q = request.query_params.get("q")
         if q is not None and not 1 <= len(q) <= 64:
             raise ValidationFailed(errors=[FieldError("q", "OUT_OF_RANGE")])
+        if q is not None and "\x00" in q:  # PostgreSQL has no NUL in a text (REV-1942)
+            raise ValidationFailed(errors=[FieldError("q", "INVALID")])
         qs = User.objects.filter(global_q(caller, USER_READ))
         if status:
             qs = qs.filter(status=status)

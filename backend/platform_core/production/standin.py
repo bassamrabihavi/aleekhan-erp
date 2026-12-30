@@ -1,5 +1,5 @@
-"""The supervisor of a shift is absent, and the handover of the shift before waits for him (packet part 4,
-question 6 (a), provisional by the two-hour rule, switched in ``policy.PROVISIONAL``).
+"""The supervisor of a shift is absent, and the handover of the shift before waits for him (DEC-161 (a),
+APPROVED 2026-12-30, switched in ``policy.APPROVED``).
 
 The production manager names another supervisor of that line, with a written reason; the new one accepts or
 disputes like any other (:func:`~.shifts.decide_handover`). The manager never decides himself and names no
@@ -25,6 +25,7 @@ from platform_core.engine.errors import AccessDenied
 from platform_core.identity.models import AssignmentStatus, RoleAssignment, User
 
 from .models import ShiftHandover, ShiftInstance
+from .namesakes import name_mark, plain
 from .p7common import (
     authorize,
     changing,
@@ -83,11 +84,18 @@ def _fit(shift: ShiftInstance, user_id: uuid.UUID, caller: Caller, givers: Itera
 
 
 @dataclass(frozen=True)
+class Candidate:
+    user_id: uuid.UUID
+    display_name: str
+    name_mark: str | None  # the username, only when another active user has the same name
+
+
+@dataclass(frozen=True)
 class SupervisorChoice:
     shift: ShiftInstance
     supervisor: User
     handovers: list[ShiftHandover]
-    candidates: list[User]
+    candidates: list[Candidate]
 
 
 def supervisor_choice(caller: Caller, shift_instance_id: Any) -> SupervisorChoice:
@@ -96,12 +104,15 @@ def supervisor_choice(caller: Caller, shift_instance_id: Any) -> SupervisorChoic
     shift = find_shift(caller, MANAGE, shift_instance_id)
     _manager_only(caller, shift)
     policy_in_force().require(SUPERVISOR)
-    open_ones, people = waiting(shift), []
+    open_ones = waiting(shift)
+    people: list[Candidate] = []
     if open_ones:
         named = RoleAssignment.objects.filter(role__code=_LINE, status=AssignmentStatus.ACTIVE)
         rows = User.objects.filter(pk__in=named.values("user_id")).exclude(pk=shift.supervisor_id)
         givers = {h.given_by_id for h in open_ones}
-        people = [u for u in rows.order_by("display_name", "pk") if _fit(shift, u.pk, caller, givers) is None]
+        rows = rows.annotate(label=plain("display_name")).annotate(mark=name_mark("label", ""))
+        named_ = rows.order_by("display_name", "pk").values_list("pk", "display_name", "mark")
+        people = [Candidate(*u) for u in named_ if _fit(shift, u[0], caller, givers) is None]
     return SupervisorChoice(shift, User.objects.get(pk=shift.supervisor_id), open_ones, people)
 
 

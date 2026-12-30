@@ -10,6 +10,7 @@ import pytest
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 
+from platform_core.identity.models import User
 from platform_core.production import interfaces, ports
 from platform_core.production import models as m
 from platform_core.production.refusals import R7
@@ -63,7 +64,7 @@ def test_an_activity_from_start_to_close(doubles: Doubles) -> None:
 def test_a_helper_of_another_line_is_found_and_checked_before_the_start(
     doubles: Doubles, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Packet part 4, question 7: what the supervisor reads before he starts for somebody else."""
+    """DEC-160: what the supervisor reads before he starts for somebody else."""
     h = Hall(CHAIN).running(6)
     guest, member = h.p.person(h.other_line, display_label="SYN کمکی خط دیگر")
     path, needs = f"/production/lines/{h.line.pk}/helpers", f"{h.operation('cut')}/start-needs"
@@ -75,6 +76,7 @@ def test_a_helper_of_another_line_is_found_and_checked_before_the_start(
         "home_line_id": str(h.other_line.pk),
         "home_line_title_fa": h.other_line.title_fa,
         "busy": False,
+        "name_mark": None,
     }
     assert out == {"items": [row], "truncated": False} and h.sup.last["Cache-Control"] == "no-store"
     (told,) = [r for r in caplog.records if r.name == "aleekhan.access"]
@@ -88,6 +90,12 @@ def test_a_helper_of_another_line_is_found_and_checked_before_the_start(
         who.get(needs, status)
     h.sup.get(path, 400)
     h.sup.get(path, 400, q="ک")
+    h.sup.get(path, 400, q="a\x00b")  # REV-1942
+    assert h.sup.last.json()["errors"][0] == {"field": "q", "code": "INVALID"}
+    twin, _ = h.p.person(h.line, display_label="SYN کمکی خط دیگر")  # of the own line, so not in the answer
+    marked = {**row, "name_mark": User.objects.get(pk=guest.user_id).username}
+    assert h.sup.get(path, q="کمکی")["items"] == [marked]
+    User.objects.filter(pk=twin.user_id).update(status="DISABLED")
     for bad in ("x", f"{member.pk},", f"{member.pk},{member.pk}", str(uuid.uuid4())):
         h.sup.get(needs, 400, member_ids=bad)
     h.sup.get(needs, 400, rework_order_id=str(uuid.uuid4()))

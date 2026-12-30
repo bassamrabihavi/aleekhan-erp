@@ -1,4 +1,4 @@
-"""Packet part 4, question 7 (a), PROVISIONAL: own work begins and goes on only on an own line; the supervisor
+"""DEC-160 (a), APPROVED 2026-12-30: own work begins and goes on only on an own line; the supervisor
 of a line starts it for a helper (synthetic data)."""
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from platform_core.identity.models import User
 from platform_core.planning.calendar_windows import local_day
 from platform_core.production import floor, ownline, p7common
 from platform_core.production import models as m
-from platform_core.production.policy import APPROVED, IN_FORCE, Policy
+from platform_core.production.policy import IN_FORCE, Policy
 from platform_core.production.refusals import OWN_LINE, R7
 from platform_core.workforce.models import ShiftAssignment, WorkforceMember
 
@@ -148,7 +148,8 @@ def test_a_repeated_start_answers_after_the_person_moved(plant: Plant) -> None:
 
 def test_the_switch(plant: Plant, monkeypatch: pytest.MonkeyPatch) -> None:
     helper, _ = plant.person(new_line())
-    monkeypatch.setattr(p7common, "IN_FORCE", APPROVED)  # the line in policy.PROVISIONAL is gone
+    left = {k: v for k, v in IN_FORCE.options.items() if k != OWN_LINE}
+    monkeypatch.setattr(p7common, "IN_FORCE", Policy(left))  # the line in policy.APPROVED is gone
     with refuses(R7.OWN_LINE_RULE_NOT_APPROVED):
         begin(plant, caller=helper)
     begin(plant)  # the own line needs no decision

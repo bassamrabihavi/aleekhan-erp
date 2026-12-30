@@ -2327,7 +2327,7 @@ $fn$;
 CREATE TRIGGER trg_production_shift_instance_withdraw BEFORE UPDATE ON public.production_shift_instance
     FOR EACH ROW WHEN (OLD.status = 'OPEN' AND NEW.status = 'WITHDRAWN') EXECUTE FUNCTION phase07_shift_withdraw_guard();
 
--- The supervisor of a shift is absent and the handover of an earlier one waits for him (packet part 4, question 6 (a)): the
+-- The supervisor of a shift is absent and the handover of an earlier one waits for him (DEC-161 (a)): the
 -- production manager names another one, never himself and never who handed over; the row keeps whom, who, when and why, and
 -- nothing else changes with it. Who is a production manager or a supervisor of the line is a rule of the service.
 CREATE FUNCTION phase07_supervisor_guard() RETURNS trigger
@@ -2497,7 +2497,8 @@ $fn$;
 CREATE TRIGGER trg_production_downtime_guard BEFORE INSERT ON public.production_downtime
     FOR EACH ROW EXECUTE FUNCTION phase07_downtime_guard();
 -- A stop recorded after its day (DEC-159) began and ended in the past and lies over no recorded stop
--- of its line; the stop of a machine it names ran in its own time (REV-1217). Judged at the commit, because it gets its end in a second step. Every write of the services holds the lock
+-- of its line; the stop of a machine it names ran in its own time (REV-1217), asked again when a stop that still ran gets its
+-- end (REV-1941). Judged at the commit, because one recorded with its end gets it in a second step. Every write of the services holds the lock
 -- of the audit chain, so two of them see each other. Which day has ended, and who may do this, are rules of the service.
 CREATE FUNCTION phase07_late_downtime() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
@@ -2508,14 +2509,14 @@ BEGIN
     IF greatest(d.started_at, d.ended_at) > clock_timestamp() THEN
         PERFORM public.phase07_refuse('ck_production_downtime_late_past', 'INVALID', 'a late stop lies in the past');
     END IF;
-    IF d.status IN ('OPEN', 'RESOLVED') AND EXISTS (
+    IF TG_OP = 'INSERT' AND d.status IN ('OPEN', 'RESOLVED') AND EXISTS (
         SELECT 1 FROM public.production_downtime x
          WHERE x.line_id = d.line_id AND x.id <> d.id AND x.status IN ('OPEN', 'RESOLVED')
            AND tstzrange(x.started_at, x.ended_at) && tstzrange(d.started_at, d.ended_at)) THEN
         PERFORM public.phase07_refuse('ck_production_downtime_late_overlap', 'STOP_OVERLAPS',
             'a stop of this line is recorded for that time');
     END IF;
-    IF d.machine_downtime_id IS NOT NULL AND NOT EXISTS (
+    IF d.status IN ('OPEN', 'RESOLVED') AND d.machine_downtime_id IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM public.maintenance_downtime x WHERE x.id = d.machine_downtime_id
            AND x.start_at < COALESCE(d.ended_at, 'infinity') AND COALESCE(x.actual_recovery_at, 'infinity') > d.started_at) THEN
         PERFORM public.phase07_refuse('ck_production_downtime_late_machine', 'INVALID',
@@ -2526,6 +2527,9 @@ END;
 $fn$;
 CREATE CONSTRAINT TRIGGER trg_production_downtime_late AFTER INSERT ON public.production_downtime
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.late_reason <> '') EXECUTE FUNCTION phase07_late_downtime();
+CREATE CONSTRAINT TRIGGER trg_production_downtime_late_end AFTER UPDATE ON public.production_downtime
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.late_reason <> '' AND OLD.status = 'OPEN' AND NEW.status = 'RESOLVED')
+    EXECUTE FUNCTION phase07_late_downtime();
 -- A finished late stop that was entered wrongly is voided (register entry "Late stop entered wrongly" (a)): who, when and why
 -- come with it, and the first entry stays as it was. Who may is a rule of the service.
 CREATE FUNCTION phase07_void_guard() RETURNS trigger

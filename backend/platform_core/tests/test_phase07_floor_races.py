@@ -351,7 +351,7 @@ def test_a_shift_is_opened_once_and_not_withdrawn_after_its_handover(plant: Plan
 
 
 def test_replacing_a_supervisor_and_the_decision_on_the_handover(plant: Plant) -> None:
-    """Packet part 4, question 6, both orders and two managers at once."""
+    """DEC-161, both orders and two managers at once."""
     calendar = tx(daily_calendar)
 
     def waiting() -> tuple[m.ShiftHandover, m.ShiftInstance, list[Any]]:

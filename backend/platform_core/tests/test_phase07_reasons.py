@@ -1,4 +1,5 @@
-"""F-3 (DEC-119, employer 2026-12-24): the six reasons of a line stop, and the question they leave open."""
+"""F-3 (DEC-119): the six reasons of a line stop (employer, 2026-12-24) and which of them are outside the
+control of the operator (employer, 2026-12-30 13:48:34 UTC: all except a quality problem)."""
 
 from __future__ import annotations
 
@@ -7,8 +8,11 @@ from typing import Any
 import pytest
 from django.db import transaction
 
+from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.phase01_factories import user
+from platform_core.engine.context import db_now
+from platform_core.maintenance.models import Downtime
 from platform_core.production import downtimes, lists
 from platform_core.production import models as m
 from platform_core.production.refusals import R7
@@ -17,7 +21,7 @@ from .phase07_floor import Doubles, as_owner, doubles, refuses
 from .phase07_plant import Plant
 from .test_phase07_floor_services import CHAIN, begin, open_shift
 from .test_phase07_orders import WHY
-from .test_phase07_people import earlier, of, stop
+from .test_phase07_people import MINUTE, earlier, of, stop
 
 __all__ = ["doubles"]
 pytestmark = pytest.mark.django_db
@@ -31,6 +35,9 @@ SIX = {  # the words of the employer
 }
 
 
+QUALITY = "مشکل کیفیت"
+
+
 @pytest.fixture
 def plant(doubles: Doubles) -> Plant:
     f7.ensure_phase07_catalogue()
@@ -41,13 +48,13 @@ def decided(title: str) -> m.ProductionReasonCode:
     return m.ProductionReasonCode.objects.get(title_fa=title, decision_id="DEC-119")
 
 
-def test_exactly_the_six_and_what_was_not_said_is_open() -> None:
+def test_exactly_the_six_and_only_quality_is_the_operators_own() -> None:
     f7.ensure_phase07_catalogue()
     rows = list(m.ProductionReasonCode.objects.all())
     assert {r.title_fa for r in rows} == SIX and len(rows) == 6
     for r in rows:
         assert (r.kind, r.status, r.decision_id) == ("LINE_STOP", "ACTIVE", "DEC-119")
-        assert r.outside_operator_control is None  # nobody said it
+        assert r.outside_operator_control is (r.title_fa != QUALITY)
         assert (r.proposed_by_id, r.approved_by_id) == (None, None)  # a decision, not a person of the system
         assert r.approved_at is not None and r.approved_at.isoformat() == "2026-12-24T08:26:36+00:00"
     assert {r.title_fa for r in rows if r.needs_machine} == {"خرابی دستگاه"}  # P07-INV-12
@@ -74,7 +81,7 @@ def test_nobody_enters_a_decision_or_leaves_the_question_open_in_the_application
         with pytest.raises(Exception, match=rule), transaction.atomic():
             m.ProductionReasonCode.objects.create(**given, **over)
     with pytest.raises(Exception, match="production_reason_code"), transaction.atomic():
-        m.ProductionReasonCode.objects.filter(title_fa="قطع برق").update(outside_operator_control=True)
+        m.ProductionReasonCode.objects.filter(title_fa="قطع برق").update(outside_operator_control=False)
 
 
 def test_a_stop_takes_one_and_it_can_be_retired(plant: Plant) -> None:
@@ -93,15 +100,54 @@ def test_a_stop_takes_one_and_it_can_be_retired(plant: Plant) -> None:
         downtimes.start_downtime(plant.sup, **given)
 
 
+@pytest.mark.parametrize("title", sorted(SIX))
+def test_only_the_minutes_of_a_quality_stop_stay_with_the_person(plant: Plant, title: str) -> None:
+    a, s, why = begin(plant), open_shift(plant), decided(title)
+    earlier(a, 50, 10)
+    over: dict[str, Any] = {}
+    if why.needs_machine:  # its minutes are those of the machine he works on
+        machine = f5.machine(user(), home_line=plant.line)
+        now = db_now()
+        with as_owner():
+            m.ProductionActivity.objects.filter(pk=a.pk).update(machine=machine)
+            over["machine_downtime"] = Downtime.objects.create(
+                machine=machine,
+                kind="BREAKDOWN",
+                reason_text=WHY,
+                start_at=now - 40 * MINUTE,
+                actual_recovery_at=now - 30 * MINUTE,
+                status="RELEASED",
+                released_by=user(),
+                recorded_by=user(),
+            )
+    d = stop(plant, 40, 30, **over)
+    with as_owner():
+        m.ProductionDowntime.objects.filter(pk=d.pk).update(reason_code=why)
+    (r,) = of(plant.sup, s)
+    figures = [round(x, 1) for x in (r.worked_min, r.excluded_min, r.undecided_min)]
+    assert figures == [40, 0 if title == QUALITY else 10, 0]
+
+
 def test_minutes_with_an_open_question_are_named_apart(plant: Plant) -> None:
-    """Neither taken off his work nor held against him: whoever reads the row sees that they are open."""
+    """Neither taken off his work nor held against him: whoever reads the row sees that they are open. None of
+    the six is open now; a decision that leaves the question out still can be."""
+    with as_owner():
+        unsaid = m.ProductionReasonCode.objects.create(
+            kind="LINE_STOP",
+            code="SYN_UNSAID",
+            title_fa="ساختگی",
+            needs_machine=False,
+            status="ACTIVE",
+            decision_id="DEC-119",
+            approved_at=db_now(),
+        )
     a, s = begin(plant), open_shift(plant)
     earlier(a, 50, 10)
 
     def open_question(begin_: int, end: int) -> None:
         d = stop(plant, begin_, end)
         with as_owner():
-            m.ProductionDowntime.objects.filter(pk=d.pk).update(reason_code=decided("نبود نیرو"))
+            m.ProductionDowntime.objects.filter(pk=d.pk).update(reason_code=unsaid)
 
     open_question(40, 30)
     (r,) = of(plant.sup, s)

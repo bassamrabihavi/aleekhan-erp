@@ -1419,7 +1419,7 @@ class ShiftInstance(AuditColumns):
     planned_end_at = models.DateTimeField()
     status = _state(ShiftState, default=ShiftState.OPEN)
     supervisor = _user_fk(null=False)
-    # an absent supervisor (packet part 4, question 6 (a)): whom the last change replaced, who named the
+    # an absent supervisor (DEC-161 (a)): whom the last change replaced, who named the
     # new one, when and why. ``created_by`` stays who opened the shift; every change stands in the audit
     replaced_supervisor = _user_fk()
     supervisor_replaced_by = _user_fk()

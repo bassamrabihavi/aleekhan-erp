@@ -3,13 +3,13 @@
 THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = rename + ``dependencies``.
 
 Forward: the six reasons of a line stop (F-3, part of DEC-119; employer card of 2026-12-24 08:26:36 UTC), ACTIVE, in his
-words. They name the decision instead of two people. **Open, shown as NULL:** whether a reason lies outside the control
-of the operator (``outside_operator_control``); nobody said it, so a stop with such a reason counts neither way and the
-figures of a person name its minutes apart. The answer comes as an edit here, or as a migration of its own once a real
-installation has this one. ``needs_machine`` is no answer of the employer but rule P07-INV-12: the minutes of a machine that
+words. They name the decision instead of two people. ``outside_operator_control`` is his second answer to F-3 (DEC-119;
+register entry "F-3, control of the operator", employer card of 2026-12-30 13:48:34 UTC): all of the six except
+"مشکل کیفیت" are outside the control of the operator; the minutes of a stop for quality stay in his own figures. A
+database made before that answer has NULL there and is made anew. ``needs_machine`` is no answer of the employer but rule P07-INV-12: the minutes of a machine that
 stands come from its record in Maintenance, so the reason that says "the machine failed" names that record.
 
-Nothing else is seeded: reasons for pauses, scrap, rework and waste, stations, devices, instruments, limits and numbers
+Nothing else is seeded: reasons for pauses, scrap, rework and waste (still undecided), stations, devices, instruments, limits and numbers
 are entered by the factory. No job type and no number counter: ``*_no`` values are made as in PHASE_06. The rights
 follow in ``phase07_matrix_v70``.
 
@@ -32,14 +32,14 @@ DATA_TABLES: tuple[str, ...] = import_module(f"platform_core.migrations.{DEPENDE
 REASONS_TABLE = "production_reason_code"
 DECISION = "DEC-119"
 DECIDED_AT = "2026-12-24 08:26:36+00"
-# code -> (words of the employer, names the stop of a machine)
-LINE_STOP_REASONS: dict[str, tuple[str, bool]] = {
-    "MACHINE_FAILURE": ("خرابی دستگاه", True),
-    "MATERIAL_NOT_ARRIVED": ("نرسیدن مواد", False),
-    "POWER_CUT": ("قطع برق", False),
-    "NO_STAFF": ("نبود نیرو", False),
-    "QUALITY_PROBLEM": ("مشکل کیفیت", False),
-    "MOULD_OR_MODEL_CHANGE": ("تعویض قالب یا مدل", False),
+# code -> (words of the employer, outside the control of the operator, names the stop of a machine)
+LINE_STOP_REASONS: dict[str, tuple[str, bool, bool]] = {
+    "MACHINE_FAILURE": ("خرابی دستگاه", True, True),
+    "MATERIAL_NOT_ARRIVED": ("نرسیدن مواد", True, False),
+    "POWER_CUT": ("قطع برق", True, False),
+    "NO_STAFF": ("نبود نیرو", True, False),
+    "QUALITY_PROBLEM": ("مشکل کیفیت", False, False),
+    "MOULD_OR_MODEL_CHANGE": ("تعویض قالب یا مدل", True, False),
 }
 _UNTOUCHED = (
     "decision_id = %s AND code = ANY(%s) AND kind = 'LINE_STOP' AND status = 'ACTIVE' AND row_version = 1"
@@ -50,12 +50,12 @@ def seed_reasons(cur: Any) -> None:
     """The application can only propose a reason (lifecycle trigger): the owner of the schema writes these."""
     cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
     cur.execute(f"ALTER TABLE public.{REASONS_TABLE} DISABLE TRIGGER trg_{REASONS_TABLE}_c_lifecycle")
-    for code, (title, machine) in LINE_STOP_REASONS.items():
+    for code, (title, outside, machine) in LINE_STOP_REASONS.items():
         cur.execute(
             f"INSERT INTO public.{REASONS_TABLE} "  # noqa: S608 - fixed name
             "(id, kind, code, title_fa, outside_operator_control, needs_machine, status, decision_id, approved_at) "
-            "VALUES (gen_random_uuid(), 'LINE_STOP', %s, %s, NULL, %s, 'ACTIVE', %s, %s)",
-            [code, title, machine, DECISION, DECIDED_AT],
+            "VALUES (gen_random_uuid(), 'LINE_STOP', %s, %s, %s, %s, 'ACTIVE', %s, %s)",
+            [code, title, outside, machine, DECISION, DECIDED_AT],
         )
     cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
     cur.execute(f"ALTER TABLE public.{REASONS_TABLE} ENABLE TRIGGER trg_{REASONS_TABLE}_c_lifecycle")

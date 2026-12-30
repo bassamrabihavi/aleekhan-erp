@@ -1718,7 +1718,7 @@ paths:
       description: 'Requires permission `production.activity.record` for this line (docs/discovery/PHASE_07_DISCOVERY.md section 9,
         DEC-112 (a) APPROVED); the grant `own` of an operator is not enough: 404. own_line_rule. Only active people whose home line is
         another one, or who have none, and only by a part of the name (Arabic and Persian letters are the same). At most 20; truncated
-        asks for a longer part.'
+        asks for a longer part. Two people of one name: name_mark (REV-1964). An unusable q: INVALID.'
       x-aleekhan-permission: production.activity.record
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3855,7 +3855,7 @@ paths:
       operationId: getShiftSupervisorChoice
       summary: Who may take over from an absent supervisor (production manager)
       description: 'Requires permission `production.shift.manage` (docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED)
-        as production manager; a supervisor gets 403. PROVISIONAL (supervisor_rule). The present supervisor, the handovers
+        as production manager; a supervisor gets 403. supervisor_rule. The present supervisor, the handovers
         that wait for him and the people who may be named instead; the ETag goes to replaceShiftSupervisor.'
       x-aleekhan-permission: production.shift.manage
       parameters:
@@ -3890,7 +3890,7 @@ paths:
       operationId: replaceShiftSupervisor
       summary: Name another supervisor for a shift (production manager)
       description: 'Requires permission `production.shift.manage` (docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED)
-        as production manager; a supervisor gets 403. PROVISIONAL (packet part 4, question 6 (a), two-hour rule; supervisor_rule). The
+        as production manager; a supervisor gets 403. DEC-161 (a) APPROVED (supervisor_rule). The
         supervisor of this shift is absent and the handover of an earlier one waits for him. The new one accepts or disputes it;
         candidates of getShiftSupervisorChoice. NO_HANDOVER_WAITS, SUPERVISOR_NOT_OF_LINE, SUPERVISOR_HANDED_OVER,
         SUPERVISOR_IS_MANAGER. If-Match = the row version (ETag) of the shift.'
@@ -7585,6 +7585,7 @@ components:
       - home_line_id
       - home_line_title_fa
       - busy
+      - name_mark
       properties:
         member_id:
           type: string
@@ -7605,6 +7606,13 @@ components:
         busy:
           type: boolean
           description: Takes part in running work now. Where and on what is not said.
+        name_mark:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+          description: The username of the person, only when another active user goes by the same name (account or list of people;
+            Arabic and Persian letters are the same); else null. Also null for a person without an account.
     LineHelpers:
       type: object
       additionalProperties: false
@@ -8148,7 +8156,8 @@ components:
         excluded_stop_min:
           $ref: '#/components/schemas/DecimalText'
         undecided_stop_min:
-          description: Stops whose reason has no answer yet to outside_operator_control. Neither excluded nor held against him.
+          description: Stops whose reason has no answer yet to outside_operator_control. Neither excluded nor held against him. None of the six
+            seeded reasons is one.
           $ref: '#/components/schemas/DecimalText'
     PageMeta:
       type: object
@@ -9021,7 +9030,8 @@ components:
       type: object
       additionalProperties: false
       description: 'Entered by the factory. Seeded: only the six reasons of a line stop the employer decided on 2026-12-24 (F-3, DEC-119);
-        they carry decision_id, no person, and outside_operator_control null: not decided yet.'
+        they carry decision_id and no person. outside_operator_control of the six was answered on 2026-12-30 (F-3, DEC-119): true for all
+        except the quality problem.'
       required:
       - reason_code_id
       - kind
@@ -9970,10 +9980,30 @@ components:
           type: array
           maxItems: 200
           items:
-            $ref: '#/components/schemas/ShiftSupervisorPerson'
+            $ref: '#/components/schemas/ShiftSupervisorCandidate'
         row_version:
           type: integer
           minimum: 1
+    ShiftSupervisorCandidate:
+      type: object
+      additionalProperties: false
+      required:
+      - user_id
+      - display_name
+      - name_mark
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+          maxLength: 200
+        name_mark:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+          description: The username, only when another active user goes by the same name (as in LineHelper); else null.
     ShiftSupervisorPerson:
       type: object
       additionalProperties: false
@@ -11066,7 +11096,7 @@ x-aleekhan-conventions:
       OUTPUT_EXCEEDS_INPUT, WORK_ORDER_ON_HOLD, TRANSFER_NOT_RECEIVED. SKILL_NOT_VALID (expired, revoked or learner) blocks
       too. SKILL_NOT_APPROVED (no record) blocks and PLAN_NOT_COMMITTED
       only warns: DEC-116 (a) APPROVED. Whose line it is: own_line_rule.'
-    own_line_rule: 'PROVISIONAL (packet part 4, question 7 (a), two-hour rule; one line in production/policy.py switches it).
+    own_line_rule: 'DEC-160 (a) APPROVED, 2026-12-30 (one line in production/policy.py switches it, without it OWN_LINE_RULE_NOT_APPROVED).
       An operator starts and resumes work only on his own lines - his home line in the list of people and every line he is
       assigned to today, all of them count. On any other line LINE_NOT_OWN; when no line is recorded for him, PERSON_HAS_NO_LINE. The
       supervisor of that line (production.activity.record for the line itself) starts it for the helper with member_ids, and
@@ -11092,7 +11122,7 @@ x-aleekhan-conventions:
       first shift opened on the line for a later day, accepts or disputes it, nobody else, so never on the same day; both close the shift.
       A handover that waits does not stop the opening of that next shift, which names him. An absent supervisor - supervisor_rule. A shift opened by mistake is withdrawn by the same person (withdrawShift). If giver and receiver are the same person the server sets
       same_person and the production manager sees it (production.shift.read). It is never entered by a caller.'
-    supervisor_rule: 'PROVISIONAL (packet part 4, question 6 (a), two-hour rule; one line in production/policy.py switches it
+    supervisor_rule: 'DEC-161 (a) APPROVED, 2026-12-30 (one line in production/policy.py switches it
       off, then SUPERVISOR_RULE_NOT_APPROVED). The supervisor who opened the next shift is absent and the handover waits for him: only
       the production manager names another supervisor of that shift, with a written reason (replaceShiftSupervisor), and only
       while a handover waits for the present one (NO_HANDOVER_WAITS), also when the shift itself is closed already. The new one is a
@@ -11119,8 +11149,9 @@ x-aleekhan-conventions:
       its start, else its own calendar day) and that nobody recorded: only the production manager records it
       (REVERSAL_WINDOW_CLOSED), with late_reason, and it carries recorded_late for good. It begins on or after the day of the
       first shift of the line, lies in the past and over no recorded, neither cancelled nor voided stop of the same line, whatever station
-      (STOP_OVERLAPS). A machine stop it names overlaps its own time (INVALID on machine_downtime_id). The figures of that day are read from it like from any other stop.'
-    void_stop_rule: 'Register entry "Late stop entered wrongly" (a), PROVISIONAL (two-hour rule, no DEC number yet; one line in
+      (STOP_OVERLAPS). A machine stop it names overlaps its own time (INVALID on machine_downtime_id; asked again when a stop that still ran gets its
+      end, INVALID on ended_at). The figures of that day are read from it like from any other stop.'
+    void_stop_rule: 'Register entry "Late stop entered wrongly" (a), APPROVED 2026-12-30 (no DEC number yet; one line in
       production/policy.py switches it off, then VOID_STOP_RULE_NOT_APPROVED). A finished late stop (recorded_late, RESOLVED) that was
       entered wrongly: only the production manager voids it (REVERSAL_WINDOW_CLOSED), with a written reason, once. The row becomes VOIDED,
       keeps its times and late_reason, and names voided_by, voided_at and void_reason. No figure counts it and nothing overlaps it any
