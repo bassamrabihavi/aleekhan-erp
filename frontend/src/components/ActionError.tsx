@@ -70,7 +70,7 @@ function FieldList({ e, fields, says }: { e: ApiError; fields?: Names | undefine
             {said ?? (
               <>
                 {fields?.[f.field] ?? <code dir="ltr">{f.field || "—"}</code>}:{" "}
-                {fieldErrorLabel(f.code) ?? <code dir="ltr">{f.code}</code>}
+                {fieldErrorLabel(f.code, f.field) ?? <code dir="ltr">{f.code}</code>}
               </>
             )}
           </li>

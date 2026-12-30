@@ -1,0 +1,21 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_api_phase08_*.py platform_core/tests/test_api_contract_planned_phase08.py platform_core/tests/test_api_phase06*.py platform_core/tests/test_phase08_lot_inspection_races.py
+tree: 08.4e working tree on c077b910; database test_imp_a
+........................................................................ [ 30%]
+.......................................F................................ [ 61%]
+........................................................................ [ 92%]
+..................                                                       [100%]
+=================================== FAILURES ===================================
+_________ test_a_count_that_adds_to_a_released_lot_holds_it_over_http __________
+platform_core/tests/test_api_phase08_products.py:556: in test_a_count_that_adds_to_a_released_lot_holds_it_over_http
+    boss.no("/qa/material-holds", {"material_lot_id": str(lt.pk), "reason": NOTE}, FORBIDDEN)
+platform_core/tests/test_api_phase08_flows.py:110: in no
+    assert (r.status_code, code(r)) == want[:2], (tpl, out)
+E   AssertionError: ('/qa/material-holds', {'quality_hold_id': '96039bfe-3a1e-49cc-a0a2-204c0ffbd74b', 'material_lot_id': '4bd219aa-99d5-4d2d-aa49-ad105872bebf', 'kind': 'QUALITY_HOLD', 'status': 'ACTIVE', ...})
+E   assert (201, None) == (403, 'ACCESS_DENIED')
+E     
+E     At index 0 diff: 201 != 403
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase08_products.py::test_a_count_that_adds_to_a_released_lot_holds_it_over_http
+1 failed, 233 passed in 587.22s (0:09:47)
+EXIT 1

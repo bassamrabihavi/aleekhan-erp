@@ -172,6 +172,50 @@ def test_a_lot_that_never_was_in_quarantine_nor_inspected_stays_free(w: World, p
     assert status(lt) == "ON_HOLD"
 
 
+def remnant(parent: MaterialLot, qty: str = "2") -> tuple[MaterialLot, WarehouseLocation]:
+    piece, place, _e = f6.received_lot(
+        qty, material=parent.material, lot_kind="REMNANT", parent_lot=parent, usable_qty=Decimal(1)
+    )
+    return piece, place
+
+
+@pytest.mark.parametrize("depth", [1, 2])
+def test_a_remnant_follows_the_lot_that_it_was_cut_from(w: World, p: w6.People, depth: int) -> None:
+    """REV-1380: PROVISIONAL, part of DEC-162."""
+    lt, _place = released(w)
+    parent = lt
+    for _ in range(depth):
+        (piece, at), parent = remnant(parent), parent
+        parent, sibling = piece, remnant(parent)[0]
+    approve(p, counted(p, piece, {at: "2"}))
+    assert (status(piece), holds(piece)) == ("RELEASED", [])
+    approve(p, counted(p, piece, {at: "500"}))
+    assert (status(piece), status(lt), status(sibling)) == ("ON_HOLD", "RELEASED", "RELEASED")
+    (h,) = holds(piece)
+    # neither the inspection of the parent nor another person lifts it, in the service or beside it
+    refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_MISSING")
+    with pytest.raises(IntegrityError, match="ck_warehouse_quality_hold_inspected"), transaction.atomic():
+        lf.lift(h, user())
+    decide(w, inspect(w, piece), h)
+    assert (status(piece), holds(piece)) == ("RELEASED", [])
+
+
+def test_a_hold_on_a_remnant_for_another_reason_needs_an_inspection_too(w: World, p: w6.People) -> None:
+    piece, _at = remnant(released(w)[0])
+    h = wh.apply_quality_hold(p.qa.caller, lot_id=piece.pk, reason=NOTE)
+    refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_MISSING")
+
+
+def test_a_remnant_of_a_free_lot_stays_free(w: World, p: w6.People) -> None:
+    """INTERIM rule 7."""
+    piece, at = remnant(f6.received_lot("5")[0])
+    approve(p, counted(p, piece, {at: "6"}))
+    assert (status(piece), holds(piece)) == ("RELEASED", [])
+    h = wh.apply_quality_hold(p.qa.caller, lot_id=piece.pk, reason=NOTE)
+    release(w.a, h)
+    assert status(piece) == "RELEASED"
+
+
 def test_a_lot_released_from_quarantine_before_the_inspection_rule(w: World, p: w6.People) -> None:
     """Old rows: released from quarantine when 0807 did not exist, so without any inspection."""
     lt, place, _e = f6.received_lot("5")

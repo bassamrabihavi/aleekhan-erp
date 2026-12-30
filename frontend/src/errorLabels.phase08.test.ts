@@ -9,7 +9,7 @@ import { REASON4 } from "./lib/labels04";
 import { REASON5 } from "./lib/labels05";
 import { REASON6 } from "./lib/labels06";
 import { REASON7 } from "./lib/labels07";
-import { REASON8 } from "./lib/labels08";
+import { REASON8, REASON8_AT } from "./lib/labels08";
 
 const golden = JSON.parse(
   readFileSync(new URL("../../backend/platform_core/tests/golden/phase08_refusals.golden.json", import.meta.url), "utf8"),
@@ -24,6 +24,12 @@ describe("the refusal reasons of PHASE_08 read in Persian", () => {
 
   it("names the refusal of the hold page (page 24)", () => {
     expect(fieldErrorLabel("LOT_INSPECTION_REQUIRED")).toMatch(/بازرسی ثبت‌شده/);
+    expect(fieldErrorLabel("LOT_INSPECTION_REQUIRED", "hold")).toBe(REASON8.LOT_INSPECTION_REQUIRED);
+  });
+
+  it("explains a count that is refused with the same code", () => {
+    expect(fieldErrorLabel("LOT_INSPECTION_REQUIRED", "count")).toMatch(/^شمارش تأیید نشد/);
+    for (const text of Object.values(REASON8_AT)) expect(text).toMatch(/^[^A-Za-z]*[آ-ی][^A-Za-z]*\.$/);
   });
 
   it("changes no text of an earlier phase", () => {

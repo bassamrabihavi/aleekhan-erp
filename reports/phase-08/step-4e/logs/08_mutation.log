@@ -1,0 +1,11 @@
+$ python ../reports/phase-08/step-4e/logs/mutation.py <tmp>/s4m
+tree: 08.4e working tree on c077b910; database test_imp_m
+DETECTED parents do not count: test_a_remnant_follows_the_lot_that_it_was_cut_from[1], test_a_remnant_follows_the_lot_that_it_was_cut_from[2], test_a_hold_on_a_remnant_for_another_reason_needs_an_inspection_too | 3 failed, 14 passed in 94.48s (0:01:34)
+DETECTED only the direct parent counts: test_a_remnant_follows_the_lot_that_it_was_cut_from[2] | 1 failed, 16 passed in 96.79s (0:01:36)
+DETECTED the release looks at the lot alone: test_a_remnant_follows_the_lot_that_it_was_cut_from[1], test_a_remnant_follows_the_lot_that_it_was_cut_from[2], test_a_hold_on_a_remnant_for_another_reason_needs_an_inspection_too | 3 failed, 14 passed in 94.14s (0:01:34)
+DETECTED every lot is held: test_a_lot_that_never_was_in_quarantine_nor_inspected_stays_free, test_a_remnant_of_a_free_lot_stays_free | 2 failed, 15 passed in 90.55s (0:01:30)
+DETECTED standard of another kind of product: test_a_standard_of_others_makes_no_standard_compulsory | 1 failed, 38 passed in 121.85s (0:02:01)
+DETECTED standard of another customer: test_a_standard_of_others_makes_no_standard_compulsory | 1 failed, 38 passed in 130.10s (0:02:10)
+DETECTED the count holds nothing: test_a_count_that_adds_to_a_released_lot_holds_it_over_http | 1 failed, 26 deselected in 91.00s (0:01:31)
+7 mutations, 0 not detected or broken
+EXIT 0

@@ -28,7 +28,7 @@ from platform_core.identity.models import RolePermission
 from platform_core.models import OutboxEvent
 from platform_core.quality import product_models as q
 from platform_core.quality.services import blocked, permit_use
-from platform_core.warehouse.models import MaterialLot, StockLedgerEntry
+from platform_core.warehouse.models import LotBalance, MaterialLot, QualityHold, StockLedgerEntry
 
 from . import openapi_contract as oc
 from .phase01_api import body, code, get, idem, if_match, post, session_client, with_roles
@@ -531,6 +531,37 @@ def test_an_inspection_names_the_standard_that_is_in_force(d: Desk) -> None:
     assert not q.QualityInspection.objects.filter(qc_submission_id=ask["qc_submission_id"]).exists()
     out = d.qci.do("/quality/product-inspections", {**ask, "spec_revision_id": _standard(plant)})
     assert out["spec_revision_id"] == _standard(plant)
+
+
+@proves()
+def test_a_count_that_adds_to_a_released_lot_holds_it_over_http(d: Desk) -> None:
+    """DEC-162 (REV-1382). The hold follows from the approved count, so it is recorded also when the approver
+    lacks the right to apply one (the matrix gives it to the warehouse manager; taken away here)."""
+    lt, _h = lf.quarantined("5")
+    with transaction.atomic():
+        lf.cleared(lt)
+        for h in QualityHold.objects.filter(lot=lt, status="ACTIVE"):
+            lf.lift(h, d.manager.user)
+        lf.lot_status(lt, d.manager.user)
+    place = LotBalance.objects.get(lot=lt).location_id
+    store, boss = d.store, Api(holder("warehouse_manager"))
+    counts, one = "/warehouse/cycle-counts", "/warehouse/cycle-counts/{cycle_count_id}"
+    r = store.send(counts, None, {"kind": "AD_HOC", "blind": True}, None, "post")
+    pk = body(r)["cycle_count_id"]
+    line = {"material_id": str(lt.material_id), "material_lot_id": str(lt.pk), "location_id": str(place),
+            "counted_qty": "7", "uom": lt.uom_id}  # fmt: skip
+    r = store.send(f"{one}/lines", pk, line, None, "post")
+    assert r.status_code == 201, r.content
+    r = store.send(f"{one}/submit", pk, None, body(r)["row_version"], "post")
+    assert r.status_code == 200, r.content
+    with _without("warehouse_manager", "qa.material_hold.apply"):
+        boss.no("/qa/material-holds", {"material_lot_id": str(lt.pk), "reason": NOTE}, FORBIDDEN)
+        r = boss.send(f"{one}/approve", pk, {"note": NOTE}, body(r)["row_version"], "post")
+    assert r.status_code == 200, r.content  # send() has compared the body with the contract
+    assert (body(r)["status"], body(r)["lines"][0]["variance_qty"]) == ("APPROVED", "2")
+    lt.refresh_from_db()
+    (held,) = QualityHold.objects.filter(lot=lt, status="ACTIVE")
+    assert (lt.quality_status, held.kind) == ("ON_HOLD", "QUALITY_HOLD")
 
 
 # ------------------------------------------------------------- rules of this layer alone (REV-1372)

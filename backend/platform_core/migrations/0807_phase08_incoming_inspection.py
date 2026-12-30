@@ -24,7 +24,9 @@ merge or a new dependency.
    While an inspection is open the hold is not ended past it: the decision on the inspection does that. The one
    exception is a draft of a lot that became empty, which can be neither submitted nor (critical finding) cancelled:
    another person rejects the lot, then the draft is cancelled. Who worked on the newest inspection rejects nothing (*).
-3. A lot that never was in quarantine is not touched by this rule, unless somebody inspected it. A remnant starts RELEASED only when its parent is.
+3. A lot that never was in quarantine is not touched by this rule, unless somebody inspected it. A remnant starts RELEASED
+   only when its parent is, and it is under the rule when the lot that it was cut from is (``phase08_lot_under_inspection``,
+   at any depth; PROVISIONAL, part of DEC-162): a hold on it is lifted by an inspection of the remnant itself.
 
 (*) INTERIM: a cautious choice of this step, not an employer decision (integration notes, section 34).
 
@@ -158,17 +160,28 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
            AND (r.effective_to IS NULL OR (r.effective_to > last.created_at AND r.effective_to > r.effective_from))))
 $fn$;
 
--- DEC-151. Why this person may not lift this hold of the lot (p_hold NULL: any); NULL = he may. A lot that never was in
--- quarantine and was not inspected either is not under the rule. p_decided: the decision must stand already (the triggers); the services ask before
+-- Is the lot under the rule of DEC-151: it, or a lot that it was cut from, is or was in quarantine or was inspected?
+-- INTERIM rule 7: every other lot is free. The parents count by PROVISIONAL choice, part of DEC-162 (REV-1380).
+CREATE FUNCTION phase08_lot_under_inspection(p_lot uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    WITH RECURSIVE up(id, parent, quality_status) AS (
+        SELECT id, parent_lot_id, quality_status FROM public.warehouse_material_lot WHERE id = p_lot
+        UNION
+        SELECT l.id, l.parent_lot_id, l.quality_status FROM public.warehouse_material_lot l JOIN up ON l.id = up.parent
+    )
+    SELECT EXISTS (SELECT 1 FROM up WHERE quality_status = 'QUARANTINE'
+        OR EXISTS (SELECT 1 FROM public.warehouse_quality_hold WHERE lot_id = up.id AND kind = 'INCOMING_QUARANTINE')
+        OR EXISTS (SELECT 1 FROM public.quality_lot_inspection WHERE material_lot_id = up.id AND status <> 'CANCELLED'))
+$fn$;
+
+-- DEC-151. Why this person may not lift this hold of the lot (p_hold NULL: any); NULL = he may. p_decided: the decision must stand already (the triggers); the services ask before
 -- they write it, then a submitted inspection is enough.
 CREATE FUNCTION phase08_lot_release_refusal(p_lot uuid, p_hold uuid, p_person uuid, p_decided boolean) RETURNS text
 LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     i record;
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM public.warehouse_material_lot WHERE id = p_lot AND quality_status = 'QUARANTINE')
-       AND NOT EXISTS (SELECT 1 FROM public.warehouse_quality_hold WHERE lot_id = p_lot AND kind = 'INCOMING_QUARANTINE')
-       AND NOT EXISTS (SELECT 1 FROM public.quality_lot_inspection WHERE material_lot_id = p_lot AND status <> 'CANCELLED') THEN
+    IF NOT public.phase08_lot_under_inspection(p_lot) THEN
         RETURN NULL;
     END IF;
     SELECT * INTO i FROM public.quality_lot_inspection

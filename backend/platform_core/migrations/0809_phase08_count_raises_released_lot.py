@@ -1,5 +1,5 @@
 """PHASE_08 / 08.4c (WORK-AHEAD, the phase is not formally started): an approved count that adds quantity to a RELEASED
-material lot puts the whole lot on hold until a new inspection is recorded and decided (REV-1351 = DEC-162). Temporary number, see
+material lot puts the whole lot on hold until a new inspection is recorded and decided (DEC-162). Temporary number, see
 ``0800_phase08_quality_core``. No table, no row.
 
 **DEC-162, PROVISIONAL (option a) by the 2-hour rule DEC-068; the employer card of 2026-12-25 01:32 UTC is unanswered. This is not
@@ -12,7 +12,8 @@ Lots that are on hold by then stay on hold until they are inspected.
   adjustments of this count add up to more than zero. Pieces found at one place and missing at another of the same lot
   are no surplus.
 * INTERIM rule 7 (integration notes, section 34) stands: a lot that never was in quarantine and was never inspected is
-  free, so it is not held. A remnant has its own lot and never was in quarantine either.
+  free, so it is not held. A remnant follows the lot that it was cut from (REV-1380): both sides ask
+  ``phase08_lot_under_inspection`` of 0807, so what is held here is not freed there without an inspection.
 * The trigger looks at commit: the hold must exist by then, whoever wrote the entries. The release of that hold is
   already guarded by 0807 (a hold that came after the inspection, and more in the lot than was inspected).
 
@@ -26,8 +27,7 @@ CREATE FUNCTION phase08_lots_raised_by_count(p_count uuid) RETURNS SETOF uuid
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
     SELECT l.id FROM public.warehouse_stock_ledger e JOIN public.warehouse_material_lot l ON l.id = e.lot_id
      WHERE e.cycle_count_id = p_count AND e.kind IN ('COUNT_ADJUSTMENT_IN', 'COUNT_ADJUSTMENT_OUT') AND l.quality_status = 'RELEASED'
-       AND (EXISTS (SELECT 1 FROM public.warehouse_quality_hold WHERE lot_id = l.id AND kind = 'INCOMING_QUARANTINE')
-            OR EXISTS (SELECT 1 FROM public.quality_lot_inspection WHERE material_lot_id = l.id AND status <> 'CANCELLED'))
+       AND public.phase08_lot_under_inspection(l.id)
      GROUP BY l.id HAVING sum(CASE e.kind WHEN 'COUNT_ADJUSTMENT_IN' THEN e.qty ELSE -e.qty END) > 0 ORDER BY l.id
 $fn$;
 
@@ -35,7 +35,7 @@ CREATE FUNCTION phase08_count_raise_held() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 BEGIN
     IF NEW.lot_id IN (SELECT public.phase08_lots_raised_by_count(NEW.cycle_count_id)) THEN
-        RAISE EXCEPTION 'ck_warehouse_stock_ledger_count_raise_held: a released lot that a count raised is put on hold in the same transaction (REV-1351, provisional)'
+        RAISE EXCEPTION 'ck_warehouse_stock_ledger_count_raise_held: a released lot that a count raised is put on hold in the same transaction (DEC-162, provisional)'
             USING ERRCODE = 'check_violation';
     END IF;
     RETURN NULL;

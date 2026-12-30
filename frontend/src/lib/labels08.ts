@@ -100,3 +100,10 @@ export const REASON8: Readonly<Record<string, string>> = {
   NCR_POLICY_NOT_DECIDED: "قاعده پرونده عدم انطباق فعال نیست.",
   INCOMING_POLICY_NOT_DECIDED: "قاعده بازرسی مواد ورودی فعال نیست.",
 };
+
+// `field:code` where the sentence of the code alone does not explain the refusal. "count": the approval of a count that
+// would make a released lot larger while Quality cannot put that lot on hold (DEC-162, PROVISIONAL).
+export const REASON8_AT: Readonly<Record<string, string>> = {
+  "count:LOT_INSPECTION_REQUIRED":
+    "شمارش تأیید نشد و موجودی تغییر نکرد: لاتی که با شمارش بیشتر شود باید تا بازرسی تازه متوقف بماند و ثبت این توقف اکنون ممکن نیست. به مدیر سیستم خبر دهید.",
+};

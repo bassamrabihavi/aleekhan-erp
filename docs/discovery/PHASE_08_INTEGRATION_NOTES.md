@@ -620,7 +620,7 @@ Models `quality/lot_models.py`; services `quality/services/lots.py`; reads `lot_
 4. An inspection covers the holds that were ACTIVE when it was submitted. A hold that came later needs a new inspection, also on a lot that was released before.
 5. More stock in the lot than at the submission needs a new inspection. A lot that became empty after the submission is not released on it (`INSPECTION_OUTDATED`, `LOT_EMPTY` in the detail, REV-1364); keeping the hold and rejecting the lot stay possible.
 6. A submitted inspection is decided, never cancelled. KEEP_ON_HOLD ends it; the lot then needs a new one.
-7. A lot that never was in quarantine is free, until somebody inspects it: then the result counts.
+7. A lot that never was in quarantine is free, until somebody inspects it: then the result counts. A remnant is free only when the lot that it was cut from is (REV-1380, PROVISIONAL, part of DEC-162; §53).
 8. A rejection needs no inspection, but never goes past an open one: a draft is finished or cancelled, a submitted inspection is decided on the page of Quality (REV-1350).
    One exception: a draft of a lot that became empty (the wrong receipt was taken back). It cannot be submitted, and with a critical finding not cancelled, so another person rejects the lot; the draft is cancelled after that (REV-1355).
 9. A material standard needs at least one characteristic instead of a grade criterion, because the list of material grades is open (DEC-019 Q2).
@@ -629,7 +629,7 @@ Models `quality/lot_models.py`; services `quality/services/lots.py`; reads `lot_
 
 **Only noted, not built:** exempt groups of materials (no list exists, none is invented, there is no switch); a grade in the decision (the list of material grades is open, DEC-019 Q2); the effect of an invalid calibration (N8-7).
 **Not covered:**
-- ~~A released lot can grow by an approved count~~ (REV-1351): since 08.4c the whole lot is held until a new inspection, **PROVISIONAL**; §47.
+- ~~A released lot can grow by an approved count~~ (DEC-162 = REV-1351): since 08.4c the whole lot is held until a new inspection, **PROVISIONAL**; §47.
 - **The goods can be exchanged while the sum does not grow** (REV-1358 b): 10 inspected, 4 come in, 10 go out, and the 4 were never seen. Rule 5 compares the sum, not the ledger entries.
 - A part returned from production into a lot that is RELEASED stays released (PHASE_06 rule, no quarantine is involved).
 - A lot written RELEASED at once by a direct INSERT is only stopped when it is a remnant; the services never do that.
@@ -805,7 +805,7 @@ In the catalogue only the four permissions that DEC-143 settles carry `decision_
 
 | What | Where |
 |---|---|
-| which lots | one function in the database, `phase08_lots_raised_by_count(count)` (0809), read by the engine too: RELEASED, was in quarantine or has an inspection that is not cancelled, and the adjustments of this count for the lot add up to more than zero |
+| which lots | one function in the database, `phase08_lots_raised_by_count(count)` (0809), read by the engine too: RELEASED, under the inspection rule (`phase08_lot_under_inspection` of 0807: the lot, or one that it was cut from, was in quarantine or has an inspection that is not cancelled), and the adjustments of this count for the lot add up to more than zero |
 | the hold | `QUALITY_HOLD`, reason in Persian, applied by the approver of the count, in the same transaction; active reservations of the lot are suspended as with every hold |
 | the way out | the existing rules of 0807: the inspection from before the count does not cover the hold (`INSPECTION_OUTDATED`), and who applied the hold does not lift it. So the approver of the count cannot free the lot |
 | every other writer | deferred trigger `ck_warehouse_stock_ledger_count_raise_held` (0809): such an entry is not committed while the lot is still RELEASED |
@@ -816,12 +816,11 @@ In the catalogue only the four permissions that DEC-143 settles carry `decision_
 - `warehouse/ports.py`: `InspectionPort.raised_by_count(cycle_count_id)` answers lot -> reason. Quality not connected = a count with differences is refused (`LOT_INSPECTION_REQUIRED`), like the release.
 - `warehouse/w6common.py`: the rule of 0809 is answered as `LOT_INSPECTION_REQUIRED`.
 - Events: `qa.material_hold.applied`, `warehouse.reservation.suspended` and the change of the lot come with such a count. No new event type, no quantity, no name in any of them.
-- Texts for `openapi-draft.yaml`: `approveCountAdjustment` and `postOpeningBalance`: "a released lot that got more is put on hold until a new inspection (REV-1351, PROVISIONAL)". Page 22/24: tell the approver after such a count that the lot waits for an inspection.
+- Texts for `openapi-draft.yaml`: `approveCountAdjustment` and `postOpeningBalance`: "a released lot that got more is put on hold until a new inspection (DEC-162, PROVISIONAL)". Page 22/24: tell the approver after such a count that the lot waits for an inspection.
 
 **INTERIM rule 7 stands:** a lot that never was in quarantine and was never inspected is free, so a surplus does not hold it. Reason: such a lot has no earlier inspection that the surplus could go past, and rule 7 would let the hold be lifted at once. After its first inspection it follows the rule.
 
 **Not covered:**
-- A remnant is a lot of its own and never was in quarantine, so a surplus on it is free although its parent was inspected.
 - A lot also grows by the reversal of an adjustment that had lowered it and by a return from production; nothing holds it then. The card speaks of counts only.
 - Two places of one lot are added up: 6 found here and 4 there of 10 is no surplus.
 
@@ -856,3 +855,18 @@ In the catalogue only the four permissions that DEC-143 settles carry `decision_
 - `docs/ui/MOCKUP_SIGNOFF.md`: pages 24, 25 and 50 (PHASE_08), APPROVED as shown (DEC-163), G-1 applies, 2026-12-30.
 - `docs/security/PERMISSION_MATRIX_DRAFT.md` (matrix 8.1): "nine of the 13 permissions carry DEC-068 instead of a decision until the employer answers the eight cells".
 - `CHANGELOG.md`: "08.4d the product inspector writes nothing into the inspection of a lot; provenance of matrix 8.1; tests for five rules."
+
+# PHASE_08 / 08.4e (review points of 08.4c) — integration notes
+
+## 53. What changed
+- **REV-1380: a remnant follows the lot that it was cut from. PROVISIONAL, part of DEC-162, no employer decision.** One function in the database says which lots are under the inspection rule, `phase08_lot_under_inspection(lot)` (0807): the lot, or a lot that it was cut from at any depth, is or was in quarantine or has an inspection that is not cancelled. The release (0807) and the count (0809) both ask it.
+  - A count that adds to such a remnant holds the remnant, not its parent and not its siblings. The hold ends with an inspection of the remnant itself.
+  - **Consequence beyond counts:** a hold that somebody applies to such a remnant for another reason also needs an inspection now. Before, another person lifted it without one. The same holds for a remnant that was cut before its parent was inspected.
+  - A remnant whose parents never were in quarantine and never inspected stays free (rule 7).
+- 0807 and 0809 are changed in place; create every database anew.
+- REV-1381: tests only. REV-1382: one test over HTTP. REV-1383: DEC-162 is named wherever REV-1351 was; a count that is refused because Quality cannot hold the lot has its own Persian text (`REASON8_AT` in `labels08.ts`, chosen by the field `count`).
+
+## 54. Texts
+- Decision register, DEC-162: add "a remnant of an inspected lot follows the same rule (REV-1380)".
+- `docs/ops/ROLLBACK.md`, row 0809: unchanged. To take back only the part of the remnants: let `phase08_lot_under_inspection` look at the lot itself and not at its parents.
+- `CHANGELOG.md`: "08.4e a remnant of an inspected lot is held and released like the lot itself (PROVISIONAL, DEC-162)."

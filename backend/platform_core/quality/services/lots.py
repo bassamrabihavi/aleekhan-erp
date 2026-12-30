@@ -543,8 +543,8 @@ class HoldGuard:
         return warehouse_ports.Refusal(f"{text} ({why})", own_work=reason == R8.APPROVER_IS_MAKER)
 
     def raised_by_count(self, cycle_count_id: uuid.UUID) -> dict[uuid.UUID, str]:
-        """DEC-162 (REV-1351), PROVISIONAL (option a) by DEC-068, no employer decision. The rule stands in
-        0809. To take it back, answer nothing here and reverse 0809."""
+        """DEC-162, PROVISIONAL (option a) by DEC-068, no employer decision. The rule stands in 0809; a
+        remnant follows the lot that it was cut from. To undo it, answer nothing here and reverse 0809."""
         with connection.cursor() as cur:
             cur.execute("SELECT public.phase08_lots_raised_by_count(%s)", [cycle_count_id])
             return dict.fromkeys((pk for (pk,) in cur.fetchall()), RAISED_BY_COUNT)
