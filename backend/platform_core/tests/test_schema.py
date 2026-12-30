@@ -113,6 +113,8 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
     phase04 = import_module("platform_core.migrations.0040_phase04_db_guards").PHASE04_TABLES
     # PHASE_04 / 04.6 (migration 0045): the legacy BOM column-map table
     phase04_integration = (import_module("platform_core.migrations.0045_phase04_integration").TABLE,)
+    # DEC-011 item 6 (migration 0064): style time groups
+    phase04_groups = import_module("platform_core.migrations.0064_dec011_style_time_groups").TABLES
     # PHASE_05 / 05.2 (migration 0046): planning_* / resource_* / workforce_* / maintenance_*
     phase05 = import_module("platform_core.migrations.0047_phase05_db_guards").PHASE05_TABLES
     # PHASE_05 / 05.6 (migration 0050): planning input signals + repair needs
@@ -136,6 +138,7 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
         *phase03,
         *phase04,
         *phase04_integration,
+        *phase04_groups,
         *phase05,
         *phase05_integration,
         *phase06,
