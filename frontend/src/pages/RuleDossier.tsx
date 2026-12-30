@@ -19,7 +19,7 @@ import { useGoldenCases, useLastSimulation, useOlderRevisions, useRevisions } fr
 import { expressionText } from "../lib/ruleExpression";
 import { useAction } from "../lib/useAction";
 import { Section } from "./phase05Shared";
-import { Action11, OlderRows, RESTORED_OWN, RestoreNote, ScopeOrderNote } from "./phase11Shared";
+import { Action11, OlderRows, RESTORED_OWN, RestoreNote, ScopeOrderNote, Who } from "./phase11Shared";
 import { GoldenCaseDialog, RevisionDialog } from "./RuleEditor";
 
 const POLL_MS = 5000;
@@ -113,7 +113,7 @@ function RevisionDetail({ rule, rev, rows }: { rule: Rule; rev: RuleRevision; ro
   const path = `/admin/rules/${rule.rule_id}/revisions/${rev.revision_id}`;
   const mine = me !== null && rev.author_ids.includes(me.user.user_id); // creator, editors and the submitter
   const own = mine ? rev.restored_from_revision_id ? RESTORED_OWN : "شما در نوشتن این نسخه نقش داشته‌اید؛ نفر دوم یا مالک باید تصمیم بگیرد (DEC-111)." : null;
-  const who = (id: string | null) => (id === null ? "—" : id === me?.user.user_id ? "شما" : <ShortId id={id} />);
+  const who = (id: string | null, name?: string | null) => <Who id={id} name={name} me={me?.user.user_id} />;
   const source = rows.find((r) => r.revision_id === rev.restored_from_revision_id);
   const decision = dialog === "edit" ? null : dialog;
   return (
@@ -125,7 +125,7 @@ function RevisionDetail({ rule, rev, rows }: { rule: Rule; rev: RuleRevision; ro
         <div><dt>ورودی‌ها</dt><dd>{rev.inputs.length === 0 ? "ندارد" : rev.inputs.map((x) => `${x.key} (${VALUE_TYPE[x.value_type]}${x.uom ? `، ${x.uom}` : ""})`).join("؛ ")}</dd></div>
         <div><dt>دامنه</dt><dd>{SCOPE_LEVEL[rev.scope.level]} {rev.scope.entity_id ? <ShortId id={rev.scope.entity_id} /> : null}</dd></div>
         <div><dt>تاریخ اثر</dt><dd>{formatJalaliDateTime(rev.effective_from)}</dd></div>
-        <div><dt>نویسنده / تأییدکننده / منتشرکننده</dt><dd>{who(rev.created_by)} / {who(rev.approved_by)} / {who(rev.published_by)}</dd></div>
+        <div><dt>نویسنده / تأییدکننده / منتشرکننده</dt><dd data-testid="revision-people">{who(rev.created_by, rev.created_by_name)} / {who(rev.approved_by, rev.approved_by_name)} / {who(rev.published_by, rev.published_by_name)}</dd></div>
         <div><dt>دلیل</dt><dd>{rev.reason}</dd></div>
         {rev.restored_from_revision_id ? <div><dt>بازگشت از</dt><dd>{source ? `نسخه ${toFaDigits(source.revision_no)}` : <ShortId id={rev.restored_from_revision_id} />}</dd></div> : null}
       </dl>

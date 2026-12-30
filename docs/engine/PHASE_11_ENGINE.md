@@ -19,7 +19,7 @@ Part A: rules, dynamic fields, form layouts (sections 4 to 6). Part B: monitorin
 | `params/fields.py` | options, publication, retirement of a dynamic field |
 | `params/layouts.py` | layout revisions, effective layout, preview, mandatory fields |
 | `params/field_values.py` | values of one record |
-| `ops/health.py`, `ops/heartbeat.py` | queues, subsystems, stored samples; sign of life of the runners |
+| `ops/health.py`, `ops/heartbeat.py` | queues, subsystems, stored samples; sign of life of the runners. Each figure is read once per answer; one queue reads only its own |
 | `ops/liveness.py` | is the process of a run still alive (11.6) |
 | `ops/assistant_health.py` | state of the assistant for the monitoring (11.6) |
 | `ops/dead_letters.py` | list, replay, discard for a signed-in person, next to the console command |

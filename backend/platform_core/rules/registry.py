@@ -61,17 +61,36 @@ UNSET: Final[Any] = object()
 
 
 # ----------------------------------------------------------------------------------------------- views
-def _current(r: RuleDefinition) -> RuleRevision | None:
-    """The factory-wide revision in force; without one the only scoped one, if there is exactly one."""
-    started = RuleRevision.objects.filter(rule=r, status__in=RELEASED, effective_from__lte=db_now())
-    last = {E.scope_key(rev): rev for rev in started.order_by("published_at", "revision_no")}
-    factory = [rev for rev in last.values() if rev.scope_level == RuleScopeLevel.FACTORY]
-    rows = factory or list(last.values())
-    return rows[0] if len(rows) == 1 else None
+def _currents(rules: Sequence[RuleDefinition]) -> dict[uuid.UUID, RuleRevision | None]:
+    """Per rule the factory-wide revision in force; without one the only scoped one, if there is exactly
+    one."""
+    last: dict[uuid.UUID, dict[Any, RuleRevision]] = {r.pk: {} for r in rules}
+    started = RuleRevision.objects.filter(rule__in=last, status__in=RELEASED, effective_from__lte=db_now())
+    for rev in started.order_by("published_at", "revision_no"):
+        last[rev.rule_id][E.scope_key(rev)] = rev
+    out: dict[uuid.UUID, RuleRevision | None] = {}
+    for pk, by_scope in last.items():
+        factory = [rev for rev in by_scope.values() if rev.scope_level == RuleScopeLevel.FACTORY]
+        rows = factory or list(by_scope.values())
+        out[pk] = rows[0] if len(rows) == 1 else None
+    return out
+
+
+def rule_views(rules: Sequence[RuleDefinition]) -> list[dict[str, Any]]:
+    """The views of a page; the number of statements does not depend on its length."""
+    if not rules:
+        return []
+    current = _currents(rules)
+    waiting = RuleRevision.objects.filter(rule__in=list(current), status=S.IN_REVIEW).order_by()
+    counts = dict(waiting.values_list("rule_id").annotate(n=models.Count("pk")))
+    return [_rule_view(r, current[r.pk], counts.get(r.pk, 0)) for r in rules]
 
 
 def rule_view(r: RuleDefinition) -> dict[str, Any]:
-    current = _current(r)
+    return rule_views([r])[0]
+
+
+def _rule_view(r: RuleDefinition, current: RuleRevision | None, in_review: int) -> dict[str, Any]:
     return {
         "rule_id": str(r.pk),
         "rule_key": r.rule_key,
@@ -82,7 +101,7 @@ def rule_view(r: RuleDefinition) -> dict[str, Any]:
         "origin": "REGISTRY",
         "owner_reference": None,
         "current_revision_id": None if current is None else str(current.pk),
-        "in_review_count": RuleRevision.objects.filter(rule=r, status=S.IN_REVIEW).count(),
+        "in_review_count": in_review,
         "row_version": r.row_version,
     }
 
@@ -103,8 +122,14 @@ def content_view(rev: RuleRevision) -> dict[str, Any]:
     }
 
 
-def revision_view(rev: RuleRevision) -> dict[str, Any]:
-    total, failed = golden.failures(rev, E.compiled(rev))
+def revision_views(revs: Sequence[RuleRevision]) -> list[dict[str, Any]]:
+    """The views of a page; the golden cases of all of them are read at once."""
+    cases = golden.cases_by_revision(revs)
+    return [revision_view(rev, cases[rev.pk]) for rev in revs]
+
+
+def revision_view(rev: RuleRevision, cases: list[RuleGoldenCase] | None = None) -> dict[str, Any]:
+    total, failed = golden.failures(rev, E.compiled(rev), cases)
     approved = None if rev.status == S.REJECTED else rev.decided_by_id
     return {
         "revision_id": str(rev.pk),
@@ -142,7 +167,7 @@ def list_rules(caller: Caller, *, group: str | None = None) -> list[dict[str, An
     if group is not None and group not in RuleGroup.values:
         refuse(R11.INVALID, field="group")
     rows = RuleDefinition.objects.filter(**({} if group is None else {"group": group}))
-    views = [rule_view(r) for r in rows] + catalogue.module_views(group)
+    views = rule_views(list(rows)) + catalogue.module_views(group)
     return sorted(views, key=lambda v: (v["group"], v["rule_key"]))
 
 
@@ -160,7 +185,9 @@ def rule_page(
     modules = {(v.group, v.rule_key): v for v in catalogue.rules_of(group)}
     keys = [k for k in sorted({*own, *modules}) if after is None or k > after]
     page = keys[:limit]
-    rows = [rule_view(own[k]) if k in own else modules[k].view() for k in page]
+    mine = [k for k in page if k in own]
+    shown = dict(zip(mine, rule_views([own[k] for k in mine]), strict=True))
+    rows = [shown[k] if k in own else modules[k].view() for k in page]
     return rows, page[-1] if len(keys) > limit else None
 
 
@@ -180,7 +207,7 @@ def revision_rows(caller: Caller, rule_id: uuid.UUID) -> models.QuerySet[RuleRev
 
 
 def list_revisions(caller: Caller, rule_id: uuid.UUID) -> list[dict[str, Any]]:
-    return [revision_view(r) for r in revision_rows(caller, rule_id)]
+    return revision_views(list(revision_rows(caller, rule_id)))
 
 
 def get_revision(caller: Caller, rule_id: uuid.UUID, revision_id: uuid.UUID) -> dict[str, Any]:

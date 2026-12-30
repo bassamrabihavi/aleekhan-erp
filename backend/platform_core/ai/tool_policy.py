@@ -45,7 +45,8 @@ def _tool_view(tool: Tool, reason: str | None) -> dict[str, Any]:
 
 def my_tools(caller: Caller) -> list[dict[str, Any]]:
     authorize(caller, USE)
-    return [_tool_view(t, tools.closed_for(caller, t)) for t in TOOLS.values()]
+    closed = tools.closed_for_all(caller)
+    return [_tool_view(t, closed[t.key]) for t in TOOLS.values()]
 
 
 def catalogue(caller: Caller) -> list[dict[str, Any]]:

@@ -1,6 +1,6 @@
 # API runtime of PHASE_11 (11.4)
 
-Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.15.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
+Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.16.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
 General behaviour (request id, errors, cursors, ETag, idempotency): [API_RUNTIME.md](API_RUNTIME.md). Engine:
 [../engine/PHASE_11_ENGINE.md](../engine/PHASE_11_ENGINE.md).
 
@@ -98,6 +98,10 @@ A test compares these markers with `rules/gates.py` and with the decision log.
   is off or stopped, and why.
 - **`author_ids`** (11.5) on a rule revision, a layout revision and the options of a field: who wrote on it and may therefore not decide.
   The page needs it, because `created_by` alone misses a later editor or submitter. The server decides again.
+- **Names of people (0.16.0).** Next to `created_by`, `approved_by`, `published_by` of a rule or layout revision and `requested_by`, `decided_by` of a
+  retirement, a GET gives `<column>_name` (display name only) to a reader who holds `platform.identity.user.read` for the whole factory, the check of
+  `GET /admin/users`. For everybody else the property is absent, not null. It is null when there is no person, or none this reader finds in the user directory.
+  Answers of a write never have it: they are stored for the `Idempotency-Key` and shown again. A layout revision now also has `published_by`.
 - **Going back (0.9.0).** `rollbackRule` and `rollbackFormLayout` answer 201 with a revision that is `IN_REVIEW`, no longer `PUBLISHED`. A second
   person approves and publishes it. `author_ids` of it holds who put it back and the authors of the version it repeats.
 - **Retiring a field (0.9.0).** `retireDynamicField` answers 201 with a `DynamicFieldRetirement` (`PENDING`), no longer with the field; the field stays

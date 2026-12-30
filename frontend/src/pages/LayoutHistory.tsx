@@ -17,7 +17,7 @@ import { changedValue, FORM_SCOPE, REVISION11, sideDir } from "../lib/labels11";
 import type { Older } from "../lib/queries11";
 import { useAction } from "../lib/useAction";
 import { Section } from "./phase05Shared";
-import { Action11, NOT_IN_FORMS, OlderRows, RESTORED_OWN, RestoreNote } from "./phase11Shared";
+import { Action11, NOT_IN_FORMS, OlderRows, RESTORED_OWN, RestoreNote, Who } from "./phase11Shared";
 
 type Move = "approve" | "reject" | "publish" | "rollback";
 const MOVES: Record<Move, { title: string; text: string; button: string }> = {
@@ -89,7 +89,7 @@ function Decide({ layout, rev, rows, choices }: { layout: FormLayout; rev: Layou
   const base = `/admin/form-layouts/${layout.layout_id}`;
   const path = `${base}/revisions/${rev.revision_id}`;
   const own = me !== null && rev.author_ids.includes(me.user.user_id) ? (rev.restored_from_revision_id ? RESTORED_OWN : OWN) : null;
-  const who = (id: string | null) => (id === null ? "—" : id === me?.user.user_id ? "شما" : <ShortId id={id} />);
+  const who = (id: string | null, name?: string | null) => <Who id={id} name={name} me={me?.user.user_id} />;
   const start = (m: Move) => () => { action.reset(); setMove(m); };
   const waiting = rev.status === "IN_REVIEW" || rev.status === "APPROVED";
   const source = rows.find((r) => r.revision_id === rev.restored_from_revision_id);
@@ -100,7 +100,7 @@ function Decide({ layout, rev, rows, choices }: { layout: FormLayout; rev: Layou
     <div className="detail" data-testid="layout-detail">
       <h3>نسخه {toFaDigits(rev.revision_no)} <StatusChip {...toneLabel(REVISION11, rev.status)} testId="layout-detail-status" /></h3>
       <dl className="meta meta--rows">
-        <div><dt>نویسنده / تأییدکننده</dt><dd>{who(rev.created_by)} / {who(rev.approved_by)}</dd></div>
+        <div><dt>نویسنده / تأییدکننده / منتشرکننده</dt><dd data-testid="layout-people">{who(rev.created_by, rev.created_by_name)} / {who(rev.approved_by, rev.approved_by_name)} / {who(rev.published_by, rev.published_by_name)}</dd></div>
         <div><dt>تاریخ اثر</dt><dd>{formatJalaliDateTime(rev.effective_from)}</dd></div>
         {rev.restored_from_revision_id ? <div><dt>بازگشت از</dt><dd>{source ? `نسخه ${toFaDigits(source.revision_no)}` : <ShortId id={rev.restored_from_revision_id} />}</dd></div> : null}
       </dl>

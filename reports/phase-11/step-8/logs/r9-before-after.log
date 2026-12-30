@@ -1,0 +1,20 @@
+# command: timeout 590 pytest -q -s --reuse-db platform_core/tests/test_zz_r9_compare.py
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_TEST_DB_NAME=test_p11a PGPORT=5433
+# started (UTC): 2026-12-30T15:13:11Z
+# ---- output
+
+page                    rows   before   after  answers
+rules                     50      152      20  equal
+rule_revisions            11       29      17  equal
+assistant_questions       25      313      25  equal
+dead_letters              30       44      15  equal
+tools_of_admin            10       73      37  equal
+tools_of_seer             10       61      31  equal
+queues                     6      107      49  equal
+one_queue                  1      107      24  equal
+subsystem_health          20      216     148  equal
+.
+1 passed in 21.28s
+# exit code: 0
+# finished (UTC): 2026-12-30T15:13:34Z

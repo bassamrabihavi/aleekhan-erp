@@ -5,11 +5,11 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Response } from "@playwright/test";
 
 import { SCREENSHOT_DIR, VIEWPORTS } from "./env";
 import { SYN_PW_P2, type Person } from "./phase02-helpers";
-import { AI_ADMIN11, APPROVER11, ASK11, AUTHOR11, CHECKER11, DESIGNER11, layout11Py, OPS11, READ11, roles11Py, world11Py, type World11 } from "./phase11-seed";
+import { AI_ADMIN11, APPROVER11, ASK11, AUTHOR11, CHECKER11, CONFIG11, DESIGNER11, layout11Py, OPS11, READ11, roles11Py, USERS11, world11Py, type World11 } from "./phase11-seed";
 
 /** person -> [permissions of an invented role, existing role] */
 const PEOPLE = {
@@ -18,6 +18,9 @@ const PEOPLE = {
   checker: [[...new Set([...CHECKER11, ...AUTHOR11])], ""],
   ops: [OPS11, "it_ops"],
   viewer: [READ11, ""],
+  // the readers of the names: rules and layouts, with and without the right to see users
+  names: [[...READ11, ...CONFIG11, ...USERS11], ""],
+  nameless: [[...READ11, ...CONFIG11], ""],
   denied: [[], "commercial_officer"],
   // page 42: the author of a layout and a second person who also holds the author's rights (only DEC-136 separates them)
   designer: [DESIGNER11, ""],
@@ -134,4 +137,23 @@ export async function shots11(page: Page, name: string, ready: () => Promise<voi
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: null });
+}
+
+/** Two readers of the same page: the one who may see users reads the names, the other one the short ids; what the
+ * server sent the second one holds neither a name nor a key for it. */
+export async function expectNames(readers: { sees: Page; blind: Page }, testId: string, names: string[], api: RegExp, show: (p: Page) => Promise<void>): Promise<void> {
+  for (const p of [readers.sees, readers.blind]) {
+    const bodies: Promise<string>[] = [];
+    const keep = (r: Response): void => { if (api.test(r.url()) && r.ok()) bodies.push(r.text()); };
+    p.on("response", keep);
+    await show(p);
+    await expect(p.getByTestId(testId)).toBeVisible({ timeout: 15_000 });
+    p.off("response", keep);
+    const sent = (await Promise.all(bodies)).join("\n");
+    expect(sent).toContain('"created_by"');
+    const shown = await p.getByTestId(testId).innerText();
+    for (const n of names) expect(shown.includes(n) && sent.includes(n), n).toBe(p === readers.sees);
+    expect(/"[a-z]+_by_name"/.test(sent)).toBe(p === readers.sees);
+    await expect(p.getByTestId(testId).getByTestId("requester-name")).toHaveCount(p === readers.sees ? names.length : 0);
+  }
 }

@@ -11,14 +11,14 @@ from __future__ import annotations
 
 import uuid
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta
 from typing import Any, Final
 
 from django.db import models
 from django.db.models.functions import Now
 
-from platform_core.authz.policy import Caller, RecordScope, can
+from platform_core.authz.policy import Caller, RecordScope, can, request_cache
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import NotFound
 from platform_core.engine.uow import unit_of_work
@@ -271,7 +271,7 @@ def requests(
     caller: Caller, conversation_id: uuid.UUID, *, limit: int = 100, offset: int = 0
 ) -> list[dict[str, Any]]:
     rows = request_rows(caller, conversation_id)
-    return [request_view(caller, r) for r in rows[offset : offset + min(limit, 100)]]
+    return request_views(caller, rows[offset : offset + min(limit, 100)])
 
 
 def request(caller: Caller, ai_request_id: uuid.UUID) -> dict[str, Any]:
@@ -279,7 +279,25 @@ def request(caller: Caller, ai_request_id: uuid.UUID) -> dict[str, Any]:
     return request_view(caller, _own_request(caller, ai_request_id))
 
 
+def request_views(caller: Caller, rows: Iterable[AiRequest]) -> list[dict[str, Any]]:
+    """The questions of one page: sources, names and the rights of the reader are each read once."""
+    rows = list(rows)
+    found: dict[uuid.UUID, list[AiSourceReference]] = {r.pk: [] for r in rows}
+    sources = AiSourceReference.objects.filter(request__in=list(found)).select_related("tool_call")
+    for s in sources.order_by("request_id", "source_no"):
+        found[s.request_id].append(s)
+    names = placeholders.Names(found)
+    with request_cache():
+        return [_request_view(caller, r, found[r.pk], names) for r in rows]
+
+
 def request_view(caller: Caller, r: AiRequest) -> dict[str, Any]:
+    return request_views(caller, [r])[0]
+
+
+def _request_view(
+    caller: Caller, r: AiRequest, sources: list[AiSourceReference], names: placeholders.Names
+) -> dict[str, Any]:
     """A question whose texts do not open any more (key destroyed, older backup) is shown like a deleted one.
     Its sources are hidden too: the rights they need were sealed with the answer."""
     closed, error_code = False, r.error_code
@@ -297,13 +315,13 @@ def request_view(caller: Caller, r: AiRequest) -> dict[str, Any]:
     return {
         "request_id": str(r.pk),
         "conversation_id": str(r.conversation_id),
-        "question": placeholders.restore(question, r.pk, caller),
+        "question": placeholders.restore(question, r.pk, caller, names),
         "outbound_question": sent,
         "references": [{"kind": x.kind, "typed": x.typed, "outcome": x.outcome} for x in references],
         "flagged_items": [{"kind": f.kind, "text": f.text} for f in flags],
         "state": r.state,
         # the answer and its sources need the rights of the data they were made of, at every display
-        "answer_text": None if withheld else placeholders.restore(answer, r.pk, caller),
+        "answer_text": None if withheld else placeholders.restore(answer, r.pk, caller, names),
         "answer_withheld": withheld,
         "sources": [
             {
@@ -315,9 +333,7 @@ def request_view(caller: Caller, r: AiRequest) -> dict[str, Any]:
                 "as_of": s.as_of,
                 "stale": s.stale,
             }
-            for s in AiSourceReference.objects.filter(request=r)
-            .select_related("tool_call")
-            .order_by("source_no")
+            for s in sources
             if not withheld and not closed
         ],
         "refusal_reason": r.refusal_reason,

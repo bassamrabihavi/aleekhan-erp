@@ -10,7 +10,7 @@ repeated key is a new attempt with a new row.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict
 from typing import Any, NoReturn
 
@@ -72,15 +72,15 @@ def _letter(x: dead_letters.DeadLetter) -> dict[str, Any]:
     return {**asdict(x.row), "row_version": x.row_version}
 
 
-def _letter_row(r: OutboxEvent) -> dict[str, Any]:
-    return _letter(dead_letters.dead_letter(r))
+def _letter_rows(rows: Sequence[OutboxEvent]) -> list[dict[str, Any]]:
+    return [_letter(x) for x in dead_letters.letters(rows)]
 
 
 class DeadLettersView(Phase11View):
     required_action = dead_letters.READ
 
     def get(self, request: Request) -> Response:
-        return page_of(self, dead_letters.dead_letter_rows(self.caller()), rows_of(_letter_row), "id")
+        return page_of(self, dead_letters.dead_letter_rows(self.caller()), _letter_rows, "id")
 
 
 class _MoveDeadLetterView(Phase11View):

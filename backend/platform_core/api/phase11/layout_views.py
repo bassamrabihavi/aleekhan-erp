@@ -25,6 +25,8 @@ from platform_core.schema_common import SYSTEM_KEY_PATTERN
 from ..phase01.common import if_match, query_pattern, query_uuid
 from . import bodies as B
 from .common import (
+    LAYOUT_PEOPLE,
+    RETIREMENT_PEOPLE,
     CostlyView,
     Phase11View,
     body11,
@@ -34,6 +36,7 @@ from .common import (
     rows_of,
     value_map,
     versioned,
+    with_names,
     write11,
 )
 
@@ -108,8 +111,12 @@ class DynamicFieldRetirementsView(Phase11View):
     required_action = fields.FIELD_READ
 
     def get(self, request: Request, field_key: str) -> Response:
-        rows = fields.retirement_rows(self.caller(), _key(field_key))
-        return page_of(self, rows, rows_of(fields.retirement_view), "-created_at", "-id")
+        caller = self.caller()
+        rows = fields.retirement_rows(caller, _key(field_key))
+        views = lambda page: with_names(  # noqa: E731
+            caller, [fields.retirement_view(r) for r in page], *RETIREMENT_PEOPLE
+        )
+        return page_of(self, rows, views, "-created_at", "-id")
 
 
 class _DecideRetirementView(Phase11View):
@@ -186,8 +193,12 @@ class FormLayoutRevisionsView(Phase11View):
     write_action = layouts.DRAFT
 
     def get(self, request: Request, layout_id: uuid.UUID) -> Response:
-        rows = layouts.revision_rows(self.caller(), layout_id)
-        return page_of(self, rows, rows_of(layouts.revision_view), "-revision_no")
+        caller = self.caller()
+        rows = layouts.revision_rows(caller, layout_id)
+        views = lambda page: with_names(  # noqa: E731
+            caller, [layouts.revision_view(r) for r in page], *LAYOUT_PEOPLE
+        )
+        return page_of(self, rows, views, "-revision_no")
 
     def post(self, request: Request, layout_id: uuid.UUID) -> Response:
         data = body11(request, "FormLayoutDraftRequest")
@@ -203,7 +214,9 @@ class FormLayoutRevisionView(Phase11View):
     write_action = layouts.DRAFT
 
     def get(self, request: Request, layout_id: uuid.UUID, revision_id: uuid.UUID) -> Response:
-        return versioned(layouts.get_revision(self.caller(), layout_id, revision_id))
+        caller = self.caller()
+        [body] = with_names(caller, [layouts.get_revision(caller, layout_id, revision_id)], *LAYOUT_PEOPLE)
+        return versioned(body)
 
     def patch(self, request: Request, layout_id: uuid.UUID, revision_id: uuid.UUID) -> Response:
         expected = if_match(self)

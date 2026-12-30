@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan PHASE_11 API (preparatory, not merged into the main contract)
-  version: 0.15.0-unmerged
+  version: 0.16.0-unmerged
   description: ENGINE BUILT, NOT MERGED. The operations of this file are implemented (11.4) and routed, but the
     file is not part of openapi-draft.yaml and of its CONTRACT_VERSION. PHASE_11 is not formally started (depends
     on PHASE_06, in progress, and PHASE_07, not started); no step status, PASS or Gate is claimed. Permissions marked
@@ -4558,6 +4558,14 @@ components:
         created_by:
           type: string
           format: uuid
+        created_by_name:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+          description: Display name of created_by. Only in answers of GET and only for a reader who holds
+            platform.identity.user.read; otherwise the property is absent and the id alone is given.
+            Null without a person, or if the reader finds none in the user directory.
         author_ids:
           type: array
           items:
@@ -4569,11 +4577,27 @@ components:
           - string
           - 'null'
           format: uuid
+        approved_by_name:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+          description: Display name of approved_by. Only in answers of GET and only for a reader who holds
+            platform.identity.user.read; otherwise the property is absent and the id alone is given.
+            Null without a person, or if the reader finds none in the user directory.
         published_by:
           type:
           - string
           - 'null'
           format: uuid
+        published_by_name:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+          description: Display name of published_by. Only in answers of GET and only for a reader who holds
+            platform.identity.user.read; otherwise the property is absent and the id alone is given.
+            Null without a person, or if the reader finds none in the user directory.
         published_at:
           oneOf:
           - $ref: '#/components/schemas/UtcTimestamp'
@@ -5226,6 +5250,7 @@ components:
       - created_by
       - author_ids
       - approved_by
+      - published_by
       - reason
       - row_version
       properties:
@@ -5255,6 +5280,14 @@ components:
         created_by:
           type: string
           format: uuid
+        created_by_name:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+          description: Display name of created_by. Only in answers of GET and only for a reader who holds
+            platform.identity.user.read; otherwise the property is absent and the id alone is given.
+            Null without a person, or if the reader finds none in the user directory.
         author_ids:
           type: array
           items:
@@ -5266,6 +5299,27 @@ components:
           - string
           - 'null'
           format: uuid
+        approved_by_name:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+          description: Display name of approved_by. Only in answers of GET and only for a reader who holds
+            platform.identity.user.read; otherwise the property is absent and the id alone is given.
+            Null without a person, or if the reader finds none in the user directory.
+        published_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        published_by_name:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+          description: Display name of published_by. Only in answers of GET and only for a reader who holds
+            platform.identity.user.read; otherwise the property is absent and the id alone is given.
+            Null without a person, or if the reader finds none in the user directory.
         reason:
           type: string
           minLength: 1
@@ -5633,6 +5687,14 @@ components:
         requested_by:
           type: string
           format: uuid
+        requested_by_name:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+          description: Display name of requested_by. Only in answers of GET and only for a reader who holds
+            platform.identity.user.read; otherwise the property is absent and the id alone is given.
+            Null without a person, or if the reader finds none in the user directory.
         requested_at:
           $ref: '#/components/schemas/UtcTimestamp'
         decided_by:
@@ -5640,6 +5702,14 @@ components:
           - string
           - 'null'
           format: uuid
+        decided_by_name:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+          description: Display name of decided_by. Only in answers of GET and only for a reader who holds
+            platform.identity.user.read; otherwise the property is absent and the id alone is given.
+            Null without a person, or if the reader finds none in the user directory.
         decided_at:
           oneOf:
           - $ref: '#/components/schemas/UtcTimestamp'

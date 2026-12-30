@@ -10,7 +10,7 @@ import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
 import { DataView } from "../components/DataView";
 import { Dialog } from "../components/Dialog";
-import { Field, ReasonDialog, ShortId } from "../components/Form";
+import { Field, ReasonDialog } from "../components/Form";
 import { TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime } from "../lib/format";
@@ -19,7 +19,7 @@ import { FIELD_STATUS, FIELD_TYPE, FORM_SCOPE, RETIREMENT_STATUS, SECURITY_CLASS
 import { useDynamicFields } from "../lib/queries11";
 import { useAction } from "../lib/useAction";
 import { Section } from "./phase05Shared";
-import { Action11, NOT_IN_FORMS } from "./phase11Shared";
+import { Action11, NOT_IN_FORMS, Who } from "./phase11Shared";
 import { ReasonField, Submit } from "./RuleEditor";
 
 const KEY = /^[a-z][a-z0-9_]{2,63}$/;
@@ -211,15 +211,15 @@ function FieldDialog({ field, onClose }: { field: DynamicField; onClose: () => v
 function Retirement({ r, start }: { r: FieldRetirement; start: (m: "approve" | "reject" | "withdraw") => () => void }) {
   const { me } = useAuth();
   const id = me?.user.user_id ?? "";
-  const who = (x: string) => (x === id ? "شما" : <ShortId id={x} />);
+  const who = (x: string, name?: string | null) => <Who id={x} name={name} me={id} />;
   const barred = r.barred_ids.includes(id) ? `شما این درخواست را داده‌اید یا در نوشتن فیلد نقش داشته‌اید؛ نفر دوم تصمیم می‌گیرد و مالک هم استثنا نیست (DEC-135).` : null;
   return (
     <section aria-labelledby="field-retirement" data-testid="field-retirement">
       <h3 id="field-retirement" className="panel__sub">درخواست بازنشستگی <StatusChip {...toneLabel(RETIREMENT_STATUS, r.status)} testId="retirement-status" /></h3>
       <dl className="meta meta--rows">
-        <div><dt>درخواست‌دهنده</dt><dd>{who(r.requested_by)}، {formatJalaliDateTime(r.requested_at)}</dd></div>
+        <div><dt>درخواست‌دهنده</dt><dd data-testid="retirement-people">{who(r.requested_by, r.requested_by_name)}، {formatJalaliDateTime(r.requested_at)}</dd></div>
         <div><dt>دلیل</dt><dd>{r.reason}</dd></div>
-        {r.decided_by && r.status !== "WITHDRAWN" ? <div><dt>تصمیم‌گیرنده</dt><dd>{who(r.decided_by)}: {r.decision_reason}</dd></div> : null}
+        {r.decided_by && r.status !== "WITHDRAWN" ? <div><dt>تصمیم‌گیرنده</dt><dd>{who(r.decided_by, r.decided_by_name)}: {r.decision_reason}</dd></div> : null}
       </dl>
       {r.status === "PENDING" ? (
         <>

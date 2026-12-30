@@ -13,7 +13,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { answerStepUp, expectNoAxeViolations } from "./phase01-helpers";
 import { login, type Session } from "./phase02-helpers";
 import { startFakeAssistant, sendToFakeAssistant } from "./phase11-assistant";
-import { seedPhase11, shots11, type Seed11, type Who11 } from "./phase11-helpers";
+import { expectNames, seedPhase11, shots11, type Seed11, type Who11 } from "./phase11-helpers";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(300_000);
@@ -175,6 +175,16 @@ test("LAYOUT-01 (page 42): field and layout by one person, published by another;
   await reason(second, "تأیید ساختگی");
   await expect(d.getByTestId("field-status")).toContainText("بازنشسته", { timeout: 15_000 });
   await expect(d.getByTestId("retirement-status")).toContainText("تأییدشده");
+
+  // names of the people only for a reader who may see the users
+  const [sees, blind] = [(await who("names", browser)).page, (await who("nameless", browser)).page];
+  await expectNames({ sees, blind }, "layout-people", ["designer ساختگی", "approver ساختگی", "approver ساختگی"], /\/admin\/form-layouts\/[^/]+\/revisions/, async (x) => {
+    await openForm(x, "customer");
+    await x.getByTestId("layout-revision-2").getByRole("button").click();
+    await expect(x.getByTestId("layout-detail-status")).toContainText("منتشرشده");
+  });
+  await shots11(sees, "page42-names", async () => { await expect(sees.getByTestId("layout-people")).toContainText("designer ساختگی"); });
+  await expectNoAxeViolations(sees);
 });
 
 test("page 42: a wrong draft is not sent; states; the reader changes nothing; axe and screenshots", async ({ browser }) => {

@@ -1,6 +1,6 @@
 # PHASE_11: open items (draft of 11.8)
 
-PHASE_11 is not started. State of the decisions: `control/decisions/DECISION_LOG.csv` and `DECISIONS_ADDENDUM.csv`; the answer to DEC-139 (2026-12-30) comes with the next merge of the log; until then the log calls it PROVISIONAL.
+PHASE_11 is not started. State of the decisions: `control/decisions/DECISION_LOG.csv` and `DECISIONS_ADDENDUM.csv`.
 Full texts: `docs/discovery/PHASE_11_DECISION_INPUTS.md`.
 
 ## a. Decisions of the employer
@@ -96,7 +96,7 @@ Windows was not tried for the key directory.
 - For a record made under an older layout, a duty is no longer stated if its condition reads a field retired since.
 
 **Pages**
-- Authors and approvers are short ids, not names. «حفاظت‌شده» shows the newest 25 of each kind, at most 100.
+- Names of authors, approvers and publishers are shown only to a reader who may see users; everybody else sees short ids. The list of rules and the operations page show no names. «حفاظت‌شده» shows the newest 25 of each kind, at most 100.
 - Page 42 at 768 px shows each parameter as a card: readable, but the page is long (32 parameters).
 - The preview of a layout carries no labels; page 42 takes them from another list.
 - Users of the assistant see no list of the limits. A new conversation is titled with its date.
@@ -123,9 +123,10 @@ Windows was not tried for the key directory.
   since REV-1233 a wrong declaration does no harm and can be repeated.
 - The copy script was tested with directories and by the reviewer on local mounts, never on a server or a mount of another machine. The first run (`--first-run`) is done by hand, and again on a new server. The script refuses the copy on another machine (REV-1253); a clone that kept its machine id is not recognised.
 
-**Speed** (measured, no target exists; `step-7/logs/perf_phase11.json` and `step-7/REPORT.md`)
-- Four lists read 1 to 3 further statements per row; the list of rules needs 178 for 50 rows and took 199 ms (median).
-- Health and queues read several values twice.
+**Speed** (measured, no target exists; `step-8/logs/r9-perf.json`; before: `step-7/logs/perf_phase11.json`)
+- No page costs a further statement per row any more. The list of rules needs 40 for 50 rows (178 before) and took 46 ms (median; 199 before; another day, same kind of machine).
+- The health view still needs 168 statements (209 before), because each housekeeping job is read with four. The list of forms reads one per form, at most five.
+- One version of a rule or layout costs a few more statements for a reader of the names (rule: 36 before, 44 now).
 
 ## e. npm tool findings
 
@@ -146,12 +147,11 @@ Together 11: 2 critical, 1 high, 8 moderate. These files are shared by all phase
 S = up to about 5 files, M = several modules with contract and tests, L = changes other modules.
 
 **Done on 2026-12-24** (numbers of the first list): 1 Jalali time in the comparisons, 2 list of simulations, 6 missing tests, 9 ids in the log lines, 10 timer templates, 15 page 42 at 768 px, 5 older versions of rules and layouts and more of «حفاظت‌شده».
+**Done on 2026-12-30:** 3 names on pages 42 and 47, only for readers who may see users; 4 fewer statements, same answers (`step-8/logs/r9-before-after.log`).
 Evidence: `PHASE_REPORT_DRAFT.md` section 5. The rest keeps its number and is not started.
 
 | # | Item | Size | Note |
 |---|---|---|---|
-| 3 | Names of author, approver and publisher on pages 42 and 47 | M | only for readers who may see users; otherwise the short id stays |
-| 4 | Fewer statements: four lists, tool list; health and queues without double reading | M | no change of answers |
 | 7 | Labels in the layout preview; options of module fields in the effective layout | S | planned contract |
 | 8 | A place where a user of the assistant reads the limits | S | planned contract and page 45 |
 | 11 | Migration, backup and restore commands recorded as job runs (P11-C-06) | M | there is no production backup job yet; shared operations code |
@@ -159,7 +159,7 @@ Evidence: `PHASE_REPORT_DRAFT.md` section 5. The rest keeps its number and is no
 | 13 | npm tools (part e) | S to M | shared by all phases |
 | 14 | Partial index for the hourly deletion of texts | S | only useful with many texts; changes migration 1101 |
 
-Recommended first: 3, 4. Number 12 is the only one that changes what a published layout does; it should wait until PHASE_06 no longer moves these files.
+Recommended first: 7, 8. Number 12 is the only one that changes what a published layout does; it should wait until PHASE_06 no longer moves these files.
 
 Buildable as code but **not** counted, because it waits for a decision or a Gate before use: tools for capacity and downtime (DEC-141), GAP (DEC-141 and PHASE_06),
 health samples (DEC-142), force stop (DEC-024).

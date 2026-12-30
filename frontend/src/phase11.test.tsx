@@ -92,6 +92,22 @@ describe("page 47: rules and master data", () => {
     expect(sent?.headers.get("Idempotency-Key")).toBeTruthy();
   });
 
+  it("people of a version: the name with the short id where the server gives it, else the short id only, «شما» for the reader", async () => {
+    const people = { status: "PUBLISHED", created_by: OTHER, approved_by: ME, published_by: OTHER };
+    stub(RULE_ALL, dossier(revision(people)));
+    const plain = open(`#/rules/${RULE}`);
+    const short = (await screen.findByTestId("revision-people")).textContent;
+    expect(short).toContain(" / شما / ");
+    expect(screen.queryByTestId("requester-name")).not.toBeInTheDocument();
+    plain.unmount();
+    stub(RULE_ALL, dossier(revision({ ...people, created_by_name: "نویسنده ساختگی", approved_by_name: "خواننده ساختگی", published_by_name: "ناشر ساختگی" })));
+    open(`#/rules/${RULE}`);
+    const [author, reader, publisher] = (await screen.findByTestId("revision-people")).textContent.split(" / ");
+    const [id] = short.split(" / ");
+    expect([author, reader, publisher]).toEqual([`نویسنده ساختگی ${id ?? ""}`, "شما", `ناشر ساختگی ${id ?? ""}`]);
+    expect(id?.length).toBeGreaterThan(3);
+  });
+
   it("somebody who only edited the revision of another person is an author too (REV-1173)", async () => {
     stub(RULE_ALL, dossier(revision({ status: "IN_REVIEW", created_by: OTHER, author_ids: [OTHER, ME] })));
     open(`#/rules/${RULE}`);

@@ -28,14 +28,17 @@ from django.utils.crypto import salted_hmac
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from platform_core.authz import policy as P
 from platform_core.authz.policy import Caller
 from platform_core.engine.errors import FieldError, ValidationFailed
 from platform_core.engine.idempotency import StoredResponse, checked_request_hash
 from platform_core.engine.uow import UnitOfWork
+from platform_core.identity.models import User
 
 from ..idempotent import idempotent_response
 from ..pagination import MAX_CURSOR_LEN, AleekhanCursorPagination
-from ..phase01.common import NO_STORE, body_of, etag_response, utc
+from ..phase01.common import NO_STORE, body_of, etag_response, user_name, utc
+from ..phase01.identity_views import USER_READ, global_q
 from ..phase03.common import paginate_batch
 from ..phase06.common import Phase06View
 from ..throttling import (
@@ -118,6 +121,27 @@ def page_of[M: models.Model](
 
 def rows_of[M](one: Callable[[M], dict[str, Any]]) -> Callable[[Sequence[M]], list[dict[str, Any]]]:
     return lambda rows: [one(r) for r in rows]
+
+
+# the ids of a view that the pages show as people
+RULE_PEOPLE: Final = ("created_by", "approved_by", "published_by")
+LAYOUT_PEOPLE: Final = RULE_PEOPLE
+RETIREMENT_PEOPLE: Final = ("requested_by", "decided_by")
+
+
+def with_names(caller: Caller, views: Sequence[dict[str, Any]], *columns: str) -> list[dict[str, Any]]:
+    """``<column>_name`` next to each id of a person, only for a reader of the user directory (the check of
+    ``GET /admin/users``). For everybody else the views stay as they are, without the keys.
+
+    Only for answers of GET: the answer of a write is stored for its ``Idempotency-Key`` and would show the
+    name again to somebody who has lost the right since."""
+    with P.request_cache():  # the grants are read once for both checks
+        if not views or not P.can(caller, USER_READ, P.RecordScope()):
+            return list(views)
+        ids = {v[c] for v in views for c in columns if v[c] is not None}
+        people = User.objects.filter(global_q(caller, USER_READ), pk__in=ids)
+    names = {str(u.pk): user_name(u) for u in people.only("pk", "display_name")}
+    return [{**v, **{f"{c}_name": names.get(v[c]) for c in columns}} for v in views]
 
 
 def key_page(

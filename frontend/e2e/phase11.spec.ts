@@ -12,7 +12,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { answerStepUp, expectNoAxeViolations, SYN_LABEL } from "./phase01-helpers";
 import { login, type Session } from "./phase02-helpers";
-import { seedPhase11, shots11, type Seed11, type Who11 } from "./phase11-helpers";
+import { expectNames, seedPhase11, shots11, type Seed11, type Who11 } from "./phase11-helpers";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(240_000);
@@ -117,6 +117,12 @@ test("RULE-01 (page 47): draft, golden case and submission by the author; approv
   await shots11(c, "page47-publish-waiting", async () => { await expect(c.getByTestId("rule-blocked")).toBeVisible(); });
   await c.keyboard.press("Escape");
   await expect(c.getByTestId("revision-status")).toContainText("منتظر انتشار"); // nothing changed
+
+  // names of the people only for a reader who may see the users
+  const [sees, blind] = [(await who("names", browser)).page, (await who("nameless", browser)).page];
+  await expectNames({ sees, blind }, "revision-people", ["author ساختگی", "checker ساختگی"], /\/admin\/rules\/[^/]+\/revisions/, (x) => go(x, ruleHash, "revision-detail"));
+  await shots11(sees, "page47-names", async () => { await expect(sees.getByTestId("revision-people")).toContainText("author ساختگی"); });
+  await expectNoAxeViolations(sees);
 });
 
 test("RULE-02 (page 47): module rules read-only, a version put back needs a second person, failed case, simulation without figures", async ({ browser }) => {

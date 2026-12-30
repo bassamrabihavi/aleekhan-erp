@@ -80,9 +80,7 @@ class QuestionsView(AskView):
     def get(self, request: Request, conversation_id: uuid.UUID) -> Response:
         caller = self.caller()
         rows = conversations.request_rows(caller, conversation_id)
-        return page_of(
-            self, rows, lambda page: [conversations.request_view(caller, r) for r in page], "created_at", "id"
-        )
+        return page_of(self, rows, lambda page: conversations.request_views(caller, page), "created_at", "id")
 
     def post(self, request: Request, conversation_id: uuid.UUID) -> Response:
         question = body11(request, "AiQuestionRequest")["question"]

@@ -24,6 +24,7 @@ given to another role by mistake does not open them; a fresh MFA, whatever the f
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -97,24 +98,43 @@ def handle(*, action: str, username: str, event_id: uuid.UUID, reason: str) -> s
 def list_dead_letters(*, limit: int = 100) -> list[DeadLetterRow]:
     """DEAD_LETTER events, oldest first, with the number of later undelivered events of the same aggregate."""
     rows = OutboxEvent.objects.filter(delivery_status=DeliveryStatus.DEAD_LETTER).order_by("id")[:limit]
-    return [_row(r) for r in rows]
+    return _rows(rows)
 
 
-def _row(r: OutboxEvent) -> DeadLetterRow:
-    held = (
-        OutboxEvent.objects.filter(aggregate_type=r.aggregate_type, aggregate_id=r.aggregate_id, id__gt=r.id)
+def _held(rows: Sequence[OutboxEvent]) -> dict[int, int]:
+    """Later undelivered events of the same aggregate, for every event of a page at once."""
+    later = (
+        OutboxEvent.objects.filter(
+            aggregate_type=models.OuterRef("aggregate_type"),
+            aggregate_id=models.OuterRef("aggregate_id"),
+            id__gt=models.OuterRef("id"),
+        )
         .exclude(delivery_status__in=outbox.SETTLED)
         .exclude(delivery_status=DeliveryStatus.DEAD_LETTER)
-        .count()
+        .order_by()
+        .values("aggregate_id")
+        .annotate(n=models.Count("id"))
+        .values("n")
     )
-    return DeadLetterRow(
-        event_id=r.event_id,
-        event_type=r.event_type,
-        aggregate_type=r.aggregate_type,
-        occurred_at=r.occurred_at.isoformat(),
-        attempts=r.attempts,
-        held_behind=held,
-    )
+    page = OutboxEvent.objects.filter(pk__in=[r.pk for r in rows]).order_by()
+    held = page.annotate(n=models.Subquery(later)).values_list("pk", "n")
+    return {pk: n or 0 for pk, n in held}
+
+
+def _rows(rows: Iterable[OutboxEvent]) -> list[DeadLetterRow]:
+    rows = list(rows)
+    held = _held(rows) if rows else {}
+    return [
+        DeadLetterRow(
+            event_id=r.event_id,
+            event_type=r.event_type,
+            aggregate_type=r.aggregate_type,
+            occurred_at=r.occurred_at.isoformat(),
+            attempts=r.attempts,
+            held_behind=held.get(r.pk, 0),
+        )
+        for r in rows
+    ]
 
 
 # ----------------------------------------------------------------------------------- signed-in person (11.3)
@@ -124,12 +144,12 @@ def dead_letter_rows(caller: Caller) -> models.QuerySet[OutboxEvent]:
     return OutboxEvent.objects.filter(delivery_status=DeliveryStatus.DEAD_LETTER).order_by("id")
 
 
-def dead_letter(r: OutboxEvent) -> DeadLetter:
-    return DeadLetter(_row(r), r.row_version)
+def letters(rows: Sequence[OutboxEvent]) -> list[DeadLetter]:
+    return [DeadLetter(row, r.row_version) for row, r in zip(_rows(rows), rows, strict=True)]
 
 
 def dead_letters(caller: Caller, *, limit: int = 100) -> list[DeadLetter]:
-    return [dead_letter(r) for r in dead_letter_rows(caller)[:limit]]
+    return letters(list(dead_letter_rows(caller)[:limit]))
 
 
 def replay(
@@ -179,4 +199,4 @@ def _move(
         else:
             outbox.discard_dead_letter(ctx, event_id, reason=why)
         row.refresh_from_db()
-        return DeadLetter(_row(row), row.row_version)
+        return letters([row])[0]

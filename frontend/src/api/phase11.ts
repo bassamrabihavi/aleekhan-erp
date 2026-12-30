@@ -1,4 +1,4 @@
-// PHASE_11 operations (docs/api/planned/phase-11.yaml 0.15.0-unmerged; preparatory, not part of openapi-draft.yaml) used
+// PHASE_11 operations (docs/api/planned/phase-11.yaml 0.16.0-unmerged; preparatory, not part of openapi-draft.yaml) used
 // by the UI of step 11.5: rules (47), subsystems / queues / dead letters / retry (36), fields and layouts (42), assistant (45). Types mirror
 // the contract schemas; guards check the required keys of every body. Figures of a rule are TEXT, never JSON numbers.
 import { apiRequest, type ApiResponse, type Query } from "./http";
@@ -59,10 +59,14 @@ export interface RuleRevision extends RuleContent {
   golden_case_count: number;
   golden_passed: boolean;
   created_by: string;
+  /** Only for a reader who may see the users (platform.identity.user.read); otherwise absent. */
+  created_by_name?: string | null;
   /** Everybody who wrote on it; an author does not decide (DEC-111). */
   author_ids: string[];
   approved_by: string | null;
+  approved_by_name?: string | null;
   published_by: string | null;
+  published_by_name?: string | null;
   published_at: string | null;
   reason: string;
   row_version: number;
@@ -172,8 +176,11 @@ export interface FieldRetirement {
   status: "PENDING" | "APPROVED" | "REJECTED" | "WITHDRAWN";
   reason: string;
   requested_by: string;
+  /** Only for a reader who may see the users (platform.identity.user.read); otherwise absent. */
+  requested_by_name?: string | null;
   requested_at: string;
   decided_by: string | null;
+  decided_by_name?: string | null;
   decided_at: string | null;
   decision_reason: string | null;
   /** Who may not approve or reject it: the person who asked and every author of the field. */
@@ -215,8 +222,13 @@ export interface LayoutRevision {
   status: RevisionStatus;
   restored_from_revision_id: string | null;
   created_by: string;
+  /** Only for a reader who may see the users (platform.identity.user.read); otherwise absent. */
+  created_by_name?: string | null;
   author_ids: string[];
   approved_by: string | null;
+  approved_by_name?: string | null;
+  published_by: string | null;
+  published_by_name?: string | null;
   reason: string;
   row_version: number;
 }

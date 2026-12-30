@@ -7,7 +7,7 @@ moment."""
 from __future__ import annotations
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 from platform_core.authz.policy import Caller, RecordScope, can
 
@@ -60,14 +60,29 @@ class Issuer:
         return new
 
 
-def restore(text: str | None, request_id: uuid.UUID, caller: Caller) -> str | None:
+class Names:
+    """Placeholder -> name for the questions of one page: read once, and only when a text needs it."""
+
+    def __init__(self, request_ids: Iterable[uuid.UUID]) -> None:
+        self._ids = list(request_ids)
+        self._names: dict[uuid.UUID, dict[str, str]] | None = None
+
+    def of(self, request_id: uuid.UUID) -> dict[str, str]:
+        if self._names is None:
+            self._names = {pk: {} for pk in self._ids}
+            rows = AiPseudonym.objects.filter(request_id__in=self._ids).select_related("customer", "brand")
+            for p in rows:
+                if p.customer or p.brand:
+                    name = p.customer.display_name_fa if p.customer else p.brand.brand_name_fa
+                    self._names[p.request_id][p.placeholder] = name
+        return self._names[request_id]
+
+
+def restore(
+    text: str | None, request_id: uuid.UUID, caller: Caller, names: Names | None = None
+) -> str | None:
     """The text as this reader may see it. Never stored or logged."""
     if text is None or not PLACEHOLDER_RE.search(text) or not sees_customers(caller):
         return text
-    rows = AiPseudonym.objects.filter(request_id=request_id).select_related("customer", "brand")
-    names = {
-        p.placeholder: p.customer.display_name_fa if p.customer else p.brand.brand_name_fa
-        for p in rows
-        if p.customer or p.brand
-    }
-    return PLACEHOLDER_RE.sub(lambda m: names.get(m.group(), m.group()), text)
+    known = (names or Names([request_id])).of(request_id)
+    return PLACEHOLDER_RE.sub(lambda m: known.get(m.group(), m.group()), text)

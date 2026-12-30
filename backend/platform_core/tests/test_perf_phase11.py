@@ -3,10 +3,9 @@
 
 The project has **no** response-time target for these pages, so no test here passes or fails on a time: the
 numbers are recorded with the machine that measured them (``ALEEKHAN_PERF_OUT=<file>`` writes them). What is
-asserted is what does not depend on the machine: how many statements a further row of a page costs (four lists
-need one to three, known and bounded by the page of 100), and that every row is really there. Per operation
-the plan of every statement is asked from PostgreSQL and the
-sequential scans of large tables are written down.
+asserted is what does not depend on the machine: a further row of a page costs no statement (four lists needed
+one to three until the round r9 of step 11.8), and every row is really there. Per operation the plan of every
+statement is asked from PostgreSQL and the sequential scans of large tables are written down.
 
 1. every GET operation of the contract over a filled database (:data:`VOLUME`), a page of 10 and of 50;
 2. the evaluation of a rule, a form as a person gets it, and a simulation over the open orders;
@@ -432,9 +431,7 @@ def test_perf_phase11_reads(filled: Filled) -> None:
         }
     _record("reads", {"volume": VOLUME, "statements_per_further_row_of_a_page": grows, "results": results})
     assert len(results) == 39
-    # a page has at most 100 rows; more than three statements for one row would be a new fault
-    assert set(grows) <= {"listRules", "listRuleRevisions", "listDeadLetters", "listAiRequests"}, grows
-    assert max(grows.values(), default=0) <= 3, grows
+    assert not grows  # the number of statements does not depend on the length of a page
     assert results["getEffectiveFormLayout"]["statements"] < 80  # not one check of the rights per field
 
 

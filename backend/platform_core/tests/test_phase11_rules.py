@@ -91,7 +91,8 @@ def test_views_carry_exactly_the_contract_keys(p: w.People) -> None:
         ("RuleRevision", registry.get_revision(c, rule.pk, rev.pk)),
         ("RuleSimulation", _simulated(p.author, rule, rev)),
     ):
-        assert set(view) == set(schemas[name]["properties"]), name
+        names = {k for k in schemas[name]["properties"] if k.endswith("_by_name")}  # added by the API (11.8)
+        assert set(view) == set(schemas[name]["properties"]) - names, name
 
 
 def _planned() -> dict[str, Any]:

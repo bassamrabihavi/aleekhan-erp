@@ -22,6 +22,7 @@ from platform_core.rules.models import RuleGroup
 from ..phase01.common import if_match, query_choice, query_uuid
 from ..phase05.common import query_ts
 from .common import (
+    RULE_PEOPLE,
     CostlyView,
     Phase11View,
     body11,
@@ -30,6 +31,7 @@ from .common import (
     plain,
     rows_of,
     versioned,
+    with_names,
     write11,
 )
 
@@ -69,7 +71,11 @@ class EffectiveRuleView(Phase11View):
     def get(self, request: Request, rule_id: uuid.UUID) -> Response:
         at = query_ts(request, "at", required=False)
         scope = query_uuid(request, "scope_entity_id")
-        return plain(registry.effective_rule(self.caller(), rule_id, at=at, scope_entity_id=scope))
+        caller = self.caller()
+        body = registry.effective_rule(caller, rule_id, at=at, scope_entity_id=scope)
+        if body["revision"] is not None:
+            [body["revision"]] = with_names(caller, [body["revision"]], *RULE_PEOPLE)
+        return plain(body)
 
 
 class RuleRevisionsView(Phase11View):
@@ -77,8 +83,10 @@ class RuleRevisionsView(Phase11View):
     write_action = DRAFT
 
     def get(self, request: Request, rule_id: uuid.UUID) -> Response:
-        rows = registry.revision_rows(self.caller(), rule_id)
-        return page_of(self, rows, rows_of(registry.revision_view), "-revision_no")
+        caller = self.caller()
+        rows = registry.revision_rows(caller, rule_id)
+        views = lambda page: with_names(caller, registry.revision_views(page), *RULE_PEOPLE)  # noqa: E731
+        return page_of(self, rows, views, "-revision_no")
 
     def post(self, request: Request, rule_id: uuid.UUID) -> Response:
         data = body11(request, "RuleRevisionDraftRequest")
@@ -94,7 +102,9 @@ class RuleRevisionView(Phase11View):
     write_action = DRAFT
 
     def get(self, request: Request, rule_id: uuid.UUID, revision_id: uuid.UUID) -> Response:
-        return versioned(registry.get_revision(self.caller(), rule_id, revision_id))
+        caller = self.caller()
+        [body] = with_names(caller, [registry.get_revision(caller, rule_id, revision_id)], *RULE_PEOPLE)
+        return versioned(body)
 
     def patch(self, request: Request, rule_id: uuid.UUID, revision_id: uuid.UUID) -> Response:
         expected = if_match(self)

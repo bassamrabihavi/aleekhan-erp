@@ -8,7 +8,7 @@ not texts: ``2.50`` equals ``2.5``.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 from django.db import models
@@ -16,7 +16,7 @@ from django.db import models
 from platform_core.engine.errors import AleekhanError, FieldError
 
 from . import expression as X
-from .models import RuleGoldenCase
+from .models import RuleGoldenCase, RuleRevision
 from .refusals import R11, refuse
 
 Verdict = Callable[[RuleGoldenCase], bool]
@@ -43,6 +43,26 @@ def source_of(rev: Any) -> Any:
     return rev
 
 
+def cases_by_revision(revs: Iterable[Any]) -> dict[Any, list[RuleGoldenCase]]:
+    """The counting cases of each revision of a page (:func:`cases_of`), with two statements for all of them.
+    A restored revision repeats one of the same rule (guarded by the database)."""
+    revs = list(revs)
+    back: dict[Any, Any] = {}
+    if any(r.restored_from_id for r in revs):
+        links = RuleRevision.objects.filter(rule__in={r.rule_id for r in revs})
+        back = dict(links.filter(restored_from__isnull=False).values_list("pk", "restored_from_id"))
+    source = {}
+    for r in revs:
+        pk = r.pk
+        while pk in back:
+            pk = back[pk]
+        source[r.pk] = pk
+    found: dict[Any, list[RuleGoldenCase]] = {pk: [] for pk in source.values()}
+    for c in RuleGoldenCase.objects.filter(revision_id__in=found).order_by("revision_id", "case_no"):
+        found[c.revision_id].append(c)
+    return {pk: found[src] for pk, src in source.items()}
+
+
 def cases_of(rev: Any) -> models.QuerySet[RuleGoldenCase]:
     return RuleGoldenCase.objects.filter(revision=source_of(rev)).order_by("case_no")
 
@@ -63,9 +83,9 @@ def verdict(tree: X.Compiled) -> Verdict:
     return passes
 
 
-def failures(rev: Any, tree: X.Compiled) -> tuple[int, list[int]]:
-    """``(number of cases, case numbers that fail)``."""
-    cases, passes = list(cases_of(rev)), verdict(tree)
+def failures(rev: Any, tree: X.Compiled, cases: list[RuleGoldenCase] | None = None) -> tuple[int, list[int]]:
+    """``(number of cases, case numbers that fail)``. ``cases``: already read (:func:`cases_by_revision`)."""
+    cases, passes = list(cases_of(rev)) if cases is None else cases, verdict(tree)
     return len(cases), [c.case_no for c in cases if not passes(c)]
 
 

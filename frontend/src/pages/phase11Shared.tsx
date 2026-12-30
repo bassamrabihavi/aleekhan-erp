@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useAuth } from "../auth/context";
+import { Requester } from "../components/Form";
 import { DisabledAction } from "../components/Phase02";
 import { toFaDigits } from "../lib/format";
 import { DECISION_FA11 } from "../lib/labels11";
@@ -21,6 +22,12 @@ export function WaitingNote({ decision, children, testId = "waiting-note" }: { d
       منتظر تصمیم کارفرما (<bdi dir="ltr">{decision}</bdi>): {DECISION_FA11[decision] ?? "موضوع تصمیم در دفتر تصمیم‌ها"}.{children ? <> {children}</> : null}
     </p>
   );
+}
+
+/** A person of a version: «شما», the name with the short id where the server gives the name, else the short id. */
+export function Who({ id, name, me }: { id: string | null; name?: string | null | undefined; me: string | undefined }) {
+  if (id === null) return <>—</>;
+  return id === me ? <>شما</> : <Requester id={id} name={name} />;
 }
 
 /** Why the reader may not decide on a revision that was put back. */

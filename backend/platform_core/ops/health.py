@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import functools
 import logging
 import uuid
 from collections.abc import Callable, Sequence
@@ -19,7 +20,7 @@ from datetime import datetime, timedelta
 from typing import Any, Final
 
 from django.db import models, transaction
-from django.db.models import Count, Max, Min
+from django.db.models import Count, Min
 
 from platform_core.authz.policy import Caller
 from platform_core.engine.context import db_now
@@ -27,13 +28,19 @@ from platform_core.engine.errors import NotFound
 from platform_core.jobs import recovery
 from platform_core.jobs.models import JobRun, JobState
 from platform_core.jobs.service import HOUSEKEEPING_TYPES
-from platform_core.models import DeliveryStatus, OutboxEvent
+from platform_core.models import DeliveryStatus
 from platform_core.rules import gates
 from platform_core.rules.p11common import authorize
 
 from . import liveness
 from . import monitoring as M
-from .assistant_health import COST_STOP, STORE_UNUSABLE, assistant_health, retention_reasons
+from .assistant_health import (
+    COST_STOP,
+    STORE_UNUSABLE,
+    AssistantHealth,
+    assistant_health,
+    retention_reasons,
+)
 from .heartbeat import RUNNERS, RunnerState, runner_states
 from .models import HealthSample, SubsystemState
 
@@ -65,7 +72,7 @@ class Queue:
     running: int
     failed: int
     dead_letter: int
-    oldest_waiting_at: datetime | None
+    oldest_waiting_age: int | None
     reason_codes: tuple[str, ...]
     critical: bool = False
 
@@ -78,7 +85,7 @@ class Queue:
             "running": self.running,
             "failed": self.failed,
             "dead_letter": self.dead_letter,
-            "oldest_waiting_age_seconds": _age(now, self.oldest_waiting_at),
+            "oldest_waiting_age_seconds": self.oldest_waiting_age,
             "verdict": verdict,
             "reason_codes": list(self.reason_codes),
             "as_of": now,
@@ -90,30 +97,20 @@ def _age(now: datetime, since: datetime | None) -> int | None:
 
 
 # ------------------------------------------------------------------------------------------------- queues
-def _outbox(now: datetime) -> Queue:
-    snap = M.outbox_snapshot(now=now)
-    waiting = OutboxEvent.objects.filter(delivery_status__in=(DeliveryStatus.PENDING, DeliveryStatus.FAILED))
-    codes = [c for c in snap.reasons if c in OUTBOX_CODES]
+def _outbox(now: datetime) -> tuple[Queue, datetime | None]:
+    """The queue and the time of the last delivery."""
+    q = M.delivery_figures(now=now)
     return Queue(
         queue_key="event_outbox",
         name_fa="صف رویدادها",
-        waiting=snap.counts[DeliveryStatus.PENDING],
-        running=snap.counts[DeliveryStatus.DISPATCHED],
-        failed=snap.counts[DeliveryStatus.FAILED],
-        dead_letter=snap.counts[DeliveryStatus.DEAD_LETTER],
-        oldest_waiting_at=waiting.aggregate(t=Min("created_at"))["t"],
-        reason_codes=tuple(codes),
-        critical="DEAD_LETTER_PRESENT" in codes,
-    )
-
-
-OUTBOX_CODES: Final = (
-    "DEAD_LETTER_PRESENT",
-    "STALE_DISPATCHED",
-    "DUE_BACKLOG",
-    "DELIVERY_STALE",
-    "ORDERING_BLOCKED",
-)
+        waiting=q.counts[DeliveryStatus.PENDING],
+        running=q.counts[DeliveryStatus.DISPATCHED],
+        failed=q.counts[DeliveryStatus.FAILED],
+        dead_letter=q.counts[DeliveryStatus.DEAD_LETTER],
+        oldest_waiting_age=_age(now, q.oldest_pending_at),
+        reason_codes=tuple(q.reasons),
+        critical="DEAD_LETTER_PRESENT" in q.reasons,
+    ), q.integration.last_acked_at
 
 
 def _run_queue(
@@ -122,7 +119,6 @@ def _run_queue(
     qs: Any,
     now: datetime,
     *,
-    codes: Sequence[str] = (),
     since: str = "created_at",
     active: Sequence[str] = ("RUNNING",),
     silent: Any = None,
@@ -130,8 +126,8 @@ def _run_queue(
 ) -> Queue:
     """``silent``: runs without a sign of life for longer than their lease; ``kind``: see ``liveness``."""
     queued = qs.filter(state="QUEUED").aggregate(n=Count("id"), t=Min(since))
-    reasons = list(codes)
-    if queued["t"] is not None and now - queued["t"] > QUEUE_WAIT_WARN and not reasons:
+    reasons = []
+    if queued["t"] is not None and now - queued["t"] > QUEUE_WAIT_WARN:
         reasons.append("QUEUE_BACKLOG")
     if silent is not None:
         ids = set(silent.values_list("pk", flat=True))
@@ -144,7 +140,7 @@ def _run_queue(
         running=qs.filter(state__in=active).count(),
         failed=qs.filter(state="FAILED", finished_at__gte=now - timedelta(hours=24)).count(),
         dead_letter=0,
-        oldest_waiting_at=queued["t"],
+        oldest_waiting_age=_age(now, queued["t"]),
         reason_codes=tuple(reasons),
     )
 
@@ -193,32 +189,44 @@ def _question_queue(now: datetime, using: str = "default") -> Queue:
     )
 
 
-def _queues(now: datetime) -> list[Queue]:
-    from platform_core.engineering.models import DxfExtractionRun
-    from platform_core.planning.models import ScenarioRun
+def _module_queue(
+    key: str, name_fa: str, h: M.DxfExtractionHealth | M.CapacitySolveHealth, failed: int, codes: list[str]
+) -> Queue:
+    """A queue whose module measures it already: the same figures, not read again."""
+    wait = h.oldest_queued_age_seconds
+    if wait is not None and wait >= QUEUE_WAIT_WARN.total_seconds() and not codes:
+        codes = ["QUEUE_BACKLOG"]
+    return Queue(
+        queue_key=key,
+        name_fa=name_fa,
+        waiting=h.queued,
+        running=h.running,
+        failed=failed,
+        dead_letter=0,
+        oldest_waiting_age=wait,
+        reason_codes=tuple(codes),
+    )
 
-    return [
-        _outbox(now),
-        _housekeeping_queue(now),
-        _run_queue(
-            "dxf_extraction",
-            "خواندن نقشه",
-            DxfExtractionRun.objects.all(),
-            now,
-            codes=M.dxf_extraction_verdict(M.dxf_extraction_health(now=now)),
-        ),
-        _run_queue(
-            "capacity_solve",
-            "حل ظرفیت",
-            ScenarioRun.objects.all(),
-            now,
-            codes=M.capacity_solve_verdict(M.capacity_solve_health(now=now)),
-            since="queued_at",
-            active=_JOB_ACTIVE,
-        ),
-        _simulation_queue(now),
-        _question_queue(now),
-    ]
+
+def _dxf_queue(now: datetime) -> Queue:
+    h = M.dxf_extraction_health(now=now)
+    return _module_queue("dxf_extraction", "خواندن نقشه", h, h.failed_24h, M.dxf_extraction_verdict(h))
+
+
+def _solver_queue(now: datetime) -> Queue:
+    h = M.capacity_solve_health(now=now)
+    failed = sum(h.failed_24h.values())
+    return _module_queue("capacity_solve", "حل ظرفیت", h, failed, M.capacity_solve_verdict(h))
+
+
+QUEUES: Final[tuple[tuple[str, Callable[[datetime], Queue]], ...]] = (
+    ("event_outbox", lambda now: _outbox(now)[0]),
+    ("housekeeping", _housekeeping_queue),
+    ("dxf_extraction", _dxf_queue),
+    ("capacity_solve", _solver_queue),
+    ("rule_simulation", _simulation_queue),
+    ("ai_request", _question_queue),
+)
 
 
 def runner_status(*, using: str = "default", now: datetime | None = None) -> tuple[dict[str, Any], list[str]]:
@@ -257,14 +265,16 @@ _JOB_ACTIVE: Final = (JobState.RUNNING, JobState.CANCEL_REQUESTED)
 def queues(caller: Caller) -> list[dict[str, Any]]:
     authorize(caller, QUEUE_READ)
     now = db_now()
-    return [q.as_dict(now) for q in _queues(now)]
+    return [read(now).as_dict(now) for _key, read in QUEUES]
 
 
 def queue(caller: Caller, queue_key: str) -> dict[str, Any]:
-    for row in queues(caller):
-        if row["queue_key"] == queue_key:
-            return row
-    raise NotFound()
+    authorize(caller, QUEUE_READ)
+    read = dict(QUEUES).get(queue_key)
+    if read is None:
+        raise NotFound()
+    now = db_now()
+    return read(now).as_dict(now)
 
 
 # --------------------------------------------------------------------------------------------- subsystems
@@ -283,9 +293,7 @@ def _probe(name: str) -> Reading:
 
 
 def _events() -> Reading:
-    now = db_now()
-    q = _outbox(now)
-    last = OutboxEvent.objects.aggregate(t=Max("acked_at"))["t"]
+    q, last = _outbox(db_now())
     return _from_codes(q.reason_codes, last)  # a dead letter needs a person; the pipeline itself still runs
 
 
@@ -317,11 +325,11 @@ def _imports() -> Reading:
     return _from_codes(M.import_verdict(sources), max(done, default=None))
 
 
-def _assistant() -> Reading:
+def _assistant(health: Callable[[], AssistantHealth] | None = None) -> Reading:
     """The switch, not the provider: nobody calls a provider only to see whether it is there."""
     from platform_core.ai.models import AiRequest
 
-    h = assistant_health()
+    h = (health or assistant_health)()
     if h.stopped_by == "COST_REPORT":  # the system stopped it; only the owner turns it on again
         return Reading(DOWN, ("AI_GATEWAY_SUSPENDED", COST_STOP))
     if h.state != "ON":
@@ -336,9 +344,9 @@ def _assistant() -> Reading:
     )
 
 
-def _assistant_texts() -> Reading:
+def _assistant_texts(health: Callable[[], AssistantHealth] | None = None) -> Reading:
     """DEC-137, measured by the result: no text and no key is older than its period; keys are there."""
-    h = assistant_health()
+    h = (health or assistant_health)()
     reasons = tuple(retention_reasons(h))
     state = DOWN if STORE_UNUSABLE in reasons else DEGRADED if reasons else UP
     return Reading(state, reasons, h.last_text_deleted_at)
@@ -371,7 +379,13 @@ SUBSYSTEMS: Final[tuple[tuple[str, str, Callable[[], Reading]], ...]] = (
 
 def _measure() -> list[tuple[str, str, Reading]]:
     out = []
+    once = functools.cache(assistant_health)  # two parts show it; a failure is not kept
+    shared: dict[Callable[..., Reading], Callable[[], Reading]] = {
+        _assistant: lambda: _assistant(once),
+        _assistant_texts: lambda: _assistant_texts(once),
+    }
     for key, name_fa, read in SUBSYSTEMS:
+        read = shared.get(read, read)
         try:
             with transaction.atomic():
                 out.append((key, name_fa, read()))

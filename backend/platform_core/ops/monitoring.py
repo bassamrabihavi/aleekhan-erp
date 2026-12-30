@@ -796,9 +796,22 @@ def _age(now: datetime, then: datetime | None) -> int | None:
     return None if then is None else max(0, int((now - then).total_seconds()))
 
 
-def outbox_snapshot(
+@dataclass(frozen=True)
+class DeliveryFigures:
+    """The event queue alone, without the health of the modules that :func:`outbox_snapshot` adds."""
+
+    counts: dict[str, int]
+    due_now: int
+    oldest_due_age: int | None
+    oldest_pending_at: datetime | None
+    stale: int
+    integration: IntegrationHealth
+    reasons: list[str]
+
+
+def delivery_figures(
     *, policy: OutboxPolicy = INTEGRATION_POLICY, using: str = "default", now: datetime | None = None
-) -> OutboxSnapshot:
+) -> DeliveryFigures:
     now = now if now is not None else db_now(using)
     qs = OutboxEvent.objects.using(using)
     counts = {s: 0 for s in DeliveryStatus.values}
@@ -811,14 +824,9 @@ def outbox_snapshot(
     stale = qs.filter(
         delivery_status=DeliveryStatus.DISPATCHED, dispatched_at__lte=now - policy.lease
     ).count()
-    oldest_dead = qs.filter(delivery_status=DeliveryStatus.DEAD_LETTER).aggregate(o=Min("occurred_at"))["o"]
-    last = qs.aggregate(dispatched=Max("dispatched_at"), acked=Max("acked_at"))
-    open_conflicts = ConflictItem.objects.using(using).filter(status=ConflictStatus.OPEN).count()
-
-    dead = counts[DeliveryStatus.DEAD_LETTER]
     oldest_due_age = _age(now, agg_due["oldest"])
     reasons: list[str] = []
-    if dead:
+    if counts[DeliveryStatus.DEAD_LETTER]:
         reasons.append("DEAD_LETTER_PRESENT")
     if stale:
         reasons.append("STALE_DISPATCHED")
@@ -829,6 +837,18 @@ def outbox_snapshot(
         reasons.append("DELIVERY_STALE")
     if health.held_events:
         reasons.append("ORDERING_BLOCKED")
+    return DeliveryFigures(counts, agg_due["n"], oldest_due_age, oldest_pending, stale, health, reasons)
+
+
+def outbox_snapshot(
+    *, policy: OutboxPolicy = INTEGRATION_POLICY, using: str = "default", now: datetime | None = None
+) -> OutboxSnapshot:
+    now = now if now is not None else db_now(using)
+    queue = delivery_figures(policy=policy, using=using, now=now)
+    qs = OutboxEvent.objects.using(using)
+    oldest_dead = qs.filter(delivery_status=DeliveryStatus.DEAD_LETTER).aggregate(o=Min("occurred_at"))["o"]
+    last = qs.aggregate(dispatched=Max("dispatched_at"), acked=Max("acked_at"))
+    dead, reasons = queue.counts[DeliveryStatus.DEAD_LETTER], list(queue.reasons)
     imports = import_health(using=using)
     reasons.extend(import_verdict(imports))
     dxf = dxf_extraction_health(using=using, now=now)
@@ -840,20 +860,20 @@ def outbox_snapshot(
     verdict = "critical" if dead else ("warn" if reasons else "ok")
     return OutboxSnapshot(
         checked_at=now,
-        counts=counts,
-        due_now=agg_due["n"],
-        oldest_due_age_seconds=oldest_due_age,
-        oldest_pending_age_seconds=_age(now, oldest_pending),
-        stale_dispatched=stale,
+        counts=queue.counts,
+        due_now=queue.due_now,
+        oldest_due_age_seconds=queue.oldest_due_age,
+        oldest_pending_age_seconds=_age(now, queue.oldest_pending_at),
+        stale_dispatched=queue.stale,
         dead_letters=dead,
         oldest_dead_letter_at=oldest_dead,
         last_dispatched_at=last["dispatched"],
         last_acked_at=last["acked"],
-        open_conflicts=open_conflicts,
+        open_conflicts=queue.integration.open_conflicts,
         lease_seconds=int(policy.lease.total_seconds()),
         verdict=verdict,
         reasons=reasons,
-        integration=health,
+        integration=queue.integration,
         imports=imports,
         families=event_families(using=using),
         dxf_extraction=dxf,

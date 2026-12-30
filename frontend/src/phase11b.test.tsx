@@ -43,7 +43,7 @@ describe("edits of a layout draft", () => {
 });
 
 const CONFIG = ["platform.config.parameter.read", "platform.config.field.read", "platform.config.field.define", "platform.config.field.publish", "platform.config.layout.read", "platform.config.layout.draft", "platform.config.layout.approve", "platform.config.layout.publish"];
-const layoutRev = (over: Record<string, unknown> = {}) => ({ revision_id: LREV, layout_id: LAY, revision_no: 1, fields: [entry("syn_one", 1), entry("syn_two", 2, { required: true })], effective_from: LATER, status: "DRAFT", restored_from_revision_id: null, created_by: OTHER, author_ids: [OTHER], approved_by: null, reason: "دلیل ساختگی", row_version: 7, ...over });
+const layoutRev = (over: Record<string, unknown> = {}) => ({ revision_id: LREV, layout_id: LAY, revision_no: 1, fields: [entry("syn_one", 1), entry("syn_two", 2, { required: true })], effective_from: LATER, status: "DRAFT", restored_from_revision_id: null, created_by: OTHER, author_ids: [OTHER], approved_by: null, published_by: null, reason: "دلیل ساختگی", row_version: 7, ...over });
 const FIELD = { field_key: "syn_one", entity_scope: "order", label_fa: "فیلد ساختگی یک", datatype: "ENUM", security_class: "S1", help_fa: null, status: "DRAFT", row_version: 3 };
 function config(rev: Record<string, unknown>, more: Record<string, Route> = {}): Record<string, Route> {
   const base = `/admin/form-layouts/${LAY}`;
@@ -186,6 +186,24 @@ describe("page 42: form layouts and fields", () => {
     await waitFor(() => { expect(screen.getByTestId("retirement-status")).toHaveTextContent("پس‌گرفته‌شده"); });
     expect(screen.getByTestId("field-retire")).toBeEnabled();
     expect(calls.find((c) => c.path.endsWith("/withdraw"))?.headers.get("If-Match")).toContain("1");
+  });
+
+  it("people of a layout and of a retirement: the name only where the server gives it", async () => {
+    const people = { status: "PUBLISHED", approved_by: OTHER, published_by: OTHER };
+    stub(CONFIG, published([ASKED], {}, layoutRev(people)));
+    const plain = open("#/parameters");
+    const short = (await screen.findByTestId("layout-people")).textContent;
+    await userEvent.click(await screen.findByTestId("field-open-syn_one"));
+    await screen.findByTestId("retirement-people");
+    expect(screen.queryByTestId("requester-name")).not.toBeInTheDocument();
+    plain.unmount();
+    const names = { created_by_name: "نویسنده ساختگی", approved_by_name: "تأییدکننده ساختگی", published_by_name: "ناشر ساختگی" };
+    stub(CONFIG, published([{ ...ASKED, requested_by_name: "درخواست‌دهنده ساختگی" }], {}, layoutRev({ ...people, ...names })));
+    open("#/parameters");
+    const id = short.split(" / ")[0] ?? "";
+    expect(await screen.findByTestId("layout-people")).toHaveTextContent(Object.values(names).map((n) => `${n} ${id}`).join(" / "));
+    await userEvent.click(await screen.findByTestId("field-open-syn_one"));
+    expect(await screen.findByTestId("retirement-people")).toHaveTextContent(`درخواست‌دهنده ساختگی ${id}`);
   });
 
   it("the second person approves the retirement of a field", async () => {

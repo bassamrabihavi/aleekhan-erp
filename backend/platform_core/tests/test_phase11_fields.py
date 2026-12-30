@@ -787,7 +787,8 @@ def test_planned_views_match_the_contract(p: w.People) -> None:
         ("DynamicFieldValueSet", field_values.get_values(c, "customer", f2.customer().pk)),
         ("PublishedDynamicField", fields.view(f.dynamic_field())),
     ):
-        assert set(view) == set(schemas[name]["properties"]), name
+        names = {k for k in schemas[name]["properties"] if k.endswith("_by_name")}  # added by the API (11.8)
+        assert set(view) == set(schemas[name]["properties"]) - names, name
 
 
 # ------------------------------------------------------------------------ DEC-136 (employer, option (a))

@@ -25,7 +25,7 @@ from typing import Any, Final
 
 from django.db import DatabaseError, OperationalError, connection, transaction
 
-from platform_core.authz.policy import Caller, RecordScope, can, grants_for
+from platform_core.authz.policy import Caller, RecordScope, can, grants_for, request_cache
 from platform_core.commercial import reads as orders
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import AleekhanError
@@ -63,6 +63,27 @@ def closed_for(caller: Caller, tool: Tool) -> str | None:
     if not any(_CLASS_RANK[c] >= _CLASS_RANK[tool.data_class] for c in caps):
         return "TOOL_NOT_GRANTED"
     return None
+
+
+def closed_for_all(caller: Caller) -> dict[str, str | None]:
+    """:func:`closed_for` for the list of the tools: roles and tool permissions are read once. Only for a
+    display; before a call the runner asks :func:`closed_for` again."""
+    roles = {g.role_code for g in grants_for(caller.user_id)}
+    active = AiToolPermission.objects.filter(status=ToolPermissionStatus.ACTIVE, role__code__in=roles)
+    caps: dict[str, int] = {}
+    for key, c in active.values_list("tool_key", "max_security_class"):
+        caps[key] = max(caps.get(key, -1), _CLASS_RANK[c])
+    out: dict[str, str | None] = {}
+    with request_cache():
+        for tool in TOOLS.values():
+            reason = withheld_reason(tool.key)
+            if reason is None:
+                if tool.permission is None or not can(caller, tool.permission, RecordScope()):
+                    reason = "PERMISSION_MISSING"
+                elif caps.get(tool.key, -1) < _CLASS_RANK[tool.data_class]:
+                    reason = "TOOL_NOT_GRANTED"
+            out[tool.key] = reason
+    return out
 
 
 def usable(caller: Caller) -> list[Tool]:

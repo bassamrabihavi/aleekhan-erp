@@ -1,6 +1,6 @@
 # PHASE_11 trace map (draft of 11.8)
 
-PHASE_11 is not started; this map claims no PASS and no Gate. It says what exists after the last round (`4cb9f688`, on top of 4ce59a59).
+PHASE_11 is not started; this map claims no PASS and no Gate. It says what exists after the last round (`PENDING_COMMIT_SHA`, on top of ce4c1180).
 
 **Sources:** `handoff/03_PHASE_PLAN/PHASE_11.md`; `GLOBAL_ACCEPTANCE_CASES.csv`, rows with `minimum_phase` 11; `UI_PAGE_PHASE_MAP.csv`, pages 36, 42, 45, 47;
 threats and dependencies: `docs/discovery/PHASE_11_DISCOVERY.md`.
@@ -13,8 +13,8 @@ threats and dependencies: `docs/discovery/PHASE_11_DISCOVERY.md`.
 
 Code paths are under `backend/platform_core/` and test files under `backend/platform_core/tests/` unless they start with `frontend/`, `ops/` or `docs/`.
 **Evidence sets** (logs in `step-8/logs/`): **E** `r3-pytest_assistant_keys.log`, `r3-pytest_contracts_rules.log` and `r2-pytest_engine.log`, **A** `r3-pytest_api.log` and
-`r2-pytest_api.log` (migrations), **W** `r3-playwright.log`, **F** `r3-frontend_unit.log`, **D** `r3-drill.log`, **R** `r2-roles_check.log`, **X** `r3-deliberate_faults.log`, `r2-deliberate_faults.log`, `r4-deliberate_faults.log` and the fault logs of step 7. The newest runs are `r7-*` (last round, only what it touched), before that `r6-*`, `r5-*` and `r4-*`.
-From step 7, because nothing they measure changed (`step-7/logs/`): **B** `keys-r2-rollback_rehearsal.log`, **P** `keys-r2-perf.log`.
+`r2-pytest_api.log` (migrations), **W** `r3-playwright.log`, **F** `r3-frontend_unit.log`, **D** `r3-drill.log`, **R** `r2-roles_check.log`, **X** `r3-deliberate_faults.log`, `r2-deliberate_faults.log`, `r4-deliberate_faults.log` and the fault logs of step 7. The newest runs are `r9-*` (last round, only what it touched), before that `r7-*`, `r6-*`, `r5-*` and `r4-*`.
+From step 7, because nothing they measure changed (`step-7/logs/`): **B** `keys-r2-rollback_rehearsal.log`, **P** `keys-r2-perf.log` (newer: `step-8/logs/r9-perf.log`).
 
 ## 1. Data
 
@@ -24,7 +24,7 @@ From step 7, because nothing they measure changed (`step-7/logs/`): **B** `keys-
 | D2 | AI request and audit of the answer | `ai/models.py`, `ai/conversations.py`, `ai/runner.py` | `test_phase11_schema.py::test_an_answer_needs_a_source_returned_in_the_same_request`, `test_phase11_schema.py::test_trace_rows_are_append_only_and_hold_names_codes_and_ids_only` | E | DONE; no real question before DEC-140 |
 | D3 | ToolPermission | `ai/tool_policy.py` | `test_phase11_ai.py::test_a_tool_permission_has_two_people_and_ends_at_once`, `test_phase11_schema.py::test_tool_permission_second_person_and_approved_data_only` | E | DONE; who proposes and approves: DEC-134 |
 | D4 | JobRun: retry, checkpoint, dead runs | `jobs/retry.py`, `jobs/recovery.py`, `ops/liveness.py` | `test_phase11_schema.py::test_retry_repeats_one_failed_run_of_the_same_unprotected_type`, `test_phase11_integration.py::test_a_killed_housekeeping_run_is_closed_and_repeated_once` | E, A | PARTLY: migration, backup and restore leave no run (P11-C-06) |
-| D5 | QueueState | `ops/monitoring.py`, `ops/health.py` | `test_phase11_monitoring.py::test_queues_count_and_warn` | A | DONE |
+| D5 | QueueState | `ops/monitoring.py`, `ops/health.py` | `test_phase11_monitoring.py::test_queues_count_and_warn`, `test_phase11_statements.py::test_health_and_queues_read_each_figure_once` | A, `r9-pytest_statements_names.log` | DONE |
 | D6 | SystemHealth | `ops/health.py`, `ops/heartbeat.py`, `ops/assistant_health.py` | `test_phase11_monitoring.py::test_health_says_unknown_instead_of_guessing`, `test_phase11_monitoring.py::test_samples_are_closed_until_a_retention_is_decided` | A | PARTLY: live view done; history WAITS FOR DECISION (DEC-142) |
 | D7 | Dynamic fields under a policy | `params/fields.py`, `params/field_values.py`, `params/layouts.py`, 1104 | `test_phase11_fields.py::test_life_of_a_field`, `test_phase11_fields.py::test_a_field_is_retired_by_two_people` | E | DONE for five entities; lots, receipts, batches, stations WAITS FOR 06\|07 |
 | D8 | Source, migration, backward compatibility | 1101 to 1104 | `test_phase11_fields.py::test_a_new_mandatory_field_never_breaks_an_old_record`, `test_phase11_migrations.py::test_reverse_without_data_and_forward_restore_the_same_schema_and_keep_the_phase01_drafts` | E, A, B | DONE; numbers are temporary |
@@ -62,9 +62,9 @@ From step 7, because nothing they measure changed (`step-7/logs/`): **B** `keys-
 | Page | Code | Tests | Screenshots | Fidelity (not a Gate baseline) | Status |
 |---|---|---|---|---|---|
 | 36 سلامت سیستم و Job | `frontend/src/pages/OpsPage.tsx`, `frontend/src/pages/OpsRuntime.tsx` | `frontend/e2e/phase11.spec.ts` «OPS-01» | `step-8/screenshots/phase11-page36-*` | `step-8/logs/r7-fidelity-36.md` | PARTLY: the permissions wait for DEC-134, history DEC-142, force stop DEC-024 |
-| 42 پارامترها و چیدمان UI | `frontend/src/pages/ParametersPage.tsx`, `frontend/src/pages/LayoutDesigner.tsx`, `frontend/src/pages/LayoutHistory.tsx`, `frontend/src/pages/DynamicFields.tsx` | `frontend/e2e/phase11b.spec.ts` «LAYOUT-01» | `step-8/screenshots/phase11-page42-*` | `step-8/logs/r3-fidelity.md` | PARTLY: permissions DEC-134; no module form reads a layout |
+| 42 پارامترها و چیدمان UI | `frontend/src/pages/ParametersPage.tsx`, `frontend/src/pages/LayoutDesigner.tsx`, `frontend/src/pages/LayoutHistory.tsx`, `frontend/src/pages/DynamicFields.tsx` | `frontend/e2e/phase11b.spec.ts` «LAYOUT-01»; names: `test_phase11_statements.py::test_names_only_for_a_reader_of_the_user_directory` | `step-8/screenshots/phase11-page42-*` | `step-8/logs/r9-fidelity.md` | PARTLY: permissions DEC-134; no module form reads a layout |
 | 45 دستیار AI | `frontend/src/pages/AssistantPage.tsx`, `frontend/src/pages/AssistantChat.tsx`, `frontend/src/pages/AssistantAdmin.tsx`, `frontend/src/pages/AssistantTrace.tsx` | `frontend/e2e/phase11b.spec.ts` «AI-01», «AI-02» | `step-5/screenshots/phase11-page45-*` | `step-5/fidelity-rework/BASELINE.md` | WAITS FOR DECISION (DEC-140, 134, 138); page built, shows OFF |
-| 47 قوانین و Master Data | `frontend/src/pages/RulesPage.tsx`, `frontend/src/pages/RuleDossier.tsx`, `frontend/src/pages/RuleEditor.tsx` | `frontend/e2e/phase11.spec.ts` «RULE-01», «RULE-02», «RULE-03», «RULE-04» | `step-8/screenshots/phase11-page47-*` | `step-8/logs/r3-fidelity.md` | PARTLY: permissions DEC-134; master data are links to their modules |
+| 47 قوانین و Master Data | `frontend/src/pages/RulesPage.tsx`, `frontend/src/pages/RuleDossier.tsx`, `frontend/src/pages/RuleEditor.tsx` | `frontend/e2e/phase11.spec.ts` «RULE-01», «RULE-02», «RULE-03», «RULE-04»; names: `test_phase11_statements.py::test_names_only_for_a_reader_of_the_user_directory`, `test_phase11_statements.py::test_the_answer_of_a_write_never_holds_a_name` | `step-8/screenshots/phase11-page47-*` | `step-8/logs/r9-fidelity.md` | PARTLY: permissions DEC-134; master data are links to their modules |
 
 No page has a row in `docs/ui/MOCKUP_SIGNOFF.md`: the employer has not approved their look.
 
