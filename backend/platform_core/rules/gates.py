@@ -99,7 +99,7 @@ IMPLEMENTED_OPTION: Final[Mapping[str, str]] = MappingProxyType(
         "N11-6": "(a) encrypted, read by its user only, deleted after the period (90 days, ai/policy.py)",
         "N11-7": "(a) a note with a page number; nothing executes it",
         "N11-12": "(a) the more specific scope wins: style > product > line > unit > factory",
-        "N11-8": "(a) replay owner / IT, discard owner, retry owner / IT; housekeeping jobs only is our reading",
+        "N11-8": "(a) replay and retry owner / IT, discard owner; housekeeping jobs only is our reading",
     }
 )
 # N11-3 (b), DEC-135 APPROVED. True: a restored rule or layout goes to IN_REVIEW and a second
