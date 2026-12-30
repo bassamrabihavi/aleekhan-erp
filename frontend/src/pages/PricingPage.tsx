@@ -4,9 +4,10 @@
 // «دسترسی محدود». Not built because rejected: «تخمین بدون OPC», a copied similar sample, a drawn curve between
 // quantities. Money is stored in rial; «واحد پول» only changes how it is shown (P10-D2, lib/currency10.ts).
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { ApiError } from "../api/client";
+import type { ApiResponse } from "../api/http";
 import { g10, K10, PERM10, send10, type Estimate, type Quote, type QuoteRevision } from "../api/phase10";
 import { useAuth } from "../auth/context";
 import { DataView } from "../components/DataView";
@@ -15,6 +16,7 @@ import { DisabledAction, JalaliDateField, Kpi, PageHead, PageInfoButtons } from 
 import { TableWrap } from "../components/Phase03";
 import { StatusChip } from "../components/StatusChip";
 import { useAction10 } from "../lib/action10";
+import { openAmounts, useAmountsEnd } from "../lib/amounts10";
 import { asBasis, basisName, revisionNames, usePresentBasis, type Basis } from "../lib/basis10";
 import { bothUnits, fixedOffer, useCurrency } from "../lib/currency10";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
@@ -23,11 +25,11 @@ import { toneLabel } from "../lib/labels";
 import { COMPLETENESS, COMPONENT_FA, ESTIMATE_STATUS, IN_OVERHEAD, knownOld, needsNewBasis, outdatedNames, problemName, problemWhy, QUOTE_STATUS, RESTRICTED } from "../lib/labels10";
 import { barShare, basisKey, comparison, componentRows, faNumber, newestFirst, problemCounts, quantityInput, type ComponentRow } from "../lib/money10";
 import { useCustomerNames, useEstimate, useEstimates, useQuotes } from "../lib/queries10";
-import { markMade, reviewerName, useIsMade, useOwnerAmounts, useReviewer, type OwnerAmounts } from "../lib/review10";
+import { notShown, reviewerName, useHiddenAmounts, useReviewer, useSeesHidden, type HiddenAmounts } from "../lib/review10";
 import { navigate } from "../lib/router";
 import { shortId } from "../lib/labels06";
 import { Section, ToggleBar } from "./phase05Shared";
-import { ActionError10, CurrencyField, DeniedPage, Money, P10Tabs, TextDialog } from "./phase10Shared";
+import { ActionError10, CurrencyField, DeniedPage, Money, P10Tabs, ShowAmounts, TextDialog } from "./phase10Shared";
 import { BasisDialog } from "./PricingBasis";
 import { NewQuoteDialog, QuoteDialog } from "./PricingQuotes";
 
@@ -50,13 +52,15 @@ export function PricingPage({ estimateId }: { estimateId: string | null }) {
 type Dlg = { kind: "quote" } | { kind: "quote-detail"; id: string } | { kind: "review" } | null;
 
 function Pricing({ estimateId }: { estimateId: string | null }) {
-  const { can, me } = useAuth();
+  const { can } = useAuth();
   const qc = useQueryClient();
   const money = useCurrency();
   const mayRead = can(PERM10.estimateRead);
   const mayQuotes = can(PERM10.quoteRead);
   const list = useEstimates(mayRead);
-  const quotes = useQuotes(mayQuotes);
+  useAmountsEnd();
+  // for a reader of pay after the estimates: they say which margins are ordinary (amounts10.ts)
+  const quotes = useQuotes(mayQuotes && (!can(PERM10.payRead) || !mayRead || list.isFetched));
   const [dlg, setDlg] = useState<Dlg>(null);
   const sorted = newestFirst(list.data?.items ?? []);
   const selId = estimateId ?? sorted[0]?.id ?? null;
@@ -65,10 +69,13 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
   const loading = list.isLoading || one.isLoading;
   const mayQuote = can(PERM10.quoteManage);
   const owner = useReviewer()("OWNER");
-  const amounts = useOwnerAmounts(e, sorted, async () => (await one.refetch({ throwOnError: true })).data?.data);
   const unseen = e?.total_amount_rial === undefined;
   /** Asked at the moment of sending too: the amounts can leave the page while the code is typed. */
-  const seenNow = (id: string): boolean => qc.getQueryData<{ data: Estimate }>([...K10.estimates, "one", id])?.data.total_amount_rial !== undefined;
+  const seenNow = (): boolean => qc.getQueryData<ApiResponse<Estimate>>([...K10.estimates, "one", selId])?.data.total_amount_rial !== undefined;
+  const readAgain = async (): Promise<boolean> => { await one.refetch({ throwOnError: true }); return seenNow(); };
+  const amounts = useHiddenAmounts(useSeesHidden() && e?.review_by === "OWNER" && unseen, readAgain, [[...K10.estimates, "list"], K10.quotes]);
+  /** The key of a review that the server answered with «a fresh MFA first». */
+  const asked = useRef<string | null>(null);
   // «معتبر» only when every material line has an amount: with an incomplete BOM no price was even looked up
   const material = (e?.lines ?? []).filter((l) => l.component === "MATERIAL");
   const unpriced = material.filter((l) => l.amount_rial === null).length;
@@ -138,11 +145,15 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
           submit="ثبت بازبینی"
           blocked={unseen}
           send={async (note, key) => {
-            if (!seenNow(e.id)) throw new ApiError({ kind: "problem", status: 409, code: "AMOUNTS_NOT_SHOWN", messageFa: "مبلغ‌ها دیگر در صفحه نیست؛ بازبینی فرستاده نشد." });
+            if (!seenNow()) {
+              // the same request after the code: the amounts ended with the old MFA, so they are put back first
+              if (asked.current === key) openAmounts();
+              if (asked.current !== key || !(await readAgain())) throw notShown("مبلغ‌ها دیگر در صفحه نیست؛ بازبینی فرستاده نشد.");
+            }
             try {
               return await send10(`/costing/estimates/${e.id}/review`, g10.estimate, { note }, key, e.row_version);
             } catch (err) {
-              if (err instanceof ApiError && err.code === "SELF_APPROVAL_FORBIDDEN") markMade(me?.user.user_id, e.id);
+              asked.current = err instanceof ApiError && err.code === "MFA_REQUIRED" ? key : null;
               throw err;
             }
           }}
@@ -165,7 +176,7 @@ interface CalcProps {
   query: ReturnType<typeof useQuery<{ data: Estimate }>>;
   listQuery: ReturnType<typeof useEstimates>;
   mayRead: boolean;
-  amounts: OwnerAmounts;
+  amounts: HiddenAmounts;
   onReview: () => void;
 }
 
@@ -179,7 +190,7 @@ function basisLabels(all: Iterable<[string, Basis]>): [string, string][] {
 }
 
 function Calculator({ list, selected, query, listQuery, mayRead, amounts, onReview }: CalcProps) {
-  const { can, me } = useAuth();
+  const { can } = useAuth();
   const action = useAction10();
   const may = can(PERM10.estimateManage);
   const [qty, setQty] = useState<string | null>(null);
@@ -210,7 +221,7 @@ function Calculator({ list, selected, query, listQuery, mayRead, amounts, onRevi
   const why = !may ? "محاسبه با کارشناس بهای تمام‌شده است." : !quantity ? "تعداد باید عدد صحیح بین ۱ و ۱۰٬۰۰۰٬۰۰۰ باشد." : renew && present.isFetching ? "در حال یافتن مبنای جاری این استایل…" : renew && present.isError ? "مبنای جاری این استایل خوانده نشد؛" : renew && !now ? "این استایل اکنون مبنای تأییدشده‌ای ندارد: یا فعال نیست، یا BOM و OPC تأییدشده ندارد." : !basis ? "مبنای فنی را انتخاب کنید." : !asOf ? "تاریخ مبنا را وارد کنید." : null;
   return (
     <Section fid="calculator" title="محاسبه و منحنی مقدار سفارش" titleId="p34-calc" testId="calculator" extra={selected ? <EstimateChips e={selected} /> : undefined}>
-      <form className="form" onSubmit={(ev) => { ev.preventDefault(); if (body) void action.run((k) => send10("/costing/estimates", g10.estimate, body, k), [K10.estimates], JSON.stringify(body)).then((r) => { if (r) { markMade(me?.user.user_id, r.data.id); navigate(`/pricing/estimates/${r.data.id}`); } }); }}>
+      <form className="form" onSubmit={(ev) => { ev.preventDefault(); if (body) void action.run((k) => send10("/costing/estimates", g10.estimate, body, k), [K10.estimates], JSON.stringify(body)).then((r) => { if (r) navigate(`/pricing/estimates/${r.data.id}`); }); }}>
         <div className="formgrid p10calc">
           <Field label="تعداد سفارش">
             {(id) => <input id={id} className="input" inputMode="numeric" dir="ltr" autoComplete="off" value={qtyText} disabled={!may} aria-invalid={qtyText !== "" && !quantity} onChange={(ev) => { setQty(ev.target.value); }} data-testid="calc-quantity" />}
@@ -275,26 +286,19 @@ function ReviewedBy({ e }: { e: Estimate }) {
   return who && e.status === "CALCULATED" ? <span className="p10hint" data-testid="review-by"> بازبینی این برآورد با {who} است.</span> : null;
 }
 
-/** The owner's amounts are not on the page: the code is asked for and the estimate is read again. */
-function ShowAmounts({ amounts }: { amounts: OwnerAmounts }) {
-  return <button type="button" className="btn btn--outline btn--compact" disabled={amounts.pending} onClick={amounts.show} data-testid="amounts-show">{amounts.pending ? "در حال دریافت…" : "دیدن مبلغ‌ها (با MFA)"}</button>;
-}
-
-/** Offered only to the role that reviews this estimate, not to its maker, and only while its amounts are on the page. */
-function ReviewButton({ e, amounts, onReview }: { e: Estimate; amounts: OwnerAmounts; onReview: () => void }) {
-  const { me } = useAuth();
+/** Offered when the server says `may_review`, and only while the amounts are on the page. Without `review_by` the reader is
+ * not told who reviews: neither button nor line. */
+function ReviewButton({ e, amounts, onReview }: { e: Estimate; amounts: HiddenAmounts; onReview: () => void }) {
   const reviews = useReviewer();
-  const isMaker = useIsMade(me?.user.user_id, e.id);
   if (amounts.locked) return <ShowAmounts amounts={amounts} />;
-  if (e.status === "REVIEWED") return null;
   const who = reviewerName(e);
+  if (e.status === "REVIEWED" || !who) return null;
   const label = e.review_by === "OWNER" ? "بازبینی" : "بازبینی مالی";
-  const why = !who ? "معلوم نیست بازبینی این برآورد با کیست؛ صفحه را تازه کنید."
-    : !reviews(e.review_by) ? `بازبینی این برآورد با ${who} است.`
-    : isMaker ? `سازنده برآورد آن را بازبینی نمی‌کند؛ شخص دیگری با نقش ${who} لازم است.`
+  const why = !reviews(e.review_by) ? `بازبینی این برآورد با ${who} است.`
     : changed(e).length > 0 ? `برآورد قدیمی بازبینی نمی‌شود؛ اول دوباره محاسبه شود. عوض شده: ${outdatedNames(changed(e))}.`
     : e.completeness === "INCOMPLETE" ? "برآورد ناقص بازبینی نمی‌شود؛ اول ورودی‌های نام‌برده را کامل کنید."
     : e.status !== "CALCULATED" ? "این برآورد در وضعیت بازبینی نیست."
+    : e.may_review !== true ? `سازنده برآورد آن را بازبینی نمی‌کند؛ شخص دیگری با نقش ${who} لازم است.` // all that is left (contract)
     : e.total_amount_rial === undefined ? "مبلغ‌های این برآورد نشان داده نمی‌شود؛ بدون دیدن آن‌ها بازبینی نمی‌شود." : null;
   return why ? <DisabledAction label={label} reason={why} testId="estimate-review-disabled" /> : <button type="button" className="btn btn--outline btn--compact" onClick={onReview} data-testid="estimate-review">{label}</button>;
 }

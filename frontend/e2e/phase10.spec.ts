@@ -29,7 +29,7 @@ import { expect, test, type Locator, type Page, type Response } from "@playwrigh
 
 import { answerStepUp, expectNoAxeViolations, SYN_LABEL } from "./phase01-helpers";
 import { login, type Session } from "./phase02-helpers";
-import { ageMfa10, replaceBom10, seedPhase10, shots10, type Seed10, type Who10 } from "./phase10-helpers";
+import { ageMfa10, replaceBom10, seedPhase10, setActive10, shots10, type Seed10, type Who10 } from "./phase10-helpers";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(300_000);
@@ -61,8 +61,11 @@ async function who(k: Who10, browser: Parameters<typeof login>[0]): Promise<Sess
 }
 
 async function go(page: Page, hash: string, testId: string): Promise<void> {
+  // One full load, and only after the answers so far are read: a reload in the middle of an answer leaves it unread, and
+  // PAY-03 wants to have seen every one.
+  await Promise.race([Promise.all(reading), new Promise((ok) => setTimeout(ok, 3000))]);
+  await page.goto("about:blank");
   await page.goto(`/#${hash}`);
-  await page.reload();
   await expect(page.getByTestId(testId).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".state--loading")).toHaveCount(0, { timeout: 30_000 });
 }
@@ -638,15 +641,34 @@ test("REVIEW-01 (P10-D16): the owner alone on page 34: amounts only after a fres
   expect(await answerStepUp(o, totp)).toBe(true);
   await expect(o.getByTestId("kpi-total")).toContainText(/[۰-۹]+ ریال/);
   await expect(o.getByTestId("breakdown-table")).toContainText(/[۰-۹]+ ریال/);
+  // a hidden tab takes them away; asked for again without a new code (REV-1499)
+  await o.evaluate(() => {
+    for (const v of ["hidden", "visible"]) {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: v });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+  });
+  await expect(o.getByTestId("kpi-total")).toContainText("دسترسی محدود");
+  await expect(o.getByTestId("estimate-review")).toHaveCount(0);
+  await o.getByTestId("amounts-show").click();
+  await expect(o.getByTestId("kpi-total")).toContainText(/[۰-۹]+ ریال/);
+  await expect(o.getByTestId("step-up-dialog")).toHaveCount(0);
   await o.getByTestId("estimate-review").click();
   await expect(o.getByTestId("review-total")).toContainText(/[۰-۹]+ ریال/);
   await expectNoAxeViolations(o);
   await o.getByTestId("estimate-review-dialog-text").fill(`بازبینی ساختگی ${RUN}`);
+  // the server wants a fresh MFA for the review itself: 401, the code, the same request with the same key (10.3k)
+  const keys: string[] = [];
+  o.on("request", (r) => { if (r.url().endsWith("/review")) keys.push(r.headers()["idempotency-key"] ?? ""); });
+  ageMfa10(seed.people.owner.username);
   await o.getByTestId("estimate-review-dialog-submit").click();
-  await answerStepUp(o, totp, 2000);
+  expect(await answerStepUp(o, totp)).toBe(true);
   await expect(o.getByTestId("estimate-review-dialog")).toBeHidden();
   await expect(o.getByTestId("estimate-status")).toContainText("بازبینی‌شده");
   await expect(o.getByTestId("review-by")).toHaveCount(0);
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).not.toBe("");
+  expect(keys[1]).toBe(keys[0]);
   await go(o, "/", "page-home");
 });
 
@@ -1019,7 +1041,20 @@ test("PAY-02: a pay change request without a value in any list; production manag
   await expect(pm.page.getByTestId("pay-request-value")).toBeVisible();
   await pm.page.keyboard.press("Escape");
   expect(holds(await whereItCouldStay(pm.page))).toBe(false);
-  await decide(pm, no, seed.w.member_label);
+  // P10-D12: the person has left: approving is refused with a plain text; after his return the same form works (a new key)
+  setActive10(seed.w.member_id, false);
+  await list("pm");
+  await rowOf(pm, no).getByTestId("pay-request-decide").click();
+  await expect(pm.page.getByTestId("decide-inactive")).toContainText("رد درخواست ممکن است");
+  await pm.page.getByTestId("decision-note").fill(`تأیید ساختگی ${RUN}`);
+  await pm.page.getByTestId("decision-submit").click();
+  await answerStepUp(pm.page, pm.totp, 2500);
+  await expect(pm.page.getByTestId("action-error")).toContainText("دیگر فعال نیست");
+  await expect(pm.page.getByTestId("action-next")).toContainText("رد درخواست");
+  await expectNoAxeViolations(pm.page);
+  await shots10(pm.page, "pay-inactive-refused", async () => { await expect(pm.page.getByTestId("action-next")).toBeVisible(); });
+  setActive10(seed.w.member_id, true);
+  await pm.page.getByTestId("decision-submit").click();
   await expect(pm.page.getByTestId("pay-decision-dialog")).toBeHidden();
   await expect(rowOf(pm, no)).toHaveCount(0); // not his stage any more
   await decide(pm2, no, seed.w.member_label); // his list is older than the decision

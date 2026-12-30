@@ -30,8 +30,8 @@ export interface PayReveal<T> {
 
 const gone = (c: AbortController): boolean => c.signal.aborted;
 
-/** Calls `drop` whenever the value must be gone for good. */
-export function useDropOnLeave(drop: () => void): void {
+/** Calls `drop` whenever the value must be gone for good. `route` false: not for another address of the same page. */
+export function useDropOnLeave(drop: () => void, route = true): void {
   const ref = useRef(drop);
   useEffect(() => {
     ref.current = drop;
@@ -44,13 +44,13 @@ export function useDropOnLeave(drop: () => void): void {
       if (document.visibilityState === "hidden") ref.current();
     };
     document.addEventListener("visibilitychange", onVisibility);
-    const events = ["pagehide", "beforeprint", "hashchange", AUTH_LOST_EVENT] as const;
+    const events = ["pagehide", "beforeprint", AUTH_LOST_EVENT, ...(route ? ["hashchange"] : [])];
     for (const e of events) window.addEventListener(e, now);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       for (const e of events) window.removeEventListener(e, now);
     };
-  }, []);
+  }, [route]);
 }
 
 export function usePayReveal<T>(): PayReveal<T> {

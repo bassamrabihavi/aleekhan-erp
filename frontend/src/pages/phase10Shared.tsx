@@ -14,6 +14,7 @@ import { Field } from "../components/Form";
 import { SearchPicker, type FetchPick, type PickOption } from "../components/SearchPicker";
 import { useAction10, useOnConflict, type Action10 } from "../lib/action10";
 import { shortId } from "../lib/labels06";
+import type { HiddenAmounts } from "../lib/review10";
 import { NEXT10, nextStep, problemName, RESTRICTED, UUID, type RequestKind } from "../lib/labels10";
 import { CURRENCY_FA, moneyParts, setCurrency, useCurrency } from "../lib/currency10";
 import type { PickSource } from "../lib/pickers10";
@@ -63,6 +64,11 @@ export function ActionError10({ error, kind = "write", next = {} }: { error: unk
       {hint ? <p className="p10error__next" data-testid="action-next">{hint}</p> : null}
     </div>
   );
+}
+
+/** Amounts that this person may see are not on the page: read again, with the code when it is needed. */
+export function ShowAmounts({ amounts }: { amounts: HiddenAmounts }) {
+  return <button type="button" className="btn btn--outline btn--compact" disabled={amounts.pending} onClick={amounts.show} data-testid="amounts-show">{amounts.pending ? "در حال دریافت…" : "دیدن مبلغ‌ها (با MFA)"}</button>;
 }
 
 const PRICING_TABS: readonly (readonly [string, string, string, readonly string[]])[] = [

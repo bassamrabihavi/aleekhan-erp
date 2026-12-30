@@ -120,8 +120,10 @@ export interface Estimate {
   outdated_kinds?: string[];
   /** Only in lists: true = outdated for certain; false proves nothing, only the answer for one estimate decides. */
   known_outdated?: boolean;
-  /** In reads, not in answers of writes: who may review it (P10-D16). It does not say why. */
+  /** Both in reads only, and only for a holder of costing.margin.read. Who reviews it, without a reason (P10-D16) … */
   review_by?: "FINANCE" | "OWNER";
+  /** … and whether the caller could review it now: role, not the maker, calculated, complete, up to date. */
+  may_review?: boolean;
   /** Only in the answer for ONE estimate, and only for a holder of costing.estimate.manage (P10-D15). */
   basis?: BasisNames;
 }

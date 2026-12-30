@@ -1,9 +1,10 @@
 // The quotes of page 34: a new draft, and one quote with its revisions (review, issue, withdraw, new revision). An
 // issued, expired, revised or withdrawn revision is text only: there is no field and no edit button for it.
-import { useQuery } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { g10, get10, K10, PERM10, send10, type Estimate, type Quote, type QuoteRevision } from "../api/phase10";
+import type { ApiResponse } from "../api/http";
+import { g10, K10, PERM10, send10, type Estimate, type Quote, type QuoteRevision } from "../api/phase10";
 import { PERM } from "../api/phase02";
 import { useAuth } from "../auth/context";
 import { DataView } from "../components/DataView";
@@ -20,8 +21,9 @@ import { shortId } from "../lib/labels06";
 import { COMPLETENESS, ESTIMATE_STATUS, knownOld, outdatedNames, QUOTE_STATUS, UUID } from "../lib/labels10";
 import { faNumber, moneyInput, rial } from "../lib/money10";
 import { pickCustomer } from "../lib/pickers10";
-import { useCustomerNames, useEstimate } from "../lib/queries10";
-import { ActionError10, FormButtons, Money, RefField } from "./phase10Shared";
+import { useCustomerNames, useEstimate, useQuote } from "../lib/queries10";
+import { useHiddenAmounts, useSeesHidden } from "../lib/review10";
+import { ActionError10, FormButtons, Money, RefField, ShowAmounts } from "./phase10Shared";
 
 /** `mark`: say «قدیمی» where the list knows it; not for an offer that is fixed on its estimate. */
 const estimateLabel = (e: Estimate, mark: boolean): string => `${e.estimate_no} · ${faNumber(e.quantity)} عدد · ${formatJalaliDate(e.as_of)} · ${toneLabel(ESTIMATE_STATUS, e.status).label}${e.completeness === "INCOMPLETE" ? ` (${toneLabel(COMPLETENESS, "INCOMPLETE").label})` : ""}${mark && knownOld(e) ? " (قدیمی)" : ""}`;
@@ -104,17 +106,23 @@ function marginOf(r: QuoteRevision): string | null | undefined {
 export function QuoteDialog({ quoteId, estimates, onClose }: { quoteId: string; estimates: Estimate[]; onClose: () => void }) {
   const [mode, setMode] = useState<Mode>(null);
   const names = useCustomerNames();
-  const q = useQuery({
-    queryKey: [...K10.quotes, "one", quoteId],
-    queryFn: ({ signal }) => get10(`/costing/quotes/${quoteId}`, g10.quote, undefined, signal),
-  });
+  const qc = useQueryClient();
+  const q = useQuote(quoteId);
   const quote = q.data?.data;
+  // a reader of pay: the margin on such an estimate comes and goes with its amounts (amounts10.ts)
+  const hidden = (r: QuoteRevision): boolean => r.margin_basis === undefined && estimates.find((e) => e.id === r.estimate_id)?.review_by === "OWNER";
+  const amounts = useHiddenAmounts(useSeesHidden() && !!quote?.revisions.some(hidden), async () => {
+    await q.refetch({ throwOnError: true });
+    return !(qc.getQueryData<ApiResponse<Quote>>([...K10.quotes, "one", quoteId])?.data.revisions.some(hidden) ?? true);
+  }, [K10.estimates, [...K10.quotes, "list"]]);
   return (
     <Dialog title={quote ? `پیشنهاد قیمت ${quote.quote_no}` : "پیشنهاد قیمت"} onClose={onClose} testId="quote-dialog">
       <DataView query={q} loading="در حال دریافت پیشنهاد…" errorTitle="پیشنهاد دریافت نشد">
         {({ data }) => (
           <>
             <p className="lead">مشتری: {names.get(data.customer_id) ?? <code dir="ltr" title={data.customer_id}>{shortId(data.customer_id)}</code>}</p>
+            {amounts.locked ? <div className="ruleline ruleline--tight" data-testid="quote-hidden"><p>حاشیه برخی نسخه‌ها با کد تازه MFA نشان داده می‌شود؛ هر بار دیدن ثبت می‌شود.</p><ShowAmounts amounts={amounts} /></div> : null}
+            <ActionError10 error={amounts.error} kind="read" />
             {mode === null ? <Revisions quote={data} estimates={estimates} onMode={setMode} /> : null}
             {mode !== null && mode.kind !== "revise" ? <RevisionAction mode={mode.kind} rev={data.revisions.find((r) => r.id === mode.rev.id) ?? mode.rev} onBack={() => { setMode(null); }} /> : null}
             {mode?.kind === "revise" ? <Revise quote={data} estimates={estimates} onBack={() => { setMode(null); }} /> : null}

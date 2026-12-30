@@ -99,7 +99,7 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
 - **Estimate.** With a hidden rate Finance gets no line and no amount at all; the page and the KPI cards say that they are hidden in
   this estimate, not «closed to your role» (REV-1263) and, since 10.5g, not why. A role without cost and margin reads «برای نقش شما بسته است». The commercial manager normally sees the totals; for such an
   estimate he reads only «در این برآورد نشان داده نمی‌شود», without a reason (REV-1372).
-  Finance no longer reviews such an estimate; the owner does (next section; replaces REV-1267).
+  Finance does not review such an estimate; the owner does (next section).
 - **Overhead.** The driver is fixed («دقیقه کار») and there is one card. The proposal and the decision both say that the rate must
   contain tooling, packaging, waiting and fixed order cost, and that yearly overhead is divided by all labour minutes, set-up
   included (REV-1302). The system cannot check this.
@@ -108,21 +108,36 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
   pay nor people nor missing data. The 429 of the run (a few runs a minute per person) says to wait about a minute. An unknown `LABOUR_*` code gets a general
   text with the code.
 
-## Who reviews an estimate (10.5g, P10-D16 PROVISIONAL)
-- **Said plainly.** A calculated estimate shows «بازبینی این برآورد با مدیر مالی / مالک است» to every reader, from `review_by`. No text
-  names a rate, a person or pay as the reason. `lib/review10.ts` holds the rule for the page; the server decides again.
-- **Button.** Only for the role that reviews this one (`rolesFor(costing.estimate.review)`), otherwise closed with the reason. The answers
-  do not name the maker: the page knows only what this user calculated in this tab, or was refused as maker.
+## Who reviews an estimate (10.5g, 10.5h; P10-D16 PROVISIONAL)
+- **Said plainly.** A calculated estimate shows «بازبینی این برآورد با مدیر مالی / مالک است», from `review_by`. No text names a rate, a person
+  or pay as the reason. Without `costing.margin.read` the server sends no `review_by`: the page then shows neither line nor button.
+- **Button.** Offered when `may_review` is true and the amounts are on the page. Otherwise closed with the reason: other reviewer,
+  outdated, incomplete, or, when none of these is left, that its maker does not review it. The page keeps no list of makers.
 - **Owner alone.** He has no offers, rate cards, material prices or labour runs: those tabs, the offer button and the filter of
   versions are absent and nothing is asked from the server for them.
-- **Amounts.** An OWNER estimate without amounts shows him «دیدن مبلغ‌ها (با MFA)» in place of the review: read again, step-up when they are
-  still absent, read again. The server logs every read with amounts, also the re-read when the window gets the focus. The amounts leave
-  the screen after 15 minutes and the query cache when the page is left.
-- **Review.** The dialog shows the total. It cannot be sent while the amounts are not on the page; this is checked again at sending.
+- **Review.** The dialog shows the total. It cannot be sent while the amounts are not on the page; this is checked again at sending. The
+  owner's review needs a fresh MFA: after a 401 the code is asked for, amounts that left meanwhile are read again, and the same
+  request goes out with the same key.
 - **Refusals.** `ESTIMATE_REVIEW_BY_OWNER` / `_BY_FINANCE` have a text and a next step, and the estimate is read again.
-- **Pictures.** No test or fidelity run keeps a picture of the page with amounts that only the owner may see.
+
+### Hidden amounts on the page (`lib/amounts10.ts`)
+- **Whose.** Everybody with `costing.margin.read` and `hr.payroll.read` and a fresh MFA, whatever the roles are, for example finance manager and
+  HR manager in one person. It covers total, unit cost and lines of an estimate with `review_by` OWNER, and margin and margin basis of an offer on it.
+- **When they appear.** As soon as the server sends them: right after a login also without a click. Without them «دیدن مبلغ‌ها (با MFA)» reads again and asks
+  for the code only when it is needed.
+- **When they go.** At `mfa_verified_at` plus 15 minutes, when the tab is hidden, the page is printed or the session ends, and with the page. Not when
+  another estimate of the same page is opened. An answer that arrives later comes in without them; only the button brings them back. When the
+  session cannot be read they are not shown.
+- **Log.** The server logs every read with amounts, also those that no click asked for: opening the page, a change of the estimate, the list beside it.
+  **Several rows are one visit; a row is no proof of a deliberate view.** The window getting the focus back makes no read any more for these people.
+- **Not like the pay box.** There a value stays 30 seconds; here up to 15 minutes, because an estimate has to be read before it is reviewed. Open for the employer.
+- **Pictures.** No test or fidelity run keeps a picture of the page with such amounts.
 
 ## Approval of a pay change (10.5b)
+**Inactive person (P10-D12, decided by the employer).** `PAY_MEMBER_INACTIVE` refuses creating, submitting and approving; rejecting, and withdrawing a draft, stay
+possible, and the page says both. Submit and decision warn before when the list of people shows him as inactive. After the refusal the next attempt has a new key.
+A change approved before he left still takes effect on its day; the page does not show that.
+
 Production manager, HR manager, owner; one stage each. The production manager opens page 38 with
 `hr.payroll_request.read`: he sees the requests at his stage and the amount of these only; skills, certificates, the pay box and the run
 stay closed. A request about himself is not in his list (404 by its id); another holder of the role decides it. The owner may read
@@ -198,4 +213,4 @@ may be recorded as one more view (`RequestKind` in `labels10.ts`). After a 412 t
 7. HR has no list of its own runs: a lost answer of a run cannot be looked up by HR (Finance sees the run).
 8. `/hr/members` has approved skills only: a level on a skill that is not approved, or no longer, has no group name for HR.
 9. A decided request disappears for the production manager; he has no list of his own decisions.
-10. An estimate does not say who made it: its maker may be offered the review once and is then refused by the server (10.5g).
+10. (closed by 10.3k: `may_review`)

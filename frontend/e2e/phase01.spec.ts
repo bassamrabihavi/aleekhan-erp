@@ -214,6 +214,17 @@ test("page 46: create users (one-time password shown once), grant roles, pending
   await answerStepUp(owner, totp, 1500);
   await expect(owner.getByTestId("grant-result-status")).toHaveText("در انتظار تأیید نفر دوم");
   await owner.getByTestId("grant-result-close").click();
+  // a role that reads the pay of people waits too, and says so before (P10-D17, REV-1479)
+  await owner.getByTestId("grant-open").click();
+  const pay = owner.getByTestId("grant-role").locator("option", { hasText: "(hr_officer)" });
+  await owner.getByTestId("grant-role").selectOption((await pay.getAttribute("value")) ?? "");
+  await expect(owner.getByTestId("grant-needs-second")).toContainText("این نقش حقوق افراد را می‌بیند");
+  await owner.getByTestId("grant-user").selectOption({ label: `مسئول اسناد ساختگی (${SYN_LABEL}) (${DOCCTL})` });
+  await owner.getByTestId("grant-reason").fill("انتساب ساختگی");
+  await expectNoAxeViolations(owner);
+  await screenshots(owner, "security-grant-reads-pay", async () => { await expect(owner.getByTestId("grant-needs-second")).toBeVisible(); });
+  await expect(owner.getByTestId("grant-needs-second")).not.toContainText("حق تأیید کسب‌وکار دارد");
+  await owner.keyboard.press("Escape"); // not sent: the next test decides the only waiting request
   // self-assignment needs an explicit confirmation
   await owner.getByTestId("grant-open").click();
   await owner.getByTestId("grant-user").selectOption({ label: `مالک ساختگی (${SYN_LABEL}) (${OWNER_USERNAME})` });

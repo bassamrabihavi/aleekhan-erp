@@ -3,35 +3,57 @@
 // People and skill groups: the list of the own module first, else the names-only reads of P10-D14, else nothing.
 import { useQuery } from "@tanstack/react-query";
 
-import { g10, get10, K10, PERM10, type Page } from "../api/phase10";
+import { g10, get10, K10, PERM10, type Estimate, type Page, type Quote } from "../api/phase10";
 import { g as g2, get as get2, PERM } from "../api/phase02";
 import { g4, get4, PERM4 } from "../api/phase04";
 import { g5, get5, PERM5 } from "../api/phase05";
-import type { Query } from "../api/http";
+import type { ApiResponse, Query } from "../api/http";
 import { pageOf, shape } from "../api/phase01";
 import { useAuth } from "../auth/context";
+import { useGuarded } from "./amounts10";
 import { fetchAllOptions } from "./paging";
 
-export function useAll10<T>(key: readonly unknown[], path: string, guard: (v: unknown) => v is Page<T>, query: Query = {}, enabled = true, maxPages = 50, more: { gcTime?: number } = {}) {
+export function useAll10<T>(key: readonly unknown[], path: string, guard: (v: unknown) => v is Page<T>, query: Query = {}, enabled = true, maxPages = 50) {
   return useQuery({
-    ...more,
     queryKey: [...key, "all", path, query],
     enabled,
     queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get10(path, guard, { ...query, ...p }, signal)).data, maxPages),
   });
 }
 
-/** Answers for somebody who may read pay can hold amounts that nobody else sees (P10-D16): they go with the page. */
-const useKept = (): { gcTime?: number } => (useAuth().can(PERM10.payRead) ? { gcTime: 0 } : {});
-export const useEstimates = (enabled: boolean) => useAll10([...K10.estimates, "list"], "/costing/estimates", g10.estimatePage, {}, enabled, 50, useKept());
+/** A whole list whose answers can hold amounts for few eyes (amounts10.ts). */
+function useGuardedList<T>(key: readonly unknown[], path: string, guard: (v: unknown) => v is Page<T>, enabled: boolean) {
+  const g = useGuarded();
+  return useQuery({
+    ...g.options,
+    queryKey: [...key, "all", path, {}],
+    enabled,
+    queryFn: ({ signal }) => g.admit(fetchAllOptions(async (p) => (await get10(path, guard, p, signal)).data, 50)),
+    select: (v: { items: T[] }) => g.select(v),
+  });
+}
+export const useEstimates = (enabled: boolean) => useGuardedList([...K10.estimates, "list"], "/costing/estimates", g10.estimatePage, enabled);
 /** One estimate as it is now, with `outdated_kinds` (a list does not have them). */
-export const useEstimate = (id: string | null, enabled: boolean) => useQuery({
-  ...useKept(),
-  queryKey: [...K10.estimates, "one", id],
-  enabled: enabled && !!id,
-  queryFn: ({ signal }) => get10(`/costing/estimates/${id ?? ""}`, g10.estimate, undefined, signal),
-});
-export const useQuotes = (enabled: boolean) => useAll10([...K10.quotes, "list"], "/costing/quotes", g10.quotePage, {}, enabled);
+export function useEstimate(id: string | null, enabled: boolean) {
+  const g = useGuarded();
+  return useQuery({
+    ...g.options,
+    queryKey: [...K10.estimates, "one", id],
+    enabled: enabled && !!id,
+    queryFn: ({ signal }) => g.admit(get10(`/costing/estimates/${id ?? ""}`, g10.estimate, undefined, signal)),
+    select: (v: ApiResponse<Estimate>) => g.select(v),
+  });
+}
+export const useQuotes = (enabled: boolean) => useGuardedList([...K10.quotes, "list"], "/costing/quotes", g10.quotePage, enabled);
+export function useQuote(id: string) {
+  const g = useGuarded();
+  return useQuery({
+    ...g.options,
+    queryKey: [...K10.quotes, "one", id],
+    queryFn: ({ signal }) => g.admit(get10(`/costing/quotes/${id}`, g10.quote, undefined, signal)),
+    select: (v: ApiResponse<Quote>) => g.select(v),
+  });
+}
 export const useMetrics = (enabled: boolean) => useAll10([...K10.metrics, "list"], "/analytics/metrics", g10.metricPage, {}, enabled);
 
 /** id -> name maps for display; an unreadable or failed list leaves the short id on the screen. */

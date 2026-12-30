@@ -57,6 +57,17 @@ const A = {
   assignGrant: "platform.identity.assignment.grant",
 };
 
+/** Reading the pay of a person: such a role waits for a second person too (P10-D17). */
+const READS_PAY = "hr.payroll.read";
+/** Why an assignment of this role waits; null = nothing in the role says that it does. The server decides. */
+function waitReason(role: Role | undefined, businessApproval: ReadonlySet<string>): string | null {
+  const has = [
+    ...(role?.permissions.some((p) => businessApproval.has(p)) ? ["حق تأیید کسب‌وکار دارد"] : []),
+    ...(role?.permissions.includes(READS_PAY) ? ["حقوق افراد را می‌بیند"] : []),
+  ];
+  return has.length > 0 ? `این نقش ${has.join(" و ")}` : null;
+}
+
 export function SecurityPage() {
   const { can } = useAuth();
   const tabs = [
@@ -542,7 +553,7 @@ function AssignmentsTab() {
         ) : null}
       </div>
       <p className="lead">
-        انتساب نقشی که حق تأیید کسب‌وکار دارد تا تأیید نفر دوم «در انتظار» می‌ماند (DEC-032). نخستین دارنده هر نقش
+        انتساب نقشی که حق تأیید کسب‌وکار دارد یا حقوق افراد را می‌بیند، تا تأیید نفر دوم «در انتظار» می‌ماند (DEC-032). نخستین دارنده هر نقش
         تأییدی را مالک یک بار و با دلیل و تأیید دومرحله‌ای تأیید می‌کند (DEC-055) — در صفحه «کارها و تأییدها».
       </p>
       <div className="filters">
@@ -637,7 +648,7 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
   const [result, setResult] = useState<RoleAssignment | null>(null);
   const role = roles.data?.items.find((r) => r.role_id === roleId);
   const ba = new Set((perms.data?.items ?? []).filter((p) => p.business_approval).map((p) => p.action));
-  const needsSecond = role ? role.permissions.some((p) => ba.has(p)) : false;
+  const waits = waitReason(role, ba);
   const isSelf = userId !== "" && userId === me?.user.user_id;
 
   if (result) {
@@ -648,8 +659,8 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
           وضعیت: <StatusChip tone={st.tone} label={st.label} testId="grant-result-status" />
         </p>
         {result.status === "PENDING_APPROVAL" ? (
-          <p className="notice notice--info">
-            این نقش حق تأیید کسب‌وکار دارد؛ انتساب تا تصمیم نفر دوم در صفحه «کارها و تأییدها» در انتظار می‌ماند (DEC-032).
+          <p className="notice notice--info" data-testid="grant-waits">
+            {waits ? `${waits}؛ ` : ""}انتساب تا تصمیم نفر دوم در صفحه «کارها و تأییدها» در انتظار می‌ماند (DEC-032).
           </p>
         ) : null}
         <div className="form__actions">
@@ -691,9 +702,9 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
             </select>
           )}
         </Field>
-        {needsSecond ? (
+        {waits ? (
           <p className="notice notice--warning" data-testid="grant-needs-second">
-            این نقش حق تأیید کسب‌وکار دارد: انتساب تا تأیید نفر دوم «در انتظار» می‌ماند (DEC-032).
+            {waits}: انتساب تا تأیید نفر دوم «در انتظار» می‌ماند (DEC-032).
           </p>
         ) : null}
         <Field label="دامنه">

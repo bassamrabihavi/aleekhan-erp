@@ -471,3 +471,36 @@ describe("org tree", () => {
     expect(within(tree).getAllByRole("treeitem")[0]).toHaveAttribute("aria-expanded", "false");
   });
 });
+
+describe("10.5h an assignment that waits for a second person (P10-D17, REV-1479)", () => {
+  const role = (n: number, code: string, permissions: string[]) => ({ role_id: `dddddddd-0000-4000-8000-00000000000${String(n)}`, code, name_fa: code, kind: "BUSINESS", status: "ACTIVE", permissions, row_version: 1 });
+  const ROLES = [role(1, "hr_officer", ["hr.payroll.read", "hr.skill.read"]), role(2, "both", ["hr.payroll.read", "syn.approve"]), role(3, "approver", ["syn.approve"]), role(4, "plain", ["hr.skill.read"])];
+  const list = (items: unknown[]) => () => ok({ items, page: { page_size: 100, next_cursor: null } });
+  it.each([[0, "این نقش حقوق افراد را می‌بیند"], [1, "این نقش حق تأیید کسب‌وکار دارد و حقوق افراد را می‌بیند"], [2, "این نقش حق تأیید کسب‌وکار دارد"], [3, null]] as const)("role %i: the reason before and after", async (n, reason) => {
+    const user = userEvent.setup();
+    const r = ROLES[n];
+    if (!r) throw new Error("role");
+    const A = "platform.identity.";
+    stub(signedIn([`${A}user.read`, `${A}role.read`, `${A}assignment.read`, `${A}assignment.grant`], {
+      "GET /admin/users": list([USER, { ...USER, user_id: "aaaaaaaa-0000-4000-8000-000000000002", username: "syn.two", display_name: "دوم ساختگی" }]),
+      "GET /admin/roles": list(ROLES),
+      "GET /admin/permissions": list([{ action: "syn.approve", business_approval: true, mfa_step_up: false, description_fa: "x" }, { action: "hr.payroll.read", business_approval: false, mfa_step_up: true, description_fa: "y" }]),
+      "GET /admin/role-assignments": list([]),
+      "POST /admin/role-assignments": () => ok({ assignment_id: "eeeeeeee-0000-4000-8000-000000000001", user_id: "aaaaaaaa-0000-4000-8000-000000000002", role_id: r.role_id, scope: { kind: "GLOBAL" }, status: reason ? "PENDING_APPROVAL" : "ACTIVE", valid_from: NOW, valid_to: null, reason: "ساختگی", self_assignment: false, granted_by: ME_ID, row_version: 1 }, 201),
+    }));
+    renderAt("#/security");
+    await user.click(await screen.findByTestId("tab-assignments"));
+    await user.click(await screen.findByTestId("grant-open"));
+    await within(screen.getByTestId("grant-dialog")).findByRole("option", { name: /syn\.two/ });
+    await within(screen.getByTestId("grant-dialog")).findByRole("option", { name: /hr_officer/ });
+    await user.selectOptions(screen.getByTestId("grant-user"), "aaaaaaaa-0000-4000-8000-000000000002");
+    await user.selectOptions(screen.getByTestId("grant-role"), r.role_id);
+    if (reason) expect(await screen.findByTestId("grant-needs-second")).toHaveTextContent(`${reason}: انتساب تا تأیید نفر دوم`);
+    else expect(screen.queryByTestId("grant-needs-second")).toBeNull();
+    await user.type(screen.getByTestId("grant-reason"), "ساختگی");
+    await user.click(screen.getByTestId("grant-submit"));
+    await screen.findByTestId("grant-result");
+    if (reason) expect(screen.getByTestId("grant-waits")).toHaveTextContent(`${reason}؛ انتساب تا تصمیم نفر دوم`);
+    else expect(screen.queryByTestId("grant-waits")).toBeNull();
+  });
+});

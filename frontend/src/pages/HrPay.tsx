@@ -184,11 +184,11 @@ export function PayRequests({ state, memberLabel, activity }: { state: PayReques
       {may ? <ActionError10 error={state.error} kind="logged-read" /> : null}
       {may ? <p className="p10hint" data-testid="pay-approvers">{can(PERM10.payRead) ? "ترتیب تأیید: مدیر تولید، مدیر منابع انسانی، مالک." : "فقط درخواست‌های در مرحله شما دیده می‌شود."}</p> : null}
       {dlg?.kind === "view" ? <RequestView row={dlg.row} name={nameOf(dlg.row)} onClose={close} /> : null}
-      {dlg?.kind === "submit" || dlg?.kind === "withdraw" ? <MoveDialog row={liveRow(state.rows, dlg.row)} name={nameOf(dlg.row)} move={dlg.kind} onClose={close} onDone={() => void state.load()} onConflict={() => void state.load()} /> : null}
+      {dlg?.kind === "submit" || dlg?.kind === "withdraw" ? <MoveDialog row={liveRow(state.rows, dlg.row)} name={nameOf(dlg.row)} inactive={activity(dlg.row.member_id) === false} move={dlg.kind} onClose={close} onDone={() => void state.load()} onConflict={() => void state.load()} /> : null}
       {dlg?.kind === "decide" ? <DecisionDialog title={`تصمیم درخواست ${dlg.row.request_no}`} noAmount blocked={nameOf(dlg.row) === null} summary={<>
         <p data-testid="decide-person">درخواست تغییر حقوق برای: <Person row={dlg.row} name={nameOf(dlg.row)} /></p>
         {nameOf(dlg.row) === null ? <p className="notice notice--error" role="alert" data-testid="decide-no-name">{NO_NAME}</p> : null}
-        {activity(dlg.row.member_id) === false ? <p className="ruleline ruleline--warning ruleline--tight" data-testid="decide-inactive">این فرد در فهرست نیرو غیرفعال است؛ سامانه جلوی این تصمیم را نمی‌گیرد.</p> : null}
+        {activity(dlg.row.member_id) === false ? <p className="ruleline ruleline--warning ruleline--tight" data-testid="decide-inactive">این فرد غیرفعال است: تأیید پذیرفته نمی‌شود، رد درخواست ممکن است.</p> : null}
         {activity(dlg.row.member_id) === null ? <p className="p10hint" data-testid="decide-activity-unknown">فعال‌بودن این فرد از فهرست نیرو خوانده نشد.</p> : null}
         <p>مرحله: {PAY_STAGE[dlg.row.stage].label}. تصمیم با {STAGE_DECIDER[dlg.row.stage]} است. مبلغ اینجا نشان داده نمی‌شود؛ برای دیدن آن، پیش از تصمیم «نمایش» را با هدف مشاهده بزنید.</p>
       </>} next={STAGE_NEXT} send={(body, key) => send10(`/hr/pay-change-requests/${dlg.row.id}/decide`, g10.paySummary, body, key, liveRow(state.rows, dlg.row).row_version)} invalidate={[]} onConflict={() => void state.load()} onClose={close} onDone={() => void state.load()} testId="pay-decision-dialog" /> : null}
@@ -196,7 +196,7 @@ export function PayRequests({ state, memberLabel, activity }: { state: PayReques
   );
 }
 
-function MoveDialog({ row, name, move, onClose, onDone, onConflict }: { row: PayRequestItem; name: string | null; move: "submit" | "withdraw"; onClose: () => void; onDone: () => void; onConflict: () => void }) {
+function MoveDialog({ row, name, inactive, move, onClose, onDone, onConflict }: { row: PayRequestItem; name: string | null; inactive: boolean; move: "submit" | "withdraw"; onClose: () => void; onDone: () => void; onConflict: () => void }) {
   const action = useAction10();
   useOnConflict(action.error, onConflict);
   const submit = move === "submit";
@@ -205,6 +205,7 @@ function MoveDialog({ row, name, move, onClose, onDone, onConflict }: { row: Pay
       <form className="form" onSubmit={(e) => { e.preventDefault(); void action.run((key) => send10(`/hr/pay-change-requests/${row.id}/${move}`, g10.paySummary, undefined, key, row.row_version), [], String(row.row_version)).then((r) => { if (r) { onDone(); onClose(); } }); }}>
         <p>فرد: <Person row={row} name={name} /></p>
         <p className="lead">{submit ? "پس از ارسال، درخواست نزد مدیر تولید می‌رود و دیگر ویرایش یا پس‌گرفته نمی‌شود." : "درخواست بسته می‌شود و سابقه آن می‌ماند."}</p>
+        {submit && inactive ? <p className="ruleline ruleline--warning ruleline--tight" data-testid="submit-inactive">این فرد غیرفعال است: ارسال پذیرفته نمی‌شود، پس‌گرفتن پیش‌نویس ممکن است.</p> : null}
         <ActionError10 error={action.error} />
         <FormButtons action={action} label={submit ? "ارسال" : "پس‌گرفتن"} onClose={onClose} testId="pay-move-submit" primary={submit} />
       </form>

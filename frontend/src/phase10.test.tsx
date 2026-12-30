@@ -20,7 +20,7 @@ import { barShare, comparison, componentRows, faNumber, moneyInput, perUnit, qua
 import { NAV } from "./lib/nav";
 import { PAY_VISIBLE_MS } from "./lib/payReveal";
 import { periodOf } from "./lib/period10";
-import { AMOUNTS_VISIBLE_MS, dropAmounts } from "./lib/review10";
+import { closeAmounts, MFA_WINDOW_MS } from "./lib/amounts10";
 import { PayBox } from "./pages/HrPay";
 import { HrSkillsPage } from "./pages/HrSkillsPage";
 import { ManagementReportPage } from "./pages/ManagementReportPage";
@@ -39,6 +39,9 @@ const line = (component: EstimateLine["component"], amount: string | null, why: 
 const est = (n: number, quantity: string, over: Partial<Estimate> = {}): Estimate => ({
   id: id(n), row_version: 1, estimate_no: `ES-SYN-${String(n)}`, style_revision_id: id(901), bom_revision_id: id(902), opc_revision_id: id(903), quantity, as_of: "2026-01-01", status: "CALCULATED", completeness: "COMPLETE", input_hash: null, rule_version: null, problem_count: 0, in_overhead_rate: [], ...over,
 });
+
+/** GET /auth/session with the last MFA at this moment. */
+const session = (mfaAt: number) => ({ session_handle: id(7), state: "ACTIVE", user_id: id(6), created_at: "2026-01-01T00:00:00Z", last_seen_at: new Date().toISOString(), expires_at: "2099-01-01T00:00:00Z", mfa_verified_at: new Date(mfaAt).toISOString(), network_zone: "INTERNAL" });
 
 function auth(perms: readonly string[], over: Partial<AuthState> = {}): AuthState {
   const permissions = new Set(perms);
@@ -493,7 +496,7 @@ describe("10.5c outdated estimates (P10-D13)", () => {
     render(<Shell perms={perms} qc={client()} over={{ rolesFor: () => new Set(["finance_manager"]) }}><PricingPage estimateId={e.id} /></Shell>);
     await screen.findByTestId("breakdown-table");
   };
-  const full = (kinds: string[] | undefined, over: Partial<Estimate> = {}) => est(1, "300", { review_by: "FINANCE", total_amount_rial: "900", unit_cost_rial: "3", lines: [line("MATERIAL", "900")], ...(kinds ? { outdated_kinds: kinds } : {}), ...over });
+  const full = (kinds: string[] | undefined, over: Partial<Estimate> = {}) => est(1, "300", { review_by: "FINANCE", may_review: true, total_amount_rial: "900", unit_cost_rial: "3", lines: [line("MATERIAL", "900")], ...(kinds ? { outdated_kinds: kinds } : {}), ...over });
 
   it("every kind has a Persian name; «نرخ» is any rate", () => {
     for (const k of ALL) expect(OUTDATED_FA[k], k).toMatch(/[آ-ی]/);
@@ -1058,9 +1061,10 @@ describe("10.5g who reviews an estimate (P10-D16)", () => {
     cleanup();
     const mfa = { fresh: opt.fresh ?? true };
     const e = est(opt.n ?? 1, "10", { outdated_kinds: [], ...over });
-    const now = (): Estimate => (mfa.fresh ? { ...e, ...amounts } : e);
+    const now = (): Estimate => (mfa.fresh || e.review_by !== "OWNER" ? { ...e, ...amounts } : e);
     const sent = vi.fn();
     stubFetch({
+      "/api/v1/auth/session": () => json(session(Date.now())),
       "/api/v1/costing/estimates": () => json({ items: [now()], page: { page_size: 100, next_cursor: null } }),
       [`/api/v1/costing/estimates/${e.id}`]: () => json(now(), 200, { ETag: '"1"' }),
       [`/api/v1/costing/estimates/${e.id}/review`]: () => { sent(); return opt.review?.() ?? json({ ...now(), status: "REVIEWED" }); },
@@ -1085,19 +1089,23 @@ describe("10.5g who reviews an estimate (P10-D16)", () => {
     expect(screen.queryByTestId("review-by")).toBeNull();
   });
   it("offers the review only to the role that reviews this one", async () => {
-    const offered = async (role: string, perms: readonly string[], by: Estimate["review_by"]): Promise<string | null> => {
-      await show(role, perms, by ? { review_by: by } : {});
-      return screen.queryByTestId("estimate-review") ? null : screen.getByTestId("estimate-review-disabled").getAttribute("title");
+    const offered = async (role: string, perms: readonly string[], by: Estimate["review_by"], may = false): Promise<string | null> => {
+      await show(role, perms, by ? { review_by: by, may_review: may } : {});
+      return screen.queryByTestId("estimate-review") ? null : (screen.queryByTestId("estimate-review-disabled")?.getAttribute("title") ?? "nothing");
     };
-    expect(await offered("finance_manager", FIN, "FINANCE")).toBeNull();
+    expect(await offered("finance_manager", FIN, "FINANCE", true)).toBeNull();
     expect(await offered("finance_manager", FIN, "OWNER")).toBe("بازبینی این برآورد با مالک است.");
-    expect(await offered("owner_admin", OWNER, "OWNER")).toBeNull();
+    expect(await offered("owner_admin", OWNER, "OWNER", true)).toBeNull();
     expect(await offered("owner_admin", OWNER, "FINANCE")).toBe("بازبینی این برآورد با مدیر مالی است.");
     expect(await offered("cost_officer", [PERM10.estimateRead], "FINANCE")).toMatch(/مدیر مالی/);
-    expect(await offered("finance_manager", FIN, undefined)).toMatch(/معلوم نیست/);
+    // the right role, but may_review is false and nothing on the page says why: by the contract he made it
+    expect(await offered("finance_manager", FIN, "FINANCE")).toMatch(/^سازنده برآورد/);
+    // without costing.margin.read nobody is told who reviews: neither button nor line
+    expect(await offered("commercial_officer", [PERM10.estimateRead], undefined)).toBe("nothing");
+    expect(screen.queryByTestId("review-by")).toBeNull();
   });
   it("owner without a fresh MFA: no review; the code is asked for and the estimate is read again", async () => {
-    const { step } = await show("owner_admin", OWNER, { review_by: "OWNER" }, { fresh: false });
+    const { step } = await show("owner_admin", OWNER, { review_by: "OWNER", may_review: true }, { fresh: false });
     expect(screen.queryByTestId("estimate-review")).toBeNull();
     expect(screen.getByTestId("breakdown-restricted")).toHaveTextContent(/کد تازه MFA.*ثبت می‌شود/);
     expect(screen.getByTestId("kpi-total")).toHaveTextContent("با کد تازه MFA دیده می‌شود");
@@ -1115,13 +1123,13 @@ describe("10.5g who reviews an estimate (P10-D16)", () => {
     expect(screen.getByTestId("amounts-show")).toBeEnabled();
   });
   it("the owner reviews with the total in the dialog; when the amounts leave the page nothing can be sent", async () => {
-    const { sent, qc, mfa } = await show("owner_admin", OWNER, { review_by: "OWNER" });
+    const { sent, qc, mfa } = await show("owner_admin", OWNER, { review_by: "OWNER", may_review: true });
     fireEvent.click(screen.getByTestId("estimate-review"));
     expect(screen.getByTestId("review-total")).toHaveTextContent("۵۰۰ ریال");
     note();
     expect(screen.getByTestId("estimate-review-dialog-submit")).toBeEnabled();
     mfa.fresh = false;
-    act(() => { dropAmounts(qc); });
+    act(() => { closeAmounts(qc); });
     const unseen = await screen.findByTestId("review-unseen");
     expect(screen.getByTestId("estimate-review-dialog-submit")).toBeDisabled();
     fireEvent.click(screen.getByTestId("estimate-review-dialog-submit"));
@@ -1132,40 +1140,182 @@ describe("10.5g who reviews an estimate (P10-D16)", () => {
     await waitFor(() => { expect(screen.queryByTestId("estimate-review-dialog")).toBeNull(); });
     expect(sent).toHaveBeenCalledTimes(1);
   });
-  it("the amounts leave the screen after fifteen minutes, and the cache with the page", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const kept = (qc: QueryClient): string => JSON.stringify(qc.getQueryCache().getAll().map((q) => q.state.data ?? null));
-    const left = await show("owner_admin", OWNER, { review_by: "OWNER" });
-    expect(kept(left.qc)).toMatch(/"500"/);
-    left.ui.unmount();
-    act(() => { vi.advanceTimersByTime(1000); });
-    expect(kept(left.qc)).not.toMatch(/"500"|"50"/);
-    const { qc } = await show("owner_admin", OWNER, { review_by: "OWNER" });
-    expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال");
-    act(() => { vi.advanceTimersByTime(AMOUNTS_VISIBLE_MS); });
-    await waitFor(() => { expect(screen.getByTestId("kpi-total")).toHaveTextContent(RESTRICTED); });
-    expect(kept(qc)).not.toMatch(/"500"|"50"/);
-  });
   it.each([["ESTIMATE_REVIEW_BY_OWNER", /با مالک است/, /از مالک بخواهید/], ["ESTIMATE_REVIEW_BY_FINANCE", /با مدیر مالی است/, /از مدیر مالی بخواهید/]])("the refusal %s has its text and next step, without a reason", (code, reason, next) => {
     const { container } = render(<ActionError10 error={new ApiError({ kind: "problem", status: 403, code: "ACCESS_DENIED", messageFa: "دسترسی ندارید.", fieldErrors: [{ field: "id", code }] })} />);
     expect(container).toHaveTextContent(reason);
     expect(container).toHaveTextContent(next);
     expect(container).not.toHaveTextContent(/دستمزد|حقوق|محرمانگی|نرخ/);
   });
-  it("the maker: refused once by the server, not offered again", async () => {
-    await show("finance_manager", FIN, { review_by: "FINANCE" }, { n: 77, review: () => problem({ code: "SELF_APPROVAL_FORBIDDEN", message_fa: "سازنده تأیید نمی‌کند.", request_id: id(9) }, 403) });
-    fireEvent.click(screen.getByTestId("estimate-review"));
-    note();
-    fireEvent.click(screen.getByTestId("estimate-review-dialog-submit"));
-    await screen.findByTestId("action-error");
-    fireEvent.keyDown(screen.getByTestId("estimate-review-dialog-text"), { key: "Escape" });
-    await waitFor(() => { expect(screen.getByTestId("estimate-review-disabled")).toHaveAttribute("title", expect.stringContaining("سازنده برآورد")); });
-  });
   it("the owner alone: no offers, rates, prices or labour runs, neither shown nor asked for", async () => {
     await show("owner_admin", OWNER, { review_by: "OWNER" });
     for (const k of ["versions-filter", "quote-new", "quote-new-disabled"]) expect(screen.queryByTestId(k), k).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(asked()).not.toMatch(/quotes|rate-cards|material-prices|labour-rate|estimate-bases/);
+  });
+});
+
+describe("10.5h how long hidden amounts stay (REV-1496 to REV-1500)", () => {
+  const COST = [PERM10.estimateRead, PERM10.estimateReview, PERM10.breakdownRead, PERM10.marginRead, PERM10.payRead];
+  const MIN = 60_000;
+  const amounts: Partial<Estimate> = { total_amount_rial: "500", unit_cost_rial: "50", lines: [line("MATERIAL", "500")] };
+  const revision = (n: number, estimate: number, margin: string) => ({ id: id(n), row_version: 1, quote_id: id(300), revision_no: n - 300, estimate_id: id(estimate), unit_price_rial: "77", valid_until: null, status: "DRAFT", created_by: id(5), issued_by: null, issued_at: null, margin_amount_rial: margin, margin_basis: "مبنای ساختگی" });
+  /** Everything fresh for `age` ms less than the window; the server stops at the same moment as the page should. */
+  const show = async (roles: string[], perms: readonly string[], age: number, more: Parameters<typeof stubFetch>[0] = {}, over: Partial<AuthState> = {}) => {
+    cleanup();
+    const mfa = { at: Date.now() - age };
+    const fresh = () => Date.now() < mfa.at + MFA_WINDOW_MS;
+    const e = est(1, "10", { outdated_kinds: [], review_by: "OWNER", may_review: roles.includes("owner_admin") });
+    const other = est(2, "20", { status: "REVIEWED", review_by: "FINANCE", may_review: false, total_amount_rial: "900", unit_cost_rial: "45", lines: [] });
+    const now = (): Estimate => (fresh() ? { ...e, ...amounts } : e);
+    const quote = () => ({ id: id(300), row_version: 1, quote_no: "QU-SYN-1", customer_id: id(8), revisions: [fresh() ? revision(301, 1, "2727") : { ...revision(301, 1, ""), margin_amount_rial: undefined, margin_basis: undefined }, revision(302, 2, "3232")] });
+    const reads = vi.fn();
+    stubFetch({
+      "/api/v1/auth/session": () => json(session(mfa.at)),
+      "/api/v1/costing/estimates": () => json({ items: [now(), other], page: { page_size: 100, next_cursor: null } }),
+      [`/api/v1/costing/estimates/${e.id}`]: () => { reads(); return json(now(), 200, { ETag: '"1"' }); },
+      "/api/v1/costing/quotes": () => json({ items: [quote()], page: { page_size: 100, next_cursor: null } }),
+      [`/api/v1/costing/quotes/${id(300)}`]: () => json(quote()), "/api/v1/identity/customers": page([]), ...more,
+    });
+    const step = vi.fn(() => { mfa.at = Date.now(); return Promise.resolve(); });
+    const qc = client();
+    const ui = render(<Shell perms={perms} qc={qc} over={{ rolesFor: () => new Set(roles), requireStepUp: step, ...over }}><PricingPage estimateId={e.id} /></Shell>);
+    await screen.findByTestId("component-OVERHEAD");
+    const kept = (): string => JSON.stringify(qc.getQueryCache().getAll().map((q) => q.state.data ?? null));
+    return { qc, ui, kept, mfa, reads, step, now, e };
+  };
+  const gone = (kept: () => string): void => {
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent(RESTRICTED);
+    expect(document.body.textContent).not.toMatch(/۵۰۰ ریال|۵۰ ریال/);
+    expect(kept()).not.toMatch(/"500"|"50"|"2727"/);
+  };
+  const hide = (): void => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    fireEvent(document, new Event("visibilitychange"));
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    fireEvent(document, new Event("visibilitychange"));
+  };
+
+  it("REV-1496: an MFA that was 14 minutes old ends the amounts after one minute, not fifteen", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { kept } = await show(["owner_admin"], COST, 14 * MIN);
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال");
+    act(() => { vi.advanceTimersByTime(50_000); });
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال");
+    act(() => { vi.advanceTimersByTime(11_000); });
+    await waitFor(() => { gone(kept); });
+    expect(screen.getByTestId("amounts-show")).toBeEnabled();
+  });
+  it("REV-1496: an answer on its way when the time ends does not bring them back", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { qc, kept, now, e } = await show(["owner_admin"], COST, 14 * MIN);
+    const late = json(now(), 200, { ETag: '"1"' });
+    let arrive: (r: Response) => void = () => undefined;
+    const before = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation((u, i) => (typeof u === "string" && u.endsWith(e.id) ? new Promise((r) => { arrive = r; }) : (before?.(u, i) ?? Promise.reject(new Error("no stub")))));
+    void qc.invalidateQueries({ queryKey: ["p10", "estimates", "one"] });
+    act(() => { vi.advanceTimersByTime(61_000); });
+    await waitFor(() => { gone(kept); });
+    await act(async () => { arrive(late); await Promise.resolve(); });
+    act(() => { vi.advanceTimersByTime(1000); });
+    await waitFor(() => { expect(qc.isFetching()).toBe(0); });
+    gone(kept);
+  });
+  it("a session that cannot be read shows nothing: not known is not fresh", async () => {
+    const { kept } = await show(["owner_admin"], COST, 0, { "/api/v1/auth/session": () => problem({ code: "SERVICE_UNAVAILABLE", message_fa: "x", request_id: id(9) }, 503) });
+    gone(kept);
+  });
+  it("REV-1497: finance manager and HR manager in one person: the same end, no review for him, and he can ask again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { kept, step } = await show(["finance_manager", "hr_manager"], COST, 14 * MIN);
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال");
+    expect(screen.getByTestId("estimate-review-disabled")).toHaveAttribute("title", "بازبینی این برآورد با مالک است.");
+    act(() => { vi.advanceTimersByTime(61_000); });
+    await waitFor(() => { gone(kept); });
+    fireEvent.click(screen.getByTestId("amounts-show"));
+    await waitFor(() => { expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال"); });
+    expect(step).toHaveBeenCalledTimes(1);
+  });
+  it("REV-1497: owner with a commercial role: the margin of an offer on it goes too, an ordinary margin stays; nothing is kept after leaving", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { kept, ui, step } = await show(["owner_admin", "commercial_manager"], [...COST, PERM10.quoteRead], 14 * MIN);
+    await waitFor(() => { expect(kept()).toMatch(/"2727"/); });
+    fireEvent.click(screen.getAllByTestId("quote-open")[0] as HTMLElement);
+    await waitFor(() => { expect(screen.getAllByTestId("quote-margin").map((x) => x.textContent).sort()).toEqual(["۲٬۷۲۷ ریال", "۳٬۲۳۲ ریال"]); });
+    act(() => { vi.advanceTimersByTime(61_000); });
+    await waitFor(() => { gone(kept); });
+    expect(screen.getAllByTestId("quote-margin").map((x) => x.textContent).sort()).toEqual([RESTRICTED, "۳٬۲۳۲ ریال"].sort());
+    expect(kept()).toMatch(/"3232"/);
+    fireEvent.click(within(screen.getByTestId("quote-hidden")).getByTestId("amounts-show"));
+    await waitFor(() => { expect(screen.queryByTestId("quote-hidden")).toBeNull(); });
+    expect(step).toHaveBeenCalledTimes(1);
+    ui.unmount();
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(kept()).not.toMatch(/"500"|"2727"/);
+  });
+  it.each([["the tab is hidden", hide], ["the page is printed", () => fireEvent(window, new Event("beforeprint"))], ["the session ends", () => fireEvent(window, new Event(AUTH_LOST_EVENT))]])("REV-1499: gone at once when %s; a click brings them back without a new code", async (_n, leave) => {
+    const { kept, step, reads } = await show(["owner_admin"], COST, 0);
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال");
+    const n = reads.mock.calls.length;
+    leave();
+    gone(kept);
+    fireEvent(window, new Event("focus"));
+    await act(async () => { await Promise.resolve(); });
+    expect(reads).toHaveBeenCalledTimes(n); // coming back is no logged read
+    gone(kept);
+    fireEvent.click(screen.getByTestId("amounts-show"));
+    await waitFor(() => { expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال"); });
+    expect(step).not.toHaveBeenCalled();
+  });
+  it("another estimate of the same page is no leaving", async () => {
+    await show(["owner_admin"], COST, 0);
+    fireEvent(window, new Event("hashchange"));
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال");
+  });
+  it("10.3k: 401 on the owner's review asks for the code and sends the same request with the same key, with the amounts on the page again", async () => {
+    const keys: string[] = [];
+    const held: boolean[] = [];
+    let kept = (): string => "";
+    let first = true;
+    const at = `/api/v1/costing/estimates/${id(1)}/review`;
+    const x = await show(["owner_admin"], COST, 0, {
+      [at]: (_u: string, init?: RequestInit) => {
+        keys.push(new Headers(init?.headers).get("Idempotency-Key") ?? "");
+        held.push(/"500"/.test(kept()));
+        if (first) { first = false; return problem({ code: "MFA_REQUIRED", message_fa: "کد لازم است.", request_id: id(9) }, 401); }
+        return json({ ...est(1, "10", { status: "REVIEWED" }) });
+      },
+    }, { requireStepUp: () => { hide(); return Promise.resolve(); } }); // the code comes from an app on the same phone
+    kept = x.kept;
+    fireEvent.click(await screen.findByTestId("estimate-review"));
+    fireEvent.change(screen.getByTestId("estimate-review-dialog-text"), { target: { value: "یادداشت ساختگی" } });
+    fireEvent.click(screen.getByTestId("estimate-review-dialog-submit"));
+    await waitFor(() => { expect(screen.queryByTestId("estimate-review-dialog")).toBeNull(); });
+    expect(held).toEqual([true, true]);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(keys[1]).toBe(keys[0]);
+    expect(x.reads.mock.calls.length).toBeGreaterThan(1);
+  });
+});
+
+describe("10.5h no pay change of an inactive person (P10-D12)", () => {
+  it("the refusal says so and what is still possible", () => {
+    render(<ActionError10 error={new ApiError({ kind: "problem", status: 409, code: "STATE_TRANSITION_NOT_ALLOWED", messageFa: "ممکن نیست.", fieldErrors: [{ field: "member_id", code: "PAY_MEMBER_INACTIVE" }] })} />);
+    expect(document.body).toHaveTextContent("این فرد دیگر فعال نیست");
+    expect(screen.getByTestId("action-next")).toHaveTextContent(/چیزی ثبت نشد.*رد درخواست.*پس‌گرفتن پیش‌نویس/);
+  });
+  it("after the refusal the same form is a new request: another key", async () => {
+    const keys: string[] = [];
+    function Probe() {
+      const a = useAction10();
+      return <button type="button" onClick={() => void a.run((k) => { keys.push(k); return Promise.reject(new ApiError({ kind: "problem", status: 409, code: "STATE_TRANSITION_NOT_ALLOWED", messageFa: "x", fieldErrors: [{ field: "member_id", code: "PAY_MEMBER_INACTIVE" }] })); }, [], "same")}>{a.pending ? "…" : "send"}</button>;
+    }
+    render(<Shell perms={[]} qc={client()}><Probe /></Shell>);
+    fireEvent.click(screen.getByRole("button"));
+    await screen.findByText("send");
+    fireEvent.click(screen.getByRole("button"));
+    await waitFor(() => { expect(keys).toHaveLength(2); });
+    expect(keys[1]).not.toBe(keys[0]);
   });
 });
 
@@ -1230,13 +1380,13 @@ describe("review of 10.5d (REV-1372 to REV-1374)", () => {
     fireEvent.click(screen.getByTestId("pay-open"));
     expect(screen.getByTestId("pay-ask")).toHaveTextContent(`فرد رفته ${OFF}`);
   });
-  it("REV-1373: the view and the decision of a pay request name an inactive person as such; the server does not stop it", async () => {
+  it("REV-1373: the view and the decision of a pay request name an inactive person as such; approving is refused, rejecting is not (P10-D12)", async () => {
     await hr([request(62, 2, "فرد رفته"), request(61, 1, "فرد مانده")]);
     await waitFor(() => { expect(screen.getAllByTestId("pay-person")[0]).toHaveTextContent(OFF); });
     const [first, second] = screen.getAllByTestId("pay-request-decide") as [HTMLElement, HTMLElement];
     fireEvent.click(first);
     expect(screen.getByTestId("decide-person")).toHaveTextContent(`فرد رفته ${OFF}`);
-    expect(screen.getByTestId("decide-inactive")).toHaveTextContent("جلوی این تصمیم را نمی‌گیرد");
+    expect(screen.getByTestId("decide-inactive")).toHaveTextContent("تأیید پذیرفته نمی‌شود، رد درخواست ممکن است");
     fireEvent.keyDown(screen.getByTestId("pay-decision-dialog"), { key: "Escape" });
     fireEvent.click(second);
     expect(screen.getByTestId("decide-person")).not.toHaveTextContent(OFF);

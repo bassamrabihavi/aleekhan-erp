@@ -1,7 +1,7 @@
 {
  "phase": "PHASE_10",
  "step": "10.5",
- "commit_sha": "8c0aede",
+ "commit_sha": "5df3963",
  "status": "COMPLETE",
  "scope": [
   "Step 10.5g (the schema pattern allows only 10.5): UI of 10.3h, P10-D16 (PROVISIONAL), page 34"

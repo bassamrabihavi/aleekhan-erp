@@ -72,6 +72,15 @@ print("P10SEED:ok")
 `);
 }
 
+/** The person leaves (or comes back) in the workforce list. */
+export function setActive10(memberId: string, active: boolean): void {
+  consoleRun(`
+from platform_core.workforce.models import WorkforceMember
+assert WorkforceMember.objects.filter(pk=${JSON.stringify(memberId)}).update(status="${active ? "ACTIVE" : "INACTIVE"}") == 1
+print("P10SEED:ok")
+`);
+}
+
 function seedWith(people: Record<string, { username: string; label: string; roles: readonly string[] }>, more: string): string {
   return consoleRun(`
 import json

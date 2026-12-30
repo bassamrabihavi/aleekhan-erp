@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_10 (work ahead of the formal start)
 STEP: 10.5g
-COMMIT SHA: 8c0aede (base; the change is measured as an uncommitted working tree)
+COMMIT SHA: 5df3963 (measured before that as an uncommitted working tree on 8c0aede; corrected in 10.5h, REV-1500)
 BRANCH/PR: claude/project-thread-nqm510
 STATUS: done and self-checked; waits for the orchestrator and the review
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
