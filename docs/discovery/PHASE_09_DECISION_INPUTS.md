@@ -158,6 +158,7 @@ Blocks nothing any more.
 Blocks nothing: (a) is built.
 
 ## N9-14 = DEC-155 (P2) — who corrects a wrongly recorded delivered quantity
+**ANSWERED 2026-12-30 13:16 UTC (card): (a), the warehouse manager, with a reason. APPROVED, replaces the provisional default.** The card did not ask whether he may correct his own entry (REV-1904) nor about a correction after RECONCILED; both stay as built and open.
 **PROVISIONAL: option (a)** (DEC-068 default; card asked 2026-12-24 13:57 UTC; still open, a later answer wins).
 - (a) **The warehouse manager, with a reason; the old numbers stay in the history.** Recommended.
 - (b) Nobody: the recorded number never goes down, and a mistake is settled only the way of a return.

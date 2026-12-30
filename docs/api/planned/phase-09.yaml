@@ -2260,7 +2260,7 @@ paths:
       operationId: correctCustomerReceipt
       summary: Correct a recorded delivery result
       description: 'Requires permission `dispatch.delivery.correct` (planned roles: warehouse_manager; no role holds it before the
-        matrix is seeded). A record outside the caller''s scope answers 404. PROVISIONAL (DEC-155, N9-14): new totals, also lower
+        matrix is seeded). A record outside the caller''s scope answers 404. DEC-155 (N9-14): new totals, also lower
         ones, with a reason; the old numbers and the old proof are kept. It needs an earlier delivery result and is refused after RECONCILED,
         below what counted or authorised returns use (RETURN_EXCEEDS_DELIVERED) and when other shipments already replace the pieces
         (SHIP_EXCEEDS_ORDER). Refused goods that nobody counted yet are cancelled when their number changes.'
