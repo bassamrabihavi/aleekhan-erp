@@ -249,7 +249,8 @@ this can be repeated without end. Options: allow it (as built), or ask for fresh
 made before the answer.
 
 ## P10-D11 (P1) — cancelling an approved pay change before it starts
-Asked 2026-12-30 14:42 UTC, no answer yet. **Today: not possible.** An approved change with a later start date takes effect on that day; a mistake can only
+Asked 2026-12-30 14:42 UTC. **ANSWERED by the employer 2026-12-30 16:14 UTC: (a), until the start date, with a reason and the owner's approval.**
+State: not built. **Today: not possible.** An approved change with a later start date takes effect on that day; a mistake can only
 be corrected by another change with a later start date.
 - (a) Allow it until the start date, with a reason and the approval of management. **Recommended (reviewer).**
 - (b) Keep it as it is.
