@@ -52,16 +52,21 @@ _V20 = import_module("platform_core.migrations.0022_dec057_matrix_v20")
 _V30 = import_module("platform_core.migrations.0033_dec062_matrix_v30")
 _V40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")
 _V63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")
+_V64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")
 
 ROLES: tuple[str, ...] = tuple(sorted({*_SEED.ROLES, *_V20.ROLES, *_V30.ROLES, *_V40.ROLES, *_V63.ROLES}))
-ACTIONS = frozenset(_V40.PERMISSIONS)
-MFA_ACTIONS = frozenset(a for a, (_d, mfa, _ba, _sod) in _V40.PERMISSIONS.items() if mfa)
+# matrix v6.4 (0064, DEC-011 item 6): the three style time group permissions join the PHASE_04 set
+_PERMISSIONS = {**_V40.PERMISSIONS, **_V64.NEW_PERMISSIONS}
+ACTIONS = frozenset(_PERMISSIONS)
+MFA_ACTIONS = frozenset(a for a, (_d, mfa, _ba, _sod) in _PERMISSIONS.items() if mfa)
 
 
 def _effective(r: str) -> frozenset[str]:
     v40 = {a for a, codes in _V40.GRANTS.items() if r in codes}
     revoked = {a for a, codes in _V63.REVOKES.items() if r in codes}
-    return frozenset((v40 - revoked) | {a for a, codes in _V63.GRANTS.items() if r in codes})
+    v63 = {a for a, codes in _V63.GRANTS.items() if r in codes}
+    v64 = {a for a, codes in _V64.GRANTS.items() if r in codes}
+    return frozenset((v40 - revoked) | v63 | v64)
 
 
 MATRIX: dict[str, frozenset[str]] = {r: _effective(r) for r in ROLES}

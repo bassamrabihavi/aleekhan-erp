@@ -64,7 +64,7 @@ The last round:
 - **DEC-139 (a) is APPROVED** by the employer (card, 2026-12-30 13:17 UTC; a default since 2026-12-28): the owner and IT see page 36 and repeat, only the owner discards for good.
   «Housekeeping jobs only» was not on the card and is our reading. Page 36 no longer says «موقت». Nobody holds the permissions, so everybody still gets 403.
 - **REV-1272:** retry, replay and discard ask for a fresh MFA in the code, also when the permission has no MFA flag.
-- **REV-1271:** the rollback command in section 8 stops at `0063_dec011_time_method`; before, it would also have taken back the approved DEC-011. **REV-1273:** outdated texts.
+- **REV-1271:** the rollback command in section 8 stops at `0064_dec011_style_time_groups`; before, it would also have taken back the approved DEC-011. **REV-1273:** outdated texts.
 
 The round before (`6f6c5cd2`):
 
@@ -113,7 +113,7 @@ Earlier (`c6cb96e0`):
 | `1103_phase11_seed_rollback_guard` | one row: the gateway, `OFF` | refused with `PHASE11_ROLLBACK_REFUSED` as soon as data exists |
 | `1104_phase11_two_people` | retirement of a field by two people (DEC-135) | the same refusal |
 
-They follow `0063_dec011_time_method`. 1101 and 1102 were changed in place, so a database that already has them must be built again. ERD: `docs/db/PHASE_11_ERD.md`
+They follow `0064_dec011_style_time_groups`. 1101 and 1102 were changed in place, so a database that already has them must be built again. ERD: `docs/db/PHASE_11_ERD.md`
 (21 new tables, 2 extended). `ops/backup/phase11_guards.txt` names 373 guards. No permission, rule, field, limit or provider is seeded.
 
 ### API
@@ -282,7 +282,7 @@ height. Without that limit pages 36 (87.8 to 91.1) and partly 42 and 47 fall bel
 ## 8. Rollback
 
 - Not merged, so today: revert the commits of the phase and build test databases again.
-- After a merge and before use: `migrate platform_core 0063_dec011_time_method` (or the migration before the renumbered first one).
+- After a merge and before use: `migrate platform_core 0064_dec011_style_time_groups` (or the migration before the renumbered first one).
 - With data in the tables the migrations refuse to go back. What helps instead is in `docs/ops/ROLLBACK.md`, section 3g: put a rule or layout back, turn the assistant off, roll back the code only, restore.
 
 ## 9. Review request

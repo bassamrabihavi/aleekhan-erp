@@ -1,15 +1,15 @@
-# وضعیت پروژه عالیخان — ۷ دی ۱۴۰۵
+# وضعیت پروژه عالیخان — ۹ دی ۱۴۰۵
 
 > تاریخ‌ها برآورد برنامه‌ریزی‌اند، نه تعهد. با هر گام قبول‌شده، ضریب سرعت واقعی جایگزین فرض می‌شود.
 
 ## خلاصه
 
-- **فاز فعال:** PHASE_06 انبار مواد، راهکاران، تفکیک و GAP (منتظر تأیید Gate)
+- **فاز فعال:** ندارد — قابل شروع: PHASE_07
 - **گام جاری:** —
 - **پیشرفت:** 56/120 گام قبول‌شده
 - **آماده تست شما:** 2 مورد
 - **تصمیم P0 باز (کل پروژه):** 5
-- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۱۲ بهمن ۱۴۰۵ · مبنا **۲۴ بهمن ۱۴۰۵** · بدبینانه ۱۸ اسفند ۱۴۰۵
+- **شروع پایلوت (PHASE_13):** خوش‌بینانه ۱۱ بهمن ۱۴۰۵ · مبنا **۲۳ بهمن ۱۴۰۵** · بدبینانه ۱۷ اسفند ۱۴۰۵
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
 ## آماده تست
@@ -23,13 +23,11 @@
 
 | شناسه | اولویت | موضوع | مالک | وضعیت |
 |---|---|---|---|---|
-| DEC-033 | P1 | نحوه ثبت تأمین ساخت ابزار جدا از خرید ماده | تأمین + مهندسی | PROPOSED |
-| DEC-099 | P1 | قرنطینه مواد ورودی و آزادسازی QA — N6-6 | کارفرما | OPEN |
-| DEC-100 | P1 | بارگذاری فایل از مرورگر و پروفایل‌های ورود — N6-7 | کارفرما | OPEN |
-| DEC-102 | P1 | بستن اختلاف‌ها: اصلاح شمارش، امضای تطبیق، درخواست اصلاح در ERP — N6-9 | کارفرما | OPEN |
-| DEC-103 | P1 | محرمانگی قیمت و مالیات (بدون قیمت در فاز ۶) — N6-10 | کارفرما | OPEN |
-| DEC-104 | P1 | ثبت تأمین‌کننده و پیگیری خرید — N6-11 | کارفرما | OPEN |
-| DEC-105 | P2 | رول چرم، پرت، سطح قابل‌استفاده، انقضا/FEFO — N6-12 | کارفرما | OPEN |
+| DEC-018 | P1 | سیاست Offline/Queue در سالن و QR/device policy | تولید + IT | OPEN |
+| DEC-158 | P1 | Transfer confirmed by both lines with a wrong count: receiver sends it back with a reason; sender recounts and confirms again; only for units not yet used | Employer | PROVISIONAL |
+| DEC-159 | P1 | Unrecorded line stop of an earlier day: recorded later by the production manager only, with a written reason, marked as recorded late | Employer | PROVISIONAL |
+| DEC-160 | P1 | Operator starts work only on their own line; help on another line is started by that line's supervisor | Employer | PROVISIONAL |
+| DEC-161 | P1 | Next-shift supervisor absent: production manager names another supervisor of that line with a written reason; that person accepts or disputes the waiting handover | Employer | PROVISIONAL |
 
 ## گراف وابستگی فازها
 
@@ -41,7 +39,7 @@ flowchart LR
   P03["03 · تیغه، کلیشه، مقر، لیویس و بسته فنی<br/>4w · پذیرفته‌شده"]:::ok
   P04["04 · ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان<br/>4w · پذیرفته‌شده"]:::ok
   P05["05 · تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی<br/>4w · پذیرفته‌شده"]:::ok
-  P06["06 · انبار مواد، راهکاران، تفکیک و GAP<br/>4w · منتظر تأیید Gate"]:::gp
+  P06["06 · انبار مواد، راهکاران، تفکیک و GAP<br/>4w · پذیرفته‌شده"]:::ok
   P07["07 · برش، خطوط، بچ، اپراتور و توقف‌ها<br/>5w · شروع‌نشده"]:::ns
   P08["08 · کیفیت مواد و محصول، گرید و بازکاری<br/>3w · شروع‌نشده"]:::ns
   P09["09 · انبار محصول، ارسال جزئی و بستن سریال<br/>2w · شروع‌نشده"]:::ns
@@ -109,18 +107,19 @@ flowchart LR
 | PHASE_03 | تیغه، کلیشه، مقر، لیویس و بسته فنی | 01, 02 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۱۲ | ۱۴۰۵/۰۹/۲۶ |
 | PHASE_04 | ساختار مواد، قطعه، مسیر عملیات، استاندارد زمان | 02, 03 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۲۶ | ۱۴۰۵/۰۹/۲۷ |
 | PHASE_05 | تقاضا، تعهد، سناریوی ظرفیت و زمان‌بندی | 02, 04 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۰۹/۲۸ | ۱۴۰۵/۱۰/۰۱ |
-| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | منتظر تأیید Gate | 8/8 | 4 | ۱۴۰۵/۱۰/۰۱ | ۱۴۰۵/۱۰/۱۰ |
-| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۱۰ | ۱۴۰۵/۱۰/۲۴ |
-| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۲۴ | ۱۴۰۵/۱۱/۰۲ |
-| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۱/۰۲ | ۱۴۰۵/۱۱/۰۸ |
-| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۰۸ | ۱۴۰۵/۱۱/۱۶ |
-| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۲۴ | ۱۴۰۵/۱۱/۰۲ |
-| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۶ | ۱۴۰۵/۱۱/۲۴ |
-| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۱/۲۴ | ۱۴۰۵/۱۲/۰۵ |
-| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۲/۰۵ | ۱۴۰۵/۱۲/۱۶ |
+| PHASE_06 | انبار مواد، راهکاران، تفکیک و GAP | 01, 02, 04 | پذیرفته‌شده | 8/8 | 4 | ۱۴۰۵/۱۰/۰۱ | ۱۴۰۵/۱۰/۰۹ |
+| PHASE_07 | برش، خطوط، بچ، اپراتور و توقف‌ها | 03, 04, 05, 06 | شروع‌نشده | 0/8 | 5 | ۱۴۰۵/۱۰/۰۹ | ۱۴۰۵/۱۰/۲۳ |
+| PHASE_08 | کیفیت مواد و محصول، گرید و بازکاری | 04, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۲۳ | ۱۴۰۵/۱۱/۰۱ |
+| PHASE_09 | انبار محصول، ارسال جزئی و بستن سریال | 02, 07, 08 | شروع‌نشده | 0/8 | 2 | ۱۴۰۵/۱۱/۰۱ | ۱۴۰۵/۱۱/۰۷ |
+| PHASE_10 | بهای تمام‌شده، منابع انسانی و داشبورد | 04, 05, 07, 09 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۰۷ | ۱۴۰۵/۱۱/۱۵ |
+| PHASE_11 | دستیار AI، قوانین پویا و مانیتورینگ | 01, 02, 06, 07 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۰/۲۳ | ۱۴۰۵/۱۱/۰۱ |
+| PHASE_12 | مهاجرت و آزمون سرتاسری روی داده امن | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11 | شروع‌نشده | 0/8 | 3 | ۱۴۰۵/۱۱/۱۵ | ۱۴۰۵/۱۱/۲۳ |
+| PHASE_13 | پایلوت عملیاتی کنترل‌شده و بازخورد | 12 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۱/۲۳ | ۱۴۰۵/۱۲/۰۴ |
+| PHASE_14 | بهره‌برداری کنترل‌شده و پشتیبانی | 13 | شروع‌نشده | 0/8 | 4 | ۱۴۰۵/۱۲/۰۴ | ۱۴۰۵/۱۲/۱۵ |
 
 ## آخرین رویدادها
 
+- `2026-12-30T13:17:52+00:00` gate phase=PHASE_06 verdict=ACCEPTED by=Bassam (employer) note=decision card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhVTBhqmaRrprdWGiJKGaME5, 2026-12-30 13:17 UTC: «بله، Gate فاز ۶ را می‌پذیرم» (card consequence: phase closed, merged to main; owner-only opening-balance approval under DEC-056 knowingly accepted); candidate code 887d637, packet 34cacfb
 - `2026-12-28T15:03:26+00:00` decision id=DEC-139 status=PROVISIONAL by=DEC-068 default note=PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1AsQoP78bpcV5qpvQe7AgS open since 2026-12-24 ~15:26 UTC: owner and IT see page 36 and repeat failed jobs/events; only the owner discards for good; housekeeping jobs only; card open; no grant now
 - `2026-12-28T15:02:59+00:00` decision id=DEC-163 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 2026-12-25 02:57 UTC, unanswered: option (a) from 04:57 UTC; card open
 - `2026-12-28T15:02:59+00:00` decision id=DEC-162 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 2026-12-25 01:32 UTC, unanswered: option (a) from 03:32 UTC; card open
@@ -135,4 +134,3 @@ flowchart LR
 - `2026-12-25T00:14:51+00:00` decision id=DEC-158 status=PROVISIONAL by=DEC-068 default note=PHASE_07 card asked 15:38 UTC, unanswered: option (a) from 19:03 UTC; card open
 - `2026-12-25T00:14:51+00:00` decision_added id=DEC-159 status=OPEN
 - `2026-12-25T00:14:51+00:00` decision_added id=DEC-158 status=OPEN
-- `2026-12-24T20:49:23+00:00` decision id=DEC-157 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhRPp2Q7Jy6SBWZ5W5bHpVAY asked 16:57 UTC, no answer: option (a) from 18:57 UTC; card open

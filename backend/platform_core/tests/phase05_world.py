@@ -30,6 +30,7 @@ from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools.phase02_engine import Who, chain, holder
 from platform_core.engineering import opc, release
+from platform_core.engineering.bom_models import BomNode
 from platform_core.engineering.models import TechnicalPackage
 from platform_core.engineering.opc_models import OpcOperation, OpcRevision, ResourceClass
 from platform_core.engineering.time_models import TimePolicy, TimeStandard, TimeStudy
@@ -91,6 +92,8 @@ class OpSpec:
     after: tuple[str, ...] = ()  # predecessor seq labels
     publish: bool = True
     basis: str = "MEASURED"  # DEC-011 item 7: "ESTIMATE" = a published «تخمین» (never FIRM)
+    template: Any = None  # DEC-011 item 6: the operation template (its code = the stable operation key)
+    on_part: bool = False  # DEC-011 item 6: the operation works on the world's PART node (part shape)
 
 
 @dataclass
@@ -183,11 +186,17 @@ def _published(
 
 
 def engineering(
-    p: dict[str, Who], sr: Any, specs: list[OpSpec], classes: dict[str, ResourceClass]
+    p: dict[str, Who],
+    sr: Any,
+    specs: list[OpSpec],
+    classes: dict[str, ResourceClass],
+    *,
+    pattern: Any = None,
 ) -> tuple[TechnicalPackage, OpcRevision, dict[str, OpcOperation], dict[str, TimeStandard]]:
     engo = p["engo"]
     pkg = _approved_package(p, sr)
-    _approved_bom(p, sr)
+    b = _approved_bom(p, sr, **({"pattern_dxf_artifact_id": pattern.pk} if pattern is not None else {}))
+    part = BomNode.objects.filter(bom_revision=b, node_kind="PART").order_by("id").first()
     r = opc.create_opc_revision(engo.caller, style_revision_id=sr.pk)
     ops: dict[str, OpcOperation] = {}
     for spec in specs:
@@ -202,6 +211,8 @@ def engineering(
             op_kind=spec.kind,
             min_persons=persons,
             max_persons=persons,
+            template_id=spec.template.pk if spec.template is not None else None,
+            bom_node_id=part.pk if spec.on_part and part is not None else None,
         )
         reqs: dict[str, int] = {}
         for name in (*spec.skills, *spec.machines):
@@ -330,12 +341,13 @@ def world(
     skills: tuple[str, ...] = ("K",),
     machine_classes: tuple[str, ...] = (),
     tool_classes: tuple[str, ...] = (),
+    pattern: Any = None,
 ) -> World:
     f5.ensure_phase05_catalogue()
     classes = {k: f5.resource_class("SKILL") for k in skills}
     classes.update({k: f5.resource_class("MACHINE_CLASS") for k in machine_classes})
     classes.update({k: f5.resource_class("TOOL_KIND") for k in tool_classes})
     s, sr, lines = released_demand(p, n=n, due=due)
-    pkg, r, ops, stds = engineering(p, sr, specs, classes)
+    pkg, r, ops, stds = engineering(p, sr, specs, classes, pattern=pattern)
     serials = [Serial.objects.get(pk=ln.serial_id or uuid.uuid4()) for ln in lines]
     return World(p, s, sr, lines, serials, pkg, r, ops, stds, classes=classes)

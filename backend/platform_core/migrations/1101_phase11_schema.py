@@ -26,7 +26,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("platform_core", "0063_dec011_time_method"),
+        ("platform_core", "0064_dec011_style_time_groups"),
     ]
 
     operations = [

@@ -119,7 +119,7 @@ def _function_source(name: str) -> str:
 def test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matrix() -> None:
     leaf = _leaf()
     # PHASE_04 0039-0045 (04.2 / 04.3 / 04.6), PHASE_05 0046-0050 (05.2 / 05.6) and PHASE_06 0051-0054 (06.2)
-    # + 0055 (06.3 R1) + 0056-0061 (06.4, 06.6, 06.8) + 0062 / 0063 (DEC-011)
+    # + 0055 (06.3 R1) + 0056-0061 (06.4, 06.6, 06.8) + 0062-0064 (DEC-011)
     # and PHASE_11 1101-1104 (temporary numbers) sit on top
     assert leaf == (APP, "1104_phase11_two_people")
     _drop_synthetic_new_kind_counters()
@@ -300,7 +300,10 @@ def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
     assert {"ck_engineering_dxf_run_attempt_range", "ck_engineering_dxf_run_attempt_chain"} <= set(cons)
     assert "fk_engineering_dxf_extraction_run__retry_of_id" in cons
     v40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")  # 04.3, on top of 0038
-    assert _versions([V32.ROLE]) == {V32.ROLE: v40.MATRIX_VERSION}
+    # 0064 (DEC-011 item 6, matrix v6.4) moved the engineering approver from 4.0 on to 6.4
+    v64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")
+    assert V32.ROLE in v64.ROLES and v64.PREVIOUS_VERSIONS[V32.ROLE] == v40.MATRIX_VERSION
+    assert _versions([V32.ROLE]) == {V32.ROLE: v64.MATRIX_VERSION}
     v40_grants = {(role, a, "SCOPE", "") for a, roles in v40.GRANTS.items() for role in roles}
     v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")  # 05.2, on top of 0042
     v40_grants |= {(role, a, "SCOPE", "") for a, roles in v50.GRANTS.items() for role in roles}
@@ -315,6 +318,8 @@ def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
     v63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")  # DEC-011, on top of 0061
     v40_grants -= {(role, a, "SCOPE", "") for a, roles in v63.REVOKES.items() for role in roles}
     v40_grants |= {(role, a, "SCOPE", "") for a, roles in v63.GRANTS.items() for role in roles}
+    v64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")  # DEC-011 item 6
+    v40_grants |= {(role, a, "SCOPE", "") for a, roles in v64.GRANTS.items() for role in roles}
     try:
         _migrate((APP, "0037_phase03_integration"))
         cons = _run_constraints()

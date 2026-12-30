@@ -27,7 +27,7 @@ BEFORE = (APP, "0038_dec073_dxf_run_retry")
 # PHASE_05 data or a v5.0 role holder exists - test_phase05_migrations.py)
 # PHASE_06 0051-0054 (06.2) sit on top too: empty here, they reverse first (refused while PHASE_06 data
 # or a v6.0 role holder exists - test_phase06_migrations.py / test_phase06_matrix.py)
-HEAD = (APP, "1104_phase11_two_people")  # 11.2 (temporary number) on top of 0063
+HEAD = (APP, "1104_phase11_two_people")  # 11.2 (temporary number) on top of 0064
 P04_SEED = (APP, "0041_phase04_seed_catalogue")
 GUARDS = import_module("platform_core.migrations.0040_phase04_db_guards")
 SEED = import_module("platform_core.migrations.0041_phase04_seed_catalogue")
@@ -35,6 +35,7 @@ V40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
 V62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")  # + warehouse.gap.cancel (DEC-098 (a))
+V64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")  # DEC-011 item 6: matrix v6.4
 P03 = import_module("platform_core.migrations.0031_phase03_db_guards")
 
 
@@ -145,6 +146,7 @@ def test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema() -> None
             and p[0] not in V50.PERMISSIONS
             and p[0] not in V60.PERMISSIONS
             and p[0] not in V62.NEW_PERMISSIONS
+            and p[0] not in V64.NEW_PERMISSIONS
         ]
         assert after["roles"] == [
             (

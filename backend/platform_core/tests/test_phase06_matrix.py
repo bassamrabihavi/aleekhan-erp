@@ -56,9 +56,10 @@ V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
 V61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
 V62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")
 V63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")  # PHASE_04 DEC-011: PM -> 6.3
+V64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")  # DEC-011 item 6: PM -> 6.4
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 APP = "platform_core"
-HEAD = (APP, "1104_phase11_two_people")  # 11.2 (temporary number) on top of 0063
+HEAD = (APP, "1104_phase11_two_people")  # 11.2 (temporary number) on top of 0064
 BEFORE = (APP, "0053_phase06_rollback_guard")
 V61_BEFORE = (APP, "0059_phase06_profile_revision_decision_guard")
 V62_BEFORE = (APP, "0060_dec015_matrix_v61")
@@ -86,7 +87,10 @@ STILL_WITHHELD = {"supply.requirement.run", "qa.material_hold.release"}
 
 
 def _version(code: str) -> str:
-    """matrix_version of a PHASE_06 role after 0062 (v6.3 moved production_manager, DEC-011 item 5)."""
+    """matrix_version of a PHASE_06 role after 0062 (v6.3 moved production_manager, DEC-011 item 5) and 0064
+    (v6.4, DEC-011 item 6: style time groups)."""
+    if code in V64.ROLES:
+        return "6.4"
     if code in V63.ROLES:
         return "6.3"
     return "6.2" if code in V62.ROLES else "6.1" if code in V61.ROLES else "6.0"

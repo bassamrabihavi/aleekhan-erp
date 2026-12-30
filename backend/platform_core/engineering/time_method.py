@@ -10,8 +10,8 @@ pure checks - the values are the signed sheet's, never a default chosen by the c
 4. allowance on basic time: seated 5 %, standing 7 %, heavy or hot 7 %;
 5. the head of engineering approves (``engineering.time_standard.approve``) and planning publishes
    (``engineering.time_standard.publish``, matrix v6.3 / migration 0062: planning_manager);
-6. reuse of a time for other styles in engineering-approved groups - NOT built (no style-group
-   concept; reported);
+6. reuse of a time for other styles in engineering-approved groups (``time_groups.py``, migration
+   0064, matrix v6.4: groups approved by the head of engineering; same operation code, no re-study cause);
 7. an estimate may be stored, labelled «تخمین», never a delivery commitment;
 8. re-study on a change of machine or tool, method, number of people or part shape; a material change
    alone does not need one.

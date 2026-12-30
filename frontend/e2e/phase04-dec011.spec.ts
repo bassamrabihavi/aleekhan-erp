@@ -278,3 +278,50 @@ test("DEC-011: signed policy, 3-operator sample, allowance, approve (engineering
   expect(body.code).toBe("VALIDATION_FAILED");
   expect(body.errors).toContainEqual(expect.objectContaining({ field: "cause", code: "MATERIAL_CHANGE_NEEDS_NO_RESTUDY" }));
 });
+
+// DEC-011 item 6 (matrix v6.4, 0064): a style time group made by the engineer from the seeded styles (each has an
+// OPC revision), submitted, invisible to the maker as an approval, approved by the head of engineering (MFA); the
+// planning manager only reads it. The reuse itself (same operation code, no re-study cause) is proven by the API
+// flow test (test_phase04_style_time_groups.py) and its label by the Vitest case; this run stays on the UI rights.
+test("DEC-011 item 6: style time group made by engineering, approved by the head of engineering (MFA), read by planning", async ({ browser }) => {
+  const eng = await who("eng", browser);
+  const p = eng.page;
+  await go(p, "/engineering/time-studies", "time-page");
+  await expect(p.getByTestId("ts-groups-rule")).toContainText("زمان استاندارد گروه");
+  await p.getByTestId("ts-group-new").click();
+  const dlg = p.getByTestId("ts-group-dialog");
+  await dlg.getByTestId("ts-group-code").fill(`grp-${RUN}`);
+  await dlg.getByTestId("ts-group-name").fill(`گروه ساختگی ${RUN} (${SYN_LABEL})`);
+  const boxes = dlg.getByTestId("ts-group-style");
+  await expect(boxes.nth(1)).toBeVisible({ timeout: 30_000 });
+  await boxes.nth(0).check();
+  await expect(dlg.getByTestId("ts-group-create")).toBeDisabled(); // one style is not a group
+  await boxes.nth(1).check();
+  await shots4(p, "dec011-group-dialog", async () => {
+    await expect(dlg).toBeVisible();
+  });
+  await dlg.getByTestId("ts-group-create").click();
+  await expect(dlg).toBeHidden();
+  const row = p.getByTestId("ts-group-row").filter({ hasText: `GRP-${RUN.toUpperCase()}` });
+  await expect(row.getByTestId("ts-group-status")).toContainText("پیش‌نویس");
+  await row.getByTestId("ts-group-submit").click();
+  await expect(row.getByTestId("ts-group-status")).toContainText("ارسال برای تأیید");
+  await expect(row.getByTestId("ts-group-approve")).toHaveCount(0); // the engineer has no approval right
+
+  const a = await who("enga", browser);
+  await go(a.page, "/engineering/time-studies", "time-page");
+  const arow = a.page.getByTestId("ts-group-row").filter({ hasText: `GRP-${RUN.toUpperCase()}` });
+  await arow.getByTestId("ts-group-approve").click();
+  await answerStepUp(a.page, a.totp, 5000);
+  await expect(arow.getByTestId("ts-group-status")).toContainText("تأییدشده");
+  await expectNoAxeViolations(a.page);
+  await shots4(a.page, "dec011-group-approved", async () => {
+    await expect(arow).toBeVisible();
+  });
+
+  const plm = await who("plm", browser);
+  await go(plm.page, "/engineering/time-studies", "time-page");
+  const prow = plm.page.getByTestId("ts-group-row").filter({ hasText: `GRP-${RUN.toUpperCase()}` });
+  await expect(prow.getByTestId("ts-group-status")).toContainText("تأییدشده");
+  await expect(plm.page.getByTestId("ts-group-new")).toHaveCount(0);
+});
