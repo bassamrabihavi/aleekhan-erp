@@ -14,7 +14,7 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_11 (دستیار AI، قوانین پویا و مانیتورینگ)
-COMMIT SHA: PENDING_COMMIT_SHA (last round, on top of ce4c1180, which has the PHASE_06 branch up to migration 0064)
+COMMIT SHA: c595281d (last round, on top of ce4c1180, which has the PHASE_06 branch up to migration 0064)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: PREPARATORY, not started. PARTIAL in the sense of the report schema
 TIME OF REPORT (UTC): 2026-12-30
@@ -58,11 +58,11 @@ Acceptance: AI-01, AI-02 and SEC-02 have tests and evidence (`TRACE_MAP.md` sect
 | REV-1271..1273, DEC-139 approved | 4cb9f688 | `step-8/REVIEW_R5.md` PASS with REV-1281, 1283, 1284 (P3) and 1282 (P2) |
 | Merge of the PHASE_06 branch with migration 0064 | 5eec71a2, 014bb14b | the same |
 | REV-1281..1284, decision log with DEC-139 approved | the commit after ef35f139 was merged, ce4c1180 | **none**; runs after the merge: `logs/r8-*` |
-| Names of people, fewer statements (`OPEN_ITEMS.md` part f, 3 and 4) | PENDING_COMMIT_SHA | **none yet** |
+| Names of people, fewer statements (`OPEN_ITEMS.md` part f, 3 and 4) | c595281d | **none yet** |
 
 `step-5/REPORT.json` was written afterwards from its `REPORT.md`; it has no new claim.
 
-The last round (PENDING_COMMIT_SHA):
+The last round (c595281d):
 
 - **Names on pages 42 and 47:** author, approver, publisher, and who asks for and decides a retirement. Only for a reader who holds `platform.identity.user.read`
   for the whole factory, as in the user directory. For everybody else the answer has neither the name nor the property. Answers of a write never have it, because
