@@ -246,9 +246,9 @@ def test_who_submitted_the_pieces_does_not_decide_them(w: World, plant: Plant) -
     refused(lambda: plant.decide(i, ("RELEASED", "UNDECIDED", 4, "A+")), R8.APPROVER_IS_MAKER)
 
 
-def test_nobody_reaches_the_product_part_in_the_shipped_matrix() -> None:
-    """The permissions are not seeded (0803 LATER): 403 for every command and read, also with fresh MFA."""
-    who = holder("quality_manager", "qc_inspector", "qa_inspector", "owner_admin").caller
+def test_no_role_without_a_cell_reaches_the_product_part() -> None:
+    """403 for every command and read, also with fresh MFA. The hand-over of the store opens none of them."""
+    who = holder("employee", "operator_terminal", "warehouse_manager", "production_manager").caller
     x, key = uuid.uuid4(), uuid.uuid4()
     kw: dict[str, Any] = {"idempotency_key": key}
     v = {"expected_version": 1, **kw}
@@ -287,10 +287,10 @@ def test_nobody_reaches_the_product_part_in_the_shipped_matrix() -> None:
         ),
         "endBlockedGoodsDisposition": lambda: blocked.end_blocked(who, x, reason=NOTE, **v),
     }
-    from .phase08_names import V80
+    from .phase08_names import V81
 
     lots = {"startIncomingInspection", "decideIncomingInspection"}  # test_phase08_lot_inspection
-    assert set(calls) == {op for op, action in PERMISSION.items() if action in V80.LATER} - lots
+    assert set(calls) == {op for op, action in PERMISSION.items() if action in V81.PERMISSIONS} - lots
     for kind in ("inspection", "release_record", "product_hold", "return_reinspection", "blocked_goods"):
         calls[kind] = partial(reads.get_record, who, kind, x)
     calls["submissions"] = lambda: product_reads.submissions_to_inspect(who)

@@ -304,7 +304,8 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
     # warehouse_manager to 6.1; matrix v6.2 (0061, DEC-017 (b) APPROVED) the two warehouse roles to 6.2;
     # matrix v7.0 (07.2, DEC-112 APPROVED) added one role, hall_display (DEC-121, a device), and moved eleven
     # to 7.0, the two warehouse roles among them (PHASE_07 section 9); v8.0 (DEC-143) added two BUSINESS
-    # roles and moved owner_admin, commercial_manager, qa_inspector and operator_terminal to 8.0
+    # roles and moved owner_admin, commercial_manager, qa_inspector and operator_terminal to 8.0;
+    # v8.1 (0808, DEC-143) moved all of these but operator_terminal, and the two warehouse roles, to 8.1
     changed = {c: r.matrix_version for c, r in roles.items() if r.matrix_version != "1.0"}
     assert changed == {
         **{code: "2.0" for code in PHASE02_ROLE_COLUMNS.values()},
@@ -312,15 +313,17 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         **{code: "4.0" for code in phase04_roles},
         **{code: "5.0" for code in phase05_roles},
         **{code: "6.0" for code in phase06_roles},
-        **{code: "8.0" for code in phase08_roles},
-        "qa_inspector": "8.0",
+        **{code: "8.1" for code in phase08_roles},
+        "qa_inspector": "8.1",
         "operator_terminal": "8.0",
         "engineering_officer": "4.0",
         "engineering_approver": "4.0",
         "supply_officer": "6.0",
-        "owner_admin": "8.0",
+        "owner_admin": "8.1",
         "product_data_steward": "4.0",
-        "commercial_manager": "8.0",
+        "commercial_manager": "8.1",
+        "warehouse_officer": "8.1",
+        "warehouse_manager": "8.1",
         **dict.fromkeys(
             (
                 "line_supervisor",
@@ -328,8 +331,6 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
                 "planning_manager",
                 "planning_officer",
                 "maintenance_officer",
-                "warehouse_officer",
-                "warehouse_manager",
                 "management_viewer",
                 "it_ops",
                 "hall_display",

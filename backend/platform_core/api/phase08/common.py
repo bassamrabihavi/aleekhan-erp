@@ -1,4 +1,4 @@
-"""Shared machinery of the PHASE_08 endpoints (08.4, independent part; WORK-AHEAD) on top of the helpers of
+"""Shared machinery of the PHASE_08 endpoints (08.4; WORK-AHEAD) on top of the helpers of
 the earlier phases.
 
 * Permission per operation = ``x-aleekhan-permission`` of ``docs/api/planned/phase-08.yaml``, with fresh MFA
@@ -13,24 +13,29 @@ the earlier phases.
 
 from __future__ import annotations
 
+import base64
+import datetime as dt
 import json
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Final
 
 from django.db import models
+from django.db.models import Q
 from django.http import HttpResponse
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from platform_core.authz.policy import Caller
+from platform_core.engine.errors import FieldError, ValidationFailed
 from platform_core.engine.idempotency import StoredResponse
 from platform_core.engine.uow import UnitOfWork
 from platform_core.quality.commands import Outcome
 from platform_core.quality.refusals import R8, refuse
 from platform_core.quality.services import files, reads
 
-from ..phase01.common import body_of, etag_response, if_match
+from ..pagination import MAX_CURSOR_LEN, AleekhanCursorPagination
+from ..phase01.common import NO_STORE, body_of, etag_response, if_match
 from ..phase03.common import Phase03View, http_key, paginate_batch, stored, write
 from . import bodies as _bodies  # noqa: F401 - registers the PHASE_08 body specs
 from . import serializers as S
@@ -39,6 +44,7 @@ NEWEST: Final = ("-created_at", "-id")
 NEWEST_REVISION: Final = ("-revision_no", "-id")
 
 Rows = Callable[[Sequence[Any]], list[dict[str, Any]]]
+Answer = tuple[dict[str, Any], int]  # body, version for the ETag
 
 
 class Phase08View(Phase03View):
@@ -61,6 +67,48 @@ def page(
     """One cursor page; a filter that was not given (None) is left out."""
     given = {k: v for k, v in filters.items() if v is not None}
     return paginate_batch(view.request, view, qs.filter(**given), rows, ordering=ordering)
+
+
+def merged_page(view: Phase08View, parts: Sequence[models.QuerySet[Any]], rows: Rows) -> Response:
+    """One page over several kinds of record, newest first by (``created_at``, id). The cursor is the last
+    pair shown; every kind is asked for one page beyond it, so nothing is skipped or shown twice."""
+    pager = AleekhanCursorPagination()
+    size = pager.get_page_size(view.request)
+    after = _decode(view.request.query_params.get("cursor"))
+    found: list[Any] = []
+    for qs in parts:
+        if after is not None:
+            at, pk = after
+            qs = qs.filter(Q(created_at__lt=at) | Q(created_at=at, pk__lt=pk))
+        found += qs.order_by(*NEWEST)[: size + 1]
+    found.sort(key=lambda x: (x.created_at, x.pk), reverse=True)
+    shown = found[:size]
+    more = _encode(shown[-1]) if len(found) > size else None
+    data = {"items": rows(shown), "page": {"page_size": size, "next_cursor": more}}
+    return Response(data, headers=NO_STORE)
+
+
+def _encode(obj: Any) -> str:
+    text = f"m:{obj.created_at.astimezone(dt.UTC).isoformat()}|{obj.pk}"
+    return base64.urlsafe_b64encode(text.encode("ascii")).decode("ascii").rstrip("=")
+
+
+def _decode(raw: str | None) -> tuple[dt.datetime, uuid.UUID] | None:
+    if raw is None:
+        return None
+    try:
+        if len(raw) > MAX_CURSOR_LEN:
+            raise ValueError
+        text = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)).decode("ascii")
+        at, pk = text.removeprefix("m:").split("|")
+        when = dt.datetime.fromisoformat(at)
+        if not text.startswith("m:") or when.tzinfo is None:
+            raise ValueError
+        return when.astimezone(dt.UTC), uuid.UUID(pk)
+    except (ValueError, OverflowError, UnicodeError):
+        raise ValidationFailed(
+            "cursor is malformed or expired", errors=[FieldError(field="cursor", code="INVALID_CURSOR")]
+        ) from None
 
 
 def file_page(view: Phase08View, kind: str, record_id: uuid.UUID) -> Response:
@@ -96,28 +144,51 @@ def command(
     model: type[models.Model],
     rows: Rows,
     *ids: uuid.UUID,
+    **options: Any,
+) -> Response:
+    """:func:`command_as` whose answer is the record itself, as stored, with its version as ETag."""
+
+    def answer(out: Outcome) -> Answer:
+        obj: Any = model._default_manager.get(pk=out.id)
+        return rows([obj])[0], obj.row_version
+
+    return command_as(view, fn, schema, answer, *ids, **options)
+
+
+def command_as(
+    view: Phase08View,
+    fn: Callable[..., Outcome],
+    schema: str,
+    answer: Callable[[Outcome], Answer],
+    *ids: uuid.UUID,
     versioned: bool = True,
     status: int = 200,
     edit: bool = False,
     rename: Mapping[str, str] | None = None,
     later: Sequence[str] = (),
+    open_rules: Mapping[str, R8] | None = None,
 ) -> Response:
-    """Run one engine command with the validated body. ``edit``: the body is the engine's ``changes``.
+    """Run one engine command with the validated body; ``answer`` makes the body and the version for the
+    ETag of what it stored. ``edit``: the body is the engine's ``changes``.
     ``rename``: contract field -> engine argument. ``later``: contract fields that need another phase; they
-    are refused by name while they carry a value, never ignored."""
+    are refused by name while they carry a value, never ignored. ``open_rules``: fields whose rule is an open
+    decision, the same with its reason (409 ``RULE_NOT_APPROVED``)."""
     extra: dict[str, Any] = {"expected_version": if_match(view)} if versioned else {}
     _check_unicode(view.request)
     data = body_of(view.request, schema)
     for name in later:
         if data.pop(name, None) is not None:
             refuse(R8.UPSTREAM_PHASE_NOT_AVAILABLE, field=name, detail="waits for another phase")
+    for name, reason in (open_rules or {}).items():
+        if data.pop(name, None) is not None:
+            refuse(reason, field=name, detail="the rule is not decided")
     names = rename or {}
     data = {names.get(k, k): v for k, v in data.items()}
     arguments = {"changes": data} if edit else data
 
     def run(caller: Caller, rid: uuid.UUID, uow: UnitOfWork) -> StoredResponse:
         out = fn(caller, *ids, **arguments, **extra, idempotency_key=http_key(view), request_id=rid)
-        obj: Any = model._default_manager.get(pk=out.id)
-        return stored(status, rows([obj])[0], obj.row_version)
+        body, version = answer(out)
+        return stored(status, body, version)
 
     return write(view, run)

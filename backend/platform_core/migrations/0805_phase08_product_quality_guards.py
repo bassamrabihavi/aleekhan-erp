@@ -28,14 +28,15 @@ qualified with ``public.``, immutability -> SQLSTATE 23001, invariant -> 23514, 
 6. **Permit use**: the same match rule as at the release, with the grade that the order requires now; when that grade needs
    no permit any more, the shipment of the record is still booked (REV-1313). Given back only by our decision on a wrong entry, exactly the counted pieces of the record.
 7. **Return**: notice, request after the count, one inspection at a time, one decision whose parts sum to the counted
-   quantity. Never more than the notice says (*); one receipt is corrected by one return.
+   quantity. Never more than the notice says (*); one receipt is corrected by one return. The shipped quantities are GROSS:
+   all returns of one shipment line together never bring back more than left on it (REV-1360, ``phase08_line_exceeded``).
 8. **Blocked goods**: only under an ACTIVE hold of the same record; the hold does not end while a decision is OPEN.
 9. **One sum per record** (P08-INV-29, ``phase08_record_balance``), read under its row lock: blocked, returned, shipped
    under a permit, wrongly received and closed pieces never exceed its quantity.
 
 (*) An interim cautious choice of this step, not an employer decision (integration notes, section 25).
 
-Lock order: work order, work batch, QC release record, deviation permit (then the stock balance of PHASE_09). The
+Lock order: work order, work batch, (shipment line of a return,) QC release record, deviation permit (then the stock balance of PHASE_09). The
 triggers take these locks again; a command takes them first itself, in this order, several rows of a kind in ascending
 id, all orders before the first batch. A raw UPDATE of a record takes the row before its batch and may meet a deadlock, never a wrong sum. The triggers
 rely on READ COMMITTED, the project default. Tables without UPDATE right (ops/db/grants.sql) are never row-locked here.
@@ -1152,6 +1153,40 @@ $fn$;
 CREATE TRIGGER trg_quality_return_notice_record_guard BEFORE INSERT ON public.quality_return_notice_record
     FOR EACH ROW EXECUTE FUNCTION phase08_return_notice_record_guard();
 
+-- The returns of one shipment line are counted one after the other (REV-1360). After the batches and the notice, before
+-- the release records and permits.
+CREATE FUNCTION phase08_lock_shipment_line(p_line uuid) RETURNS void
+LANGUAGE sql VOLATILE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT pg_advisory_xact_lock(hashtextextended('phase08:shipment_line:' || p_line::text, 0)) WHERE p_line IS NOT NULL
+$fn$;
+
+-- REV-1360, the one place of this rule, read by the services too: do the returns of the line ask for more than left on it?
+-- A list says GROSS what left under each record. An undecided return is its whole count, somewhere in the records of its
+-- list; a decided one is its parts, each under its record. For the records of every list, and for all of them together:
+-- what must lie there never exceeds what left there. p_own and p_counted: a request that is not written yet. p_return
+-- and p_parts ({record: pieces}): a decision that is not written yet.
+CREATE FUNCTION phase08_line_exceeded(p_line uuid, p_own jsonb, p_counted integer, p_return uuid, p_parts jsonb) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    WITH q AS (
+        SELECT r.id, r.shipped_quantities AS list, r.counted_quantity AS n, d.id AS decision
+          FROM public.quality_return_reinspection r LEFT JOIN public.quality_return_disposition d ON d.return_reinspection_id = r.id
+         WHERE r.shipment_line_id = p_line
+        UNION ALL SELECT NULL, p_own, p_counted, NULL WHERE p_own IS NOT NULL
+    ), gross AS (
+        SELECT e.key, max(e.value::int) AS n FROM q, jsonb_each_text(q.list) e GROUP BY e.key
+    ), sets AS (
+        SELECT ARRAY(SELECT jsonb_object_keys(q.list)) AS keys FROM q
+        UNION SELECT array_agg(key) FROM gross
+    ), items AS (
+        SELECT ARRAY(SELECT jsonb_object_keys(q.list)) AS keys, q.n FROM q WHERE q.decision IS NULL AND (p_return IS NULL OR q.id IS DISTINCT FROM p_return)
+        UNION ALL SELECT ARRAY[x.original_release_record_id::text], x.quantity
+          FROM q JOIN public.quality_return_disposition_part x ON x.return_disposition_id = q.decision
+        UNION ALL SELECT ARRAY[e.key], e.value::int FROM jsonb_each_text(p_parts) e
+    )
+    SELECT EXISTS (SELECT 1 FROM sets s WHERE (SELECT coalesce(sum(i.n), 0) FROM items i WHERE i.keys <@ s.keys)
+                                            > (SELECT coalesce(sum(g.n), 0) FROM gross g WHERE g.key = ANY (s.keys)))
+$fn$;
+
 CREATE FUNCTION phase08_return_reinspection_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
@@ -1167,6 +1202,7 @@ BEGIN
         RAISE EXCEPTION 'ck_quality_return_reinspection_as_noticed: return, serial, unit and receipt are those of its open notice' USING ERRCODE = 'check_violation';
     END IF;
     named := ARRAY(SELECT release_record_id FROM public.quality_return_notice_record WHERE notice_id = NEW.notice_id ORDER BY 1);
+    PERFORM public.phase08_lock_shipment_line(NEW.shipment_line_id);
     PERFORM 1 FROM public.quality_release_record WHERE id = ANY (named) ORDER BY id FOR NO KEY UPDATE;
     -- interim cautious choice, not an employer decision: refused until the difference is settled (REV-1291)
     IF NEW.counted_quantity > n.received_quantity THEN
@@ -1192,6 +1228,14 @@ BEGIN
         END IF;
         IF NEW.counted_quantity > (SELECT coalesce(sum(e.value::int), 0) FROM jsonb_each_text(NEW.shipped_quantities) e) THEN
             RAISE EXCEPTION 'ck_quality_return_reinspection_shipped_sum: more is counted than was shipped' USING ERRCODE = 'check_violation';
+        END IF;
+        -- the numbers are GROSS and belong to the line, not to the return (REV-1360)
+        IF EXISTS (SELECT 1 FROM public.quality_return_reinspection o, jsonb_each_text(NEW.shipped_quantities) e
+                    WHERE o.shipment_line_id = NEW.shipment_line_id AND o.shipped_quantities ->> e.key <> e.value) THEN
+            RAISE EXCEPTION 'ck_quality_return_reinspection_line_gross: an earlier return of this shipment line says another gross number for the same record' USING ERRCODE = 'check_violation';
+        END IF;
+        IF public.phase08_line_exceeded(NEW.shipment_line_id, NEW.shipped_quantities, NEW.counted_quantity, NULL, NULL) THEN
+            RAISE EXCEPTION 'ck_quality_return_reinspection_line_sum: all returns of this shipment line together count more than was shipped' USING ERRCODE = 'check_violation';
         END IF;
     END IF;
     IF NEW.counted_quantity > (SELECT sum(public.phase08_returnable(x, NEW.origin, NEW.notice_id, NULL)) FROM unnest(named) x) THEN
@@ -1220,6 +1264,7 @@ BEGIN
     PERFORM public.phase08_lock_batches(ARRAY(
         SELECT DISTINCT r.work_batch_id FROM public.quality_return_reinspection q JOIN public.quality_return_notice_record x ON x.notice_id = q.notice_id
           JOIN public.quality_release_record r ON r.id = x.release_record_id WHERE q.id = NEW.return_reinspection_id));
+    PERFORM public.phase08_lock_shipment_line((SELECT shipment_line_id FROM public.quality_return_reinspection WHERE id = NEW.return_reinspection_id));
     PERFORM 1 FROM public.quality_release_record WHERE id IN (
         SELECT x.release_record_id FROM public.quality_return_reinspection q JOIN public.quality_return_notice_record x ON x.notice_id = q.notice_id
          WHERE q.id = NEW.return_reinspection_id) ORDER BY id FOR NO KEY UPDATE;
@@ -1234,7 +1279,7 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     d record;
 BEGIN
-    SELECT x.id, x.decided_at, x.inspection_id, x.ncr_id, q.serial_id, q.notice_id, q.origin, q.shipped_quantities, q.created_at AS counted_at INTO d FROM public.quality_return_disposition x
+    SELECT x.id, x.decided_at, x.inspection_id, x.ncr_id, q.serial_id, q.notice_id, q.origin, q.shipment_line_id, q.shipped_quantities, q.created_at AS counted_at INTO d FROM public.quality_return_disposition x
       JOIN public.quality_return_reinspection q ON q.id = x.return_reinspection_id WHERE x.id = NEW.return_disposition_id;
     IF d.decided_at IS DISTINCT FROM transaction_timestamp() THEN
         RAISE EXCEPTION 'ck_quality_return_disposition_part_whole: a decision is written whole, in one transaction' USING ERRCODE = 'restrict_violation';
@@ -1253,9 +1298,12 @@ BEGIN
     IF NEW.quantity > public.phase08_returnable(NEW.original_release_record_id, d.origin, d.notice_id, d.counted_at) THEN
         RAISE EXCEPTION 'ck_quality_return_disposition_part_of_record: a record gets back at most what was received or shipped under it and is not gone already' USING ERRCODE = 'check_violation';
     END IF;
+    -- over every return of the shipment line, because the number is GROSS (REV-1360)
     IF d.shipped_quantities IS NOT NULL AND NEW.quantity + (
-        SELECT coalesce(sum(quantity), 0) FROM public.quality_return_disposition_part
-         WHERE return_disposition_id = d.id AND original_release_record_id = NEW.original_release_record_id)
+        SELECT coalesce(sum(x.quantity), 0) FROM public.quality_return_disposition_part x
+          JOIN public.quality_return_disposition o ON o.id = x.return_disposition_id
+          JOIN public.quality_return_reinspection q ON q.id = o.return_reinspection_id
+         WHERE q.shipment_line_id = d.shipment_line_id AND x.original_release_record_id = NEW.original_release_record_id)
         > coalesce((d.shipped_quantities ->> NEW.original_release_record_id::text)::int, 0) THEN
         RAISE EXCEPTION 'ck_quality_return_disposition_part_shipped: a record gets back at most what was shipped under it' USING ERRCODE = 'check_violation';
     END IF;
@@ -1278,6 +1326,9 @@ BEGIN
     SELECT * INTO q FROM public.quality_return_reinspection WHERE id = NEW.return_reinspection_id;
     IF (SELECT coalesce(sum(quantity), 0) FROM public.quality_return_disposition_part WHERE return_disposition_id = NEW.id) <> q.counted_quantity THEN
         RAISE EXCEPTION 'ck_quality_return_disposition_sum: the parts sum to the counted quantity (P08-INV-21)' USING ERRCODE = 'check_violation';
+    END IF;
+    IF public.phase08_line_exceeded(q.shipment_line_id, NULL, NULL, NULL, NULL) THEN
+        RAISE EXCEPTION 'ck_quality_return_disposition_line_sum: an open return of this shipment line needs pieces that this decision gives away' USING ERRCODE = 'check_violation';
     END IF;
     IF EXISTS (SELECT 1 FROM public.quality_return_disposition_part x WHERE x.return_disposition_id = NEW.id AND x.outcome = 'RELEASED'
                   AND NOT EXISTS (SELECT 1 FROM public.quality_release_record WHERE return_part_id = x.id)) THEN

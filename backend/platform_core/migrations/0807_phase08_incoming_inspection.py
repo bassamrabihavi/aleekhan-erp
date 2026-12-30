@@ -11,7 +11,8 @@ merge or a new dependency.
    Nobody decides on an inspection he worked on (DEC-143).
 2. **Release** (``phase08_lot_release_refusal``, the one place of this rule, read by the services too): a hold of a lot
    that is or was in quarantine is lifted only when the newest inspection of that very lot is DECIDED for release,
-   covers this hold and all that lies in the lot (*), has a value for every characteristic and none outside its limits (*),
+   covers this hold and all that lies in the lot, which is not empty (*), names the standard that is in force now, if it
+   names one (*), has a value for every characteristic and none outside its limits (*),
    and has no critical finding; and by a person who worked neither on it nor on an inspection of the lot that found a
    critical defect. Without a standard of the material the inspector writes the result down and the decider gives a
    reason; the lot carries the mark "without standard" until its standard is in force
@@ -197,11 +198,17 @@ BEGIN
     IF (p_hold IS NOT NULL AND NOT p_hold = ANY (i.covered_holds)) OR public.phase08_lot_quantity(p_lot) > i.lot_quantity THEN
         RETURN 'INSPECTION_OUTDATED';
     END IF;
+    IF public.phase08_lot_quantity(p_lot) <= 0 THEN  -- INTERIM (REV-1364)
+        RETURN 'LOT_EMPTY';
+    END IF;
     IF i.spec_revision_id IS NULL THEN  -- DEC-156 (PROVISIONAL); the CHECKs demand the written result and the reason
         IF public.phase08_standard_of_lot(p_lot) IS NOT NULL THEN
             RETURN 'STANDARD_CAME_LATER';
         END IF;
         RETURN NULL;
+    END IF;
+    IF i.spec_revision_id IS DISTINCT FROM public.phase08_standard_of_lot(p_lot) THEN  -- INTERIM (REV-1361)
+        RETURN 'STANDARD_ENDED';
     END IF;
     IF EXISTS (SELECT 1 FROM public.quality_spec_characteristic c WHERE c.spec_revision_id = i.spec_revision_id
                   AND NOT EXISTS (SELECT 1 FROM public.quality_lot_measurement WHERE inspection_id = i.id AND characteristic_id = c.id)) THEN

@@ -1,0 +1,17 @@
+$ ruff check .
+All checks passed!
+EXIT 0
+$ ruff format --check .
+1069 files already formatted
+EXIT 0
+$ cd backend && mypy .
+Success: no issues found in 688 source files
+EXIT 0
+$ cd backend && python manage.py makemigrations --check --dry-run 2>/dev/null
+No changes detected
+EXIT 0
+$ python tools/secret_scan.py
+secret_scan: rules=11 text_files=5042 (tracked + untracked non-ignored) env_values_checked=0
+secret_scan: history scan skipped (pass --history)
+secret_scan: findings=0 -> PASS
+EXIT 0

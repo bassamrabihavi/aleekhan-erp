@@ -248,13 +248,15 @@ Material standard: customer NULL, one per material. For `control/decisions`: ans
 test read `oc.spec()`. After the last one `WORK_AHEAD`, `ahead_spec`, `work_ahead_paths` and `_document_of` go.
 
 ## 15. Independent operations that are not routed
+(`listDeviationUses` is routed since 08.4b, §41; the other three stay.)
+
 | Operation | Reason |
 |---|---|
 | `getEffectiveQualitySpec` | which revision a running order uses is DEC-019 Q5 (open); no service |
 | `listDeviationUses` | the use ledger needs the release record (PHASE_07) and the shipment line (PHASE_09) |
 | `getQualitySummary`, `listQualityActivity` | no read service in 08.3; most figures need PHASE_07 |
 
-## 16. Text for `docs/api/API_RUNTIME.md` (section PHASE_08)
+## 16. Text for `docs/api/API_RUNTIME.md` (section PHASE_08; §46 adds the rest)
 > `/quality/…`: grade codes, standards, sampling plans, defect codes, defect reports, NCR, CAPA, deviation permits. Reads: cursor pages, `ETag` on a
 > single record. Writes: `Idempotency-Key`; an existing record also `If-Match`. Closed rules answer 409 `RULE_NOT_APPROVED` with the reason in
 > `errors[0].code`; `decision_id` is filled only for DEC-019, the N8 proposals are named in `detail`.
@@ -276,7 +278,7 @@ Two new refusal reasons (`GRADE_IS_DECIDED`, `GRADE_IN_USE`, §9), no new top-le
 ## 18. For the later steps
 - **Permit figures**: `reserved_quantity` and `dispatched_quantity` are 0 in `api/phase08/serializers.py` because no release record exists; replace
   them when it does. `missing_capacities` follows DEC-019 Q6 for a lower grade and the proposal N8-8 for other kinds.
-- **PHASE_07 fields**: remove them from `later=` in `case_views.py` when their tables exist.
+- **PHASE_07 fields** (`later=` in `case_views.py`): stay refused. The engine keeps no batch, submission, inspection or product hold on a report or a case; a decision or a hold names its case instead.
 - **Material standards** cannot be approved before the material grade list (DEC-019 Q2) is decided: a standard needs criteria on approved grades.
 - There is no read of the approved standard of a material yet (`approved_standard` asks for a customer); the incoming inspection needs one.
 - **Other phases (proposal, not changed here):** the shared idempotency hash of the request body cannot encode a lone surrogate, so such a text ends as
@@ -308,7 +310,7 @@ For the other registers:
   contract text and the UI differ in this point. The page has no release action yet; the quality manager sees the disabled button with that reason.
 - PHASE_07: matrix 8.0 gives `production.batch.read` to `quality_manager` as well (its disposition port asks for it); `PERMISSION_MATRIX_DRAFT.md`, row `production.batch.read`: add him. Not given to `qc_inspector` (DISCOVERY §10).
 - PHASE_06 UI: the refusal text of the grade form names the quality manager; the end-to-end spec QA-01 sets the grade as `quality_manager` (edited, not run here).
-- Every matrix migration above this one must restore its versions in the same way; the migration tests of PHASE_03 – 06 read `phase08_names.V80`.
+- Every matrix migration above this one must restore its versions in the same way; the migration tests of PHASE_03 – 07 read `phase08_names` (V80, V81, `PERMISSIONS`, `MOVED_ON`).
 
 ---
 
@@ -506,7 +508,7 @@ submission keeps the hold. Whoever inspected with such a finding decides on no o
 - Decisions: N8-5 = **DEC-150 APPROVED** (employer card, 2026-12-24 04:36 UTC, option (a)): production submits a counted quantity; QC divides it into good, rework, held and scrap; every reworked piece is inspected again. DEC-149 = N8-2, **APPROVED (a)** (employer message, 2026-12-24 08:23 UTC: what went ahead provisionally is approved). N8-4 = **DEC-151 APPROVED (a)** (employer card, 2026-12-24 08:13 UTC).
 - `RISKS.md`: "Until PHASE_09 is connected, rework and scrap of goods that a customer sent back answer `INTERFACE_NOT_CONNECTED`."
 
-## 30. Proposal of the later grants (**not built, not granted**; for the matrix of the step that routes the operations)
+## 30. Proposal of the later grants (**built as matrix 8.1 in 0808, still a proposal where DEC-143 is silent: §42**)
 Follows DEC-143 (inspectors inspect, the quality manager decides) and DEC-003 (the owner reads).
 
 | Permission | Proposed holder |
@@ -535,12 +537,21 @@ Follows DEC-143 (inspectors inspect, the quality manager decides) and DEC-003 (t
 | `blocked.goods_issued(caller, blocked_goods_disposition_id, issued_quantity)` | `issued_quantity` is the **total** posted out so far; Production gets exactly the difference |
 | `permit_use.book_use(caller, lines)` | once per shipment, all lines, before the stock balance is locked |
 
-**`shipped_quantities` (new, asked for by PHASE_09):** a list of (release record id, pieces shipped under it), fixed with the request and never changed.
+**`shipped_quantities` (new, asked for by PHASE_09):** a list of (release record id, pieces that left **on this shipment line** under it), fixed with the request and never changed.
+- **The number is GROSS (decided by the coordinator, REV-1360): everything that left on the line under that record. PHASE_09 subtracts nothing.** Quality subtracts, because it holds every earlier request of a line and does it under a lock.
 - Compulsory for REFUSED, AFTER_ACCEPTANCE and DISPATCH_ENTRY_ERROR, refused for RECEIPT_ENTRY_ERROR and GRADE_ERROR, where nothing was shipped. **A call without it is refused (`REQUIRED`), so PHASE_09 must send it from the merge on.**
 - Only records of the notice (`RELEASE_NOT_OF_RETURN`), each once, whole pieces, at most the quantity of the record. A record that is not listed shipped nothing. The counted quantity is at most the sum (`RETURN_QUANTITY_EXCEEDED`), otherwise the return could never be decided (INTERIM).
 - It is part of the content: the same return id with another list answers `RETURN_REQUEST_CONTENT_DIFFERS`.
 - `decideReturnDisposition` gives no record more pieces back than its number, all its parts together (`RETURN_QUANTITY_EXCEEDED`, before anything is written; database `ck_quality_return_disposition_part_shipped`).
-- The number is taken as it is given. Quality does not subtract an earlier return of the same shipment line: **PHASE_09 confirms whether its number is net of earlier returns.** The older limit per release record over all returns stays beside it.
+- **All returns of one shipment line together** (all three origins that name a line, engine and 0805):
+  - the counted quantities never exceed the gross sum (`RETURN_QUANTITY_EXCEEDED` at `counted_quantity`; database `ck_quality_return_reinspection_line_sum`);
+  - per release record the decided parts never exceed its gross number (`RETURN_QUANTITY_EXCEEDED`; `ck_quality_return_disposition_part_shipped`);
+  - a request that gives another gross number for a record already named on that line is refused (`RETURN_REQUEST_CONTENT_DIFFERS` at `shipped_quantities`; `ck_quality_return_reinspection_line_gross`).
+- A list may leave out a record of the line that its notice does not name; what the other lists say about it still counts. So the sum is also taken for the records of every single list, and a decision cannot give away pieces that another open return needs (`RETURN_QUANTITY_EXCEEDED` at `parts`; `ck_quality_return_disposition_line_sum`).
+  Limit: with three or more lists that overlap only partly, a request can pass and one of its decisions be refused later. The decided pieces are never too many.
+- **PHASE_09 must keep the number of a line as it was first booked, also after a correction of the dispatch** (confirmed by PHASE_09 through the coordinator, 2026-12-25). A corrected (smaller) number is refused; pieces that never left come back as `DISPATCH_ENTRY_ERROR` and use up the gross number like any return. A count of zero writes no request and uses up nothing.
+- Lock: after the batches and the notice, before the release records and permits, an advisory lock per shipment line (`phase08_lock_shipment_line`). PHASE_09 takes no lock with that key.
+- The older limit per release record over all returns stays beside it.
 - 0804 (column `quality_return_reinspection.shipped_quantities`) and 0805 (guards) are changed in place: databases that applied an earlier state must be created again.
 
 Not connected yet, so refused and nothing written: rework and scrap of `CUSTOMER_RETURN` (`INTERFACE_NOT_CONNECTED`, the finished-goods port). A wrong receipt goes to Production with source RECEIPT_REVERSED, the decision as its id and the receipt.
@@ -602,11 +613,12 @@ Models `quality/lot_models.py`; services `quality/services/lots.py`; reads `lot_
 | a material without an approved standard: written result, reason of the quality manager, mark "without standard" | **DEC-156, PROVISIONAL (b)** by the 2-hour rule DEC-068; the card is unanswered since 2026-12-24 13:29 UTC. Not an employer decision; §39 |
 
 **INTERIM (cautious choices of this step, not decided by the employer):**
-1. (Replaced by DEC-156, §39: no longer refused.) A standard that comes into force after the inspection was started, and before the hold is lifted, makes a new inspection necessary.
+1. The standard that the inspection names must be in force when the hold is lifted. If it ended since (retired, or replaced by a newer revision), a new inspection is necessary: `INSPECTION_OUTDATED`, `STANDARD_ENDED` in the detail (REV-1361).
+   The same holds when the inspection names no standard and one came into force since (`STANDARD_CAME_LATER`, §39). A lot that is released already stays released.
 2. Every characteristic of the standard has a value and none lies outside its limits. There is no permit for a material yet.
 3. The inspected quantity is recorded: more than zero, at most what lies in the lot. No sample size; DEC-145 speaks of products only.
 4. An inspection covers the holds that were ACTIVE when it was submitted. A hold that came later needs a new inspection, also on a lot that was released before.
-5. More stock in the lot than at the submission needs a new inspection.
+5. More stock in the lot than at the submission needs a new inspection. A lot that became empty after the submission is not released on it (`INSPECTION_OUTDATED`, `LOT_EMPTY` in the detail, REV-1364); keeping the hold and rejecting the lot stay possible.
 6. A submitted inspection is decided, never cancelled. KEEP_ON_HOLD ends it; the lot then needs a new one.
 7. A lot that never was in quarantine is free, until somebody inspects it: then the result counts.
 8. A rejection needs no inspection, but never goes past an open one: a draft is finished or cancelled, a submitted inspection is decided on the page of Quality (REV-1350).
@@ -635,10 +647,10 @@ Models `quality/lot_models.py`; services `quality/services/lots.py`; reads `lot_
 - Text for `docs/engine/ERROR_CODES.md` (§ PHASE_06 refusal reasons) and `phase06_refusal_reasons` of `openapi-draft.yaml`: "`LOT_INSPECTION_REQUIRED` | 409 `STATE_TRANSITION_NOT_ALLOWED` | the lot is or was in quarantine and has no recorded inspection that allows its release (DEC-151); `releaseQualityHold`".
   Until then two PHASE_06 tests read it from `docs/api/planned/phase-08.yaml` (`refusal_reasons_added_to_phase06`); remove that when the texts are in.
 - `openapi-draft.yaml`, `releaseQualityHold`: add "a lot of the quarantine needs a recorded inspection (DEC-151)".
-- **UI and seeds:** releasing a lot in a demonstration or an end-to-end test now needs an inspection first. There is no route for one before step 08.4, so on this branch no received lot can be released through HTTP.
+- **UI and seeds:** releasing a lot in a demonstration or an end-to-end test now needs an inspection first. The routes exist since 08.4b (§41).
 
 ## 36. Texts and proposals
-- Grants (proposal, **not granted**): `quality.incoming_inspection.decide` to `quality_manager` alone, with MFA; `quality.inspection.record` and `quality.inspection.read` to `qa_inspector` as well. `qa.material_hold.release` already belongs to `quality_manager` (matrix 8.0); RELEASE and REJECT_LOT of an inspected lot need both, because the hold page decides on no inspection (this ends REV-1353).
+- Grants (granted by matrix 8.1, 0808; §42): `quality.incoming_inspection.decide` to `quality_manager` alone, with MFA; `quality.inspection.record` and `quality.inspection.read` to `qa_inspector` as well. `qa.material_hold.release` already belongs to `quality_manager` (matrix 8.0); RELEASE and REJECT_LOT of an inspected lot need both, because the hold page decides on no inspection (this ends REV-1353).
   Starting, ending and deciding an inspection also needs `qa.material_hold.read`, which `qa_inspector` and `quality_manager` have and `qc_inspector` has not: he stays with products.
 - `docs/engine/ERROR_CODES.md` §9: "`INSPECTION_OUTDATED` | 409 | the inspection does not cover this hold or the lot grew"; "`INCOMING_POLICY_NOT_DECIDED` | 409 `RULE_NOT_APPROVED` | gate N8-4, open since DEC-151".
 - `docs/integration/EVENT_CATALOGUE.md` §10: `quality.lot_inspection.started`, `.measured`, `.defect_found`, `.evidence_attached`, `.submitted`, `.decided`, `.cancelled`; payload id, material_lot_id, status.
@@ -649,7 +661,7 @@ Models `quality/lot_models.py`; services `quality/services/lots.py`; reads `lot_
 ## 37. Contract points for step 08.4
 - `IncomingInspectionCreateRequest` has no `sample_size` any more; `spec_revision_id` only confirms the standard.
 - Five operations serve both kinds of inspection (measurement, defect, evidence, submit, cancel). The view finds the kind by the id; the ids never collide.
-- For a lot `inspected_quantity` and the quantity of a defect are decimal text, `supersedes_lot_defect_id` names the replaced row, and the answer has no serial and no required grade. The schema `Inspection` must be settled for that.
+- For a lot `inspected_quantity` and the quantity of a defect are decimal text, `supersedes_lot_defect_id` names the replaced row, and the answer has no serial and no required grade. The schema `Inspection` is settled since 08.4b (§43).
 - `actual_grade_text` stays refused while the list of material grades is open (DEC-019 Q2); the service has no such argument.
 
 ---
@@ -716,3 +728,66 @@ Models `quality/lot_models.py`; services `quality/services/lots.py`; reads `lot_
 ## 40. Speed of the migrations
 Django renders the models again for every separate operation. 0807 had 60 operations, now 10; 0804 had 28, now 24. Indexes and constraints stand inside `CreateModel`. The schema is the same (dumps compared).
 0700 of PHASE_07 has the same shape (49 operations, 45 `CreateModel`); its reverse is the slowest single step left. It belongs to PHASE_07.
+
+---
+
+# PHASE_08 / 08.4b (HTTP API of inspection, decision, release, holds, returns, blocked goods and lots) — integration notes
+
+## 41. What exists
+**New last migration of PHASE_08: `0808_phase08_matrix_v81`** (rows only, no table). PHASE_09 depends on 0807 or older: move its dependency to **0808** at the merge, otherwise the graph has two leaves.
+`SCHEMA_MIGRATION_HEAD`, the golden event catalogue, `phase08_names.py` and `ensure_phase08_catalogue` follow it.
+
+- 39 operations are new over HTTP: `api/phase08/inspection_views.py`, `release_views.py`, `product_serializers.py`. Together 101 operations on 82 paths; 104 operations on 85 paths are planned.
+- A received lot is inspected and released through HTTP (`test_api_phase08_products.py`, with the roles of the product).
+- Planned and not routed: `getEffectiveQualitySpec` (DEC-019 Q5), `getQualitySummary`, `listQualityActivity` (no service).
+- **No route, because PHASE_09 calls them inside its transaction** (§31): `returns.announce`, `request_reinspection`, `counted_zero`, `blocked.goods_issued`, `permit_use.book_use`.
+- `quality/services/both_kinds.py` finds the kind of an inspection by its id; the permission is asked before the id is looked at. Views hold no rule.
+
+## 42. Matrix 8.1: what is decided and what is a proposal
+**DEC-143 settles:** the two inspectors record, only the quality manager decides, nobody decides on his own inspection. That covers `inspection.record` (QAI, QCI) and QM alone for `incoming_inspection.decide`, `qc_disposition.decide`, `qc_disposition.reverse`.
+**Everything else is a PROPOSAL of PHASE_08 for the employer** (seeded, no user assigned, so nobody uses it before he assigns the roles):
+
+| No. | Cell | Granted | Reason |
+|---|---|---|---|
+| 1 | `inspection.read` | OA, QAI, QCI, QM | who inspects or decides must open the record; the owner reads (DEC-003) |
+| 2 | `actual_grade.propose` | QCI | the product inspector saw the pieces; the final grade is the decision of QM |
+| 3 | `product_hold.apply` | QCI, QM | stopping goods is always the safe side and changes no quality decision |
+| 4 | `product_hold.read` | OA, QCI, QM, CM | the commercial manager must know why goods do not ship |
+| 5 | `release_status.read` | OA, QCI, QM, CM | the same, and he approves permits for a lower grade (DEC-019 Q6) |
+| 6 | `product_hold.release` (MFA) | QM | lifting a hold makes goods shippable again, so it counts as a decision; never the person who applied it |
+| 7 | `release_record.withdraw`, `release_record.correct` (MFA) | QM | they change what a decision released |
+| 8 | `blocked_goods.hand_over` | `warehouse_officer`, `warehouse_manager`, QM | the officer posts the goods out; QM needs it because the decision on a wrong receipt or a wrong grade hands the goods over itself (§32) |
+
+- `inspection.record` is one permission: it cannot separate material from products. QCI cannot start or decide a lot, because he has no `qa.material_hold.read`; nothing stops QAI from inspecting products. If the employer wants that separated, the permission is split in two.
+- Not granted to anybody new: `production.batch.read` (QCI has none), a read for the warehouse, for production and for planning. `quality.summary.read` is not seeded.
+- `hand_over` has no MFA: the decision before it had it, and Production checks the recorded decision.
+- For a **customer return** Production asks `qc_disposition.decide`, not `hand_over` (`production/interfaces.py`). So a quality manager without `hand_over` is refused for GRADE_ERROR and RECEIPT_ENTRY_ERROR with rework or scrap, and is not for goods that a customer sent back. Both are tested.
+- 0808 moves `owner_admin`, `qa_inspector`, `commercial_manager`, `qc_inspector`, `quality_manager` from 8.0 and the two warehouse roles from 7.0 to 8.1. **It refuses (`PHASE08_MATRIX_VERSION_CONFLICT`) when a role is at another version**, so a newer matrix of PHASE_06 or PHASE_07 is never overwritten; whoever merges one sets `PREVIOUS_VERSIONS` of 0808 to it.
+- The reverse gives the former versions back and is not refused while people hold the roles: no role and no assignment goes away (0803 still refuses).
+
+## 43. Contract changes (`docs/api/planned/phase-08.yaml`)
+- `Inspection` serves both kinds. Every field is always there; what the kind does not have is `null`. A product has `inspected_quantity` (integer), a lot `inspected_quantity_text` and `lot_quantity_text` (decimal text) with `uom`. `InspectionDefect` has `quantity` and `quantity_text` in the same way. The field of the other kind is refused by name.
+- New schema `InspectionSubmitRequest`; `written_result` and `without_standard_reason` are DEC-156, **PROVISIONAL**.
+- `supersedes_inspection_defect_id` names the replaced entry of both kinds.
+- **New: `listInspectionFiles`, `downloadInspectionFile`.** The quality manager has no right on documents (REV-1280) and could not open the evidence that he decides on.
+- New filter `awaiting_correction` of `listReleaseRecords`: withdrawn alone, no correction yet.
+- `scrap_confirmed` in a return part and in a blocked-goods decision (`SCRAP_NOT_CONFIRMED`).
+- ETag: measurement, defect, grades and disposition answer with the version of the **inspection**; `decideReturnDisposition` with that of the return; `decideBlockedGoods` takes the version of the hold and answers with its own; `correctReleaseRecord` with that of the old record. `getReleaseStatus` and `getGradeAllowance` are computed and have none.
+- `decideBlockedGoods` refuses a hold of another release than the one in the path (`SUBJECT_REFERENCE_MISMATCH`).
+- `actual_grade_text` answers 409 `RULE_NOT_APPROVED` (`GRADE_POLICY_NOT_DECIDED`): DEC-019 Q2 of materials is open.
+
+## 44. Gaps
+- The files of release records, product holds and reversals have no route. The evidence of a withdrawal, correction or reversal is stored and audited, but cannot be opened through Quality yet.
+- An inspection of products without `spec_revision_id` starts without a standard, also when one is in force; then values and grades are refused (`NO_APPROVED_SPEC`). The page has to send the standard of the customer, and no route tells it which one is in force (`getEffectiveQualitySpec`, DEC-019 Q5): it filters `listQualitySpecs`.
+- `apply_hold`, the notice of a return and the issue of blocked goods need PHASE_09 before they mean something in the store.
+
+## 45. Review points of 08.3e (REV-1360 to 1364)
+0804 (index `ix_qrreq_shipment_line_id`), 0805 and 0807 are changed in place: **every database that applied them must be created anew.** The last migration stays 0808.
+- REV-1360: §31. REV-1361 and REV-1364: §34, rules 1 and 5, both INTERIM. REV-1362: tests of the two time conditions of the mark (§39), no change of the rule.
+- REV-1363: `decideReturnDisposition` asks `quality.blocked_goods.hand_over` itself, before any work, when a wrong receipt or a wrong grade sends pieces to rework or scrap. The 403 names the right in `detail`; Production still checks it too.
+
+## 46. Texts
+- `docs/api/API_RUNTIME.md`: "`/quality/inspections`, `/qc-submissions`, `/release-records`, `/product-holds`, `/return-reinspections`, `/blocked-goods-dispositions`, `/release-status`, `/grade-allowance`: inspection of products, returns and material lots, the decision of the quality manager, release, hold and return. Decisions need fresh MFA and another person than the inspector (403 `SELF_APPROVAL_FORBIDDEN`). `/quality/inspections` lists both kinds; its cursor is opaque like every other."
+- `docs/security/PERMISSION_MATRIX_DRAFT.md` (after the text of §19): "**Matrix v8.1 (0808), DEC-143:** 13 permissions, no new role; the table of §42 of the integration notes. Cells that DEC-143 does not settle are proposals until the employer answers."
+- `docs/ops/ROLLBACK.md`: "`0808_phase08_matrix_v81` is reversible at any time: it takes the 13 permissions away and gives the seven roles their former version. A reverse beyond it that is refused because quality rows exist leaves it reversed (every migration is its own transaction): migrate forward again, otherwise nobody inspects or decides."
+- `CHANGELOG.md`: "08.4b HTTP API of inspection, disposition, release records, product holds, returned and blocked goods, permit uses and material lots (work-ahead): 39 operations; matrix 8.1 (0808)."

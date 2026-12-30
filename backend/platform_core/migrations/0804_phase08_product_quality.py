@@ -2108,6 +2108,7 @@ class Migration(migrations.Migration):
                 "db_table": "quality_return_reinspection",
                 "indexes": [
                     models.Index(fields=["state", "created_at"], name="ix_qrreq_list"),
+                    models.Index(fields=["shipment_line_id"], name="ix_qrreq_shipment_line_id"),
                     models.Index(fields=["graded_release_record"], name="ix_qrreq_graded_release_record"),
                     models.Index(fields=["serial"], name="ix_qrreq_serial"),
                     models.Index(fields=["unit"], name="ix_qrreq_unit"),

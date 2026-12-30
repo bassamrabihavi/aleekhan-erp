@@ -1,0 +1,5 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_lot_inspection.py
+tree: HEAD c59afcc7 + 08.4b + review points; database test_imp_c2
+..............................................                           [100%]
+46 passed in 132.42s (0:02:12)
+EXIT 0

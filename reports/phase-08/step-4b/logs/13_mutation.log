@@ -1,0 +1,36 @@
+$ python <tmp>/mut4b.py <tmp>/s4m
+tree: HEAD c59afcc7 + 08.4b + review points; database test_imp_c1
+detected | a hold of another release | FAILED platform_core/tests/test_api_phase08_products.py::test_blocked_goods_are_decided_and_the_rest_is_ended_by_another_person
+detected | material grade ignored instead of refused | FAILED platform_core/tests/test_api_phase08_products.py::test_a_received_lot_is_inspected_and_released_through_http
+detected | material grade dropped silently | FAILED platform_core/tests/test_api_phase08_products.py::test_a_received_lot_is_inspected_and_released_through_http
+detected | version of the return not compared | FAILED platform_core/tests/test_api_phase08_products.py::test_returned_goods_are_inspected_and_decided
+detected | quantity of the other kind accepted | FAILED platform_core/tests/test_api_phase08_products.py::test_a_received_lot_is_inspected_and_released_through_http
+detected | a lot read as a product | FAILED platform_core/tests/test_api_phase08_products.py::test_a_received_lot_is_inspected_and_released_through_http
+detected | merged page loses the tie of the cursor | FAILED platform_core/tests/test_api_phase08_products.py::test_the_list_of_inspections_mixes_both_kinds_and_pages_without_a_gap
+detected | merged page reads one kind | FAILED platform_core/tests/test_api_phase08_products.py::test_the_list_of_inspections_mixes_both_kinds_and_pages_without_a_gap
+detected | filter by serial leaves the lots | FAILED platform_core/tests/test_api_phase08_products.py::test_the_list_of_inspections_mixes_both_kinds_and_pages_without_a_gap
+detected | awaiting correction turned round | FAILED platform_core/tests/test_api_phase08_products.py::test_a_release_is_held_freed_withdrawn_and_corrected
+detected | disposition ETag of a fixed version | FAILED platform_core/tests/test_api_phase08_products.py::test_pieces_are_inspected_graded_decided_and_the_decision_is_taken_back
+detected | inspector may decide | FAILED platform_core/tests/test_phase08_matrix.py::test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned
+detected | quality manager without the hand-over | FAILED platform_core/tests/test_phase08_matrix.py::test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned
+detected | no lock of the shipment line | FAILED platform_core/tests/test_phase08_product_engine_races.py::test_rev1360_two_returns_of_one_shipment_line
+detected | the sum of a line is not looked at | FAILED platform_core/tests/test_phase08_product_engine_returns.py::test_rev1360_all_returns_of_a_shipment_line_stay_within_what_left
+NOT DETECTED | only the sum of all records counts | E
+=========================== short test summary info ============================
+ERROR platform_core/tests/test_phase08_product_engine_returns.py::test_a_notice_binds_the_records_and_is_idempotent
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 error in 91.69s (0:01:31)
+
+detected | another gross number accepted by the engine | FAILED platform_core/tests/test_phase08_product_engine_returns.py::test_rev1360_all_returns_of_a_shipment_line_stay_within_what_left
+detected | another gross number accepted by the database | FAILED platform_core/tests/test_phase08_product_schema.py::test_rev1360_the_returns_of_one_shipment_line_for_every_writer
+detected | decided parts of other returns forgotten (engine) | FAILED platform_core/tests/test_phase08_product_engine_returns.py::test_rev1360_two_releases_on_one_line
+detected | decided parts of other returns forgotten (database) | FAILED platform_core/tests/test_phase08_product_schema.py::test_rev1360_the_returns_of_one_shipment_line_for_every_writer
+detected | a decision takes the pieces of an open return (database) | FAILED platform_core/tests/test_phase08_product_schema.py::test_rev1360_the_returns_of_one_shipment_line_for_every_writer
+detected | an ended standard still counts | FAILED platform_core/tests/test_phase08_lot_inspection.py::test_rev1361_a_lot_inspected_by_an_ended_standard_is_inspected_again
+detected | an empty lot is released | FAILED platform_core/tests/test_phase08_lot_inspection.py::test_rev1364_an_empty_lot_is_not_released
+detected | mark: a standard of a later day counts | FAILED platform_core/tests/test_phase08_lot_inspection.py::test_rev1362_the_mark_goes_when_a_standard_was_in_force_after_the_start
+detected | mark: a standard that ended before counts | FAILED platform_core/tests/test_phase08_lot_inspection.py::test_rev1362_a_standard_that_ended_before_the_start_leaves_the_mark
+detected | mark: a standard that never was in force counts | FAILED platform_core/tests/test_phase08_lot_inspection.py::test_rev1362_a_standard_taken_back_before_its_day_never_was_in_force
+detected | the refusal does not name the right | FAILED platform_core/tests/test_api_phase08_products.py::test_the_quality_manager_without_the_hand_over_sends_no_stored_goods_back[GRADE_ERROR]
+26 of 27 detected
+EXIT 1

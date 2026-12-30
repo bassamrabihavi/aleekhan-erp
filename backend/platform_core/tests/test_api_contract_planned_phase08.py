@@ -31,14 +31,13 @@ from . import openapi_contract as oc
 
 PLANNED_PATH: Path = oc.REPO_ROOT / "docs" / "api" / "planned" / "phase-08.yaml"
 STEP = "08.4"
-OPERATION_COUNT = 102
-PATH_COUNT = 83
-ROUTED_OPERATION_COUNT = 62  # step 08.4, independent part
-ROUTED_PATH_COUNT = 47
-# independent by table, but without a service or table to answer them
+OPERATION_COUNT = 104
+PATH_COUNT = 85
+ROUTED_OPERATION_COUNT = 101
+ROUTED_PATH_COUNT = 82
+# without a service to answer them
 KEPT_PLANNED = {
     "getEffectiveQualitySpec",
-    "listDeviationUses",
     "getQualitySummary",
     "listQualityActivity",
 }
@@ -118,6 +117,8 @@ WAITS_PHASE_06 = {
     "listInspectionDefects",
     "recordInspectionDefect",
     "attachInspectionEvidence",
+    "listInspectionFiles",
+    "downloadInspectionFile",
     "submitInspection",
     "cancelInspection",
 }
@@ -229,18 +230,16 @@ def test_document_is_valid_openapi_31_planned_and_labelled_as_work_ahead() -> No
     assert {t for _p, _m, op in operations() for t in op["tags"]} == set(_conv()["tags"])
 
 
-def test_only_independent_operations_are_routed_ahead_and_the_others_say_why_not() -> None:
+def test_everything_with_a_service_is_routed_ahead_and_the_others_say_why_not() -> None:
     routed = [o for o in operations() if o[0] in oc.work_ahead_paths("08")]
     assert len(routed) == ROUTED_OPERATION_COUNT == _conv()["routed_operation_count"]
     assert len(oc.work_ahead_paths("08")) == ROUTED_PATH_COUNT
     for path, _method, op in operations():
-        independent = op["x-aleekhan-build-order"] == "INDEPENDENT"
         if path in oc.work_ahead_paths("08"):
-            assert independent and "ROUTED as work-ahead" in op["description"], op["operationId"]
-        elif independent:
-            assert op["operationId"] in KEPT_PLANNED, op["operationId"]
+            assert "ROUTED as work-ahead" in op["description"], op["operationId"]
+        else:
             assert len(spec()["paths"][path]["x-aleekhan-planned-reason"]) > 40, path
-    assert KEPT_PLANNED <= {
+    assert KEPT_PLANNED == {
         op["operationId"] for p, _m, op in operations() if p not in oc.work_ahead_paths("08")
     }
 
@@ -271,7 +270,10 @@ def test_every_operation_needs_the_session_and_a_proposed_permission() -> None:
         used.add(op["x-aleekhan-permission"])
         # N8-1 is decided: the routed ones are in the matrix; the others have none before their step
         routed = op["description"].startswith("ROUTED")
-        marks = ("matrix 8.0" in op["description"], "not granted before its step" in op["description"])
+        marks = (
+            any(f"matrix {v}" in op["description"] for v in ("8.0", "8.1")),
+            "not granted before its step" in op["description"],
+        )
         assert marks == (routed, not routed) and "N8-1 decided" in op["description"], op_id
         assert {"401", "403", "429"} <= set(op["responses"]), op_id
         if "{" in path:
@@ -369,10 +371,31 @@ def test_build_order_marks_what_waits_for_other_phases() -> None:
     assert {o for o, v in orders.items() if v == "WAITS_PHASE_07"} == WAITS_PHASE_07
     assert {o for o, v in orders.items() if v == "WAITS_PHASE_06"} == WAITS_PHASE_06
     assert {o for o, v in orders.items() if v == "WAITS_PHASE_09"} == WAITS_PHASE_09
-    assert _marker("x-aleekhan-blocked-by-dependency") == {
-        **{o: {"PHASE_07"} for o in WAITS_PHASE_07},
-        **{o: {"PHASE_07", "PHASE_09"} for o in WAITS_PHASE_09},
+    # PHASE_07 is there; without PHASE_09 no goods return and none are in the store
+    assert _marker("x-aleekhan-blocked-by-dependency") == {o: {"PHASE_09"} for o in WAITS_PHASE_09}
+    assert {k: set(v) for k, v in _conv()["blocked_by_dependency"].items()} == {
+        o: {"PHASE_09"} for o in WAITS_PHASE_09
     }
+
+
+def test_a_product_is_counted_and_a_lot_is_measured() -> None:
+    """One schema for both kinds of inspection: a field that the other kind has is there and null."""
+    ins = _schemas()["Inspection"]
+    assert set(ins["required"]) == set(ins["properties"]), "nothing is left out silently"
+    assert ins["properties"]["inspected_quantity"]["type"] == ["integer", "null"]
+    submit = _schemas()["InspectionSubmitRequest"]["properties"]
+    assert {"inspected_quantity", "inspected_quantity_text", "written_result", "note"} == set(submit)
+    entry = _schemas()["InspectionDefect"]["properties"]
+    assert entry["quantity"]["type"] == ["integer", "null"] and "quantity_text" in entry
+    for name in ("submitInspection", "decideIncomingInspection"):
+        assert "PROVISIONAL" in yaml.safe_dump(_ops()[name]) + yaml.safe_dump(
+            _schemas()["InspectionSubmitRequest"]
+        ), name  # DEC-156 is a default of DEC-068, no decision of the employer
+
+
+def test_scrap_is_confirmed_where_no_line_kind_says_it() -> None:
+    for name in ("ReturnDispositionRequestPart", "BlockedGoodsDecisionRequest"):
+        assert _schemas()[name]["properties"]["scrap_confirmed"]["type"] == "boolean", name
 
 
 # ------------------------------------------------------------------------------------------- boundaries

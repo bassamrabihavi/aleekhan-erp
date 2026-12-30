@@ -48,12 +48,14 @@ def decide_blocked(
     defect_id: Any = None,
     ncr_id: Any = None,
     scrap_confirmed: Any = False,
+    release_record_id: Any = None,
     expected_version: int | None,
     idempotency_key: uuid.UUID | None,
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
     """``expected_version`` is the version of the **hold**: every decision raises it, so nobody decides on
-    goods that another decision, which he has not seen, takes already (REV-1331)."""
+    goods that another decision, which he has not seen, takes already (REV-1331).
+    ``release_record_id``: the record that the caller means, when he names it beside its hold."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
@@ -66,6 +68,8 @@ def decide_blocked(
         defect = None if defect_id is None else goods.product_defect(defect_id, "defect_id")
         pk = inputs.ident(product_hold_id, "product_hold_id")
         of = inputs.exists(QualityProductHold, pk).release_record
+        if inputs.optional_ident(release_record_id, "release_record_id") not in (None, of.pk):
+            refuse(R8.SUBJECT_REFERENCE_MISMATCH, field="product_hold_id", detail="a hold of another release")
         case = goods.case_of(ncr_id, "ncr_id", of.serial_id)
         c.goods([of.work_batch_id])
         r = c.lock(QualityReleaseRecord, of.pk)

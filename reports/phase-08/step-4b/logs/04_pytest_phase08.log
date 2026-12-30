@@ -1,0 +1,10 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_{engine_pure,engine_services,lot_inspection,ncr_required,product_engine,product_engine_returns,product_engine_review,product_engine_review2,product_rework,product_schema,schema}.py
+tree: HEAD c59afcc7 + 08.4b + review points; database test_imp_a
+........................................................................ [ 18%]
+........................................................................ [ 37%]
+........................................................................ [ 56%]
+........................................................................ [ 75%]
+........................................................................ [ 94%]
+...................                                                      [100%]
+379 passed in 504.02s (0:08:24)
+EXIT 0

@@ -435,7 +435,7 @@ Invariants:
   the submitted ones at the first inspection, the undecided and held ones later, the counted ones of a return. A decision covers at most the pieces that were open when its inspection was submitted (`open_quantity`, REV-1294).
 - **P08-INV-29** (REV-1291, -1292; `phase08_record_balance`) Per release record, read under its row lock: blocked goods + returned for a wrong grade + max(shipped under the permit, sent back by the customer) + returned after a
   wrong receipt + closed for receipt ≤ quantity. A return brings back at most what is received and not gone yet (as far as the database sees receipts), under a permit at most what was shipped, and (INTERIM) never more
-  than its notice says. One receipt is corrected by one return. An undecided return keeps its room. What Production may still receive is `phase08_receivable`.
+  than its notice says. All returns of one shipment line together bring back at most what left on it, per record and in sum (REV-1360). One receipt is corrected by one return. An undecided return keeps its room. What Production may still receive is `phase08_receivable`.
 - **P08-INV-31** (REV-1310) A QC decision is booked by Production in its own transaction, with the same pieces per outcome and source; its reversal together with Production's reversal of the same decision under
   the same id. Both are checked at commit. Production refuses its part once rework started, the pieces went on, were packed or received, or their scrap was replaced.
 - **P08-INV-30** (INTERIM, REV-1297) A FINAL grade needs at least one value for every characteristic of the pinned standard, and no value outside its limits that was not replaced. How many values a characteristic needs, and whether a
@@ -593,7 +593,9 @@ GradeLot, QuarantineLot → PHASE_06 `setLotGrade`, `applyQualityHold`; ApproveL
 `listSubmissionsForInspection` + start; GradeUnits → `proposeActualGrades`; SubmitCAPA → `createCapaAction`; ApproveDeviation → `approveDeviationPermit`;
 VerifyCAPAEffectiveness → `recordCapaEffectiveness`; GetDeviationEffectivity → `getDeviationPermit`.
 
-## 10. Permission matrix (N8-1 = DEC-143; version 8.0)
+## 10. Permission matrix (N8-1 = DEC-143; version 8.0, extended by 8.1)
+**Version 8.1 (0808, step 08.4b)** grants the permissions of inspection, decision, release and holds and the hand-over of blocked goods. Its cells and which of them are only proposals: `PHASE_08_INTEGRATION_NOTES.md` §42.
+
 **DECIDED (employer card, 2026-12-23 06:06 UTC):** inspectors of materials and inspectors of products inspect, the quality manager decides, nobody decides on
 his own inspection. Built for the **routed** operations: migration `0803_phase08_matrix_v80`, on top of the production matrix 7.0.
 OA = owner_admin, QAI = `qa_inspector` (materials, exists since v6.0), QCI = `qc_inspector` (products, new), QM = `quality_manager` (new), CM =
@@ -641,7 +643,7 @@ The owner reads and decides nothing (DEC-003). No user is assigned.
 | 10 | operator reads his own defect reports | own only | none at all |
 | 11 | OA reads | all reads of the matrix, as in v6.0 | — |
 
-**Later permissions, not granted (13):** inspection.read / .record, incoming_inspection.decide, actual_grade.propose, qc_disposition.decide / .reverse,
+**Later permissions, granted by 8.1 except `summary.read` (13):** inspection.read / .record, incoming_inspection.decide, actual_grade.propose, qc_disposition.decide / .reverse,
 product_hold.read / .apply / .release, release_status.read, release_record.withdraw / .correct, summary.read. After the N8-1 answer
 `incoming_inspection.decide` belongs to QM only (this text had proposed QAI too).
 

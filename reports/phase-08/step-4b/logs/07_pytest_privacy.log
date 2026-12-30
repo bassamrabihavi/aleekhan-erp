@@ -1,0 +1,7 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase0*_step7_privacy.py
+tree: HEAD c59afcc7 + 08.4b; database test_imp_b
+........................................................................ [ 45%]
+........................................................................ [ 91%]
+..............                                                           [100%]
+158 passed in 601.59s (0:10:01)
+EXIT 0

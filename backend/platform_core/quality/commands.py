@@ -118,7 +118,7 @@ PERMISSION: Final[Mapping[str, str]] = {
     "approveDeviationPermit": "quality.deviation.approve",
     "rejectDeviationPermit": "quality.deviation.approve",
     "revokeDeviationPermit": "quality.deviation.revoke",
-    # product part: seeded and granted by a later matrix version (0803 ``LATER``), so nobody holds them yet
+    # product part and material lots: matrix 8.1 (0808)
     "startProductInspection": "quality.inspection.record",
     "startReturnInspection": "quality.inspection.record",
     "startIncomingInspection": "quality.inspection.record",
@@ -251,6 +251,9 @@ _DB_RULES: Final[tuple[tuple[str, R8], ...]] = (
     ("ck_quality_return_reinspection_grade_error", R8.RELEASE_NOT_ON_HOLD),
     ("ck_quality_return_disposition_part_of_record", R8.RETURN_QUANTITY_EXCEEDED),
     ("ck_quality_return_disposition_part_shipped", R8.RETURN_QUANTITY_EXCEEDED),
+    ("ck_quality_return_reinspection_line_gross", R8.RETURN_REQUEST_CONTENT_DIFFERS),
+    ("ck_quality_return_reinspection_line_sum", R8.RETURN_QUANTITY_EXCEEDED),
+    ("ck_quality_return_disposition_line_sum", R8.RETURN_QUANTITY_EXCEEDED),
     ("ck_quality_return_reinspection_shipped_sum", R8.RETURN_QUANTITY_EXCEEDED),
     ("ck_quality_return_reinspection_shipped", R8.RETURN_QUANTITY_EXCEEDED),
     ("ck_quality_return_disposition_part_original", R8.RELEASE_NOT_OF_RETURN),

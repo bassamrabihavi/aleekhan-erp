@@ -20,6 +20,7 @@ PRODUCT: Final = "0804_phase08_product_quality"  # 08.2b: inspection, decision, 
 PRODUCT_GUARDS: Final = "0805_phase08_product_quality_guards"
 PRODUCT_ROLLBACK_GUARD: Final = "0806_phase08_product_quality_rollback_guard"
 INCOMING: Final = "0807_phase08_incoming_inspection"  # 08.3c: inspection of a material lot (DEC-151)
+MATRIX_V81: Final = "0808_phase08_matrix_v81"  # 08.4: rights of inspection, decision and release
 MIGRATIONS: Final = (
     CORE,
     GUARDS,
@@ -29,17 +30,24 @@ MIGRATIONS: Final = (
     PRODUCT_GUARDS,
     PRODUCT_ROLLBACK_GUARD,
     INCOMING,
+    MATRIX_V81,
 )
-HEAD: Final = (APP, INCOMING)
+HEAD: Final = (APP, MATRIX_V81)
 TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{GUARDS}").PHASE08_TABLES
 PRODUCT_TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{PRODUCT_GUARDS}").PRODUCT_TABLES
 LOT_TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{INCOMING}").LOT_TABLES
 V80: Final = import_module(f"{APP}.migrations.{MATRIX}")
-MOVED_ON: Final[dict[str, str]] = dict.fromkeys(V80.PREVIOUS_VERSIONS, V80.MATRIX_VERSION)
+V81: Final = import_module(f"{APP}.migrations.{MATRIX_V81}")
+PERMISSIONS: Final[dict[str, tuple[str, bool, bool, bool]]] = {**V80.PERMISSIONS, **V81.PERMISSIONS}
+MOVED_ON: Final[dict[str, str]] = {
+    **dict.fromkeys(V80.PREVIOUS_VERSIONS, V80.MATRIX_VERSION),
+    **dict.fromkeys(V81.PREVIOUS_VERSIONS, V81.MATRIX_VERSION),
+}
+_BEFORE_P08: Final[dict[str, str]] = {**V81.PREVIOUS_VERSIONS, **V80.PREVIOUS_VERSIONS}
 
 
 def versions(expected: dict[str, str]) -> dict[str, str]:
-    """``expected`` role versions of an earlier phase, with the roles that the quality matrix moved on."""
+    """``expected`` role versions of an earlier phase, with the roles that the quality matrices moved on."""
     return {code: MOVED_ON.get(code, version) for code, version in expected.items()}
 
 
@@ -57,12 +65,12 @@ def holders(expected: dict[str, set[str]]) -> dict[str, set[str]]:
 
 
 def without_v80(catalogue: dict[str, list[tuple[Any, ...]]]) -> dict[str, list[tuple[Any, ...]]]:
-    """The catalogue as the reverse of the quality matrix leaves it."""
+    """The catalogue as the reverse of both quality matrices leaves it."""
     return {
         "sources": catalogue["sources"],
-        "permissions": [p for p in catalogue["permissions"] if p[0] not in V80.PERMISSIONS],
+        "permissions": [p for p in catalogue["permissions"] if p[0] not in PERMISSIONS],
         "roles": [
-            (code, kind, status, V80.PREVIOUS_VERSIONS.get(code, version))
+            (code, kind, status, _BEFORE_P08.get(code, version))
             for code, kind, status, version in catalogue["roles"]
             if code not in V80.ROLES
         ],

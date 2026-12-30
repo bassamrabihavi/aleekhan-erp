@@ -139,6 +139,7 @@ class Plant:
         taken_back: bool = False,
         port: Doubles | None = None,
         shipped: list[tuple[uuid.UUID, int]] | None = None,
+        line: uuid.UUID | None = None,
     ) -> q.QualityReturnReinspection:
         """Notice, count and the submitted inspection of the counted goods. A wrong receipt is taken back
         between notice and count; a wrongly graded record is held before (both are rules of 0805)."""
@@ -158,7 +159,7 @@ class Plant:
                 unreceive(receipt, back=back)
             pk = returns.request_reinspection(
                 w.o.caller, return_id=back, origin=origin, counted_quantity=qty, reason=NOTE,
-                received_at=db_now(), shipment_line_id=uuid.uuid4() if sent else None,
+                received_at=db_now(), shipment_line_id=(line or uuid.uuid4()) if sent else None,
                 shipped_quantities=shipped,
             )  # fmt: skip
         spec = None if self.g.spec is None else self.g.spec.pk
