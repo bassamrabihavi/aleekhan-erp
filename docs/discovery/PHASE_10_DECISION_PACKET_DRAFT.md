@@ -256,10 +256,10 @@ be corrected by another change with a later start date.
 Consequence of (a): a new end state of the request and a place for the reason, so a migration of the pay tables.
 
 ## P10-D12 (P2) — pay change of an inactive person
-Asked 2026-12-28 15:05 UTC, no answer yet. **Today: allowed without any notice.**
-- (a) Allow it, but show the approvers a warning that the person is inactive (settlement or correction of the past).
-  **Recommended (reviewer).**
-- (b) Refuse it. A settlement after the person has left is then impossible in the system. (c) Keep it as it is.
+Asked 2026-12-28 15:03 UTC. **ANSWERED by the employer 2026-12-30 13:19 UTC: (b), refuse it.** State: being built.
+- (a) Allow it, but show the approvers a warning that the person is inactive (this was our recommendation).
+- (b) **Refuse it. Chosen.** A settlement or correction after the person has left is then not possible in the system.
+- (c) Keep it as it was (allowed without any notice).
 
 ## P10-D16 (P1) — who reviews an estimate whose amounts are hidden from Finance
 Asked 2026-12-24 21:24 UTC. No answer in two hours, so option (a) was applied on 2026-12-24 23:25 UTC: **PROVISIONAL (DEC-068 default)**.
